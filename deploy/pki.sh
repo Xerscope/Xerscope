@@ -19,10 +19,14 @@ umask 077
 rm -rf "$out.new" && mkdir "$out.new"
 cd "$out.new"
 
+# The CA signs itself from a request with exactly the extensions of ca.ext: `req -x509 -addext` would add
+# them on top of the openssl.cnf defaults, and some builds (DSM's) already put basicConstraints there.
+# Go (Caddy, oauth2-proxy) refuses a certificate holding an extension twice.
 openssl ecparam -name prime256v1 -genkey -noout -out ca.key
-openssl req -x509 -new -key ca.key -sha256 -days "$days" -subj "/CN=xerscope internal CA" \
-  -addext "basicConstraints=critical,CA:TRUE,pathlen:0" -addext "keyUsage=critical,keyCertSign,cRLSign" \
-  -out ca.crt
+openssl req -new -key ca.key -subj "/CN=xerscope internal CA" -out ca.csr
+printf 'basicConstraints=critical,CA:TRUE,pathlen:0\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n' > ca.ext
+openssl x509 -req -in ca.csr -signkey ca.key -sha256 -days "$days" -extfile ca.ext -out ca.crt
+rm -f ca.csr ca.ext
 
 # name: the service's network alias on the internal network, the name its clients dial
 issue() {

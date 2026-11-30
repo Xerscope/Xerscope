@@ -263,6 +263,7 @@ services:
       ALLOW_INSECURE_CALLBACK_URLS: "false"
       ANALYTICS_DISABLED: "true"                    # no request out (the network has no route anyway)
       VERSION_CHECK_DISABLED: "true"
+      ICON_LIBRARY_URL: disabled                    # no icon library from jsDelivr in the admin's page (env_config.go:48)
       EMAILS_VERIFIED: "true"                       # the admin enters each email: oauth2-proxy refuses email_verified=false
       LOG_LEVEL: warn                               # no request lines (their query holds state and nonce); the sign-ins
                                                     # stay in Pocket ID's audit log

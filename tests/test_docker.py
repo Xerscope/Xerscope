@@ -1025,6 +1025,7 @@ def test_pocket_id_takes_passkeys_only_and_its_settings_from_the_file():
         "ALLOW_INSECURE_CALLBACK_URLS": "false",
         "ANALYTICS_DISABLED": "true",
         "VERSION_CHECK_DISABLED": "true",
+        "ICON_LIBRARY_URL": "disabled",  # its default loads client logos from cdn.jsdelivr.net in the admin's browser
         "ENCRYPTION_KEY_FILE": "/run/secrets/idp_encryption_key",
         "TLS_CERT_FILE": "/pki/idp.crt",
         "TLS_KEY_FILE": "/pki/idp.key",
@@ -1141,6 +1142,10 @@ def test_every_hop_inside_the_stack_is_tls_trusting_the_internal_ca_only():
     script = (ROOT / "deploy" / "pki.sh").read_text()
     assert "issue app" in script and "issue oauth2" in script and "issue idp" in script
     assert "rm -f ca.key" in script  # the CA signs once and is gone: a stolen pki/ issues nothing
+    # never `req -x509 -addext`: some openssl.cnf (DSM's) already add basicConstraints, and the CA then holds
+    # it twice, which Caddy and oauth2-proxy (Go) refuse at start
+    commands = [line for line in script.splitlines() if line.lstrip().startswith("openssl")]
+    assert not any("-addext" in line for line in commands) and "-extfile ca.ext" in script
     assert "chmod 600 app.key oauth2.key idp.key" in script
 
 
@@ -1183,6 +1188,15 @@ def test_the_pki_script_issues_three_certificates_its_ca_alone_verifies(tmp_path
         assert f"DNS:{name}," in names
         key = (pki / f"{name}.key").stat()
         assert stat.S_IMODE(key.st_mode) == 0o600 and key.st_uid == owner
+    for name in ("ca", "app", "oauth2", "idp"):  # Go refuses a certificate holding an extension twice
+        text = subprocess.run(
+            ["openssl", "x509", "-in", str(pki / f"{name}.crt"), "-noout", "-text"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        extensions = re.findall(r"^\s+X509v3 ([A-Za-z ]+?):", text, re.M)
+        assert extensions and len(extensions) == len(set(extensions)), (name, extensions)
     assert stat.S_IMODE(pki.stat().st_mode) == 0o755
 
 
