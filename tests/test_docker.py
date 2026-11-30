@@ -1025,6 +1025,7 @@ def test_pocket_id_takes_passkeys_only_and_its_settings_from_the_file():
         "ALLOW_INSECURE_CALLBACK_URLS": "false",
         "ANALYTICS_DISABLED": "true",
         "VERSION_CHECK_DISABLED": "true",
+        "ICON_LIBRARY_URL": "disabled",  # its default loads client logos from cdn.jsdelivr.net in the admin's browser
         "ENCRYPTION_KEY_FILE": "/run/secrets/idp_encryption_key",
         "TLS_CERT_FILE": "/pki/idp.crt",
         "TLS_KEY_FILE": "/pki/idp.key",
