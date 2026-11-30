@@ -13,6 +13,7 @@ from xerscope.app import ui
 from xerscope.app.baseline_window import _baseline_fields
 from xerscope.app.session import (
     BASELINE_ALONE,
+    DRAFT_KEY,
     FILES_SCOPE,
     FILES_UPLOAD_SCOPE,
     KEPT_UPLOADS_SCOPE,
@@ -26,7 +27,7 @@ from xerscope.app.session import (
     folder_root,
     folder_under_root,
 )
-from xerscope.app.window_draft import DRAFT_KEY, UNLOADS, WindowDraft, _same_names, apply, collect_widgets, problems
+from xerscope.app.window_draft import UNLOADS, WindowDraft, _same_names, apply, collect_widgets, problems
 from xerscope.store import SnapshotStore
 from xerscope.xer import FileHeader, Snapshot, XerError, baseline_copies, load_header, xer_files
 from xerscope.xer.model import HEADER_TABLES, project_counts_text, read_header

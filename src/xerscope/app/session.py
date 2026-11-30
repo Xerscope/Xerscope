@@ -60,8 +60,13 @@ def _project_draft(source: str) -> str:
     return f"draft_file_project:{source}"
 
 
+DRAFT_KEY = "window_draft"  # the one session key that holds the window's draft (``window_draft``)
+
+
 def _close_window() -> None:
+    """Close the window and drop its draft: Done and Esc alike leave no upload of it in the session."""
     st.session_state["files_open"] = False
+    st.session_state.pop(DRAFT_KEY, None)
 
 
 def _section_title(text: str, note: str = "") -> None:

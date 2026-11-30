@@ -27,7 +27,7 @@ from streamlit.testing.v1 import AppTest
 from xerkit import with_second_project, xer_text
 
 import xerscope
-from xerscope.app import baseline_warnings, files_window, loading, state
+from xerscope.app import baseline_warnings, files_window, loading, session, state
 from xerscope.app.session import BASELINE_ASKED, BASELINE_SET, BL_FILE, BL_PLANNED
 from xerscope.app.window_draft import UNLOADS, WindowDraft, problems
 
@@ -225,6 +225,26 @@ def undecided_choices_in_force_and_drafted(at, mark):
     mark()
 
 
+def done_with_nothing_ticked_and_nothing_loaded(at, mark):
+    open_files(at)
+    mark()
+    at.button(key="files_done").click()
+    at.run()
+    mark()
+
+
+def done_on_files_that_cannot_be_read(at, mark):
+    """files_source names a file, the store stays empty (a read error): Done on the same choice sets nothing."""
+    at.session_state["files_source"] = ("folder", os.environ["XERSCOPE_DATA"], ("bad.xer",))
+    at.run()
+    assert at.session_state["store"] is None
+    open_files(at)
+    mark()
+    at.button(key="files_done").click()
+    at.run()
+    mark()
+
+
 @pytest.fixture
 def renamed_project(tmp_path):
     """Week 1 holds project NEW plus a second project OLD; week 2 holds NEW only."""
@@ -253,6 +273,35 @@ def test_apply_writes_what_the_drafts_of_main_wrote(scenario, sample_dir, monkey
     assert len(after) == len(before) > 0
     for step, (was, now) in enumerate(zip(before, after, strict=True)):
         assert now == was, (scenario.__name__, step, {k for k in was.keys() | now.keys() if was.get(k) != now.get(k)})
+
+
+@pytest.mark.oracle("characterization")
+def test_done_with_no_series_loaded_does_not_set_the_baseline(tmp_path, monkeypatch):
+    """Nothing ticked and nothing loaded, then a file that cannot be read: as main, no baseline is set."""
+    for scenario in (done_with_nothing_ticked_and_nothing_loaded, done_on_files_that_cannot_be_read):
+        (tmp_path / "bad.xer").write_text("not an xer")
+        before = run_scenario(scenario, tmp_path, monkeypatch, old=True)
+        after = run_scenario(scenario, tmp_path, monkeypatch, old=False)
+        assert before == after
+        assert not after[-1].get("baseline_set")
+
+
+@pytest.mark.oracle("property")
+def test_the_draft_is_dropped_after_done_and_after_esc(sample_dir, monkeypatch):
+    """The draft holds the uploaded files' bytes: no key of it outlives the window."""
+    monkeypatch.setenv("XERSCOPE_DATA", str(sample_dir))
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    open_files(at)
+    assert "window_draft" in at.session_state
+    close_window(at)
+    read_folder(at, 2)
+    assert "window_draft" not in at.session_state
+    open_files(at)
+    assert "window_draft" in at.session_state
+    session_state = {"files_open": True, "window_draft": object()}
+    monkeypatch.setattr(st, "session_state", session_state)
+    session._close_window()  # what Esc, ✕ and a click outside call
+    assert session_state == {"files_open": False}
 
 
 @pytest.mark.oracle("characterization")

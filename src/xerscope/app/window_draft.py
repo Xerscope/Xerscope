@@ -2,11 +2,12 @@
 
 ``draft_from_session`` makes it when the window opens, replacing the last one; ``collect_widgets`` copies
 the widgets' values into it at Done; ``apply`` is the only function that writes the validated state;
-``problems`` says why Done is blocked. Closing the window otherwise (Esc, ✕, a click outside) writes
-nothing: the draft is dropped at the next opening.
+``problems`` says why Done is blocked. The draft lives while the window is open: Done and closing it
+(Esc, ✕, a click outside) drop it (``session._close_window``), so no upload outlives the window in it.
 
 Nothing new is held: the typed folder was already in ``files_folder``, and the uploaded baseline stays in
-its UploadedFile until Done holds it in ``bl_file``, as before.
+its UploadedFile until Done holds it in ``bl_file``, as before. Other code still writes some of the same
+keys outside Done (the sidebar repairing an invalid choice, a read resetting the flags).
 """
 
 from __future__ import annotations
@@ -23,14 +24,15 @@ from xerscope.app import ui
 from xerscope.app.session import (
     BASELINE_ASKED,
     BASELINE_SET,
+    DRAFT_KEY,
     WINDOW_SCOPES,
     _baseline_upload_key,
+    _close_window,
     _file_choices,
     _project_draft,
 )
 from xerscope.store import SnapshotStore
 
-DRAFT_KEY = "window_draft"  # the one session key that holds the draft
 UNLOADS = "Tick a file: Done with none would unload the series"
 
 # The widgets of the Baseline section, by the key the app reads. Their keys are the window's own, so they
@@ -75,7 +77,6 @@ def draft_from_session() -> WindowDraft:
         undecided=dict(state.get("bl_undecided", {})),
         projects=dict(read),
         read_projects=read,
-        files=state.get("files_source"),
     )
 
 
@@ -155,7 +156,9 @@ def _hold_upload(draft: WindowDraft) -> None:
 
 
 def apply(draft: WindowDraft) -> None:
-    """On Done, make the draft the choice in force and close the window; the only writer of that state.
+    """On Done, make the draft the choice in force, close the window and drop the draft.
+
+    The one place Done writes the validated state from.
 
     Other files than the ones read: their baseline is asked once they are read. The same files in a window
     that held a series: the baseline just chosen is set.
@@ -169,4 +172,5 @@ def apply(draft: WindowDraft) -> None:
         state.update({BASELINE_ASKED: False, BASELINE_SET: False})
     elif draft.has_series:
         state[BASELINE_SET] = True
-    state.update(files_source=draft.files, files_open=False)
+    state["files_source"] = draft.files
+    _close_window()
