@@ -414,7 +414,7 @@ jobs:
               i=$((i+1))
             done' > codes.txt || true
           sort codes.txt | uniq -c
-          grep -q "HTTP/1.1 404" codes.txt   # under the limit: oauth2-proxy's answer
+          grep -q "HTTP/1.1 302" codes.txt   # under the limit: oauth2-proxy's answer, sent to sign in
           grep -q "HTTP/1.1 429" codes.txt   # over it: refused before oauth2-proxy is asked
           docker compose exec -T caddy-auth sh -c '
             i=0; while [ $i -lt 130 ]; do
