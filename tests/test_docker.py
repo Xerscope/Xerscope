@@ -54,7 +54,12 @@ def test_funnel_stack_publishes_nothing_on_the_host():
     serve = (ROOT / "deploy" / "tailscale-serve.json").read_text()
     assert '"AllowFunnel"' in serve and "127.0.0.1:8080" in serve
     assert '"/"' in serve  # the secret prefix is Caddy's job (XERSCOPE_PATH), serve.json is not edited
-    assert "route /{$XERSCOPE_PATH}/* {" in caddy and "respond 404" in caddy  # 404 before auth elsewhere
+    assert "handle /{$XERSCOPE_PATH}/* {" in caddy and "respond 404" in caddy  # 404 before auth elsewhere
+    # Caddy runs handle before route (httpcaddyfile/directives.go, 2.11.9): a route at the site's top level
+    # next to the catch-all `handle { respond 404 }` never runs, and every request answers 404
+    assert not re.search(r"^    route\b", caddy, re.M)
+    prefix_block = caddy[caddy.index("handle /{$XERSCOPE_PATH}/* {") :]
+    assert prefix_block.split("\n", 2)[1].strip().startswith("route {")  # the order written is the order run
     assert "uri strip_prefix /{$XERSCOPE_PATH}" in caddy  # Streamlit keeps serving "/"
     # no prefix in the log, the rest of the path kept: the access log's URI and redirect, the error log's URI
     assert caddy.count("regexp {$XERSCOPE_PATH} <prefix>") == 5
@@ -376,7 +381,7 @@ def test_caddy_marks_the_app_cookie_secure():
     """Streamlit marks its XSRF cookie Secure only when it serves TLS itself (server.sslCertFile).
     Behind Funnel the certificate is tailscaled's: Caddy adds the attribute to the cookies the app sets."""
     caddy = (ROOT / "deploy" / "Caddyfile").read_text()
-    protected = caddy[caddy.index("route /{$XERSCOPE_PATH}/*") : caddy.index("    handle {")]
+    protected = caddy[caddy.index("handle /{$XERSCOPE_PATH}/*") : caddy.index("    handle {")]
     assert 'header >Set-Cookie (.*) "$1; Secure"' in protected  # ">": after the upstream's own headers
 
 
@@ -385,7 +390,7 @@ def test_caddy_answers_404_on_the_app_routes_the_page_never_asks_for():
     which is off) are Streamlit routes the page does not call: a signed-in visitor gets 404, anyone
     else the password prompt first."""
     caddy = (ROOT / "deploy" / "Caddyfile").read_text()
-    protected = caddy[caddy.index("route /{$XERSCOPE_PATH}/*") : caddy.index("    handle {")]
+    protected = caddy[caddy.index("handle /{$XERSCOPE_PATH}/*") : caddy.index("    handle {")]
     assert "@unused path /_stcore/metrics /_stcore/agent/*" in protected
     assert "respond @unused 404" in protected
     assert protected.index("forward_auth") < protected.index("respond @unused 404")  # the sign-in first
