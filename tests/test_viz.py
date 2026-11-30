@@ -1,6 +1,7 @@
 """Chart readability: labels that would print on top of each other, colours that would collide."""
 
 import json
+import re
 import time
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from xerkit import snap, todo
 from xerscope.analysis.wbs import rollup
 from xerscope.viz import build_finish_trend, categorise, gantt_assets, gantt_data, gantt_rows
 from xerscope.viz import gantt as gantt_module
-from xerscope.viz.charts import SERIES, STATUS, build_activity_dates, build_mta, build_ppc, build_scurve
+from xerscope.viz.charts import NEUTRAL, SERIES, STATUS, build_activity_dates, build_mta, build_ppc, build_scurve
 
 
 def _mta_frame(lines: dict[str, list[str]]) -> pd.DataFrame:
@@ -390,6 +391,18 @@ def test_gantt_script_writes_every_text_through_one_function():
         assert other_text_write not in script
 
 
+@pytest.mark.oracle("property")
+def test_gantt_sends_the_project_window_whatever_the_timescale():
+    """ "Whole project" draws the project's span in the browser even on the week timescale, whose
+    window is 12 weeks: the payload carries the span, 7 days each side, under every timescale."""
+    s = _wbs_snapshot()
+    rows = _rows(s)
+    span = (pd.Timestamp("2026-03-02"), pd.Timestamp("2026-03-31"))
+    for timescale in ("month", "week"):
+        data = gantt_data(rows, data_date=s.data_date, span=span, timescale=timescale)
+        assert data["projectWindow"] == ["2026-02-23T00:00", "2026-04-07T00:00"], timescale
+
+
 def test_gantt_timescales_and_links():
     s = _wbs_snapshot()
     rows = _rows(s)
@@ -564,13 +577,163 @@ def test_scurve_percent_of_bac_is_each_update_s_own_as_in_the_kpis():
 def test_gantt_grid_fits_the_longest_wbs_label_within_bounds():
     """The tree grid's width (--grid-w) is set from the WBS rows' labels, measured on a hidden row
     drawn with the page's own styles and again once the fonts are loaded, with at least 320 px and at
-    most 60 % of the page. A static check of the script: the browser rendering was checked by hand
-    (a 64-character WBS name read whole at 1400 px)."""
+    most 60 % of the page; a width the viewer chose wins. A static check of the script: the browser
+    rendering was checked by hand (a 64-character WBS name read whole at 1400 px)."""
     script = (Path(gantt_module.__file__).parent / "gantt.js").read_text(encoding="utf-8")
-    fit = script[script.index("const fitGridWidth") : script.index("fitGridWidth();")]
-    assert 'row.kind !== "wbs"' in fit and "getBoundingClientRect" in fit and "probe.remove()" in fit
-    assert "Math.max(320," in fit and '"min(" + gridPx + "px, 60vw)"' in fit
-    assert "document.fonts.ready.then(fitGridWidth)" in script
+    measure = script[script.index("const labelsWidthPx") : script.index("// The number columns are hidden")]
+    assert "!kinds.includes(row.kind)" in measure and "getBoundingClientRect" in measure
+    assert "probe.remove()" in measure
+    assert 'const measureWbsLabels = () => { wbsLabelsPx = labelsWidthPx(["wbs"]); }' in script
+    css = script[script.index("const gridWidthCss") : script.index("const showWholeProjectButton")]
+    assert "if (host.xsGridPx) return" in css
+    assert '"min(" + Math.max(320, wbsLabelsPx + shownColumnsPx()) + "px, 60vw, " + maxGridPx() + "px)"' in css
+    assert "document.fonts.ready.then(() => { measureWbsLabels(); render(); })" in script
+
+
+@pytest.mark.oracle("property")
+def test_gantt_separator_resizes_the_grid_by_pointer_and_keyboard_and_keeps_the_width():
+    """The grid had a fixed width: on a narrow page the timeline kept 90 px. A separator between the
+    grid and the timeline is dragged (pointer: mouse, pen, touch), moved from the keyboard (arrows,
+    Home, End) and named for assistive technology (role separator, aria-value*); "Fit names" and a
+    double click widen the grid to the longest activity or WBS name. The width is clamped so the
+    timeline keeps MIN_TIMELINE_PX, and kept on the host element across reruns. A static check of
+    the script: the browser behaviour was checked with Playwright (drag, Fit names, keys, rerun)."""
+    script = (Path(gantt_module.__file__).parent / "gantt.js").read_text(encoding="utf-8")
+    assert 'setAttribute("role", "separator")' in script and 'setAttribute("aria-valuenow"' in script
+    assert "splitter.tabIndex = 0" in script and "setPointerCapture" in script
+    for key in ("ArrowLeft", "ArrowRight", '"Home"', '"End"'):
+        assert key in script
+    assert 'addEventListener("dblclick", fitNames)' in script
+    assert "root.clientWidth - MIN_TIMELINE_PX" in script and "host.xsGridPx = clampGridPx(px)" in script
+    assert "if (payload.timeline) root.append(splitter)" in script  # no separator on the grid alone (Tasks)
+    style = (Path(gantt_module.__file__).parent / "gantt.css").read_text(encoding="utf-8")
+    assert "cursor: col-resize" in style and "touch-action: none" in style
+
+
+def _gantt_script():
+    return (Path(gantt_module.__file__).parent / "gantt.js").read_text(encoding="utf-8")
+
+
+@pytest.mark.oracle("property")
+def test_gantt_script_writes_the_grid_width_in_one_place():
+    """--grid-w was written by the fit, by render and by the separator, so which width won depended
+    on the order of the calls. One function (applyView) writes it, from gridWidthCss, which holds
+    the order of priority: the viewer's width, else the width fitted to the WBS labels."""
+    script = _gantt_script()
+    assert script.count("--grid-w") == 1 and script.count('setProperty("--grid-w"') == 1
+    assert 'root.style.setProperty("--grid-w", gridWidthCss())' in script
+
+
+@pytest.mark.oracle("property")
+def test_gantt_script_declares_the_view_state_before_any_use():
+    """ "Cannot access 'windowStartMs' before initialization": the window and the timescale are let
+    bindings that a function called early may read. Each one's first mention is its declaration."""
+    script = _gantt_script()
+    for name in ("windowStartMs", "windowEndMs", "timescale", "wbsLabelsPx", "wholeButton"):
+        first_mention = re.search(rf"(?<![.\w]){name}\b", script)
+        assert first_mention and script[first_mention.start() - 4 : first_mention.start()] == "let ", name
+
+
+@pytest.mark.oracle("property")
+def test_gantt_whole_project_toggles_one_state_and_gives_the_old_view_back():
+    """ "Whole project" (browser check with Playwright: Week -> whole -> rerun -> back): the button
+    exists with a timeline only, says its state (aria-pressed), opens every branch, shows the
+    page's project window and hides the number columns (class whole); a second click restores the
+    branches and width kept at the first, and the state survives a rerun on the host element."""
+    script = _gantt_script()
+    assert "if (payload.timeline) {\n    wholeButton = button(" in script  # no button on the grid alone (Tasks)
+    assert 'setAttribute("aria-pressed", String(isWhole()))' in script
+    assert "const shownWindow = isWhole() ? payload.projectWindow : payload.window" in script
+    assert 'root.classList.toggle("whole", isWhole())' in script
+    start = script[script.index("const startWholeProject") : script.index("const stopWholeProject")]
+    assert "host.xsWhole = { open: [...open], gridPx: host.xsGridPx }" in start and "openEverything()" in start
+    stop = script[script.index("const stopWholeProject") : script.index("const toggleWholeProject")]
+    assert "host.xsWhole.open" in stop and "host.xsGridPx = host.xsWhole.gridPx" in stop
+    assert "host.xsWhole = null" in stop
+    assert "if (isWhole()) openEverything()" in script  # a rerun keeps the view whole
+    style = (Path(gantt_module.__file__).parent / "gantt.css").read_text(encoding="utf-8")
+    assert ".whole .row .num" in style and ".whole .cols" in style
+
+
+@pytest.mark.oracle("property")
+def test_gantt_whole_project_shows_the_project_on_the_month_timescale():
+    """The week timescale is a 12-week window: the whole project is drawn on the month timescale
+    (years over months), whatever the page chose, and the page's timescale comes back after."""
+    script = _gantt_script()
+    window = script[script.index("const applyWindow") : script.index("const applyGridWidth")]
+    assert 'timescale = isWhole() ? "month" : payload.timescale' in window
+
+
+@pytest.mark.oracle("property")
+def test_gantt_separator_keys_move_it_in_the_direction_they_point():
+    """ArrowLeft narrows and ArrowRight widens by KEY_STEP_PX, Home goes to the least width, End
+    fits the names (the same as a double click); any other key is left to the browser."""
+    script = _gantt_script()
+    handler = script[script.index('splitter.addEventListener("keydown"') :]
+    handler = handler[: handler.index("event.preventDefault()")]
+    assert "ArrowLeft: -KEY_STEP_PX, ArrowRight: KEY_STEP_PX" in handler
+    assert "setGridPx(gridColumn.offsetWidth + steps[event.key])" in handler
+    assert 'event.key === "Home") setGridPx(minGridPx())' in handler
+    assert 'event.key === "End") fitNames()' in handler
+    assert "else return;" in handler
+
+
+@pytest.mark.oracle("property")
+def test_gantt_one_function_gives_the_width_that_shows_every_name():
+    """Fit names, End, a double click and "Whole project" all want the width that shows every WBS
+    and activity name, plus the number columns only when they are shown: not under "Whole project",
+    nor on a narrow page where gantt.css hides them (read from the header, not a second breakpoint)."""
+    script = _gantt_script()
+    assert 'const namesFitPx = () => labelsWidthPx(["wbs", "task"]) + shownColumnsPx();' in script
+    assert "const fitNames = () => setGridPx(namesFitPx());" in script
+    assert script.count('labelsWidthPx(["wbs", "task"])') == 1  # only namesFitPx measures both kinds
+    start = script[script.index("const startWholeProject") : script.index("const stopWholeProject")]
+    assert "Math.min(namesFitPx(), root.clientWidth * WHOLE_GRID_SHARE)" in start
+    shown = script[script.index("const areColumnsShown") : script.index("const shownColumnsPx")]
+    assert "if (isWhole() || !columns.length) return false;" in shown
+    assert 'getComputedStyle(gridHeader.children[1]).display !== "none"' in shown
+    assert "const minGridPx = () => (areColumnsShown() ? MIN_GRID_PX : MIN_NAMES_PX);" in script
+
+
+@pytest.mark.oracle("property")
+def test_gantt_grid_bounds_have_their_reasons():
+    """MIN_GRID_PX 240: the name and its number columns stay readable. MIN_NAMES_PX 120: a name alone
+    (a 390 px page, where the number columns are hidden, must still let the separator move: with
+    240 it could not, the timeline keeping 118 px). MIN_TIMELINE_PX 160: the least timeline that
+    shows a few months. WHOLE_GRID_SHARE 0.4: the names get 40 % of the page, the project the rest."""
+    script = _gantt_script()
+    for declaration in (
+        "const MIN_GRID_PX = 240;",
+        "const MIN_NAMES_PX = 120;",
+        "const MIN_TIMELINE_PX = 160;",
+        "const WHOLE_GRID_SHARE = 0.4;",
+    ):
+        assert declaration in script
+
+
+@pytest.mark.oracle("property")
+def test_gantt_whole_project_hides_the_number_columns_in_the_stylesheet():
+    style = (Path(gantt_module.__file__).parent / "gantt.css").read_text(encoding="utf-8")
+    rule = style[style.index(".whole .ghead") :]
+    rule = rule[: rule.index("}") + 1]
+    assert ".whole .row .num" in rule and "display: none" in rule
+    assert ".whole .cols { grid-template-columns: 1fr; }" in style
+
+
+@pytest.mark.oracle("property")
+def test_gantt_every_grid_width_stays_between_the_bounds_the_separator_announces():
+    """A width outside [minGridPx, maxGridPx] hid the timeline or the names: every width goes
+    through clampGridPx, whose two bounds are the separator's aria-valuemin / aria-valuemax, and the
+    default width is capped by the same maximum (234 px on a 360 px page held a 200 px maximum
+    until the first drag). The number columns count only while shown. Static check of the script;
+    the browser behaviour was checked with Playwright at 390 and 1440 px."""
+    script = (Path(gantt_module.__file__).parent / "gantt.js").read_text(encoding="utf-8")
+    assert "const clampGridPx = (px) => Math.round(Math.min(maxGridPx(), Math.max(minGridPx(), px)));" in script
+    assert "const shownColumnsPx = () => (areColumnsShown() ? columnsPx : 0);" in script
+    assert 'setAttribute("aria-valuemin", String(minGridPx()))' in script
+    assert 'setAttribute("aria-valuemax", String(maxGridPx()))' in script
+    default_width = script[script.index("const gridWidthCss") : script.index("const gridWidthCss") + 300]
+    assert 'px, 60vw, " + maxGridPx() + "px)"' in default_width
 
 
 @pytest.mark.oracle("standard")
@@ -586,3 +749,39 @@ def test_a_wbs_bar_starts_at_the_earliest_start_of_the_activities_below_it():
     assert starts["__project__"] == pd.Timestamp("2026-03-02 08:00")
     bar = next(r for r in _rows(s) if r["id"] == "w:W1")
     assert bar["start"] == "2026-03-02T08:00"
+
+
+@pytest.mark.oracle("property")
+def test_mta_grey_when_the_date_did_not_move_in_the_last_update_even_after_a_drift():
+    """Decision table on (drift since the first update, move in the last update), in wd, later =
+    negative: drift and a last move keep red; drift and no last move is grey (last point and arrow),
+    still bigger as the end of a drifting line; no drift stays the line colour; a missing last move
+    (milestone deleted) keeps the drift colour."""
+    lines = {
+        "STILL": ["2026-06-01"] * 3,
+        "MOVED": ["2026-07-01"] * 3,
+        "FLAT": ["2026-08-01"] * 3,
+        "GONE": ["2026-09-01"] * 3,
+        "PUSHED": ["2026-10-01"] * 3,
+        "UNREAD": ["2026-11-01"] * 3,
+    }
+    # PUSHED: later again in the last update (a "<= 0" test would grey it); UNREAD: no last move
+    # given at all (None), read like a deleted milestone, not like "did not move"
+    total = {"STILL": -18.0, "MOVED": -18.0, "FLAT": 0.0, "GONE": -3.0, "PUSHED": -18.0, "UNREAD": -4.0}
+    last = {"STILL": 0.0, "MOVED": 7.0, "FLAT": 0.0, "GONE": float("nan"), "PUSHED": -7.0}
+    fig = build_mta(_mta_frame(lines), total, last)
+    traces = {t.name.split()[0]: t for t in fig.data if t.name and t.name.split()[0] in lines}
+    red, grey = STATUS["critical"], NEUTRAL
+    assert list(traces["STILL"].marker.color) == [SERIES[0]] * 2 + [grey]
+    assert list(traces["MOVED"].marker.color) == [SERIES[1]] * 2 + [red]
+    assert list(traces["FLAT"].marker.color) == [SERIES[2]] * 3
+    assert list(traces["GONE"].marker.color) == [SERIES[3]] * 2 + [red]
+    assert list(traces["PUSHED"].marker.color) == [SERIES[4]] * 2 + [red]
+    assert list(traces["UNREAD"].marker.color) == [SERIES[5]] * 2 + [red]
+    assert list(traces["STILL"].marker.size) == [9, 9, 13]
+    assert list(traces["FLAT"].marker.size) == [9, 9, 9]
+    texts = {a.text for a in fig.layout.annotations}
+    assert f'<span style="color:{grey}">▲</span> STILL (-18.0 wd · last +0.0)' in texts
+    assert f'<span style="color:{red}">▲</span> MOVED (-18.0 wd · last +7.0)' in texts
+    assert "FLAT" in texts
+    assert f'<span style="color:{red}">▲</span> GONE (-3.0 wd)' in texts
