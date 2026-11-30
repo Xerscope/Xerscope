@@ -22,12 +22,14 @@ def main() -> None:
     # Allow `streamlit run src/xerscope/app/streamlit_app.py` without installing the package.
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-    from xerscope.app import ui
+    from xerscope.app import sign_in, ui
     from xerscope.app.loading import sidebar_loader
     from xerscope.app.session import debug_page
     from xerscope.app.theme import apply_style
 
     st.set_page_config(page_title="xerscope", page_icon=":material/calendar_month:", layout="wide")
+    # the remote stack (XERSCOPE_SIGN_IN=required): a refused run stops here, before any data is read
+    signed_in = sign_in.require_reader() is not None
 
     pages = st.navigation(
         {
@@ -51,6 +53,7 @@ def main() -> None:
                 # instance (XERSCOPE_DATA_LOCKED) unless asked for with XERSCOPE_DEBUG_PAGE=1
                 *([st.Page(VIEWS / "debug.py", title="Debug", icon=":material/bug_report:")] if debug_page() else []),
             ],
+            **sign_in.account_section(VIEWS, signed_in),
         }
     )
 

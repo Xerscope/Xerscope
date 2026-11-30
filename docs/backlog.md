@@ -193,12 +193,16 @@ identical (234 differ).
 - [ ] Verify on the NAS: tailscaled on a read-only root (the CI job `deploy` checks it on
       GitHub's Docker, not on the Synology kernel) and the memory caps applied (no
       `does not support memory limit` in the Project's build output).
-- [ ] Password hash in bcrypt cost 10 (docs/deploy.md §3: each wrong password costs the NAS
-      one hash run). OWASP's Password Storage Cheat Sheet puts argon2id first; Caddy 2.11.6
-      takes `basic_auth argon2id`, but its default 46 MiB per attempt turns the CPU cost
-      into a memory cost against Caddy's 256 MB cap.
-- [ ] One login shared by every visitor: one `basic_auth` account each would let one be
-      revoked, and told apart in the log, alone.
+- [x] Password hash in bcrypt cost 10 and one login shared by every visitor: closed by
+      ADR-0031 (one passkey account per reader, no password left).
+- [ ] Pocket ID accepts PKCE `plain` (`EnablePKCEPlainChallengeMethod: true`) and slides its
+      refresh tokens without an absolute end: compensated in `deploy/Caddyfile.auth` and by a
+      client that never refreshes (ADR-0031); propose the option upstream, then drop the filter.
+- [ ] The CI job `deploy` checks the sign-in up to Pocket ID's authorization request; a full
+      sign-in with a virtual authenticator (WebAuthn in Playwright), then revocation, logout
+      and the 8 h cookie, is not run yet.
+- [ ] Ship the containers' logs to the NAS's Log Center and alert on failed sign-ins (ASVS
+      16.4.3; Pocket ID's audit log keeps 90 days).
 - [ ] The published image carries an SBOM and provenance (`image.yml`, docs/deploy.md §7) but
       no signature: a keyless cosign step (verified from a PC; Container Manager checks none).
 - [ ] The container job in CI starts the app image and reads its health endpoint

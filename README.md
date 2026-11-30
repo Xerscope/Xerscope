@@ -288,11 +288,13 @@ schedules, and any gap names a rule to fix.
 
 - **Local:** `xerscope app` or `docker compose up` (above); nothing leaves the machine.
 - **Remote, nothing installed on the client:** `deploy/compose.yaml` publishes the app at
-  `https://xerscope.<tailnet>.ts.net/<random>/` through Tailscale Funnel, behind a login
-  checked by Caddy, which also limits each visitor to 300 requests a minute
-  (`deploy/caddy/Dockerfile`: Caddy with the `caddy-ratelimit` module). tailscaled runs in
+  `https://xerscope.<tailnet>.ts.net/<random>/` through Tailscale Funnel. Each reader signs
+  in with their own passkey: Pocket ID holds the accounts on a second Funnel node, oauth2-proxy
+  the sessions (8 h at most, 30 min idle), and Caddy asks it on every request after limiting
+  each visitor to 300 requests a minute (`deploy/caddy/Dockerfile`: Caddy with the
+  `caddy-ratelimit` module); every hop inside the stack is TLS (ADR-0031). tailscaled runs in
   userspace (no TUN device, route or DNS change), no port is published, and the app's
-  container has no route to the internet. Five settings are required, as environment
+  container has no route to the internet. Seven settings are required, as environment
   variables in `deploy/.env` (template: `deploy/.env.example`, which also lists the optional
   ones: the images, the account the app runs as, its memory cap, files read at once, the Ask
   lexicon folder, the Debug page). The host pulls the images `ghcr.io/xerscope/xerscope`
@@ -307,16 +309,15 @@ schedules, and any gap names a rule to fix.
   `xerscope lexicon build`, docs/deploy.md §10).
 
 ```bash
-cd deploy && cp .env.example .env    # TS_AUTHKEY, XERSCOPE_USER, XERSCOPE_PASSWORD_HASH, XERSCOPE_PATH, XERSCOPE_EXPORTS
-docker run --rm caddy:2.11.9 caddy hash-password --algorithm bcrypt --bcrypt-cost 10 --plaintext '<password>'
+cd deploy && cp .env.example .env    # the keys, the two names, the two secret paths, the OIDC client id, the exports
+sudo sh pki.sh 65532                  # the internal CA; secrets/, readers/, pocket-id-data/: docs/deploy.md §3
 docker compose up -d
 docker compose exec tailscale tailscale funnel status
 ```
 
 Allow Funnel for the tag in the tailnet ACL
-(`"nodeAttrs": [{"target": ["tag:xerscope"], "attr": ["funnel"]}]`). A shared password is
-the weakest link of this setup: use a long one, change it when someone leaves, and prefer
-an identity-aware proxy (Cloudflare Access, OIDC) if the audience grows.
+(`"nodeAttrs": [{"target": ["tag:xerscope"], "attr": ["funnel"]}]`). No email server is
+needed: the admin enrols each reader with a one-time code sent by hand (docs/deploy.md §3).
 
 Step by step on a Synology NAS (DSM 7.4, Container Manager), checks and troubleshooting:
 [docs/deploy.md](docs/deploy.md).

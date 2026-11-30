@@ -15,3 +15,8 @@ tailscale-state/
 exports/
 *.xer
 *.XER
+# The Funnel stack's private files (deploy/compose.yaml): keys, secrets, readers, accounts
+deploy/pki/
+deploy/secrets/
+deploy/readers/
+deploy/pocket-id-data/

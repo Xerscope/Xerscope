@@ -28,7 +28,7 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-  - package-ecosystem: docker-compose   # image: lines (tailscale) in the Funnel stack
+  - package-ecosystem: docker-compose   # image: lines (tailscale, oauth2-proxy, pocket-id) in the Funnel stack
     directory: /deploy
     schedule:
       interval: weekly
