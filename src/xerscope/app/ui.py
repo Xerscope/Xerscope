@@ -334,6 +334,20 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "relationships": ("Relationships", "int", "Count of TASKPRED rows of the update (`store.py`)."),
     "pct_complete_count": ("% complete (count)", "pct", "100 × complete / tasks, a count, not hours (`store.py`)."),
     "category": ("Category", "text", HELP_CATEGORY),
+    # the Messages page: what reading the files said (store.Message)
+    "message": (
+        "Message",
+        "wider",
+        "What reading the file said, without the file name: the same words from several files are one row.",
+    ),
+    "file_count": ("Files", "int", "How many files of the series said it."),
+    "file_names": ("File names", "wide", "The files that said it, in the order of the series."),
+    "rows": (
+        "Rows",
+        "int",
+        "Rows of the file the message counts; summed over the files when the row is a message of several. "
+        "Blank when it counts none.",
+    ),
     "change": ("Change", "text", HELP_CATEGORY),
     "field": ("Field", "text", HELP_CATEGORY),
     "total": ("Changes", "int", "Number of changes in the category."),

@@ -397,6 +397,13 @@ def draw_sidebar(store: SnapshotStore | None, files_line: DeltaGenerator) -> Non
         on_click=_open_window,
         args=("files",),
     )
+    if store is not None and store.messages:
+        sidebar.page_link(
+            "views/messages.py",
+            label=f"Messages · {len(store.messages)}",
+            icon=":material/info:",
+            help="What reading the files said, one row per message with the files it comes from.",
+        )
     for error in st.session_state.get("errors", []):
         sidebar.error(ui.md_text(error))  # the file's text: a table or column name
     if store is not None:
