@@ -226,7 +226,7 @@ carry no pointer logic of their own.
 expression tree `Atom` / `Not` / `And` / `Or`), `clauses` (comparisons and dates), `vocab` (the file's own
 labels: `Vocabulary`, `vocabulary`), `lexer` (tokens to items), `parser` (`parse_keywords`, `MAX_CHARS`),
 `filters` (`Filter` and its written forms), `funnel` (`apply`: the filter over the rows), `answer`
-(`answer`, `language`, `suggestions`), `generated` (the files' own variants: `variants`, `near_spellings`),
+(`answer`, `language`, `suggestions`), `generated` (the files' own variants: `variants`, `near_spellings_from`),
 `suggested` (the corrections taught in the app, appended for review) and `bench` (`score`, `ratios`,
 `coverage` on sentences with known filters).
 
@@ -453,10 +453,12 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   and `baseline_warnings` reads `cache`. `files_window` reads `baseline_window`, `session` and `ui`; `loading` reads
   `baseline_warnings`, `files_window`, `reading`, `session` and `ui`; `downloads` reads `baseline_file` and
   `session`; `sets` reads `downloads` and `ui`; `diagnostic` reads `expected_finish_forms`,
-  `recalculation_departures` and `ui`; `state` reads the baseline domain, `downloads`, `loading`, `session` and
+  `recalculation_departures`, `table_filters` and `xer_columns`, and `xer_columns` reads `table_filters` (`as_dates`, so
+  `pv-compare` loads no Streamlit); `state` reads the baseline domain, `downloads`, `loading`, `session` and
   `ui`; `streamlit_app` reads `loading`, `session`, `theme` and `ui`. `state` is read by the pages only. No module reads
   a page and no page reads another. A new module or a new edge is written here and in `APP_EDGES` in the
-  same change.
+  same change. A module of a sub-package of `app/` (a folder with an `__init__.py`; `views/` has none) is
+  named with its package, `baseline.baselines`; the test reads every form of import, relative included.
 - **`.streamlit/config.toml`:** the light and dark themes (warm neutrals, petrol accent) and server settings
   (localhost only). `xerscope app` runs Streamlit from the app folder, so it applies
   wherever the command is started.

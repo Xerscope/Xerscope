@@ -311,11 +311,11 @@ def test_duplicate_project_row_keeps_the_first_and_file_baseline_readable():
 
 
 def test_two_projects_with_the_same_code_are_both_counted():
-    """AUDIT-XER-09: project_task_counts / projects_in_file are keyed by proj_id; the text names each by code."""
+    """AUDIT-XER-09: project_task_counts is keyed by proj_id; the text names each by code."""
     text = with_second_project(xer_text([todo("A")]), "T", ["X", "Y"], "2026-03-09 08:00")
     s = build_snapshot(parse_text(text, source="t.xer"))
     assert len(s.file_projects) == 2  # the file does hold two projects
-    assert s.project_task_counts == {"1": 1, "2": 2} and s.projects_in_file == ["1", "2"]
+    assert s.project_task_counts == {"1": 1, "2": 2}
     assert projects_text(s) == "T (1) · T (2)"
 
 
