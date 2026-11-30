@@ -13,7 +13,6 @@ from xerscope.analysis.baseline_resolution import Resolution
 from xerscope.analysis.cpm import CptResult
 from xerscope.app.downloads import anonymizers_built
 from xerscope.app.glossary import unknown_acronyms
-from xerscope.xer.model import Snapshot
 from xerscope.xer.pmxml import XmlBaseline
 
 _ = [
@@ -29,7 +28,6 @@ _ = [
     # Result fields read by the tests on purpose: the contract the tests pin, not read by the app.
     CptResult.shift_h,  # tests/test_cpm.py, tests/test_reference.py
     Resolution.is_exact,  # tests/test_baseline_resolution.py
-    Snapshot.projects_in_file,  # tests/test_audit_edges_xer.py
     # A field shown by the Debug page through dataclasses.fields(XmlBaseline) (app/xml_baselines.py).
     XmlBaseline.original_project_id,
     # Test-support helpers kept in src/ beside the state they read.

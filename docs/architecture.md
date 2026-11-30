@@ -226,7 +226,7 @@ carry no pointer logic of their own.
 expression tree `Atom` / `Not` / `And` / `Or`), `clauses` (comparisons and dates), `vocab` (the file's own
 labels: `Vocabulary`, `vocabulary`), `lexer` (tokens to items), `parser` (`parse_keywords`, `MAX_CHARS`),
 `filters` (`Filter` and its written forms), `funnel` (`apply`: the filter over the rows), `answer`
-(`answer`, `language`, `suggestions`), `generated` (the files' own variants: `variants`, `near_spellings`),
+(`answer`, `language`, `suggestions`), `generated` (the files' own variants: `variants`, `near_spellings_from`),
 `suggested` (the corrections taught in the app, appended for review) and `bench` (`score`, `ratios`,
 `coverage` on sentences with known filters).
 
