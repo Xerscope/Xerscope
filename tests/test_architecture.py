@@ -118,7 +118,8 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "session",
         "ui",
     },
-    "streamlit_app": {"loading", "session", "theme", "ui"},
+    "sign_in": set(),  # the reader of the remote stack (ADR-0031): headers, readers file, limits
+    "streamlit_app": {"loading", "session", "sign_in", "theme", "ui"},
 }
 BASELINE_DOMAIN = {"baseline_file", "baseline_export", "baselines", "baseline_window", "baseline_warnings"}
 

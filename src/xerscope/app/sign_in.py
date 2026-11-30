@@ -123,7 +123,7 @@ def refusal(reader: Reader | None, now: float, allowed: set[str], registry: Regi
     with registry.lock:
         seen = registry.sign_ins.get(reader.email, {}).get(reader.signed_in)
         if seen is not None and now - seen.last_seen > DEFAULT_SETTINGS.sign_in_idle_minutes * 60:
-            return f"No activity for {DEFAULT_SETTINGS.sign_in_idle_minutes:g} minutes."
+            return f"No action for {DEFAULT_SETTINGS.sign_in_idle_minutes:g} minutes."
         if (reader.email, reader.signed_in) in registry.ended:
             return "This session was ended from My sessions."
     return None

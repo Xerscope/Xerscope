@@ -36,10 +36,18 @@ for signed_in, seen in sorted(sessions.items(), reverse=True):
     with st.container(border=True):
         st.markdown(f"**{'This browser' if this_one else 'Another browser'}** · signed in {_when(signed_in)}")
         st.caption(f"{seen.device or 'unknown browser'} · last action {int((now - seen.last_seen) // 60)} min ago")
-        if not this_one and st.button("End this session", key=f"end_{signed_in}"):
+        if not this_one and st.button(
+            "End this session",
+            key=f"end_{signed_in}",
+            help="Signs that browser out at its next click, and refuses any page it opens until it signs in again.",
+        ):
             sign_in.end(reader.email, [signed_in], sign_in.REGISTRY)
             st.rerun()
-if others and st.button("End all other sessions", type="primary"):
+if others and st.button(
+    "End all other sessions",
+    type="primary",
+    help="Signs out every browser listed above but this one. Do it after changing or removing a passkey.",
+):
     sign_in.end(reader.email, others, sign_in.REGISTRY)
     st.rerun()
 st.link_button("Sign out of this browser", sign_in.sign_out_url(), icon=":material/logout:")
