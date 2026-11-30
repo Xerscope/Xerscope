@@ -30,7 +30,7 @@ from .ask.bench import (
 from .ask.filters import Choice, Filter, canonical, conjuncts, said, without, written
 from .ask.funnel import apply, funnel_line, mask
 from .ask.generated import counts as variant_counts
-from .ask.generated import lexicons, load_refusals, load_variants, near_spellings, refuse, variants
+from .ask.generated import lexicons, load_refusals, load_variants, near_spellings_from, refuse, terms, variants
 from .ask.generated import to_toml as variants_toml
 from .ask.grammar import CATEGORIES, STATUSES, And, Atom, Expr, Not, Or
 from .ask.lexicon import CURATED, GENERATED, SUGGESTED, Lexicon, json_quote, learn, lexicon_from_groups, load_lexicon
@@ -47,7 +47,7 @@ __all__ = [
     "json_quote", "language", "learn", "lexicon_from_groups", "load_cases", "load_lexicon", "mask", "parse_keywords",
     "ratios", "said", "score", "self_cases",
     "suggestions", "understood", "vocabulary", "without", "written", "variants", "lexicons",
-    "load_variants", "variant_counts", "variants_toml", "load_refusals", "refuse", "near_spellings",
+    "load_variants", "variant_counts", "variants_toml", "load_refusals", "refuse", "near_spellings_from", "terms",
     "worst_float_first",
 ]  # fmt: skip
 

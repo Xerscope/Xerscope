@@ -587,7 +587,6 @@ class Snapshot:
     wbs: pd.DataFrame
     calendars: pd.DataFrame
     assignments: pd.DataFrame  # TASKRSRC rows, may be empty
-    projects_in_file: list[str] = field(default_factory=list)
     project_task_counts: dict[str, int] = field(default_factory=dict)  # TASK rows by proj_id
     selected_by: str = ""  # why this project of the file: chosen, only project, most TASK rows
     data_date_source: str = ""  # PROJECT column the data date was read from
@@ -1713,7 +1712,6 @@ def build_snapshot(
         wbs=wbs,
         calendars=calendars,
         assignments=assignments.reset_index(drop=True),
-        projects_in_file=list(task_counts),
         project_task_counts=task_counts,
         selected_by=selected_by,
         warnings=warnings,

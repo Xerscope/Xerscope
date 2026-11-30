@@ -21,7 +21,6 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis.explain import READINGS
-from xerscope.analysis.query import fold as _fold
 from xerscope.analysis.task_filters import search_mask as _search_mask
 from xerscope.app.glossary import GLOSSARY, spelled_out
 from xerscope.app.table_filters import FILTER_HINT, FILTER_RULE, as_dates, keep_mask
@@ -1038,11 +1037,6 @@ def latest_names(store) -> pd.Series:
 def code_label(names: pd.Series, task_code: str) -> str:
     """Selectbox label for an Activity ID: the code and its latest name."""
     return f"{task_code} · {names.get(task_code, '')}"
-
-
-def fold(text) -> str:
-    """Lower-case without accents, for searching: fold("Béton") == "beton" (analysis.query.fold)."""
-    return _fold(text)
 
 
 def search_mask(frame: pd.DataFrame, columns: Sequence[str], text: str) -> pd.Series:
