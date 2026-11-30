@@ -133,6 +133,13 @@
 [data-testid="stBaseButton-tertiary"]:focus-visible,
 [data-testid="stBaseButton-tertiary"]:active { color: var(--accent); }
 
+/* Checkboxes: Streamlit hides the input and draws the box beside it, with no ring for the keyboard;
+   the box gets one, at the field colour (3:1 on every surface of both themes, WCAG 2.2 SC 1.4.11) */
+[data-testid="stCheckbox"] label:has(input:focus-visible) > span + div {
+  outline: 2px solid var(--xs-field);
+  outline-offset: 2px;
+}
+
 /* Sidebar navigation: the current page carries a bar in the accent, the others light up on hover */
 [data-testid="stSidebarNavLink"] {
   border-left: 2px solid transparent;
@@ -299,12 +306,14 @@
 .st-key-ask_banner { box-shadow: inset 3px 0 0 var(--accent); border-radius: 8px; }
 .st-key-ask_banner_warn { box-shadow: inset 3px 0 0 var(--status-warning); border-radius: 8px; }
 
-/* Narrow screens (a phone): the KPI readout on two lines, the shortcut badges (F, B) of the sidebar
-   buttons hidden, and the context banner wrapped, where the cut would hide most of it */
+/* Narrow screens (a phone): the KPI readout on two lines, the shortcut badges (F, B, Ctrl+Enter) of the
+   sidebar buttons and of the windows' Done hidden, and the context banner wrapped, where the cut would
+   hide most of it */
 @media (max-width: 640px) {
   [class*="st-key-kpis_"] [data-testid="stMetric"] > div { grid-template-columns: minmax(0, 1fr) auto; }
   [class*="st-key-kpis_"] [data-testid="stMetric"] > div > div:last-child { grid-column: 1 / -1; }
   .st-key-files_button button kbd,
-  .st-key-baseline_button button kbd { display: none; }
+  .st-key-baseline_button button kbd,
+  .st-key-files_done button kbd { display: none; }
   .st-key-context_banner button p { white-space: normal; overflow-wrap: anywhere; }
 }

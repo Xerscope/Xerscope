@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 from pathlib import Path
 
 import pandas as pd
@@ -29,7 +30,7 @@ from xerscope.app.session import (
 from xerscope.app.window_draft import WindowDraft, _same_names, collect_widgets, draw_foot
 from xerscope.store import SnapshotStore
 from xerscope.xer import FileHeader, Snapshot, XerError, baseline_copies, load_header, xer_files
-from xerscope.xer.model import HEADER_TABLES, project_counts_text, read_header
+from xerscope.xer.model import HEADER_TABLES, INCOMPLETE, project_counts_text, read_header
 from xerscope.xer.parser import parse_bytes
 
 
@@ -50,85 +51,102 @@ def most_recent_first(items: list[tuple[str, bytes]]) -> list[tuple[str, bytes]]
     return sorted(items, key=lambda item: (dates[item[0]] is None, -(dates[item[0]] or pd.Timestamp(0)).value))
 
 
-def _header(path: Path) -> FileHeader | str:
-    """Return the file's header (PROJECT and TASK only), or why it cannot be read.
+def _cached_header(key: tuple, load: Callable[[], FileHeader]) -> FileHeader | str:
+    """Return what ``load`` reads of a file's header, or why it cannot be read.
 
-    Kept in the session's state like the parsed files, keyed on name, size and modification time.
+    Kept in the session's state like the parsed files, under ``key``: a folder file's name, size and
+    modification time, or an upload's name and digest.
     """
     cache = st.session_state.setdefault("_headers", {})
-    try:
-        stat = path.stat()
-    except OSError:  # removed since the folder was listed
-        return "no longer in the folder"
-    key = (str(path), stat.st_size, stat.st_mtime_ns)
     if key not in cache:
         if len(cache) > 256:
             cache.clear()
         try:
-            cache[key] = load_header(path)
+            cache[key] = load()
         except XerError as exc:
             cache[key] = str(exc)
     return cache[key]
 
 
-def _describe_file(path: Path, same_date_as: str | None = None) -> tuple[str, str]:
-    """Return the tick box label and help for a file not read yet.
+def _header(path: Path) -> FileHeader | str:
+    """Return the header (PROJECT and TASK only) of a file of the folder, or why it cannot be read."""
+    try:
+        stat = path.stat()
+    except OSError:  # removed since the folder was listed
+        return "no longer in the folder"
+    return _cached_header((str(path), stat.st_size, stat.st_mtime_ns), lambda: load_header(path))
+
+
+def _upload_header(name: str, digest: str, data: bytes) -> FileHeader | str:
+    """Return the header of an uploaded file (its ``digest`` known), or why it cannot be read."""
+    return _cached_header(
+        ("upload", name, digest), lambda: read_header(parse_bytes(data, source=name, keep=HEADER_TABLES))
+    )
+
+
+def _refusals(names: list[str], headers: list[FileHeader | str]) -> list[str | None]:
+    """Return, for each file, why it cannot be ticked, None when it can.
+
+    Unreadable, cut short (no %E end line), or sharing its status date with an earlier file: the series
+    holds one update per status date, so of the files sharing one only the first by listing is read.
+    The reasons are Markdown-safe text.
+    """
+    first_by_date: dict[pd.Timestamp, int] = {}
+    reasons: list[str | None] = []
+    for index, header in enumerate(headers):
+        if isinstance(header, str):
+            reasons.append("truncated (no %E end line)" if INCOMPLETE in header else "unreadable")
+            continue
+        earlier = first_by_date.setdefault(header.data_date, index) if header.data_date is not None else index
+        reasons.append(None if earlier == index else f"same date as {ui.label_text(names[earlier])}")
+    return reasons
+
+
+def _refused_by_file(files: list[tuple[str, str]], refusals: list[str | None]) -> dict[tuple[str, str], str]:
+    """Return the files that cannot be ticked with why, by (name, digest): what ``problems`` checks the choice against.
+
+    A file of a folder has no digest: ("name", "").
+    """
+    return {file: reason for file, reason in zip(files, refusals, strict=True) if reason}
+
+
+def _describe_file(name: str, header: FileHeader | str, refusal: str | None) -> tuple[str, str]:
+    """Return the tick box label and help for a file not read yet, from its header.
 
     What build_snapshot would take from it, the project, its status date and its number of tasks on the
-    label itself. ``same_date_as``: the file of the folder that comes first with the same status date (the
-    series holds one update per date, so the two cannot be read together).
+    label itself. ``refusal``: why it cannot be ticked (``_refusals``), said last on the label.
     """
-    header = _header(path)
-    name = ui.md_text(path.name)  # a widget label and its help are Markdown
+    # a widget label and its help are Markdown; the label is also the box's accessible name (ui.label_text)
     if isinstance(header, str):
-        return f"{name} — unreadable", ui.md_text(header)
+        return f"{ui.label_text(name)} — {refusal}", ui.md_text(header)
     counts = header.project_task_counts  # keyed by proj_id
     ids = [proj_id for proj_id, code in header.project_codes.items() if code == header.project_code]
     tasks = counts.get(ids[0]) if len(ids) == 1 else None  # two projects with one code: no count
-    code = ui.md_text(header.project_code)
-    codes = {proj_id: ui.md_text(value) for proj_id, value in header.project_codes.items()}
-    label = f"{name} — {code} · {ui.fmt_date(header.data_date)}"
+    label = f"{ui.label_text(name)} — {ui.label_text(header.project_code)} · {ui.fmt_date(header.data_date)}"
     if tasks is not None:
         label += f" · {int(tasks):,} tasks".replace(",", NBSP)
     if len(counts) > 1:
         label += f" · {len(counts)} projects"
-    if same_date_as:
-        label += f" — same date as {same_date_as}"
+    if refusal:
+        label += f" — {refusal}"
+    codes = {proj_id: ui.md_text(value) for proj_id, value in header.project_codes.items()}
     details = (
-        f"Project: {code} ({header.selected_by})  \n"
+        f"Project: {ui.md_text(header.project_code)} ({header.selected_by})  \n"
         f"Projects in file (TASK rows): {project_counts_text(counts, codes)}  \n"
         f"Status date: {ui.fmt_date(header.data_date)} (from {header.data_date_source or 'nothing'})"
     )
     return label, details
 
 
-def _doubles_by_date(headers: dict[str, FileHeader | str]) -> dict[str, str]:
-    """Return each file that shares its status date with an earlier one by name, with that earlier file.
-
-    The series holds one update per status date: of the files sharing one, the first by name is the one
-    Select all ticks, the others say which file they double. A file unreadable or without status date
-    doubles none.
-    """
-    first_by_date: dict[pd.Timestamp, str] = {}
-    doubles: dict[str, str] = {}
-    for name, header in headers.items():
-        if isinstance(header, str) or header.data_date is None:
-            continue
-        kept = first_by_date.setdefault(header.data_date, name)
-        if kept != name:
-            doubles[name] = kept
-    return doubles
-
-
 def _select_all_line(keys: dict[str, str], readable: list[str], folder_id: str, chosen: tuple[str, ...]) -> None:
     """Show the count of ticked files with the Select all and Clear buttons.
 
-    ``keys``: the widget key of each file's box, by file name; ``readable``: the names Select all ticks;
-    ``chosen``: the names ticked before a box is drawn (its widget holds the value once drawn).
+    ``keys``: the widget key of each file's box, by file name; ``readable``: the names Select all ticks (not the
+    files refused); ``chosen``: the names ticked before a box is drawn (its widget holds the value once drawn).
     """
 
     def tick_all(value: bool) -> None:
-        """Select all ticks every readable file but the doubles of a status date; Clear unticks all."""
+        """Select all ticks every file that can be ticked (``readable``); Clear unticks all."""
         names = readable if value else list(keys)
         st.session_state.update({keys[name]: value for name in names})
 
@@ -154,8 +172,10 @@ def _select_all_line(keys: dict[str, str], readable: list[str], folder_id: str, 
     )
 
 
-def _folder_boxes(folder: str, chosen: tuple[str, ...]) -> tuple[str, ...]:
+def _folder_boxes(draft: WindowDraft, folder: str, chosen: tuple[str, ...]) -> tuple[str, ...]:
     """Show one tick box per XER file of ``folder`` and return the names ticked.
+
+    A file that cannot be read has its box disabled (``_refusals``) and is noted in ``draft.refused``.
 
     ``chosen``: the names the draft starts from, ticked when the window draws afresh: the boxes start
     from it under keys new to this opening, so what the browser shows is what the server counts.
@@ -174,42 +194,64 @@ def _folder_boxes(folder: str, chosen: tuple[str, ...]) -> tuple[str, ...]:
     # nothing ticked by default: a file is read (up to ~1 GB for a 40 MB export) only once asked for
     keys = {path.name: ui.fresh_key(FILES_SCOPE, f"{folder_id}:{path.name}") for path in files}
 
-    headers = {path.name: _header(path) for path in files}
-    same_date_as = _doubles_by_date(headers)
-    readable = [name for name, header in headers.items() if not isinstance(header, str) and name not in same_date_as]
-    _select_all_line(keys, readable, folder_id, chosen)
+    names = [path.name for path in files]
+    headers = [_header(path) for path in files]
+    refusals = _refusals(names, headers)
+    draft.refused.update(_refused_by_file([(name, "") for name in names], refusals))
+    _select_all_line(
+        keys, [name for name, reason in zip(names, refusals, strict=True) if not reason], folder_id, chosen
+    )
     picked = []
     with st.container(key="files_list_folder"):
-        for path in files:
-            label, details = _describe_file(path, same_date_as.get(path.name))
-            if st.checkbox(label, value=path.name in chosen, key=keys[path.name], help=details):
-                picked.append(path.name)
+        for name, header, refusal in zip(names, headers, refusals, strict=True):
+            label, details = _describe_file(name, header, refusal)
+            if st.checkbox(label, value=name in chosen, key=keys[name], help=details, disabled=refusal is not None):
+                picked.append(name)
     if not picked:
         st.info("Tick at least one file to read")
     return tuple(picked)
 
 
-def _upload_boxes(draft: WindowDraft, uploads) -> tuple[tuple[str, bytes], ...]:
-    """Show one tick box per uploaded file, ticked by default, and return the files left ticked.
+def _upload_files(draft: WindowDraft, uploads) -> tuple[dict[tuple[str, str], bytes], set[tuple[str, str]]]:
+    """Return the files to list by (name, digest), and the keys of those uploaded since the draft listed them.
 
-    The files the draft lists come first, an unticked one still unticked (an upload widget starts empty
-    each time a window draws afresh); the draft then lists every file shown.
+    The files the draft lists come first, an unticked one still unticked (an upload widget starts empty each
+    time a window draws afresh); the draft then lists every file shown.
+    """
+    files = {(name, _digest(data)): data for name, data in draft.uploads}
+    new = set()
+    for upload in uploads or []:
+        key = (upload.name, _digest(upload.getvalue()))
+        if key not in files:
+            files[key] = upload.getvalue()
+            new.add(key)
+    draft.uploads = tuple((name, data) for (name, _), data in files.items())
+    return files, new
+
+
+def _upload_boxes(draft: WindowDraft, uploads) -> tuple[tuple[str, bytes], ...]:
+    """Show one tick box per uploaded file and return the files left ticked.
+
+    Described like the files of a folder; ticked by default unless refused (``_refusals``), when the box
+    is disabled.
     """
     start = draft.start or ("none",)
     ticked = {(name, _digest(data)) for name, data in start[1]} if start[0] == "upload" else set()
-    listed = {(name, _digest(data)): data for name, data in draft.uploads}
-    files = dict(listed)
-    for upload in uploads or []:
-        files.setdefault((upload.name, _digest(upload.getvalue())), upload.getvalue())
-    draft.uploads = tuple((name, data) for (name, _), data in files.items())
+    files, new = _upload_files(draft, uploads)
+    headers = [_upload_header(name, digest, data) for (name, digest), data in files.items()]
+    refusals = _refusals([name for name, _ in files], headers)
+    draft.refused.update(_refused_by_file(list(files), refusals))
     picked = []
     with st.container(key="files_list_upload"):
-        for (name, digest), data in files.items():
+        for (key, data), header, refusal in zip(files.items(), headers, refusals, strict=True):
+            name, digest = key
+            label, details = _describe_file(name, header, refusal)
             if st.checkbox(
-                ui.md_text(name),
-                value=(name, digest) in ticked or (name, digest) not in listed,
+                label,
+                value=key in ticked or (key in new and refusal is None),
                 key=ui.fresh_key(KEPT_UPLOADS_SCOPE, f"{digest[:12]}:{name}"),
-                help=f"{len(data) / 1e6:.1f} MB",
+                help=f"{details}  \n{len(data) / 1e6:.1f} MB",
+                disabled=refusal is not None,
             ):
                 picked.append((name, data))
     for name, count in _same_names(picked).items():
@@ -243,8 +285,9 @@ def _files_section(draft: WindowDraft, store: SnapshotStore | None) -> tuple | N
             help="A folder of the server whose .xer files are listed below for ticking. "
             "Use it for a weekly series kept on the server; uploads above take precedence.",
         )
+    draft.refused = {}
     kept = _upload_boxes(draft, uploads)
-    picked = () if kept else _folder_boxes(folder, start[2] if start[0] == "folder" else ()) if folder else ()
+    picked = () if kept else _folder_boxes(draft, folder, start[2] if start[0] == "folder" else ()) if folder else ()
     if store is not None:
         _projects_fields(draft, store)
     if kept:
