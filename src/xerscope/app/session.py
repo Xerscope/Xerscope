@@ -21,7 +21,7 @@ NBSP = "\u00a0"  # thousands separator that does not break a label across lines
 
 
 def _file_choices() -> dict[str, str]:
-    """Return the project picked for a file in the window's Files section: proj_id by file name."""
+    """Return the project picked for a file in the Files window: proj_id by file name."""
     return st.session_state.setdefault("file_projects", {})
 
 

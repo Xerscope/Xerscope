@@ -1023,7 +1023,7 @@ def test_an_absent_baseline_is_asked_for_as_a_p6_xml_export(tmp_path, monkeypatc
     # the remedy: P6 writes no baseline in an XER, so the XML export of the baselines, and where to read which
     # file names which (the window, not the Debug page)
     assert ".xer" not in boxes[0].replace("XER", "")
-    assert "Primavera P6 XML, Baselines to Export" in boxes[0] and "Files and baseline window" in boxes[0]
+    assert "Primavera P6 XML, Baselines to Export" in boxes[0] and "the Baseline window" in boxes[0]
 
 
 def _absent_pointers(pointers: list[str]) -> dict[str, dict]:

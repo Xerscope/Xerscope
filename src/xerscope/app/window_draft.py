@@ -54,6 +54,7 @@ class WindowDraft:
     ``baseline``: the drafted value of each key of ``DRAFTS`` that exists; ``undecided``: the choice of
     each undecided update by file name; ``projects``: the project picked for each file read, by file name,
     against ``read_projects``, the one read; ``upload``: the baseline file uploaded in the window;
+    ``uploads``: every file uploaded and listed, ticked or not;
     ``folder``: the folder typed; ``files``: the choice of files Done would validate; ``start``: the
     choice the Files window lists when it draws afresh (what was validated, or ``files`` once the Baseline
     window was visited); ``has_series``: a series is loaded.
@@ -65,6 +66,7 @@ class WindowDraft:
     projects: dict[str, str] = field(default_factory=dict)
     read_projects: dict[str, str] = field(default_factory=dict)
     upload: Any = None
+    uploads: tuple = ()
     folder: str = ""
     files: tuple | None = None
     start: tuple | None = None
@@ -87,6 +89,7 @@ def draft_from_session() -> WindowDraft:
         folder=source[1] if source and source[0] == "folder" else os.environ.get("XERSCOPE_DATA", ""),
         files=source,
         start=source,
+        uploads=source[1] if source and source[0] == "upload" else (),
     )
 
 

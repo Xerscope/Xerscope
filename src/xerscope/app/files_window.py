@@ -189,21 +189,25 @@ def _folder_boxes(folder: str, chosen: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(picked)
 
 
-def _upload_boxes(uploads, kept: tuple[tuple[str, bytes], ...]) -> tuple[tuple[str, bytes], ...]:
+def _upload_boxes(draft: WindowDraft, uploads) -> tuple[tuple[str, bytes], ...]:
     """Show one tick box per uploaded file, ticked by default, and return the files left ticked.
 
-    ``kept``: the files the draft starts from (an upload widget starts empty each time a window draws
-    afresh).
+    The files the draft lists come first, an unticked one still unticked (an upload widget starts empty
+    each time a window draws afresh); the draft then lists every file shown.
     """
-    files = {(name, _digest(data)): data for name, data in kept}
+    start = draft.start or ("none",)
+    ticked = {(name, _digest(data)) for name, data in start[1]} if start[0] == "upload" else set()
+    listed = {(name, _digest(data)): data for name, data in draft.uploads}
+    files = dict(listed)
     for upload in uploads or []:
         files.setdefault((upload.name, _digest(upload.getvalue())), upload.getvalue())
+    draft.uploads = tuple((name, data) for (name, _), data in files.items())
     picked = []
     with st.container(key="files_list_upload"):
         for (name, digest), data in files.items():
             if st.checkbox(
                 ui.md_text(name),
-                value=True,
+                value=(name, digest) in ticked or (name, digest) not in listed,
                 key=ui.fresh_key(KEPT_UPLOADS_SCOPE, f"{digest[:12]}:{name}"),
                 help=f"{len(data) / 1e6:.1f} MB",
             ):
@@ -239,7 +243,7 @@ def _files_section(draft: WindowDraft, store: SnapshotStore | None) -> tuple | N
             help="A folder of the server whose .xer files are listed below for ticking. "
             "Use it for a weekly series kept on the server; uploads above take precedence.",
         )
-    kept = _upload_boxes(uploads, start[1] if start[0] == "upload" else ())
+    kept = _upload_boxes(draft, uploads)
     picked = () if kept else _folder_boxes(folder, start[2] if start[0] == "folder" else ()) if folder else ()
     if store is not None:
         _projects_fields(draft, store)

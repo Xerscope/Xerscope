@@ -171,7 +171,7 @@
   }
 }
 
-/* ==== Files and baseline window (files_window) ===================================
+/* ==== Files and Baseline windows (files_window) ===================================
    A plain sheet over a dimmed page, in the theme's own face and sizes: the file list must read at a
    glance (file, project, status date, tasks), the tick boxes are the theme's. Structure checked in Streamlit 1.66: [data-testid="stDialog"] is the overlay, its first
    child the panel. */
@@ -234,7 +234,7 @@
   [data-testid="stDialog"]:has(.st-key-files_sheet) > div { animation: none; }
 }
 
-/* ==== end Files and baseline window ============================================== */
+/* ==== end Files and Baseline windows ============================================== */
 
 /* The buttons that open the window, in the theme's face with a bar on the left: the sidebar lines
    (Files, Baseline) and the context banner under each page title (state.context_banner), one line

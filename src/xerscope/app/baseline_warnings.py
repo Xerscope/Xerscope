@@ -210,7 +210,7 @@ def _absent_baseline_help(sidebar, store: SnapshotStore) -> None:
         f"No baseline in {counted(updates, 'update')} of {len(store)}: {named}. P6 measures planned value, BEI, "
         "Late Activities and Missed tasks against it. P6 writes no baseline in an XER: put the P6 XML export of "
         "the baselines (Export > Primavera P6 XML, Baselines to Export) next to the files. Which file names "
-        "which: the Files and baseline window.",
+        "which: the Baseline window.",
         icon=":material/warning:",
     )
 

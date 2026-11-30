@@ -122,3 +122,27 @@ def test_with_nothing_loaded_the_files_window_has_no_link(sample_dir, monkeypatc
     empty = open_files(AppTest.from_file(APP, default_timeout=120).run())
     assert not any(button.key == "window_link" for button in empty.button)
     assert files_upload(empty) is not None
+
+
+@pytest.mark.oracle("property")
+def test_an_unticked_upload_stays_listed_unticked_over_a_visit_to_the_other_window(sample_dir, monkeypatch):
+    monkeypatch.setenv("XERSCOPE_DATA", str(sample_dir))
+    files = sorted(sample_dir.glob("*.xer"))[:2]
+    empty = open_files(AppTest.from_file(APP, default_timeout=120).run())
+    files_upload(empty).set_value([(f.name, f.read_bytes(), "text/plain") for f in files]).run()
+    next(box for box in empty.checkbox if box.key.startswith("keep:")).uncheck()
+    empty.run()
+    empty.button(key="files_done").click().run()  # read; the Baseline window opens by itself
+    open_files(empty)
+    boxes = [box for box in empty.checkbox if box.key.startswith("keep:")]
+    assert [box.value for box in boxes] == [True]  # only the ticked one was validated
+    boxes[0].check()
+    files_upload(empty).set_value([(f.name, f.read_bytes(), "text/plain") for f in files]).run()
+    next(box for box in empty.checkbox if box.key.startswith("keep:")).uncheck()
+    empty.run()
+    before = sorted(box.label for box in empty.checkbox if box.key.startswith("keep:"))
+    empty.button(key="window_link").click().run()
+    empty.button(key="window_link").click().run()
+    after = [box for box in empty.checkbox if box.key.startswith("keep:")]
+    assert sorted(box.label for box in after) == before and len(after) == 2
+    assert sorted(box.value for box in after) == [False, True]
