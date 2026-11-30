@@ -1,4 +1,4 @@
-"""A random network of 3,978 activities (tests/scale_network.py): the checks against what the
+"""A random network of 4,058 activities (tests/scale_network.py): the checks against what the
 generator planted, the CPM against MPXJ's scheduler.
 
 **Checks.** Each check is answered here from the generator's own records (status, type, calendar,
@@ -8,31 +8,46 @@ output. The test asserts the exact list of activities (or relationships) found a
 denominator. The same file with its TASK and TASKPRED rows shuffled must give the same answers.
 Baseline: the planned dates of the file (``Baseline.planned``), which the generator wrote.
 
+The Integrity checks that mirror the P6 scheduling log are answered the same way: INT-02 (out of
+sequence), INT-05 (open ends), INT-06 (actual dates after the data date), and INT-04 (loops) on the
+same network with the loops of ``with_planted_loops``, a file P6 refuses to schedule.
+
 Checks left out, because their answer is a recalculation or needs a second update, not a value the
 generator plants: DCMA-12, DCMA-13, 06A401a (critical path), 06A504a, 06A504b, 06A506c (an update
-28 days older), 06A208a (the file has no WBS summary activity), and the Integrity standard (INT-01
-to INT-08 compare with the CPM). DCMA-14 and P6-13 are asserted on value and denominator: the
-generator plants no completed activity that was not due, so the numerator is unambiguous.
+28 days older), 06A208a (the file has no WBS summary activity), INT-01 and INT-03 (stored dates against
+the CPM). INT-07 and INT-08 are left out too: whether a recalculated date meets a constraint date
+(INT-07), or a successor's recalculated date comes before its predecessor's (INT-08), follows from the
+whole logic path, and on this network from the very rules P6 settled against MPXJ (a mandatory date,
+a constraint under way, a date written on a period edge across calendars). The generator could make
+the answer certain only by dating every constraint before the data date (always missed) or making it
+Start or Finish On or After (always met), which would take every constraint that binds after the data
+date out of the CPM comparison; P6's log of the file is their oracle (tests/scale_network.py).
+DCMA-14 and P6-13 are asserted on value and denominator: the generator plants no completed activity
+that was not due, so the numerator is unambiguous.
 
 **CPM.** xerscope's dates and floats against MPXJ's PrimaveraScheduler, activity by activity, on
 the same file. A difference is accepted only where ``excused_row`` names it, or where it follows
 through the links (successors for early dates, predecessors for late dates) from an activity that
 carries a named shape: MPXJ's dates contradicting its logic (``mpxj_inconsistent``), a constraint
 rule P6 settled against MPXJ (``settled_activities``: second_constraint, constraint_under_way,
-mandatory_before_data_date), or the open question ``edge_on_another_calendar`` (UNRESOLVED), whose
-activities are pinned in EDGE_ON_ANOTHER_CALENDAR for a P6 reading. No other UNRESOLVED shape is in
-the network. Needs Java and the built scheduler, skipped otherwise as tests/test_crosscheck_mpxj.py.
+mandatory_before_data_date), or one of the open questions ``edge_on_another_calendar`` and
+``ss_lead_from_held_start`` (UNRESOLVED), whose activities are pinned below for a P6 reading. Each
+shape, and P6_SETTLED period_edge, is carried by ten activities at least. No other UNRESOLVED shape is
+in the network. Needs Java and the built scheduler, skipped otherwise as tests/test_crosscheck_mpxj.py.
 
 **Into P6.** P6's own recalculation is the best oracle for the dates. Write the file with
 ``PYTHONPATH=src:tests python tests/scale_network.py scale.xer``, import it in P6 Professional
 (File > Import > XER, new project), schedule (F9) with the file's options, export it again and
 compare with ``xerscope crosscheck --cpm scale.xer``: the stored dates are then P6's (column ``xs_p6``).
 
-Measured 2026-11-27 on a 4-CPU container: generation 0.4 s, reading 0.5 s, the five standards
-0.3 to 1.0 s each, the CPM 0.6 s, the MPXJ comparison 5 s: 11,020 values, 97.8 % identical, 239
-differ, each following from 21 MPXJ inconsistencies (77 values), 16 second constraints (153), one
-constraint under way (17), two mandatory dates before the data date (97) and the three activities
-of edge_on_another_calendar (62); a value can follow from several.
+Measured 2026-11-30 on a 4-CPU container: generation 0.3 s, reading 0.5 s, the four standards
+0.6 to 1.3 s each (Integrity the slowest), the CPM 0.4 s, the MPXJ comparison 4 s: 11,500 values,
+97.2 % identical, 311 differ outside ``excused_row``, each following from 22 MPXJ inconsistencies
+(76 values), 16 second constraints (159), 11 constraints under way (47), 10 mandatory dates before the
+data date (44), the 13 activities of edge_on_another_calendar (96) and the 11 of
+ss_lead_from_held_start (47); a value can follow from several. 22 activities have a date written on
+the other period edge.
+
 """
 
 from __future__ import annotations
@@ -42,7 +57,7 @@ import time
 import pandas as pd
 import pytest
 from conftest import missing, mpxj_or_skip
-from scale_network import Activity, Network, generate
+from scale_network import Activity, Network, generate, with_planted_loops
 
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_standard
 from xerscope.xer import load_snapshot
@@ -56,7 +71,7 @@ P6_HARD = {"CS_MANDSTART", "CS_MSO", "CS_MANDFIN", "CS_MEO"}
 P6_SOFT = {"CS_MSOB", "CS_MSOA", "CS_MEOB", "CS_MEOA", "CS_ALAP"}
 START_CONSTRAINTS = {"CS_MSO", "CS_MSOA", "CS_MSOB", "CS_MANDSTART"}
 DECM_HARD = {"CS_MANDSTART", "CS_MANDFIN"}
-STANDARD_SECONDS = 10.0  # slowest measured 1.0 s
+STANDARD_SECONDS = 10.0  # slowest measured 1.3 s (Integrity)
 
 
 # --- the network and xerscope's answers ------------------------------------------------------------
@@ -68,10 +83,14 @@ def network() -> Network:
 
 
 def results_of(path) -> dict[str, object]:
+    return results_of_standard(path, "P6", "DCMA", "DECM", "INTEGRITY")
+
+
+def results_of_standard(path, *standard_ids: str) -> dict[str, object]:
     snapshot = load_snapshot(path)
     context = AnalysisContext(snapshot, None, Baseline.planned(snapshot))
     results = {}
-    for standard_id in ("P6", "DCMA", "DECM"):
+    for standard_id in standard_ids:
         started = time.perf_counter()
         for result in run_standard(builtin_standards()[standard_id], context):
             results[result.metric.id] = result
@@ -555,6 +574,52 @@ def decm_506b(network):
     return {activity.code for activity in population if is_invalid(activity)}, len(population)
 
 
+def int_02(network):
+    """INT-02 (formulas.md, P6 log Warnings "Out of sequence activities"): started activities, LOE
+    included; an FS predecessor not complete or an SS predecessor not started."""
+    population = activities(network, lambda activity: activity.is_started)
+
+    def is_out_of_sequence(activity):
+        for link in network.predecessors(activity.code):
+            pred = network.activities[link.pred]
+            if (link.type == "FS" and not pred.is_complete) or (link.type == "SS" and not pred.is_started):
+                return True
+        return False
+
+    return {activity.code for activity in population if is_out_of_sequence(activity)}, len(population)
+
+
+def int_04(network):
+    """INT-04 (formulas.md, P6 log Errors "Activities that have invalid relationship loops"): every
+    activity; on a loop as the generator planted it (``with_planted_loops``), none in the network itself."""
+    population = list(network.activities.values())
+    return {activity.code for activity in population if "on a loop" in activity.planted}, len(population)
+
+
+def int_05(network):
+    """INT-05 (P6 log Warnings "Activities without predecessors" / "without successors"): every activity,
+    unfiltered (completed, milestones, LOE kept); no relationship into it, or none out of it."""
+    population = list(network.activities.values())
+
+    def is_open_end(activity):
+        return not network.predecessors(activity.code) or not network.successors(activity.code)
+
+    return {activity.code for activity in population if is_open_end(activity)}, len(population)
+
+
+def int_06(network):
+    """INT-06 (P6 log Warnings "Activities with actual date later than data date"): every activity, an
+    actual start or an actual finish later than the data date."""
+    population = list(network.activities.values())
+
+    def is_after(activity):
+        return any(
+            moment is not None and moment > network.data_date for moment in (activity.act_start, activity.act_end)
+        )
+
+    return {activity.code for activity in population if is_after(activity)}, len(population)
+
+
 EXPECTED = {
     "DCMA-01": dcma_01, "DCMA-02": dcma_02, "DCMA-03": dcma_03, "DCMA-05": dcma_05, "DCMA-06": dcma_06,
     "DCMA-07": dcma_07, "DCMA-08": dcma_08, "DCMA-09": dcma_09, "DCMA-10": dcma_10, "DCMA-11": dcma_11,
@@ -564,6 +629,7 @@ EXPECTED = {
     "P6-16": p6_16, "P6-17": p6_17, "06A204b": decm_204b, "06A205a": decm_205a, "06A209a": decm_209a,
     "06A210a": decm_210a, "06A211a": decm_211a, "06A212a": decm_212a, "06A501a": decm_501a,
     "06A505a": decm_505a, "06A505b": decm_505b, "06A506a": decm_506a, "06A506b": decm_506b,
+    "INT-02": int_02, "INT-04": int_04, "INT-05": int_05, "INT-06": int_06,
 }  # fmt: skip
 RATIOS = {"DCMA-14": dcma_14, "P6-13": p6_13}
 
@@ -602,9 +668,23 @@ def test_dcma_04_is_the_planted_share_of_finish_to_start_links(network, results,
 def test_the_network_plants_every_kind_of_finding(network):
     """A planted answer of 0 would prove little: every check covered finds something here, except
     the two DECM progress checks the generator cannot plant without breaking the progress the
-    schedulers read (06A505a, 06A505b: their denominators are still asserted)."""
+    schedulers read (06A505a, 06A505b: their denominators are still asserted) and INT-04, whose loops
+    would stop every recalculation: they are in the file of ``with_planted_loops``."""
     empty = [metric_id for metric_id, expected in EXPECTED.items() if not expected(network)[0]]
-    assert empty == ["06A505a", "06A505b"]
+    assert empty == ["06A505a", "06A505b", "INT-04"]
+
+
+@pytest.mark.oracle("standard")
+def test_int_04_finds_the_loops_planted_and_nothing_downstream(network, tmp_path):
+    """The network with two loops of three new activities and one link back from an activity to its only
+    predecessor: INT-04 lists the eight activities on a loop, not those after them, over every activity."""
+    looped = with_planted_loops(network)
+    expected_found, expected_denominator = int_04(looped)
+    assert len(expected_found) == 8
+    result = results_of_standard(looped.write(tmp_path / "loops.xer"), "INTEGRITY")["INT-04"]
+    assert result.denominator == expected_denominator
+    assert sorted(found(result) - expected_found) == [], "found, not planted"
+    assert sorted(expected_found - found(result)) == [], "planted, not found"
 
 
 # --- the CPM against MPXJ ---------------------------------------------------------------------------
@@ -665,13 +745,32 @@ def mpxj_comparison(xc, network, tmp_path_factory):
         "mpxj_inconsistent": xc.mpxj_inconsistent(snapshot, comparison),
         **xc.settled_activities(snapshot),
         "edge_on_another_calendar": xc.edge_on_another_calendar(snapshot, comparison),
+        "ss_lead_from_held_start": xc.ss_lead_from_held_start(snapshot),
     }
     return snapshot, compared, differences, origins
 
 
-# The activities of UNRESOLVED edge_on_another_calendar on this network, for a P6 reading: import the
-# file (tests/scale_network.py), schedule, and read their late dates (or early, for a successor).
-EDGE_ON_ANOTHER_CALENDAR = {"B0363", "C0482", "H0417"}
+# The activities of the two UNRESOLVED shapes on this network, for a P6 reading: import the file
+# (tests/scale_network.py), schedule (F9), and read their dates. edge_on_another_calendar: the late
+# dates of each (B0363 the late finish, C0482 the early dates: it follows an early finish written on an
+# edge). ss_lead_from_held_start: the early start of each, against its SS predecessor's remaining start.
+EDGE_ON_ANOTHER_CALENDAR = {
+    "B0363", "C0482", "H0417",
+    "K0051", "K0054", "K0057", "K0060", "K0063", "K0066", "K0069", "K0072", "K0075", "K0078",
+}  # fmt: skip
+SS_LEAD_FROM_HELD_START = {
+    "C0459", "K0023", "K0026", "K0029", "K0032", "K0035", "K0038", "K0041", "K0044", "K0047", "K0050",
+}  # fmt: skip
+# Each shape the comparison may excuse is met at least this often, so a rule wrong on one of its
+# variants shows (tests/scale_network.py, ``ShapeUnits``).
+CARRIERS_AT_LEAST = 10
+# Which planted tag (tests/scale_network.py) marks the carriers the generator added for each shape.
+PLANTED_CARRIERS = {
+    "constraint_under_way": "constraint under way",
+    "mandatory_before_data_date": "mandatory before the data date",
+    "ss_lead_from_held_start": "SS lead from a held start",
+    "edge_on_another_calendar": "edge on another calendar",
+}
 
 
 @pytest.mark.oracle("mpxj")
@@ -691,11 +790,32 @@ def test_cpm_agrees_with_mpxj_activity_by_activity(xc, network, mpxj_comparison)
 
 
 @pytest.mark.oracle("mpxj")
-def test_the_network_carries_each_settled_shape_and_the_open_question(mpxj_comparison):
-    """The network meets every shape the comparison may excuse, so each one is exercised; the open
-    question names exactly the activities listed for the P6 reading."""
+def test_each_named_shape_is_carried_by_ten_activities_at_least(xc, mpxj_comparison):
+    """Every shape the comparison may excuse is carried often enough to be exercised: the four constraint
+    and edge rules P6 settled (period_edge: the activities with a date written on the other edge) and the
+    two open questions, each pinned to the activities listed for the P6 reading."""
     _, compared, _, origins = mpxj_comparison
-    assert all(origins[key] for key in ("second_constraint", "constraint_under_way", "mandatory_before_data_date"))
+    carriers = {**origins, "period_edge": set(xc.edges_written_apart(compared)["task_code"])}
+    for shape in ("period_edge", "second_constraint", "constraint_under_way", "mandatory_before_data_date",
+                  "edge_on_another_calendar", "ss_lead_from_held_start"):  # fmt: skip
+        assert len(carriers[shape]) >= CARRIERS_AT_LEAST, (shape, sorted(carriers[shape]))
     assert origins["edge_on_another_calendar"] == EDGE_ON_ANOTHER_CALENDAR
+    assert origins["ss_lead_from_held_start"] == SS_LEAD_FROM_HELD_START
+
+
+@pytest.mark.oracle("mpxj")
+def test_each_unit_the_generator_added_carries_its_shape(network, mpxj_comparison):
+    """The generator's own record of the units it added for a shape, against the detector of that shape."""
+    _, _, _, origins = mpxj_comparison
+    for shape, tag in PLANTED_CARRIERS.items():
+        planted = {code for code, activity in network.activities.items() if tag in activity.planted}
+        assert len(planted) == 10, shape
+        assert sorted(planted - origins[shape]) == [], shape
+
+
+@pytest.mark.oracle("mpxj")
+def test_the_comparison_stays_mostly_identical(mpxj_comparison):
+    """Excused differences stay the exception: 30 MPXJ self-contradictions at most, 97 % of the values identical."""
+    _, compared, _, origins = mpxj_comparison
     assert len(origins["mpxj_inconsistent"]) <= 30
     assert compared["xs_mpxj_work"].mean() >= 0.97

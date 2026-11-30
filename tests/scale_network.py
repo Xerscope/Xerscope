@@ -5,7 +5,8 @@ leads), three calendars (Mon-Fri 8 h with holidays, Mon-Fri 10 h with holidays, 
 primary and secondary constraints, start and finish milestones, Level of Effort, resource
 assignments (some activities resource dependent) and expenses, and progress (complete, in
 progress, not started, 40 activities started out of sequence) around a data date at 40 % of
-the planned span.
+the planned span. A ninth branch (WBS "Shapes", K0001 to K0080) adds ten units of each shape the
+CPM comparison names (``ShapeUnits``).
 
 Two kinds of value are written to the file:
 
@@ -17,16 +18,34 @@ Two kinds of value are written to the file:
   generator's records (tests/test_scale_random_network.py, one function per check). They are not
   a recalculation: INT-01 would flag them, and P6 replaces them at the first F9.
 
-The network avoids the shapes of ``crosscheck.UNRESOLVED`` and the P6_SETTLED link shapes
-(``supported_link``), but carries those P6 settled against MPXJ for constraints and period edges
-(``crosscheck.settled_activities``, ``edges_written_apart``) and calendars linked both ways, so the
-open question ``edge_on_another_calendar`` occurs and its activities are listed for a P6 reading.
+The network avoids the P6_SETTLED link shapes and the UNRESOLVED ones but two (``supported_link``).
+It carries the constraint and period-edge rules P6 settled against MPXJ
+(``crosscheck.settled_activities``, ``edges_written_apart``) and the open questions
+``edge_on_another_calendar`` and ``ss_lead_from_held_start``, each on ten activities at least; the
+activities of the two open questions are listed for a P6 reading in tests/test_scale_random_network.py.
 
-    PYTHONPATH=src:tests python tests/scale_network.py OUT.xer [SEED]
+    PYTHONPATH=src:tests python tests/scale_network.py OUT.xer [SEED]           # the network
+    PYTHONPATH=src:tests python tests/scale_network.py OUT.xer [SEED] --loops   # with loops (INT-04)
+
+**The P6 scheduling log.** Import OUT.xer in P6 Professional (File > Import > XER, as a new project),
+open it, press F9, tick "Log to file" in the Schedule dialog, give a file name, Schedule, then View
+Log; send the .txt as written. Each section of the log settles one Integrity check (docs/standards.md):
+
+- Errors, "Activities that have invalid relationship loops": INT-04, on the ``--loops`` file only
+  (J0001 to J0006 and one link back between two branch activities; P6 schedules nothing there);
+- Warnings, "Activities without predecessors" and "Activities without successors": INT-05;
+- Warnings, "Out of sequence activities": INT-02;
+- Warnings, "Activities with actual date later than data date": INT-06;
+- Exceptions, "Activities with unsatisfied constraints": INT-07, and "Activities with unsatisfied
+  relationships": INT-08, xerscope's readings not yet confirmed against a P6 log; the generator plants
+  no answer for them (tests/test_scale_random_network.py says why), so the log is the only one;
+- Scheduling Results, "Latest Early Finish Date", and Exceptions, "Activities with external dates":
+  INT-01's note.
 """
 
 from __future__ import annotations
 
+import copy
 import random
 import sys
 from dataclasses import dataclass, field
@@ -235,6 +254,7 @@ def wbs_rows() -> list[dict]:
     for branch in range(BRANCHES):
         rows.append(_wbs(f"2{branch}", "10", f"B{branch}", f"Branch {branch}"))
         rows += [_wbs(f"3{branch}{part}", f"2{branch}", f"P{part}", f"Part {part}") for part in range(3)]
+    rows.append(_wbs(SHAPES_WBS, "10", "SH", "Shapes"))
     return rows
 
 
@@ -290,6 +310,7 @@ def generate(seed: int = SEED) -> Network:
     _plant_floats(rnd, activities)
     _plant_constraints(rnd, activities, data_date)
     _plant_resources(rnd, activities)
+    _plant_shape_carriers(random.Random(seed + 1), activities, links, data_date)
     return Network(activities, links, data_date)
 
 
@@ -506,8 +527,9 @@ def supported_link(link: Link, activities: dict[str, Activity]) -> Link:
     - an SF link only between two activities not started (``sf_progressed``, ``sf_from_started``);
     - no FF, SS or SF link from a completed activity into a started one (``finished_into_started``);
     - no FF / SF lag from a completed activity (``ff_sf_lag_from_finished``);
-    - a lead only from work not started (``lead_from_progressed``; an SS lead from started work held
-      past the data date also differs, C0459 of this network before the rule, reported 2026-11-27).
+    - no lead from completed work, nor on an FS or FF link from started work (``lead_from_progressed``);
+      an SS lead from started work stays: where the remaining start is held past the data date it is
+      the open question ``ss_lead_from_held_start``, listed for a P6 reading.
     """
     pred, succ = activities[link.pred], activities[link.succ]
     link_type, lag_hr = link.type, link.lag_hr
@@ -517,7 +539,7 @@ def supported_link(link: Link, activities: dict[str, Activity]) -> Link:
         link_type = "FS"
     if link_type in ("FF", "SF") and pred.is_complete:
         lag_hr = 0.0
-    if lag_hr < 0 and pred.is_started:
+    if lag_hr < 0 and (pred.is_complete or (pred.is_started and link_type in ("FS", "FF"))):
         lag_hr = 0.0
     return Link(link.pred, link.succ, link_type, lag_hr)
 
@@ -590,12 +612,16 @@ def _plant_progress_errors(rnd, activities, data_date) -> None:
     for activity in picks[8:16]:
         activity.forecast_finish = _at(data_date - pd.Timedelta(days=rnd.randint(2, 9)), FINISH_HOUR)
         activity.planted.add("forecast finish before the data date")
-    for activity in picks[16:]:
+    for index, activity in enumerate(picks[16:]):
         activity.act_start = _at(data_date + pd.Timedelta(days=rnd.randint(2, 9)), START_HOUR)
+        if index == 0:  # on the data date's day, two hours later: after it to the minute, not by day
+            activity.act_start = data_date + pd.Timedelta(hours=2)
         activity.forecast_start = activity.act_start
         activity.planted.add("actual start after the data date")
-    for activity in rnd.sample(completed, 8):
+    for index, activity in enumerate(rnd.sample(completed, 8)):
         activity.act_end = _at(data_date + pd.Timedelta(days=rnd.randint(2, 9)), FINISH_HOUR)
+        if index == 0:  # the same for an actual finish, at 16:00 of the data date's day
+            activity.act_end = _at(data_date, FINISH_HOUR)
         activity.planted.add("actual finish after the data date")
 
 
@@ -669,6 +695,17 @@ def _plant_constraints(rnd, activities, data_date) -> None:
             activity.cstr_date = _at(
                 _day_of((anchor.normalize() - PROJECT_START).days + rnd.randint(-5, 20)), START_HOUR
             )
+        if activity.cstr_type in ("CS_MANDSTART", "CS_MANDFIN") and not activity.is_started:
+            activity.cstr_date = max(activity.cstr_date, _mandatory_floor(activity, data_date))
+
+
+def _mandatory_floor(activity: Activity, data_date: pd.Timestamp) -> pd.Timestamp:
+    """The earliest mandatory date that leaves unstarted work after the data date: a week after it, plus
+    the duration for a finish. Earlier is P6_SETTLED mandatory_before_data_date, which the shape units carry
+    (``_plant_shape_carriers``): placed here, at random in the logic, each one moved some fifty values."""
+    data_day = (data_date.normalize() - PROJECT_START).days
+    length = _calendar_days(activity, activity.duration_wd) if activity.cstr_type == "CS_MANDFIN" else 0
+    return _at(_day_of(data_day + 7 + length), START_HOUR)
 
 
 def _constraints_of(activity: Activity) -> list[str]:
@@ -697,11 +734,171 @@ def _plant_resources(rnd, activities) -> None:
             activity.has_expense = True
 
 
+# --- the shapes the CPM comparison names, ten carriers each ------------------------------------------
+#
+# The random network meets each shape a handful of times at most. Each unit below adds the carrier of
+# one shape on its own branch (WBS "Shapes"), between the project start (complete) and the project
+# finish, so a difference stays on the unit's own activities. They draw from their own random stream:
+# the network above is unchanged.
+
+UNITS_PER_SHAPE = 10
+SHAPES_WBS = "28"
+UNDER_WAY_CONSTRAINTS = ("CS_MSOB", "CS_MANDSTART", "CS_MANDFIN")  # P6 drops each from the backward pass
+
+
+@dataclass
+class ShapeUnits:
+    """Adds the activities and links of each unit to the network, numbered K0001 onwards."""
+
+    activities: dict[str, Activity]
+    links: list[Link]
+    data_date: pd.Timestamp
+    added: list[Activity] = field(default_factory=list)
+
+    @property
+    def data_day(self) -> int:
+        return (self.data_date.normalize() - PROJECT_START).days
+
+    def carrier(self, clndr_id: str, duration_wd: int, planted: str, status: str = "TK_NotStart") -> Activity:
+        code = f"K{len(self.added) + 1:04d}"
+        activity = Activity(code, SHAPES_WBS, clndr_id, duration_wd=duration_wd, status=status, planted={planted})
+        activity.plan_start_day = self.data_day - 7 if activity.is_started else self.data_day
+        activity.plan_finish_day = activity.plan_start_day + _calendar_days(activity, duration_wd)
+        self.activities[code] = activity
+        self.added.append(activity)
+        return activity
+
+    def link(self, pred: str, succ: str, link_type: str = "FS", lag_hr: float = 0.0) -> None:
+        self.links.append(Link(pred, succ, link_type, lag_hr))
+
+    def constraint_under_way(self, constraint_type: str) -> None:
+        """P6_SETTLED constraint_under_way: started work, its constraint P6 leaves out of the backward pass."""
+        under_way = self.carrier("12", 10, "constraint under way", "TK_Active")
+        dates = {
+            "CS_MSOB": _at(_day_of(self.data_day + 2), START_HOUR),
+            "CS_MANDSTART": _at(_day_of(self.data_day - 7), START_HOUR),  # its actual start
+            "CS_MANDFIN": _at(_day_of(self.data_day + 3), FINISH_HOUR),
+        }
+        under_way.cstr_type, under_way.cstr_date = constraint_type, dates[constraint_type]
+        self.link("A0000", under_way.code)
+        self.link(under_way.code, "Z9999")
+
+    def mandatory_before_data_date(self, is_finish: bool) -> None:
+        """P6_SETTLED mandatory_before_data_date: two days of unstarted work under a Mandatory Start three
+        days before the data date, or a Mandatory Finish four working hours after it."""
+        mandatory = self.carrier("12", 2, "mandatory before the data date")
+        if is_finish:
+            mandatory.cstr_type, mandatory.cstr_date = "CS_MANDFIN", self.data_date + pd.Timedelta(hours=4)
+        else:
+            mandatory.cstr_type, mandatory.cstr_date = "CS_MANDSTART", _at(_day_of(self.data_day - 4), START_HOUR)
+        self.link("A0000", mandatory.code)
+        self.link(mandatory.code, "Z9999")
+
+    def ss_lead_from_held_start(self, lead_hr: float) -> None:
+        """UNRESOLVED ss_lead_from_held_start: work started out of sequence behind an unstarted FS
+        predecessor, so its remaining start is that predecessor's finish, after the data date; an SS
+        lead from it into unstarted work."""
+        holder = self.carrier("12", 5, "holds a started successor")
+        held = self.carrier("12", 10, "out of sequence", "TK_Active")
+        lead_successor = self.carrier("12", 2, "SS lead from a held start")
+        self.link("A0000", holder.code)
+        self.link(holder.code, held.code)
+        self.link(held.code, lead_successor.code, "SS", lead_hr)
+        self.link(held.code, "Z9999")
+        self.link(lead_successor.code, "Z9999")
+
+    def edge_on_another_calendar(self, clndr_id: str) -> None:
+        """UNRESOLVED edge_on_another_calendar. A 7-day activity of 8 days of 10 h, under a Finish On or
+        Before on a Monday at 15:00, has its late start on a Sunday at 15:00; through an SS link it binds
+        the late start of an 8 h activity, which falls outside the 8 h week and is written on a period
+        edge (P6_SETTLED period_edge). That activity's FS predecessor works between the two edges (on
+        the 7-day or the 10 h calendar) and is the one named."""
+        across = self.carrier(clndr_id, 2, "edge on another calendar")
+        on_edge = self.carrier("12", 2, "late start on a period edge")
+        weekend_start = self.carrier("13", 8, "late start on a Sunday")
+        weekend_start.cstr_type = "CS_MEOB"
+        weekend_start.cstr_date = _at(PROJECT_START + pd.Timedelta(days=self.data_day + 42), 15)  # a Monday
+        self.link("A0000", across.code)
+        self.link(across.code, on_edge.code)
+        self.link(on_edge.code, weekend_start.code, "SS")
+        self.link(weekend_start.code, "Z9999")
+
+
+def _plant_shape_carriers(rnd, activities, links, data_date) -> None:
+    """Ten units of each shape, then their stored values as for every other activity."""
+    units = ShapeUnits(activities, links, data_date)
+    for index in range(UNITS_PER_SHAPE):
+        units.constraint_under_way(UNDER_WAY_CONSTRAINTS[index % 3])
+    for index in range(UNITS_PER_SHAPE):
+        units.mandatory_before_data_date(is_finish=index % 2 == 1)
+    for _ in range(UNITS_PER_SHAPE):
+        units.ss_lead_from_held_start(-float(rnd.choice([4, 8, 16])))
+    for index in range(UNITS_PER_SHAPE):
+        units.edge_on_another_calendar("13" if index % 2 == 0 else "11")
+    for activity in units.added:
+        _dates(rnd, activity, data_date)
+        activity.target_start = _at(_day_of(activity.plan_start_day), START_HOUR)
+        activity.target_end = _baseline_finish(activity.planned_finish, activity.forecast_finish, data_date, None)
+        activity.total_float_hr = float(rnd.randint(0, 300))
+        activity.has_assignment = True
+
+
+# --- relationship loops (INT-04), in a file of their own -------------------------------------------
+
+
+def with_planted_loops(network: Network) -> Network:
+    """A copy of ``network`` with relationship loops, every activity on one tagged "on a loop".
+
+    Two loops of three new unstarted activities (J0001 -> J0002 -> J0003 -> J0001, after the project
+    start, before the project finish), and a link back from an unstarted activity to its only
+    predecessor, which closes a loop of those two activities and no other: every path from the
+    predecessor to it is that one link. P6 refuses to schedule the file (log Errors, INT-04), so the
+    loops stay out of the network the other checks and the CPM comparison read.
+    """
+    activities = copy.deepcopy(network.activities)
+    links = list(network.links)
+    rnd = random.Random(0)
+    data_day = (network.data_date.normalize() - PROJECT_START).days
+    for loop in range(2):
+        codes = [f"J{3 * loop + step + 1:04d}" for step in range(3)]
+        for code in codes:
+            activity = Activity(code, SHAPES_WBS, "12", duration_wd=2, plan_start_day=data_day, planted={"on a loop"})
+            activity.plan_finish_day = data_day + _calendar_days(activity, 2)
+            _dates(rnd, activity, network.data_date)
+            activities[code] = activity
+        links += [Link("A0000", codes[0], "FS", 0.0), Link(codes[2], "Z9999", "FS", 0.0)]
+        links += [Link(pred, succ, "FS", 0.0) for pred, succ in zip(codes, codes[1:] + codes[:1], strict=True)]
+    back = _only_link_between_unstarted(activities, links)
+    links.append(Link(back.succ, back.pred, "FS", 0.0))
+    activities[back.pred].planted.add("on a loop")
+    activities[back.succ].planted.add("on a loop")
+    return Network(activities, links, network.data_date)
+
+
+def _only_link_between_unstarted(activities: dict[str, Activity], links: list[Link]) -> Link:
+    """The first FS link (by successor code) between two unstarted tasks that is its successor's only predecessor."""
+    links_into: dict[str, list[Link]] = {}
+    for link in links:
+        links_into.setdefault(link.succ, []).append(link)
+    for code in sorted(links_into):
+        into = links_into[code]
+        pred, succ = activities[into[0].pred], activities[code]
+        is_task = not (pred.is_loe or succ.is_loe or pred.is_milestone or succ.is_milestone)
+        if len(into) == 1 and into[0].type == "FS" and is_task and not (pred.is_started or succ.is_started):
+            return into[0]
+    raise AssertionError("no such link")
+
+
 def main(argv: list[str]) -> int:
-    out = Path(argv[0])
-    seed = int(argv[1]) if len(argv) > 1 else SEED
-    generate(seed).write(out)
-    print(f"wrote {out} (seed {seed})")
+    """``OUT.xer [SEED] [--loops]``: the network, or with ``--loops`` the network with its loops."""
+    arguments = [argument for argument in argv if argument != "--loops"]
+    out = Path(arguments[0])
+    seed = int(arguments[1]) if len(arguments) > 1 else SEED
+    network = generate(seed)
+    if "--loops" in argv:
+        network = with_planted_loops(network)
+    network.write(out)
+    print(f"wrote {out} (seed {seed}{', with loops' if '--loops' in argv else ''})")
     return 0
 
 
