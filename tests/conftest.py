@@ -119,14 +119,33 @@ def files_upload(at):
 
 
 def open_files(at):
-    """Press the sidebar's Files line: the window opens on its Files section."""
+    """Press the sidebar's Files line: the Files window opens."""
     at.button(key="files_button").click()
     return at.run()
 
 
+def open_baseline(at):
+    """Press the sidebar's Baseline line: the Baseline window opens."""
+    at.button(key="baseline_button").click()
+    return at.run()
+
+
+def widget_named(at, name):
+    """The selector or tick box of the Baseline window for choice ``name`` (``bl_choice``, ``guid_link``…):
+    its key carries the opening (``baseline:bl_choice@n``). None while the window does not show it."""
+    wanted = f"baseline:{name.replace('bl_undecided:', 'undecided:')}"  # the choice of an undecided update
+    found = [box for box in [*at.selectbox, *at.checkbox] if box.key and box.key.split("@")[0] == wanted]
+    return found[0] if found else None
+
+
+def folder_input(at):
+    """The folder field of the Files window as opened now (its key carries the opening)."""
+    return next(box for box in at.text_input if box.key.startswith("files_folder:"))
+
+
 def files_done(at):
-    """Press Done in the Files… window. Once a new series is read, the window opens on its Baseline
-    section and the pages wait: Done there too, which keeps the baseline offered by default."""
+    """Press Done in the open window. Once a new series is read, the Baseline window opens by itself and
+    the pages wait: Done there too, which keeps the baseline offered by default."""
     at.button(key="files_done").click()
     at.run()
     if is_waiting_for_baseline(at):
@@ -156,22 +175,28 @@ def files_line(at):
 
 
 def window(at):
-    """The Files and baseline window, opened from the Files line if it is closed."""
-    if not any(button.key == "files_done" for button in at.button):
+    """The Files window: opened from the Files line if it is closed, reached by the link if the Baseline one is open."""
+    state = at.session_state
+    if "files_open" in state and state["files_open"] and state["window_section"] == "baseline":
+        at.button(key="window_link").click()
+        at.run()
+    elif not ("files_open" in state and state["files_open"]):
         open_files(at)
     return at
 
 
 def close_window(at):
-    """Close the window without Done (what Esc or a click outside does)."""
+    """Close the window without Done (what Esc or a click outside does: ``_close_window``)."""
     at.session_state["files_open"] = False
+    if "window_draft" in at.session_state:
+        del at.session_state["window_draft"]
     return at.run()
 
 
 def project_box(at, source):
     """The list of the projects of file ``source`` in the window (opened if closed); None when the
     file holds one project and has no list."""
-    boxes = [box for box in window(at).selectbox if box.key == f"draft_file_project:{source}"]
+    boxes = [box for box in window(at).selectbox if box.key and box.key.split("@")[0] == f"file_project:{source}"]
     return boxes[0] if boxes else None
 
 
@@ -199,10 +224,9 @@ class BaselineBox:
 
     @property
     def element(self):
-        if not any(box.key == f"draft_{self.key}" for box in self.at.selectbox):
-            self.at.button(key="baseline_button").click()
-            self.at.run()
-        return self.at.selectbox(key=f"draft_{self.key}")
+        if widget_named(self.at, self.key) is None:
+            open_baseline(self.at)
+        return widget_named(self.at, self.key)
 
     @property
     def value(self):

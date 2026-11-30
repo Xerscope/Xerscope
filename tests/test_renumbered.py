@@ -2,6 +2,7 @@
 
 import pandas as pd
 import pytest
+from conftest import widget_named
 from xerkit import snap, todo
 
 from xerscope.analysis import Baseline
@@ -102,7 +103,7 @@ def test_the_sidebar_names_renumbered_tasks_and_the_option_links_them(tmp_path, 
     assert "1 task" in warning and "b.xer" in warning
     at.button(key="baseline_button").click()
     at.run()
-    at.checkbox(key="draft_guid_link").check()
+    widget_named(at, "guid_link").check()
     at.run()
     at.button(key="files_done").click()
     at.run()
@@ -166,7 +167,7 @@ def test_a_baseline_without_guid_draws_no_renumbering_line(tmp_path, monkeypatch
     assert not at.exception and not _guid_warnings(at)  # option off: nothing to say
     at.button(key="baseline_button").click()
     at.run()
-    at.checkbox(key="draft_guid_link").check()
+    widget_named(at, "guid_link").check()
     at.run()
     at.button(key="files_done").click()
     at.run()

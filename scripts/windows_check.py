@@ -2,10 +2,12 @@
 
 Starts the app on the demo series (like scripts/accessibility.py) and replays the scenario of the bug
 AppTest cannot see, because it has no browser-side widget state: tick three files, Done, Esc on the
-Baseline window the app opens by itself (the page then stops with st.stop()), reopen the window, pick
-"Separate baseline file", Done. At each step the counter ("3 of 8 ticked") must equal the boxes ticked
-in the page, and Done must not unload the series. Clear must disable Done while a series is loaded.
-Before that, files uploaded and cancelled by Esc must leave no box in the reopened window and not be read.
+Baseline window the app opens by itself (the page then stops with st.stop()), reopen the Baseline window
+(B), pick "Separate baseline file", go to the Files window by its link, Done. At each step the counter
+("3 of 8 ticked") must equal the boxes ticked in the page, and Done must not unload the series. A tick
+made in the Files window must still be there after a visit to the Baseline window and back. Clear must
+disable Done while a series is loaded. Before that, files uploaded and cancelled by Esc must leave no box
+in the reopened window and not be read.
 
     uv sync --locked --group accessibility
     uv run playwright install chromium
@@ -82,13 +84,26 @@ def replay(page, uploads: list[str]) -> list[tuple[str, bool]]:
     settle(page)
     page.locator(".st-key-baseline_button button").first.click()
     settle(page)
-    counted, ticked = counted_and_ticked(page)
-    check(f"window reopened after Esc: counter {counted} equals the {ticked} boxes ticked", counted == ticked == TICKED)
+    check("the Baseline line opens the Baseline window alone", page.locator(BOXES).count() == 0)
     page.locator("[role=dialog] [data-testid=stSelectbox]", has_text="Baseline (BL)").first.click()
     page.get_by_role("option", name="Separate baseline file").first.click()
     settle(page)
+    page.locator("[role=dialog] .st-key-window_link button").first.click()
+    settle(page)
     counted, ticked = counted_and_ticked(page)
-    check(f"after the first click: counter {counted} equals the {ticked} boxes ticked", counted == ticked == TICKED)
+    check(
+        f"Files window after the link: counter {counted} equals the {ticked} boxes ticked", counted == ticked == TICKED
+    )
+    page.locator(BOXES).nth(TICKED).locator("xpath=ancestor::label").click()
+    settle(page)
+    page.locator("[role=dialog] .st-key-window_link button").first.click()
+    settle(page)
+    page.locator("[role=dialog] .st-key-window_link button").first.click()
+    settle(page)
+    counted, ticked = counted_and_ticked(page)
+    check(f"tick kept over a visit to Baseline: counter {counted}, {ticked} boxes", counted == ticked == TICKED + 1)
+    page.locator(BOXES).nth(TICKED).locator("xpath=ancestor::label").click()
+    settle(page)
     page.get_by_role("button", name="Done").click()
     settle(page)
     check(f"Done keeps the series ({files_line(page)!r})", f"{TICKED} files" in files_line(page))
@@ -97,6 +112,11 @@ def replay(page, uploads: list[str]) -> list[tuple[str, bool]]:
     page.get_by_role("button", name="Clear").click()
     settle(page)
     check("Clear then Done is disabled while a series is loaded", page.get_by_role("button", name="Done").is_disabled())
+    page.set_viewport_size({"width": 390, "height": 844})
+    settle(page)
+    bottom = page.get_by_role("button", name="Done").bounding_box()
+    check(f"Done in view on a phone without scrolling (bottom at {bottom['y'] + bottom['height']:.0f} of 844)",
+          bottom["y"] + bottom["height"] <= 844)  # fmt: skip
     return results
 
 

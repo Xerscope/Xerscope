@@ -1,33 +1,32 @@
-"""The Files window of the sidebar: file listing, uploads and the project fields."""
+"""The Files window of the sidebar: file listing, uploads and the project fields; the draw of either window."""
 
 from __future__ import annotations
 
 import hashlib
-import os
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
 from xerscope.app import ui
-from xerscope.app.baseline_window import _baseline_fields
+from xerscope.app.baseline_window import baseline_dialog
 from xerscope.app.session import (
-    BASELINE_ALONE,
     DRAFT_KEY,
     FILES_SCOPE,
     FILES_UPLOAD_SCOPE,
     KEPT_UPLOADS_SCOPE,
     NBSP,
     UPLOAD_TYPES,
+    WINDOW_BASELINE,
     _close_window,
     _data_locked,
     _digest,
+    _folder_key,
     _project_draft,
-    _section_title,
     folder_root,
     folder_under_root,
 )
-from xerscope.app.window_draft import UNLOADS, WindowDraft, _same_names, apply, collect_widgets, problems
+from xerscope.app.window_draft import WindowDraft, _same_names, collect_widgets, draw_foot
 from xerscope.store import SnapshotStore
 from xerscope.xer import FileHeader, Snapshot, XerError, baseline_copies, load_header, xer_files
 from xerscope.xer.model import HEADER_TABLES, project_counts_text, read_header
@@ -158,7 +157,7 @@ def _select_all_line(keys: dict[str, str], readable: list[str], folder_id: str, 
 def _folder_boxes(folder: str, chosen: tuple[str, ...]) -> tuple[str, ...]:
     """Show one tick box per XER file of ``folder`` and return the names ticked.
 
-    ``chosen``: the names of the last validated choice, ticked when the window opens: the boxes start
+    ``chosen``: the names the draft starts from, ticked when the window draws afresh: the boxes start
     from it under keys new to this opening, so what the browser shows is what the server counts.
     """
     root = folder_under_root(folder)
@@ -193,8 +192,8 @@ def _folder_boxes(folder: str, chosen: tuple[str, ...]) -> tuple[str, ...]:
 def _upload_boxes(uploads, kept: tuple[tuple[str, bytes], ...]) -> tuple[tuple[str, bytes], ...]:
     """Show one tick box per uploaded file, ticked by default, and return the files left ticked.
 
-    ``kept``: the files of the last validated choice (an upload widget starts empty each time the window
-    opens).
+    ``kept``: the files the draft starts from (an upload widget starts empty each time a window draws
+    afresh).
     """
     files = {(name, _digest(data)): data for name, data in kept}
     for upload in uploads or []:
@@ -214,16 +213,16 @@ def _upload_boxes(uploads, kept: tuple[tuple[str, bytes], ...]) -> tuple[tuple[s
     return tuple(picked)
 
 
-def _files_section(source: tuple, store: SnapshotStore | None) -> tuple | None:
+def _files_section(draft: WindowDraft, store: SnapshotStore | None) -> tuple | None:
     """Show the upload, folder and the list of files with a box to leave one out.
 
     Then the project read from each file of the series; the choice Done would validate.
     """
+    start = draft.start or ("none",)
     if _data_locked():
-        folder, uploads = os.environ.get("XERSCOPE_DATA", ""), None
-        _section_title("Files", "server folder")
+        folder, uploads = draft.folder, None
+        st.caption("Server folder")
     else:
-        _section_title("Files")
         uploads = st.file_uploader(
             "Upload .xer files",
             type=UPLOAD_TYPES,
@@ -234,21 +233,22 @@ def _files_section(source: tuple, store: SnapshotStore | None) -> tuple | None:
         )
         folder = st.text_input(
             "…or read a folder",
-            key="files_folder",
+            value=draft.folder,
+            key=_folder_key(),
             placeholder="/path/to/exports",
             help="A folder of the server whose .xer files are listed below for ticking. "
             "Use it for a weekly series kept on the server; uploads above take precedence.",
         )
-    kept = _upload_boxes(uploads, source[1] if source[0] == "upload" else ())
-    picked = () if kept else _folder_boxes(folder, source[2] if source[0] == "folder" else ()) if folder else ()
+    kept = _upload_boxes(uploads, start[1] if start[0] == "upload" else ())
+    picked = () if kept else _folder_boxes(folder, start[2] if start[0] == "folder" else ()) if folder else ()
     if store is not None:
-        _projects_fields(store)
+        _projects_fields(draft, store)
     if kept:
         return ("upload", kept)
     return ("folder", folder, picked) if picked else None
 
 
-def _projects_fields(store: SnapshotStore) -> None:
+def _projects_fields(draft: WindowDraft, store: SnapshotStore) -> None:
     """Show one row per file of the series.
 
     The project read from it and the rule that picked it, and a list of its projects when more than one
@@ -271,14 +271,13 @@ def _projects_fields(store: SnapshotStore) -> None:
             st.markdown(row)
             if len(choices) < 2:
                 continue
-            key = _project_draft(snapshot.source)
-            if st.session_state.get(key) not in labels:
-                st.session_state[key] = snapshot.project_id
+            picked = draft.projects.get(snapshot.source)
             st.selectbox(
                 f"Project of {snapshot.source}",
                 list(labels),
+                index=list(labels).index(picked if picked in labels else snapshot.project_id),
                 format_func=labels.get,
-                key=key,
+                key=_project_draft(snapshot.source),
                 label_visibility="collapsed",
                 help="The project of this file the pages analyse, when the file holds several (its P6 Project "
                 "Baselines are listed aside). Use it when the analysed project is not the one picked by default.",
@@ -309,71 +308,26 @@ def _projects_fields(store: SnapshotStore) -> None:
         )
 
 
-def _window_sections(has_series: bool) -> list[str]:
-    """Return the sections the window draws, the one its opener names first.
-
-    Opened by itself for the baseline of a series just read (``BASELINE_ALONE``), the Baseline section
-    alone: the boxes of the Files section came back unticked in a browser, and Done then read no file.
-    """
-    opened_on = st.session_state.get("window_section")
-    if opened_on == BASELINE_ALONE:
-        return ["baseline"]
-    if not has_series:
-        return ["files"]
-    return ["baseline", "files"] if opened_on == "baseline" else ["files", "baseline"]
-
-
-def _draw_sections(sections: list[str], source: tuple, store: SnapshotStore | None) -> tuple | None:
-    """Show the window's sections, a rule between them, and return the files choice Done would validate.
-
-    Without the Files section the choice is the files already read.
-    """
-    choice = None if "files" in sections else st.session_state.get("files_source")
-    for index, section in enumerate(sections):
-        if index:
-            st.html('<hr class="xd-rule">')
-        if section == "files":
-            choice = _files_section(source, store)
-        else:
-            _baseline_fields(store)
-    return choice
-
-
-def _on_done(draft: WindowDraft) -> None:
-    """Apply the draft as the widgets hold it, then rerun the page: ``apply`` closes the window."""
-    collect_widgets(draft)
-    apply(draft)
-    st.rerun()
-
-
-@st.dialog("Files and baseline", width="large", on_dismiss=_close_window)
-def _window(store: SnapshotStore | None) -> None:
-    """Show the window of the sidebar's Files and Baseline lines.
+@st.dialog("Files", width="large", on_dismiss=_close_window)
+def _files_dialog(store: SnapshotStore | None) -> None:
+    """Show the Files window of the sidebar's Files line.
 
     A widget inside it reruns this function only (st.dialog is a fragment): nothing applies before Done,
-    which reads the files and sets the baseline choice; closing it otherwise changes nothing. The section
-    the line names comes first; without the Files section (``_window_sections``) Done keeps the files
-    already read.
+    which reads the files and sets the baseline choice; closing it otherwise changes nothing.
     """
-    source = st.session_state.get("files_source") or ("none",)
     draft = st.session_state[DRAFT_KEY]
+    collect_widgets(draft)
     with st.container(key="files_sheet"):
-        draft.files = _draw_sections(_window_sections(has_series=store is not None), source, store)
-        reasons = problems(draft, store)
-        with st.container(key="xd_foot", horizontal=True, vertical_alignment="center"):
-            st.caption(UNLOADS if UNLOADS in reasons else "Done applies · Esc cancels")
-            is_done = st.button(
-                "Done",
-                type="primary",
-                key="files_done",
-                shortcut="Ctrl+Enter",
-                disabled=bool(reasons),
-                help="Reads the ticked files, then the pages draw once the whole series is loaded; another choice "
-                "of files asks for its baseline once. Use Ctrl+Enter; Esc cancels. Disabled while two uploads "
-                "share a name, or while no file is ticked and a series is loaded.",
-            )
-        if is_done:
-            _on_done(draft)
+        draft.files = _files_section(draft, store)
+        draw_foot(draft, store, WINDOW_BASELINE if store is not None else None)
+
+
+def draw_window(store: SnapshotStore | None) -> None:
+    """Show the window ``window_section`` names; the Baseline one only once a series is read."""
+    if store is not None and st.session_state.get("window_section") == WINDOW_BASELINE:
+        baseline_dialog(store)
+    else:
+        _files_dialog(store)
 
 
 def _project_labels(snapshot: Snapshot) -> dict[str, str]:

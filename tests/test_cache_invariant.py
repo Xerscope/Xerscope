@@ -6,7 +6,7 @@ did, on every check) shows the value of before the toggle."""
 from pathlib import Path
 
 import pytest
-from conftest import read_folder
+from conftest import read_folder, widget_named
 from streamlit.testing.v1 import AppTest
 from xerkit import active, todo, xer_text
 
@@ -61,9 +61,7 @@ def _window_option(key: str, value):
 
     def apply(at):
         at.button(key="baseline_button").click().run()
-        draft = f"draft_{key}"
-        widget = at.checkbox(key=draft) if isinstance(value, bool) else at.selectbox(key=draft)
-        widget.set_value(value).run()
+        widget_named(at, key).set_value(value).run()
         at.button(key="files_done").click().run()
         at.session_state["files_open"] = False
         return at.run()

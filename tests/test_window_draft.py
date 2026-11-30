@@ -1,13 +1,15 @@
-"""The window's draft: the decision table of ``problems``, and ``apply`` against the code it replaced.
+"""The windows' draft: the decision table of ``problems``, and ``apply`` against what main wrote.
 
-Moving the window's drafts into one object (``window_draft``) changes nothing on screen and nothing in
-what Done writes. The proof is a comparison: the same window scenarios run in the app twice, once as it
-is and once with the functions of PR #376 put back (``OLD_*`` below, copied from ``session.py`` and
-``files_window.py`` of ``origin/main``, kept here and nowhere else), and the whole session state, key by
-key, is compared after each step. The one key the new code adds, ``window_draft``, is left out.
+Moving the windows' drafts into one object (``window_draft``) changes nothing in what Done writes. The
+proof is the state the session holds after each step of the window scenarios below: it was recorded
+from ``origin/main`` (the code with one window and its ``draft_*`` widget keys) and is compared here key
+by key (``tests/golden/window_states.json``; the folder's path is written ``<folder>``). The old code
+cannot be run beside the new one any more (the widgets of the two windows are other keys), so the
+comparison is of states, not of two runs. The recorded keys are the ones Done writes.
 """
 
 import hashlib
+import json
 import os
 from pathlib import Path
 
@@ -19,83 +21,26 @@ from conftest import (
     file_boxes,
     files_done,
     files_upload,
+    open_baseline,
     open_files,
     pick_project,
     read_folder,
+    widget_named,
 )
 from streamlit.testing.v1 import AppTest
 from xerkit import with_second_project, xer_text
 
 import xerscope
-from xerscope.app import baseline_warnings, files_window, loading, session, state
-from xerscope.app.session import BASELINE_ASKED, BASELINE_SET, BL_FILE, BL_PLANNED
+from xerscope.app import session
+from xerscope.app.session import BL_FILE, BL_PLANNED
 from xerscope.app.window_draft import UNLOADS, WindowDraft, problems
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
-
-# ---- the code of origin/main, as it was ----------------------------------------------------------
-
-OLD_DRAFTS = {
-    "bl_choice": "draft_bl_choice",
-    "ev_basis": "draft_ev_basis",
-    "bl_fallback": "draft_bl_fallback",
-    "bl_folder_file": "draft_bl_folder_file",
-    "bl_file_project": "draft_bl_file_project",
-    "guid_link": "draft_guid_link",
-}
-OLD_UNDECIDED = "draft_bl_undecided:"
-
-
-def old_open_window(section):
-    from xerscope.app import ui
-    from xerscope.app.session import WINDOW_SCOPES
-
-    st.session_state.update(files_open=True, window_section=section)
-    st.session_state["window_draft"] = WindowDraft(has_series=False)  # only the window's footer reads it now
-    for scope in WINDOW_SCOPES:
-        ui.start_afresh(scope)
-    source = st.session_state.get("files_source") or ("none",)
-    st.session_state["files_folder"] = source[1] if source[0] == "folder" else os.environ.get("XERSCOPE_DATA", "")
-    for key, draft in OLD_DRAFTS.items():
-        if key in st.session_state:
-            st.session_state[draft] = st.session_state[key]
-    for name, choice in st.session_state.get("bl_undecided", {}).items():
-        st.session_state[OLD_UNDECIDED + name] = choice
-    for snapshot in st.session_state.get("store") or ():
-        st.session_state[f"draft_file_project:{snapshot.source}"] = snapshot.project_id
-
-
-def old_apply_drafts():
-    from xerscope.app.session import _baseline_upload_key, _file_choices
-
-    for key, draft in OLD_DRAFTS.items():
-        if draft in st.session_state:
-            st.session_state[key] = st.session_state[draft]
-    drafts = {str(key): value for key, value in st.session_state.items() if str(key).startswith(OLD_UNDECIDED)}
-    st.session_state["bl_undecided"] = {key[len(OLD_UNDECIDED) :]: value for key, value in drafts.items()}
-    for snapshot in st.session_state.get("store") or ():
-        chosen = st.session_state.get(f"draft_file_project:{snapshot.source}")
-        if chosen is not None and chosen != snapshot.project_id:
-            _file_choices()[snapshot.source] = chosen
-    upload = st.session_state.get(_baseline_upload_key())
-    if upload is not None:
-        contents = upload.getvalue()
-        st.session_state["bl_file"] = (upload.name, contents)
-        st.session_state["bl_file_digest"] = (contents, hashlib.sha256(contents).hexdigest())
-
-
-def old_on_done(draft):
-    choice, store = draft.files, st.session_state.get("store")
-    old_apply_drafts()
-    if choice != st.session_state.get("files_source"):
-        st.session_state.update({BASELINE_ASKED: False, BASELINE_SET: False})
-    elif store is not None:
-        st.session_state[BASELINE_SET] = True
-    st.session_state.update(files_source=choice, files_open=False)
-    st.rerun()
-
-
-# ---- the comparison ------------------------------------------------------------------------------
+GOLDEN = Path(__file__).parent / "golden" / "window_states.json"
+RECORDED = [
+    "files_source", "bl_choice", "ev_basis", "guid_link", "bl_fallback", "baseline_set", "baseline_asked",
+    "bl_undecided", "file_projects", "bl_file", "files_open", "bl_folder_file", "bl_file_project",
+]  # fmt: skip
 
 
 def _plain(value):
@@ -111,25 +56,24 @@ def _plain(value):
     return type(value).__name__
 
 
-def written(at) -> dict:
-    """The whole session state, but the draft object itself."""
-    held = at.session_state.to_dict()
-    return {key: _plain(value) for key, value in held.items() if key != "window_draft"}
+def written(at, folder) -> dict:
+    """The recorded keys of the session state, as the golden file spells them."""
+    held = {key: _plain(value) for key, value in at.session_state.to_dict().items() if key in RECORDED}
+    source = held.get("files_source")
+    if source and source[0] == "folder":
+        source[1] = "<folder>" if source[1] == str(folder) else source[1]
+    return json.loads(json.dumps(held))
 
 
-def run_scenario(scenario, data, monkeypatch, old):
-    """Run ``scenario`` on a fresh app; return the states it recorded. ``old``: with the code of main."""
-    with monkeypatch.context() as patch:  # undone at the end of the run: the next one starts from the new code
+def run_scenario(scenario, data, monkeypatch):
+    """Run ``scenario`` on a fresh app; return the states it recorded."""
+    with monkeypatch.context() as patch:  # undone at the end of the run: the next one starts clean
         patch.setenv("XERSCOPE_DATA", str(data))
         patch.delenv("XERSCOPE_BASELINE", raising=False)
         patch.delenv("XERSCOPE_DATA_LOCKED", raising=False)
-        if old:
-            patch.setattr(files_window, "_on_done", old_on_done)
-            for module in (state, loading, baseline_warnings):
-                patch.setattr(module, "_open_window", old_open_window)
         at = AppTest.from_file(APP, default_timeout=120).run()
         states = []
-        scenario(at, lambda: states.append(written(at)))
+        scenario(at, lambda: states.append(written(at, data)))
         assert not at.exception, [e.value for e in at.exception]
     return states
 
@@ -140,12 +84,11 @@ def run_scenario(scenario, data, monkeypatch, old):
 def three_files_then_a_new_baseline(at, mark):
     read_folder(at, 3)
     mark()
-    at.button(key="baseline_button").click()
-    at.run()
+    open_baseline(at)
     mark()
-    at.selectbox(key="draft_bl_choice").set_value(BL_PLANNED).run()
-    at.selectbox(key="draft_ev_basis").set_value("at_completion_current").run()
-    at.checkbox(key="draft_guid_link").check().run()
+    widget_named(at, "bl_choice").set_value(BL_PLANNED).run()
+    widget_named(at, "ev_basis").set_value("at_completion_current").run()
+    widget_named(at, "guid_link").check().run()
     at.button(key="files_done").click()
     at.run()
     mark()
@@ -184,17 +127,15 @@ def a_project_picked(at, mark):
 
 def a_baseline_file_uploaded(at, mark):
     read_folder(at, 2)
-    at.button(key="baseline_button").click()
-    at.run()
-    at.selectbox(key="draft_bl_choice").set_value(BL_FILE).run()
+    open_baseline(at)
+    widget_named(at, "bl_choice").set_value(BL_FILE).run()
     data = sorted(Path(at.session_state["files_source"][1]).glob("*.xer"))[0].read_bytes()
     baseline_upload(at).set_value([("bl.xer", data, "text/plain")]).run()
     mark()
     at.button(key="files_done").click()
     at.run()
     mark()
-    at.button(key="baseline_button").click()
-    at.run()
+    open_baseline(at)
     at.button(key="files_done").click()  # the held file stays held at the next Done
     at.run()
     mark()
@@ -216,10 +157,9 @@ def files_uploaded_with_a_name_twice(at, mark):
 def undecided_choices_in_force_and_drafted(at, mark):
     read_folder(at, 2)
     at.session_state["bl_undecided"] = {"a.xer": "None: not measured"}
-    at.button(key="baseline_button").click()
-    at.run()
+    open_baseline(at)
     mark()
-    at.session_state["draft_bl_undecided:b.xer"] = "The fallback above"
+    at.session_state["window_draft"].undecided["b.xer"] = "The fallback above"
     at.button(key="files_done").click()
     at.run()
     mark()
@@ -268,10 +208,10 @@ SCENARIOS = [
 @pytest.mark.oracle("characterization")
 @pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda scenario: scenario.__name__)
 def test_apply_writes_what_the_drafts_of_main_wrote(scenario, sample_dir, monkeypatch):
-    before = run_scenario(scenario, sample_dir, monkeypatch, old=True)
-    after = run_scenario(scenario, sample_dir, monkeypatch, old=False)
-    assert len(after) == len(before) > 0
-    for step, (was, now) in enumerate(zip(before, after, strict=True)):
+    recorded = json.loads(GOLDEN.read_text(encoding="utf-8"))[scenario.__name__]
+    after = run_scenario(scenario, sample_dir, monkeypatch)
+    assert len(after) == len(recorded) > 0
+    for step, (was, now) in enumerate(zip(recorded, after, strict=True)):
         assert now == was, (scenario.__name__, step, {k for k in was.keys() | now.keys() if was.get(k) != now.get(k)})
 
 
@@ -280,9 +220,7 @@ def test_done_with_no_series_loaded_does_not_set_the_baseline(tmp_path, monkeypa
     """Nothing ticked and nothing loaded, then a file that cannot be read: as main, no baseline is set."""
     for scenario in (done_with_nothing_ticked_and_nothing_loaded, done_on_files_that_cannot_be_read):
         (tmp_path / "bad.xer").write_text("not an xer")
-        before = run_scenario(scenario, tmp_path, monkeypatch, old=True)
-        after = run_scenario(scenario, tmp_path, monkeypatch, old=False)
-        assert before == after
+        after = run_scenario(scenario, tmp_path, monkeypatch)
         assert not after[-1].get("baseline_set")
 
 
@@ -306,10 +244,10 @@ def test_the_draft_is_dropped_after_done_and_after_esc(sample_dir, monkeypatch):
 
 @pytest.mark.oracle("characterization")
 def test_a_project_picked_is_applied_as_main_applied_it(renamed_project, monkeypatch):
-    before = run_scenario(a_project_picked, renamed_project, monkeypatch, old=True)
-    after = run_scenario(a_project_picked, renamed_project, monkeypatch, old=False)
-    assert before == after
-    assert before[1]["file_projects"] == {"'w1.xer'": "2"}  # the scenario did pick it: not an empty comparison
+    recorded = json.loads(GOLDEN.read_text(encoding="utf-8"))["a_project_picked"]
+    after = run_scenario(a_project_picked, renamed_project, monkeypatch)
+    assert after == recorded
+    assert after[1]["file_projects"] == {"'w1.xer'": "2"}  # the scenario did pick it: not an empty comparison
 
 
 # ---- problems: the decision table ----------------------------------------------------------------
@@ -346,13 +284,13 @@ def test_done_is_blocked_for_the_reasons_it_was_blocked_before(files, store, exp
 @pytest.mark.oracle("characterization")
 def test_the_scenarios_write_what_the_comparison_looks_for(sample_dir, monkeypatch):
     """A comparison of two empty states would pass: each scenario must move the keys it is there to compare."""
-    *_, applied = run_scenario(three_files_then_a_new_baseline, sample_dir, monkeypatch, old=False)
+    *_, applied = run_scenario(three_files_then_a_new_baseline, sample_dir, monkeypatch)
     assert (applied["bl_choice"], applied["ev_basis"], applied["guid_link"]) == (
         BL_PLANNED,
         "at_completion_current",
         True,
     )
-    *_, uploaded = run_scenario(a_baseline_file_uploaded, sample_dir, monkeypatch, old=False)
-    assert uploaded["bl_file"][0] == "bl.xer" and uploaded["bl_file_digest"]
-    *_, undecided = run_scenario(undecided_choices_in_force_and_drafted, sample_dir, monkeypatch, old=False)
+    *_, uploaded = run_scenario(a_baseline_file_uploaded, sample_dir, monkeypatch)
+    assert uploaded["bl_file"][0] == "bl.xer" and uploaded["bl_file"][1][1]  # the name, and bytes held
+    *_, undecided = run_scenario(undecided_choices_in_force_and_drafted, sample_dir, monkeypatch)
     assert undecided["bl_undecided"] == {"'a.xer'": "None: not measured", "'b.xer'": "The fallback above"}

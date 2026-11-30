@@ -114,7 +114,7 @@ The rest of `xer/` reads P6 XML exports, for their baselines only:
 `SnapshotStore` (`from_paths`, `from_folder`) sorts snapshots by data date and holds one per data date: given two files
 with the same data date (versions of one draft, an update and its baseline copy) it raises
 `DuplicateDataDate` naming them, and the user keeps one. `selection()` lists the files of the
-series and the project taken from each: the Files section of the app's Files and baseline window
+series and the project taken from each: the app's Files window
 shows, for each file, the project read and the rule that picked it, with a list of its projects
 when more than one is left once its baseline copies are set aside (otherwise "+ baseline copy") (by `proj_id`, each project named by code, data date, activities and
 the project it is a baseline copy of), and the full table under "Selection details". A project
@@ -189,7 +189,7 @@ Health and Audit panels print it under the check, and the exported notes (summar
 `baseline: <source>`. Every page opens with a one-line context banner (`state.page_header`): the projects
 read, the data date of the update shown, where the baseline the page reads comes from (in file,
 fallback, planned dates, a loaded update, a separate file, none) and the rule that picked it, the EV basis, costs on or off, and the count of files and projects; its
-help reads "Baseline used for <update>: <source>" and why the rule applies, and pressing it opens the Files and baseline window. The baseline is
+help reads "Baseline used for <update>: <source>" and why the rule applies, and pressing it opens the Files window. The baseline is
 read per page (`app/baselines.py`): Health, Audit and the Gantt read the one assigned in the update's file when
 it holds one, else the window's choice (`baseline_for_checks`: P6 Check Schedule and the DCMA items are defined
 on it); Earned value reads the origin of the series (`origin_baseline`, the first update's baseline, which does
@@ -364,7 +364,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   (`export_contents`), the resolution of each update (`_resolution`, cached for the series), the
   baselines read from it (`_export_baseline`, one read per baseline and basis) and the candidates of an
   undecided update (`is_undecided`, `candidates`).
-- **`baseline_window.py`:** the window's Baseline section: the choices it offers and their names
+- **`baseline_window.py`:** the Baseline window (`baseline_dialog`, shortcut B): the choices it offers and their names
   (`_baseline_options`, `_baseline_short`, `banner_kind`), the fallback and the choice of each undecided
   update, the per-file table, the option "Link renumbered tasks by GUID".
 - **`baseline_warnings.py`:** the sidebar's Baseline line (`_baseline_picker`; shortcut B) and what the sidebar says
@@ -379,10 +379,14 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   the digests, `_cache_for`, the locked deployment (`data_locked`, `debug_page`) and the folder root
   (`folder_root`, `folder_under_root`: a folder typed in the window is read only under
   `XERSCOPE_FOLDER_ROOT`, else the folder of `XERSCOPE_DATA`, else the home directory).
-- **`files_window.py`:** the one window the sidebar's Files and Baseline lines open (`st.dialog`
-  "Files and baseline", `_window`): the file listing, uploads and the project read from each file, then
-  the Baseline section; nothing applies before Done (Ctrl+Enter), which reads the files and sets the
-  baseline choice; Esc cancels. `most_recent_first` orders the files to read, latest status date first.
+- **`files_window.py`:** the Files window (`st.dialog` "Files", shortcut F): the file listing, uploads and the
+  project read from each file; `draw_window` shows it or the Baseline window, whichever `window_section` names.
+  `most_recent_first` orders the files to read, latest status date first.
+- **`window_draft.py`:** the one draft both windows draw from and the one `apply`: nothing applies before Done
+  (Ctrl+Enter), which reads the files and sets the baseline choice; Esc cancels and drops the draft. Each
+  window's foot (`draw_foot`) holds the reasons Done is blocked (`problems`), a link to the other window
+  (`switch_window`: the draft is kept, every widget takes a key new to the opening) and Done. One window is
+  open at a time.
 - **`loading.py`:** reading the series into the session: the sidebar loader (`sidebar_loader`,
   `draw_sidebar`: the Files line, shortcut F, the errors, the pickers and the switches), `load_series`,
   the background jobs and the Ask field's lexicon (`lexicon`, `file_variants`, `session_lexicon`, `teach`).
@@ -392,7 +396,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `XERSCOPE_LOAD_WORKERS`, 1 reads in the thread; a pool that fails falls back to that). The pages
   wait and draw once on the complete series: `_poll_load`, a fragment, redraws only the progress bar
   each second and reruns the app once when the reading is done. A new choice of files then waits for
-  its baseline: the window opens once on its Baseline section (`_ask_for_the_baseline`; with a
+  its baseline: the Baseline window opens once (`_ask_for_the_baseline`; with a
   single P6 XML export in the folder and no `XERSCOPE_BASELINE`, that export is picked), nothing is
   read for the baseline and the pages stop (`require_store`) until Done there (`BASELINE_SET`).
   Once the baseline is set the Overview computes the built-in standards on the latest update in `ScoreJob` and writes the results

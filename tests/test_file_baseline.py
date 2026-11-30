@@ -5,7 +5,16 @@ import zipfile
 
 import pandas as pd
 import pytest
-from conftest import baseline_box, baseline_upload, files_done, pick_project, project_box, read_folder, selection
+from conftest import (
+    baseline_box,
+    baseline_upload,
+    files_done,
+    pick_project,
+    project_box,
+    read_folder,
+    selection,
+    widget_named,
+)
 from file_projects import BASELINE_DATE, two_projects
 
 from xerscope.analysis import builtin_standards
@@ -1399,8 +1408,8 @@ def test_once_the_series_is_read_the_window_asks_for_the_baseline_and_nothing_is
     at, calls = _app_on_series_and_export(tmp_path, monkeypatch)
     assert not at.exception, [e.value for e in at.exception]
     assert is_waiting_for_baseline(at)
-    assert at.selectbox(key="draft_bl_choice").value == BL_EACH
-    assert at.selectbox(key="draft_bl_folder_file").value == "export.xml"
+    assert widget_named(at, "bl_choice").value == BL_EACH
+    assert widget_named(at, "bl_folder_file").value == "export.xml"
     assert any("Choose the baseline" in info.value for info in at.info)
     assert calls == {"resolutions": 0, "reads": {}}
     at.button(key="files_done").click()
@@ -1444,4 +1453,4 @@ def test_a_baseline_file_named_by_the_server_is_not_replaced_by_the_export_of_th
     folder.mkdir()
     _series_and_export(server)
     at, _ = _app_on_series_and_export(folder, monkeypatch, server_baseline=str(server / "export.xml"))
-    assert at.selectbox(key="draft_bl_folder_file").value == ""
+    assert widget_named(at, "bl_folder_file").value == ""
