@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-from collections.abc import Iterable
 from pathlib import Path
 
 import pandas as pd
@@ -14,14 +13,11 @@ from xerscope.app import ui
 from xerscope.app.baseline_window import _baseline_fields
 from xerscope.app.session import (
     BASELINE_ALONE,
-    BASELINE_ASKED,
-    BASELINE_SET,
     FILES_SCOPE,
     FILES_UPLOAD_SCOPE,
     KEPT_UPLOADS_SCOPE,
     NBSP,
     UPLOAD_TYPES,
-    _apply_drafts,
     _close_window,
     _data_locked,
     _digest,
@@ -30,6 +26,7 @@ from xerscope.app.session import (
     folder_root,
     folder_under_root,
 )
+from xerscope.app.window_draft import DRAFT_KEY, UNLOADS, WindowDraft, _same_names, apply, collect_widgets, problems
 from xerscope.store import SnapshotStore
 from xerscope.xer import FileHeader, Snapshot, XerError, baseline_copies, load_header, xer_files
 from xerscope.xer.model import HEADER_TABLES, project_counts_text, read_header
@@ -216,15 +213,6 @@ def _upload_boxes(uploads, kept: tuple[tuple[str, bytes], ...]) -> tuple[tuple[s
     return tuple(picked)
 
 
-def _same_names(files: Iterable[tuple[str, bytes]]) -> dict[str, int]:
-    """Return the names held by more than one file, with their count.
-
-    The series is read by file name, so two files of one name would overwrite each other's results.
-    """
-    names = [name for name, _ in files]
-    return {name: names.count(name) for name in sorted(set(names)) if names.count(name) > 1}
-
-
 def _files_section(source: tuple, store: SnapshotStore | None) -> tuple | None:
     """Show the upload, folder and the list of files with a box to leave one out.
 
@@ -264,7 +252,7 @@ def _projects_fields(store: SnapshotStore) -> None:
 
     The project read from it and the rule that picked it, and a list of its projects when more than one
     can be analysed once its baseline copies are set aside, on a draft that Done applies
-    (``_apply_drafts``); otherwise the row says it holds a baseline copy.
+    (``window_draft.apply``); otherwise the row says it holds a baseline copy.
     """
     st.caption("Project read from each file · why")
     with st.container(key="files_projects"):
@@ -350,14 +338,10 @@ def _draw_sections(sections: list[str], source: tuple, store: SnapshotStore | No
     return choice
 
 
-def _on_done(choice: tuple | None, store: SnapshotStore | None) -> None:
-    """Apply the drafts and the files ``choice``, close the window and rerun the page."""
-    _apply_drafts()
-    if choice != st.session_state.get("files_source"):  # other files: their baseline is asked once read
-        st.session_state.update({BASELINE_ASKED: False, BASELINE_SET: False})
-    elif store is not None:  # the Baseline section was shown
-        st.session_state[BASELINE_SET] = True
-    st.session_state.update(files_source=choice, files_open=False)
+def _on_done(draft: WindowDraft) -> None:
+    """Apply the draft as the widgets hold it, then rerun the page: ``apply`` closes the window."""
+    collect_widgets(draft)
+    apply(draft)
     st.rerun()
 
 
@@ -371,26 +355,24 @@ def _window(store: SnapshotStore | None) -> None:
     already read.
     """
     source = st.session_state.get("files_source") or ("none",)
+    draft = st.session_state[DRAFT_KEY]
     with st.container(key="files_sheet"):
-        choice = _draw_sections(_window_sections(has_series=store is not None), source, store)
+        draft.files = _draw_sections(_window_sections(has_series=store is not None), source, store)
+        reasons = problems(draft, store)
         with st.container(key="xd_foot", horizontal=True, vertical_alignment="center"):
-            clash = choice is not None and choice[0] == "upload" and bool(_same_names(choice[1]))
-            unloads = choice is None and store is not None  # Done would unload the series
-            st.caption(
-                "Tick a file: Done with none would unload the series" if unloads else "Done applies · Esc cancels"
-            )
+            st.caption(UNLOADS if UNLOADS in reasons else "Done applies · Esc cancels")
             is_done = st.button(
                 "Done",
                 type="primary",
                 key="files_done",
                 shortcut="Ctrl+Enter",
-                disabled=clash or unloads,
+                disabled=bool(reasons),
                 help="Reads the ticked files, then the pages draw once the whole series is loaded; another choice "
                 "of files asks for its baseline once. Use Ctrl+Enter; Esc cancels. Disabled while two uploads "
                 "share a name, or while no file is ticked and a series is loaded.",
             )
         if is_done:
-            _on_done(choice, store)
+            _on_done(draft)
 
 
 def _project_labels(snapshot: Snapshot) -> dict[str, str]:

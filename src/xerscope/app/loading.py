@@ -27,12 +27,12 @@ from xerscope.app.session import (
     _digest,
     _file_choices,
     _file_digest,
-    _open_window,
     _parse,
     _period,
     counted,
     folder_under_root,
 )
+from xerscope.app.window_draft import _open_window
 from xerscope.store import DuplicateDataDate, SnapshotStore
 from xerscope.xer import Snapshot, xer_files
 

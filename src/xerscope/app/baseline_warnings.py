@@ -30,7 +30,8 @@ from xerscope.app.baseline_file import _folder_baseline_names, is_xml_name
 from xerscope.app.baseline_window import _baseline_options, _baseline_short, _fallback_options
 from xerscope.app.baselines import _baseline_from_choice, _fallback_picker, baseline_for, kind_of
 from xerscope.app.cache import memo
-from xerscope.app.session import BASELINE_SET, BL_EACH, BL_FILE, BL_NONE, BL_PLANNED, _open_window, counted
+from xerscope.app.session import BASELINE_SET, BL_EACH, BL_FILE, BL_NONE, BL_PLANNED, counted
+from xerscope.app.window_draft import _open_window
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
