@@ -15,6 +15,7 @@ from conftest import (
     files_done,
     files_line,
     files_upload,
+    folder_input,
     is_waiting_for_baseline,
     open_baseline,
     open_files,
@@ -146,3 +147,24 @@ def test_an_unticked_upload_stays_listed_unticked_over_a_visit_to_the_other_wind
     after = [box for box in empty.checkbox if box.key.startswith("keep:")]
     assert sorted(box.label for box in after) == before and len(after) == 2
     assert sorted(box.value for box in after) == [False, True]
+
+
+@pytest.mark.oracle("property")
+def test_the_foot_names_every_reason_done_is_blocked_joined(at):
+    open_files(at)
+    data = sorted(Path(at.session_state["files_source"][1]).glob("*.xer"))[0].read_bytes()
+    uploads = [("a.xer", data, "text/plain"), ("a.xer", data + b" ", "text/plain")]
+    uploads += [("b.xer", data, "text/plain"), ("b.xer", data + b"  ", "text/plain")]
+    files_upload(at).set_value(uploads).run()
+    assert at.button(key="files_done").disabled
+    assert "2 files named a.xer; 2 files named b.xer" in [caption.value for caption in at.caption]
+
+
+@pytest.mark.oracle("property")
+def test_a_folder_typed_is_kept_over_a_visit_to_the_baseline_window(at, sample_dir):
+    open_files(at)
+    typed = str(sample_dir / "elsewhere")
+    folder_input(at).input(typed).run()
+    at.button(key="window_link").click().run()
+    at.button(key="window_link").click().run()
+    assert folder_input(at).value == typed

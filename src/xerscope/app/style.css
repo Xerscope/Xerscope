@@ -213,18 +213,19 @@
 /* the foot stays in view as the window scrolls (reasons Done is blocked, the link to the other window, Done).
    Streamlit wraps a keyed container in a layout wrapper, and it is the wrapper that must stick. It needs
    the panel's own colour, which the theme sets outside the app: each box between the panel and the foot
-   takes it from its parent (``inherit``), the foot adds the panel's tint */
+   takes it from its parent (``inherit``): the foot is the panel's colour, no tint of its own. It sticks 30px
+   below the viewport edge (the dialog's own padding) so that it ends at the screen's bottom, not above it */
 [data-testid="stDialog"] > div *:has(.st-key-files_sheet),
 .st-key-files_sheet,
 [data-testid="stLayoutWrapper"]:has(> .st-key-xd_foot) { background-color: inherit; }
 [data-testid="stLayoutWrapper"]:has(> .st-key-xd_foot) {
   position: sticky;
-  bottom: 0;
+  bottom: -30px;
   z-index: 2;
-  background-image: linear-gradient(var(--xs-panel), var(--xs-panel));
 }
-.st-key-xd_foot { gap: 0.4rem; padding: 0.6rem 0 0.2rem; border-top: 1px solid var(--xs-hairline); }
+.st-key-xd_foot { gap: 0.4rem; padding: 0.6rem 0; border-top: 1px solid var(--xs-hairline); }
 .st-key-xd_foot_row { justify-content: space-between; }
+.st-key-xd_foot [data-testid="stCaptionContainer"] { margin-bottom: 0; }  /* Streamlit pulls it 15px into the next box */
 .st-key-xd_foot [data-testid="stCaptionContainer"] p { margin: 0; font-size: 0.85rem; }
 
 @keyframes xd-veil { from { opacity: 0; } }
