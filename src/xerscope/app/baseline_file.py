@@ -13,6 +13,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from xerscope.app.file_headers import date_doubles
 from xerscope.app.session import BL_EACH, BL_FILE, _data_locked, _digest
 from xerscope.xer import is_pmxml, pmxml_files, xer_files
 from xerscope.xer.pmxml import DiskFile
@@ -24,15 +25,16 @@ def _folder_baseline_names(session: MutableMapping | None = None) -> list[str]:
     """Return the baseline files of the folder the updates were read from; none when the updates were uploaded.
 
     The P6 XML exports next to the updates, by name (a P6 XML export holds a project's baselines, which its
-    XER does not), then the .xer and P6 XML files of the ``baselines`` subfolder, as "baselines/<name>":
-    the folder of the updates is read for .xer files only, not its subfolders.
+    XER does not), the .xer files of the folder that double an earlier one's status date (the Files window
+    cannot tick them as updates; each can be the baseline), then the .xer and P6 XML files of the
+    ``baselines`` subfolder, as "baselines/<name>".
     """
     session = st.session_state if session is None else session
     source: tuple = session.get("files_source") or ("none",)
     root = Path(source[1]).expanduser() if source[0] == "folder" else None
     if root is None or not root.is_dir():
         return []
-    names = [path.name for path in pmxml_files(root)]
+    names = [path.name for path in pmxml_files(root)] + date_doubles(xer_files(root))
     held = root / BASELINES_FOLDER
     if held.is_dir():
         names += [f"{BASELINES_FOLDER}/{path.name}" for path in sorted([*xer_files(held), *pmxml_files(held)])]

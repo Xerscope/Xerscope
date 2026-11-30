@@ -15,6 +15,7 @@ from conftest import (
     baseline_upload,
     file_boxes,
     file_name,
+    files_done,
     files_upload,
     open_baseline,
     open_files,
@@ -265,3 +266,133 @@ def test_the_style_sheet_rings_a_focused_checkbox_and_hides_done_s_badge_on_a_ph
     assert '[data-testid="stCheckbox"] label:has(input:focus-visible)' in css
     phone = css.split("@media (max-width: 640px)", 1)[1].split("\n}", 1)[0]
     assert ".st-key-files_done button kbd" in phone
+
+
+# ---- a date double is refused as an update only: it can still be the baseline -----------------------------
+
+
+def _tick_the_enabled(at):
+    """Tick every box a user can: the disabled ones cannot be clicked."""
+    for box in file_boxes(at):
+        if not box.disabled:
+            box.check()
+    at.run()
+    return at
+
+
+def _sample_copy(directory, sample_dir, names):
+    """Write the first demo files under ``names``: the first two share no date, a third name doubles the first."""
+    sources = sorted(sample_dir.glob("*.xer"))
+    for name, source in zip(names, [sources[0], sources[1], sources[0]], strict=False):
+        (directory / name).write_bytes(source.read_bytes())
+
+
+@pytest.fixture
+def week_and_final(sample_dir, tmp_path, monkeypatch):
+    """a-week1.xer and a-week1_final.xer (one status date), a-week2.xer."""
+    _sample_copy(tmp_path, sample_dir, ["a-week1.xer", "a-week2.xer", "a-week1_final.xer"])
+    for name in ("XERSCOPE_BASELINE", "XERSCOPE_DATA_LOCKED"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
+    return tmp_path
+
+
+@pytest.mark.oracle("property")
+def test_a_date_double_is_refused_as_an_update_but_offered_and_accepted_as_the_baseline(week_and_final):
+    at = open_files(AppTest.from_file(APP, default_timeout=120).run())
+    boxes = {file_name(box): box for box in file_boxes(at)}
+    assert boxes["a-week1_final.xer"].disabled and not boxes["a-week1.xer"].disabled
+    assert _shown(boxes["a-week1_final.xer"].label).endswith(" — same date as a-week1.xer")
+    _tick_the_enabled(at)
+    files_done(at)
+    open_baseline(at)
+    widget_named(at, "bl_choice").set_value(BL_FILE).run()
+    picker = widget_named(at, "bl_folder_file")
+    assert picker.options == ["(none)", "a-week1_final.xer"]  # the double, and no other update of the folder
+    picker.set_value("a-week1_final.xer").run()
+    assert _said(at, "a-week1_final.xer — readable · PRJ-ALPHA · 29 tasks · 31 Aug 2026")
+    assert not _done_is_blocked(at)
+    at.button(key="files_done").click().run()
+    assert at.session_state["bl_choice"] == BL_FILE and at.session_state["bl_folder_file"] == "a-week1_final.xer"
+    assert "a-week1_final.xer" in at.button(key="baseline_button").label
+
+
+@pytest.mark.oracle("property")
+def test_a_date_double_uploaded_is_accepted_as_the_baseline(week_and_final):
+    at = read_folder_enabled(AppTest.from_file(APP, default_timeout=120).run())
+    open_baseline(at)
+    widget_named(at, "bl_choice").set_value(BL_FILE).run()
+    double = week_and_final / "a-week1_final.xer"
+    baseline_upload(at).set_value([(double.name, double.read_bytes(), "text/plain")]).run()
+    assert not _done_is_blocked(at)
+    assert _said(at, "a-week1_final.xer — readable · PRJ-ALPHA")
+
+
+def read_folder_enabled(at):
+    """Open the Files window, tick the boxes that can be ticked, press Done."""
+    return files_done(_tick_the_enabled(open_files(at)))
+
+
+@pytest.mark.oracle("property")
+def test_a_truncated_or_unreadable_file_is_not_offered_as_a_baseline(folder):
+    at = read_folder(AppTest.from_file(APP, default_timeout=120).run(), 2)
+    open_baseline(at)
+    widget_named(at, "bl_choice").set_value(BL_FILE).run()
+    assert widget_named(at, "bl_folder_file").options == [
+        "(none)",
+        "copy.xer",
+    ]  # the double only: not cut.xer, garbage.xer
+
+
+# ---- gaps the mutants showed ----------------------------------------------------------------------------
+
+
+def _undated(data: bytes) -> bytes:
+    """A file without a status date: the PROJECT row's plan_start_date and last_recalc_date blanked."""
+    lines = data.decode("cp1252").splitlines(keepends=True)
+    at = lines.index("%T\tPROJECT" + lines[0][len(lines[0].rstrip("\r\n")) :])
+    names, row = lines[at + 1].rstrip("\r\n").split("\t"), lines[at + 2].rstrip("\r\n").split("\t")
+    for column in ("plan_start_date", "last_recalc_date"):
+        row[names.index(column)] = ""
+    lines[at + 2] = "\t".join(row) + lines[at + 2][len(lines[at + 2].rstrip("\r\n")) :]
+    return "".join(lines).encode("cp1252")
+
+
+@pytest.mark.oracle("property")
+def test_two_files_without_a_status_date_are_not_doubles_of_each_other(sample_dir, tmp_path, monkeypatch):
+    data = sorted(sample_dir.glob("*.xer"))[0].read_bytes()
+    (tmp_path / "u1.xer").write_bytes(_undated(data))
+    (tmp_path / "u2.xer").write_bytes(_undated(data + b" "))
+    monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
+    at = open_files(AppTest.from_file(APP, default_timeout=120).run())
+    assert [box.disabled for box in file_boxes(at)] == [False, False]
+    assert all("same date" not in box.label for box in file_boxes(at))
+
+
+@pytest.mark.oracle("property")
+def test_an_unticked_upload_stays_unticked_over_a_rerun_and_a_visit_to_the_other_window(folder):
+    names = sorted(p.name for p in folder.glob("PRJ*"))[:2]
+    at = open_files(read_folder(AppTest.from_file(APP, default_timeout=120).run(), 2))
+    files_upload(at).set_value([(name, (folder / name).read_bytes(), "text/plain") for name in names]).run()
+    next(box for box in at.checkbox if box.key.startswith("keep:")).uncheck()
+    at.run()
+    values = [box.value for box in at.checkbox if box.key.startswith("keep:")]
+    assert values == [False, True]
+    at.button(key="window_link").click().run()
+    at.button(key="window_link").click().run()
+    assert [box.value for box in at.checkbox if box.key.startswith("keep:")] == values
+
+
+@pytest.mark.oracle("property")
+def test_the_same_date_reason_names_the_other_file_as_a_label_does(sample_dir, tmp_path, monkeypatch):
+    """A name with Markdown characters in the reason is escaped where it matters, as ``label_text`` does it."""
+    data = sorted(sample_dir.glob("*.xer"))[0].read_bytes()
+    (tmp_path / "_x_.xer").write_bytes(data)
+    (tmp_path / "zz.xer").write_bytes(data)
+    monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
+    at = open_files(AppTest.from_file(APP, default_timeout=120).run())
+    double = next(box for box in file_boxes(at) if file_name(box) == "zz.xer")
+    assert double.label.endswith(" — same date as \\_x\\_.xer")
+    files_upload(at).set_value([("_x_.xer", data, ""), ("zz.xer", data, "")]).run()
+    kept = [box for box in at.checkbox if box.key.startswith("keep:")]
+    assert kept[1].label.endswith("same date as \\_x\\_.xer")

@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Callable
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
 from xerscope.app import ui
 from xerscope.app.baseline_window import baseline_dialog
+from xerscope.app.file_headers import header_of, refusal_reasons, upload_header
 from xerscope.app.session import (
     DRAFT_KEY,
     FILES_SCOPE,
@@ -29,8 +28,8 @@ from xerscope.app.session import (
 )
 from xerscope.app.window_draft import WindowDraft, _same_names, collect_widgets, draw_foot
 from xerscope.store import SnapshotStore
-from xerscope.xer import FileHeader, Snapshot, XerError, baseline_copies, load_header, xer_files
-from xerscope.xer.model import HEADER_TABLES, INCOMPLETE, project_counts_text, read_header
+from xerscope.xer import FileHeader, Snapshot, XerError, baseline_copies, xer_files
+from xerscope.xer.model import HEADER_TABLES, project_counts_text, read_header
 from xerscope.xer.parser import parse_bytes
 
 
@@ -51,57 +50,6 @@ def most_recent_first(items: list[tuple[str, bytes]]) -> list[tuple[str, bytes]]
     return sorted(items, key=lambda item: (dates[item[0]] is None, -(dates[item[0]] or pd.Timestamp(0)).value))
 
 
-def _cached_header(key: tuple, load: Callable[[], FileHeader]) -> FileHeader | str:
-    """Return what ``load`` reads of a file's header, or why it cannot be read.
-
-    Kept in the session's state like the parsed files, under ``key``: a folder file's name, size and
-    modification time, or an upload's name and digest.
-    """
-    cache = st.session_state.setdefault("_headers", {})
-    if key not in cache:
-        if len(cache) > 256:
-            cache.clear()
-        try:
-            cache[key] = load()
-        except XerError as exc:
-            cache[key] = str(exc)
-    return cache[key]
-
-
-def _header(path: Path) -> FileHeader | str:
-    """Return the header (PROJECT and TASK only) of a file of the folder, or why it cannot be read."""
-    try:
-        stat = path.stat()
-    except OSError:  # removed since the folder was listed
-        return "no longer in the folder"
-    return _cached_header((str(path), stat.st_size, stat.st_mtime_ns), lambda: load_header(path))
-
-
-def _upload_header(name: str, digest: str, data: bytes) -> FileHeader | str:
-    """Return the header of an uploaded file (its ``digest`` known), or why it cannot be read."""
-    return _cached_header(
-        ("upload", name, digest), lambda: read_header(parse_bytes(data, source=name, keep=HEADER_TABLES))
-    )
-
-
-def _refusals(names: list[str], headers: list[FileHeader | str]) -> list[str | None]:
-    """Return, for each file, why it cannot be ticked, None when it can.
-
-    Unreadable, cut short (no %E end line), or sharing its status date with an earlier file: the series
-    holds one update per status date, so of the files sharing one only the first by listing is read.
-    The reasons are Markdown-safe text.
-    """
-    first_by_date: dict[pd.Timestamp, int] = {}
-    reasons: list[str | None] = []
-    for index, header in enumerate(headers):
-        if isinstance(header, str):
-            reasons.append("truncated (no %E end line)" if INCOMPLETE in header else "unreadable")
-            continue
-        earlier = first_by_date.setdefault(header.data_date, index) if header.data_date is not None else index
-        reasons.append(None if earlier == index else f"same date as {ui.label_text(names[earlier])}")
-    return reasons
-
-
 def _refused_by_file(files: list[tuple[str, str]], refusals: list[str | None]) -> dict[tuple[str, str], str]:
     """Return the files that cannot be ticked with why, by (name, digest): what ``problems`` checks the choice against.
 
@@ -114,7 +62,7 @@ def _describe_file(name: str, header: FileHeader | str, refusal: str | None) -> 
     """Return the tick box label and help for a file not read yet, from its header.
 
     What build_snapshot would take from it, the project, its status date and its number of tasks on the
-    label itself. ``refusal``: why it cannot be ticked (``_refusals``), said last on the label.
+    label itself. ``refusal``: why it cannot be ticked (``refusal_reasons``), said last on the label.
     """
     # a widget label and its help are Markdown; the label is also the box's accessible name (ui.label_text)
     if isinstance(header, str):
@@ -159,8 +107,9 @@ def _select_all_line(keys: dict[str, str], readable: list[str], folder_id: str, 
         on_click=tick_all,
         args=(True,),
         width="stretch",
-        help="Ticks every readable file of the folder except the doubles of one status date. "
-        "Use it to load a whole folder in one go.",
+        help="Ticks every readable file of the folder except the doubles of one status date: the first by name "
+        "is read, the others cannot be ticked (rename or move one to read the other copy as an update; a double "
+        "can still be the separate baseline file). Use it to load a whole folder in one go.",
     )
     clear.button(
         "Clear",
@@ -175,7 +124,7 @@ def _select_all_line(keys: dict[str, str], readable: list[str], folder_id: str, 
 def _folder_boxes(draft: WindowDraft, folder: str, chosen: tuple[str, ...]) -> tuple[str, ...]:
     """Show one tick box per XER file of ``folder`` and return the names ticked.
 
-    A file that cannot be read has its box disabled (``_refusals``) and is noted in ``draft.refused``.
+    A file that cannot be read has its box disabled (``refusal_reasons``) and is noted in ``draft.refused``.
 
     ``chosen``: the names the draft starts from, ticked when the window draws afresh: the boxes start
     from it under keys new to this opening, so what the browser shows is what the server counts.
@@ -195,8 +144,8 @@ def _folder_boxes(draft: WindowDraft, folder: str, chosen: tuple[str, ...]) -> t
     keys = {path.name: ui.fresh_key(FILES_SCOPE, f"{folder_id}:{path.name}") for path in files}
 
     names = [path.name for path in files]
-    headers = [_header(path) for path in files]
-    refusals = _refusals(names, headers)
+    headers = [header_of(path) for path in files]
+    refusals = refusal_reasons(names, headers)
     draft.refused.update(_refused_by_file([(name, "") for name in names], refusals))
     _select_all_line(
         keys, [name for name, reason in zip(names, refusals, strict=True) if not reason], folder_id, chosen
@@ -232,14 +181,14 @@ def _upload_files(draft: WindowDraft, uploads) -> tuple[dict[tuple[str, str], by
 def _upload_boxes(draft: WindowDraft, uploads) -> tuple[tuple[str, bytes], ...]:
     """Show one tick box per uploaded file and return the files left ticked.
 
-    Described like the files of a folder; ticked by default unless refused (``_refusals``), when the box
+    Described like the files of a folder; ticked by default unless refused (``refusal_reasons``), when the box
     is disabled.
     """
     start = draft.start or ("none",)
     ticked = {(name, _digest(data)) for name, data in start[1]} if start[0] == "upload" else set()
     files, new = _upload_files(draft, uploads)
-    headers = [_upload_header(name, digest, data) for (name, digest), data in files.items()]
-    refusals = _refusals([name for name, _ in files], headers)
+    headers = [upload_header(name, digest, data) for (name, digest), data in files.items()]
+    refusals = refusal_reasons([name for name, _ in files], headers)
     draft.refused.update(_refused_by_file(list(files), refusals))
     picked = []
     with st.container(key="files_list_upload"):

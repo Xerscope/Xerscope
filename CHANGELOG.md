@@ -148,7 +148,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - Files window: a file that cannot be ticked has its box disabled, with the reason on its line: cut short
   (no `%E` end line), unreadable, or sharing its status date with an earlier file (a file cut short was
   listed as readable and ticked by Select all; two files of one date ticked by hand read nothing and
-  unloaded the series). Uploads are described like the files of a folder (project, status date, tasks). A
+  unloaded the series); of files sharing a status date the first by name is read, to read another copy as an
+  update rename or move it, and a copy stays available as the separate baseline file. Uploads are described like the files of a folder (project, status date, tasks). A
   separate baseline file is described and checked in the Baseline window, and Done waits while it cannot be
   read. The empty page shows the errors of the read the sidebar shows.
 
