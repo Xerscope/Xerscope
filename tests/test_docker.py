@@ -845,6 +845,7 @@ def test_the_compose_file_is_valid_for_docker_compose(tmp_path):
     env = {
         "PATH": "/usr/bin:/bin",
         "XERSCOPE_PATH": "p",
+        "XERSCOPE_AUTH_PATH": "a",
         "XERSCOPE_OIDC_CLIENT_ID": "c",
         "XERSCOPE_HOST": "xerscope.t.ts.net",
         "XERSCOPE_AUTH_HOST": "xerscope-auth.t.ts.net",
@@ -1004,6 +1005,7 @@ def test_caddy_auth_lets_through_only_what_the_sign_in_uses():
         route.index(word)
         for word in (
             "rate_limit {",
+            "respond @no_pass 404",
             "respond @unused 404",
             "respond @authorize_other 405",
             "respond @pkce_refused 400",
@@ -1019,6 +1021,48 @@ def test_caddy_auth_lets_through_only_what_the_sign_in_uses():
     ) in auth
     assert "admin off" in auth and "default_bind 127.0.0.1" in auth and "trusted_proxies static 127.0.0.1/32" in auth
     assert "frame-ancestors 'none'" in auth and "Strict-Transport-Security" in auth
+
+
+@pytest.mark.oracle("property")
+def test_pocket_id_answers_only_through_its_secret_entry_or_its_pass():
+    """Pocket ID cannot sit under a prefix (APP_URL takes no path, its pages call /api from the root):
+    caddy-auth answers 404 unless the request comes through /<XERSCOPE_AUTH_PATH>/..., which sets the
+    pass cookie (__Host-: Secure, Path=/, no Domain) and goes on without the prefix, or carries that
+    cookie. oauth2-proxy sends readers through the entry; the entry is masked in both Caddys' logs."""
+    auth = (ROOT / "deploy" / "Caddyfile.auth").read_text()
+    route = auth[auth.index("    route {") :]
+    entry = [
+        route.index(word)
+        for word in (
+            "@entry path /{$XERSCOPE_AUTH_PATH}/*",
+            "vars @entry entered yes",
+            "header @entry +Set-Cookie",
+            "uri @entry strip_prefix /{$XERSCOPE_AUTH_PATH}",
+            "respond @no_pass 404",
+        )
+    ]
+    assert entry == sorted(entry)  # the cookie and the prefix handled before the check, the check before all else
+    cookie = re.search(r'header @entry \+Set-Cookie "([^"]+)"', auth).group(1)
+    assert cookie.startswith("__Host-xerscope-pass={$XERSCOPE_AUTH_PATH};")
+    assert {"Path=/", "Secure", "HttpOnly", "SameSite=Lax"} <= {part.strip() for part in cookie.split(";")}
+    assert "Domain" not in cookie
+    no_pass = auth[auth.index("@no_pass {") : auth.index("respond @no_pass 404")]
+    assert "not vars entered yes" in no_pass
+    assert 'not header_regexp Cookie "(^|; *)__Host-xerscope-pass={$XERSCOPE_AUTH_PATH}(;|$)"' in no_pass
+    # the regexp accepts the pass among other cookies and refuses another value or a longer name
+    pattern = re.compile(r"(^|; *)__Host-xerscope-pass=abc(;|$)")
+    assert pattern.search("a=1; __Host-xerscope-pass=abc") and pattern.search("__Host-xerscope-pass=abc; b=2")
+    assert not pattern.search("__Host-xerscope-pass=abcd") and not pattern.search("x__Host-xerscope-pass=abc")
+    compose = (ROOT / "deploy" / "compose.yaml").read_text()
+    # oauth2-proxy sends the reader's browser through the entry
+    oauth2 = _service(compose, "oauth2-proxy")
+    assert "- --login-url=https://${XERSCOPE_AUTH_HOST}/${XERSCOPE_AUTH_PATH:?" in oauth2
+    assert re.search(r"--login-url=\S+\$\{XERSCOPE_AUTH_PATH:\?[^}]*\}/authorize\n", oauth2)
+    for service in ("caddy", "caddy-auth"):  # required: an empty value would make the log's regexp match everywhere
+        assert "XERSCOPE_AUTH_PATH: ${XERSCOPE_AUTH_PATH:?" in _service(compose, service), service
+    assert auth.count("regexp {$XERSCOPE_AUTH_PATH} <auth-path>") == 3  # error log, access log, Location
+    assert "regexp {$XERSCOPE_AUTH_PATH} <auth-path>" in (ROOT / "deploy" / "Caddyfile").read_text()
+    assert "XERSCOPE_AUTH_PATH=<random-2>" in (ROOT / "deploy" / ".env.example").read_text()
 
 
 @pytest.mark.oracle("standard")

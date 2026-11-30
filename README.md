@@ -294,7 +294,7 @@ schedules, and any gap names a rule to fix.
   each visitor to 300 requests a minute (`deploy/caddy/Dockerfile`: Caddy with the
   `caddy-ratelimit` module); every hop inside the stack is TLS (ADR-0031). tailscaled runs in
   userspace (no TUN device, route or DNS change), no port is published, and the app's
-  container has no route to the internet. Six settings are required, as environment
+  container has no route to the internet. Seven settings are required, as environment
   variables in `deploy/.env` (template: `deploy/.env.example`, which also lists the optional
   ones: the images, the account the app runs as, its memory cap, files read at once, the Ask
   lexicon folder, the Debug page). The host pulls the images `ghcr.io/xerscope/xerscope`
@@ -309,7 +309,7 @@ schedules, and any gap names a rule to fix.
   `xerscope lexicon build`, docs/deploy.md §10).
 
 ```bash
-cd deploy && cp .env.example .env    # the keys, the two names, the prefix, the OIDC client id, the exports
+cd deploy && cp .env.example .env    # the keys, the two names, the two secret paths, the OIDC client id, the exports
 sudo sh pki.sh 65532                  # the internal CA; secrets/, readers/, pocket-id-data/: docs/deploy.md §3
 docker compose up -d
 docker compose exec tailscale tailscale funnel status

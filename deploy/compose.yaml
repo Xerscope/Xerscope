@@ -15,7 +15,8 @@
 # Variables: TS_AUTHKEY and TS_AUTHKEY_AUTH (tagged keys, one per node, first start only),
 #   XERSCOPE_HOST and XERSCOPE_AUTH_HOST (the two public names, xerscope.<tailnet>.ts.net and
 #   xerscope-auth.<tailnet>.ts.net), XERSCOPE_PATH (the secret URL prefix, openssl rand -hex 12,
-#   no slashes), XERSCOPE_OIDC_CLIENT_ID (the client created in Pocket ID, docs/deploy.md §3),
+#   no slashes), XERSCOPE_AUTH_PATH (the identity node's secret entry, the same way, another value),
+#   XERSCOPE_OIDC_CLIENT_ID (the client created in Pocket ID, docs/deploy.md §3),
 #   XERSCOPE_EXPORTS (the folder of the .xer files, e.g. /volume1/<shared-folder>); optional
 #   XERSCOPE_MEM_LIMIT (the app's memory cap, default 2g), XERSCOPE_UID and XERSCOPE_GID (the
 #   account the app runs as, default 65532), XERSCOPE_IMAGE and XERSCOPE_CADDY_IMAGE (the builds
@@ -86,6 +87,7 @@ services:
     network_mode: service:tailscale                 # listens on 127.0.0.1:8080 of that namespace only
     environment:
       XERSCOPE_PATH: ${XERSCOPE_PATH:?secret URL prefix, e.g. openssl rand -hex 12}
+      XERSCOPE_AUTH_PATH: ${XERSCOPE_AUTH_PATH:?the identity node's secret entry}   # masked in the redirect to Pocket ID
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./pki/ca.crt:/pki/ca.crt:ro                 # trusts oauth2-proxy and the app, nothing else
@@ -187,7 +189,9 @@ services:
       - --provider=oidc
       - --oidc-issuer-url=https://${XERSCOPE_AUTH_HOST:?the identity node, xerscope-auth.<tailnet>.ts.net}
       - --skip-oidc-discovery=true                  # the issuer is public, but token and keys come from the internal
-      - --login-url=https://${XERSCOPE_AUTH_HOST}/authorize   # name: this network has no route out
+                                                    # name (this network has no route out); the browser goes through
+                                                    # the identity node's secret entry (Caddyfile.auth)
+      - --login-url=https://${XERSCOPE_AUTH_HOST}/${XERSCOPE_AUTH_PATH:?the identity node's secret entry, openssl rand -hex 12}/authorize
       - --redeem-url=https://idp:1411/api/oidc/token
       - --oidc-jwks-url=https://idp:1411/.well-known/jwks.json
       - --provider-ca-file=/pki/ca.crt              # the internal CA, not the system's trust store
@@ -304,6 +308,8 @@ services:
   caddy-auth:                                       # in front of Pocket ID: rate limit, route filter, PKCE S256 only
     image: ${XERSCOPE_CADDY_IMAGE:-ghcr.io/xerscope/xerscope-caddy:latest}
     network_mode: service:tailscale-auth            # 127.0.0.1:8080 of that namespace only
+    environment:
+      XERSCOPE_AUTH_PATH: ${XERSCOPE_AUTH_PATH:?the identity node's secret entry}   # 404 without it or its cookie
     volumes:
       - ./Caddyfile.auth:/etc/caddy/Caddyfile:ro
       - ./pki/ca.crt:/pki/ca.crt:ro
@@ -328,7 +334,7 @@ secrets:                                            # files next to this one, mo
   oidc_client_secret:
     file: ./secrets/oidc_client_secret              # Pocket ID > OIDC client > secret
   cookie_secret:
-    file: ./secrets/cookie_secret                   # openssl rand -base64 32 | tr -- '+/' '-_'
+    file: ./secrets/cookie_secret                   # openssl rand 32: 32 raw bytes, no newline (an AES-256 key)
   idp_encryption_key:
     file: ./secrets/idp_encryption_key              # openssl rand -base64 32
 

@@ -1,8 +1,15 @@
 # The identity node (ADR-0031): https://<XERSCOPE_AUTH_HOST>/ -> tailscaled (Funnel, TLS) -> this
 # Caddy on 127.0.0.1:8080 of the tailscale-auth namespace -> Pocket ID over TLS (internal CA).
-# Pocket ID runs at a host root only ("APP_URL must not contain a path"), so it has its own
-# Funnel node and no secret prefix: its sign-in page is public, like any identity provider's.
-# This file keeps what reaches it to what oauth2-proxy and a reader's browser use:
+# Pocket ID runs at a host root only ("APP_URL must not contain a path", and its pages call
+# /api/... and /_app/... from the root), so it has its own Funnel node and cannot sit under a
+# prefix. It sits behind a pass instead: a request reaches it only through the secret entry
+# /<XERSCOPE_AUTH_PATH>/..., which sets the pass cookie and goes on without the prefix, or with
+# that cookie; everything else answers 404, like the app outside its prefix. A scanner that finds
+# the name in the certificate logs never sees Pocket ID. oauth2-proxy sends readers through the
+# entry (--login-url); the admin opens /<XERSCOPE_AUTH_PATH>/setup, /settings, and sends readers
+# /<XERSCOPE_AUTH_PATH>/lc/<code> (docs/deploy.md §3). Obscurity on top of the passkey, not
+# instead of it. oauth2-proxy's token and key requests use the internal name, not this node.
+# Then this file keeps what reaches Pocket ID to what oauth2-proxy and a reader's browser use:
 #   - the device authorization flow (it cannot be turned off in Pocket ID and carried the
 #     High advisory GHSA-vrfp-679c-xc3x), pushed authorization requests and token
 #     introspection answer 404;
@@ -18,7 +25,10 @@
     log {
         format filter {
             wrap json
-            request>uri regexp ([?&](code|state|code_challenge|nonce|id_token_hint)=)[^&]* ${1}REDACTED
+            request>uri multi_regexp {
+                regexp {$XERSCOPE_AUTH_PATH} <auth-path>
+                regexp ([?&](code|state|code_challenge|nonce|id_token_hint)=)[^&]* ${1}REDACTED
+            }
             request>headers>Referer delete
         }
     }
@@ -45,6 +55,16 @@
                 window 1m
             }
         }
+        # the secret entry: the pass cookie, then the request goes on without the prefix
+        @entry path /{$XERSCOPE_AUTH_PATH}/*
+        vars @entry entered yes
+        header @entry +Set-Cookie "__Host-xerscope-pass={$XERSCOPE_AUTH_PATH}; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=Lax"
+        uri @entry strip_prefix /{$XERSCOPE_AUTH_PATH}
+        @no_pass {
+            not vars entered yes
+            not header_regexp Cookie "(^|; *)__Host-xerscope-pass={$XERSCOPE_AUTH_PATH}(;|$)"
+        }
+        respond @no_pass 404
         @unused path /api/oidc/device/* /device /device/* /api/oidc/par /api/oidc/introspect /api/one-time-access-email
         respond @unused 404
         @authorize_other {
@@ -70,9 +90,16 @@
         output stdout
         format filter {
             wrap console
-            request>uri regexp ([?&](code|state|code_challenge|nonce|id_token_hint)=)[^&]* ${1}REDACTED
+            request>uri multi_regexp {
+                regexp {$XERSCOPE_AUTH_PATH} <auth-path>
+                regexp ([?&](code|state|code_challenge|nonce|id_token_hint)=)[^&]* ${1}REDACTED
+            }
             request>headers>Referer delete
-            resp_headers>Location regexp ([?&](code|state)=)[^&]* ${1}REDACTED
+            resp_headers>Set-Cookie delete               # the pass, and Pocket ID's session
+            resp_headers>Location multi_regexp {
+                regexp {$XERSCOPE_AUTH_PATH} <auth-path>
+                regexp ([?&](code|state)=)[^&]* ${1}REDACTED
+            }
         }
     }
 }

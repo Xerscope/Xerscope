@@ -255,6 +255,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       XERSCOPE_PATH: ci0prefix0for0the0log0check
+      XERSCOPE_AUTH_PATH: ci0auth0entry0for0the0log0check
       XERSCOPE_HOST: xerscope.ci.ts.net
       XERSCOPE_AUTH_HOST: xerscope-auth.ci.ts.net
       XERSCOPE_OIDC_CLIENT_ID: ci-client
@@ -273,14 +274,14 @@ jobs:
           mkdir -p "$XERSCOPE_EXPORTS" secrets readers pocket-id-data
           docker build -t "$XERSCOPE_CADDY_IMAGE" caddy   # fails if rate_limit is not compiled in
           sudo sh pki.sh 65532                            # the internal CA and the three certificates
-          openssl rand -base64 32 | tr -- '+/' '-_' > secrets/cookie_secret
+          openssl rand 32 > secrets/cookie_secret        # read as is: 16, 24 or 32 bytes, no newline
           openssl rand -base64 32 > secrets/idp_encryption_key
-          openssl rand -hex 24 > secrets/oidc_client_secret
+          openssl rand -hex 24 | tr -d '\n' > secrets/oidc_client_secret   # read as is, like the cookie secret
           echo "ci-reader@example.com" > readers/emails.txt
           sudo chown 65532 secrets/* pocket-id-data && sudo chmod 600 secrets/* && sudo chmod 700 pocket-id-data
           docker compose config --quiet
           for site in Caddyfile Caddyfile.auth; do
-            docker run --rm -e XERSCOPE_PATH -v "$PWD/$site:/etc/caddy/Caddyfile:ro" -v "$PWD/pki/ca.crt:/pki/ca.crt:ro" \
+            docker run --rm -e XERSCOPE_PATH -e XERSCOPE_AUTH_PATH -v "$PWD/$site:/etc/caddy/Caddyfile:ro" -v "$PWD/pki/ca.crt:/pki/ca.crt:ro" \
               "$XERSCOPE_CADDY_IMAGE" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           done
           echo "caddy=$XERSCOPE_CADDY_IMAGE" >> "$GITHUB_OUTPUT"
@@ -335,7 +336,7 @@ jobs:
             grep "\"uri\": \"/<prefix>/$route\"" caddy.log | grep -q '"status": 302,'
           done
           line=$(grep '"uri": "/<prefix>/oauth2/start' caddy.log | tail -n 1); echo "$line"
-          echo "$line" | grep -q "\"Location\": \[\"https://$XERSCOPE_AUTH_HOST/authorize?"
+          echo "$line" | grep -q "\"Location\": \[\"https://$XERSCOPE_AUTH_HOST/<auth-path>/authorize?"   # the entry, masked
           for parameter in code_challenge_method=S256 prompt=login nonce= state=REDACTED "client_id=$XERSCOPE_OIDC_CLIENT_ID"; do
             echo "$line" | grep -q "$parameter" || { echo "the authorization request lacks $parameter"; exit 1; }
           done
@@ -354,38 +355,49 @@ jobs:
           # not "! grep": bash -e ignores the status of a command inverted with "!" unless it is the last one
           if grep -q "$XERSCOPE_PATH" caddy.log; then echo "the secret prefix is in Caddy's log"; exit 1; fi
           if grep -q "ci0secret0" caddy.log; then echo "an OAuth code or state is in Caddy's log"; exit 1; fi
+          if grep -q "$XERSCOPE_AUTH_PATH" caddy.log; then echo "the identity node's entry is in Caddy's log"; exit 1; fi
           grep -q '"uri": "/<prefix>/oauth2/callback?code=REDACTED&state=REDACTED"' caddy.log
-      - name: The identity node keeps Pocket ID to what the sign-in uses, over TLS
+      - name: The identity node answers 404 without its entry, and keeps Pocket ID to what the sign-in uses, over TLS
         run: |
           auth_get() { docker compose exec -T caddy-auth wget -S -q -O /dev/null "$@" 2>&1 || true; }
-          for i in $(seq 1 30); do   # caddy-auth -> Pocket ID over TLS, its issuer the public name
-            docker compose exec -T caddy-auth wget -q -O - http://127.0.0.1:8080/.well-known/openid-configuration \
-              > discovery.json 2>/dev/null && break
+          pass="Cookie: __Host-xerscope-pass=$XERSCOPE_AUTH_PATH"
+          for i in $(seq 1 30); do   # through the entry: caddy-auth -> Pocket ID over TLS, its issuer the public name
+            docker compose exec -T caddy-auth wget -q -O - \
+              "http://127.0.0.1:8080/$XERSCOPE_AUTH_PATH/.well-known/openid-configuration" > discovery.json 2>/dev/null && break
             sleep 2
           done
           grep -q "\"issuer\":\"https://$XERSCOPE_AUTH_HOST\"" discovery.json
-          for route in api/oidc/device/authorize device api/oidc/par api/oidc/introspect api/one-time-access-email; do
-            out=$(auth_get "http://127.0.0.1:8080/$route"); echo "$route: $out"
+          # without the entry or its cookie, nothing of Pocket ID: the root, its API, its sign-in, its setup
+          for route in "" .well-known/openid-configuration api/users login setup "authorize?client_id=x&code_challenge=abc&code_challenge_method=S256"; do
+            out=$(auth_get "http://127.0.0.1:8080/$route"); echo "no pass, /$route: $out"
             echo "$out" | grep -q " 404 "
           done
-          out=$(auth_get --post-data "client_id=x" "http://127.0.0.1:8080/authorize"); echo "$out"
+          out=$(auth_get --header "Cookie: __Host-xerscope-pass=wrong" "http://127.0.0.1:8080/.well-known/openid-configuration")
+          echo "$out" | grep -q " 404 "   # a pass with another value is no pass
+          out=$(auth_get --header "$pass" "http://127.0.0.1:8080/.well-known/openid-configuration"); echo "pass: $out"
+          echo "$out" | grep -q " 200 "   # the cookie the entry set lets the rest of the sign-in through
+          for route in api/oidc/device/authorize device api/oidc/par api/oidc/introspect api/one-time-access-email; do
+            out=$(auth_get --header "$pass" "http://127.0.0.1:8080/$route"); echo "$route: $out"
+            echo "$out" | grep -q " 404 "
+          done
+          out=$(auth_get --header "$pass" --post-data "client_id=x" "http://127.0.0.1:8080/authorize"); echo "$out"
           echo "$out" | grep -q " 405 "
           for query in "client_id=x" "client_id=x&code_challenge=abc&code_challenge_method=plain" \
                        "client_id=x&code_challenge_method=S256" "client_id=x&code_challenge=abc&code_challenge_method=plain&code_challenge_method=S256"; do
-            out=$(auth_get "http://127.0.0.1:8080/authorize?$query"); echo "$query: $out"
+            out=$(auth_get "http://127.0.0.1:8080/$XERSCOPE_AUTH_PATH/authorize?$query"); echo "$query: $out"
             echo "$out" | grep -q " 400 "
           done
-          docker compose logs --no-color caddy-auth > caddy-auth.log
           # with S256 and a challenge, the request reaches Pocket ID (an unknown client: Pocket ID's own answer)
-          auth_get "http://127.0.0.1:8080/authorize?client_id=x&code_challenge=abc&code_challenge_method=S256"
+          auth_get "http://127.0.0.1:8080/$XERSCOPE_AUTH_PATH/authorize?client_id=x&code_challenge=abc&code_challenge_method=S256"
           docker compose logs --no-color caddy-auth > caddy-auth.log
-          line=$(grep 'code_challenge_method=S256' caddy-auth.log | grep -v 'code_challenge_method=plain' | tail -n 1); echo "$line"
+          line=$(grep 'code_challenge_method=S256' caddy-auth.log | grep -v 'code_challenge_method=plain' | grep '<auth-path>' | tail -n 1); echo "$line"
           if echo "$line" | grep -q 'X-Refused-By'; then echo "S256 refused by caddy-auth"; exit 1; fi
           echo "$line" | grep -q 'code_challenge=REDACTED'
           [ "$(grep -c '"X-Refused-By": \["pkce-s256"\]' caddy-auth.log)" -ge 4 ]   # the four refusals above are caddy-auth's
           line=$(grep '"status": 404,' caddy-auth.log | tail -n 1)
           echo "$line" | grep -q "\"Content-Security-Policy\": \[\"frame-ancestors 'none'; object-src 'none'; base-uri 'none'\"\]"
           echo "$line" | grep -q '"Strict-Transport-Security": \["max-age=31536000; includeSubDomains"\]'
+          if grep -q "$XERSCOPE_AUTH_PATH" caddy-auth.log; then echo "the entry is in caddy-auth's log"; exit 1; fi
       - name: Rate limits, last (they block the runner's address for a minute)
         run: |  # every request counted before any sign-in work: 300 a minute on the app, 120 on Pocket ID
           docker compose exec -T caddy sh -c '

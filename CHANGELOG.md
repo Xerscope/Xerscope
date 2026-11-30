@@ -21,7 +21,8 @@ and `xerscope-caddy:X.Y.Z` with their provenance (docs/deploy.md §7).
   sessions; every hop inside the stack is TLS with an internal CA (`deploy/pki.sh`); the
   device flow, PAR and PKCE `plain` never reach Pocket ID (ADR-0031). `deploy/.env` changes:
   `XERSCOPE_USER` and `XERSCOPE_PASSWORD_HASH` go, `TS_AUTHKEY_AUTH`, `XERSCOPE_HOST`,
-  `XERSCOPE_AUTH_HOST` and `XERSCOPE_OIDC_CLIENT_ID` come (docs/deploy.md §3).
+  `XERSCOPE_AUTH_HOST`, `XERSCOPE_AUTH_PATH` and `XERSCOPE_OIDC_CLIENT_ID` come (docs/deploy.md
+  §3). Pocket ID answers only through its own secret entry, 404 otherwise.
 
 Work since the changelog was started: the conformity plan and the global audit of 2026-11 (their
 reports are kept outside the repository; what remains open is in `docs/quality-plan.md` and

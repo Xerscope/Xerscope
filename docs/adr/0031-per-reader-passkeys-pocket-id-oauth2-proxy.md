@@ -96,6 +96,15 @@ explicitly (3.3.1 to 3.3.4).
 | My sessions (7.4.3, 7.5.2) | app | oauth2-proxy passes the ID token (`pass_authorization_header`); the app lists the reader's sessions (device, sign-in time, token `iat`) and ends one or all others; a per-reader "not before" time refuses older tokens. Offered after a passkey change |
 | Concurrent sessions (7.1.2), RP/IdP lifetimes (7.6.1) | documentation | one session per device, no cap; Pocket ID's own session `SESSION_DURATION=15` minutes |
 
+**Pocket ID behind a secret entry.** It cannot sit under a prefix (its pages call `/api` and
+`/_app` from the root), so `caddy-auth` answers 404 to any request that neither comes through
+`/<XERSCOPE_AUTH_PATH>/...` nor carries the pass cookie that entry sets (`__Host-xerscope-pass`,
+one day, Secure, HttpOnly, SameSite=Lax); the entry strips its prefix and goes on. oauth2-proxy's
+`--login-url` goes through it; the admin uses it for `/setup`, `/settings` and the readers'
+`/lc/<code>` links. A scanner that finds the name in the certificate logs never reaches Pocket
+ID, whose unauthenticated routes carried most of its 2026 advisories. Obscurity on top of the
+passkey, like the app's prefix, not a factor; the entry is masked in both Caddys' logs.
+
 **Route filter on `caddy-auth`.** 404 on what the client never uses: the device flow
 (`/api/oidc/device/*`, `/device`; it cannot be disabled in Pocket ID and carried the High
 advisory of 2026-11-17), `/api/oidc/par`, `/api/oidc/introspect`, `POST /authorize`.
@@ -143,14 +152,14 @@ Negative:
 - Four more containers and an internal CA to keep current; two projects with many 2026
   advisories (Pocket ID: more than ten, two of them High since August; oauth2-proxy: critical ones in April and October): pins by
   digest, Dependabot, daily Trivy, their advisory feeds watched.
-- Pocket ID's login page, and its admin pages behind the admin's passkey, are public at
-  `auth.<tailnet>.ts.net`, found through certificate logs.
+- The identity node's name is in the certificate logs; without its entry it answers 404 only.
+  Pocket ID's admin pages sit behind the entry and the admin's passkey.
 - Losing Pocket ID's database loses every passkey: an encrypted backup of its volume.
 - Residuals written down: Pocket ID accepts PKCE `plain` (filtered at Caddy) and slides its
   refresh tokens (unused by the client).
 
-Open question for the maintainer: Pocket ID's admin pages public behind the admin passkey (as
-implemented), or reachable from the tailnet only.
+Open question for the maintainer: Pocket ID's admin pages behind the entry and the admin's passkey
+(as implemented), or reachable from the tailnet only.
 
 ## Verification
 
@@ -165,12 +174,14 @@ implemented), or reachable from the tailnet only.
   each key mounted by its own service; `pki.sh` run for real (each certificate verified by the
   CA, keys 600, owners); `code` and `state` masked in both logs. The earlier tests of the stack
   updated from basic auth to the sign-in (counts of services, the `route` block, the scans).
-- CI job `deploy`, the stack under Docker: both nodes' tailscaled on a read-only root; the two
+- CI job `deploy`, the stack under Docker (its first run found the cookie secret written as base64:
+  oauth2-proxy reads 16, 24 or 32 raw bytes, now `openssl rand 32`): both nodes' tailscaled on a read-only root; the two
   identity images run as non-root; Caddy sends a visitor without a session to oauth2-proxy over
   TLS (302 to its start page), and oauth2-proxy to Pocket ID with `code_challenge_method=S256`,
   `prompt=login`, a nonce and the exact callback; a forged `X-Forwarded-Uri` changes nothing; the
-  callback's code and state appear in no log; caddy-auth reaches Pocket ID over TLS (discovery
-  with the public issuer), answers 404 on the five closed routes, 405 on a POST, 400 on the four
+  callback's code and state appear in no log; caddy-auth answers 404 to the root, the API, the
+  sign-in, the setup and an authorization request without the entry or with a wrong pass, 200 with
+  the pass, and reaches Pocket ID over TLS (discovery with the public issuer); it answers 404 on the five closed routes, 405 on a POST, 400 on the four
   requests without PKCE S256 and lets the S256 one through; headers on 404 and 302; both rate
   limits (429); Trivy on the oauth2-proxy and Pocket ID images.
 - Not run by CI: a full sign-in with a passkey (a virtual WebAuthn authenticator) and what

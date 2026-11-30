@@ -79,7 +79,7 @@ pki/app.crt` gives the expiry; before it, run the script again and Build.
 
 ```bash
 mkdir -p secrets && cd secrets
-openssl rand -base64 32 | tr -- '+/' '-_' > cookie_secret     # oauth2-proxy signs and encrypts its cookie
+openssl rand 32 > cookie_secret        # 32 raw bytes, no newline: oauth2-proxy's AES key (16, 24 or 32 bytes, read as is)
 openssl rand -base64 32 > idp_encryption_key                  # Pocket ID encrypts its keys with it
 touch oidc_client_secret                                      # filled at step 3 of "First start" below
 chown 65532 * && chmod 600 *
@@ -95,16 +95,27 @@ every reader enrols again.
 
 **First start of the identity node** (before the readers get the address):
 
+Pocket ID answers only through its secret entry, `XERSCOPE_AUTH_PATH` (`openssl rand -hex 12`,
+another value than the app's prefix): `https://xerscope-auth.<tailnet>.ts.net/<random-2>/...`
+sets a pass cookie for a day and goes on to Pocket ID; any request without the entry or the
+cookie answers 404. Readers never type it (oauth2-proxy sends them through it); you use it for
+the admin pages: `https://xerscope-auth.<tailnet>.ts.net/<random-2>/settings`.
+
 1. Build (§6) with `readers/emails.txt` holding your own email. Open
-   `https://xerscope-auth.<tailnet>.ts.net/setup` at once and register your admin passkey (the
-   first account is the admin; do it before anyone else can reach the page).
+   `https://xerscope-auth.<tailnet>.ts.net/<random-2>/setup` at once and register your admin
+   passkey (the first account is the admin; do it before anyone else could).
 2. Pocket ID → Settings → API keys → create one, expiring in a day, for the steps below.
 3. OIDC clients → Add: name `xerscope`; callback URL exactly
    `https://xerscope.<tailnet>.ts.net/<random>/oauth2/callback`; **PKCE on**; public client off;
    "Requires reauthentication" on; refresh token lifetime **1 minute**, access token lifetime
    **15 minutes** (oauth2-proxy never refreshes: the 8 h session is its own cookie). Copy the
-   client id into `.env` (`XERSCOPE_OIDC_CLIENT_ID`) and the secret into `secrets/oidc_client_secret`,
-   then Build.
+   client id into `.env` (`XERSCOPE_OIDC_CLIENT_ID`) and the secret into `secrets/oidc_client_secret`
+   without a newline (oauth2-proxy reads the file as is: `echo` would add one to the secret),
+   then Build:
+
+   ```bash
+   printf '%s' '<secret>' > secrets/oidc_client_secret && chown 65532 secrets/oidc_client_secret && chmod 600 secrets/oidc_client_secret
+   ```
 
 **Enrol a reader** (no email anywhere: ASVS 6.3.6):
 
@@ -114,11 +125,12 @@ every reader enrols again.
 
    ```bash
    curl -s -X POST -H "X-API-Key: <api-key>" -H "Content-Type: application/json" -d '{"ttl": 600}' \
-     https://xerscope-auth.<tailnet>.ts.net/api/users/<user-id>/one-time-access-token
+     https://xerscope-auth.<tailnet>.ts.net/<random-2>/api/users/<user-id>/one-time-access-token
    ```
 
-   Send the link it returns by a channel other than the call (Teams, SMS). It signs them in
-   once; they register **two** passkeys (laptop and phone) on their account page.
+   It returns a token. Send `https://xerscope-auth.<tailnet>.ts.net/<random-2>/lc/<token>` by a
+   channel other than the call (Teams, SMS): the entry in front, or the link answers 404. It
+   signs them in once; they register **two** passkeys (laptop and phone) on their account page.
 3. A lost passkey: the same steps, after the same call (ASVS 6.4.4). Break-glass for your own
    admin account: `docker compose exec pocket-id /app/pocket-id one-time-access-token <you>`.
 
@@ -170,7 +182,8 @@ folder of the repository:
 Add a `.env` from `.env.example` (§6). Container Manager's Environment fields at project
 creation do not feed the compose file's `${...}` interpolation: left empty, the build stops with
 `required variable XERSCOPE_PATH is missing a value: secret URL prefix` (the same, each with its
-own message, for `XERSCOPE_HOST`, `XERSCOPE_AUTH_HOST` and `XERSCOPE_OIDC_CLIENT_ID`).
+own message, for `XERSCOPE_AUTH_PATH`, `XERSCOPE_HOST`, `XERSCOPE_AUTH_HOST` and
+`XERSCOPE_OIDC_CLIENT_ID`).
 `docker` is a shared folder: restrict it to your DSM account (Control Panel → Shared
 Folder → Permissions). DSM stores the project's variables in clear too, readable by any
 DSM administrator — same confidentiality as the folder, not a vault.
@@ -221,8 +234,8 @@ volume, with a new key; the hostname, and so the URL, stay the same.
 
 First the **`.env`** in `docker/xerscope/`, next to `compose.yaml`: the lines of
 `deploy/.env.example`, made on a PC and uploaded (Notepad → Save as → type "All files",
-name `".env"` with the quotes). A missing `XERSCOPE_PATH`, `XERSCOPE_HOST`, `XERSCOPE_AUTH_HOST`
-or `XERSCOPE_OIDC_CLIENT_ID` stops the build with its name (§4); `TS_AUTHKEY` and
+name `".env"` with the quotes). A missing `XERSCOPE_PATH`, `XERSCOPE_AUTH_PATH`, `XERSCOPE_HOST`,
+`XERSCOPE_AUTH_HOST` or `XERSCOPE_OIDC_CLIENT_ID` stops the build with its name (§4); `TS_AUTHKEY` and
 `TS_AUTHKEY_AUTH` default to empty (a node already in its volume needs none) and
 `XERSCOPE_EXPORTS` to `../exports`, so check those by eye.
 `XERSCOPE_LEXICON_DIR` defaults to `/docker/xerscope/lexicon`, which on DSM is not the project
@@ -234,6 +247,7 @@ TS_AUTHKEY_AUTH=tskey-auth-...         # the same, for the identity node
 XERSCOPE_HOST=xerscope.<tailnet>.ts.net
 XERSCOPE_AUTH_HOST=xerscope-auth.<tailnet>.ts.net
 XERSCOPE_PATH=<random>                 # no slashes
+XERSCOPE_AUTH_PATH=<random-2>          # Pocket ID's entry (§3), another value, no slashes
 XERSCOPE_OIDC_CLIENT_ID=<client-id>    # §3, first start, step 3
 XERSCOPE_EXPORTS=/volume1/<shared-folder>   # exact case
 XERSCOPE_UID=<uid>                          # the dedicated account (§5)
@@ -299,6 +313,7 @@ Nothing auto-updates: an update is a decision. Project → `xerscope` → **Acti
 | new `deploy/` files (a merged PR changed `Caddyfile`, `compose.yaml` or `tailscale-serve.json`) | copy the changed files over the ones in `docker/xerscope/`, keep `.env`, add any new variable from `.env.example`, Build |
 | certificates near expiry | `sh pki.sh <app-uid>` (§3), Build |
 | new prefix | `.env` → `XERSCOPE_PATH` → Build; the old URL goes 404 at once |
+| new entry for Pocket ID | `.env` → `XERSCOPE_AUTH_PATH` → Build; old pass cookies and links stop working, readers see nothing (oauth2-proxy takes the new one) |
 | new Tailscale key | only for a new node: Project → Stop, Container Manager → Volume → delete `xerscope_tailscale-state`, new key in `.env`, Build; delete the old machine in the admin console |
 
 ### Pinning and upgrading the image
@@ -421,6 +436,7 @@ The ghcr package can stay private: only the NAS reads the Docker Hub copy.
 - [ ] Caddy: `admin off`, `default_bind 127.0.0.1`; the log keeps the visitor's IP (`trusted_proxies`, loopback only) and the path, with the prefix replaced by `<prefix>` in the request line, Referer and redirect in the access log, and in the request line and Referer in the error log (global `log` block); it drops Streamlit's XSRF token and session id (WebSocket subprotocol) and the downloaded file's name (the tables export carries the project code).
 - [ ] Caddy refuses with 429, before any sign-in work, a visitor over 300 requests a minute (120 on the identity node; per IPv4 address, per IPv6 /64; the CI job `deploy` checks both); the two Caddy containers run the `xerscope-caddy` image (§2 step 3: `list-modules` shows `rate_limit`).
 - [ ] One account per reader, passkeys only (Pocket ID: user verification required, sign-ups off, no email code); `readers/emails.txt` lists exactly the readers of the day; sessions last 8 h at most and end after 30 min without action (ADR-0031).
+- [ ] caddy-auth answers 404 to any request without its entry (`XERSCOPE_AUTH_PATH`) or the pass cookie the entry sets; the entry is masked in both Caddys' logs.
 - [ ] caddy-auth answers 404 on the device flow, PAR, introspection and the email code, 405 on a POST to `/authorize`, 400 on an authorization request without PKCE S256 (the CI job `deploy` checks them).
 - [ ] Every hop inside the stack is TLS with the CA of `pki.sh`, valid for another month at least (`openssl x509 -enddate`).
 - [ ] Review the logs now and then: Caddy's (one IP per reader, the paths you expect) and Pocket ID's audit log (Settings → Audit log: sign-ins, by reader, with IP and browser).
