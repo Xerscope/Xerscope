@@ -1,13 +1,15 @@
-"""The Files and Baseline window's draft: everything Done would apply, in one object.
+"""The Files and Baseline windows' draft: everything Done would apply, in one object, and their shared foot.
 
-``draft_from_session`` makes it when the window opens, replacing the last one; ``collect_widgets`` copies
-the widgets' values into it at Done; ``apply`` is the only function that writes the validated state;
-``problems`` says why Done is blocked. The draft lives while the window is open: Done and closing it
-(Esc, ✕, a click outside) drop it (``session._close_window``), so no upload outlives the window in it.
+``draft_from_session`` makes it when a window opens, replacing the last one; ``collect_widgets`` copies the
+widgets' values into it at the top of every run of either window; ``apply`` is the only function that
+writes the validated state; ``problems`` says why Done is blocked. Both windows draw from it under widget
+keys new to each opening, so switching from one to the other (``switch_window``) keeps the draft. It
+lives while a window is open: Done and closing (Esc, ✕, a click outside) drop it (``session._close_window``),
+so no upload outlives the windows in it.
 
-Nothing new is held: the typed folder was already in ``files_folder``, and the uploaded baseline stays in
-its UploadedFile until Done holds it in ``bl_file``, as before. Other code still writes some of the same
-keys outside Done (the sidebar repairing an invalid choice, a read resetting the flags).
+Nothing new is held: the uploaded baseline stays in its UploadedFile until Done holds it in ``bl_file``, as
+before. Other code still writes some of the same keys outside Done (the sidebar repairing an invalid
+choice, a read resetting the flags).
 """
 
 from __future__ import annotations
@@ -25,37 +27,37 @@ from xerscope.app.session import (
     BASELINE_ASKED,
     BASELINE_SET,
     DRAFT_KEY,
+    WINDOW_FILES,
     WINDOW_SCOPES,
+    _baseline_key,
     _baseline_upload_key,
     _close_window,
     _file_choices,
+    _folder_key,
     _project_draft,
+    _undecided_key,
+    counted,
 )
 from xerscope.store import SnapshotStore
 
 UNLOADS = "Tick a file: Done with none would unload the series"
 
-# The widgets of the Baseline section, by the key the app reads. Their keys are the window's own, so they
-# are named apart from the choices in force: Done copies each into the draft's ``baseline``.
-DRAFTS = {
-    "bl_choice": "draft_bl_choice",
-    "ev_basis": "draft_ev_basis",
-    "bl_fallback": "draft_bl_fallback",
-    "bl_folder_file": "draft_bl_folder_file",
-    "bl_file_project": "draft_bl_file_project",  # the project read from a separate baseline XER of several
-    "guid_link": "draft_guid_link",
-}
-UNDECIDED_DRAFT = "draft_bl_undecided:"  # + file name: the widget of an undecided update (``bl_undecided``)
+# The choices of the Baseline window, by the key the app reads (``session._baseline_key`` names each one's
+# widget): Done copies each into the draft's ``baseline``.
+DRAFTS = ("bl_choice", "ev_basis", "bl_fallback", "bl_folder_file", "bl_file_project", "guid_link")
 
 
 @dataclass
 class WindowDraft:
-    """What the window holds before Done.
+    """What the windows hold before Done.
 
     ``baseline``: the drafted value of each key of ``DRAFTS`` that exists; ``undecided``: the choice of
     each undecided update by file name; ``projects``: the project picked for each file read, by file name,
     against ``read_projects``, the one read; ``upload``: the baseline file uploaded in the window;
-    ``files``: the choice of files Done would validate; ``has_series``: a series is loaded.
+    ``uploads``: every file uploaded and listed, ticked or not;
+    ``folder``: the folder typed; ``files``: the choice of files Done would validate; ``start``: the
+    choice the Files window lists when it draws afresh (what was validated, or ``files`` once the Baseline
+    window was visited); ``has_series``: a series is loaded.
     """
 
     has_series: bool
@@ -64,56 +66,70 @@ class WindowDraft:
     projects: dict[str, str] = field(default_factory=dict)
     read_projects: dict[str, str] = field(default_factory=dict)
     upload: Any = None
+    uploads: tuple = ()
+    folder: str = ""
     files: tuple | None = None
+    start: tuple | None = None
 
 
 def draft_from_session() -> WindowDraft:
-    """Return a draft holding the choices in force, with the files of the last validated choice."""
+    """Return a draft holding the choices in force, with the files of the last validated choice.
+
+    The folder field shows the folder of that choice, else XERSCOPE_DATA.
+    """
     state = st.session_state
     read = {snapshot.source: snapshot.project_id for snapshot in state.get("store") or ()}
+    source = state.get("files_source")
     return WindowDraft(
         has_series=state.get("store") is not None,
         baseline={key: state[key] for key in DRAFTS if key in state},
         undecided=dict(state.get("bl_undecided", {})),
         projects=dict(read),
         read_projects=read,
+        folder=source[1] if source and source[0] == "folder" else os.environ.get("XERSCOPE_DATA", ""),
+        files=source,
+        start=source,
+        uploads=source[1] if source and source[0] == "upload" else (),
     )
 
 
-def _open_window(section: str) -> None:
-    """Open the window on ``section`` with a new draft, and every widget of it starting afresh."""
-    st.session_state.update(files_open=True, window_section=section)
+def _start_afresh() -> None:
+    """Give every widget of the windows new keys: the next draw shows what the draft holds."""
     for scope in WINDOW_SCOPES:
         ui.start_afresh(scope)
-    # The folder field shows the folder of the last validated choice, else XERSCOPE_DATA. Set here,
-    # not as a default of the widget: when the window closes without Done, the browser leaves the
-    # field's key in the session state with an empty value, which a default would not fill.
-    source = st.session_state.get("files_source") or ("none",)
-    st.session_state["files_folder"] = source[1] if source[0] == "folder" else os.environ.get("XERSCOPE_DATA", "")
-    draft = draft_from_session()
-    st.session_state[DRAFT_KEY] = draft
-    _show_in_widgets(draft)
 
 
-def _show_in_widgets(draft: WindowDraft) -> None:
-    """Assign the draft's values to the window's widgets (an assignment always reaches the browser)."""
-    for key, value in draft.baseline.items():
-        st.session_state[DRAFTS[key]] = value
-    for name, choice in draft.undecided.items():
-        st.session_state[UNDECIDED_DRAFT + name] = choice
-    for source, proj_id in draft.projects.items():
-        st.session_state[_project_draft(source)] = proj_id
+def _open_window(section: str) -> None:
+    """Open the window ``section`` (``WINDOW_FILES`` or ``WINDOW_BASELINE``) with a new draft."""
+    st.session_state.update(files_open=True, window_section=section)
+    _start_afresh()
+    st.session_state[DRAFT_KEY] = draft_from_session()
+
+
+def switch_window(draft: WindowDraft, section: str) -> None:
+    """Show the other window on the same draft, then rerun the page: its widgets start from the draft."""
+    draft.start = draft.files
+    st.session_state["window_section"] = section
+    _start_afresh()
+    st.rerun()
 
 
 def collect_widgets(draft: WindowDraft) -> None:
-    """Copy what the window's widgets hold into ``draft``, as Done is pressed."""
+    """Copy what the widgets of the window hold into ``draft``; a widget not drawn leaves its value alone.
+
+    Run at the top of each run of a window, when the session already holds what the user just did.
+    """
     state = st.session_state
-    draft.baseline = {key: state[widget] for key, widget in DRAFTS.items() if widget in state}
-    undecided = {str(key): value for key, value in state.items() if str(key).startswith(UNDECIDED_DRAFT)}
-    draft.undecided = {key[len(UNDECIDED_DRAFT) :]: value for key, value in undecided.items()}
-    picked = {source: state.get(_project_draft(source)) for source in draft.read_projects}
-    draft.projects = {source: proj_id for source, proj_id in picked.items() if proj_id is not None}
-    draft.upload = state.get(_baseline_upload_key())
+    draft.baseline.update({key: state[_baseline_key(key)] for key in DRAFTS if _baseline_key(key) in state})
+    for source in draft.read_projects:
+        if _undecided_key(source) in state:
+            draft.undecided[source] = state[_undecided_key(source)]
+        if _project_draft(source) in state:
+            draft.projects[source] = state[_project_draft(source)]
+    if _baseline_upload_key() in state:
+        draft.upload = state[_baseline_upload_key()]
+    if _folder_key() in state:
+        draft.folder = state[_folder_key()]
 
 
 def _same_names(files: Iterable[tuple[str, bytes]]) -> dict[str, int]:
@@ -174,3 +190,45 @@ def apply(draft: WindowDraft) -> None:
         state[BASELINE_SET] = True
     state["files_source"] = draft.files
     _close_window()
+
+
+def _files_note(files: tuple | None) -> str:
+    """Return how many files ``files`` (a choice of files) names, as the Baseline window's link says it."""
+    if files is None:
+        return "none"
+    names = files[1] if files[0] == "upload" else files[2]
+    return counted(len(names), "file")
+
+
+def draw_foot(draft: WindowDraft, store: SnapshotStore | None, other: str | None) -> None:
+    """Show the foot both windows share: why Done is blocked, a link to the ``other`` window, Done.
+
+    ``other``: the window the link goes to (``WINDOW_FILES`` or ``WINDOW_BASELINE``), None for no link.
+    Done applies the draft, whichever window it is pressed in, and reruns the page.
+    """
+    reasons = problems(draft, store)
+    with st.container(key="xd_foot"):
+        st.caption("; ".join(reasons) if reasons else "Done applies · Esc cancels")
+        with st.container(key="xd_foot_row", horizontal=True, vertical_alignment="center"):
+            label = f"Files · {_files_note(draft.files)} ›" if other == WINDOW_FILES else "Baseline ›"
+            is_linked = other is not None and st.button(
+                label,
+                key="window_link",
+                type="tertiary",
+                help="Shows the other window; what you changed here stays in the draft until Done.",
+            )
+            is_done = st.button(
+                "Done",
+                type="primary",
+                key="files_done",
+                shortcut="Ctrl+Enter",
+                disabled=bool(reasons),
+                help="Reads the ticked files, then the pages draw once the whole series is loaded; another choice "
+                "of files asks for its baseline once. Use Ctrl+Enter; Esc cancels. Disabled while two uploads "
+                "share a name, or while no file is ticked and a series is loaded.",
+            )
+    if is_linked:
+        switch_window(draft, other)
+    if is_done:
+        apply(draft)
+        st.rerun()

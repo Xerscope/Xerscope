@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 
 import pytest
-from conftest import file_boxes, open_files
+from conftest import file_boxes, folder_input, open_files
 from streamlit.testing.v1 import AppTest
 
 import xerscope
@@ -66,7 +66,7 @@ def test_the_files_window_refuses_a_folder_outside_the_root(tmp_path, monkeypatc
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
     at = open_files(AppTest.from_file(APP, default_timeout=120).run())
     assert file_boxes(at)
-    at.text_input(key="files_folder").input(str(elsewhere)).run()
+    folder_input(at).input(str(elsewhere)).run()
     assert not at.exception, [e.value for e in at.exception]
     assert any("Folder outside" in e.value for e in at.error)
     assert not file_boxes(at)

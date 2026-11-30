@@ -231,7 +231,7 @@ def require_store() -> SnapshotStore:
         if title:
             st.title(title)
         st.info(
-            f"{_files_count(store)} read. Choose the baseline in the window (the sidebar's Baseline line "
+            f"{_files_count(store)} read. Choose the baseline in the Baseline window (the sidebar's Baseline line "
             "opens it again), then Done: the pages are computed once, against it.",
             icon=":material/rule:",
         )

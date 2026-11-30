@@ -140,6 +140,11 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Changed
 
+- Files and Baseline are two short windows instead of one long one: F opens Files, B opens Baseline, and a
+  link in the foot of each shows the other with what was ticked or chosen kept; Done applies both and stays
+  in view as the window scrolls, with the reasons it is blocked above it. A series just read asks for its
+  baseline in the Baseline window alone. Esc, the cross and a click outside still drop everything.
+
 - Baseline dates of a separate baseline follow the earned value basis, as P6's BL Project Start / Finish
   do: the planned dates of the baseline's activities with "Budgeted values with planned dates" (the
   default), their current Start / Finish with the two "current dates" options. They were the current

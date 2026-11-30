@@ -23,12 +23,14 @@ from conftest import (
     files_done,
     files_line,
     files_upload,
+    folder_input,
     missing,
     open_files,
     pick_project,
     project_box,
     read_folder,
     selection,
+    widget_named,
 )
 from streamlit.testing.v1 import AppTest
 from test_earned_schedule import planned, progressed
@@ -99,7 +101,7 @@ def test_files_window_opens_from_the_button_reads_on_done_and_reopens_with_the_c
     assert not file_boxes(at) and files_line(at) == "Files · none read"
     open_files(at)
     _ok(at)
-    assert len(file_boxes(at)) == 8 and at.text_input(key="files_folder").value == str(sample_dir)
+    assert len(file_boxes(at)) == 8 and folder_input(at).value == str(sample_dir)
     for box in file_boxes(at)[:2]:
         box.check()
     at.run()
@@ -1039,7 +1041,7 @@ def test_folder_not_found_keeps_the_series_and_blocks_done(sample_dir, monkeypat
     at = _run(sample_dir, monkeypatch)
     loaded = at.session_state["store"]
     open_files(at)
-    at.text_input(key="files_folder").input(str(sample_dir / "missing")).run()
+    folder_input(at).input(str(sample_dir / "missing")).run()
     _ok(at)
     assert any("Folder not found" in e.value for e in at.error) and not file_boxes(at)
     assert at.button(key="files_done").disabled  # Done would unload the series (EDGE-01; it used to)
@@ -1060,7 +1062,9 @@ def test_locked_folder_gives_the_visitor_no_path_field_and_no_upload(sample_dir,
     monkeypatch.delenv("XERSCOPE_DATA_LOCKED", raising=False)
     at = open_files(_with_baseline_file_choice(_run(sample_dir, monkeypatch)))
     assert "…or read a folder" in [t.label for t in at.text_input]
-    assert len(at.get("file_uploader")) == 2  # exports and baseline, both in the window
+    assert len(at.get("file_uploader")) == 1  # the exports, in the Files window
+    at.button(key="window_link").click().run()
+    assert len(at.get("file_uploader")) == 1  # the baseline file, in the Baseline window
     monkeypatch.setenv("XERSCOPE_DATA_LOCKED", "true")
     at = _run(sample_dir, monkeypatch)
     assert BL_FILE not in baseline_box(at).options
@@ -1450,7 +1454,7 @@ def test_debug_holds_the_baselines_of_the_p6_xml_file_against_what_each_update_n
 def test_a_folder_without_a_p6_xml_export_offers_no_folder_baseline_file(sample_dir, monkeypatch):
     at = _run(sample_dir, monkeypatch)
     baseline_box(at).set_value(BL_FILE)
-    assert not [box for box in at.selectbox if box.key == "draft_bl_folder_file"]
+    assert widget_named(at, "bl_folder_file") is None
 
 
 @pytest.mark.oracle("property")
@@ -1470,8 +1474,7 @@ def test_the_window_that_asks_for_the_baseline_shows_no_file_and_done_keeps_the_
     at.run()
     _ok(at)
     assert is_waiting_for_baseline(at) and at.session_state["files_open"]
-    titles = [html.body for html in at.get("html") if html.body.startswith('<div class="xd-title">')]
-    assert len(titles) == 1 and "Baseline" in titles[0]
+    assert widget_named(at, "bl_choice") is not None  # the Baseline window alone
     assert file_boxes(at) == []
     series, source = at.session_state["store"], at.session_state["files_source"]
     assert len(series) == 8  # the demo: eight weekly updates
@@ -1486,23 +1489,21 @@ def test_the_window_that_asks_for_the_baseline_shows_no_file_and_done_keeps_the_
     assert len(file_boxes(at)) == 8 and all(box.value for box in file_boxes(at))
 
 
-def test_baseline_line_opens_the_window_on_its_section_and_the_choice_outlives_the_window(app):
-    """The sidebar's Baseline line opens the same window, Baseline section first; a choice applied
+def test_baseline_line_opens_the_baseline_window_and_the_choice_outlives_the_window(app):
+    """The sidebar's Baseline line opens the Baseline window, the Files line the Files one; a choice applied
     with Done stays once the window is closed, although its selectors are no longer drawn."""
     _ok(app)
     assert app.button(key="baseline_button").label.startswith("Baseline · ")
     baseline_box(app).set_value(BL_PLANNED)
-    titles = [html.body for html in app.get("html") if html.body.startswith('<div class="xd-title">')]
-    assert "Baseline" in titles[0] and "Files" in titles[1]
+    assert widget_named(app, "bl_choice") is not None and not file_boxes(app)  # the Baseline window alone
     files_done(app)
     _ok(app)
-    assert not app.session_state["files_open"] and not [box for box in app.selectbox if box.key == "draft_bl_choice"]
+    assert not app.session_state["files_open"] and widget_named(app, "bl_choice") is None
     app.run()
     assert app.session_state["bl_choice"] == BL_PLANNED and app.session_state["baseline"] == BL_PLANNED
     assert app.button(key="baseline_button").label == "Baseline · planned dates"
     open_files(app)
-    titles = [html.body for html in app.get("html") if html.body.startswith('<div class="xd-title">')]
-    assert "Files" in titles[0] and "Baseline" in titles[1]
+    assert file_boxes(app) and widget_named(app, "bl_choice") is None  # the Files window alone
     assert baseline_box(app).value == BL_PLANNED
 
 
@@ -1519,9 +1520,9 @@ def test_a_baseline_choice_closed_without_done_changes_nothing_and_done_applies_
     in_force = (app.session_state["bl_choice"], app.session_state["ev_basis"])
     assert before and in_force[0] == store.labels[0]
     app.button(key="baseline_button").click().run()
-    app.selectbox(key="draft_bl_choice").set_value(BL_PLANNED).run()
-    app.selectbox(key="draft_ev_basis").set_value("at_completion_current").run()
-    assert app.selectbox(key="draft_bl_choice").value == BL_PLANNED
+    widget_named(app, "bl_choice").set_value(BL_PLANNED).run()
+    widget_named(app, "ev_basis").set_value("at_completion_current").run()
+    assert widget_named(app, "bl_choice").value == BL_PLANNED
     assert (app.session_state["bl_choice"], app.session_state["ev_basis"]) == in_force  # a draft only
     app.session_state["files_open"] = False  # what _close_window does on dismissal
     app.run()
@@ -1529,8 +1530,8 @@ def test_a_baseline_choice_closed_without_done_changes_nothing_and_done_applies_
     assert (app.session_state["bl_choice"], app.session_state["ev_basis"]) == in_force
     assert isinstance(app.session_state["baseline"], Baseline) and _earned_value_metrics(app) == before
     app.button(key="baseline_button").click().run()
-    assert app.selectbox(key="draft_bl_choice").value == in_force[0]  # the draft starts from the value in force
-    app.selectbox(key="draft_bl_choice").set_value(BL_PLANNED).run()
+    assert widget_named(app, "bl_choice").value == in_force[0]  # the draft starts from the value in force
+    widget_named(app, "bl_choice").set_value(BL_PLANNED).run()
     files_done(app)
     _ok(app)
     assert app.session_state["bl_choice"] == BL_PLANNED and app.session_state["baseline"] == BL_PLANNED
@@ -1557,13 +1558,13 @@ def test_the_window_reopened_after_esc_shows_the_folder_and_its_files(sample_dir
     monkeypatch.setenv("XERSCOPE_DATA", str(sample_dir))
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
     at = open_files(AppTest.from_file(APP, default_timeout=120).run())
-    assert at.text_input(key="files_folder").value == str(sample_dir)
+    assert folder_input(at).value == str(sample_dir)
     close_window(at)
-    at.session_state["files_folder"] = ""
+    at.session_state["files_folder:path"] = ""
     at.run()
     open_files(at)
     _ok(at)
-    assert at.text_input(key="files_folder").value == str(sample_dir)
+    assert folder_input(at).value == str(sample_dir)
     count = len(list(sample_dir.glob("*.xer")))
     assert len(file_boxes(at)) == count
     _button(at, "Select all").click()

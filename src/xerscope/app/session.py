@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import html
 import os
 from pathlib import Path
 
@@ -22,7 +21,7 @@ NBSP = "\u00a0"  # thousands separator that does not break a label across lines
 
 
 def _file_choices() -> dict[str, str]:
-    """Return the project picked for a file in the window's Files section: proj_id by file name."""
+    """Return the project picked for a file in the Files window: proj_id by file name."""
     return st.session_state.setdefault("file_projects", {})
 
 
@@ -39,15 +38,26 @@ def _digest(data: bytes | DiskFile) -> str:
     return held_digest if data is held else hashlib.sha256(data).hexdigest()
 
 
-# Widget scopes (``ui.fresh_key``) that start afresh each time the window opens: the tick boxes of the
-# folder's files, the files upload with the boxes of its files, and the baseline upload. Their values
-# are read as the widgets hold them, and a closed window leaves them in the session (a page stopped by
-# st.stop() skips Streamlit's cleanup) while the browser forgets them.
+# Widget scopes (``ui.fresh_key``) that start afresh each time a window opens or the other one takes
+# over: every widget of both windows, shown from the draft (``window_draft``) under keys new to this
+# opening. A closed window leaves its widgets in the session (a page stopped by st.stop() skips
+# Streamlit's cleanup) while the browser forgets them.
 FILES_SCOPE = "read"
 BASELINE_UPLOAD_SCOPE = "bl_upload"
 FILES_UPLOAD_SCOPE = "files_upload"
 KEPT_UPLOADS_SCOPE = "keep"
-WINDOW_SCOPES = (FILES_SCOPE, BASELINE_UPLOAD_SCOPE, FILES_UPLOAD_SCOPE, KEPT_UPLOADS_SCOPE)
+FOLDER_SCOPE = "files_folder"
+PROJECT_SCOPE = "file_project"
+BASELINE_SCOPE = "baseline"
+WINDOW_SCOPES = (
+    FILES_SCOPE,
+    BASELINE_UPLOAD_SCOPE,
+    FILES_UPLOAD_SCOPE,
+    KEPT_UPLOADS_SCOPE,
+    FOLDER_SCOPE,
+    PROJECT_SCOPE,
+    BASELINE_SCOPE,
+)
 
 
 def _baseline_upload_key() -> str:
@@ -55,9 +65,24 @@ def _baseline_upload_key() -> str:
     return ui.fresh_key(BASELINE_UPLOAD_SCOPE, "file")
 
 
+def _folder_key() -> str:
+    """Return the key of this opening's folder field."""
+    return ui.fresh_key(FOLDER_SCOPE, "path")
+
+
 def _project_draft(source: str) -> str:
-    """Return the draft key of the project picked for file ``source`` in the window (its proj_id)."""
-    return f"draft_file_project:{source}"
+    """Return the key of this opening's list of the project picked for file ``source`` (its proj_id)."""
+    return ui.fresh_key(PROJECT_SCOPE, source)
+
+
+def _baseline_key(name: str) -> str:
+    """Return the key of this opening's widget for the baseline choice ``name`` (a key of ``window_draft.DRAFTS``)."""
+    return ui.fresh_key(BASELINE_SCOPE, name)
+
+
+def _undecided_key(source: str) -> str:
+    """Return the key of this opening's selector of the baseline of the undecided update ``source``."""
+    return ui.fresh_key(BASELINE_SCOPE, f"undecided:{source}")
 
 
 DRAFT_KEY = "window_draft"  # the one session key that holds the window's draft (``window_draft``)
@@ -67,11 +92,6 @@ def _close_window() -> None:
     """Close the window and drop its draft: Done and Esc alike leave no upload of it in the session."""
     st.session_state["files_open"] = False
     st.session_state.pop(DRAFT_KEY, None)
-
-
-def _section_title(text: str, note: str = "") -> None:
-    """Show a section's title in the window, ``note`` aligned right (a count, a state)."""
-    st.html(f'<div class="xd-title"><span>{html.escape(text)}</span><span>{html.escape(note)}</span></div>')
 
 
 def _file_digest(path: Path) -> str:
@@ -150,7 +170,7 @@ def _period(store: SnapshotStore) -> str:
     return f"{start} → {ui.fmt_date(last)}"
 
 
-# A series just read waits for its baseline: the window opens once on its Baseline section
+# A series just read waits for its baseline: the Baseline window opens once
 # (BASELINE_ASKED), and nothing is computed against a baseline before Done there (BASELINE_SET).
 BASELINE_ASKED = "baseline_asked"
 
@@ -158,7 +178,8 @@ BASELINE_ASKED = "baseline_asked"
 BASELINE_SET = "baseline_set"
 
 
-BASELINE_ALONE = "baseline alone"  # the window's section when it opens by itself: no Files section
+WINDOW_FILES = "files"  # ``window_section``: the window open, the Files one or the Baseline one
+WINDOW_BASELINE = "baseline"
 
 
 BL_NONE = "None"
