@@ -17,14 +17,17 @@ In scope:
   downloads anonymised by default (*Anonymous exports*);
 - the container image: non-root, read-only root filesystem; port 8501 published on
   127.0.0.1 only in `compose.yaml`, none in `deploy/`;
-- the remote stack in `deploy/`: Tailscale Funnel, Caddy basic auth and rate limit, the
-  secret URL prefix, the app's container without a route to the internet, the data locked
+- the remote stack in `deploy/`: Tailscale Funnel, Caddy's rate limits and secret URL prefix,
+  each reader's passkey sign-in (Pocket ID, oauth2-proxy, the readers file, the app's session
+  limits and "My sessions", ADR-0031), TLS with the internal CA of `pki.sh` on every hop inside
+  the stack, the route and PKCE filter in front of Pocket ID, the app's container without a route to the internet, the data locked
   to the exports folder (`XERSCOPE_DATA_LOCKED`: no folder field, no `.xer` upload, no Debug
   page unless `XERSCOPE_DEBUG_PAGE` asks for it), and the `lexicon-init` service run without
   network.
 
-Out of scope: the security of a deployment that changes those defaults, the Tailscale and
-Caddy software themselves (the `caddy-ratelimit` module included), and the third-party
+Out of scope: the security of a deployment that changes those defaults, the Tailscale, Caddy,
+oauth2-proxy and Pocket ID software themselves (the `caddy-ratelimit` module included; a flaw
+there goes to its own project, and their advisories are followed: ADR-0031), and the third-party
 schedules the tests download.
 
 Dependencies are pinned in `uv.lock` with version floors in `pyproject.toml`; GitHub

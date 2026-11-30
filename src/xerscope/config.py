@@ -13,6 +13,10 @@ class Settings:
     near_critical_float_days: float = 10.0  # Gantt colouring only
     table_filter_min_rows: int = 10  # app tables with more rows than this get column filters
     lookahead_weeks: float = 6.0  # Delay analysis: revisions starting within this many weeks are make-ready work
+    # Remote stack, a reader's sign-in (ADR-0031; OWASP ASVS 5.0.0 7.3.1 and 7.3.2, within NIST SP 800-63B-4
+    # AAL2's 1 h inactivity and 24 h): 30 min lets a schedule review in a meeting hold, 8 h a working day
+    sign_in_idle_minutes: float = 30.0
+    sign_in_max_hours: float = 8.0
 
 
 DEFAULT_SETTINGS = Settings()

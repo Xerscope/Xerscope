@@ -2,13 +2,19 @@
 # proxies, on a port that exists solely inside the shared container network namespace.
 # XERSCOPE_PATH is the secret URL prefix (no slashes): the app lives at /<prefix>/, every
 # other path answers 404 before authentication. Scanners find every *.ts.net name within
-# seconds from the public certificate logs; the prefix keeps them off the login prompt.
+# seconds from the public certificate logs; the prefix keeps them off the sign-in.
 # rate_limit is not in the stock caddy image: this file runs on deploy/caddy/Dockerfile's.
 #
+# Sign-in (ADR-0031): forward_auth asks oauth2-proxy whether the visitor holds a session;
+# without one the visitor is sent to oauth2-proxy's start page, which sends them to Pocket ID
+# (Caddyfile.auth) for their passkey. oauth2-proxy and the app are dialled over TLS, trusting
+# the internal CA of pki.sh only (OWASP ASVS 5.0.0 12.3.3, 12.3.4).
+#
 # The logs keep what a review needs (path, status, visitor IP) and drop what a reader of
-# them could reuse: the prefix becomes "<prefix>" wherever the URL appears, Streamlit's
-# XSRF token and session id (the WebSocket subprotocol) are deleted, and so is the name of
-# a downloaded file (the tables export names it after the project code).
+# them could reuse: the prefix becomes "<prefix>" wherever the URL appears, the OAuth code and
+# state of a callback become REDACTED, Streamlit's XSRF token and session id (the WebSocket
+# subprotocol) are deleted, and so is the name of a downloaded file (the tables export names
+# it after the project code). Caddy logs Cookie and Authorization as REDACTED by itself.
 {
     admin off
     auto_https off
@@ -16,7 +22,10 @@
     log {                                       # default logger: proxy errors (http.log.error.*) print the
         format filter {                         # request too; the site's log block filters access logs only
             wrap json
-            request>uri regexp {$XERSCOPE_PATH} <prefix>
+            request>uri multi_regexp {
+                regexp {$XERSCOPE_PATH} <prefix>
+                regexp ([?&](code|state)=)[^&]* ${1}REDACTED
+            }
             request>headers>Referer regexp {$XERSCOPE_PATH} <prefix>
             request>headers>Sec-Websocket-Protocol delete
         }
@@ -39,35 +48,63 @@
         Permissions-Policy "camera=(), microphone=(), geolocation=()"   # the app uses none of them
     }
     header -Server   # neither Caddy nor uvicorn names itself; a deletion is deferred, so it stays out of
-                     # the block above, which must also reach the 401 (an error, where deferred ops do not run)
+                     # the block above, which must also reach the redirect to sign in (an error path)
     @not_upgrade not header_regexp Connection (?i)upgrade   # tailscaled keeps its connections to Caddy open
     header @not_upgrade Connection close   # and reuses them for the next visitor: closed after each response,
                      # none is left for a smuggled request to land on. A WebSocket handshake (Streamlit's
                      # /_stcore/stream) must answer "Connection: Upgrade", so it is left alone
     redir /{$XERSCOPE_PATH} /{$XERSCOPE_PATH}/ 308   # the page's relative asset URLs need the trailing slash
-    handle_path /{$XERSCOPE_PATH}/* {              # strips the prefix: Streamlit keeps serving "/"
-        rate_limit {                     # runs before basic_auth (the module's directive order): a client over
-            zone per_visitor {           # the limit gets 429 without a bcrypt run on the NAS's CPU
-                key {client_ip}          # the visitor (trusted_proxies), not tailscaled's 127.0.0.1
-                ipv6_prefix 64           # one bucket per IPv6 /64, which a single client can cycle through
-                events 300               # every request counts, not only wrong passwords: a first visit with
-                window 1m                # a cold cache fetches ~125 JS chunks within 20 s, each later page ~15
+    handle /{$XERSCOPE_PATH}/* {     # handle, not route, at this level: Caddy runs handle before route,
+        route {                      # and the catch-all handle below would take every request; route
+                                     # inside: the directives run in the order written here
+            rate_limit {                     # first: a client over the limit gets 429 before any sign-in work
+                zone per_visitor {
+                    key {client_ip}          # the visitor (trusted_proxies), not tailscaled's 127.0.0.1
+                    ipv6_prefix 64           # one bucket per IPv6 /64, which a single client can cycle through
+                    events 300               # every request counts: a first visit with a cold cache fetches
+                    window 1m                # ~125 JS chunks within 20 s, each later page ~15
+                }
+            }
+            # oauth2-proxy's own pages (--proxy-prefix=/<prefix>/oauth2): start, callback, sign_out. The prefix
+            # is kept: oauth2-proxy builds its redirect URLs from it
+            @oauth2 path /{$XERSCOPE_PATH}/oauth2/*
+            reverse_proxy @oauth2 https://oauth2:4443 {
+                header_up X-Forwarded-Uri {http.request.orig_uri}   # never the client's (CVE-2026-76835)
+                transport http {
+                    tls_trust_pool file /pki/ca.crt   # the internal CA only, not the system's
+                }
+            }
+            # every other request: a session or the way to sign in. forward_auth sets X-Forwarded-Method and
+            # X-Forwarded-Uri itself, and deletes a client's copy of each copied header before setting it
+            # (Caddy >= 2.11.2, GHSA-7r4p-vjf4-gxv4): a visitor cannot pose as a reader
+            forward_auth https://oauth2:4443 {
+                uri /{$XERSCOPE_PATH}/oauth2/auth
+                copy_headers X-Auth-Request-Email Authorization   # who, and the ID token the app reads (iat)
+                transport http {
+                    tls_trust_pool file /pki/ca.crt
+                }
+                @needs_sign_in status 401
+                handle_response @needs_sign_in {
+                    redir * /{$XERSCOPE_PATH}/oauth2/start?rd={http.request.orig_uri.path} 302
+                }
+            }
+            uri strip_prefix /{$XERSCOPE_PATH}   # Streamlit keeps serving "/"
+            @download path /media/*          # st.download_button files: schedule data, never kept on the visitor's disk
+            header @download >Cache-Control no-store   # ">": applied after the upstream's own headers
+            @page path / /index.html         # the page names the hashed JS chunks of the running image
+            header @page >Cache-Control no-store   # never kept: a reload after an update gets the new chunk names, and
+                                                   # no HTML of the app stays on a shared computer's disk (the JS chunks do)
+            header >Set-Cookie (.*) "$1; Secure"   # Streamlit marks its XSRF cookie Secure only when the browser's
+                                                   # connection is its own TLS; here tailscaled holds the certificate
+            @unused path /_stcore/metrics /_stcore/agent/*   # the app's session counters and the description of its
+            respond @unused 404                              # agent API (off): the page asks for neither. After
+                                                             # forward_auth: without a session, the sign-in first
+            reverse_proxy https://app:8501 {   # network alias: "xerscope" is tailscale's hostname here
+                transport http {
+                    tls_trust_pool file /pki/ca.crt
+                }
             }
         }
-        basic_auth {
-            {$XERSCOPE_USER} {$XERSCOPE_PASSWORD_HASH}
-        }
-        @download path /media/*          # st.download_button files: schedule data, never kept on the visitor's disk
-        header @download >Cache-Control no-store   # ">": applied after the upstream's own headers
-        @page path / /index.html         # the page names the hashed JS chunks of the running image
-        header @page >Cache-Control no-store   # never kept: a reload after an update gets the new chunk names, and
-                                               # no HTML of the app stays on a shared computer's disk (the JS chunks do)
-        header >Set-Cookie (.*) "$1; Secure"   # Streamlit marks its XSRF cookie Secure only when it holds the
-                                               # certificate itself; here tailscaled does, so Caddy adds it
-        @unused path /_stcore/metrics /_stcore/agent/*   # the app's session counters and the description of its
-        respond @unused 404                              # agent API (off): the page asks for neither. respond
-                                                         # runs after basic_auth: 401 without the password
-        reverse_proxy app:8501    # network alias: "xerscope" is tailscale's hostname here
     }
     handle {
         respond 404
@@ -76,9 +113,16 @@
         output stdout
         format filter {
             wrap console
-            request>uri regexp {$XERSCOPE_PATH} <prefix>               # the request line holds the secret prefix
+            request>uri multi_regexp {                                  # the request line holds the secret prefix,
+                regexp {$XERSCOPE_PATH} <prefix>                        # and a callback the one-time code and state
+                regexp ([?&](code|state)=)[^&]* ${1}REDACTED
+            }
             request>headers>Referer regexp {$XERSCOPE_PATH} <prefix>   # so does the Referer
-            resp_headers>Location regexp {$XERSCOPE_PATH} <prefix>     # and the redirect to the trailing slash
+            resp_headers>Location multi_regexp {                       # and the redirects: to the trailing slash,
+                regexp {$XERSCOPE_PATH} <prefix>                        # to sign in (rd=), to Pocket ID (its entry,
+                regexp {$XERSCOPE_AUTH_PATH} <auth-path>                # state=)
+                regexp ([?&](code|state)=)[^&]* ${1}REDACTED
+            }
             request>headers>Sec-Websocket-Protocol delete   # Streamlit's XSRF token and session id
             resp_headers>Content-Disposition delete         # the export's file name carries the project code
         }
