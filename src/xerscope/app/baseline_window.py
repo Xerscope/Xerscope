@@ -29,7 +29,6 @@ from xerscope.app.session import (
     BL_FILE,
     BL_NONE,
     BL_PLANNED,
-    DRAFTS,
     EV_BASIS_LABEL,
     UPLOAD_TYPES,
     _baseline_upload_key,
@@ -37,6 +36,7 @@ from xerscope.app.session import (
     _parse,
     _section_title,
 )
+from xerscope.app.window_draft import DRAFTS
 from xerscope.app.xml_baselines import baseline_per_file
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot, XerError, is_pmxml
