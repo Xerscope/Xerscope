@@ -36,9 +36,14 @@ def test_one_letter_apart_never_groups_nor_chains_groups():
 
 
 def test_one_letter_apart_is_listed_for_review_with_its_column():
-    assert query.near_spellings([_file()]) == {"TASK.task_name": TO_REVIEW}
+    assert query.near_spellings_from(query.terms([_file()])) == {"TASK.task_name": TO_REVIEW}
     # a plural is one letter apart too: already grouped, it is not to review
-    assert query.near_spellings([snap([todo("A1", task_name="Screed"), todo("A2", task_name="Screeds")])]) == {}
+    assert (
+        query.near_spellings_from(
+            query.terms([snap([todo("A1", task_name="Screed"), todo("A2", task_name="Screeds")])])
+        )
+        == {}
+    )
 
 
 def test_ask_reads_screen_without_screed():

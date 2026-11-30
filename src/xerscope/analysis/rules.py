@@ -223,13 +223,9 @@ ALLOWED: dict[str, set[str]] = {
 }
 
 
-def activities(context: AnalysisContext, exclude: Names) -> pd.DataFrame:
-    return without(context.snapshot.activities, context.snapshot.data_date, exclude)
-
-
 def activities_funnel(context: AnalysisContext, exclude: Names) -> Funnel:
     """The tasks of the file less each ``exclude`` key, one step per key, in the order given: the
-    same rows as ``activities``, with what each step took out. The source of every step is xerscope's
+    rows ``without`` keeps, with what each step took out. The source of every step is xerscope's
     (a custom rule has no Oracle or DCMA page of its own for its exclusions)."""
     funnel = activity_funnel(context.snapshot)
     for key in exclude:

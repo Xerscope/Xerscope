@@ -486,7 +486,7 @@ def test_lexicon_build_writes_the_groups_and_pairs_of_every_export_together(caps
     pairs to review that join words of two files."""
     source = _lexicon_source(tmp_path)
     snapshots = [cli._lexicon_export(path) for path in sorted(source.glob("*.xer"))]
-    groups, near = query.variants(snapshots), query.near_spellings(snapshots)
+    groups, near = query.variants(snapshots), query.near_spellings_from(query.terms(snapshots))
     assert groups == {"TASK.task_name": [["fondation", "fondations"], ["mec", "mechanical"], ["screed", "screeds"]]}
     assert near == {"TASK.task_name": [("gybsum", "gypsum"), ("instalation", "installation"), ("screed", "screen")]}
     run(capsys, "lexicon", "build", source, "--out", tmp_path)

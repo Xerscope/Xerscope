@@ -11,7 +11,7 @@ B. Written rules only, no clustering:
 C. Two words of 6+ letters with the same first letter, one letter added, removed or changed
    ("Instalation" / "Installation"), are never grouped: on public XER files the rule joined
    different words ("screed" / "screen", "coarse" / "course", "lighting" / "lightning") and no
-   frequency told them from a typo ("gybsum" / "gypsum"). ``near_spellings`` lists them;
+   frequency told them from a typo ("gybsum" / "gypsum"). ``near_spellings_from`` lists them;
    ``xerscope lexicon build`` writes them to generated/report.txt for review, and the maintainer
    copies the true typos into curated/. Neither the app nor the Ask field reads that list.
 Pure and deterministic: the same files give the same groups, sorted. ``xerscope lexicon build``
@@ -96,14 +96,10 @@ def variants_from(found: Terms) -> dict[str, list[list[str]]]:
     return {column: g for column, g in groups.items() if g}
 
 
-def near_spellings(snapshots: Iterable[Snapshot]) -> dict[str, list[tuple[str, str]]]:
-    """Per grouped column, its pairs one letter apart (rule C) that its groups do not already
-    join (a plural is one letter apart too), sorted; a column with no pair is left out."""
-    return near_spellings_from(terms(snapshots))
-
-
 def near_spellings_from(found: Terms) -> dict[str, list[tuple[str, str]]]:
-    """``near_spellings`` of the files whose terms are ``found``."""
+    """Per grouped column of the files whose terms are ``found``, its pairs one letter apart (rule C)
+    that its groups do not already join (a plural is one letter apart too), sorted; a column with no
+    pair is left out."""
     pairs: dict[str, list[tuple[str, str]]] = {}
     for column in GROUPED:
         if column in found:
