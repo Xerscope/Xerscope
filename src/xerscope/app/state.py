@@ -32,8 +32,8 @@ from xerscope.app.session import (
     COMPARE_PREV,
     EV_BASIS_LABEL,
     SNAP_CHOICE,
-    _open_window,
 )
+from xerscope.app.window_draft import _open_window
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
