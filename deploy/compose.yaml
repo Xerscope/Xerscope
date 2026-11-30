@@ -1,25 +1,29 @@
 # Remote access through Tailscale Funnel + Caddy, for people who cannot install Tailscale
 # (a corporate laptop on its own VPN): https://xerscope.<tailnet>.ts.net/<random>/ from any
-# browser, behind a username and password. One stack for a PC and for a NAS.
+# browser, each reader signing in with their own passkey (ADR-0031). One stack for a PC and
+# for a NAS.
 #
 # PC:   cp .env.example .env, fill it in, then from this folder:
+#         sh pki.sh <app-uid>          (once a year: the internal CA, docs/deploy.md §3)
 #         docker compose up -d
 #         docker compose exec tailscale tailscale funnel status
 #       docker compose run --rm lexicon-init   (on demand: the Ask variants, docs/deploy.md §10)
-# NAS:  Container Manager > Project > Create from a copy of this folder; the five variables
-#       go in a .env file next to this one (Container Manager's Environment fields do not
-#       feed the ${...} interpolation below; Compose reads .env by itself).
+# NAS:  Container Manager > Project > Create from a copy of this folder; the variables go in a
+#       .env file next to this one (Container Manager's Environment fields do not feed the
+#       ${...} interpolation below; Compose reads .env by itself).
 #
-# Variables: TS_AUTHKEY (tagged key, first start only), XERSCOPE_USER, XERSCOPE_PASSWORD_HASH (from
-#   caddy hash-password --algorithm bcrypt --bcrypt-cost 10, docs/deploy.md §3), XERSCOPE_PATH (the
-#   secret URL prefix, openssl rand -hex 12, no slashes), XERSCOPE_EXPORTS (the folder of
-#   the .xer files, e.g. /volume1/<shared-folder>); optional XERSCOPE_MEM_LIMIT (the app's
-#   memory cap, default 2g), XERSCOPE_UID and XERSCOPE_GID (the account the app runs as,
-#   default 65532), XERSCOPE_IMAGE and XERSCOPE_CADDY_IMAGE (the builds to run: a release tag
-#   or a digest, docs/deploy.md §7; the :latest defaults move with main), XERSCOPE_LEXICON_DIR
-#   (the Ask lexicon folder, default /docker/xerscope/lexicon, with generated/, curated/ and
-#   suggested/ in it, owned by that account, docs/deploy.md §10). Nothing in this folder is
-#   edited.
+# Variables: TS_AUTHKEY and TS_AUTHKEY_AUTH (tagged keys, one per node, first start only),
+#   XERSCOPE_HOST and XERSCOPE_AUTH_HOST (the two public names, xerscope.<tailnet>.ts.net and
+#   xerscope-auth.<tailnet>.ts.net), XERSCOPE_PATH (the secret URL prefix, openssl rand -hex 12,
+#   no slashes), XERSCOPE_OIDC_CLIENT_ID (the client created in Pocket ID, docs/deploy.md §3),
+#   XERSCOPE_EXPORTS (the folder of the .xer files, e.g. /volume1/<shared-folder>); optional
+#   XERSCOPE_MEM_LIMIT (the app's memory cap, default 2g), XERSCOPE_UID and XERSCOPE_GID (the
+#   account the app runs as, default 65532), XERSCOPE_IMAGE and XERSCOPE_CADDY_IMAGE (the builds
+#   to run: a release tag or a digest, docs/deploy.md §7; the :latest defaults move with main),
+#   XERSCOPE_LEXICON_DIR (the Ask lexicon folder, default /docker/xerscope/lexicon, docs/deploy.md
+#   §10), XERSCOPE_IDP_DATA (Pocket ID's database folder, default ./pocket-id-data, owned by
+#   65532). Files next to this one, never in the repository: secrets/ (three random values),
+#   pki/ (pki.sh), readers/emails.txt (one reader's email per line: who may sign in).
 # No logging: block: Container Manager's Log tab shows only the Docker daemon's default
 # driver (Synology sets its own), and an explicit driver, json-file or local, leaves the tab
 # empty for that container. The log stays on the NAS either way.
@@ -30,14 +34,19 @@
 # The app answers at https://xerscope.<tailnet>.ts.net/<XERSCOPE_PATH>/ only: Caddy strips
 # the prefix and returns 404 for every other path before authentication (scanners find every
 # *.ts.net name within seconds from the public certificate logs). Streamlit serves "/".
+# Pocket ID answers at https://xerscope-auth.<tailnet>.ts.net/: a second node, since it runs at
+# a host root only and Funnel publishes one name per node; sharing the app's name would share
+# its cookies ("Cookies do not provide isolation by port", RFC 6265 §8.5).
 # Nothing touches the host network: tailscaled runs in userspace (no TUN device, no route,
 # no DNS change), no port is published, the only outbound traffic is Tailscale's own.
-# Funnel must be allowed for the node's tag in the tailnet ACL:
+# Every hop inside the stack is TLS, each client trusting the CA of pki.sh only.
+# Funnel must be allowed for the nodes' tag in the tailnet ACL:
 #   "nodeAttrs": [{ "target": ["tag:xerscope"], "attr": ["funnel"] }]
-# tailscaled keeps its node identity in the named volume tailscale-state: Docker creates it
-# owned by root, the container's user, so it is writable without the capabilities this file
-# drops (a bind-mounted host folder belongs to a host user, and root without DAC_OVERRIDE
-# cannot write there). Removing the volume makes a new node, which needs a new key.
+# tailscaled keeps its node identity in the named volumes tailscale-state and
+# tailscale-auth-state: Docker creates them owned by root, the container's user, so they are
+# writable without the capabilities this file drops (a bind-mounted host folder belongs to a
+# host user, and root without DAC_OVERRIDE cannot write there). Removing a volume makes a new
+# node, which needs a new key; renaming the auth node makes every reader's passkey useless.
 services:
   tailscale:
     image: tailscale/tailscale:v1.104.7
@@ -53,7 +62,10 @@ services:
     volumes:
       - tailscale-state:/var/lib/tailscale          # named volume: the node identity, kept across Builds
       - ./tailscale-serve.json:/config/serve.json:ro
-    networks: [egress, internal]                    # egress: outbound to Tailscale only (nothing published)
+    networks:                                       # egress: outbound to Tailscale only (nothing published)
+      egress: {}
+      internal:
+        ipv4_address: 172.30.31.10                  # Caddy's source address, the one oauth2-proxy trusts
     read_only: true                                 # in userspace mode containerboot writes only:
     tmpfs:
       - /tmp:size=16m                               # the LocalAPI socket (TS_SOCKET default /tmp/tailscaled.sock)
@@ -73,12 +85,11 @@ services:
                                                     # XERSCOPE_CADDY_IMAGE=<docker-hub-login>/xerscope-caddy:<tag>
     network_mode: service:tailscale                 # listens on 127.0.0.1:8080 of that namespace only
     environment:
-      XERSCOPE_USER: ${XERSCOPE_USER:?login for the password prompt}
-      XERSCOPE_PASSWORD_HASH: ${XERSCOPE_PASSWORD_HASH:?bcrypt hash from caddy hash-password}
       XERSCOPE_PATH: ${XERSCOPE_PATH:?secret URL prefix, e.g. openssl rand -hex 12}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-    depends_on: [tailscale]
+      - ./pki/ca.crt:/pki/ca.crt:ro                 # trusts oauth2-proxy and the app, nothing else
+    depends_on: [tailscale, oauth2-proxy]
     read_only: true
     tmpfs:
       - /tmp:size=16m
@@ -135,6 +146,11 @@ services:
       STREAMLIT_SERVER_MAX_WIDGET_STATE_SIZE: "1"   # MB per message from the browser (default 25): a sentence, a click;
                                                     # not maxMessageSize, which also caps what the app sends (the Gantt)
       STREAMLIT_CLIENT_SHOW_ERROR_DETAILS: none     # tracebacks go to the log, not to the visitor's page
+      STREAMLIT_SERVER_SSL_CERT_FILE: /pki/app.crt  # Caddy dials the app over TLS (internal CA, ADR-0031)
+      STREAMLIT_SERVER_SSL_KEY_FILE: /pki/app.key
+      XERSCOPE_SIGN_IN: required                    # no page without a reader named by oauth2-proxy (app/sign_in.py)
+      XERSCOPE_READERS: /readers/emails.txt         # a reader removed from it loses an open page at the next click
+      XERSCOPE_PATH: ${XERSCOPE_PATH}               # the sign-out link: /<prefix>/oauth2/sign_out
       # XERSCOPE_BASELINE: /data/BL.xer
       XERSCOPE_STANDARDS: /data                     # your own standards (.toml) beside the exports (docs/deploy.md §5)
       XERSCOPE_LEXICON: /lexicon                    # the Ask field reads curated/ and generated/ (docs/deploy.md §10)
@@ -142,6 +158,11 @@ services:
       - ${XERSCOPE_EXPORTS:-../exports}:/data:ro    # NAS: readable by the XERSCOPE_UID account only
       - ${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}:/lexicon:ro
       - ${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}/suggested:/lexicon/suggested   # Ask corrections, appended
+      - ./pki/app.crt:/pki/app.crt:ro
+      - ./pki/app.key:/pki/app.key:ro               # pki.sh gives it to XERSCOPE_UID, mode 600
+      - ./readers:/readers:ro                       # the folder, not the file: an edited file gets a new inode
+    healthcheck:                                    # the image's check asks plain HTTP; the app serves TLS here
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import ssl, urllib.request as u; u.urlopen('https://localhost:8501/_stcore/health', timeout=4, context=ssl.create_default_context(cafile='/pki/app.crt'))"]
     networks:                                       # nothing published: reachable from Caddy only
       internal:
         aliases: [app]                              # Caddy's upstream: in the tailscale namespace Caddy shares,
@@ -159,10 +180,163 @@ services:
     pids_limit: 256
     restart: unless-stopped
 
+  oauth2-proxy:                                     # the session of each reader (ADR-0031): Caddy's forward_auth
+                                                    # asks it on every request; it signs readers in with Pocket ID
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048   # distroless, nonroot
+    command:                                        # flags, not OAUTH2_PROXY_* variables: their names are checked here
+      - --provider=oidc
+      - --oidc-issuer-url=https://${XERSCOPE_AUTH_HOST:?the identity node, xerscope-auth.<tailnet>.ts.net}
+      - --skip-oidc-discovery=true                  # the issuer is public, but token and keys come from the internal
+      - --login-url=https://${XERSCOPE_AUTH_HOST}/authorize   # name: this network has no route out
+      - --redeem-url=https://idp:1411/api/oidc/token
+      - --oidc-jwks-url=https://idp:1411/.well-known/jwks.json
+      - --provider-ca-file=/pki/ca.crt              # the internal CA, not the system's trust store
+      - --client-id=${XERSCOPE_OIDC_CLIENT_ID:?the client created in Pocket ID, docs/deploy.md §3}
+      - --client-secret-file=/run/secrets/oidc_client_secret
+      - --scope=openid email profile
+      - --code-challenge-method=S256                # PKCE (ASVS 10.2.1); without discovery, forced
+      - --force-code-challenge-method=S256
+      - --insecure-oidc-skip-nonce=false            # its default is true (ASVS 10.5.1)
+      - --prompt=login                              # Pocket ID asks for the passkey on every sign-in
+      - --redirect-url=https://${XERSCOPE_HOST:?the app node, xerscope.<tailnet>.ts.net}/${XERSCOPE_PATH}/oauth2/callback
+      - --proxy-prefix=/${XERSCOPE_PATH}/oauth2
+      - --reverse-proxy=true
+      - --trusted-proxy-ip=172.30.31.10/32          # Caddy (tailscale's address); unset, every address (CVE-2026-76835)
+      - --upstream=static://202                     # auth only: Caddy proxies the app itself
+      - --skip-provider-button=true
+      - --authenticated-emails-file=/readers/emails.txt   # reread when it changes, checked on every request
+      - --set-xauthrequest=true                     # X-Auth-Request-Email to Caddy's copy_headers
+      - --set-authorization-header=true             # the ID token, for the app's session list (iat)
+      - --backend-logout-url=https://idp:1411/api/oidc/end-session?id_token_hint={id_token}
+      - --cookie-name=__Host-xerscope
+      - --cookie-secret-file=/run/secrets/cookie_secret
+      - --cookie-secure=true
+      - --cookie-httponly=true
+      - --cookie-samesite=lax                       # sent on the redirect back from Pocket ID (ASVS 3.3.2)
+      - --cookie-expire=8h                          # with no refresh, counted from the sign-in: absolute (ASVS 7.3.2)
+      - --cookie-refresh=0
+      - --https-address=:4443
+      - --http-address=127.0.0.1:4180               # its own namespace's loopback: nothing on the network
+      - --tls-cert-file=/pki/oauth2.crt
+      - --tls-key-file=/pki/oauth2.key
+      - --tls-min-version=TLS1.3
+      - --show-debug-on-error=false
+    secrets: [oidc_client_secret, cookie_secret]
+    volumes:
+      - ./pki/ca.crt:/pki/ca.crt:ro
+      - ./pki/oauth2.crt:/pki/oauth2.crt:ro
+      - ./pki/oauth2.key:/pki/oauth2.key:ro
+      - ./readers:/readers:ro
+    networks:
+      internal:
+        aliases: [oauth2]
+    depends_on: [pocket-id]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 64
+    restart: unless-stopped
+
+  pocket-id:                                        # the identity provider: passkeys only, one account per reader
+    image: ghcr.io/pocket-id/pocket-id:v2.19.3-distroless@sha256:6a0045a89b80fa6624c091786e7be132a4dde880ca64727a6b019c056b091982   # nonroot
+    environment:
+      APP_URL: https://${XERSCOPE_AUTH_HOST}        # passkeys are bound to this name
+      ENCRYPTION_KEY_FILE: /run/secrets/idp_encryption_key
+      TRUST_PROXY: 172.30.31.11/32                  # caddy-auth only (tailscale-auth's address): the visitor's IP in its log
+      TLS_CERT_FILE: /pki/idp.crt
+      TLS_KEY_FILE: /pki/idp.key
+      UI_CONFIG_DISABLED: "true"                    # the settings below, not the admin pages, decide
+      WEBAUTHN_USER_VERIFICATION: required          # passkey + PIN or biometric: two factors (ASVS 6.3.3)
+      ALLOW_USER_SIGNUPS: disabled                  # the admin creates each account
+      EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED: "false"   # e-mail is never a factor (ASVS 6.3.6)
+      EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED: "false"
+      ALLOW_OWN_ACCOUNT_EDIT: "false"
+      SESSION_DURATION: "15"                        # minutes of Pocket ID's own session
+      ALLOW_INSECURE_CALLBACK_URLS: "false"
+      ANALYTICS_DISABLED: "true"                    # no request out (the network has no route anyway)
+      VERSION_CHECK_DISABLED: "true"
+    secrets: [idp_encryption_key]
+    volumes:
+      - ${XERSCOPE_IDP_DATA:-./pocket-id-data}:/app/data   # accounts and passkeys: owned by 65532, mode 700, backed up
+      - ./pki/idp.crt:/pki/idp.crt:ro
+      - ./pki/idp.key:/pki/idp.key:ro
+    networks:
+      internal:
+        aliases: [idp]
+    read_only: true
+    tmpfs:
+      - /tmp:uid=65532,gid=65532,mode=1777,size=16m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 128
+    restart: unless-stopped
+
+  tailscale-auth:                                   # the identity node: https://xerscope-auth.<tailnet>.ts.net
+    image: tailscale/tailscale:v1.104.7
+    hostname: xerscope-auth
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY_AUTH:-}              # first start only; then delete it here and in the admin console
+      TS_USERSPACE: "true"
+      TS_AUTH_ONCE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_EXTRA_ARGS: --advertise-tags=tag:xerscope
+      TS_NO_LOGS_NO_SUPPORT: "true"
+    volumes:
+      - tailscale-auth-state:/var/lib/tailscale
+      - ./tailscale-serve.json:/config/serve.json:ro   # the same file: 443 to 127.0.0.1:8080 of this namespace
+    networks:
+      egress: {}
+      internal:
+        ipv4_address: 172.30.31.11                  # caddy-auth's source address, the one Pocket ID trusts
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+      - /var/run/tailscale:size=1m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 128
+    restart: unless-stopped
+
+  caddy-auth:                                       # in front of Pocket ID: rate limit, route filter, PKCE S256 only
+    image: ${XERSCOPE_CADDY_IMAGE:-ghcr.io/xerscope/xerscope-caddy:latest}
+    network_mode: service:tailscale-auth            # 127.0.0.1:8080 of that namespace only
+    volumes:
+      - ./Caddyfile.auth:/etc/caddy/Caddyfile:ro
+      - ./pki/ca.crt:/pki/ca.crt:ro
+    depends_on: [tailscale-auth, pocket-id]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+      - /data:size=16m
+      - /config:size=16m
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]                     # the image's binary carries cap_net_bind_service (see caddy)
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 128
+    restart: unless-stopped
+
 volumes:
   tailscale-state: {}
+  tailscale-auth-state: {}
+
+secrets:                                            # files next to this one, mode 600, owner 65532 (docs/deploy.md §3)
+  oidc_client_secret:
+    file: ./secrets/oidc_client_secret              # Pocket ID > OIDC client > secret
+  cookie_secret:
+    file: ./secrets/cookie_secret                   # openssl rand -base64 32 | tr -- '+/' '-_'
+  idp_encryption_key:
+    file: ./secrets/idp_encryption_key              # openssl rand -base64 32
 
 networks:
   egress: {}                                      # ordinary bridge: tailscaled reaches the control plane
   internal:
     internal: true                                  # no gateway: xerscope cannot reach the internet
+    ipam:
+      config:
+        - subnet: 172.30.31.0/24                    # fixed, for the two trusted addresses; change all three if the
+                                                    # host already uses it (docker network ls)

@@ -1,0 +1,78 @@
+# The identity node (ADR-0031): https://<XERSCOPE_AUTH_HOST>/ -> tailscaled (Funnel, TLS) -> this
+# Caddy on 127.0.0.1:8080 of the tailscale-auth namespace -> Pocket ID over TLS (internal CA).
+# Pocket ID runs at a host root only ("APP_URL must not contain a path"), so it has its own
+# Funnel node and no secret prefix: its sign-in page is public, like any identity provider's.
+# This file keeps what reaches it to what oauth2-proxy and a reader's browser use:
+#   - the device authorization flow (it cannot be turned off in Pocket ID and carried the
+#     High advisory GHSA-vrfp-679c-xc3x), pushed authorization requests and token
+#     introspection answer 404;
+#   - the authorization endpoint takes GET only, with exactly the PKCE method S256 (OWASP ASVS
+#     5.0.0 10.4.6: Pocket ID also accepts "plain", provider.go EnablePKCEPlainChallengeMethod).
+#     Caddy reads the query as Pocket ID does (Go's url.ParseQuery, first value of a repeated
+#     key), so no request reads S256 here and "plain" there. A compensating control: the
+#     upstream change is proposed (ADR-0031).
+{
+    admin off
+    auto_https off
+    default_bind 127.0.0.1
+    log {
+        format filter {
+            wrap json
+            request>uri regexp ([?&](code|state|code_challenge|nonce|id_token_hint)=)[^&]* ${1}REDACTED
+            request>headers>Referer delete
+        }
+    }
+    servers {
+        trusted_proxies static 127.0.0.1/32
+    }
+}
+
+:8080 {
+    header {
+        Referrer-Policy no-referrer
+        X-Content-Type-Options nosniff
+        Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'none'"   # never framed
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    }
+    header -Server
+    route {
+        rate_limit {                     # before Pocket ID's own limits, which fail open on a limiter error
+            zone per_visitor {
+                key {client_ip}
+                ipv6_prefix 64
+                events 120               # a sign-in is a dozen requests; the admin pages a few dozen
+                window 1m
+            }
+        }
+        @unused path /api/oidc/device/* /device /device/* /api/oidc/par /api/oidc/introspect /api/one-time-access-email
+        respond @unused 404
+        @authorize_other {
+            path /authorize
+            not method GET
+        }
+        respond @authorize_other 405
+        # code_challenge_method S256 and a code_challenge: the placeholders decode the query and take
+        # the first value of a key, exactly what Pocket ID's fosite reads (Form.Get on url.ParseQuery)
+        @pkce_refused {
+            path /authorize
+            not expression `{http.request.uri.query.code_challenge_method} == "S256" && {http.request.uri.query.code_challenge} != ""`
+        }
+        header @pkce_refused X-Refused-By pkce-s256   # tells this refusal from Pocket ID's own 400 in the log
+        respond @pkce_refused 400
+        reverse_proxy https://idp:1411 {
+            transport http {
+                tls_trust_pool file /pki/ca.crt
+            }
+        }
+    }
+    log {
+        output stdout
+        format filter {
+            wrap console
+            request>uri regexp ([?&](code|state|code_challenge|nonce|id_token_hint)=)[^&]* ${1}REDACTED
+            request>headers>Referer delete
+            resp_headers>Location regexp ([?&](code|state)=)[^&]* ${1}REDACTED
+        }
+    }
+}

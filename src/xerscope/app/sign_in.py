@@ -1,0 +1,202 @@
+"""A reader's sign-in on the remote stack (ADR-0031): who reads, and whether they still may.
+
+oauth2-proxy and Caddy authenticate each HTTP request, but a Streamlit page lives on one WebSocket
+opened at the first request: a session that expires, a reader removed from the readers file, a
+session ended from "My sessions" would keep their open page. The app checks again at every rerun,
+from what Caddy copied from oauth2-proxy into the WebSocket handshake:
+
+- ``X-Auth-Request-Email``: the reader;
+- ``Authorization: Bearer <ID token>``: its ``iat`` names the sign-in (one per browser, shared by
+  its tabs). The token is not verified here: Caddy deletes a client's copy of both headers before
+  setting them (forward_auth, Caddy >= 2.11.2) and the app is reached through Caddy only.
+
+Refused, in this order (``refusal``): no reader; a reader no longer in the readers file
+(OWASP ASVS 5.0.0 7.4.2, 7.4.5); a sign-in older than the app's start, since what follows is
+kept in memory; a sign-in older than ``sign_in_max_hours`` (7.3.2); a sign-in idle for more than
+``sign_in_idle_minutes`` (7.3.1); a sign-in ended from "My sessions" (7.4.3, 7.5.2).
+
+Off unless XERSCOPE_SIGN_IN=required (deploy/compose.yaml): on a workstation nobody signs in.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import json
+import os
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import streamlit as st
+
+from xerscope.config import DEFAULT_SETTINGS
+
+APP_STARTED = time.time()
+
+
+@dataclass(frozen=True)
+class Reader:
+    """Who the request names, and the sign-in it belongs to (the ID token's ``iat``, None if unreadable)."""
+
+    email: str
+    signed_in: int | None
+    device: str
+
+
+@dataclass
+class SignIn:
+    """One sign-in as the app saw it: its browser and the time of its last rerun."""
+
+    device: str
+    last_seen: float
+
+
+@dataclass
+class Registry:
+    """Every reader's sign-ins seen since the app started, and the ones ended from "My sessions"."""
+
+    sign_ins: dict[str, dict[int, SignIn]] = field(default_factory=dict)
+    ended: set[tuple[str, int]] = field(default_factory=set)
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+
+REGISTRY = Registry()  # one per process: every Streamlit session of the app shares it
+
+
+def is_required() -> bool:
+    """Return whether every page needs a signed-in reader (XERSCOPE_SIGN_IN=required)."""
+    return os.environ.get("XERSCOPE_SIGN_IN", "").lower() == "required"
+
+
+def token_issued_at(authorization: str) -> int | None:
+    """Return the ``iat`` claim of the ID token in an ``Authorization: Bearer`` value, None if absent or unreadable."""
+    scheme, _, token = authorization.partition(" ")
+    parts = token.split(".")
+    if scheme.lower() != "bearer" or len(parts) != 3:
+        return None
+    payload = parts[1] + "=" * (-len(parts[1]) % 4)
+    try:
+        claims = json.loads(base64.urlsafe_b64decode(payload))
+    except (binascii.Error, ValueError):
+        return None
+    issued_at = claims.get("iat") if isinstance(claims, dict) else None
+    return issued_at if isinstance(issued_at, int) and not isinstance(issued_at, bool) else None
+
+
+def reader_from_headers(headers: dict[str, str]) -> Reader | None:
+    """Return the reader the request's headers name, None without an email."""
+    lowered = {name.lower(): value for name, value in headers.items()}
+    email = lowered.get("x-auth-request-email", "").strip().lower()
+    if not email:
+        return None
+    return Reader(
+        email=email,
+        signed_in=token_issued_at(lowered.get("authorization", "")),
+        device=lowered.get("user-agent", "")[:160],
+    )
+
+
+def readers_allowed(path: Path) -> set[str]:
+    """Return the emails of the readers file, lowercased; blank lines and ``#`` comments skipped.
+
+    The file oauth2-proxy reads (``--authenticated-emails-file``): an unreadable file allows nobody.
+    """
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return set()
+    return {line.strip().lower() for line in lines if line.strip() and not line.strip().startswith("#")}
+
+
+def refusal(reader: Reader | None, now: float, allowed: set[str], registry: Registry) -> str | None:
+    """Return why this request may not read the app, None when it may."""
+    if reader is None:
+        return "No reader is signed in."
+    if reader.email not in allowed:
+        return "This account may no longer read the app."
+    if reader.signed_in is None or reader.signed_in < APP_STARTED:
+        return "The app restarted since you signed in."
+    if now - reader.signed_in > DEFAULT_SETTINGS.sign_in_max_hours * 3600:
+        return f"Sessions last {DEFAULT_SETTINGS.sign_in_max_hours:g} hours at most."
+    with registry.lock:
+        seen = registry.sign_ins.get(reader.email, {}).get(reader.signed_in)
+        if seen is not None and now - seen.last_seen > DEFAULT_SETTINGS.sign_in_idle_minutes * 60:
+            return f"No activity for {DEFAULT_SETTINGS.sign_in_idle_minutes:g} minutes."
+        if (reader.email, reader.signed_in) in registry.ended:
+            return "This session was ended from My sessions."
+    return None
+
+
+def record(email: str, signed_in: int, device: str, now: float, registry: Registry) -> None:
+    """Record a rerun of an accepted sign-in: its browser and the time, for the idle limit and "My sessions".
+
+    A sign-in past the maximum lifetime is dropped from the reader's list: it can never be accepted again.
+    """
+    oldest = now - DEFAULT_SETTINGS.sign_in_max_hours * 3600
+    with registry.lock:
+        sign_ins = registry.sign_ins.setdefault(email, {})
+        for expired in [kept for kept in sign_ins if kept < oldest]:
+            del sign_ins[expired]
+        sign_ins[signed_in] = SignIn(device, now)
+
+
+def sign_ins_of(email: str, registry: Registry) -> dict[int, SignIn]:
+    """Return a copy of a reader's sign-ins that are not ended, by ``iat``."""
+    with registry.lock:
+        return {
+            signed_in: SignIn(seen.device, seen.last_seen)
+            for signed_in, seen in registry.sign_ins.get(email, {}).items()
+            if (email, signed_in) not in registry.ended
+        }
+
+
+def end(email: str, signed_in_list: list[int], registry: Registry) -> None:
+    """End these sign-ins of a reader: their next rerun is refused, and so is every page they open."""
+    with registry.lock:
+        registry.ended.update((email, signed_in) for signed_in in signed_in_list)
+
+
+def sign_out_url() -> str:
+    """Return the sign-out link, relative to the host.
+
+    oauth2-proxy drops its cookie, ends the grant at Pocket ID (``--backend-logout-url``), then comes
+    back to the app, where Pocket ID asks for the passkey again (``--prompt=login``).
+    """
+    prefix = os.environ.get("XERSCOPE_PATH", "").strip("/")
+    return f"/{prefix}/oauth2/sign_out?rd=/{prefix}/"
+
+
+def current_reader() -> Reader | None:
+    """Return the reader this run's headers name, None when signing in is off or nobody is named."""
+    return reader_from_headers(dict(st.context.headers.items())) if is_required() else None
+
+
+def require_reader() -> Reader | None:
+    """Return the signed-in reader, or stop the run with the way to sign in again; None when signing in is off.
+
+    Called first on every rerun, before the sidebar and the page: a refused run shows nothing of the data.
+    """
+    if not is_required():
+        return None
+    reader = current_reader()
+    now = time.time()
+    allowed = readers_allowed(Path(os.environ.get("XERSCOPE_READERS", "")))
+    reason = refusal(reader, now, allowed, REGISTRY)
+    if reason is not None or reader is None or reader.signed_in is None:  # refusal() covers the last two
+        st.title("Sign in again")
+        st.write(reason)
+        st.link_button("Sign in", sign_out_url(), type="primary", icon=":material/login:")
+        st.stop()
+        return None  # st.stop raises; for the type checker
+    record(reader.email, reader.signed_in, reader.device, now, REGISTRY)
+    st.sidebar.link_button("Sign out", sign_out_url(), icon=":material/logout:")
+    return reader
+
+
+def account_section(views: Path, signed_in: bool) -> dict[str, list]:
+    """Return the navigation's "Account" section (My sessions) for a signed-in reader, else nothing."""
+    if not signed_in:
+        return {}
+    return {"Account": [st.Page(views / "sessions.py", title="My sessions", icon=":material/devices:")]}
