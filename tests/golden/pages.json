@@ -825,6 +825,12 @@
   "caption: Every loaded file, and the separate baseline file (each baseline of a P6 XML export, as an XER), with new Task IDs, WBS, project, resource and calendar names; no user, free text or cost. Dates, durations, units and logic are unchanged, so P6 and xerscope compute the same results on it. The new IDs match the anonymized lists of Schedule health.",
   "button: Build anonymized extract"
  ],
+ "messages": [
+  "title: Messages",
+  "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project",
+  "caption: What reading the files said: one row per message, with the files it comes from. A file that P6 would not write still loads; each line says what was read and how.",
+  "info: Reading the files said nothing: every value was read as P6 writes it."
+ ],
  "debug": [
   "title: Debug",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project",

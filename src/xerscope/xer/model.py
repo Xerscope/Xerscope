@@ -35,7 +35,8 @@ import pandas as pd
 
 from ..config import DATE_FMT, DEFAULT_SETTINGS, Settings
 from . import validate
-from .calendar import TimeAxis, WorkCalendar, hours_to_days
+from .calendar import LIMIT_MARK, TimeAxis, WorkCalendar, hours_to_days
+from .load_warnings import CALENDARS, CODES, DATES, LIMITS, STRUCTURE, VALUES, LoadWarning
 from .parser import RawXer, XerError
 
 TASK_DATE_COLS = [
@@ -295,12 +296,31 @@ def _require(frame: pd.DataFrame, source: str, table: str, columns: list[str]) -
             raise XerError(f"{source}: table {table} has no column {column}")
 
 
-def _warn_unknown_codes(codes: pd.Series, known: dict, column: str, reading: str, warnings: list[str]) -> None:
-    """One warning per value of ``codes`` that is not in ``known``, with its row count."""
-    for code, count in codes[~codes.isin(known)].value_counts().sort_index().items():
-        name = repr(code) if code else "blank"
-        rows = "1 row" if count == 1 else f"{count} rows"
-        warnings.append(f"{column} {name} is not a P6 code ({rows}): {reading}")
+def _p6_codes(codes: pd.Series, known: dict, column: str, reading: str, inputs: _BuildInputs) -> pd.Series:
+    """``codes`` with each value that is a code of ``known`` but for its case written as P6 writes it
+    ('TT_TASK' reads as TT_Task), so that every flag derived from the code reads it. Each value
+    rewritten, and each value that is no P6 code at all (kept, read as ``reading`` says), is one
+    warning with its row count. ``column`` is "TABLE.column"."""
+    unknown = codes[~codes.isin(known)]
+    p6_spelling = {str(code).casefold(): code for code in known}
+    rewritten = unknown.astype(str).str.casefold().map(p6_spelling)
+    for (written, p6_code), count in _value_counts(unknown, rewritten).items():
+        if pd.isna(p6_code):
+            name = repr(written) if written else "blank"
+            message = f"{column} {name} is not a P6 code: {reading}"
+        else:
+            message = f"{column} {written!r} read as {p6_code}: P6 writes {p6_code!r}"
+        inputs.warnings.append(LoadWarning(CODES, message, inputs.source, int(count)))
+    as_p6 = codes.copy()
+    found = rewritten.dropna()
+    as_p6.loc[found.index] = found
+    return as_p6
+
+
+def _value_counts(written: pd.Series, rewritten: pd.Series) -> pd.Series:
+    """The rows of each (written value, P6 code it reads as or NaN), sorted by the written value."""
+    pairs = pd.DataFrame({"written": written, "p6_code": rewritten})
+    return pairs.value_counts(dropna=False, sort=False).sort_index()
 
 
 def _unique(frame: pd.DataFrame, source: str, table: str, column: str) -> None:
@@ -311,7 +331,7 @@ def _unique(frame: pd.DataFrame, source: str, table: str, column: str) -> None:
         raise XerError(f"{source}: table {table} has duplicate {column} {sorted(map(str, repeated))[:3]}")
 
 
-def _task_table(raw: RawXer, projects: pd.DataFrame, warnings: list[str]) -> pd.DataFrame:
+def _task_table(raw: RawXer, projects: pd.DataFrame, warnings: list[LoadWarning]) -> pd.DataFrame:
     """TASK with the identity columns checked; a missing proj_id is the file's only project."""
     tasks = raw.table("TASK")
     _require(tasks, raw.source, "TASK", ["task_id", "task_code"])
@@ -324,11 +344,13 @@ def _task_table(raw: RawXer, projects: pd.DataFrame, warnings: list[str]) -> pd.
                 f"and PROJECT has {len(projects)} projects to choose from"
             )
         tasks = tasks.assign(proj_id=projects["proj_id"].iloc[0])
-        warnings.append(f"{raw.source}: TASK.proj_id missing: taken from the only project in the file")
+        warnings.append(
+            LoadWarning(STRUCTURE, "TASK.proj_id missing: taken from the only project in the file", raw.source)
+        )
     return tasks
 
 
-def _project_table(raw: RawXer, warnings: list[str]) -> pd.DataFrame:
+def _project_table(raw: RawXer, warnings: list[LoadWarning]) -> pd.DataFrame:
     """PROJECT with ``proj_id`` checked and unique (the first of two rows with one id is kept)."""
     projects = raw.table("PROJECT")
     if projects.empty or raw.table("TASK").empty:
@@ -344,7 +366,7 @@ def _typed_dates(frame: pd.DataFrame, columns: list[str], table: str, inputs: _B
         written = frame[column]
         frame[column] = to_datetime(written)
         validate.unreadable_cells(
-            written, frame[column], f"{table}.{column}", _codes(frame), inputs.source, inputs.warnings
+            written, frame[column], f"{table}.{column}", _codes(frame), inputs.source, inputs.warnings, DATES
         )
 
 
@@ -366,7 +388,7 @@ def _codes(frame: pd.DataFrame) -> pd.Series:
     return pd.Series(frame.index, index=frame.index)
 
 
-def _taskpred_table(raw: RawXer, all_tasks: pd.DataFrame, warnings: list[str]) -> pd.DataFrame:
+def _taskpred_table(raw: RawXer, all_tasks: pd.DataFrame, warnings: list[LoadWarning]) -> pd.DataFrame:
     """TASKPRED with proj_id / pred_proj_id derived from TASK when the export omits them.
 
     P6 always writes both; minimal files from other tools may not. proj_id is the
@@ -383,7 +405,9 @@ def _taskpred_table(raw: RawXer, all_tasks: pd.DataFrame, warnings: list[str]) -
         if column not in relationships.columns:
             relationships = relationships.assign(**{column: relationships[via].map(owner).fillna("")})
             what = "successor" if column == "proj_id" else "predecessor"
-            warnings.append(f"{raw.source}: TASKPRED.{column} missing: taken from the {what} task")
+            warnings.append(
+                LoadWarning(STRUCTURE, f"TASKPRED.{column} missing: taken from the {what} task", raw.source)
+            )
     return relationships
 
 
@@ -590,7 +614,7 @@ class Snapshot:
     project_task_counts: dict[str, int] = field(default_factory=dict)  # TASK rows by proj_id
     selected_by: str = ""  # why this project of the file: chosen, only project, most TASK rows
     data_date_source: str = ""  # PROJECT column the data date was read from
-    warnings: list[str] = field(default_factory=list)
+    load_warnings: list[LoadWarning] = field(default_factory=list)  # what reading the file said, in run order
     scheduled_finish: pd.Timestamp | None = None  # PROJECT.scd_end_date, as stored
     options: dict = field(default_factory=dict)  # P6 scheduling options that affect results
     work_calendars: dict[str, WorkCalendar] = field(default_factory=dict)
@@ -610,6 +634,11 @@ class Snapshot:
     xer_tables: dict[str, tuple[int, int]] = field(default_factory=dict)  # every %T table: (rows, columns)
     # every %F column of every %T table: the rows of the whole file holding a value in it
     xer_columns: dict[str, dict[str, int]] = field(default_factory=dict)
+
+    @property
+    def warnings(self) -> list[str]:
+        """What reading the file said, one line each as it reads: "file: message (N rows)"."""
+        return [str(warning) for warning in self.load_warnings]
 
     def calendar(self, clndr_id: str | None = None) -> WorkCalendar:
         """Calendar by id; the project's default calendar when id is blank or unknown."""
@@ -821,7 +850,7 @@ class _BuildInputs:
     project_row: pd.Series
     hours_per_day: pd.Series  # by calendar id
     settings: Settings
-    warnings: list[str]  # appended to in run order: that order is observable
+    warnings: list[LoadWarning]  # appended to in run order: that order is observable
     # task_id of the TASK rows left out because their Activity ID repeats an earlier row of the project
     left_out_task_ids: set[str] = field(default_factory=set)
 
@@ -878,7 +907,7 @@ def _wbs_lineage(wbs_id: str, parent: dict, is_project_node: dict) -> tuple[list
     return chain[::-1], looping
 
 
-def _wbs_frame(raw: RawXer, project_id: str, warnings: list[str]) -> tuple[pd.DataFrame, str | None]:
+def _wbs_frame(raw: RawXer, project_id: str, warnings: list[LoadWarning]) -> tuple[pd.DataFrame, str | None]:
     wbs = raw.table("PROJWBS")
     if wbs.empty:
         return pd.DataFrame(columns=WBS_COLUMNS_OF_A_FILE_WITHOUT_WBS), None
@@ -926,7 +955,11 @@ def _wbs_frame(raw: RawXer, project_id: str, warnings: list[str]) -> tuple[pd.Da
         top_levels.append(f"{short_name[top]} · {name[top]}" if top else "")
     if in_loop:
         warnings.append(
-            f"{raw.source}: WBS loop through {sorted(in_loop)[:5]}: their paths and top levels are not reliable"
+            LoadWarning(
+                STRUCTURE,
+                f"WBS loop through {sorted(in_loop)[:5]}: their paths and top levels are not reliable",
+                raw.source,
+            )
         )
     wbs["wbs_code"] = codes
     wbs["wbs_l1"] = top_levels
@@ -1068,7 +1101,7 @@ def _select_project(
     projects: pd.DataFrame,
     all_tasks: pd.DataFrame,
     project_code: str | None,
-    warnings: list[str],
+    warnings: list[LoadWarning],
     project_id: str | None = None,
 ) -> tuple[pd.Series, dict[str, int], dict[str, str], str]:
     """The PROJECT row to build the snapshot for, the TASK row count and the code of every project
@@ -1109,7 +1142,9 @@ def _select_project(
         return _default_project(selected, copies)[0], counts, codes, "chosen"
     project_row, rule = _default_project(projects, copies)
     if len(projects) > 1:
-        warnings.append(f"{source}: {len(projects)} projects in file, using {project_row['proj_short_name']}")
+        warnings.append(
+            LoadWarning(STRUCTURE, f"{len(projects)} projects in file, using {project_row['proj_short_name']}", source)
+        )
     return project_row, counts, codes, rule
 
 
@@ -1150,11 +1185,12 @@ def _file_projects(projects: pd.DataFrame, all_tasks: pd.DataFrame) -> pd.DataFr
 
 
 def _calendars(
-    raw: RawXer, settings: Settings, warnings: list[str]
+    raw: RawXer, settings: Settings, warnings: list[LoadWarning]
 ) -> tuple[pd.DataFrame, pd.Series, dict[str, WorkCalendar]]:
     """CALENDAR table, hours per working day by calendar id, and the parsed work calendars; what
     ``WorkCalendar.from_row`` had to repair in a row (an unreadable blob, an exception out of range,
-    a day under a minute) is one warning per calendar."""
+    a day under a minute) is one warning per calendar, under LIMITS when xerscope reads it apart from P6
+    (``calendar.LIMIT_MARK``)."""
     calendars = raw.table("CALENDAR")
     if calendars.empty:
         return calendars, pd.Series(dtype=float), {}
@@ -1168,8 +1204,10 @@ def _calendars(
     }
     for calendar in work_calendars.values():
         if calendar.notes:
+            notes = "; ".join(calendar.notes)
+            category = LIMITS if LIMIT_MARK in notes else CALENDARS
             warnings.append(
-                f"{raw.source}: calendar {calendar.clndr_id} ({calendar.name}): {'; '.join(calendar.notes)}"
+                LoadWarning(category, f"calendar {calendar.clndr_id} ({calendar.name}): {notes}", raw.source)
             )
     # one reading of "hours per day": the calendar's own (a missing or zero count is the default)
     hours_per_day = pd.Series(
@@ -1180,7 +1218,11 @@ def _calendars(
 
 
 def _base_chain(
-    clndr_id: str, base_of: dict[str, str], work_calendars: dict[str, WorkCalendar], source: str, warnings: list[str]
+    clndr_id: str,
+    base_of: dict[str, str],
+    work_calendars: dict[str, WorkCalendar],
+    source: str,
+    warnings: list[LoadWarning],
 ) -> list[str]:
     """A calendar, its base, the base's base... The chain stops, with a warning, on a base that
     is not in the file or that is already in the chain."""
@@ -1188,10 +1230,14 @@ def _base_chain(
     base = base_of.get(clndr_id)
     while base is not None:
         if base in chain:
-            warnings.append(f"{source}: calendar {clndr_id}: loop of base calendars {[*chain, base]}")
+            warnings.append(
+                LoadWarning(CALENDARS, f"calendar {clndr_id}: loop of base calendars {[*chain, base]}", source)
+            )
             break
         if base not in work_calendars:
-            warnings.append(f"{source}: calendar {chain[-1]}: base calendar {base} is not in the file")
+            warnings.append(
+                LoadWarning(CALENDARS, f"calendar {chain[-1]}: base calendar {base} is not in the file", source)
+            )
             break
         chain.append(base)
         base = base_of.get(base)
@@ -1199,7 +1245,7 @@ def _base_chain(
 
 
 def _inherit_base_exceptions(
-    calendars: pd.DataFrame, work_calendars: dict[str, WorkCalendar], source: str, warnings: list[str]
+    calendars: pd.DataFrame, work_calendars: dict[str, WorkCalendar], source: str, warnings: list[LoadWarning]
 ) -> dict[str, WorkCalendar]:
     """Each calendar with the holidays and exceptions of its base (``CALENDAR.base_clndr_id``),
     and of the base's base; on a date both carry, the calendar's own exception wins. The work
@@ -1229,9 +1275,11 @@ def _inherit_base_exceptions(
         inherited = len(exceptions) - len(calendar.exceptions)
         if inherited:
             out[clndr_id] = replace(calendar, exceptions=exceptions)
+            counted = "1 holiday or exception" if inherited == 1 else f"{inherited} holidays or exceptions"
             warnings.append(
-                f"{source}: calendar {clndr_id}: {inherited} holiday or exception{'s' if inherited > 1 else ''}"
-                f" inherited from base calendar {chain[1]}"
+                LoadWarning(
+                    CALENDARS, f"calendar {clndr_id}: {counted} inherited from base calendar {chain[1]}", source
+                )
             )
     return out
 
@@ -1251,8 +1299,12 @@ def _scheduling_options(inputs: _BuildInputs) -> dict:
         schedule_row = rows.iloc[0].to_dict() if not rows.empty else {}
         if rows.empty:
             inputs.warnings.append(
-                f"{inputs.source}: SCHEDOPTIONS has no row for project {inputs.project_row['proj_short_name']}: "
-                "P6's default scheduling options used"
+                LoadWarning(
+                    STRUCTURE,
+                    f"SCHEDOPTIONS has no row for project {inputs.project_row['proj_short_name']}: "
+                    "P6's default scheduling options used",
+                    inputs.source,
+                )
             )
     # Oracle (P6 Professional 24, Schedule Options > General): "If you do not select a
     # calendar, Successor Activity Calendar is used to calculate lag."
@@ -1316,29 +1368,34 @@ def _task_frame(inputs: _BuildInputs, wbs: pd.DataFrame, options: dict) -> pd.Da
     unknown_calendars = sorted(set(tasks.loc[task_hours_per_day.isna(), "clndr_id"].astype(str)))
     if unknown_calendars:
         inputs.warnings.append(
-            f"{source}: task calendars not in the file {unknown_calendars[:5]}; "
-            f"read on the project's calendar ({default_hours} h/day)"
+            LoadWarning(
+                CALENDARS,
+                f"task calendars not in the file {unknown_calendars[:5]}; "
+                f"read on the project's calendar ({default_hours} h/day)",
+                source,
+            )
         )
     tasks["hours_per_day"] = task_hours_per_day.fillna(default_hours)
+    # the codes first, as P6 writes them: every flag below is derived from them
+    tasks["status_code"] = _p6_codes(tasks["status_code"], STATUS, "TASK.status_code", "read as started", inputs)
+    tasks["task_type"] = _p6_codes(tasks["task_type"], TASK_TYPE, "TASK.task_type", "read as Task Dependent", inputs)
+    tasks["complete_pct_type"] = _p6_codes(
+        tasks["complete_pct_type"],
+        {**PCT_COMPLETE_TYPE, "": "blank"},  # a blank is counted per project (tasks_pct_blank), not warned
+        "TASK.complete_pct_type",
+        "% complete read as Physical",
+        inputs,
+    )
     tasks["status"] = tasks["status_code"].map(STATUS).fillna(tasks["status_code"])
     tasks["type"] = tasks["task_type"].map(TASK_TYPE).fillna(tasks["task_type"])
     tasks["is_complete"] = tasks["status_code"] == "TK_Complete"
     tasks["is_started"] = tasks["status_code"] != "TK_NotStart"
-    _warn_unknown_codes(tasks["status_code"], STATUS, f"{source}: TASK.status_code", "read as started", inputs.warnings)
     tasks["is_start_milestone"] = tasks["task_type"].isin(START_MILESTONES)
     tasks["is_milestone"] = tasks["is_start_milestone"] | (tasks["task_type"] == "TT_FinMile")
-    _warn_unknown_codes(
-        tasks["task_type"], TASK_TYPE, f"{source}: TASK.task_type", "read as Task Dependent", inputs.warnings
-    )
-    _warn_unknown_codes(
-        tasks["complete_pct_type"],
-        {**PCT_COMPLETE_TYPE, "": "blank"},  # a blank is counted per project (tasks_pct_blank), not warned
-        f"{source}: TASK.complete_pct_type",
-        "% complete read as Physical",
-        inputs.warnings,
-    )
     if (tasks["task_type"] == "TT_StartMile").any():
-        inputs.warnings.append(f"{source}: non-standard task_type TT_StartMile read as a start milestone")
+        inputs.warnings.append(
+            LoadWarning(CODES, "non-standard task_type TT_StartMile read as a start milestone", source)
+        )
     tasks["is_loe"] = tasks["task_type"] == "TT_LOE"
     tasks["is_wbs_summary"] = tasks["task_type"] == "TT_WBS"
 
@@ -1388,9 +1445,13 @@ def _task_frame(inputs: _BuildInputs, wbs: pd.DataFrame, options: dict) -> pd.Da
         repeated_codes = sorted(tasks.loc[repeated_rows, "task_code"].astype(str).unique())
         inputs.left_out_task_ids.update(tasks.loc[repeated_rows, "task_id"].astype(str))
         inputs.warnings.append(
-            f"{source}: Activity ID repeated in the project {repeated_codes[:5]} "
-            f"({int(repeated_rows.sum())} TASK row(s) after the first): the first row of each is kept; "
-            "the others, their relationships, assignments and expenses are left out"
+            LoadWarning(
+                STRUCTURE,
+                f"Activity ID repeated in the project {repeated_codes[:5]} "
+                f"({int(repeated_rows.sum())} TASK row(s) after the first): the first row of each is kept; "
+                "the others, their relationships, assignments and expenses are left out",
+                source,
+            )
         )
         tasks = tasks[~repeated_rows]
     return tasks
@@ -1417,14 +1478,14 @@ def _relationships(inputs: _BuildInputs) -> tuple[pd.DataFrame, set, set, int]:
     )
     relationships["succ_code"] = relationships["task_id"].map(code_by_id)
     relationships["pred_code"] = relationships["pred_task_id"].map(code_by_id)
-    relationships["type"] = relationships["pred_type"].map(REL_TYPE).fillna(relationships["pred_type"])
-    _warn_unknown_codes(
+    relationships["pred_type"] = _p6_codes(
         relationships["pred_type"],
         REL_TYPE,
-        f"{inputs.source}: TASKPRED.pred_type",
+        "TASKPRED.pred_type",
         "kept with its code, ignored by the recalculation",
-        inputs.warnings,
+        inputs,
     )
+    relationships["type"] = relationships["pred_type"].map(REL_TYPE).fillna(relationships["pred_type"])
     lag_names = relationships["pred_code"].astype(str) + "->" + relationships["succ_code"].astype(str)
     lag_hours = to_number(relationships["lag_hr_cnt"]).fillna(0.0)
     relationships["lag_hr"] = validate.usable_hours(
@@ -1458,16 +1519,24 @@ def _relationships(inputs: _BuildInputs) -> tuple[pd.DataFrame, set, set, int]:
     ].astype(str).isin(inputs.left_out_task_ids)
     if of_left_out_rows.any():
         inputs.warnings.append(
-            f"{inputs.source}: {int(of_left_out_rows.sum())} relationship(s) of the TASK rows left out for a "
-            "repeated Activity ID; ignored by the schedule and the checks"
+            LoadWarning(
+                STRUCTURE,
+                f"{int(of_left_out_rows.sum())} relationship(s) of the TASK rows left out for a "
+                "repeated Activity ID; ignored by the schedule and the checks",
+                inputs.source,
+            )
         )
     relationships = relationships[~of_left_out_rows]
     lost = relationships["succ_code"].isna() | relationships["pred_code"].isna()
     corrupt = lost & ~relationships["is_external"]
     if corrupt.any():
         inputs.warnings.append(
-            f"{inputs.source}: {int(corrupt.sum())} relationship(s) to a task "
-            "not in the file; ignored by the schedule and the checks"
+            LoadWarning(
+                STRUCTURE,
+                f"{int(corrupt.sum())} relationship(s) to a task not in the file; "
+                "ignored by the schedule and the checks",
+                inputs.source,
+            )
         )
     dropped = int((lost & relationships["is_external"]).sum())
     return relationships[~lost].copy(), external_predecessors, external_driving_predecessors, dropped
@@ -1564,8 +1633,12 @@ def _warn_leveling(tasks: pd.DataFrame, inputs: _BuildInputs) -> None:
     count = int(leveled(tasks).sum())
     if count:
         inputs.warnings.append(
-            f"{inputs.source}: {count} open tasks have a remaining early start "
-            "different from their early start (resource leveling?)"
+            LoadWarning(
+                DATES,
+                f"{count} open tasks have a remaining early start "
+                "different from their early start (resource leveling?)",
+                inputs.source,
+            )
         )
 
 
@@ -1576,8 +1649,12 @@ def _project_finish(tasks: pd.DataFrame, inputs: _BuildInputs) -> tuple[pd.Times
     scheduled_finish = _parse_date(inputs.project_row["scd_end_date"])
     if finish is not None and scheduled_finish is not None and abs(scheduled_finish - finish) > pd.Timedelta(days=1):
         inputs.warnings.append(
-            f"{inputs.source}: PROJECT.scd_end_date {scheduled_finish:%Y-%m-%d} differs from the "
-            f"latest task finish {finish:%Y-%m-%d}; using the tasks"
+            LoadWarning(
+                DATES,
+                f"PROJECT.scd_end_date {scheduled_finish:%Y-%m-%d} differs from the "
+                f"latest task finish {finish:%Y-%m-%d}; using the tasks",
+                inputs.source,
+            )
         )
     return finish, scheduled_finish
 
@@ -1611,7 +1688,7 @@ class FileHeader:
 def read_header(raw: RawXer) -> FileHeader:
     """The default project and data date of a file, by the rules of build_snapshot, from
     PROJECT and TASK alone (a RawXer parsed with ``keep=HEADER_TABLES`` is enough)."""
-    warnings: list[str] = []
+    warnings: list[LoadWarning] = []
     projects = _project_table(raw, warnings)
     all_tasks = _task_table(raw, projects, warnings)
     project_row, task_counts, codes, selected_by = _select_project(raw.source, projects, all_tasks, None, warnings)
@@ -1619,6 +1696,11 @@ def read_header(raw: RawXer) -> FileHeader:
     return FileHeader(
         raw.source, project_row["proj_short_name"], selected_by, task_counts, data_date, data_date_source, codes
     )
+
+
+def _parser_warnings(raw: RawXer) -> list[LoadWarning]:
+    """The parser's notes, on the file's tables and lines, as STRUCTURE lines of the file."""
+    return [LoadWarning(STRUCTURE, note, raw.source) for note in raw.warnings]
 
 
 def build_snapshot(
@@ -1636,7 +1718,7 @@ def build_snapshot(
     if not raw.ended:
         # the last row read may be cut and the tables after it lost: no number of it can be trusted
         raise XerError(f"{raw.source}: incomplete file, no %E end line (still being copied, or cut short)")
-    warnings = list(raw.warnings)  # appended to in the order the steps run: that order is observable
+    warnings = _parser_warnings(raw)  # appended to in the order the steps run: that order is observable
     projects = _project_table(raw, warnings)
     all_tasks = _task_table(raw, projects, warnings)
     all_relationships = _taskpred_table(raw, all_tasks, warnings)
@@ -1649,7 +1731,7 @@ def build_snapshot(
     data_date, data_date_source = _data_date(project_row)
     validate.unreadable_status_date(project_row, data_date_source, raw.source, warnings)
     if data_date is None:
-        warnings.append(f"{raw.source}: no status date (last_recalc_date / plan_start_date blank)")
+        warnings.append(LoadWarning(DATES, "no status date (last_recalc_date / plan_start_date blank)", raw.source))
     calendars, hours_per_day, work_calendars = _calendars(raw, settings, warnings)
     inputs = _BuildInputs(raw, all_tasks, all_relationships, project_row, hours_per_day, settings, warnings)
     wbs, project_name = _wbs_frame(raw, inputs.project_id, warnings)
@@ -1688,8 +1770,12 @@ def build_snapshot(
         )
         if orphan.any():
             inputs.warnings.append(
-                f"{raw.source}: {int(orphan.sum())} PROJCOST row(s) of the project on a task it does not hold; "
-                "their cost is left out"
+                LoadWarning(
+                    VALUES,
+                    f"{int(orphan.sum())} PROJCOST row(s) of the project on a task it does not hold; "
+                    "their cost is left out",
+                    raw.source,
+                )
             )
     tasks["has_expense"] = tasks["task_id"].isin(expenses["task_id"])
     tasks["constraint"] = tasks["cstr_type"].map(CONSTRAINT).fillna(tasks["cstr_type"])
@@ -1714,7 +1800,7 @@ def build_snapshot(
         assignments=assignments.reset_index(drop=True),
         project_task_counts=task_counts,
         selected_by=selected_by,
-        warnings=warnings,
+        load_warnings=warnings,
         scheduled_finish=scheduled_finish,
         options=options,
         work_calendars=work_calendars,

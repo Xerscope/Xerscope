@@ -18,6 +18,13 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Added
 
+- Messages page: what reading the files said, one row per message with its category (calendars, codes, dates,
+  values, structure, limits), the files it comes from and the rows it counts summed over them, filterable by
+  category, each file's own line on demand. Overview says it in one line ("N messages while reading the files,
+  M to check", the limits) linked to the page, instead of one warning box per line and per file; the sidebar
+  shows the count from every page. The lines are structured where they are made (`xer/load_warnings.py`) and
+  grouped by the store (`SnapshotStore.messages`).
+
 - Reader (XER-01): a cell the file fills but the reader cannot type (a number or a date it cannot read, an
   infinite number, a date outside 1900-2200) still reads as blank, and is now warned of by table, column,
   count and Activity ID; an unreadable PROJECT.last_recalc_date says where the status date was taken from.
@@ -127,6 +134,14 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   `docker inspect` that `TS_AUTHKEY` has left the tailscale container (AUDIT-DEP-03).
 
 ### Changed
+
+- Reader: a coded value that is a P6 code but for its case ('TT_TASK', 'TK_COMPLETE', 'PR_ff') reads as that
+  code in TASK.status_code, task_type, complete_pct_type and TASKPRED.pred_type, before milestones, LOE,
+  resource-dependent activities, statuses and relationship types are derived, and is said once per value with
+  its rows ("TASK.task_type 'TT_TASK' read as TT_Task: P6 writes 'TT_Task' (165 rows)"). It read as no P6 code
+  (a task-dependent activity, a started one, a physical %, a link left out of the recalculation). A value that
+  is no P6 code keeps its reading; its warning now ends with the row count. "268 holidays or exceptions
+  inherited" in the plural.
 
 - Baseline dates of a separate baseline follow the earned value basis, as P6's BL Project Start / Finish
   do: the planned dates of the baseline's activities with "Budgeted values with planned dates" (the

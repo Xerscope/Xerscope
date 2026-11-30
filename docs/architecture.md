@@ -93,6 +93,15 @@ reads as 0, an unknown link type is dropped) and adds one line to the snapshot's
 the checks and the pages receive values that are unique, finite and bounded. Nothing there reads P6
 semantics.
 
+**Load warnings.** Each line is a `LoadWarning` (`xer/load_warnings.py`): a category of the fixed list
+`CATEGORIES` (calendars, codes, dates, values, structure, limits), the message without the file name,
+the file, and the rows it counts when it counts some. `Snapshot.load_warnings` holds them in the order
+the build ran; `Snapshot.warnings` writes them as text ("file: message (N rows)"). `SnapshotStore.messages`
+groups the series' lines by category and message (`store.Message`: the files, the rows summed, each
+file's line). A coded column (`TASK.status_code`, `task_type`, `complete_pct_type`, `TASKPRED.pred_type`)
+is read through `model._p6_codes` before any flag is derived from it: a value that is a P6 code but for
+its case reads as that code, a value that is none keeps its reading; both are said with their rows.
+
 ## 3. `xer/calendar.py`: working time
 
 - **`WorkCalendar`:** working periods per weekday plus dated exceptions, parsed from the
@@ -522,8 +531,9 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `Anonymizer.zip_frames` hands them out with the codes of the anonymised extract (dates
   unchanged, cost figures 0 as in the extract).
 - **Pages:** one file per page in `views/` (`overview`, `gantt`, `tasks`, `health`, `audit`, `changelog`,
-  `forensics` for Delay analysis, `earned_value`, `milestones`, `ppc`, `export`, `debug`). Pages compose analyses and figures; the
-  Plotly figures are built in `viz/`.
+  `forensics` for Delay analysis, `earned_value`, `milestones`, `ppc`, `export`, `messages`, `debug`). Pages compose
+  analyses and figures; the Plotly figures are built in `viz/`. `messages` lists `SnapshotStore.messages`; Overview
+  counts them in one line linked to it, and the sidebar (`loading.draw_sidebar`) shows the count from every page.
 - **`activity_details.py`:** one task in one update, as P6's Activity Details shows it: its card
   (P6 properties), resource assignments, and relationships (predecessors on the left, successors
   on the right, the driving flag of each link recalculated by the CPM); as one block under the

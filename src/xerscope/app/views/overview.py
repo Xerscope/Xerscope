@@ -14,6 +14,7 @@ from xerscope.app.cache import (
 from xerscope.app.loading import (
     background_jobs,
 )
+from xerscope.app.session import counted
 from xerscope.app.state import (
     page_header,
     require_store,
@@ -21,7 +22,7 @@ from xerscope.app.state import (
 )
 from xerscope.config import DEFAULT_SETTINGS
 from xerscope.viz import build_finish_trend
-from xerscope.xer.calendar import LIMIT_MARK
+from xerscope.xer.load_warnings import LIMITS
 
 store = require_store()
 latest = store.latest
@@ -147,11 +148,12 @@ ui.chart(build_finish_trend(summary))
 ui.section("Updates loaded")
 ui.table(summary.drop(columns=["snapshot_idx", "project"]), key="overview_updates", reading="overview_updates")
 
-limits = [warning for warning in store.warnings if LIMIT_MARK in warning]
-for warning in store.warnings:
-    if warning not in limits:
-        st.warning(warning, icon=":material/warning:")
-if limits:
-    ui.section("Limits", "What these files hold that xerscope reads differently from P6, and where.")
-    for warning in limits:
-        st.warning(warning, icon=":material/rule:")
+if store.messages:
+    to_check = sum(message.category == LIMITS for message in store.messages)
+    st.page_link(
+        "views/messages.py",
+        label=f"{counted(len(store.messages), 'message')} while reading the files, {to_check} to check → Messages",
+        icon=":material/info:",
+        help="What reading the files said, one row per message with the files it comes from. To check: the limits, "
+        "what these files hold that xerscope reads differently from P6.",
+    )
