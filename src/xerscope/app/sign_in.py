@@ -23,6 +23,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import logging
 import os
 import threading
 import time
@@ -34,6 +35,17 @@ import streamlit as st
 from xerscope.config import DEFAULT_SETTINGS
 
 APP_STARTED = time.time()
+
+# The security events of the sign-in (OWASP ASVS 5.0.0 16.3.1 to 16.3.3): a sign-in first seen, each
+# refusal with its reason, each session ended from "My sessions". To the container's log, beside
+# Caddy's and Pocket ID's; the email is written with repr() so a crafted value cannot forge a line
+# (16.4.1). No token is ever logged, only its iat.
+LOG = logging.getLogger("xerscope.sign_in")
+if not LOG.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    LOG.addHandler(_handler)
+    LOG.setLevel(logging.INFO)
 
 
 @dataclass(frozen=True)
@@ -137,6 +149,8 @@ def record(email: str, signed_in: int, device: str, now: float, registry: Regist
     oldest = now - DEFAULT_SETTINGS.sign_in_max_hours * 3600
     with registry.lock:
         sign_ins = registry.sign_ins.setdefault(email, {})
+        if signed_in not in sign_ins:
+            LOG.info("sign-in accepted: reader=%r iat=%d device=%r", email, signed_in, device)
         for expired in [kept for kept in sign_ins if kept < oldest]:
             del sign_ins[expired]
         sign_ins[signed_in] = SignIn(device, now)
@@ -156,6 +170,7 @@ def end(email: str, signed_in_list: list[int], registry: Registry) -> None:
     """End these sign-ins of a reader: their next rerun is refused, and so is every page they open."""
     with registry.lock:
         registry.ended.update((email, signed_in) for signed_in in signed_in_list)
+    LOG.warning("sessions ended from My sessions: reader=%r iat=%s", email, sorted(signed_in_list))
 
 
 def sign_out_url() -> str:
@@ -185,6 +200,12 @@ def require_reader() -> Reader | None:
     allowed = readers_allowed(Path(os.environ.get("XERSCOPE_READERS", "")))
     reason = refusal(reader, now, allowed, REGISTRY)
     if reason is not None or reader is None or reader.signed_in is None:  # refusal() covers the last two
+        LOG.warning(
+            "sign-in refused: %s reader=%r iat=%s",
+            reason,
+            reader.email if reader else None,
+            reader.signed_in if reader else None,
+        )
         st.title("Sign in again")
         st.write(reason)
         st.link_button("Sign in", sign_out_url(), type="primary", icon=":material/login:")

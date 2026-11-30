@@ -341,8 +341,10 @@ jobs:
             echo "$line" | grep -q "$parameter" || { echo "the authorization request lacks $parameter"; exit 1; }
           done
           echo "$line" | grep -q 'redirect_uri=https%3A%2F%2Fxerscope.ci.ts.net%2F%3Cprefix%3E%2Foauth2%2Fcallback\|redirect_uri=https%3A%2F%2Fxerscope.ci.ts.net%2F<prefix>%2Foauth2%2Fcallback'
-          for code in 404 302; do
-            line=$(grep "\"status\": $code," caddy.log | tail -n 1)
+          # the 404 outside the prefix and the redirect of the page to sign in (not a WebSocket's: it keeps
+          # its connection, wget sends Upgrade again when it follows the redirect)
+          for selector in '"status": 404,' '"uri": "/<prefix>/", .*"status": 302,'; do
+            line=$(grep -E "$selector" caddy.log | tail -n 1)
             echo "$line" | grep -q '"Referrer-Policy": \["no-referrer"\]'
             echo "$line" | grep -q '"X-Content-Type-Options": \["nosniff"\]'
             echo "$line" | grep -q "\"Content-Security-Policy\": \[\"frame-ancestors 'self'; object-src 'none'; base-uri 'none'\"\]"
@@ -398,6 +400,12 @@ jobs:
           echo "$line" | grep -q "\"Content-Security-Policy\": \[\"frame-ancestors 'none'; object-src 'none'; base-uri 'none'\"\]"
           echo "$line" | grep -q '"Strict-Transport-Security": \["max-age=31536000; includeSubDomains"\]'
           if grep -q "$XERSCOPE_AUTH_PATH" caddy-auth.log; then echo "the entry is in caddy-auth's log"; exit 1; fi
+      - name: No secret prefix, entry, OAuth code or state in any container's log
+        run: |  # oauth2-proxy's request log is off and Pocket ID logs at warn: Caddy's masked log is the only one
+          docker compose logs --no-color > all.log
+          for secret in "$XERSCOPE_PATH" "$XERSCOPE_AUTH_PATH" ci0secret0; do
+            if grep -q "$secret" all.log; then grep -n "$secret" all.log | head -n 5; echo "a secret is in a log"; exit 1; fi
+          done
       - name: Rate limits, last (they block the runner's address for a minute)
         run: |  # every request counted before any sign-in work: 300 a minute on the app, 120 on Pocket ID
           docker compose exec -T caddy sh -c '

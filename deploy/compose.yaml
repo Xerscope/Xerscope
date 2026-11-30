@@ -225,15 +225,18 @@ services:
       - --tls-key-file=/pki/oauth2.key
       - --tls-min-version=TLS1.3
       - --show-debug-on-error=false
+      - --request-logging=false                     # Caddy logs requests, masked; this one would print the prefix,
+                                                    # the callback's code and state (ASVS 16.2.5)
     secrets: [oidc_client_secret, cookie_secret]
     volumes:
       - ./pki/ca.crt:/pki/ca.crt:ro
       - ./pki/oauth2.crt:/pki/oauth2.crt:ro
       - ./pki/oauth2.key:/pki/oauth2.key:ro
       - ./readers:/readers:ro
-    networks:
+    networks:                                       # the only service on both internal networks
       internal:
         aliases: [oauth2]
+      identity: {}
     depends_on: [pocket-id]
     read_only: true
     cap_drop: [ALL]
@@ -247,7 +250,7 @@ services:
     environment:
       APP_URL: https://${XERSCOPE_AUTH_HOST}        # passkeys are bound to this name
       ENCRYPTION_KEY_FILE: /run/secrets/idp_encryption_key
-      TRUST_PROXY: 172.30.31.11/32                  # caddy-auth only (tailscale-auth's address): the visitor's IP in its log
+      TRUST_PROXY: 172.30.32.11/32                  # caddy-auth only (tailscale-auth's address): the visitor's IP in its log
       TLS_CERT_FILE: /pki/idp.crt
       TLS_KEY_FILE: /pki/idp.key
       UI_CONFIG_DISABLED: "true"                    # the settings below, not the admin pages, decide
@@ -260,13 +263,16 @@ services:
       ALLOW_INSECURE_CALLBACK_URLS: "false"
       ANALYTICS_DISABLED: "true"                    # no request out (the network has no route anyway)
       VERSION_CHECK_DISABLED: "true"
+      EMAILS_VERIFIED: "true"                       # the admin enters each email: oauth2-proxy refuses email_verified=false
+      LOG_LEVEL: warn                               # no request lines (their query holds state and nonce); the sign-ins
+                                                    # stay in Pocket ID's audit log
     secrets: [idp_encryption_key]
     volumes:
       - ${XERSCOPE_IDP_DATA:-./pocket-id-data}:/app/data   # accounts and passkeys: owned by 65532, mode 700, backed up
       - ./pki/idp.crt:/pki/idp.crt:ro
       - ./pki/idp.key:/pki/idp.key:ro
-    networks:
-      internal:
+    networks:                                       # the identity network only: cannot reach the app
+      identity:
         aliases: [idp]
     read_only: true
     tmpfs:
@@ -293,8 +299,8 @@ services:
       - ./tailscale-serve.json:/config/serve.json:ro   # the same file: 443 to 127.0.0.1:8080 of this namespace
     networks:
       egress: {}
-      internal:
-        ipv4_address: 172.30.31.11                  # caddy-auth's source address, the one Pocket ID trusts
+      identity:                                     # not internal: the public identity node cannot reach the app
+        ipv4_address: 172.30.32.11                  # caddy-auth's source address, the one Pocket ID trusts
     read_only: true
     tmpfs:
       - /tmp:size=16m
@@ -344,5 +350,10 @@ networks:
     internal: true                                  # no gateway: xerscope cannot reach the internet
     ipam:
       config:
-        - subnet: 172.30.31.0/24                    # fixed, for the two trusted addresses; change all three if the
-                                                    # host already uses it (docker network ls)
+        - subnet: 172.30.31.0/24                    # fixed, for Caddy's trusted address; change both if the host
+                                                    # already uses it (docker network ls)
+  identity:                                         # Pocket ID, caddy-auth's node and oauth2-proxy: what faces the
+    internal: true                                  # public identity node never shares a network with the app
+    ipam:
+      config:
+        - subnet: 172.30.32.0/24                    # fixed, for caddy-auth's trusted address

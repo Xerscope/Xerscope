@@ -135,8 +135,20 @@ Tailscale containers, whose namespaces the Caddys share, fixed addresses.
 
 **Images.** `pocket-id:v2.19.3-distroless` (no advisory affects it; v3 is announced and
 breaking), `oauth2-proxy:v7.15.6`, both pinned by digest, `caddy` 2.11.9 built with Go 1.27.4 and x/net 0.63.0
-(already enforced by `deploy/caddy/Dockerfile`), `tailscale:v1.104.7`. All by digest, all
-read-only, non-root, `cap_drop: [ALL]`, memory and PID caps.
+(already enforced by `deploy/caddy/Dockerfile`), `tailscale:v1.104.7`. Pocket ID and oauth2-proxy
+are pinned by digest in the compose file; Tailscale by tag (Dependabot bumps it); the app and
+Caddy default to `:latest` for a first start and are pinned by digest in `.env` (docs/deploy.md
+§7). All read-only, non-root, `cap_drop: [ALL]`, memory and PID caps.
+
+**Two internal networks.** The app trusts the identity headers Caddy copies, unsigned. Only
+Caddy (the app node's namespace) and oauth2-proxy share its network `internal`; Pocket ID and
+the identity node sit on `identity`, with oauth2-proxy the one service on both. The parts that
+face the internet without the app's prefix cannot call the app with forged headers.
+
+**Secrets.** Three files under `secrets/` (Compose secrets, mode 600, owner 65532) and the keys of
+`pki/`, on the NAS's disk; no vault (ASVS 13.3.1 asks for one from Level 2 where available): the
+`docker` shared folder is readable by the admin only, and none of them is ever an environment
+variable or a log line.
 
 ## Consequences
 
@@ -214,14 +226,17 @@ Read in the pinned releases' source on 2026-11-30.
 | Requirement | State |
 |---|---|
 | 6.3.1, 6.3.3, 6.3.4, 6.3.6, 6.4.1, 6.4.4 | closed: rate limits, passkeys with user verification, three documented pathways, no email factor, 10-minute single-use code, identity checked by call |
-| 7.3.1, 7.3.2, 7.4.1 to 7.4.5, 7.5.2, 7.1.x, 7.6.1 | closed in the app and oauth2-proxy (the table above); documented here |
+| 7.3.1, 7.3.2, 7.4.1 to 7.4.5, 7.5.2, 7.1.x, 7.6.1 | closed in the app and oauth2-proxy (the table above); documented here. Residual: idle, removal from My sessions and a restart end the session in the app; the oauth2-proxy cookie stays valid up to its 8 h for plain HTTP requests (static files, a `/media/` URL already known); removal from the readers file ends both at once |
 | 3.3.1 to 3.3.4 | closed: `__Host-xerscope`, Secure, HttpOnly, SameSite=Lax |
-| 10.2.1, 10.4.1, 10.4.10, 10.5.1 to 10.5.4 | closed: PKCE S256, exact callback, confidential client, nonce, issuer, audience |
+| 10.2.1, 10.4.1, 10.4.10, 10.5.1, 10.5.3, 10.5.4 | closed: PKCE S256, exact callback, confidential client, nonce, issuer, audience |
+| 10.5.2 (the user by `sub`) | compensated: oauth2-proxy and the app key on the email; only the admin sets an email (`ALLOW_OWN_ACCOUNT_EDIT=false`), entered as verified (`EMAILS_VERIFIED=true`), so a reader cannot take another's |
 | 12.3.3, 12.3.4 | closed: TLS on every hop, internal CA only |
-| 16.2.5, 16.3.1 | closed: code, state and challenge masked; sign-ins in Pocket ID's audit log and Caddy's log |
+| 16.2.5 | closed: code, state, challenge, prefix and entry masked in both Caddys' logs; oauth2-proxy's request log off (`--request-logging=false`: its default prints the URI); Pocket ID at `LOG_LEVEL=warn` (no request lines); the CI job greps every container's log for them |
+| 16.3.1 to 16.3.3, 16.4.1 | closed: sign-ins in Pocket ID's audit log; the app logs each sign-in first seen, each refusal with its reason and each session ended (email with repr, never a token) |
 | 10.4.6 (PKCE plain at the server), 10.4.8 (absolute refresh) | compensated (caddy-auth filter; a client that never refreshes); open upstream |
 | 16.4.3 (logs sent to a separate system) | open: the logs stay in Docker on the NAS (backlog) |
-| identity headers to the app | accepted: not signed; Caddy sets them, and only a container already inside the `internal` network could forge them (mTLS between services is ASVS 12.3.5, Level 3) |
+| 9.1.1, 6.8.2 (the identity headers to the app are not signed) | reduced: Caddy sets them (a client's copy deleted), and the only other service that can reach the app is oauth2-proxy, the source of that identity; the public identity node is on another network. Signing them or mTLS between services (12.3.5, Level 3) would close it |
+| 13.3.1 (a secrets vault) | accepted: files 600 in the admin-only `docker` folder, never in the environment or a log |
 
 ## References
 

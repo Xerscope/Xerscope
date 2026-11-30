@@ -32,8 +32,8 @@ def test_funnel_stack_publishes_nothing_on_the_host():
     assert not re.search(r"^\s+ports:", compose, re.M) and "network_mode: host" not in compose
     assert 'TS_USERSPACE: "true"' in compose and "internal: true" in compose
     # tailscaled needs a route out; the app has none
-    for node in ("tailscale", "tailscale-auth"):
-        assert re.search(r"networks:[^\n]*\n\s+egress: \{\}\n\s+internal:", _service(compose, node)), node
+    for node, network in (("tailscale", "internal"), ("tailscale-auth", "identity")):
+        assert re.search(rf"networks:[^\n]*\n\s+egress: \{{\}}\n\s+{network}:", _service(compose, node)), node
     for name in ("xerscope", "oauth2-proxy", "pocket-id"):
         assert "egress" not in _service(compose, name), name
     assert re.search(r"network_mode: service:tailscale\s+#", compose)  # Caddy shares the Tailscale namespace
@@ -232,8 +232,12 @@ def test_caddy_upstream_is_not_shadowed_by_the_tailscale_hostname():
     upstreams += re.findall(r"reverse_proxy\s+https://([\w.-]+):\d+", (ROOT / "deploy" / "Caddyfile.auth").read_text())
     assert hostnames == ["xerscope", "xerscope-auth"] and sorted(set(upstreams)) == ["app", "idp", "oauth2"]
     assert not set(hostnames) & set(upstreams)
-    for service, alias in (("xerscope", "app"), ("oauth2-proxy", "oauth2"), ("pocket-id", "idp")):
-        assert re.search(rf"internal:\n\s+aliases: \[{alias}\]", _service(compose, service)), service
+    for service, network, alias in (
+        ("xerscope", "internal", "app"),
+        ("oauth2-proxy", "internal", "oauth2"),
+        ("pocket-id", "identity", "idp"),
+    ):
+        assert re.search(rf"{network}:\n\s+aliases: \[{alias}\]", _service(compose, service)), service
 
 
 def test_caddy_error_log_redacts_the_secret_prefix():
@@ -929,6 +933,7 @@ def test_oauth2_proxy_signs_readers_in_with_pkce_nonce_and_an_absolute_session()
         "tls-min-version": "TLS1.3",
         "upstream": "static://202",
         "show-debug-on-error": "false",
+        "request-logging": "false",  # its request line holds the prefix and the callback's code (ASVS 16.2.5)
     }
     assert {name: flags.get(name) for name in expected} == expected
     assert flags["oidc-issuer-url"].startswith("https://${XERSCOPE_AUTH_HOST")  # the public issuer, checked
@@ -962,14 +967,46 @@ def test_oauth2_proxy_trusts_caddy_alone_and_pocket_id_caddy_auth_alone():
     caddy_auth_address = re.search(r"ipv4_address: (\S+)", _service(compose, "tailscale-auth")).group(1)
     assert _flags("oauth2-proxy")["trusted-proxy-ip"] == f"{caddy_address}/32"
     assert re.search(rf"TRUST_PROXY: {re.escape(caddy_auth_address)}/32\s", _service(compose, "pocket-id"))
-    subnet = re.search(r"- subnet: (\S+)", compose).group(1)
     import ipaddress
 
-    assert {ipaddress.ip_address(caddy_address), ipaddress.ip_address(caddy_auth_address)} <= set(
-        ipaddress.ip_network(subnet).hosts()
+    subnets = dict(
+        re.findall(
+            r"^  (\w+):[^\n]*\n(?:\s+#.*\n|\s+internal: true.*\n|\s+ipam:\n|\s+config:\n)*\s+- subnet: (\S+)",
+            compose,
+            re.M,
+        )
     )
+    assert ipaddress.ip_address(caddy_address) in ipaddress.ip_network(subnets["internal"])
+    assert ipaddress.ip_address(caddy_auth_address) in ipaddress.ip_network(subnets["identity"])
     caddy = (ROOT / "deploy" / "Caddyfile").read_text()  # Caddy never forwards the client's X-Forwarded-Uri
     assert "header_up X-Forwarded-Uri {http.request.orig_uri}" in caddy
+
+
+@pytest.mark.oracle("property")
+def test_the_public_identity_node_shares_no_network_with_the_app():
+    """The app trusts the identity headers Caddy copies (app/sign_in.py): only Caddy (tailscale's
+    namespace) and oauth2-proxy may reach it. Pocket ID and caddy-auth face the internet through their
+    own node; on another network, neither can call app:8501 with forged headers (ASVS 9.1.1, 6.8.2)."""
+    compose = (ROOT / "deploy" / "compose.yaml").read_text()
+
+    def networks(service: str) -> set[str]:
+        block = _service(compose, service)
+        listed = block[block.index("    networks:") :].split("\n")[1:]
+        names = set()
+        for line in listed:
+            if not line.startswith("      ") or line.startswith("       "):
+                if line.startswith("    ") and not line.startswith("      "):
+                    break
+                continue
+            names.add(line.strip().split(":")[0])
+        return names
+
+    assert networks("xerscope") == {"internal"}
+    assert networks("tailscale") == {"egress", "internal"}
+    assert networks("oauth2-proxy") == {"internal", "identity"}  # the one bridge: it is the identity source
+    assert networks("pocket-id") == {"identity"}
+    assert networks("tailscale-auth") == {"egress", "identity"}
+    assert re.search(r"^  identity:[^\n]*\n\s+internal: true", compose, re.M)  # no gateway either
 
 
 @pytest.mark.oracle("standard")
@@ -991,6 +1028,8 @@ def test_pocket_id_takes_passkeys_only_and_its_settings_from_the_file():
         "ENCRYPTION_KEY_FILE": "/run/secrets/idp_encryption_key",
         "TLS_CERT_FILE": "/pki/idp.crt",
         "TLS_KEY_FILE": "/pki/idp.key",
+        "EMAILS_VERIFIED": "true",  # oauth2-proxy refuses an ID token with email_verified=false (provider_data.go)
+        "LOG_LEVEL": "warn",  # no request lines: their query holds state and nonce
     }
     assert {name: env.get(name) for name in expected} == expected
     assert not any(name.startswith("SMTP_") or name == "STATIC_API_KEY" for name in env)  # no mail, no master key

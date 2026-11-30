@@ -183,3 +183,32 @@ def test_a_signed_in_reader_gets_the_sign_out_link_and_my_sessions(monkeypatch, 
     readers.write_text("", encoding="utf-8")  # the admin removes the reader: the next rerun is refused
     at.run()
     assert [title.value for title in at.title] == ["Sign in again"]
+
+
+@pytest.mark.oracle("standard")
+def test_each_sign_in_event_is_logged_once_and_a_crafted_email_cannot_forge_a_line(started, caplog):
+    """ASVS 16.3.1 (authentication operations logged, successful and unsuccessful), 16.3.2 (failed
+    authorization logged), 16.4.1 (log injection): a sign-in is logged when first seen, not at every
+    rerun; ending sessions is logged with the reader and the iat; a newline in the email stays escaped."""
+    registry, now = sign_in.Registry(), started + 1000
+    reader = _reader(started + 10, email="ann@example.com\nFORGED refused")
+    with caplog.at_level("INFO", logger="xerscope.sign_in"):
+        sign_in.record(reader.email, reader.signed_in, reader.device, now, registry)
+        sign_in.record(reader.email, reader.signed_in, reader.device, now + 5, registry)
+        sign_in.end(reader.email, [reader.signed_in], registry)
+    messages = [record.getMessage() for record in caplog.records if record.name == "xerscope.sign_in"]
+    assert len(messages) == 2  # accepted once, ended once
+    assert messages[0].startswith("sign-in accepted: reader='ann@example.com\\nFORGED refused'")
+    assert messages[1] == f"sessions ended from My sessions: reader={reader.email!r} iat=[{reader.signed_in}]"
+    assert all("\n" not in message for message in messages)
+    assert all("Bearer" not in message and "eyJ" not in message for message in messages)  # no token
+
+
+@pytest.mark.oracle("standard")
+def test_a_refused_run_is_logged_with_its_reason(monkeypatch, tmp_path, caplog):
+    monkeypatch.setenv("XERSCOPE_SIGN_IN", "required")
+    monkeypatch.setenv("XERSCOPE_READERS", str(tmp_path / "emails.txt"))  # missing: nobody may read
+    with caplog.at_level("INFO", logger="xerscope.sign_in"):
+        AppTest.from_file(APP, default_timeout=60).run()
+    refused = [record.getMessage() for record in caplog.records if record.name == "xerscope.sign_in"]
+    assert refused == ["sign-in refused: No reader is signed in. reader=None iat=None"]

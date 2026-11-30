@@ -119,7 +119,9 @@ the admin pages: `https://xerscope-auth.<tailnet>.ts.net/<random-2>/settings`.
 
 **Enrol a reader** (no email anywhere: ASVS 6.3.6):
 
-1. Pocket ID → Users → Add (their email); add the email to `readers/emails.txt`.
+1. Pocket ID → Users → Add (their email, left **verified**: the button must read "Mark as
+   unverified"; oauth2-proxy refuses an unverified email); add the email to
+   `readers/emails.txt`.
 2. Call the reader to confirm it is them, then create a one-time login code of **10 minutes**
    (the admin page's shortest choice is one hour; the API takes any duration):
 
@@ -432,7 +434,7 @@ The ghcr package can stay private: only the NAS reads the Docker Hub copy.
   and Build again after.
 - [ ] Caddy answers every request, 404 and the redirect to sign in included, with `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'none'`, `Strict-Transport-Security` (with `includeSubDomains`) and `Permissions-Policy`, and `Connection: close` except on a WebSocket handshake (the CI job `deploy` runs the stack and checks them); no `Server` header except on the 401; `Set-Cookie` gets `Secure`; `/_stcore/metrics` and `/_stcore/agent/*` answer 404 after the sign-in; downloads (`/media/*`) and the page itself (`/`, `index.html`) carry `Cache-Control: no-store`: the visitor's browser keeps the public JS chunks, never a download nor the HTML shell (the schedule data travels on the websocket and is never cached).
 - [ ] `docker` shared folder readable by your account only (`.env`: keys in clear; `secrets/` and `pki/*.key` mode 600).
-- [ ] No `ports:` anywhere. `egress` network for tailscaled only; `internal` has no gateway: the app reaches nothing and the LAN does not reach the app.
+- [ ] No `ports:` anywhere. `egress` network for the two tailscaled only; `internal` (Caddy, oauth2-proxy, the app) and `identity` (caddy-auth's node, oauth2-proxy, Pocket ID) have no gateway: the app reaches nothing, the LAN does not reach it, and the public identity node cannot reach it either.
 - [ ] Caddy: `admin off`, `default_bind 127.0.0.1`; the log keeps the visitor's IP (`trusted_proxies`, loopback only) and the path, with the prefix replaced by `<prefix>` in the request line, Referer and redirect in the access log, and in the request line and Referer in the error log (global `log` block); it drops Streamlit's XSRF token and session id (WebSocket subprotocol) and the downloaded file's name (the tables export carries the project code).
 - [ ] Caddy refuses with 429, before any sign-in work, a visitor over 300 requests a minute (120 on the identity node; per IPv4 address, per IPv6 /64; the CI job `deploy` checks both); the two Caddy containers run the `xerscope-caddy` image (§2 step 3: `list-modules` shows `rate_limit`).
 - [ ] One account per reader, passkeys only (Pocket ID: user verification required, sign-ups off, no email code); `readers/emails.txt` lists exactly the readers of the day; sessions last 8 h at most and end after 30 min without action (ADR-0031).
