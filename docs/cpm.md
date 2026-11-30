@@ -118,13 +118,14 @@ ignored, a non-driving assignment on resource-dependent work.
 |---|---|---|
 | `ff_sf_lag_from_finished`: FF / SF lag from a finished activity | expires from the actual dates, as FS | counted from the data date (twice for FF) |
 | `sf_progressed`: SF into progressed work, or from a finished activity | one rule (below) | a per-status case table |
-| `lead_from_progressed`: a lead from finished work, or an FS / FF lead from started work | backward pass drops it | differs by status (SS / SF leads from started work agree) |
+| `lead_from_progressed`: a lead from finished work, or an FS / FF lead from started work | backward pass drops it | differs by status (SS / SF leads from started work agree while the remaining start is at the data date; see `ss_lead_from_held_start`) |
 | `finished_into_started`: FF / SS / SF from a finished activity into started work | carried date + unexpired lag | differs |
 | `rsrc_calendar`: resource-dependent activity, resources on other calendars | bound on the activity calendar, each assignment from there on its resource calendar (corpus H8-03 A1240) | starts on the activity calendar |
 | `assignment_lag`: assignment lag on a resource-dependent activity | in the activity dates | left out |
 | `free_float_lead`: free float with a lead to a successor | to the successor bound | differs |
 | `free_float_mandatory`: free float of an activity with a mandatory constraint | 0 on unstarted work under a primary Mandatory Start / Finish (corpus), else to the successor bound | differs |
-| `edge_on_another_calendar`: an activity linked to one whose date is written on a period edge, on a calendar that works between the two edges (a 10 h day past an 8 h day's 17:00, 7 days over a weekend) | the written instant (Fri 17:00) | the other edge (Fri 18:00, Sun 16:00, or the evening before for an early date); B0363, C0482, H0417 of `tests/scale_network.py` (seed 2026) for a P6 reading |
+| `edge_on_another_calendar`: an activity linked to one whose date is written on a period edge, on a calendar that works between the two edges (a 10 h day past an 8 h day's 17:00, 7 days over a weekend) | the written instant (Fri 17:00) | the other edge (Fri 18:00, Sun 16:00, or the evening before for an early date); B0363, C0482, H0417 and K0051 to K0078 (every third) of `tests/scale_network.py` (seed 2026) for a P6 reading |
+| `ss_lead_from_held_start`: an SS lead from started work whose remaining start is held past the data date (an unfinished predecessor holds it), named on the successor (`ss_lead_from_held_start`) | the lead from the remaining start (Fri 08:00 for a remaining start Mon 08:00 and a lead of 8 h) | the remaining start itself (Mon 08:00); C0459 and K0023 to K0050 (every third) of `tests/scale_network.py` (seed 2026) for a P6 reading; hand case in `tests/test_crosscheck_mpxj.py` |
 
 To check the engine on your own schedules: export a file after F9 in P6 and run
 `xerscope recalc` on it; every stored date and float is compared to the minute.

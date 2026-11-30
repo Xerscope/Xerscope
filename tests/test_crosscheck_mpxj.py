@@ -568,6 +568,80 @@ def test_edge_on_another_calendar_names_the_predecessor_working_in_the_gap(calen
     assert mpxj_cpm.edge_on_another_calendar(snapshot, comparison) == expected
 
 
+# --- 6c. UNRESOLVED ss_lead_from_held_start -------------------------------------------------------
+# P is started (actual start Mon 23 February 2026) behind an unstarted FS predecessor X of 40 h on C8:
+# X runs Mon 2 to Fri 6 March, so P's remaining work is held to Mon 9 March 08:00, a week after the
+# data date (Retained Logic). An SS link from P with a lead of 8 h into S: xerscope measures the lead
+# from that remaining start (S early start Fri 6 March 08:00), MPXJ starts S at the remaining start
+# itself (Mon 9 March 08:00). Q is started with no predecessor: its remaining start is the data date,
+# and the same SS lead into T agrees (docs/cpm.md, lead_from_progressed).
+
+HELD_START = [todo("X", **hours(40)), active("P"), todo("S", **hours(16)), active("Q"), todo("T", **hours(16)),
+              todo("Z", **FM)]  # fmt: skip
+HELD_START_LINKS = [("X", "P", "FS", 0), ("P", "Z", "FS", 0), ("Q", "Z", "FS", 0), ("S", "Z", "FS", 0),
+                    ("T", "Z", "FS", 0)]  # fmt: skip
+
+
+@pytest.mark.oracle("mpxj")
+def test_an_ss_lead_from_a_held_start_is_where_mpxj_differs(xc, tmp_path):
+    """MPXJ differs on S's early dates and floats only, and agrees on T, the same lead from a start at the
+    data date; the detector names S alone."""
+    links = [*HELD_START_LINKS, ("P", "S", "SS", -8), ("Q", "T", "SS", -8)]
+    snapshot, comparison = compare(xc, tmp_path, "held", HELD_START, links, sched=LAG_PRED)
+    differing = comparison[comparison["comparable"] & ~comparison["xs_mpxj_work"]]
+    assert set(differing["task_code"]) == {"S"}
+    assert set(differing["field"]) >= {"es", "ef"}
+    early_start = differing.set_index("field").loc["es"]
+    assert (early_start["xerscope"], early_start["mpxj"]) == (
+        pd.Timestamp("2026-03-06 08:00"),
+        pd.Timestamp("2026-03-09 08:00"),
+    )
+    assert xc.ss_lead_from_held_start(snapshot) == {"S"}
+    assert xc.unresolved_patterns(snapshot) == set()  # not lead_from_progressed: an SS lead from started work
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("link", "expected"),
+    [
+        (("P", "S", "SS", -8), {"S"}),  # the shape: SS lead, started, remaining start held a week
+        (("Q", "S", "SS", -8), set()),  # started, remaining start at the data date
+        (("X", "S", "SS", -8), set()),  # an SS lead from unstarted work
+        (("P", "S", "SS", 8), set()),  # a lag, not a lead
+        (("P", "S", "FS", -8), set()),  # an FS lead: lead_from_progressed
+        (("P", "S", "SF", -8), set()),  # an SF lead
+        (("D", "S", "SS", -8), set()),  # an SS lead from finished work: lead_from_progressed
+        (("F", "S", "SS", -8), set()),  # the same, its actual start (Tue 3 March) after the data date
+    ],
+    ids=["held start", "start at the data date", "unstarted", "lag", "finish to start", "start to finish",
+         "finished", "finished after the data date"],
+)  # fmt: skip
+def test_ss_lead_from_held_start_names_the_successor_of_that_link_alone(link, expected):
+    from xerkit import snap
+
+    from xerscope.verify import mpxj_cpm
+
+    finished_late = done("F", act_start_date="2026-03-03 08:00", act_end_date="2026-03-04 17:00")
+    snapshot = snap([*HELD_START, done("D"), finished_late], [*HELD_START_LINKS, link])
+    assert mpxj_cpm.ss_lead_from_held_start(snapshot) == expected
+
+
+@pytest.mark.oracle("property")
+def test_ss_lead_from_held_start_reads_the_hold_in_working_time():
+    """P held only to the next working minute is not held: X of 0 h (a finish milestone) on the data date
+    leaves P's remaining start at the data date. A data date of Sat 7 March 08:00 for Q, outside C8's
+    week, is not a hold either: Q's remaining start, Mon 9 March 08:00, is the same working minute."""
+    from xerkit import snap
+
+    from xerscope.verify import mpxj_cpm
+
+    tasks = [todo("X", **FM), active("P"), todo("S", **hours(16)), todo("Z", **FM)]
+    links = [("X", "P", "FS", 0), ("P", "S", "SS", -8), ("P", "Z", "FS", 0), ("S", "Z", "FS", 0)]
+    assert mpxj_cpm.ss_lead_from_held_start(snap(tasks, links)) == set()
+    weekend = snap([active("Q"), todo("T", **hours(16))], [("Q", "T", "SS", -8)], data_date="2026-03-07 08:00")
+    assert mpxj_cpm.ss_lead_from_held_start(weekend) == set()
+
+
 # --- 7. the command's exit code, without Java ---------------------------------------------------
 # MPXJ's answer is replaced by hand-written dates: the command, the detectors and the comparison
 # around it are the real code. The two activities are 40 working hours each on the 8 h calendar C8

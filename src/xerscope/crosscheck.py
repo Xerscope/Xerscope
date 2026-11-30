@@ -24,6 +24,7 @@ from .verify.mpxj_cpm import (
     mpxj_unsupported,
     settled_activities,
     settled_patterns,
+    ss_lead_from_held_start,
     unresolved_patterns,
 )
 from .verify.mpxj_reader import compare_file, compare_paths
@@ -48,5 +49,6 @@ __all__ = [
     "p6_heldout_score",
     "settled_activities",
     "settled_patterns",
+    "ss_lead_from_held_start",
     "unresolved_patterns",
 ]
