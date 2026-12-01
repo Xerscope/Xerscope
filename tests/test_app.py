@@ -1692,11 +1692,11 @@ def test_select_all_ticks_one_file_per_data_date_and_the_list_names_the_double(s
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
     at = open_files(AppTest.from_file(APP, default_timeout=120).run())
     _ok(at)
-    labels = {file_name(box): box.label.replace("\u00a0", "") for box in file_boxes(at)}
-    assert f"— same date as {files[0].name}" in labels["zz-copy.xer"]
-    assert not any("same date as" in labels[f.name] for f in files[:2])
     _button(at, "Select all").click()
     at.run()
+    labels = {file_name(box): box.label.replace("\u00a0", "") for box in file_boxes(at)}
+    assert f"— same date as {files[0].name}" in labels["zz-copy.xer"]  # the ticked one: the twin waits
+    assert not any("same date as" in labels[f.name] for f in files[:2])
     assert {file_name(box): box.value for box in file_boxes(at)} == {
         files[0].name: True,
         files[1].name: True,

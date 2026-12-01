@@ -67,11 +67,15 @@ def _done_is_blocked(at) -> bool:
 def test_a_file_that_cannot_be_ticked_has_its_box_disabled_and_says_why(folder):
     at = open_files(AppTest.from_file(APP, default_timeout=120).run())
     boxes = {file_name(box): box for box in file_boxes(at)}
-    assert [name for name, box in boxes.items() if box.disabled] == ["copy.xer", "cut.xer", "garbage.xer"]
+    assert [name for name, box in boxes.items() if box.disabled] == ["cut.xer", "garbage.xer"]  # no date twin ticked
     assert _shown(boxes["cut.xer"].label) == "cut.xer — truncated (no %E end line)"
     assert _shown(boxes["garbage.xer"].label) == "garbage.xer — unreadable"
-    assert _shown(boxes["copy.xer"].label).endswith(f" — same date as {sorted(boxes)[0]}")
-    assert not boxes[sorted(boxes)[0]].disabled  # the first of two files of one date stays tickable
+    first = sorted(boxes)[0]
+    boxes[first].check()
+    at.run()
+    boxes = {file_name(box): box for box in file_boxes(at)}
+    assert boxes["copy.xer"].disabled and not boxes[first].disabled  # the twin of the ticked file waits
+    assert _shown(boxes["copy.xer"].label).endswith(f" — same date as {first}")
 
 
 @pytest.mark.oracle("property")
@@ -272,11 +276,12 @@ def test_the_style_sheet_rings_a_focused_checkbox_and_hides_done_s_badge_on_a_ph
 
 
 def _tick_the_enabled(at):
-    """Tick every box a user can: the disabled ones cannot be clicked."""
-    for box in file_boxes(at):
+    """Tick every box a user can, one click and run each: a box a tick disables cannot be clicked."""
+    for name in [file_name(box) for box in file_boxes(at)]:
+        box = next(box for box in file_boxes(at) if file_name(box) == name)
         if not box.disabled:
             box.check()
-    at.run()
+            at.run()
     return at
 
 
@@ -300,10 +305,10 @@ def week_and_final(sample_dir, tmp_path, monkeypatch):
 @pytest.mark.oracle("property")
 def test_a_date_double_is_refused_as_an_update_but_offered_and_accepted_as_the_baseline(week_and_final):
     at = open_files(AppTest.from_file(APP, default_timeout=120).run())
+    _tick_the_enabled(at)
     boxes = {file_name(box): box for box in file_boxes(at)}
     assert boxes["a-week1_final.xer"].disabled and not boxes["a-week1.xer"].disabled
     assert _shown(boxes["a-week1_final.xer"].label).endswith(" — same date as a-week1.xer")
-    _tick_the_enabled(at)
     files_done(at)
     open_baseline(at)
     widget_named(at, "bl_choice").set_value(BL_FILE).run()
@@ -391,8 +396,76 @@ def test_the_same_date_reason_names_the_other_file_as_a_label_does(sample_dir, t
     (tmp_path / "zz.xer").write_bytes(data)
     monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
     at = open_files(AppTest.from_file(APP, default_timeout=120).run())
+    next(box for box in file_boxes(at) if file_name(box) == "_x_.xer").check()
+    at.run()
     double = next(box for box in file_boxes(at) if file_name(box) == "zz.xer")
     assert double.label.endswith(" — same date as \\_x\\_.xer")
     files_upload(at).set_value([("_x_.xer", data, ""), ("zz.xer", data, "")]).run()
     kept = [box for box in at.checkbox if box.key.startswith("keep:")]
     assert kept[1].label.endswith("same date as \\_x\\_.xer")
+
+
+# ---- the user chooses which file of one status date is read ---------------------------------------------
+
+
+def _folder_state(at):
+    return {file_name(box): (box.value, box.disabled) for box in file_boxes(at)}
+
+
+@pytest.mark.oracle("property")
+def test_the_user_picks_which_file_of_one_date_is_read(week_and_final):
+    at = open_files(AppTest.from_file(APP, default_timeout=120).run())
+    assert _folder_state(at)["a-week1.xer"] == (False, False) and _folder_state(at)["a-week1_final.xer"] == (
+        False,
+        False,
+    )
+    next(box for box in file_boxes(at) if file_name(box) == "a-week1.xer").check()
+    at.run()
+    box = next(box for box in file_boxes(at) if file_name(box) == "a-week1_final.xer")
+    assert box.disabled and _shown(box.label).endswith(" — same date as a-week1.xer")
+    next(box for box in file_boxes(at) if file_name(box) == "a-week1.xer").uncheck()
+    at.run()
+    assert _folder_state(at)["a-week1_final.xer"] == (False, False)  # unticking frees the other
+    next(box for box in file_boxes(at) if file_name(box) == "a-week1_final.xer").check()
+    at.run()
+    other = next(box for box in file_boxes(at) if file_name(box) == "a-week1.xer")
+    assert other.disabled and _shown(other.label).endswith(" — same date as a-week1_final.xer")
+    next(box for box in file_boxes(at) if file_name(box) == "a-week2.xer").check()
+    at.run()
+    files_done(at)
+    assert sorted(snapshot.source for snapshot in at.session_state["store"]) == ["a-week1_final.xer", "a-week2.xer"]
+
+
+@pytest.mark.oracle("property")
+def test_select_all_ticks_the_first_of_each_date_and_the_others_wait(week_and_final):
+    at = open_files(AppTest.from_file(APP, default_timeout=120).run())
+    next(button for button in at.button if button.label == "Select all").click()
+    at.run()
+    assert _folder_state(at) == {
+        "a-week1.xer": (True, False),
+        "a-week1_final.xer": (False, True),
+        "a-week2.xer": (True, False),
+    }
+
+
+@pytest.mark.oracle("property")
+def test_two_uploads_of_one_date_are_picked_by_the_user_too(week_and_final):
+    at = open_files(AppTest.from_file(APP, default_timeout=120).run())
+    names = ["a-week1.xer", "a-week1_final.xer"]
+    files_upload(at).set_value([(name, (week_and_final / name).read_bytes(), "text/plain") for name in names]).run()
+
+    def state():
+        return [(box.value, box.disabled) for box in at.checkbox if box.key.startswith("keep:")]
+
+    assert state() == [(True, False), (False, True)]  # the first is ticked by default, its twin waits
+    next(box for box in at.checkbox if box.key.startswith("keep:")).uncheck()
+    at.run()
+    assert state() == [(False, False), (False, False)]
+    [box for box in at.checkbox if box.key.startswith("keep:")][1].check()
+    at.run()
+    assert state() == [(False, True), (True, False)]
+    assert _said(at, "") and [box.label for box in at.checkbox if box.key.startswith("keep:")][0].endswith(
+        "same date as a-week1_final.xer"
+    )
+    files_done(at)
+    assert [snapshot.source for snapshot in at.session_state["store"]] == ["a-week1_final.xer"]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
@@ -49,29 +50,75 @@ def upload_header(name: str, digest: str, data: bytes) -> FileHeader | str:
     )
 
 
-def refusal_reasons(names: list[str], headers: list[FileHeader | str]) -> list[str | None]:
+def _date_of(header: FileHeader | str) -> pd.Timestamp | None:
+    """Return the status date of a header, None for a file unreadable or without one."""
+    return None if isinstance(header, str) else header.data_date
+
+
+def _date_groups(headers: list[FileHeader | str]) -> dict[pd.Timestamp, list[int]]:
+    """Return the positions of the files sharing each status date."""
+    groups: dict[pd.Timestamp, list[int]] = {}
+    for index, header in enumerate(headers):
+        if _date_of(header) is not None:
+            groups.setdefault(_date_of(header), []).append(index)
+    return groups
+
+
+def _unreadable(header: str) -> str:
+    """Return the refusal of a file whose header could not be read: ``header`` says why."""
+    return "truncated (no %E end line)" if INCOMPLETE in header else "unreadable"
+
+
+def refusal_reasons(names: list[str], headers: list[FileHeader | str], ticked: list[bool]) -> list[str | None]:
     """Return, for each file, why it cannot be ticked, None when it can.
 
-    Unreadable, cut short (no %E end line), or sharing its status date with an earlier file: the series
-    holds one update per status date, so of the files sharing one only the first by listing is read.
-    The reasons are Markdown-safe text.
+    Unreadable or cut short (no %E end line); or another file of its status date is ticked, which the user
+    picks: the series holds one update per status date. Two ticked of one date (a draft carried over): the
+    first by listing stays, the later one is refused. ``ticked``: the state of each box. The reasons are
+    Markdown-safe text.
     """
-    first_by_date: dict[pd.Timestamp, int] = {}
+    groups = _date_groups(headers)
     reasons: list[str | None] = []
     for index, header in enumerate(headers):
         if isinstance(header, str):
-            reasons.append("truncated (no %E end line)" if INCOMPLETE in header else "unreadable")
+            reasons.append(_unreadable(header))
             continue
-        earlier = first_by_date.setdefault(header.data_date, index) if header.data_date is not None else index
-        reasons.append(None if earlier == index else f"{DOUBLE_OF}{ui.label_text(names[earlier])}")
+        twins = [j for j in groups.get(_date_of(header), []) if j != index and ticked[j]]
+        holders = [j for j in twins if j < index or not ticked[index]]
+        reasons.append(f"{DOUBLE_OF}{ui.label_text(names[holders[0]])}" if holders else None)
     return reasons
 
 
-def date_doubles(files: list[Path]) -> list[str]:
-    """Return the names of the files that share their status date with an earlier one of ``files``.
+def settle_ticks(names: list[str], headers: list[FileHeader | str], states: list[bool | None]) -> list[bool]:
+    """Return the state of each box: ``states`` as known, a new file (None) ticked when nothing refuses it.
 
-    Refused as updates (``refusal_reasons``), not as a baseline: one can be the separate baseline file.
+    The new files are settled in listing order, each against the ticks before it.
     """
-    names = [path.name for path in files]
-    reasons = refusal_reasons(names, [header_of(path) for path in files])
-    return [name for name, reason in zip(names, reasons, strict=True) if reason and reason.startswith(DOUBLE_OF)]
+    ticked = [state is True for state in states]
+    for index, state in enumerate(states):
+        if state is None:
+            ticked[index] = refusal_reasons(names, headers, ticked)[index] is None
+    return ticked
+
+
+def first_of_each_date(names: list[str], headers: list[FileHeader | str]) -> list[str]:
+    """Return the readable files that come first with their status date: what Select all ticks."""
+    seen: set[pd.Timestamp] = set()
+    firsts = []
+    for name, header in zip(names, headers, strict=True):
+        date = _date_of(header)
+        if isinstance(header, str) or date in seen:
+            continue
+        seen.add(date)
+        firsts.append(name)
+    return firsts
+
+
+def date_doubles(files: list[Path], ticked: set[str]) -> list[str]:
+    """Return the files that share their status date with another one of ``files`` and are not in ``ticked``.
+
+    Not ticked as updates, each can be the separate baseline file.
+    """
+    dates = [_date_of(header_of(path)) for path in files]
+    shared = {date for date, count in Counter(dates).items() if date is not None and count > 1}
+    return [path.name for path, date in zip(files, dates, strict=True) if date in shared and path.name not in ticked]

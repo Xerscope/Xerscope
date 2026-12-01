@@ -9,7 +9,13 @@ import streamlit as st
 
 from xerscope.app import ui
 from xerscope.app.baseline_window import baseline_dialog
-from xerscope.app.file_headers import header_of, refusal_reasons, upload_header
+from xerscope.app.file_headers import (
+    first_of_each_date,
+    header_of,
+    refusal_reasons,
+    settle_ticks,
+    upload_header,
+)
 from xerscope.app.session import (
     DRAFT_KEY,
     FILES_SCOPE,
@@ -94,9 +100,8 @@ def _select_all_line(keys: dict[str, str], readable: list[str], folder_id: str, 
     """
 
     def tick_all(value: bool) -> None:
-        """Select all ticks every file that can be ticked (``readable``); Clear unticks all."""
-        names = readable if value else list(keys)
-        st.session_state.update({keys[name]: value for name in names})
+        """Select all ticks ``readable`` and unticks the others (a twin of one date waits); Clear unticks all."""
+        st.session_state.update({key: value and name in readable for name, key in keys.items()})
 
     ticked = sum(bool(st.session_state.get(key, name in chosen)) for name, key in keys.items())
     count, select, clear = st.columns([2, 1, 1], vertical_alignment="center")
@@ -107,9 +112,9 @@ def _select_all_line(keys: dict[str, str], readable: list[str], folder_id: str, 
         on_click=tick_all,
         args=(True,),
         width="stretch",
-        help="Ticks every readable file of the folder except the doubles of one status date: the first by name "
-        "is read, the others cannot be ticked (rename or move one to read the other copy as an update; a double "
-        "can still be the separate baseline file). Use it to load a whole folder in one go.",
+        help="Ticks every readable file of the folder, the first by name of those sharing a status date. "
+        "Among files of one date, tick the one to read: the others are disabled while it is ticked, and "
+        "an unticked one can be the separate baseline file. Use it to load a whole folder in one go.",
     )
     clear.button(
         "Clear",
@@ -145,11 +150,10 @@ def _folder_boxes(draft: WindowDraft, folder: str, chosen: tuple[str, ...]) -> t
 
     names = [path.name for path in files]
     headers = [header_of(path) for path in files]
-    refusals = refusal_reasons(names, headers)
+    ticked = [bool(st.session_state.get(keys[name], name in chosen)) for name in names]
+    refusals = refusal_reasons(names, headers, ticked)
     draft.refused.update(_refused_by_file([(name, "") for name in names], refusals))
-    _select_all_line(
-        keys, [name for name, reason in zip(names, refusals, strict=True) if not reason], folder_id, chosen
-    )
+    _select_all_line(keys, first_of_each_date(names, headers), folder_id, chosen)
     picked = []
     with st.container(key="files_list_folder"):
         for name, header, refusal in zip(names, headers, refusals, strict=True):
@@ -178,6 +182,13 @@ def _upload_files(draft: WindowDraft, uploads) -> tuple[dict[tuple[str, str], by
     return files, new
 
 
+def _upload_state(key: tuple[str, str], widget: str, ticked: set, new: set) -> bool | None:
+    """Return the state of an upload's box: the widget's, else the draft's, else None for a file new to settle."""
+    if key in ticked:
+        return st.session_state.get(widget, True)
+    return st.session_state.get(widget, None if key in new else False)
+
+
 def _upload_boxes(draft: WindowDraft, uploads) -> tuple[tuple[str, bytes], ...]:
     """Show one tick box per uploaded file and return the files left ticked.
 
@@ -187,18 +198,23 @@ def _upload_boxes(draft: WindowDraft, uploads) -> tuple[tuple[str, bytes], ...]:
     start = draft.start or ("none",)
     ticked = {(name, _digest(data)) for name, data in start[1]} if start[0] == "upload" else set()
     files, new = _upload_files(draft, uploads)
+    names = [name for name, _ in files]
     headers = [upload_header(name, digest, data) for (name, digest), data in files.items()]
-    refusals = refusal_reasons([name for name, _ in files], headers)
+    widgets = [ui.fresh_key(KEPT_UPLOADS_SCOPE, f"{digest[:12]}:{name}") for name, digest in files]
+    states = [_upload_state(key, widget, ticked, new) for key, widget in zip(files, widgets, strict=True)]
+    state_of = settle_ticks(names, headers, states)
+    refusals = refusal_reasons(names, headers, state_of)
     draft.refused.update(_refused_by_file(list(files), refusals))
     picked = []
     with st.container(key="files_list_upload"):
-        for (key, data), header, refusal in zip(files.items(), headers, refusals, strict=True):
-            name, digest = key
+        for (name, _), data, header, refusal, widget, is_ticked in zip(
+            files, files.values(), headers, refusals, widgets, state_of, strict=True
+        ):
             label, details = _describe_file(name, header, refusal)
             if st.checkbox(
                 label,
-                value=key in ticked or (key in new and refusal is None),
-                key=ui.fresh_key(KEPT_UPLOADS_SCOPE, f"{digest[:12]}:{name}"),
+                value=is_ticked,
+                key=widget,
                 help=f"{details}  \n{len(data) / 1e6:.1f} MB",
                 disabled=refusal is not None,
             ):

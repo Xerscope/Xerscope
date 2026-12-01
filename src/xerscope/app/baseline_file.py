@@ -25,8 +25,8 @@ def _folder_baseline_names(session: MutableMapping | None = None) -> list[str]:
     """Return the baseline files of the folder the updates were read from; none when the updates were uploaded.
 
     The P6 XML exports next to the updates, by name (a P6 XML export holds a project's baselines, which its
-    XER does not), the .xer files of the folder that double an earlier one's status date (the Files window
-    cannot tick them as updates; each can be the baseline), then the .xer and P6 XML files of the
+    XER does not), the .xer files of the folder that share a status date and are not ticked as updates (one
+    file of a date is read, the others can be the baseline), then the .xer and P6 XML files of the
     ``baselines`` subfolder, as "baselines/<name>".
     """
     session = st.session_state if session is None else session
@@ -34,7 +34,8 @@ def _folder_baseline_names(session: MutableMapping | None = None) -> list[str]:
     root = Path(source[1]).expanduser() if source[0] == "folder" else None
     if root is None or not root.is_dir():
         return []
-    names = [path.name for path in pmxml_files(root)] + date_doubles(xer_files(root))
+    ticked = set(source[2]) if source[0] == "folder" else set()  # read as updates: not offered as the baseline
+    names = [path.name for path in pmxml_files(root)] + date_doubles(xer_files(root), ticked)
     held = root / BASELINES_FOLDER
     if held.is_dir():
         names += [f"{BASELINES_FOLDER}/{path.name}" for path in sorted([*xer_files(held), *pmxml_files(held)])]
