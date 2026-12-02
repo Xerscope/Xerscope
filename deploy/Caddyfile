@@ -101,6 +101,9 @@
             respond @unused 404                              # agent API (off): the page asks for neither. After
                                                              # forward_auth: without a session, the sign-in first
             reverse_proxy https://app:8501 {   # network alias: "xerscope" is tailscale's hostname here
+                header_up Host {$XERSCOPE_HOST}   # to an https upstream Caddy sends Host app:8501, and Streamlit
+                                                  # refuses a WebSocket whose Origin is not the Host (a spinner);
+                                                  # the configured name, never the client's own Host header
                 transport http {
                     tls_trust_pool file /pki/ca.crt
                 }

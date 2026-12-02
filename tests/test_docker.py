@@ -240,6 +240,22 @@ def test_caddy_upstream_is_not_shadowed_by_the_tailscale_hostname():
         assert re.search(rf"{network}:\n\s+aliases: \[{alias}\]", _service(compose, service)), service
 
 
+def test_caddy_sends_the_browser_host_to_the_app():
+    """To an https upstream Caddy sets Host to the upstream (app:8501). Streamlit refuses a WebSocket
+    whose Origin is not that Host ("disallowed Origin or Host header"): the page loaded, its
+    _stcore/stream got 403 and Streamlit retried forever. The app's proxy sends the configured name,
+    never the client's own Host header ({host}), which a non-browser client chooses."""
+    caddy = (ROOT / "deploy" / "Caddyfile").read_text()
+    block = re.search(r"reverse_proxy https://app:8501 \{(.*?)\n            \}", caddy, re.S)
+    assert block and re.search(r"^\s+header_up Host \{\$XERSCOPE_HOST\}", block.group(1), re.M)
+    assert "header_up Host {host}" not in caddy
+    assert re.search(
+        r"^\s+XERSCOPE_HOST: \$\{XERSCOPE_HOST:\?",
+        _service((ROOT / "deploy" / "compose.yaml").read_text(), "caddy"),
+        re.M,
+    )
+
+
 def test_caddy_error_log_redacts_the_secret_prefix():
     """The site's log block filters access logs only; proxy errors go to the default logger
     with the request line, so the global log block filters it too."""
@@ -1073,8 +1089,9 @@ def test_caddy_auth_lets_through_only_what_the_sign_in_uses():
     assert {"/api/oidc/device/*", "/device", "/device/*", "/api/oidc/par", "/api/oidc/introspect"} <= set(unused)
     assert "not method GET" in auth
     assert (
-        '{http.request.uri.query.code_challenge_method} == "S256" && {http.request.uri.query.code_challenge} != ""'
-    ) in auth
+        '{http.request.uri.query.interaction} != "" || ({http.request.uri.query.code_challenge_method} == "S256" '
+        '&& {http.request.uri.query.code_challenge} != "")'
+    ) in auth  # a resumed sign-in carries only `interaction`: Pocket ID restores the stored, filtered request
     assert "admin off" in auth and "default_bind 127.0.0.1" in auth and "trusted_proxies static 127.0.0.1/32" in auth
     assert "frame-ancestors 'none'" in auth and "Strict-Transport-Security" in auth
     # a first visit loads ~135 files of Pocket ID's pages at once: a lower limit answers 429 to its JS chunks
