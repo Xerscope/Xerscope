@@ -39,6 +39,13 @@ RUN xcaddy build --with github.com/mholt/caddy-ratelimit@v0.1.1-0.20260612195517
   && go version /usr/bin/caddy | grep -q ' go1\.27\.4$'   # go version -m: fields are tab-separated
 
 FROM caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+# Alpine fixes the caddy:2.11.9 image does not carry yet (its digest unchanged on 2026-12-02); drop the line
+# once Dependabot brings a rebuilt digest. None is reached by Caddy (a Go binary: no OpenSSL; busybox's httpd
+# is never run), but a finding with a fix fails the scan:
+#   busybox, busybox-binsh: CVE-2026-140044 (fixed in 1.37.0-r32)
+#   libcrypto3, libssl3: CVE-2026-107494 (3.5.10-r0), CVE-2026-124709 (3.5.9-r2)
+RUN apk upgrade --no-cache busybox busybox-binsh libcrypto3 libssl3 \
+  && apk info -v busybox libssl3 | sort
 COPY --from=build /usr/bin/caddy /usr/bin/caddy
 # the build fails here, not on the NAS, if the module is missing
 RUN caddy list-modules | grep -qx http.handlers.rate_limit && caddy version

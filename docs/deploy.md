@@ -93,17 +93,61 @@ out at once, open pages included (ASVS 7.4.2).
 pocket-id-data`. It holds the accounts and passkeys: back it up (Hyper Backup, encrypted); lost,
 every reader enrols again.
 
+**Without SSH (DSM only).** The CA, the secrets and the data folder in one root task, run again
+once a year for the certificates: Control Panel → Task Scheduler → Create → Scheduled Task →
+User-defined script, user **root**, unticked "Enabled" (it runs only when you press Run), script
+(`<app-uid>` = `XERSCOPE_UID`, 65532 by default):
+
+```bash
+cd /volume1/docker/xerscope || exit 1
+{
+  sh pki.sh <app-uid>
+  mkdir -p secrets readers pocket-id-data
+  [ -s secrets/cookie_secret ] || openssl rand 32 > secrets/cookie_secret
+  [ -s secrets/idp_encryption_key ] || openssl rand -base64 32 > secrets/idp_encryption_key
+  [ -e secrets/oidc_client_secret ] || printf pending > secrets/oidc_client_secret
+  chown 65532 secrets/* pocket-id-data
+  chmod 600 secrets/*
+  chmod 700 pocket-id-data
+  ls -ln pki secrets
+} > setup.log 2>&1
+```
+
+Run it, then read `setup.log` in File Station: `pki/: CA and three certificates`, seven files in
+`pki/`, three in `secrets/`. The `[ -s … ] ||` guards keep an existing secret: a new
+`idp_encryption_key` would leave Pocket ID unable to read its own data. Files copied from GitHub
+keep Unix line endings when saved from the **Raw** view; `$'\r': command not found` in the log
+means Windows ones. The client secret (step 3 below) goes in by a second root task of one line,
+deleted once run (its script holds the secret). `.env` and `readers/emails.txt` are edited with
+the Text Editor package (show hidden files in File Station for `.env`).
+
+**Which device makes a passkey.** A phone (fingerprint, face), Windows Hello, a Mac, Chrome or Edge
+on a PC (which can also use the phone through a QR code), a password manager's extension
+(Bitwarden, 1Password), a USB security key. Firefox on Linux knows USB keys only: it asks to "touch
+your security key" and stops there. Create the first passkey on a phone.
+
+From a Linux PC (Arch and the like): `openssl rand -hex 12` gives `XERSCOPE_AUTH_PATH`, `curl`
+enrols the readers (step 2 below), and the admin pages open in any browser. To sign in there with
+the phone's passkey, use Chromium or Chrome ("Use a phone or tablet", then scan the QR code): it
+needs Bluetooth on both devices (`bluez`, `systemctl start bluetooth`) and the phone near the PC.
+Without Bluetooth, keep a second passkey in a password manager's extension instead.
+
 **First start of the identity node** (before the readers get the address):
 
 Pocket ID answers only through its secret entry, `XERSCOPE_AUTH_PATH` (`openssl rand -hex 12`,
 another value than the app's prefix): `https://xerscope-auth.<tailnet>.ts.net/<random-2>/...`
 sets a pass cookie for a day and goes on to Pocket ID; any request without the entry or the
-cookie answers 404. Readers never type it (oauth2-proxy sends them through it); you use it for
-the admin pages: `https://xerscope-auth.<tailnet>.ts.net/<random-2>/settings`.
+cookie answers 404. The entry sends the browser on to the same address without the prefix, with
+the cookie: `/<random-2>/settings` lands on `/settings`. Readers never type it (oauth2-proxy sends
+them through it); you use it for the admin pages: `https://xerscope-auth.<tailnet>.ts.net/<random-2>/settings`.
+A script calls the API with the cookie itself (`-H "Cookie: __Host-xerscope-pass=<random-2>"`).
 
-1. Build (§6) with `readers/emails.txt` holding your own email. Open
-   `https://xerscope-auth.<tailnet>.ts.net/<random-2>/setup` at once and register your admin
-   passkey (the first account is the admin; do it before anyone else could).
+1. Build (§6) with `readers/emails.txt` holding your own email and
+   `XERSCOPE_OIDC_CLIENT_ID=pending` (the client exists only after step 3; oauth2-proxy starts
+   with the placeholder). Open `https://xerscope-auth.<tailnet>.ts.net/<random-2>/setup` at once,
+   on your phone, and register your admin passkey (the first account is the admin; do it before
+   anyone else could). `/setup` exists only while there is no account: an account created without
+   its passkey is started again by stopping the project, emptying `pocket-id-data/` and building.
 2. Pocket ID → Settings → API keys → create one, expiring in a day, for the steps below.
 3. OIDC clients → Add: name `xerscope`; callback URL exactly
    `https://xerscope.<tailnet>.ts.net/<random>/oauth2/callback`; **PKCE on**; public client off;
@@ -127,14 +171,18 @@ the admin pages: `https://xerscope-auth.<tailnet>.ts.net/<random-2>/settings`.
 
    ```bash
    curl -s -X POST -H "X-API-Key: <api-key>" -H "Content-Type: application/json" -d '{"ttl": 600}' \
-     https://xerscope-auth.<tailnet>.ts.net/<random-2>/api/users/<user-id>/one-time-access-token
+     -H "Cookie: __Host-xerscope-pass=<random-2>" \
+     https://xerscope-auth.<tailnet>.ts.net/api/users/<user-id>/one-time-access-token
    ```
 
    It returns a token. Send `https://xerscope-auth.<tailnet>.ts.net/<random-2>/lc/<token>` by a
    channel other than the call (Teams, SMS): the entry in front, or the link answers 404. It
    signs them in once; they register **two** passkeys (laptop and phone) on their account page.
 3. A lost passkey: the same steps, after the same call (ASVS 6.4.4). Break-glass for your own
-   admin account: `docker compose exec pocket-id /app/pocket-id one-time-access-token <you>`.
+   admin account: `docker compose exec pocket-id /app/pocket-id one-time-access-token <you>`, or
+   without SSH a root task `docker exec xerscope-pocket-id-1 /app/pocket-id one-time-access-token
+   <you> > /volume1/docker/xerscope/token.log 2>&1`; open the link it prints with
+   `/<random-2>` in front of `/lc/`, then delete `token.log`.
 
 **Remove a reader**: delete their line in `readers/emails.txt` (effective at once), then disable
 the account in Pocket ID.
@@ -436,7 +484,7 @@ The ghcr package can stay private: only the NAS reads the Docker Hub copy.
 - [ ] `docker` shared folder readable by your account only (`.env`: keys in clear; `secrets/` and `pki/*.key` mode 600).
 - [ ] No `ports:` anywhere. `egress` network for the two tailscaled only; `internal` (Caddy, oauth2-proxy, the app) and `identity` (caddy-auth's node, oauth2-proxy, Pocket ID) have no gateway: the app reaches nothing, the LAN does not reach it, and the public identity node cannot reach it either.
 - [ ] Caddy: `admin off`, `default_bind 127.0.0.1`; the log keeps the visitor's IP (`trusted_proxies`, loopback only) and the path, with the prefix replaced by `<prefix>` in the request line, Referer and redirect in the access log, and in the request line and Referer in the error log (global `log` block); it drops Streamlit's XSRF token and session id (WebSocket subprotocol) and the downloaded file's name (the tables export carries the project code).
-- [ ] Caddy refuses with 429, before any sign-in work, a visitor over 300 requests a minute (120 on the identity node; per IPv4 address, per IPv6 /64; the CI job `deploy` checks both); the two Caddy containers run the `xerscope-caddy` image (§2 step 3: `list-modules` shows `rate_limit`).
+- [ ] Caddy refuses with 429, before any sign-in work, a visitor over 300 requests a minute (on each node; per IPv4 address, per IPv6 /64; the CI job `deploy` checks both); the two Caddy containers run the `xerscope-caddy` image (§2 step 3: `list-modules` shows `rate_limit`).
 - [ ] One account per reader, passkeys only (Pocket ID: user verification required, sign-ups off, no email code); `readers/emails.txt` lists exactly the readers of the day; sessions last 8 h at most and end after 30 min without action (ADR-0031).
 - [ ] caddy-auth answers 404 to any request without its entry (`XERSCOPE_AUTH_PATH`) or the pass cookie the entry sets; the entry is masked in both Caddys' logs.
 - [ ] caddy-auth answers 404 on the device flow, PAR, introspection and the email code, 405 on a POST to `/authorize`, 400 on an authorization request without PKCE S256 (the CI job `deploy` checks them).

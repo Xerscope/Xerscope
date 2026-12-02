@@ -47,6 +47,7 @@
         Strict-Transport-Security "max-age=31536000; includeSubDomains"
         Permissions-Policy "camera=(), microphone=(), geolocation=()"   # the app uses none of them
     }
+    header -Via      # Caddy's reverse_proxy adds "Via: 2.0 Caddy" to the visitor's response
     header -Server   # neither Caddy nor uvicorn names itself; a deletion is deferred, so it stays out of
                      # the block above, which must also reach the redirect to sign in (an error path)
     @not_upgrade not header_regexp Connection (?i)upgrade   # tailscaled keeps its connections to Caddy open
@@ -108,6 +109,15 @@
     }
     handle {
         respond 404
+    }
+    # an error (the rate limit's 429, a proxy's 502) skips deferred header ops, so `header -Server` above
+    # does not reach it: the error route removes the names itself (the log of the NAS showed "Server: Caddy"
+    # on each 429). Caddy also adds "Via: 2.0 Caddy" to every proxied response; neither names a version,
+    # neither has to tell a visitor what answers
+    handle_errors {
+        header -Server
+        header -Via
+        respond {err.status_code}
     }
     log {
         output stdout
