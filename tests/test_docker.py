@@ -240,6 +240,15 @@ def test_caddy_upstream_is_not_shadowed_by_the_tailscale_hostname():
         assert re.search(rf"{network}:\n\s+aliases: \[{alias}\]", _service(compose, service)), service
 
 
+def test_caddy_sends_the_browser_host_to_the_app():
+    """To an https upstream Caddy sets Host to the upstream (app:8501). Streamlit refuses a WebSocket
+    whose Origin is not that Host ("disallowed Origin or Host header"): the page loaded, its
+    _stcore/stream got 403 and Streamlit retried forever. The app's proxy keeps the browser's Host."""
+    caddy = (ROOT / "deploy" / "Caddyfile").read_text()
+    block = re.search(r"reverse_proxy https://app:8501 \{(.*?)\n            \}", caddy, re.S)
+    assert block and re.search(r"^\s+header_up Host \{host\}", block.group(1), re.M)
+
+
 def test_caddy_error_log_redacts_the_secret_prefix():
     """The site's log block filters access logs only; proxy errors go to the default logger
     with the request line, so the global log block filters it too."""
