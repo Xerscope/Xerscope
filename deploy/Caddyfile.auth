@@ -76,10 +76,13 @@
         }
         respond @authorize_other 405
         # code_challenge_method S256 and a code_challenge: the placeholders decode the query and take
-        # the first value of a key, exactly what Pocket ID's fosite reads (Form.Get on url.ParseQuery)
+        # the first value of a key, exactly what Pocket ID's fosite reads (Form.Get on url.ParseQuery).
+        # A request that resumes a sign-in carries only `interaction`: Pocket ID then replaces the whole
+        # query with the original request it stored, which went through this filter (v2.19.3
+        # oidc/authorization_handler.go:42-53), so any other parameter of it is ignored
         @pkce_refused {
             path /authorize
-            not expression `{http.request.uri.query.code_challenge_method} == "S256" && {http.request.uri.query.code_challenge} != ""`
+            not expression `{http.request.uri.query.interaction} != "" || ({http.request.uri.query.code_challenge_method} == "S256" && {http.request.uri.query.code_challenge} != "")`
         }
         header @pkce_refused X-Refused-By pkce-s256   # tells this refusal from Pocket ID's own 400 in the log
         respond @pkce_refused 400

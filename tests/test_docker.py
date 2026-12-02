@@ -1073,8 +1073,9 @@ def test_caddy_auth_lets_through_only_what_the_sign_in_uses():
     assert {"/api/oidc/device/*", "/device", "/device/*", "/api/oidc/par", "/api/oidc/introspect"} <= set(unused)
     assert "not method GET" in auth
     assert (
-        '{http.request.uri.query.code_challenge_method} == "S256" && {http.request.uri.query.code_challenge} != ""'
-    ) in auth
+        '{http.request.uri.query.interaction} != "" || ({http.request.uri.query.code_challenge_method} == "S256" '
+        '&& {http.request.uri.query.code_challenge} != "")'
+    ) in auth  # a resumed sign-in carries only `interaction`: Pocket ID restores the stored, filtered request
     assert "admin off" in auth and "default_bind 127.0.0.1" in auth and "trusted_proxies static 127.0.0.1/32" in auth
     assert "frame-ancestors 'none'" in auth and "Strict-Transport-Security" in auth
     # a first visit loads ~135 files of Pocket ID's pages at once: a lower limit answers 429 to its JS chunks

@@ -152,7 +152,10 @@ A script calls the API with the cookie itself (`-H "Cookie: __Host-xerscope-pass
 3. OIDC clients → Add: name `xerscope`; callback URL exactly
    `https://xerscope.<tailnet>.ts.net/<random>/oauth2/callback`; **PKCE on**; public client off;
    "Requires reauthentication" on; refresh token lifetime **1 minute**, access token lifetime
-   **15 minutes** (oauth2-proxy never refreshes: the 8 h session is its own cookie). Copy the
+   **15 minutes** (oauth2-proxy never refreshes: the 8 h session is its own cookie). Under
+   "Allowed user groups", a group `xerscope-readers` you are a member of (User Groups → Add):
+   Pocket ID then refuses anyone outside it ("You are not allowed to access this service"), a
+   second list beside `readers/emails.txt`. Copy the
    client id into `.env` (`XERSCOPE_OIDC_CLIENT_ID`) and the secret into `secrets/oidc_client_secret`
    without a newline (oauth2-proxy reads the file as is: `echo` would add one to the secret),
    then Build:
@@ -164,8 +167,8 @@ A script calls the API with the cookie itself (`-H "Cookie: __Host-xerscope-pass
 **Enrol a reader** (no email anywhere: ASVS 6.3.6):
 
 1. Pocket ID → Users → Add (their email, left **verified**: the button must read "Mark as
-   unverified"; oauth2-proxy refuses an unverified email); add the email to
-   `readers/emails.txt`.
+   unverified"; oauth2-proxy refuses an unverified email), then add them to the group
+   `xerscope-readers`; add the email to `readers/emails.txt`.
 2. Call the reader to confirm it is them, then create a one-time login code of **10 minutes**
    (the admin page's shortest choice is one hour; the API takes any duration):
 
