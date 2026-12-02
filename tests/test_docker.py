@@ -1066,6 +1066,8 @@ def test_caddy_auth_lets_through_only_what_the_sign_in_uses():
     ) in auth
     assert "admin off" in auth and "default_bind 127.0.0.1" in auth and "trusted_proxies static 127.0.0.1/32" in auth
     assert "frame-ancestors 'none'" in auth and "Strict-Transport-Security" in auth
+    # a first visit loads ~135 files of Pocket ID's pages at once: a lower limit answers 429 to its JS chunks
+    assert re.search(r"^\s+events 300\b", auth, re.M) and "window 1m" in auth
 
 
 @pytest.mark.oracle("property")

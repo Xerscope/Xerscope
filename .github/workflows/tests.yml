@@ -413,7 +413,7 @@ jobs:
             if grep -q "$secret" all.log; then grep -n "$secret" all.log | head -n 5; echo "a secret is in a log"; exit 1; fi
           done
       - name: Rate limits, last (they block the runner's address for a minute)
-        run: |  # every request counted before any sign-in work: 300 a minute on the app, 120 on Pocket ID
+        run: |  # every request counted before any sign-in work: 300 a minute on each node
           docker compose exec -T caddy sh -c '
             i=0; while [ $i -lt 310 ]; do
               wget -S -q -O /dev/null "http://127.0.0.1:8080/$XERSCOPE_PATH/oauth2/none" 2>&1 | grep -o "HTTP/1.1 [0-9]*"
@@ -423,7 +423,7 @@ jobs:
           grep -q "HTTP/1.1 302" codes.txt   # under the limit: oauth2-proxy's answer, sent to sign in
           grep -q "HTTP/1.1 429" codes.txt   # over it: refused before oauth2-proxy is asked
           docker compose exec -T caddy-auth sh -c '
-            i=0; while [ $i -lt 130 ]; do
+            i=0; while [ $i -lt 310 ]; do
               wget -S -q -O /dev/null "http://127.0.0.1:8080/api/oidc/par" 2>&1 | grep -o "HTTP/1.1 [0-9]*"
               i=$((i+1))
             done' > auth-codes.txt || true

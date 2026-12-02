@@ -51,7 +51,8 @@
             zone per_visitor {
                 key {client_ip}
                 ipv6_prefix 64
-                events 120               # a sign-in is a dozen requests; the admin pages a few dozen
+                events 300               # a first visit loads ~135 files of Pocket ID's pages within seconds
+                                         # (measured on the NAS: 120 answered 429 to its JS chunks)
                 window 1m
             }
         }
