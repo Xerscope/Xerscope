@@ -126,6 +126,12 @@ on a PC (which can also use the phone through a QR code), a password manager's e
 (Bitwarden, 1Password), a USB security key. Firefox on Linux knows USB keys only: it asks to "touch
 your security key" and stops there. Create the first passkey on a phone.
 
+From a Linux PC (Arch and the like): `openssl rand -hex 12` gives `XERSCOPE_AUTH_PATH`, `curl`
+enrols the readers (step 2 below), and the admin pages open in any browser. To sign in there with
+the phone's passkey, use Chromium or Chrome ("Use a phone or tablet", then scan the QR code): it
+needs Bluetooth on both devices (`bluez`, `systemctl start bluetooth`) and the phone near the PC.
+Without Bluetooth, keep a second passkey in a password manager's extension instead.
+
 **First start of the identity node** (before the readers get the address):
 
 Pocket ID answers only through its secret entry, `XERSCOPE_AUTH_PATH` (`openssl rand -hex 12`,
