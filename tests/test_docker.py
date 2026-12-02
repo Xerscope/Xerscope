@@ -488,6 +488,17 @@ TAILSCALE_EXCEPTIONS = {
         "[pkg:apk/alpine/libssl3@3.5.9-r0, pkg:apk/alpine/libcrypto3@3.5.9-r0]",
         "The Tailscale binaries load no shared library",
     ),
+    "CVE-2026-107494": (  # agreed 2026-12-02
+        "2026-12-16",
+        "[pkg:apk/alpine/libssl3@3.5.9-r0, pkg:apk/alpine/libcrypto3@3.5.9-r0]",
+        "The Tailscale binaries load no shared library",
+    ),
+    "CVE-2026-140044": (  # agreed 2026-12-02
+        "2026-12-16",
+        "[pkg:apk/alpine/busybox@1.37.0-r20, pkg:apk/alpine/busybox-binsh@1.37.0-r20, "
+        "pkg:apk/alpine/ssl_client@1.37.0-r20]",
+        "No busybox httpd runs in the Tailscale containers",
+    ),
 }
 
 
@@ -573,8 +584,8 @@ def test_the_trivy_self_scan_exception_covers_its_git_only_and_git_cannot_run():
 @pytest.mark.parametrize(
     ("listed", "code"),
     [
-        ("CVE-2026-78661 HIGH\nCVE-2026-124709 HIGH", 0),
-        ("CVE-2026-78661 HIGH", 1),  # one excepted finding gone: its entry must go too
+        ("CVE-2026-78661 HIGH\nCVE-2026-124709 HIGH\nCVE-2026-107494 HIGH\nCVE-2026-140044 HIGH", 0),
+        ("CVE-2026-78661 HIGH\nCVE-2026-124709 HIGH\nCVE-2026-107494 HIGH", 1),  # one gone: its entry must go too
         ("no finding", 1),
     ],
 )

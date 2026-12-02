@@ -476,12 +476,22 @@ jobs:
             echo "$bin: static, loads no shared library"
           done
           docker rm -f "$cid" > /dev/null
+      - name: No busybox httpd runs in the Tailscale containers
+        if: ${{ !cancelled() }}
+        run: |  # evidence for the CVE-2026-140044 exception: the flaw is busybox's httpd serving files
+          for node in tailscale tailscale-auth; do
+            docker compose exec -T "$node" ps > ps.txt
+            cat ps.txt
+            grep -qw tailscaled ps.txt   # the listing is the container's
+            if grep -qw httpd ps.txt; then echo "$node runs httpd"; exit 1; fi
+            echo "$node: no httpd"
+          done
       - name: Known vulnerabilities in the Tailscale image, fixed ones only
         if: ${{ !cancelled() }}   # each image scanned even if the other fails
         working-directory: .
         env:
           IMAGE: ${{ steps.compose.outputs.tailscale }}
-        run: .github/trivy/scan.sh "$IMAGE" deploy/tailscale.trivyignore.yaml   # dated exceptions: CVE-2026-78661, CVE-2026-124709
+        run: .github/trivy/scan.sh "$IMAGE" deploy/tailscale.trivyignore.yaml   # dated exceptions: CVE-2026-78661, CVE-2026-124709, CVE-2026-107494, CVE-2026-140044
       - name: Known vulnerabilities in the oauth2-proxy image, fixed ones only
         if: ${{ !cancelled() }}
         working-directory: .

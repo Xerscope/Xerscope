@@ -187,6 +187,14 @@ identical (234 differ).
       binaries on every run. Move to the first Tailscale release with x/net >= 0.62.0 as soon as
       it is out and delete the file with that bump: the job turns red at expiry, and as soon as
       the finding is gone from the image.
+- [ ] Tailscale image: CVE-2026-107494 (libssl3/libcrypto3 3.5.9-r0, fixed 3.5.10-r0) and
+      CVE-2026-140044 (busybox 1.37.0-r20, fixed r21) accepted until 2026-12-16 (agreed
+      2026-12-02, `deploy/tailscale.trivyignore.yaml`): no stable Tailscale release after
+      v1.104.7 yet. Proof before each scan: the binaries load no shared library, and no httpd
+      runs in either Tailscale container. Move to the first stable release that carries both.
+- [ ] Caddy image: `deploy/caddy/Dockerfile` upgrades busybox, libcrypto3 and libssl3 over the
+      caddy:2.11.9 base (CVE-2026-140044, CVE-2026-107494, CVE-2026-124709); drop the line once
+      Dependabot brings a rebuilt digest.
 - [ ] Trivy runs from `.github/trivy/Dockerfile` (pinned by digest, Dependabot after a 7-day
       cooldown) and is scanned with itself daily (`scanner.yml`): a red run there means the
       pinned Trivy has a fixed HIGH/CRITICAL finding; bump it then, without waiting for the cooldown.
