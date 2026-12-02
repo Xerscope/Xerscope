@@ -118,7 +118,7 @@ def test_a_file_cut_short_is_refused(cut):
 
 def test_a_cut_file_still_shows_its_header():
     """The file picker reads PROJECT and TASK alone, to name the project and data date: a cut
-    file is listed, and refused when it is loaded."""
+    file is listed, its box disabled (``read_header`` refuses it), and refused when it is loaded."""
     text = "\n".join(lines_of(full_file())[:-1])
     raw = parse_text(text, source="t.xer")
     assert not raw.ended and set(raw.tables) >= {"PROJECT", "TASK"}

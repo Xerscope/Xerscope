@@ -240,6 +240,7 @@ def require_store() -> SnapshotStore:
         title = _page_title()
         if title:
             st.title(title)
+        ui.show_read_errors(st)
         st.info(
             "Load your weekly XER exports from the sidebar's Files line (upload or folder path).\n\n"
             "No files yet? Generate a demo set with `uv run xerscope sample --out data/sample`, "
