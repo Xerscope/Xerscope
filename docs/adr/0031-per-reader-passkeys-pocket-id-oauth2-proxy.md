@@ -64,7 +64,8 @@ passkeys included). Email login codes stay off (`EMAIL_ONE_TIME_ACCESS_*=false`,
 Sign-ups disabled; the admin creates each account.
 
 **Enrolment and recovery without SMTP.** The admin calls the API with an API key:
-`POST /api/users/<id>/one-time-access-token {"ttl": 600}` (single use, 10 minutes; the UI's
+`POST /api/users/<id>/one-time-access-token {"ttl": 1200}` (single use, 20 minutes: 15 or less
+gives a 6-character code the v2.19.3 code page cannot submit, docs/deploy.md §3; the UI's
 shortest choice in v2 is one hour), after a call that confirms the reader's identity, and
 sends the link out of band. The same procedure replaces a lost passkey (6.4.4). Each reader
 registers two passkeys (laptop and phone). Admin break-glass: the CLI
