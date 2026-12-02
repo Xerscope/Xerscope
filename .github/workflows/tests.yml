@@ -371,11 +371,15 @@ jobs:
           done
           grep -q "\"issuer\":\"https://$XERSCOPE_AUTH_HOST\"" discovery.json
           # the entry sets the pass and sends the browser to the same address without the prefix (a redirect:
-          # Pocket ID's pages route on the address bar); busybox wget follows it without the cookie, hence the 404
-          out=$(auth_get "http://127.0.0.1:8080/$XERSCOPE_AUTH_PATH/setup?x=1"); echo "entry: $out"
-          echo "$out" | grep -q " 302 "
-          echo "$out" | grep -q "Location: /setup?x=1"
-          echo "$out" | grep -q "Set-Cookie: __Host-xerscope-pass=$XERSCOPE_AUTH_PATH; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=Lax"
+          # Pocket ID's pages route on the address bar). A raw request: busybox wget stops reading the headers
+          # at Location to follow it, and Set-Cookie comes after
+          printf 'GET /%s/setup?x=1 HTTP/1.1\r\nHost: auth\r\nConnection: close\r\n\r\n' "$XERSCOPE_AUTH_PATH" \
+            | docker compose exec -T caddy-auth nc 127.0.0.1 8080 > entry.txt || true
+          tr -d '\r' < entry.txt | sed -n '1,/^$/p' | tee entry-headers.txt
+          grep -q "^HTTP/1.1 302 " entry-headers.txt
+          grep -qx "Location: /setup?x=1" entry-headers.txt
+          grep -qx "Set-Cookie: __Host-xerscope-pass=$XERSCOPE_AUTH_PATH; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=Lax" entry-headers.txt
+          if grep -qi "^Server:\|^Via:" entry-headers.txt; then echo "the entry names its server"; exit 1; fi
           # without the entry or its cookie, nothing of Pocket ID: the root, its API, its sign-in, its setup
           for route in "" .well-known/openid-configuration api/users login setup "authorize?client_id=x&code_challenge=abc&code_challenge_method=S256"; do
             out=$(auth_get "http://127.0.0.1:8080/$route"); echo "no pass, /$route: $out"
