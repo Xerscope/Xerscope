@@ -88,6 +88,7 @@ services:
     environment:
       XERSCOPE_PATH: ${XERSCOPE_PATH:?secret URL prefix, e.g. openssl rand -hex 12}
       XERSCOPE_AUTH_PATH: ${XERSCOPE_AUTH_PATH:?the identity node's secret entry}   # masked in the redirect to Pocket ID
+      XERSCOPE_HOST: ${XERSCOPE_HOST:?the app node, xerscope.<tailnet>.ts.net}   # the Host the app receives
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./pki/ca.crt:/pki/ca.crt:ro                 # trusts oauth2-proxy and the app, nothing else
