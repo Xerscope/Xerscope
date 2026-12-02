@@ -1113,6 +1113,20 @@ def test_pocket_id_answers_only_through_its_secret_entry_or_its_pass():
     assert "XERSCOPE_AUTH_PATH=<random-2>" in (ROOT / "deploy" / ".env.example").read_text()
 
 
+@pytest.mark.oracle("property")
+def test_no_response_names_its_server_errors_included():
+    """The NAS's log showed "Server: Caddy" on each 429 and "Via: 2.0 Caddy" on every proxied response:
+    a deferred `header -Server` skips an error, and reverse_proxy adds Via. Both Caddyfiles delete both,
+    at the site level and in the error route; the deploy job reads the 404, the 302 and the 429."""
+    for name in ("Caddyfile", "Caddyfile.auth"):
+        text = (ROOT / "deploy" / name).read_text()
+        assert re.search(r"^    header -Via\b", text, re.M) and re.search(r"^    header -Server\b", text, re.M), name
+        errors = text[text.index("    handle_errors {") : text.index("    }", text.index("    handle_errors {"))]
+        assert "header -Server" in errors and "header -Via" in errors and "respond {err.status_code}" in errors, name
+    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
+    assert "the 429 names its server" in wf and "a response names its server" in wf
+
+
 @pytest.mark.oracle("standard")
 def test_every_hop_inside_the_stack_is_tls_trusting_the_internal_ca_only():
     """ASVS 12.3.3 (TLS between internal HTTP services) and 12.3.4 (a consuming service trusts only the
