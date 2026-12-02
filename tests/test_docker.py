@@ -488,6 +488,17 @@ TAILSCALE_EXCEPTIONS = {
         "[pkg:apk/alpine/libssl3@3.5.9-r0, pkg:apk/alpine/libcrypto3@3.5.9-r0]",
         "The Tailscale binaries load no shared library",
     ),
+    "CVE-2026-107494": (  # agreed 2026-12-02
+        "2026-12-16",
+        "[pkg:apk/alpine/libssl3@3.5.9-r0, pkg:apk/alpine/libcrypto3@3.5.9-r0]",
+        "The Tailscale binaries load no shared library",
+    ),
+    "CVE-2026-140044": (  # agreed 2026-12-02
+        "2026-12-16",
+        "[pkg:apk/alpine/busybox@1.37.0-r20, pkg:apk/alpine/busybox-binsh@1.37.0-r20, "
+        "pkg:apk/alpine/ssl_client@1.37.0-r20]",
+        "No busybox httpd runs in the Tailscale containers",
+    ),
 }
 
 
@@ -573,8 +584,8 @@ def test_the_trivy_self_scan_exception_covers_its_git_only_and_git_cannot_run():
 @pytest.mark.parametrize(
     ("listed", "code"),
     [
-        ("CVE-2026-78661 HIGH\nCVE-2026-124709 HIGH", 0),
-        ("CVE-2026-78661 HIGH", 1),  # one excepted finding gone: its entry must go too
+        ("CVE-2026-78661 HIGH\nCVE-2026-124709 HIGH\nCVE-2026-107494 HIGH\nCVE-2026-140044 HIGH", 0),
+        ("CVE-2026-78661 HIGH\nCVE-2026-124709 HIGH\nCVE-2026-107494 HIGH", 1),  # one gone: its entry must go too
         ("no finding", 1),
     ],
 )
@@ -1066,6 +1077,8 @@ def test_caddy_auth_lets_through_only_what_the_sign_in_uses():
     ) in auth
     assert "admin off" in auth and "default_bind 127.0.0.1" in auth and "trusted_proxies static 127.0.0.1/32" in auth
     assert "frame-ancestors 'none'" in auth and "Strict-Transport-Security" in auth
+    # a first visit loads ~135 files of Pocket ID's pages at once: a lower limit answers 429 to its JS chunks
+    assert re.search(r"^\s+events 300\b", auth, re.M) and "window 1m" in auth
 
 
 @pytest.mark.oracle("property")
@@ -1083,17 +1096,18 @@ def test_pocket_id_answers_only_through_its_secret_entry_or_its_pass():
             "vars @entry entered yes",
             "header @entry +Set-Cookie",
             "uri @entry strip_prefix /{$XERSCOPE_AUTH_PATH}",
+            "redir @entered {uri} 302",
             "respond @no_pass 404",
         )
     ]
-    assert entry == sorted(entry)  # the cookie and the prefix handled before the check, the check before all else
+    assert entry == sorted(entry)  # the cookie and the redirect before the check, the check before all else
+    # a redirect, not a rewrite: Pocket ID's pages route on the browser's address, which must lose the prefix
+    assert "@entered vars entered yes" in auth
     cookie = re.search(r'header @entry \+Set-Cookie "([^"]+)"', auth).group(1)
     assert cookie.startswith("__Host-xerscope-pass={$XERSCOPE_AUTH_PATH};")
     assert {"Path=/", "Secure", "HttpOnly", "SameSite=Lax"} <= {part.strip() for part in cookie.split(";")}
     assert "Domain" not in cookie
-    no_pass = auth[auth.index("@no_pass {") : auth.index("respond @no_pass 404")]
-    assert "not vars entered yes" in no_pass
-    assert 'not header_regexp Cookie "(^|; *)__Host-xerscope-pass={$XERSCOPE_AUTH_PATH}(;|$)"' in no_pass
+    assert '@no_pass not header_regexp Cookie "(^|; *)__Host-xerscope-pass={$XERSCOPE_AUTH_PATH}(;|$)"' in auth
     # the regexp accepts the pass among other cookies and refuses another value or a longer name
     pattern = re.compile(r"(^|; *)__Host-xerscope-pass=abc(;|$)")
     assert pattern.search("a=1; __Host-xerscope-pass=abc") and pattern.search("__Host-xerscope-pass=abc; b=2")
@@ -1108,6 +1122,20 @@ def test_pocket_id_answers_only_through_its_secret_entry_or_its_pass():
     assert auth.count("regexp {$XERSCOPE_AUTH_PATH} <auth-path>") == 3  # error log, access log, Location
     assert "regexp {$XERSCOPE_AUTH_PATH} <auth-path>" in (ROOT / "deploy" / "Caddyfile").read_text()
     assert "XERSCOPE_AUTH_PATH=<random-2>" in (ROOT / "deploy" / ".env.example").read_text()
+
+
+@pytest.mark.oracle("property")
+def test_no_response_names_its_server_errors_included():
+    """The NAS's log showed "Server: Caddy" on each 429 and "Via: 2.0 Caddy" on every proxied response:
+    a deferred `header -Server` skips an error, and reverse_proxy adds Via. Both Caddyfiles delete both,
+    at the site level and in the error route; the deploy job reads the 404, the 302 and the 429."""
+    for name in ("Caddyfile", "Caddyfile.auth"):
+        text = (ROOT / "deploy" / name).read_text()
+        assert re.search(r"^    header -Via\b", text, re.M) and re.search(r"^    header -Server\b", text, re.M), name
+        errors = text[text.index("    handle_errors {") : text.index("    }", text.index("    handle_errors {"))]
+        assert "header -Server" in errors and "header -Via" in errors and "respond {err.status_code}" in errors, name
+    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
+    assert "the 429 names its server" in wf and "a response names its server" in wf
 
 
 @pytest.mark.oracle("standard")

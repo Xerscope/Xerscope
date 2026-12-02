@@ -1,5 +1,5 @@
 # One of the two scan exception files of the repository (tests/test_docker.py allows this file and
-# these two entries only; the second file is .github/trivy/self.trivyignore.yaml), read by the
+# these four entries only; the second file is .github/trivy/self.trivyignore.yaml), read by the
 # Tailscale scan of the CI job deploy. Each entry was agreed with its date.
 #
 # CVE-2026-78661:
@@ -17,6 +17,18 @@
 # alone as a QUIC server. The job proves the three binaries static before each scan (step "The
 # Tailscale binaries load no shared library").
 #
+# CVE-2026-107494 (agreed 2026-12-02): OpenSSL "Denial of Service via unbounded QUIC frame queueing",
+# fixed in Alpine openssl 3.5.10-r0; v1.104.7 ships 3.5.9-r0 and no later stable Tailscale release
+# exists (only unstable 1.105 builds). The same reason and proof as CVE-2026-124709: only a QUIC
+# server on OpenSSL is exposed, and the three Tailscale binaries are static and load no libssl (step
+# "The Tailscale binaries load no shared library").
+#
+# CVE-2026-140044 (agreed 2026-12-02): BusyBox "Information disclosure via unconfigured HTTP daemon
+# document root", fixed in Alpine busybox 1.37.0-r21; v1.104.7 ships 1.37.0-r20. Only busybox's
+# httpd applet serving files is exposed; the containers run containerboot and tailscaled and nothing
+# starts httpd. The job lists the processes of both Tailscale containers before each scan (step
+# "No busybox httpd runs in the Tailscale containers").
+#
 # Each entry ends by itself, and the job turns red, in three cases:
 #   - its date is reached: move to a fixed Tailscale release, or renew with a new accord;
 #   - the image holds another version of the package (purls): that version is scanned again;
@@ -31,3 +43,11 @@ vulnerabilities:
     statement: OpenSSL QUIC server memory retention (OpenSSL Low); the Tailscale binaries are static and load no libssl (CI job deploy), nothing in the image runs an OpenSSL QUIC server
     expired_at: 2026-12-17
     purls: [pkg:apk/alpine/libssl3@3.5.9-r0, pkg:apk/alpine/libcrypto3@3.5.9-r0]   # this version only
+  - id: CVE-2026-107494
+    statement: OpenSSL QUIC frame queueing DoS; the Tailscale binaries are static and load no libssl (CI job deploy), nothing in the image runs an OpenSSL QUIC server
+    expired_at: 2026-12-16
+    purls: [pkg:apk/alpine/libssl3@3.5.9-r0, pkg:apk/alpine/libcrypto3@3.5.9-r0]   # this version only
+  - id: CVE-2026-140044
+    statement: BusyBox httpd serving an unconfigured document root; no httpd runs in the Tailscale containers (CI job deploy), they run containerboot and tailscaled
+    expired_at: 2026-12-16
+    purls: [pkg:apk/alpine/busybox@1.37.0-r20, pkg:apk/alpine/busybox-binsh@1.37.0-r20, pkg:apk/alpine/ssl_client@1.37.0-r20]   # this version only
