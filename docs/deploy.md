@@ -169,8 +169,10 @@ A script calls the API with the cookie itself (`-H "Cookie: __Host-xerscope-pass
 
 **Enrol a reader** (no email anywhere: ASVS 6.3.6):
 
-1. Pocket ID → Users → Add (their email, left **verified**: the button must read "Mark as
-   unverified"; oauth2-proxy refuses an unverified email), then add them to the group
+1. Pocket ID → Users → Add (their email, the one of `readers/emails.txt`, **required** although
+   Pocket ID v2 makes it optional: without it the ID token has no email and oauth2-proxy fails the
+   callback, "neither the id_token nor the profileURL set an email"; left **verified**: the
+   button must read "Mark as unverified"; oauth2-proxy refuses an unverified email), then add them to the group
    `xerscope-readers`; add the email to `readers/emails.txt`.
 2. Call the reader to confirm it is them, then create a one-time login code of **20 minutes**
    (the admin page's shortest choice is one hour; the API takes any duration). Not 15 minutes or
