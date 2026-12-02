@@ -98,8 +98,10 @@ every reader enrols again.
 Pocket ID answers only through its secret entry, `XERSCOPE_AUTH_PATH` (`openssl rand -hex 12`,
 another value than the app's prefix): `https://xerscope-auth.<tailnet>.ts.net/<random-2>/...`
 sets a pass cookie for a day and goes on to Pocket ID; any request without the entry or the
-cookie answers 404. Readers never type it (oauth2-proxy sends them through it); you use it for
-the admin pages: `https://xerscope-auth.<tailnet>.ts.net/<random-2>/settings`.
+cookie answers 404. The entry sends the browser on to the same address without the prefix, with
+the cookie: `/<random-2>/settings` lands on `/settings`. Readers never type it (oauth2-proxy sends
+them through it); you use it for the admin pages: `https://xerscope-auth.<tailnet>.ts.net/<random-2>/settings`.
+A script calls the API with the cookie itself (`-H "Cookie: __Host-xerscope-pass=<random-2>"`).
 
 1. Build (§6) with `readers/emails.txt` holding your own email. Open
    `https://xerscope-auth.<tailnet>.ts.net/<random-2>/setup` at once and register your admin
@@ -127,7 +129,8 @@ the admin pages: `https://xerscope-auth.<tailnet>.ts.net/<random-2>/settings`.
 
    ```bash
    curl -s -X POST -H "X-API-Key: <api-key>" -H "Content-Type: application/json" -d '{"ttl": 600}' \
-     https://xerscope-auth.<tailnet>.ts.net/<random-2>/api/users/<user-id>/one-time-access-token
+     -H "Cookie: __Host-xerscope-pass=<random-2>" \
+     https://xerscope-auth.<tailnet>.ts.net/api/users/<user-id>/one-time-access-token
    ```
 
    It returns a token. Send `https://xerscope-auth.<tailnet>.ts.net/<random-2>/lc/<token>` by a

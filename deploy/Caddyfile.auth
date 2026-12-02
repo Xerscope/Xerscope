@@ -3,8 +3,8 @@
 # Pocket ID runs at a host root only ("APP_URL must not contain a path", and its pages call
 # /api/... and /_app/... from the root), so it has its own Funnel node and cannot sit under a
 # prefix. It sits behind a pass instead: a request reaches it only through the secret entry
-# /<XERSCOPE_AUTH_PATH>/..., which sets the pass cookie and goes on without the prefix, or with
-# that cookie; everything else answers 404, like the app outside its prefix. A scanner that finds
+# /<XERSCOPE_AUTH_PATH>/..., which sets the pass cookie and redirects to the same address without
+# the prefix, or with that cookie; everything else answers 404, like the app outside its prefix. A scanner that finds
 # the name in the certificate logs never sees Pocket ID. oauth2-proxy sends readers through the
 # entry (--login-url); the admin opens /<XERSCOPE_AUTH_PATH>/setup, /settings, and sends readers
 # /<XERSCOPE_AUTH_PATH>/lc/<code> (docs/deploy.md §3). Obscurity on top of the passkey, not
@@ -55,15 +55,16 @@
                 window 1m
             }
         }
-        # the secret entry: the pass cookie, then the request goes on without the prefix
+        # the secret entry: the pass cookie, and a redirect to the same address without the prefix. A redirect,
+        # not a rewrite: Pocket ID's pages route on the browser's own address, and /<prefix>/setup left in the
+        # address bar is a page they do not know (they send it to /login?redirect=/<prefix>/...)
         @entry path /{$XERSCOPE_AUTH_PATH}/*
         vars @entry entered yes
         header @entry +Set-Cookie "__Host-xerscope-pass={$XERSCOPE_AUTH_PATH}; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=Lax"
         uri @entry strip_prefix /{$XERSCOPE_AUTH_PATH}
-        @no_pass {
-            not vars entered yes
-            not header_regexp Cookie "(^|; *)__Host-xerscope-pass={$XERSCOPE_AUTH_PATH}(;|$)"
-        }
+        @entered vars entered yes
+        redir @entered {uri} 302                  # the path and query without the prefix
+        @no_pass not header_regexp Cookie "(^|; *)__Host-xerscope-pass={$XERSCOPE_AUTH_PATH}(;|$)"
         respond @no_pass 404
         @unused path /api/oidc/device/* /device /device/* /api/oidc/par /api/oidc/introspect /api/one-time-access-email
         respond @unused 404

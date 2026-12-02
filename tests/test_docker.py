@@ -1083,17 +1083,18 @@ def test_pocket_id_answers_only_through_its_secret_entry_or_its_pass():
             "vars @entry entered yes",
             "header @entry +Set-Cookie",
             "uri @entry strip_prefix /{$XERSCOPE_AUTH_PATH}",
+            "redir @entered {uri} 302",
             "respond @no_pass 404",
         )
     ]
-    assert entry == sorted(entry)  # the cookie and the prefix handled before the check, the check before all else
+    assert entry == sorted(entry)  # the cookie and the redirect before the check, the check before all else
+    # a redirect, not a rewrite: Pocket ID's pages route on the browser's address, which must lose the prefix
+    assert "@entered vars entered yes" in auth
     cookie = re.search(r'header @entry \+Set-Cookie "([^"]+)"', auth).group(1)
     assert cookie.startswith("__Host-xerscope-pass={$XERSCOPE_AUTH_PATH};")
     assert {"Path=/", "Secure", "HttpOnly", "SameSite=Lax"} <= {part.strip() for part in cookie.split(";")}
     assert "Domain" not in cookie
-    no_pass = auth[auth.index("@no_pass {") : auth.index("respond @no_pass 404")]
-    assert "not vars entered yes" in no_pass
-    assert 'not header_regexp Cookie "(^|; *)__Host-xerscope-pass={$XERSCOPE_AUTH_PATH}(;|$)"' in no_pass
+    assert '@no_pass not header_regexp Cookie "(^|; *)__Host-xerscope-pass={$XERSCOPE_AUTH_PATH}(;|$)"' in auth
     # the regexp accepts the pass among other cookies and refuses another value or a longer name
     pattern = re.compile(r"(^|; *)__Host-xerscope-pass=abc(;|$)")
     assert pattern.search("a=1; __Host-xerscope-pass=abc") and pattern.search("__Host-xerscope-pass=abc; b=2")
