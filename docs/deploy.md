@@ -148,6 +148,9 @@ A script calls the API with the cookie itself (`-H "Cookie: __Host-xerscope-pass
    on your phone, and register your admin passkey (the first account is the admin; do it before
    anyone else could). `/setup` exists only while there is no account: an account created without
    its passkey is started again by stopping the project, emptying `pocket-id-data/` and building.
+   `/setup` leaves the admin's email **unverified**: Users → your account → "Mark as verified"
+   (the button must then read "Mark as unverified"), or oauth2-proxy answers 403 after the
+   passkey ("email … isn't verified" in its log).
 2. Pocket ID → Settings → API keys → create one, expiring in a day, for the steps below.
 3. OIDC clients → Add: name `xerscope`; callback URL exactly
    `https://xerscope.<tailnet>.ts.net/<random>/oauth2/callback`; **PKCE on**; public client off;
