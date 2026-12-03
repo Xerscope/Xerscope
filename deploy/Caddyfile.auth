@@ -73,6 +73,17 @@
         respond @no_pass 404
         @unused path /api/oidc/device/* /device /device/* /api/oidc/par /api/oidc/introspect /api/one-time-access-email
         respond @unused 404
+        # a one-time sign-in code of 12 characters only. Pocket ID v2.19.3 makes 6 for a TTL of 15 minutes or
+        # less (onetimeaccess/service.go), a code its own code page cannot submit with sign-in by email off;
+        # every code this stack creates has 12 (the guide's API call, 20 minutes; the CLI, one hour). A
+        # 6-character code is ~7e8 guesses, within reach of many addresses at Pocket ID's 6 tries a minute
+        # each: refused here, it cannot be tried at all (ASVS 6.3.1, 6.4.1)
+        @code_not_long {
+            path /lc/* /api/one-time-access-token/*
+            not path_regexp ^/(lc|api/one-time-access-token)/[A-Za-z0-9]{12}$
+        }
+        header @code_not_long X-Refused-By code-length
+        respond @code_not_long 404
         @authorize_other {
             path /authorize
             not method GET

@@ -1096,6 +1096,7 @@ def test_caddy_auth_lets_through_only_what_the_sign_in_uses():
             "rate_limit {",
             "respond @no_pass 404",
             "respond @unused 404",
+            "respond @code_not_long 404",
             "respond @authorize_other 405",
             "respond @pkce_refused 400",
             "reverse_proxy https://idp:1411",
@@ -1113,6 +1114,31 @@ def test_caddy_auth_lets_through_only_what_the_sign_in_uses():
     assert "frame-ancestors 'none'" in auth and "Strict-Transport-Security" in auth
     # a first visit loads ~135 files of Pocket ID's pages at once: a lower limit answers 429 to its JS chunks
     assert re.search(r"^\s+events 300\b", auth, re.M) and "window 1m" in auth
+
+
+def test_caddy_auth_refuses_a_one_time_code_shorter_than_twelve():
+    """Pocket ID v2.19.3 makes a 6-character code for a TTL of 15 minutes or less (onetimeaccess/service.go):
+    ~7e8 guesses, and its own limit is per address (6 a minute). Every code this stack creates has 12, so
+    caddy-auth refuses any other at both paths that take one; the admin's call that creates a code
+    (/api/users/<id>/one-time-access-token) is not one of them."""
+    auth = (ROOT / "deploy" / "Caddyfile.auth").read_text()
+    block = re.search(r"@code_not_long \{(.*?)\n        \}", auth, re.S).group(1)
+    assert re.search(r"^\s+path /lc/\* /api/one-time-access-token/\*$", block, re.M)
+    pattern = re.search(r"not path_regexp (\S+)", block).group(1)
+    assert "X-Refused-By code-length" in auth
+    for path, refused in (
+        ("/lc/r5j0x7", True),
+        ("/api/one-time-access-token/r5j0x7", True),
+        ("/lc/t6hWnR3BgB7k", False),
+        ("/api/one-time-access-token/t6hWnR3BgB7k", False),
+        ("/lc/t6hWnR3BgB7kX", True),
+        ("/lc/t6hWnR3BgB7k/x", True),
+        ("/lc/", True),
+    ):
+        assert (re.search(pattern, path) is None) is refused, path
+    assert not re.fullmatch(r"/lc/.*|/api/one-time-access-token/.*", "/api/users/u1/one-time-access-token")
+    compose = (ROOT / "deploy" / "compose.yaml").read_text()
+    assert re.search(r'^\s+REQUIRE_USER_EMAIL: "true"', _service(compose, "pocket-id"), re.M)
 
 
 @pytest.mark.oracle("property")

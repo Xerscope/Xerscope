@@ -92,7 +92,7 @@ explicitly (3.3.1 to 3.3.4).
 | Absolute 8 h (7.3.2) | oauth2-proxy | `cookie_refresh=0`, `cookie_expire=8h`: without a refresh the signed timestamp keeps the login time (`stored_session.go:272` only resets it on refresh) |
 | Refresh token (10.4.8) | Pocket ID | per-client refresh lifetime at its minimum (1 min); the client never refreshes. Residual: Pocket ID's refresh is sliding (fosite v1.4.3 `flow_refresh.go:118`), to report upstream |
 | Inactivity 30 min (7.3.1) | app | the time of the last rerun kept per sign-in (`iat`) in the app's memory; past 30 min every page of that sign-in shows only the way to sign in again, a tab reopened later included. A restart of the app empties that memory, so every sign-in from before it is refused too |
-| Logout (7.4.1, 7.4.4) | app + oauth2-proxy + Pocket ID | a "Sign out" link on every page: `/oauth2/sign_out?rd=<Pocket ID end-session>` |
+| Logout (7.4.1, 7.4.4) | app + oauth2-proxy + Pocket ID | a "Sign out" link on every page: `/oauth2/sign_out?rd=/<prefix>/`. oauth2-proxy drops its cookie and calls Pocket ID's end-session with the ID token (`--backend-logout-url`), which revokes that sign-in's tokens (`end_session_service.go`, `RevokeSessionsByIDTokenHint`) and answers a redirect to its public `/logout` page; oauth2-proxy follows it, cannot resolve the public name inside the stack and logs `error while calling backend logout` after the revocation (seen on the NAS, 2026-12-02). Pocket ID's own browser session (15 min) is not ended: the next sign-in asks for the passkey anyway (`prompt=login`) |
 | Revocation (7.4.2, 7.4.5) | oauth2-proxy + app | `authenticated_emails_file`, reloaded on change (`validator.go:30`) and checked on every request (`oauthproxy.go:1191`); the app checks the same file on each interaction, since the WebSocket outlives the HTTP check; the account is also disabled in Pocket ID |
 | My sessions (7.4.3, 7.5.2) | app | oauth2-proxy passes the ID token (`pass_authorization_header`); the app lists the reader's sessions (device, sign-in time, token `iat`) and ends one or all others; a per-reader "not before" time refuses older tokens. Offered after a passkey change |
 | Concurrent sessions (7.1.2), RP/IdP lifetimes (7.6.1) | documentation | one session per device, no cap; Pocket ID's own session `SESSION_DURATION=15` minutes |
@@ -218,6 +218,12 @@ Read in the pinned releases' source on 2026-11-30.
 | a login code is single use; the API takes any duration over 1 s | pocket-id v2.19.3 `internal/onetimeaccess/actor.go:125`, `internal/dto/validations.go:57` |
 | a disabled user cannot refresh | pocket-id v2.19.3 `internal/oidc/claims_service.go:79` |
 | `prompt=login` forces the passkey again | pocket-id v2.19.3 `internal/oidc/authorization_service.go:156` |
+| a login code has 6 characters for a TTL of 15 min or less, 12 above; the CLI's lasts one hour | pocket-id v2.19.3 `backend/internal/onetimeaccess/service.go` (`generateToken`), `backend/internal/cmds/one_time_access_token.go` |
+| with sign-in by email off, the code page submits 12 characters only | pocket-id v2.19.3 `frontend/src/routes/login/alternative/code/+page.svelte` (`codeComplete`, `longCodeRequested`) |
+| the code exchange is limited to 1 try per 10 s per address, burst 5 | pocket-id v2.19.3 `backend/internal/middleware/rate_limit.go`, `backend/internal/onetimeaccess/module.go` |
+| end-session revokes the tokens of the hinted sign-in, then redirects to `/logout` without a logout callback URL | pocket-id v2.19.3 `backend/internal/oidc/end_session_handler.go`, `end_session_service.go`, `store.go` (`RevokeSessionsByIDTokenHint`) |
+| `REQUIRE_USER_EMAIL` defaults to true and is checked on create and update | pocket-id v2.19.3 `backend/internal/appconfig/model.go`, `backend/internal/service/user_service.go` |
+| Streamlit accepts a WebSocket only when its Origin names the Host | streamlit `web/server/starlette/starlette_websocket.py` (`_is_origin_allowed`) |
 | `ENCRYPTION_KEY_FILE` is read from a file | pocket-id v2.19.3 `internal/common/env_config.go:570` |
 | forward_auth deletes a client's copy of a copied header, sets its own X-Forwarded-Uri | caddy v2.11.9 `modules/caddyhttp/reverseproxy/forwardauth/caddyfile.go:216`, `:94` |
 | `tls_trust_pool file <pem>` and `multi_regexp` exist in that syntax | caddy v2.11.9 `modules/caddytls/capools.go:185`, `modules/logging/filters.go:871` |
@@ -226,16 +232,18 @@ Read in the pinned releases' source on 2026-11-30.
 
 | Requirement | State |
 |---|---|
-| 6.3.1, 6.3.3, 6.3.4, 6.3.6, 6.4.1, 6.4.4 | closed: rate limits, passkeys with user verification, three documented pathways, no email factor, 10-minute single-use code, identity checked by call |
+| 6.3.1, 6.3.3, 6.3.4, 6.3.6, 6.4.1, 6.4.4 | closed: rate limits (caddy-auth 300 a minute, Pocket ID 1 code try per 10 s per address), passkeys with user verification, three documented pathways, no email factor, a single-use code of 12 characters valid 20 minutes (caddy-auth refuses any other length: Pocket ID makes 6 for 15 minutes or less), identity checked by call |
 | 7.3.1, 7.3.2, 7.4.1 to 7.4.5, 7.5.2, 7.1.x, 7.6.1 | closed in the app and oauth2-proxy (the table above); documented here. Residual: idle, removal from My sessions and a restart end the session in the app; the oauth2-proxy cookie stays valid up to its 8 h for plain HTTP requests (static files, a `/media/` URL already known); removal from the readers file ends both at once |
 | 3.3.1 to 3.3.4 | closed: `__Host-xerscope`, Secure, HttpOnly, SameSite=Lax |
 | 10.2.1, 10.4.1, 10.4.10, 10.5.1, 10.5.3, 10.5.4 | closed: PKCE S256, exact callback, confidential client, nonce, issuer, audience |
-| 10.5.2 (the user by `sub`) | compensated: oauth2-proxy and the app key on the email; only the admin sets an email (`ALLOW_OWN_ACCOUNT_EDIT=false`), entered as verified (`EMAILS_VERIFIED=true`), so a reader cannot take another's |
+| 10.5.2 (the user by `sub`) | compensated: oauth2-proxy and the app key on the email; only the admin sets an email (`ALLOW_OWN_ACCOUNT_EDIT=false`), entered as verified (`EMAILS_VERIFIED=true`) and required (`REQUIRE_USER_EMAIL=true`, pinned), so a reader cannot take another's. The account made by `/setup` still had an unverified email on the NAS: the guide marks it verified |
 | 12.3.3, 12.3.4 | closed: TLS on every hop, internal CA only |
 | 16.2.5 | closed: code, state, challenge, nonce, prefix and entry masked in both Caddys' logs, and on the identity node the admin's API key (`X-Api-Key`) and a reader's one-time code (`/lc/<code>`, `/api/one-time-access-token/<code>`); oauth2-proxy's request log off (`--request-logging=false`: its default prints the URI); Pocket ID at `LOG_LEVEL=warn` (no request lines); the CI job greps every container's log for them |
 | 16.3.1 to 16.3.3, 16.4.1 | closed: sign-ins in Pocket ID's audit log; the app logs each sign-in first seen, each refusal with its reason and each session ended (email with repr, never a token) |
 | 10.4.6 (PKCE plain at the server), 10.4.8 (absolute refresh) | compensated (caddy-auth filter; a client that never refreshes); open upstream |
 | 16.4.3 (logs sent to a separate system) | open: the logs stay in Docker on the NAS (backlog) |
+| 7.4.1 (Pocket ID's own session at sign-out) | compensated: its session lasts 15 minutes and every sign-in asks for the passkey (`prompt=login`); the app's and oauth2-proxy's sessions end at once. A browser-side end-session (a logout callback URL on the client, `post_logout_redirect_uri`) would end it too: backlog |
+| End-to-end sign-in in CI | open: the deploy job has no passkey, so the resumed sign-in (`interaction`), the WebSocket behind TLS and the login code's length reached the NAS untested; a virtual WebAuthn authenticator (Playwright/CDP) is in the backlog |
 | 9.1.1, 6.8.2 (the identity headers to the app are not signed) | reduced: Caddy sets them (a client's copy deleted), and the only other service that can reach the app is oauth2-proxy, the source of that identity; the public identity node is on another network. Signing them or mTLS between services (12.3.5, Level 3) would close it |
 | 13.3.1 (a secrets vault) | accepted: files 600 in the admin-only `docker` folder, never in the environment or a log |
 

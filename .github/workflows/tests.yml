@@ -408,6 +408,14 @@ jobs:
           if echo "$line" | grep -q 'X-Refused-By'; then echo "a resumed sign-in refused by caddy-auth"; exit 1; fi
           # with S256 and a challenge, the request reaches Pocket ID (an unknown client: Pocket ID's own answer)
           auth_get --header "$pass" "http://127.0.0.1:8080/authorize?client_id=x&code_challenge=abc&code_challenge_method=S256"
+          # a one-time code of any length but 12 is refused by caddy-auth (6 is what Pocket ID makes for 15 minutes
+          # or less); one of 12 reaches Pocket ID, which answers an unknown code itself
+          for path in lc/abc234 api/one-time-access-token/abc234 lc/abcdefghjk2345; do
+            out=$(auth_get --header "$pass" --post-data "x=1" "http://127.0.0.1:8080/$path"); echo "$path: $out"
+            echo "$out" | grep -q " 404 " && echo "$out" | grep -q "X-Refused-By: code-length"
+          done
+          out=$(auth_get --header "$pass" --post-data "x=1" "http://127.0.0.1:8080/api/one-time-access-token/abcdefghjk23"); echo "$out"
+          if echo "$out" | grep -q "X-Refused-By"; then echo "a 12-character code refused by caddy-auth"; exit 1; fi
           # what the admin and a reader send with a secret in it (docs/deploy.md §3): the API key, the one-time
           # code in a path, the app's prefix in redirect_uri or typed on this host, and the entry's redirect,
           # which repeats the request. Their values are looked for in every log by the step after this one

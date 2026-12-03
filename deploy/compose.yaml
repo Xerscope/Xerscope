@@ -266,6 +266,8 @@ services:
       VERSION_CHECK_DISABLED: "true"
       ICON_LIBRARY_URL: disabled                    # no icon library from jsDelivr in the admin's page (env_config.go:48)
       EMAILS_VERIFIED: "true"                       # the admin enters each email: oauth2-proxy refuses email_verified=false
+      REQUIRE_USER_EMAIL: "true"                    # its default, pinned: without an email the ID token has none and
+                                                    # oauth2-proxy fails the callback (seen on the NAS, 2026-12-02)
       LOG_LEVEL: warn                               # no request lines (their query holds state and nonce); the sign-ins
                                                     # stay in Pocket ID's audit log
     secrets: [idp_encryption_key]

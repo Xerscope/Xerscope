@@ -208,7 +208,15 @@ identical (234 differ).
       client that never refreshes (ADR-0031); propose the option upstream, then drop the filter.
 - [ ] The CI job `deploy` checks the sign-in up to Pocket ID's authorization request; a full
       sign-in with a virtual authenticator (WebAuthn in Playwright), then revocation, logout
-      and the 8 h cookie, is not run yet.
+      and the 8 h cookie, is not run yet. **Priority**: the first NAS deployment (2026-12-02)
+      met four faults this run would have caught: the resumed sign-in refused by the PKCE
+      filter, Streamlit's WebSocket refused behind TLS (Host), a 6-character login code the
+      page cannot submit, an account without email. The run should also enrol a reader with a
+      login code (12 characters) and open the app's WebSocket.
+- [ ] Sign-out ends Pocket ID's own session in the browser too: a logout callback URL on the
+      client and oauth2-proxy's sign-out sent through Pocket ID's end-session
+      (`post_logout_redirect_uri`) instead of the server-to-server call, which revokes the
+      tokens but fails on the redirect to the public `/logout` (ADR-0031, 7.4.1).
 - [ ] Ship the containers' logs to the NAS's Log Center and alert on failed sign-ins (ASVS
       16.4.3; Pocket ID's audit log keeps 90 days).
 - [ ] The published image carries an SBOM and provenance (`image.yml`, docs/deploy.md §7) but
