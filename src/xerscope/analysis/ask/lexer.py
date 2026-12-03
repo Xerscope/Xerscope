@@ -249,65 +249,108 @@ def _code_items(rest: _Rest, vocab: Vocabulary, found: list[Item], chosen: Mappi
     The same holds for a value under types of different names ("A" of "Zone" and of "Room"),
     unless the sentence names one of them ("Zone A"). A one-letter word is read only as a value
     exactly."""
-    answers = {fold(word): value for word, value in chosen.items()}
-    clarify: list[Choice] = []
-    type_name = {t: vocab.type_names.get(t, t) for t, _, _ in vocab.codes.values()}
-    reached: set[str] = set()  # the P6 type names a value word named, filtered or asked
-    code_type = None
+    reading = _CodeReading(rest, vocab, found, chosen)
+    longest_first = sorted(vocab.codes.items(), key=lambda kv: -max(len(kv[1][1]), len(kv[1][2])))
+    for _, (_, value, name) in longest_first:
+        reading.read_value(value, name)
+    reading.read_shared_type_names()
+    reading.drop_type_names()
+    return reading.clarify
 
-    def pick(code_id: str, index: int) -> None:
-        nonlocal code_type
-        if code_type in (None, vocab.codes[code_id][0]):
-            code_type = vocab.codes[code_id][0]
-            found.append((index, "x", Atom("code", code_id)))
 
-    for _, (_, value, name) in sorted(vocab.codes.items(), key=lambda kv: -max(len(kv[1][1]), len(kv[1][2]))):
-        said = next(
-            (
-                c
-                for c in sorted((fold(value), fold(name)), key=len, reverse=True)
-                if _label(c, rest) or (len(c) == 1 and c == fold(value) and rest.has(c))
-            ),
-            None,
-        )
+class _CodeReading:
+    """One reading of a sentence's activity codes: the one code type kept, the P6 type names a
+    value word reached, and the questions to ask back (``clarify``)."""
+
+    def __init__(self, rest: _Rest, vocab: Vocabulary, found: list[Item], chosen: Mapping[str, str]):
+        self.rest = rest
+        self.vocab = vocab
+        self.found = found
+        self.answers = {fold(word): value for word, value in chosen.items()}
+        self.type_name = {t: vocab.type_names.get(t, t) for t, _, _ in vocab.codes.values()}  # label -> P6 name
+        self.reached: set[str] = set()  # the P6 type names a value word named, filtered or asked
+        self.code_type: str | None = None
+        self.clarify: list[Choice] = []
+
+    def pick(self, code_id: str, index: int) -> None:
+        """Filter on the code, unless a code of another type was picked first."""
+        code_type = self.vocab.codes[code_id][0]
+        if self.code_type in (None, code_type):
+            self.code_type = code_type
+            self.found.append((index, "x", Atom("code", code_id)))
+
+    def read_value(self, value: str, name: str) -> None:
+        """Read the value or description the sentence says: filter on its code, or ask which
+        code is meant when several types hold it and the sentence names none of them."""
+        said = _said_label(value, name, self.rest)
         if said is None:
-            continue
-        letter = len(said) == 1
-        index = rest.take(said)
-        same = [c for c, (_, v, n) in vocab.codes.items() if said == fold(v) or (not letter and said == fold(n))]
-        types = {vocab.codes[c][0] for c in same}
-        named = {t: [plain(n) for n in (t, type_name[t]) if len(plain(n)) >= 2] for t in types}
-        typed = {t for t, names in named.items() if any(rest.has(n) for n in names)}
+            return
+        index = self.rest.take(said)
+        same = _codes_labelled(said, self.vocab)
+        types = {self.vocab.codes[code_id][0] for code_id in same}
+        typed = {code_type for code_type in types if self._names_type(code_type)}
         if typed:  # "Zone A": the type said keeps its values only
-            same = [c for c in same if vocab.codes[c][0] in typed]
+            same = [code_id for code_id in same if self.vocab.codes[code_id][0] in typed]
             types = typed
-        reached |= {type_name[t] for t in types}
+        self.reached |= {self.type_name[code_type] for code_type in types}
+        if len(types) <= 1:
+            self.pick(same[0], index)
+            return
         word = value if fold(value) == said else name
-        if len(types) > 1:
-            if answers.get(fold(word)) in same:
-                pick(answers[fold(word)], index)
-            else:
-                clarify += [Choice(word, c, f"{vocab.codes[c][1]} — {vocab.codes[c][0]}") for c in same]
+        if self.answers.get(fold(word)) in same:
+            self.pick(self.answers[fold(word)], index)
         else:
-            pick(same[0], index)
-    shared: dict[str, list[str]] = {}  # P6 type name -> its labels, when several types have it
-    for label, name in type_name.items():
-        shared.setdefault(name, []).append(label)
-    for name, labels in shared.items():
-        if len(labels) < 2 or name in reached or len(fold(name)) < 2 or not rest.has(fold(name)):
-            continue
-        index = rest.take(fold(name))
-        answer = answers.get(fold(name))
+            codes = self.vocab.codes
+            self.clarify += [Choice(word, code_id, f"{codes[code_id][1]} — {codes[code_id][0]}") for code_id in same]
+
+    def _names_type(self, code_type: str) -> bool:
+        """Whether the sentence holds the type's label or its P6 name (two letters at least)."""
+        names = [plain(name) for name in (code_type, self.type_name[code_type])]
+        return any(self.rest.has(name) for name in names if len(name) >= 2)
+
+    def read_shared_type_names(self) -> None:
+        """Read a P6 type name several types share, when no value word reached it."""
+        shared: dict[str, list[str]] = {}  # P6 type name -> its labels
+        for label, name in self.type_name.items():
+            shared.setdefault(name, []).append(label)
+        for name, labels in shared.items():
+            if len(labels) < 2 or name in self.reached or len(fold(name)) < 2 or not self.rest.has(fold(name)):
+                continue
+            self._ask_shared_type_name(name, labels)
+
+    def _ask_shared_type_name(self, name: str, labels: list[str]) -> None:
+        """Ask which of the types of that name is meant, then which of its values."""
+        index = self.rest.take(fold(name))
+        answer = self.answers.get(fold(name))
+        codes = self.vocab.codes
         if answer in labels:  # the type picked: its values are asked next
-            clarify += [Choice(name, c, f"{v} — {t}") for c, (t, v, _) in vocab.codes.items() if t == answer]
-        elif answer in vocab.codes and vocab.codes[answer][0] in labels:  # type: ignore[index]  # None is in no dict
-            pick(answer, index)  # type: ignore[arg-type]  # same test: ``answer`` is a key of vocab.codes
+            self.clarify += [Choice(name, c, f"{v} — {t}") for c, (t, v, _) in codes.items() if t == answer]
+        elif answer in codes and codes[answer][0] in labels:  # type: ignore[index]  # None is in no dict
+            self.pick(answer, index)  # type: ignore[arg-type]  # same test: ``answer`` is a key of vocab.codes
         else:
-            clarify += [Choice(name, label, label) for label in labels]
-    for kind in {*type_name, *type_name.values()}:
-        if len(fold(kind)) >= 2 and rest.has(fold(kind)):
-            rest.take(fold(kind))
-    return clarify
+            self.clarify += [Choice(name, label, label) for label in labels]
+
+    def drop_type_names(self) -> None:
+        """Blank the type names left in the sentence: they are never searched as text."""
+        for kind in {*self.type_name, *self.type_name.values()}:
+            if len(fold(kind)) >= 2 and self.rest.has(fold(kind)):
+                self.rest.take(fold(kind))
+
+
+def _said_label(value: str, name: str, rest: _Rest) -> str | None:
+    """The code's value or description as the sentence says it, folded, the longer first; a
+    one-letter word only as the value exactly."""
+    for candidate in sorted((fold(value), fold(name)), key=len, reverse=True):
+        is_letter_value = len(candidate) == 1 and candidate == fold(value)
+        if _label(candidate, rest) or (is_letter_value and rest.has(candidate)):
+            return candidate
+    return None
+
+
+def _codes_labelled(said: str, vocab: Vocabulary) -> list[str]:
+    """The codes whose value is ``said``, or whose description is (never for one letter)."""
+    letter = len(said) == 1
+    return [c for c, (_, v, n) in vocab.codes.items() if said == fold(v) or (not letter and said == fold(n))]
 
 
 def _label(candidate: str, rest: _Rest) -> bool:
