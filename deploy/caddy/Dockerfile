@@ -28,11 +28,13 @@
 # server crash, MaxBytesReader; 2.11.8's builder held 1.27.3). The build fails unless the binary
 # records go1.27.4: a builder digest bumped to an older Go is caught here.
 #
-# The builder sets the binary's cap_net_bind_service file capability like the stock image
-# (XCADDY_SETCAP): deploy/compose.yaml keeps cap_add NET_BIND_SERVICE for either image.
+# User and capabilities: Caddy listens on 127.0.0.1:8080, which needs no privilege, so the image runs as
+# 65532 (the uid of the stack's other images) and its binary carries no file capability. The builder
+# image sets XCADDY_SETCAP=1 (xcaddy then runs setcap cap_net_bind_service=+ep); the build turns it off
+# and fails if the copied binary carries any capability. deploy/compose.yaml adds none back.
 
 FROM caddy:2.11.9-builder@sha256:f9beaa5ddbe7df6f26ebbcf9cbf44e05a1917b9bba464f0c3229038d7e2e6e13 AS build
-RUN xcaddy build --with github.com/mholt/caddy-ratelimit@v0.1.1-0.20260612195517-5625512f24f6 \
+RUN XCADDY_SETCAP=0 xcaddy build --with github.com/mholt/caddy-ratelimit@v0.1.1-0.20260612195517-5625512f24f6 \
     --replace golang.org/x/net=golang.org/x/net@v0.63.0 \
   && go version -m /usr/bin/caddy | grep -Eq 'golang\.org/x/net[[:space:]]+v0\.63\.0' \
   && go version -m /usr/bin/caddy | grep -Eq 'github\.com/go-jose/go-jose/v4[[:space:]]+v4\.1\.6' \
@@ -49,3 +51,6 @@ RUN apk upgrade --no-cache busybox busybox-binsh libcrypto3 libssl3 \
 COPY --from=build /usr/bin/caddy /usr/bin/caddy
 # the build fails here, not on the NAS, if the module is missing
 RUN caddy list-modules | grep -qx http.handlers.rate_limit && caddy version
+# no file capability on the binary: getcap prints nothing (a missing getcap fails the build too)
+RUN capabilities=$(getcap /usr/bin/caddy) && [ -z "$capabilities" ]
+USER 65532:65532

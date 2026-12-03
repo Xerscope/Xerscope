@@ -406,8 +406,7 @@ files in code (`tests/xerkit.py`) or download pinned public ones.
 ## Security
 
 The app binds localhost by default; both images run on a read-only root
-filesystem, the app's as non-root, Caddy's as root with every capability dropped but
-`NET_BIND_SERVICE`; GitHub Actions are pinned by commit SHA; Dependabot proposes updates, and
+filesystem as non-root, with every capability dropped; GitHub Actions are pinned by commit SHA; Dependabot proposes updates, and
 `pip-audit`, `bandit`, Trivy, CodeQL and OpenSSF Scorecard run in CI. Report a vulnerability privately: [SECURITY.md](SECURITY.md).
 
 ## Licence
