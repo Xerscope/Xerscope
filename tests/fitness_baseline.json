@@ -91,14 +91,14 @@
       "near_clones": 0
     },
     "analysis/ask/generated.py": {
-      "mi": 44.7,
+      "mi": 45.1,
       "mi_rank": "A",
       "cc_max": 13,
       "cc_over_15": 0,
       "cognitive_max": 18,
       "cognitive_over_15": 2,
       "clones": 0,
-      "near_clones": 2
+      "near_clones": 0
     },
     "analysis/ask/grammar.py": {
       "mi": 51.8,
@@ -111,12 +111,12 @@
       "near_clones": 0
     },
     "analysis/ask/lexer.py": {
-      "mi": 25.5,
+      "mi": 23.8,
       "mi_rank": "A",
-      "cc_max": 44,
-      "cc_over_15": 1,
-      "cognitive_max": 73,
-      "cognitive_over_15": 5,
+      "cc_max": 14,
+      "cc_over_15": 0,
+      "cognitive_max": 22,
+      "cognitive_over_15": 4,
       "clones": 0,
       "near_clones": 0
     },
@@ -181,7 +181,7 @@
       "near_clones": 0
     },
     "analysis/baseline.py": {
-      "mi": 51.1,
+      "mi": 51.5,
       "mi_rank": "A",
       "cc_max": 5,
       "cc_over_15": 0,
@@ -383,9 +383,9 @@
     "analysis/rules.py": {
       "mi": 34.5,
       "mi_rank": "A",
-      "cc_max": 13,
+      "cc_max": 11,
       "cc_over_15": 0,
-      "cognitive_max": 15,
+      "cognitive_max": 14,
       "cognitive_over_15": 0,
       "clones": 0,
       "near_clones": 0
@@ -461,7 +461,7 @@
       "near_clones": 0
     },
     "app/baseline_file.py": {
-      "mi": 61.0,
+      "mi": 61.3,
       "mi_rank": "A",
       "cc_max": 12,
       "cc_over_15": 0,
@@ -471,7 +471,7 @@
       "near_clones": 0
     },
     "app/baseline_warnings.py": {
-      "mi": 42.2,
+      "mi": 42.1,
       "mi_rank": "A",
       "cc_max": 14,
       "cc_over_15": 0,
@@ -481,7 +481,7 @@
       "near_clones": 0
     },
     "app/baseline_window.py": {
-      "mi": 45.4,
+      "mi": 44.2,
       "mi_rank": "A",
       "cc_max": 12,
       "cc_over_15": 0,
@@ -561,11 +561,11 @@
       "near_clones": 0
     },
     "app/files_window.py": {
-      "mi": 41.5,
+      "mi": 43.4,
       "mi_rank": "A",
-      "cc_max": 14,
+      "cc_max": 13,
       "cc_over_15": 0,
-      "cognitive_max": 15,
+      "cognitive_max": 14,
       "cognitive_over_15": 0,
       "clones": 0,
       "near_clones": 0
@@ -611,11 +611,11 @@
       "near_clones": 0
     },
     "app/session.py": {
-      "mi": 55.9,
+      "mi": 60.8,
       "mi_rank": "A",
-      "cc_max": 8,
+      "cc_max": 4,
       "cc_over_15": 0,
-      "cognitive_max": 9,
+      "cognitive_max": 5,
       "cognitive_over_15": 0,
       "clones": 0,
       "near_clones": 0
@@ -630,6 +630,16 @@
       "clones": 0,
       "near_clones": 1
     },
+    "app/sign_in.py": {
+      "mi": 53.2,
+      "mi_rank": "A",
+      "cc_max": 9,
+      "cc_over_15": 0,
+      "cognitive_max": 8,
+      "cognitive_over_15": 0,
+      "clones": 0,
+      "near_clones": 0
+    },
     "app/state.py": {
       "mi": 46.1,
       "mi_rank": "A",
@@ -641,7 +651,7 @@
       "near_clones": 0
     },
     "app/streamlit_app.py": {
-      "mi": 82.3,
+      "mi": 81.7,
       "mi_rank": "A",
       "cc_max": 2,
       "cc_over_15": 0,
@@ -681,7 +691,7 @@
       "near_clones": 0
     },
     "app/ui.py": {
-      "mi": 23.6,
+      "mi": 23.2,
       "mi_rank": "A",
       "cc_max": 13,
       "cc_over_15": 0,
@@ -691,7 +701,7 @@
       "near_clones": 0
     },
     "app/views/audit.py": {
-      "mi": 52.8,
+      "mi": 53.9,
       "mi_rank": "A",
       "cc_max": 5,
       "cc_over_15": 0,
@@ -800,12 +810,32 @@
       "clones": 0,
       "near_clones": 0
     },
+    "app/views/sessions.py": {
+      "mi": 75.2,
+      "mi_rank": "A",
+      "cc_max": 1,
+      "cc_over_15": 0,
+      "cognitive_max": 0,
+      "cognitive_over_15": 0,
+      "clones": 0,
+      "near_clones": 0
+    },
     "app/views/tasks.py": {
       "mi": 68.3,
       "mi_rank": "A",
       "cc_max": 3,
       "cc_over_15": 0,
       "cognitive_max": 1,
+      "cognitive_over_15": 0,
+      "clones": 0,
+      "near_clones": 0
+    },
+    "app/window_draft.py": {
+      "mi": 56.5,
+      "mi_rank": "A",
+      "cc_max": 9,
+      "cc_over_15": 0,
+      "cognitive_max": 9,
       "cognitive_over_15": 0,
       "clones": 0,
       "near_clones": 0
@@ -961,7 +991,7 @@
       "near_clones": 0
     },
     "viz/charts.py": {
-      "mi": 33.3,
+      "mi": 32.9,
       "mi_rank": "A",
       "cc_max": 12,
       "cc_over_15": 0,
@@ -1052,7 +1082,7 @@
     }
   },
   "global": {
-    "mypy_errors": 85,
+    "mypy_errors": 84,
     "deptry_violations": 0,
     "import_contracts": 14,
     "import_contracts_broken": 0
