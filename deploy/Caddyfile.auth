@@ -27,9 +27,12 @@
             wrap json
             request>uri multi_regexp {
                 regexp {$XERSCOPE_AUTH_PATH} <auth-path>
+                regexp {$XERSCOPE_PATH} <prefix>
                 regexp ([?&](code|state|code_challenge|nonce|id_token_hint)=)[^&]* ${1}REDACTED
+                regexp (/lc/|/api/one-time-access-token/)[^/?]+ ${1}REDACTED
             }
             request>headers>Referer delete
+            request>headers>X-Api-Key delete
         }
     }
     servers {
@@ -107,13 +110,18 @@
             wrap console
             request>uri multi_regexp {
                 regexp {$XERSCOPE_AUTH_PATH} <auth-path>
+                regexp {$XERSCOPE_PATH} <prefix>             # the app's prefix: in redirect_uri, or typed on this host
                 regexp ([?&](code|state|code_challenge|nonce|id_token_hint)=)[^&]* ${1}REDACTED
+                regexp (/lc/|/api/one-time-access-token/)[^/?]+ ${1}REDACTED   # a reader's one-time sign-in code
             }
             request>headers>Referer delete
+            request>headers>X-Api-Key delete             # the admin's API key (docs/deploy.md §3)
             resp_headers>Set-Cookie delete               # the pass, and Pocket ID's session
-            resp_headers>Location multi_regexp {
-                regexp {$XERSCOPE_AUTH_PATH} <auth-path>
-                regexp ([?&](code|state)=)[^&]* ${1}REDACTED
+            resp_headers>Location multi_regexp {         # the entry's redirect repeats the request; Pocket ID's
+                regexp {$XERSCOPE_AUTH_PATH} <auth-path>  # redirect to the callback names the app's prefix
+                regexp {$XERSCOPE_PATH} <prefix>
+                regexp ([?&](code|state|code_challenge|nonce|id_token_hint)=)[^&]* ${1}REDACTED
+                regexp (/lc/)[^/?]+ ${1}REDACTED
             }
         }
     }

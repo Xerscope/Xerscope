@@ -1251,10 +1251,72 @@ def test_the_logs_keep_no_oauth_code_or_state():
     nonce, are masked in both Caddys' logs; Caddy masks Cookie and Authorization by itself."""
     caddy = (ROOT / "deploy" / "Caddyfile").read_text()
     auth = (ROOT / "deploy" / "Caddyfile.auth").read_text()
-    assert caddy.count("regexp ([?&](code|state)=)[^&]* ${1}REDACTED") == 3  # error log, access log, Location
-    assert auth.count("([?&](code|state|code_challenge|nonce|id_token_hint)=)[^&]* ${1}REDACTED") == 2
+    assert caddy.count("regexp ([?&](code|state)=)[^&]* ${1}REDACTED") == 2  # error log, access log
+    assert caddy.count("regexp ([?&](code|state|code_challenge|nonce)=)[^&]* ${1}REDACTED") == 1  # Location
+    # error log, access log, Location
+    assert auth.count("([?&](code|state|code_challenge|nonce|id_token_hint)=)[^&]* ${1}REDACTED") == 3
     import re as regex
 
     sample = "/abc/oauth2/callback?code=SECRET1&state=SECRET2&x=1"
     masked = regex.sub(r"([?&](code|state)=)[^&]*", r"\g<1>REDACTED", sample)
     assert masked == "/abc/oauth2/callback?code=REDACTED&state=REDACTED&x=1"
+
+
+def _masked_by(caddyfile: str, field: str, text: str) -> str:
+    """`text` after the regexp operations the site's access log applies to `field`, in the file's
+    order (Caddy v2.11.9 modules/logging/filters.go, MultiRegexpFilter.processString). The two
+    environment values are "appprefix" and "authentry"; Go's ${1} is Python's \\g<1>."""
+    site_log = caddyfile[caddyfile.rindex("    log {") :]
+    block = site_log[site_log.index(f"{field} multi_regexp {{") :]
+    block = block[: block.index("\n            }")]
+    block = block.replace("{$XERSCOPE_PATH}", "appprefix").replace("{$XERSCOPE_AUTH_PATH}", "authentry")
+    for pattern, replacement in re.findall(r"^\s+regexp (\S+) (\S+)", block, re.M):
+        text = re.sub(pattern, replacement.replace("${1}", r"\g<1>"), text)
+    return text
+
+
+@pytest.mark.oracle("standard")
+def test_the_identity_node_logs_no_secret_a_reader_or_the_admin_sends():
+    """ASVS 16.2.5. The NAS's log of 2026-12-02 held, in clear: the admin's API key (X-Api-Key, the curl
+    of docs/deploy.md §3), a reader's one-time code (/lc/<code>, POST /api/one-time-access-token/<code>),
+    the app's prefix (redirect_uri, Pocket ID's redirect to the callback, a prefix typed on this host),
+    and the challenge and nonce the entry's redirect repeats. Each sample has the shape of a line of that
+    log; the expected text is the sample with each secret replaced by hand."""
+    auth = (ROOT / "deploy" / "Caddyfile.auth").read_text()
+    assert auth.count("request>headers>X-Api-Key delete") == 2  # error log, access log
+    assert auth.count("regexp {$XERSCOPE_PATH} <prefix>") == 3  # error log, access log, Location
+    assert "XERSCOPE_PATH: ${XERSCOPE_PATH:?" in _service((ROOT / "deploy" / "compose.yaml").read_text(), "caddy-auth")
+    requests = {
+        "/authentry/lc/a1b2c3": "/<auth-path>/lc/REDACTED",
+        "/lc/a1b2c3?redirect=/settings": "/lc/REDACTED?redirect=/settings",
+        "/api/one-time-access-token/a1b2c3d4e5f6": "/api/one-time-access-token/REDACTED",
+        "/api/users/7/one-time-access-token": "/api/users/7/one-time-access-token",  # the admin's call: no code
+        "/appprefix": "/<prefix>",
+        "/authorize?client_id=x&nonce=n&redirect_uri=https%3A%2F%2Fa.ts.net%2Fappprefix%2Foauth2%2Fcallback&state=s": (
+            "/authorize?client_id=x&nonce=REDACTED"
+            "&redirect_uri=https%3A%2F%2Fa.ts.net%2F<prefix>%2Foauth2%2Fcallback&state=REDACTED"
+        ),
+    }
+    for request, expected in requests.items():
+        assert _masked_by(auth, "request>uri", request) == expected
+    locations = {
+        "/lc/a1b2c3": "/lc/REDACTED",
+        "/authorize?client_id=x&code_challenge=c&code_challenge_method=S256&nonce=n&state=s": (
+            "/authorize?client_id=x&code_challenge=REDACTED&code_challenge_method=S256&nonce=REDACTED&state=REDACTED"
+        ),
+        "https://app.ts.net/appprefix/oauth2/callback?code=c&iss=i&state=s": (
+            "https://app.ts.net/<prefix>/oauth2/callback?code=REDACTED&iss=i&state=REDACTED"
+        ),
+        "/interaction?interaction=4c405e21": "/interaction?interaction=4c405e21",  # kept: it ties a sign-in's lines
+    }
+    for location, expected in locations.items():
+        assert _masked_by(auth, "resp_headers>Location", location) == expected
+    # the app's node: its redirect to Pocket ID carries the challenge and the nonce too
+    start = "https://auth.ts.net/authentry/authorize?code_challenge=c&nonce=n&redirect_uri=https%3A%2F%2Fa%2Fappprefix%2Fcb&state=s"
+    assert _masked_by((ROOT / "deploy" / "Caddyfile").read_text(), "resp_headers>Location", start) == (
+        "https://auth.ts.net/<auth-path>/authorize?code_challenge=REDACTED&nonce=REDACTED"
+        "&redirect_uri=https%3A%2F%2Fa%2F<prefix>%2Fcb&state=REDACTED"
+    )
+    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()  # the deploy job sends each through the real Caddy
+    for sent in ('--header "X-Api-Key: ci0secret0key"', "lc/ci0secret0lc", "api/one-time-access-token/ci0secret0token"):
+        assert sent in wf, sent
