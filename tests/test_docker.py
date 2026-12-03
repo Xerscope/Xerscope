@@ -185,9 +185,12 @@ def test_ci_cannot_pass_by_skipping_its_evidence():
 def test_sidecars_hardened():
     c = (ROOT / "deploy" / "compose.yaml").read_text()
     assert c.count("cap_drop: [ALL]") == 8 and c.count("no-new-privileges") == 8
-    # one capability back, for the two Caddys only: their binary is setcap cap_net_bind_service, exec fails without it
-    assert c.count("cap_add:") == 2 and c.count("cap_add: [NET_BIND_SERVICE]") == 2
-    assert "cap_add" not in _service(c, "oauth2-proxy") + _service(c, "pocket-id")
+    assert "cap_add" not in c  # no capability back for anyone: the Caddys listen on 8080 as an ordinary user
+    for name in ("caddy", "caddy-auth"):
+        caddy = _service(c, name)
+        assert 'user: "65532:65532"' in caddy, name  # the Caddy image's user, stated here too
+        for folder in ("/tmp", "/data", "/config"):  # its writable folders belong to it (a bare tmpfs can be root-only)
+            assert f"- {folder}:uid=65532,gid=65532,mode=700,size=16m" in caddy, (name, folder)
     app = (ROOT / "compose.yaml").read_text()  # the app's writable dirs belong to its user, not root
     assert "/home/nonroot:uid=65532,gid=65532" in app and "/tmp:uid=65532,gid=65532" in app
     nas = (ROOT / "deploy" / "compose.yaml").read_text()  # same user as `user:`, the image's nonroot by default
@@ -759,6 +762,20 @@ def test_codeql_and_scorecard_run_pinned_with_minimal_permissions():
     assert "if: github.repository == 'Xerscope/xerscope'" in scorecard  # no run on a fork
     dependabot = (ROOT / ".github" / "dependabot.yml").read_text()
     assert "package-ecosystem: github-actions" in dependabot  # the pins move with Dependabot, not by hand
+
+
+def test_caddy_image_runs_as_an_ordinary_user_without_file_capability():
+    """Caddy listens on 127.0.0.1:8080: no root, no capability. The builder image sets XCADDY_SETCAP=1
+    (xcaddy then gives the binary cap_net_bind_service); the build turns it off, fails if the copied
+    binary carries a capability, and the image's last instruction sets its user."""
+    df = (ROOT / "deploy" / "caddy" / "Dockerfile").read_text()
+    assert "RUN XCADDY_SETCAP=0 xcaddy build " in df
+    assert 'RUN capabilities=$(getcap /usr/bin/caddy) && [ -z "$capabilities" ]' in df
+    instructions = [line for line in df.splitlines() if line and not line.startswith(("#", " "))]
+    assert instructions[-1] == "USER 65532:65532", instructions[-1]
+    assert df.count("\nUSER ") == 1  # set once, after the RUN lines that need root (apk upgrade)
+    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
+    assert 'for image in "$XERSCOPE_CADDY_IMAGE" $(sed -n' in wf  # the built image's user is read in the CI job
 
 
 def test_caddy_base_images_pinned_by_digest():
