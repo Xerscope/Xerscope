@@ -288,10 +288,10 @@ jobs:
           echo "tailscale=$(sed -n 's/^    image: \(tailscale\/[^ ]*\).*/\1/p' compose.yaml | head -n 1)" >> "$GITHUB_OUTPUT"
           echo "oauth2=$(sed -n 's/^    image: \(quay.io\/oauth2-proxy\/[^ ]*\).*/\1/p' compose.yaml)" >> "$GITHUB_OUTPUT"
           echo "pocketid=$(sed -n 's/^    image: \(ghcr.io\/pocket-id\/[^ ]*\).*/\1/p' compose.yaml)" >> "$GITHUB_OUTPUT"
-      - name: The two identity images run as a non-root account
+      - name: Caddy's image and the two identity images run as a non-root account
         run: |
-          for image in $(sed -n 's/^    image: \(\(quay.io\/oauth2-proxy\|ghcr.io\/pocket-id\)\/[^ ]*\).*/\1/p' compose.yaml); do
-            docker pull -q "$image" > /dev/null
+          for image in "$XERSCOPE_CADDY_IMAGE" $(sed -n 's/^    image: \(\(quay.io\/oauth2-proxy\|ghcr.io\/pocket-id\)\/[^ ]*\).*/\1/p' compose.yaml); do
+            [ "$image" = "$XERSCOPE_CADDY_IMAGE" ] || docker pull -q "$image" > /dev/null   # Caddy's was built above
             user=$(docker image inspect --format '{{.Config.User}}' "$image"); echo "$image runs as '$user'"
             case "$user" in ""|0|0:*|root|root:*) echo "runs as root"; exit 1 ;; esac
           done
@@ -337,7 +337,7 @@ jobs:
           done
           line=$(grep '"uri": "/<prefix>/oauth2/start' caddy.log | tail -n 1); echo "$line"
           echo "$line" | grep -q "\"Location\": \[\"https://$XERSCOPE_AUTH_HOST/<auth-path>/authorize?"   # the entry, masked
-          for parameter in code_challenge_method=S256 prompt=login nonce= state=REDACTED "client_id=$XERSCOPE_OIDC_CLIENT_ID"; do
+          for parameter in code_challenge=REDACTED code_challenge_method=S256 prompt=login nonce=REDACTED state=REDACTED "client_id=$XERSCOPE_OIDC_CLIENT_ID"; do
             echo "$line" | grep -q "$parameter" || { echo "the authorization request lacks $parameter"; exit 1; }
           done
           echo "$line" | grep -q 'redirect_uri=https%3A%2F%2Fxerscope.ci.ts.net%2F%3Cprefix%3E%2Foauth2%2Fcallback\|redirect_uri=https%3A%2F%2Fxerscope.ci.ts.net%2F<prefix>%2Foauth2%2Fcallback'
@@ -400,9 +400,37 @@ jobs:
             out=$(auth_get --header "$pass" "http://127.0.0.1:8080/authorize?$query"); echo "$query: $out"
             echo "$out" | grep -q " 400 "
           done
+          # a sign-in resumed after the passkey carries only `interaction` (Pocket ID restores the stored request):
+          # it reaches Pocket ID, which answers an unknown interaction itself
+          auth_get --header "$pass" "http://127.0.0.1:8080/authorize?interaction=00000000-0000-0000-0000-000000000000"
+          docker compose logs --no-color caddy-auth > caddy-auth.log
+          line=$(grep '"uri": "/authorize?interaction=00000000' caddy-auth.log | tail -n 1); echo "$line"
+          if echo "$line" | grep -q 'X-Refused-By'; then echo "a resumed sign-in refused by caddy-auth"; exit 1; fi
           # with S256 and a challenge, the request reaches Pocket ID (an unknown client: Pocket ID's own answer)
           auth_get --header "$pass" "http://127.0.0.1:8080/authorize?client_id=x&code_challenge=abc&code_challenge_method=S256"
+          # a one-time code of any length but 12 is refused by caddy-auth (6 is what Pocket ID makes for 15 minutes
+          # or less); one of 12 reaches Pocket ID, which answers an unknown code itself
+          for path in lc/abc234 api/one-time-access-token/abc234 lc/abcdefghjk2345; do
+            out=$(auth_get --header "$pass" --post-data "x=1" "http://127.0.0.1:8080/$path"); echo "$path: $out"
+            echo "$out" | grep -q " 404 " && echo "$out" | grep -q "X-Refused-By: code-length"
+          done
+          out=$(auth_get --header "$pass" --post-data "x=1" "http://127.0.0.1:8080/api/one-time-access-token/abcdefghjk23"); echo "$out"
+          if echo "$out" | grep -q "X-Refused-By"; then echo "a 12-character code refused by caddy-auth"; exit 1; fi
+          # what the admin and a reader send with a secret in it (docs/deploy.md §3): the API key, the one-time
+          # code in a path, the app's prefix in redirect_uri or typed on this host, and the entry's redirect,
+          # which repeats the request. Their values are looked for in every log by the step after this one
+          auth_get --header "$pass" --header "X-Api-Key: ci0secret0key" "http://127.0.0.1:8080/api/users"
+          auth_get --header "$pass" "http://127.0.0.1:8080/lc/ci0secret0lc"
+          auth_get --header "$pass" --post-data "x=1" "http://127.0.0.1:8080/api/one-time-access-token/ci0secret0token"
+          auth_get --header "$pass" "http://127.0.0.1:8080/$XERSCOPE_PATH"
+          auth_get "http://127.0.0.1:8080/$XERSCOPE_AUTH_PATH/lc/ci0secret0lc"
+          auth_get "http://127.0.0.1:8080/$XERSCOPE_AUTH_PATH/authorize?client_id=x&code_challenge=ci0secret0challenge&code_challenge_method=S256&nonce=ci0secret0nonce&redirect_uri=https%3A%2F%2Fxerscope.ci.ts.net%2F$XERSCOPE_PATH%2Foauth2%2Fcallback"
           docker compose logs --no-color caddy-auth > caddy-auth.log
+          grep -q '"uri": "/lc/REDACTED"' caddy-auth.log
+          grep -q '"uri": "/api/one-time-access-token/REDACTED"' caddy-auth.log
+          grep -q '"uri": "/<prefix>"' caddy-auth.log
+          grep -q '"Location": \["/lc/REDACTED"\]' caddy-auth.log
+          grep -q '"Location": \["/authorize?client_id=x&code_challenge=REDACTED&code_challenge_method=S256&nonce=REDACTED&redirect_uri=https%3A%2F%2Fxerscope.ci.ts.net%2F<prefix>%2Foauth2%2Fcallback"\]' caddy-auth.log
           line=$(grep '"uri": "/authorize?client_id=x&code_challenge=REDACTED&code_challenge_method=S256"' caddy-auth.log | tail -n 1); echo "$line"
           if echo "$line" | grep -q 'X-Refused-By'; then echo "S256 refused by caddy-auth"; exit 1; fi
           echo "$line" | grep -q 'code_challenge=REDACTED'

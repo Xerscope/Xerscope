@@ -185,9 +185,12 @@ def test_ci_cannot_pass_by_skipping_its_evidence():
 def test_sidecars_hardened():
     c = (ROOT / "deploy" / "compose.yaml").read_text()
     assert c.count("cap_drop: [ALL]") == 8 and c.count("no-new-privileges") == 8
-    # one capability back, for the two Caddys only: their binary is setcap cap_net_bind_service, exec fails without it
-    assert c.count("cap_add:") == 2 and c.count("cap_add: [NET_BIND_SERVICE]") == 2
-    assert "cap_add" not in _service(c, "oauth2-proxy") + _service(c, "pocket-id")
+    assert "cap_add" not in c  # no capability back for anyone: the Caddys listen on 8080 as an ordinary user
+    for name in ("caddy", "caddy-auth"):
+        caddy = _service(c, name)
+        assert 'user: "65532:65532"' in caddy, name  # the Caddy image's user, stated here too
+        for folder in ("/tmp", "/data", "/config"):  # its writable folders belong to it (a bare tmpfs can be root-only)
+            assert f"- {folder}:uid=65532,gid=65532,mode=700,size=16m" in caddy, (name, folder)
     app = (ROOT / "compose.yaml").read_text()  # the app's writable dirs belong to its user, not root
     assert "/home/nonroot:uid=65532,gid=65532" in app and "/tmp:uid=65532,gid=65532" in app
     nas = (ROOT / "deploy" / "compose.yaml").read_text()  # same user as `user:`, the image's nonroot by default
@@ -238,6 +241,22 @@ def test_caddy_upstream_is_not_shadowed_by_the_tailscale_hostname():
         ("pocket-id", "identity", "idp"),
     ):
         assert re.search(rf"{network}:\n\s+aliases: \[{alias}\]", _service(compose, service)), service
+
+
+def test_caddy_sends_the_browser_host_to_the_app():
+    """To an https upstream Caddy sets Host to the upstream (app:8501). Streamlit refuses a WebSocket
+    whose Origin is not that Host ("disallowed Origin or Host header"): the page loaded, its
+    _stcore/stream got 403 and Streamlit retried forever. The app's proxy sends the configured name,
+    never the client's own Host header ({host}), which a non-browser client chooses."""
+    caddy = (ROOT / "deploy" / "Caddyfile").read_text()
+    block = re.search(r"reverse_proxy https://app:8501 \{(.*?)\n            \}", caddy, re.S)
+    assert block and re.search(r"^\s+header_up Host \{\$XERSCOPE_HOST\}", block.group(1), re.M)
+    assert "header_up Host {host}" not in caddy
+    assert re.search(
+        r"^\s+XERSCOPE_HOST: \$\{XERSCOPE_HOST:\?",
+        _service((ROOT / "deploy" / "compose.yaml").read_text(), "caddy"),
+        re.M,
+    )
 
 
 def test_caddy_error_log_redacts_the_secret_prefix():
@@ -761,6 +780,20 @@ def test_codeql_and_scorecard_run_pinned_with_minimal_permissions():
     assert "package-ecosystem: github-actions" in dependabot  # the pins move with Dependabot, not by hand
 
 
+def test_caddy_image_runs_as_an_ordinary_user_without_file_capability():
+    """Caddy listens on 127.0.0.1:8080: no root, no capability. The builder image sets XCADDY_SETCAP=1
+    (xcaddy then gives the binary cap_net_bind_service); the build turns it off, fails if the copied
+    binary carries a capability, and the image's last instruction sets its user."""
+    df = (ROOT / "deploy" / "caddy" / "Dockerfile").read_text()
+    assert "RUN XCADDY_SETCAP=0 xcaddy build " in df
+    assert 'RUN capabilities=$(getcap /usr/bin/caddy) && [ -z "$capabilities" ]' in df
+    instructions = [line for line in df.splitlines() if line and not line.startswith(("#", " "))]
+    assert instructions[-1] == "USER 65532:65532", instructions[-1]
+    assert df.count("\nUSER ") == 1  # set once, after the RUN lines that need root (apk upgrade)
+    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
+    assert 'for image in "$XERSCOPE_CADDY_IMAGE" $(sed -n' in wf  # the built image's user is read in the CI job
+
+
 def test_caddy_base_images_pinned_by_digest():
     """deploy/caddy/Dockerfile pins its two caddy bases by digest like the app's Dockerfile (AUDIT-DEP-01);
     Dependabot (docker ecosystem, /deploy/caddy) bumps tag and digest together."""
@@ -1063,6 +1096,7 @@ def test_caddy_auth_lets_through_only_what_the_sign_in_uses():
             "rate_limit {",
             "respond @no_pass 404",
             "respond @unused 404",
+            "respond @code_not_long 404",
             "respond @authorize_other 405",
             "respond @pkce_refused 400",
             "reverse_proxy https://idp:1411",
@@ -1073,12 +1107,38 @@ def test_caddy_auth_lets_through_only_what_the_sign_in_uses():
     assert {"/api/oidc/device/*", "/device", "/device/*", "/api/oidc/par", "/api/oidc/introspect"} <= set(unused)
     assert "not method GET" in auth
     assert (
-        '{http.request.uri.query.code_challenge_method} == "S256" && {http.request.uri.query.code_challenge} != ""'
-    ) in auth
+        '{http.request.uri.query.interaction} != "" || ({http.request.uri.query.code_challenge_method} == "S256" '
+        '&& {http.request.uri.query.code_challenge} != "")'
+    ) in auth  # a resumed sign-in carries only `interaction`: Pocket ID restores the stored, filtered request
     assert "admin off" in auth and "default_bind 127.0.0.1" in auth and "trusted_proxies static 127.0.0.1/32" in auth
     assert "frame-ancestors 'none'" in auth and "Strict-Transport-Security" in auth
     # a first visit loads ~135 files of Pocket ID's pages at once: a lower limit answers 429 to its JS chunks
     assert re.search(r"^\s+events 300\b", auth, re.M) and "window 1m" in auth
+
+
+def test_caddy_auth_refuses_a_one_time_code_shorter_than_twelve():
+    """Pocket ID v2.19.3 makes a 6-character code for a TTL of 15 minutes or less (onetimeaccess/service.go):
+    ~7e8 guesses, and its own limit is per address (6 a minute). Every code this stack creates has 12, so
+    caddy-auth refuses any other at both paths that take one; the admin's call that creates a code
+    (/api/users/<id>/one-time-access-token) is not one of them."""
+    auth = (ROOT / "deploy" / "Caddyfile.auth").read_text()
+    block = re.search(r"@code_not_long \{(.*?)\n        \}", auth, re.S).group(1)
+    assert re.search(r"^\s+path /lc/\* /api/one-time-access-token/\*$", block, re.M)
+    pattern = re.search(r"not path_regexp (\S+)", block).group(1)
+    assert "X-Refused-By code-length" in auth
+    for path, refused in (
+        ("/lc/r5j0x7", True),
+        ("/api/one-time-access-token/r5j0x7", True),
+        ("/lc/t6hWnR3BgB7k", False),
+        ("/api/one-time-access-token/t6hWnR3BgB7k", False),
+        ("/lc/t6hWnR3BgB7kX", True),
+        ("/lc/t6hWnR3BgB7k/x", True),
+        ("/lc/", True),
+    ):
+        assert (re.search(pattern, path) is None) is refused, path
+    assert not re.fullmatch(r"/lc/.*|/api/one-time-access-token/.*", "/api/users/u1/one-time-access-token")
+    compose = (ROOT / "deploy" / "compose.yaml").read_text()
+    assert re.search(r'^\s+REQUIRE_USER_EMAIL: "true"', _service(compose, "pocket-id"), re.M)
 
 
 @pytest.mark.oracle("property")
@@ -1234,10 +1294,72 @@ def test_the_logs_keep_no_oauth_code_or_state():
     nonce, are masked in both Caddys' logs; Caddy masks Cookie and Authorization by itself."""
     caddy = (ROOT / "deploy" / "Caddyfile").read_text()
     auth = (ROOT / "deploy" / "Caddyfile.auth").read_text()
-    assert caddy.count("regexp ([?&](code|state)=)[^&]* ${1}REDACTED") == 3  # error log, access log, Location
-    assert auth.count("([?&](code|state|code_challenge|nonce|id_token_hint)=)[^&]* ${1}REDACTED") == 2
+    assert caddy.count("regexp ([?&](code|state)=)[^&]* ${1}REDACTED") == 2  # error log, access log
+    assert caddy.count("regexp ([?&](code|state|code_challenge|nonce)=)[^&]* ${1}REDACTED") == 1  # Location
+    # error log, access log, Location
+    assert auth.count("([?&](code|state|code_challenge|nonce|id_token_hint)=)[^&]* ${1}REDACTED") == 3
     import re as regex
 
     sample = "/abc/oauth2/callback?code=SECRET1&state=SECRET2&x=1"
     masked = regex.sub(r"([?&](code|state)=)[^&]*", r"\g<1>REDACTED", sample)
     assert masked == "/abc/oauth2/callback?code=REDACTED&state=REDACTED&x=1"
+
+
+def _masked_by(caddyfile: str, field: str, text: str) -> str:
+    """`text` after the regexp operations the site's access log applies to `field`, in the file's
+    order (Caddy v2.11.9 modules/logging/filters.go, MultiRegexpFilter.processString). The two
+    environment values are "appprefix" and "authentry"; Go's ${1} is Python's \\g<1>."""
+    site_log = caddyfile[caddyfile.rindex("    log {") :]
+    block = site_log[site_log.index(f"{field} multi_regexp {{") :]
+    block = block[: block.index("\n            }")]
+    block = block.replace("{$XERSCOPE_PATH}", "appprefix").replace("{$XERSCOPE_AUTH_PATH}", "authentry")
+    for pattern, replacement in re.findall(r"^\s+regexp (\S+) (\S+)", block, re.M):
+        text = re.sub(pattern, replacement.replace("${1}", r"\g<1>"), text)
+    return text
+
+
+@pytest.mark.oracle("standard")
+def test_the_identity_node_logs_no_secret_a_reader_or_the_admin_sends():
+    """ASVS 16.2.5. The NAS's log of 2026-12-02 held, in clear: the admin's API key (X-Api-Key, the curl
+    of docs/deploy.md §3), a reader's one-time code (/lc/<code>, POST /api/one-time-access-token/<code>),
+    the app's prefix (redirect_uri, Pocket ID's redirect to the callback, a prefix typed on this host),
+    and the challenge and nonce the entry's redirect repeats. Each sample has the shape of a line of that
+    log; the expected text is the sample with each secret replaced by hand."""
+    auth = (ROOT / "deploy" / "Caddyfile.auth").read_text()
+    assert auth.count("request>headers>X-Api-Key delete") == 2  # error log, access log
+    assert auth.count("regexp {$XERSCOPE_PATH} <prefix>") == 3  # error log, access log, Location
+    assert "XERSCOPE_PATH: ${XERSCOPE_PATH:?" in _service((ROOT / "deploy" / "compose.yaml").read_text(), "caddy-auth")
+    requests = {
+        "/authentry/lc/a1b2c3": "/<auth-path>/lc/REDACTED",
+        "/lc/a1b2c3?redirect=/settings": "/lc/REDACTED?redirect=/settings",
+        "/api/one-time-access-token/a1b2c3d4e5f6": "/api/one-time-access-token/REDACTED",
+        "/api/users/7/one-time-access-token": "/api/users/7/one-time-access-token",  # the admin's call: no code
+        "/appprefix": "/<prefix>",
+        "/authorize?client_id=x&nonce=n&redirect_uri=https%3A%2F%2Fa.ts.net%2Fappprefix%2Foauth2%2Fcallback&state=s": (
+            "/authorize?client_id=x&nonce=REDACTED"
+            "&redirect_uri=https%3A%2F%2Fa.ts.net%2F<prefix>%2Foauth2%2Fcallback&state=REDACTED"
+        ),
+    }
+    for request, expected in requests.items():
+        assert _masked_by(auth, "request>uri", request) == expected
+    locations = {
+        "/lc/a1b2c3": "/lc/REDACTED",
+        "/authorize?client_id=x&code_challenge=c&code_challenge_method=S256&nonce=n&state=s": (
+            "/authorize?client_id=x&code_challenge=REDACTED&code_challenge_method=S256&nonce=REDACTED&state=REDACTED"
+        ),
+        "https://app.ts.net/appprefix/oauth2/callback?code=c&iss=i&state=s": (
+            "https://app.ts.net/<prefix>/oauth2/callback?code=REDACTED&iss=i&state=REDACTED"
+        ),
+        "/interaction?interaction=4c405e21": "/interaction?interaction=4c405e21",  # kept: it ties a sign-in's lines
+    }
+    for location, expected in locations.items():
+        assert _masked_by(auth, "resp_headers>Location", location) == expected
+    # the app's node: its redirect to Pocket ID carries the challenge and the nonce too
+    start = "https://auth.ts.net/authentry/authorize?code_challenge=c&nonce=n&redirect_uri=https%3A%2F%2Fa%2Fappprefix%2Fcb&state=s"
+    assert _masked_by((ROOT / "deploy" / "Caddyfile").read_text(), "resp_headers>Location", start) == (
+        "https://auth.ts.net/<auth-path>/authorize?code_challenge=REDACTED&nonce=REDACTED"
+        "&redirect_uri=https%3A%2F%2Fa%2F<prefix>%2Fcb&state=REDACTED"
+    )
+    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()  # the deploy job sends each through the real Caddy
+    for sent in ('--header "X-Api-Key: ci0secret0key"', "lc/ci0secret0lc", "api/one-time-access-token/ci0secret0token"):
+        assert sent in wf, sent
