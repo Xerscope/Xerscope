@@ -130,8 +130,8 @@
             request>headers>Referer regexp {$XERSCOPE_PATH} <prefix>   # so does the Referer
             resp_headers>Location multi_regexp {                       # and the redirects: to the trailing slash,
                 regexp {$XERSCOPE_PATH} <prefix>                        # to sign in (rd=), to Pocket ID (its entry,
-                regexp {$XERSCOPE_AUTH_PATH} <auth-path>                # state=)
-                regexp ([?&](code|state)=)[^&]* ${1}REDACTED
+                regexp {$XERSCOPE_AUTH_PATH} <auth-path>                # state=, code_challenge=, nonce=)
+                regexp ([?&](code|state|code_challenge|nonce)=)[^&]* ${1}REDACTED
             }
             request>headers>Sec-Websocket-Protocol delete   # Streamlit's XSRF token and session id
             resp_headers>Content-Disposition delete         # the export's file name carries the project code

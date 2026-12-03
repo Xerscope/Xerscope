@@ -231,7 +231,7 @@ Read in the pinned releases' source on 2026-11-30.
 | 10.2.1, 10.4.1, 10.4.10, 10.5.1, 10.5.3, 10.5.4 | closed: PKCE S256, exact callback, confidential client, nonce, issuer, audience |
 | 10.5.2 (the user by `sub`) | compensated: oauth2-proxy and the app key on the email; only the admin sets an email (`ALLOW_OWN_ACCOUNT_EDIT=false`), entered as verified (`EMAILS_VERIFIED=true`), so a reader cannot take another's |
 | 12.3.3, 12.3.4 | closed: TLS on every hop, internal CA only |
-| 16.2.5 | closed: code, state, challenge, prefix and entry masked in both Caddys' logs; oauth2-proxy's request log off (`--request-logging=false`: its default prints the URI); Pocket ID at `LOG_LEVEL=warn` (no request lines); the CI job greps every container's log for them |
+| 16.2.5 | closed: code, state, challenge, nonce, prefix and entry masked in both Caddys' logs, and on the identity node the admin's API key (`X-Api-Key`) and a reader's one-time code (`/lc/<code>`, `/api/one-time-access-token/<code>`); oauth2-proxy's request log off (`--request-logging=false`: its default prints the URI); Pocket ID at `LOG_LEVEL=warn` (no request lines); the CI job greps every container's log for them |
 | 16.3.1 to 16.3.3, 16.4.1 | closed: sign-ins in Pocket ID's audit log; the app logs each sign-in first seen, each refusal with its reason and each session ended (email with repr, never a token) |
 | 10.4.6 (PKCE plain at the server), 10.4.8 (absolute refresh) | compensated (caddy-auth filter; a client that never refreshes); open upstream |
 | 16.4.3 (logs sent to a separate system) | open: the logs stay in Docker on the NAS (backlog) |
