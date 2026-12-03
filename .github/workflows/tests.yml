@@ -288,10 +288,10 @@ jobs:
           echo "tailscale=$(sed -n 's/^    image: \(tailscale\/[^ ]*\).*/\1/p' compose.yaml | head -n 1)" >> "$GITHUB_OUTPUT"
           echo "oauth2=$(sed -n 's/^    image: \(quay.io\/oauth2-proxy\/[^ ]*\).*/\1/p' compose.yaml)" >> "$GITHUB_OUTPUT"
           echo "pocketid=$(sed -n 's/^    image: \(ghcr.io\/pocket-id\/[^ ]*\).*/\1/p' compose.yaml)" >> "$GITHUB_OUTPUT"
-      - name: The two identity images run as a non-root account
+      - name: Caddy's image and the two identity images run as a non-root account
         run: |
-          for image in $(sed -n 's/^    image: \(\(quay.io\/oauth2-proxy\|ghcr.io\/pocket-id\)\/[^ ]*\).*/\1/p' compose.yaml); do
-            docker pull -q "$image" > /dev/null
+          for image in "$XERSCOPE_CADDY_IMAGE" $(sed -n 's/^    image: \(\(quay.io\/oauth2-proxy\|ghcr.io\/pocket-id\)\/[^ ]*\).*/\1/p' compose.yaml); do
+            [ "$image" = "$XERSCOPE_CADDY_IMAGE" ] || docker pull -q "$image" > /dev/null   # Caddy's was built above
             user=$(docker image inspect --format '{{.Config.User}}' "$image"); echo "$image runs as '$user'"
             case "$user" in ""|0|0:*|root|root:*) echo "runs as root"; exit 1 ;; esac
           done

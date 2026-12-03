@@ -175,7 +175,7 @@ identical (234 differ).
       inspect` the tag once and write `@sha256:` after it (Dependabot keeps tag and digest
       together).
 - [ ] Verify on the NAS: the `xerscope-caddy` image starts with the capabilities of
-      `deploy/compose.yaml` (cap_drop ALL + NET_BIND_SERVICE, like the stock image), and a
+      `deploy/compose.yaml` (user 65532, cap_drop ALL, no capability added), and a
       wrong password in a loop from a PC ends in 429.
 - [ ] Caddy image: `deploy/caddy/Dockerfile` replaces golang.org/x/net by v0.63.0 (CVE-2026-78661;
       Caddy 2.11.8 and 2.11.9 pin v0.60.0). Drop the replace once a Caddy release requires
