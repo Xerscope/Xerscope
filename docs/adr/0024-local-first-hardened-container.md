@@ -50,7 +50,7 @@ Streamlit from the app folder, `cli._cmd_app`):
   scripts from the managed CPython, never run in the image and whose vendored packages the
   scanner flags;
 - `os-fixes` downloads the Debian packages listed in `ARG OS_FIXES` (each `package=version`
-  with a comment naming the CVE it closes; today `zlib1g`), extracts them and writes their dpkg
+  with a comment naming the CVE it closes; today `zlib1g` and `libssl3t64`), extracts them and writes their dpkg
   record and md5sums under `/var/lib/dpkg/status.d`, so the scanner reads the fixed version; an
   entry is removed once a distroless digest ships it;
 - runtime `gcr.io/distroless/cc-debian13:nonroot` (glibc and libstdc++ for pyarrow, no shell, no

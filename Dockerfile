@@ -22,7 +22,9 @@ ARG PYTHON_VERSION=3.14
 #   zlib1g: CVE-2026-85091, CVE-2026-76844 (HIGH), fixed in Debian, not in cc-debian13 at 08476c24
 #     (cc-debian13 at 29ee7076 ships the same fixed version: the entry is redundant, to remove with a
 #     build that drops the os-fixes stage once OS_FIXES is empty)
-ARG OS_FIXES="zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1"
+#   libssl3t64: CVE-2026-107494, CVE-2026-124709 (HIGH, OpenSSL QUIC denial of service), fixed in
+#     Debian 3.5.10-1~deb13u1 (trixie-security), not in cc-debian13 at 29ee7076 (3.5.9-1~deb13u1)
+ARG OS_FIXES="zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 libssl3t64=3.5.10-1~deb13u1"
 
 FROM ghcr.io/astral-sh/uv:0.13.8-trixie-slim@sha256:2e5596835973a75bed0d37a980625b5089e87ffbd1026f11012ca0fe254ccac5 AS os-fixes
 ARG OS_FIXES
