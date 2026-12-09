@@ -8,6 +8,7 @@ directly, and it makes "compare week N with week N-1" a groupby + diff.
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
@@ -15,6 +16,7 @@ import pandas as pd
 
 from .config import DATE_FMT
 from .xer import Snapshot, load_snapshot, xer_files
+from .xer.load_warnings import CATEGORIES, DATES, STRUCTURE, LoadWarning
 from .xer.model import ASSIGNMENT_COLS_MODEL, LABOR_COLS, REL_COLS_MODEL, projects_text
 
 # The columns of fact_activity, in the order Power BI users know them: a subset of the model's
@@ -72,6 +74,40 @@ def _sort_key(s: Snapshot):
     return (s.data_date if s.data_date is not None else pd.Timestamp.max, s.source)
 
 
+@dataclass(frozen=True)
+class Message:
+    """One message of the series: what one or several files said in the same words.
+
+    ``files``: the files that said it, in the order of the series ("" for a message on the series
+    itself); ``rows``: the rows it counts, summed over the files, None when it counts none;
+    ``details``: each file's own line, with its own row count.
+    """
+
+    category: str
+    message: str
+    files: tuple[str, ...]
+    rows: int | None
+    details: tuple[LoadWarning, ...]
+
+
+def grouped_messages(warnings: Iterable[LoadWarning]) -> list[Message]:
+    """Return one ``Message`` per distinct (category, message) of ``warnings``.
+
+    Ordered by category (``CATEGORIES``), then by first appearance.
+    """
+    groups: dict[tuple[str, str], list[LoadWarning]] = {}
+    for warning in warnings:
+        groups.setdefault((warning.category, warning.message), []).append(warning)
+    messages = [_message(category, message, lines) for (category, message), lines in groups.items()]
+    return sorted(messages, key=lambda message: CATEGORIES.index(message.category))
+
+
+def _message(category: str, message: str, lines: list[LoadWarning]) -> Message:
+    counts = [line.rows for line in lines if line.rows is not None]
+    files = tuple(dict.fromkeys(line.file for line in lines))
+    return Message(category, message, files, sum(counts) if counts else None, tuple(lines))
+
+
 class DuplicateDataDate(ValueError):
     """Several files share a data date: the series holds one update per data date."""
 
@@ -96,16 +132,30 @@ class SnapshotStore:
                 + "; ".join(f"{date:{DATE_FMT}}: {', '.join(sources)}" for date, sources in duplicates.items())
             )
         self._snaps: list[Snapshot] = snaps
-        self.warnings: list[str] = [w for s in snaps for w in s.warnings]
+        # each file's lines, then those on the series itself (no file)
+        self.load_warnings: list[LoadWarning] = [warning for s in snaps for warning in s.load_warnings]
         by_day: dict[pd.Timestamp, list[str]] = {}
         for date, sources in by_date.items():
             by_day.setdefault(date.normalize(), []).extend(sources)
         for day, sources in by_day.items():
             if len(sources) > 1:  # kept, in time order: two statuses of one day are two updates
-                self.warnings.append(f"several updates on {day:{DATE_FMT}} at other hours: {', '.join(sources)}")
+                self.load_warnings.append(
+                    LoadWarning(DATES, f"several updates on {day:{DATE_FMT}} at other hours: {', '.join(sources)}")
+                )
         codes = {s.project_code for s in self._snaps}
         if len(codes) > 1:
-            self.warnings.append(f"project code differs across snapshots (renamed or other project): {sorted(codes)}")
+            self.load_warnings.append(
+                LoadWarning(
+                    STRUCTURE, f"project code differs across snapshots (renamed or other project): {sorted(codes)}"
+                )
+            )
+        # what the files said, one entry per distinct message with the files it comes from
+        self.messages: list[Message] = grouped_messages(self.load_warnings)
+
+    @property
+    def warnings(self) -> list[str]:
+        """Every file's lines and the series' own, as they read: "file: message (N rows)"."""
+        return [str(warning) for warning in self.load_warnings]
 
     # --- construction ----------------------------------------------------------
     @classmethod

@@ -649,10 +649,10 @@ def read_pmxml_baseline(
     # in SuccessorProjectObjectId inside a BaselineProject is not documented, so a link naming
     # another project is counted, not silently lost.
     other_project = sum(link["proj_id"] != proj_id for link in links)
-    notes = [f"{source}: baseline {chosen.object_id} ({chosen.code}) read from P6 XML"]
+    notes = [f"baseline {chosen.object_id} ({chosen.code}) read from P6 XML"]  # build_snapshot names the file
     if other_project:
         notes.append(
-            f"{source}: {other_project} relationship(s) of baseline {chosen.object_id} name another project "
+            f"{other_project} relationship(s) of baseline {chosen.object_id} name another project "
             "as successor project; left out of its logic"
         )
     expenses = [
