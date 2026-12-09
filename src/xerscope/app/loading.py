@@ -397,8 +397,7 @@ def draw_sidebar(store: SnapshotStore | None, files_line: DeltaGenerator) -> Non
         on_click=_open_window,
         args=("files",),
     )
-    for error in st.session_state.get("errors", []):
-        sidebar.error(ui.md_text(error))  # the file's text: a table or column name
+    ui.show_read_errors(sidebar)
     if store is not None:
         _baseline_picker(store)
         _ask_for_the_baseline()

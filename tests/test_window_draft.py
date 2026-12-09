@@ -143,9 +143,9 @@ def a_baseline_file_uploaded(at, mark):
 
 def files_uploaded_with_a_name_twice(at, mark):
     folder = Path(os.environ["XERSCOPE_DATA"])
-    data = sorted(folder.glob("*.xer"))[0].read_bytes()
+    first, second = (path.read_bytes() for path in sorted(folder.glob("*.xer"))[:2])  # two status dates
     open_files(at)
-    files_upload(at).set_value([("same.xer", data, "text/plain"), ("same.xer", data + b" ", "text/plain")]).run()
+    files_upload(at).set_value([("same.xer", first, "text/plain"), ("same.xer", second, "text/plain")]).run()
     mark()
     assert at.button(key="files_done").disabled
     next(box for box in at.checkbox if box.key.startswith("keep:")).uncheck()
@@ -174,14 +174,13 @@ def done_with_nothing_ticked_and_nothing_loaded(at, mark):
 
 
 def done_on_files_that_cannot_be_read(at, mark):
-    """files_source names a file, the store stays empty (a read error): Done on the same choice sets nothing."""
+    """files_source names a file that cannot be read, the store stays empty: Done is blocked, nothing is set."""
     at.session_state["files_source"] = ("folder", os.environ["XERSCOPE_DATA"], ("bad.xer",))
     at.run()
     assert at.session_state["store"] is None
     open_files(at)
     mark()
-    at.button(key="files_done").click()
-    at.run()
+    assert at.button(key="files_done").disabled  # the box is disabled and ticked: the foot says why
     mark()
 
 

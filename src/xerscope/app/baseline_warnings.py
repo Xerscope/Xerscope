@@ -302,7 +302,7 @@ def _baseline_picker(store: SnapshotStore) -> None:
     choice, basis = st.session_state["bl_choice"], st.session_state["ev_basis"]
     st.session_state["baseline_digest"] = None  # set again when the choice is a baseline file
     st.session_state["fallback"] = None
-    _baseline_line(line, choice)
+    _baseline_line(line, choice, options)
     if not st.session_state.get(BASELINE_SET):
         st.session_state["baseline"] = None  # no file read for it, no warning: the pages wait (require_store)
         return
@@ -320,12 +320,16 @@ def _baseline_picker(store: SnapshotStore) -> None:
     _renumbered_notice(sidebar, store)
 
 
-def _baseline_line(line, choice: str) -> None:
-    """Show the sidebar's Baseline line: the choice in force; it opens the window on its Baseline section."""
+def _baseline_line(line, choice: str, options: list[str]) -> None:
+    """Show the sidebar's Baseline line: the choice in force; it opens the window on its Baseline section.
+
+    Its help names the fallback only when ``options`` (the baselines offered) hold the per-file mode it belongs to.
+    """
+    fallback = " and the fallback" if BL_EACH in options else ""
     line.button(
         f"Baseline · {_baseline_short(choice)}",
         key="baseline_button",
-        help="Open to change the baseline, the earned value basis and the fallback.",
+        help=f"Open to change the baseline{',' if fallback else ' and'} the earned value basis{fallback}.",
         type="tertiary",
         width="stretch",
         shortcut="B",

@@ -150,11 +150,11 @@ def test_an_unticked_upload_stays_listed_unticked_over_a_visit_to_the_other_wind
 
 
 @pytest.mark.oracle("property")
-def test_the_foot_names_every_reason_done_is_blocked_joined(at):
+def test_the_foot_names_every_reason_done_is_blocked_joined(at, sample_dir):
     open_files(at)
-    data = sorted(Path(at.session_state["files_source"][1]).glob("*.xer"))[0].read_bytes()
-    uploads = [("a.xer", data, "text/plain"), ("a.xer", data + b" ", "text/plain")]
-    uploads += [("b.xer", data, "text/plain"), ("b.xer", data + b"  ", "text/plain")]
+    first, second, third, fourth = (path.read_bytes() for path in sorted(Path(sample_dir).glob("*.xer"))[:4])
+    uploads = [("a.xer", first, "text/plain"), ("a.xer", second, "text/plain")]  # four status dates: no double
+    uploads += [("b.xer", third, "text/plain"), ("b.xer", fourth, "text/plain")]
     files_upload(at).set_value(uploads).run()
     assert at.button(key="files_done").disabled
     assert "2 files named a.xer; 2 files named b.xer" in [caption.value for caption in at.caption]

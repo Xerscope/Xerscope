@@ -1007,13 +1007,23 @@ def test_baseline_file_from_env_and_its_date_check(sample_dir, tmp_path, monkeyp
     assert any("after the first update" in w.value for w in at.sidebar.warning)
 
 
+def _run_choice(data_dir, monkeypatch, names):
+    """Read ``names`` of the folder as a choice in force: the window disables the boxes of a file the reader
+    would refuse, so the choice is set as a session that kept one while the folder changed would hold it."""
+    monkeypatch.setenv("XERSCOPE_DATA", str(data_dir))
+    monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    at.session_state["files_source"] = ("folder", str(data_dir), tuple(names))
+    return at.run()
+
+
 def test_same_data_date_twice_is_refused(sample_dir, tmp_path, monkeypatch):
-    """No series is built while two ticked files share a data date: the user unticks one."""
+    """No series is built while two files of the choice share a data date: the reader says which to untick."""
     files = sorted(sample_dir.glob("*.xer"))
     for f in files[:2]:
         (tmp_path / f.name).write_bytes(f.read_bytes())
     (tmp_path / "zz-copy.xer").write_bytes(files[0].read_bytes())
-    at = _run(tmp_path, monkeypatch)
+    at = _run_choice(tmp_path, monkeypatch, [*sorted(p.name for p in tmp_path.glob("*.xer"))])
     _ok(at)
     assert any(f"{files[0].name}, zz-copy.xer" in _shown(e.value) and "Untick" in e.value for e in at.sidebar.error)
     assert files_line(at) == "Files · none read"
@@ -1031,7 +1041,7 @@ def test_a_file_the_model_cannot_type_is_named_and_the_others_load(sample_dir, t
     first_task = lines.index("%T\tTASK") + 2
     lines.insert(first_task, lines[first_task])
     (tmp_path / "zz-crafted.xer").write_bytes("\r\n".join(lines).encode("cp1252"))
-    at = _run(tmp_path, monkeypatch)
+    at = _run_choice(tmp_path, monkeypatch, sorted(p.name for p in tmp_path.glob("*.xer")))
     _ok(at)
     assert any("zz-crafted.xer" in _shown(e.value) and "duplicate task_id" in _shown(e.value) for e in at.sidebar.error)
     assert files_line(at).startswith("Files · 2 files")
@@ -1624,14 +1634,15 @@ def test_uploaded_files_are_read_on_done_and_an_unticked_one_leaves_the_series(s
     files_upload(at).set_value([(f.name, f.read_bytes(), "text/plain") for f in files]).run()
     _ok(at)
     keep = [box for box in at.checkbox if box.key.startswith("keep:")]
-    assert [_shown(box.label) for box in keep] == [f.name for f in files] and all(box.value for box in keep)
+    assert [_shown(box.label).split(" — ")[0] for box in keep] == [f.name for f in files]
+    assert all(box.value for box in keep)
     assert at.session_state["store"] is None
     files_done(at)
     _ok(at)
     assert [s.source for s in at.session_state["store"]] == [f.name for f in files]
     open_files(at)
     keep = [box for box in at.checkbox if box.key.startswith("keep:")]
-    assert [_shown(box.label) for box in keep] == [f.name for f in files]  # kept although the upload box is empty
+    assert [_shown(box.label).split(" — ")[0] for box in keep] == [f.name for f in files]  # kept, upload box empty
     keep[1].uncheck()
     at.run()
     files_done(at)
@@ -1681,11 +1692,11 @@ def test_select_all_ticks_one_file_per_data_date_and_the_list_names_the_double(s
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
     at = open_files(AppTest.from_file(APP, default_timeout=120).run())
     _ok(at)
-    labels = {file_name(box): box.label.replace("\u00a0", "") for box in file_boxes(at)}
-    assert f"— same date as {files[0].name}" in labels["zz-copy.xer"]
-    assert not any("same date as" in labels[f.name] for f in files[:2])
     _button(at, "Select all").click()
     at.run()
+    labels = {file_name(box): box.label.replace("\u00a0", "") for box in file_boxes(at)}
+    assert f"— same date as {files[0].name}" in labels["zz-copy.xer"]  # the ticked one: the twin waits
+    assert not any("same date as" in labels[f.name] for f in files[:2])
     assert {file_name(box): box.value for box in file_boxes(at)} == {
         files[0].name: True,
         files[1].name: True,
@@ -1696,9 +1707,9 @@ def test_select_all_ticks_one_file_per_data_date_and_the_list_names_the_double(s
     assert not at.sidebar.error and files_line(at) == "Files · 2 files · 1 project"
 
 
-def test_select_all_skips_unreadable_files_and_the_error_names_the_file_once(sample_dir, tmp_path, monkeypatch):
-    """An unreadable file is listed but Select all leaves it unticked; ticked by hand, its error
-    carries the file name once (the XerError already names its source)."""
+def test_select_all_skips_unreadable_files_and_their_box_cannot_be_ticked(sample_dir, tmp_path, monkeypatch):
+    """An unreadable file is listed with its box disabled, so neither Select all nor a click ticks it:
+    Done reads the others and the sidebar has no error to show."""
     files = sorted(sample_dir.glob("*.xer"))
     (tmp_path / files[0].name).write_bytes(files[0].read_bytes())
     (tmp_path / "garbage.xer").write_bytes(bytes(range(256)) * 4)
@@ -1708,14 +1719,11 @@ def test_select_all_skips_unreadable_files_and_the_error_names_the_file_once(sam
     _ok(at)
     _button(at, "Select all").click()
     at.run()
-    ticked = {file_name(box): box.value for box in file_boxes(at)}
-    assert ticked == {files[0].name: True, "garbage.xer": False}
-    next(box for box in file_boxes(at) if file_name(box) == "garbage.xer").check()
+    assert {file_name(box): box.value for box in file_boxes(at)} == {files[0].name: True, "garbage.xer": False}
+    assert {file_name(box): box.disabled for box in file_boxes(at)} == {files[0].name: False, "garbage.xer": True}
     files_done(at)
     _ok(at)
-    (error,) = [_shown(e.value) for e in at.sidebar.error]  # escaped for Markdown (#156)
-    assert error.startswith("garbage.xer: ") and error.count("garbage.xer") == 1
-    assert files_line(at) == "Files · 1 file · 1 project"
+    assert not at.sidebar.error and files_line(at) == "Files · 1 file · 1 project"
 
 
 @pytest.fixture
@@ -1834,7 +1842,7 @@ def test_file_boxes_describe_each_file_before_it_is_read(renamed_project, monkey
 
 
 def test_unreadable_file_is_named_in_the_picker(tmp_path, monkeypatch):
-    (tmp_path / "broken.xer").write_text("ERMHDR\t23.12\t2026-03-02\n%T\tPROJECT\n%F\tproj_id\n%R\t1\n")
+    (tmp_path / "broken.xer").write_text("ERMHDR\t23.12\t2026-03-02\n%T\tPROJECT\n%F\tproj_id\n%R\t1\n%E\n")
     monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
     at = open_files(AppTest.from_file(APP, default_timeout=120).run())
