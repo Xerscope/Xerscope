@@ -31,7 +31,8 @@ and names downloads after the project code. The local defaults (ADR-0024) still 
 **Path of a request:** `https://xerscope.<tailnet>.ts.net/<random>/` → `tailscale` (Funnel,
 TLS) → `caddy` on `127.0.0.1:8080` of the same namespace → `xerscope` (alias `app`, port 8501).
 
-**`tailscale`** (`tailscale/tailscale:v1.104.7`): `TS_USERSPACE: "true"` (no TUN device, route
+**`tailscale`** (`xerscope-tailscale`, built from `deploy/tailscale/Dockerfile`: `tailscale/tailscale:v1.106.4`
+by digest with its Alpine fixes): `TS_USERSPACE: "true"` (no TUN device, route
 or DNS change), `TS_AUTH_ONCE: "true"` (the auth key is read on the first start only;
 `TS_AUTHKEY` may then be deleted), `--advertise-tags=tag:xerscope`, `TS_NO_LOGS_NO_SUPPORT`,
 node state in the named volume `tailscale-state`. `tailscale-serve.json` terminates HTTPS on 443,

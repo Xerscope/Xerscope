@@ -135,8 +135,9 @@ Tailscale containers, whose namespaces the Caddys share, fixed addresses.
 
 **Images.** `pocket-id:v2.19.3-distroless` (no advisory affects it; v3 is announced and
 breaking), `oauth2-proxy:v7.15.6`, both pinned by digest, `caddy` 2.11.9 built with Go 1.27.4 and x/net 0.63.0
-(already enforced by `deploy/caddy/Dockerfile`), `tailscale:v1.104.7`. Pocket ID and oauth2-proxy
-are pinned by digest in the compose file; Tailscale by tag (Dependabot bumps it); the app and
+(already enforced by `deploy/caddy/Dockerfile`), `tailscale:v1.106.4` (`deploy/tailscale/Dockerfile`).
+Pocket ID and oauth2-proxy are pinned by digest in the compose file; Tailscale by digest in its
+Dockerfile (Dependabot bumps it); the app and
 Caddy default to `:latest` for a first start and are pinned by digest in `.env` (docs/deploy.md
 §7). All read-only, non-root, `cap_drop: [ALL]`, memory and PID caps.
 

@@ -251,7 +251,8 @@ jobs:
     # on the identity node caddy-auth refuses the device flow, PAR, introspection, a POST or a request
     # without PKCE S256, and reaches Pocket ID over TLS; the security headers on every answer; no
     # prefix, OAuth code or state in the logs; a client over either rate limit gets 429. Caddy runs on
-    # deploy/caddy/Dockerfile built from this commit, the image image.yml publishes once merged.
+    # deploy/caddy/Dockerfile and Tailscale on deploy/tailscale/Dockerfile, both built from this commit:
+    # the images image.yml publishes once merged.
     runs-on: ubuntu-latest
     env:
       XERSCOPE_PATH: ci0prefix0for0the0log0check
@@ -261,6 +262,7 @@ jobs:
       XERSCOPE_OIDC_CLIENT_ID: ci-client
       XERSCOPE_EXPORTS: /tmp/exports
       XERSCOPE_CADDY_IMAGE: xerscope-caddy:ci
+      XERSCOPE_TAILSCALE_IMAGE: xerscope-tailscale:ci
     defaults:
       run:
         working-directory: deploy
@@ -273,6 +275,7 @@ jobs:
         run: |
           mkdir -p "$XERSCOPE_EXPORTS" secrets readers pocket-id-data
           docker build -t "$XERSCOPE_CADDY_IMAGE" caddy   # fails if rate_limit is not compiled in
+          docker build -t "$XERSCOPE_TAILSCALE_IMAGE" tailscale   # the pinned release with its Alpine fixes
           sudo sh pki.sh 65532                            # the internal CA and the three certificates
           openssl rand 32 > secrets/cookie_secret        # read as is: 16, 24 or 32 bytes, no newline
           openssl rand -base64 32 > secrets/idp_encryption_key
@@ -285,7 +288,7 @@ jobs:
               "$XERSCOPE_CADDY_IMAGE" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           done
           echo "caddy=$XERSCOPE_CADDY_IMAGE" >> "$GITHUB_OUTPUT"
-          echo "tailscale=$(sed -n 's/^    image: \(tailscale\/[^ ]*\).*/\1/p' compose.yaml | head -n 1)" >> "$GITHUB_OUTPUT"
+          echo "tailscale=$XERSCOPE_TAILSCALE_IMAGE" >> "$GITHUB_OUTPUT"
           echo "oauth2=$(sed -n 's/^    image: \(quay.io\/oauth2-proxy\/[^ ]*\).*/\1/p' compose.yaml)" >> "$GITHUB_OUTPUT"
           echo "pocketid=$(sed -n 's/^    image: \(ghcr.io\/pocket-id\/[^ ]*\).*/\1/p' compose.yaml)" >> "$GITHUB_OUTPUT"
       - name: The two identity images run as a non-root account
@@ -449,49 +452,12 @@ jobs:
         env:
           IMAGE: ${{ steps.compose.outputs.caddy }}
         run: .github/trivy/scan.sh "$IMAGE"   # no exception file
-      - name: No golang.org/x/net/html code in the Tailscale binaries (evidence for the CVE-2026-78661 exception)
-        if: ${{ !cancelled() }}
-        env:
-          IMAGE: ${{ steps.compose.outputs.tailscale }}
-        run: |  # Go keeps every function name in a binary, even stripped (-s -w): names of the image's own
-          # code prove they are readable, and no name of the HTML parser may be there
-          work=$(mktemp -d); cid=$(docker create "$IMAGE")
-          for bin in containerboot tailscale tailscaled; do
-            docker cp -q "$cid:/usr/local/bin/$bin" "$work/$bin"
-            if ! grep -aq 'tailscale.com/' "$work/$bin"; then echo "$bin: function names unreadable"; exit 1; fi
-            if grep -aq 'golang.org/x/net/html\.' "$work/$bin"; then echo "$bin: holds golang.org/x/net/html code"; exit 1; fi
-            echo "$bin: no golang.org/x/net/html code"
-          done
-          docker rm -f "$cid" > /dev/null
-      - name: The Tailscale binaries load no shared library (evidence for the CVE-2026-124709 exception)
-        if: ${{ !cancelled() }}
-        env:
-          IMAGE: ${{ steps.compose.outputs.tailscale }}
-        run: |  # a static binary has no NEEDED entry: it cannot load the image's libssl or libcrypto
-          work=$(mktemp -d); cid=$(docker create "$IMAGE")
-          for bin in containerboot tailscale tailscaled; do
-            docker cp -q "$cid:/usr/local/bin/$bin" "$work/$bin"
-            if ! readelf -h "$work/$bin" > /dev/null; then echo "$bin: not an ELF file"; exit 1; fi
-            if readelf -d "$work/$bin" | grep -q NEEDED; then echo "$bin: loads $(readelf -d "$work/$bin" | grep NEEDED)"; exit 1; fi
-            echo "$bin: static, loads no shared library"
-          done
-          docker rm -f "$cid" > /dev/null
-      - name: No busybox httpd runs in the Tailscale containers
-        if: ${{ !cancelled() }}
-        run: |  # evidence for the CVE-2026-140044 exception: the flaw is busybox's httpd serving files
-          for node in tailscale tailscale-auth; do
-            docker compose exec -T "$node" ps > ps.txt
-            cat ps.txt
-            grep -qw tailscaled ps.txt   # the listing is the container's
-            if grep -qw httpd ps.txt; then echo "$node runs httpd"; exit 1; fi
-            echo "$node: no httpd"
-          done
       - name: Known vulnerabilities in the Tailscale image, fixed ones only
         if: ${{ !cancelled() }}   # each image scanned even if the other fails
         working-directory: .
         env:
           IMAGE: ${{ steps.compose.outputs.tailscale }}
-        run: .github/trivy/scan.sh "$IMAGE" deploy/tailscale.trivyignore.yaml   # dated exceptions: CVE-2026-78661, CVE-2026-124709, CVE-2026-107494, CVE-2026-140044
+        run: .github/trivy/scan.sh "$IMAGE"   # no exception file
       - name: Known vulnerabilities in the oauth2-proxy image, fixed ones only
         if: ${{ !cancelled() }}
         working-directory: .

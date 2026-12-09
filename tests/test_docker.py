@@ -154,7 +154,7 @@ def test_every_dependabot_version_update_waits_a_week():
     (GitHub docs: cooldown applies to version updates, not security updates)."""
     dependabot = (ROOT / ".github" / "dependabot.yml").read_text()
     entries = dependabot.split("  - package-ecosystem:")[1:]
-    assert len(entries) == 6
+    assert len(entries) == 7
     for entry in entries:
         days = re.search(r"^    cooldown:\n      default-days: (\d+)", entry, re.M)
         assert days and int(days.group(1)) >= 7, entry
@@ -437,9 +437,11 @@ def test_caddy_image_carries_the_rate_limit_module_at_pinned_versions():
     assert "XERSCOPE_CADDY_IMAGE=<docker-hub-login>/xerscope-caddy" in (ROOT / "deploy" / ".env.example").read_text()
     image = (ROOT / ".github" / "workflows" / "image.yml").read_text()
     assert "{ image: xerscope-caddy, context: deploy/caddy, file: deploy/caddy/Dockerfile }" in image
+    assert "{ image: xerscope-tailscale, context: deploy/tailscale, file: deploy/tailscale/Dockerfile }" in image
+    assert compose.count("image: ${XERSCOPE_TAILSCALE_IMAGE:-ghcr.io/xerscope/xerscope-tailscale:") == 2  # both nodes
     assert "docker.io/${{ vars.DOCKERHUB_IMAGE_OWNER }}/${{ matrix.image }}" in image  # the Docker Hub fallback
     dependabot = (ROOT / ".github" / "dependabot.yml").read_text()
-    assert "directory: /deploy/caddy" in dependabot
+    assert "directory: /deploy/caddy" in dependabot and "directory: /deploy/tailscale" in dependabot
 
     caddy = (ROOT / "deploy" / "Caddyfile").read_text()
     block = caddy[caddy.index("rate_limit {") : caddy.index("forward_auth https://")]
@@ -469,114 +471,40 @@ def test_base_images_pinned_by_digest():
     assert len(froms) == 3 and all(re.search(r":[\w.-]+@sha256:[0-9a-f]{64}$", f) for f in froms), froms
 
 
-SCAN_EXCEPTION_FILES = [
-    ROOT / ".github" / "trivy" / "self.trivyignore.yaml",
-    ROOT / "deploy" / "tailscale.trivyignore.yaml",
-]
-
-
-# The Tailscale exceptions, each agreed with its date: CVE, latest expiry, the exact purls, and the CI step
-# that proves the reason before each scan.
-TAILSCALE_EXCEPTIONS = {
-    "CVE-2026-78661": (
-        "2026-12-09",
-        "[pkg:golang/golang.org/x/net@v0.60.0]",
-        "No golang.org/x/net/html code in the Tailscale binaries",
-    ),
-    "CVE-2026-124709": (  # agreed 2026-11-26
-        "2026-12-17",
-        "[pkg:apk/alpine/libssl3@3.5.9-r0, pkg:apk/alpine/libcrypto3@3.5.9-r0]",
-        "The Tailscale binaries load no shared library",
-    ),
-    "CVE-2026-107494": (  # agreed 2026-12-02
-        "2026-12-16",
-        "[pkg:apk/alpine/libssl3@3.5.9-r0, pkg:apk/alpine/libcrypto3@3.5.9-r0]",
-        "The Tailscale binaries load no shared library",
-    ),
-    "CVE-2026-140044": (  # agreed 2026-12-02
-        "2026-12-16",
-        "[pkg:apk/alpine/busybox@1.37.0-r20, pkg:apk/alpine/busybox-binsh@1.37.0-r20, "
-        "pkg:apk/alpine/ssl_client@1.37.0-r20]",
-        "No busybox httpd runs in the Tailscale containers",
-    ),
-}
-
-
-def test_the_tailscale_scan_exception_is_dated_and_read_by_its_scan_only():
-    """Two Trivy exception files in the repository, each read by one scan. This one holds the entries
-    of TAILSCALE_EXCEPTIONS and no other, each for its exact package versions (purls), with its reason,
-    an expiry no later than its agreed date, and the CI step proving the reason. Only the Tailscale scan
-    of the deploy job reads it."""
-    import datetime
-
-    files = sorted({*ROOT.glob("**/*.trivyignore*"), *ROOT.glob("**/.trivyignore*")})
-    assert files == SCAN_EXCEPTION_FILES, files
-    lines = [x for x in files[1].read_text().splitlines() if x.strip() and not x.lstrip().startswith("#")]
-    assert lines[0] == "vulnerabilities:" and len(lines) == 1 + 4 * len(TAILSCALE_EXCEPTIONS), lines
-    entries = [lines[first : first + 4] for first in range(1, len(lines), 4)]
-    assert [entry[0] for entry in entries] == [f"  - id: {cve}" for cve in TAILSCALE_EXCEPTIONS]
-    tests_yml = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
-    for entry, (latest, purls, evidence_step) in zip(entries, TAILSCALE_EXCEPTIONS.values(), strict=True):
-        fields = dict(line.strip().split(": ", 1) for line in entry[1:])
-        assert set(fields) == {"statement", "expired_at", "purls"}, fields
-        assert len(fields["statement"]) > 20
-        assert datetime.date.fromisoformat(fields["expired_at"]) <= datetime.date.fromisoformat(latest)
-        assert fields["purls"].split("#")[0].strip() == purls
-        assert f"- name: {evidence_step}" in tests_yml
+def test_no_scan_exception_is_kept_and_the_derived_images_carry_their_fixes():
+    """No Trivy exception file in the repository and no scan is handed one: a finding with a fix fails
+    its scan. Tailscale and Trivy publish no rebuilt image of a release, so each is built here from its
+    release pinned by digest, with the Alpine packages named by a CVE comment upgraded over it. scan.sh
+    builds the Trivy it runs from that Dockerfile and keeps git from running in it."""
+    assert sorted({*ROOT.glob("**/*.trivyignore*"), *ROOT.glob("**/.trivyignore*")}) == []
     workflows = {p.name: p.read_text() for p in (ROOT / ".github" / "workflows").glob("*.yml")}
-    uses = [
-        (name, line.strip())
-        for name, w in workflows.items()
-        for line in w.splitlines()
-        if "tailscale.trivyignore" in line
-    ]
-    assert len(uses) == 1 and uses[0][0] == "tests.yml", uses
-    assert uses[0][1].startswith('run: .github/trivy/scan.sh "$IMAGE" deploy/tailscale.trivyignore.yaml'), uses
-    wf = workflows["tests.yml"]
-    step = wf[wf.index("- name: Known vulnerabilities in the Tailscale image") :]
-    assert uses[0][1] in step[: step.index("- name:", 1)]
+    assert "trivyignore" not in "".join(workflows.values())
     assert "--ignorefile" not in "".join(workflows.values())  # scan.sh alone hands a file to Trivy
+    scans = [
+        line.strip()
+        for w in workflows.values()
+        for line in w.splitlines()
+        if line.strip().startswith("run: .github/trivy/scan.sh")
+    ]
+    assert len(scans) == 7, scans  # tests.yml: five images; scanner.yml: Trivy itself, the published images
+    assert all(len(scan.split("#")[0].split()) == 3 for scan in scans), scans  # scan.sh IMAGE, no second argument
+    for folder, release in (
+        (ROOT / "deploy" / "tailscale", "tailscale/tailscale"),
+        (ROOT / ".github" / "trivy", "ghcr.io/aquasecurity/trivy"),
+    ):
+        df = (folder / "Dockerfile").read_text()
+        (base,) = re.findall(r"^FROM (\S+)", df, re.M)
+        assert re.fullmatch(re.escape(release) + r":v?[\d.]+@sha256:[0-9a-f]{64}", base), base
+        (upgrade,) = re.findall(r"^RUN apk upgrade --no-cache ([\w -]+?) \\$", df, re.M)
+        for package in upgrade.split():
+            assert re.search(rf"^#\s+.*\b{re.escape(package)}\b.*: CVE-\d{{4}}-\d+", df, re.M), (
+                f"{package}: no CVE comment"
+            )
     script = (ROOT / ".github" / "trivy" / "scan.sh").read_text()
+    assert 'docker build -q -t "$trivy" "$(dirname "$0")"' in script and "trivy=xerscope-trivy:pinned" in script
     assert "--exit-code 0" in script and script.index("--exit-code 0") < script.index("--exit-code 1")
     (listing,) = [x for x in script.splitlines() if "--exit-code 0" in x]
     assert "ignore" not in listing and script.count("--ignorefile") == 1  # the listing takes no exception
-
-
-GIT_CVES_IN_THE_TRIVY_IMAGE = ["CVE-2026-105437", "CVE-2026-111760", "CVE-2026-114466"]
-
-
-def test_the_trivy_self_scan_exception_covers_its_git_only_and_git_cannot_run():
-    """The pinned Trivy image holds git 2.54.0-r0 (three CVEs fixed in 2.54.1-r0) and no Trivy
-    release holds the fix yet. The exception names those three CVEs for the two apk packages of that
-    version only, ends no later than 2026-12-16, and is read by the scan of the Trivy image alone.
-    Its reason is that git is never run: scan.sh mounts /dev/null over the git binary of every
-    scanning container, so that holds whatever Trivy is asked to do."""
-    import datetime
-
-    lines = [
-        x for x in SCAN_EXCEPTION_FILES[0].read_text().splitlines() if x.strip() and not x.lstrip().startswith("#")
-    ]
-    assert lines[0] == "vulnerabilities:" and len(lines) == 1 + 4 * len(GIT_CVES_IN_THE_TRIVY_IMAGE), lines
-    entries = [lines[first : first + 4] for first in range(1, len(lines), 4)]
-    assert [entry[0] for entry in entries] == [f"  - id: {cve}" for cve in GIT_CVES_IN_THE_TRIVY_IMAGE]
-    for entry in entries:
-        fields = dict(line.strip().split(": ", 1) for line in entry[1:])
-        assert set(fields) == {"statement", "expired_at", "purls"}, fields
-        assert fields["purls"] == "[pkg:apk/alpine/git@2.54.0-r0, pkg:apk/alpine/git-init-template@2.54.0-r0]"
-        assert datetime.date.fromisoformat(fields["expired_at"]) <= datetime.date(2026, 12, 16)
-        assert len(fields["statement"]) > 20
-    workflows = {p.name: p.read_text() for p in (ROOT / ".github" / "workflows").glob("*.yml")}
-    uses = [
-        (name, line.strip())
-        for name, w in workflows.items()
-        for line in w.splitlines()
-        if "self.trivyignore" in line and not line.lstrip().startswith("#")
-    ]
-    assert len(uses) == 1 and uses[0][0] == "scanner.yml", uses
-    scanner = workflows["scanner.yml"]
-    self_scan = scanner[scanner.index("\n  trivy:") : scanner.index("\n  published:")]
-    assert uses[0][1] in self_scan and uses[0][1].endswith(".github/trivy/self.trivyignore.yaml")
-    script = (ROOT / ".github" / "trivy" / "scan.sh").read_text()
     (container,) = [line for line in script.splitlines() if line.startswith("run() {")]
     assert "-v /dev/null:/usr/bin/git:ro" in container, container
 
@@ -591,17 +519,21 @@ def test_the_trivy_self_scan_exception_covers_its_git_only_and_git_cannot_run():
 )
 def test_scan_refuses_an_exception_whose_finding_is_gone(tmp_path, listed, code):
     """scan.sh with an exception file exits 1 when the listing of the image no longer holds the
-    excepted finding, any of them: the exception goes with the image bump that fixes it. docker is replaced by
-    a script that prints the listing; Trivy itself is not run here."""
+    excepted finding, any of them: the exception goes with the image bump that fixes it. The repository
+    keeps no such file: this one is written for the test. docker is replaced by a script that prints
+    the listing; Trivy itself is not run here."""
     import os
     import subprocess
 
+    exceptions = tmp_path / "exceptions.yaml"
+    entries = [f"  - id: {cve}" for cve in ("CVE-2026-78661", "CVE-2026-124709", "CVE-2026-107494", "CVE-2026-140044")]
+    exceptions.write_text("\n".join(["vulnerabilities:", *entries]) + "\n")
     fake = tmp_path / "bin" / "docker"
     fake.parent.mkdir()
     fake.write_text(f'#!/bin/sh\ncase "$*" in *"--exit-code 0"*) echo "{listed}";; esac\n')
     fake.chmod(0o755)
     env = {**os.environ, "PATH": f"{fake.parent}{os.pathsep}{os.environ['PATH']}", "HOME": str(tmp_path)}
-    cmd = ["bash", ".github/trivy/scan.sh", "image:tag", "deploy/tailscale.trivyignore.yaml"]
+    cmd = ["bash", ".github/trivy/scan.sh", "image:tag", str(exceptions)]
     out = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, check=False)
     assert out.returncode == code, out.stdout + out.stderr
     assert ("is no longer found in image:tag: delete the entry" in out.stdout) == bool(code)
@@ -619,22 +551,8 @@ def test_deploy_images_are_scanned_on_pull_requests():
     assert "if:" not in deploy[: deploy.index("steps:")]  # the job itself runs on every event
 
 
-def test_tailscale_x_net_html_absence_is_recorded_before_the_scan():
-    """CVE-2026-78661 (golang.org/x/net v0.60.0 in the Tailscale image) is excepted until a Tailscale
-    release fixes it. A step before the scan proves that the vulnerable package is absent from the
-    image's binaries: Go keeps every function name in its binaries even when stripped (-s -w), so
-    tailscale.com/ names must be found (the names are readable) and no golang.org/x/net/html. name may be."""
-    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
-    step = wf[wf.index("No golang.org/x/net/html code in the Tailscale binaries") :]
-    step = step[: step.index("- name:", 1)]
-    assert all(b in step for b in ("containerboot", "tailscaled", "tailscale "))
-    assert "grep -aq 'tailscale.com/'" in step and "grep -aq 'golang.org/x/net/html\\.'" in step
-    assert not re.search(r"^\s*! ", step, re.M)  # bash -e does not stop on a negated command: checks use if
-    assert wf.index("No golang.org/x/net/html code") < wf.index("Known vulnerabilities in the Tailscale image")
-
-
 def test_trivy_is_pinned_by_digest_and_proposed_a_week_after_release():
-    """CI scans with one Trivy image, pinned by digest in .github/trivy/Dockerfile and bumped by
+    """CI scans with one Trivy release, pinned by digest in .github/trivy/Dockerfile and bumped by
     Dependabot after a 7-day cooldown (Trivy's compromised March 2026 releases were withdrawn
     within hours, GHSA-69fq-xp46-6x23). No Trivy GitHub Action runs: they were part of that
     compromise. The image goes to Trivy as a tar, never with the Docker socket."""
@@ -662,7 +580,9 @@ def test_the_pinned_trivy_is_scanned_every_day():
     wf = (ROOT / ".github" / "workflows" / "scanner.yml").read_text()
     assert re.search(r"cron: \"\d+ \d+ \* \* \*\"", wf)  # daily
     assert "permissions:\n  contents: read" in wf and "persist-credentials: false" in wf
-    assert ".github/trivy/**" in wf and '.github/trivy/scan.sh "$(sed -n' in wf
+    assert ".github/trivy/**" in wf and "run: .github/trivy/scan.sh xerscope-trivy:pinned" in wf
+    script = (ROOT / ".github" / "trivy" / "scan.sh").read_text()  # the image scanned is the one scan.sh runs
+    assert script.index('docker build -q -t "$trivy"') < script.index('docker image inspect "$image"')
 
 
 def test_the_published_images_are_scanned_every_day():
@@ -672,7 +592,8 @@ def test_the_published_images_are_scanned_every_day():
     wf = (ROOT / ".github" / "workflows" / "scanner.yml").read_text()
     job = wf[wf.index("\n  published:") :]
     assert "if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'" in job
-    assert "image: [ghcr.io/xerscope/xerscope:latest, ghcr.io/xerscope/xerscope-caddy:latest]" in job
+    images = ["ghcr.io/xerscope/xerscope", "ghcr.io/xerscope/xerscope-caddy", "ghcr.io/xerscope/xerscope-tailscale"]
+    assert "image: [" + ", ".join(f"{image}:latest" for image in images) + "]" in job
     assert 'run: .github/trivy/scan.sh "$IMAGE"' in job and "IMAGE: ${{ matrix.image }}" in job
     permissions = job[job.index("    permissions:") : job.index("    strategy:")]
     assert re.findall(r"^      (\w[\w-]*): (\w+)", permissions, re.M) == [("contents", "read"), ("packages", "read")]
@@ -680,7 +601,7 @@ def test_the_published_images_are_scanned_every_day():
     assert re.search(r"docker/login-action@[0-9a-f]{40} # v", login) and "registry: ghcr.io" in login
     assert "password: ${{ secrets.GITHUB_TOKEN }}" in login
     compose = (ROOT / "deploy" / "compose.yaml").read_text()  # the tags scanned are the ones pulled
-    assert "ghcr.io/xerscope/xerscope:latest}" in compose and "ghcr.io/xerscope/xerscope-caddy:latest}" in compose
+    assert all(f"{image}:latest}}" in compose for image in images)
 
 
 def test_schedules_stay_out_of_git():
@@ -775,11 +696,13 @@ def test_deployment_documents_immutable_image_refs_and_the_key_check():
     """compose keeps :latest as the first-start default only; the guide pins a release and its digest,
     says how a release is cut and how to check TS_AUTHKEY left the container (AUDIT-DEP-01, -03)."""
     compose = (ROOT / "deploy" / "compose.yaml").read_text()
-    # one :latest default per image reference: the app, the two Caddys and lexicon-init (the app's image)
-    assert compose.count(":latest}") == 4 and "docs/deploy.md §7" in compose
+    # one :latest default per image reference: the app, lexicon-init (the app's image), the two Caddys
+    # and the two Tailscale nodes
+    assert compose.count(":latest}") == 6 and "docs/deploy.md §7" in compose
     env = (ROOT / "deploy" / ".env.example").read_text()
     assert "XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:0.1.0@sha256:<digest>" in env
     assert "XERSCOPE_CADDY_IMAGE=ghcr.io/xerscope/xerscope-caddy:0.1.0@sha256:<digest>" in env
+    assert "XERSCOPE_TAILSCALE_IMAGE=ghcr.io/xerscope/xerscope-tailscale:0.1.0@sha256:<digest>" in env
     guide = (ROOT / "docs" / "deploy.md").read_text()
     assert "### Pinning and upgrading the image" in guide
     assert "docker buildx imagetools inspect ghcr.io/xerscope/xerscope:0.1.0" in guide

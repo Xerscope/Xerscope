@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
-# Scan an image with the Trivy pinned in .github/trivy/Dockerfile:
+# Scan an image with the Trivy built from .github/trivy/Dockerfile (xerscope-trivy:pinned, built
+# here when the job does not hold it yet):
 #   .github/trivy/scan.sh IMAGE [IGNOREFILE]
 # Every HIGH and CRITICAL finding is listed first, those without a fix and those excepted
-# included (for the record); then any finding that has a fix makes it exit 1. IGNOREFILE holds
-# dated exceptions (deploy/tailscale.trivyignore.yaml, .github/trivy/self.trivyignore.yaml): an
-# entry whose finding is no longer in the image makes it exit 1 too, so an exception does not
-# outlive its reason. The image is handed to Trivy as a tar (docker save): the Trivy container
-# gets no access to the Docker daemon. The git of the Trivy image cannot run there (/dev/null is
-# mounted over it): scanning a tar needs none, and its CVEs need it to run.
+# included (for the record); then any finding that has a fix makes it exit 1. No scan passes an
+# IGNOREFILE today (tests/test_docker.py): one would hold dated exceptions, and an entry whose
+# finding is no longer in the image makes the scan exit 1 too, so an exception does not outlive
+# its reason. The image is handed to Trivy as a tar (docker save): the Trivy container gets no
+# access to the Docker daemon. The git of the Trivy image cannot run there (/dev/null is mounted
+# over it): scanning a tar needs none.
 set -euo pipefail
 
 image=$1
 ignorefile=${2:-}
-trivy=$(sed -n 's/^FROM //p' "$(dirname "$0")/Dockerfile")
+trivy=xerscope-trivy:pinned   # scanner.yml scans this same image, under this name
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+docker image inspect "$trivy" > /dev/null 2>&1 || docker build -q -t "$trivy" "$(dirname "$0")" > /dev/null
 docker image inspect "$image" > /dev/null 2>&1 || docker pull -q "$image"
 docker tag "$image" scan-target:latest   # docker save may refuse a reference by digest
 docker save scan-target:latest -o "$work/image.tar"

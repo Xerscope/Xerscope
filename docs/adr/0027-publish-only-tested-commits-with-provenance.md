@@ -53,9 +53,10 @@ every Monday; only the two push events can publish.
 **What is built.** `image.yml` runs in the caller's push context: `actions/checkout` takes the
 pushed commit (`github.sha`), no `ref:` and no `workflow_run` anywhere, so nothing checks out a
 ref chosen by another run. The job runs only when `github.repository` is the project's own
-repository and the event is a push: nothing is published from a fork. A matrix builds two images,
-`xerscope` (`Dockerfile`, context `.`) and `xerscope-caddy` (`deploy/caddy/Dockerfile`, context
-`deploy/caddy`), `fail-fast: false`.
+repository and the event is a push: nothing is published from a fork. A matrix builds three images,
+`xerscope` (`Dockerfile`, context `.`), `xerscope-caddy` (`deploy/caddy/Dockerfile`, context
+`deploy/caddy`) and `xerscope-tailscale` (`deploy/tailscale/Dockerfile`, context
+`deploy/tailscale`), `fail-fast: false`.
 
 **Tags.** `docker/metadata-action` (the owner lowercased, as ghcr.io requires) gives
 `latest` on the default branch (`type=raw,value=latest,enable={{is_default_branch}}`), the

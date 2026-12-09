@@ -1,10 +1,9 @@
 name: scanner
 
-# The Trivy the CI scans with (.github/trivy/Dockerfile), scanned with itself: every day, since new
-# CVEs land without a push, and on any change to its pin (a Dependabot bump is checked before it
-# is merged). A finding here allows a bump before Dependabot's cooldown ends. One dated exception
-# file, .github/trivy/self.trivyignore.yaml: the git of the Trivy image, which scan.sh keeps
-# from running.
+# The Trivy the CI scans with (built by scan.sh from .github/trivy/Dockerfile), scanned with itself:
+# every day, since new CVEs land without a push, and on any change to its pin (a Dependabot bump is
+# checked before it is merged). A finding here allows a bump before Dependabot's cooldown ends, or
+# an Alpine fix in that Dockerfile. No exception file.
 # The images the NAS pulls (image.yml, latest) are scanned every day too: a CVE published
 # between two pushes is seen the next morning, not at the next push or Monday run. The ghcr
 # packages are private (GitHub's default for a first publish): the job logs in with the
@@ -30,17 +29,17 @@ jobs:
         with:
           persist-credentials: false
       - name: Known vulnerabilities in the pinned Trivy image, fixed ones only
-        run: .github/trivy/scan.sh "$(sed -n 's/^FROM //p' .github/trivy/Dockerfile)" .github/trivy/self.trivyignore.yaml
+        run: .github/trivy/scan.sh xerscope-trivy:pinned   # the image scan.sh builds and scans with; no exception file
 
   published:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     permissions:
       contents: read
-      packages: read                                # pull the two private images from ghcr.io
+      packages: read                                # pull the three private images from ghcr.io
     strategy:
-      fail-fast: false                              # each image scanned even if the other fails
+      fail-fast: false                              # each image scanned even if another fails
       matrix:
-        image: [ghcr.io/xerscope/xerscope:latest, ghcr.io/xerscope/xerscope-caddy:latest]
+        image: [ghcr.io/xerscope/xerscope:latest, ghcr.io/xerscope/xerscope-caddy:latest, ghcr.io/xerscope/xerscope-tailscale:latest]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
