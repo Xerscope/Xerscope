@@ -50,7 +50,7 @@
 # node, which needs a new key; renaming the auth node makes every reader's passkey useless.
 services:
   tailscale:
-    image: tailscale/tailscale:v1.104.7
+    image: ${XERSCOPE_TAILSCALE_IMAGE:-ghcr.io/xerscope/xerscope-tailscale:latest}   # deploy/tailscale/Dockerfile
     hostname: xerscope                              # https://xerscope.<tailnet>.ts.net
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY:-}                    # first start only; then delete it here and in the admin console
@@ -285,7 +285,7 @@ services:
     restart: unless-stopped
 
   tailscale-auth:                                   # the identity node: https://xerscope-auth.<tailnet>.ts.net
-    image: tailscale/tailscale:v1.104.7
+    image: ${XERSCOPE_TAILSCALE_IMAGE:-ghcr.io/xerscope/xerscope-tailscale:latest}   # deploy/tailscale/Dockerfile
     hostname: xerscope-auth
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY_AUTH:-}              # first start only; then delete it here and in the admin console

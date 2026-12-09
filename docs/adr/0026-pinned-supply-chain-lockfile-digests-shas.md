@@ -59,12 +59,13 @@ Tools whose numbers a committed baseline holds are exact: `complexipy`, `deptry`
 - `deploy/caddy/Dockerfile`: `caddy:<version>-builder` and `caddy:<version>`, each by digest,
   one Caddy release for both (Dependabot group `caddy`). The `caddy-ratelimit` version in its
   `RUN` line is bumped by hand.
-- `.github/trivy/Dockerfile`: one line, `ghcr.io/aquasecurity/trivy:<version>@sha256:<digest>`.
-  Nothing builds this file; it exists so that Dependabot proposes each Trivy release
-  (ADR-0028). No Trivy GitHub Action is used: `aquasecurity/trivy-action` and `setup-trivy`
+- `.github/trivy/Dockerfile`: `ghcr.io/aquasecurity/trivy:<version>@sha256:<digest>`, and the
+  Alpine fixes that release does not carry. `scan.sh` builds it; Dependabot proposes each Trivy
+  release (ADR-0028). No Trivy GitHub Action is used: `aquasecurity/trivy-action` and `setup-trivy`
   were the components rewritten in the March 2026 compromise (`345ff33`).
-- `deploy/compose.yaml`: Tailscale is pinned to one release tag (`tailscale/tailscale:v1.104.7`);
-  the app and Caddy images default to `:latest` for a first start only. The documented setting
+- `deploy/tailscale/Dockerfile`: Tailscale is pinned to one release and its digest
+  (`tailscale/tailscale:v1.106.4@sha256:<digest>`), with the Alpine fixes it does not carry.
+- `deploy/compose.yaml`: the app, Caddy and Tailscale images default to `:latest` for a first start only. The documented setting
   for the NAS is a release tag and its digest in `deploy/.env.example`
   (`XERSCOPE_IMAGE=ghcr.io/<owner>/xerscope:0.1.0@sha256:<digest>`, the same for
   `XERSCOPE_CADDY_IMAGE`); [docs/deploy.md §7](../deploy.md) "Pinning and upgrading the image"

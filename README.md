@@ -297,8 +297,9 @@ schedules, and any gap names a rule to fix.
   container has no route to the internet. Seven settings are required, as environment
   variables in `deploy/.env` (template: `deploy/.env.example`, which also lists the optional
   ones: the images, the account the app runs as, its memory cap, files read at once, the Ask
-  lexicon folder, the Debug page). The host pulls the images `ghcr.io/xerscope/xerscope`
-  and `ghcr.io/xerscope/xerscope-caddy` (public packages, docs/deploy.md §2) built by
+  lexicon folder, the Debug page). The host pulls the images `ghcr.io/xerscope/xerscope`,
+  `ghcr.io/xerscope/xerscope-caddy` and `ghcr.io/xerscope/xerscope-tailscale` (public packages,
+  docs/deploy.md §2) built by
   `.github/workflows/image.yml` (a Docker Hub copy of each when configured, docs/deploy.md §8),
   `:latest` by default; pin a release and its digest with `XERSCOPE_IMAGE` and
   `XERSCOPE_CADDY_IMAGE` in `deploy/.env` (docs/deploy.md §7). A release is a

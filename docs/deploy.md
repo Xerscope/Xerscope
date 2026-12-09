@@ -5,7 +5,7 @@ Target: a few readers outside the home network, on laptops that can install noth
 (ADR-0031). The NAS publishes no port; everything goes out through Tailscale Funnel.
 
 ```
-GitHub Actions ──push──▶ ghcr.io/xerscope/xerscope:<tag>, xerscope-caddy:<tag> (public, no login)
+GitHub Actions ──push──▶ ghcr.io/xerscope/xerscope:<tag>, xerscope-caddy:<tag>, xerscope-tailscale:<tag> (public, no login)
                                    │ pull (Container Manager > Project)
       ┌──────────────────── project "xerscope" on the DS918+ ─────────────────────┐
       │ tailscale (Funnel) ◀── https ── reader's browser ── https ──▶ tailscale-auth │
@@ -43,7 +43,7 @@ no route to the internet.
 
 1. **Image published.** GitHub → Actions → `tests` → last run on `main` green, its `publish`
    jobs (`image.yml`, one per image) included. Package list: `github.com/orgs/Xerscope/packages`.
-2. **Packages public.** Packages `xerscope` and `xerscope-caddy` → Package settings → Danger
+2. **Packages public.** Packages `xerscope`, `xerscope-caddy` and `xerscope-tailscale` → Package settings → Danger
    zone → visibility **Public**. A public image pulls anonymously; the repository is public, the image adds
    nothing to what is already readable. (A private package would need a classic PAT
    `read:packages`, and Container Manager cannot log in to `ghcr.io` — use the Docker Hub
@@ -226,7 +226,7 @@ folder of the repository:
 | `tailscale-serve.json` | nothing |
 | `caddy/` | not used on the NAS: the Caddy image is pulled (`xerscope-caddy`), never built there |
 | `.env.example` | nothing: the template of `.env` (§6) |
-| `tailscale.trivyignore.yaml` | not used on the NAS: the CI's scan exception for the Tailscale image |
+| `tailscale/` | not used on the NAS: the Tailscale image is pulled (`xerscope-tailscale`), never built there |
 | `lexicon/` | create it with `generated/`, `curated/` and `suggested/` in it, owned by the app's account (§10) |
 
 Add a `.env` from `.env.example` (§6). Container Manager's Environment fields at project
@@ -356,8 +356,8 @@ Nothing auto-updates: an update is a decision. Project → `xerscope` → **Acti
 
 | Want | Do |
 |---|---|
-| new app or Caddy build | Container → Image → the image (`ghcr.io/xerscope/xerscope`, `ghcr.io/xerscope/xerscope-caddy`, or their Docker Hub copies) → Update, then Project → Action → **Build** (recreates from the new image; the node state is kept, the URL does not change) |
-| pin a build | `.env`: `XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:0.1.0@sha256:<digest>` (and `XERSCOPE_CADDY_IMAGE`), Build; how to read the digest and bump it: below. Rollback = the previous digest, Build |
+| new app, Caddy or Tailscale build | Container → Image → the image (`ghcr.io/xerscope/xerscope`, `ghcr.io/xerscope/xerscope-caddy`, `ghcr.io/xerscope/xerscope-tailscale`, or their Docker Hub copies) → Update, then Project → Action → **Build** (recreates from the new image; the node state is kept, the URL does not change) |
+| pin a build | `.env`: `XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:0.1.0@sha256:<digest>` (and `XERSCOPE_CADDY_IMAGE`, `XERSCOPE_TAILSCALE_IMAGE`), Build; how to read the digest and bump it: below. Rollback = the previous digest, Build |
 | a new reader, a reader gone | §3 "Enrol a reader", "Remove a reader": no Build |
 | sign everybody out | a new `secrets/cookie_secret`, Build: every session cookie stops being valid |
 | new `deploy/` files (a merged PR changed `Caddyfile`, `compose.yaml` or `tailscale-serve.json`) | copy the changed files over the ones in `docker/xerscope/`, keep `.env`, add any new variable from `.env.example`, Build |
@@ -398,19 +398,21 @@ docker buildx imagetools inspect ghcr.io/xerscope/xerscope@sha256:<digest> --for
 A release is cut on `main` by its maintainer: `CHANGELOG.md` gets the version and the date,
 then `git tag v0.1.0 && git push origin v0.1.0`; the tag runs `tests`, whose last job, once
 every other passed, calls `image.yml`, which publishes
-`ghcr.io/xerscope/xerscope:0.1.0` and `xerscope-caddy:0.1.0` (and the Docker Hub copies) next
-to `latest`. Nothing but a tag on `main` publishes a version.
+`ghcr.io/xerscope/xerscope:0.1.0`, `xerscope-caddy:0.1.0` and `xerscope-tailscale:0.1.0` (and
+the Docker Hub copies) next to `latest`. Nothing but a tag on `main` publishes a version.
 
-To bump: read the new release's digest as above, replace the `XERSCOPE_IMAGE` and
-`XERSCOPE_CADDY_IMAGE` lines in `.env` (both move together: a Caddy release or a Dependabot
-bump of `deploy/caddy/Dockerfile` is a new `xerscope-caddy` build), copy any changed `deploy/`
+To bump: read the new release's digest as above, replace the `XERSCOPE_IMAGE`,
+`XERSCOPE_CADDY_IMAGE` and `XERSCOPE_TAILSCALE_IMAGE` lines in `.env` (they move together: a
+Caddy or Tailscale release, or a Dependabot bump of `deploy/caddy/Dockerfile` or
+`deploy/tailscale/Dockerfile`, is a new build of that image), copy any changed `deploy/`
 file (previous row), Project → Action → Build. Keep the previous lines in a note: rolling back
 is putting them back and building again. `docker ps --format '{{.Image}}'` on the stack (or
 Container → Details → Image) shows what runs.
 
 Caddy/Tailscale bumps: Dependabot opens a PR on `deploy/`. After merge, a Caddy bump is a
-new `xerscope-caddy` image (update it as above); a Tailscale bump is the pin in
-`compose.yaml`: copy it to the NAS, Build. The `caddy-ratelimit` version in
+new `xerscope-caddy` image and a Tailscale bump a new `xerscope-tailscale` image (update it as
+above). The Tailscale image is the release pinned in `deploy/tailscale/Dockerfile` with the
+Alpine fixes it does not carry yet: a scan finding with a fix is built in, never excepted. The `caddy-ratelimit` version in
 `deploy/caddy/Dockerfile` is bumped by hand, with the caddy tags.
 
 **Memory.** Each container has a memory and a PID cap, and every tmpfs a size
