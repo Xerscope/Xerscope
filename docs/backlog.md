@@ -210,6 +210,11 @@ identical (234 differ).
       filter, Streamlit's WebSocket refused behind TLS (Host), a 6-character login code the
       page cannot submit, an account without email. The run should also enrol a reader with a
       login code (12 characters) and open the app's WebSocket.
+- [ ] oauth2-proxy's error page (v7.15.6, `pkg/app/pagewriter/error.html`) carries one inline
+      script, which the Content-Security-Policy of `deploy/Caddyfile` refuses: the status and the
+      Go back / Sign in buttons show, the card holding the message no longer unfolds. Read in the
+      template, not yet seen on the running stack. Add the script's sha256 to `script-src`, pinned
+      by a test like Streamlit's, or serve a template without script (`--custom-templates-dir`).
 - [ ] Sign-out ends Pocket ID's own session in the browser too: a logout callback URL on the
       client and oauth2-proxy's sign-out sent through Pocket ID's end-session
       (`post_logout_redirect_uri`) instead of the server-to-server call, which revokes the
