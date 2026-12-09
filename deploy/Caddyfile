@@ -101,6 +101,9 @@
             respond @unused 404                              # agent API (off): the page asks for neither. After
                                                              # forward_auth: without a session, the sign-in first
             reverse_proxy https://app:8501 {   # network alias: "xerscope" is tailscale's hostname here
+                header_up Host {$XERSCOPE_HOST}   # to an https upstream Caddy sends Host app:8501, and Streamlit
+                                                  # refuses a WebSocket whose Origin is not the Host (a spinner);
+                                                  # the configured name, never the client's own Host header
                 transport http {
                     tls_trust_pool file /pki/ca.crt
                 }
@@ -130,8 +133,8 @@
             request>headers>Referer regexp {$XERSCOPE_PATH} <prefix>   # so does the Referer
             resp_headers>Location multi_regexp {                       # and the redirects: to the trailing slash,
                 regexp {$XERSCOPE_PATH} <prefix>                        # to sign in (rd=), to Pocket ID (its entry,
-                regexp {$XERSCOPE_AUTH_PATH} <auth-path>                # state=)
-                regexp ([?&](code|state)=)[^&]* ${1}REDACTED
+                regexp {$XERSCOPE_AUTH_PATH} <auth-path>                # state=, code_challenge=, nonce=)
+                regexp ([?&](code|state|code_challenge|nonce)=)[^&]* ${1}REDACTED
             }
             request>headers>Sec-Websocket-Protocol delete   # Streamlit's XSRF token and session id
             resp_headers>Content-Disposition delete         # the export's file name carries the project code
