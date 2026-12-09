@@ -32,6 +32,7 @@ from xerscope.app.session import (
     _baseline_key,
     _baseline_upload_key,
     _close_window,
+    _digest,
     _file_choices,
     _folder_key,
     _project_draft,
@@ -54,7 +55,9 @@ class WindowDraft:
     ``baseline``: the drafted value of each key of ``DRAFTS`` that exists; ``undecided``: the choice of
     each undecided update by file name; ``projects``: the project picked for each file read, by file name,
     against ``read_projects``, the one read; ``upload``: the baseline file uploaded in the window;
-    ``uploads``: every file uploaded and listed, ticked or not;
+    ``uploads``: every file uploaded and listed, ticked or not; ``refused``: why each file listed cannot
+    be read or ticked, by (name, digest) (the Files window sets it); ``baseline_error``: the reason Done is blocked
+    when the separate baseline file in use cannot be read, blank when it can (the Baseline window sets it);
     ``folder``: the folder typed; ``files``: the choice of files Done would validate; ``start``: the
     choice the Files window lists when it draws afresh (what was validated, or ``files`` once the Baseline
     window was visited); ``has_series``: a series is loaded.
@@ -67,6 +70,8 @@ class WindowDraft:
     read_projects: dict[str, str] = field(default_factory=dict)
     upload: Any = None
     uploads: tuple = ()
+    refused: dict[tuple[str, str], str] = field(default_factory=dict)
+    baseline_error: str = ""
     folder: str = ""
     files: tuple | None = None
     start: tuple | None = None
@@ -141,17 +146,42 @@ def _same_names(files: Iterable[tuple[str, bytes]]) -> dict[str, int]:
     return {name: names.count(name) for name in sorted(set(names)) if names.count(name) > 1}
 
 
+def _ticked_names(files: tuple | None) -> list[str]:
+    """Return the file names a choice of files (``WindowDraft.files``) holds, in order."""
+    if files is None:
+        return []
+    return [name for name, _ in files[1]] if files[0] == "upload" else list(files[2])
+
+
+def _refused_ticked(draft: WindowDraft) -> list[str]:
+    """Return a reason for each file of the choice that cannot be read or doubles another's status date.
+
+    ``draft.refused`` is by (name, digest); a file of a folder has digest "".
+    """
+    if draft.files is None or not draft.refused:
+        return []
+    if draft.files[0] == "upload":
+        ticked = [(name, _digest(data)) for name, data in draft.files[1]]
+    else:
+        ticked = [(name, "") for name in draft.files[2]]
+    return [f"{ui.label_text(file[0])}: {draft.refused[file]}" for file in ticked if file in draft.refused]
+
+
 def problems(draft: WindowDraft, store: SnapshotStore | None) -> list[str]:
     """Return why Done is blocked, none when it can be pressed.
 
-    Two uploads of one name (the series is read by name), and no file ticked while a series is loaded
-    (Done would unload it).
+    Two uploads of one name (the series is read by name), no file ticked while a series is loaded (Done
+    would unload it), a file ticked that cannot be read or doubles the status date of another, and a
+    separate baseline file in use that cannot be read.
     """
     reasons = []
     if draft.files is None and store is not None:
         reasons.append(UNLOADS)
     if draft.files is not None and draft.files[0] == "upload":
         reasons += [f"{count} files named {name}" for name, count in _same_names(draft.files[1]).items()]
+    reasons += _refused_ticked(draft)
+    if draft.baseline_error:
+        reasons.append(draft.baseline_error)
     return reasons
 
 
@@ -194,10 +224,7 @@ def apply(draft: WindowDraft) -> None:
 
 def _files_note(files: tuple | None) -> str:
     """Return how many files ``files`` (a choice of files) names, as the Baseline window's link says it."""
-    if files is None:
-        return "none"
-    names = files[1] if files[0] == "upload" else files[2]
-    return counted(len(names), "file")
+    return counted(len(_ticked_names(files)), "file") if files is not None else "none"
 
 
 def draw_foot(draft: WindowDraft, store: SnapshotStore | None, other: str | None) -> None:
@@ -225,7 +252,7 @@ def draw_foot(draft: WindowDraft, store: SnapshotStore | None, other: str | None
                 disabled=bool(reasons),
                 help="Reads the ticked files, then the pages draw once the whole series is loaded; another choice "
                 "of files asks for its baseline once. Use Ctrl+Enter; Esc cancels. Disabled while two uploads "
-                "share a name, or while no file is ticked and a series is loaded.",
+                "share a name, while no file is ticked and a series is loaded, or while a file cannot be read.",
             )
     if is_linked:
         switch_window(draft, other)
