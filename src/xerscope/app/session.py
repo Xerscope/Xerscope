@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import html
 import os
 from pathlib import Path
 
@@ -22,7 +21,7 @@ NBSP = "\u00a0"  # thousands separator that does not break a label across lines
 
 
 def _file_choices() -> dict[str, str]:
-    """Return the project picked for a file in the window's Files section: proj_id by file name."""
+    """Return the project picked for a file in the Files window: proj_id by file name."""
     return st.session_state.setdefault("file_projects", {})
 
 
@@ -31,7 +30,7 @@ def _digest(data: bytes | DiskFile) -> str:
 
     Of a file read from the disk where asked, the one computed from the file itself and kept until the
     file changes (``_file_digest``). Of the uploaded baseline, the one computed when it was held
-    (``_apply_drafts``): the memo asks for it on every call.
+    (``window_draft.apply``): the memo asks for it on every call.
     """
     if isinstance(data, DiskFile):
         return _file_digest(data.path)
@@ -39,28 +38,26 @@ def _digest(data: bytes | DiskFile) -> str:
     return held_digest if data is held else hashlib.sha256(data).hexdigest()
 
 
-# The window's baseline selectors write to drafts, filled with the values in force when it opens;
-# Done copies them to the keys the app reads, closing it otherwise (Esc, ✕, a click outside) drops them.
-DRAFTS = {
-    "bl_choice": "draft_bl_choice",
-    "ev_basis": "draft_ev_basis",
-    "bl_fallback": "draft_bl_fallback",
-    "bl_folder_file": "draft_bl_folder_file",
-    "bl_file_project": "draft_bl_file_project",  # the project read from a separate baseline XER of several
-    "guid_link": "draft_guid_link",
-}
-UNDECIDED_DRAFT = "draft_bl_undecided:"  # + file name: the choice for an undecided update (``bl_undecided``)
-
-
-# Widget scopes (``ui.fresh_key``) that start afresh each time the window opens: the tick boxes of the
-# folder's files, the files upload with the boxes of its files, and the baseline upload. Their values
-# are read as the widgets hold them, and a closed window leaves them in the session (a page stopped by
-# st.stop() skips Streamlit's cleanup) while the browser forgets them.
+# Widget scopes (``ui.fresh_key``) that start afresh each time a window opens or the other one takes
+# over: every widget of both windows, shown from the draft (``window_draft``) under keys new to this
+# opening. A closed window leaves its widgets in the session (a page stopped by st.stop() skips
+# Streamlit's cleanup) while the browser forgets them.
 FILES_SCOPE = "read"
 BASELINE_UPLOAD_SCOPE = "bl_upload"
 FILES_UPLOAD_SCOPE = "files_upload"
 KEPT_UPLOADS_SCOPE = "keep"
-WINDOW_SCOPES = (FILES_SCOPE, BASELINE_UPLOAD_SCOPE, FILES_UPLOAD_SCOPE, KEPT_UPLOADS_SCOPE)
+FOLDER_SCOPE = "files_folder"
+PROJECT_SCOPE = "file_project"
+BASELINE_SCOPE = "baseline"
+WINDOW_SCOPES = (
+    FILES_SCOPE,
+    BASELINE_UPLOAD_SCOPE,
+    FILES_UPLOAD_SCOPE,
+    KEPT_UPLOADS_SCOPE,
+    FOLDER_SCOPE,
+    PROJECT_SCOPE,
+    BASELINE_SCOPE,
+)
 
 
 def _baseline_upload_key() -> str:
@@ -68,68 +65,33 @@ def _baseline_upload_key() -> str:
     return ui.fresh_key(BASELINE_UPLOAD_SCOPE, "file")
 
 
+def _folder_key() -> str:
+    """Return the key of this opening's folder field."""
+    return ui.fresh_key(FOLDER_SCOPE, "path")
+
+
 def _project_draft(source: str) -> str:
-    """Return the draft key of the project picked for file ``source`` in the window (its proj_id)."""
-    return f"draft_file_project:{source}"
+    """Return the key of this opening's list of the project picked for file ``source`` (its proj_id)."""
+    return ui.fresh_key(PROJECT_SCOPE, source)
 
 
-def _open_window(section: str) -> None:
-    st.session_state.update(files_open=True, window_section=section)
-    for scope in WINDOW_SCOPES:
-        ui.start_afresh(scope)
-    # The folder field shows the folder of the last validated choice, else XERSCOPE_DATA. Set here,
-    # not as a default of the widget: when the window closes without Done, the browser leaves the
-    # field's key in the session state with an empty value, which a default would not fill.
-    source = st.session_state.get("files_source") or ("none",)
-    st.session_state["files_folder"] = source[1] if source[0] == "folder" else os.environ.get("XERSCOPE_DATA", "")
-    _fill_drafts()
-    for snapshot in st.session_state.get("store") or ():
-        st.session_state[_project_draft(snapshot.source)] = snapshot.project_id
+def _baseline_key(name: str) -> str:
+    """Return the key of this opening's widget for the baseline choice ``name`` (a key of ``window_draft.DRAFTS``)."""
+    return ui.fresh_key(BASELINE_SCOPE, name)
 
 
-def _fill_drafts() -> None:
-    """Copy the choices in force onto the window's drafts, the undecided updates' choices included."""
-    for key, draft in DRAFTS.items():
-        if key in st.session_state:
-            st.session_state[draft] = st.session_state[key]
-    for name, choice in st.session_state.get("bl_undecided", {}).items():
-        st.session_state[UNDECIDED_DRAFT + name] = choice
+def _undecided_key(source: str) -> str:
+    """Return the key of this opening's selector of the baseline of the undecided update ``source``."""
+    return ui.fresh_key(BASELINE_SCOPE, f"undecided:{source}")
 
 
-def _undecided_drafts() -> dict[str, str]:
-    """Return the choice drafted for each undecided update, by file name (``UNDECIDED_DRAFT`` keys)."""
-    drafts = {str(key): value for key, value in st.session_state.items() if str(key).startswith(UNDECIDED_DRAFT)}
-    return {key[len(UNDECIDED_DRAFT) :]: value for key, value in drafts.items()}
-
-
-def _apply_drafts() -> None:
-    """On Done, make the window's baseline choice the one in force, its uploaded file held.
-
-    A project picked for a file other than the one read is recorded, and the next run reads that file
-    again.
-    """
-    for key, draft in DRAFTS.items():
-        if draft in st.session_state:
-            st.session_state[key] = st.session_state[draft]
-    st.session_state["bl_undecided"] = _undecided_drafts()  # filled from the choices in force when the window opened
-    for snapshot in st.session_state.get("store") or ():
-        chosen = st.session_state.get(_project_draft(snapshot.source))
-        if chosen is not None and chosen != snapshot.project_id:
-            _file_choices()[snapshot.source] = chosen
-    upload = st.session_state.get(_baseline_upload_key())
-    if upload is not None:
-        contents = upload.getvalue()
-        st.session_state["bl_file"] = (upload.name, contents)
-        st.session_state["bl_file_digest"] = (contents, hashlib.sha256(contents).hexdigest())
+DRAFT_KEY = "window_draft"  # the one session key that holds the window's draft (``window_draft``)
 
 
 def _close_window() -> None:
+    """Close the window and drop its draft: Done and Esc alike leave no upload of it in the session."""
     st.session_state["files_open"] = False
-
-
-def _section_title(text: str, note: str = "") -> None:
-    """Show a section's title in the window, ``note`` aligned right (a count, a state)."""
-    st.html(f'<div class="xd-title"><span>{html.escape(text)}</span><span>{html.escape(note)}</span></div>')
+    st.session_state.pop(DRAFT_KEY, None)
 
 
 def _file_digest(path: Path) -> str:
@@ -208,7 +170,7 @@ def _period(store: SnapshotStore) -> str:
     return f"{start} → {ui.fmt_date(last)}"
 
 
-# A series just read waits for its baseline: the window opens once on its Baseline section
+# A series just read waits for its baseline: the Baseline window opens once
 # (BASELINE_ASKED), and nothing is computed against a baseline before Done there (BASELINE_SET).
 BASELINE_ASKED = "baseline_asked"
 
@@ -216,7 +178,8 @@ BASELINE_ASKED = "baseline_asked"
 BASELINE_SET = "baseline_set"
 
 
-BASELINE_ALONE = "baseline alone"  # the window's section when it opens by itself: no Files section
+WINDOW_FILES = "files"  # ``window_section``: the window open, the Files one or the Baseline one
+WINDOW_BASELINE = "baseline"
 
 
 BL_NONE = "None"

@@ -1,4 +1,4 @@
-"""Data loading shared by every page: sidebar inputs -> SnapshotStore in session state."""
+"""What every page draws around its content: header, context banner, baseline warnings, pickers."""
 
 from __future__ import annotations
 
@@ -32,8 +32,8 @@ from xerscope.app.session import (
     COMPARE_PREV,
     EV_BASIS_LABEL,
     SNAP_CHOICE,
-    _open_window,
 )
+from xerscope.app.window_draft import _open_window
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
@@ -231,7 +231,7 @@ def require_store() -> SnapshotStore:
         if title:
             st.title(title)
         st.info(
-            f"{_files_count(store)} read. Choose the baseline in the window (the sidebar's Baseline line "
+            f"{_files_count(store)} read. Choose the baseline in the Baseline window (the sidebar's Baseline line "
             "opens it again), then Done: the pages are computed once, against it.",
             icon=":material/rule:",
         )
@@ -240,6 +240,7 @@ def require_store() -> SnapshotStore:
         title = _page_title()
         if title:
             st.title(title)
+        ui.show_read_errors(st)
         st.info(
             "Load your weekly XER exports from the sidebar's Files line (upload or folder path).\n\n"
             "No files yet? Generate a demo set with `uv run xerscope sample --out data/sample`, "

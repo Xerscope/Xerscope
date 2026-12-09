@@ -1,0 +1,355 @@
+{
+ "a_baseline_file_uploaded": [
+  {
+   "baseline_asked": true,
+   "baseline_set": true,
+   "bl_choice": "2026-08-31 \u00b7 PRJ-ALPHA_2026-08-31.xer",
+   "bl_fallback": "None",
+   "bl_folder_file": "",
+   "bl_undecided": {},
+   "ev_basis": "budgeted_planned",
+   "file_projects": {},
+   "files_open": true,
+   "files_source": [
+    "folder",
+    "<folder>",
+    [
+     "PRJ-ALPHA_2026-08-31.xer",
+     "PRJ-ALPHA_2026-09-07.xer"
+    ]
+   ],
+   "guid_link": false
+  },
+  {
+   "baseline_asked": true,
+   "baseline_set": true,
+   "bl_choice": "Separate baseline file",
+   "bl_fallback": "None",
+   "bl_file": [
+    "bl.xer",
+    [
+     "bytes",
+     14382,
+     "b7524481c912838d8e8741622ce51111b924ff54b1409c1a90cd9185b3b1a4a6"
+    ]
+   ],
+   "bl_folder_file": "",
+   "bl_undecided": {},
+   "ev_basis": "budgeted_planned",
+   "file_projects": {},
+   "files_open": false,
+   "files_source": [
+    "folder",
+    "<folder>",
+    [
+     "PRJ-ALPHA_2026-08-31.xer",
+     "PRJ-ALPHA_2026-09-07.xer"
+    ]
+   ],
+   "guid_link": false
+  },
+  {
+   "baseline_asked": true,
+   "baseline_set": true,
+   "bl_choice": "Separate baseline file",
+   "bl_fallback": "None",
+   "bl_file": [
+    "bl.xer",
+    [
+     "bytes",
+     14382,
+     "b7524481c912838d8e8741622ce51111b924ff54b1409c1a90cd9185b3b1a4a6"
+    ]
+   ],
+   "bl_folder_file": "",
+   "bl_undecided": {},
+   "ev_basis": "budgeted_planned",
+   "file_projects": {},
+   "files_open": false,
+   "files_source": [
+    "folder",
+    "<folder>",
+    [
+     "PRJ-ALPHA_2026-08-31.xer",
+     "PRJ-ALPHA_2026-09-07.xer"
+    ]
+   ],
+   "guid_link": false
+  }
+ ],
+ "a_fourth_file_after_esc_and_a_changed_choice": [
+  {
+   "baseline_asked": true,
+   "baseline_set": true,
+   "bl_choice": "2026-08-31 \u00b7 PRJ-ALPHA_2026-08-31.xer",
+   "bl_fallback": "None",
+   "bl_folder_file": "",
+   "bl_undecided": {},
+   "ev_basis": "budgeted_planned",
+   "file_projects": {},
+   "files_open": false,
+   "files_source": [
+    "folder",
+    "<folder>",
+    [
+     "PRJ-ALPHA_2026-08-31.xer",
+     "PRJ-ALPHA_2026-09-07.xer",
+     "PRJ-ALPHA_2026-09-14.xer"
+    ]
+   ],
+   "guid_link": false
+  },
+  {
+   "baseline_asked": true,
+   "baseline_set": true,
+   "bl_choice": "2026-08-31 \u00b7 PRJ-ALPHA_2026-08-31.xer",
+   "bl_fallback": "None",
+   "bl_folder_file": "",
+   "bl_undecided": {},
+   "ev_basis": "budgeted_planned",
+   "file_projects": {},
+   "files_open": false,
+   "files_source": [
+    "folder",
+    "<folder>",
+    [
+     "PRJ-ALPHA_2026-08-31.xer",
+     "PRJ-ALPHA_2026-09-07.xer",
+     "PRJ-ALPHA_2026-09-14.xer",
+     "PRJ-ALPHA_2026-09-28.xer"
+    ]
+   ],
+   "guid_link": false
+  }
+ ],
+ "a_project_picked": [
+  {
+   "baseline_asked": true,
+   "baseline_set": true,
+   "bl_choice": "2026-03-02 \u00b7 w1.xer",
+   "bl_fallback": "None",
+   "bl_folder_file": "",
+   "bl_undecided": {},
+   "ev_basis": "budgeted_planned",
+   "file_projects": {},
+   "files_open": false,
+   "files_source": [
+    "folder",
+    "<folder>",
+    [
+     "w1.xer",
+     "w2.xer"
+    ]
+   ],
+   "guid_link": false
+  },
+  {
+   "baseline_asked": true,
+   "baseline_set": true,
+   "bl_choice": "2026-03-02 \u00b7 w1.xer",
+   "bl_fallback": "None",
+   "bl_folder_file": "",
+   "bl_undecided": {},
+   "ev_basis": "budgeted_planned",
+   "file_projects": {
+    "'w1.xer'": "2"
+   },
+   "files_open": false,
+   "files_source": [
+    "folder",
+    "<folder>",
+    [
+     "w1.xer",
+     "w2.xer"
+    ]
+   ],
+   "guid_link": false
+  },
+  {
+   "baseline_asked": true,
+   "baseline_set": true,
+   "bl_choice": "2026-03-02 \u00b7 w1.xer",
+   "bl_fallback": "None",
+   "bl_folder_file": "",
+   "bl_undecided": {},
+   "ev_basis": "budgeted_planned",
+   "file_projects": {
+    "'w1.xer'": "1"
+   },
+   "files_open": false,
+   "files_source": [
+    "folder",
+    "<folder>",
+    [
+     "w1.xer",
+     "w2.xer"
+    ]
+   ],
+   "guid_link": false
+  }
+ ],
+ "files_uploaded_with_a_name_twice": [
+  {
+   "files_open": true
+  },
+  {
+   "baseline_asked": true,
+   "baseline_set": true,
+   "bl_choice": "2026-09-07 \u00b7 same.xer",
+   "bl_fallback": "None",
+   "bl_folder_file": "",
+   "bl_undecided": {},
+   "ev_basis": "budgeted_planned",
+   "file_projects": {},
+   "files_open": false,
+   "files_source": [
+    "upload",
+    [
+     [
+      "same.xer",
+      [
+       "bytes",
+       14458,
+       "83f69287266b91f285d82a45f4dc575053bed96f0a917e609f061cfc88614653"
+      ]
+     ]
+    ]
+   ],
+   "guid_link": false
+  }
+ ],
+ "the_same_files_again": [
+  {
+   "baseline_asked": true,
+   "baseline_set": true,
+   "bl_choice": "2026-08-31 \u00b7 PRJ-ALPHA_2026-08-31.xer",
+   "bl_fallback": "None",
+   "bl_folder_file": "",
+   "bl_undecided": {},
+   "ev_basis": "budgeted_planned",
+   "file_projects": {},
+   "files_open": false,
+   "files_source": [
+    "folder",
+    "<folder>",
+    [
+     "PRJ-ALPHA_2026-08-31.xer",
+     "PRJ-ALPHA_2026-09-07.xer"
+    ]
+   ],
+   "guid_link": false
+  }
+ ],
+ "three_files_then_a_new_baseline": [
+  {
+   "baseline_asked": true,
+   "baseline_set": true,
+   "bl_choice": "2026-08-31 \u00b7 PRJ-ALPHA_2026-08-31.xer",
+   "bl_fallback": "None",
+   "bl_folder_file": "",
+   "bl_undecided": {},
+   "ev_basis": "budgeted_planned",
+   "file_projects": {},
+   "files_open": false,
+   "files_source": [
+    "folder",
+    "<folder>",
+    [
+     "PRJ-ALPHA_2026-08-31.xer",
+     "PRJ-ALPHA_2026-09-07.xer",
+     "PRJ-ALPHA_2026-09-14.xer"
+    ]
+   ],
+   "guid_link": false
+  },
+  {
+   "baseline_asked": true,
+   "baseline_set": true,
+   "bl_choice": "2026-08-31 \u00b7 PRJ-ALPHA_2026-08-31.xer",
+   "bl_fallback": "None",
+   "bl_folder_file": "",
+   "bl_undecided": {},
+   "ev_basis": "budgeted_planned",
+   "file_projects": {},
+   "files_open": true,
+   "files_source": [
+    "folder",
+    "<folder>",
+    [
+     "PRJ-ALPHA_2026-08-31.xer",
+     "PRJ-ALPHA_2026-09-07.xer",
+     "PRJ-ALPHA_2026-09-14.xer"
+    ]
+   ],
+   "guid_link": false
+  },
+  {
+   "baseline_asked": true,
+   "baseline_set": true,
+   "bl_choice": "Planned dates in each file (target_*)",
+   "bl_fallback": "None",
+   "bl_folder_file": "",
+   "bl_undecided": {},
+   "ev_basis": "at_completion_current",
+   "file_projects": {},
+   "files_open": false,
+   "files_source": [
+    "folder",
+    "<folder>",
+    [
+     "PRJ-ALPHA_2026-08-31.xer",
+     "PRJ-ALPHA_2026-09-07.xer",
+     "PRJ-ALPHA_2026-09-14.xer"
+    ]
+   ],
+   "guid_link": true
+  }
+ ],
+ "undecided_choices_in_force_and_drafted": [
+  {
+   "baseline_asked": true,
+   "baseline_set": true,
+   "bl_choice": "2026-08-31 \u00b7 PRJ-ALPHA_2026-08-31.xer",
+   "bl_fallback": "None",
+   "bl_folder_file": "",
+   "bl_undecided": {
+    "'a.xer'": "None: not measured"
+   },
+   "ev_basis": "budgeted_planned",
+   "file_projects": {},
+   "files_open": true,
+   "files_source": [
+    "folder",
+    "<folder>",
+    [
+     "PRJ-ALPHA_2026-08-31.xer",
+     "PRJ-ALPHA_2026-09-07.xer"
+    ]
+   ],
+   "guid_link": false
+  },
+  {
+   "baseline_asked": true,
+   "baseline_set": true,
+   "bl_choice": "2026-08-31 \u00b7 PRJ-ALPHA_2026-08-31.xer",
+   "bl_fallback": "None",
+   "bl_folder_file": "",
+   "bl_undecided": {
+    "'a.xer'": "None: not measured",
+    "'b.xer'": "The fallback above"
+   },
+   "ev_basis": "budgeted_planned",
+   "file_projects": {},
+   "files_open": false,
+   "files_source": [
+    "folder",
+    "<folder>",
+    [
+     "PRJ-ALPHA_2026-08-31.xer",
+     "PRJ-ALPHA_2026-09-07.xer"
+    ]
+   ],
+   "guid_link": false
+  }
+ ]
+}

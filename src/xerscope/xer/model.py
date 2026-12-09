@@ -587,7 +587,6 @@ class Snapshot:
     wbs: pd.DataFrame
     calendars: pd.DataFrame
     assignments: pd.DataFrame  # TASKRSRC rows, may be empty
-    projects_in_file: list[str] = field(default_factory=list)
     project_task_counts: dict[str, int] = field(default_factory=dict)  # TASK rows by proj_id
     selected_by: str = ""  # why this project of the file: chosen, only project, most TASK rows
     data_date_source: str = ""  # PROJECT column the data date was read from
@@ -1609,9 +1608,21 @@ class FileHeader:
     project_codes: dict[str, str] = field(default_factory=dict)  # proj_id -> project code
 
 
+INCOMPLETE = "incomplete file, no %E end line (still being copied, or cut short)"
+
+
+def _require_ended(raw: RawXer) -> None:
+    """Refuse a file cut short: the last row read may be cut and the tables after it lost, so no number
+    of it can be trusted."""
+    if not raw.ended:
+        raise XerError(f"{raw.source}: {INCOMPLETE}")
+
+
 def read_header(raw: RawXer) -> FileHeader:
     """The default project and data date of a file, by the rules of build_snapshot, from
-    PROJECT and TASK alone (a RawXer parsed with ``keep=HEADER_TABLES`` is enough)."""
+    PROJECT and TASK alone (a RawXer parsed with ``keep=HEADER_TABLES`` is enough). A file cut short
+    (no %E end line) is refused, as build_snapshot refuses it."""
+    _require_ended(raw)
     warnings: list[str] = []
     projects = _project_table(raw, warnings)
     all_tasks = _task_table(raw, projects, warnings)
@@ -1634,9 +1645,7 @@ def build_snapshot(
     project with the most activities is used and a warning is recorded. ``project_id``
     (PROJECT.proj_id) selects one exactly, over ``project_code``.
     """
-    if not raw.ended:
-        # the last row read may be cut and the tables after it lost: no number of it can be trusted
-        raise XerError(f"{raw.source}: incomplete file, no %E end line (still being copied, or cut short)")
+    _require_ended(raw)
     warnings = list(raw.warnings)  # appended to in the order the steps run: that order is observable
     projects = _project_table(raw, warnings)
     all_tasks = _task_table(raw, projects, warnings)
@@ -1713,7 +1722,6 @@ def build_snapshot(
         wbs=wbs,
         calendars=calendars,
         assignments=assignments.reset_index(drop=True),
-        projects_in_file=list(task_counts),
         project_task_counts=task_counts,
         selected_by=selected_by,
         warnings=warnings,

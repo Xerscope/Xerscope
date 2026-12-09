@@ -201,6 +201,27 @@ def test_loads_standard_returns_standard_or_valueerror(data: bytes):
     assert isinstance(standard, Standard)
 
 
+def _names_given_as(value: str) -> bytes:
+    """The template with its first ``exclude`` list replaced by ``value``."""
+    first_list = 'exclude = ["complete", "loe"], pred_exempt'
+    return template_text().replace(first_list, f"exclude = {value}, pred_exempt", 1).encode()
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "value",
+    [  # found by test_loads_standard_returns_standard_or_valueerror: a list of names given as another type
+        pytest.param("true", id="boolean (TypeError)"),
+        pytest.param("1", id="number (TypeError)"),
+        pytest.param("{}", id="table (silently read as no names)"),
+        pytest.param("[1]", id="a number among the names"),
+    ],
+)
+def test_names_given_as_something_else_than_a_list_are_refused(value: str):
+    with pytest.raises(ValueError, match="expected a list of names"):
+        loads_standard(_names_given_as(value), "fuzz.toml")
+
+
 def _declared(encoding: str) -> bytes:
     return XML_BASE.replace(b'encoding="UTF-8"', f'encoding="{encoding}"'.encode())
 

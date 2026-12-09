@@ -8,9 +8,30 @@ minor versions.
 
 A release is a git tag `vX.Y.Z` on `main`, cut by the maintainer after the version and date
 below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xerscope/xerscope:X.Y.Z`
-and `xerscope-caddy:X.Y.Z` with their provenance (docs/deploy.md §7).
+`xerscope-caddy:X.Y.Z` and `xerscope-tailscale:X.Y.Z` with their provenance (docs/deploy.md §7).
 
 ## [Unreleased]
+
+### Security
+
+- No scan exception is kept: a HIGH or CRITICAL finding with a fix is built into the image. The app
+  image lays OpenSSL 3.5.10 over its distroless base (CVE-2026-107494, CVE-2026-124709). Tailscale
+  moves from v1.104.7 to v1.106.4 (golang.org/x/net fixed, CVE-2026-78661) and is now built by
+  `deploy/tailscale/Dockerfile` with the Alpine fixes the release does not carry, published as
+  `ghcr.io/xerscope/xerscope-tailscale`: on the NAS, pull the new image (the package is private
+  until made public, docs/deploy.md §2), copy `deploy/compose.yaml`, Build. The CI's Trivy moves to
+  0.77.0, built with its OpenSSL fix. `deploy/tailscale.trivyignore.yaml` and
+  `.github/trivy/self.trivyignore.yaml` are deleted.
+
+- Remote stack: each reader signs in with their own passkey (Pocket ID on a second Funnel
+  node, oauth2-proxy behind Caddy's `forward_auth`), replacing the shared basic-auth login;
+  sessions last 8 h at most and end after 30 min without action; a reader removed from
+  `readers/emails.txt` loses their open pages; "My sessions" lists and ends a reader's other
+  sessions; every hop inside the stack is TLS with an internal CA (`deploy/pki.sh`); the
+  device flow, PAR and PKCE `plain` never reach Pocket ID (ADR-0031). `deploy/.env` changes:
+  `XERSCOPE_USER` and `XERSCOPE_PASSWORD_HASH` go, `TS_AUTHKEY_AUTH`, `XERSCOPE_HOST`,
+  `XERSCOPE_AUTH_HOST`, `XERSCOPE_AUTH_PATH` and `XERSCOPE_OIDC_CLIENT_ID` come (docs/deploy.md
+  §3). Pocket ID answers only through its own secret entry, 404 otherwise.
 
 Work since the changelog was started: the conformity plan and the global audit of 2026-11 (their
 reports are kept outside the repository; what remains open is in `docs/quality-plan.md` and
@@ -127,6 +148,20 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   `docker inspect` that `TS_AUTHKEY` has left the tailscale container (AUDIT-DEP-03).
 
 ### Changed
+
+- Files and Baseline are two short windows instead of one long one: F opens Files, B opens Baseline, and a
+  link in the foot of each shows the other with what was ticked or chosen kept; Done applies both and stays
+  in view as the window scrolls, with the reasons it is blocked above it. A series just read asks for its
+  baseline in the Baseline window alone. Esc, the cross and a click outside still drop everything.
+
+- Files window: a file that cannot be ticked has its box disabled, with the reason on its line: cut short
+  (no `%E` end line), unreadable, or sharing its status date with a ticked file (a file cut short was
+  listed as readable and ticked by Select all; two files of one date ticked by hand read nothing and
+  unloaded the series). Of files sharing a status date, tick the one to read: the others are disabled while
+  it is ticked, and an unticked one can be the separate baseline file. Uploads are described like the
+  files of a folder (project, status date, tasks). A separate baseline file is described and checked in the
+  Baseline window, and Done waits while it cannot be read.
+  The empty page shows the errors of the read the sidebar shows.
 
 - Baseline dates of a separate baseline follow the earned value basis, as P6's BL Project Start / Finish
   do: the planned dates of the baseline's activities with "Budgeted values with planned dates" (the

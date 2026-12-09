@@ -133,6 +133,13 @@
 [data-testid="stBaseButton-tertiary"]:focus-visible,
 [data-testid="stBaseButton-tertiary"]:active { color: var(--accent); }
 
+/* Checkboxes: Streamlit hides the input and draws the box beside it, with no ring for the keyboard;
+   the box gets one, at the field colour (3:1 on every surface of both themes, WCAG 2.2 SC 1.4.11) */
+[data-testid="stCheckbox"] label:has(input:focus-visible) > span + div {
+  outline: 2px solid var(--xs-field);
+  outline-offset: 2px;
+}
+
 /* Sidebar navigation: the current page carries a bar in the accent, the others light up on hover */
 [data-testid="stSidebarNavLink"] {
   border-left: 2px solid transparent;
@@ -171,10 +178,9 @@
   }
 }
 
-/* ==== Files and baseline window (state._window) ===================================
+/* ==== Files and Baseline windows (files_window) ===================================
    A plain sheet over a dimmed page, in the theme's own face and sizes: the file list must read at a
-   glance (file, project, status date, tasks), the tick boxes are the theme's. Sections are split by
-   a hairline. Structure checked in Streamlit 1.66: [data-testid="stDialog"] is the overlay, its first
+   glance (file, project, status date, tasks), the tick boxes are the theme's. Structure checked in Streamlit 1.66: [data-testid="stDialog"] is the overlay, its first
    child the panel. */
 [data-testid="stDialog"]:has(.st-key-files_sheet) {
   --xd-muted: color-mix(in srgb, currentColor 66%, transparent);
@@ -186,6 +192,8 @@
   /* lifts the panel off the page in the dark theme, where the panel and the page share a colour */
   background-image: linear-gradient(var(--xs-panel), var(--xs-panel));
   animation: xd-sheet var(--xs-motion) both;
+  /* clip, not hidden: hidden makes the panel the scroll box, and the sticky foot would stick to it */
+  overflow: clip;
 }
 /* captions ("0 of 6 ticked", "Project read from each file · why", the foot line) at the muted colour
    with the container's own fade removed: 66 % of the text colour reads at 5:1 or more */
@@ -195,17 +203,6 @@
 [data-testid="stDialog"]:has(.st-key-files_sheet) input[data-testid="stTextInputField"] { text-overflow: ellipsis; }
 /* the shortcut hint on Done ("Ctrl + Enter"): Streamlit fades it on the petrol button to 3.3:1 */
 [data-testid="stDialog"]:has(.st-key-files_sheet) .st-key-files_done kbd { color: inherit; opacity: 0.92; }
-
-/* section titles and the hairline between sections (state._section_title) */
-.xd-title {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  font-size: 1rem;
-  font-weight: 600;
-}
-.xd-title span:last-child { color: var(--xd-muted); font-weight: 400; font-size: 0.9rem; }
-hr.xd-rule { margin: 0.5rem 0; border: 0; border-top: 1px solid var(--xs-hairline); }
 
 /* one row per file: the theme's tick box, the label on one line, a light hover */
 .st-key-files_sheet [data-testid="stCheckbox"] label { padding: 0.15rem 0.35rem; border-radius: 0.3rem; }
@@ -220,7 +217,22 @@ hr.xd-rule { margin: 0.5rem 0; border: 0; border-top: 1px solid var(--xs-hairlin
 .st-key-files_projects [data-testid="stMarkdownContainer"] p { font-size: 0.92rem; }
 
 /* help line and Done */
-.st-key-xd_foot { justify-content: space-between; padding-top: 0.6rem; border-top: 1px solid var(--xs-hairline); }
+/* the foot stays in view as the window scrolls (reasons Done is blocked, the link to the other window, Done).
+   Streamlit wraps a keyed container in a layout wrapper, and it is the wrapper that must stick. It needs
+   the panel's own colour, which the theme sets outside the app: each box between the panel and the foot
+   takes it from its parent (``inherit``): the foot is the panel's colour, no tint of its own. It sticks 30px
+   below the viewport edge (the dialog's own padding) so that it ends at the screen's bottom, not above it */
+[data-testid="stDialog"] > div *:has(.st-key-files_sheet),
+.st-key-files_sheet,
+[data-testid="stLayoutWrapper"]:has(> .st-key-xd_foot) { background-color: inherit; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-xd_foot) {
+  position: sticky;
+  bottom: -30px;
+  z-index: 2;
+}
+.st-key-xd_foot { gap: 0.4rem; padding: 0.6rem 0; border-top: 1px solid var(--xs-hairline); }
+.st-key-xd_foot_row { justify-content: space-between; }
+.st-key-xd_foot [data-testid="stCaptionContainer"] { margin-bottom: 0; }  /* Streamlit pulls it 15px into the next box */
 .st-key-xd_foot [data-testid="stCaptionContainer"] p { margin: 0; font-size: 0.85rem; }
 
 @keyframes xd-veil { from { opacity: 0; } }
@@ -230,7 +242,7 @@ hr.xd-rule { margin: 0.5rem 0; border: 0; border-top: 1px solid var(--xs-hairlin
   [data-testid="stDialog"]:has(.st-key-files_sheet) > div { animation: none; }
 }
 
-/* ==== end Files and baseline window ============================================== */
+/* ==== end Files and Baseline windows ============================================== */
 
 /* The buttons that open the window, in the theme's face with a bar on the left: the sidebar lines
    (Files, Baseline) and the context banner under each page title (state.context_banner), one line
@@ -294,12 +306,14 @@ hr.xd-rule { margin: 0.5rem 0; border: 0; border-top: 1px solid var(--xs-hairlin
 .st-key-ask_banner { box-shadow: inset 3px 0 0 var(--accent); border-radius: 8px; }
 .st-key-ask_banner_warn { box-shadow: inset 3px 0 0 var(--status-warning); border-radius: 8px; }
 
-/* Narrow screens (a phone): the KPI readout on two lines, the shortcut badges (F, B) of the sidebar
-   buttons hidden, and the context banner wrapped, where the cut would hide most of it */
+/* Narrow screens (a phone): the KPI readout on two lines, the shortcut badges (F, B, Ctrl+Enter) of the
+   sidebar buttons and of the windows' Done hidden, and the context banner wrapped, where the cut would
+   hide most of it */
 @media (max-width: 640px) {
   [class*="st-key-kpis_"] [data-testid="stMetric"] > div { grid-template-columns: minmax(0, 1fr) auto; }
   [class*="st-key-kpis_"] [data-testid="stMetric"] > div > div:last-child { grid-column: 1 / -1; }
   .st-key-files_button button kbd,
-  .st-key-baseline_button button kbd { display: none; }
+  .st-key-baseline_button button kbd,
+  .st-key-files_done button kbd { display: none; }
   .st-key-context_banner button p { white-space: normal; overflow-wrap: anywhere; }
 }

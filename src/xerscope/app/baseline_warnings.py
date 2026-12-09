@@ -30,7 +30,8 @@ from xerscope.app.baseline_file import _folder_baseline_names, is_xml_name
 from xerscope.app.baseline_window import _baseline_options, _baseline_short, _fallback_options
 from xerscope.app.baselines import _baseline_from_choice, _fallback_picker, baseline_for, kind_of
 from xerscope.app.cache import memo
-from xerscope.app.session import BASELINE_SET, BL_EACH, BL_FILE, BL_NONE, BL_PLANNED, _open_window, counted
+from xerscope.app.session import BASELINE_SET, BL_EACH, BL_FILE, BL_NONE, BL_PLANNED, counted
+from xerscope.app.window_draft import _open_window
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
@@ -209,7 +210,7 @@ def _absent_baseline_help(sidebar, store: SnapshotStore) -> None:
         f"No baseline in {counted(updates, 'update')} of {len(store)}: {named}. P6 measures planned value, BEI, "
         "Late Activities and Missed tasks against it. P6 writes no baseline in an XER: put the P6 XML export of "
         "the baselines (Export > Primavera P6 XML, Baselines to Export) next to the files. Which file names "
-        "which: the Files and baseline window.",
+        "which: the Baseline window.",
         icon=":material/warning:",
     )
 
@@ -301,7 +302,7 @@ def _baseline_picker(store: SnapshotStore) -> None:
     choice, basis = st.session_state["bl_choice"], st.session_state["ev_basis"]
     st.session_state["baseline_digest"] = None  # set again when the choice is a baseline file
     st.session_state["fallback"] = None
-    _baseline_line(line, choice)
+    _baseline_line(line, choice, options)
     if not st.session_state.get(BASELINE_SET):
         st.session_state["baseline"] = None  # no file read for it, no warning: the pages wait (require_store)
         return
@@ -319,12 +320,16 @@ def _baseline_picker(store: SnapshotStore) -> None:
     _renumbered_notice(sidebar, store)
 
 
-def _baseline_line(line, choice: str) -> None:
-    """Show the sidebar's Baseline line: the choice in force; it opens the window on its Baseline section."""
+def _baseline_line(line, choice: str, options: list[str]) -> None:
+    """Show the sidebar's Baseline line: the choice in force; it opens the window on its Baseline section.
+
+    Its help names the fallback only when ``options`` (the baselines offered) hold the per-file mode it belongs to.
+    """
+    fallback = " and the fallback" if BL_EACH in options else ""
     line.button(
         f"Baseline · {_baseline_short(choice)}",
         key="baseline_button",
-        help="Open to change the baseline, the earned value basis and the fallback.",
+        help=f"Open to change the baseline{',' if fallback else ' and'} the earned value basis{fallback}.",
         type="tertiary",
         width="stretch",
         shortcut="B",

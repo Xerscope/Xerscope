@@ -1,20 +1,23 @@
 # Deployment guide: Synology DS918+, DSM 7.4, Container Manager (Projects)
 
-Target: one person outside the home network, on a laptop that can install nothing, reaches
-`https://xerscope.<tailnet>.ts.net/<random>/` behind a password. The NAS publishes no port;
-everything goes out through Tailscale Funnel.
+Target: a few readers outside the home network, on laptops that can install nothing, reach
+`https://xerscope.<tailnet>.ts.net/<random>/`, each signing in with their own passkey
+(ADR-0031). The NAS publishes no port; everything goes out through Tailscale Funnel.
 
 ```
-GitHub Actions ──push──▶ ghcr.io/xerscope/xerscope:<tag>, xerscope-caddy:<tag> (public, no login)
+GitHub Actions ──push──▶ ghcr.io/xerscope/xerscope:<tag>, xerscope-caddy:<tag>, xerscope-tailscale:<tag> (public, no login)
                                    │ pull (Container Manager > Project)
-      ┌─────────────── project "xerscope" on the DS918+ ───────────────┐
-      │ tailscale (userspace, Funnel) ◀─── https ─── visitor's browser │
-      │   └─ caddy 127.0.0.1:8080 (rate_limit, basic_auth) ─▶ xerscope │
-      │                                     └─ /volume1/<shared-folder>:ro │
-      └──────────────────────────────────────────────────────────────────┘
+      ┌──────────────────── project "xerscope" on the DS918+ ─────────────────────┐
+      │ tailscale (Funnel) ◀── https ── reader's browser ── https ──▶ tailscale-auth │
+      │   └─ caddy 127.0.0.1:8080 (rate_limit, forward_auth)     caddy-auth ─┘      │
+      │        ├─ TLS ─▶ oauth2-proxy (session, readers file) ─ TLS ─▶ pocket-id    │
+      │        └─ TLS ─▶ xerscope ─ /volume1/<shared-folder>:ro      (passkeys)     │
+      └───────────────────────────────────────────────────────────────────────────┘
 ```
 
-Three containers from three images: Tailscale's official one, and two built here by
+Seven containers. Tailscale's official image runs twice (the app's node and the identity
+node), oauth2-proxy and Pocket ID run their published images pinned by digest, and two images
+are built here by
 `.github/workflows/image.yml` (the last job, `publish`, of the `tests` workflow), the app and Caddy with the `rate_limit` module
 (`deploy/caddy/Dockerfile`; the stock caddy image has no such module and the NAS cannot
 build). Each build is tagged `latest` (main), `sha-<short>` (its commit) and, from a git tag
@@ -29,7 +32,7 @@ required: the stack is a compose file.
 |---|---|
 | no Compose UI → one hand-made all-in-one container (tailscaled + Caddy + Streamlit under a supervisor) | **Project** = a docker-compose stack from a folder → `deploy/compose.yaml`: Tailscale's official image, the app and `xerscope-caddy` pulled from ghcr |
 | registry login form only; `ghcr.io` rejected ("returned bad result") | a **public** ghcr package needs no login: Compose pulls `ghcr.io/xerscope/xerscope:latest` directly |
-| env vars typed in the container form (key, prefix, hash) | a **`.env`** file next to `compose.yaml` (key, login, hash, prefix, exports folder), read by Compose for its `${...}` interpolation; no other file is edited |
+| env vars typed in the container form (key, prefix, hash) | a **`.env`** file next to `compose.yaml` (keys, names, prefix, client id, exports folder), read by Compose for its `${...}` interpolation; `secrets/`, `pki/` and `readers/` next to it (§3) |
 | node state in a host folder | node state in the Docker named volume `tailscale-state` (`/var/lib/tailscale`): a new node with a new key, nothing moved (§6) |
 
 Caddy and Tailscale are now updated independently of the app (Dependabot bumps the
@@ -40,7 +43,7 @@ no route to the internet.
 
 1. **Image published.** GitHub → Actions → `tests` → last run on `main` green, its `publish`
    jobs (`image.yml`, one per image) included. Package list: `github.com/orgs/Xerscope/packages`.
-2. **Packages public.** Packages `xerscope` and `xerscope-caddy` → Package settings → Danger
+2. **Packages public.** Packages `xerscope`, `xerscope-caddy` and `xerscope-tailscale` → Package settings → Danger
    zone → visibility **Public**. A public image pulls anonymously; the repository is public, the image adds
    nothing to what is already readable. (A private package would need a classic PAT
    `read:packages`, and Container Manager cannot log in to `ghcr.io` — use the Docker Hub
@@ -57,26 +60,148 @@ no route to the internet.
 
    The DS918+ is x86-64: `linux/amd64` only, which is what the workflow builds.
 
-## 3. Secrets (from your PC)
+## 3. Secrets, sign-in and readers
 
-Password hash — Caddy gets a bcrypt hash, never the password:
+Nothing below is a password: readers sign in with a passkey (a key on their laptop or phone,
+unlocked by its PIN or fingerprint), held by Pocket ID; oauth2-proxy keeps their session; Caddy
+asks oauth2-proxy on every request (ADR-0031).
+
+**Internal CA**, once a year, as root on the NAS (SSH), in `docker/xerscope/`:
 
 ```bash
-docker run --rm caddy:2.11.9 caddy hash-password --algorithm bcrypt --bcrypt-cost 10 --plaintext 'your passphrase'   # → $2a$10$...
+sh pki.sh <app-uid>     # XERSCOPE_UID, 65532 by default: writes pki/, the CA key deleted at the end
 ```
 
-Use a long passphrase (24+ characters, generated; a password manager or
-`openssl rand -base64 24`). Note it: a bcrypt hash cannot be reversed.
+Every hop inside the stack is TLS and trusts this CA only. `openssl x509 -enddate -noout -in
+pki/app.crt` gives the expiry; before it, run the script again and Build.
 
-Why cost 10 and not Caddy's default 14: every wrong password costs one bcrypt run on the
-NAS's CPU, and the stack has no CPU quota (§7), so at cost 14 (about 1.25 s per attempt on
-a 2-core x86 test machine) a few clients retrying in a loop hold every core of the NAS. Cost
-10 is 16 times cheaper (about 0.08 s). The cost only slows an offline attack on a stolen
-hash, and a generated 24-character passphrase (about 140 bits) is out of reach at either cost.
+**Three random values**, files in `secrets/` (never in `.env`: `docker inspect` prints variables):
+
+```bash
+mkdir -p secrets && cd secrets
+openssl rand 32 > cookie_secret        # 32 raw bytes, no newline: oauth2-proxy's AES key (16, 24 or 32 bytes, read as is)
+openssl rand -base64 32 > idp_encryption_key                  # Pocket ID encrypts its keys with it
+touch oidc_client_secret                                      # filled at step 3 of "First start" below
+chown 65532 * && chmod 600 *
+```
+
+**Readers**: `readers/emails.txt`, one email per line. oauth2-proxy rereads it when it changes and
+checks it on every request; the app checks it at every click. Removing a line locks that reader
+out at once, open pages included (ASVS 7.4.2).
+
+**Pocket ID's data**: `mkdir pocket-id-data && chown 65532 pocket-id-data && chmod 700
+pocket-id-data`. It holds the accounts and passkeys: back it up (Hyper Backup, encrypted); lost,
+every reader enrols again.
+
+**Without SSH (DSM only).** The CA, the secrets and the data folder in one root task, run again
+once a year for the certificates: Control Panel → Task Scheduler → Create → Scheduled Task →
+User-defined script, user **root**, unticked "Enabled" (it runs only when you press Run), script
+(`<app-uid>` = `XERSCOPE_UID`, 65532 by default):
+
+```bash
+cd /volume1/docker/xerscope || exit 1
+{
+  sh pki.sh <app-uid>
+  mkdir -p secrets readers pocket-id-data
+  [ -s secrets/cookie_secret ] || openssl rand 32 > secrets/cookie_secret
+  [ -s secrets/idp_encryption_key ] || openssl rand -base64 32 > secrets/idp_encryption_key
+  [ -e secrets/oidc_client_secret ] || printf pending > secrets/oidc_client_secret
+  chown 65532 secrets/* pocket-id-data
+  chmod 600 secrets/*
+  chmod 700 pocket-id-data
+  ls -ln pki secrets
+} > setup.log 2>&1
+```
+
+Run it, then read `setup.log` in File Station: `pki/: CA and three certificates`, seven files in
+`pki/`, three in `secrets/`. The `[ -s … ] ||` guards keep an existing secret: a new
+`idp_encryption_key` would leave Pocket ID unable to read its own data. Files copied from GitHub
+keep Unix line endings when saved from the **Raw** view; `$'\r': command not found` in the log
+means Windows ones. The client secret (step 3 below) goes in by a second root task of one line,
+deleted once run (its script holds the secret). `.env` and `readers/emails.txt` are edited with
+the Text Editor package (show hidden files in File Station for `.env`).
+
+**Which device makes a passkey.** A phone (fingerprint, face), Windows Hello, a Mac, Chrome or Edge
+on a PC (which can also use the phone through a QR code), a password manager's extension
+(Bitwarden, 1Password), a USB security key. Firefox on Linux knows USB keys only: it asks to "touch
+your security key" and stops there. Create the first passkey on a phone.
+
+From a Linux PC (Arch and the like): `openssl rand -hex 12` gives `XERSCOPE_AUTH_PATH`, `curl`
+enrols the readers (step 2 below), and the admin pages open in any browser. To sign in there with
+the phone's passkey, use Chromium or Chrome ("Use a phone or tablet", then scan the QR code): it
+needs Bluetooth on both devices (`bluez`, `systemctl start bluetooth`) and the phone near the PC.
+Without Bluetooth, keep a second passkey in a password manager's extension instead.
+
+**First start of the identity node** (before the readers get the address):
+
+Pocket ID answers only through its secret entry, `XERSCOPE_AUTH_PATH` (`openssl rand -hex 12`,
+another value than the app's prefix): `https://xerscope-auth.<tailnet>.ts.net/<random-2>/...`
+sets a pass cookie for a day and goes on to Pocket ID; any request without the entry or the
+cookie answers 404. The entry sends the browser on to the same address without the prefix, with
+the cookie: `/<random-2>/settings` lands on `/settings`. Readers never type it (oauth2-proxy sends
+them through it); you use it for the admin pages: `https://xerscope-auth.<tailnet>.ts.net/<random-2>/settings`.
+A script calls the API with the cookie itself (`-H "Cookie: __Host-xerscope-pass=<random-2>"`).
+
+1. Build (§6) with `readers/emails.txt` holding your own email and
+   `XERSCOPE_OIDC_CLIENT_ID=pending` (the client exists only after step 3; oauth2-proxy starts
+   with the placeholder). Open `https://xerscope-auth.<tailnet>.ts.net/<random-2>/setup` at once,
+   on your phone, and register your admin passkey (the first account is the admin; do it before
+   anyone else could). `/setup` exists only while there is no account: an account created without
+   its passkey is started again by stopping the project, emptying `pocket-id-data/` and building.
+   `/setup` leaves the admin's email **unverified**: Users → your account → "Mark as verified"
+   (the button must then read "Mark as unverified"), or oauth2-proxy answers 403 after the
+   passkey ("email … isn't verified" in its log).
+2. Pocket ID → Settings → API keys → create one, expiring in a day, for the steps below.
+3. OIDC clients → Add: name `xerscope`; callback URL exactly
+   `https://xerscope.<tailnet>.ts.net/<random>/oauth2/callback`; **PKCE on**; public client off;
+   "Requires reauthentication" on; refresh token lifetime **1 minute**, access token lifetime
+   **15 minutes** (oauth2-proxy never refreshes: the 8 h session is its own cookie). Under
+   "Allowed user groups", a group `xerscope-readers` you are a member of (User Groups → Add):
+   Pocket ID then refuses anyone outside it ("You are not allowed to access this service"), a
+   second list beside `readers/emails.txt`. Copy the
+   client id into `.env` (`XERSCOPE_OIDC_CLIENT_ID`) and the secret into `secrets/oidc_client_secret`
+   without a newline (oauth2-proxy reads the file as is: `echo` would add one to the secret),
+   then Build:
+
+   ```bash
+   printf '%s' '<secret>' > secrets/oidc_client_secret && chown 65532 secrets/oidc_client_secret && chmod 600 secrets/oidc_client_secret
+   ```
+
+**Enrol a reader** (no email anywhere: ASVS 6.3.6):
+
+1. Pocket ID → Users → Add (their email, the one of `readers/emails.txt`, **required** although
+   Pocket ID v2 makes it optional: without it the ID token has no email and oauth2-proxy fails the
+   callback, "neither the id_token nor the profileURL set an email"; left **verified**: the
+   button must read "Mark as unverified"; oauth2-proxy refuses an unverified email), then add them to the group
+   `xerscope-readers`; add the email to `readers/emails.txt`.
+2. Call the reader to confirm it is them, then create a one-time login code of **20 minutes**
+   (the admin page's shortest choice is one hour; the API takes any duration). Not 15 minutes or
+   less: Pocket ID v2.19.3 then makes a 6-character code (`onetimeaccess/service.go`), and with
+   sign-in by email off its code page waits for 12 characters, so "Submit" stays greyed and the
+   link does nothing, without an error. A 20-minute code has 12 characters:
+
+   ```bash
+   curl -s -X POST -H "X-API-Key: <api-key>" -H "Content-Type: application/json" -d '{"ttl": 1200}' \
+     -H "Cookie: __Host-xerscope-pass=<random-2>" \
+     https://xerscope-auth.<tailnet>.ts.net/api/users/<user-id>/one-time-access-token
+   ```
+
+   It returns a token. Send `https://xerscope-auth.<tailnet>.ts.net/<random-2>/lc/<token>` by a
+   channel other than the call (Teams, SMS): the entry in front, or the link answers 404. It
+   signs them in once; they register **two** passkeys (laptop and phone) on their account page.
+   Not by email: Outlook's Safe Links and Teams' preview open the link before the reader does.
+3. A lost passkey: the same steps, after the same call (ASVS 6.4.4). Break-glass for your own
+   admin account: `docker compose exec pocket-id /app/pocket-id one-time-access-token <you>`, or
+   without SSH a root task `docker exec xerscope-pocket-id-1 /app/pocket-id one-time-access-token
+   <you> > /volume1/docker/xerscope/token.log 2>&1`; open the link it prints with
+   `/<random-2>` in front of `/lc/`, then delete `token.log`.
+
+**Remove a reader**: delete their line in `readers/emails.txt` (effective at once), then disable
+the account in Pocket ID.
 
 Secret URL prefix — `openssl rand -hex 12` → `<random>` (24 hex chars, 96 bits). Internet
 scanners find every new `*.ts.net` name within seconds (the certificate is in the public CT
-logs); Caddy answers 404 to every path outside `/<random>/` before the password prompt, and
+logs); Caddy answers 404 to every path outside `/<random>/` before the sign-in, and
 its log never holds the prefix (request line, Referer and redirect are redacted).
 
 Tailscale admin console:
@@ -90,8 +215,10 @@ Tailscale admin console:
   `"grants": [{ "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] }]`.
   Funnel does not depend on grants. Machines → `xerscope` → Access then lists no
   destination.
-- Settings → Keys → Generate auth key: **Reusable: no, Ephemeral: no, Pre-authorized:
-  yes, Tags: `tag:xerscope`**. Non-ephemeral so the node (and its URL) survives restarts.
+- Settings → Keys → Generate auth key, twice (`TS_AUTHKEY` and `TS_AUTHKEY_AUTH`, one per
+  node): **Reusable: no, Ephemeral: no, Pre-authorized: yes, Tags: `tag:xerscope`**.
+  Non-ephemeral so the nodes (and their URLs) survive restarts; the identity node's name is
+  final, since passkeys are bound to it.
 - DNS → MagicDNS and HTTPS certificates **on**.
 
 A key or a prefix pasted anywhere else than the NAS (chat, ticket, screenshot) is burned:
@@ -105,18 +232,20 @@ folder of the repository:
 | On the NAS | Edit |
 |---|---|
 | `compose.yaml` | nothing |
-| `Caddyfile` | nothing (login and hash come from the environment) |
+| `Caddyfile`, `Caddyfile.auth` | nothing (the prefix comes from the environment); readable by everyone (`chmod 644`, like `pki/ca.crt`): Caddy runs as uid 65532 |
+| `pki.sh` | nothing: run once a year (§3); `pki/` is what it writes |
+| `secrets/`, `readers/`, `pocket-id-data/` | create them (§3) |
 | `tailscale-serve.json` | nothing |
 | `caddy/` | not used on the NAS: the Caddy image is pulled (`xerscope-caddy`), never built there |
 | `.env.example` | nothing: the template of `.env` (§6) |
-| `tailscale.trivyignore.yaml` | not used on the NAS: the CI's scan exception for the Tailscale image |
+| `tailscale/` | not used on the NAS: the Tailscale image is pulled (`xerscope-tailscale`), never built there |
 | `lexicon/` | create it with `generated/`, `curated/` and `suggested/` in it, owned by the app's account (§10) |
 
-Add a `.env` from `.env.example` with the five values (§6). Container Manager's Environment
-fields at project creation do not feed the compose file's `${...}` interpolation: left empty,
-the build stops with `error while interpolating services.caddy.environment.XERSCOPE_USER: required
-variable XERSCOPE_USER is missing a value: login for the password prompt` (the same, each with its own
-message, for `XERSCOPE_PASSWORD_HASH` and `XERSCOPE_PATH`).
+Add a `.env` from `.env.example` (§6). Container Manager's Environment fields at project
+creation do not feed the compose file's `${...}` interpolation: left empty, the build stops with
+`required variable XERSCOPE_PATH is missing a value: secret URL prefix` (the same, each with its
+own message, for `XERSCOPE_AUTH_PATH`, `XERSCOPE_HOST`, `XERSCOPE_AUTH_HOST` and
+`XERSCOPE_OIDC_CLIENT_ID`).
 `docker` is a shared folder: restrict it to your DSM account (Control Panel → Shared
 Folder → Permissions). DSM stores the project's variables in clear too, readable by any
 DSM administrator — same confidentiality as the folder, not a vault.
@@ -165,19 +294,23 @@ Coming from the earlier all-in-one container: stop and delete it first, and dele
 machine in the Tailscale admin console. This project starts a new node in its own Docker
 volume, with a new key; the hostname, and so the URL, stay the same.
 
-First the **`.env`** in `docker/xerscope/`, next to `compose.yaml`: the five lines of
+First the **`.env`** in `docker/xerscope/`, next to `compose.yaml`: the lines of
 `deploy/.env.example`, made on a PC and uploaded (Notepad → Save as → type "All files",
-name `".env"` with the quotes). A missing `XERSCOPE_USER`, `XERSCOPE_PASSWORD_HASH` or
-`XERSCOPE_PATH` stops the build with its name (§4); `TS_AUTHKEY` defaults to empty (a node
-already in the volume needs none) and `XERSCOPE_EXPORTS` to `../exports`, so check those two by eye.
+name `".env"` with the quotes). A missing `XERSCOPE_PATH`, `XERSCOPE_AUTH_PATH`, `XERSCOPE_HOST`,
+`XERSCOPE_AUTH_HOST` or `XERSCOPE_OIDC_CLIENT_ID` stops the build with its name (§4); `TS_AUTHKEY` and
+`TS_AUTHKEY_AUTH` default to empty (a node already in its volume needs none) and
+`XERSCOPE_EXPORTS` to `../exports`, so check those by eye.
 `XERSCOPE_LEXICON_DIR` defaults to `/docker/xerscope/lexicon`, which on DSM is not the project
 folder: unset, Docker creates that path owned by root instead of using the `lexicon/` of §4.
 
 ```
 TS_AUTHKEY=tskey-auth-...              # first start only (TS_AUTH_ONCE): once the node is up, delete this line and the key in the admin console
-XERSCOPE_USER=<login>
-XERSCOPE_PASSWORD_HASH='$2a$10$...'     # single quotes: unquoted, Compose reads the $ as variables
+TS_AUTHKEY_AUTH=tskey-auth-...         # the same, for the identity node
+XERSCOPE_HOST=xerscope.<tailnet>.ts.net
+XERSCOPE_AUTH_HOST=xerscope-auth.<tailnet>.ts.net
 XERSCOPE_PATH=<random>                 # no slashes
+XERSCOPE_AUTH_PATH=<random-2>          # Pocket ID's entry (§3), another value, no slashes
+XERSCOPE_OIDC_CLIENT_ID=<client-id>    # §3, first start, step 3
 XERSCOPE_EXPORTS=/volume1/<shared-folder>   # exact case
 XERSCOPE_UID=<uid>                          # the dedicated account (§5)
 XERSCOPE_GID=<gid>
@@ -196,7 +329,7 @@ Then Container Manager → **Project** → **Create**:
 - Source: *Use existing docker-compose.yml* (it finds `compose.yaml`) → Next → Next → Done.
   Leave the Environment fields empty: they do not reach the compose file's `${...}`.
 
-Container Manager pulls the three images (the ghcr pull needs no registry entry) and starts
+Container Manager pulls the five images (the ghcr pull needs no registry entry) and starts
 the stack. Expected after ~40 s, in Container → each container → Log:
 
 1. `xerscope`: `You can now view your Streamlit app`. The `/_stcore/health` check turns
@@ -207,9 +340,11 @@ the stack. Expected after ~40 s, in Container → each container → Log:
    Admin console → Machines → `xerscope`, tag `xerscope`, Funnel badge.
 3. `caddy`: `serving initial configuration`. Nothing listening on the NAS: Control Panel
    → Terminal/Network show no 8080/8501; the project's networks are Docker bridges only.
-4. From a phone on mobile data: `https://xerscope.<tailnet>.ts.net/<random>/` — trailing
-   slash included (the page's relative asset URLs need it) → browser password prompt →
-   the app. The same name without the prefix must answer 404.
+4. `pocket-id`: `Server listening`; `oauth2-proxy`: `HTTPS: listening on [::]:4443`;
+   `caddy-auth`: `serving initial configuration`.
+5. From a phone on mobile data: `https://xerscope.<tailnet>.ts.net/<random>/` — trailing
+   slash included (the page's relative asset URLs need it) → Pocket ID asks for the passkey →
+   the app, a "Sign out" link in its sidebar. The same name without the prefix must answer 404.
 
 First certificate: Tailscale asks Let's Encrypt on the first HTTPS request, up to a
 minute of `connection reset` before the page comes up.
@@ -233,12 +368,14 @@ Nothing auto-updates: an update is a decision. Project → `xerscope` → **Acti
 
 | Want | Do |
 |---|---|
-| new app or Caddy build | Container → Image → the image (`ghcr.io/xerscope/xerscope`, `ghcr.io/xerscope/xerscope-caddy`, or their Docker Hub copies) → Update, then Project → Action → **Build** (recreates from the new image; the node state is kept, the URL does not change) |
-| pin a build | `.env`: `XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:0.1.0@sha256:<digest>` (and `XERSCOPE_CADDY_IMAGE`), Build; how to read the digest and bump it: below. Rollback = the previous digest, Build |
-| new password or login | edit `.env` → Project → Action → Build (Caddy reads them at start) |
+| new app, Caddy or Tailscale build | Container → Image → the image (`ghcr.io/xerscope/xerscope`, `ghcr.io/xerscope/xerscope-caddy`, `ghcr.io/xerscope/xerscope-tailscale`, or their Docker Hub copies) → Update, then Project → Action → **Build** (recreates from the new image; the node state is kept, the URL does not change) |
+| pin a build | `.env`: `XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:0.1.0@sha256:<digest>` (and `XERSCOPE_CADDY_IMAGE`, `XERSCOPE_TAILSCALE_IMAGE`), Build; how to read the digest and bump it: below. Rollback = the previous digest, Build |
+| a new reader, a reader gone | §3 "Enrol a reader", "Remove a reader": no Build |
+| sign everybody out | a new `secrets/cookie_secret`, Build: every session cookie stops being valid |
 | new `deploy/` files (a merged PR changed `Caddyfile`, `compose.yaml` or `tailscale-serve.json`) | copy the changed files over the ones in `docker/xerscope/`, keep `.env`, add any new variable from `.env.example`, Build |
-| hash made at another cost | bcrypt reads the cost from the hash: a `$2a$14$` hash still logs in, but every wrong password then costs the NAS cost 14 (§3). Regenerate it at cost 10, `.env`, Build |
+| certificates near expiry | `sh pki.sh <app-uid>` (§3), Build |
 | new prefix | `.env` → `XERSCOPE_PATH` → Build; the old URL goes 404 at once |
+| new entry for Pocket ID | `.env` → `XERSCOPE_AUTH_PATH` → Build; old pass cookies and links stop working, readers see nothing (oauth2-proxy takes the new one) |
 | new Tailscale key | only for a new node: Project → Stop, Container Manager → Volume → delete `xerscope_tailscale-state`, new key in `.env`, Build; delete the old machine in the admin console |
 
 ### Pinning and upgrading the image
@@ -273,19 +410,21 @@ docker buildx imagetools inspect ghcr.io/xerscope/xerscope@sha256:<digest> --for
 A release is cut on `main` by its maintainer: `CHANGELOG.md` gets the version and the date,
 then `git tag v0.1.0 && git push origin v0.1.0`; the tag runs `tests`, whose last job, once
 every other passed, calls `image.yml`, which publishes
-`ghcr.io/xerscope/xerscope:0.1.0` and `xerscope-caddy:0.1.0` (and the Docker Hub copies) next
-to `latest`. Nothing but a tag on `main` publishes a version.
+`ghcr.io/xerscope/xerscope:0.1.0`, `xerscope-caddy:0.1.0` and `xerscope-tailscale:0.1.0` (and
+the Docker Hub copies) next to `latest`. Nothing but a tag on `main` publishes a version.
 
-To bump: read the new release's digest as above, replace the `XERSCOPE_IMAGE` and
-`XERSCOPE_CADDY_IMAGE` lines in `.env` (both move together: a Caddy release or a Dependabot
-bump of `deploy/caddy/Dockerfile` is a new `xerscope-caddy` build), copy any changed `deploy/`
+To bump: read the new release's digest as above, replace the `XERSCOPE_IMAGE`,
+`XERSCOPE_CADDY_IMAGE` and `XERSCOPE_TAILSCALE_IMAGE` lines in `.env` (they move together: a
+Caddy or Tailscale release, or a Dependabot bump of `deploy/caddy/Dockerfile` or
+`deploy/tailscale/Dockerfile`, is a new build of that image), copy any changed `deploy/`
 file (previous row), Project → Action → Build. Keep the previous lines in a note: rolling back
 is putting them back and building again. `docker ps --format '{{.Image}}'` on the stack (or
 Container → Details → Image) shows what runs.
 
 Caddy/Tailscale bumps: Dependabot opens a PR on `deploy/`. After merge, a Caddy bump is a
-new `xerscope-caddy` image (update it as above); a Tailscale bump is the pin in
-`compose.yaml`: copy it to the NAS, Build. The `caddy-ratelimit` version in
+new `xerscope-caddy` image and a Tailscale bump a new `xerscope-tailscale` image (update it as
+above). The Tailscale image is the release pinned in `deploy/tailscale/Dockerfile` with the
+Alpine fixes it does not carry yet: a scan finding with a fix is built in, never excepted. The `caddy-ratelimit` version in
 `deploy/caddy/Dockerfile` is bumped by hand, with the caddy tags.
 
 **Memory.** Each container has a memory and a PID cap, and every tmpfs a size
@@ -349,19 +488,22 @@ The ghcr package can stay private: only the NAS reads the Docker Hub copy.
 - [ ] Tailscale container: userspace networking (`TS_USERSPACE`: no TUN device, no route, no DNS change on the NAS, no capability) and no diagnostic logs sent to Tailscale (`TS_NO_LOGS_NO_SUPPORT`).
 - [ ] Tailnet policy: tagged nodes reach nothing (`grants` source `autogroup:member`, §3).
 - [ ] App and Caddy images pinned by digest (`:0.1.0@sha256:…`, §7), not by `latest`; the build verified with `gh attestation verify`; the Dockerfiles' base images are pinned the same way (`Dockerfile`, `deploy/caddy/Dockerfile`).
-- [ ] Memory and PID caps on the four containers, bounded tmpfs, read-only root filesystems; no CPU quota (§7). The build output carries no `does not support memory limit`.
+- [ ] Memory and PID caps on the eight containers, bounded tmpfs, read-only root filesystems; no CPU quota (§7). The build output carries no `does not support memory limit`.
 - [ ] `lexicon/` (§10): owned by the app's account, mode 700; `curated/` read-only in both containers, `generated/` written by `lexicon-init` only, `suggested/` by the app only (purged by `lexicon-init` and by the app). `lexicon-init` is not started by Build (profile `lexicon`, §10).
 - [ ] The visitor cannot type a folder path nor upload an XER (`XERSCOPE_DATA_LOCKED`), sees no traceback (§5) and no Debug page (`XERSCOPE_DEBUG_PAGE` unset). `XERSCOPE_DEBUG_PAGE=1`
   in `.env`, then Build, puts the page back for a diagnosis: it shows whoever holds the URL how the app
   read every loaded file (block 12, the server's runtime, stays hidden on this stack); remove the line
   and Build again after.
-- [ ] Caddy answers every request, 404 and 401 included, with `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'none'`, `Strict-Transport-Security` (with `includeSubDomains`) and `Permissions-Policy`, and `Connection: close` except on a WebSocket handshake (the CI job `deploy` runs the stack and checks them); no `Server` header except on the 401; `Set-Cookie` gets `Secure`; `/_stcore/metrics` and `/_stcore/agent/*` answer 404 after the password; downloads (`/media/*`) and the page itself (`/`, `index.html`) carry `Cache-Control: no-store`: the visitor's browser keeps the public JS chunks, never a download nor the HTML shell (the schedule data travels on the websocket and is never cached).
-- [ ] `docker` shared folder readable by your account only (`.env`: key + hash in clear).
-- [ ] No `ports:` anywhere. `egress` network for tailscaled only; `internal` has no gateway: the app reaches nothing and the LAN does not reach the app.
+- [ ] Caddy answers every request, 404 and the redirect to sign in included, with `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'none'`, `Strict-Transport-Security` (with `includeSubDomains`) and `Permissions-Policy`, and `Connection: close` except on a WebSocket handshake (the CI job `deploy` runs the stack and checks them); no `Server` header except on the 401; `Set-Cookie` gets `Secure`; `/_stcore/metrics` and `/_stcore/agent/*` answer 404 after the sign-in; downloads (`/media/*`) and the page itself (`/`, `index.html`) carry `Cache-Control: no-store`: the visitor's browser keeps the public JS chunks, never a download nor the HTML shell (the schedule data travels on the websocket and is never cached).
+- [ ] `docker` shared folder readable by your account only (`.env`: keys in clear; `secrets/` and `pki/*.key` mode 600).
+- [ ] No `ports:` anywhere. `egress` network for the two tailscaled only; `internal` (Caddy, oauth2-proxy, the app) and `identity` (caddy-auth's node, oauth2-proxy, Pocket ID) have no gateway: the app reaches nothing, the LAN does not reach it, and the public identity node cannot reach it either.
 - [ ] Caddy: `admin off`, `default_bind 127.0.0.1`; the log keeps the visitor's IP (`trusted_proxies`, loopback only) and the path, with the prefix replaced by `<prefix>` in the request line, Referer and redirect in the access log, and in the request line and Referer in the error log (global `log` block); it drops Streamlit's XSRF token and session id (WebSocket subprotocol) and the downloaded file's name (the tables export carries the project code).
-- [ ] Caddy refuses with 429, before the password check, a visitor over 300 requests a minute (per IPv4 address, per IPv6 /64; the CI job `deploy` checks it); the `caddy` container runs the `xerscope-caddy` image (§2 step 3: `list-modules` shows `rate_limit`).
-- [ ] One shared password: change it when the viewer changes; the day the viewer can install Tailscale, drop Funnel for Serve + Tailscale login.
-- [ ] Review the Caddy log now and then (Container → caddy → Log): one IP, one login, the paths you expect.
+- [ ] Caddy refuses with 429, before any sign-in work, a visitor over 300 requests a minute (on each node; per IPv4 address, per IPv6 /64; the CI job `deploy` checks both); the two Caddy containers run the `xerscope-caddy` image (§2 step 3: `list-modules` shows `rate_limit`).
+- [ ] One account per reader, passkeys only (Pocket ID: user verification required, sign-ups off, no email code); `readers/emails.txt` lists exactly the readers of the day; sessions last 8 h at most and end after 30 min without action (ADR-0031).
+- [ ] caddy-auth answers 404 to any request without its entry (`XERSCOPE_AUTH_PATH`) or the pass cookie the entry sets; the entry is masked in both Caddys' logs.
+- [ ] caddy-auth answers 404 on the device flow, PAR, introspection and the email code, 405 on a POST to `/authorize`, 400 on an authorization request without PKCE S256 (the CI job `deploy` checks them).
+- [ ] Every hop inside the stack is TLS with the CA of `pki.sh`, valid for another month at least (`openssl x509 -enddate`).
+- [ ] Review the logs now and then: Caddy's (one IP per reader, the paths you expect) and Pocket ID's audit log (Settings → Audit log: sign-ins, by reader, with IP and browser).
 
 ## 10. The Gantt "Ask" field
 
@@ -446,8 +588,8 @@ the skipped line if any, then `suggestions: <kept> kept, <purged> purged`, exit 
 (1 when `suggestions.toml` was edited by hand into something that is not TOML: it is left as it is). The app reads `generated/` and `curated/` (trade words and refusals) once per process:
 Project → Action → Build to use the new files (on a PC, `docker compose restart xerscope`).
 
-Threat model of the folder, written from a web page. *Who writes:* anyone holding the URL and
-the password reaches the teach buttons. *What they control:* the unknown word (any text typed
+Threat model of the folder, written from a web page. *Who writes:* any reader signed in
+reaches the teach buttons. *What they control:* the unknown word (any text typed
 in the Ask field) and the choice among the labels offered (the file's own labels). *What
 stops them:* the file name is fixed (`suggestions.toml`, no path from the input); word and
 label are NFKC-normalised, at most 64 and 160 characters, letters, digits and
@@ -483,7 +625,11 @@ misused a value when read. The backlog says what would change that measurement.
 | 404 on the full URL | URL ≠ `XERSCOPE_PATH`, or a slash inside the variable | value without slashes, URL `/<random>/` (`/<random>` alone redirects there) |
 | 502, Caddy log `dial tcp <ip>:8501: connection refused` with the app *Healthy* | Caddy resolves `xerscope` to the tailscale container (its hostname, in the `/etc/hosts` of the namespace Caddy shares) | upstream `app:8501`, the app's network alias, as in `deploy/` (check: caddy → Terminal → `getent hosts app`) |
 | 502 | app not healthy yet, or `/data` unreadable | wait 40 s; xerscope log; §5 |
-| 401 loops | hash made for another login, or `$` mangled | regenerate with `caddy hash-password`, in `.env` between single quotes |
+| caddy or caddy-auth restarts, log `exec /usr/bin/caddy: operation not permitted` | an `xerscope-caddy` image older than this `compose.yaml`: its binary carries a file capability the compose file no longer allows | update the Caddy image (§7), Build |
+| caddy or caddy-auth restarts, log `permission denied` on `/etc/caddy/Caddyfile` or `/pki/ca.crt` | the file is not readable by uid 65532, the account Caddy runs as | `chmod 644 Caddyfile Caddyfile.auth pki/ca.crt` (§4), Build |
+| sign-in loops back to Pocket ID | the reader is not in `readers/emails.txt`, or their Pocket ID email differs | the same email in both (case does not matter) |
+| 502 on every page, caddy log `x509: certificate signed by unknown authority` or `certificate has expired` | `pki/` from another run of `pki.sh`, or expired | `sh pki.sh <app-uid>`, Build (§3) |
+| Pocket ID: `invalid redirect URI` | the client's callback URL differs from `https://<XERSCOPE_HOST>/<XERSCOPE_PATH>/oauth2/callback` | correct it in Pocket ID → OIDC clients |
 | 429, Caddy log `"status": 429` | over 300 requests a minute from one address (a crawler, a retry loop, or many people behind one company proxy; one first visit is ~125) | wait a minute; if it is real use, raise `events` in `deploy/Caddyfile`, Build |
 | caddy log `unrecognized directive: rate_limit` | the stock `caddy` image runs instead of `xerscope-caddy` | `compose.yaml` and `.env` (`XERSCOPE_CADDY_IMAGE`) as in `deploy/` |
 | app lists no file | `XERSCOPE_EXPORTS` path/case, or permission | §5 |

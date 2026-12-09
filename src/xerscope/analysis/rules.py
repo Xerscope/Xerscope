@@ -165,8 +165,13 @@ def _check_value(where: str, hint, value) -> None:
             raise ValueError(f"{where}: expected a number, got {value!r}")
         if not math.isfinite(value):  # TOML nan / inf: every comparison with it is False, a silent pass
             raise ValueError(f"{where}: expected a finite number, got {value!r}")
-    elif hint == Names and (isinstance(value, str) or not all(isinstance(name, str) for name in value)):
+    elif hint == Names and not _is_list_of_names(value):
         raise ValueError(f"{where}: expected a list of names, got {value!r}")
+
+
+def _is_list_of_names(value) -> bool:
+    """A TOML array of strings: not a lone string, a table, a number or a boolean."""
+    return isinstance(value, (list, tuple)) and all(isinstance(name, str) for name in value)
 
 
 RULES: dict[str, Rule] = {}
@@ -223,13 +228,9 @@ ALLOWED: dict[str, set[str]] = {
 }
 
 
-def activities(context: AnalysisContext, exclude: Names) -> pd.DataFrame:
-    return without(context.snapshot.activities, context.snapshot.data_date, exclude)
-
-
 def activities_funnel(context: AnalysisContext, exclude: Names) -> Funnel:
     """The tasks of the file less each ``exclude`` key, one step per key, in the order given: the
-    same rows as ``activities``, with what each step took out. The source of every step is xerscope's
+    rows ``without`` keeps, with what each step took out. The source of every step is xerscope's
     (a custom rule has no Oracle or DCMA page of its own for its exclusions)."""
     funnel = activity_funnel(context.snapshot)
     for key in exclude:

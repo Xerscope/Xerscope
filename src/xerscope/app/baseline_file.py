@@ -13,7 +13,8 @@ from pathlib import Path
 
 import streamlit as st
 
-from xerscope.app.session import BL_EACH, BL_FILE, _baseline_upload_key, _data_locked, _digest
+from xerscope.app.file_headers import date_doubles
+from xerscope.app.session import BL_EACH, BL_FILE, _data_locked, _digest
 from xerscope.xer import is_pmxml, pmxml_files, xer_files
 from xerscope.xer.pmxml import DiskFile
 
@@ -24,15 +25,17 @@ def _folder_baseline_names(session: MutableMapping | None = None) -> list[str]:
     """Return the baseline files of the folder the updates were read from; none when the updates were uploaded.
 
     The P6 XML exports next to the updates, by name (a P6 XML export holds a project's baselines, which its
-    XER does not), then the .xer and P6 XML files of the ``baselines`` subfolder, as "baselines/<name>":
-    the folder of the updates is read for .xer files only, not its subfolders.
+    XER does not), the .xer files of the folder that share a status date and are not ticked as updates (one
+    file of a date is read, the others can be the baseline), then the .xer and P6 XML files of the
+    ``baselines`` subfolder, as "baselines/<name>".
     """
     session = st.session_state if session is None else session
     source: tuple = session.get("files_source") or ("none",)
     root = Path(source[1]).expanduser() if source[0] == "folder" else None
     if root is None or not root.is_dir():
         return []
-    names = [path.name for path in pmxml_files(root)]
+    ticked = set(source[2]) if source[0] == "folder" else set()  # read as updates: not offered as the baseline
+    names = [path.name for path in pmxml_files(root)] + date_doubles(xer_files(root), ticked)
     held = root / BASELINES_FOLDER
     if held.is_dir():
         names += [f"{BASELINES_FOLDER}/{path.name}" for path in sorted([*xer_files(held), *pmxml_files(held)])]
@@ -131,17 +134,15 @@ def baseline_files_tag(session: MutableMapping) -> tuple[tuple[str, str], ...]:
     return tuple((name, _digest(data)) for name, data in baseline_items(session))
 
 
-def drafted_baseline_file(exports: list[str]) -> tuple[str, bytes | DiskFile] | None:
-    """Return the separate baseline file the window's drafts point at, before Done applies them.
+def drafted_baseline_file(folder_file: str, upload, exports: list[str]) -> tuple[str, bytes | DiskFile] | None:
+    """Return the separate baseline file the window's draft points at, before Done applies it.
 
-    The one drafted in the folder's list, else the one uploaded now, else the one in force (held or named
-    by XERSCOPE_BASELINE).
+    ``folder_file``: the one drafted in the folder's list; ``upload``: the one uploaded now (an UploadedFile
+    or None); else the one in force (held or named by XERSCOPE_BASELINE).
     """
-    session = st.session_state
-    name = session.get("draft_bl_folder_file") or ""
-    if name and name in exports:  # "" is the window's "(none)"
-        return _picked_folder_file({"files_source": session.get("files_source"), "bl_folder_file": name}, exports)
-    upload = None if _data_locked() else session.get(_baseline_upload_key())
-    if upload is not None:
+    if folder_file and folder_file in exports:  # "" is the window's "(none)"
+        session = {"files_source": st.session_state.get("files_source"), "bl_folder_file": folder_file}
+        return _picked_folder_file(session, exports)
+    if upload is not None and not _data_locked():
         return upload.name, upload.getvalue()
     return _baseline_file_source(None, [])

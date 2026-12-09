@@ -20,6 +20,7 @@ from conftest import (
     is_waiting_for_baseline,
     open_files,
     read_folder,
+    widget_named,
 )
 from streamlit.testing.v1 import AppTest
 
@@ -107,13 +108,13 @@ def test_a_baseline_upload_cancelled_by_esc_is_not_applied_at_the_next_done(at, 
     at.button(key="files_done").click()
     at.run()
     assert is_waiting_for_baseline(at)
-    at.selectbox(key="draft_bl_choice").set_value(BL_FILE).run()
+    widget_named(at, "bl_choice").set_value(BL_FILE).run()
     data = sorted(sample_dir.glob("*.xer"))[0].read_bytes()
     baseline_upload(at).set_value([("bl.xer", data, "text/plain")]).run()
     close_window(at)
     at.button(key="baseline_button").click()
     at.run()
-    at.selectbox(key="draft_bl_choice").set_value(BL_FILE).run()
+    widget_named(at, "bl_choice").set_value(BL_FILE).run()
     at.button(key="files_done").click()
     at.run()
     assert "bl_file" not in at.session_state or not at.session_state["bl_file"]

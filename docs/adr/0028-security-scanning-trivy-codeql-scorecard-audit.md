@@ -55,26 +55,24 @@ image:
 |---|---|---|
 | the app image, built from the commit (`xerscope:ci`) | `tests.yml`, job `container` | push to `main` or a `v*` tag, the Monday run, by hand, and a pull request whose diff touches `Dockerfile`, `uv.lock`, `pyproject.toml`, `src/` or `.github/trivy/` (job `changes`) |
 | the Caddy image built from `deploy/caddy/Dockerfile` | `tests.yml`, job `deploy` | every event, pull requests included; no exception file |
-| the Tailscale image of `deploy/compose.yaml` | `tests.yml`, job `deploy` | every event; exception file `deploy/tailscale.trivyignore.yaml` |
-| the pinned Trivy image, scanned with itself | `scanner.yml`, job `trivy` | daily, on a pull request or push to `main` that changes `.github/trivy/**`, by hand; exception file `.github/trivy/self.trivyignore.yaml` |
-| `ghcr.io/<owner>/xerscope:latest` and `xerscope-caddy:latest`, as published | `scanner.yml`, job `published` | daily and by hand; logs in to ghcr.io with the workflow's token (`packages: read`); no exception file |
+| the Tailscale image built from `deploy/tailscale/Dockerfile` | `tests.yml`, job `deploy` | every event, pull requests included; no exception file |
+| the pinned Trivy image, scanned with itself | `scanner.yml`, job `trivy` | daily, on a pull request or push to `main` that changes `.github/trivy/**`, by hand; no exception file |
+| `ghcr.io/<owner>/xerscope:latest`, `xerscope-caddy:latest` and `xerscope-tailscale:latest`, as published | `scanner.yml`, job `published` | daily and by hand; logs in to ghcr.io with the workflow's token (`packages: read`); no exception file |
 
 A container or deploy job that fails blocks the publish (ADR-0027). A red daily run of the
 Trivy self-scan allows a Trivy bump before Dependabot's cooldown ends.
 
-**Exceptions: two dated files, no other.** Each entry has an `id`, a `statement` (why the
-finding does not apply here), an `expired_at` date and `purls` restricting it to one package
-version, so another version is scanned again. `deploy/tailscale.trivyignore.yaml` holds
-CVE-2026-78661 (golang.org/x/net v0.60.0, no Tailscale release with the fix), read by the
-Tailscale scan alone; a step before that scan proves no `golang.org/x/net/html.` function name in
-the image's three binaries (`containerboot`, `tailscale`, `tailscaled`).
-`.github/trivy/self.trivyignore.yaml` holds the three git CVEs of the Trivy image
-(CVE-2026-105437, CVE-2026-111760, CVE-2026-114466; `pkg:apk/alpine/git@2.54.0-r0` and
-`git-init-template`), read by the self-scan alone. An entry ends, and the job turns red, at its
-date, when the image holds another version, or when the finding is gone. Where the project builds
-the image, the fix is built in instead of excepted: `deploy/caddy/Dockerfile` replaces
-golang.org/x/net by a fixed version and fails unless the binary records the expected Go release
-(go1.27.4 since `d7a4850`, CVE-2026-97054).
+**No exception file (decided 2026-12-09).** Until then two dated files excepted findings of the
+Tailscale image and of the Trivy image, each with its reason, its expiry and the package version it
+covered. They are gone: a finding with a fix is built into the image instead. Where the project
+already built the image, that was the rule: `deploy/caddy/Dockerfile` replaces golang.org/x/net by a
+fixed version, fails unless the binary records the expected Go release (go1.27.4 since `d7a4850`,
+CVE-2026-97054) and upgrades the Alpine packages its base does not carry yet. Tailscale and Trivy
+publish no rebuilt image of a release, so each is now built here the same way:
+`deploy/tailscale/Dockerfile` (published as `xerscope-tailscale`) and `.github/trivy/Dockerfile`
+(built by `scan.sh`, never published) pin the release by digest and upgrade the Alpine packages
+named in their comments. `scan.sh` keeps its optional exception-file argument and refuses an entry
+whose finding is gone; no scan passes one.
 
 **CodeQL.** `codeql.yml` runs GitHub CodeQL on the Python sources with the
 `security-and-quality` queries on every push to `main`, every pull request to `main` and every
@@ -103,18 +101,19 @@ Positive:
 - A CVE in a published image or in the scanner is seen the next morning, not at the next push.
 - A bump of Caddy, Tailscale, the base images or the lock is built and scanned on its pull
   request, before the merge.
-- No exception is silent or permanent: each is listed on every run, dated, scoped to one
-  version, and refused once its finding is gone.
+- No finding with a fix is excepted (decided 2026-12-09): the fix is built into the image. `scan.sh`
+  still refuses an exception whose finding is gone, should one ever be agreed.
 
 Negative:
 
 - A HIGH finding without a fix only appears in the listing; it does not fail a job.
-- A red scan of an upstream image (Tailscale) blocks every publish until a fixed release or a
-  dated exception; renewing an exception is a reviewed change.
+- A red scan of an image blocks every publish until its fix is built in: a release that carries
+  it, or the distribution's fixed package laid over the pinned release. A finding whose fix the
+  distribution has not shipped yet keeps the job red until it has.
 - The CodeQL and Scorecard results live in the repository's Security tab, not in the job logs.
 
-Follow-ups ([docs/backlog.md](../backlog.md), "Deployment and CI"): move to the first Tailscale
-release with x/net >= 0.62.0 and delete its exception file; drop the Caddy x/net replace once a
+Follow-ups ([docs/backlog.md](../backlog.md), "Deployment and CI"): drop each Alpine upgrade
+line (Caddy, Tailscale, Trivy) once its release ships the fix; drop the Caddy x/net replace once a
 Caddy release requires a fixed version; bump Trivy when its self-scan is red.
 
 ## Verification
@@ -124,11 +123,10 @@ Caddy release requires a fixed version; bump Trivy when its self-scan is red.
   without the Docker socket, fixed HIGH and CRITICAL findings fail).
 - `tests/test_docker.py::test_scan_refuses_an_exception_whose_finding_is_gone` (runs `scan.sh`
   with a stand-in `docker`: exit 1 and the message when the excepted CVE is not listed).
-- `tests/test_docker.py::test_the_tailscale_scan_exception_is_dated_and_read_by_its_scan_only`,
-  `::test_the_trivy_self_scan_exception_covers_its_git_only_and_git_cannot_run` (exactly two
-  exception files, their entries, purls and expiry bounds, the one scan that reads each, the
-  listing run takes no exception, the git mount).
-- `tests/test_docker.py::test_tailscale_x_net_html_absence_is_recorded_before_the_scan`.
+- `tests/test_docker.py::test_no_scan_exception_is_kept_and_the_derived_images_carry_their_fixes`
+  (no exception file, no scan handed one, the Tailscale and Trivy releases pinned by digest with
+  each upgraded package named by its CVE, `scan.sh` builds the Trivy it runs, the listing run
+  takes no exception, the git mount).
 - `tests/test_docker.py::test_the_pinned_trivy_is_scanned_every_day`,
   `::test_the_published_images_are_scanned_every_day` (daily cron, `packages: read`, ghcr login,
   the tags `deploy/compose.yaml` pulls).
@@ -141,8 +139,8 @@ Caddy release requires a fixed version; bump Trivy when its self-scan is red.
 
 ## References
 
-- `.github/trivy/scan.sh`, `.github/trivy/Dockerfile`, `.github/trivy/self.trivyignore.yaml`,
-  `deploy/tailscale.trivyignore.yaml`.
+- `.github/trivy/scan.sh`, `.github/trivy/Dockerfile`, `deploy/tailscale/Dockerfile`,
+  `deploy/caddy/Dockerfile`.
 - `.github/workflows/scanner.yml` (jobs `trivy`, `published`), `.github/workflows/tests.yml`
   (jobs `audit`, `changes`, `container`, `deploy`), `.github/workflows/codeql.yml`,
   `.github/workflows/scorecard.yml`.

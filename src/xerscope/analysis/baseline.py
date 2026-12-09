@@ -171,11 +171,6 @@ class Baseline:
         """Budget at completion, labour hours, on the EV basis."""
         return float(self.frame["ev_labor_hr"].sum())
 
-    @property
-    def bac_cost(self) -> float:
-        """Budget at completion, cost: Σ bl_cost."""
-        return float(self.frame["bl_cost"].sum())
-
     def unbaselined(self, snapshot: Snapshot) -> list[str]:
         """Activity IDs of ``snapshot`` this baseline does not hold, sorted: matched by Activity ID as
         P6 matches an activity to its baseline (``relinked`` first when renumbered tasks are linked by

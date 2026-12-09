@@ -28,7 +28,7 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-  - package-ecosystem: docker-compose   # image: lines (tailscale) in the Funnel stack
+  - package-ecosystem: docker-compose   # image: lines (oauth2-proxy, pocket-id) in the Funnel stack
     directory: /deploy
     schedule:
       interval: weekly
@@ -43,6 +43,12 @@ updates:
     groups:
       caddy:
         patterns: ["caddy"]             # builder and runtime move together: one Caddy release
+  - package-ecosystem: docker           # the Tailscale release of the Funnel stack's two nodes
+    directory: /deploy/tailscale        # (deploy/tailscale/Dockerfile)
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: docker           # the Trivy image the CI scans with (.github/trivy/Dockerfile)
     directory: /.github/trivy
     schedule:

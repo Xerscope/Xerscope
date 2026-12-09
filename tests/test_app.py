@@ -23,12 +23,14 @@ from conftest import (
     files_done,
     files_line,
     files_upload,
+    folder_input,
     missing,
     open_files,
     pick_project,
     project_box,
     read_folder,
     selection,
+    widget_named,
 )
 from streamlit.testing.v1 import AppTest
 from test_earned_schedule import planned, progressed
@@ -99,7 +101,7 @@ def test_files_window_opens_from_the_button_reads_on_done_and_reopens_with_the_c
     assert not file_boxes(at) and files_line(at) == "Files · none read"
     open_files(at)
     _ok(at)
-    assert len(file_boxes(at)) == 8 and at.text_input(key="files_folder").value == str(sample_dir)
+    assert len(file_boxes(at)) == 8 and folder_input(at).value == str(sample_dir)
     for box in file_boxes(at)[:2]:
         box.check()
     at.run()
@@ -1005,13 +1007,23 @@ def test_baseline_file_from_env_and_its_date_check(sample_dir, tmp_path, monkeyp
     assert any("after the first update" in w.value for w in at.sidebar.warning)
 
 
+def _run_choice(data_dir, monkeypatch, names):
+    """Read ``names`` of the folder as a choice in force: the window disables the boxes of a file the reader
+    would refuse, so the choice is set as a session that kept one while the folder changed would hold it."""
+    monkeypatch.setenv("XERSCOPE_DATA", str(data_dir))
+    monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    at.session_state["files_source"] = ("folder", str(data_dir), tuple(names))
+    return at.run()
+
+
 def test_same_data_date_twice_is_refused(sample_dir, tmp_path, monkeypatch):
-    """No series is built while two ticked files share a data date: the user unticks one."""
+    """No series is built while two files of the choice share a data date: the reader says which to untick."""
     files = sorted(sample_dir.glob("*.xer"))
     for f in files[:2]:
         (tmp_path / f.name).write_bytes(f.read_bytes())
     (tmp_path / "zz-copy.xer").write_bytes(files[0].read_bytes())
-    at = _run(tmp_path, monkeypatch)
+    at = _run_choice(tmp_path, monkeypatch, [*sorted(p.name for p in tmp_path.glob("*.xer"))])
     _ok(at)
     assert any(f"{files[0].name}, zz-copy.xer" in _shown(e.value) and "Untick" in e.value for e in at.sidebar.error)
     assert files_line(at) == "Files · none read"
@@ -1029,7 +1041,7 @@ def test_a_file_the_model_cannot_type_is_named_and_the_others_load(sample_dir, t
     first_task = lines.index("%T\tTASK") + 2
     lines.insert(first_task, lines[first_task])
     (tmp_path / "zz-crafted.xer").write_bytes("\r\n".join(lines).encode("cp1252"))
-    at = _run(tmp_path, monkeypatch)
+    at = _run_choice(tmp_path, monkeypatch, sorted(p.name for p in tmp_path.glob("*.xer")))
     _ok(at)
     assert any("zz-crafted.xer" in _shown(e.value) and "duplicate task_id" in _shown(e.value) for e in at.sidebar.error)
     assert files_line(at).startswith("Files · 2 files")
@@ -1039,7 +1051,7 @@ def test_folder_not_found_keeps_the_series_and_blocks_done(sample_dir, monkeypat
     at = _run(sample_dir, monkeypatch)
     loaded = at.session_state["store"]
     open_files(at)
-    at.text_input(key="files_folder").input(str(sample_dir / "missing")).run()
+    folder_input(at).input(str(sample_dir / "missing")).run()
     _ok(at)
     assert any("Folder not found" in e.value for e in at.error) and not file_boxes(at)
     assert at.button(key="files_done").disabled  # Done would unload the series (EDGE-01; it used to)
@@ -1060,7 +1072,9 @@ def test_locked_folder_gives_the_visitor_no_path_field_and_no_upload(sample_dir,
     monkeypatch.delenv("XERSCOPE_DATA_LOCKED", raising=False)
     at = open_files(_with_baseline_file_choice(_run(sample_dir, monkeypatch)))
     assert "…or read a folder" in [t.label for t in at.text_input]
-    assert len(at.get("file_uploader")) == 2  # exports and baseline, both in the window
+    assert len(at.get("file_uploader")) == 1  # the exports, in the Files window
+    at.button(key="window_link").click().run()
+    assert len(at.get("file_uploader")) == 1  # the baseline file, in the Baseline window
     monkeypatch.setenv("XERSCOPE_DATA_LOCKED", "true")
     at = _run(sample_dir, monkeypatch)
     assert BL_FILE not in baseline_box(at).options
@@ -1450,7 +1464,7 @@ def test_debug_holds_the_baselines_of_the_p6_xml_file_against_what_each_update_n
 def test_a_folder_without_a_p6_xml_export_offers_no_folder_baseline_file(sample_dir, monkeypatch):
     at = _run(sample_dir, monkeypatch)
     baseline_box(at).set_value(BL_FILE)
-    assert not [box for box in at.selectbox if box.key == "draft_bl_folder_file"]
+    assert widget_named(at, "bl_folder_file") is None
 
 
 @pytest.mark.oracle("property")
@@ -1470,8 +1484,7 @@ def test_the_window_that_asks_for_the_baseline_shows_no_file_and_done_keeps_the_
     at.run()
     _ok(at)
     assert is_waiting_for_baseline(at) and at.session_state["files_open"]
-    titles = [html.body for html in at.get("html") if html.body.startswith('<div class="xd-title">')]
-    assert len(titles) == 1 and "Baseline" in titles[0]
+    assert widget_named(at, "bl_choice") is not None  # the Baseline window alone
     assert file_boxes(at) == []
     series, source = at.session_state["store"], at.session_state["files_source"]
     assert len(series) == 8  # the demo: eight weekly updates
@@ -1486,23 +1499,21 @@ def test_the_window_that_asks_for_the_baseline_shows_no_file_and_done_keeps_the_
     assert len(file_boxes(at)) == 8 and all(box.value for box in file_boxes(at))
 
 
-def test_baseline_line_opens_the_window_on_its_section_and_the_choice_outlives_the_window(app):
-    """The sidebar's Baseline line opens the same window, Baseline section first; a choice applied
+def test_baseline_line_opens_the_baseline_window_and_the_choice_outlives_the_window(app):
+    """The sidebar's Baseline line opens the Baseline window, the Files line the Files one; a choice applied
     with Done stays once the window is closed, although its selectors are no longer drawn."""
     _ok(app)
     assert app.button(key="baseline_button").label.startswith("Baseline · ")
     baseline_box(app).set_value(BL_PLANNED)
-    titles = [html.body for html in app.get("html") if html.body.startswith('<div class="xd-title">')]
-    assert "Baseline" in titles[0] and "Files" in titles[1]
+    assert widget_named(app, "bl_choice") is not None and not file_boxes(app)  # the Baseline window alone
     files_done(app)
     _ok(app)
-    assert not app.session_state["files_open"] and not [box for box in app.selectbox if box.key == "draft_bl_choice"]
+    assert not app.session_state["files_open"] and widget_named(app, "bl_choice") is None
     app.run()
     assert app.session_state["bl_choice"] == BL_PLANNED and app.session_state["baseline"] == BL_PLANNED
     assert app.button(key="baseline_button").label == "Baseline · planned dates"
     open_files(app)
-    titles = [html.body for html in app.get("html") if html.body.startswith('<div class="xd-title">')]
-    assert "Files" in titles[0] and "Baseline" in titles[1]
+    assert file_boxes(app) and widget_named(app, "bl_choice") is None  # the Files window alone
     assert baseline_box(app).value == BL_PLANNED
 
 
@@ -1519,9 +1530,9 @@ def test_a_baseline_choice_closed_without_done_changes_nothing_and_done_applies_
     in_force = (app.session_state["bl_choice"], app.session_state["ev_basis"])
     assert before and in_force[0] == store.labels[0]
     app.button(key="baseline_button").click().run()
-    app.selectbox(key="draft_bl_choice").set_value(BL_PLANNED).run()
-    app.selectbox(key="draft_ev_basis").set_value("at_completion_current").run()
-    assert app.selectbox(key="draft_bl_choice").value == BL_PLANNED
+    widget_named(app, "bl_choice").set_value(BL_PLANNED).run()
+    widget_named(app, "ev_basis").set_value("at_completion_current").run()
+    assert widget_named(app, "bl_choice").value == BL_PLANNED
     assert (app.session_state["bl_choice"], app.session_state["ev_basis"]) == in_force  # a draft only
     app.session_state["files_open"] = False  # what _close_window does on dismissal
     app.run()
@@ -1529,8 +1540,8 @@ def test_a_baseline_choice_closed_without_done_changes_nothing_and_done_applies_
     assert (app.session_state["bl_choice"], app.session_state["ev_basis"]) == in_force
     assert isinstance(app.session_state["baseline"], Baseline) and _earned_value_metrics(app) == before
     app.button(key="baseline_button").click().run()
-    assert app.selectbox(key="draft_bl_choice").value == in_force[0]  # the draft starts from the value in force
-    app.selectbox(key="draft_bl_choice").set_value(BL_PLANNED).run()
+    assert widget_named(app, "bl_choice").value == in_force[0]  # the draft starts from the value in force
+    widget_named(app, "bl_choice").set_value(BL_PLANNED).run()
     files_done(app)
     _ok(app)
     assert app.session_state["bl_choice"] == BL_PLANNED and app.session_state["baseline"] == BL_PLANNED
@@ -1557,13 +1568,13 @@ def test_the_window_reopened_after_esc_shows_the_folder_and_its_files(sample_dir
     monkeypatch.setenv("XERSCOPE_DATA", str(sample_dir))
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
     at = open_files(AppTest.from_file(APP, default_timeout=120).run())
-    assert at.text_input(key="files_folder").value == str(sample_dir)
+    assert folder_input(at).value == str(sample_dir)
     close_window(at)
-    at.session_state["files_folder"] = ""
+    at.session_state["files_folder:path"] = ""
     at.run()
     open_files(at)
     _ok(at)
-    assert at.text_input(key="files_folder").value == str(sample_dir)
+    assert folder_input(at).value == str(sample_dir)
     count = len(list(sample_dir.glob("*.xer")))
     assert len(file_boxes(at)) == count
     _button(at, "Select all").click()
@@ -1623,14 +1634,15 @@ def test_uploaded_files_are_read_on_done_and_an_unticked_one_leaves_the_series(s
     files_upload(at).set_value([(f.name, f.read_bytes(), "text/plain") for f in files]).run()
     _ok(at)
     keep = [box for box in at.checkbox if box.key.startswith("keep:")]
-    assert [_shown(box.label) for box in keep] == [f.name for f in files] and all(box.value for box in keep)
+    assert [_shown(box.label).split(" — ")[0] for box in keep] == [f.name for f in files]
+    assert all(box.value for box in keep)
     assert at.session_state["store"] is None
     files_done(at)
     _ok(at)
     assert [s.source for s in at.session_state["store"]] == [f.name for f in files]
     open_files(at)
     keep = [box for box in at.checkbox if box.key.startswith("keep:")]
-    assert [_shown(box.label) for box in keep] == [f.name for f in files]  # kept although the upload box is empty
+    assert [_shown(box.label).split(" — ")[0] for box in keep] == [f.name for f in files]  # kept, upload box empty
     keep[1].uncheck()
     at.run()
     files_done(at)
@@ -1680,11 +1692,11 @@ def test_select_all_ticks_one_file_per_data_date_and_the_list_names_the_double(s
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
     at = open_files(AppTest.from_file(APP, default_timeout=120).run())
     _ok(at)
-    labels = {file_name(box): box.label.replace("\u00a0", "") for box in file_boxes(at)}
-    assert f"— same date as {files[0].name}" in labels["zz-copy.xer"]
-    assert not any("same date as" in labels[f.name] for f in files[:2])
     _button(at, "Select all").click()
     at.run()
+    labels = {file_name(box): box.label.replace("\u00a0", "") for box in file_boxes(at)}
+    assert f"— same date as {files[0].name}" in labels["zz-copy.xer"]  # the ticked one: the twin waits
+    assert not any("same date as" in labels[f.name] for f in files[:2])
     assert {file_name(box): box.value for box in file_boxes(at)} == {
         files[0].name: True,
         files[1].name: True,
@@ -1695,9 +1707,9 @@ def test_select_all_ticks_one_file_per_data_date_and_the_list_names_the_double(s
     assert not at.sidebar.error and files_line(at) == "Files · 2 files · 1 project"
 
 
-def test_select_all_skips_unreadable_files_and_the_error_names_the_file_once(sample_dir, tmp_path, monkeypatch):
-    """An unreadable file is listed but Select all leaves it unticked; ticked by hand, its error
-    carries the file name once (the XerError already names its source)."""
+def test_select_all_skips_unreadable_files_and_their_box_cannot_be_ticked(sample_dir, tmp_path, monkeypatch):
+    """An unreadable file is listed with its box disabled, so neither Select all nor a click ticks it:
+    Done reads the others and the sidebar has no error to show."""
     files = sorted(sample_dir.glob("*.xer"))
     (tmp_path / files[0].name).write_bytes(files[0].read_bytes())
     (tmp_path / "garbage.xer").write_bytes(bytes(range(256)) * 4)
@@ -1707,14 +1719,11 @@ def test_select_all_skips_unreadable_files_and_the_error_names_the_file_once(sam
     _ok(at)
     _button(at, "Select all").click()
     at.run()
-    ticked = {file_name(box): box.value for box in file_boxes(at)}
-    assert ticked == {files[0].name: True, "garbage.xer": False}
-    next(box for box in file_boxes(at) if file_name(box) == "garbage.xer").check()
+    assert {file_name(box): box.value for box in file_boxes(at)} == {files[0].name: True, "garbage.xer": False}
+    assert {file_name(box): box.disabled for box in file_boxes(at)} == {files[0].name: False, "garbage.xer": True}
     files_done(at)
     _ok(at)
-    (error,) = [_shown(e.value) for e in at.sidebar.error]  # escaped for Markdown (#156)
-    assert error.startswith("garbage.xer: ") and error.count("garbage.xer") == 1
-    assert files_line(at) == "Files · 1 file · 1 project"
+    assert not at.sidebar.error and files_line(at) == "Files · 1 file · 1 project"
 
 
 @pytest.fixture
@@ -1833,7 +1842,7 @@ def test_file_boxes_describe_each_file_before_it_is_read(renamed_project, monkey
 
 
 def test_unreadable_file_is_named_in_the_picker(tmp_path, monkeypatch):
-    (tmp_path / "broken.xer").write_text("ERMHDR\t23.12\t2026-03-02\n%T\tPROJECT\n%F\tproj_id\n%R\t1\n")
+    (tmp_path / "broken.xer").write_text("ERMHDR\t23.12\t2026-03-02\n%T\tPROJECT\n%F\tproj_id\n%R\t1\n%E\n")
     monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
     at = open_files(AppTest.from_file(APP, default_timeout=120).run())

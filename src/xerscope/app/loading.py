@@ -18,21 +18,21 @@ from xerscope.analysis import query
 from xerscope.analysis.ask import suggested
 from xerscope.app import ui
 from xerscope.app.baseline_warnings import _baseline_picker
-from xerscope.app.files_window import _window, most_recent_first
+from xerscope.app.files_window import draw_window, most_recent_first
 from xerscope.app.reading import read_update, read_updates, store_of
 from xerscope.app.session import (
-    BASELINE_ALONE,
     BASELINE_ASKED,
     BASELINE_SET,
+    WINDOW_BASELINE,
     _digest,
     _file_choices,
     _file_digest,
-    _open_window,
     _parse,
     _period,
     counted,
     folder_under_root,
 )
+from xerscope.app.window_draft import _open_window
 from xerscope.store import DuplicateDataDate, SnapshotStore
 from xerscope.xer import Snapshot, xer_files
 
@@ -397,13 +397,12 @@ def draw_sidebar(store: SnapshotStore | None, files_line: DeltaGenerator) -> Non
         on_click=_open_window,
         args=("files",),
     )
-    for error in st.session_state.get("errors", []):
-        sidebar.error(ui.md_text(error))  # the file's text: a table or column name
+    ui.show_read_errors(sidebar)
     if store is not None:
         _baseline_picker(store)
         _ask_for_the_baseline()
     if st.session_state.get("files_open"):
-        _window(store)
+        draw_window(store)
     if store is not None:
         sidebar.toggle(
             "Anonymous exports",
@@ -437,10 +436,10 @@ def sidebar_loader() -> None:
 
 
 def _ask_for_the_baseline() -> None:
-    """Open the window on its Baseline section, once per choice of files, until Done sets the baseline."""
+    """Open the Baseline window once per choice of files, until Done sets the baseline."""
     if not st.session_state.get(BASELINE_SET) and not st.session_state.get(BASELINE_ASKED):
         st.session_state[BASELINE_ASKED] = True
-        _open_window(BASELINE_ALONE)
+        _open_window(WINDOW_BASELINE)
 
 
 def _files_count(store: SnapshotStore) -> str:

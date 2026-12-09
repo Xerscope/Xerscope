@@ -21,7 +21,6 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis.explain import READINGS
-from xerscope.analysis.query import fold as _fold
 from xerscope.analysis.task_filters import search_mask as _search_mask
 from xerscope.app.glossary import GLOSSARY, spelled_out
 from xerscope.app.table_filters import FILTER_HINT, FILTER_RULE, as_dates, keep_mask
@@ -606,11 +605,41 @@ def start_afresh(scope: str) -> None:
         del st.session_state[key]
 
 
+def show_read_errors(target) -> None:
+    """Show the errors met reading the files, one box each, in ``target`` (the sidebar or the page).
+
+    The one place their text is made, so the sidebar and the empty page say the same.
+    """
+    for error in st.session_state.get("errors", []):
+        target.error(md_text(error))  # the file's text: a table or column name
+
+
 def md_text(value: object) -> str:
     """Text from a schedule file, shown literally inside Markdown: no link, image, emphasis
     or LaTeX ($...$) can come from an activity name or code, an address in it included."""
     unlinked = _LINKED_BY_ITSELF.sub(lambda found: found.group() + NO_LINK, str(value))
     return unlinked.translate(_MD_SPECIAL)
+
+
+# What md_text escapes only to keep a line from reading as a list, heading, link target or table cell:
+# harmless inside a label, past its first characters (a line starts at the label's start, "1." included).
+_INERT_IN_LABEL = re.compile(r"\\(?=[-.()+!#{}|])|(?<=[A-Za-z0-9])\\(?=_[A-Za-z0-9])")
+
+
+def label_text(value: object) -> str:
+    """Text from a schedule file for a widget's label: ``md_text`` without the escapes that only matter elsewhere.
+
+    The label is also the widget's accessible name (Streamlit 1.67 has no separate one), and it reads
+    the escapes out: a file name keeps its hyphens, dots, brackets and inner underscores plain.
+    """
+    text = md_text(value)
+
+    def unescape(found: re.Match) -> str:
+        """Keep the escape on the label's first characters, where a list or heading could start."""
+        before = text[: found.start()]
+        return found.group() if not before or before.isdigit() else ""
+
+    return _INERT_IN_LABEL.sub(unescape, text)
 
 
 _ZERO = re.compile(r"^[+\-\u2212]?0(\.0+)?(?![\d.])")
@@ -1038,11 +1067,6 @@ def latest_names(store) -> pd.Series:
 def code_label(names: pd.Series, task_code: str) -> str:
     """Selectbox label for an Activity ID: the code and its latest name."""
     return f"{task_code} · {names.get(task_code, '')}"
-
-
-def fold(text) -> str:
-    """Lower-case without accents, for searching: fold("Béton") == "beton" (analysis.query.fold)."""
-    return _fold(text)
 
 
 def search_mask(frame: pd.DataFrame, columns: Sequence[str], text: str) -> pd.Series:
