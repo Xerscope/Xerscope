@@ -31,9 +31,12 @@
 .legend i.ring { border: 1px solid var(--secondary); background: none; }
 .legend i.dd { width: 0; height: 12px; border-left: 2px dashed var(--secondary); border-radius: 0; }
 
-.scroll { flex: 1; overflow-y: auto; overflow-x: hidden; border: 1px solid var(--axis); border-radius: 4px; }
+/* One scroller, both ways: the scale and the rows move together. The scale is sticky at the top, the grid
+   and its header cell at the left, so the names stay when the timeline scrolls sideways. */
+.scroll { flex: 1; overflow: auto; border: 1px solid var(--axis); border-radius: 4px; }
+.head, .body { width: max-content; min-width: 100%; } /* as wide as the timeline: what the sticky grid sticks within */
 .head { position: sticky; top: 0; z-index: 3; display: flex; background: var(--band); border-bottom: 1px solid var(--axis); }
-.ghead { display: grid; width: var(--grid-w); flex: none; border-right: 1px solid var(--axis); }
+.ghead { position: sticky; left: 0; z-index: 1; display: grid; width: var(--grid-w); flex: none; background: var(--band); border-right: 1px solid var(--axis); }
 .ghead div { padding: 0 8px; align-self: end; height: var(--row); line-height: var(--row); color: var(--secondary); font-weight: 600; white-space: nowrap; }
 .ghead div + div { text-align: right; white-space: normal; line-height: 1.2; height: auto; padding-bottom: 4px; } /* a long header on two lines */
 .cols { grid-template-columns: var(--cols); } /* the name, then the columns of the data (gantt.js) */
@@ -41,14 +44,14 @@
   .cols { grid-template-columns: 1fr; }
   .ghead div + div, .row .num { display: none; } /* the columns after the name */
 }
-.scale { position: relative; flex: 1; height: 52px; overflow: hidden; }
+.scale { position: relative; width: var(--tl-w); flex: none; height: 52px; overflow: hidden; }
 .scale .tick { position: absolute; color: var(--secondary); white-space: nowrap; padding-left: 4px; border-left: 1px solid var(--axis); height: var(--row); line-height: var(--row); }
 .scale .tier2 { top: var(--row); font-size: 12px; }
 
 .body { display: flex; position: relative; }
-.gcol { width: var(--grid-w); flex: none; position: relative; border-right: 1px solid var(--axis); }
+.gcol { width: var(--grid-w); flex: none; position: sticky; left: 0; z-index: 2; background: var(--background); border-right: 1px solid var(--axis); }
 .layer { position: absolute; left: 0; top: 0; right: 0; }
-.tcol { flex: 1; position: relative; overflow: hidden; }
+.tcol { width: var(--tl-w); flex: none; position: relative; overflow: hidden; }
 .row, .trow { height: var(--row); }
 .row { position: absolute; left: 0; right: 0; display: grid; align-items: center; border-bottom: 1px solid var(--grid); cursor: default; }
 .row > div { padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -96,6 +99,7 @@ svg.links marker path { fill: var(--muted); stroke: none; }
 
 /* the grid alone (gantt_data timeline=False): no time scale, no bars, no bar legend */
 .grid-only .scale, .grid-only .tcol, .grid-only .legend { display: none; }
+.grid-only .scroll { overflow-x: hidden; }
 .grid-only .ghead, .grid-only .gcol { flex: 1; width: auto; border-right: none; }
 
 /* the separator between the grid and the timeline (gantt.js): 9 px to grab, a grip in the header,
