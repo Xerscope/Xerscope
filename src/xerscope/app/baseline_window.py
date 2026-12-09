@@ -31,6 +31,7 @@ from xerscope.app.session import (
     BL_PLANNED,
     DRAFT_KEY,
     EV_BASIS_LABEL,
+    NBSP,
     UPLOAD_TYPES,
     WINDOW_FILES,
     _baseline_key,
@@ -153,12 +154,13 @@ def _baseline_file_fields(draft: WindowDraft, folder_files: list[str]) -> None:
         )
     if wants_file and not _data_locked():
         _baseline_upload(draft)
+    draft.baseline_error = ""
     if wants_file:
         _baseline_file_project(draft, folder_files)
 
 
 def _baseline_upload(draft: WindowDraft) -> None:
-    """Show the upload of the separate baseline file, and the file held: the draft's, else the one in force."""
+    """Show the upload of the separate baseline file."""
     st.file_uploader(
         "Baseline .xer, or a P6 XML export with its baselines",
         type=[*UPLOAD_TYPES, "xml"],
@@ -166,29 +168,42 @@ def _baseline_upload(draft: WindowDraft) -> None:
         help="P6 Professional exports a project's baselines in XML only (Export > Primavera P6 XML, "
         "Baselines to Export). Each update is then measured against the baseline its file names.",
     )
-    held = st.session_state.get("bl_file")
-    name = held[0] if held else None
-    if draft.upload is not None:  # kept from the other window, whose upload widget starts empty
-        name = draft.upload.name
-    if name:
-        st.caption(f"Held: {ui.md_text(name)}")
+
+
+def _baseline_file_snapshot(draft: WindowDraft, source: tuple) -> Snapshot | None:
+    """Describe the separate baseline file the draft points at, and return its snapshot when it is an XER read.
+
+    Readable: its project, status date and tasks; a P6 XML export is said so. Unreadable: the reason, and
+    Done is blocked (``draft.baseline_error``).
+    """
+    name, data = source
+    shown = ui.md_text(name)
+    if is_pmxml(data):
+        st.caption(f"{shown} — P6 XML export")
+        return None
+    try:
+        snapshot = _parse(*source)
+    except XerError as exc:
+        draft.baseline_error = f"Baseline file {ui.label_text(name)} cannot be read"
+        st.error(ui.md_text(str(exc)))
+        return None
+    tasks = f"{len(snapshot.tasks):,} tasks".replace(",", NBSP)
+    st.caption(
+        f"{shown} — readable · {ui.md_text(snapshot.project_code)} · {tasks} · {ui.fmt_date(snapshot.data_date)}"
+    )
+    return snapshot
 
 
 def _baseline_file_project(draft: WindowDraft, folder_files: list[str]) -> None:
-    """Show the project to read from a separate baseline XER that holds several, its default first picked.
+    """Describe the separate baseline file, and show the project to read from it when it is an XER of several.
 
     A P6 XML file is read by the baseline the updates name, an XER of one project has nothing to pick.
     """
     source = drafted_baseline_file(draft.baseline["bl_folder_file"], draft.upload, folder_files)
-    if source is None or is_pmxml(source[1]):
+    snapshot = None if source is None else _baseline_file_snapshot(draft, source)
+    if snapshot is None or len(snapshot.file_projects) < 2:
         return
-    try:
-        snapshot = _parse(*source)
-    except XerError:
-        return  # the sidebar says why it is not read
     projects = snapshot.file_projects
-    if len(projects) < 2:
-        return
     codes = dict(zip(projects["proj_id"], projects["proj_short_name"], strict=True))
     if draft.baseline.get("bl_file_project") not in codes:
         draft.baseline["bl_file_project"] = snapshot.project_id
@@ -242,7 +257,7 @@ def _baseline_fields(draft: WindowDraft, store: SnapshotStore) -> None:
     if choice == BL_EACH:
         _fallback_fields(draft, store, fallback_options)
     if st.session_state.get(BASELINE_SET):  # before the first Done nothing is read for the baseline
-        _baseline_per_file(store)
+        _baseline_per_file(store, options)
     _baseline_file_fields(draft, folder_files)
 
 
@@ -294,23 +309,24 @@ def _fallback_label() -> str:
     return BL_PLANNED if fallback == BL_PLANNED else fallback.label
 
 
-def _per_file_caption(table: pd.DataFrame) -> str:
+def _per_file_caption(table: pd.DataFrame, options: list[str]) -> str:
     """Return the caption of the window's per-file table.
 
     The baselines in force in the per-file mode, or what that mode would give beside the single baseline
-    in force; and, without an export, why most updates have none.
+    in force (when ``options``, the choices offered, hold it); and, without an export, why most updates
+    have none.
     """
+    would_give = f" and what '{BL_EACH}' would give it" if BL_EACH in options else ""
     choice = st.session_state.get("baseline")
     if choice == BL_EACH:
         caption = "Baseline of each update, as in force now (Done applies the choices above)."
     elif isinstance(choice, Baseline) or choice == BL_PLANNED:
         in_force = BL_PLANNED if choice == BL_PLANNED else choice.label
         caption = (
-            f"In force: every update is measured against {in_force}. Below, the baseline each file names and "
-            f"what '{BL_EACH}' would give it."
+            f"In force: every update is measured against {in_force}. Below, the baseline each file names{would_give}."
         )
     else:
-        caption = f"In force: no baseline. Below, the baseline each file names and what '{BL_EACH}' would give it."
+        caption = f"In force: no baseline. Below, the baseline each file names{would_give}."
     without = int((table["found_by"] == NOT_FOUND).sum())
     if without and baseline_export() is None:
         caption += (
@@ -320,7 +336,7 @@ def _per_file_caption(table: pd.DataFrame) -> str:
     return caption
 
 
-def _baseline_per_file(store: SnapshotStore) -> None:
+def _baseline_per_file(store: SnapshotStore, options: list[str]) -> None:
     """Show the window's table of the baseline each update names and is, or would be, measured against.
 
     In the per-file mode (``xml_baselines.baseline_per_file``), with the fallback and the baselines of the
@@ -330,7 +346,7 @@ def _baseline_per_file(store: SnapshotStore) -> None:
     unreadable = frozenset(st.session_state.get("_export_read_errors", {}))
     chosen = {name: pick for name, pick in st.session_state.get("bl_undecided", {}).items() if pick != UNDECIDED_NONE}
     table = baseline_per_file(store, found, _fallback_label(), unreadable, chosen)
-    st.caption(_per_file_caption(table))
+    st.caption(_per_file_caption(table, options))
     labels = {"names": "Names (sum_base_proj_id)", "measured_against": "Measured against", "found_by": "Found"}
     overrides = {name: st.column_config.TextColumn(label) for name, label in labels.items()}
     ui.table(table, key="baseline_per_file", overrides=overrides)

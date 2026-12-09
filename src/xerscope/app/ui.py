@@ -605,11 +605,41 @@ def start_afresh(scope: str) -> None:
         del st.session_state[key]
 
 
+def show_read_errors(target) -> None:
+    """Show the errors met reading the files, one box each, in ``target`` (the sidebar or the page).
+
+    The one place their text is made, so the sidebar and the empty page say the same.
+    """
+    for error in st.session_state.get("errors", []):
+        target.error(md_text(error))  # the file's text: a table or column name
+
+
 def md_text(value: object) -> str:
     """Text from a schedule file, shown literally inside Markdown: no link, image, emphasis
     or LaTeX ($...$) can come from an activity name or code, an address in it included."""
     unlinked = _LINKED_BY_ITSELF.sub(lambda found: found.group() + NO_LINK, str(value))
     return unlinked.translate(_MD_SPECIAL)
+
+
+# What md_text escapes only to keep a line from reading as a list, heading, link target or table cell:
+# harmless inside a label, past its first characters (a line starts at the label's start, "1." included).
+_INERT_IN_LABEL = re.compile(r"\\(?=[-.()+!#{}|])|(?<=[A-Za-z0-9])\\(?=_[A-Za-z0-9])")
+
+
+def label_text(value: object) -> str:
+    """Text from a schedule file for a widget's label: ``md_text`` without the escapes that only matter elsewhere.
+
+    The label is also the widget's accessible name (Streamlit 1.67 has no separate one), and it reads
+    the escapes out: a file name keeps its hyphens, dots, brackets and inner underscores plain.
+    """
+    text = md_text(value)
+
+    def unescape(found: re.Match) -> str:
+        """Keep the escape on the label's first characters, where a list or heading could start."""
+        before = text[: found.start()]
+        return found.group() if not before or before.isdigit() else ""
+
+    return _INERT_IN_LABEL.sub(unescape, text)
 
 
 _ZERO = re.compile(r"^[+\-\u2212]?0(\.0+)?(?![\d.])")

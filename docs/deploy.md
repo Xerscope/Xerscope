@@ -148,11 +148,17 @@ A script calls the API with the cookie itself (`-H "Cookie: __Host-xerscope-pass
    on your phone, and register your admin passkey (the first account is the admin; do it before
    anyone else could). `/setup` exists only while there is no account: an account created without
    its passkey is started again by stopping the project, emptying `pocket-id-data/` and building.
+   `/setup` leaves the admin's email **unverified**: Users → your account → "Mark as verified"
+   (the button must then read "Mark as unverified"), or oauth2-proxy answers 403 after the
+   passkey ("email … isn't verified" in its log).
 2. Pocket ID → Settings → API keys → create one, expiring in a day, for the steps below.
 3. OIDC clients → Add: name `xerscope`; callback URL exactly
    `https://xerscope.<tailnet>.ts.net/<random>/oauth2/callback`; **PKCE on**; public client off;
    "Requires reauthentication" on; refresh token lifetime **1 minute**, access token lifetime
-   **15 minutes** (oauth2-proxy never refreshes: the 8 h session is its own cookie). Copy the
+   **15 minutes** (oauth2-proxy never refreshes: the 8 h session is its own cookie). Under
+   "Allowed user groups", a group `xerscope-readers` you are a member of (User Groups → Add):
+   Pocket ID then refuses anyone outside it ("You are not allowed to access this service"), a
+   second list beside `readers/emails.txt`. Copy the
    client id into `.env` (`XERSCOPE_OIDC_CLIENT_ID`) and the secret into `secrets/oidc_client_secret`
    without a newline (oauth2-proxy reads the file as is: `echo` would add one to the secret),
    then Build:
@@ -163,14 +169,19 @@ A script calls the API with the cookie itself (`-H "Cookie: __Host-xerscope-pass
 
 **Enrol a reader** (no email anywhere: ASVS 6.3.6):
 
-1. Pocket ID → Users → Add (their email, left **verified**: the button must read "Mark as
-   unverified"; oauth2-proxy refuses an unverified email); add the email to
-   `readers/emails.txt`.
-2. Call the reader to confirm it is them, then create a one-time login code of **10 minutes**
-   (the admin page's shortest choice is one hour; the API takes any duration):
+1. Pocket ID → Users → Add (their email, the one of `readers/emails.txt`, **required** although
+   Pocket ID v2 makes it optional: without it the ID token has no email and oauth2-proxy fails the
+   callback, "neither the id_token nor the profileURL set an email"; left **verified**: the
+   button must read "Mark as unverified"; oauth2-proxy refuses an unverified email), then add them to the group
+   `xerscope-readers`; add the email to `readers/emails.txt`.
+2. Call the reader to confirm it is them, then create a one-time login code of **20 minutes**
+   (the admin page's shortest choice is one hour; the API takes any duration). Not 15 minutes or
+   less: Pocket ID v2.19.3 then makes a 6-character code (`onetimeaccess/service.go`), and with
+   sign-in by email off its code page waits for 12 characters, so "Submit" stays greyed and the
+   link does nothing, without an error. A 20-minute code has 12 characters:
 
    ```bash
-   curl -s -X POST -H "X-API-Key: <api-key>" -H "Content-Type: application/json" -d '{"ttl": 600}' \
+   curl -s -X POST -H "X-API-Key: <api-key>" -H "Content-Type: application/json" -d '{"ttl": 1200}' \
      -H "Cookie: __Host-xerscope-pass=<random-2>" \
      https://xerscope-auth.<tailnet>.ts.net/api/users/<user-id>/one-time-access-token
    ```
@@ -178,6 +189,7 @@ A script calls the API with the cookie itself (`-H "Cookie: __Host-xerscope-pass
    It returns a token. Send `https://xerscope-auth.<tailnet>.ts.net/<random-2>/lc/<token>` by a
    channel other than the call (Teams, SMS): the entry in front, or the link answers 404. It
    signs them in once; they register **two** passkeys (laptop and phone) on their account page.
+   Not by email: Outlook's Safe Links and Teams' preview open the link before the reader does.
 3. A lost passkey: the same steps, after the same call (ASVS 6.4.4). Break-glass for your own
    admin account: `docker compose exec pocket-id /app/pocket-id one-time-access-token <you>`, or
    without SSH a root task `docker exec xerscope-pocket-id-1 /app/pocket-id one-time-access-token
@@ -220,7 +232,7 @@ folder of the repository:
 | On the NAS | Edit |
 |---|---|
 | `compose.yaml` | nothing |
-| `Caddyfile`, `Caddyfile.auth` | nothing (the prefix comes from the environment) |
+| `Caddyfile`, `Caddyfile.auth` | nothing (the prefix comes from the environment); readable by everyone (`chmod 644`, like `pki/ca.crt`): Caddy runs as uid 65532 |
 | `pki.sh` | nothing: run once a year (§3); `pki/` is what it writes |
 | `secrets/`, `readers/`, `pocket-id-data/` | create them (§3) |
 | `tailscale-serve.json` | nothing |
@@ -613,6 +625,8 @@ misused a value when read. The backlog says what would change that measurement.
 | 404 on the full URL | URL ≠ `XERSCOPE_PATH`, or a slash inside the variable | value without slashes, URL `/<random>/` (`/<random>` alone redirects there) |
 | 502, Caddy log `dial tcp <ip>:8501: connection refused` with the app *Healthy* | Caddy resolves `xerscope` to the tailscale container (its hostname, in the `/etc/hosts` of the namespace Caddy shares) | upstream `app:8501`, the app's network alias, as in `deploy/` (check: caddy → Terminal → `getent hosts app`) |
 | 502 | app not healthy yet, or `/data` unreadable | wait 40 s; xerscope log; §5 |
+| caddy or caddy-auth restarts, log `exec /usr/bin/caddy: operation not permitted` | an `xerscope-caddy` image older than this `compose.yaml`: its binary carries a file capability the compose file no longer allows | update the Caddy image (§7), Build |
+| caddy or caddy-auth restarts, log `permission denied` on `/etc/caddy/Caddyfile` or `/pki/ca.crt` | the file is not readable by uid 65532, the account Caddy runs as | `chmod 644 Caddyfile Caddyfile.auth pki/ca.crt` (§4), Build |
 | sign-in loops back to Pocket ID | the reader is not in `readers/emails.txt`, or their Pocket ID email differs | the same email in both (case does not matter) |
 | 502 on every page, caddy log `x509: certificate signed by unknown authority` or `certificate has expired` | `pki/` from another run of `pki.sh`, or expired | `sh pki.sh <app-uid>`, Build (§3) |
 | Pocket ID: `invalid redirect URI` | the client's callback URL differs from `https://<XERSCOPE_HOST>/<XERSCOPE_PATH>/oauth2/callback` | correct it in Pocket ID → OIDC clients |

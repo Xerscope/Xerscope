@@ -79,10 +79,10 @@ def test_text_from_a_crafted_file_and_its_name_are_shown_literally(tmp_path, mon
     at = open_files(AppTest.from_file(APP, default_timeout=120).run())
     _ok(at)
     (box,) = file_boxes(at)
-    assert box.label.startswith(r"\!\[y\]\(p\)\.xer") and r"\!\[x\]\(https" in box.help
-    box.check()
+    assert box.label.startswith(r"\!\[y\](p).xer") and r"\!\[x\]\(https" in box.help  # a label: ui.label_text
+    assert box.disabled  # unreadable: the choice is set as a session that kept it would hold it
+    at.session_state["files_source"] = ("folder", str(tmp_path), (name,))
     at.run()
-    files_done(at)
     _ok(at)
     (error,) = [e.value for e in at.sidebar.error]
     assert r"\!\[y\]\(p\)" in error and r"\!\[x\]\(https" in error

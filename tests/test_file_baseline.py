@@ -478,16 +478,17 @@ def test_the_window_caption_tells_only_without_an_export_that_p6_writes_no_basel
 
     table = pd.DataFrame({"found_by": ["not found"] * 4})
     in_force = f"In force: no baseline. Below, the baseline each file names and what '{BL_EACH}' would give it."
+    offered = [BL_EACH]
     monkeypatch.setattr(baseline_window, "baseline_export", lambda: None)
-    assert baseline_window._per_file_caption(table) == (
+    assert baseline_window._per_file_caption(table, offered) == (
         in_force + " 4 of 4 have none: P6 writes no baseline in an XER. Put the P6 XML export of the baselines "
         "(Export > Primavera P6 XML, Baselines to Export) next to the files."
     )
     monkeypatch.setattr(baseline_window, "baseline_export", lambda: ("export.xml", b""))
-    assert baseline_window._per_file_caption(table) == in_force
+    assert baseline_window._per_file_caption(table, offered) == in_force
     monkeypatch.setattr(baseline_window, "baseline_export", lambda: None)
     resolved = pd.DataFrame({"found_by": ["in its file"] * 4})
-    assert baseline_window._per_file_caption(resolved) == in_force
+    assert baseline_window._per_file_caption(resolved, offered) == in_force
 
 
 def test_the_baseline_found_for_each_update_is_applied_and_a_probable_one_is_announced(tmp_path, monkeypatch):

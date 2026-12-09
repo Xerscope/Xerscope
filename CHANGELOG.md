@@ -154,6 +154,15 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   in view as the window scrolls, with the reasons it is blocked above it. A series just read asks for its
   baseline in the Baseline window alone. Esc, the cross and a click outside still drop everything.
 
+- Files window: a file that cannot be ticked has its box disabled, with the reason on its line: cut short
+  (no `%E` end line), unreadable, or sharing its status date with a ticked file (a file cut short was
+  listed as readable and ticked by Select all; two files of one date ticked by hand read nothing and
+  unloaded the series). Of files sharing a status date, tick the one to read: the others are disabled while
+  it is ticked, and an unticked one can be the separate baseline file. Uploads are described like the
+  files of a folder (project, status date, tasks). A separate baseline file is described and checked in the
+  Baseline window, and Done waits while it cannot be read.
+  The empty page shows the errors of the read the sidebar shows.
+
 - Baseline dates of a separate baseline follow the earned value basis, as P6's BL Project Start / Finish
   do: the planned dates of the baseline's activities with "Budgeted values with planned dates" (the
   default), their current Start / Finish with the two "current dates" options. They were the current

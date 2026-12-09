@@ -207,7 +207,10 @@ def test_both_load_paths_give_the_same_errors_for_the_same_bad_files(sample_dir,
     monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
     monkeypatch.setenv("XERSCOPE_SYNC_LOAD", sync)
     monkeypatch.setenv("XERSCOPE_LOAD_WORKERS", "1")
-    at = read_folder(AppTest.from_file(APP, default_timeout=300).run())
+    at = AppTest.from_file(APP, default_timeout=300).run()
+    names = tuple(sorted(path.name for path in tmp_path.glob("*.xer")))  # the window disables a bad file's box
+    at.session_state["files_source"] = ("folder", str(tmp_path), names)  # a choice in force, as a kept one is
+    at.run()
     if sync == "0":
         _joined(at, "_load_job")
         at.run()
