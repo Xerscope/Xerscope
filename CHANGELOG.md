@@ -8,11 +8,20 @@ minor versions.
 
 A release is a git tag `vX.Y.Z` on `main`, cut by the maintainer after the version and date
 below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xerscope/xerscope:X.Y.Z`
-and `xerscope-caddy:X.Y.Z` with their provenance (docs/deploy.md §7).
+`xerscope-caddy:X.Y.Z` and `xerscope-tailscale:X.Y.Z` with their provenance (docs/deploy.md §7).
 
 ## [Unreleased]
 
 ### Security
+
+- No scan exception is kept: a HIGH or CRITICAL finding with a fix is built into the image. The app
+  image lays OpenSSL 3.5.10 over its distroless base (CVE-2026-107494, CVE-2026-124709). Tailscale
+  moves from v1.104.7 to v1.106.4 (golang.org/x/net fixed, CVE-2026-78661) and is now built by
+  `deploy/tailscale/Dockerfile` with the Alpine fixes the release does not carry, published as
+  `ghcr.io/xerscope/xerscope-tailscale`: on the NAS, pull the new image (the package is private
+  until made public, docs/deploy.md §2), copy `deploy/compose.yaml`, Build. The CI's Trivy moves to
+  0.77.0, built with its OpenSSL fix. `deploy/tailscale.trivyignore.yaml` and
+  `.github/trivy/self.trivyignore.yaml` are deleted.
 
 - Remote stack: each reader signs in with their own passkey (Pocket ID on a second Funnel
   node, oauth2-proxy behind Caddy's `forward_auth`), replacing the shared basic-auth login;

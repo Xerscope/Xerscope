@@ -1,4 +1,11 @@
-# The Trivy the CI scans images with (.github/trivy/scan.sh). Nothing builds this file: it pins
-# the image by digest, so that Dependabot (ecosystem docker, .github/dependabot.yml) proposes
-# each new release, a week after it is out.
-FROM ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+# The Trivy the CI scans images with (.github/trivy/scan.sh builds this file, once per job, as
+# xerscope-trivy:pinned). The release is pinned by digest, so that Dependabot (ecosystem docker,
+# .github/dependabot.yml) proposes each new one, a week after it is out.
+#
+# Alpine fixes trivy:0.77.0 does not carry (scanned 2026-12-09); drop the line once a Trivy release
+# ships them. Trivy publishes no rebuilt image of a release, a finding with a fix fails the daily
+# scan of this image (scanner.yml), and no scan exception is kept:
+#   libcrypto3, libssl3: CVE-2026-107494 (fixed in 3.5.10-r0)
+FROM ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+RUN apk upgrade --no-cache libcrypto3 libssl3 \
+  && apk info -v libssl3 | sort
