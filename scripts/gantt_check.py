@@ -2,12 +2,12 @@
 
 Starts the app on the demo series (scripts/accessibility.py: demo_app), reads it, opens the Gantt page and,
 on a desktop and a phone, in the light and the dark theme, checks: the four scales (Project fits with no
-scroll, the others scroll, no two ticks overlap); the header, the bars and the data-date line move together
-while the grid stays; the data-date line is centred on opening and the date under the centre is kept when
-the scale changes; the tooltip and the links stay aligned after a scroll, a click opens the task and keeps
-the scroll; Whole project and Back to my view give back the scale, the scroll, the branches and the width;
-the separator and Fit names; the arrow keys and a touch scroll; the Tasks page, which has no timeline; no
-console error.
+scroll, the others scroll, no two ticks overlap); the upper tier names the year or month wherever the
+timeline is scrolled to; the header, the bars and the data-date line move together while the grid stays; the
+data-date line is centred on opening and the date under the centre is kept when the scale changes; the
+tooltip and the links stay aligned after a scroll, a click opens the task and keeps the scroll; Whole
+project and Back to my view give back the scale, the scroll, the branches and the width; the separator
+and Fit names; the arrow keys and a touch scroll; the Tasks page, which has no timeline; no console error.
 
     uv sync --locked --group accessibility
     uv run playwright install chromium
@@ -51,6 +51,23 @@ TICKS = """root => [...root.querySelectorAll('.tick')].map(node => {
   const box = node.getBoundingClientRect();
   return {text: node.textContent, lower: node.classList.contains('tier2'), left: box.left, right: box.right};
 })"""
+# the scroll positions (about forty, from the start to the end) where no upper label shows at least 20 px of
+# itself right of the grid; the scroll goes back to the start
+BLANK_LABELS = """root => {
+  const scroller = root.querySelector('.scroll'), view = scroller.getBoundingClientRect();
+  const edge = root.querySelector('.gcol').getBoundingClientRect().right;
+  const last = scroller.scrollWidth - scroller.clientWidth, step = Math.max(1, Math.floor(last / 40)), blank = [];
+  for (let left = 0; left <= last; left += step) {
+    scroller.scrollLeft = left;
+    const shown = [...root.querySelectorAll('.tier1 span')].some(label => {
+      const box = label.getBoundingClientRect();
+      return Math.min(box.right, view.right) - Math.max(box.left, edge) >= 20;
+    });
+    if (!shown) blank.push(left);
+  }
+  scroller.scrollLeft = 0;
+  return blank;
+}"""
 # for each end of each link: its distance from the nearer side of the bar it joins (a start-to-start link
 # leaves the left side of a bar, a finish-to-start link the right one)
 LINKS = """(root, rowPx) => {
@@ -184,6 +201,14 @@ def scales(gantt, check, shots, tag, phone) -> None:
             check(f"{scale}: {'lower' if lower else 'upper'} ticks stand side by side ({labels})", bool(tier) and apart)
         if shots:
             gantt.root.screenshot(path=str(shots / f"{tag}-{scale.lower()}.png"))
+
+
+def upper_labels(gantt, check) -> None:
+    """The upper tier names the year or month at every scroll position, not only where its unit starts."""
+    for scale in ("Quarter", "Month", "Week"):
+        gantt.pick(scale)
+        blank = gantt.root.evaluate(BLANK_LABELS)
+        check(f"{scale}: an upper label is in view at every scroll position (blank at {blank[:3]})", not blank)
 
 
 def moves_together(gantt, check) -> None:
@@ -404,6 +429,7 @@ def run_suite(browser, address, theme, size, shots, check) -> list[str]:
     groups = [
         (centred_on_opening, (gantt, check)),
         (scales, (gantt, check, shots, f"{theme}-{size}", phone)),
+        (upper_labels, (gantt, check)),
         (moves_together, (gantt, check)),
         (keeps_the_centre, (gantt, check, phone)),
         (keyboard_and_touch, (gantt, check, phone)),
