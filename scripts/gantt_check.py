@@ -51,6 +51,17 @@ TICKS = """root => [...root.querySelectorAll('.tick')].map(node => {
   const box = node.getBoundingClientRect();
   return {text: node.textContent, lower: node.classList.contains('tier2'), left: box.left, right: box.right};
 })"""
+MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+# the px of rows the scroller hides, where its rows end (the sideways scrollbar is under them) and where the
+# separator ends
+ROOM = """root => {
+  const scroller = root.querySelector('.scroll');
+  return {
+    hidden: scroller.scrollHeight - scroller.clientHeight,
+    floor: scroller.getBoundingClientRect().top + scroller.clientTop + scroller.clientHeight,
+    separator: root.querySelector('.splitter').getBoundingClientRect().bottom,
+  };
+}"""
 # the scroll positions (about forty, from the start to the end) where no upper label shows at least 20 px of
 # itself right of the grid; the scroll goes back to the start
 BLANK_LABELS = """root => {
@@ -209,6 +220,42 @@ def upper_labels(gantt, check) -> None:
         gantt.pick(scale)
         blank = gantt.root.evaluate(BLANK_LABELS)
         check(f"{scale}: an upper label is in view at every scroll position (blank at {blank[:3]})", not blank)
+
+
+def tick_labels(gantt, check) -> None:
+    """Week ticks stand a week apart (12 px a day), Quarter labels run Q1 to Q4 and Month labels the year round."""
+    gantt.pick("Week")
+    lefts = [tick["left"] for tick in gantt.root.evaluate(TICKS) if tick["lower"]]
+    gaps = [second - first for first, second in zip(lefts, lefts[1:], strict=False)]
+    check(
+        f"Week: ticks stand a week apart ({min(gaps):.0f} to {max(gaps):.0f} px, 84 wanted)",
+        all(abs(gap - 84) <= 1 for gap in gaps),
+    )
+    for scale, names in (("Quarter", ["Q1", "Q2", "Q3", "Q4"]), ("Month", MONTH_NAMES)):
+        gantt.pick(scale)
+        labels = gantt.tick_text(lower=True)
+        in_order = all(
+            names[(names.index(first) + 1) % len(names)] == second
+            for first, second in zip(labels, labels[1:], strict=False)
+        )
+        check(f"{scale}: the labels follow each other ({' '.join(labels)})", len(labels) > 1 and in_order)
+
+
+def scrollbar_room(gantt, check) -> None:
+    """The sideways scrollbar takes nothing from the rows (as many are hidden as on Project, which has none)
+    and the separator stops above it."""
+    gantt.pick("Project")
+    hidden_on_project = gantt.root.evaluate(ROOM)["hidden"]
+    gantt.pick("Month")
+    room = gantt.root.evaluate(ROOM)
+    check(
+        f"Month: the scrollbar takes no room from rows ({room['hidden']} px hidden, {hidden_on_project} on Project)",
+        abs(room["hidden"] - hidden_on_project) <= 1,
+    )
+    check(
+        f"Month: the separator ends at {room['separator']:.0f} px, rows end at {room['floor']:.0f} (scrollbar under)",
+        room["separator"] <= room["floor"] + 1,
+    )
 
 
 def moves_together(gantt, check) -> None:
@@ -401,10 +448,11 @@ def tasks_page(page, check) -> None:
     state = gantt.state()
     shown = gantt.root.locator(".tcol").evaluate("node => getComputedStyle(node).display")
     separators = gantt.root.locator(".splitter").count()
+    wide = state["grid"] > 0.8 * gantt.root.bounding_box()["width"]
     detail = f"timeline {shown}, overflow {state['overflow']:.0f} px, {state['rows']} rows, {separators} separator"
     check(
-        f"Tasks page: the grid alone ({detail})",
-        shown == "none" and state["overflow"] <= 0 and state["rows"] > 0 and not separators,
+        f"Tasks page: the grid alone, across the page ({detail}, grid {state['grid']:.0f} px)",
+        shown == "none" and state["overflow"] <= 0 and state["rows"] > 0 and not separators and wide,
     )
 
 
@@ -430,6 +478,8 @@ def run_suite(browser, address, theme, size, shots, check) -> list[str]:
         (centred_on_opening, (gantt, check)),
         (scales, (gantt, check, shots, f"{theme}-{size}", phone)),
         (upper_labels, (gantt, check)),
+        (tick_labels, (gantt, check)),
+        (scrollbar_room, (gantt, check)),
         (moves_together, (gantt, check)),
         (keeps_the_centre, (gantt, check, phone)),
         (keyboard_and_touch, (gantt, check, phone)),
