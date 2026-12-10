@@ -379,18 +379,28 @@ export default function (component) {
 
   const drawScale = ({ top, bottom }) => {
     scale.replaceChildren();
+    // the ticks drawn, with their left edge: a label too close to the previous one is left out
     const place = (tickList, className, minGapPx) => {
+      const placed = [];
       let lastLeft = -Infinity;
       for (const tick of tickList) {
         const left = pixelX(tick.timeMs);
         if (left - lastLeft < minGapPx) continue; // too close to the previous label
-        const node = element("div", className, tick.label);
+        const node = element("div", className);
+        node.append(element("span", null, tick.label));
         node.style.left = left + "px";
         scale.append(node);
+        placed.push({ node, left });
         lastLeft = left;
       }
+      return placed;
     };
-    place(top, "tick", UPPER_GAP_PX);
+    // an upper label stands for its whole unit: the tick is as wide as the unit, and its label stays at the
+    // grid's edge while the unit is in view (gantt.css), so the year or month is read wherever the timeline is
+    const units = place(top, "tick tier1", UPPER_GAP_PX);
+    units.forEach(({ node, left }, i) => {
+      node.style.width = (i + 1 < units.length ? units[i + 1].left : timelinePx) - left + "px";
+    });
     place(bottom, "tick tier2", LOWER_GAP_PX);
   };
 

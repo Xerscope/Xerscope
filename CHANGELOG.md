@@ -151,10 +151,11 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 - Gantt: four timescales, Project, Quarter, Month (the default) and Week, each at a fixed density in the
   browser (px per day), so a long project stays readable and Week is no longer limited to 12 weeks. The
-  timeline and its scale scroll sideways together under the activity columns, which stay in place; the page
-  opens on the status date, and a change of scale keeps the date under the middle of the timeline. Project
-  fits the whole project in the width, as Month did; "Whole project" is that scale with every branch open and
-  the number columns hidden. No computed value changes.
+  timeline and its scale scroll sideways together under the activity columns, which stay in place (the year
+  or month of the scale stays at their edge while it is in view); the page opens on the status date, and a
+  change of scale keeps the date under the middle of the timeline. Project fits the whole project in the
+  width, as Month did; "Whole project" is that scale with every branch open and the number columns hidden.
+  No computed value changes.
 
 - Files and Baseline are two short windows instead of one long one: F opens Files, B opens Baseline, and a
   link in the foot of each shows the other with what was ticked or chosen kept; Done applies both and stays

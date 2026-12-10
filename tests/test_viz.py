@@ -412,6 +412,7 @@ def test_gantt_project_window_without_a_span_is_the_rows_dates_with_the_margin()
     assert data["projectWindow"] == ["2026-02-23T08:00", "2026-03-20T17:00"]
 
 
+@pytest.mark.oracle("property")
 def test_gantt_refuses_a_timescale_the_script_has_no_scale_for():
     with pytest.raises(ValueError, match="timescale"):
         gantt_data(_rows(_wbs_snapshot()), timescale="fortnight")
@@ -745,7 +746,10 @@ def test_gantt_scroll_position_is_a_date_kept_on_the_host_and_centred_on_the_dat
 def test_gantt_timeline_scrolls_sideways_under_a_grid_and_header_that_stay():
     """One scroller moves the header and the rows together (both axes); the grid, its header cell and the
     header's top edge are sticky, so the names stay when the timeline moves and the scale stays when the
-    rows scroll. The timeline and its header have the width the script computes (--tl-w)."""
+    rows scroll, the header above the grid's rows. The timeline and its header have the width the script
+    computes (--tl-w). The label of an upper tick (the year or month) is sticky too, to the scroller, so it
+    is read wherever the timeline is scrolled to: the scale clips its ticks instead of hiding them, or it
+    would become the scroller the label sticks to."""
     style = (Path(gantt_module.__file__).parent / "gantt.css").read_text(encoding="utf-8")
 
     def rule(selector: str) -> str:
@@ -753,12 +757,17 @@ def test_gantt_timeline_scrolls_sideways_under_a_grid_and_header_that_stay():
         assert found, selector
         return found.group(1)
 
+    def layer(selector: str) -> int:
+        return int(re.search(r"z-index: (\d+)", rule(selector)).group(1))
+
     assert "overflow: auto" in rule(".scroll")
     assert "position: sticky" in rule(".head") and "top: 0" in rule(".head")
+    assert layer(".head") > layer(".gcol")
     for selector in (".ghead", ".gcol"):
         assert "position: sticky" in rule(selector) and "left: 0" in rule(selector), selector
     for selector in (".scale", ".tcol"):
         assert "width: var(--tl-w)" in rule(selector), selector
+    assert "overflow: clip" in rule(".scale") and "position: sticky" in rule(".scale .tier1 span")
 
 
 @pytest.mark.oracle("property")

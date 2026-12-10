@@ -44,9 +44,10 @@
   .cols { grid-template-columns: 1fr; }
   .ghead div + div, .row .num { display: none; } /* the columns after the name */
 }
-.scale { position: relative; width: var(--tl-w); flex: none; height: 52px; overflow: hidden; }
+.scale { position: relative; width: var(--tl-w); flex: none; height: 52px; overflow: clip; } /* clip, not hidden: the labels stick to the scroller */
 .scale .tick { position: absolute; color: var(--secondary); white-space: nowrap; padding-left: 4px; border-left: 1px solid var(--axis); height: var(--row); line-height: var(--row); }
 .scale .tier2 { top: var(--row); font-size: 12px; }
+.scale .tier1 span { position: sticky; left: calc(var(--grid-w) + 4px); display: inline-block; } /* a unit's label stays at the grid's edge */
 
 .body { display: flex; position: relative; }
 .gcol { width: var(--grid-w); flex: none; position: sticky; left: 0; z-index: 2; background: var(--background); border-right: 1px solid var(--axis); }
