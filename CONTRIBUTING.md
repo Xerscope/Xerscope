@@ -292,6 +292,11 @@ Docs and comments state what the code does, why, and the source. A pull request 
 changes behaviour updates the doc that describes it in the same pull request; a known
 gap goes to [docs/backlog.md](docs/backlog.md), and leaves it when fixed.
 
+[docs/codemap.md](docs/codemap.md) lists every module with its layer, role, imports and tests. It is
+generated: after adding, moving or removing a module, or changing an import or a module's first
+docstring line, run `uv run python scripts/codemap.py` and commit the result
+(`tests/test_codemap.py` fails otherwise). Only its hand-written blocks are edited by hand.
+
 A technical decision that the code alone does not explain (a choice between several ways of
 doing it, a rule no source settles, a trade-off kept on purpose) is recorded as an
 architecture decision record in `docs/adr/`, named `NNNN-<slug>.md` with the next number and
