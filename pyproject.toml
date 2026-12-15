@@ -36,11 +36,11 @@ dev = [
     # their numbers and a new release can score the same code differently
     "complexipy==8.3.0",
     "deptry==0.25.1",
-    "import-linter==2.17",
+    "import-linter==2.16",
     "mypy==2.4.1",
     "radon==6.0.1",
     # mutation score (scripts/mutation.py): exact version, tests/mutation_baseline.json holds its counts
-    "mutmut==3.10.0",
+    "mutmut==3.8.1",
 ]
 # Accessibility check of the rendered pages (scripts/accessibility.py, workflow accessibility.yml).
 # Its own group: a browser driver no test of the suite needs. Exact version: the Chromium build
