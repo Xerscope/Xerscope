@@ -11,9 +11,10 @@ from what Caddy copied from oauth2-proxy into the WebSocket handshake:
   setting them (forward_auth, Caddy >= 2.11.2) and the app is reached through Caddy only.
 
 Refused, in this order (``refusal``): no reader; a reader no longer in the readers file
-(OWASP ASVS 5.0.0 7.4.2, 7.4.5); a sign-in older than the app's start, since what follows is
-kept in memory; a sign-in older than ``sign_in_max_hours`` (7.3.2); a sign-in idle for more than
-``sign_in_idle_minutes`` (7.3.1); a sign-in ended from "My sessions" (7.4.3, 7.5.2).
+(OWASP ASVS 5.0.0 7.4.2, 7.4.5); a sign-in older than the app's start (``XERSCOPE_STARTED``, set
+by `xerscope app`), since what follows is kept in memory; a sign-in older than
+``sign_in_max_hours`` (7.3.2); a sign-in idle for more than ``sign_in_idle_minutes`` (7.3.1); a
+sign-in ended from "My sessions" (7.4.3, 7.5.2).
 
 Off unless XERSCOPE_SIGN_IN=required (deploy/compose.yaml): on a workstation nobody signs in.
 """
@@ -34,7 +35,10 @@ import streamlit as st
 
 from xerscope.config import DEFAULT_SETTINGS
 
-APP_STARTED = time.time()
+# When `xerscope app` launched the server (cli._cmd_app), not when Streamlit first imported this
+# module: that import happens at the first page run, after the first reader signed in. A whole
+# second, like the token's iat, so a sign-in in the same second as the start is not refused.
+APP_STARTED = int(os.environ.get("XERSCOPE_STARTED", time.time()))
 
 # The security events of the sign-in (OWASP ASVS 5.0.0 16.3.1 to 16.3.3): a sign-in first seen, each
 # refusal with its reason, each session ended from "My sessions". To the container's log, beside
