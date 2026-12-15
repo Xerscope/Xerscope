@@ -14,6 +14,12 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- App image: the distroless base moves to `cc-debian13:nonroot@sha256:14722696…`, which ships
+  glibc 2.41-12+deb13u6 (CVE-2026-136270), OpenSSL 3.5.10-1~deb13u1 (CVE-2026-107494,
+  CVE-2026-124709) and zlib 1:1.3.dfsg+really1.3.1-1+deb13u1 (CVE-2026-85091, CVE-2026-76844)
+  itself. `OS_FIXES` is now empty, and the `os-fixes` stage builds with an empty list instead of
+  failing, so the next fix the base lacks goes back in the same way.
+
 - No scan exception is kept: a HIGH or CRITICAL finding with a fix is built into the image. The app
   image lays OpenSSL 3.5.10 over its distroless base (CVE-2026-107494, CVE-2026-124709). Tailscale
   moves from v1.104.7 to v1.106.4 (golang.org/x/net fixed, CVE-2026-78661) and is now built by

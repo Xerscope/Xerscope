@@ -225,6 +225,19 @@ def test_os_fixes_are_pinned_justified_and_listed_by_ci():
     assert "GITHUB_STEP_SUMMARY" in tests_yml[tests_yml.index("Debian fixes laid over") :]
 
 
+@pytest.mark.oracle("property")
+def test_os_fixes_stage_builds_with_an_empty_list():
+    """Once a distroless digest ships every fix, OS_FIXES is empty and the stage must still build.
+    With no package, `apt-get download` exits 100 and `*.deb` matches nothing (docker build of
+    the os-fixes stage with OS_FIXES="" on 43d5c06), so the download and the loop run only when
+    the list holds a package, and the runtime stage still copies an existing /out."""
+    df = (ROOT / "Dockerfile").read_text()
+    stage = df[df.index("AS os-fixes") : df.index("AS build")]
+    assert "mkdir -p /out/var/lib/dpkg/status.d" in stage
+    assert stage.index("mkdir -p /out/var/lib/dpkg/status.d") < stage.index('if [ -n "${OS_FIXES}" ]')
+    assert stage.index('if [ -n "${OS_FIXES}" ]') < stage.index("apt-get download ${OS_FIXES}")
+
+
 def test_caddy_upstream_is_not_shadowed_by_the_tailscale_hostname():
     """Caddy shares tailscale's namespace and its /etc/hosts, where tailscale's hostname maps to
     tailscale itself: an upstream with that name reaches tailscale, not the app (502, refused)."""
