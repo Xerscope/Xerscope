@@ -190,6 +190,11 @@ identical (234 differ).
 - [ ] Caddy image: `deploy/caddy/Dockerfile` upgrades busybox, libcrypto3 and libssl3 over the
       caddy:2.11.9 base (CVE-2026-140044, CVE-2026-107494, CVE-2026-124709); drop the line once
       Dependabot brings a rebuilt digest.
+- [ ] Caddy image: `deploy/caddy/Dockerfile` raises github.com/klauspost/compress to v1.20.2
+      (CVE-2026-116591; Caddy 2.11.9 requires v1.20.1). Drop the `--with` and its check once a
+      Caddy release requires v1.20.2 or later. github.com/go-jose/go-jose/v3 v3.0.5
+      (CVE-2026-116587) has no fixed release: listed by the scan, not failing it; bump it once a
+      fix is published and Trivy reports a fixed version.
 - [ ] Trivy is built from `.github/trivy/Dockerfile` (release pinned by digest, Dependabot after a
       7-day cooldown, libcrypto3 and libssl3 upgraded over trivy:0.77.0 for CVE-2026-107494) and is
       scanned with itself daily (`scanner.yml`): a red run there means the image has a fixed

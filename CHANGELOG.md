@@ -22,6 +22,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   until made public, docs/deploy.md §2), copy `deploy/compose.yaml`, Build. The CI's Trivy moves to
   0.77.0, built with its OpenSSL fix. `deploy/tailscale.trivyignore.yaml` and
   `.github/trivy/self.trivyignore.yaml` are deleted.
+- Caddy image: `deploy/caddy/Dockerfile` raises github.com/klauspost/compress from v1.20.1 (required
+  by Caddy 2.11.9, the latest release) to v1.20.2, CVE-2026-116591 (zstd denial of service); the build
+  fails unless the binary records v1.20.2. github.com/go-jose/go-jose/v3 v3.0.5 (CVE-2026-116587)
+  has no fixed release: the scan lists it and does not fail on it.
 
 - Remote stack: each reader signs in with their own passkey (Pocket ID on a second Funnel
   node, oauth2-proxy behind Caddy's `forward_auth`), replacing the shared basic-auth login;

@@ -550,6 +550,20 @@ def test_caddy_build_forces_the_fixed_x_net_and_proves_it():
     assert "go version /usr/bin/caddy | grep -q ' go1\\.27\\.4$'" in df  # CVE-2026-97054, fixed in Go 1.27.4
 
 
+@pytest.mark.oracle("standard")
+def test_caddy_build_raises_klauspost_compress_to_the_fixed_version_and_proves_it():
+    """Caddy 2.11.9, its latest release, requires github.com/klauspost/compress v1.20.1: CVE-2026-116591
+    (zstd denial of service), fixed in 1.20.2 by the advisory Trivy reads. The build adds a requirement on
+    v1.20.2 (--with, not a replace: a newer version Caddy requires still wins) and fails unless the built
+    binary records v1.20.2 with the module hash of the Go checksum database."""
+    df = (ROOT / "deploy" / "caddy" / "Dockerfile").read_text()
+    assert "--with github.com/klauspost/compress@v1.20.2 \\" in df
+    assert "--replace github.com/klauspost/compress" not in df
+    record = "github\\.com/klauspost/compress[[:space:]]+v1\\.20\\.2[[:space:]]+"
+    checksum = "h1:v5tiZvm1KGLyg5d5oXdXe3lsSPrbEUiKoXGia//I7Qo="  # sum.golang.org, lookup of klauspost/compress@v1.20.2
+    assert f"go version -m /usr/bin/caddy | grep -Eq '{record}{checksum}'" in df
+
+
 def test_base_images_pinned_by_digest():
     df = (ROOT / "Dockerfile").read_text()
     froms = re.findall(r"^FROM (\S+)", df, re.M)

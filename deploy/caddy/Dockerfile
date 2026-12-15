@@ -23,6 +23,13 @@
 # github.com/go-jose/go-jose/v4: Caddy 2.11.9 requires v4.1.6, which fixes CVE-2026-116587 (cubic
 # CPU time on crafted RSA JWKs; 2.11.8 pinned v4.1.5). No replace; the build fails unless the binary
 # records v4.1.6.
+# github.com/go-jose/go-jose/v3: Caddy 2.11.9 also requires v3.0.5, affected by CVE-2026-116587 with no
+# fixed v3 release. The scan lists it and does not fail on it (a finding without a fix); nothing to pin.
+# github.com/klauspost/compress is raised to v1.20.2: Caddy 2.11.9 (the latest release) requires
+# v1.20.1, which carries CVE-2026-116591 (zstd denial of service, fixed in 1.20.2). --with adds a
+# requirement, not a replace, so a newer version required by Caddy still wins; the build fails unless
+# the binary records v1.20.2 with the h1: hash sum.golang.org holds for it (commit 7f5d852 of the tag).
+# Drop the --with and its check once a Caddy release requires >= 1.20.2.
 #
 # Go: the builder of Caddy 2.11.9 holds Go 1.27.4, which fixes CVE-2026-97054 in net/http (HTTP/1
 # server crash, MaxBytesReader; 2.11.8's builder held 1.27.3). The build fails unless the binary
@@ -35,8 +42,10 @@
 
 FROM caddy:2.11.9-builder@sha256:f9beaa5ddbe7df6f26ebbcf9cbf44e05a1917b9bba464f0c3229038d7e2e6e13 AS build
 RUN XCADDY_SETCAP=0 xcaddy build --with github.com/mholt/caddy-ratelimit@v0.1.1-0.20260612195517-5625512f24f6 \
+    --with github.com/klauspost/compress@v1.20.2 \
     --replace golang.org/x/net=golang.org/x/net@v0.63.0 \
   && go version -m /usr/bin/caddy | grep -Eq 'golang\.org/x/net[[:space:]]+v0\.63\.0' \
+  && go version -m /usr/bin/caddy | grep -Eq 'github\.com/klauspost/compress[[:space:]]+v1\.20\.2[[:space:]]+h1:v5tiZvm1KGLyg5d5oXdXe3lsSPrbEUiKoXGia//I7Qo=' \
   && go version -m /usr/bin/caddy | grep -Eq 'github\.com/go-jose/go-jose/v4[[:space:]]+v4\.1\.6' \
   && go version /usr/bin/caddy | grep -q ' go1\.27\.4$'   # go version -m: fields are tab-separated
 
