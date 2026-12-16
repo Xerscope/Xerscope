@@ -246,6 +246,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- Gantt, Ask field: a preposition before a week or a month ("due by next week", "starting before next
+  month", "finissent avant le mois prochain") bounds the start or the finish, as it does before a day
+  or a named month; it was dropped and the sentence read as the activities under way in that period.
 - Delay analysis: a completed activity carrying a Mandatory Finish no longer reads as what holds the
   project finish; a Mandatory Finish holds it only when it carries the project's early finish, and is
   read before a Must Finish By (ANALYSIS-01).
