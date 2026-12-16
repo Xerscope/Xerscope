@@ -2347,9 +2347,13 @@ class _DelayOutcome:
         calendars with other non-working days; it can also read less for the same reason (the
         window of the move holds non-working days of that calendar the downstream path does not
         observe), so the proportion is also read in calendar days: the finish must move at least
-        as much as the delayed activity's own finish did.
+        as much as the delayed activity's own finish did. That reading needs the own finish to
+        move: when a date holds it in place, both moves are zero and nothing reached the finish.
         """
-        return self.shift_hr >= self.delay_hr - 1e-6 or self.end_move >= self.own_move
+        if self.shift_hr >= self.delay_hr - 1e-6:
+            return True
+        is_own_finish_moved = self.own_move > pd.Timedelta(0)
+        return is_own_finish_moved and self.end_move >= self.own_move
 
     @property
     def passed(self) -> bool:

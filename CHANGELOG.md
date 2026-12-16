@@ -246,6 +246,10 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- Critical path test (DCMA-12, DECM 06A401a): when a date holds the delayed activity's own finish
+  in place (a Mandatory Finish or a Finish On or After later than the delayed logic), the finish
+  does not move and the test fails; it passed as "a calendar effect, the whole delay reached the
+  finish".
 - Delay analysis: a completed activity carrying a Mandatory Finish no longer reads as what holds the
   project finish; a Mandatory Finish holds it only when it carries the project's early finish, and is
   read before a Must Finish By (ANALYSIS-01).
