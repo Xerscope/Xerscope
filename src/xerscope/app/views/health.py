@@ -26,7 +26,7 @@ from xerscope.analysis.checks import (
 )
 from xerscope.analysis.explain import explain, noun
 from xerscope.analysis.rules import ACTIVITY_COLS, LINK_COLS
-from xerscope.app import ui
+from xerscope.app import sign_in, ui
 from xerscope.app.baselines import (
     baseline_for_checks,
     data_identity,
@@ -180,6 +180,7 @@ def prepare_sets(results, standard, snapshot, sources: list[str]) -> None:
 
 
 @st.fragment
+@sign_in.checked
 def show_check_sets(results, standard, snapshot, sources: list[str]) -> None:
     """Nothing is listed until a check is picked: its Counted / Checked, not counted / Excluded sets."""
     ids = [result.metric.id for result in results]

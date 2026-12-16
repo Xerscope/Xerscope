@@ -14,6 +14,13 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- Remote stack: a click in a panel or a window that Streamlit reruns alone (the Files and Baseline
+  windows, the Gantt chart and task panel, "Show the sets of", the reading progress, the Overview's
+  score cards) now checks the reader first, like a run of the whole page: a reader removed from
+  `readers/emails.txt`, ended from "My sessions" or past the 8 h or 30 min limit gets "Sign in
+  again" at that click instead of reading on (OWASP ASVS 5.0.0 7.3.1, 7.3.2, 7.4.2, 7.4.3, 7.4.5;
+  ADR-0031). A click there counts as an action for the 30 min limit; a poll on a timer does not.
+
 - No scan exception is kept: a HIGH or CRITICAL finding with a fix is built into the image. The app
   image lays OpenSSL 3.5.10 over its distroless base (CVE-2026-107494, CVE-2026-124709). Tailscale
   moves from v1.104.7 to v1.106.4 (golang.org/x/net fixed, CVE-2026-78661) and is now built by

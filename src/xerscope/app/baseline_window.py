@@ -11,7 +11,7 @@ import streamlit as st
 from xerscope.analysis import Baseline
 from xerscope.analysis.baseline import EV_BASES, KIND_FALLBACK, KIND_IN_FILE, KIND_NONE
 from xerscope.analysis.baseline_resolution import NOT_FOUND
-from xerscope.app import ui
+from xerscope.app import sign_in, ui
 from xerscope.app.baseline_export import _is_named_in_export, _resolution, baseline_export, candidates, is_undecided
 from xerscope.app.baseline_file import (
     BASELINES_FOLDER,
@@ -353,6 +353,7 @@ def _baseline_per_file(store: SnapshotStore, options: list[str]) -> None:
 
 
 @st.dialog("Baseline", width="large", on_dismiss=_close_window)
+@sign_in.checked
 def baseline_dialog(store: SnapshotStore) -> None:
     """Show the Baseline window of the sidebar's Baseline line, and of a series just read.
 
