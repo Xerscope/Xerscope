@@ -78,6 +78,8 @@ def test_share_of_values_identical_to_p6_never_drops(name):
     d = _score(name)
     errors = d[d["field"] == "error"]
     assert errors.empty, errors[["case", "xerscope"]].to_string()
+    without_value = d["xerscope"].isna().groupby([d["case"], d["task_code"]]).all()
+    assert not without_value.any(), list(without_value[without_value].index)
     rate = d["agree"].mean()
     assert rate >= FLOORS[name] - 1e-9, f"{name}: {rate:.4f} < floor {FLOORS[name]}"
 
