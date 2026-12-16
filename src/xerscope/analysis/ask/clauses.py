@@ -6,7 +6,9 @@ Dates count from the update's data date (``Vocabulary.data_date``): a week is th
 (Monday to Monday) holding it, a month the calendar month. Every date is a half-open range
 [from, to): before X = [-, X.from), after X = [X.to, -), by X = [-, X.to), since X =
 [X.from, -), in / on X = [X.from, X.to). A numeric date is day/month (31/12), as the page
-writes dates; a missing year is the one nearest the data date."""
+writes dates; a missing year is the one nearest the data date, except at the end of a range
+("between 15/12 and 15/01") when that date falls before the range's start: the end is then the
+first such date after the start."""
 
 from __future__ import annotations
 
@@ -51,6 +53,8 @@ class Composer:
     freed: set[int] = field(default_factory=set)  # tokens of parts left alone, for the file's labels
     end: int | None = None  # the token after the clause's last part: the next part must start there
     instant: pd.Timestamp | None = None  # "fin décembre" / "début janvier": the edge itself, for before / after
+    has_year: bool = False  # the last date read was written with its year
+    assumed_year: int | None = None  # the year a date written without one takes, when not the nearest
 
     def run(self) -> tuple[list[Item], set[int], set[int]]:
         while self.at < len(self.parts):
@@ -168,8 +172,26 @@ class Composer:
     def _between(self) -> tuple | None:
         if self._next("between") is None:
             return None
-        first, joined, last = self._point(), self._next("and"), self._point()
-        return None if first is None or joined is None or last is None else (first[0], last[1])
+        first, joined = self._point(), self._next("and")
+        if first is None or joined is None:
+            return None
+        last = self._range_end(first[0])
+        return None if last is None else (first[0], last[1])
+
+    def _range_end(self, start: pd.Timestamp) -> tuple | None:
+        """The point that closes a range opened at ``start``. Written without a year and nearest the
+        data date before ``start`` ("between 15/12 and 15/01" read in June), it is read again in the
+        year of ``start``, then in the next one: the first such date after the start."""
+        at, end = self.at, self.end
+        last = self._point()
+        years = [] if last is None or self.has_year else [start.year, start.year + 1]
+        for year in years:
+            if last is None or last[1] > start:
+                break
+            self.at, self.end, self.assumed_year = at, end, year
+            last = self._point()
+        self.assumed_year = None
+        return last
 
     def _point(self) -> tuple | None:
         """A day, a month, the end or the beginning of a month: [from, to)."""
@@ -216,7 +238,10 @@ class Composer:
         return None if start is None else (start, start + DAY)
 
     def _dated(self, day: int, month: int, year: int | None) -> pd.Timestamp | None:
-        """The date; without a year, the one nearest the data date (a year before, the same, after)."""
+        """The date; without a year, the one nearest the data date (a year before, the same, after),
+        or the one of ``assumed_year`` when a range's end is read again."""
+        self.has_year = year is not None
+        year = self.assumed_year if year is None else year
         try:
             if year is not None:
                 return pd.Timestamp(year=year, month=month, day=day)

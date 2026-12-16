@@ -246,6 +246,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- Gantt, Ask field: a date range written without years across new year ("finish between 15/12 and
+  15/01") no longer ends before it starts when the data date is nearer the January already past than
+  the next one: the end of a range is the first such date after its start.
 - Delay analysis: a completed activity carrying a Mandatory Finish no longer reads as what holds the
   project finish; a Mandatory Finish holds it only when it carries the project's early finish, and is
   read before a Must Finish By (ANALYSIS-01).
