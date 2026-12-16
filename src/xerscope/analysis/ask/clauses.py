@@ -168,8 +168,16 @@ class Composer:
     def _between(self) -> tuple | None:
         if self._next("between") is None:
             return None
-        first, joined, last = self._point(), self._next("and"), self._point()
+        first, joined, last = self._range_point(), self._next("and"), self._range_point()
         return None if first is None or joined is None or last is None else (first[0], last[1])
+
+    def _range_point(self) -> tuple | None:
+        """One end of a range, with the "le" French writes before a day ("entre le 01/11 et le
+        30/11"): the lexer reads it as the preposition "in", which bounds nothing inside a range."""
+        article = self._peek()
+        if article is not None and article[2] == "prep" and article[3] == "in":
+            self._next("prep")
+        return self._point()
 
     def _point(self) -> tuple | None:
         """A day, a month, the end or the beginning of a month: [from, to)."""

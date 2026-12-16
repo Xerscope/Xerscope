@@ -246,6 +246,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- Gantt, Ask field: a French date range written with its articles ("finissent entre le 01/11 et le
+  30/11") is read as the range, as "entre 01/11 et 30/11" was; it was read as the activities under
+  way on both days, with the verb and "entre" left out.
 - Delay analysis: a completed activity carrying a Mandatory Finish no longer reads as what holds the
   project finish; a Mandatory Finish holds it only when it carries the project's early finish, and is
   read before a Must Finish By (ANALYSIS-01).
