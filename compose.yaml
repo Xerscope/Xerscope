@@ -2,14 +2,14 @@
 #   docker compose up -d --build   ->  http://localhost:8501
 #   docker compose down            ->  the container is removed, nothing is kept
 #
-# Your weekly XER exports and your own standards (.toml) are read from ../xerscope-data, the
-# folder beside this checkout (read-only in the container); no .env is needed. A file dropped
-# there while the app runs is listed in the sidebar's Files window, to tick and read.
-# Optional: BL.xer there as the baseline (uncomment XERSCOPE_BASELINE).
+# Two folders beside this file, read-only in the container, no .env needed:
+#   ./exports     your weekly XER exports; a file dropped there while the app runs is listed
+#                 in the sidebar's Files window, to tick and read
+#   ./standards   your own standards (.toml), offered beside the built-in ones
+# Optional: ./exports/BL.xer as the baseline (uncomment XERSCOPE_BASELINE).
 #
-# Another folder: XERSCOPE_EXPORTS=/path/to/exports before the command, or in a .env file.
 # An Ask lexicon folder (curated/, generated/): uncomment the two lexicon lines; it is read
-# only, so a demo writes nothing into it (XERSCOPE_LEXICON_DIR if it is not ../lexicon).
+# only, so a demo writes nothing into it (XERSCOPE_LEXICON_DIR if it is not ./lexicon).
 services:
   xerscope:
     build: .
@@ -19,12 +19,13 @@ services:
     ports:
       - "127.0.0.1:8501:8501"
     volumes:
-      - ${XERSCOPE_EXPORTS:-../xerscope-data}:/data:ro
-      # - ${XERSCOPE_LEXICON_DIR:-../lexicon}:/lexicon:ro
+      - ./exports:/data:ro
+      - ./standards:/standards:ro
+      # - ${XERSCOPE_LEXICON_DIR:-./lexicon}:/lexicon:ro
     environment:
       XERSCOPE_DATA: /data
       # XERSCOPE_BASELINE: /data/BL.xer
-      XERSCOPE_STANDARDS: /data                     # your own standards (.toml) beside the exports
+      XERSCOPE_STANDARDS: /standards
       # XERSCOPE_LEXICON: /lexicon
     read_only: true
     tmpfs:                                          # owned by the image's user (nonroot, 65532): some Docker
