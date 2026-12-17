@@ -1,4 +1,5 @@
-# Demo build, on this machine only:
+# Demo build, on this machine only: the app answers on 127.0.0.1 and has no route to the
+# LAN or the Internet (services below).
 #   docker compose up -d --build   ->  http://localhost:8501
 #   docker compose down            ->  the container is removed, nothing is kept
 #
@@ -14,10 +15,10 @@ services:
   xerscope:
     build: .
     image: xerscope:latest
-    # Published on the host's loopback only: the schedules are not on the network.
-    # Exposing it (e.g. "8501:8501") is a deliberate choice; put authentication in front.
-    ports:
-      - "127.0.0.1:8501:8501"
+    # The app reads the schedules and has no route out of its container: its only network is
+    # internal (no gateway), so it can open no connection to the LAN or the Internet.
+    # Docker publishes no port on such a network: the relay below is the way in.
+    networks: [isolated]
     volumes:
       - ./exports:/data:ro
       - ./standards:/standards:ro
@@ -34,3 +35,51 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"                                   # a demo: not started again after a reboot
+
+  relay:
+    # The way in, from this machine only: copies bytes between 127.0.0.1:8501 on the host and
+    # the app, and opens no other connection. The app's image (its Python), no file mounted.
+    # Exposing it (e.g. "8501:8501") is a deliberate choice; put authentication in front.
+    image: xerscope:latest
+    pull_policy: never                              # built by the service above, on no registry
+    depends_on: [xerscope]
+    ports:
+      - "127.0.0.1:8501:8501"
+    networks: [isolated, published]
+    entrypoint: ["/app/.venv/bin/python", "-c"]
+    command:
+      - |
+        import asyncio
+
+        async def copy(reader, writer):
+            try:
+                while data := await reader.read(65536):
+                    writer.write(data)
+                    await writer.drain()
+            except OSError:
+                pass  # one side hung up
+            finally:
+                writer.close()
+
+        async def relay(reader, writer):
+            try:
+                app_reader, app_writer = await asyncio.open_connection("xerscope", 8501)
+            except OSError:
+                writer.close()  # the app is still starting
+                return
+            await asyncio.gather(copy(reader, app_writer), copy(app_reader, writer))
+
+        async def main():
+            server = await asyncio.start_server(relay, "0.0.0.0", 8501)
+            await server.serve_forever()
+
+        asyncio.run(main())
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+
+networks:
+  isolated:
+    internal: true                                  # no gateway: nothing leaves, nothing is published
+  published: {}                                     # carries the relay's loopback port, nothing else

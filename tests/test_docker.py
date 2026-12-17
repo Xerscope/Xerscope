@@ -15,6 +15,22 @@ def test_compose_publishes_on_loopback_only():
     assert ":/data:ro" in compose and "read_only: true" in compose and "cap_drop: [ALL]" in compose
 
 
+@pytest.mark.oracle("property")
+def test_local_app_has_no_route_out_and_the_relay_holds_the_only_port():
+    """The local stack: the app's only network is internal (Docker gives it no gateway: no connection
+    to the LAN or the Internet, and no published port); the relay, the same image with no file
+    mounted, holds the one port, on the host's loopback, and dials the app only."""
+    compose = (ROOT / "compose.yaml").read_text()
+    app, relay = _service(compose, "xerscope"), _service(compose, "relay")
+    assert "networks: [isolated]" in app and not re.search(r"^\s+ports:", app, re.M)
+    assert re.search(r"\n  isolated:\n    internal: true", compose)
+    assert "networks: [isolated, published]" in relay and '- "127.0.0.1:8501:8501"' in relay
+    assert "volumes:" not in relay and relay.count("open_connection(") == 1
+    assert 'open_connection("xerscope", 8501)' in relay
+    for block in (app, relay):
+        assert "read_only: true" in block and "cap_drop: [ALL]" in block and "no-new-privileges:true" in block
+
+
 def test_image_runs_as_nonroot_from_the_lockfile():
     df = (ROOT / "Dockerfile").read_text()
     assert "distroless/cc-debian13:nonroot" in df and "USER nonroot" in df
