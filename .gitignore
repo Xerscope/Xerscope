@@ -11,8 +11,10 @@ export/
 tests/reference/data/
 .env
 tailscale-state/
-# Schedules never enter the repository: the compose files read exports/ by default
-exports/
+# Schedules never enter the repository: the compose files read exports/ by default.
+# The folder itself is tracked, empty, so it exists after a checkout and belongs to the user.
+exports/*
+!exports/.gitkeep
 *.xer
 *.XER
 # The Funnel stack's private files (deploy/compose.yaml): keys, secrets, readers, accounts

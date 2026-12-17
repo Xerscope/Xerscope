@@ -1,6 +1,9 @@
-# docker compose up -d   ->  http://localhost:8501
+# Demo build, on this machine only:
+#   docker compose up -d --build   ->  http://localhost:8501
+#   docker compose down            ->  the container is removed, nothing is kept
 #
-# Your weekly XER exports go in ./exports (read-only in the container). Optional:
+# Your weekly XER exports go in ./exports (read-only in the container); a file dropped
+# there while the app runs is listed in the sidebar's Files window, to tick and read. Optional:
 # ./exports/BL.xer as the baseline (uncomment XERSCOPE_BASELINE), ./standards for your
 # own TOML standards.
 services:
@@ -24,4 +27,4 @@ services:
       - /home/nonroot:uid=65532,gid=65532,mode=700  # Streamlit then fails reading ~/.streamlit/secrets.toml
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    restart: unless-stopped
+    restart: "no"                                   # a demo: not started again after a reboot
