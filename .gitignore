@@ -11,10 +11,8 @@ export/
 tests/reference/data/
 .env
 tailscale-state/
-# Schedules never enter the repository: the compose files read exports/ by default.
-# The folder itself is tracked, empty, so it exists after a checkout and belongs to the user.
-exports/*
-!exports/.gitkeep
+# Schedules never enter the repository: the compose files read exports/ by default
+exports/
 # A company's Ask lexicon put beside compose.yaml stays out of the repository as well
 /lexicon/
 *.xer
