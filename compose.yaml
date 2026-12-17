@@ -6,6 +6,11 @@
 # there while the app runs is listed in the sidebar's Files window, to tick and read. Optional:
 # ./exports/BL.xer as the baseline (uncomment XERSCOPE_BASELINE), ./standards for your
 # own TOML standards.
+#
+# Exports kept elsewhere: name the folder in a .env file beside this one, nothing is copied:
+#   XERSCOPE_EXPORTS=/path/to/exports
+# An Ask lexicon folder (curated/, generated/): uncomment the two lexicon lines; it is read
+# only, so a demo writes nothing into it (XERSCOPE_LEXICON_DIR in .env if it is not ./lexicon).
 services:
   xerscope:
     build: .
@@ -15,12 +20,14 @@ services:
     ports:
       - "127.0.0.1:8501:8501"
     volumes:
-      - ./exports:/data:ro
+      - ${XERSCOPE_EXPORTS:-./exports}:/data:ro
       # - ./standards:/standards:ro
+      # - ${XERSCOPE_LEXICON_DIR:-./lexicon}:/lexicon:ro
     environment:
       XERSCOPE_DATA: /data
       # XERSCOPE_BASELINE: /data/BL.xer
       # XERSCOPE_STANDARDS: /standards
+      # XERSCOPE_LEXICON: /lexicon
     read_only: true
     tmpfs:                                          # owned by the image's user (nonroot, 65532): some Docker
       - /tmp:uid=65532,gid=65532,mode=1777          # builds (Synology's) mount a bare tmpfs root-only, and
