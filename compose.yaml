@@ -9,6 +9,8 @@
 #
 # Exports kept elsewhere: name the folder in a .env file beside this one, nothing is copied:
 #   XERSCOPE_EXPORTS=/path/to/exports
+# Your own standards (.toml) beside the exports: XERSCOPE_STANDARDS=/data in .env (the path
+# in the container); in a folder of their own, uncomment the ./standards line and set /standards.
 # An Ask lexicon folder (curated/, generated/): uncomment the two lexicon lines; it is read
 # only, so a demo writes nothing into it (XERSCOPE_LEXICON_DIR in .env if it is not ./lexicon).
 services:
@@ -26,7 +28,7 @@ services:
     environment:
       XERSCOPE_DATA: /data
       # XERSCOPE_BASELINE: /data/BL.xer
-      # XERSCOPE_STANDARDS: /standards
+      XERSCOPE_STANDARDS: ${XERSCOPE_STANDARDS:-}   # empty: the built-in standards only
       # XERSCOPE_LEXICON: /lexicon
     read_only: true
     tmpfs:                                          # owned by the image's user (nonroot, 65532): some Docker
