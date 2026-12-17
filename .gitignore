@@ -11,14 +11,14 @@ export/
 tests/reference/data/
 .env
 tailscale-state/
-# Schedules and a company's standards never enter the repository. The two folders compose.yaml
+# Schedules, a company's standards and its Ask lexicon never enter the repository. The three folders compose.yaml
 # reads are tracked, empty, so they exist after a checkout and belong to the user.
 exports/*
 !exports/.gitkeep
 /standards/*
 !/standards/.gitkeep
-# A company's Ask lexicon put beside compose.yaml stays out of the repository as well
-/lexicon/
+/lexicon/*
+!/lexicon/.gitkeep
 *.xer
 *.XER
 # The Funnel stack's private files (deploy/compose.yaml): keys, secrets, readers, accounts

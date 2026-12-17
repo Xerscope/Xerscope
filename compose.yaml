@@ -2,14 +2,14 @@
 #   docker compose up -d --build   ->  http://localhost:8501
 #   docker compose down            ->  the container is removed, nothing is kept
 #
-# Two folders beside this file, read-only in the container, no .env needed:
+# Three folders beside this file, read-only in the container, no .env needed:
 #   ./exports     your weekly XER exports; a file dropped there while the app runs is listed
 #                 in the sidebar's Files window, to tick and read
 #   ./standards   your own standards (.toml), offered beside the built-in ones
+#   ./lexicon     the Gantt Ask field's words: curated/*.toml and generated/variants.toml;
+#                 empty, the field reads the schedule's own words only. Read-only: a demo
+#                 records no "Did you mean" correction
 # Optional: ./exports/BL.xer as the baseline (uncomment XERSCOPE_BASELINE).
-#
-# An Ask lexicon folder (curated/, generated/): uncomment the two lexicon lines; it is read
-# only, so a demo writes nothing into it (XERSCOPE_LEXICON_DIR if it is not ./lexicon).
 services:
   xerscope:
     build: .
@@ -21,12 +21,12 @@ services:
     volumes:
       - ./exports:/data:ro
       - ./standards:/standards:ro
-      # - ${XERSCOPE_LEXICON_DIR:-./lexicon}:/lexicon:ro
+      - ./lexicon:/lexicon:ro
     environment:
       XERSCOPE_DATA: /data
       # XERSCOPE_BASELINE: /data/BL.xer
       XERSCOPE_STANDARDS: /standards
-      # XERSCOPE_LEXICON: /lexicon
+      XERSCOPE_LEXICON: /lexicon
     read_only: true
     tmpfs:                                          # owned by the image's user (nonroot, 65532): some Docker
       - /tmp:uid=65532,gid=65532,mode=1777          # builds (Synology's) mount a bare tmpfs root-only, and
