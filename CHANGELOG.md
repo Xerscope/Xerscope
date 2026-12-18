@@ -246,6 +246,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- CSV files: an index value, an index name or a column header starting with `=`, `+`, `-`, `@`, a tab
+  or a carriage return is neutralised as a cell is (CWE-1236, ADR-0023); `recalc --out` wrote the
+  Activity ID of the imported file as is.
 - Delay analysis: a completed activity carrying a Mandatory Finish no longer reads as what holds the
   project finish; a Mandatory Finish holds it only when it carries the project's early finish, and is
   read before a Must Finish By (ANALYSIS-01).
