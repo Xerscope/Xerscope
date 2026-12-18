@@ -40,7 +40,7 @@ RUN XCADDY_SETCAP=0 xcaddy build --with github.com/mholt/caddy-ratelimit@v0.1.1-
   && go version -m /usr/bin/caddy | grep -Eq 'github\.com/go-jose/go-jose/v4[[:space:]]+v4\.1\.6' \
   && go version /usr/bin/caddy | grep -q ' go1\.27\.4$'   # go version -m: fields are tab-separated
 
-FROM caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+FROM caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
 # Alpine fixes the caddy:2.11.9 image does not carry yet (its digest unchanged on 2026-12-02); drop the line
 # once Dependabot brings a rebuilt digest. None is reached by Caddy (a Go binary: no OpenSSL; busybox's httpd
 # is never run), but a finding with a fix fails the scan:
