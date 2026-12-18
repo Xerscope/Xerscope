@@ -1352,3 +1352,25 @@ def test_the_identity_node_logs_no_secret_a_reader_or_the_admin_sends():
     wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()  # the deploy job sends each through the real Caddy
     for sent in ('--header "X-Api-Key: ci0secret0key"', "lc/ci0secret0lc", "api/one-time-access-token/ci0secret0token"):
         assert sent in wf, sent
+
+
+PINNED_ACTION = re.compile(r"[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\S+")
+LOCAL_WORKFLOW = re.compile(r"\./\.github/workflows/[\w.-]+\.yml")
+
+
+@pytest.mark.oracle("property")
+def test_every_workflow_action_is_pinned_by_commit_sha():
+    """SECURITY.md ("GitHub Actions are pinned by commit SHA"), docs/adr/0026: every ``uses:`` of every
+    workflow names a 40-hex commit followed by its release in a comment, or a workflow of this repository.
+    A tag (``@v4``) can be moved to other code after the review; a commit cannot."""
+    references = []
+    for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        found = re.findall(r"^\s*(?:- )?uses:\s*(.+?)\s*$", workflow.read_text(encoding="utf-8"), re.M)
+        references += [(workflow.name, reference) for reference in found]
+    assert references, "no `uses:` found under .github/workflows"
+    unpinned = [
+        (workflow_name, reference)
+        for workflow_name, reference in references
+        if not PINNED_ACTION.fullmatch(reference) and not LOCAL_WORKFLOW.fullmatch(reference)
+    ]
+    assert not unpinned, f"pin by commit SHA with the release in a comment (owner/repo@<40 hex> # vX.Y.Z): {unpinned}"
