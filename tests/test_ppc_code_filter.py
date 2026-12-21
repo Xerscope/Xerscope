@@ -496,3 +496,15 @@ def test_no_task_held_gives_no_row_and_the_same_columns(type_name, value):
     kept = progress.progress_of_code(delta, CodeFilter(type_name, (value,)), previous, current)
     assert kept.empty
     assert list(kept.columns) == list(delta.columns)
+
+
+@pytest.mark.oracle("property")
+def test_a_value_picked_by_its_label_holds_in_an_update_that_describes_it_otherwise():
+    """A1 is assigned North in both files; the second one describes North as "Area North zone"."""
+    tasks, codes = [todo("A1"), todo("A2")], [("A1", "Area", "North"), ("A2", "Area", "South")]
+    first = build_snapshot(parse_text(xer_text(tasks, codes=codes, data_date=DD0), source="w1.xer"))
+    renamed = xer_text(tasks, codes=codes, data_date=DD1).replace("Area North", "Area North zone")
+    second = build_snapshot(parse_text(renamed, source="w2.xer"))
+    picked = CodeFilter("Area", ("North · Area North",))  # the label offered on the first update
+    assert picked.tasks(first) == {"A1"}
+    assert picked.tasks(second) == {"A1"}
