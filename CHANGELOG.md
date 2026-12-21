@@ -246,6 +246,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- Activity code filter: a value picked from the list holds in an update that changed its description.
+  That update kept no task, so its PPC and earned value read zero without a message.
 - Delay analysis: a completed activity carrying a Mandatory Finish no longer reads as what holds the
   project finish; a Mandatory Finish holds it only when it carries the project's early finish, and is
   read before a Must Finish By (ANALYSIS-01).
