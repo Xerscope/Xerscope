@@ -32,7 +32,8 @@
 .view.drag { cursor: grabbing; user-select: none; }
 .view:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sheet { position: relative; margin: 0 auto; }
-.canvas { position: absolute; left: 16px; top: 8px; transform-origin: 0 0; }
+.canvas { position: absolute; top: 8px; transform-origin: 0 0; }
+.headings { position: absolute; left: 0; top: 0; z-index: 1; height: 30px; background: var(--band); }
 .heading { position: absolute; top: 4px; font-weight: 600; color: var(--secondary); white-space: nowrap; }
 .heading span { font-weight: 400; }
 

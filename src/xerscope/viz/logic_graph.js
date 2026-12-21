@@ -8,7 +8,8 @@ export default function (component) {
   const root = component.parentElement.querySelector("#logic");
   root.replaceChildren();
   const [CARD_W, CARD_H] = payload.card;
-  const PAD_X = 32, PAD_Y = 16; // the canvas's offset in the sheet (logic_graph.css), both sides
+  const PAD_Y = 16; // the canvas's offset in the sheet (logic_graph.css), both sides
+  const LOOP_ROOM = 56; // a link within one column loops outside the cards, with its label
   const MIN_FIT = 0.9; // "Fit" goes no smaller: the text stays readable and the view scrolls instead
   const SVG = "http://www.w3.org/2000/svg";
 
@@ -49,15 +50,21 @@ export default function (component) {
   sheet.append(canvas);
   view.append(sheet);
   canvas.append(svg);
+  const headings = element("div", "headings");
+  headings.style.width = width + "px";
+  canvas.append(headings);
   for (const column of payload.columns) {
     const heading = element("div", "heading", column.title);
     if (column.hidden) heading.append(element("span", "", ` · ${column.hidden} more not drawn`));
     heading.style.left = column.x + "px";
-    canvas.append(heading);
+    headings.append(heading);
   }
 
   // --- links -----------------------------------------------------------------------------
   const byCode = new Map(payload.nodes.map((node) => [node.code, node]));
+  const hasLoop = payload.links.some((link) => byCode.get(link.from).x === byCode.get(link.to).x);
+  const PAD_X = hasLoop ? 2 * LOOP_ROOM : 32;
+  canvas.style.left = PAD_X / 2 + "px";
   const markers = element("svg:defs");
   for (const state of ["unchanged", "added", "deleted", "changed"]) {
     const marker = place(element("svg:marker"), {
@@ -82,21 +89,22 @@ export default function (component) {
     const weights = [(1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3];
     return [0, 1].map((axis) => points.reduce((sum, point, i) => sum + weights[i] * point[axis], 0));
   };
-  const labels = [];
-  const drawn = payload.links.map((link) => {
+  const drawn = payload.links.map((link) => ({
+    link,
+    path: place(element("svg:path", `link ${link.state}${link.driving ? " driving" : ""}`), { "marker-end": `url(#end-${link.state})` }),
+    label: element("svg:text", link.state, link.label),
+  }));
+  const route = ({ link, path, label }) => {
     const from = byCode.get(link.from), to = byCode.get(link.to);
     const points = ends(from, to);
-    const path = place(element("svg:path", `link ${link.state}${link.driving ? " driving" : ""}`), {
-      d: `M${points[0]}C${points[1]} ${points[2]} ${points[3]}`, "marker-end": `url(#end-${link.state})`,
-    });
-    svg.append(path);
+    place(path, { d: `M${points[0]}C${points[1]} ${points[2]} ${points[3]}` });
     // nearer the card farther from the task: the links converge on the other end
     const outward = Math.abs(from.level) > Math.abs(to.level) ? 0.36 : 0.64;
     const [x, y] = pointAt(points, from.x === to.x ? 0.5 : outward);
-    labels.push(place(element("svg:text", link.state, link.label), { x, y: y + 4 }));
-    return { link, path };
-  });
-  svg.append(...labels);
+    place(label, { x, y: y + 4 });
+  };
+  drawn.forEach(route);
+  svg.append(...drawn.map((item) => item.path), ...drawn.map((item) => item.label));
 
   // --- cards -----------------------------------------------------------------------------
   const STATE_TEXT = { added: "Added", deleted: "Deleted", external: "Another project" };
@@ -128,6 +136,7 @@ export default function (component) {
     box.addEventListener("mouseleave", hide);
     box.addEventListener("blur", hide);
     canvas.append(box);
+    return box;
   };
 
   // the tooltip: every change of the task with its values, then its links; the other links fade
@@ -156,7 +165,7 @@ export default function (component) {
     tip.style.display = "none";
     for (const { path } of drawn) path.classList.remove("off");
   };
-  payload.nodes.forEach(card);
+  const boxes = new Map(payload.nodes.map((node) => [node, card(node)]));
 
   // --- scale and position ------------------------------------------------------------------
   let scale = 1;
@@ -166,16 +175,39 @@ export default function (component) {
     sheet.style.width = width * scale + PAD_X + "px";
     sheet.style.height = height * scale + PAD_Y + "px";
   };
+  const task = payload.nodes.find((node) => node.level === 0);
+  const taskLinks = drawn.filter(({ link }) => link.from === task.code || link.to === task.code);
+  const placedY = task.y;
+  // in a column taller than the view, the task and the headings follow the scroll: every link keeps an end in sight
+  const follow = () => {
+    const top = Math.max(0, (view.scrollTop - PAD_Y / 2) / scale), seen = view.clientHeight / scale;
+    headings.style.transform = `translateY(${top}px)`;
+    task.y = height <= seen ? placedY : Math.min(height - CARD_H, top + (seen - CARD_H) / 2);
+    boxes.get(task).style.top = task.y + "px";
+    taskLinks.forEach(route);
+  };
   const centre = () => {
-    const task = payload.nodes.find((node) => node.level === 0);
     view.scrollLeft = (task.x + CARD_W / 2) * scale + PAD_X / 2 - view.clientWidth / 2;
-    view.scrollTop = (task.y + CARD_H / 2) * scale + PAD_Y / 2 - view.clientHeight / 2;
+  };
+  // the first neighbours at the top: the changed ones come first in their column
+  const showFirst = () => {
+    const neighbours = payload.nodes.filter((node) => Math.abs(node.level) === 1);
+    const top = Math.min(placedY, ...neighbours.map((node) => node.y));
+    view.scrollTop = (top - headings.offsetHeight) * scale;
   };
   const fit = () => {
     rescale(Math.max(MIN_FIT, Math.min(1, (view.clientWidth - PAD_X) / width)));
     centre();
+    showFirst();
+    follow();
   };
-  const zoom = (factor) => { rescale(scale * factor); centre(); };
+  const zoom = (factor) => {
+    const middle = (view.scrollTop + view.clientHeight / 2) / scale;
+    rescale(scale * factor);
+    centre();
+    view.scrollTop = middle * scale - view.clientHeight / 2;
+    follow();
+  };
   button("−", "Zoom out", () => zoom(1 / 1.2));
   button("Fit", "Fit the graph to the width", fit);
   button("+", "Zoom in", () => zoom(1.2));
@@ -196,7 +228,7 @@ export default function (component) {
       view.classList.remove("drag");
     }, { once: true });
   });
-  view.addEventListener("scroll", hide);
+  view.addEventListener("scroll", () => { hide(); follow(); });
   window.addEventListener("scroll", hide, { passive: true, capture: true });
 
   view.style.maxHeight = "560px";

@@ -42,8 +42,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - Gantt & WBS: a logic explorer replaces the breadcrumb of the task panel. The task is drawn between its
   predecessors and successors, up to five levels, with what changed on each task and link since the
   earlier update picked: added, deleted, type or lag changed, now or no longer driving, finish, float,
-  constraints (the Changelog's own rows). A click on a card opens its task; Back returns. The floats and
-  constraints by update stay, folded under the graph. No figure changes.
+  constraints (the Changelog's own rows). The changed tasks come first in their column; in a long column the
+  task and the column titles follow the scroll. A click on a card opens its task; Back returns. The floats
+  and constraints by update stay, folded under the graph. No figure changes.
 
 - Reader (XER-01): a cell the file fills but the reader cannot type (a number or a date it cannot read, an
   infinite number, a date outside 1900-2200) still reads as blank, and is now warned of by table, column,

@@ -544,7 +544,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   draws), or from a row of the panel. Above the card, the logic explorer: the task between
   its predecessors and successors (Levels, Driving links only), with what changed on each task and
   link since the earlier update picked (`analysis/logic_graph.py`, drawn by
-  `viz/logic_graph.py`; a click on a card opens its task, Back returns), and under it, folded,
+  `viz/logic_graph.py`; in a column taller than the view, the task and the headings follow the
+  scroll; a click on a card opens its task, Back returns), and under it, folded,
   their floats and constraints by update. Below, one chart of its forecast dates and total
   float on a shared status date axis (one hover per status date for both plots), the chain
   shown alone in the Gantt on request, and its constraint changes. Every value is read from
