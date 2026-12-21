@@ -315,6 +315,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   That update kept no task, so its PPC and earned value read zero without a message.
 - Load: a PROJECT date written with a time zone is read as blank with a warning, as a TASK date is. The
   file stopped the Files window and `xerscope check` with an internal error.
+- Calculation box: a check's note is shown literally in the formula and the verdict. An Activity ID
+  written as a Markdown link showed as a link.
 - Delay analysis: a completed activity carrying a Mandatory Finish no longer reads as what holds the
   project finish; a Mandatory Finish holds it only when it carries the project's early finish, and is
   read before a Must Finish By (ANALYSIS-01).
