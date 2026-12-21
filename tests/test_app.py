@@ -8,6 +8,7 @@ import hashlib
 import json
 import platform
 import re
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -2339,6 +2340,9 @@ def test_a_correction_lands_in_suggested_without_the_sentence_and_is_not_read_ba
     app.button(key="teach_commiss_wbs_COM · Commissioning").click().run()
     _ok(app)
     assert "WBS: COM · Commissioning" in _chips(app)
+    if sys.platform == "win32":  # no flock: nothing is recorded, the word holds for the session as above
+        assert not [p for p in lexicon_root.rglob("*") if p.is_file()]
+        return
     written = (lexicon_root / "suggested" / "suggestions.toml").read_text(encoding="utf-8")
     assert sentence not in written and "jalons" not in written and "retard" not in written
     (entry,) = tomllib.loads(written)["suggestion"]

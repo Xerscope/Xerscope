@@ -420,14 +420,14 @@ def test_lexicon_build_skips_each_refused_export_and_names_it_in_the_report_only
     good = xer_text([todo("A1", task_name="Fondation pile"), todo("A2", task_name="Fondations")], wbs=ROOT_WBS)
     source = tmp_path / "xer"
     source.mkdir()
-    (source / "a.xer").write_text(good)
-    (source / "b-secretname.xer").write_text("qwfpsecret, not an export")
-    (source / "c.xer").write_text(_without_table(good, "TASK"))
-    (source / "d.xer").write_text(_without_table(good, "PROJWBS"))
-    (source / "e.xer").write_text(_without_table(good, "PROJECT"))
-    (source / "f.xer").write_text(good.removesuffix("%E\n"))
+    (source / "a.xer").write_text(good, newline="\n")
+    (source / "b-secretname.xer").write_text("qwfpsecret, not an export", newline="\n")
+    (source / "c.xer").write_text(_without_table(good, "TASK"), newline="\n")
+    (source / "d.xer").write_text(_without_table(good, "PROJWBS"), newline="\n")
+    (source / "e.xer").write_text(_without_table(good, "PROJECT"), newline="\n")
+    (source / "f.xer").write_text(good.removesuffix("%E\n"), newline="\n")
     monkeypatch.setattr(cli, "LEXICON_MAX_BYTES", len(good.encode()) + 10, raising=False)
-    (source / "g.xer").write_text(good + " " * 20)
+    (source / "g.xer").write_text(good + " " * 20, newline="\n")
     for folder in ("generated", "suggested"):
         (tmp_path / folder).mkdir()
     out = run(capsys, "lexicon", "build", source, "--out", tmp_path)
@@ -552,7 +552,7 @@ def test_lexicon_build_rewrites_generated_and_purges_suggested(capsys, sample_di
     assert all(stat.S_IMODE(p.stat().st_mode) == owner_only for p in generated.iterdir())
     assert (generated / "variants.toml").read_text(encoding="utf-8").startswith("# Variants generated from the files")
     assert "new since the last run" in (generated / "report.txt").read_text(encoding="utf-8")
-    assert [p.name for p in (tmp_path / "suggested").iterdir()] == ["suggestions.toml"]
+    assert [p.name for p in (tmp_path / "suggested").iterdir()] == ([] if windows else ["suggestions.toml"])
     assert cli.main(["lexicon", "build", str(sample_dir)]) == 2  # --out required
 
 
