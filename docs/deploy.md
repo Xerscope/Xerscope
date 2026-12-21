@@ -516,7 +516,8 @@ read at a lower confidence. Nothing else runs: no model, no container, no networ
 Measured on the demo with the tests' generic lexicon (`tests/asklex.py`): 100 % of
 `tests/ask/dev.toml`, 100 % of the held-out sentences, 100 % of the demo's own lexicon
 (`ask-bench --self`); on a company's file, `xerscope ask-bench <folder> --self --lexicon
-<folder>/curated --anonymize` lists what its lexicon should add, without naming anything.
+<folder>/curated --anonymize` counts the labels its lexicon misses, by kind, without naming anything;
+without `--anonymize`, on the PC that holds the file, it names them.
 
 **The lexicon folder lives on the NAS only.** No lexicon file is in the repository or the
 image (`tests/test_docker.py` checks every `.toml` packaged), none can be uploaded (the

@@ -48,7 +48,7 @@ instead of re-resolving. `pyproject.toml`'s floors are the latest releases at th
 ignores uv.lock cannot pull an older, vulnerable version. Bump them when you upgrade the lock.").
 Tools whose numbers a committed baseline holds are exact: `complexipy`, `deptry`,
 `import-linter`, `mypy`, `radon` (code fitness, ADR-0012), `mutmut` (ADR-0013) and
-`playwright==1.64.1` (ADR-0030).
+`playwright==1.66.0` (ADR-0030).
 
 **Images: a digest behind every tag.**
 
@@ -77,7 +77,7 @@ Tools whose numbers a committed baseline holds are exact: `complexipy`, `deptry`
 is `owner/action@<40-hex SHA> # vX.Y.Z`; the one exception is the local call
 `uses: ./.github/workflows/image.yml`.
 
-**uv and `uvx` tools: one release, bumped by hand.** setup-uv installs `version: "0.13.9"`, the
+**uv and `uvx` tools: one release, bumped by hand.** setup-uv installs `version: "0.13.15"`, the
 uv release of the `Dockerfile`'s `FROM` line, on every use. Every `run: uvx` names a release
 (`ruff@0.17.4`, `pip-audit@2.10.1`, `bandit@1.9.4`); axe-core is installed as
 `axe-core@4.14.0` and refused unless its SHA-256 matches (ADR-0030). `tests.yml` says why by
