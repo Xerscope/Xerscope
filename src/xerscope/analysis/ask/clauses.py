@@ -173,7 +173,7 @@ class Composer:
     def _between(self) -> tuple | None:
         if self._next("between") is None:
             return None
-        first, joined = self._point(), self._next("and")
+        first, joined = self._range_point(), self._next("and")
         if first is None or joined is None:
             return None
         last = self._range_end(first[0])
@@ -184,15 +184,23 @@ class Composer:
         data date before ``start`` ("between 15/12 and 15/01" read in June), it is read again in the
         year of ``start``, then in the next one: the first such date after the start."""
         at, end = self.at, self.end
-        last = self._point()
+        last = self._range_point()
         years = [] if last is None or self.has_year else [start.year, start.year + 1]
         for year in years:
             if last is None or last[1] > start:
                 break
             self.at, self.end, self.assumed_year = at, end, year
-            last = self._point()
+            last = self._range_point()
         self.assumed_year = None
         return last
+
+    def _range_point(self) -> tuple | None:
+        """One end of a range, with the "le" French writes before a day ("entre le 01/11 et le
+        30/11"): the lexer reads it as the preposition "in", which bounds nothing inside a range."""
+        article = self._peek()
+        if article is not None and article[2] == "prep" and article[3] == "in":
+            self._next("prep")
+        return self._point()
 
     def _point(self) -> tuple | None:
         """A day, a month, the end or the beginning of a month: [from, to)."""
