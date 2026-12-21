@@ -23,6 +23,14 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   0.77.0, built with its OpenSSL fix. `deploy/tailscale.trivyignore.yaml` and
   `.github/trivy/self.trivyignore.yaml` are deleted.
 
+- The last two inputs of the published images that were not pinned are: the build backend
+  (hatchling 1.33.0 and the five packages it installs with it) is exact, with the SHA-256 of each
+  wheel, in `pyproject.toml` (`[tool.uv] build-constraint-dependencies`) and `uv.lock`, and the
+  image's build refuses a build dependency without a hash (`uv sync --require-build-hashes`); the
+  `# syntax=` line of the three Dockerfiles names `docker/dockerfile:1.29.0` by digest instead of
+  the tag `1.7`. Both are bumped by hand (ADR-0026). `uv` 0.13.0 or later is now required to work
+  in the repository.
+
 - Remote stack: each reader signs in with their own passkey (Pocket ID on a second Funnel
   node, oauth2-proxy behind Caddy's `forward_auth`), replacing the shared basic-auth login;
   sessions last 8 h at most and end after 30 min without action; a reader removed from

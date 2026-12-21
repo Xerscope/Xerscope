@@ -7,7 +7,7 @@ protects that.
 ## Setup
 
 ```bash
-uv sync --locked                                  # Python >= 3.11, dev tools included
+uv sync --locked                                  # Python >= 3.11, uv >= 0.13.0, dev tools included
 uv run python tests/reference/fetch.py            # pinned third-party XERs (checksum-verified)
 uv run python tests/reference/fetch_p6_heldout.py # P6 23.12.1 held-out corpus (pinned commit, needs git)
 uv sync --locked --extra crosscheck               # optional: MPXJ + jpype, needs a JDK 21 or 25
