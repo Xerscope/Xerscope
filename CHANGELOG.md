@@ -311,6 +311,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   as below 5 days); "finish" without a date is no longer read as the status Complete.
 - Earned Schedule: the time a week gained is read from date to date. When the first baseline task was
   deleted or renumbered, the week showed no time elapsed and a negative gain.
+- Activity code filter: a value picked from the list holds in an update that changed its description.
+  That update kept no task, so its PPC and earned value read zero without a message.
 - Delay analysis: a completed activity carrying a Mandatory Finish no longer reads as what holds the
   project finish; a Mandatory Finish holds it only when it carries the project's early finish, and is
   read before a Must Finish By (ANALYSIS-01).

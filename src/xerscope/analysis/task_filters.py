@@ -18,6 +18,8 @@ import pandas as pd
 from ..xer import Snapshot
 from .ask.text import fold
 
+LABEL_SEPARATOR = " · "  # between the path and the description of a code value's label
+
 
 def search_mask(frame: pd.DataFrame, columns: Sequence[str], text: str) -> pd.Series:
     """Rows where any of ``columns`` contains ``text``, ignoring case and accents."""
@@ -33,7 +35,10 @@ def code_value_labels(snapshot: Snapshot, code_type: str) -> dict[str, str]:
     """
     values = snapshot.code_values[snapshot.code_values["code_type"] == code_type]
     description = dict(zip(values["code_id"], values["name"], strict=True))
-    return {f"{path} · {description[code_id]}": code_id for code_id, path in snapshot.code_paths(code_type).items()}
+    return {
+        f"{path}{LABEL_SEPARATOR}{description[code_id]}": code_id
+        for code_id, path in snapshot.code_paths(code_type).items()
+    }
 
 
 def matching_code_ids(values: pd.DataFrame, by_label: dict[str, str], picks: Iterable[str]) -> set[str]:
@@ -52,6 +57,21 @@ def matching_code_ids(values: pd.DataFrame, by_label: dict[str, str], picks: Ite
         else:
             code_ids |= {code_id for code_id, value in short_values.items() if fold(pick) in fold(value)}
     return code_ids
+
+
+def _picks_in_file(picks: Iterable[str], labels: Collection[str]) -> list[str]:
+    """Return ``picks`` as a file whose value labels are ``labels`` writes them.
+
+    A value is its path in the code's hierarchy; its description may change from one update to the
+    next. A label the file does not hold becomes the file's label(s) of the same path; a pick that is
+    a text stays as it is.
+    """
+    in_file: list[str] = []
+    for pick in picks:
+        path, separator, _ = pick.partition(LABEL_SEPARATOR)
+        same_path = [label for label in labels if separator and label.partition(LABEL_SEPARATOR)[0] == path]
+        in_file += [pick] if pick in labels else same_path or [pick]
+    return in_file
 
 
 def branch_tasks(snapshot: Snapshot, branch_ids: Collection[str] | None, hide_loe: bool = False) -> pd.DataFrame:
@@ -96,8 +116,9 @@ class CodeFilter:
     ``type_name`` is the P6 name of the code type ("Discipline"), not the file's label of it: a label
     gains the scope or the id when two types of a file share a name, so it differs between exports.
     ``picks`` are the picks of the Gantt picker: a label of `code_value_labels` is that value exactly,
-    any other text keeps every value containing it (`matching_code_ids`). Two types of one file with
-    this name are both read. No pick keeps no task: the caller applies no filter instead.
+    also in a file that describes it otherwise (`_picks_in_file`); any other text keeps every value
+    containing it (`matching_code_ids`). Two types of one file with this name are both read. No pick
+    keeps no task: the caller applies no filter instead.
     """
 
     type_name: str
@@ -106,10 +127,12 @@ class CodeFilter:
     def tasks(self, snapshot: Snapshot) -> set[str]:
         """Activity IDs of ``snapshot`` assigned a value picked; none when it has no such code type."""
         values = snapshot.code_values
+        code_types = values.loc[values["type_name"] == self.type_name, "code_type"].unique()
+        labels = {code_type: code_value_labels(snapshot, code_type) for code_type in code_types}
+        picks = _picks_in_file(self.picks, {label for by_label in labels.values() for label in by_label})
         tasks: set[str] = set()
-        for code_type in values.loc[values["type_name"] == self.type_name, "code_type"].unique():
-            type_values = values[values["code_type"] == code_type]
-            code_ids = matching_code_ids(type_values, code_value_labels(snapshot, code_type), self.picks)
+        for code_type, by_label in labels.items():
+            code_ids = matching_code_ids(values[values["code_type"] == code_type], by_label, picks)
             tasks |= snapshot.tasks_with_codes(code_type, code_ids)
         return tasks
 
