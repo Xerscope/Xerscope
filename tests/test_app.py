@@ -3240,6 +3240,15 @@ def test_a_check_opens_the_gantt_on_its_tasks_and_the_audit_on_itself(app):
     assert app.session_state["audit_std"] == "P6" and app.session_state["audit_check:P6"] == metric_id
 
 
+@pytest.mark.oracle("property")
+def test_audit_opens_on_the_p6_checks_as_health_does(app):
+    """A direct visit offers the checks of P6 Check Schedule: only the check is left to pick."""
+    app.switch_page("views/audit.py").run()
+    _ok(app)
+    assert app.session_state["audit_std"] == "P6"
+    assert app.selectbox(key="audit_check:P6").value is None
+
+
 def test_a_table_with_task_ids_offers_to_open_the_gantt(app):
     """A table with Task IDs (here the milestone slips) is selectable: a selected row's task opens
     in the Gantt. AppTest cannot select a row: the offer is checked here, the click in a browser."""

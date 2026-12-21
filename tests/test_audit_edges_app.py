@@ -280,6 +280,21 @@ def test_parsed_file_cache_is_bounded(session):
     assert len(session["_parsed"]) <= 65
 
 
+@pytest.mark.oracle("property")
+def test_a_file_over_the_bound_drops_the_least_recently_read_one_only(session, monkeypatch):
+    """Emptied whole, the cache would have a series of 66 updates read again on the next click."""
+    from xerscope.app import session as session_module
+
+    read = []
+    monkeypatch.setattr(session_module, "load_snapshot", lambda data, name, **_: read.append(name))
+    for i in [*range(65), 0, 65]:  # the first file is asked for again before the 66th comes
+        session_module._parse(f"f{i}.xer", b"ERMHDR\t%d" % i)
+    del read[:]
+    for i in [*range(2, 66), 0, 1]:
+        session_module._parse(f"f{i}.xer", b"ERMHDR\t%d" % i)
+    assert read == ["f1.xer"]
+
+
 def test_no_process_wide_cache_in_state_module():
     """Two sessions never share: no st.cache_data / cache_resource, no module-level dict that grows."""
     import inspect
