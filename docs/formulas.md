@@ -325,7 +325,8 @@ expected finish dropped, `schedule(extra_hours=..., base=...)`); the schedule is
 Finish = max early finish over the end points (activities no non-LOE activity follows, LOE left
 out), before and after. Shift = working hours between the two finishes on the delayed activity's
 calendar. Pass when the whole delay arrived (`shift >= delay − 1e-6 h`, or the finish moved at
-least as many calendar days as the delayed activity's own finish), or when part of it arrived with
+least as many calendar days as the delayed activity's own finish, that own finish having moved),
+or when part of it arrived with
 nothing stopping the rest (the end points that finish the plain schedule moved and no expected
 finish downstream gave up remaining duration). The note gives the move in working days (and on
 the project calendar when it is less than the delay); on failure it names a delayed activity

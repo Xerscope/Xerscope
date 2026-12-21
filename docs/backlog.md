@@ -20,6 +20,16 @@ is done, add one when a check or a recalculation disagrees with P6.
 - [ ] **Weekly exports after F9**: `xerscope recalc --report` on them is the only check on
       progressed and resource-dependent work outside the synthetic corpus; each shape it
       lists with differences is a rule to settle, with the P6 dates as the answer.
+- [ ] **Critical path test, a date that holds part of the delay.** A finish constraint on the
+      delayed activity that holds 250 of the 600 wd passes and the note calls it "the whole delay"
+      (the finish moves as many calendar days as the activity's own finish); held entirely, it
+      fails. No source gives a threshold: PAM 200.1 §4.12 reads the proportion "assuming zero
+      float", Oracle says a soft constraint "can distort float". To settle with the maintainer.
+- [ ] **Critical path test, the project finish.** The finish is read on the activities nothing
+      follows; P6 schedules from "the latest early finish date of the last activity" (Oracle,
+      Backward pass). The two differ when the last activity has a start-to-start successor only:
+      held-out H4-12 (P6 finish on A1290, 2026-08-04 10:00) and H2-04. Reading the latest early
+      finish alone no longer fails a Mandatory Finish on the finish milestone.
 
 ## DECM conformance
 
