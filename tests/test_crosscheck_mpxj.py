@@ -26,7 +26,19 @@ import pandas as pd
 import pytest
 from conftest import missing, mpxj_or_skip
 from test_cpm_properties import random_network
-from xerkit import CONSTRAINT_TYPES, FM, SECONDARY_CONSTRAINTS, SM, active, clndr_data, done, hours, todo, xer_text
+from xerkit import (
+    CONSTRAINT_TYPES,
+    FM,
+    SECONDARY_CONSTRAINTS,
+    SM,
+    active,
+    clndr_data,
+    done,
+    hours,
+    snap,
+    todo,
+    xer_text,
+)
 
 REF = Path(__file__).parent / "reference" / "data"
 LAG_PRED = {"sched_calendar_on_relationship_lag": "rcal_Predecessor"}
@@ -584,3 +596,32 @@ def test_the_p6_comparison_exits_1_on_a_disagreement(tmp_path, monkeypatch, caps
     )  # fmt: skip
     monkeypatch.setattr(crosscheck, "p6_heldout_score", lambda folder: scores)
     assert main(["crosscheck", "--p6", str(tmp_path)]) == exit_code
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("placed_by", "sched"),
+    [
+        ({"cstr_type": "CS_MANDSTART", "cstr_date": "2026-03-04 08:00"}, {}),
+        ({"cstr_type": "CS_MANDFIN", "cstr_date": "2026-03-05 17:00"}, {}),
+        ({"expect_end_date": "2026-03-13 17:00"}, {"sched_use_expect_end_flag": "Y"}),
+    ],
+    ids=["mandatory-start", "mandatory-finish", "expected-finish"],
+)
+def test_dates_equal_to_xerscope_under_a_mandatory_date_or_an_expected_finish_hold_together(placed_by, sched):
+    """A (40 h) FS B (16 h), B placed by a date rather than by A. xerscope's own dates, given as MPXJ's, are
+    no contradiction of MPXJ. No Java needed."""
+    from xerscope.analysis.cpm import schedule
+    from xerscope.verify.mpxj_cpm import mpxj_inconsistent
+
+    tasks = [todo("A", **hours(40)), todo("B", **hours(16), **placed_by)]
+    snapshot = snap(tasks, [("A", "B", "FS", 0)], sched=sched)
+    ours = schedule(snapshot).frame
+    comparison = pd.DataFrame(
+        [
+            {"task_code": code, "field": field, "mpxj": ours.at[code, "remaining_start" if field == "es" else field]}
+            for code in ("A", "B")
+            for field in ("es", "ef", "ls", "lf")
+        ]
+    )
+    assert mpxj_inconsistent(snapshot, comparison) == set()

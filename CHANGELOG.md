@@ -246,6 +246,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- `crosscheck`: an activity placed by a Mandatory date or an expected finish is no longer reported as MPXJ
+  contradicting itself when both engines agree; one such report excused every difference of the file.
 - Delay analysis: a completed activity carrying a Mandatory Finish no longer reads as what holds the
   project finish; a Mandatory Finish holds it only when it carries the project's early finish, and is
   read before a Must Finish By (ANALYSIS-01).
