@@ -153,6 +153,11 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Changed
 
+- Text a reader or a file supplies is read in time linear in its length: a standard's target, a column
+  filter, a file's label, and a P6 XML export whose name is a CDATA section (32 000 blanks after a target
+  took 4 s, now under 0.01 s). A folder of more than 256 exports has its headers read once, not on every
+  click. Ask merges the lexicon once per sentence, not once per WBS node.
+
 - Files and Baseline are two short windows instead of one long one: F opens Files, B opens Baseline, and a
   link in the foot of each shows the other with what was ticked or chosen kept; Done applies both and stays
   in view as the window scrolls, with the reasons it is blocked above it. A series just read asks for its

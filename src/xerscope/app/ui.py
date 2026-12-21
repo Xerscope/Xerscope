@@ -14,6 +14,7 @@ import os
 import re
 import zlib
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from itertools import takewhile
 from pathlib import Path
 from typing import NamedTuple
 
@@ -633,11 +634,11 @@ def label_text(value: object) -> str:
     the escapes out: a file name keeps its hyphens, dots, brackets and inner underscores plain.
     """
     text = md_text(value)
+    leading_digits = sum(1 for _ in takewhile(str.isdigit, text))
 
     def unescape(found: re.Match) -> str:
         """Keep the escape on the label's first characters, where a list or heading could start."""
-        before = text[: found.start()]
-        return found.group() if not before or before.isdigit() else ""
+        return found.group() if found.start() <= leading_digits else ""
 
     return _INERT_IN_LABEL.sub(unescape, text)
 
