@@ -31,12 +31,12 @@ dev = [
     "hypothesis>=6.170.14",
     "pytest>=9.2.0",
     # the CI test job runs the test files in parallel, one whole file per process (tests.yml)
-    "pytest-xdist>=3.8.0",
+    "pytest-xdist>=3.9.0",
     # code fitness (scripts/fitness.py): exact versions, the baseline it checks against holds
     # their numbers and a new release can score the same code differently
     "complexipy==8.3.0",
     "deptry==0.25.1",
-    "import-linter==2.16",
+    "import-linter==2.17",
     "mypy==2.4.1",
     "radon==6.0.1",
     # mutation score (scripts/mutation.py): exact version, tests/mutation_baseline.json holds its counts
@@ -45,7 +45,7 @@ dev = [
 # Accessibility check of the rendered pages (scripts/accessibility.py, workflow accessibility.yml).
 # Its own group: a browser driver no test of the suite needs. Exact version: the Chromium build
 # the workflow installs comes with it.
-accessibility = ["playwright==1.65.3"]
+accessibility = ["playwright==1.66.0"]
 
 [build-system]
 requires = ["hatchling>=1.33.0"]
@@ -199,7 +199,7 @@ convention = "pep257"
 quote-style = "double"
 
 [tool.vulture]
-# Dead code in src/ (CI job lint: uvx vulture@2.14.0 src tests/vulture_whitelist.py). Every report
+# Dead code in src/ (CI job lint: uvx vulture@2.16 src tests/vulture_whitelist.py). Every report
 # counts, whatever its confidence; the other names it cannot see used are in the whitelist file.
 ignore_decorators = ["@rule"]  # a check registered by @rule is called through RULES, never by name
 

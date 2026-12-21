@@ -495,7 +495,7 @@ on a four-name tuple), `:1603` (`noqa: BLE001` around Streamlit's internal page 
 tooling change of this plan: a `-` and a `+` line with identical text after the first character
 cancel out.
 
-**Verification.** The P1 digest base vs tree identical; `uvx ruff@0.17.4 check` passes with the
+**Verification.** The P1 digest base vs tree identical; `uvx ruff@0.17.7 check` passes with the
 three markers gone; `uv run pytest tests/test_app.py -q`; planted defect: `_page_title` raising
 through a `TypeError` is a behaviour change only if it happens, so the planted defect is the
 removed `except` clause itself (AppTest with no page context must still render).
@@ -527,7 +527,7 @@ definitions. The one-line removal in `pyproject.toml` is the only protected-file
 shrinks the debt.
 
 **Verification.** `uv run python scripts/same_code.py <base> --ignore-docstrings` prints
-nothing; the P1 digest base vs tree identical; `uvx ruff@0.17.4 check src/xerscope/app/state.py`
+nothing; the P1 digest base vs tree identical; `uvx ruff@0.17.7 check src/xerscope/app/state.py`
 with the entry removed: no finding; `uv run pytest tests/test_docstrings.py -q` passes with the
 count down by five. Planted defect: one summary left in the indicative, ruff names its line.
 

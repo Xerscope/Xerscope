@@ -142,7 +142,7 @@ constant output)".
   `::test_a_fitness_measure_that_improves_needs_no_line`,
   `::test_measures_fitness_reports_without_checking_are_free`,
   `::test_the_baseline_is_watched_owned_and_blocking`.
-- CI: `.github/workflows/tests.yml` job `lint` (`uvx ruff@0.17.4 check src tests scripts`, with
+- CI: `.github/workflows/tests.yml` job `lint` (`uvx ruff@0.17.7 check src tests scripts`, with
   the `D`, `N`, `A` rules) and job `fitness` (`uv run python scripts/fitness.py --markdown
   "$GITHUB_STEP_SUMMARY" --check tests/fitness_baseline.json`, no `continue-on-error`); both are
   in the `needs` of job `publish`.

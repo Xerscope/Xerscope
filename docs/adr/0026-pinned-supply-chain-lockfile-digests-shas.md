@@ -52,7 +52,7 @@ Tools whose numbers a committed baseline holds are exact: `complexipy`, `deptry`
 
 **Images: a digest behind every tag.**
 
-- `Dockerfile`: its three `FROM` lines (`ghcr.io/astral-sh/uv:0.13.9-trixie-slim` for the
+- `Dockerfile`: its three `FROM` lines (`ghcr.io/astral-sh/uv:0.13.15-trixie-slim` for the
   `os-fixes` and `build` stages, `gcr.io/distroless/cc-debian13:nonroot` for the runtime) are
   `tag@sha256:<digest>`. Its header: "Base images are pinned by digest: a tag can be moved, a
   digest cannot." The lines are literal, because Dependabot cannot follow an `ARG`.
