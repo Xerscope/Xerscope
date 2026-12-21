@@ -5,6 +5,7 @@ Files built in code. The full pass is the reference: it parses every tag of the 
 """
 
 import random
+import time
 
 import pytest
 from pmxmlkit import NAMESPACE, _fields, activity, baseline, calendar
@@ -380,3 +381,18 @@ def test_a_file_damaged_inside_an_activity_is_indexed_and_refused_when_its_basel
     assert [(listed.object_id, listed.activities) for listed in index.baselines] == [("101", 1)]
     with pytest.raises(XerError):
         read_pmxml_baseline(damaged, "export.xml", "101", index)
+
+
+@pytest.mark.oracle("property")
+def test_a_section_before_many_calendars_does_not_slow_the_search():
+    """Each calendar is checked against the sections since the one before it, not since the project's start."""
+    calendars = "<Calendar></Calendar>" * 30_000
+
+    def seconds(name: str) -> float:
+        body = f"<Project><ObjectId>1</ObjectId><Name>{name}</Name>{calendars}</Project>"
+        start = time.perf_counter()
+        scan_export(export(body), LISTED_FIELDS)
+        return time.perf_counter() - start
+
+    plain, with_section = seconds("n"), seconds(in_section("n"))
+    assert with_section < 3 * plain + 0.2, f"{with_section:.2f} s with a section, {plain:.2f} s without"

@@ -220,13 +220,14 @@ def _typo_node(rest: _Rest, vocab: Vocabulary, add) -> float:
     """The closest node word to a sentence word, per node; unsure when two nodes score as close."""
     scores: dict[str, float] = {}
     best = None
+    synonyms = vocab.synonyms(*WBS_COLUMNS)  # merged once per sentence, not once per node
     for wbs_id, label in vocab.wbs.items():
         code, _, name = label.partition(" · ")
         # the node's code, name words and own words: a common word is no typo candidate
         # (typo_word) and no own word (vocab._reserved), so "starting" never reads "setting"
         words = [w for w in re.split(r"[^a-z0-9]+", fold(name)) if len(w) >= 5 and w not in STOP]
         words += sorted(vocab.node_words.get(wbs_id, ()))
-        close = closest(rest.unread(vocab), with_synonyms([fold(code), *words], vocab.synonyms(*WBS_COLUMNS)))
+        close = closest(rest.unread(vocab), with_synonyms([fold(code), *words], synonyms))
         if close:
             scores[wbs_id] = close[2]
             if best is None or close[2] > best[2]:
