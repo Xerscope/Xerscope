@@ -19,29 +19,26 @@ ARG PYTHON_VERSION=3.14
 # Each is downloaded from Debian (apt verifies the archive signature) and laid over the base,
 # with its dpkg record, so the scanner reads the fixed version. Remove an entry once Dependabot
 # brings a distroless digest that ships it (Trivy then reports the same version without it).
-#   zlib1g: CVE-2026-85091, CVE-2026-76844 (HIGH), fixed in Debian, not in cc-debian13 at 08476c24
-#     (cc-debian13 at 29ee7076 ships the same fixed version: the entry is redundant, to remove with a
-#     build that drops the os-fixes stage once OS_FIXES is empty)
-#   libssl3t64: CVE-2026-107494, CVE-2026-124709 (HIGH, OpenSSL QUIC denial of service), fixed in
-#     Debian 3.5.10-1~deb13u1 (trixie-security), not in cc-debian13 at 29ee7076 (3.5.9-1~deb13u1)
-#   libc6: CVE-2026-136270 (HIGH, OUTPUT_CHARSET not sanitised), fixed in Debian 2.41-12+deb13u6
-#     (trixie-security), not in cc-debian13 at 29ee7076 (2.41-12+deb13u5)
-ARG OS_FIXES="zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 libssl3t64=3.5.10-1~deb13u1 libc6=2.41-12+deb13u6"
+#   (empty: cc-debian13 at 14722696 ships zlib1g 1:1.3.dfsg+really1.3.1-1+deb13u1, libssl3t64
+#   3.5.10-1~deb13u1 and libc6 2.41-12+deb13u6, the versions the last entries laid over it)
+ARG OS_FIXES=""
 
 FROM ghcr.io/astral-sh/uv:0.13.8-trixie-slim@sha256:2e5596835973a75bed0d37a980625b5089e87ffbd1026f11012ca0fe254ccac5 AS os-fixes
 ARG OS_FIXES
 WORKDIR /pkgs
-RUN apt-get update \
-  && apt-get download ${OS_FIXES} \
-  && mkdir -p /out/var/lib/dpkg/status.d \
-  && for deb in *.deb; do \
-       pkg=$(dpkg-deb -f "$deb" Package) \
-       && dpkg-deb -x "$deb" /out \
-       && dpkg-deb -f "$deb" > "/out/var/lib/dpkg/status.d/$pkg" \
-       && dpkg-deb --ctrl-tarfile "$deb" | tar -xO ./md5sums > "/out/var/lib/dpkg/status.d/$pkg.md5sums" \
-       || exit 1; \
-     done \
-  && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /out/var/lib/dpkg/status.d \
+  && if [ -n "${OS_FIXES}" ]; then \
+       apt-get update \
+       && apt-get download ${OS_FIXES} \
+       && for deb in *.deb; do \
+            pkg=$(dpkg-deb -f "$deb" Package) \
+            && dpkg-deb -x "$deb" /out \
+            && dpkg-deb -f "$deb" > "/out/var/lib/dpkg/status.d/$pkg" \
+            && dpkg-deb --ctrl-tarfile "$deb" | tar -xO ./md5sums > "/out/var/lib/dpkg/status.d/$pkg.md5sums" \
+            || exit 1; \
+          done \
+       && rm -rf /var/lib/apt/lists/*; \
+     fi
 
 FROM ghcr.io/astral-sh/uv:0.13.8-trixie-slim@sha256:2e5596835973a75bed0d37a980625b5089e87ffbd1026f11012ca0fe254ccac5 AS build
 ARG PYTHON_VERSION
@@ -67,7 +64,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # an empty mount point for the exports, owned by the runtime user (distroless has no mkdir)
 RUN mkdir -p /data
 
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:46bae1955087b0be4992274c775bbc94896c664fad4a45c0ab0cbbb6d4cf47ea
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 COPY --from=os-fixes /out/ /
 COPY --from=build /python /python
 COPY --from=build /app/.venv /app/.venv
