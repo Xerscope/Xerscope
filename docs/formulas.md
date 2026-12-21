@@ -405,7 +405,7 @@ one of them works); a plan day = the hours per day of the update's project calen
 | `gap_calendar_d` | `(es_date − status date)` in calendar days, weekends included; none once ES = PD |
 | `tspi` | `(PD − ES) / (PD − AT)` (Lipke, TD taken as PD); none once ES >= PD or AT >= PD |
 | `finish_at(pace)` | status date + `(PD − ES) / pace` minutes of plan time (Lipke, IEAC(t) = AT + (PD − ES) / PF(t)); none without ES, once ES = PD, or without a pace above 0 |
-| `weekly_gains` | per update after the first, both ends read on the baseline of the opening update (the plan in force during the week): `ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min`; `baseline_changed` when the closing update names another plan |
+| `weekly_gains` | per update after the first, both ends read on the baseline of the opening update (the plan in force during the week), the time gains from date to date on its plan time: `ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min`; `baseline_changed` when the closing update names another plan |
 | `moving_window`, `gain_ratio` | the weeks from the last update dated at least 28 days before the data date, summed; SPI (4 weeks) = Σ EV gained / Σ PV gained (`spi_by_window`, `spi_4w`), pace = Σ ES gained / Σ AT gained; `gains_since_first` the same over every week with all four gains (pace, all updates) |
 | `baseline_changes` | per update whose baseline differs from the previous update's: `gap_calendar_d` on the old and the new plan, `absorbed_d` = new − old, BAC of each, activities added and removed |
 | `copied_lag` | in-progress activities that the baseline's own project had already started, with an EV finish before the baseline's status date, and their PV − EV (a baseline copied from a project under way) |
