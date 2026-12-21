@@ -182,6 +182,20 @@ def test_ci_cannot_pass_by_skipping_its_evidence():
             assert local or re.search(r"@[0-9a-f]{40} # v", line), line  # pinned by commit, tag in the comment
 
 
+@pytest.mark.oracle("property")
+def test_ci_runs_the_fuzz_tests_with_the_ci_profile():
+    """The records that cite 1000 examples per property (docs/adr 0002 and 0020) hold only if a job
+    selects the profile: the `test` job names it, and tests/conftest.py registers that name."""
+    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
+    test_job = re.search(r"^  test:\n(?:(?:    .*)?\n)+", wf, re.M).group()
+    job_env = re.search(r"^    env:\n((?:      .*\n)+)", test_job, re.M).group(1)
+    assert "      HYPOTHESIS_PROFILE: ci\n" in job_env
+    assert "run: uv run pytest" in test_job  # the job that sets the profile is the one that runs the suite
+    conftest = (ROOT / "tests" / "conftest.py").read_text()
+    assert 'settings.register_profile("ci", max_examples=1000,' in conftest
+    assert 'settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "default"))' in conftest
+
+
 def test_sidecars_hardened():
     c = (ROOT / "deploy" / "compose.yaml").read_text()
     assert c.count("cap_drop: [ALL]") == 8 and c.count("no-new-privileges") == 8
