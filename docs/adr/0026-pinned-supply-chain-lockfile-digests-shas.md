@@ -52,7 +52,7 @@ Tools whose numbers a committed baseline holds are exact: `complexipy`, `deptry`
 
 **Images: a digest behind every tag.**
 
-- `Dockerfile`: its three `FROM` lines (`ghcr.io/astral-sh/uv:0.13.8-trixie-slim` for the
+- `Dockerfile`: its three `FROM` lines (`ghcr.io/astral-sh/uv:0.13.9-trixie-slim` for the
   `os-fixes` and `build` stages, `gcr.io/distroless/cc-debian13:nonroot` for the runtime) are
   `tag@sha256:<digest>`. Its header: "Base images are pinned by digest: a tag can be moved, a
   digest cannot." The lines are literal, because Dependabot cannot follow an `ARG`.
@@ -75,7 +75,7 @@ Tools whose numbers a committed baseline holds are exact: `complexipy`, `deptry`
 is `owner/action@<40-hex SHA> # vX.Y.Z`; the one exception is the local call
 `uses: ./.github/workflows/image.yml`.
 
-**uv and `uvx` tools: one release, bumped by hand.** setup-uv installs `version: "0.13.8"`, the
+**uv and `uvx` tools: one release, bumped by hand.** setup-uv installs `version: "0.13.9"`, the
 uv release of the `Dockerfile`'s `FROM` line, on every use. Every `run: uvx` names a release
 (`ruff@0.17.4`, `pip-audit@2.10.1`, `bandit@1.9.4`); axe-core is installed as
 `axe-core@4.14.0` and refused unless its SHA-256 matches (ADR-0030). `tests.yml` says why by

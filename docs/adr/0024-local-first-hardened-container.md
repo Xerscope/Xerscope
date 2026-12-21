@@ -44,7 +44,7 @@ Streamlit from the app folder, `cli._cmd_app`):
 **The image** (`Dockerfile`):
 
 - three stages, every base pinned by digest (ADR-0026); `os-fixes` and `build` start from
-  `ghcr.io/astral-sh/uv:0.13.8-trixie-slim`. `build` installs a uv-managed CPython (`PYTHON_VERSION=3.14`,
+  `ghcr.io/astral-sh/uv:0.13.9-trixie-slim`. `build` installs a uv-managed CPython (`PYTHON_VERSION=3.14`,
   `UV_PYTHON_PREFERENCE=only-managed`) and runs `uv sync --locked --no-dev` twice (dependencies,
   then the package, `--no-editable`) into `/app/.venv`; it removes pip, its dist-info and its
   scripts from the managed CPython, never run in the image and whose vendored packages the
