@@ -214,7 +214,12 @@ the same test caps the `src/` entries at `MAX_DEBT` (file, rule) pairs.
 definition of `src/xerscope` with `main`, wherever it now lives, and fails on one that
 differs: the proof that a pull request only moves code. With `--ignore-docstrings`, the proof
 that it only rewrites docstrings. It reads the code as text, runs nothing and reads no
-schedule; what it leaves out is listed at the top of the script.
+schedule; what it leaves out is listed at the top of the script. A pull request that claims to
+only move code carries the label `move-only`: the job `moved-code` of the `tests` workflow then
+runs the script against the base of the pull request and fails on a definition that differs. The
+job runs on no other pull request (an ordinary change differs by design) and never with
+`--ignore-docstrings`. The label is read when a run starts: set it when opening the pull
+request, or push again (or re-run the workflow) after adding it.
 
 **Code fitness.** `uv run python scripts/fitness.py --check tests/fitness_baseline.json`
 measures each module (maintainability index, cyclomatic and cognitive complexity,

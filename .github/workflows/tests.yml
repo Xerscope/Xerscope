@@ -116,6 +116,22 @@ jobs:
       - run: uv sync --locked
       - run: uv run python scripts/fitness.py --markdown "$GITHUB_STEP_SUMMARY" --check tests/fitness_baseline.json
 
+  moved-code:
+    # Only on a pull request labelled `move-only`: its claim that it only moves code is checked.
+    # scripts/same_code.py compares every top-level definition of src/xerscope with the base and
+    # fails on one that differs. The label is read when the run starts (opening, a push, a re-run
+    # of the workflow): adding it later takes effect at the next of those.
+    if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'move-only')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2  # the merge commit GitHub builds for the pull request, and its base parent
+          persist-credentials: false
+      - name: Every definition is the one the base has, wherever it now lives
+        # HEAD is the pull request merged into its base; HEAD^1 is the base it was merged into.
+        run: python3 scripts/same_code.py HEAD^1   # standard library only
+
   audit:
     # Known vulnerabilities in every locked dependency, extras and dev tools included.
     runs-on: ubuntu-latest

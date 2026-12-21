@@ -95,7 +95,8 @@ def test_only_a_tested_commit_is_published():
     publish = tests[tests.index("\n  publish:") :]
     jobs = set(re.findall(r"^  ([\w-]+):$", tests[tests.index("\njobs:") :], re.M))
     needs = set(re.search(r"needs: \[([^\]]*)\]", publish).group(1).split(", "))
-    assert needs == jobs - {"changes", "publish"}  # every job gates the publish; changes is PR-only
+    # every job gates the publish; changes and moved-code run on a pull request only
+    assert needs == jobs - {"changes", "moved-code", "publish"}
     # changes is skipped on a push and container needs it: with the default success() the publish was
     # skipped on every push. The condition asks each job for 'success' by name, on a push, nothing else.
     condition = publish[publish.index("    if: >-") : publish.index("    permissions:")]
@@ -126,6 +127,22 @@ def test_a_pull_request_changing_the_image_builds_and_scans_it():
     assert "needs: changes" in container
     cond = "if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.image == 'true') }}"
     assert cond in container
+
+
+@pytest.mark.oracle("property")
+def test_a_pull_request_labelled_move_only_is_checked_against_its_base():
+    """The moved-code job runs on a pull request carrying the label `move-only` and on nothing else,
+    compares the merge commit with its base parent and fails with the script: no step may pass on
+    an error, and no expression of the event is written into a shell line."""
+    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
+    job = wf[wf.index("\n  moved-code:") : wf.index("\n  audit:")]
+    condition = "github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'move-only')"
+    assert f"\n    if: {condition}\n" in job
+    assert "fetch-depth: 2" in job and "persist-credentials: false" in job  # HEAD^1 exists, no token kept
+    runs = re.findall(r"^\s+(?:- )?run: (.*)$", job, re.M)
+    assert [run.split("#")[0].strip() for run in runs] == ["python3 scripts/same_code.py HEAD^1"]
+    assert "continue-on-error" not in job and "|| true" not in job
+    assert not any("${{" in run for run in runs)
 
 
 def test_runs_on_main_are_never_cancelled_by_the_next_push():
