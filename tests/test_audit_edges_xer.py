@@ -473,8 +473,8 @@ def test_unusable_lag_reads_as_zero_and_an_unknown_link_type_is_kept_and_named()
         {"pred_code": "C", "succ_code": "D", "type": "FF", "lag_hr": 0.0},
     ]
     assert [w for w in s.warnings if "pred_type" in w] == [
-        "test.xer: TASKPRED.pred_type 'PR_XX' is not a P6 code (1 row): "
-        "kept with its code, ignored by the recalculation"
+        "test.xer: TASKPRED.pred_type 'PR_XX' is not a P6 code: "
+        "kept with its code, ignored by the recalculation (1 row)"
     ]
     # the infinite lag reads as blank before the bound is tested, so A->B is not in the list
     assert (

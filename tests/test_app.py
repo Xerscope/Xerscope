@@ -67,6 +67,7 @@ PAGES = [
     "views/milestones.py",
     "views/ppc.py",
     "views/export.py",
+    "views/messages.py",
     "views/debug.py",
 ]
 
@@ -3540,8 +3541,9 @@ def test_score_cards_carry_the_whole_list_of_failed_checks_in_their_help(app):
     assert "evaluated" in card.delta and card.delta in card.proto.help.replace("\\", "")
 
 
-def test_overview_lists_a_period_across_midnight_under_limits(tmp_path, monkeypatch):
-    """A calendar period 22:00-06:00 loads (no work counted, as MPXJ) and is named under "Limits"."""
+def test_overview_counts_a_period_across_midnight_as_a_limit_listed_on_messages(tmp_path, monkeypatch):
+    """A calendar period 22:00-06:00 loads (no work counted, as MPXJ): Overview counts it as one message to
+    check, and Messages lists it under "limits"."""
     periods = "(0||0(s|22:00|f|06:00)())(0||1(s|08:00|f|12:00)())"
     night = f"(0||CalendarData()((0||DaysOfWeek()((0||2()({periods}))))))"
     calendar = {"clndr_id": "40", "clndr_name": "", "day_hr_cnt": "4", "clndr_data": night}
@@ -3549,10 +3551,14 @@ def test_overview_lists_a_period_across_midnight_under_limits(tmp_path, monkeypa
     at = _run(tmp_path, monkeypatch)
     at.switch_page("views/overview.py").run()
     _ok(at)
-    assert any("crosses midnight" in w.value and "may differ from P6" in w.value for w in at.warning), [
-        w.value for w in at.warning
+    assert [link.proto.label for link in at.main.get("page_link")] == [
+        "1 message while reading the files, 1 to check → Messages"
     ]
-    assert "Limits" in [s.value for s in at.subheader]
+    at.switch_page("views/messages.py").run()
+    _ok(at)
+    messages = at.main.dataframe[0].value
+    assert messages["category"].tolist() == ["limits"]
+    assert "crosses midnight" in messages.at[0, "message"] and "may differ from P6" in messages.at[0, "message"]
 
 
 # --- a standard of your own: the funnel names its source, the picker lists it on the run it loads

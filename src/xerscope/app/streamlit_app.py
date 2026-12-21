@@ -51,6 +51,7 @@ def main() -> None:
             ],
             "Data": [
                 st.Page(VIEWS / "export.py", title="Export for Power BI", icon=":material/download:"),
+                st.Page(VIEWS / "messages.py", title="Messages", icon=":material/info:"),
                 # the Debug page lists what the app read and decided, file by file: not on a deployed
                 # instance (XERSCOPE_DATA_LOCKED) unless asked for with XERSCOPE_DEBUG_PAGE=1
                 *([st.Page(VIEWS / "debug.py", title="Debug", icon=":material/bug_report:")] if debug_page() else []),

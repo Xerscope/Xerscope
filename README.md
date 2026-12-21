@@ -191,7 +191,7 @@ update (actuals changed, riding the status date) work too.
 
 | Page | What it shows |
 |---|---|
-| Overview | forecast finish, shift since the first update, tasks complete, critical tasks; score by standard (computed on request); forecast finish by update; the updates loaded; limits (what the files hold that xerscope reads differently from P6) |
+| Overview | forecast finish, shift since the first update, tasks complete, critical tasks; score by standard (computed on request); forecast finish by update; the updates loaded; one line counting the messages of the files and those to check (the limits), leading to Messages |
 | Gantt & WBS | "Ask the schedule": a sentence in English or French turned into the page's filters from the file's own words (a keyword grammar, no model); Gantt grouped by WBS as in P6: tree grid with roll-ups (% complete by hours, float) beside the timeline, WBS rows fold open and closed; a WBS picked in the list sets the KPIs and opens the Gantt on it; comparison outline (previous update, baseline, any file), logic links, LOE hidden by default, month / week timescale; the picked task's card (P6 properties, assignments, logic) and its history across updates |
 | Schedule health | standard picker (P6, DECM, DCMA, Integrity, uploaded TOML), Check Summary, flagged items with the rule's definition, metric trend, CSV of every flagged item; counts typed from a P6 Check Schedule report compared line by line; your own standard |
 | Audit | one check: the sets behind its count (counted, checked not counted, excluded), its calculation sheet (population, fields, sources, worked example; `src/xerscope/sheets/`), the check re-run with another target or threshold (this page only), the `[[metric]]` table to make it permanent |
@@ -201,10 +201,11 @@ update (actuals changed, riding the status date) work too.
 | Milestone trend | MTA chart of the milestones and tasks picked, slippage in working days on each one's calendar |
 | PPC & progress | PPC per week with target, the week's commitments and outcome (milestones listed apart), progress and earned hours by WBS and activity |
 | Export for Power BI | `dim_snapshot`, `fact_activity`, `fact_relationship`, `fact_assignment` (Parquet or CSV); an anonymised XER extract of every loaded file and of the separate baseline file |
+| Messages | what reading the files said, one row per message with its category (calendars, codes, dates, values, structure, limits), the files it comes from and the rows it counts summed over them, filterable by category; each file's own line under *By file*. The sidebar shows the count from every page |
 | Debug | what the app read and decided, file by file, in numbered blocks (scheduling options, expected finish, INT-01 / INT-03 differences, Check Schedule parameters, baseline and calendars, load warnings, costs, EV settings, XER tables, PV against a P6 export, project settings, app runtime, calendar detail, Ask vocabulary), and a diagnostic zip |
 
 The pages are grouped as Schedule (Overview, Gantt & WBS), Analysis (Schedule health to PPC
-& progress) and Data (Export for Power BI, Debug). The sidebar's *Anonymous exports* toggle,
+& progress) and Data (Export for Power BI, Messages, Debug). The sidebar's *Anonymous exports* toggle,
 on by default, gives every download (CSV, Power BI, Debug) new Task IDs and names, other text
 emptied; the pages always show the files' own data.
 
