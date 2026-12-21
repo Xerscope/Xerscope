@@ -165,8 +165,8 @@ jobs:
       - run: uv run xerscope crosscheck tests/reference/data/mpxj tests/reference/data/xerlock data/sample
       - name: MPXJ's CPM scheduler, pinned commit, rebuilt so a restored jar never targets another Java
         run: uv run python tests/reference/mpxj_cpm.py --force
-      - name: CPM against MPXJ (P6 exports, random networks, hand cases, demo)
-        run: uv run pytest -rs tests/test_crosscheck_mpxj.py tests/test_reference.py
+      - name: CPM against MPXJ (P6 exports, random networks, hand cases, demo, the 4,058-activity network)
+        run: uv run pytest -rs tests/test_crosscheck_mpxj.py tests/test_reference.py tests/test_scale_random_network.py
 
   changes:
     # Pull requests only: whether the change touches what the app image is built or scanned from.
