@@ -3262,6 +3262,19 @@ def test_a_check_opens_the_gantt_on_its_tasks_and_the_audit_on_itself(app):
 
 
 @pytest.mark.oracle("property")
+def test_the_menu_shows_every_page_without_unfolding_it(app, monkeypatch):
+    """Streamlit folds a menu of more than twelve pages behind "View more" unless told not to."""
+    menus = []
+    navigation = streamlit.navigation
+    monkeypatch.setattr(
+        streamlit, "navigation", lambda pages, **options: menus.append(options) or navigation(pages, **options)
+    )
+    app.run()
+    _ok(app)
+    assert menus and all(options.get("expanded") is True for options in menus)
+
+
+@pytest.mark.oracle("property")
 def test_audit_opens_on_the_p6_checks_as_health_does(app):
     """A direct visit offers the checks of P6 Check Schedule: only the check is left to pick."""
     app.switch_page("views/audit.py").run()
