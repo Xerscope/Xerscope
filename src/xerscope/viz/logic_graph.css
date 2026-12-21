@@ -1,0 +1,87 @@
+/* The logic explorer (logic_graph.js), a Streamlit component mounted in the page (Shadow DOM). Page
+   colours and font come from the theme's --st-* variables; the stripes' colours from the data. */
+* { box-sizing: border-box; }
+#logic {
+  --ink: var(--st-text-color);
+  --secondary: color-mix(in srgb, var(--st-text-color) 75%, var(--st-background-color));
+  --background: var(--st-background-color);
+  --band: var(--st-secondary-background-color);
+  --axis: var(--st-border-color);
+  --line: color-mix(in srgb, var(--st-text-color) 55%, var(--st-background-color));
+  --accent: var(--st-link-color);
+  --added: var(--st-green-color);
+  --deleted: var(--st-red-color);
+  --changed: var(--st-orange-color);
+  font: 13px/1.35 var(--st-font); color: var(--ink); background: var(--background);
+}
+.toolbar { display: flex; align-items: center; gap: 6px; padding: 2px 0 8px; flex-wrap: wrap; }
+.toolbar button {
+  font: inherit; color: var(--secondary); background: var(--background); cursor: pointer;
+  border: 1px solid var(--axis); border-radius: 4px; padding: 2px 10px; min-height: 24px; min-width: 28px;
+}
+.toolbar button:hover { color: var(--ink); border-color: var(--secondary); }
+.legend { margin-left: auto; display: flex; gap: 14px; flex-wrap: wrap; color: var(--secondary); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 22px; border-top: 2px solid var(--line); }
+.legend .driving i { border-top-width: 4px; }
+.legend .added i { border-color: var(--added); }
+.legend .deleted i { border-color: var(--deleted); border-top-style: dashed; }
+.legend .changed i { border-color: var(--changed); }
+
+.view { overflow: auto; border: 1px solid var(--axis); border-radius: 8px; background: var(--band); cursor: grab; }
+.view.drag { cursor: grabbing; user-select: none; }
+.view:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sheet { position: relative; margin: 0 auto; }
+.canvas { position: absolute; left: 16px; top: 8px; transform-origin: 0 0; }
+.heading { position: absolute; top: 4px; font-weight: 600; color: var(--secondary); white-space: nowrap; }
+.heading span { font-weight: 400; }
+
+svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+path.link { fill: none; stroke: var(--line); stroke-width: 1.25; }
+path.driving { stroke-width: 3; }
+path.added { stroke: var(--added); }
+path.deleted { stroke: var(--deleted); stroke-dasharray: 6 4; }
+path.changed { stroke: var(--changed); }
+path.off { opacity: 0.2; }
+marker path { fill: var(--line); }
+marker .added { fill: var(--added); }
+marker .deleted { fill: var(--deleted); }
+marker .changed { fill: var(--changed); }
+svg text {
+  font-size: 12px; fill: var(--secondary); text-anchor: middle;
+  paint-order: stroke; stroke: var(--band); stroke-width: 5px; stroke-linejoin: round;
+}
+svg text.added { fill: var(--added); font-weight: 600; }
+svg text.deleted { fill: var(--deleted); font-weight: 600; }
+svg text.changed { fill: var(--changed); font-weight: 600; }
+
+.card {
+  position: absolute; display: flex; flex-direction: column; padding: 6px 10px 6px 14px; text-align: left;
+  font: inherit; color: var(--ink); background: var(--background); cursor: pointer; overflow: hidden;
+  border: 1px solid var(--axis); border-radius: 6px;
+}
+.card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--stripe); }
+.card:hover { border-color: var(--secondary); }
+.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card.center { border: 2px solid var(--accent); }
+.card.added { border-color: var(--added); }
+.card.deleted { border: 1px dashed var(--deleted); }
+.card[aria-disabled="true"] { cursor: default; }
+.card div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+.card .code { font-weight: 600; margin-right: 6px; }
+.card .facts { color: var(--secondary); font-size: 12px; }
+.card .lines { font-size: 12px; font-weight: 600; margin-top: auto; }
+.card .none { font-weight: 400; color: var(--secondary); }
+.card .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.loss { color: var(--st-red-color); }
+.gain { color: var(--st-green-color); }
+
+.tip {
+  position: fixed; z-index: 10; pointer-events: none; display: none; max-width: 460px;
+  background: var(--background); border: 1px solid var(--axis); border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); padding: 8px 11px;
+}
+.tip .title { font-weight: 600; }
+.tip .quiet { color: var(--secondary); }
+.tip table { border-spacing: 0; margin-top: 4px; }
+.tip td { white-space: nowrap; padding: 1px 12px 1px 0; vertical-align: top; }

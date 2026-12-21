@@ -5,7 +5,9 @@ import streamlit as st
 
 from xerscope.analysis import query
 from xerscope.analysis.activity_trail import linked_chain, logic_by_update
+from xerscope.analysis.changelog import changelog
 from xerscope.analysis.explain import KPI_FORMULAS
+from xerscope.analysis.logic_graph import links_with_driving, logic_graph
 from xerscope.analysis.task_filters import branch_tasks, filtered_tasks
 from xerscope.analysis.wbs import ROOT, path_to, rollup, subtree_ids
 from xerscope.app import ui
@@ -36,7 +38,7 @@ from xerscope.app.state import (
     snapshot_picker,
 )
 from xerscope.app.task_panel import chain_request, show_history, show_trail, task_from_row_id
-from xerscope.viz import categorise, gantt_data, gantt_rows
+from xerscope.viz import categorise, gantt_data, gantt_rows, logic_graph_data
 from xerscope.viz.gantt import CATEGORY_ORDER, open_row_ids
 from xerscope.xer.model import STATUS
 
@@ -51,11 +53,13 @@ PICK_KEY = "gantt_task_pick"  # that list
 ASK_KEY = "gantt_ask"  # a sentence turned into filters (analysis/query.py), added to the widgets above
 DROPPED_KEY = "gantt_ask_dropped"  # (sentence, [labels taken off with their × button])
 CHOSEN_KEY = "gantt_ask_chosen"  # {"text": sentence, "chosen": {word: value}}: answers to Filter.clarify
-TRAIL_KEY = "gantt_trail"  # the Activity IDs opened in the task panel, in order: the breadcrumb
-TRAIL_MAX = 12  # tasks kept in the breadcrumb, the oldest dropped first
+TRAIL_KEY = "gantt_trail"  # the Activity IDs opened in the task panel, in order: what Back returns to
+TRAIL_MAX = 12  # tasks kept there, the oldest dropped first
 TRAIL_LEVELS_KEY = "gantt_trail_levels"  # links followed from the task shown: 1 = its direct neighbours
 TRAIL_DRIVING_KEY = "gantt_trail_driving"  # follow only the driving links
 TRAIL_MAX_LEVELS = 5
+GRAPH_KEY = "gantt_logic_graph"
+GRAPH_SINCE_KEY = "gantt_logic_since"  # the label of the update the explorer compares with
 FOCUS_KEY = "gantt_focus"  # {"codes": [...], "label": "P6-01 · Logic"} set by Schedule health; None otherwise
 GANTT_HEIGHT = 680  # px at most (viz.gantt.fitted_height: less for a short tree); the chart scrolls inside
 
@@ -227,7 +231,7 @@ current = st.selectbox(
     format_func=path_labels.get,  # type: ignore[arg-type]
     key=NODE_KEY,
     help="The WBS branch drawn: the node, its tasks, then its child nodes, as P6 groups them by WBS. "
-    "Use it to focus a branch; the breadcrumb above climbs back.",
+    "Use it to focus a branch; picking the project draws it whole again.",
 )
 node = nodes[nodes["wbs_id"] == current].iloc[0]
 
@@ -456,7 +460,7 @@ def show_task_picker(picked: str | None) -> None:
 
 def shown_task(picked: str | None) -> str | None:
     """The task whose panel is drawn: the one picked in the chart, else the one opened from the panel
-    (a row of Logic or of the breadcrumb) when this update has it, though the filters hide it."""
+    (a card of the explorer, a row of Logic) when this update has it, though the filters hide it."""
     if picked:
         return picked
     held = st.session_state.get(TASK_KEY)
@@ -464,7 +468,7 @@ def shown_task(picked: str | None) -> str | None:
 
 
 def trail_with(task_code: str) -> list[str]:
-    """The breadcrumb once ``task_code`` is opened: back to it when it is already there, else after the
+    """The tasks opened once ``task_code`` is opened: back to it when it is already there, else after the
     others; the TRAIL_MAX latest kept."""
     trail = list(st.session_state.get(TRAIL_KEY, []))
     trail = trail[: trail.index(task_code) + 1] if task_code in trail else [*trail, task_code]
@@ -473,17 +477,34 @@ def trail_with(task_code: str) -> list[str]:
 
 
 def open_from_panel(task_code: str) -> None:
-    """A row of Logic or of the breadcrumb opens its task in the panel, whatever the filters draw."""
+    """A row of Logic or of the table by update opens its task in the panel, whatever the filters draw."""
     st.session_state[TASK_KEY] = task_code
     st.rerun()  # scope "fragment" is refused when the whole page runs, as on the first run
 
 
-def show_breadcrumb(task_code: str, logic: pd.DataFrame) -> None:
-    """The tasks opened in the panel, then the predecessors and successors of the one shown, as P6 stored
-    their floats and constraints in each update."""
+def _open_from_graph() -> None:
+    """A click on a card of the explorer: the row id the browser sent, when this update has the task."""
+    task_code = task_from_row_id(st.session_state[GRAPH_KEY].get("picked"))
+    if task_code in snapshot.by_code.index:
+        st.session_state[TASK_KEY] = task_code
+
+
+def show_explorer(task_code: str) -> None:
+    """The task shown between its predecessors and successors, and what changed on each since an earlier
+    update; a click on a card opens its task, Back returns to the one before."""
     trail = trail_with(task_code)
+    earlier = store.labels[: store.index_of(snapshot)][::-1]  # the previous update first
     with st.container(horizontal=True, vertical_alignment="bottom", gap="small"):
-        st.markdown(" › ".join(ui.md_text(code) for code in trail))
+        since = st.selectbox(
+            "Changes since",
+            earlier,
+            key=GRAPH_SINCE_KEY,
+            width=320,
+            disabled=not earlier,
+            placeholder="No earlier update",
+            help="The earlier update the graph is compared with: a link or a task added, deleted or changed "
+            "since then is marked. The previous update by default.",
+        )
         st.number_input(
             "Levels",
             min_value=1,
@@ -491,8 +512,8 @@ def show_breadcrumb(task_code: str, logic: pd.DataFrame) -> None:
             value=1,
             key=TRAIL_LEVELS_KEY,
             width=110,
-            help="How many links to follow from the task shown: 1 lists its predecessors and successors, 2 "
-            "adds theirs, and so on. The Level column says how far each one is.",
+            help="How many links to follow from the task shown: 1 draws its predecessors and successors, 2 "
+            "adds theirs, and so on, one column per level.",
         )
         st.toggle(
             "Driving links only",
@@ -506,12 +527,31 @@ def show_breadcrumb(task_code: str, logic: pd.DataFrame) -> None:
             key="gantt_trail_back",
             type="tertiary",
             disabled=len(trail) < 2,
-            help="Opens the task before this one in the breadcrumb.",
+            help="Opens the task shown before this one.",
         )
     if back:
         st.session_state[TRAIL_KEY] = trail[:-1]
         open_from_panel(trail[-2])
-    show_trail(store, trail, logic, open_task=open_from_panel)
+    old = store.by_label(since) if since else snapshot  # compared with itself: the logic without changes
+    links = memo(("links_with_driving", old.label, snapshot.label), links_with_driving, old, snapshot, baseline=False)
+    log = memo(("changelog", old.label, snapshot.label), changelog, old, snapshot, baseline=False)
+    graph = logic_graph(
+        old,
+        snapshot,
+        links,
+        log,
+        task_code,
+        int(st.session_state[TRAIL_LEVELS_KEY]),
+        bool(st.session_state[TRAIL_DRIVING_KEY]),
+    )
+    ui.reading_popover("logic_graph")
+    ui.LOGIC_GRAPH(
+        data=logic_graph_data(
+            graph.nodes, graph.links, graph.changes, graph.hidden, ui.fmt_date(old.data_date) if since else ""
+        ),
+        key=GRAPH_KEY,
+        on_picked_change=_open_from_graph,  # a click on a card sends "a:<Activity ID>"
+    )
 
 
 def show_chain(task_code: str) -> None:
@@ -542,11 +582,13 @@ def chart_and_task() -> None:
         with st.container(border=True):
             if shown != picked:
                 st.caption(f"Task {ui.md_text(shown)} is not drawn in the chart with the filters above.")
-            # its neighbours in each update, as far as the breadcrumb's settings ask: breadcrumb and float chart
+            ui.section("Logic explorer")
+            show_explorer(shown)
+            # its neighbours in each update, as far as the explorer's settings ask: table and float chart
             depth = int(st.session_state.get(TRAIL_LEVELS_KEY, 1))
             logic = logic_by_update(store, shown, depth, bool(st.session_state.get(TRAIL_DRIVING_KEY, False)))
-            ui.section("Tasks opened, predecessors and successors, by update")
-            show_breadcrumb(shown, logic)
+            with st.expander("Floats and constraints of these tasks, by update"):
+                show_trail(store, st.session_state[TRAIL_KEY], logic, open_task=open_from_panel)
             show_card(snapshot, shown, open_task=open_from_panel)
             show_chain(shown)
             ui.section("History across updates")

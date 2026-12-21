@@ -26,7 +26,7 @@ from xerscope.app.glossary import GLOSSARY, spelled_out
 from xerscope.app.table_filters import FILTER_HINT, FILTER_RULE, as_dates, keep_mask
 from xerscope.app.theme import STYLE, theme_loaded
 from xerscope.config import DEFAULT_SETTINGS
-from xerscope.viz import gantt_assets
+from xerscope.viz import gantt_assets, logic_graph_assets
 from xerscope.viz.charts import STATUS, TEXT
 
 
@@ -50,6 +50,8 @@ STATUS_STYLE = {
 # component, not an iframe, so its colours follow the theme's --st-* variables in the browser.
 # gantt_assets() holds only the html, css and js strings; mypy reads its dict[str, str] as also feeding the bool option
 GANTT = st.components.v2.component("xerscope_gantt", **gantt_assets())  # type: ignore[arg-type]
+# the logic explorer of the Gantt's task panel (viz/logic_graph.js), registered the same way
+LOGIC_GRAPH = st.components.v2.component("xerscope_logic_graph", **logic_graph_assets())  # type: ignore[arg-type]
 
 
 STRICT_READINGS = "XERSCOPE_STRICT_READINGS"  # set by the tests: a figure without a reading raises

@@ -322,9 +322,14 @@ def gantt_data(
 
 def gantt_assets() -> dict[str, str]:
     """The component's markup, stylesheet and script (app/ui.py registers them once)."""
+    return component_assets("gantt", element_id="gantt")
+
+
+def component_assets(name: str, element_id: str) -> dict[str, str]:
+    """The files ``name``.css and ``name``.js of this folder, with the element they draw in."""
     assets = files(__package__)
     return {
-        "html": '<div id="gantt"></div>',
-        "css": assets.joinpath("gantt.css").read_text(encoding="utf-8"),
-        "js": assets.joinpath("gantt.js").read_text(encoding="utf-8"),
+        "html": f'<div id="{element_id}"></div>',
+        "css": assets.joinpath(f"{name}.css").read_text(encoding="utf-8"),
+        "js": assets.joinpath(f"{name}.js").read_text(encoding="utf-8"),
     }

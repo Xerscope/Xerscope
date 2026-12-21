@@ -940,6 +940,21 @@ READINGS: dict[str, Reading] = {
         ),
         source="P6 TASK and PROJWBS of the update; roll-up: xerscope (`wbs.rollup`)",
     ),
+    "logic_graph": Reading(
+        how=(
+            "the task in the middle, its predecessors on the left and its successors on the right, one column per "
+            "level, as far as Levels asks. The graph holds the logic of both updates, so a deleted link or task "
+            "is still drawn. A card gives the task's finish and total float in the update shown, its float "
+            "category as a stripe in the Gantt's colours, and what changed on it since the earlier update: the "
+            "Changelog's rows, where a later date reads negative. A link carries its type and lag, + when added, "
+            "− when deleted, before → after when its type or lag changed; it is thick when it drives (recalculated by "
+            "the CPM, the XER does not export it). Hover a card, or reach it with the Tab key, for every change and "
+            "link; click it to open its task. Past 12 tasks in a column, the changed ones are drawn, then the "
+            "lowest total float; the heading counts the others."
+        ),
+        source="P6 TASK and TASKPRED of the two updates; changes: xerscope Changelog (`changelog.changelog`, "
+        "`changelog.links_compared`); driving: xerscope CPM (`cpm.Schedule.links`)",
+    ),
     "task_trail": Reading(
         how=(
             "one row per task opened from this panel, in the order they were opened (the one shown last), then "
