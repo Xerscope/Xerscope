@@ -39,6 +39,11 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Added
 
+- Delay analysis, "Slip by task code" (formulas.md §5.4, ADR-0032): the week's slip due to progress by value of
+  a P6 activity code. Each task's own delay is separated from the one its predecessors passed on, each value
+  is replayed alone, and the overlap between values and any part not attributed are shown. No existing
+  figure changes.
+
 - Reader (XER-01): a cell the file fills but the reader cannot type (a number or a date it cannot read, an
   infinite number, a date outside 1900-2200) still reads as blank, and is now warned of by table, column,
   count and Activity ID; an unreadable PROJECT.last_recalc_date says where the status date was taken from.

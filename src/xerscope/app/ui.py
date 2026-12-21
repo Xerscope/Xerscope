@@ -435,6 +435,25 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "left": ("Left", "int", "Rows left after the step; the last step's left is the denominator."),
     "shift_wd": ("Shift (wd)", "signed", ""),
     "changes": ("Changes applied", "int", ""),
+    # Delay analysis by activity code (analysis/delay_by_code.py)
+    "code_value": ("Code value", "text", "Value of the task code picked, as the earlier update assigns it."),
+    "delayed_tasks": ("Tasks off plan", "int", "Tasks of this value that lost or gained time by themselves."),
+    "alone_wd": (
+        "Finish shift, alone (wd)",
+        "signed",
+        "Shift of the finish if only the tasks of this value had left the plan; days lost negative. "
+        "The values do not add up when delays run in parallel.",
+    ),
+    "start_move_d": (
+        "Own start move (wd)",
+        "signed",
+        "Days of the task's calendar between the start its predecessors allowed and its start; late is negative.",
+    ),
+    "duration_move_d": (
+        "Own duration move (wd)",
+        "signed",
+        "Days of the task's calendar lost (negative) or gained once started.",
+    ),
     "finish_case": ("Finish held by", "text", ""),
     "held_by": ("Date that holds it", "datetime", ""),
     "finish_before_replanning": ("Finish before replanning", "datetime", ""),

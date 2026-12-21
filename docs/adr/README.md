@@ -54,6 +54,7 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0021](0021-ask-lexicon-as-data-outside-repository-and-image.md) | Ask lexicon as data outside the repository and the image: curated, generated and suggested folders | Accepted | 2026-11-09 |
 | [ADR-0022](0022-power-bi-star-schema-export.md) | Power BI export as a star schema in Parquet or CSV | Accepted | 2026-10-29 |
 | [ADR-0023](0023-csv-formula-injection-neutralised.md) | Every CSV neutralised against formula injection (CWE-1236) | Accepted | 2026-11-09 |
+| [ADR-0032](0032-slip-by-activity-code.md) | The slip due to progress read by activity code: own delays replayed alone and together, the overlap shown and not shared out | Proposed | 2026-12-21 |
 
 ### Deployment and supply chain
 

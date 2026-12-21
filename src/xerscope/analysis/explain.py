@@ -372,6 +372,15 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
         AACE: "Recalculated finish of this update; its shift from the half-step schedule is the slip or gain due "
         "to the non-progress revisions (3.4.K.4.e)"
     },
+    "Slip due to progress": {
+        AACE: "Shift of the finish from the earlier update to the half-step schedule (3.4.K.4.d); working days of "
+        "the project calendar, days lost negative"
+    },
+    "Overlap between values": {
+        XS: "Shift with every own delay together - sum of the shifts of each value alone. Positive: parallel "
+        "delays, each counted alone; negative: delays that move the finish only once added up"
+    },
+    "Not attributed": {XS: "Slip due to progress - shift with every own delay together; 0 when all is explained"},
     "Longest path float": {
         XS: "Lowest total float on the recalculated longest path / hours per day of the project calendar"
     },
@@ -793,6 +802,23 @@ READINGS: dict[str, Reading] = {
     "forensics_steps": Reading(
         how="step, finish once applied, shift (wd), changes applied: the table of the half-step bars.",
         source="AACE RP 29R-03 MIP 3.4",
+    ),
+    "forensics_code_values": Reading(
+        how=(
+            "One row per value of the task code: tasks off plan by themselves, and the shift of the finish had only "
+            "they left the plan. A task pushed by a late predecessor is not listed: the predecessor is. Two "
+            "values in parallel each show their shift, so the rows can add up to more than the slip (see Overlap). A "
+            "value says who carries the task, not who answers for the delay."
+        ),
+        source="xerscope's reading of the AACE RP 29R-03 MIP 3.4 half-step; docs/formulas.md §5.4",
+    ),
+    "forensics_code_tasks": Reading(
+        how=(
+            "One row per task off plan by itself: how late it started beyond what its predecessors allowed, and "
+            "what it lost once started, in days of its calendar (negative = lost). A task within its float is listed "
+            "too, whether or not it moved the finish."
+        ),
+        source="docs/formulas.md §5.4",
     ),
     "forensics_series": Reading(
         how=(
