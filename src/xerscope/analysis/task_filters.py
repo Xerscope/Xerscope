@@ -68,10 +68,14 @@ def _picks_in_file(picks: Iterable[str], labels: Collection[str]) -> list[str]:
     """
     in_file: list[str] = []
     for pick in picks:
-        path, separator, _ = pick.partition(LABEL_SEPARATOR)
-        same_path = [label for label in labels if separator and label.partition(LABEL_SEPARATOR)[0] == path]
-        in_file += [pick] if pick in labels else same_path or [pick]
+        in_file += [pick] if pick in labels else _labels_of_the_same_path(pick, labels) or [pick]
     return in_file
+
+
+def _labels_of_the_same_path(pick: str, labels: Collection[str]) -> list[str]:
+    """Return the labels that write the path of ``pick``, whatever they describe; none for a text without a path."""
+    path, separator, _ = pick.partition(LABEL_SEPARATOR)
+    return [label for label in labels if separator and label.startswith(path + LABEL_SEPARATOR)]
 
 
 def branch_tasks(snapshot: Snapshot, branch_ids: Collection[str] | None, hide_loe: bool = False) -> pd.DataFrame:
