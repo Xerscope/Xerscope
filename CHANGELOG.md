@@ -205,6 +205,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   filter, a file's label, and a P6 XML export whose name is a CDATA section (32 000 blanks after a target
   took 4 s, now under 0.01 s). A folder of more than 256 exports has its headers read once, not on every
   click. Ask merges the lexicon once per sentence, not once per WBS node.
+- Milestone trend: the chart is wide, not close to a square (640 px high instead of 760, over the page's width).
+- Audit opens on P6 Check Schedule, as Schedule health does; it opened with no standard picked. A series of
+  more than 64 files is no longer read again whole when one more file is read.
 
 - Files and Baseline are two short windows instead of one long one: F opens Files, B opens Baseline, and a
   link in the foot of each shows the other with what was ticked or chosen kept; Done applies both and stays
