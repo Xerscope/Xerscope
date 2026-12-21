@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Accepted |
-| Date | 2026-11-06 (`25a0ba9`, #137: files read on worker processes, pages drawn once); the session memo keyed on `data_identity` dates from 2026-11-05 (`d12e576`, #102); the cap of two workers from 2026-11-08 (`ba98b86`, #145) |
+| Date | 2026-11-06 (`25a0ba9`, #137: files read on worker processes, pages drawn once); the session memo keyed on `data_identity` dates from 2026-11-05 (`d12e576`, #102); the cap of two workers from 2026-11-08 (`ba98b86`, #145); the EV basis in the key of every analysis that reads a baseline, the checks included, from 2026-11-26 (`4e87300`; record corrected 2026-12-18) |
 | Scope | `src/xerscope/app/reading.py`, `app/loading.py` (`LoadJob`, `_poll_load`, `background_jobs`), `app/cache.py` (`memo`, `metric_result`, `ScoreJob`, `score_job`, `MEMO_SIZE`), `app/baselines.py` (`data_identity`, `_baseline_identity`, `snapshot_identity`), `app/session.py` (`_parse`, `_cache_for`), `app/streamlit_app.py` (the `__main__` guard), `deploy/compose.yaml` (`XERSCOPE_LOAD_WORKERS`) |
 | Sources | `5a2db20` "App: parsed files are cached per session, not in a process-wide st.cache_data (#17)"; `d12e576` "Performance: one cached result per metric, Health trend on request, narrower cache keys (#102)"; `af57a08` "App: pages linked to each other, one update per session, background reading of the series, UI fixes (#125)"; `25a0ba9` (#137); `ba98b86` "Loading: at most two worker processes; an unusable XERSCOPE_LOAD_WORKERS falls back to the default (#145)"; `52b5fb9` "Performance: fragments and workers, measured (#164)"; `017cb42` "refactor(front): no baseline rebuilt by a rerun with nothing changed"; [docs/architecture.md §7](../architecture.md) (`loading.py`, `reading.py`, `cache.py`, `state.py`); [docs/deploy.md §7](../deploy.md); Python documentation, multiprocessing, "Safe importing of main module" |
 
@@ -18,7 +18,7 @@ the earned value series, the WBS rollup). Three forces follow:
   them in threads gains nothing, since threads share one core under the GIL.
 - A cached result must change exactly when what it was computed from changes: the files, the
   project read from each, the baseline in use and, for earned value, the EV basis. A key too
-  wide recomputes for nothing (a change of EV basis rerunning every check); a key too narrow
+  wide recomputes for nothing (a change of baseline recomputing the change log); a key too narrow
   shows a stale result.
 - The deployment target is a NAS with a memory cap (docs/deploy.md §7): each process reading a
   40 MB export holds about 1 GB while it reads.
@@ -83,29 +83,34 @@ keeps only the files of that series), so an unchanged file is not parsed twice.
 `1`, `true` or `yes` (set by `tests/conftest.py`): everything then runs in the page run, and the
 Overview offers a "Compute scores" button instead of the score thread.
 
-**The session memo.** `cache.memo(key, function, *arguments, keep=True, baseline=True,
-ev_basis=True)` stores its value in `st.session_state["_memo"]`, never process-wide. The full key
-is `baselines.data_identity(baseline, ev_basis) + key`:
+**The session memo.** `cache.memo(key, function, *arguments, keep=True, baseline=True)` stores its
+value in `st.session_state["_memo"]`, never process-wide. The full key is
+`baselines.data_identity(baseline) + key`:
 
 - `data_identity` = the files (`signature`: names and content digests), the project read from each
   file, and, unless `baseline=False`, the baseline in use (`_baseline_identity`: the choice, the
-  EV basis unless `ev_basis=False`, the "Link renumbered tasks by GUID" option, an uploaded file's
+  EV basis, the "Link renumbered tasks by GUID" option, an uploaded file's
   digest and project; in "Baseline in each file" mode the pointer of each file, the fallback, the
   choices of undecided updates and the export in use).
 - `key` names the analysis and everything else it reads.
 - An analysis that reads no baseline (change log, PPC, milestones, exports, forecast) passes
-  `baseline=False`; one that reads no EV basis (the checks, the WBS rollup) passes
-  `ev_basis=False`. A change it does not read then recomputes nothing.
+  `baseline=False`: a change of baseline or of EV basis then recomputes nothing for it.
 - Past `MEMO_SIZE = 128` entries the least recently used goes. `keep=False` returns the value
   without storing it (a series over every update that should not hold each update's frames).
 
 **One result per check.** `cache.metric_result(metric, snapshot, store)` holds one `CheckResult`
-per (metric as written, update, baseline): its key is `("metric", repr(metric), source,
-data_date)` under `data_identity(ev_basis=False)`, and it runs
+per (metric as written, update, baseline, EV basis): its key is `("metric", repr(metric), source,
+data_date)` under `data_identity()`, and it runs
 `run_metric(metric, AnalysisContext(snapshot, store, baseline_for_checks(snapshot)))` on a miss
 only. Schedule health, Audit and the BEI of Earned value read the same entry; the health trend
-(computed on request) and the BEI series reuse the entries and keep only their numbers. No check
-reads the columns the EV basis sets, so a change of EV basis reruns no check.
+(computed on request) and the BEI series reuse the entries and keep only their numbers. The EV
+basis sets the dates of a separate baseline (`Baseline.from_snapshot`), so a change of EV basis
+runs the checks again.
+
+Correction, 2026-12-18: until `4e87300` (2026-11-26) the checks left the EV
+basis out of their key (`ev_basis=False`, an argument of `memo` and `data_identity` that no longer
+exists), and this record still said that a change of EV basis reran no check. The decision (one
+memo per session, keyed on the data identity and the baseline) is unchanged.
 
 **No rebuild on a rerun with nothing changed** (`017cb42`): `baselines.baseline_for` is cached in
 the session on `data_identity()` plus (file, link) through `session._cache_for`, which empties its
@@ -140,7 +145,8 @@ Negative:
   `::test_both_load_paths_give_the_same_errors_for_the_same_bad_files`,
   `::test_a_score_job_cancelled_during_a_standard_runs_none_of_its_other_checks`.
 - `tests/test_app_cache.py::test_metric_result_runs_once_then_again_for_any_other_input`,
-  `::test_metric_result_is_not_run_again_for_another_ev_basis`,
+  `::test_metric_result_is_run_again_for_another_ev_basis`,
+  `::test_a_check_against_a_separate_baseline_follows_the_dates_the_ev_basis_sets`,
   `::test_memo_drops_the_least_recently_used_entry_past_its_size`,
   `::test_health_audit_and_earned_value_compute_each_result_once`,
   `::test_cached_results_are_left_as_a_fresh_calculation_gives_them`,
