@@ -458,9 +458,10 @@
   "title: Audit",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project",
   "caption: The sets behind a check, and the check re-run with other settings. Changes here stay on this page: Schedule health keeps the loaded standards.",
-  "button_group: Standard = None",
+  "button_group: Standard = P6",
   "selectbox: Update = 2026-10-19 · PRJ-ALPHA_2026-10-19.xer",
-  "info: Pick a standard, then a check."
+  "selectbox: Check = None",
+  "info: Pick a check."
  ],
  "changelog": [
   "title: Changelog",
