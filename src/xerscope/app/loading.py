@@ -16,7 +16,7 @@ from streamlit.delta_generator import DeltaGenerator
 
 from xerscope.analysis import query
 from xerscope.analysis.ask import suggested
-from xerscope.app import ui
+from xerscope.app import sign_in, ui
 from xerscope.app.baseline_warnings import _baseline_picker
 from xerscope.app.files_window import draw_window, most_recent_first
 from xerscope.app.reading import read_update, read_updates, store_of
@@ -214,6 +214,7 @@ def _collect(job: LoadJob) -> tuple[SnapshotStore | None, list[str]]:
 
 
 @st.fragment(run_every=1.0)
+@sign_in.polled
 def _poll_load() -> None:
     """Show the reading progress, redrawn alone every second (the page is not).
 

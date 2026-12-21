@@ -8,7 +8,7 @@ from xerscope.analysis.activity_trail import linked_chain, logic_by_update
 from xerscope.analysis.explain import KPI_FORMULAS
 from xerscope.analysis.task_filters import branch_tasks, filtered_tasks
 from xerscope.analysis.wbs import ROOT, path_to, rollup, subtree_ids
-from xerscope.app import ui
+from xerscope.app import sign_in, ui
 from xerscope.app.activity_details import recalculated_links, show_card
 from xerscope.app.baselines import (
     baseline_for_checks,
@@ -530,6 +530,7 @@ def show_chain(task_code: str) -> None:
 
 
 @st.fragment
+@sign_in.checked
 def chart_and_task() -> None:
     """The chart, the Task list and the panel of the task picked, on the rows the widgets above kept.
     Picking an activity (a click in the chart, the list, a row of the panel) runs this part alone: the

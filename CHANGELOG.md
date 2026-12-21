@@ -19,6 +19,12 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   CVE-2026-124709) and zlib 1:1.3.dfsg+really1.3.1-1+deb13u1 (CVE-2026-85091, CVE-2026-76844)
   itself. `OS_FIXES` is now empty, and the `os-fixes` stage builds with an empty list instead of
   failing, so the next fix the base lacks goes back in the same way.
+- Remote stack: a click in a panel or a window that Streamlit reruns alone (the Files and Baseline
+  windows, the Gantt chart and task panel, "Show the sets of", the reading progress, the Overview's
+  score cards) now checks the reader first, like a run of the whole page: a reader removed from
+  `readers/emails.txt`, ended from "My sessions" or past the 8 h or 30 min limit gets "Sign in
+  again" at that click instead of reading on (OWASP ASVS 5.0.0 7.3.1, 7.3.2, 7.4.2, 7.4.3, 7.4.5;
+  ADR-0031). A click there counts as an action for the 30 min limit; a poll on a timer does not.
 
 - No scan exception is kept: a HIGH or CRITICAL finding with a fix is built into the image. The app
   image lays OpenSSL 3.5.10 over its distroless base (CVE-2026-107494, CVE-2026-124709). Tailscale

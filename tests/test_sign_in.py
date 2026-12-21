@@ -7,9 +7,11 @@ Boundaries are checked at the limit and one second past it: a limit reached is s
 one exceeded is refused.
 """
 
+import ast
 import base64
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -212,3 +214,194 @@ def test_a_refused_run_is_logged_with_its_reason(monkeypatch, tmp_path, caplog):
         AppTest.from_file(APP, default_timeout=60).run()
     refused = [record.getMessage() for record in caplog.records if record.name == "xerscope.sign_in"]
     assert refused == ["sign-in refused: No reader is signed in. reader=None iat=None"]
+
+
+# Every fragment and dialog of the app, and the check its reruns go through. Streamlit 1.67 reruns a
+# fragment or a dialog alone (st.dialog is a fragment), without the require_reader call at the top of
+# the app: without its own check, an open panel would outlive the limits of ADR-0031 ("Session
+# limits"). A poll is checked but is not an action, or an open page would never go idle (ASVS 7.3.1).
+FRAGMENTS = {
+    "baseline_window.baseline_dialog": "sign_in.checked",
+    "files_window._files_dialog": "sign_in.checked",
+    "loading._poll_load": "sign_in.polled",
+    "views.gantt.chart_and_task": "sign_in.checked",
+    "views.health.show_check_sets": "sign_in.checked",
+    "views.overview.poll_scores": "sign_in.polled",
+}
+FRAGMENT_MAKERS = {"st.fragment", "st.dialog"}
+READER_CHECKS = {"sign_in.checked", "sign_in.polled"}
+
+
+def _dotted_name(node: ast.expr) -> str:
+    """The name a decorator or a call is written with (``st.fragment`` for ``st.fragment(run_every=1)``), else ''."""
+    if isinstance(node, ast.Call):
+        node = node.func
+    if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+        return f"{node.value.id}.{node.attr}"
+    return ""
+
+
+def _decorated_parts(tree: ast.Module) -> dict[str, str]:
+    """Each function under ``@st.fragment`` or ``@st.dialog``, and the check right above its ``def`` ('' if none)."""
+    parts = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        decorators = [_dotted_name(decorator) for decorator in node.decorator_list]
+        if FRAGMENT_MAKERS & set(decorators):
+            closest = decorators[-1]
+            parts[node.name] = closest if closest in READER_CHECKS else ""
+    return parts
+
+
+def _called_parts(tree: ast.Module) -> dict[str, str]:
+    """Each function passed to ``st.fragment(...)``, and the check it is wrapped in ('' if none)."""
+    parts = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or _dotted_name(node) != "st.fragment" or not node.args:
+            continue
+        part = node.args[0]
+        check = ""
+        if isinstance(part, ast.Call) and _dotted_name(part) in READER_CHECKS:
+            check = _dotted_name(part)
+            part = part.args[0]
+        parts[ast.unparse(part)] = check
+    return parts
+
+
+def _fragments_of(source: str) -> dict[str, str]:
+    """Every fragment and dialog a module writes, and the reader check its reruns go through ('' if none)."""
+    tree = ast.parse(source)
+    return _decorated_parts(tree) | _called_parts(tree)
+
+
+@pytest.mark.oracle("standard")
+def test_every_fragment_and_dialog_of_the_app_checks_the_reader_first():
+    """ASVS 5.0.0 7.3.1, 7.3.2, 7.4.2, 7.4.3, 7.4.5 (ADR-0031): every rerun checks the reader, a part
+    rerun alone included. The two polls go through ``polled``: checked, not counted as an action."""
+    app = Path(sign_in.__file__).parent
+    found = {}
+    for path in sorted(app.rglob("*.py")):
+        module = ".".join(path.relative_to(app).with_suffix("").parts)
+        for name, check in _fragments_of(path.read_text(encoding="utf-8")).items():
+            found[f"{module}.{name}"] = check
+    assert found == FRAGMENTS
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ('@st.dialog("Files")\n@sign_in.checked\ndef window(): ...', {"window": "sign_in.checked"}),
+        ("@sign_in.checked\n@st.fragment\ndef chart(): ...", {"chart": ""}),  # checked once, not at each rerun
+        ("@st.fragment(run_every=1.0)\ndef poll(): ...", {"poll": ""}),
+        ("st.fragment(sign_in.checked(poll), run_every=1.0)()", {"poll": "sign_in.checked"}),
+        ("st.fragment(sign_in.polled(poll), run_every=1.0)()", {"poll": "sign_in.polled"}),
+        ("st.fragment(other, run_every=1.0)()", {"other": ""}),
+        ("@st.cache_data\n@sign_in.checked\ndef table(): ...", {}),  # not a fragment
+    ],
+)
+def test_the_reader_of_fragments_sees_each_form_and_each_miss(source, expected):
+    assert _fragments_of(source) == expected
+
+
+class _Rerun(Exception):
+    """Raised by the st.rerun of these tests, as Streamlit's own: the rest of the call does not happen."""
+
+
+@pytest.fixture
+def remote(monkeypatch, tmp_path, started):
+    """Sign-in required, Ann in the readers file and signed in 100 s after the start; the clock of
+    sign_in.py at her sign-in, and st.rerun replaced by one that keeps its scope."""
+    readers = tmp_path / "emails.txt"
+    readers.write_text("ann@example.com\n", encoding="utf-8")
+    monkeypatch.setenv("XERSCOPE_SIGN_IN", "required")
+    monkeypatch.setenv("XERSCOPE_READERS", str(readers))
+    monkeypatch.setattr(sign_in, "REGISTRY", sign_in.Registry())
+    reader = _reader(started + 100)
+    monkeypatch.setattr(sign_in, "current_reader", lambda: reader)
+    page = SimpleNamespace(reader=reader, readers=readers, now=float(reader.signed_in), reruns=[], calls=[])
+    monkeypatch.setattr(sign_in, "time", SimpleNamespace(time=lambda: page.now))
+
+    def rerun(*, scope="app"):
+        page.reruns.append(scope)
+        raise _Rerun
+
+    monkeypatch.setattr(sign_in.st, "rerun", rerun)
+    return page
+
+
+def _last_action(page) -> float | None:
+    seen = sign_in.sign_ins_of(page.reader.email, sign_in.REGISTRY).get(page.reader.signed_in)
+    return seen.last_seen if seen else None
+
+
+@pytest.mark.oracle("standard")
+def test_a_fragment_rerun_checks_the_reader_and_counts_as_an_action(remote, monkeypatch):
+    """ASVS 7.4.2 / 7.4.5: a reader removed from the readers file is refused at their next click in a
+    panel; 7.3.1: a click in a panel is an action. A refused part does not run: a full run of the app
+    shows "Sign in again" and logs why (require_reader)."""
+
+    def pick(task_code):
+        remote.calls.append(task_code)
+        return task_code
+
+    part = sign_in.checked(pick)
+    remote.now += 10 * MINUTE
+    assert part("A1000") == "A1000"
+    assert remote.calls == ["A1000"]
+    assert _last_action(remote) == remote.now
+    remote.readers.write_text("", encoding="utf-8")
+    remote.now += MINUTE
+    with pytest.raises(_Rerun):
+        part("A1010")
+    assert remote.reruns == ["app"]
+    assert remote.calls == ["A1000"]
+    assert _last_action(remote) == remote.now - MINUTE  # a refused click is not an action
+    monkeypatch.delenv("XERSCOPE_SIGN_IN")  # a workstation: nobody signs in, the part runs
+    assert part("A1020") == "A1020"
+    assert remote.calls == ["A1000", "A1020"]
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("wrapper", ["checked", "polled"])
+@pytest.mark.parametrize(
+    ("case", "age_s", "idle_s", "ended"),
+    [
+        ("ended from My sessions", MINUTE, None, True),  # 7.4.3
+        ("8 h and 1 s", 8 * HOUR + 1, None, False),  # 7.3.2
+        ("idle 30 min and 1 s", HOUR, 30 * MINUTE + 1, False),  # 7.3.1
+    ],
+)
+def test_each_ending_stops_a_part_rerun_alone(remote, wrapper, case, age_s, idle_s, ended):
+    """The other endings of ADR-0031, each one second past its limit; nothing recorded for a refusal."""
+    remote.now = remote.reader.signed_in + age_s
+    if idle_s is not None:
+        sign_in.record(remote.reader.email, remote.reader.signed_in, "Firefox", remote.now - idle_s, sign_in.REGISTRY)
+    if ended:
+        sign_in.end(remote.reader.email, [remote.reader.signed_in], sign_in.REGISTRY)
+    before = _last_action(remote)
+    part = getattr(sign_in, wrapper)(lambda: remote.calls.append("ran"))
+    with pytest.raises(_Rerun):
+        part()
+    assert (remote.reruns, remote.calls) == (["app"], []), case
+    assert _last_action(remote) == before, case
+
+
+@pytest.mark.oracle("standard")
+def test_a_poll_is_not_an_action_for_the_idle_limit(remote):
+    """ASVS 7.3.1, ADR-0031 (30 min without action): the Overview polls every second while a score is
+    missing, maybe for good. A full run at T, then only polls: the last action stays T, and the first
+    poll past T + 30 min is refused like a click would be."""
+    started_at = remote.now + 5
+    remote.now = started_at
+    assert sign_in.require_reader() == remote.reader
+    poll = sign_in.polled(lambda: remote.calls.append("poll"))
+    remote.now = started_at + 29 * MINUTE
+    poll()
+    assert remote.calls == ["poll"]
+    assert _last_action(remote) == started_at
+    remote.now = started_at + 30 * MINUTE + 1
+    with pytest.raises(_Rerun):
+        poll()
+    assert (remote.reruns, remote.calls) == (["app"], ["poll"])

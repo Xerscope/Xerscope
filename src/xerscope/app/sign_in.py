@@ -23,13 +23,16 @@ from __future__ import annotations
 
 import base64
 import binascii
+import functools
 import json
 import logging
 import os
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import ParamSpec, TypeVar
 
 import streamlit as st
 
@@ -192,18 +195,32 @@ def current_reader() -> Reader | None:
     return reader_from_headers(dict(st.context.headers.items())) if is_required() else None
 
 
-def require_reader() -> Reader | None:
-    """Return the signed-in reader, or stop the run with the way to sign in again; None when signing in is off.
-
-    Called first on every rerun, before the sidebar and the page: a refused run shows nothing of the data.
-    """
-    if not is_required():
-        return None
+def _refusal_now() -> tuple[Reader | None, float, str | None]:
+    """Return this run's reader, the time, and why the reader may not read the app (None when they may)."""
     reader = current_reader()
     now = time.time()
     allowed = readers_allowed(Path(os.environ.get("XERSCOPE_READERS", "")))
-    reason = refusal(reader, now, allowed, REGISTRY)
-    if reason is not None or reader is None or reader.signed_in is None:  # refusal() covers the last two
+    return reader, now, refusal(reader, now, allowed, REGISTRY)
+
+
+def _checked_reader() -> tuple[Reader | None, str | None]:
+    """Return this run's reader and why they are refused (None when accepted), an accepted run recorded as an action."""
+    reader, now, reason = _refusal_now()
+    if reason is None and reader is not None and reader.signed_in is not None:  # refusal() covers the last two
+        record(reader.email, reader.signed_in, reader.device, now, REGISTRY)
+    return reader, reason
+
+
+def require_reader() -> Reader | None:
+    """Return the signed-in reader, or stop the run with the way to sign in again; None when signing in is off.
+
+    Called first on every run of the whole app, before the sidebar and the page: a refused run shows
+    nothing of the data. A fragment's or a dialog's rerun goes through ``checked`` or ``polled`` instead.
+    """
+    if not is_required():
+        return None
+    reader, reason = _checked_reader()
+    if reason is not None or reader is None:
         LOG.warning(
             "sign-in refused: %s reader=%r iat=%s",
             reason,
@@ -215,9 +232,48 @@ def require_reader() -> Reader | None:
         st.link_button("Sign in", sign_out_url(), type="primary", icon=":material/login:")
         st.stop()
         return None  # st.stop raises; for the type checker
-    record(reader.email, reader.signed_in, reader.device, now, REGISTRY)
     st.sidebar.link_button("Sign out", sign_out_url(), icon=":material/logout:")
     return reader
+
+
+Arguments = ParamSpec("Arguments")
+Result = TypeVar("Result")
+
+
+def checked(part: Callable[Arguments, Result]) -> Callable[Arguments, Result]:
+    """Return ``part`` checking the reader first, its rerun recorded as an action, for a fragment or a dialog.
+
+    Streamlit reruns a fragment or a dialog alone, without ``require_reader``. A refused reader gets a
+    run of the whole app instead, which shows "Sign in again" and logs why. Goes right above the def,
+    under Streamlit's st.fragment or st.dialog decorator.
+    """
+
+    @functools.wraps(part)
+    def checked_part(*args: Arguments.args, **kwargs: Arguments.kwargs) -> Result:
+        if is_required():
+            _, reason = _checked_reader()
+            if reason is not None:
+                st.rerun(scope="app")
+        return part(*args, **kwargs)
+
+    return checked_part
+
+
+def polled(part: Callable[Arguments, Result]) -> Callable[Arguments, Result]:
+    """Return ``part`` checking the reader first, like ``checked``, its rerun not recorded, for a fragment on a timer.
+
+    A poll is not the reader's action: counted as one, an open page would never go idle (ASVS 5.0.0 7.3.1).
+    """
+
+    @functools.wraps(part)
+    def polled_part(*args: Arguments.args, **kwargs: Arguments.kwargs) -> Result:
+        if is_required():
+            _, _, reason = _refusal_now()
+            if reason is not None:
+                st.rerun(scope="app")
+        return part(*args, **kwargs)
+
+    return polled_part
 
 
 def account_section(views: Path, signed_in: bool) -> dict[str, list]:
