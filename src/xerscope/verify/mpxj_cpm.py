@@ -300,9 +300,14 @@ def mpxj_inconsistent(snapshot, comparison: pd.DataFrame) -> set[str]:
 
 
 def _tasks_with_wrong_span(cpm_run, tasks, mpxj_by_task, unstarted_codes) -> set[str]:
-    """Tasks whose MPXJ early or late span, in working minutes, is not the remaining duration."""
+    """Tasks whose MPXJ early or late span, in working minutes, is not the remaining duration.
+
+    An activity with an expected finish that applies is left out: that date sets its span.
+    """
     wrong_span_codes: set[str] = set()
     for code in unstarted_codes:
+        if cpm_run.has_expected_finish(code):
+            continue
         axis = cpm_run.cal_ax[code]
         # whole minutes, as TimeAxis.at rounds them: 8.2 h * 60 is 491.99999999999994, not 492
         remaining_minutes = round(float(tasks.at[code, "remain_drtn_hr_cnt"] or 0) * 60)
@@ -330,9 +335,17 @@ def _links_between_unstarted(cpm_run, mpxj_by_task, unstarted_codes) -> list[tup
 
 
 def _successors_of_violated_links(cpm_run, mpxj_by_task, links) -> set[str]:
-    """Successors whose MPXJ date is earlier than the link and its lag allow."""
+    """Successors whose MPXJ date is earlier than the link and its lag allow.
+
+    A mandatory date places its activity whatever the logic (docs/cpm.md): such a successor is held to
+    the data date only, before which no unstarted work can start.
+    """
     violated_successors: set[str] = set()
     for predecessor, successor, link_type, lag_minutes in links:
+        if cpm_run.is_unstarted_under_mandatory(successor):
+            if pd.Timestamp(mpxj_by_task.at[successor, "es"]) < cpm_run.data_date:
+                violated_successors.add(successor)
+            continue
         lag_axis = cpm_run.lag_axis(predecessor, successor)
         from_date = pd.Timestamp(mpxj_by_task.at[predecessor, "ef" if link_type in ("FS", "FF") else "es"])
         to_date = pd.Timestamp(mpxj_by_task.at[successor, "es" if link_type in ("FS", "SS") else "ef"])
