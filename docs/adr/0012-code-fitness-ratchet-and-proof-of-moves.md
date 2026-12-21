@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Status | Accepted |
-| Date | 2026-11-08 (`930af13`, "Fitness ratchet: complexity, maintainability, duplication, layers, dependencies", #149); docstring rules on 2026-11-09 (`679472b`, #180); `same_code.py` on 2026-11-10 (`0a2dada`, #181) |
-| Scope | `scripts/fitness.py`, `scripts/duplication.py`, `scripts/same_code.py`, `tests/fitness_baseline.json`, `tests/test_fitness.py`, `tests/test_duplication.py`, `tests/test_same_code.py`, `tests/test_docstrings.py`, `tests/test_architecture.py` (`LAYERS`), `pyproject.toml` (`[dependency-groups]` dev, `[tool.ruff.lint]`, `[tool.mypy]`, `[tool.deptry.*]`), `.github/workflows/tests.yml` (jobs `lint`, `fitness`), `scripts/check_value_justification.py`, `.github/CODEOWNERS` |
+| Date | 2026-11-08 (`930af13`, "Fitness ratchet: complexity, maintainability, duplication, layers, dependencies", #149); docstring rules on 2026-11-09 (`679472b`, #180); `same_code.py` on 2026-11-10 (`0a2dada`, #181); job `moved-code` on labelled pull requests on 2026-12-21 |
+| Scope | `scripts/fitness.py`, `scripts/duplication.py`, `scripts/same_code.py`, `tests/fitness_baseline.json`, `tests/test_fitness.py`, `tests/test_duplication.py`, `tests/test_same_code.py`, `tests/test_docstrings.py`, `tests/test_architecture.py` (`LAYERS`), `pyproject.toml` (`[dependency-groups]` dev, `[tool.ruff.lint]`, `[tool.mypy]`, `[tool.deptry.*]`), `.github/workflows/tests.yml` (jobs `lint`, `fitness`, `moved-code`), `scripts/check_value_justification.py`, `.github/CODEOWNERS` |
 | Sources | [CONTRIBUTING.md](../../CONTRIBUTING.md), "Readable code", "Verification" ("Docstrings", "Moved code", "Code fitness"); PEP 257; PEP 8 ("Documentation Strings"); commits `930af13`, `679472b`, `0a2dada` |
 
 ## Context
@@ -88,7 +88,13 @@ left out; an import inside a function counts by the names it brings in. `--ignor
 also leaves out function and class docstrings. Exit status 1 on any definition changed,
 removed or added, printed with its file on each side and the lines that differ; a definition
 that only changed its name is reported as renamed. It is a command for the author and the
-reviewer (`uv run python scripts/same_code.py origin/main`), not a CI job.
+reviewer (`uv run python scripts/same_code.py origin/main`). It cannot gate every pull request:
+an ordinary change differs by design. A pull request that claims to only move code carries the
+label `move-only`, and the job `moved-code` of `.github/workflows/tests.yml` then runs
+`python3 scripts/same_code.py HEAD^1` on the merge commit GitHub builds (`HEAD^1` is the base
+it was merged into) and fails on any difference. The job runs on a labelled pull request only,
+so it is not in the `needs` of job `publish`. The label is read when a run starts: added after
+opening, it takes effect at the next push or re-run. Until 2026-12-21 no workflow ran the script.
 
 **Readable-code rules.** One role per function, one level of nesting (two at most), whole-word
 names, units in names, nothing clever where plain works (CONTRIBUTING.md, "Readable code").
@@ -116,6 +122,9 @@ Negative:
   over 15, modules below rank A); "What remains" shows it on every run, nothing forces it down.
 - `same_code.py` does not see import order or what a name now resolves to; the tests and the
   golden files cover those.
+- The `move-only` label is a claim the author or the reviewer makes: a pull request that moves
+  code without the label is not checked by CI, and a docstring-only rewrite
+  (`--ignore-docstrings`) stays a command run by hand.
 
 Follow-ups: [docs/backlog.md](../backlog.md), "Structure (only once the above is done, at
 constant output)".
@@ -145,7 +154,9 @@ constant output)".
 - CI: `.github/workflows/tests.yml` job `lint` (`uvx ruff@0.17.7 check src tests scripts`, with
   the `D`, `N`, `A` rules) and job `fitness` (`uv run python scripts/fitness.py --markdown
   "$GITHUB_STEP_SUMMARY" --check tests/fitness_baseline.json`, no `continue-on-error`); both are
-  in the `needs` of job `publish`.
+  in the `needs` of job `publish`. Job `moved-code` (`python3 scripts/same_code.py HEAD^1`, on a
+  pull request labelled `move-only`), pinned by
+  `tests/test_docker.py::test_a_pull_request_labelled_move_only_is_checked_against_its_base`.
 
 ## References
 
