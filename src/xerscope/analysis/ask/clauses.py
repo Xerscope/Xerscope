@@ -162,7 +162,7 @@ class Composer:
         prep = self._next("prep")
         if prep is None:
             return None
-        point = self._point()
+        point = self._period() or self._point()  # "by next week" as "by 31/12": a week or a month is a date
         if point is None:
             return None
         low, high = point
