@@ -351,11 +351,17 @@ def _task_table(raw: RawXer, projects: pd.DataFrame, warnings: list[LoadWarning]
 
 
 def _project_table(raw: RawXer, warnings: list[LoadWarning]) -> pd.DataFrame:
-    """PROJECT with ``proj_id`` checked and unique (the first of two rows with one id is kept)."""
-    projects = raw.table("PROJECT")
+    """PROJECT with ``proj_id`` checked and unique (the first of two rows with one id is kept).
+
+    A date with a time zone is blanked with a warning, as in TASK. On a copy: the header and the
+    snapshot are both read from ``raw``, and each must warn.
+    """
+    projects = raw.table("PROJECT").copy()
     if projects.empty or raw.table("TASK").empty:
         raise XerError(f"{raw.source}: PROJECT or TASK table missing")
     _require(projects, raw.source, "PROJECT", ["proj_id"])
+    dates = [column for column in projects.columns if column.endswith("_date")]
+    projects = validate.blank_timezones(projects, dates, "PROJECT", raw.source, warnings)
     return validate.unique_rows(projects, "proj_id", "PROJECT", raw.source, warnings)
 
 
