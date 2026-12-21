@@ -1,5 +1,6 @@
 """The container keeps the app's security defaults (no Docker needed to run this)."""
 
+import json
 import re
 from pathlib import Path
 
@@ -1436,3 +1437,78 @@ def test_every_workflow_action_is_pinned_by_commit_sha():
         if not PINNED_ACTION.fullmatch(reference) and not LOCAL_WORKFLOW.fullmatch(reference)
     ]
     assert not unpinned, f"pin by commit SHA with the release in a comment (owner/repo@<40 hex> # vX.Y.Z): {unpinned}"
+
+
+def _inside_the_prefix() -> str:
+    """The Caddyfile's directives for the app's prefix, in the order Caddy runs them (``route``), comments out."""
+    caddy = re.sub(r"(?m)(^|\s)#.*$", "", (ROOT / "deploy" / "Caddyfile").read_text())
+    return caddy[caddy.index("handle /{$XERSCOPE_PATH}/*") :]
+
+
+@pytest.mark.oracle("standard")
+def test_the_sign_in_redirect_escapes_the_path_asked():
+    """ASVS 5.0.0 1.2.2: a "&" or "#" typed in the path stays in ``rd`` and adds no parameter. The path is read
+    before the prefix is stripped, or the reader would come back outside the app."""
+    inside = _inside_the_prefix()
+    assert re.search(r"oauth2/start\?rd=(\S+) 302", inside).group(1) == "{http.request.uri.path_escaped}"
+    assert inside.index("forward_auth https://oauth2:4443") < inside.index("uri strip_prefix /{$XERSCOPE_PATH}")
+
+
+@pytest.mark.oracle("standard")
+def test_only_the_app_s_own_page_signs_out_and_it_clears_the_browser():
+    """ASVS 5.0.0 3.5.3: another site's link does not sign a reader out. 14.3.1: the sign-out clears cookies,
+    storage and cache. The refusal comes first: the header reaches every answer written after its line."""
+    inside = _inside_the_prefix()
+    refused = re.search(r"@sign_out_from_elsewhere \{(.*?)\}\s*respond @sign_out_from_elsewhere 403", inside, re.S)
+    assert re.findall(r"header Sec-Fetch-Site (\S+)", refused.group(1)) == ["cross-site", "same-site"]
+    cleared = inside.index('header @sign_out >Clear-Site-Data `"cache", "cookies", "storage"`')
+    assert refused.end() < cleared < inside.index("reverse_proxy @oauth2")
+
+
+@pytest.mark.oracle("standard")
+def test_a_websocket_opens_from_the_app_s_own_page_only():
+    """ASVS 5.0.0 4.4.2: the Origin of the handshake is the application's, exactly; asked after the sign-in."""
+    inside = _inside_the_prefix()
+    rule = re.search(
+        r"@websocket_from_elsewhere \{\s*header Upgrade \*\s*not header Origin (\S+)\s*\}"
+        r"\s*respond @websocket_from_elsewhere 403",
+        inside,
+    )
+    assert rule.group(1) == "https://{$XERSCOPE_HOST}"
+    assert inside.index("forward_auth ") < rule.start() < inside.index("reverse_proxy https://app:8501")
+
+
+@pytest.mark.oracle("standard")
+def test_uploads_are_bounded_at_the_edge_and_pocket_id_takes_no_picture():
+    """ASVS 5.0.0 5.2.1: size and number of uploads. The app takes 1 MB; an image is of no use to it."""
+    inside = _inside_the_prefix()
+    assert re.search(r"request_body @upload \{\s*max_size 2MB\s*\}", inside)
+    zone = re.search(r"zone uploads \{.*?events 30\s+window 10m", inside, re.S).group()
+    assert "method PUT" in zone and "/_stcore/upload_file/*" in zone and "key {client_ip}" in zone
+    identity = (ROOT / "deploy" / "Caddyfile.auth").read_text()
+    images = re.search(r"@image_upload \{(.*?)\}\s*respond @image_upload 404", identity, re.S)
+    assert "not method GET HEAD" in images.group(1)
+    for path in ("/api/users/*/profile-picture", "/api/application-images/*", "/api/oidc/clients/*/logo"):
+        assert path in images.group(1)
+    assert images.end() < identity.index("reverse_proxy https://idp:1411")
+
+
+@pytest.mark.oracle("standard")
+def test_the_public_edge_is_https_443_and_hands_every_path_to_caddy_on_the_loopback():
+    """ASVS 5.0.0 12.2.1: no plain HTTP entry; both Caddys' own listeners stay on the loopback of tailscaled."""
+    edge = json.loads((ROOT / "deploy" / "tailscale-serve.json").read_text())
+    assert edge == {
+        "TCP": {"443": {"HTTPS": True}},
+        "Web": {"${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8080"}}}},
+        "AllowFunnel": {"${TS_CERT_DOMAIN}:443": True},
+    }
+    for name in ("Caddyfile", "Caddyfile.auth"):
+        assert re.search(r"^\s+default_bind 127\.0\.0\.1$", (ROOT / "deploy" / name).read_text(), re.M), name
+
+
+@pytest.mark.oracle("property")
+def test_no_dockerfile_runs_a_build_frontend_nothing_pins():
+    """``# syntax=`` names an image that runs the whole build: by a tag, whoever moves it changes the build."""
+    for dockerfile in (ROOT / "Dockerfile", ROOT / ".github/trivy/Dockerfile", *(ROOT / "deploy").glob("*/Dockerfile")):
+        for frontend in re.findall(r"^#\s*syntax\s*=\s*(\S+)", dockerfile.read_text(), re.M):
+            assert "@sha256:" in frontend, dockerfile

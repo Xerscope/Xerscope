@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1.7
-#
 # oauth2-proxy for deploy/compose.yaml: the release image with its program compiled again.
 # .github/workflows/image.yml publishes it as ghcr.io/xerscope/xerscope-oauth2-proxy.
 #

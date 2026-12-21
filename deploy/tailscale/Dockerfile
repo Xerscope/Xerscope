@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1.7
-#
 # Tailscale for deploy/compose.yaml (the two nodes): the release image, with its three Go programs
 # compiled again and the Alpine fixes it does not carry. A NAS cannot build, so
 # .github/workflows/image.yml builds this one next to the others: ghcr.io/xerscope/xerscope-tailscale,

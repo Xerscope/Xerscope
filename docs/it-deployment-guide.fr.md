@@ -435,7 +435,6 @@ Le tableau 11 liste les flux de l'image locale.
 | Construction | Conteneur de construction | L'archive Debian, sur les miroirs que configure l'image de base uv | Non établi | `apt-get download` | Les paquets de `OS_FIXES` |
 | Construction | Conteneur de construction | La source de téléchargement de uv pour le CPython géré | Non établi | `uv python install` | CPython 3.14 |
 | Construction | Conteneur de construction | `pypi.org`, `files.pythonhosted.org` | 443, HTTPS | `uv sync --locked` | Les paquets verrouillés |
-| Construction | Hôte Docker | Docker Hub | 443, HTTPS | BuildKit | La ligne `# syntax=docker/dockerfile:1.7` désigne une image frontale (frontend). Comportement de BuildKit : non établi |
 
 ### Flux de l'option C
 

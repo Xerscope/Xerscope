@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1.7
-#
 # Caddy with the rate_limit handler (github.com/mholt/caddy-ratelimit), for deploy/compose.yaml.
 # The stock caddy image has no such module and a NAS cannot build, so .github/workflows/image.yml
 # builds this one next to the app's: ghcr.io/xerscope/xerscope-caddy, and a Docker Hub copy

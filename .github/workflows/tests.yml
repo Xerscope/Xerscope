@@ -333,12 +333,21 @@ jobs:
           # a forged X-Forwarded-Uri does not skip the sign-in (CVE-2026-76835): Caddy sets its own
           app_get --header "X-Forwarded-Uri: /ping" "http://127.0.0.1:8080/$XERSCOPE_PATH/"
           app_get "http://127.0.0.1:8080/$XERSCOPE_PATH/oauth2/start?rd=/$XERSCOPE_PATH/"
+          app_get "http://127.0.0.1:8080/$XERSCOPE_PATH/x%26rd=y"
+          for site in cross-site same-origin; do
+            app_get --header "Sec-Fetch-Site: $site" "http://127.0.0.1:8080/$XERSCOPE_PATH/oauth2/sign_out"
+          done
           app_get "http://127.0.0.1:8080/$XERSCOPE_PATH/oauth2/callback?code=ci0secret0code&state=ci0secret0state"
           docker compose exec -T caddy wget -q -O /dev/null --header "Connection: Upgrade" --header "Upgrade: websocket" \
             "http://127.0.0.1:8080/$XERSCOPE_PATH/_stcore/stream" 2>&1 || true   # a WebSocket handshake
           docker compose logs --no-color caddy > caddy.log
           # busybox wget prints no header of a redirect it follows: Caddy's access log records what it sent
-          grep '"uri": "/<prefix>/",' caddy.log | grep -q '"Location": \["/<prefix>/oauth2/start?rd=/<prefix>/"\]'
+          grep '"uri": "/<prefix>/",' caddy.log | grep -q '"Location": \["/<prefix>/oauth2/start?rd=%2F<prefix>%2F"\]'
+          grep '"uri": "/<prefix>/x%26rd=y",' caddy.log | grep -q '"Location": \["/<prefix>/oauth2/start?rd=%2F<prefix>%2Fx%26rd%3Dy"\]'
+          # a sign-out asked by another site is refused and clears nothing; the app's own clears the browser
+          line=$(grep '"uri": "/<prefix>/oauth2/sign_out"' caddy.log | grep '"status": 403,'); echo "$line"
+          if echo "$line" | grep -q "Clear-Site-Data"; then echo "a refused sign-out clears the browser"; exit 1; fi
+          grep '"uri": "/<prefix>/oauth2/sign_out"' caddy.log | grep '"status": 302,' | grep -qF '"Clear-Site-Data": ["\"cache\", \"cookies\", \"storage\""]'
           for route in _stcore/metrics _stcore/agent/openapi.json; do
             grep "\"uri\": \"/<prefix>/$route\"" caddy.log | grep -q '"status": 302,'
           done

@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1.7
-#
 # xerscope in a container: uv builds, distroless runs.
 #
 #   docker build -t xerscope .

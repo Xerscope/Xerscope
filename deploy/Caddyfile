@@ -70,9 +70,30 @@
                     events 300               # every request counts: a first visit with a cold cache fetches
                     window 1m                # ~125 JS chunks within 20 s, each later page ~15
                 }
+                zone uploads {                   # the one upload left open is a standard (1 MB): files are read
+                    match {                      # from the exports folder
+                        method PUT
+                        path /{$XERSCOPE_PATH}/_stcore/upload_file/*
+                    }
+                    key {client_ip}
+                    ipv6_prefix 64
+                    events 30
+                    window 10m
+                }
             }
             # oauth2-proxy's own pages (--proxy-prefix=/<prefix>/oauth2): start, callback, sign_out. The prefix
             # is kept: oauth2-proxy builds its redirect URLs from it
+            # a sign-out another site starts (a link, a form) is refused: the browser says where a request comes
+            # from. Before the header line below, or this 403 would clear the reader's cookies too (ASVS 3.5.3)
+            @sign_out path /{$XERSCOPE_PATH}/oauth2/sign_out
+            @sign_out_from_elsewhere {
+                path /{$XERSCOPE_PATH}/oauth2/sign_out
+                header Sec-Fetch-Site cross-site
+                header Sec-Fetch-Site same-site
+            }
+            respond @sign_out_from_elsewhere 403
+            # signing out leaves nothing of the app in the browser (ASVS 14.3.1); ">": after the upstream's headers
+            header @sign_out >Clear-Site-Data `"cache", "cookies", "storage"`
             @oauth2 path /{$XERSCOPE_PATH}/oauth2/*
             reverse_proxy @oauth2 https://oauth2:4443 {
                 header_up X-Forwarded-Uri {http.request.orig_uri}   # never the client's (CVE-2026-76835)
@@ -91,8 +112,20 @@
                 }
                 @needs_sign_in status 401
                 handle_response @needs_sign_in {
-                    redir * /{$XERSCOPE_PATH}/oauth2/start?rd={http.request.orig_uri.path} 302
+                    # escaped: a "&" or "#" typed in the path stays in rd, it adds no parameter (ASVS 1.2.2)
+                    redir * /{$XERSCOPE_PATH}/oauth2/start?rd={http.request.uri.path_escaped} 302
                 }
+            }
+            # the page's WebSocket opens from the page itself only (ASVS 4.4.2): Streamlit also accepts localhost
+            # and a request without an Origin, which no browser sends
+            @websocket_from_elsewhere {
+                header Upgrade *
+                not header Origin https://{$XERSCOPE_HOST}
+            }
+            respond @websocket_from_elsewhere 403
+            @upload path /{$XERSCOPE_PATH}/_stcore/upload_file/*
+            request_body @upload {
+                max_size 2MB                     # Streamlit refuses past 1 MB, after it has read the body
             }
             uri strip_prefix /{$XERSCOPE_PATH}   # Streamlit keeps serving "/"
             @download path /media/*          # st.download_button files: schedule data, never kept on the visitor's disk

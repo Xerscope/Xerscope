@@ -14,6 +14,15 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- The Dockerfiles no longer name a build frontend by a tag (`docker/dockerfile:1.7`), an image nothing pinned:
+  the one of the Docker Engine reads them.
+
+- Remote stack, rules at the edge (OWASP ASVS 5.0.0): the sign-in redirect escapes the path asked (1.2.2); a
+  sign-out another site starts is refused (3.5.3), the app's own clears cookies, storage and cache in the browser
+  (14.3.1); the page's WebSocket opens from the page only (4.4.2); an upload is held to 2 MB and 30 in ten
+  minutes, and Pocket ID takes no picture or logo (5.2.1). On the NAS: copy `deploy/Caddyfile` and
+  `deploy/Caddyfile.auth`, then restart the two Caddys.
+
 - Remote stack: Caddy, Tailscale (v1.106.5), oauth2-proxy (v7.15.6) and Pocket ID (v2.19.3) are built with
   Go 1.27.5 and golang.org/x/net 0.64.0 (CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050,
   CVE-2026-97053): no release of the last three carries those fixes yet. oauth2-proxy and Pocket ID are now
