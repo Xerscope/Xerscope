@@ -307,6 +307,13 @@ def keeps_the_centre(gantt, check, phone) -> None:
         f"Month -> Project -> Month: the same date ({month:+.1f} -> {gantt.offset():+.1f} px)",
         abs(gantt.offset() - month) <= 2,
     )
+    gantt.pick("Week")
+    gantt.scroll_to(gantt.state()["overflow"])  # the last week: Month cannot put it in the middle
+    at_end = gantt.state()["scroll"]
+    gantt.pick("Month")
+    gantt.pick("Week")
+    back = gantt.state()["scroll"]
+    check(f"Week at its end -> Month -> Week: the same place ({at_end:.0f} -> {back:.0f} px)", abs(back - at_end) <= 2)
 
 
 def stays_aligned(gantt, check) -> None:

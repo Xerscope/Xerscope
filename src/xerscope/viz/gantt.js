@@ -154,12 +154,18 @@ export default function (component) {
   };
   // the centre date in the middle of the timeline's visible part; rememberCentre is its reverse, for
   // a scroll by the viewer. A timeline that fits has no place the viewer went to: nothing is kept.
+  // Near an end of the project the browser stops short of the centre asked. That place is not one
+  // the viewer went to either: kept, it would move the view at each change of scale.
+  let placedScrollPx = null;
   const applyScroll = () => {
     if (host.xsCentreMs === null) return;
     scroll.scrollLeft = Math.round(((host.xsCentreMs - windowStartMs) / DAY_MS) * pxPerDay - timelineViewPx() / 2);
+    placedScrollPx = scroll.scrollLeft;
   };
   const rememberCentre = () => {
     if (timelinePx <= timelineViewPx()) return;
+    if (placedScrollPx === scroll.scrollLeft) return;
+    placedScrollPx = null;
     host.xsCentreMs = windowStartMs + ((scroll.scrollLeft + timelineViewPx() / 2) / pxPerDay) * DAY_MS;
   };
   const applyView = () => {
@@ -581,14 +587,17 @@ export default function (component) {
   };
 
   // The scroller's height for the rows drawn. The horizontal scrollbar, when the timeline scrolls, takes
-  // its thickness from the rows, so it is added: measured on the scroller, 0 when there is none.
+  // its thickness from the rows, so it is added: measured on the scroller, 0 when there is none. The
+  // toolbar wraps on a narrow page: what stands around the rows is measured too, chromePx at least.
   const fitHeight = (rowsPx) => {
     // with no row the first-paint height stays: it leaves the room the "no activity" notice needs
     if (!shown.length) return;
     const scrollbarPx = scroll.offsetHeight - scroll.clientHeight - 2 * scroll.clientTop;
-    root.style.height = Math.min(payload.maxHeight, payload.chromePx + rowsPx + scrollbarPx) + "px";
+    const aroundRowsPx = root.offsetHeight - scroll.offsetHeight + scroll.querySelector(".head").offsetHeight + 2 * scroll.clientTop;
+    root.style.height = Math.min(payload.maxHeight, Math.max(payload.chromePx, aroundRowsPx) + rowsPx + scrollbarPx) + "px";
   };
 
+  let drawnWidthPx = 0;
   function render() {
     shown = visibleRows();
     indexById = new Map(shown.map((row, index) => [row.id, index]));
@@ -597,6 +606,7 @@ export default function (component) {
     fitHeight(height); // before the view is applied: the room it measures is the rows' (a vertical scrollbar)
     applyView();
     fitHeight(height); // again: the view may have brought the horizontal scrollbar, or taken it away
+    drawnWidthPx = scroll.clientWidth;
     const marks = ticks();
     drawScale(marks);
     linkSvg.setAttribute("width", String(timelinePx));
@@ -666,8 +676,13 @@ export default function (component) {
     pending = true;
     requestAnimationFrame(() => { pending = false; drawWindow(false); });
   });
-  const onResize = () => render();
-  window.addEventListener("resize", onResize);
+  // The page's width, and the vertical scrollbar, which the browser removes after the height is set:
+  // either one moves the middle of the view, so the view is drawn again.
+  // A scroller replaced by a newer drawing is out of the page: it must not draw over it.
+  const widthObserver = new ResizeObserver(() => {
+    if (scroll.isConnected && scroll.clientWidth !== drawnWidthPx) render();
+  });
+  widthObserver.observe(scroll);
 
   render();
   const selectedIndex = indexById.get(payload.selected);
@@ -676,7 +691,7 @@ export default function (component) {
     drawWindow(false);
   }
   return () => {
-    window.removeEventListener("resize", onResize);
+    widthObserver.disconnect();
     window.removeEventListener("scroll", hideTip);
   };
 }

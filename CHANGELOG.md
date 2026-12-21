@@ -149,6 +149,10 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Changed
 
+- Gantt: four timescales (Week, Month, Quarter, Project), each at a fixed density; the timeline scrolls
+  sideways under the grid and keeps its place when the scale changes, at the ends of the project too. The last
+  row is no longer cut when the toolbar takes two lines.
+
 - Gantt: four timescales, Project, Quarter, Month (the default) and Week, each at a fixed density in the
   browser (px per day), so a long project stays readable and Week is no longer limited to 12 weeks. The
   timeline and its scale scroll sideways together under the activity columns, which stay in place (the year
