@@ -319,6 +319,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- The menu shows every page: with the Messages page added, Streamlit folded it and Export was behind "View more".
+
 - Remote app: the first sign-in after each start of the app is no longer refused as "The app
   restarted since you signed in". The start is now taken when `xerscope app` launches the server
   (`XERSCOPE_STARTED`), not when Streamlit first imports `app/sign_in.py`, which happens after that

@@ -57,7 +57,8 @@ def main() -> None:
                 *([st.Page(VIEWS / "debug.py", title="Debug", icon=":material/bug_report:")] if debug_page() else []),
             ],
             **sign_in.account_section(VIEWS, signed_in),
-        }
+        },
+        expanded=True,  # past twelve pages Streamlit folds the menu, and Export was behind "View more"
     )
 
     apply_style()
