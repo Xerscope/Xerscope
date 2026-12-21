@@ -278,7 +278,10 @@ that touches `src/xerscope/app/`, and gates nothing.
 - Author and committer are the contributor's own name and email, never a tool's: set
   `git config user.name` / `user.email` in the clone before the first commit. The
   `attribution` workflow (run again when the description is edited) fails a pull request
-  whose commits (author, committer, message), title or description break these two rules.
+  whose commits (author, committer, message), title or description break these two rules,
+  or whose branch name carries a tool's name: a merge commit writes the branch name into
+  its subject, so a branch is named after its change (`fix/...`, `docs/...`, `tests/...`,
+  `ci/...`, `deps/...`, `deploy/...`).
 - The `values` workflow, also run again on an edit of the description, fails a pull request
   whose description lacks a line for a moved value (Verification, Moved values).
 - Pull requests are squash-merged: edit the squash message so the subject describes the
