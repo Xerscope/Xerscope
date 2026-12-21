@@ -204,6 +204,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Changed
 
+- The labels Ask offers for the words it does not know come 2.4 times faster (2 500 labels: 0.38 s to 0.16 s).
+
 - Gantt: four timescales (Week, Month, Quarter, Project), each at a fixed density; the timeline scrolls
   sideways under the grid and keeps its place when the scale changes, at the ends of the project too. The last
   row is no longer cut when the toolbar takes two lines.
