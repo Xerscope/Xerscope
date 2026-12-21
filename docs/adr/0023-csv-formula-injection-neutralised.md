@@ -35,6 +35,11 @@ guidance). Only columns of dtype `object` or `string` are read, and in them only
 change: numeric and date columns keep their values and dtype, a negative number stays a number,
 `None` stays missing, the caller's frame is untouched.
 
+The index and the column headers are cells of the written file too (`recalc --out` writes
+`task_code` as its index): every text index value, every index name and every column header
+starting with one of `FORMULA_STARTS` gets the same apostrophe (`neutralised_labels`), each level of
+a MultiIndex included; a numeric or date index keeps its values and dtype.
+
 `csv_safe` is called in one place, `export.csv_bytes` (UTF-8 with BOM, floats to four decimals,
 dates as `DATETIME_FMT`), the only `to_csv` call under `src/xerscope`. Every CSV goes through it:
 
@@ -81,7 +86,12 @@ Follow-ups: none recorded in [docs/backlog.md](../backlog.md).
   `::test_csv_export_neutralises_formula_cells` (Power BI CSVs and zip neutralised, Parquet raw,
   numeric columns still numbers), `::test_cli_csv_writers_neutralise_formula_cells` (`check
   --flagged`, `check --out`, `recalc --out`, BOM kept), `::test_anonymised_csv_neutralises_formula_cells`
-  (`Anonymizer.csv`, `Anonymizer.zip_frames`).
+  (`Anonymizer.csv`, `Anonymizer.zip_frames`),
+  `::test_csv_neutralises_formula_index_values`, `::test_csv_neutralises_formula_column_headers`,
+  `::test_csv_neutralises_formula_index_name` (and `..._starting_with_a_carriage_return`),
+  `::test_csv_neutralises_every_level_of_a_multi_index`,
+  `::test_csv_leaves_a_harmless_index_and_harmless_headers_as_they_are` (expected bytes written by
+  hand).
 - `tests/test_analysis_and_viz.py::test_tables_offer_no_raw_data_export` (`disableDataExport`).
 - `tests/test_app.py` compares a downloaded note with `csv_safe` of the expected note.
 - `tests/test_architecture.py::test_layer_imports_match_the_architecture_doc` (`LAYERS["export"]`
@@ -89,7 +99,8 @@ Follow-ups: none recorded in [docs/backlog.md](../backlog.md).
 
 ## References
 
-- `src/xerscope/csv_safe.py`: `FORMULA_STARTS`, `csv_safe`.
+- `src/xerscope/csv_safe.py`: `FORMULA_STARTS`, `is_formula_text`, `neutralised_label`,
+  `neutralised_labels`, `csv_safe`.
 - `src/xerscope/export.py`: `CSV_FLOAT_FORMAT`, `csv_bytes`, `_bytes`, `zip_frames`.
 - `src/xerscope/cli.py`: `_write_csv`; `src/xerscope/app/downloads.py`;
   `src/xerscope/app/views/health.py`; `src/xerscope/app/views/debug.py`;
