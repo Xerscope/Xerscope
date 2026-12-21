@@ -333,6 +333,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- On Windows, a CSV export ends its lines as it does on the NAS (line feed), and the files of a folder are listed
+  in the same order.
+
 - The menu shows every page: with the Messages page added, Streamlit folded it and Export was behind "View more".
 
 - Remote app: the first sign-in after each start of the app is no longer refused as "The app

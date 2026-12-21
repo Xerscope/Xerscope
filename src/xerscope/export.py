@@ -40,10 +40,12 @@ CSV_FLOAT_FORMAT = "%.4f"  # hours to the minute (0.0167 h): no float noise (123
 def csv_bytes(frame: pd.DataFrame, *, index: bool = False) -> bytes:
     """The one CSV writer of xerscope (app downloads, plain or anonymised, alone or zipped; Power BI
     tables; CLI files): UTF-8 with BOM (Excel), floats to 4 decimals, dates as P6 writes them; csv_safe
-    keeps a text cell of the file from running as a formula."""
-    return (
-        csv_safe(frame).to_csv(index=index, float_format=CSV_FLOAT_FORMAT, date_format=DATETIME_FMT).encode("utf-8-sig")
+    keeps a text cell of the file from running as a formula. Lines end with a line feed on every system:
+    pandas takes the one of the machine otherwise, and the same export differs on Windows."""
+    text = csv_safe(frame).to_csv(
+        index=index, float_format=CSV_FLOAT_FORMAT, date_format=DATETIME_FMT, lineterminator="\n"
     )
+    return text.encode("utf-8-sig")
 
 
 def _bytes(df: pd.DataFrame, fmt: Fmt) -> bytes:
