@@ -177,16 +177,15 @@ identical (234 differ).
 - [ ] Verify on the NAS: the `xerscope-caddy` image starts with the capabilities of
       `deploy/compose.yaml` (user 65532, cap_drop ALL, no capability added), and a
       wrong password in a loop from a PC ends in 429.
-- [ ] Caddy image: `deploy/caddy/Dockerfile` replaces golang.org/x/net by v0.63.0 (CVE-2026-78661;
-      Caddy 2.11.8 and 2.11.9 pin v0.60.0). Drop the replace once a Caddy release requires
-      x/net >= 0.62.0: a replace pins one version and would hold back a newer one.
-- [ ] Tailscale image: `deploy/tailscale/Dockerfile` upgrades busybox, ssl_client, libcrypto3 and
-      libssl3 over tailscale:v1.106.4 (CVE-2026-140044, CVE-2026-107494, CVE-2026-124709); drop a
-      package once a Tailscale release ships its fix. No scan exception is kept: a finding with a
-      fix that Alpine does not ship yet turns `deploy` red until it does.
-- [ ] Verify on the NAS: the two nodes start on `xerscope-tailscale` (v1.106.4, from v1.104.7)
-      and keep their state; the package `xerscope-tailscale` is public like the two others
-      (docs/deploy.md §2).
+- [ ] Caddy image: `deploy/caddy/Dockerfile` replaces golang.org/x/net by v0.64.0 (CVE-2026-97044; Caddy
+      2.11.9 pins v0.60.0). Drop the replace once a Caddy release requires x/net >= 0.64.0: a replace pins
+      one version and would hold back a newer one.
+- [ ] Tailscale, oauth2-proxy, Pocket ID and Trivy images: compiled again with Go 1.27.5 and x/net 0.64.0
+      (CVE-2026-97044 and four Go findings). Drop the compile stage of each once its release is built with
+      them, and an Alpine package once the release ships its fix.
+- [ ] Verify on the NAS: the stack starts on `xerscope-tailscale`, `xerscope-oauth2-proxy` and
+      `xerscope-pocket-id`, the nodes keep their state and the passkeys still sign in; the three packages
+      are public like the two others (docs/deploy.md §2).
 - [ ] Caddy image: `deploy/caddy/Dockerfile` upgrades busybox, libcrypto3 and libssl3 over the
       caddy:2.11.9 base (CVE-2026-140044, CVE-2026-107494, CVE-2026-124709); drop the line once
       Dependabot brings a rebuilt digest.
