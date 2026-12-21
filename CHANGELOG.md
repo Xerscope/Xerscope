@@ -246,6 +246,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- `ask-bench --self --anonymize` names nothing of the file: it counts the labels the grammar misses by
+  kind. It printed the file name and the WBS codes and names.
 - Delay analysis: a completed activity carrying a Mandatory Finish no longer reads as what holds the
   project finish; a Mandatory Finish holds it only when it carries the project's early finish, and is
   read before a Must Finish By (ANALYSIS-01).

@@ -567,3 +567,22 @@ def test_lexicon_build_reports_the_groups_new_since_the_last_run(capsys, tmp_pat
     assert "TASK.task_name: fondation, fondations" in report
     out = run(capsys, "lexicon", "build", source, "--out", tmp_path)
     assert "TASK.task_name: 1 group(s), 0 new" in out
+
+
+@pytest.mark.oracle("property")
+def test_ask_bench_self_anonymised_names_nothing_of_the_file(capsys, tmp_path):
+    """Two nodes whose names the grammar cannot tell apart: counted, never named, nor is the file."""
+    nodes = [("QZY", "Zorblat qwerty-77 (south)"), ("QZW", "Zorblat qwerty-77 (north)")]
+    wbs = [
+        {**ROOT_WBS[0], "wbs_id": str(11 + i), "parent_wbs_id": "10", "proj_node_flag": "N",
+         "wbs_short_name": code, "wbs_name": name}
+        for i, (code, name) in enumerate(nodes)
+    ]  # fmt: skip
+    path = tmp_path / "zz-prj-03.xer"
+    path.write_text(xer_text([todo(f"A{i}", wbs_id=str(11 + i)) for i in range(len(nodes))], wbs=[*ROOT_WBS, *wbs]))
+    named = run(capsys, "ask-bench", path, "--self")
+    assert "zz-prj-03" in named and "not reached: WBS QZW" in named  # without the flag, they are named
+    out = run(capsys, "ask-bench", path, "--self", "--anonymize")
+    assert "labels covered" in out and "WBS" in out
+    for original in ("zz-prj-03", "QZY", "QZW", "Zorblat"):
+        assert original not in out, original
