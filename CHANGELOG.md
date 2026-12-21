@@ -12,9 +12,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ## [Unreleased]
 
-## [1.0.0-rc.1] - not tagged yet
+## [1.0.0-rc.1] - 2026-12-22
 
-Release candidate of 1.0.0, and the first release to be tagged. The visual redesign still goes in before the tag.
+Release candidate of 1.0.0, and the first release to be tagged.
 From the tag on, the features are frozen: the candidate is audited, only fixes, security updates and
 documentation go in, and the audit decides whether it becomes 1.0.0.
 
@@ -73,7 +73,10 @@ documentation go in, and the audit decides whether it becomes 1.0.0.
   wheel, in `pyproject.toml` (`[tool.uv] build-constraint-dependencies`) and `uv.lock`, and the
   image's build refuses a build dependency without a hash (`uv sync --require-build-hashes`); the
   `# syntax=` line of the three Dockerfiles names `docker/dockerfile:1.29.0` by digest instead of
-  the tag `1.7`. Both are bumped by hand (ADR-0026). `uv` 0.13.0 or later is now required to work
+  the tag `1.7`. Both are bumped by hand (ADR-0026); every Monday the `pins` workflow
+  (`scripts/pin_updates.py`) compares them with Docker Hub and pypi.org and, when a stable release
+  at least 7 days old is newer, opens one issue with the version and the SHA-256 to paste. The
+  job writes issues only: it changes no file and opens no pull request. `uv` 0.13.0 or later is now required to work
   in the repository.
 
 - Remote stack: each reader signs in with their own passkey (Pocket ID on a second Funnel

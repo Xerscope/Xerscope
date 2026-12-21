@@ -1,0 +1,61 @@
+name: pins
+
+# The two pins Dependabot does not read (ADR-0026): the `# syntax=` line of the Dockerfiles and the
+# build constraints of pyproject.toml. scripts/pin_updates.py compares them with Docker Hub and
+# pypi.org and proposes the newest stable release at least 7 days old, with the sha256 to paste.
+#
+# A proposal is one issue, never a change: the job reads the repository and writes issues, nothing
+# else. It opens no pull request and pushes nothing; the maintainer makes the bump by hand.
+#   a pin is behind      -> the issue is opened, or its body replaced when it is already open
+#   no pin is behind     -> the issue is closed when it is open
+#   a registry not read  -> the job fails and no issue is touched
+#
+# Every Monday and by hand, never on a pull request: nothing in a pull request changes the answer.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "13 7 * * 1"  # Mondays 07:13 UTC, after the other weekly runs have started
+
+# One run at a time, whatever started it: two runs would both look for the issue and both open it.
+concurrency:
+  group: pins
+
+permissions:
+  contents: read
+
+jobs:
+  proposals:
+    if: github.repository == 'Xerscope/xerscope'  # no run on a fork: the issue belongs here
+    runs-on: ubuntu-latest
+    timeout-minutes: 10  # eight requests of 30 seconds at most each, then two or three calls of gh
+    permissions:
+      contents: read
+      issues: write  # open, edit or close the one issue below; nothing else is written
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # What the registries answer reaches the issue through the file body.md only, never through
+      # the shell: the script prints a version or a digest only when it has the expected form.
+      - name: Pins against their registries, then the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: "Pinned versions behind: Dockerfile frontend, build backend"
+        run: |
+          status=0
+          python3 scripts/pin_updates.py --markdown > "$RUNNER_TEMP/body.md" || status=$?   # standard library only
+          if [ "$status" -ne 0 ] && [ "$status" -ne 1 ]; then
+            echo "::error::the pins could not be compared (exit $status): no issue is touched"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+          number=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title \
+            --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1)
+          if [ "$status" -eq 1 ] && [ -z "$number" ]; then
+            gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          elif [ "$status" -eq 1 ]; then
+            gh issue edit "$number" --body-file "$RUNNER_TEMP/body.md"
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --comment "No pin is behind any more."
+          fi
