@@ -747,7 +747,8 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    suivent. Restreignez les lignes avec **Status** (Statut), **Float** et **Search**.
 3. Activez **Logic links** (Liens logiques) pour tracer les relations, et désactivez **Hide LOE**
    (Masquer les LOE) pour afficher les activités Level of Effort. Dans **Timescale** (Échelle de
-   temps), choisissez **Month** (Mois) ou **Week** (Semaine).
+   temps), choisissez **Project** (Projet), **Quarter** (Trimestre), **Month** (Mois) ou **Week** (Semaine) ;
+   les trois dernières défilent latéralement.
 4. Cliquez sur une activité dans le graphique. Sa carte s'ouvre avec son identité, son statut, ses
    dates, ses contraintes, ses ressources et sa logique, ainsi que son **History across updates**
    (Historique au fil des mises à jour).

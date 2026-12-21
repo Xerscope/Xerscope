@@ -36,8 +36,10 @@ CATEGORY_ORDER = ["Critical", "Near critical", "Normal", "Complete"]
 ROW_PX = 26  # px per row; sent to the browser as rowPx, which gantt.js writes to --row for gantt.css
 CHROME_PX = 96  # px of toolbar, legend, header (52) and borders around the rows; sent as chromePx
 MIN_ROWS = 4  # rows the component is sized for at least: the "no activity" notice needs the room
-WEEK_WINDOW = (pd.Timedelta(weeks=2), pd.Timedelta(weeks=10))  # week timescale: before / after the data date
-SPAN_PAD = pd.Timedelta(days=7)  # month timescale: margin around the schedule
+# The scales the page offers, in the order of its control; gantt.js (SCALES) holds what each one is: its density
+# in px per day and the units of its header. "project" fits the whole project in the width, the others scroll.
+TIMESCALES = ("project", "quarter", "month", "week")
+SPAN_PAD = pd.Timedelta(days=7)  # margin around the project in the window
 ISO_MINUTE = "%Y-%m-%dT%H:%M"  # the date text gantt.js reads: date and time to the minute
 
 # The tree grid's columns after the name: (row key, header, kind). "number" is right-aligned as sent,
@@ -222,9 +224,9 @@ def gantt_rows(
     return rows
 
 
-def _window(rows: list[dict], timescale: str, data_date, span) -> tuple[pd.Timestamp, pd.Timestamp]:
-    if timescale == "week" and data_date is not None:
-        return data_date - WEEK_WINDOW[0], data_date + WEEK_WINDOW[1]
+def _window(rows: list[dict], span) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """The project's window, ``SPAN_PAD`` before and after: ``span`` (start, finish) when it has a start, else
+    the earliest start and the latest finish of ``rows``."""
     if span is not None and not pd.isna(span[0]):
         return span[0] - SPAN_PAD, span[1] + SPAN_PAD
     edges = []
@@ -285,23 +287,23 @@ def gantt_data(
     first-paint estimate for the rows ``open_ids`` show, and the browser then sizes the
     component to the rows it draws, from ``rowPx`` and ``chromePx``. ``open_epoch`` changes
     when the page recomputes which branches are open: the browser then drops the ones it kept.
-    ``open_ids`` are the row ids drawn open (default: the top row). ``span`` (start, finish) sets
-    the month timescale, "week" shows WEEK_WINDOW around the data date; ``projectWindow`` is the span.
+    ``open_ids`` are the row ids drawn open (default: the top row). ``span`` (start, finish) gives ``projectWindow``,
+    the window of every ``timescale`` (``TIMESCALES``, drawn at the browser's density); another raises ``ValueError``.
     Logic links join the activities drawn, from the predecessor's driving end to the
     successor's driven end. ``columns`` are the grid's columns after the name (default
     ``GRID_COLUMNS``); ``timeline`` False draws the grid alone, the page's full width (the Tasks page);
     ``level_bands`` shades each WBS row by its level, as P6's Activities view colours its WBS bands.
     """
+    if timescale not in TIMESCALES:
+        raise ValueError(f"timescale {timescale!r} is not one of {TIMESCALES}")
     link_rows = _drawn_links(rows, relationships) if links else []
-    window = _window(rows, timescale, data_date, span)
-    project_window = _window(rows, "month", None, span)  # "Whole project" in the browser, any timescale
+    window = _window(rows, span)
     open_rows = open_ids if open_ids is not None else {row["id"] for row in rows[:1]}
     payload = {
         "rows": rows,
         "links": link_rows,
         "dataDate": _iso_text(data_date),
-        "window": [_iso_text(window[0]), _iso_text(window[1])],
-        "projectWindow": [_iso_text(project_window[0]), _iso_text(project_window[1])],
+        "projectWindow": [_iso_text(window[0]), _iso_text(window[1])],
         "timescale": timescale,
         "palette": PALETTE,
         "categories": CATEGORY_ORDER,

@@ -649,7 +649,8 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
 2. To focus on a branch, choose it in **WBS**; the cards and the chart follow. Narrow the rows
    with **Status**, **Float** and **Search**.
 3. Turn on **Logic links** to draw the relationships, and turn off **Hide LOE** to show level of
-   effort activities. In **Timescale**, choose **Month** or **Week**.
+   effort activities. In **Timescale**, choose **Project**, **Quarter**, **Month** or
+   **Week**; the last three scroll sideways.
 4. Click an activity in the chart. Its card opens with its identity, status, dates,
    constraints, resources and logic, and its **History across updates**.
 5. To keep the rows shown, open **Table view** and click **Download CSV**.

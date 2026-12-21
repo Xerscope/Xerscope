@@ -393,25 +393,35 @@ def test_gantt_script_writes_every_text_through_one_function():
 
 @pytest.mark.oracle("property")
 def test_gantt_sends_the_project_window_whatever_the_timescale():
-    """ "Whole project" draws the project's span in the browser even on the week timescale, whose
-    window is 12 weeks: the payload carries the span, 7 days each side, under every timescale."""
+    """The scales' densities are the browser's (gantt.js: SCALES), so the page sends one window, the
+    project's span with 7 days each side, and the scale's name, whichever of the four scales is asked."""
     s = _wbs_snapshot()
     rows = _rows(s)
     span = (pd.Timestamp("2026-03-02"), pd.Timestamp("2026-03-31"))
-    for timescale in ("month", "week"):
+    for timescale in ("project", "quarter", "month", "week"):
         data = gantt_data(rows, data_date=s.data_date, span=span, timescale=timescale)
         assert data["projectWindow"] == ["2026-02-23T00:00", "2026-04-07T00:00"], timescale
+        assert data["timescale"] == timescale and "window" not in data, timescale
+
+
+@pytest.mark.oracle("property")
+def test_gantt_project_window_without_a_span_is_the_rows_dates_with_the_margin():
+    """No span (a page without the project's root row): the earliest start and the latest finish of the
+    rows, 7 days each side. Hand calculation on the fixture: starts Mon 2 March 08:00, ends Fri 13 March 17:00."""
+    data = gantt_data(_rows(_wbs_snapshot()))
+    assert data["projectWindow"] == ["2026-02-23T08:00", "2026-03-20T17:00"]
+
+
+@pytest.mark.oracle("property")
+def test_gantt_refuses_a_timescale_the_script_has_no_scale_for():
+    with pytest.raises(ValueError, match="timescale"):
+        gantt_data(_rows(_wbs_snapshot()), timescale="fortnight")
 
 
 def test_gantt_timescales_and_links():
     s = _wbs_snapshot()
     rows = _rows(s)
-    span = (pd.Timestamp("2026-03-02"), pd.Timestamp("2026-03-31"))
-    month = gantt_data(rows, data_date=s.data_date, span=span)
-    assert month["window"] == ["2026-02-23T00:00", "2026-04-07T00:00"]  # the span, 7 days each side
-    week = gantt_data(rows, data_date=s.data_date, timescale="week")
-    low, high = (pd.Timestamp(w) for w in week["window"])
-    assert high - low == pd.Timedelta(weeks=12) and low < s.data_date < high
+    assert gantt_data(rows, data_date=s.data_date)["timescale"] == "month"  # the default
     assert gantt_data(rows, relationships=s.relationships)["links"] == []  # off unless asked
     linked = gantt_data(rows, relationships=s.relationships, links=True)["links"]
     assert linked == [["a:A", "a:B", "FS"], ["a:B", "a:C", "FS"]]
@@ -626,12 +636,18 @@ def test_gantt_script_writes_the_grid_width_in_one_place():
 
 @pytest.mark.oracle("property")
 def test_gantt_script_declares_the_view_state_before_any_use():
-    """ "Cannot access 'windowStartMs' before initialization": the window and the timescale are let
-    bindings that a function called early may read. Each one's first mention is its declaration."""
+    """ "Cannot access 'windowStartMs' before initialization": the window, the scale and the scroll
+    position are bindings that a function called early may read. Each one's first mention is its
+    declaration, in the view-state section; the scroll position, kept on the host, is first set there too."""
     script = _gantt_script()
-    for name in ("windowStartMs", "windowEndMs", "timescale", "wbsLabelsPx", "wholeButton"):
+    section = (script.index("// --- view state"), script.index("// --- skeleton"))
+    for name in ("windowStartMs", "windowEndMs", "timescale", "pxPerDay", "timelinePx", "wbsLabelsPx", "wholeButton"):
         first_mention = re.search(rf"(?<![.\w]){name}\b", script)
-        assert first_mention and script[first_mention.start() - 4 : first_mention.start()] == "let ", name
+        assert first_mention, name
+        assert script[: first_mention.start()].endswith(("let ", "const ")), name
+        assert section[0] < first_mention.start() < section[1], name
+    for state in ("host.xsCentreMs", "host.xsCentreFor", "host.xsWhole", "host.xsGridPx"):
+        assert section[0] < script.index(state) < section[1], state
 
 
 @pytest.mark.oracle("property")
@@ -643,7 +659,6 @@ def test_gantt_whole_project_toggles_one_state_and_gives_the_old_view_back():
     script = _gantt_script()
     assert "if (payload.timeline) {\n    wholeButton = button(" in script  # no button on the grid alone (Tasks)
     assert 'setAttribute("aria-pressed", String(isWhole()))' in script
-    assert "const shownWindow = isWhole() ? payload.projectWindow : payload.window" in script
     assert 'root.classList.toggle("whole", isWhole())' in script
     start = script[script.index("const startWholeProject") : script.index("const stopWholeProject")]
     assert "host.xsWhole = { open: [...open], gridPx: host.xsGridPx }" in start and "openEverything()" in start
@@ -656,12 +671,103 @@ def test_gantt_whole_project_toggles_one_state_and_gives_the_old_view_back():
 
 
 @pytest.mark.oracle("property")
-def test_gantt_whole_project_shows_the_project_on_the_month_timescale():
-    """The week timescale is a 12-week window: the whole project is drawn on the month timescale
-    (years over months), whatever the page chose, and the page's timescale comes back after."""
+def test_gantt_whole_project_is_the_project_scale_and_nothing_else_for_the_timeline():
+    """ "Whole project" and the Project scale are one mechanism for the timeline: whole forces the scale
+    named "project" (the project fits the width, no scroll), whatever the page chose, and the page's
+    scale comes back after; there is no window of its own, the script has one (projectWindow)."""
     script = _gantt_script()
-    window = script[script.index("const applyWindow") : script.index("const applyGridWidth")]
-    assert 'timescale = isWhole() ? "month" : payload.timescale' in window
+    scale = script[script.index("const applyScale") : script.index("const applyScroll")]
+    assert 'timescale = isWhole() ? "project" : payload.timescale' in scale
+    assert "payload.window" not in script and "applyWindow" not in script
+
+
+def _braced(text: str, opening: str) -> str:
+    """The block of ``text`` that starts at ``opening`` and ends at the first closing line of its own indent."""
+    start = text.index(opening)
+    indent = text[text.rindex("\n", 0, start) + 1 : start]
+    return text[start : text.index("\n" + indent + "}", start)]
+
+
+@pytest.mark.oracle("property")
+def test_gantt_scales_are_one_table_in_the_script_named_as_the_page_offers_them():
+    """The density (px per day) and the two tiers of the header of every scale are one table of the
+    script; Python holds the names only (TIMESCALES, what the page offers), so a scale is never
+    defined twice: the table's keys are the names, every tier names a unit the script defines, and
+    the module of the page data holds no density nor window of its own."""
+    script = _gantt_script()
+    assert script.count("const SCALES = {") == 1 and script.count("pxPerDay: ") == len(gantt_module.TIMESCALES)
+    table = _braced(script, "const SCALES = {")
+    assert tuple(re.findall(r"^\s+(\w+): \{ pxPerDay: ", table, re.M)) == gantt_module.TIMESCALES
+    assert "project: { pxPerDay: null," in table  # the scale that fits has no density of its own
+    named = set(re.findall(r'(?:upper|lower): "([\w-]+)"', table))
+    defined = set(re.findall(r'^\s+"?([\w-]+)"?: \{', _braced(script, "const UNITS = {"), re.M))
+    assert named and named <= defined
+    python_source = Path(gantt_module.__file__).read_text(encoding="utf-8")
+    assert not re.search(r"px_per_day|pxperday|week_window", python_source, re.I)
+
+
+@pytest.mark.oracle("property")
+def test_gantt_view_state_is_applied_by_one_function():
+    """The scale, the timeline's width, the scroll position, the grid width, the "whole" class and the
+    button all follow from the view state. One function (applyView) calls the functions that write them,
+    each once and in the order the next needs: the grid width before the scale (the scale measures the
+    room the grid leaves), the scale before the scroll (the density turns the centre date into pixels).
+    Each written thing has one writer: no second path writes the window, the width or the scroll."""
+    script = _gantt_script()
+    appliers = re.findall(r"^\s+(\w+)\(\);", _braced(script, "const applyView = () => {"), re.M)
+    assert appliers == ["applyGridWidth", "applyScale", "applyScroll", "showWholeProjectButton"]
+    for applier in appliers:
+        assert script.count(f"{applier}()") == 1, applier
+    assert script.count("applyView()") == 1  # render, the one function every change goes through
+    assert script.count('setProperty("--tl-w"') == 1 and script.count("scroll.scrollLeft =") == 1
+    assert script.count("windowStartMs =") == 1 and script.count("windowEndMs =") == 1  # declared, never moved
+    for derived in ("timescale", "pxPerDay", "timelinePx"):
+        assert script.count(f"{derived} =") == 2, derived  # declared in the view state, given by applyScale
+
+
+@pytest.mark.oracle("property")
+def test_gantt_scroll_position_is_a_date_kept_on_the_host_and_centred_on_the_data_date_at_first():
+    """The scroll position is kept as the date under the middle of the timeline, not as pixels: it survives
+    a change of scale (another density), a rerun (a click on a task) and a resize. It starts on the data
+    date, and again when the update picked changes; a timeline that fits has no scroll position to keep
+    (the Project scale, or a short project), so what the viewer had comes back with the scale."""
+    script = _gantt_script()
+    assert "if (host.xsCentreFor !== payload.dataDate) host.xsCentreMs = timestampMs(payload.dataDate);" in script
+    assert "host.xsCentreFor = payload.dataDate;" in script
+    remember = _braced(script, "const rememberCentre = () => {")
+    assert "if (timelinePx <= timelineViewPx()) return;" in remember and "host.xsCentreMs =" in remember
+    apply = _braced(script, "const applyScroll = () => {")
+    assert "if (host.xsCentreMs === null) return;" in apply and "host.xsCentreMs" in apply
+    handler = script[script.index('scroll.addEventListener("scroll"') :]
+    assert "rememberCentre();" in handler[: handler.index("});")]
+
+
+@pytest.mark.oracle("property")
+def test_gantt_timeline_scrolls_sideways_under_a_grid_and_header_that_stay():
+    """One scroller moves the header and the rows together (both axes); the grid, its header cell and the
+    header's top edge are sticky, so the names stay when the timeline moves and the scale stays when the
+    rows scroll, the header above the grid's rows. The timeline and its header have the width the script
+    computes (--tl-w). The label of an upper tick (the year or month) is sticky too, to the scroller, so it
+    is read wherever the timeline is scrolled to: the scale clips its ticks instead of hiding them, or it
+    would become the scroller the label sticks to."""
+    style = (Path(gantt_module.__file__).parent / "gantt.css").read_text(encoding="utf-8")
+
+    def rule(selector: str) -> str:
+        found = re.search(rf"^{re.escape(selector)} \{{([^}}]*)\}}", style, re.M)
+        assert found, selector
+        return found.group(1)
+
+    def layer(selector: str) -> int:
+        return int(re.search(r"z-index: (\d+)", rule(selector)).group(1))
+
+    assert "overflow: auto" in rule(".scroll")
+    assert "position: sticky" in rule(".head") and "top: 0" in rule(".head")
+    assert layer(".head") > layer(".gcol")
+    for selector in (".ghead", ".gcol"):
+        assert "position: sticky" in rule(selector) and "left: 0" in rule(selector), selector
+    for selector in (".scale", ".tcol"):
+        assert "width: var(--tl-w)" in rule(selector), selector
+    assert "overflow: clip" in rule(".scale") and "position: sticky" in rule(".scale .tier1 span")
 
 
 @pytest.mark.oracle("property")

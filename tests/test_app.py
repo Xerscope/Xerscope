@@ -276,6 +276,26 @@ def test_gantt_payload_carries_the_row_size_the_height_cap_and_an_epoch_that_fol
     assert _gantt_data(app)["openEpoch"] not in (start, typed, reworded)
 
 
+@pytest.mark.oracle("property")
+def test_gantt_offers_the_four_timescales_month_by_default_and_sends_the_pick(app):
+    """Project (the whole project fits), Quarter, Month and Week, Month chosen first; the page sends the
+    name of the scale picked, in the order and the words of ``viz.gantt.TIMESCALES``; a pick cleared
+    (the control allows it) falls back to Month."""
+    from xerscope.viz.gantt import TIMESCALES
+
+    app.switch_page("views/gantt.py").run()
+    group = _group(app, "gantt_timescale")
+    assert group.options == ["Project", "Quarter", "Month", "Week"] and group.value == "Month"
+    assert [name.capitalize() for name in TIMESCALES] == group.options
+    assert _gantt_data(app)["timescale"] == "month"
+    for option in group.options:
+        _group(app, "gantt_timescale").set_value(option).run()
+        _ok(app)
+        assert _gantt_data(app)["timescale"] == option.lower()
+    _group(app, "gantt_timescale").set_value(None).run()
+    assert _gantt_data(app)["timescale"] == "month"
+
+
 @pytest.mark.oracle("characterization")
 def test_gantt_wbs_choice_filters_and_options(app, store):
     app.switch_page("views/gantt.py").run()

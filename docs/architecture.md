@@ -338,8 +338,12 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   A click on a WBS row opens or closes it; a click on an activity row or bar sends its row
   id (`"a:<Activity ID>"`) and nothing else.
   WBS rows open and close in the browser, without a rerun; only the rows in view are
-  in the page, so a schedule of 15,000 activities scrolls like a small one. There is
-  no zoom, only a month or week timescale. Schedule text reaches the browser only as the
+  in the page, so a schedule of 15,000 activities scrolls like a small one. The page picks one of
+  four timescales (`TIMESCALES`: Project, Quarter, Month, Week) and sends the project's window; the
+  density of each, in px per day, and the units of its header are one table of `gantt.js`
+  (`SCALES`). The timeline scrolls sideways with its header, under the grid, which stays; the date
+  under its middle is kept across a change of scale. Project fits the window in the width, and
+  "Whole project" is that scale with every branch open. Schedule text reaches the browser only as the
   component's data and is never parsed as HTML (`textContent` only; `gantt.js` holds no
   network call, checked by a test). Page colours and font come from the theme's `--st-*`
   variables (`gantt.css`), so the Gantt follows a theme switch without a rerun.
