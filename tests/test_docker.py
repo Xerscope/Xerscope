@@ -743,6 +743,16 @@ def test_no_scan_exception_is_kept_and_the_derived_images_carry_their_fixes():
     assert "-v /dev/null:/usr/bin/git:ro" in container, container
 
 
+def _bash() -> str:
+    """bash, and on Windows the one of Git: the first ``bash`` there is the launcher of a Linux subsystem."""
+    import shutil
+    import sys
+
+    if sys.platform != "win32":
+        return "bash"
+    return str(Path(shutil.which("git")).parents[1] / "bin" / "bash.exe")
+
+
 @pytest.mark.parametrize(
     ("listed", "code"),
     [
@@ -761,13 +771,13 @@ def test_scan_refuses_an_exception_whose_finding_is_gone(tmp_path, listed, code)
 
     exceptions = tmp_path / "exceptions.yaml"
     entries = [f"  - id: {cve}" for cve in ("CVE-2026-78661", "CVE-2026-124709", "CVE-2026-107494", "CVE-2026-140044")]
-    exceptions.write_text("\n".join(["vulnerabilities:", *entries]) + "\n")
+    exceptions.write_text("\n".join(["vulnerabilities:", *entries]) + "\n", newline="\n")
     fake = tmp_path / "bin" / "docker"
     fake.parent.mkdir()
-    fake.write_text(f'#!/bin/sh\ncase "$*" in *"--exit-code 0"*) echo "{listed}";; esac\n')
+    fake.write_text(f'#!/bin/sh\ncase "$*" in *"--exit-code 0"*) echo "{listed}";; esac\n', newline="\n")
     fake.chmod(0o755)
     env = {**os.environ, "PATH": f"{fake.parent}{os.pathsep}{os.environ['PATH']}", "HOME": str(tmp_path)}
-    cmd = ["bash", ".github/trivy/scan.sh", "image:tag", str(exceptions)]
+    cmd = [_bash(), ".github/trivy/scan.sh", "image:tag", exceptions.as_posix()]
     out = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, check=False)
     assert out.returncode == code, out.stdout + out.stderr
     assert ("is no longer found in image:tag: delete the entry" in out.stdout) == bool(code)
@@ -945,15 +955,15 @@ def test_caddy_base_images_pinned_by_digest():
 def test_deployment_documents_immutable_image_refs_and_the_key_check():
     """compose keeps :latest as the first-start default only; the guide pins a release and its digest,
     says how a release is cut and how to check TS_AUTHKEY left the container (AUDIT-DEP-01, -03)."""
-    compose = (ROOT / "deploy" / "compose.yaml").read_text()
+    compose = (ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8")
     # one :latest default per image reference: the app, lexicon-init (the app's image), the two Caddys
     # the two Tailscale nodes, oauth2-proxy and Pocket ID
     assert compose.count(":latest}") == 8 and "docs/deploy.md §7" in compose
-    env = (ROOT / "deploy" / ".env.example").read_text()
+    env = (ROOT / "deploy" / ".env.example").read_text(encoding="utf-8")
     assert "XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:0.1.0@sha256:<digest>" in env
     assert "XERSCOPE_CADDY_IMAGE=ghcr.io/xerscope/xerscope-caddy:0.1.0@sha256:<digest>" in env
     assert "XERSCOPE_TAILSCALE_IMAGE=ghcr.io/xerscope/xerscope-tailscale:0.1.0@sha256:<digest>" in env
-    guide = (ROOT / "docs" / "deploy.md").read_text()
+    guide = (ROOT / "docs" / "deploy.md").read_text(encoding="utf-8")
     assert "### Pinning and upgrading the image" in guide
     assert "docker buildx imagetools inspect ghcr.io/xerscope/xerscope:0.1.0" in guide
     assert "docker-content-digest" in guide
@@ -961,10 +971,10 @@ def test_deployment_documents_immutable_image_refs_and_the_key_check():
     assert "git tag v0.1.0" in guide and "CHANGELOG.md" in guide
     assert "docker inspect <tailscale-container> --format '{{.Config.Env}}'" in guide
     assert not re.search(r"tskey-auth-[A-Za-z0-9]{4}", guide)  # placeholders only
-    changelog = (ROOT / "CHANGELOG.md").read_text()
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert changelog.startswith("# Changelog") and "## [Unreleased]" in changelog and "## [0.1.0]" in changelog
     assert re.search(r"https://keepachangelog\.com/", changelog)  # the format it follows, linked
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "git tag `v0.1.0`" in readme and "CHANGELOG.md" in readme
 
 
@@ -1030,13 +1040,14 @@ def test_the_lexicon_init_service_is_sealed():
 
 
 def test_the_compose_file_is_valid_for_docker_compose(tmp_path):
+    import os
     import shutil
     import subprocess
 
     if not shutil.which("docker"):
         pytest.skip("docker CLI not installed")
     env = {
-        "PATH": "/usr/bin:/bin",
+        **os.environ,  # Windows finds the compose plugin through its own variables
         "XERSCOPE_PATH": "p",
         "XERSCOPE_AUTH_PATH": "a",
         "XERSCOPE_OIDC_CLIENT_ID": "c",
@@ -1386,7 +1397,7 @@ def test_the_pki_script_issues_three_certificates_its_ca_alone_verifies(tmp_path
     import stat
     import subprocess
 
-    if not shutil.which("openssl") or os.geteuid() != 0:
+    if not shutil.which("openssl") or not hasattr(os, "geteuid") or os.geteuid() != 0:
         pytest.skip("pki.sh needs openssl and root (it gives each key to its container's account)")
     shutil.copy(ROOT / "deploy" / "pki.sh", tmp_path / "pki.sh")
     subprocess.run(["sh", "pki.sh", "1028"], cwd=tmp_path, check=True, capture_output=True)

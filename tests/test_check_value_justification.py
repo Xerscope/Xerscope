@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -135,7 +136,7 @@ def test_the_command_reads_the_base_commit_and_the_description(tmp_path):
     base = base.stdout.strip()
 
     def run(body):
-        env = {"PR_BODY": body, "PATH": "/usr/bin:/bin"}
+        env = {**os.environ, "PR_BODY": body}
         return subprocess.run(
             [sys.executable, str(SCRIPT), base], cwd=tmp_path, capture_output=True, text=True, env=env, check=False
         )

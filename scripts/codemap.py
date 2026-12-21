@@ -139,7 +139,7 @@ def _names(items) -> str:
 
 def package_of(module: Module) -> str:
     """The directory of a module below src/xerscope: ``analysis/ask``, empty for the package root."""
-    return str(Path(module.path).parent).removeprefix(".")
+    return Path(module.path).parent.as_posix().removeprefix(".")
 
 
 def table(package: str, members: list[Module], imported_by, tests) -> str:

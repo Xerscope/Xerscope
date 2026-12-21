@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import sys
 
 import asklex
 import pandas as pd
@@ -541,11 +542,14 @@ def test_lexicon_build_rewrites_generated_and_purges_suggested(capsys, sample_di
         tmp_path / "suggested", "ancien", "COM · Commissioning", "wbs", datetime.now(UTC) - timedelta(days=91)
     )
     out = run(capsys, "lexicon", "build", sample_dir, "--out", tmp_path)
-    assert "group(s) from 8 file(s) written, 0 new" in out and "suggestions: 1 kept, 1 purged" in out
+    windows = sys.platform == "win32"  # no flock: record writes nothing there, purge has nothing to read
+    assert "group(s) from 8 file(s) written, 0 new" in out
+    assert f"suggestions: {'0 kept, 0' if windows else '1 kept, 1'} purged" in out
     assert "ancien" not in out and "recent" not in out
     generated = tmp_path / "generated"
     assert sorted(p.name for p in generated.iterdir()) == ["report.txt", "variants.toml"]
-    assert all(stat.S_IMODE(p.stat().st_mode) == 0o600 for p in generated.iterdir())
+    owner_only = 0o666 if windows else 0o600  # Windows has no owner mode: read-only or not is all it reports
+    assert all(stat.S_IMODE(p.stat().st_mode) == owner_only for p in generated.iterdir())
     assert (generated / "variants.toml").read_text(encoding="utf-8").startswith("# Variants generated from the files")
     assert "new since the last run" in (generated / "report.txt").read_text(encoding="utf-8")
     assert [p.name for p in (tmp_path / "suggested").iterdir()] == ["suggestions.toml"]
