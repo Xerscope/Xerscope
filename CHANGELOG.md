@@ -153,6 +153,7 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Changed
 
+- Milestone trend: the chart is wide, not close to a square (640 px high instead of 760, over the page's width).
 - Audit opens on P6 Check Schedule, as Schedule health does; it opened with no standard picked. A series of
   more than 64 files is no longer read again whole when one more file is read.
 
