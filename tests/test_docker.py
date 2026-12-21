@@ -138,6 +138,19 @@ def test_runs_on_main_are_never_cancelled_by_the_next_push():
     assert not any(c for name, c in cancels.items() if name != "tests.yml"), cancels  # publish runs in tests'
 
 
+@pytest.mark.oracle("property")
+def test_attribution_reads_the_branch_name_from_the_environment():
+    """A merge commit writes the branch name into its subject on main: the attribution workflow
+    checks it. The name is chosen by the pull request's author, so it reaches the shell as an
+    environment variable; no `run:` block of the workflow expands an expression."""
+    wf = (ROOT / ".github" / "workflows" / "attribution.yml").read_text()
+    variables = re.findall(r"^ +(\w+): \$\{\{ github\.head_ref \}\}$", wf, re.M)
+    assert len(variables) == 1, variables
+    runs = re.findall(r"^( +)run:(.*(?:\n\1 +.*)*)", wf, re.M)
+    assert len(runs) == wf.count("run:") and not any("${{" in body for _, body in runs), runs
+    assert sum(f'"${variables[0]}"' in body for _, body in runs) == 1, runs
+
+
 def test_ci_tools_are_pinned_to_one_release():
     """A new ruff rule or a compromised release does not reach CI unannounced: every uvx tool is
     pinned to a release, and setup-uv installs the uv release the Dockerfile builds with."""

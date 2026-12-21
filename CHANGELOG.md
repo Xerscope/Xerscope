@@ -316,6 +316,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   `Dockerfile` already pins its bases (AUDIT-DEP-01).
 - `.github/workflows/image.yml`: the job declares its own permissions (`packages`,
   `id-token`, `attestations` write; `contents` read).
+- `.github/workflows/attribution.yml`: a pull request whose branch name carries a tool's name
+  fails, as its commits, title and description already do; a merge commit writes the branch
+  name into its subject on `main`.
 
 ### Fixed
 
