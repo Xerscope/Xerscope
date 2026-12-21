@@ -576,6 +576,7 @@ def test_caddy_build_forces_the_fixed_x_net_and_proves_it():
         (".github/trivy", "ghcr.io/aquasecurity/trivy"),
     ],
 )
+@pytest.mark.oracle("property")
 def test_a_release_built_with_a_vulnerable_go_is_compiled_again(folder, release):
     """Four releases carry Go and golang.org/x/net findings with a fix and have no newer release. Each is
     compiled again over its own image: every base pinned by digest, the source at the release's own version

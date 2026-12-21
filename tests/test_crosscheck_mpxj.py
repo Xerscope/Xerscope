@@ -765,6 +765,7 @@ def test_the_p6_comparison_exits_1_on_a_disagreement(tmp_path, monkeypatch, caps
     ],
     ids=["mandatory-start", "mandatory-finish", "expected-finish"],
 )
+@pytest.mark.oracle("property")
 def test_dates_equal_to_xerscope_under_a_mandatory_date_or_an_expected_finish_hold_together(placed_by, sched):
     """A (40 h) FS B (16 h), B placed by a date rather than by A. xerscope's own dates, given as MPXJ's, are
     no contradiction of MPXJ. No Java needed."""

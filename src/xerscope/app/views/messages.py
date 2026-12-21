@@ -56,7 +56,8 @@ page_header(
 if not store.messages:
     ui.need("Reading the files said nothing: every value was read as P6 writes it.")
     st.stop()
-present = [category for category in CATEGORIES if any(message.category == category for message in store.messages)]
+categories_said = {message.category for message in store.messages}
+present = [category for category in CATEGORIES if category in categories_said]
 picked = st.multiselect(
     "Categories",
     present,

@@ -272,6 +272,7 @@ def test_what_a_change_of_baseline_absorbs_is_read_at_the_update_that_changes_it
     assert baseline_changes(one_plan, baseline_for).empty
 
 
+@pytest.mark.oracle("property")
 def test_a_week_gains_the_time_elapsed_when_the_first_baseline_task_leaves_the_update():
     """A, B, C, D of 40 h, weeks of 2, 9, 16 and 23 March 2026. Friday 13: A and B done, 80 h earned, the plan
     reached on 13 March 17:00. Friday 20: A deleted, B done, C at 50 %: the plan reached on Wednesday 18 at

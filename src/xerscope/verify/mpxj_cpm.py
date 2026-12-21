@@ -180,10 +180,14 @@ def edge_on_another_calendar(snapshot, comparison: pd.DataFrame) -> set[str]:
     found = set()
     for row in edges_written_apart(comparison).itertuples():
         earlier, later = sorted([pd.Timestamp(row.xerscope), pd.Timestamp(row.mpxj)])
-        for code in _bound_by(snapshot.relationships, row.task_code, row.field) & differing:
-            if snapshot.calendar(snapshot.by_code.at[code, "clndr_id"]).work_hours(earlier, later) > 0:
-                found.add(code)
+        bound = _bound_by(snapshot.relationships, row.task_code, row.field) & differing
+        found |= {code for code in bound if _own_calendar(snapshot, code).work_hours(earlier, later) > 0}
     return found
+
+
+def _own_calendar(snapshot, task_code: str):
+    """Return the calendar assigned to the activity."""
+    return snapshot.calendar(snapshot.by_code.at[task_code, "clndr_id"])
 
 
 def ss_lead_from_held_start(snapshot) -> set[str]:
@@ -340,18 +344,17 @@ def _successors_of_violated_links(cpm_run, mpxj_by_task, links) -> set[str]:
     A mandatory date places its activity whatever the logic (docs/cpm.md): such a successor is held to
     the data date only, before which no unstarted work can start.
     """
-    violated_successors: set[str] = set()
-    for predecessor, successor, link_type, lag_minutes in links:
-        if cpm_run.is_unstarted_under_mandatory(successor):
-            if pd.Timestamp(mpxj_by_task.at[successor, "es"]) < cpm_run.data_date:
-                violated_successors.add(successor)
-            continue
-        lag_axis = cpm_run.lag_axis(predecessor, successor)
-        from_date = pd.Timestamp(mpxj_by_task.at[predecessor, "ef" if link_type in ("FS", "FF") else "es"])
-        to_date = pd.Timestamp(mpxj_by_task.at[successor, "es" if link_type in ("FS", "SS") else "ef"])
-        if lag_axis.work(to_date) < lag_axis.work(from_date) + round(lag_minutes):
-            violated_successors.add(successor)
-    return violated_successors
+    return {link[1] for link in links if _is_violated(cpm_run, mpxj_by_task, *link)}
+
+
+def _is_violated(cpm_run, mpxj_by_task, predecessor, successor, link_type, lag_minutes) -> bool:
+    """Tell whether MPXJ's date of the successor is earlier than this one link allows."""
+    if cpm_run.is_unstarted_under_mandatory(successor):
+        return pd.Timestamp(mpxj_by_task.at[successor, "es"]) < cpm_run.data_date
+    lag_axis = cpm_run.lag_axis(predecessor, successor)
+    from_date = pd.Timestamp(mpxj_by_task.at[predecessor, "ef" if link_type in ("FS", "FF") else "es"])
+    to_date = pd.Timestamp(mpxj_by_task.at[successor, "es" if link_type in ("FS", "SS") else "ef"])
+    return lag_axis.work(to_date) < lag_axis.work(from_date) + round(lag_minutes)
 
 
 def mpxj_scheduler_source() -> str:

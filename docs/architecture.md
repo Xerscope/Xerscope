@@ -468,8 +468,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `baselines` reads `baseline_export`, `baseline_file`, `session` and `ui`;
   `cache` reads `baselines`;
   `window_draft` reads `session` and `ui`;
-  `baseline_window` reads `baseline_export`, `baseline_file`, `baselines`, `session`, `ui`, `window_draft` and
-  `xml_baselines`;
+  `baseline_window` reads `baseline_export`, `baseline_file`, `baselines`, `session`, `sign_in`, `ui`,
+  `window_draft` and `xml_baselines`;
   `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `cache`, `session`,
   `ui` and `window_draft`;
   `files_window` reads `baseline_window`, `file_headers`, `session`, `ui` and `window_draft`;

@@ -3541,6 +3541,7 @@ def test_score_cards_carry_the_whole_list_of_failed_checks_in_their_help(app):
     assert "evaluated" in card.delta and card.delta in card.proto.help.replace("\\", "")
 
 
+@pytest.mark.oracle("property")
 def test_overview_counts_a_period_across_midnight_as_a_limit_listed_on_messages(tmp_path, monkeypatch):
     """A calendar period 22:00-06:00 loads (no work counted, as MPXJ): Overview counts it as one message to
     check, and Messages lists it under "limits"."""
