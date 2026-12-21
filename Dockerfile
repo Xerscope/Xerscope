@@ -14,7 +14,8 @@
 # (.github/dependabot.yml, ecosystem docker) proposes tag and digest together; the FROM
 # lines are literal because it cannot follow an ARG.
 # The BuildKit frontend of the first line is pinned the same way, in the three Dockerfiles
-# that are published; Dependabot does not read that line, it is bumped by hand (ADR-0026).
+# that are published; Dependabot does not read that line: the workflow
+# pins.yml proposes its update in an issue and it is bumped by hand (ADR-0026).
 
 ARG PYTHON_VERSION=3.14
 # Debian security fixes the distroless base does not carry yet: package=version, space-separated.

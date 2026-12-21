@@ -32,7 +32,8 @@ schedules the tests download.
 
 Dependencies are pinned in `uv.lock` with version floors in `pyproject.toml`; GitHub
 Actions are pinned by commit SHA and the base images by digest; the build backend is pinned with
-its hashes in `uv.lock` and the Dockerfile frontend by digest (both bumped by hand, ADR-0026).
+its hashes in `uv.lock` and the Dockerfile frontend by digest (both proposed by an issue each
+Monday, workflow `pins`, and bumped by hand, ADR-0026).
 Dependabot proposes updates (Python, Actions, Docker) after a seven-day cooldown, security updates
 without delay. In CI,
 `pip-audit` and `bandit` run on every pull request, every push to `main` and every Monday;

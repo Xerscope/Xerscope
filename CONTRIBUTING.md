@@ -150,7 +150,8 @@ with a CLI smoke test (`xerscope sample`, `info`, `export`); the crosscheck job 
 writes `scripts/oracle_report.py` to the job summary and gates nothing. Besides `tests.yml`, a
 pull request runs `codeql.yml` (CodeQL analysis of the sources), and `scanner.yml` when it
 touches `.github/trivy/` (the Trivy pin scanned with itself; also daily, with the published
-images); `scorecard.yml` (OpenSSF Scorecard) runs on `main` and weekly.
+images); `scorecard.yml` (OpenSSF Scorecard) runs on `main` and weekly; `pins.yml` runs weekly
+and opens an issue when the Dockerfile frontend or a build constraint is behind (ADR-0026).
 
 vulture reports every name of `src/` nothing reads. Remove the dead name; a name used in a way
 vulture cannot see (called by name through `getattr`, set for a library, read by the tests on
@@ -227,7 +228,7 @@ worse needs its line in the pull request description, like a moved value (`value
 job summary lists what remains (mypy errors, functions over 15, clones, modules below rank A)
 on every run: a green check means "no worse than the baseline", not "nothing left".
 
-**Weekly checks.** Two workflows run every Monday and by hand, never on a pull request, and
+**Weekly checks.** Three workflows run every Monday and by hand, never on a pull request, and
 gate no publish. `mutation`: `uv run mutmut run` on the modules of `[tool.mutmut]`
 (`pyproject.toml`), then `uv run python scripts/mutation.py --check
 tests/mutation_baseline.json`, which fails when a module's share of killed mutants goes
@@ -236,7 +237,11 @@ axe-core 4.14.0 on every page against WCAG 2.2 A and AA, and fails on a finding 
 script's `KNOWN` list (Streamlit's own markup). `scripts/windows_check.py` (same
 group, no argument) replays the Files window scenarios in Chromium: the counter and the
 boxes ticked in the page must agree. The `windows` workflow runs it on each pull request
-that touches `src/xerscope/app/`, and gates nothing.
+that touches `src/xerscope/app/`, and gates nothing. `pins`: `python3 scripts/pin_updates.py` compares the
+`# syntax=` line of the Dockerfiles and the build constraints of `pyproject.toml` with Docker Hub
+and pypi.org; when a stable release at least 7 days old is newer it opens one issue with the
+sha256 to paste, and changes no file (ADR-0026). Exit 0: none behind; 1: some; 2: a registry was
+not read.
 
 **Against P6 on your own file** (locally, never committed):
 `uv run xerscope check FILE.xer --standard P6 --expect p6-summary.csv` and
