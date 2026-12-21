@@ -270,3 +270,18 @@ def test_what_a_change_of_baseline_absorbs_is_read_at_the_update_that_changes_it
     assert (row["baseline_old"], row["baseline_new"]) == (plan(PLAN_1).label, plan(PLAN_2).label)
     one_plan, baseline_for = series([PLAN_1] * 6)
     assert baseline_changes(one_plan, baseline_for).empty
+
+
+def test_a_week_gains_the_time_elapsed_when_the_first_baseline_task_leaves_the_update():
+    """A, B, C, D of 40 h, weeks of 2, 9, 16 and 23 March 2026. Friday 13: A and B done, 80 h earned, the plan
+    reached on 13 March 17:00. Friday 20: A deleted, B done, C at 50 %: the plan reached on Wednesday 18 at
+    12:00. By hand: 5 working days elapsed, 2.5 working days of plan gained."""
+    dates = dict(
+        zip("ABCD", [(f"2026-03-{d:02} 08:00", f"2026-03-{d + 4:02} 17:00") for d in (2, 9, 16, 23)], strict=True)
+    )
+    opening = snap(tasks_at(dates, {"A": 100, "B": 100}), data_date="2026-03-13 17:00")
+    closing = snap(tasks_at(dates, {"B": 100, "C": 50})[1:], data_date="2026-03-20 17:00")
+    baseline = plan(dates)
+    week = weekly_gains(SnapshotStore([opening, closing]), lambda update: baseline).iloc[0]
+    assert week["at_gain_min"] == 5 * DAY_MIN
+    assert week["es_gain_min"] == 2.5 * DAY_MIN
