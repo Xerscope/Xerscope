@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import NoReturn
 
@@ -70,6 +71,9 @@ def _cmd_app(args: argparse.Namespace) -> int:
     ):
         if getattr(args, flag):
             env[var] = str(Path(getattr(args, flag)).expanduser().resolve())
+    # The start of the app for the sign-in (app/sign_in.py), taken here because Streamlit imports
+    # that module only at the first page run, after the first reader signed in.
+    env["XERSCOPE_STARTED"] = str(int(time.time()))
     cmd = [
         sys.executable,
         "-m",

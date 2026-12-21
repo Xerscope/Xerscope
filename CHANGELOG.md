@@ -256,6 +256,10 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- Remote app: the first sign-in after each start of the app is no longer refused as "The app
+  restarted since you signed in". The start is now taken when `xerscope app` launches the server
+  (`XERSCOPE_STARTED`), not when Streamlit first imports `app/sign_in.py`, which happens after that
+  sign-in.
 - Delay analysis: a completed activity carrying a Mandatory Finish no longer reads as what holds the
   project finish; a Mandatory Finish holds it only when it carries the project's early finish, and is
   read before a Must Finish By (ANALYSIS-01).
