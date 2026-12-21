@@ -14,7 +14,7 @@ from importlib import resources
 from pathlib import Path
 
 REQUIRED = ("room", "subject", "status")
-OPTIONAL = ("lot", "description", "number", "created", "deadline")
+OPTIONAL = ("lot", "description", "number", "created")
 TABLES = {"columns": {*REQUIRED, *OPTIONAL}, "status": {"open", "closed"}, "dates": {"formats"}}
 BUILTIN = resources.files("xerscope") / "dalux" / "columns.toml"
 

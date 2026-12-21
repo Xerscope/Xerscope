@@ -33,6 +33,7 @@ file also holds names of people. xerscope reads no XLSX today.
   format reads is empty. A row with neither room nor status is no item (the total row). Each is said.
 - **Only the mapped columns are kept**, and the command prints counts, never the text of an item.
 - **The export date** is the YYYY-MM-DD in the name of the file, else of its folder.
+- **The creation date, not the deadline.** `created` is the only date read (the maintainer's choice).
 - **Bounds.** The archive is checked before it is read: 500 MB unpacked, every checksum right; a sheet
   holds 5 million cells at most.
 
@@ -41,7 +42,7 @@ file also holds names of people. xerscope reads no XLSX today.
 Positive: an export is read as Dalux wrote it; another language or view is a column file, not a change of
 code; the reader imports nothing of xerscope, so replacing the library touches one module.
 
-Negative: a native dependency to keep up to date. Four titles and every status are provisional until a real
+Negative: a native dependency to keep up to date. Three titles and every status are provisional until a real
 export is read ([backlog.md](../backlog.md), Dalux exports).
 
 ## Verification

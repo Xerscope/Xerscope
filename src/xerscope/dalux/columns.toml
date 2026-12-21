@@ -4,7 +4,7 @@
 # columns below in Dalux before exporting, and write here the titles as the file has them.
 # Upper and lower case and extra spaces do not matter; accents do.
 #
-# "Pièces", "Sujet", "Description" and "Flux de travail" are Dalux's titles. The four others are
+# "Pièces", "Sujet", "Description" and "Flux de travail" are Dalux's titles. The three others are
 # PROVISIONAL: not yet read on a real export (docs/backlog.md).
 
 [columns]
@@ -17,7 +17,6 @@ lot = "Flux de travail"      # the Dalux workflow is the trade
 description = "Description"
 number = "Numéro"            # provisional
 created = "Créé le"          # provisional
-deadline = "Échéance"        # provisional
 
 # Every status of the export, as open or closed. One listed on neither side is reported and
 # never taken as closed.

@@ -26,7 +26,6 @@ lot = "Flux de travail"
 number = "Numéro"
 status = "Statut"
 created = "Créé le"
-deadline = "Échéance"
 
 [status]
 open = ["Ouvert", "En cours"]
@@ -35,9 +34,9 @@ closed = ["Fermé"]
 [dates]
 formats = ["%d/%m/%Y %H:%M", "%d/%m/%Y"]
 """
-HEADER = ["Numéro", "Sujet", "Description", "Pièces", "Flux de travail", "Statut", "Créé le", "Échéance"]
-LEAK = ["T1", "Fuite", "Sous évier", "B2-104", "Peinture", "Ouvert", "05/10/2026 09:30", "12/10/2026"]
-CRACK = ["T2", "Fissure", None, "B2-105", "Cloisons", "Fermé", "06/10/2026 14:00", None]
+HEADER = ["Numéro", "Sujet", "Description", "Pièces", "Flux de travail", "Statut", "Créé le"]
+LEAK = ["T1", "Fuite", "Sous évier", "B2-104", "Peinture", "Ouvert", "05/10/2026 09:30"]
+CRACK = ["T2", "Fissure", None, "B2-105", "Cloisons", "Fermé", None]
 
 
 @pytest.fixture
@@ -62,8 +61,7 @@ def test_each_field_comes_from_the_column_of_its_title(read):
     assert (leak["number"], leak["subject"], leak["description"]) == ("T1", "Fuite", "Sous évier")
     assert (leak["room"], leak["lot"], leak["status"]) == ("B2-104", "Peinture", "Ouvert")
     assert leak["created"] == pd.Timestamp("2026-10-05 09:30")
-    assert leak["deadline"] == pd.Timestamp("2026-10-12")
-    assert crack["description"] == "" and pd.isna(crack["deadline"])
+    assert crack["description"] == "" and pd.isna(crack["created"])
     assert export.items["row"].tolist() == [2, 3]  # the row numbers a reader sees in Excel
     assert export.warnings == []
 
@@ -75,7 +73,7 @@ def test_the_order_of_the_columns_changes_nothing(read):
 
 
 def test_a_title_is_matched_whatever_its_case_and_spaces(read):
-    titles = ["  numéro", "SUJET", "description", "pièces ", "Flux\u00a0de  travail", "statut", "créé le", "échéance"]
+    titles = ["  numéro", "SUJET", "description", "pièces ", "Flux\u00a0de  travail", "statut", "créé le"]
     pd.testing.assert_frame_equal(read([titles, LEAK]).items, read([HEADER, LEAK]).items)
 
 
@@ -109,8 +107,8 @@ def test_a_missing_required_column_is_refused_by_name(read, title):
 
 def test_a_missing_optional_column_is_empty_and_said(read):
     export = read([HEADER[:-1], LEAK[:-1]])
-    assert export.items["deadline"].isna().all()
-    assert len(export.warnings) == 1 and "Échéance" in export.warnings[0]
+    assert export.items["created"].isna().all()
+    assert len(export.warnings) == 1 and "Créé le" in export.warnings[0]
 
 
 def test_a_repeated_title_is_refused(read):
@@ -145,22 +143,21 @@ def test_empty_rows_are_passed_in_silence(read):
 
 
 def test_a_date_cell_and_a_whole_number(read):
-    row = [104, *LEAK[1:6], dt.datetime(2026, 10, 5, 9, 30), dt.datetime(2026, 10, 12)]
+    row = [104, *LEAK[1:6], dt.datetime(2026, 10, 5, 9, 30)]
     item = read([HEADER, row]).items.iloc[0]
     assert item["number"] == "104"  # a spreadsheet stores 104 as 104.0
     assert item["created"] == pd.Timestamp("2026-10-05 09:30")
-    assert item["deadline"] == pd.Timestamp("2026-10-12")
 
 
 def test_day_comes_before_month_as_the_format_says(read):
-    item = read([HEADER, [*LEAK[:7], "03/04/2026"]]).items.iloc[0]
-    assert item["deadline"] == pd.Timestamp("2026-04-03")
+    item = read([HEADER, [*LEAK[:6], "03/04/2026"]]).items.iloc[0]
+    assert item["created"] == pd.Timestamp("2026-04-03")
 
 
 def test_an_unreadable_date_is_blank_and_said(read):
-    export = read([HEADER, [*LEAK[:7], "next week"], [*CRACK[:7], "31/02/2026"]])
-    assert export.items["deadline"].isna().all()
-    assert len(export.warnings) == 1 and "2 date(s)" in export.warnings[0] and "Échéance" in export.warnings[0]
+    export = read([HEADER, [*LEAK[:6], "next week"], [*CRACK[:6], "31/02/2026"]])
+    assert export.items["created"].isna().all()
+    assert len(export.warnings) == 1 and "2 date(s)" in export.warnings[0] and "Créé le" in export.warnings[0]
 
 
 @pytest.mark.parametrize(
@@ -216,7 +213,7 @@ def test_an_archive_that_unpacks_past_the_bound_is_refused(tmp_path, columns, mo
 
 
 def test_a_sheet_past_the_cell_bound_is_refused(read, monkeypatch):
-    monkeypatch.setattr(reader, "MAX_CELLS", 15)  # two rows of eight titles are 16 cells
+    monkeypatch.setattr(reader, "MAX_CELLS", 13)  # two rows of seven titles are 14 cells
     with pytest.raises(DaluxError, match="cells"):
         read([HEADER, LEAK])
 

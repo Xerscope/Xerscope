@@ -137,8 +137,8 @@ identical (234 differ).
 
 ## Dalux exports
 
-- [ ] **Titles and statuses read on no real export.** `dalux/columns.toml` marks four titles as provisional
-      (Numéro, Statut, Créé le, Échéance) and lists no status, so every item reads as of unknown status until
+- [ ] **Titles and statuses read on no real export.** `dalux/columns.toml` marks three titles as provisional
+      (Numéro, Statut, Créé le) and lists no status, so every item reads as of unknown status until
       the lists are filled. Settled by the header row and the status names of one export (`xerscope dalux FILE`).
 - [ ] A cell that names several rooms is kept as written: Dalux's separator is not known.
 - [ ] Linking items to activities by activity code (room and lot), then the alerts, are not built.

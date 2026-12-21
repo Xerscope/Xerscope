@@ -24,8 +24,7 @@ MAX_UNPACKED_BYTES = 500_000_000  # an XLSX is a zip: what it unpacks to is boun
 MAX_CELLS = 5_000_000  # 100,000 items of 50 columns
 HEADER_SEARCH_ROWS = 20  # a title block may stand above the header
 LISTED = 5  # how many rows or statuses a warning names
-DATE_FIELDS = ("created", "deadline")
-ITEM_COLUMNS = ["row", "number", "subject", "description", "room", "lot", "status", "is_open", *DATE_FIELDS]
+ITEM_COLUMNS = ["row", "number", "subject", "description", "room", "lot", "status", "is_open", "created"]
 _ISO_DATE = re.compile(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)")
 
 
@@ -34,8 +33,8 @@ class DaluxExport:
     """The items of one export: a picture of the list on ``export_date``, None when no name gives it.
 
     ``items`` has the columns ``ITEM_COLUMNS``. ``row`` is the row number of the spreadsheet, ``lot``
-    the Dalux workflow, ``is_open`` is missing for a status the column file does not list, the dates
-    are local times. ``room`` is the cell as written, even when it names several rooms.
+    the Dalux workflow, ``is_open`` is missing for a status the column file does not list,
+    ``created`` is a local time. ``room`` is the cell as written, even when it names several rooms.
     """
 
     items: pd.DataFrame
@@ -145,10 +144,9 @@ def _without_other_rows(cells: pd.DataFrame, source: str, warnings: list[str]) -
 def _typed_items(cells: pd.DataFrame, columns: DaluxColumns, source: str, warnings: list[str]) -> pd.DataFrame:
     """Return ``cells`` as the columns ``ITEM_COLUMNS``: texts, dates and ``is_open``."""
     items = cells.copy()
-    for name in set(REQUIRED + OPTIONAL) - set(DATE_FIELDS):
+    for name in set(REQUIRED + OPTIONAL) - {"created"}:
         items[name] = cells[name].map(_text).astype(str)
-    for name in DATE_FIELDS:
-        items[name] = _dates(cells[name], columns, name, source, warnings)
+    items["created"] = _creation_dates(cells["created"], columns, source, warnings)
     items["is_open"] = _is_open(items["status"], columns, source, warnings)
     return items[ITEM_COLUMNS]
 
@@ -166,14 +164,14 @@ def _is_open(statuses: pd.Series, columns: DaluxColumns, source: str, warnings: 
     return is_open
 
 
-def _dates(values: pd.Series, columns: DaluxColumns, name: str, source: str, warnings: list[str]) -> pd.Series:
-    """Return the dates of one column, missing (and said) where a filled cell reads as none."""
+def _creation_dates(values: pd.Series, columns: DaluxColumns, source: str, warnings: list[str]) -> pd.Series:
+    """Return the creation dates, missing (and said) where a filled cell reads as none."""
     dates = pd.Series(
         [_date(value, columns.date_formats) for value in values], index=values.index, dtype="datetime64[us]"
     )
     unread = int((dates.isna() & (values.map(_text) != "")).sum())
     if unread:
-        warnings.append(f"{source}: {unread} date(s) of {columns.titles[name]!r} not read; they are empty")
+        warnings.append(f"{source}: {unread} date(s) of {columns.titles['created']!r} not read; they are empty")
     return dates
 
 
