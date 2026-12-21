@@ -39,6 +39,11 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Added
 
+- `xerscope dalux FILE`: a Dalux list export (XLSX) read from disk and counted by status and lot;
+  `--template FILE` writes the column file to edit (titles, open and closed statuses, date formats),
+  `--columns` reads with it. Nothing links the items to the schedule yet. New dependency:
+  python-calamine (docs/adr/0032).
+
 - Reader (XER-01): a cell the file fills but the reader cannot type (a number or a date it cannot read, an
   infinite number, a date outside 1900-2200) still reads as blank, and is now warned of by table, column,
   count and Activity ID; an unreadable PROJECT.last_recalc_date says where the status date was taken from.

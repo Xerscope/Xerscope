@@ -135,6 +135,14 @@ identical (234 differ).
       the successor's calendar. The engine now gives P6's date there (`crosscheck --p6`), so
       INT-08 can list such a link as broken: compare on the lag calendar.
 
+## Dalux exports
+
+- [ ] **Titles and statuses read on no real export.** `dalux/columns.toml` marks four titles as provisional
+      (Numéro, Statut, Créé le, Échéance) and lists no status, so every item reads as of unknown status until
+      the lists are filled. Settled by the header row and the status names of one export (`xerscope dalux FILE`).
+- [ ] A cell that names several rooms is kept as written: Dalux's separator is not known.
+- [ ] Linking items to activities by activity code (room and lot), then the alerts, are not built.
+
 ## App
 
 - [ ] Not reachable by AppTest: the upload path (`file_uploader`) and a WBS row selection

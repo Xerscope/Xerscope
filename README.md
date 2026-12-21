@@ -349,6 +349,7 @@ src/xerscope/
 ├── xer/            parser.py (bytes → tables of strings), validate.py (value checks, one per rule),
 │                   model.py (P6 meaning, units, labour hours), calendar.py (working time, exact to
 │                   the minute), pmxml.py + pmxml_scan.py (baselines from a P6 XML export)
+├── dalux/          a Dalux list export (XLSX) → one row per item; columns.toml, the titles it reads
 ├── store.py        snapshots → weekly history frames
 ├── analysis/       p6/ dcma/ decm/ integrity.py (one function per check), populations.py,
 │                   rules.py (registry, parameterised rules for your own standard), standards.py,

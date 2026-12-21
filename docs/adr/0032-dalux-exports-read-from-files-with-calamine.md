@@ -1,0 +1,55 @@
+# ADR-0032: Dalux exports read from files on disk, columns by title, with python-calamine
+
+| | |
+|---|---|
+| Status | Proposed |
+| Date | 2026-12-21 |
+| Scope | `src/xerscope/dalux/`, `src/xerscope/cli.py` (`dalux`), `pyproject.toml`, `uv.lock` |
+| Sources | the maintainer's decisions of 2026-12-21 (exports only, no API; Dalux's own columns; the workflow is the trade); Dalux help, "How to export data from Field" (the Excel export holds the columns shown in the list) and "Build release notes 2025.7" (a total row and the status colour enter the export), both read as search extracts only; PyPI, python-calamine 0.11.0 (licence, wheels) |
+
+## Context
+
+An XER says an activity is finished; site records say whether anything is still open in the room. Dalux
+holds those records and exports its lists to Excel. The columns of the file are those the user shows, under
+the titles of the user's language, so neither their order nor their names can be fixed in the code. The
+file also holds names of people. xerscope reads no XLSX today.
+
+## Options considered
+
+| Option | Cost | Limit |
+|---|---|---|
+| Dalux's API | a key per company, network access | data over the network, against ADR-0024; refused by the maintainer |
+| CSV only | no dependency | the user saves each export again from Excel; separator and encoding vary |
+| openpyxl | two pure Python packages | its documentation advises defusedxml against XML attacks: a third one |
+| **python-calamine (chosen)** | one package without Python dependency, MIT | native code (Rust), a beta by its own classifier |
+
+## Decision
+
+- **Files only.** `read_dalux_export` reads an XLSX on disk; nothing goes over the network.
+- **Columns by title.** `columns.toml` links each field to a title, compared without case or extra spaces.
+  Room, subject and status are required: without one the file is refused and the title named. An optional
+  column missing leaves its field empty, with a warning. A title present twice is refused.
+- **Nothing guessed.** A status listed neither as open nor as closed is unknown, never closed. A date no
+  format reads is empty. A row with neither room nor status is no item (the total row). Each is said.
+- **Only the mapped columns are kept**, and the command prints counts, never the text of an item.
+- **The export date** is the YYYY-MM-DD in the name of the file, else of its folder.
+- **Bounds.** The archive is checked before it is read: 500 MB unpacked, every checksum right; a sheet
+  holds 5 million cells at most.
+
+## Consequences
+
+Positive: an export is read as Dalux wrote it; another language or view is a column file, not a change of
+code; the reader imports nothing of xerscope, so replacing the library touches one module.
+
+Negative: a native dependency to keep up to date. Four titles and every status are provisional until a real
+export is read ([backlog.md](../backlog.md), Dalux exports).
+
+## Verification
+
+`tests/test_dalux_reader.py`, on workbooks built in code (`tests/xlsxkit.py`); the wheels of
+python-calamine 0.11.0 on PyPI cover CPython 3.11 to 3.14 on Windows x64 and manylinux x86-64 and arm64.
+
+## References
+
+- `src/xerscope/dalux/columns.py`, `src/xerscope/dalux/reader.py`, `src/xerscope/dalux/columns.toml`.
+- Related: ADR-0024 (local first), ADR-0026 (pinned supply chain), ADR-0014 (no real schedule in the repository).

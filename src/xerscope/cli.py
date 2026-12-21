@@ -1,4 +1,4 @@
-"""Command line: ``xerscope {app,info,check,recalc,standards,changelog,export,crosscheck,sample}``."""
+"""Command line: ``xerscope {app,info,check,recalc,standards,changelog,export,crosscheck,dalux,sample}``."""
 
 from __future__ import annotations
 
@@ -992,6 +992,41 @@ def _purge_suggestions(root: Path, now) -> int:
     return 0
 
 
+def _args_dalux(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("file", nargs="?", help="the XLSX file exported from a Dalux list")
+    parser.add_argument("--columns", metavar="TOML", help="your column file (default: the built-in titles)")
+    parser.add_argument("--template", metavar="FILE", help="write the column file to edit to FILE (UTF-8)")
+
+
+def _cmd_dalux(args: argparse.Namespace) -> int:
+    from .dalux import load_columns, read_dalux_export, template_text
+
+    if args.template:
+        Path(args.template).write_text(template_text(), encoding="utf-8")
+        print(f"written {args.template}")
+        return 0
+    if not args.file:
+        fail("dalux: give the XLSX file to read, or --template FILE")
+    export = read_dalux_export(args.file, load_columns(args.columns))
+    _print_dalux_counts(export)
+    return 0
+
+
+def _print_dalux_counts(export) -> None:
+    """Print counts, statuses and lots only: a subject or a description can name people."""
+    is_open = export.items["is_open"]
+    opened, closed, unknown = int(is_open.sum()), int((~is_open).sum()), int(is_open.isna().sum())
+    print(f"{export.source}  export date {_when(export.export_date)}")
+    print(f"{len(is_open)} items: {opened} open, {closed} closed, {unknown} of unknown status")
+    print(f"without a room: {int((export.items['room'] == '').sum())}")
+    for column in ("status", "lot"):
+        print(f"\n{column}")
+        for value, count in export.items[column].value_counts().items():
+            print(f"  {count:6} {value or '(empty)'}")
+    for warning in export.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+
+
 # name: (help, adds its arguments, runs); the order is the order of `xerscope --help`
 COMMANDS = {
     "app": ("launch the web app", _args_app, _cmd_app),
@@ -1003,6 +1038,7 @@ COMMANDS = {
     "export": ("write BI tables (Power BI star schema)", _args_export, _cmd_export),
     "crosscheck": ("compare xerscope with MPXJ on XER files (needs Java)", _args_crosscheck, _cmd_crosscheck),
     "pv-compare": ("PV and EV labour units against a P6 Activities export (CSV)", _args_pv_compare, _cmd_pv_compare),
+    "dalux": ("read a Dalux list export (XLSX) and count its items", _args_dalux, _cmd_dalux),
     "sample": ("generate demo weekly XER files", _args_sample, _cmd_sample),
     "ask-bench": (
         "score the Gantt Ask field's parsers on sentences with known filters",

@@ -10,6 +10,7 @@ LAYERS = {  # layer -> exactly what it imports from the other layers
     "config": set(),  # tunable defaults: imports nothing of xerscope
     "csv_safe": set(),  # docs/architecture.md: "csv_safe.py imports nothing of xerscope"
     "xer": {"config"},
+    "dalux": set(),  # reads its own file format: imports nothing of xerscope
     "store": {"xer", "config"},
     "export": {"store", "config", "csv_safe"},
     "anonymize": {"xer", "export"},
@@ -28,6 +29,7 @@ LAYERS = {  # layer -> exactly what it imports from the other layers
         "verify",
         "crosscheck",
         "anonymize",
+        "dalux",
         "app.diagnostic",
         "config",
     },

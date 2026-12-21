@@ -249,6 +249,7 @@ Layer rules (imports, as the code has them; `tests/test_architecture.py` holds t
 and checks the code against it, both ways, so a change here must be made there too):
 
 - `xer/` imports only `config.py`; it knows nothing of the layers above.
+- `dalux/` imports nothing of xerscope: it reads a file format of its own and knows nothing of P6.
 - `store.py` imports `xer/` and `config.py`; `export.py` imports `store.py`, `config.py` and
   `csv_safe.py`; `anonymize.py` imports `xer/` and `export.py`. `csv_safe.py` imports nothing of xerscope.
 - `analysis/` imports `xer/` and `store.py`; never `viz/`, `app/` or `verify/`.
@@ -262,7 +263,7 @@ and checks the code against it, both ways, so a change here must be made there t
   compose analyses and figures (some computation still sits in the views: see
   [backlog.md](backlog.md), Structure).
 - `cli.py` is the entry point: it imports `xer/`, `store.py`, `analysis/`, `export.py`, `sample.py`,
-  `verify/` (`recalc --report`), `crosscheck.py`, `anonymize.py` (`ask-bench --anonymize`), `config.py`
+  `verify/` (`recalc --report`), `crosscheck.py`, `anonymize.py` (`ask-bench --anonymize`), `dalux/`, `config.py`
   and, of `app/`, `app/diagnostic.py` only (`pv-compare` reads the same frames as the Debug page). It
   does not import `viz/`.
 
@@ -279,6 +280,12 @@ Outside `analysis/`:
   `zip_tables` / `zip_frames`).
 - `csv_safe.py`: `csv_safe` neutralises a cell a spreadsheet would run as a formula (CWE-1236) in every
   CSV xerscope writes: the Power BI tables, the CLI CSVs, the page downloads, the anonymised tables.
+- `dalux/`: a Dalux list export (XLSX) read into one row per item, from a file on disk
+  ([ADR-0032](adr/0032-dalux-exports-read-from-files-with-calamine.md)). `columns.py`: the column file
+  (`columns.toml`, or a copy of it): which title holds which field, which statuses are open, the date
+  formats; a wrong key is refused by name (`DaluxError`). `reader.py`: `read_dalux_export` finds the header
+  row by its titles, keeps the mapped columns only, and says in `DaluxExport.warnings` what it left out or
+  could not read. No analysis reads it yet: the `dalux` command prints its counts.
 - `sample.py`: the demo series generator (`generate`), with the findings it plants week by week.
 - `anonymize.py`: anonymised copies of the loaded XER files and of every table the app hands
   out while the sidebar switch "Anonymous exports" is on (the default, per session): page CSVs,
@@ -657,6 +664,7 @@ in [deploy.md](deploy.md) §10.
 | `export` | Power BI tables (`--out`, `--format parquet\|csv`, `--project`) |
 | `crosscheck` | compares the reading with MPXJ (Java); `--cpm` the recalculation with MPXJ's scheduler and the stored dates; `--p6` with P6's held-out corpus (`--out`, `--show`) |
 | `pv-compare` | PV and EV labour units of one update against a P6 Activities view saved as CSV (`--p6 CSV`, `--baseline` or `--planned-baseline`, `--column FIELD=HEADER`, `--tolerance`, `--p6-total`, `--project`, `--out` folder); the frames of Debug block 10 |
+| `dalux` | reads a Dalux list export (XLSX) and prints its counts by status and by lot, never an item's text (`--columns TOML`; `--template FILE` writes the column file to edit) |
 | `sample` | generates the demo series (`--out`, `--weeks`) |
 | `ask-bench` | scores the Ask field's grammar on sentences with known filters (`--cases TOML`, `--self`, `--anonymize`, `--lexicon FOLDER`, `--show`) |
 | `lexicon` | checks a lexicon folder (`--word` prints the words read as one); `lexicon build SOURCE --out LEXICON_FOLDER` writes the files' variants to `generated/` and purges `suggested/` |
@@ -694,6 +702,7 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_longest_path.py` | the longest path of each update and its churn: the P6 flag, the recalculated fallback, one change per activity |
 | `test_driving.py` | the driving flag of each relationship: hand cases on calendar C8, the rule on P6's stored dates against the recalculated ones (reference files, held-out corpus), and against P6's own relationship date `TASKPRED.aref` |
 | `test_activity_trail.py` | the task panel's analyses on hand-made networks: chain depth and direction, driving only, loops, levels, floats and constraints by update, constraint history |
+| `test_dalux_reader.py` | a Dalux export built in code (`xlsxkit.py`): columns by title, statuses, dates, rows left out, files refused |
 | `test_forensics.py` | the half-step reading: one hand case per step, the invariants, the finish cases, the two changelog categories it needs |
 | `test_calendar_and_standards.py` | calendar parsing, TOML validation |
 | `test_analysis_and_viz.py` | the demo's planted findings are found, figures build |

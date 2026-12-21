@@ -1,0 +1,30 @@
+# Which column of a Dalux list export holds which field.
+#
+# Dalux exports the columns shown in the list, under the titles of the user's language: show the
+# columns below in Dalux before exporting, and write here the titles as the file has them.
+# Upper and lower case and extra spaces do not matter; accents do.
+#
+# "Pièces", "Sujet", "Description" and "Flux de travail" are Dalux's titles. The four others are
+# PROVISIONAL: not yet read on a real export (docs/backlog.md).
+
+[columns]
+# required
+room = "Pièces"
+subject = "Sujet"
+status = "Statut"            # provisional
+# optional: remove a line when the list has no such column
+lot = "Flux de travail"      # the Dalux workflow is the trade
+description = "Description"
+number = "Numéro"            # provisional
+created = "Créé le"          # provisional
+deadline = "Échéance"        # provisional
+
+# Every status of the export, as open or closed. One listed on neither side is reported and
+# never taken as closed.
+[status]
+open = []
+closed = []
+
+# How a date written as text reads (Python strptime), tried in order. A date cell needs no format.
+[dates]
+formats = ["%d/%m/%Y %H:%M", "%d/%m/%Y"]
