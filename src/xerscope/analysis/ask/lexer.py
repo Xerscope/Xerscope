@@ -12,7 +12,7 @@ from collections.abc import Mapping
 
 from .clauses import Composer, raw
 from .filters import Choice
-from .grammar import LONGEST, PHRASES_OF_SIZE, TABLE, And, Atom
+from .grammar import GRAMMAR_WORDS, LONGEST, PHRASES_OF_SIZE, TABLE, And, Atom
 from .text import (
     MARGIN,
     MAX_FUZZY,
@@ -120,8 +120,10 @@ def _typo_items(tokens: list[str], used: set[int], found: list[Item], vocab: Voc
 
 
 def _typo_candidate(token: str, vocab: Vocabulary) -> bool:
-    """A word a typo pass may read: ``typo_word``, and not a word of the file as is."""
-    return typo_word(token) and not (vocab.words and token in vocab.words)
+    """A word a typo pass may read: ``typo_word``, spelt neither as the file nor as the grammar spells it.
+
+    "finish" without a date is a grammar word left alone, not "finis" (complete) misspelt."""
+    return typo_word(token) and token not in GRAMMAR_WORDS and not (vocab.words and token in vocab.words)
 
 
 class _Rest:

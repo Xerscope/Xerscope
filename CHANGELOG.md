@@ -246,6 +246,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- Ask the schedule: an Activity ID made of digits only ("1000") finds that activity, where it was read
+  as a number and dropped without a word; a negative threshold keeps its sign ("float < -5 d" was read
+  as below 5 days); "finish" without a date is no longer read as the status Complete.
 - Delay analysis: a completed activity carrying a Mandatory Finish no longer reads as what holds the
   project finish; a Mandatory Finish holds it only when it carries the project's early finish, and is
   read before a Must Finish By (ANALYSIS-01).

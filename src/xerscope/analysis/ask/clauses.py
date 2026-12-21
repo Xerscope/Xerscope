@@ -24,7 +24,7 @@ DAY = pd.Timedelta(days=1)
 
 def raw(token: str) -> tuple[str, object] | None:
     """A token no phrase holds that a clause may use: a number, or a date."""
-    if re.fullmatch(r"\d+(?:[.,]\d+)?", token):
+    if re.fullmatch(r"-?\d+(?:[.,]\d+)?", token):
         return "num", float(token.replace(",", "."))
     if match := re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", token):
         year, month, day = map(int, match.groups())
@@ -55,10 +55,11 @@ class Composer:
     def run(self) -> tuple[list[Item], set[int], set[int]]:
         while self.at < len(self.parts):
             start, self.end, self.instant = self.at, None, None
+            used_before = set(self.used)
             kind = self.parts[start][2]
             done = self._comparison() if kind in ("measure", "sign") else self._date() if kind in DATE_START else False
             if not done:
-                self.at = start
+                self.at, self.used = start, used_before  # a clause that does not hold takes nothing
                 self._leave()
         return self.out, self.used, self.freed
 
