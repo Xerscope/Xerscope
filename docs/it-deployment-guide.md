@@ -403,6 +403,7 @@ Table 11 lists the flows of the local image.
 | Build | Build container | Debian's archive, on the mirrors that the uv base image configures | Not established | `apt-get download` | The packages of `OS_FIXES` |
 | Build | Build container | uv's download source for the managed CPython | Not established | `uv python install` | CPython 3.14 |
 | Build | Build container | `pypi.org`, `files.pythonhosted.org` | 443, HTTPS | `uv sync --locked` | The locked packages |
+| Build | Docker host | Docker Hub | 443, HTTPS | BuildKit | The frontend image named, by digest, on the `# syntax` line of the Dockerfile |
 
 ### Flows of option C
 

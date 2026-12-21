@@ -660,6 +660,51 @@ def test_base_images_pinned_by_digest():
     assert len(froms) == 3 and all(re.search(r":[\w.-]+@sha256:[0-9a-f]{64}$", f) for f in froms), froms
 
 
+@pytest.mark.oracle("property")
+def test_dockerfile_frontend_is_pinned_by_digest():
+    """The `# syntax=` line makes BuildKit pull the program that reads the Dockerfile: it is one
+    release and its digest, the same in the five published images, never a tag alone (ADR-0026)."""
+    import subprocess
+
+    published = [ROOT / "Dockerfile", *sorted((ROOT / "deploy").glob("*/Dockerfile"))]
+    assert len(published) == 5
+    frontends = [path.read_text().splitlines()[0] for path in published]
+    pinned = r"# syntax=docker/dockerfile:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}"
+    assert all(re.fullmatch(pinned, frontend) for frontend in frontends), frontends
+    assert len(set(frontends)) == 1, frontends
+    tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+    for name in tracked:  # no other tracked file names a frontend by tag alone
+        if Path(name).name.startswith("Dockerfile"):
+            directives = re.findall(r"^#\s*syntax\s*=.*$", (ROOT / name).read_text(), re.M | re.I)
+            assert all(re.fullmatch(pinned, directive) for directive in directives), (name, directives)
+
+
+@pytest.mark.oracle("property")
+def test_build_backend_is_pinned_with_hashes_in_the_lockfile():
+    """The wheel of the image is built by hatchling: its release is exact in `build-system.requires`,
+    every build constraint is one release with a sha256, uv.lock records the same list, and the
+    Dockerfile's build refuses a build dependency without a hash (ADR-0026)."""
+    import tomllib
+
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    (backend,) = project["build-system"]["requires"]
+    assert re.fullmatch(r"hatchling==\d+\.\d+\.\d+", backend), backend
+    constraints = project["tool"]["uv"]["build-constraint-dependencies"]
+    assert all(isinstance(constraint, dict) for constraint in constraints), constraints
+    assert backend in [constraint["requirement"] for constraint in constraints]
+    expected = []
+    for constraint in constraints:
+        name, version = re.fullmatch(r"([\w-]+)(==[\w.]+)", constraint["requirement"]).groups()
+        assert constraint["hashes"], constraint
+        assert all(re.fullmatch(r"sha256:[0-9a-f]{64}", digest) for digest in constraint["hashes"]), constraint
+        expected.append({"name": name, "specifier": version, "hashes": constraint["hashes"]})
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    locked = {constraint["name"]: constraint for constraint in lock["manifest"]["build-constraints"]}
+    assert locked == {constraint["name"]: constraint for constraint in expected}
+    builds = re.findall(r"uv sync --locked .*--no-editable.*", (ROOT / "Dockerfile").read_text())
+    assert len(builds) == 1 and "--require-build-hashes" in builds[0], builds
+
+
 def test_no_scan_exception_is_kept_and_the_derived_images_carry_their_fixes():
     """No Trivy exception file in the repository and no scan is handed one: a finding with a fix fails
     its scan. Tailscale and Trivy publish no rebuilt image of a release, so each is built here from its
@@ -1548,11 +1593,3 @@ def test_the_public_edge_is_https_443_and_hands_every_path_to_caddy_on_the_loopb
     }
     for name in ("Caddyfile", "Caddyfile.auth"):
         assert re.search(r"^\s+default_bind 127\.0\.0\.1$", (ROOT / "deploy" / name).read_text(), re.M), name
-
-
-@pytest.mark.oracle("property")
-def test_no_dockerfile_runs_a_build_frontend_nothing_pins():
-    """``# syntax=`` names an image that runs the whole build: by a tag, whoever moves it changes the build."""
-    for dockerfile in (ROOT / "Dockerfile", ROOT / ".github/trivy/Dockerfile", *(ROOT / "deploy").glob("*/Dockerfile")):
-        for frontend in re.findall(r"^#\s*syntax\s*=\s*(\S+)", dockerfile.read_text(), re.M):
-            assert "@sha256:" in frontend, dockerfile

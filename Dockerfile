@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#
 # xerscope in a container: uv builds, distroless runs.
 #
 #   docker build -t xerscope .
@@ -11,6 +13,8 @@
 # Base images are pinned by digest: a tag can be moved, a digest cannot. Dependabot
 # (.github/dependabot.yml, ecosystem docker) proposes tag and digest together; the FROM
 # lines are literal because it cannot follow an ARG.
+# The BuildKit frontend of the first line is pinned the same way, in the five Dockerfiles
+# that are published; Dependabot does not read that line, it is bumped by hand (ADR-0026).
 
 ARG PYTHON_VERSION=3.14
 # Debian security fixes the distroless base does not carry yet: package=version, space-separated.
@@ -57,8 +61,10 @@ COPY pyproject.toml uv.lock README.md ./
 RUN --mount=type=cache,target=/root/.cache/uv \
   uv sync --locked --no-dev --no-install-project --python ${PYTHON_VERSION}
 COPY src ./src
+# the wheel is built here: hatchling and its dependencies come from uv.lock's build constraints,
+# and a build dependency without a hash stops the build
 RUN --mount=type=cache,target=/root/.cache/uv \
-  uv sync --locked --no-dev --no-editable --python ${PYTHON_VERSION}
+  uv sync --locked --no-dev --no-editable --require-build-hashes --python ${PYTHON_VERSION}
 # an empty mount point for the exports, owned by the runtime user (distroless has no mkdir)
 RUN mkdir -p /data
 

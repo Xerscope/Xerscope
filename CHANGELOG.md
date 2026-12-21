@@ -14,9 +14,6 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
-- The Dockerfiles no longer name a build frontend by a tag (`docker/dockerfile:1.7`), an image nothing pinned:
-  the one of the Docker Engine reads them.
-
 - Remote stack, rules at the edge (OWASP ASVS 5.0.0): the sign-in redirect escapes the path asked (1.2.2); a
   sign-out another site starts is refused (3.5.3), the app's own clears cookies, storage and cache in the browser
   (14.3.1); the page's WebSocket opens from the page only (4.4.2); an upload is held to 2 MB and 30 in ten
@@ -53,6 +50,14 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   by Caddy 2.11.9, the latest release) to v1.20.2, CVE-2026-116591 (zstd denial of service); the build
   fails unless the binary records v1.20.2. github.com/go-jose/go-jose/v3 v3.0.5 (CVE-2026-116587)
   has no fixed release: the scan lists it and does not fail on it.
+
+- The last two inputs of the published images that were not pinned are: the build backend
+  (hatchling 1.33.0 and the five packages it installs with it) is exact, with the SHA-256 of each
+  wheel, in `pyproject.toml` (`[tool.uv] build-constraint-dependencies`) and `uv.lock`, and the
+  image's build refuses a build dependency without a hash (`uv sync --require-build-hashes`); the
+  `# syntax=` line of the three Dockerfiles names `docker/dockerfile:1.29.0` by digest instead of
+  the tag `1.7`. Both are bumped by hand (ADR-0026). `uv` 0.13.0 or later is now required to work
+  in the repository.
 
 - Remote stack: each reader signs in with their own passkey (Pocket ID on a second Funnel
   node, oauth2-proxy behind Caddy's `forward_auth`), replacing the shared basic-auth login;
