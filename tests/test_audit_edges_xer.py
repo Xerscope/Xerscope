@@ -7,15 +7,14 @@ today. The others pass and document behaviour that held up. Nothing here judges 
 
 from __future__ import annotations
 
-import contextlib
 import gc
-import signal
 import tracemalloc
 from datetime import date
 
 import numpy as np
 import pandas as pd
 import pytest
+from deadline import deadline
 from xerkit import MON_FRI_8H, clndr_data, snap, todo, with_second_project, xer_text
 
 from xerscope.xer import XerError, build_snapshot, parse_bytes, parse_text
@@ -30,24 +29,6 @@ from xerscope.xer.model import HEADER_TABLES, projects_text, to_datetime, to_num
 
 T = pd.Timestamp
 HEAD = "ERMHDR\t23.12\t2026-03-02\n"
-
-
-@contextlib.contextmanager
-def time_limit(seconds: int):
-    """Fail the test instead of hanging when a suspect loop does not end (SIGALRM, Linux)."""
-    if not hasattr(signal, "SIGALRM"):
-        pytest.skip("no SIGALRM on this platform")
-
-    def on_alarm(signum, frame):
-        raise TimeoutError(f"did not finish within {seconds} s")
-
-    previous = signal.signal(signal.SIGALRM, on_alarm)
-    signal.alarm(seconds)
-    try:
-        yield
-    finally:
-        signal.alarm(0)
-        signal.signal(signal.SIGALRM, previous)
 
 
 def calendar(blob: str, hpd: str = "8", **extra) -> WorkCalendar:
@@ -231,7 +212,7 @@ def test_duplicate_column_name_is_refused_by_the_parser():
 
 def test_a_single_50mb_line_parses_fast_in_bounded_memory():
     data = (HEAD + "%T\tA\n%F\tx\n%R\t" + "y" * 50_000_000 + "\n%E\n").encode()
-    with time_limit(30):
+    with deadline(30):
         raw, peak = peak_memory(lambda: parse_bytes(data))
     assert len(raw.table("A").iloc[0, 0]) == 50_000_000
     assert peak < 6 * len(data)  # measured: about 3x (str decode + split copies)
@@ -239,7 +220,7 @@ def test_a_single_50mb_line_parses_fast_in_bounded_memory():
 
 def test_ten_million_tabs_on_one_row_are_dropped_with_no_warning_for_blank_extras():
     data = (HEAD + "%T\tA\n%F\tx\n%R\t" + "\t" * 10_000_000 + "\n%E\n").encode()
-    with time_limit(30):
+    with deadline(30):
         raw = parse_bytes(data)
     assert raw.table("A").shape == (1, 1) and raw.warnings == []
 
@@ -247,7 +228,7 @@ def test_ten_million_tabs_on_one_row_are_dropped_with_no_warning_for_blank_extra
 def test_peak_memory_of_parse_bytes_is_a_small_multiple_of_the_file_size():
     """AUDIT-XER-05: the text (1x), the cell array and the distinct cell strings; measured 3.2x."""
     data = big_xer(10_000_000)
-    with time_limit(120):
+    with deadline(120):
         raw, peak = peak_memory(lambda: parse_bytes(data))
     assert len(raw.table("TASK")) > 40_000
     assert peak <= 4 * len(data), (
@@ -515,7 +496,7 @@ def test_tiny_day_hr_cnt_without_blob_falls_back_to_the_default_hours_with_a_war
     s = snap([todo("A", clndr_id="Z")], calendars=cal)
     assert s.calendar("Z").hours_per_day == 8.0 and s.tasks.iloc[0]["remaining_d"] == 10.0
     assert any("calendar Z (zero): day_hr_cnt 1e-09 is under one minute; 8.0 h/day used" in w for w in s.warnings)
-    with time_limit(20):
+    with deadline(20):
         assert s.calendar("Z").work_hours(T("2026-03-02 08:00"), T("2026-03-09 08:00")) == 40
 
 
@@ -565,14 +546,14 @@ def test_blob_with_no_working_day_falls_back_to_an_inferred_week_not_a_loop():
     cal = calendar(clndr_data(range(1, 8), []), week_hr_cnt="0")
     assert cal.from_data is False
     assert [len(day) for day in cal.week] == [1, 1, 1, 1, 1, 0, 0]
-    with time_limit(10):
+    with deadline(10):
         assert cal.work_hours(T("2026-03-02 08:00"), T("2026-03-06 17:00")) == 40
 
 
 def test_axis_on_a_calendar_without_working_time_fails_fast_with_a_value_error():
     week = tuple(() for _ in range(7))
     cal = WorkCalendar("E", "empty", 8.0, week, {}, from_data=False)
-    with time_limit(20), pytest.raises(ValueError, match="no working time"):
+    with deadline(20), pytest.raises(ValueError, match="no working time"):
         TimeAxis(cal, date(2026, 1, 1), date(2026, 12, 31))
 
 
@@ -601,7 +582,7 @@ def test_deeply_nested_blob_is_refused_not_a_recursion_error():
     """AUDIT-XER-15: the tree parser stops past MAX_TREE_DEPTH levels, fast, with a ValueError
     (a XerError naming the calendar once loaded, M3), never a RecursionError."""
     blob = "(0||CalendarData()((0||DaysOfWeek()(" + "(0||2()(" * 3000 + "))" * 3000 + "))))"
-    with time_limit(20), pytest.raises(ValueError, match="nested deeper than 32 levels"):
+    with deadline(20), pytest.raises(ValueError, match="nested deeper than 32 levels"):
         parse_clndr_data(blob)
 
 
@@ -613,7 +594,7 @@ def test_unbalanced_and_truncated_blobs_are_refused_and_no_blob_is_none():
 
 def test_a_5mb_flat_blob_parses_quickly():
     blob = "(0||CalendarData()((0||DaysOfWeek()(" + "(0||2()((0||0(s|08:00|f|12:00)())))" * 150_000 + "))))"
-    with time_limit(30):
+    with deadline(30):
         week, _ = parse_clndr_data(blob)
     assert week[0] == ((480, 720),)
 
@@ -752,7 +733,7 @@ def test_a_duration_beyond_the_timestamp_range_fails_fast(axis):
         with pytest.raises(ValueError, match="date out of range"):
             axis.add(T("2026-03-02 08:00"), -1e8)
 
-    with time_limit(10):
+    with deadline(10):
         _, peak = peak_memory(add_too_much)
     assert peak < 20_000_000, f"peak {peak / 1e6:.0f} MB"  # before: 67 MB and ~7 s (1e9: 278 MB, ~28 s, year 6129)
 

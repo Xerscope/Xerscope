@@ -96,6 +96,11 @@ pytest_add_cli_args_test_selection = [
     "tests/test_characterization.py",
     "tests/test_scores.py",
     "tests/test_explain.py",
+    "tests/test_lookahead.py",
+    "tests/test_renumbered.py",
+    "tests/test_ppc_code_filter.py",
+    "tests/test_calendar_blob_error_blind.py",
+    "tests/test_audit_edges_xer.py",
 ]
 
 [tool.ruff]
