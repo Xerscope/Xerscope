@@ -281,6 +281,10 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   restarted since you signed in". The start is now taken when `xerscope app` launches the server
   (`XERSCOPE_STARTED`), not when Streamlit first imports `app/sign_in.py`, which happens after that
   sign-in.
+- Held-out P6 score: an activity P6 scheduled and xerscope's recalculation did not is scored as six
+  values that differ instead of being skipped, so a CPM change that loses an activity can no longer
+  raise a set's share. WBS summary activities stay out of the score, by name. No share moves on the
+  corpus (54,726 values, 54,492 identical).
 - Delay analysis: a completed activity carrying a Mandatory Finish no longer reads as what holds the
   project finish; a Mandatory Finish holds it only when it carries the project's early finish, and is
   read before a Must Finish By (ANALYSIS-01).

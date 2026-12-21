@@ -55,6 +55,10 @@ resource-dependent work, under every scheduling option.
 | resource-dependent work (P6's import sizing laid over the case) | 12,858 | 99.3 % |
 | all | 54,726 | 99.6 % |
 
+P6's results for WBS summary activities (200 activities, 1,200 values, sets H8–H30) are not
+scored: xerscope schedules no WBS summary. Any other activity P6 scheduled and xerscope did not
+counts as six values that differ.
+
 Dates agree on the same clock time, floats within 0.01 h. `FLOORS` in the test holds each
 set's share (every set at 0.982 or more, H10 the lowest) and fails on any drop; `PINNED`
 names the corpus activity each rule of the engine was taken from (67 rules, 136
