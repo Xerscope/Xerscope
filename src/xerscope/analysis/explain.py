@@ -418,6 +418,15 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
         LIPKE: "IEAC(t) long form, AT + (PD − ES) / PF(t), from the plan's start",
         XS: "PF(t) = Σ ΔES / Σ ΔAT over every week read since the first update loaded",
     },
+    "Forecast finish (plan's pace)": {LIPKE: "IEAC(t) long form with PF(t) = 1: AT + (PD − ES), from the plan's start"},
+    "SPI since the baseline": {
+        "DCMA 14-Point": "(BCWPcum − BCWPcum at the baseline) / (BCWScum − BCWScum at the baseline), written for an "
+        "over target baseline (PAM 200.1, 3.1.2.1)",
+        XS: "read at the baseline's own status date, on the tasks the update holds",
+    },
+    "SPI(t) since the baseline": {
+        XS: "(ES − ES at the baseline) / (AT − AT at the baseline): the same differences read in plan time"
+    },
     "Pace (4 weeks)": {XS: "PF(t) = Σ ΔES / Σ ΔAT over the weeks of the SPI (4 weeks) window"},
     "Pace (all updates)": {XS: "PF(t) = Σ ΔES / Σ ΔAT over every week read since the first update loaded"},
     "TSPI (planned finish)": {LIPKE: "TSPI = (PD − ES) / (TD − AT), the total duration wanted TD = PD"},
@@ -845,6 +854,30 @@ READINGS: dict[str, Reading] = {
         meaning="SPI (4 weeks) is the sum of ev_gain_hr over the sum of pv_gain_hr; the pace, the same in plan days.",
         conclude="a week with few planned hours weighs little; the week with the largest gap is the one to look at.",
         source="xerscope (docs/formulas.md, Earned Schedule): weekly gains, each week read on the plan in force.",
+    ),
+    "bl_candidates": Reading(
+        how=(
+            "One row per baseline the update may have: its id, status date and tasks, the version of the export "
+            "holding it, and the evidence. With the comparison on: tasks of the update it holds, BAC, PV, EV, SPI."
+        ),
+        meaning=(
+            "suggested = a version of the export has the update's status date, was added after its project and "
+            "holds this baseline: a likely copy of the project, which carries the baseline then in force."
+        ),
+        conclude="close SPIs: the choice matters little; far apart: ask the planner which baseline was in force.",
+        source="xerscope, from the P6 help, Copy Project Options (Baselines); docs/architecture.md.",
+    ),
+    "ev_anomalies": Reading(
+        how=(
+            "One row per anomaly of an update: what does not add up, then the hours earned and spent since the "
+            "previous update (ev_gain_hr, ac_gain_hr); the first update is read from the start of the project."
+        ),
+        meaning=(
+            "hours that fall were corrected or lost; hours earned without any spent, or the reverse, are progress "
+            "and actuals entered in different weeks, or work outside the baseline."
+        ),
+        conclude="check the actuals of that week in P6 before reading a CPI or an EV / AC that includes it.",
+        source="docs/formulas.md §3: GAO-20-195G, chapter 19, Validate the Data; DOE EVMSIH 2.0, 16.A.3.",
     ),
     "ev_calculation": Reading(
         how=(

@@ -1,0 +1,76 @@
+"""The earned value of an update since its baseline was made, and the same update read on several baselines.
+
+A baseline copied from a project under way holds the work done before the copy: the cumulative SPI and SPI(t)
+of an update carry it, and the more of it there is the less they move. DCMA takes it out for a programme with
+an over target baseline (PAM 200.1, October 2012, section 3.1.2.1): "SPIcum = BCWPcum - BCWPcum @ time of OTB /
+BCWScum - BCWScum @ time of OTB". Lipke restarts the actual time and the planned duration at a re-plan, whose
+indicators "are not to be interpreted as performance from the original project beginning".
+
+These figures stand beside the cumulative ones of ``evm``, which they do not change.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+import pandas as pd
+
+from ..xer import Snapshot
+from .baseline import Baseline, restricted
+from .evm import earned_schedule, ev_point, minutes_gained
+
+MEASURE_COLUMNS = ["baseline", "tasks_held", "bac_hr", "pv_hr", "ev_hr", "spi"]
+
+
+def gains_since_baseline(snapshot: Snapshot, baseline: Baseline) -> pd.Series | None:
+    """Return what was earned, planned, gained and elapsed (``evm.GAIN_COLUMNS``) since ``baseline`` was made.
+
+    From the status date of the baseline's own project, ``baseline_date``, to that of ``snapshot``.
+
+    The opening figures are those of the baseline's project on itself: its % complete is the progress the
+    copy was made with. Both ends count the tasks the update holds. ``evm.gain_ratio`` of the hours is the SPI
+    since the baseline, of the times its SPI(t). None when there is nothing to take apart: planned dates
+    (no baseline was made), a baseline made on or after the update's status date, or one made before any
+    hour was planned or earned, whose cumulative indices already start with it.
+    """
+    baseline_date = baseline.snapshot.data_date
+    if baseline.is_planned or baseline_date is None or snapshot.data_date is None:
+        return None
+    if baseline_date >= snapshot.data_date:
+        return None
+    plan = restricted(baseline, set(snapshot.by_code.index))
+    opening, closing = ev_point(plan.snapshot, plan), ev_point(snapshot, plan)
+    if opening.pv_hr == 0 and opening.ev_hr == 0:
+        return None
+    schedule_then, schedule_now = earned_schedule(plan.snapshot, plan), earned_schedule(snapshot, plan)
+    return pd.Series(
+        {
+            "baseline_date": baseline_date,
+            "ev_gain_hr": closing.ev_hr - opening.ev_hr,
+            "pv_gain_hr": closing.pv_hr - opening.pv_hr,
+            "es_gain_min": minutes_gained(schedule_then.es_min, schedule_now.es_min),
+            "at_gain_min": minutes_gained(schedule_then.at_min, schedule_now.at_min),
+        }
+    )
+
+
+def measures_by_baseline(snapshot: Snapshot, baselines: Mapping[str, Baseline]) -> pd.DataFrame:
+    """Return one row per baseline ``snapshot`` may be measured against.
+
+    Its key, the tasks of the update it holds (``tasks_held``), and the BAC, PV, EV and SPI it gives. What choosing
+    one of them changes.
+    """
+    rows = []
+    for key, baseline in baselines.items():
+        point = ev_point(snapshot, baseline)
+        rows.append(
+            {
+                "baseline": key,
+                "tasks_held": len(baseline.frame) - len(point.deleted),
+                "bac_hr": point.bac_hr,
+                "pv_hr": point.pv_hr,
+                "ev_hr": point.ev_hr,
+                "spi": point.spi,
+            }
+        )
+    return pd.DataFrame(rows, columns=MEASURE_COLUMNS)

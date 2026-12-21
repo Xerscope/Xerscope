@@ -133,6 +133,38 @@ def export_of(
     return Export(frozenset(index.baseline_spans), project_baselines, contents.same)
 
 
+CANDIDATE_COLUMNS = ["baseline", "baseline_date", "tasks", "version", "evidence"]
+
+
+def _evidence(object_id: str, suggested: str, baseline_day: str, update: Snapshot) -> str:
+    """Return what speaks for or against one candidate of an undecided update, blank for nothing."""
+    remarks = []
+    if object_id == suggested:
+        remarks.append("suggested: held by a likely copy of the project, of this status date")
+    if baseline_day and update.data_date is not None and baseline_day > ui.stamp(update.data_date):
+        remarks.append("its status date is after the update's")
+    return "; ".join(remarks)
+
+
+def candidates_table(update: Snapshot, held_by: dict[str, str], suggested: str, index: PmxmlIndex) -> pd.DataFrame:
+    """Return one row per baseline an undecided update may have, from the index: none is read.
+
+    Its id, status date and number of tasks, the version of the export holding it, and the ``evidence``.
+    """
+    listed = {baseline.object_id: baseline for baseline in index.baselines}
+    rows = [
+        {
+            "baseline": object_id,
+            "baseline_date": listed[object_id].data_date[:10],
+            "tasks": listed[object_id].activities,
+            "version": version,
+            "evidence": _evidence(object_id, suggested, listed[object_id].data_date[:10], update),
+        }
+        for object_id, version in held_by.items()
+    ]
+    return pd.DataFrame(rows, columns=CANDIDATE_COLUMNS)
+
+
 RESOLUTION_COLUMNS = [
     "file", "data_date", "proj_id", "sum_base_proj_id", "found_by", "baseline", "version_before", "version_after",
     "note", "version_same_date", "its_baseline", "listed_as_applied",
@@ -143,6 +175,22 @@ def _date_added(update: Snapshot) -> str:
     """Return the date the project of an update was added to the database (PROJECT.add_date), blank when unknown."""
     added = update.file_projects.set_index("proj_id").loc[update.project_id]["add_date"]
     return added if isinstance(added, str) else ""
+
+
+def same_date_versions(update: Snapshot, index: PmxmlIndex) -> list[Version]:
+    """Return the versions of the export that can be copies of ``update``'s project made at its status date."""
+    if update.data_date is None:
+        return []
+    versions = [
+        Version(
+            project.object_id,
+            project.data_date,
+            project.date_added,
+            project.current_baseline_id if project.current_baseline_id in index.baseline_spans else "",
+        )
+        for project in index.projects
+    ]
+    return versions_of_the_same_date(f"{update.data_date:%Y-%m-%d %H:%M}", _date_added(update), versions)
 
 
 def _listing_applied(store: SnapshotStore, found: Resolution, listings: dict) -> tuple[str, int] | None:
@@ -167,16 +215,7 @@ def _same_date_columns(store: SnapshotStore, update: Snapshot, found: Resolution
     """
     if index is None or update.data_date is None:
         return {"version_same_date": "", "its_baseline": "", "listed_as_applied": ""}
-    versions = [
-        Version(
-            project.object_id,
-            project.data_date,
-            project.date_added,
-            project.current_baseline_id if project.current_baseline_id in index.baseline_spans else "",
-        )
-        for project in index.projects
-    ]
-    kept = versions_of_the_same_date(f"{update.data_date:%Y-%m-%d %H:%M}", _date_added(update), versions)
+    kept = same_date_versions(update, index)
     listings = {baseline.object_id: (baseline.data_date[:10], baseline.activities) for baseline in index.baselines}
     applied = _listing_applied(store, found, listings)
     listed_as_applied = ""

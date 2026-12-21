@@ -11,8 +11,17 @@ import streamlit as st
 from xerscope.analysis import Baseline
 from xerscope.analysis.baseline import EV_BASES, KIND_FALLBACK, KIND_IN_FILE, KIND_NONE
 from xerscope.analysis.baseline_resolution import NOT_FOUND
+from xerscope.analysis.ev_since_baseline import measures_by_baseline
 from xerscope.app import ui
-from xerscope.app.baseline_export import _is_named_in_export, _resolution, baseline_export, candidates, is_undecided
+from xerscope.app.baseline_export import (
+    _is_named_in_export,
+    _read_export_baseline,
+    _resolution,
+    baseline_export,
+    candidates,
+    is_undecided,
+    suggestion,
+)
 from xerscope.app.baseline_file import (
     BASELINES_FOLDER,
     _baseline_file_source,
@@ -24,6 +33,7 @@ from xerscope.app.baseline_file import (
 )
 from xerscope.app.baselines import UNDECIDED_FALLBACK, UNDECIDED_NONE
 from xerscope.app.session import (
+    BASELINE_SCOPE,
     BASELINE_SET,
     BL_EACH,
     BL_FILE,
@@ -40,9 +50,10 @@ from xerscope.app.session import (
     _data_locked,
     _parse,
     _undecided_key,
+    counted,
 )
 from xerscope.app.window_draft import WindowDraft, collect_widgets, draw_foot
-from xerscope.app.xml_baselines import baseline_per_file
+from xerscope.app.xml_baselines import baseline_per_file, candidates_table
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot, XerError, is_pmxml
 
@@ -276,29 +287,89 @@ def _fallback_fields(draft: WindowDraft, store: SnapshotStore, fallback_options:
 
 
 def _undecided_fields(draft: WindowDraft, store: SnapshotStore) -> None:
-    """Show, for each undecided update, the choice of its baseline: a candidate of the export, the fallback, none."""
+    """Show, for each baseline undecided updates name, its choice: a candidate of the export, the fallback, none.
+
+    One choice for all the updates naming it, and one button that takes every suggestion.
+    """
+    groups: dict[str, list[Snapshot]] = {}
     for snapshot in store:
-        held_by = candidates(snapshot)
-        if is_undecided(snapshot) and held_by:
-            _undecided_box(draft, snapshot, held_by)
+        if is_undecided(snapshot) and candidates(snapshot):
+            groups.setdefault(snapshot.file_baseline.proj_id, []).append(snapshot)
+    suggested = {pointer: suggestion(updates[0]) for pointer, updates in groups.items()}
+    _suggestions_button(draft, groups, suggested)
+    for pointer, updates in groups.items():
+        _undecided_box(draft, updates, candidates(updates[0]), suggested[pointer])
 
 
-def _undecided_box(draft: WindowDraft, snapshot: Snapshot, held_by: dict[str, str]) -> None:
-    """Show the selector of one undecided update: ``held_by`` is baseline id -> the version of the export holding it."""
+def _suggestions_button(draft: WindowDraft, groups: dict[str, list[Snapshot]], suggested: dict[str, str]) -> None:
+    """Show the button that takes the suggested baseline of each undecided one, when there is any to take."""
+    chosen = {update.source: suggested[pointer] for pointer, updates in groups.items() for update in updates}
+    chosen = {source: baseline_id for source, baseline_id in chosen.items() if baseline_id}
+    if not chosen:
+        return
+    st.button(
+        f"Take the suggested baseline ({counted(len(chosen), 'update')})",
+        key="bl_take_suggested",
+        on_click=_take_suggested,
+        args=(draft, chosen),
+        help="The export holds a likely copy of the project, of the status date of these updates; a copy of a "
+        "project carries a copy of the baseline then in force. It stays a probable baseline, said so on every "
+        "page and in every download. Done applies it.",
+    )
+
+
+def _take_suggested(draft: WindowDraft, chosen: dict[str, str]) -> None:
+    """Draft the suggested baseline of each update of ``chosen``; the selectors start from it."""
+    collect_widgets(draft)
+    draft.undecided.update(chosen)
+    ui.start_afresh(BASELINE_SCOPE)
+
+
+def _undecided_box(draft: WindowDraft, updates: list[Snapshot], held_by: dict[str, str], suggested: str) -> None:
+    """Show the selector of the updates naming one undecided baseline, and what tells its candidates apart.
+
+    ``held_by`` is baseline id -> the version of the export holding it. The choice is drafted for each update.
+    """
+    first = updates[0]
     options = [UNDECIDED_NONE, *held_by, UNDECIDED_FALLBACK]
     labels = {UNDECIDED_NONE: "None: not measured", UNDECIDED_FALLBACK: "The fallback above"}
     labels.update({held: f"Baseline {held}, held by version {version}" for held, version in held_by.items()})
-    picked = draft.undecided.get(snapshot.source)
-    st.selectbox(
-        f"Baseline of {snapshot.source} (undecided)",
+    drafted = draft.undecided.get(first.source)
+    others = f" and {counted(len(updates) - 1, 'other update')}" if len(updates) > 1 else ""
+    picked = st.selectbox(
+        f"Baseline of {first.source}{others} (undecided)",
         options,
-        index=options.index(picked) if picked in options else 0,
-        key=_undecided_key(snapshot.source),
+        index=options.index(drafted) if drafted in options else 0,
+        key=_undecided_key(first.source),
         format_func=labels.__getitem__,
-        help="The baseline this file names is not in the export, and the versions of the export created just "
-        "before and just after its project hold different baselines: xerscope does not guess. The one you "
+        help="The baseline these files name is not in the export, and the versions of the export created just "
+        "before and just after their project hold different baselines: xerscope does not guess. The one you "
         "pick is applied as a probable baseline, said so on every page and in every download.",
     )
+    draft.undecided.update({update.source: picked for update in updates})
+    _candidates_fields(updates[-1], held_by, suggested)
+
+
+def _candidates_fields(update: Snapshot, held_by: dict[str, str], suggested: str) -> None:
+    """Show the candidates of ``update`` side by side; on demand, the earned value each one gives.
+
+    On demand because each candidate is then read from the export, which can weigh over a gigabyte.
+    """
+    export = baseline_export()
+    if export is None:
+        return
+    table = candidates_table(update, held_by, suggested, export[2])
+    is_measured = st.toggle(
+        f"Compare the earned value of {update.source} on each",
+        key=ui.fresh_key(BASELINE_SCOPE, f"measure:{update.source}"),
+        help="Reads each candidate in the export and gives the BAC, PV, EV and SPI of the update against it, on "
+        "the earned value basis in force: how much the choice changes.",
+    )
+    if is_measured:
+        read = {baseline_id: _read_export_baseline(export, baseline_id) for baseline_id in held_by}
+        measures = measures_by_baseline(update, {key: one for key, one in read.items() if one is not None})
+        table = table.merge(measures, on="baseline", how="left")
+    ui.table(table, key=f"bl_candidates_{update.source}", reading="bl_candidates")
 
 
 def _fallback_label() -> str:

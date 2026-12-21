@@ -395,6 +395,7 @@ the `[[metric]]` table to paste here.
 |---|---|---|
 | DCMA DECM, other guidelines | v8.0 | EVMS cost data an XER does not carry |
 | GAO Schedule Assessment Guide | GAO-16-89G, Dec 2015 | ten qualitative best practices |
+| GAO Cost Estimating and Assessment Guide | GAO-20-195G, Mar 2020 | the data anomalies of chapter 19 are listed on the Earned value page (docs/formulas.md §3), not a check |
 | NDIA PASEG | v6.0, 30 Sep 2025 | guidance and GASP principles |
 
 ## Forensic reading (not a check)

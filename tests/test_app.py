@@ -226,6 +226,7 @@ def test_earned_value_renders_with_a_single_update(one_file_app):
         "Planned finish",
         "Forecast finish (4 weeks)",
         "Forecast finish (all updates)",
+        "Forecast finish (plan's pace)",
         "TSPI (planned finish)",
     ]
     assert len(one_file_app.get("plotly_chart")) == 2

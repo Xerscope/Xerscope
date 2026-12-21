@@ -406,11 +406,20 @@ one of them works); a plan day = the hours per day of the update's project calen
 | `weekly_gains` | per update after the first, both ends read on the baseline of the opening update (the plan in force during the week): `ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min`; `baseline_changed` when the closing update names another plan |
 | `moving_window`, `gain_ratio` | the weeks from the last update dated at least 28 days before the data date, summed; SPI (4 weeks) = Σ EV gained / Σ PV gained (`spi_by_window`, `spi_4w`), pace = Σ ES gained / Σ AT gained; `gains_since_first` the same over every week with all four gains (pace, all updates) |
 | `baseline_changes` | per update whose baseline differs from the previous update's: `gap_calendar_d` on the old and the new plan, `absorbed_d` = new − old, BAC of each, activities added and removed |
+| `gains_since_baseline` (`analysis/ev_since_baseline.py`) | EV, PV, ES and AT of the update less their values at the status date of the baseline's own project, measured on itself (its % complete is the progress it was copied with), on the tasks the update holds at both ends. SPI since the baseline = `(EV − EV₀) / (PV − PV₀)` (DCMA PAM 200.1 §3.1.2.1, written for an over target baseline; applied here to any baseline made under way); SPI(t) since the baseline = `(ES − ES₀) / (AT − AT₀)` (xerscope: the same differences in plan time; Lipke restarts AT and PD at a re-plan). None with planned dates, with a baseline dated on or after the update, or when nothing was planned nor earned at that date. The cumulative SPI and SPI(t) are unchanged |
 | `copied_lag` | in-progress activities that the baseline's own project had already started, with an EV finish before the baseline's status date, and their PV − EV (a baseline copied from a project under way) |
 | `schedule_gap_by_status` | EV − PV of the measured activities by status: count, BL hours, PV, EV, hours ahead and behind |
 
 The Earned value page shows plan reached, time gap and SPI(t); SPI, pace (4 weeks) and pace (all
-updates); planned finish, the two forecast finishes and TSPI. Pinned by `tests/test_earned_schedule.py`.
+updates); planned finish, the forecast finishes (4 weeks, all updates, and the plan's pace, PF(t) = 1) and TSPI;
+and, for a baseline made under way, the SPI and SPI(t) since it was made. Pinned by
+`tests/test_earned_schedule.py` and `tests/test_ev_since_baseline.py`.
+
+**Anomalies** (`analysis/ev_anomalies.py`; GAO-20-195G chapter 19, "Validate the Data"; DOE EVMSIH 2.0, 16.A.3), read
+between one update and the next, the first from the start of the project: actual hours fell; earned hours fell;
+earned hours without actual hours; actual hours without earned hours; earned hours without planned hours (told at the
+update it begins at). A move under 0.01 h is rounding. GAO's "unusually large performance swings" are not flagged: it
+gives no threshold. Pinned by `tests/test_ev_anomalies.py`.
 
 ## 4. Progress (analysis/progress.py, store.py)
 

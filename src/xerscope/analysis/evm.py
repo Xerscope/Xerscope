@@ -972,7 +972,8 @@ def schedule_gap_by_status(snapshot: Snapshot, baseline: Baseline) -> pd.DataFra
 GAIN_COLUMNS = ["ev_gain_hr", "pv_gain_hr", "es_gain_min", "at_gain_min"]
 
 
-def _minutes_gained(before: int | None, after: int | None) -> float:
+def minutes_gained(before: int | None, after: int | None) -> float:
+    """``after`` - ``before``, missing when either is (no ES at that end)."""
     return float("nan") if before is None or after is None else float(after - before)
 
 
@@ -1012,8 +1013,8 @@ def weekly_gains(
             next_point, next_schedule = _measured(closing, baseline, link_by_guid, code_filter)
             row["ev_gain_hr"] = next_point.ev_hr - point.ev_hr
             row["pv_gain_hr"] = next_point.pv_hr - point.pv_hr
-            row["es_gain_min"] = _minutes_gained(schedule.es_min, next_schedule.es_min)
-            row["at_gain_min"] = _minutes_gained(schedule.at_min, next_schedule.at_min)
+            row["es_gain_min"] = minutes_gained(schedule.es_min, next_schedule.es_min)
+            row["at_gain_min"] = minutes_gained(schedule.at_min, next_schedule.at_min)
             row["baseline_changed"] = next_baseline is None or not next_baseline.frame.equals(baseline.frame)
             row["baseline"] = baseline.source or baseline.label
         rows.append(row)
