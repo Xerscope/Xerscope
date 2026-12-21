@@ -220,6 +220,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - CI: a pull request labelled `move-only` is checked by the new job `moved-code` of the `tests`
   workflow, which runs `scripts/same_code.py` against the base of the pull request and fails on a
   definition of `src/xerscope` that differs. Until now the script was run by hand only (ADR-0012).
+- CI: the `test` job of `tests.yml` sets `HYPOTHESIS_PROFILE=ci`, so the fuzz tests
+  (`tests/test_fuzz_parser.py`, `tests/test_fuzz_ask.py`) draw 1000 examples per property on every
+  run, Windows included on the Monday run; until now no workflow set it and CI drew 200.
 
 - Files and Baseline are two short windows instead of one long one: F opens Files, B opens Baseline, and a
   link in the foot of each shows the other with what was ticked or chosen kept; Done applies both and stays

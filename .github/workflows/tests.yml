@@ -72,6 +72,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       XERSCOPE_REQUIRE: reference,p6-corpus
+      # The fuzz tests draw 1000 examples per property instead of 200 (tests/conftest.py): about
+      # one more minute of the two fuzz files, measured on 4 cores.
+      HYPOTHESIS_PROFILE: ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
