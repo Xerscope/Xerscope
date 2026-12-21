@@ -5,9 +5,13 @@ from pathlib import Path
 
 import pytest
 from conftest import baseline_box, baseline_upload, files_done, files_upload, open_files, read_folder
+from rulekit import STANDARDS, run
 from streamlit.testing.v1 import AppTest
+from xerkit import FM, snap, todo
 
 import xerscope
+from xerscope.analysis import Baseline
+from xerscope.analysis.explain import explain
 from xerscope.xer import xer_files
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
@@ -216,3 +220,38 @@ def test_lexicon_load_errors_show_on_the_debug_page_of_every_session(sample_dir,
         at.switch_page("views/debug.py").run()
         _ok(at)
         assert any("bad.toml" in w.value.replace("\\", "") for w in at.warning)
+
+
+LINK_ID = "[sign in again](https://example.invalid/x)"  # an Activity ID shaped as a Markdown link
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("project", "is_planned_baseline", "status", "elements"),
+    [({"plan_end_date": "2026-03-25 17:00"}, False, "pass", 1), ({}, True, "info", 2)],
+    ids=["must-finish-by", "planned-baseline-info"],
+)
+def test_a_check_note_holding_an_activity_id_is_shown_literally_in_the_calculation(
+    project, is_planned_baseline, status, elements
+):
+    """DCMA-13 names the activity its critical path ends on. With a Must Finish By the CPLI is judged: the note
+    is in the formula only. Against the planned dates and without one, it is reported for review: the
+    verdict repeats the note."""
+    end = todo(LINK_ID, **FM, total_float_hr_cnt="0", early_end_date="2026-03-27 17:00")
+    tasks = [todo("A", total_float_hr_cnt="0"), todo("B", total_float_hr_cnt="0"), end]
+    snapshot = snap(tasks, [("A", "B", "FS", 0), ("B", LINK_ID, "FS", 0)], project=project)
+    baseline = Baseline.planned(snapshot) if is_planned_baseline else None
+    result = run(STANDARDS["DCMA"], "DCMA-13", snapshot, baseline)
+    assert result.status == status and LINK_ID in result.note
+
+    def page(result, explanation):
+        from xerscope.app.explanation_panel import show_calculation
+
+        show_calculation(result, explanation)
+
+    at = AppTest.from_function(page, args=(result, explain(result)), default_timeout=60).run()
+    _ok(at)
+    shown = [element.value for element in at.markdown if "sign in again" in element.value]
+    assert len(shown) == elements, shown
+    assert [value for value in shown if LINK_ID in value] == []
+    assert all(r"\[sign in again\]" in value for value in shown)
