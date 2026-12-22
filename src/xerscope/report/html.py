@@ -13,8 +13,8 @@ from .sections import CONTENTS, Table, format_date, headline, summary_sentences
 
 ROW_LIMIT = 40  # rows printed per table: past it a report is no longer read
 LABELS = {  # column -> its heading, the one the app gives it (tests/test_report.py)
-    "subject": "Subject",
-    "message": "What the figures say",
+    "alert_subject": "Subject",
+    "alert_message": "What the figures say",
     "step": "Step",
     "shift_wd": "Shift (wd)",
     "changes": "Changes applied",

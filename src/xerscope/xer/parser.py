@@ -37,6 +37,9 @@ WIDE_BOMS = (
     (b"\xff\xfe", "utf-16"),
     (b"\xfe\xff", "utf-16"),
 )
+# Cells the tables of a file may take beyond the ones their text holds: rows shorter than the %F line are
+# padded, so a long %F line over many short rows would ask for gigabytes from a small file.
+MAX_PADDED_CELLS = 20_000_000
 INTERNED_PER_TABLE = 1 << 16  # distinct cell values shared per table before interning stops adding
 
 
@@ -237,6 +240,7 @@ class _Reader:
         self.skipping = False  # inside a table left out by ``keep``
         self.header: list[str] | None = None
         self.orphans = 0  # %R rows outside any named %T table
+        self.padded = 0  # cells of the tables beyond the ones their text holds
 
     def run(self) -> None:
         text, length = self.text, len(self.text)
@@ -266,7 +270,10 @@ class _Reader:
         elif tag == "%T":
             self.table(parts, next_line)
         elif tag == "%F" and self.current is not None:
-            self.current.fields(parts[1:], self.rows_ahead(next_line))
+            capacity = self.rows_ahead(next_line)
+            if self.current.declared is None:
+                self.check_padding(len(parts) - 1, capacity, next_line)
+            self.current.fields(parts[1:], capacity)
         elif tag == "ERMHDR":
             self.header = parts[1:]
 
@@ -289,8 +296,20 @@ class _Reader:
 
     def rows_ahead(self, pos: int) -> int:
         """Upper bound of the %R lines between ``pos`` and the next %T line (sizes a block's array)."""
+        return self.text.count("\n%R", pos - 1, self.block_end(pos))
+
+    def block_end(self, pos: int) -> int:
+        """Where the block read at ``pos`` ends: the next %T line, or the end of the file."""
         stop = self.text.find("\n%T", pos)
-        return self.text.count("\n%R", pos - 1, len(self.text) if stop < 0 else stop)
+        return len(self.text) if stop < 0 else stop
+
+    def check_padding(self, width: int, capacity: int, pos: int) -> None:
+        """Refuse the file when its short rows would be padded with more than ``MAX_PADDED_CELLS`` cells."""
+        written = self.block_end(pos) - pos  # a cell is a tab at least: never more cells than characters
+        self.padded += max(0, width * capacity - written)
+        if self.padded > MAX_PADDED_CELLS:
+            name = self.current.name if self.current else ""
+            raise XerError(f"{self.where}: table {name} names {width} columns over {capacity} rows that hold few")
 
     def result(self, source: str, encoding: str) -> RawXer:
         if self.header is None and not self.tables:

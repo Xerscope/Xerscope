@@ -34,8 +34,11 @@ file also holds names of people. xerscope reads no XLSX today.
 - **Only the mapped columns are kept**, and the command prints counts, never the text of an item.
 - **The export date** is the YYYY-MM-DD in the name of the file, else of its folder.
 - **The creation date, not the deadline.** `created` is the only date read (the maintainer's choice).
-- **Bounds.** The archive is checked before it is read: 500 MB unpacked, every checksum right; a sheet
-  holds 5 million cells at most.
+- **Bounds.** The archive is checked before it is read: 500 MB unpacked, every checksum right. calamine fills
+  every cell between the corners a sheet names, and copies a shared text into each cell that shows it: 1 kB of
+  file can ask for gigabytes, and an allocation that fails ends the process, every session with it. So
+  `dalux/archive.py` counts both in the XML first (5 million cells, 200 million characters, all sheets together)
+  and hands calamine only the parts it counted. A column file has 20 date formats at most, each one checked.
 
 ## Consequences
 

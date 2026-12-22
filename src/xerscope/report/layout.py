@@ -56,7 +56,8 @@ class Layout:
     @property
     def own_texts(self) -> list[str]:
         """The summary and comments the planner wrote."""
-        return [text for text in (self.text, *(section.text for section in self.sections)) if text.strip()]
+        texts = [self.text, *(section.text for section in self.sections)]
+        return [text for text in texts if text.strip()]
 
     @property
     def own_words(self) -> list[str]:

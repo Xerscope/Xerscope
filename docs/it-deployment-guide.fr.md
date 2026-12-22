@@ -42,9 +42,9 @@ bout.
 
 ### Versions
 
-Le guide décrit le dépôt au commit `4a8eab2`. La version du paquet est `0.1.0`
-([`pyproject.toml`](../pyproject.toml)), et [`CHANGELOG.md`](../CHANGELOG.md) (en anglais) porte le
-titre `## [0.1.0] - unreleased` : aucune version publiée n'existe. La ligne de commande n'a pas
+Le guide décrit le dépôt au commit `4a8eab2`. La version du paquet est `1.0.0rc1`
+([`pyproject.toml`](../pyproject.toml)), et [`CHANGELOG.md`](../CHANGELOG.md) (en anglais) liste son
+contenu ; son tag git et son tag d'image s'écrivent `v1.0.0-rc.1` et `1.0.0-rc.1`. La ligne de commande n'a pas
 d'option `--version` et l'application n'affiche sa version sur aucune page.
 
 Le logiciel est propriétaire : [`LICENSE`](../LICENSE) (en anglais) indique qu'aucune licence n'est

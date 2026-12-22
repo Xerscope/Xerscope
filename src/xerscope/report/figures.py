@@ -106,7 +106,8 @@ def quality_table(results: Results) -> pd.DataFrame:
 def check_results(store: SnapshotStore, baseline: Baseline | None) -> Results:
     """Return the built-in standards on the last two updates, against one baseline."""
     now, before = (AnalysisContext(store[index], store, baseline=baseline) for index in (-1, -2))
-    return {s.name: (run_standard(s, now), run_standard(s, before)) for s in builtin_standards().values()}
+    standards = builtin_standards().values()
+    return {standard.name: (run_standard(standard, now), run_standard(standard, before)) for standard in standards}
 
 
 def _recalculated(old: Snapshot, new: Snapshot, code_type: str | None) -> dict:

@@ -7,6 +7,8 @@ when loaded: a wrong key fails with its name instead of reading another column.
 
 from __future__ import annotations
 
+import datetime as dt
+import re
 import tomllib
 import unicodedata
 from dataclasses import dataclass
@@ -22,6 +24,9 @@ TABLES = {
     "p6": {"room_code", "lot_code"},
 }
 NAME_TABLES = ("lots", "rooms")  # their keys are names of the user's Dalux project
+MAX_DATE_FORMATS = 20
+MAX_DATE_FORMAT_CHARS = 100
+A_DATE = dt.datetime(2026, 1, 2, 3, 4, 5)
 BUILTIN = resources.files("xerscope") / "dalux" / "columns.toml"
 
 
@@ -91,6 +96,8 @@ def loads_columns(text: str, name: str = "columns.toml") -> DaluxColumns:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
         raise DaluxError(f"{name}: invalid TOML: {error}") from None
+    except RecursionError:  # thousands of nested inline tables: tomllib recurses once per level
+        raise DaluxError(f"{name}: TOML too deeply nested") from None
     _check_keys(data, name)
     status = data.get("status", {})
     open_statuses = _matching_texts(status, "open", name)
@@ -98,9 +105,29 @@ def loads_columns(text: str, name: str = "columns.toml") -> DaluxColumns:
     both = [text for text in status.get("closed", []) if matching_text(text) in open_statuses]
     if both:
         raise DaluxError(f"{name}: status {both} is both open and closed")
-    formats = tuple(_texts(data.get("dates", {}), "formats", name))
+    formats = _date_formats(data.get("dates", {}), name)
     titles = _titles(data.get("columns", {}), name)
     return DaluxColumns(titles, open_statuses, closed_statuses, formats, _p6_names(data, name))
+
+
+def _date_formats(dates: dict, name: str) -> tuple[str, ...]:
+    """Return the date formats: every date is tried against each, so their number and length are bounded."""
+    formats = tuple(_texts(dates, "formats", name))
+    if len(formats) > MAX_DATE_FORMATS:
+        raise DaluxError(f"{name}: {len(formats)} date formats, {MAX_DATE_FORMATS} at most")
+    for date_format in formats:
+        _check_date_format(date_format, name)
+    return formats
+
+
+def _check_date_format(date_format: str, name: str) -> None:
+    """Refuse a format that reads no date, not even the one it writes: a code twice, a stray %."""
+    if len(date_format) > MAX_DATE_FORMAT_CHARS:
+        raise DaluxError(f"{name}: a date format has more than {MAX_DATE_FORMAT_CHARS} characters")
+    try:
+        dt.datetime.strptime(A_DATE.strftime(date_format), date_format)
+    except (ValueError, re.error) as error:
+        raise DaluxError(f"{name}: date format {date_format!r} cannot be read: {error}") from None
 
 
 def _check_keys(data: dict, name: str) -> None:

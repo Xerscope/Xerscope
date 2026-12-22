@@ -100,7 +100,7 @@ schedules, and any gap names a rule to fix.
   `.github/workflows/image.yml` (a Docker Hub copy of each when configured, docs/deploy.md §8),
   `:latest` by default; pin a release and its digest with `XERSCOPE_IMAGE` and
   `XERSCOPE_CADDY_IMAGE` in `deploy/.env` (docs/deploy.md §7). A release is a
-  git tag `v0.1.0` on `main`: the tag publishes `:0.1.0`, with SLSA provenance, an SBOM and a
+  git tag `v1.0.0-rc.1` on `main`: the tag publishes `:1.0.0-rc.1`, with SLSA provenance, an SBOM and a
   GitHub build attestation; `CHANGELOG.md` lists what each release carries.
   `tests/test_docker.py` and the CI job `deploy` pin those properties. The Ask field's
   lexicon is built from the exports on demand (`docker compose run --rm lexicon-init`,
@@ -127,6 +127,7 @@ Step by step on a Synology NAS (DSM 7.4, Container Manager), checks and troubles
 | [docs/architecture.md](docs/architecture.md) | module by module: data flow, layers, where each P6 concept lives, the test files |
 | [docs/cpm.md](docs/cpm.md) | the CPM engine: time axis, options, algorithm, validation, conventions no reference settles |
 | [docs/standards.md](docs/standards.md) | the built-in standards, their sources, and where P6, DCMA and DECM count differently |
+| [docs/report.md](docs/report.md) | the report: its parts, its layout file, how to add a section |
 | [docs/formulas.md](docs/formulas.md) | the formula, population and pinning test of every number |
 | [docs/deploy.md](docs/deploy.md) | the remote deployment on a NAS, the Gantt "Ask" field's lexicon |
 | [docs/backlog.md](docs/backlog.md) | what is known to be wrong, unproven or missing |
@@ -146,6 +147,8 @@ src/xerscope/
 ├── xer/            parser.py (bytes → tables of strings), validate.py (value checks, one per rule),
 │                   model.py (P6 meaning, units, labour hours), calendar.py (working time, exact to
 │                   the minute), pmxml.py + pmxml_scan.py (baselines from a P6 XML export)
+├── dalux/          a Dalux list export (XLSX) → one row per item; columns.toml, the titles it reads
+├── report/         the report of an update: layout file, sections, one HTML file
 ├── store.py        snapshots → weekly history frames
 ├── analysis/       p6/ dcma/ decm/ integrity.py (one function per check), populations.py,
 │                   rules.py (registry, parameterised rules for your own standard), standards.py,

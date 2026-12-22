@@ -455,8 +455,8 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     ),
     # Delay analysis (analysis/forensics.py, analysis/longest_path.py)
     # the Report page's own columns
-    "subject": ("Subject", "text", "What the alert is about."),
-    "message": ("What the figures say", "wider", "The figure that crossed a threshold, and what it means."),
+    "alert_subject": ("Subject", "text", "What the alert is about."),
+    "alert_message": ("What the figures say", "wider", "The figure that crossed a threshold, and what it means."),
     "due_date": ("Due date", "datetime", "Forecast start or finish; before the status date, it is overdue."),
     "due": ("Due", "text", "What is due on that date: the start or the finish of the task."),
     "since_first_wd": (

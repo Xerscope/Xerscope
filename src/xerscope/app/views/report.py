@@ -15,7 +15,7 @@ from xerscope.app.state import RULE_ORIGIN, baseline_warnings, page_header, requ
 from xerscope.report.figures import Figures, gather, without_names
 from xerscope.report.html import render
 from xerscope.report.layout import BUILTIN, MAX_SECTIONS, TEXT, Layout, builtin_layout, dumps_layout, loads_layout
-from xerscope.report.sections import CONTENTS, headline, summary_sentences
+from xerscope.report.sections import CONTENTS, Table, headline, summary_sentences
 from xerscope.store import SnapshotStore
 
 DRAFT = "report_draft"  # session key of the layout being edited, with the planner's texts
@@ -163,6 +163,13 @@ def comment_box(index: int, text: str, kind: str) -> None:
     )
 
 
+def show_table(table: Table) -> None:
+    """Show one table of a section, under its heading when it has one."""
+    if table.heading:
+        ui.block(table.heading)
+    ui.table(table.frame, key=table.key, reading=table.key, empty=table.empty, max_height=ui.TABLE_SHORT)
+
+
 def show_section(index: int, draft: Layout, figures: Figures) -> None:
     """Show one section as the report prints it, with its title and comment to edit."""
     section = draft.sections[index]
@@ -179,9 +186,7 @@ def show_section(index: int, draft: Layout, figures: Figures) -> None:
         if content.chart is not None:
             ui.chart(content.chart)
         for table in content.tables:
-            if table.heading:
-                ui.block(table.heading)
-            ui.table(table.frame, key=table.key, reading=table.key, empty=table.empty, max_height=ui.TABLE_SHORT)
+            show_table(table)
         comment_box(index, section.text, section.kind)
 
 

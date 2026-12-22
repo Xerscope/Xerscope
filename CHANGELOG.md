@@ -2,18 +2,28 @@
 
 All notable changes to xerscope are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html): while the version is 0.y.z the
-public API (the CLI, the `xerscope` package, the standards TOML) may still change between
-minor versions.
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html): from 1.0.0 on,
+the public API (the CLI, the `xerscope` package, the standards TOML) changes in a way that breaks
+its users only with a new major version.
 
-A release is a git tag `vX.Y.Z` on `main`, cut by the maintainer after the version and date
+A release is a git tag `vX.Y.Z` (`vX.Y.Z-rc.N` for a candidate) on `main`, cut by the maintainer after the version and date
 below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xerscope/xerscope:X.Y.Z`
 `xerscope-caddy:X.Y.Z` and `xerscope-tailscale:X.Y.Z` with their provenance (docs/deploy.md §7).
 
 ## [Unreleased]
 
+## [1.0.0-rc.1] - 2026-12-22
+
+Release candidate of 1.0.0, and the first tagged release. The features are frozen: until 1.0.0, only fixes,
+security updates and documentation go in. Anything new waits for the version after it.
+
 ### Security
 
+- A small file can no longer ask for gigabytes of memory. A Dalux export is counted before it is opened (every
+  cell between the corners its sheets name, every shared text a cell shows): 1 kB could end the app's process,
+  every session with it. An `.xer` whose short rows would be padded to more than 20 million cells is refused
+  (400 kB asked for 7.5 GB). A Dalux column file has 20 date formats at most (2 000 took 30 s for 100 dates),
+  and one nested too deep is refused with a message.
 - Pillow is no longer installed: its latest release, 13.0.0, has a vulnerability without a fix (CVE-2026-137940).
   Streamlit requires it and imports it only to show a picture, which no page does.
 
@@ -122,7 +132,6 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   not be judged is counted (docs/adr/0034).
 - Page Site items: the same alerts from a Dalux export and a column file uploaded in the app, each opening
   its task in the Gantt.
-
 - Reader (XER-01): a cell the file fills but the reader cannot type (a number or a date it cannot read, an
   infinite number, a date outside 1900-2200) still reads as blank, and is now warned of by table, column,
   count and Activity ID; an unreadable PROJECT.last_recalc_date says where the status date was taken from.
@@ -239,15 +248,12 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 - The labels Ask offers for the words it does not know come 2.4 times faster (2 500 labels: 0.38 s to 0.16 s).
 
-- Gantt: four timescales (Week, Month, Quarter, Project), each at a fixed density; the timeline scrolls
-  sideways under the grid and keeps its place when the scale changes, at the ends of the project too. The last
-  row is no longer cut when the toolbar takes two lines.
-
 - Gantt: four timescales, Project, Quarter, Month (the default) and Week, each at a fixed density in the
   browser (px per day), so a long project stays readable and Week is no longer limited to 12 weeks. The
   timeline and its scale scroll sideways together under the activity columns, which stay in place (the year
   or month of the scale stays at their edge while it is in view); the page opens on the status date, and a
-  change of scale keeps the date under the middle of the timeline. Project fits the whole project in the
+  change of scale keeps the date under the middle of the timeline, at the ends of the project too. The last row
+  is no longer cut when the toolbar takes two lines. Project fits the whole project in the
   width, as Month did; "Whole project" is that scale with every branch open and the number columns hidden.
   No computed value changes.
 - Text a reader or a file supplies is read in time linear in its length: a standard's target, a column
@@ -465,12 +471,12 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   closed by plan blocs A to E are listed here as they land; the crashes the fuzzer still
   finds are recorded in `tests/test_fuzz_parser.py` with their finding.
 
-## [0.1.0] - unreleased
+## [0.1.0] - never tagged
 
-First tagged release: the XER parser and model, the CPM engine checked against P6 exports,
+The base the entries above build on: the XER parser and model, the CPM engine checked against P6 exports,
 the P6 Check Schedule, DCMA DECM and DCMA 14-Point standards, earned value, PPC, MTA and the
 changelog series, the Gantt, the Power BI export, the Streamlit app, the CLI and the Docker
 and Tailscale Funnel deployment.
 
-[Unreleased]: https://github.com/Xerscope/xerscope/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/Xerscope/xerscope/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Xerscope/xerscope/compare/v1.0.0-rc.1...HEAD
+[1.0.0-rc.1]: https://github.com/Xerscope/xerscope/releases/tag/v1.0.0-rc.1

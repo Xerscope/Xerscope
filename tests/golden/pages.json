@@ -776,7 +776,7 @@
   "download_button: Column file to edit",
   "number_input: Open for more than (days)",
   "info: Upload a Dalux export to compare it with the latest update."
-  ],
+ ],
  "report": [
   "title: Report",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (origin of the series) · EV budgeted, planned dates · costs off · 8 files · 1 project",
@@ -838,7 +838,7 @@
   "text_area: Your summary",
   "text_input: Section title = Needs attention",
   "popover: How to read",
-  "dataframe: 6 rows | subject, message",
+  "dataframe: 6 rows | alert_subject, alert_message",
   "text_area: Your comment",
   "text_input: Section title = Finish",
   "popover: How to read",

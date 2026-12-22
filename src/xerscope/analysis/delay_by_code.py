@@ -175,7 +175,7 @@ class _OwnDelayReading:
         self.delays.duration_hr[code] = max(finish_gaps[code], -self.remaining_hr[code])
         self.unread_duration.discard(code)
 
-    def read_first_gaps(self) -> bool:
+    def has_read_first_gaps(self) -> bool:
         """Read the gaps no other gap precedes; False when none is left."""
         planned = _replayed(self.old, self.delays).frame
         start_gaps, finish_gaps = self._start_gaps_hr(planned), self._finish_gaps_hr(planned)
@@ -195,7 +195,7 @@ def own_delays(old: Snapshot, half: Snapshot) -> OwnDelays:
     of effort are left out.
     """
     reading = _OwnDelayReading(old, half)
-    while reading.read_first_gaps():
+    while reading.has_read_first_gaps():
         pass
     return reading.delays
 

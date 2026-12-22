@@ -801,6 +801,7 @@ def _stored_snapshot():
     return snap([todo("A", **hours(16)), todo("B", **hours(8))], [("A", "B", "FS", 0)])
 
 
+@pytest.mark.oracle("property")
 def test_comparison_reads_whole_columns_never_one_cell_at_a_time(monkeypatch):
     """One ``.at`` per value was 6.4 s of the 8.6 s of INT-01 on 30 000 activities (PERF-04, docs/quality-plan.md)."""
     from xerscope.analysis import cpm

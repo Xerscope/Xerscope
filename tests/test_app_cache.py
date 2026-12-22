@@ -332,6 +332,7 @@ def test_health_trend_is_computed_on_request_once_and_keeps_numbers_only(app, st
 # --- what the EV basis and the baseline change on the pages ------------------------------------------
 
 
+@pytest.mark.oracle("property")
 def test_half_step_series_is_computed_on_request_once(app, monkeypatch):
     """The page opens on the picked pair alone; the series, one reading per pair of updates, waits for its button."""
     from xerscope.analysis import forensics
