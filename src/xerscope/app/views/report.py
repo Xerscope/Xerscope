@@ -1,8 +1,9 @@
-"""Report page: choose the sections, read them, comment on them, download the report (report/)."""
+"""Report page, weekly or monthly: choose the sections, read them, comment on them, download it (report/)."""
 
 from collections.abc import Callable
 from dataclasses import replace
 
+import pandas as pd
 import streamlit as st
 
 from xerscope.analysis import builtin_standards
@@ -12,49 +13,81 @@ from xerscope.app.baselines import origin_baseline
 from xerscope.app.cache import memo, standard_results
 from xerscope.app.downloads import anonymous_exports, built_download, download, downloads_ready
 from xerscope.app.state import RULE_ORIGIN, baseline_warnings, page_header, require_store, snapshot_picker
-from xerscope.report.figures import Figures, gather, without_names
-from xerscope.report.html import render
+from xerscope.report.figures import Results, gather
+from xerscope.report.html import AnyFigures, render
 from xerscope.report.layout import BUILTIN, MAX_SECTIONS, TEXT, Layout, builtin_layout, dumps_layout, loads_layout
-from xerscope.report.sections import CONTENTS, headline, summary_sentences
+from xerscope.report.month import Span, gather_month, months
+from xerscope.report.periods import PERIODS
+from xerscope.report.sections import Table
 from xerscope.store import SnapshotStore
+from xerscope.xer import Snapshot
 
-DRAFT = "report_draft"  # session key of the layout being edited, with the planner's texts
-SCOPE = "report"  # the widgets that edit it: they start afresh when its sections move
+DRAFTS = "report_draft"  # session key: period -> the layout being edited, with the planner's texts
+PERIOD = "report_period"  # the period shown: each keeps its own draft
+PERIOD_KEPT = "report_period_kept"  # the same, kept when the page is left
+SCOPE = "report"  # the widgets that edit the draft: they start afresh when its sections move
 FIELDS = ("shown", "title", "text")
+CHANGES_SHOWN = 20  # changes listed at once, each with its field
+
+
+def period() -> str:
+    """Return the period of the report shown, "week" or "month"."""
+    return st.session_state.setdefault(PERIOD, st.session_state.get(PERIOD_KEPT, "week"))
 
 
 def field_key(index: int, name: str) -> str:
     """Return the key of the widget that edits one field of section ``index``."""
-    return ui.fresh_key(SCOPE, f"{index}:{name}")
+    return ui.fresh_key(SCOPE, f"{period()}:{index}:{name}")
 
 
 def head_key(name: str) -> str:
     """Return the key of the widget that edits the report's title or summary."""
-    return ui.fresh_key(SCOPE, name)
+    return ui.fresh_key(SCOPE, f"{period()}:{name}")
 
 
 def current_draft() -> Layout:
     """Return the draft with what the widgets hold now: a text just typed is in it."""
-    draft: Layout = st.session_state.setdefault(DRAFT, builtin_layout("weekly"))
+    drafts: dict[str, Layout] = st.session_state.setdefault(DRAFTS, {})
+    draft = drafts.get(period()) or builtin_layout(next(iter(BUILTIN[period()])))
     state = st.session_state
     head = {name: state[head_key(name)] for name in ("title", "text") if head_key(name) in state}
     draft = replace(draft, **head)
     for index in range(len(draft.sections)):
         typed = {name: state[field_key(index, name)] for name in FIELDS if field_key(index, name) in state}
         draft = draft.with_section(index, **typed) if typed else draft
-    st.session_state[DRAFT] = draft
-    return draft
+    drafts[period()] = draft.with_reasons(reasons_typed())
+    return drafts[period()]
+
+
+def reason_key(change: str) -> str:
+    """Return the key of the field that holds the reason of one change."""
+    return head_key(f"reason:{change}")
+
+
+def reasons_typed() -> dict[str, str]:
+    """Return the reasons the fields of the page hold now, by change."""
+    shown = st.session_state.get(head_key("changes"), ())
+    return {change: st.session_state[reason_key(change)] for change in shown if reason_key(change) in st.session_state}
+
+
+def keep_period_left() -> None:
+    """Keep in its draft what was typed just before the period was changed."""
+    chosen = st.session_state[PERIOD]
+    st.session_state[PERIOD] = st.session_state[PERIOD_KEPT]
+    current_draft()
+    st.session_state[PERIOD] = chosen
 
 
 def edit_draft(change: Callable[[Layout], Layout]) -> None:
     """Apply ``change`` to the draft and redraw its widgets from the result."""
-    st.session_state[DRAFT] = change(current_draft())
+    changed = change(current_draft())
+    st.session_state[DRAFTS][period()] = changed
     ui.start_afresh(SCOPE)
 
 
 def use_builtin() -> None:
     """Give the draft the layout picked; the texts already written are kept."""
-    layout = builtin_layout(st.session_state["report_builtin"])
+    layout = builtin_layout(st.session_state[f"report_builtin_{period()}"])
     edit_draft(layout.keeping_texts_of)
 
 
@@ -69,21 +102,24 @@ def open_file() -> None:
     except ValueError as error:
         st.session_state["report_error"] = str(error)
         return
+    current_draft()  # keeps what was just typed in the period left
+    st.session_state[PERIOD] = layout.period
     edit_draft(lambda draft: layout if layout.own_texts else layout.keeping_texts_of(draft))
 
 
 def show_start() -> None:
     """Pick a layout, or open a saved file."""
     ui.section("1. Start from a layout", "Your comments are kept when you change layout.")
+    names = BUILTIN[period()]
     pick, saved = st.columns(2)
     with pick:
         st.selectbox(
             "Layout",
-            options=list(BUILTIN),
-            format_func=lambda name: BUILTIN[name],
-            key="report_builtin",
-            help="Picks which sections the report starts with. Weekly holds everything; Management is short; Delay "
-            "follows what moved the finish.",
+            options=list(names),
+            format_func=names.__getitem__,
+            key=f"report_builtin_{period()}",
+            help="Picks which sections the report starts with. The complete one holds everything; Management is "
+            "short; Delay follows what moved the finish.",
         )
         st.button(
             "Use this layout",
@@ -97,7 +133,8 @@ def show_start() -> None:
             type=["toml"],
             key="report_upload",
             on_change=open_file,
-            help="Opens a layout or a draft you saved in step 4, to go on with it or to reuse it this week.",
+            help="Opens a layout or a draft you saved in step 4, to go on with it or to reuse it now. A file of the "
+            "other period switches the page to it.",
         )
         if error := st.session_state.get("report_error"):
             st.error(f"This file was not opened. {ui.md_text(error)}")
@@ -135,11 +172,11 @@ def show_order(draft: Layout) -> None:
     )
 
 
-def show_code_type(store: SnapshotStore, index: int) -> str | None:
-    """Pick the task code the slip is read by; None when there is none or none is picked."""
-    code_types = list(dict.fromkeys(store[index - 1].code_values["code_type"]))
+def show_code_type(opening: Snapshot) -> str | None:
+    """Pick the task code the slip is read by; None when ``opening``, the plan worked to, has none or none is picked."""
+    code_types = list(dict.fromkeys(opening.code_values["code_type"]))
     if not code_types:
-        st.caption("The previous update assigns no task code: the slip cannot be read by discipline or contractor.")
+        st.caption("The earlier update assigns no task code: the slip cannot be read by discipline or contractor.")
         return None
     return st.selectbox(
         "Read the slip by",
@@ -163,10 +200,63 @@ def comment_box(index: int, text: str, kind: str) -> None:
     )
 
 
-def show_section(index: int, draft: Layout, figures: Figures) -> None:
+def changes_shown(count: int) -> range:
+    """Return the places of the changes to show, ``CHANGES_SHOWN`` at a time; pick which when there are more."""
+    pages = {f"{first + 1} to {min(first + CHANGES_SHOWN, count)}": first for first in range(0, count, CHANGES_SHOWN)}
+    if len(pages) == 1:
+        return range(count)
+    picked = st.selectbox(
+        f"Changes shown, of {count}",
+        list(pages),
+        key=head_key("changes_page"),
+        help="Picks which changes are listed below. The reasons already typed are kept.",
+    )
+    return range(pages[picked], min(pages[picked] + CHANGES_SHOWN, count))
+
+
+def show_reasons(table: Table, draft: Layout) -> None:
+    """Show the changes of the month, each with a field for its reason."""
+    if table.frame.empty:
+        st.caption(table.empty)
+        return
+    ui.reading_popover(table.key)
+    reasons, shown = dict(draft.reasons), changes_shown(len(table.frame))
+    st.session_state[head_key("changes")] = [table.change_names[place] for place in shown]
+    for place in shown:
+        row, change = table.frame.iloc[place], table.change_names[place]
+        who = f"{row['task_code']} {row['task_name']}: " if row["task_code"] else ""
+        moved = f", {row['before'] or '–'} to {row['after'] or '–'}"
+        st.text_input(
+            ui.label_text(f"{row['data_date']:%d %b} · {who}{row['change']}{moved}"),
+            value=reasons.get(change, ""),
+            key=reason_key(change),
+            placeholder="Why was it changed?",
+            help="Printed in the report beside this change.",
+        )
+
+
+def show_table(table: Table, draft: Layout) -> None:
+    """Show one table of a section."""
+    if table.heading:
+        ui.block(table.heading)
+    if table.change_names:
+        show_reasons(table, draft)
+        return
+    weeks = [column for column in table.frame.columns if column not in ui.COLUMNS]  # by code value: one per week
+    ui.table(
+        table.frame,
+        key=table.key,
+        reading=table.key,
+        empty=table.empty,
+        max_height=ui.TABLE_SHORT,
+        overrides={column: st.column_config.NumberColumn(column, format="%+.1f") for column in weeks},
+    )
+
+
+def show_section(index: int, draft: Layout, figures: AnyFigures) -> None:
     """Show one section as the report prints it, with its title and comment to edit."""
     section = draft.sections[index]
-    content = CONTENTS[section.kind](figures)
+    content = PERIODS[draft.period].contents[section.kind](figures)
     with st.container(border=True):
         st.text_input(
             "Section title",
@@ -179,13 +269,11 @@ def show_section(index: int, draft: Layout, figures: Figures) -> None:
         if content.chart is not None:
             ui.chart(content.chart)
         for table in content.tables:
-            if table.heading:
-                ui.block(table.heading)
-            ui.table(table.frame, key=table.key, reading=table.key, empty=table.empty, max_height=ui.TABLE_SHORT)
+            show_table(table, draft)
         comment_box(index, section.text, section.kind)
 
 
-def show_report(draft: Layout, figures: Figures) -> None:
+def show_report(draft: Layout, figures: AnyFigures) -> None:
     """Show the report as it stands, every title and comment open to editing."""
     ui.section(
         "3. Read and comment", "Titles and comments are yours. The figures are calculated: they cannot be typed over."
@@ -196,8 +284,9 @@ def show_report(draft: Layout, figures: Figures) -> None:
         key=head_key("title"),
         help="The title at the top of the report. Type over it, for instance to add the week number.",
     )
-    st.markdown(ui.md_text(" ".join(summary_sentences(figures))))
-    ui.kpis([(label, value, None, before) for label, value, before in headline(figures)])
+    written = PERIODS[draft.period]
+    st.markdown(ui.md_text(" ".join(written.summary_sentences(figures))))
+    ui.kpis([(label, value, None, before) for label, value, before in written.headline(figures)])
     st.text_area(
         "Your summary",
         value=draft.text,
@@ -233,7 +322,7 @@ def save_file(name: str, label: str, layout: Layout, why: str) -> None:
     )
 
 
-def show_downloads(draft: Layout, figures: Figures) -> None:
+def show_downloads(draft: Layout, figures: AnyFigures) -> None:
     """Build the report on request, and save the layout or the draft to go on later."""
     ui.section("4. Download", "To get a PDF: open the report in your browser, then Print, then Save as PDF.")
     if anonymous_exports():
@@ -247,10 +336,12 @@ def show_downloads(draft: Layout, figures: Figures) -> None:
         (draft, figures.data_date, figures.code_type),
         "Build the report",
         "Download the report (HTML)",
-        f"schedule_report_{stamp}.html",
+        f"schedule_report_{draft.period}_{stamp}.html",
         "text/html",
         lambda: render(draft, figures).encode("utf-8"),
-        lambda anonymous: render(checked(draft, anonymous), without_names(figures, anonymous.frame)).encode("utf-8"),
+        lambda anonymous: render(
+            checked(draft, anonymous), PERIODS[draft.period].without_names(figures, anonymous.frame)
+        ).encode("utf-8"),
         None,
         key="report_download",
         build_key="report_build",
@@ -267,8 +358,54 @@ def show_downloads(draft: Layout, figures: Figures) -> None:
         "layout",
         "Save the layout (.toml)",
         draft.without_texts(),
-        "Keeps the sections only, to reuse each week.",
+        f"Keeps the sections only, to reuse each {draft.period}.",
     )
+
+
+def pick_month(store: SnapshotStore) -> Span | None:
+    """Pick the month of the report; None, and why, when no month holds two updates to compare."""
+    spans = {str(span.month): span for span in months(store)}
+    if not spans:
+        st.info("A monthly report compares two updates of a month, or one with the update before it: load more files.")
+        return None
+    picked = st.selectbox(
+        "Month",
+        list(spans)[::-1],
+        format_func=lambda name: f"{spans[name].month:%B %Y}",
+        key="report_month",
+        help="Picks the month. It runs from the last update before the month to its last one, read week by week. A "
+        "status date on the 1st closes the month before.",
+    )
+    return spans[picked]
+
+
+def pick_week(store: SnapshotStore) -> Span | None:
+    """Pick the update of the report, read against the one before it; None, and why, for the first."""
+    index = store.labels.index(snapshot_picker(store, "Update", key="report_snap").label)
+    if index == 0:
+        st.info("Pick an update after the first: the report needs the one before it.")
+        return None
+    return Span(pd.NaT, index - 1, index)
+
+
+def both_results(store: SnapshotStore, span: Span) -> Results:
+    """Return the checks of the last update of the period, then of the one it is compared with."""
+    old, new = store[span.start], store[span.end]
+    return {
+        standard.name: (standard_results(standard, new, store), standard_results(standard, old, store))
+        for standard in builtin_standards().values()
+    }
+
+
+def read_period(store: SnapshotStore, span: Span, code_type: str | None) -> AnyFigures:
+    """Return the figures of the period; a report on an earlier update ignores the later ones."""
+    new = store[span.end]
+    results, baseline = both_results(store, span), origin_baseline(store, new, link=False)
+    key = ("report", period(), store[span.start].label, new.label, code_type)
+    if period() == "month":
+        with st.spinner("Reading the month week by week…"):
+            return memo(key, gather_month, store, results, baseline, code_type, span)
+    return memo(key, gather, SnapshotStore(list(store)[: span.end + 1]), results, baseline, code_type)
 
 
 store = require_store()
@@ -278,33 +415,36 @@ if len(store) < 2:
         page_header("Report", store)
     st.info("A report compares an update with the one before it: load at least two.")
     st.stop()
-new = snapshot_picker(store, "Update", key="report_snap")
-new_index = store.labels.index(new.label)
-if new_index == 0:
-    st.info("Pick an update after the first: the report needs the one before it.")
+period()  # the choice kept from the last visit, before the widget is drawn
+st.radio(
+    "Period",
+    ["week", "month"],
+    format_func=str.capitalize,
+    horizontal=True,
+    key=PERIOD,
+    on_change=keep_period_left,
+    help="Picks a weekly or a monthly report. Each keeps its own sections and comments: changing it loses nothing.",
+)
+st.session_state[PERIOD_KEPT] = period()
+span = pick_month(store) if period() == "month" else pick_week(store)
+if span is None:
     st.stop()
+new = store[span.end]
 baseline = origin_baseline(store, new)
 with top:
     page_header(
         "Report",
         store,
         new,
-        lead="Build the report of an update: choose the sections, read the figures, add your comments, download it.",
+        lead="Build the report of a week or a month: choose the sections, read the figures, add your comments, "
+        "download it.",
         baseline=baseline,
         rule=RULE_ORIGIN,
     )
     baseline_warnings(new, baseline, series=True)
 
-code_type = show_code_type(store, new_index)
-read_so_far = SnapshotStore(list(store)[: new_index + 1])  # a report on an earlier update ignores the later ones
-results = {
-    standard.name: (standard_results(standard, new, store), standard_results(standard, store[new_index - 1], store))
-    for standard in builtin_standards().values()
-}
-figures = memo(
-    ("report", new.label, code_type),
-    gather, read_so_far, results, origin_baseline(store, new, link=False), code_type,
-)  # fmt: skip
+code_type = show_code_type(store[span.start])
+figures = read_period(store, span, code_type)
 draft = current_draft()
 show_start()
 show_order(draft)

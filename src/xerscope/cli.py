@@ -415,35 +415,61 @@ def _cmd_export(args: argparse.Namespace) -> int:
 
 
 def _args_report(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("folder", help="the folder of the updates; the report reads the latest against the one before")
     parser.add_argument(
-        "--layout", default="weekly", help="weekly, management, delay, or a .toml saved from the Report page"
+        "folder", help="the folder of the updates; a weekly report reads the latest against the one before"
     )
+    parser.add_argument(
+        "--layout",
+        default="weekly",
+        help="weekly, management, delay, monthly, monthly_short, monthly_delay, or a .toml saved from the Report page",
+    )
+    parser.add_argument("--month", metavar="YYYY-MM", help="the month of a monthly layout (default: the last one)")
     parser.add_argument("--code", metavar="NAME", help="the task code the slip is read by, e.g. Discipline")
     parser.add_argument("--baseline", help="baseline .xer (or P6 XML) for the SPI and the checks that read one")
     _add_project(parser)
     parser.add_argument("--out", default="report.html", help="the HTML file to write (default report.html)")
 
 
+def _report_month(store, wanted: str | None):
+    """Return the month asked for, the last one by default; stop when the folder cannot give it."""
+    from .report.month import months
+
+    spans = {str(span.month): span for span in months(store)}
+    if not spans:
+        fail("a monthly report needs two updates of a month, or one and the update before it")
+    if wanted and wanted not in spans:
+        fail(f"no report can be made of {wanted!r}; the folder gives: {', '.join(spans)}")
+    return spans[wanted or list(spans)[-1]]
+
+
 def _cmd_report(args: argparse.Namespace) -> int:
     from .analysis import Baseline
     from .report.figures import check_results, gather
     from .report.html import render
-    from .report.layout import BUILTIN, builtin_layout, loads_layout
+    from .report.layout import LAYOUT_NAMES, builtin_layout, loads_layout
+    from .report.month import gather_month
     from .store import SnapshotStore
     from .xer import load_snapshot
 
     path = Path(args.layout)
-    layout = builtin_layout(args.layout) if args.layout in BUILTIN else loads_layout(path.read_bytes(), path.name)
+    layout = builtin_layout(args.layout) if args.layout in LAYOUT_NAMES else loads_layout(path.read_bytes(), path.name)
     store = SnapshotStore.from_folder(args.folder, project_code=args.project)
     if len(store) < 2:
         fail("a report compares two updates: the folder holds one")
-    held = sorted(set(store[-2].code_values["code_type"]))
+    if args.month and layout.period != "month":
+        fail("--month needs a monthly layout: --layout monthly, for instance")
+    span = _report_month(store, args.month) if layout.period == "month" else None
+    old = store[-2] if span is None else store[span.start]
+    held = sorted(set(old.code_values["code_type"]))
     if args.code and args.code not in held:
-        fail(f"no task code {args.code!r} in the previous update; it holds: {', '.join(held) or 'none'}")
+        fail(f"no task code {args.code!r} in the earlier update; it holds: {', '.join(held) or 'none'}")
     baseline = Baseline.from_snapshot(load_snapshot(args.baseline)) if args.baseline else None
-    figures = gather(store, check_results(store, baseline), baseline, args.code)
-    Path(args.out).write_text(render(layout, figures), encoding="utf-8")
+    if span is None:
+        page = render(layout, gather(store, check_results(store, baseline), baseline, args.code))
+    else:
+        results = check_results(store, baseline, span.start, span.end)
+        page = render(layout, gather_month(store, results, baseline, args.code, span))
+    Path(args.out).write_text(page, encoding="utf-8")
     print(f"written {args.out}")
     return 0
 

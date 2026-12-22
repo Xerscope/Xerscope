@@ -313,7 +313,7 @@ To install xerscope and create the demo files, follow these steps:
    ```bash
    uv run xerscope --help
    ```
-   The output starts with `usage: xerscope [-h]` and lists 12 commands, from `app` to `lexicon`.
+   The output starts with `usage: xerscope [-h]` and lists 13 commands, from `app` to `lexicon`.
 5. Generate the demo series.
    ```bash
    uv run xerscope sample
@@ -638,6 +638,21 @@ progress** page:
    **Start and finish variance** section, read how each activity's dates moved against W−1 and
    W−2.
 
+### Build a weekly or monthly report
+
+Use this guide to send the figures of a week or a month with your comments. The page needs at least two
+updates; a month needs one update a week to split the slip correctly. On the **Report** page:
+
+1. In **Period**, choose **Week** or **Month**, then the update or the month.
+2. Optional: in **Read the slip by**, choose the P6 activity code of the discipline or the contractor.
+3. Choose a **Layout** and select **Use this layout**. Your comments are kept.
+4. Select the sections to print. **Up** and **Down** change their order.
+5. Write under each section. For a month, **Changes to explain** has one field per change: say why it was made.
+6. Select **Build the report**, then **Download the report (HTML)**. Print it to PDF from the browser.
+
+Nothing is kept when the page is closed: use **Save my draft (.toml)** to continue later. The layout file and the
+thresholds are in [docs/report.md](report.md).
+
 ### Explore the Gantt and ask the schedule
 
 Use this guide to look at one update as a Gantt grouped by WBS, and to filter it with a
@@ -812,7 +827,7 @@ This part describes the command line, the app and their settings.
 
 ### Command line
 
-The following table lists the 12 commands. `uv run xerscope COMMAND --help` prints the options
+The following table lists the 13 commands. `uv run xerscope COMMAND --help` prints the options
 of a command; some options are listed there without a description.
 
 | Command | Purpose | Positional arguments |
@@ -823,6 +838,7 @@ of a command; some options are listed there without a description.
 | `standards` | List standards and rules, or print the template | None |
 | `recalc` | Reschedule like P6 and compare with the stored dates | `paths`: one or more files or folders |
 | `changelog` | List what changed between two files | `old`, then `new`: two files |
+| `report` | Write the weekly or monthly report as one HTML file | `folder`: the folder of the updates |
 | `export` | Write the Power BI tables | `folder`: one folder |
 | `crosscheck` | Compare xerscope with MPXJ | `paths`: one or more files or folders |
 | `pv-compare` | Compare PV and EV with a P6 Activities export | `path`: one file, the update |
@@ -870,6 +886,11 @@ The following table lists every option. *Off* is the default of an option that t
 | `recalc` | `--report` | Off | Group the differences by activity shape. |
 | `recalc` | `--show SHOW` | `20` | Number of difference lines to print, for activities and again for assignments. |
 | `changelog` | `--out OUT` | None | Write every change to this CSV, one row each. |
+| `report` | `--layout LAYOUT` | `weekly` | `weekly`, `management`, `delay`, `monthly`, `monthly_short`, `monthly_delay`, or a `.toml` saved from the **Report** page. |
+| `report` | `--month YYYY-MM` | The last month | Month to report, with a monthly layout only. |
+| `report` | `--code NAME` | None | P6 activity code the slip is read by, for example `Discipline`. |
+| `report` | `--baseline BASELINE` | None | Baseline `.xer` or P6 XML export, for the SPI and the checks that read one. |
+| `report` | `--out OUT` | `report.html` | HTML file to write. |
 | `export` | `--out OUT` | `export` | Folder to write to, created if missing. |
 | `export` | `--format {parquet,csv}` | `parquet` | File format of the tables. |
 | `crosscheck` | `--out OUT` | None | Write every comparison to this CSV. |
@@ -892,7 +913,7 @@ The following table lists every option. *Off* is the default of an option that t
 | `ask-bench` | `--show SHOW` | `20` | Missed sentences to print per set. |
 | `lexicon` | `--word WORD` | None | Print the words read as this one. |
 | `lexicon` | `--out OUT` | None | With `build`: the lexicon folder. Its `generated` and `suggested` subfolders must exist. |
-| `info`, `check`, `recalc`, `changelog`, `export`, `pv-compare` | `--project PROJECT` | Chosen by rule | Project short name (`PROJECT.proj_short_name`), exact and case-sensitive, for files that hold several projects. `changelog` applies it to both files, `pv-compare` to the update. |
+| `info`, `check`, `recalc`, `changelog`, `report`, `export`, `pv-compare` | `--project PROJECT` | Chosen by rule | Project short name (`PROJECT.proj_short_name`), exact and case-sensitive, for files that hold several projects. `changelog` applies it to both files, `pv-compare` to the update. |
 
 When several baseline options of `check` are given, the first that exists wins for each update:
 the baseline in the file, then the `--baseline` file, then the planned dates, else none. The
@@ -912,6 +933,7 @@ The following table says what each command prints on standard output and what it
 | `standards` | Each built-in standard as `<id> <name> (<n> metrics)`, then one line per check with its id, name, target and rule. | With `--template FILE`: the template, announced by `written <FILE>`. |
 | `recalc` | Per file: a title line with the number of activities, the data date and the recalculated finish; one line per field, `<identical> / <compared> identical`, for `early_end_date`, `early_start_date`, `free_float_hr_cnt`, `late_end_date`, `late_start_date` and `total_float_hr_cnt`; a table of the differences (`task_code`, `field`, `stored`, `computed`, `gap_hr`, `agree`); the assignments line; the warnings. | With `--out`: a CSV of the recalculated values, not of the comparison, with the columns `task_code`, `status_code`, `es`, `ef`, `remaining_start`, `ls`, `lf`, `tf_hr`, `ff_hr`, `resource_dependent`, `longest_path`, `rem_override_hr`, `task_name`. |
 | `changelog` | A table: `category`, `change`, `count`. The categories are Project, Scope, Tasks, Durations, Relationships, Progress, Dates, Float, Constraints, Resources, Calendars and Options. | With `--out`: a CSV with the columns `category`, `change`, `task_code`, `task_name`, `wbs_code`, `field`, `before`, `after`, `delta`, `unit`, announced by `written <file> (<n> changes)`. |
+| `report` | `written <file>`. | The report, one HTML file that opens offline. Names are not anonymised. |
 | `export` | The four paths written. | `dim_snapshot`, `fact_activity`, `fact_relationship` and `fact_assignment`, with the extension of the format. The tables are not anonymised. |
 | `crosscheck` | `agree` and `checks` per file, then `<n> disagreement(s) out of <m> checks`. | With `--out`: a CSV of every comparison. |
 | `pv-compare` | `<update> at <data date> against <csv> (tolerance 0.01 h)`; a totals table by group (`all`, `matched`, `only P6`, `only xerscope`, `in update, not in baseline`, `in baseline, not in update`); `<n> activities in gap; tables written to <folder>/`. | `10_pv_p6_totals.csv`, `10_pv_p6_by_schedule_pct.csv`, `10_pv_p6_gap_causes.csv`, `10_pv_p6_by_calendar.csv` and `10_pv_p6_activities_in_gap.csv`. Only the last one holds activity codes and names. |
@@ -996,6 +1018,7 @@ that have one; it starts on the latest update.
 | Analysis | **Earned value** | Shared | **P6 view: the file's baseline** (off); the cards; the Earned Schedule figures; **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
 | Analysis | **Milestone trend** | Latest | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
 | Analysis | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
+| Report | **Report** | **Update**, or **Month** | **Period** (Week or Month), **Read the slip by**; **1. Start from a layout**; **2. Choose the sections**; **3. Read and comment**, with a reason per change for a month; **4. Download**. |
 | Data | **Export for Power BI** | Latest | The four tables with their rows and columns; **Format**; the download; **Preview fact_activity**; **Anonymized XER extract**. |
 | Data | **Messages** | All | What reading the files said: under **By message**, one row per message with its category (calendars, codes, dates, values, structure, limits), the files it comes from and the rows it counts, summed over them; under **By file**, each file's own line. **Categories** filters both. |
 | Data | **Debug** | Shared | What xerscope read from the file and what it decided, in 14 numbered blocks, and **Diagnostic**. Hidden when the data is locked. |
@@ -1056,6 +1079,8 @@ ends with " · anonymized".
 | **Earned value** | **Download deleted tasks (CSV)** | `earned_deleted_<date>.csv` |
 | **PPC & progress** | **Download CSV** | `progress_<date>.csv` |
 | **PPC & progress** | **Download variances (CSV)** | `variances_<date>.csv` |
+| **Report** | **Download the report (HTML)** | `schedule_report_<week or month>_<date>.html` |
+| **Report** | **Save my draft (.toml)**, **Save the layout (.toml)** | The sections with your texts, or the sections alone |
 | **Export for Power BI** | **Download PARQUET tables (.zip)** or **Download CSV tables (.zip)** | `<project code>_xerscope_<format>.zip`; anonymised: `xerscope_<format>.zip` |
 | **Export for Power BI** | **Build anonymized extract**, then **Download anonymized XER (.zip)** | `xerscope_anonymised_xer.zip`, always anonymised |
 | **Debug** | **Build calendar detail**, then **Download calendar detail (.zip)** | `xerscope_calendars_<date>.zip` |

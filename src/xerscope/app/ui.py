@@ -443,7 +443,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     # Delay analysis (analysis/forensics.py, analysis/longest_path.py)
     # the Report page's own columns
     "subject": ("Subject", "text", "What the alert is about."),
-    "message": ("What the figures say", "wider", "The figure that crossed a threshold, and what it means."),
+    "alert": ("What the figures say", "wider", "The figure that crossed a threshold, and what it means."),
     "due_date": ("Due date", "datetime", "Forecast start or finish; before the status date, it is overdue."),
     "due": ("Due", "text", "What is due on that date: the start or the finish of the task."),
     "since_first_wd": (
@@ -451,6 +451,23 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "signed",
         "Move of the milestone's forecast since the first update, in working days of its calendar; days lost negative.",
     ),
+    "week_to": ("Week to", "text", "Status date that closes the week; the last row is the whole month."),
+    "kept_of": ("Kept", "text", "Commitments kept out of those made for the week, starts and finishes together."),
+    "month_start": ("Start of month", "date", "Date of the milestone in the update that opens the month."),
+    "month_wd": (
+        "This month (wd)",
+        "signed",
+        "Move of the milestone in the month, in working days of its calendar; days lost negative.",
+    ),
+    "baseline_wd": (
+        "Against baseline (wd)",
+        "signed",
+        "Its date now against the baseline's, in working days of its calendar; days lost negative.",
+    ),
+    "times_missed": ("Times missed", "int", "Weeks of the month it was announced and did not take place."),
+    "first_planned": ("First announced for", "datetime", "The date the month's first plan to announce it gave."),
+    "late_date": ("Late date", "datetime", "Latest date the plan allowed, as P6 stored it at the start of the month."),
+    "planner_reason": ("Reason", "wider", "Why the change was made: yours to write, printed in the report."),
     "standard": ("Standard", "text", "The set of checks run on the schedule."),
     "passed_now": ("Criteria passed", "text", "Criteria that pass / criteria evaluated, on this update."),
     "passed_before": ("Passed before", "text", "The same on the previous update."),

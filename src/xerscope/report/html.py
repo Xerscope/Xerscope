@@ -9,12 +9,15 @@ import pandas as pd
 
 from .figures import Figures
 from .layout import Layout, Section
-from .sections import CONTENTS, Table, format_date, headline, summary_sentences
+from .month import MonthFigures
+from .periods import PERIODS, Period
+from .sections import Table, format_date
 
+AnyFigures = Figures | MonthFigures
 ROW_LIMIT = 40  # rows printed per table: past it a report is no longer read
 LABELS = {  # column -> its heading, the one the app gives it (tests/test_report.py)
     "subject": "Subject",
-    "message": "What the figures say",
+    "alert": "What the figures say",
     "step": "Step",
     "shift_wd": "Shift (wd)",
     "changes": "Changes applied",
@@ -43,32 +46,86 @@ LABELS = {  # column -> its heading, the one the app gives it (tests/test_report
     "category": "Category",
     "total": "Changes",
     "kinds": "Kinds of change",
+    "week_to": "Week to",
+    "slip_wd": "Slip (wd)",
+    "replanning_wd": "Replanning (wd)",
+    "finish_shift_wd": "Finish shift (wd)",
+    "bl_finish": "BL finish",
+    "month_start": "Start of month",
+    "month_wd": "This month (wd)",
+    "baseline_wd": "Against baseline (wd)",
+    "data_date": "Status date",
+    "pv_hr": "PV (h)",
+    "ev_hr": "EV (h)",
+    "spi": "SPI (labor units)",
+    "kept_of": "Kept",
+    "ppc_week": "PPC W/W−1",
+    "times_missed": "Times missed",
+    "first_planned": "First announced for",
+    "forecast_now": "Forecast now",
+    "late_date": "Late date",
+    "status": "Status",
+    "start": "Start",
+    "total_float_d": "Total float (wd)",
+    "before": "Before",
+    "after": "After",
+    "planner_reason": "Reason",
+}
+UNBROKEN_ID = 16  # a task ID up to this length stays on one line; a longer one may break
+NUMBER_FORMATS = {  # the columns of numbers that are not a move: a move is signed
+    "pv_hr": "{:,.0f}",
+    "ev_hr": "{:,.0f}",
+    "spi": "{:.2f}",
+    "ppc_week": "{:.0f} %",
+    "total_float_d": "{:.1f}",
 }
 
 
-def _cell(value: object) -> str:
+def _cell(value: object, column: str) -> str:
     """One cell: dates written out, moves signed, everything else as text."""
     if value is None or (not isinstance(value, str) and pd.isna(value)):
         return "<td>–</td>"
     if isinstance(value, pd.Timestamp):
         return f'<td class="figure">{format_date(value)}</td>'
+    if isinstance(value, float) and column in NUMBER_FORMATS:
+        return f'<td class="figure">{NUMBER_FORMATS[column].format(value)}</td>'
     if isinstance(value, float):
         return f'<td class="figure">{"0" if abs(value) < 0.05 else f"{value:+.1f}"}</td>'
     if isinstance(value, bool):
         return f"<td>{'Yes' if value else 'No'}</td>"
+    if column == "task_code" and len(str(value)) <= UNBROKEN_ID:
+        return f'<td class="figure">{escape(str(value)) or "–"}</td>'
     return f"<td>{escape(str(value)) or '–'}</td>"
 
 
-def _table(table: Table) -> str:
+def with_reasons(table: Table, layout: Layout) -> pd.DataFrame:
+    """Return the table's rows, with the planner's reasons when it asks for them."""
+    if not table.change_names:
+        return table.frame
+    reasons = dict(layout.reasons)
+    return table.frame.assign(planner_reason=[reasons.get(name, "") for name in table.change_names])
+
+
+def _explained_first(rows: pd.DataFrame) -> pd.DataFrame:
+    """Return the rows with a reason before the others: past ``ROW_LIMIT``, no reason given is cut off."""
+    if "planner_reason" not in rows or len(rows) <= ROW_LIMIT:
+        return rows
+    return rows.sort_values("planner_reason", key=lambda reasons: reasons == "", kind="stable")
+
+
+def _table(table: Table, layout: Layout) -> str:
     heading = f"<h3>{escape(table.heading)}</h3>" if table.heading else ""
     if table.frame.empty:
         return f'{heading}<p class="none">{escape(table.empty)}</p>'
-    head = "".join(f'<th scope="col">{escape(LABELS[column])}</th>' for column in table.frame.columns)
-    shown = table.frame.head(ROW_LIMIT).astype(object)
-    rows = "".join(f"<tr>{''.join(map(_cell, row))}</tr>" for row in shown.itertuples(index=False))
+    rows = _explained_first(with_reasons(table, layout))
+    head = "".join(f'<th scope="col">{escape(LABELS.get(column, column))}</th>' for column in rows.columns)
+    shown = rows.head(ROW_LIMIT).astype(object)
+    body = "".join(
+        f"<tr>{''.join(map(_cell, row, shown.columns))}</tr>" for row in shown.itertuples(index=False, name=None)
+    )
     left = len(table.frame) - len(shown)
     more = f'<p class="none">{left} more rows are in xerscope.</p>' if left else ""
-    grid = f"<table><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>"
+    grid = f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
     return f'{heading}<div class="scroll">{grid}</div>{more}'
 
 
@@ -83,12 +140,12 @@ def _written(text: str) -> str:
     return f'<p class="written">{escape(text.strip())}</p>' if text.strip() else ""
 
 
-def _section(section: Section, figures: Figures) -> str:
-    content = CONTENTS[section.kind](figures)
+def _section(section: Section, layout: Layout, figures: AnyFigures) -> str:
+    content = PERIODS[layout.period].contents[section.kind](figures)
     parts = [f"<h2>{escape(section.title)}</h2>", *(f"<p>{escape(words)}</p>" for words in content.paragraphs)]
     if content.chart is not None:
         parts.append(_chart(content.chart, section.kind))
-    parts += [_table(table) for table in content.tables]
+    parts += [_table(table, layout) for table in content.tables]
     if content.source:
         parts.append(f'<p class="source">Source: {escape(content.source)}</p>')
     return f"<section>{''.join(parts)}{_written(section.text)}</section>"
@@ -99,34 +156,37 @@ def _is_printed(section: Section) -> bool:
     return section.kind != "text" or bool(section.text.strip())
 
 
-def _headline(figures: Figures) -> str:
+def _headline(period: Period, figures: AnyFigures) -> str:
     cards = (
         f"<div><span>{escape(label)}</span><b>{escape(value)}</b><span>{escape(before)}</span></div>"
-        for label, value, before in headline(figures)
+        for label, value, before in period.headline(figures)
     )
     return f'<div class="headline">{"".join(cards)}</div>'
 
 
-def _context(figures: Figures) -> str:
+def _context(figures: AnyFigures) -> str:
+    before = figures.start_date if isinstance(figures, MonthFigures) else figures.previous_date
     parts = [
         figures.project,
+        f"{figures.month:%B %Y}" if isinstance(figures, MonthFigures) else "",
         f"status date {format_date(figures.data_date)}",
-        f"compared with {format_date(figures.previous_date)}",
+        f"compared with {format_date(before)}",
         f"baseline: {figures.baseline}" if figures.baseline else "",
     ]
     return " · ".join(escape(part) for part in parts if part)
 
 
-def _footer(figures: Figures) -> str:
+def _footer(figures: AnyFigures) -> str:
     files = f"Read from {' and '.join(figures.sources)}. " if all(figures.sources) else "Names replaced. "
     return escape(f"{files}Text beside a blue line was written by the planner; the rest is calculated by xerscope.")
 
 
-def render(layout: Layout, figures: Figures) -> str:
-    """Return the whole report: ``layout``'s printed sections filled with ``figures``."""
+def render(layout: Layout, figures: AnyFigures) -> str:
+    """Return the whole report: ``layout``'s printed sections filled with ``figures``, those of its period."""
     from plotly.offline import get_plotlyjs
 
-    sections = [_section(section, figures) for section in layout.printed if _is_printed(section)]
+    period = PERIODS[layout.period]
+    sections = [_section(section, layout, figures) for section in layout.printed if _is_printed(section)]
     style = (resources.files("xerscope.report") / "report.css").read_text(encoding="utf-8")
     title = escape(layout.title)
     return (
@@ -134,7 +194,7 @@ def render(layout: Layout, figures: Figures) -> str:
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{title}</title><style>{style}</style><script>{get_plotlyjs()}</script></head><body><main>"
         f'<h1>{title}</h1><p class="context">{_context(figures)}<br>wd = working days; days lost are negative.</p>'
-        f'<p class="lead">{escape(" ".join(summary_sentences(figures)))}</p>{_headline(figures)}'
+        f'<p class="lead">{escape(" ".join(period.summary_sentences(figures)))}</p>{_headline(period, figures)}'
         f"{_written(layout.text)}{''.join(sections)}"
         f'<p class="source">{_footer(figures)}</p></main></body></html>\n'
     )
