@@ -241,7 +241,7 @@ svg.links { transition: opacity var(--motion); }
 .legend span[title] { cursor: help; }
 .legend i { width: 18px; height: 8px; display: inline-block; flex: none; }
 .legend .swatch { border-radius: 2px; background: var(--bar); }
-.legend .swatch.lp { height: 2px; background: var(--path); box-shadow: 0 -6px 0 2px color-mix(in srgb, var(--path) 13%, transparent); }
+.legend .swatch.lp { background: linear-gradient(to bottom, var(--bar) 0 5px, transparent 5px 6px, var(--path) 6px 8px); } /* a bar and its line */
 .legend .swatch.complete { background: repeating-linear-gradient(135deg, var(--Complete) 0 2px, color-mix(in srgb, var(--Complete) 35%, var(--background)) 2px 5px); }
 .legend .swatch.neg { outline: 1.5px solid var(--late); outline-offset: 1px; }
 .legend i.ring { height: 1.5px; background: var(--muted); }

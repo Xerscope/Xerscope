@@ -32,7 +32,9 @@ def link_labels(block) -> list[str]:
 
 
 def test_the_sidebar_counts_the_messages(app):
-    assert link_labels(app.sidebar) == ["Messages · 2"]
+    # after the menu of a narrow screen (one link per page), the sidebar's own link to the messages
+    assert link_labels(app.sidebar)[-1] == "Messages · 2"
+    assert link_labels(app.sidebar).count("Messages · 2") == 1
 
 
 def test_the_overview_leads_to_the_messages_instead_of_showing_them(app):

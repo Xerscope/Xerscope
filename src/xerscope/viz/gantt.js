@@ -156,11 +156,11 @@ export default function (component) {
   //                      "Whole project"; kept across reruns
   //   host.xsMode:       the rows shown: "wbs" (the tree), "path" (longest path and changes) or
   //                      "driving" (the driving path of the activity picked)
-  //   host.xsLinks:      the relationships drawn: "none", "path", "driving" or "changed"
+  //   host.xsLinks:      the relationships the viewer chose: "none", "path", "driving" or "changed"; none chosen,
+  //                      the changed ones, or without any change the driving ones (linksShown)
   //   host.xsFull:       whether the chart covers the page (a state of the page, not the browser's full screen)
   //   host.xsPanel:      whether the list of changed relationships is open
   //   host.xsPlaying:    whether the updates are played one after the other
-  if (!host.xsLinks) host.xsLinks = "changed";
   const mode = () => {
     if (!payload.hasLogic || (host.xsMode === "driving" && !selectedTask)) return "wbs";
     return host.xsMode || "wbs";
@@ -438,7 +438,16 @@ export default function (component) {
     ["driving", "Driving", (link) => link.isDriving && link.change !== "deleted", "A relationship drives when it sets its successor's early dates. Recalculated by xerscope's CPM: the XER does not export P6's Driving flag."],
     ["changed", "Changed", (link) => Boolean(link.change), "Relationships added, deleted, or whose type or lag changed since the update compared with."],
   ];
-  const linkChoice = () => LINK_CHOICES.find(([name]) => name === host.xsLinks) || LINK_CHOICES[0];
+  // Before the viewer chooses: what changed; when nothing did, the driving relationships, so that a chart
+  // with its logic on is never bare; on a large schedule they would cover the bars: the longest path then.
+  const DRIVING_MAX = 1500;
+  const linksShown = () => {
+    if (host.xsLinks) return host.xsLinks;
+    if (links.some((link) => link.change)) return "changed";
+    const driving = links.filter((link) => link.isDriving).length;
+    return payload.isDrivingKnown && driving <= DRIVING_MAX ? "driving" : "path";
+  };
+  const linkChoice = () => LINK_CHOICES.find(([name]) => name === linksShown()) || LINK_CHOICES[0];
   const showLinkBar = () => {
     const group = element("div", "segments");
     group.setAttribute("role", "group");
@@ -448,7 +457,7 @@ export default function (component) {
       const count = name === "none" ? "" : " · " + links.filter(isIn).length;
       const choice = button(label + count, () => { host.xsLinks = name; areLinksNew = true; showLinkBar(); render(); }, group);
       choice.title = help;
-      choice.setAttribute("aria-pressed", String(host.xsLinks === name));
+      choice.setAttribute("aria-pressed", String(linksShown() === name));
     }
     linkBar.replaceChildren(element("span", "label", "Relationships"), group);
   };
@@ -580,7 +589,11 @@ export default function (component) {
   listen("xsOnDrawer", "xerscope:drawer", () => {
     if (!root.isConnected) return;
     render();
-    if (drawerPx() && host.xsShownFor !== payload.selected) root.scrollIntoView({ block: "start" });
+    if (drawerPx() && host.xsShownFor !== payload.selected) {
+      root.scrollIntoView({ block: "start" });
+      showSelected(); // the drawer took rows from the chart: the task picked stays among those left
+      drawWindow(false);
+    }
     host.xsShownFor = drawerPx() ? payload.selected : null;
   });
   root.append(viewBar, main, footer);
@@ -1327,18 +1340,22 @@ export default function (component) {
   };
   listen("xsOnKey", "keydown", onKey);
 
+  // the row picked, brought among the rows in sight when it is not, one row from their top
+  function showSelected() {
+    const selectedIndex = indexById.get(payload.selected);
+    const selectedPx = selectedIndex * payload.rowPx;
+    const rowsPx = scroll.clientHeight - header.offsetHeight;
+    if (selectedIndex > 1 && (selectedPx < scroll.scrollTop || selectedPx + payload.rowPx > scroll.scrollTop + rowsPx)) {
+      scroll.scrollTop = (selectedIndex - 1) * payload.rowPx;
+    }
+  }
   const scrollBefore = host.xsScroll || 0;
   showPanel();
   render();
   host.xsDates = new Map(rows.map((row) => [row.id, [row.startMs, row.finishMs]]));
   // the rows stay where the viewer left them; the row picked is brought into view when it is not
   scroll.scrollTop = scrollBefore;
-  const selectedIndex = indexById.get(payload.selected);
-  const selectedPx = selectedIndex * payload.rowPx;
-  const rowsPx = scroll.clientHeight - header.offsetHeight;
-  if (selectedIndex > 1 && (selectedPx < scroll.scrollTop || selectedPx + payload.rowPx > scroll.scrollTop + rowsPx)) {
-    scroll.scrollTop = (selectedIndex - 1) * payload.rowPx;
-  }
+  showSelected();
   drawWindow(false);
   return () => {
     widthObserver.disconnect();

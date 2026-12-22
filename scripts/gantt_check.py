@@ -331,7 +331,7 @@ def stays_aligned(gantt, check) -> None:
     page = gantt.page
     gantt.pick("Week")
     gantt.press("Expand all")
-    gantt.root.get_by_role("button", name=re.compile("^Driving")).click()  # the driving relationships drawn
+    gantt.root.locator(".relations button", has_text="Driving").click()  # the driving relationships drawn
     page.wait_for_timeout(400)
     gantt.scroll_to(500)
     gantt.scroller.evaluate("(scroller, rowPx) => { scroller.scrollTop = 4 * rowPx; }", ROW_PX)  # past the WBS rows
@@ -380,6 +380,42 @@ def stays_aligned(gantt, check) -> None:
         f"click on a WBS folds it ({rows} -> {folded} rows), the scroll is kept",
         folded != rows and abs(gantt.state()["scroll"] - scroll) <= 1,
     )
+
+
+# the last task row wholly in sight: its middle, for a click
+LAST_ROW_IN_SIGHT = """root => {
+  const view = root.querySelector('.scroll').getBoundingClientRect();
+  const rows = [...root.querySelectorAll('.row.task')].map(row => row.getBoundingClientRect());
+  const seen = rows.filter(box => box.top >= view.top + 80 && box.bottom <= Math.min(view.bottom, innerHeight) - 4);
+  const last = seen.sort((a, b) => a.top - b.top).pop();
+  return last ? [last.left + last.width / 2, last.top + last.height / 2] : null;
+}"""
+# whether the row picked is drawn between the chart's header and what covers its foot (the drawer, the window)
+PICKED_IN_SIGHT = """root => {
+  const picked = root.querySelector('.row.sel');
+  if (!picked) return false;
+  const box = picked.getBoundingClientRect(), view = root.querySelector('.scroll').getBoundingClientRect();
+  const drawer = document.querySelector('#logic .drawer');
+  const foot = Math.min(view.bottom, innerHeight, drawer ? drawer.getBoundingClientRect().top : Infinity);
+  return box.top >= view.top + 60 && box.bottom <= foot + 1;
+}"""
+
+
+def picked_stays_in_sight(gantt, check) -> None:
+    """A task picked at the foot of the chart is still in sight once the Trace Logic drawer has opened under
+    it and taken rows from the chart."""
+    page = gantt.page
+    gantt.press("Expand all")
+    gantt.scroller.scroll_into_view_if_needed()
+    point = gantt.root.evaluate(LAST_ROW_IN_SIGHT)
+    if point is None:
+        check("a task row is in sight to pick", False)
+        return
+    page.mouse.click(*point)
+    settle(page)
+    page.wait_for_timeout(800)
+    code = gantt.root.locator(".row.sel .code").first.inner_text() if gantt.root.locator(".row.sel").count() else "?"
+    check(f"the task picked ({code}) stays in sight above the drawer", gantt.root.evaluate(PICKED_IN_SIGHT))
 
 
 def whole_project(gantt, check) -> None:
@@ -511,6 +547,7 @@ def run_suite(browser, address, theme, size, shots, check) -> list[str]:
         (moves_together, (gantt, check)),
         (keeps_the_centre, (gantt, check, phone)),
         (keyboard_and_touch, (gantt, check, phone)),
+        (picked_stays_in_sight, (gantt, check)),
         (stays_aligned, (gantt, check)),
         (whole_project, (gantt, check)),
         (splitter_and_fit, (gantt, check)),

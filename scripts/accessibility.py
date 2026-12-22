@@ -44,9 +44,7 @@ THEMES = ["light", "dark"]
 WIDTHS = {"desktop": (1440, 900), "phone": (390, 844)}
 
 # (axe rule, data-testid of the element or of an ancestor): why it is not ours to fix
-KNOWN = {
-    ("target-size", "stMultiSelect"): "the button that clears a multiselect is 22.5 px wide (24 px asked)",
-}
+KNOWN: dict[tuple[str, str], str] = {}
 
 # The data-testid of the element each finding names and of its ancestors, nearest first. A target
 # inside a shadow root is an array of selectors: the first one is its host in the page.
