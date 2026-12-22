@@ -22,72 +22,86 @@ toolbarMode = "viewer"
 disableDataExport = true
 
 # Light and dark themes; Streamlit follows the browser and the user can switch in Settings.
-# Neutral paper by day, near-black by night, hairlines, one petrol accent: linkColor, the same as ACCENT in
-# viz/charts.py (#1D6A73 in light mode, #6CC0C9 in dark mode). primaryColor fills checkboxes,
-# toggles and selected chips under white text, so it stays a deep petrol in both modes (>= 4.5:1
-# under white, >= 3:1 on the page).
+# Warm paper by day, anthracite by night, hairlines, square corners, one blue accent: linkColor, the same as
+# ACCENT in viz/charts.py (#2456D6 in light mode, #7FA8FF in dark mode). primaryColor fills checkboxes,
+# toggles and selected chips under white text, so it stays a deep blue in both modes (>= 4.5:1
+# under white, >= 3:1 on the page). Amber is the longest path's, on the Gantt only.
 # Red, amber and green are reserved for status (fail / warning / pass) and never decorate.
 # The chart and Gantt colours in viz/charts.py and viz/gantt.py must match these
 # (tests/test_analysis_and_viz.py).
 [theme]
-# Variable fonts (weight axis in the file), latin subset, SIL OFL 1.1: app/static/OFL-*.txt.
+# Latin subsets, SIL OFL 1.1: app/static/OFL-*.txt. Hanken Grotesk (headings, large figures) and IBM Plex
+# Sans (text) are variable fonts, weight axis in the file; IBM Plex Mono (codes, figures in tables) comes
+# in two weights.
 # The same family is set on the Plotly charts (viz/charts.py) and the Gantt (viz/gantt.css).
-font = "Onest, sans-serif"
-headingFont = "Onest, sans-serif"
-codeFont = "JetBrains Mono, monospace"
+font = "IBM Plex Sans, sans-serif"
+headingFont = "Hanken Grotesk, sans-serif"
+codeFont = "IBM Plex Mono, monospace"
 showWidgetBorder = true
 showSidebarBorder = true
-baseRadius = "8px"
-buttonRadius = "full"
+baseRadius = "3px"
+buttonRadius = "3px"
 baseFontSize = 15
 headingFontSizes = ["1.85rem", "1.3rem", "1.1rem", "1rem", "0.95rem", "0.9rem"]
 headingFontWeights = [600, 600, 600, 600, 600, 600]
 paddingTop = "2.5rem"
 
 [theme.light]
-primaryColor = "#1D6A73"
-backgroundColor = "#FCFCFB"
-secondaryBackgroundColor = "#F6F7F7"
-textColor = "#0D1113"
-linkColor = "#1D6A73"
-borderColor = "#DCE0E1"
-dataframeBorderColor = "#DCE0E1"
-dataframeHeaderBackgroundColor = "#F6F7F7"
-dataframeHeaderTextColor = "#57534E"
-redColor = "#C0392B"
-greenColor = "#2E7D32"
-orangeColor = "#A15C00"
-blueColor = "#1D6A73"
+primaryColor = "#2456D6"
+backgroundColor = "#F8F7F4"
+secondaryBackgroundColor = "#FDFCFA"
+textColor = "#15171A"
+linkColor = "#2456D6"
+borderColor = "#DDDAD2"
+dataframeBorderColor = "#DDDAD2"
+dataframeHeaderBackgroundColor = "#FDFCFA"
+dataframeHeaderTextColor = "#66645E"
+redColor = "#B4233B"
+greenColor = "#1A7F37"
+orangeColor = "#A86400"
+blueColor = "#2456D6"
 
 [theme.light.sidebar]
-backgroundColor = "#F6F7F7"
-secondaryBackgroundColor = "#FCFCFB"
+backgroundColor = "#FDFCFA"
+secondaryBackgroundColor = "#F8F7F4"
 
 [theme.dark]
-primaryColor = "#21787F"
-backgroundColor = "#07090B"
-secondaryBackgroundColor = "#101419"
-textColor = "#F1F4F5"
-linkColor = "#6CC0C9"
-borderColor = "#262D34"
-dataframeBorderColor = "#262D34"
-dataframeHeaderBackgroundColor = "#101419"
-dataframeHeaderTextColor = "#A7B0B5"
-redColor = "#FF6B45"
-greenColor = "#4ADE80"
-orangeColor = "#F2B84B"
-blueColor = "#6CC0C9"
+primaryColor = "#3565E0"
+backgroundColor = "#0E1013"
+secondaryBackgroundColor = "#14171B"
+textColor = "#ECEEF0"
+linkColor = "#7FA8FF"
+borderColor = "#252A31"
+dataframeBorderColor = "#252A31"
+dataframeHeaderBackgroundColor = "#14171B"
+dataframeHeaderTextColor = "#9098A0"
+redColor = "#FF7A90"
+greenColor = "#5FD3A2"
+orangeColor = "#FFB547"
+blueColor = "#7FA8FF"
 
 [theme.dark.sidebar]
-backgroundColor = "#0B0E11"
-secondaryBackgroundColor = "#141A20"
+backgroundColor = "#14171B"
+secondaryBackgroundColor = "#0E1013"
 
 [[theme.fontFaces]]
-family = "Onest"
-url = "app/static/Onest-latin-wght.woff2"
+family = "Hanken Grotesk"
+url = "app/static/HankenGrotesk-latin-wght.woff2"
 style = "normal"
 
 [[theme.fontFaces]]
-family = "JetBrains Mono"
-url = "app/static/JetBrainsMono-latin-wght.woff2"
+family = "IBM Plex Sans"
+url = "app/static/IBMPlexSans-latin-wght.woff2"
 style = "normal"
+
+[[theme.fontFaces]]
+family = "IBM Plex Mono"
+url = "app/static/IBMPlexMono-latin-400.woff2"
+style = "normal"
+weight = 400
+
+[[theme.fontFaces]]
+family = "IBM Plex Mono"
+url = "app/static/IBMPlexMono-latin-600.woff2"
+style = "normal"
+weight = 600

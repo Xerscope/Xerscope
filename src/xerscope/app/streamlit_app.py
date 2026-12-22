@@ -35,22 +35,28 @@ def main() -> None:
 
     pages = st.navigation(
         {
-            # no section: every page is one click away in the bar
-            "": [
+            # four sections, each a menu of the top bar: the schedule itself, its quality, how it performs, what leaves the app
+            "Schedule": [
                 st.Page(VIEWS / "overview.py", title="Overview", default=True),
                 st.Page(VIEWS / "gantt.py", title="Gantt & WBS"),
                 st.Page(VIEWS / "tasks.py", title="Tasks"),
+                st.Page(VIEWS / "milestones.py", title="Milestone trend"),
+            ],
+            "Quality": [
                 st.Page(VIEWS / "health.py", title="Schedule health"),
                 st.Page(VIEWS / "audit.py", title="Audit"),
+                st.Page(VIEWS / "messages.py", title="Messages"),
+            ],
+            "Performance": [
                 st.Page(VIEWS / "changelog.py", title="Changelog"),
                 st.Page(VIEWS / "forensics.py", title="Delay analysis"),
                 st.Page(VIEWS / "earned_value.py", title="Earned value"),
-                st.Page(VIEWS / "milestones.py", title="Milestone trend"),
                 st.Page(VIEWS / "ppc.py", title="PPC & progress"),
                 st.Page(VIEWS / "site_items.py", title="Site items"),
+            ],
+            "Outputs": [
                 st.Page(VIEWS / "report.py", title="Report"),
                 st.Page(VIEWS / "export.py", title="Export for Power BI"),
-                st.Page(VIEWS / "messages.py", title="Messages"),
                 # the Debug page lists what the app read and decided, file by file: not on a deployed
                 # instance (XERSCOPE_DATA_LOCKED) unless asked for with XERSCOPE_DEBUG_PAGE=1
                 *([st.Page(VIEWS / "debug.py", title="Debug")] if debug_page() else []),

@@ -3223,10 +3223,10 @@ def test_runtime_block_names_what_the_app_read(app, monkeypatch, config_loaded, 
 
 
 def test_font_fallback_inlines_both_faces():
-    """Without the config (no static folder served), the theme's two fonts come as data: URLs."""
+    """Without the config (no static folder served), the theme's four font files come as data: URLs."""
     css = font_fallback_css()
-    assert css.count("data:font/woff2;base64,") == 2
-    assert all(f'font-family: "{family}"' in css for family in ("Onest", "JetBrains Mono"))
+    assert css.count("data:font/woff2;base64,") == 4
+    assert all(f'font-family: "{family}"' in css for family in ("Hanken Grotesk", "IBM Plex Sans", "IBM Plex Mono"))
 
 
 @pytest.mark.oracle("characterization")
@@ -3250,7 +3250,7 @@ def test_apply_style_writes_the_colour_variables_the_style_sheet_reads(monkeypat
         "info": "#1d6a73",
         "muted": "#5b6b82",
     }
-    assert "--accent: light-dark(#1d6a73, #6cc0c9);" in root
+    assert "--accent: light-dark(#2456d6, #7fa8ff);" in root
     for number, colour in enumerate(series, start=1):
         assert f"--s{number}: {colour};" in root
     assert "--s0:" not in root and "--s7:" not in root
@@ -3261,7 +3261,7 @@ def test_apply_style_writes_the_colour_variables_the_style_sheet_reads(monkeypat
     for used in set(re.findall(r"var\(--(s\d|status-[a-z]+)", sheet)):
         assert f"--{used}: #" in root, used
     assert html.endswith(sheet + "</style>")
-    assert html.count("data:font/woff2;base64,") == (0 if config_loaded else 2)
+    assert html.count("data:font/woff2;base64,") == (0 if config_loaded else 4)
 
 
 def test_the_update_picked_on_one_page_is_the_update_of_every_page(app, store):
