@@ -134,6 +134,30 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   not be judged is counted (docs/adr/0034).
 - Page Site items: the same alerts from a Dalux export and a column file uploaded in the app, each opening
   its task in the Gantt.
+- The look of the app, in both themes: neutral paper in the light one, anthracite in the dark one, Hanken
+  Grotesk for the titles, IBM Plex Sans and IBM Plex Mono for the rest, served by the app itself. The pages
+  are in four menus at the top (Schedule, Quality, Performance, Outputs); on a narrow screen the same groups
+  are links in the sidebar. The sidebar (files, baseline) is folded once the files are read, and open when
+  one could not be.
+- Gantt & WBS: the chart takes the page's width, with four scales and a fit to the sequence shown. The full
+  part of a bar is the work done, a hatched bar is complete, a thick frame is a negative total float, an
+  amber line under a bar is the longest path; the figure after a bar is its move in working days. The
+  relationships are drawn over the bars as P6's Trace Logic draws them (solid = driving, dashed = not),
+  chosen among None, Longest path, Driving and Changed, with what changed since the update compared with:
+  green = added, violet = type or lag changed, pink dashed with a cross = deleted. A strip gives, for each
+  update, the move of the forecast finish and the relationships changed. The chart is drawn first and its
+  relationships a moment later, so that the page opens as fast as before on a large schedule. The readout adds negative float,
+  SPI, BEI and CPLI (as Earned value and Schedule health compute them); the filters are in a popover; the
+  full screen is a state of the page, left by its button or by Esc. The column titles, the relationships and
+  the figures say in a tooltip what they are in P6, DCMA 14-Point or EVMS terms.
+- Gantt & WBS: Trace Logic, named as in P6, replaces the breadcrumb of the task panel. It is a drawer under
+  the chart, resized by its handle, folded or over the whole page. The task picked in the chart stands
+  between its predecessors and successors, one box per layer, up to six layers on each side. A card gives
+  the total float, the dates, the remaining duration and % complete, the WBS and one cell per update, marked
+  where anything changed; a relationship gives its type, its lag and its change. A click on a card moves the
+  chart to that task and leaves the task traced as it is. What changed at each update is listed under the
+  graph. No figure changes.
+
 - Reader (XER-01): a cell the file fills but the reader cannot type (a number or a date it cannot read, an
   infinite number, a date outside 1900-2200) still reads as blank, and is now warned of by table, column,
   count and Activity ID; an unreadable PROJECT.last_recalc_date says where the status date was taken from.

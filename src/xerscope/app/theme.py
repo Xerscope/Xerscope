@@ -12,8 +12,13 @@ from xerscope.viz.charts import ACCENT, SERIES, STATUS
 
 STYLE = Path(__file__).parent / "style.css"
 STATIC = Path(__file__).parent / "static"
-# The theme's fonts (.streamlit/config.toml, [[theme.fontFaces]]): family -> file in app/static/.
-FONT_FILES = {"Onest": "Onest-latin-wght.woff2", "JetBrains Mono": "JetBrainsMono-latin-wght.woff2"}
+# The theme's fonts (.streamlit/config.toml, [[theme.fontFaces]]): (family, weights, file in app/static/).
+FONT_FILES = [
+    ("Hanken Grotesk", "100 900", "HankenGrotesk-latin-wght.woff2"),
+    ("IBM Plex Sans", "100 700", "IBMPlexSans-latin-wght.woff2"),
+    ("IBM Plex Mono", "400", "IBMPlexMono-latin-400.woff2"),
+    ("IBM Plex Mono", "600", "IBMPlexMono-latin-600.woff2"),
+]
 
 
 def theme_loaded() -> bool:
@@ -28,20 +33,21 @@ def theme_loaded() -> bool:
 
 @functools.cache
 def font_fallback_css() -> str:
-    """Return @font-face rules with the two fonts inlined, for a run without the config.
+    """Return @font-face rules with the theme's fonts inlined, for a run without the config.
 
-    The fonts are data: URLs (~100 KB): the static folder is not served then, so the theme's font URLs
+    The fonts are data: URLs (~150 KB): the static folder is not served then, so the theme's font URLs
     would 404.
     """
     rules = []
-    for family, name in FONT_FILES.items():
+    for family, weights, name in FONT_FILES:
         data = base64.b64encode((STATIC / name).read_bytes()).decode("ascii")
         rules.append(
-            f'@font-face {{ font-family: "{family}"; font-weight: 100 900; font-display: swap; '
+            f'@font-face {{ font-family: "{family}"; font-weight: {weights}; font-display: swap; '
             f"src: url(data:font/woff2;base64,{data}) format('woff2'); }}"
         )
-    rules.append('.stApp { font-family: "Onest", sans-serif; }')
-    rules.append('.stApp code, .stApp pre { font-family: "JetBrains Mono", monospace; }')
+    rules.append('.stApp { font-family: "IBM Plex Sans", sans-serif; }')
+    rules.append('.stApp h1, .stApp h2, .stApp h3 { font-family: "Hanken Grotesk", sans-serif; }')
+    rules.append('.stApp code, .stApp pre { font-family: "IBM Plex Mono", monospace; }')
     return "\n".join(rules)
 
 

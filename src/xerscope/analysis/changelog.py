@@ -341,6 +341,24 @@ def _relationship_changes(old: Snapshot, new: Snapshot) -> list:
     return changes
 
 
+def links_compared(old: Snapshot, new: Snapshot) -> pd.DataFrame:
+    """Return one row per (predecessor, successor) pair linked in either update.
+
+    ``before`` and ``after`` are the pair's links as the changelog writes them ("FS, SS+2d", "" when the
+    update has none); ``change`` is the changelog's word (added, deleted, type changed, lag changed), or "".
+    """
+    old_links, new_links = _links_by_pair(old.relationships), _links_by_pair(new.relationships)
+    rows = []
+    for pair in sorted(old_links.keys() | new_links.keys()):
+        before, after = old_links.get(pair, set()), new_links.get(pair, set())
+        if before and after:
+            change = _what_changed(before, after)
+        else:
+            change = "added" if after else "deleted"
+        rows.append((*pair, _links_label(before), _links_label(after), change))
+    return pd.DataFrame(rows, columns=["pred_code", "succ_code", "before", "after", "change"])
+
+
 def _links_by_pair(relationships: pd.DataFrame) -> dict[tuple[str, str], set[Link]]:
     """The links of each (predecessor, successor) pair: two activities may be tied more than once.
 

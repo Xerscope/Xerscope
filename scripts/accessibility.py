@@ -44,11 +44,7 @@ THEMES = ["light", "dark"]
 WIDTHS = {"desktop": (1440, 900), "phone": (390, 844)}
 
 # (axe rule, data-testid of the element or of an ancestor): why it is not ours to fix
-KNOWN = {
-    ("list", "stSidebarNavItems"): "st.navigation with sections: the section titles are div children of the ul",
-    ("listitem", "stSidebarNavItems"): "same markup: the li of a page sits under a div, not under the ul",
-    ("target-size", "stMultiSelect"): "the button that clears a multiselect is 22.5 px wide (24 px asked)",
-}
+KNOWN: dict[tuple[str, str], str] = {}
 
 # The data-testid of the element each finding names and of its ancestors, nearest first. A target
 # inside a shadow root is an array of selectors: the first one is its host in the page.
@@ -85,8 +81,11 @@ def markdown(states: int, findings: list[dict], new: list[dict], gone: list[tupl
 
 
 @contextlib.contextmanager
-def demo_app():
-    """The app on a fresh demo series, on a free local port; yields its address."""
+def demo_app(more_environment: dict[str, str] | None = None):
+    """The app on a fresh demo series, on a free local port; yields its address.
+
+    ``more_environment``: variables added to the app's own (scripts/gantt_check.py slows an analysis with one).
+    """
     from xerscope.sample import generate
 
     with tempfile.TemporaryDirectory() as folder, socket.socket() as probe:
@@ -97,7 +96,7 @@ def demo_app():
         cli = "import sys; from xerscope.cli import main; sys.exit(main())"
         command = [sys.executable, "-c", cli, "app", "--data", folder, "--port", str(port)]
         # its own process group: the command starts Streamlit as a child, which must end with it
-        environment = os.environ | {"XERSCOPE_SYNC_LOAD": "1"}
+        environment = os.environ | {"XERSCOPE_SYNC_LOAD": "1"} | (more_environment or {})
         app = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=environment,
                                start_new_session=True)  # nosec B603  # fmt: skip
         try:
@@ -142,6 +141,25 @@ def _findings(axe: str, page, state: str) -> list[dict]:
     return found
 
 
+def open_from_menu(page, name: str, wait: bool = True) -> None:
+    """Open a page from the top bar: its link is in the menu of its group, opened here when it is not in sight.
+
+    ``wait`` False returns at the click, for a check of what the page shows while its script still runs.
+    """
+    link = page.locator(f"a[href$='/{name}']:not([inert] *)")
+    for menu in page.locator("[data-testid=stTopNavSection]").all():
+        if link.count() and link.first.is_visible():
+            break
+        menu.click()
+        page.wait_for_timeout(300)
+        if link.count() and link.first.is_visible():
+            break
+        page.keyboard.press("Escape")
+    link.first.click()
+    if wait:
+        settle(page)
+
+
 def measure(address: str, axe: str) -> tuple[int, list[dict], bool]:
     """(states checked, findings, whether a planted button without a name was reported); ``axe`` is
     the text of axe.min.js."""
@@ -176,13 +194,17 @@ def measure(address: str, axe: str) -> tuple[int, list[dict], bool]:
             page.get_by_role("button", name="Done").click()
             page.locator("[role=dialog]").wait_for(state="detached")
             settle(page)
+            page.get_by_test_id("stExpandSidebarButton").click()  # the app shuts the sidebar once files are read
+            page.wait_for_timeout(500)
             files_line.hover()
             page.wait_for_timeout(600)
             findings += _findings(axe, page, f"Files line under the pointer, {theme}")
+            page.get_by_test_id("stSidebarHeader").hover()
+            page.get_by_test_id("stSidebarCollapseButton").locator("button").click()
+            page.wait_for_timeout(500)
             states += 3
             for name in PAGES:
-                page.locator(f"[data-testid=stSidebarNav] a[href$='/{name}']").first.click()
-                settle(page)
+                open_from_menu(page, name)
                 for width, (pixels, height) in WIDTHS.items():
                     page.set_viewport_size({"width": pixels, "height": height})
                     page.wait_for_timeout(700)

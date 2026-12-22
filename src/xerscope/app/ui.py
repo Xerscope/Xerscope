@@ -27,7 +27,7 @@ from xerscope.app.glossary import GLOSSARY, spelled_out
 from xerscope.app.table_filters import FILTER_HINT, FILTER_RULE, as_dates, keep_mask
 from xerscope.app.theme import STYLE, theme_loaded
 from xerscope.config import DEFAULT_SETTINGS
-from xerscope.viz import gantt_assets
+from xerscope.viz import gantt_assets, logic_graph_assets
 from xerscope.viz.charts import STATUS, TEXT
 
 
@@ -51,6 +51,8 @@ STATUS_STYLE = {
 # component, not an iframe, so its colours follow the theme's --st-* variables in the browser.
 # gantt_assets() holds only the html, css and js strings; mypy reads its dict[str, str] as also feeding the bool option
 GANTT = st.components.v2.component("xerscope_gantt", **gantt_assets())  # type: ignore[arg-type]
+# the logic explorer of the Gantt's task panel (viz/logic_graph.js), registered the same way
+LOGIC_GRAPH = st.components.v2.component("xerscope_logic_graph", **logic_graph_assets())  # type: ignore[arg-type]
 
 
 STRICT_READINGS = "XERSCOPE_STRICT_READINGS"  # set by the tests: a figure without a reading raises
@@ -742,7 +744,7 @@ def kpis(items: Sequence[tuple], formulas: Mapping[str, Mapping[str, str]] | Non
         for index, item in enumerate(items):
             _figure(columns[index // per_column], index, item)
     if formulas:
-        _formulas_popover(labels, formulas)
+        formulas_popover(labels, formulas)
 
 
 def _figure(box, index: int, item: tuple) -> None:
@@ -761,7 +763,7 @@ def _figure(box, index: int, item: tuple) -> None:
     box.metric(label, value, delta=delta, help=help_, delta_color=delta_color)  # type: ignore[arg-type]
 
 
-def _formulas_popover(labels: Sequence[str], formulas: Mapping[str, Mapping[str, str]]) -> None:
+def formulas_popover(labels: Sequence[str], formulas: Mapping[str, Mapping[str, str]]) -> None:
     """A "Formulas" popover: how each figure of the readout is computed, by standard. Nothing when
     ``formulas`` knows none of the labels."""
     known = [label for label in labels if label in formulas]
@@ -805,6 +807,21 @@ def score_cards(scores: dict) -> None:
                 help="\n\n".join((help_, md_text(score.detail))),
                 border=True,
             )
+
+
+def small_screen_menu(groups: dict[str, list], current) -> None:
+    """Write the pages by group in the sidebar, for a screen too narrow for the top bar.
+
+    There Streamlit moves its own menu into the sidebar, as a list whose group titles and pages are not list
+    items (WCAG 1.3.1, axe-core's list and listitem rules). style.css hides that one and shows this one below
+    the same width: links a keyboard reaches, under a title per group. ``current``: the page shown, which its
+    link says in words (st.page_link sets no aria-current).
+    """
+    menu = st.sidebar.container(key="menu_small")
+    for group, group_pages in groups.items():
+        menu.caption(group)
+        for page in group_pages:
+            menu.page_link(page, label=f"{page.title} · current page" if page is current else page.title)
 
 
 def glossary() -> None:

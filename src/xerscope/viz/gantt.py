@@ -1,12 +1,15 @@
 """Gantt grouped by WBS, as in P6's Activities view: a tree grid on the left, the
 timeline on the right, one row each, WBS rows folding open and closed in the browser.
 
-Python builds the rows (``gantt_rows``) and the data (``gantt_data``); ``gantt.js`` and
-``gantt.css`` draw them as a Streamlit component (app/ui.py: GANTT). Encoding:
+Python builds the rows (``gantt_rows``) and the data (``gantt_data``); ``gantt.js``,
+``gantt_logic.js`` and ``gantt.css`` draw them as a Streamlit component (app/ui.py: GANTT). Encoding:
 - Bar colour = float category (critical / near critical / normal / complete), legend shown.
 - Hollow outline behind a bar = the same activity in the comparison snapshot (previous
   update or baseline), so slippage reads as the bar leaving its outline.
-- Diamonds = milestones. Dark thin bar = WBS summary. Dashed vertical line = data date.
+- Full part of a bar = work done, from the actual start to the data date, as P6's actual bar; hatched =
+  complete; thick frame = negative total float.
+- Diamonds = milestones. Thin bar = WBS summary. Amber line under a bar = the longest path runs there.
+- Dashed vertical line = data date. Links: viz/gantt_logic.py.
 
 Schedule text (activity and WBS names come from the XER file) reaches the browser only as
 the component's data, never in its markup, and the script writes it with the DOM property textContent.
@@ -23,18 +26,17 @@ import pandas as pd
 
 from ..analysis.wbs import ROOT
 from ..config import DEFAULT_SETTINGS, Settings
-from .charts import SERIES, STATUS
+from .gantt_logic import LINK_COLOURS, drawn_links, mark_path
 
-# Bar colours, the same on both themes (viz/charts.py: >= 3:1 on either background).
-PALETTE = {
-    "Critical": STATUS["critical"],
-    "Near critical": STATUS["warning"],
-    "Normal": SERIES[0],
-    "Complete": STATUS["complete"],
-}
+# Bar colours of the light page. Open work is one neutral grey whatever its float (>= 3:1 on the page): the
+# longest path is a line under the bar, a negative float a frame round it, a completed task hatched
+# (gantt.css), so that each reads without its colour. The float category stays in the row's data.
+PALETTE = {"Critical": "#8a877e", "Near critical": "#8a877e", "Normal": "#8a877e", "Complete": "#b9b6ad"}
+# On the dark page the same, on anthracite (>= 3:1 for open work).
+DARK_PALETTE = {"Critical": "#6e7986", "Near critical": "#6e7986", "Normal": "#6e7986", "Complete": "#454d57"}
 CATEGORY_ORDER = ["Critical", "Near critical", "Normal", "Complete"]
 ROW_PX = 26  # px per row; sent to the browser as rowPx, which gantt.js writes to --row for gantt.css
-CHROME_PX = 96  # px of toolbar, legend, header (52) and borders around the rows; sent as chromePx
+CHROME_PX = 264  # px of the update strip, the bars, the header (70) and the legend around the rows; sent as chromePx
 MIN_ROWS = 4  # rows the component is sized for at least: the "no activity" notice needs the room
 # The scales the page offers, in the order of its control; gantt.js (SCALES) holds what each one is: its density
 # in px per day and the units of its header. "project" fits the whole project in the width, the others scroll.
@@ -44,7 +46,12 @@ ISO_MINUTE = "%Y-%m-%dT%H:%M"  # the date text gantt.js reads: date and time to 
 
 # The tree grid's columns after the name: (row key, header, kind). "number" is right-aligned as sent,
 # "date" shows the day of the row's ISO_MINUTE text. A WBS row has no original or remaining duration.
-GRID_COLUMNS = [("pct", "% complete", "number"), ("float_d", "Float (wd)", "number")]
+GRID_COLUMNS = [
+    ("float_d", "Float (wd)", "number"),
+    ("start", "Start", "date"),
+    ("finish", "Finish", "date"),
+    ("pct", "% complete", "number"),
+]
 ACTIVITIES_COLUMNS = [
     ("original_d", "Original (wd)", "number"),
     ("remaining_d", "Remaining (wd)", "number"),
@@ -236,6 +243,13 @@ def _window(rows: list[dict], span) -> tuple[pd.Timestamp, pd.Timestamp]:
     return (dates.min() - SPAN_PAD, dates.max() + SPAN_PAD) if len(dates) else (pd.Timestamp.now(),) * 2
 
 
+def _known_timescale(timescale: str) -> str:
+    """``timescale``, refused when it is not one of ``TIMESCALES``."""
+    if timescale not in TIMESCALES:
+        raise ValueError(f"timescale {timescale!r} is not one of {TIMESCALES}")
+    return timescale
+
+
 def visible_rows(rows: list[dict], open_ids: set[str]) -> int:
     """How many rows the component draws with ``open_ids`` open (gantt.js: visibleRows)."""
     shown: set[str] = set()
@@ -251,61 +265,58 @@ def fitted_height(rows: list[dict], open_ids: set[str], height: int) -> int:
     return min(height, CHROME_PX + ROW_PX * max(MIN_ROWS, visible_rows(rows, open_ids)))
 
 
-def _drawn_links(rows: list[dict], relationships: pd.DataFrame | None) -> list[list[str]]:
-    """Return the logic links between two activities of ``rows``: [predecessor row id, successor row id, type]."""
-    if relationships is None or relationships.empty:
-        return []
-    ids = {row["id"] for row in rows}
-    pairs = relationships[["pred_code", "succ_code", "type"]].itertuples(index=False)
-    return [
-        [f"a:{predecessor}", f"a:{successor}", str(link_type)]
-        for predecessor, successor, link_type in pairs
-        if f"a:{predecessor}" in ids and f"a:{successor}" in ids
-    ]
-
-
 def gantt_data(
     rows: list[dict],
     *,
-    relationships: pd.DataFrame | None = None,
+    links: pd.DataFrame | None = None,
+    path: dict[str, str] | None = None,
+    updates: list[dict] | None = None,
     data_date: pd.Timestamp | None = None,
     span: tuple[pd.Timestamp, pd.Timestamp] | None = None,
     timescale: str = "month",
     open_ids: set[str] | None = None,
     selected: str | None = None,
     compare_label: str = "",
-    links: bool = False,
     height: int = 640,
     open_epoch: int = 0,
     columns: list[tuple[str, str, str]] | None = None,
     timeline: bool = True,
+    logic_since: str = "",
+    logic_request: int = 0,
     level_bands: bool = False,
 ) -> dict:
     """The component's data: rows, links, window and options, all plain JSON values.
 
-    ``height`` is the most the component takes (``maxHeight``); ``height`` itself is the
-    first-paint estimate for the rows ``open_ids`` show, and the browser then sizes the
-    component to the rows it draws, from ``rowPx`` and ``chromePx``. ``open_epoch`` changes
-    when the page recomputes which branches are open: the browser then drops the ones it kept.
-    ``open_ids`` are the row ids drawn open (default: the top row). ``span`` (start, finish) gives ``projectWindow``,
-    the window of every ``timescale`` (``TIMESCALES``, drawn at the browser's density); another raises ``ValueError``.
-    Logic links join the activities drawn, from the predecessor's driving end to the
-    successor's driven end. ``columns`` are the grid's columns after the name (default
-    ``GRID_COLUMNS``); ``timeline`` False draws the grid alone, the page's full width (the Tasks page);
-    ``level_bands`` shades each WBS row by its level, as P6's Activities view colours its WBS bands.
+    ``links``, ``path``: ``analysis.relationship_changes.RelationshipChanges`` (no link drawn without them);
+    ``logic_since``: the update they are compared with; ``updates``: ``gantt_logic.update_strip``;
+    ``logic_request``: not 0 when links and tallies are awaited; the chart asks for them once (trigger "logic").
+    ``height``: the most the component takes; the browser then fits the rows it draws. ``open_ids``: the rows
+    drawn open (default: the top one); ``open_epoch`` changes when the page computes them again, and the
+    browser drops the ones it kept. ``span`` (start, finish) gives ``projectWindow``, the window of every
+    ``timescale`` (``TIMESCALES``, drawn at the browser's density); another raises ``ValueError``.
+    ``columns``: the grid's, after the name (default ``GRID_COLUMNS``).
+    ``timeline`` False draws the grid alone (the Tasks page); ``level_bands`` shades each WBS row by its
+    level, as P6's Activities view.
     """
-    if timescale not in TIMESCALES:
-        raise ValueError(f"timescale {timescale!r} is not one of {TIMESCALES}")
-    link_rows = _drawn_links(rows, relationships) if links else []
+    if path is not None:
+        mark_path(rows, path)
     window = _window(rows, span)
     open_rows = open_ids if open_ids is not None else {row["id"] for row in rows[:1]}
     payload = {
         "rows": rows,
-        "links": link_rows,
+        "links": [] if links is None else drawn_links(rows, links),
+        "hasLogic": links is not None,
+        "isDrivingKnown": links is not None and bool(links["driving"].notna().any()),
+        "linkColours": LINK_COLOURS,
+        "logicSince": logic_since,
+        "isLogicPending": bool(logic_request),
+        "logicRequest": logic_request,
+        "updates": updates or [],
         "dataDate": _iso_text(data_date),
         "projectWindow": [_iso_text(window[0]), _iso_text(window[1])],
-        "timescale": timescale,
+        "timescale": _known_timescale(timescale),
         "palette": PALETTE,
+        "darkPalette": DARK_PALETTE,
         "categories": CATEGORY_ORDER,
         "open": sorted(open_rows),
         "selected": selected,
@@ -324,9 +335,16 @@ def gantt_data(
 
 def gantt_assets() -> dict[str, str]:
     """The component's markup, stylesheet and script (app/ui.py registers them once)."""
+    assets = component_assets("gantt", element_id="gantt")
+    logic = files(__package__).joinpath("gantt_logic.js").read_text(encoding="utf-8")
+    return assets | {"js": logic + assets["js"]}  # one module: the helpers, then the component
+
+
+def component_assets(name: str, element_id: str) -> dict[str, str]:
+    """The files ``name``.css and ``name``.js of this folder, with the element they draw in."""
     assets = files(__package__)
     return {
-        "html": '<div id="gantt"></div>',
-        "css": assets.joinpath("gantt.css").read_text(encoding="utf-8"),
-        "js": assets.joinpath("gantt.js").read_text(encoding="utf-8"),
+        "html": f'<div id="{element_id}"></div>',
+        "css": assets.joinpath(f"{name}.css").read_text(encoding="utf-8"),
+        "js": assets.joinpath(f"{name}.js").read_text(encoding="utf-8"),
     }

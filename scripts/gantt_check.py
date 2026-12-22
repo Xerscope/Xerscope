@@ -19,15 +19,17 @@ Exit status 0 when every check holds, 1 otherwise; each check prints one line.
 
 import argparse
 import contextlib
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
-from accessibility import THEMES, WIDTHS, demo_app, settle
+from accessibility import THEMES, WIDTHS, demo_app, open_from_menu, settle
 
 SCALES = ["Project", "Quarter", "Month", "Week"]
-# whether each scale scrolls on the demo series (a window of 218 days) on a desktop (a timeline about 600 px
-# wide) and on a phone (about 160 px): Quarter is 1.3 px a day, Month 4, Week 12
+# whether each scale scrolls on the demo series (a window of 218 days) on a desktop (a timeline about 750 px
+# wide, beside the grid's four columns) and on a phone (about 160 px): Quarter is 1.3 px a day, Month 4, Week 12
 SCROLLS = {"Project": (False, False), "Quarter": (False, True), "Month": (True, True), "Week": (True, True)}
 ROW_PX = 26
 STATE = """root => {
@@ -79,20 +81,23 @@ BLANK_LABELS = """root => {
   scroller.scrollLeft = 0;
   return blank;
 }"""
-# for each end of each link: its distance from the nearer side of the bar it joins (a start-to-start link
-# leaves the left side of a bar, a finish-to-start link the right one)
+# for each end of each link, deleted ones aside: its distance from the nearer side of the bar it joins (a
+# start-to-start link leaves the left side of a bar, a finish-to-start link the right one). A finish-to-start link
+# enters a bar from above or below, 4 px after its start and 5 px more for each link already there, 34 at most
+# (gantt_logic.js: linkCorners): that room is taken off
 LINKS = """(root, rowPx) => {
   const svg = root.querySelector('svg.links').getBoundingClientRect(), gaps = [];
-  const gap = (x, y) => {
+  const gap = (x, y, room) => {
     const bar = root.querySelector(`.trow[data-i="${Math.floor(y / rowPx)}"] .bar`);
     if (!bar) return;
     const box = bar.getBoundingClientRect();
-    gaps.push(Math.min(Math.abs(svg.left + x - box.left), Math.abs(svg.left + x - box.right)));
+    gaps.push(Math.max(0, Math.min(Math.abs(svg.left + x - box.left), Math.abs(svg.left + x - box.right)) - room));
   };
-  for (const path of root.querySelectorAll('svg.links path[d^=M]')) {
-    const [startX, startY, , endY, endX] = path.getAttribute('d').match(/-?[\\d.]+/g).map(Number);
-    gap(startX, startY);
-    gap(endX, endY);
+  for (const path of root.querySelectorAll('svg.links path.link:not(.deleted)')) {
+    const numbers = path.getAttribute('d').match(/-?[\\d.]+/g).map(Number);
+    const [endX, endY] = numbers.slice(-2), beforeX = numbers.slice(-4)[0];
+    gap(numbers[0], numbers[1], 0);
+    gap(endX, endY, Math.abs(endX - beforeX) < 0.5 ? 34 : 0);
   }
   return gaps;
 }"""
@@ -131,7 +136,7 @@ class Gantt:
             settle(self.page)
 
     def press(self, label: str) -> None:
-        self.root.locator(".toolbar button", has_text=label).click()
+        self.root.get_by_role("button", name=label, exact=True).click()
         self.page.wait_for_timeout(400)
 
     def scroll_to(self, left: float) -> None:
@@ -164,9 +169,10 @@ def load_series(page) -> None:
 
 
 def open_page(page, name: str) -> None:
-    page.locator(f"[data-testid=stSidebarNav] a[href$='/{name}']").first.click()
-    settle(page)
+    open_from_menu(page, name)
     page.wait_for_selector("#gantt")
+    # the chart is drawn first, its links by the run it then asks for: the checks read the complete chart
+    page.wait_for_selector("#gantt .relations .pending", state="detached", timeout=120_000)
     page.wait_for_timeout(600)
 
 
@@ -246,14 +252,14 @@ def scrollbar_room(gantt, check) -> None:
     and the separator stops above it."""
     gantt.pick("Project")
     hidden_on_project = gantt.root.evaluate(ROOM)["hidden"]
-    gantt.pick("Month")
+    gantt.pick("Week")
     room = gantt.root.evaluate(ROOM)
     check(
-        f"Month: the scrollbar takes no room from rows ({room['hidden']} px hidden, {hidden_on_project} on Project)",
+        f"Week: the scrollbar takes no room from rows ({room['hidden']} px hidden, {hidden_on_project} on Project)",
         abs(room["hidden"] - hidden_on_project) <= 1,
     )
     check(
-        f"Month: the separator ends at {room['separator']:.0f} px, rows end at {room['floor']:.0f} (scrollbar under)",
+        f"Week: the separator ends at {room['separator']:.0f} px, rows end at {room['floor']:.0f} (scrollbar under)",
         room["separator"] <= room["floor"] + 1,
     )
 
@@ -289,6 +295,9 @@ def moves_together(gantt, check) -> None:
 def keeps_the_centre(gantt, check, phone) -> None:
     """The date under the middle of the timeline survives a change of scale: the data-date line's distance
     from the middle changes as the timeline's width does, the density being the width over the same days."""
+    if not phone:  # Month scrolls on a narrower page only (SCROLLS)
+        gantt.page.set_viewport_size({"width": 1000, "height": 900})
+        gantt.page.wait_for_timeout(700)
     gantt.pick("Week")
     # twenty days before the window's middle: a date that every scale can put in the middle
     gantt.scroll_to(gantt.state()["overflow"] / 2 - 240)
@@ -314,16 +323,20 @@ def keeps_the_centre(gantt, check, phone) -> None:
     gantt.pick("Week")
     back = gantt.state()["scroll"]
     check(f"Week at its end -> Month -> Week: the same place ({at_end:.0f} -> {back:.0f} px)", abs(back - at_end) <= 2)
+    if not phone:
+        width, height = WIDTHS["desktop"]
+        gantt.page.set_viewport_size({"width": width, "height": height})
+        gantt.page.wait_for_timeout(700)
 
 
 def stays_aligned(gantt, check) -> None:
     """After a scroll, a link ends on the bars it joins, the tooltip follows the pointer on the bar under it,
     a click on a task opens its panel and keeps the scroll, a click on a WBS folds it."""
     page = gantt.page
-    page.locator("label", has_text="Logic links").click()
-    settle(page)
     gantt.pick("Week")
     gantt.press("Expand all")
+    gantt.root.locator(".relations button", has_text="Driving").click()  # the driving relationships drawn
+    page.wait_for_timeout(400)
     gantt.scroll_to(500)
     gantt.scroller.evaluate("(scroller, rowPx) => { scroller.scrollTop = 4 * rowPx; }", ROW_PX)  # past the WBS rows
     page.wait_for_timeout(300)
@@ -347,18 +360,146 @@ def stays_aligned(gantt, check) -> None:
     before = gantt.offset()
     page.mouse.click(x, y)
     settle(page)
-    check("click on a task opens its panel", page.get_by_text("Tasks opened, predecessors and successors").count() > 0)
+    check("click on a task opens its panel", page.get_by_role("heading", name="Trace Logic").count() > 0)
     check(
         f"the scroll is kept across the rerun ({before:+.1f} -> {gantt.offset():+.1f} px)",
         abs(gantt.offset() - before) <= 2,
     )
-    rows, scroll = gantt.state()["rows"], gantt.state()["scroll"]
-    gantt.root.locator(".row.wbs").nth(1).click()
-    folded = gantt.state()
+    # the Trace Logic drawer folded (a phone opens it folded) and the rows at the top: the chart has its
+    # height back, and the WBS row is in sight to click
+    fold = page.locator("#logic").get_by_role("button", name="Close")
+    if fold.count():
+        fold.click()
+    gantt.scroller.evaluate("scroller => { scroller.scrollTop = 0; }")
+    page.wait_for_timeout(400)
+    # the rows' whole height says how many are shown: the rows in the page are only those near the view
+    rows_px = "root => root.querySelector('.gcol').offsetHeight"
+    rows, scroll = gantt.root.evaluate(rows_px) // ROW_PX, gantt.state()["scroll"]
+    # the click as the page receives it: a pointer click first brings the row into view, and on a phone that
+    # scrolls the timeline under the sticky grid, which is not what is checked here
+    gantt.root.locator(".row.wbs").nth(1).dispatch_event("click")
+    page.wait_for_timeout(400)
+    folded = gantt.root.evaluate(rows_px) // ROW_PX
     check(
-        f"click on a WBS folds it ({rows} -> {folded['rows']} rows), the scroll is kept",
-        folded["rows"] != rows and abs(folded["scroll"] - scroll) <= 1,
+        f"click on a WBS folds it ({rows} -> {folded} rows), the scroll is kept",
+        folded != rows and abs(gantt.state()["scroll"] - scroll) <= 1,
     )
+
+
+# the last task row wholly in sight: its middle, for a click
+LAST_ROW_IN_SIGHT = """root => {
+  const view = root.querySelector('.scroll').getBoundingClientRect();
+  const rows = [...root.querySelectorAll('.row.task')].map(row => row.getBoundingClientRect());
+  const seen = rows.filter(box => box.top >= view.top + 80 && box.bottom <= Math.min(view.bottom, innerHeight) - 4);
+  const last = seen.sort((a, b) => a.top - b.top).pop();
+  return last ? [last.left + last.width / 2, last.top + last.height / 2] : null;
+}"""
+# whether the row picked is drawn between the chart's header and what covers its foot (the drawer, the window)
+PICKED_IN_SIGHT = """root => {
+  const picked = root.querySelector('.row.sel');
+  if (!picked) return false;
+  const box = picked.getBoundingClientRect(), view = root.querySelector('.scroll').getBoundingClientRect();
+  const drawer = document.querySelector('#logic .drawer');
+  const foot = Math.min(view.bottom, innerHeight, drawer ? drawer.getBoundingClientRect().top : Infinity);
+  return box.top >= view.top + 60 && box.bottom <= foot + 1;
+}"""
+
+
+def picked_stays_in_sight(gantt, check) -> None:
+    """A task picked at the foot of the chart is still in sight once the Trace Logic drawer has opened under
+    it and taken rows from the chart."""
+    page = gantt.page
+    gantt.press("Expand all")
+    gantt.scroller.scroll_into_view_if_needed()
+    point = gantt.root.evaluate(LAST_ROW_IN_SIGHT)
+    if point is None:
+        check("a task row is in sight to pick", False)
+        return
+    page.mouse.click(*point)
+    settle(page)
+    page.wait_for_timeout(800)
+    code = gantt.root.locator(".row.sel .code").first.inner_text() if gantt.root.locator(".row.sel").count() else "?"
+    check(f"the task picked ({code}) stays in sight above the drawer", gantt.root.evaluate(PICKED_IN_SIGHT))
+
+
+# which menus the page offers: the top bar's, the app's own links for a narrow screen (app/ui.py:
+# small_screen_menu), and the list Streamlit puts in the sidebar there, which style.css hides
+MENUS = """() => {
+  const drawn = node => Boolean(node) && node.getClientRects().length > 0;
+  const small = document.querySelector('.st-key-menu_small');
+  return {
+    top: [...document.querySelectorAll('[data-testid=stTopNavSection]')].some(drawn),
+    small: Boolean(small) && getComputedStyle(small).display !== 'none',
+    streamlit: drawn(document.querySelector('[data-testid=stSidebarNav]')),
+  };
+}"""
+MENU_SWITCH_PX = 768  # from this width up, Streamlit keeps the menus in the top bar (style.css: 767.98px)
+
+
+def menu_switch(gantt, check) -> None:
+    """One menu at each width, and only one: the top bar from 768 px, the app's own links under it. A version
+    of Streamlit that moves its threshold fails here."""
+    page = gantt.page
+    size = page.viewport_size
+    for width, wanted in [(MENU_SWITCH_PX, "top"), (MENU_SWITCH_PX - 1, "small")]:
+        page.set_viewport_size({"width": width, "height": size["height"]})
+        page.wait_for_timeout(700)
+        menus = page.evaluate(MENUS)
+        shown = sorted(name for name, is_shown in menus.items() if is_shown)
+        check(
+            f"at {width} px the menu is the {wanted} one alone (shown: {', '.join(shown) or 'none'})", shown == [wanted]
+        )
+    page.set_viewport_size(size)
+    page.wait_for_timeout(700)
+
+
+# Run at the start of every Python process of the slowed app (a sitecustomize module on its path): reading
+# the relationships of two updates then takes SLOW_S more, as on a large schedule, so that a click can fall
+# while the chart waits for them.
+SLOW_S = 3
+SLOWED = f"""
+import time
+from xerscope.analysis import relationship_changes
+
+computed = relationship_changes.relationship_changes
+
+
+def slowed(*arguments, **options):
+    time.sleep({SLOW_S})
+    return computed(*arguments, **options)
+
+
+relationship_changes.relationship_changes = slowed
+"""
+COUNTED = re.compile(r"Driving · \d+")  # the link bar once the relationships are there: each choice with its count
+
+
+def links_after_a_click(browser, check) -> None:
+    """A click on a scale while the chart waits for its relationships stops the run that computes them: they
+    still arrive, and the wait ends."""
+    with tempfile.TemporaryDirectory() as folder, contextlib.ExitStack() as stack:
+        Path(folder, "sitecustomize.py").write_text(SLOWED, encoding="utf-8")
+        path = os.pathsep.join(filter(None, [folder, os.environ.get("PYTHONPATH")]))
+        address = stack.enter_context(demo_app({"PYTHONPATH": path}))
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        page.set_default_timeout(15_000)
+        page.goto(address)
+        page.wait_for_selector("[data-testid=stSidebar]", timeout=60_000)
+        settle(page)
+        load_series(page)
+        open_from_menu(page, "gantt", wait=False)
+        waiting = page.locator("#gantt .relations .pending")
+        waiting.wait_for(timeout=60_000)
+        page.wait_for_timeout(700)  # the run the chart asked for is computing
+        check("the chart waits for its relationships while they are computed", waiting.count() == 1)
+        page.locator("[data-testid=stButtonGroup] button", has_text="Week").first.click()
+        try:
+            waiting.wait_for(state="detached", timeout=(4 * SLOW_S + 10) * 1000)
+        except Exception as error:  # still waiting: said below
+            print(f"      {type(error).__name__}", flush=True)
+        bar = " ".join(page.locator("#gantt .relations").inner_text().split())
+        check(f"after a click during the wait, the relationships arrive ({bar})", bool(COUNTED.search(bar)))
+        page.close()
 
 
 def whole_project(gantt, check) -> None:
@@ -490,9 +631,11 @@ def run_suite(browser, address, theme, size, shots, check) -> list[str]:
         (moves_together, (gantt, check)),
         (keeps_the_centre, (gantt, check, phone)),
         (keyboard_and_touch, (gantt, check, phone)),
+        (picked_stays_in_sight, (gantt, check)),
         (stays_aligned, (gantt, check)),
         (whole_project, (gantt, check)),
         (splitter_and_fit, (gantt, check)),
+        (menu_switch, (gantt, check)),
         (tasks_page, (page, check)),
     ]
     for group, arguments in groups:
@@ -534,6 +677,8 @@ def main(argv=None) -> int:
             for size in WIDTHS
             for error in run_suite(browser, address, theme, size, args.shots, check)
         ]
+        print("-- a click while the relationships are computed", flush=True)
+        links_after_a_click(browser, check)
         browser.close()
     check(f"no console error ({len(errors)}){': ' + errors[0] if errors else ''}", not errors)
     return 0 if all(results) else 1
