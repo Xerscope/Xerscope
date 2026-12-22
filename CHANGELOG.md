@@ -22,7 +22,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   window (a separate file, a loaded update) applies to the latest update alone; an earlier update keeps the
   baseline its file names when it is at hand, and is left blank otherwise. Earned value no longer measures the
   whole series against the baseline of the first update, and its "P6 view" switch, now the only reading, is gone
-  (ADR-0038). No change since the previous update is shown when the two are read on different plans.
+  (ADR-0039). No change since the previous update is shown when the two are read on different plans.
 - The report no longer says a check is "now failing", or fixed, when it was not evaluated in the other update, for
   want of a baseline.
 

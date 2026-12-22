@@ -208,7 +208,7 @@ read per page (`app/baselines.py`): Health, Audit and the Gantt read the one ass
 it holds one, else the window's choice (`baseline_for_checks`: P6 Check Schedule and the DCMA items are defined
 on it); Earned value reads the update's own (`baseline_for`), P6's Planned Value of the week, and its series
 each update against its own (`evm.evm_series_on_own_baselines`), blank without one. A baseline picked in the
-window (a separate file, a loaded update) applies to the latest update alone (ADR-0038). Health,
+window (a separate file, a loaded update) applies to the latest update alone (ADR-0039). Health,
 Audit and Earned value add the baseline's warnings under it (`state.baseline_warnings`). Warnings name the files: in the sidebar, updates without a usable
 baseline and what applies instead, a pointer that is not used and why (absent project, `orig_proj_id` of
 another project, no activities), a series that mixes sources; on the pages, a baseline whose data date is after

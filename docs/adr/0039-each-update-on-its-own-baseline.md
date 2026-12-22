@@ -1,4 +1,4 @@
-# ADR-0038: Each update is read against its own baseline, and the user chooses the latest update's
+# ADR-0039: Each update is read against its own baseline, and the user chooses the latest update's
 
 | | |
 |---|---|
