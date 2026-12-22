@@ -137,6 +137,17 @@ def week_heading(data_date: pd.Timestamp) -> str:
     return f"Week to {data_date:%d %b %Y} (wd)"
 
 
+def _week_by_code(old: Snapshot, new: Snapshot, code_type: str) -> tuple[pd.Series, float]:
+    """Return one week's shift per code value and what no task explains; nothing when the week cannot be read."""
+    if code_type not in set(old.code_values["code_type"]):
+        return pd.Series(dtype=float), 0.0
+    try:
+        read = delay_by_code(old, new, code_type)
+    except ScheduleError:  # the week's row in ``weeks`` says why
+        return pd.Series(dtype=float), 0.0
+    return read.values.set_index("code_value")["alone_wd"].astype(float), abs(read.unattributed_wd)
+
+
 def _by_code(month: SnapshotStore, code_type: str | None) -> tuple[pd.DataFrame | None, float]:
     """Return the shift of the finish per code value and week, and what no task explains, in working days."""
     if code_type is None:
@@ -144,16 +155,8 @@ def _by_code(month: SnapshotStore, code_type: str | None) -> tuple[pd.DataFrame 
     columns, unattributed = {}, 0.0
     for index in range(1, len(month)):
         old, new = month[index - 1], month[index]
-        shifts = pd.Series(dtype=float)
-        if code_type in set(old.code_values["code_type"]):
-            try:
-                read = delay_by_code(old, new, code_type)
-            except ScheduleError:
-                pass  # the week's row in ``weeks`` says why
-            else:
-                shifts = read.values.set_index("code_value")["alone_wd"].astype(float)
-                unattributed += abs(read.unattributed_wd)
-        columns[week_heading(new.data_date)] = shifts
+        columns[week_heading(new.data_date)], unexplained = _week_by_code(old, new, code_type)
+        unattributed += unexplained
     table = pd.DataFrame(columns).rename_axis("code_value").sort_index().reset_index()
     return table, unattributed
 

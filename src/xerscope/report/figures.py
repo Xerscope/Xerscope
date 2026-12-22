@@ -109,7 +109,10 @@ def check_results(store: SnapshotStore, baseline: Baseline | None, start: int = 
     ``store`` is the whole series: some checks read the update before.
     """
     now, before = (AnalysisContext(store[index], store, baseline=baseline) for index in (end, start))
-    return {s.name: (run_standard(s, now), run_standard(s, before)) for s in builtin_standards().values()}
+    return {
+        standard.name: (run_standard(standard, now), run_standard(standard, before))
+        for standard in builtin_standards().values()
+    }
 
 
 def _recalculated(old: Snapshot, new: Snapshot, code_type: str | None) -> dict:
