@@ -333,6 +333,27 @@ def test_health_trend_is_computed_on_request_once_and_keeps_numbers_only(app, st
 
 
 @pytest.mark.oracle("property")
+def test_each_pair_of_updates_is_read_once_for_the_picked_pair_and_the_series(app, store, monkeypatch):
+    """The picked pair is not read again by the series, nor a pair of the series once it is picked."""
+    from xerscope.analysis import forensics
+
+    pairs = []
+    original = forensics.half_step
+
+    def counting(old, new):
+        pairs.append((old.label, new.label))
+        return original(old, new)
+
+    monkeypatch.setattr(forensics, "half_step", counting)
+    app.switch_page("views/forensics.py").run()
+    assert not app.exception and len(pairs) == 1
+    app.button(key="forensics_series_btn").click().run()
+    assert not app.exception and Counter(pairs) == Counter(zip(store.labels, store.labels[1:], strict=False))
+    app.selectbox(key="forensics_snap").select_index(2).run()
+    assert not app.exception and len(pairs) == len(store) - 1
+
+
+@pytest.mark.oracle("property")
 def test_half_step_series_is_computed_on_request_once(app, monkeypatch):
     """The page opens on the picked pair alone; the series, one reading per pair of updates, waits for its button."""
     from xerscope.analysis import forensics
@@ -340,9 +361,9 @@ def test_half_step_series_is_computed_on_request_once(app, monkeypatch):
     calls = []
     original = forensics.half_step_series
 
-    def counting(store):
+    def counting(store, *arguments):
         calls.append(len(store))
-        return original(store)
+        return original(store, *arguments)
 
     monkeypatch.setattr(forensics, "half_step_series", counting)
     app.switch_page("views/forensics.py").run()

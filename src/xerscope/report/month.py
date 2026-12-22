@@ -9,7 +9,8 @@ Nothing is calculated here that ``analysis/`` does not give.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import hashlib
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
 import pandas as pd
@@ -53,8 +54,8 @@ class MonthFigures:
     """What the monthly sections print. ``weeks``: ``half_step_series`` with the finish shift of each week.
 
     A week that cannot be recalculated has its reason in ``note`` and no figure. ``by_code``: one row per code
-    value, one column per week; None when no code was picked. ``progress`` and its curves: None without a
-    baseline.
+    value, one column per week; None when no code was picked. ``changes``: ``plan_changes`` with the ``name`` of
+    each (``change_names``). ``progress`` and its curves: None without a baseline.
     """
 
     project: str
@@ -192,17 +193,50 @@ def _milestones(store: SnapshotStore, month: SnapshotStore, baseline: Baseline |
     return frame.astype({"month_wd": float, "baseline_wd": float})
 
 
-def change_names(changes: pd.DataFrame) -> tuple[str, ...]:
+def _week_mark(changes: pd.DataFrame) -> str:
+    """Return a short mark of everything one week changed: another file for that week gives another mark.
+
+    16 bits of the whole week's text: too few, and of too much at once, to find a task back from it.
+    """
+    text = changes[["category", "task_code", "task_name", "change", "field", "before", "after"]].to_json(
+        orient="values"
+    )
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:4]
+
+
+def change_names(changes: pd.DataFrame) -> list[str]:
     """Return the name of each change, to tie the planner's reason to it: its week, its place in it, its kind.
 
-    No task is named, so a saved draft names none. The name holds the number of changes of the week: a file
-    replaced by one with another number drops its reasons. With the same number and the same kind at the same
-    place, a reason stays, though the task may be another.
+    No task is named, so a saved draft names none. The name holds the mark of its week: a reason written for a
+    file since replaced finds no change (``reasons_unplaced``) rather than a wrong one.
     """
-    by_week = changes.groupby("data_date")["change"]
-    places, sizes = by_week.cumcount() + 1, by_week.transform("size")
+    by_week = changes.groupby("data_date")
+    marks = {date: _week_mark(week) for date, week in by_week}
+    places, sizes = by_week.cumcount() + 1, by_week["change"].transform("size")
     rows = zip(changes["data_date"], places, sizes, changes["change"], strict=True)
-    return tuple(f"{date:%Y-%m-%d} {place}/{size} {change}" for date, place, size, change in rows)
+    return [f"{date:%Y-%m-%d} {place}/{size} #{marks[date]} {change}" for date, place, size, change in rows]
+
+
+def _named_changes(month: SnapshotStore) -> pd.DataFrame:
+    """Return the month's changes with their ``name``, taken before any task is renamed."""
+    changes = plan_changes(month)
+    return changes.assign(name=change_names(changes))
+
+
+def _is_of_month(change: str, figures: MonthFigures) -> bool:
+    """Tell whether the date that opens a change's name is in the month read; True when none can be read."""
+    date = pd.to_datetime(change[:10], format="%Y-%m-%d", errors="coerce")
+    return pd.isna(date) or figures.start_date.normalize() < date <= figures.data_date
+
+
+def reasons_unplaced(figures: MonthFigures, reasons: Iterable[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Return the reasons of this month that no change bears: their file was replaced since. None is printed.
+
+    One dated in another month is left out: it waits for that month. One without a date to read is kept.
+    """
+    borne = set(figures.changes["name"])
+    left = [(change, reason) for change, reason in reasons if change not in borne]
+    return [written for written in left if _is_of_month(written[0], figures)]
 
 
 def gather_month(
@@ -243,7 +277,7 @@ def gather_month(
         path_moves=moves[moves["change"] != STAYED],
         path=open_path(new),
         next_float=next_lowest_float(new, NEXT_TASKS),
-        changes=plan_changes(month),
+        changes=_named_changes(month),
         ahead=due_soon(new, DAYS_AHEAD),
         quality=quality_table(results),
     )

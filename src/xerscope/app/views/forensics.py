@@ -11,6 +11,7 @@ from xerscope.analysis.forensics import (
     LAST_ACTIVITY,
     MANDATORY_FINISH,
     MUST_FINISH_BY,
+    HalfStep,
     finish_case,
     half_step,
     half_step_series,
@@ -261,6 +262,14 @@ def show_path_series(store) -> None:
     csv_download(churn, "longest_path_churn.csv", "Download longest path (CSV)", sources=sources_of(*list(store)))
 
 
+def reading_of(old, new) -> HalfStep:
+    """Return the half-step reading of a pair of updates, computed once per session.
+
+    The picked pair and the series share it.
+    """
+    return memo(("forensics", old.label, new.label), half_step, old, new, baseline=False)
+
+
 def show_series(store) -> None:
     """Every update read against the one before it, computed on request: chart, table, CSV.
 
@@ -282,7 +291,7 @@ def show_series(store) -> None:
             "a delay absorbed by replanning week after week; it takes from seconds to minutes on large files.",
         ):
             return
-        series = memo(key, half_step_series, store, baseline=False)
+        series = memo(key, half_step_series, store, reading_of, baseline=False)
     ui.chart(build_slip_trend(series))
     ui.table(series, key="forensics_series", reading="forensics_series", max_height=ui.TABLE_SHORT)
     csv_download(series, "half_step_series.csv", "Download series (CSV)", sources=sources_of(*list(store)))
@@ -314,7 +323,7 @@ with top:
     )
 
 try:
-    read = memo(("forensics", old.label, new.label), half_step, old, new, baseline=False)
+    read = reading_of(old, new)
 except ScheduleError as error:
     st.error(f"These two updates cannot be read: {ui.without_addresses(str(error))}", icon=":material/block:")
     st.stop()
