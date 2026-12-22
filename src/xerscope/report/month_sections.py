@@ -10,7 +10,7 @@ from collections.abc import Callable
 import pandas as pd
 
 from ..viz.charts import INDEX_ALERT, PPC_TARGET, build_scurve, build_slip_trend
-from .month import DAYS_AHEAD, NEXT_TASKS, MonthFigures, change_names
+from .month import DAYS_AHEAD, NEXT_TASKS, MonthFigures
 from .sections import (
     SMALLEST_WD,
     Content,
@@ -280,7 +280,7 @@ def _changes(figures: MonthFigures) -> Content:
     rows = changes[["data_date", "task_code", "task_name"]].assign(
         change=what, before=changes["before"], after=changes["after"]
     )
-    table = Table("report_reasons", rows, "The plan was not changed.", change_names=change_names(changes))
+    table = Table("report_reasons", rows, "The plan was not changed.", change_names=tuple(changes["name"]))
     return Content(
         tables=(table,),
         source="changelog of each week, docs/formulas.md §5; dates and floats moved by the calculation are left out",
