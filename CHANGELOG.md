@@ -2,18 +2,29 @@
 
 All notable changes to xerscope are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html): while the version is 0.y.z the
-public API (the CLI, the `xerscope` package, the standards TOML) may still change between
-minor versions.
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html): from 1.0.0 on,
+the public API (the CLI, the `xerscope` package, the standards TOML) changes in a way that breaks
+its users only with a new major version.
 
-A release is a git tag `vX.Y.Z` on `main`, cut by the maintainer after the version and date
+A release is a git tag `vX.Y.Z` (`vX.Y.Z-rc.N` for a candidate) on `main`, cut by the maintainer after the version and date
 below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xerscope/xerscope:X.Y.Z`
 `xerscope-caddy:X.Y.Z` and `xerscope-tailscale:X.Y.Z` with their provenance (docs/deploy.md §7).
 
 ## [Unreleased]
 
+## [1.0.0-rc.1] - not tagged yet
+
+Release candidate of 1.0.0, and the first release to be tagged. The visual redesign still goes in before the tag.
+From the tag on, the features are frozen: the candidate is audited, only fixes, security updates and
+documentation go in, and the audit decides whether it becomes 1.0.0.
+
 ### Security
 
+- A small file can no longer ask for gigabytes of memory. A Dalux export is counted before it is opened (every
+  cell between the corners its sheets name, every shared text a cell shows): 1 kB could end the app's process,
+  every session with it. An `.xer` whose short rows would be padded to more than 20 million cells is refused
+  (400 kB asked for 7.5 GB). A Dalux column file has 20 date formats at most (2 000 took 30 s for 100 dates),
+  and one nested too deep is refused with a message.
 - Pillow is no longer installed: its latest release, 13.0.0, has a vulnerability without a fix (CVE-2026-137940).
   Streamlit requires it and imports it only to show a picture, which no page does.
 
@@ -95,7 +106,33 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   (`docs/formula-sheet.md`, French in `docs/formula-sheet.fr.md`): every calculation with the funnel that
   cuts its population, and funnel diagrams per standard. The README
   sections "Command line", "Web app" and "Definitions that matter" moved to the user guide.
+- Baseline window: undecided updates naming the same baseline share one choice; their candidates are shown side by
+  side (status date, tasks, evidence), the one held by a copy of the project made at the update's status date is
+  suggested and taken in one press, and the BAC, PV, EV and SPI on each are given on demand. Nothing is applied
+  without the user.
+- Earned value: SPI and SPI(t) since the baseline was made, when it was made with work under way (DCMA PAM 200.1,
+  3.1.2.1); the forecast finish at the plan's pace; the weeks whose earned and actual hours do not add up
+  (GAO-20-195G, chapter 19). No existing figure changes.
+- Report page and `xerscope report` (docs/report.md, ADR-0034): choose, order and rename the sections, comment
+  on them, and download one HTML file that opens offline and prints to PDF. Layouts are TOML files; three are
+  built in. The menu now shows every page instead of folding the last ones.
 
+- Delay analysis, "Slip by task code" (formulas.md §5.4, ADR-0033): the week's slip due to progress by value of
+  a P6 activity code. Each task's own delay is separated from the one its predecessors passed on, each value
+  is replayed alone, and the overlap between values and any part not attributed are shown. No existing
+  figure changes.
+- `xerscope dalux FILE`: a Dalux list export (XLSX) read from disk and counted by status and lot;
+  `--template FILE` writes the column file to edit (titles, open and closed statuses, date formats),
+  `--columns` reads with it. New dependency:
+  python-calamine (docs/adr/0032).
+- `xerscope dalux FILE --columns TOML --xer UPDATE.xer`: each item linked to the activities of its room and
+  lot, read as P6 activity codes named in the column file, with a table for the names that differ. Several
+  activities stay to confirm, none is chosen; `--out` writes the links to a CSV (docs/adr/0033).
+- Two alerts in that command, against the latest update of `--xer` only: DX-01, an open item on a finished
+  activity; DX-02, an item open for more than 14 days (`--max-open-days`) on the longest path. What could
+  not be judged is counted (docs/adr/0034).
+- Page Site items: the same alerts from a Dalux export and a column file uploaded in the app, each opening
+  its task in the Gantt.
 - Reader (XER-01): a cell the file fills but the reader cannot type (a number or a date it cannot read, an
   infinite number, a date outside 1900-2200) still reads as blank, and is now warned of by table, column,
   count and Activity ID; an unreadable PROJECT.last_recalc_date says where the status date was taken from.
@@ -212,15 +249,12 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 - The labels Ask offers for the words it does not know come 2.4 times faster (2 500 labels: 0.38 s to 0.16 s).
 
-- Gantt: four timescales (Week, Month, Quarter, Project), each at a fixed density; the timeline scrolls
-  sideways under the grid and keeps its place when the scale changes, at the ends of the project too. The last
-  row is no longer cut when the toolbar takes two lines.
-
 - Gantt: four timescales, Project, Quarter, Month (the default) and Week, each at a fixed density in the
   browser (px per day), so a long project stays readable and Week is no longer limited to 12 weeks. The
   timeline and its scale scroll sideways together under the activity columns, which stay in place (the year
   or month of the scale stays at their edge while it is in view); the page opens on the status date, and a
-  change of scale keeps the date under the middle of the timeline. Project fits the whole project in the
+  change of scale keeps the date under the middle of the timeline, at the ends of the project too. The last row
+  is no longer cut when the toolbar takes two lines. Project fits the whole project in the
   width, as Month did; "Whole project" is that scale with every branch open and the number columns hidden.
   No computed value changes.
 - Text a reader or a file supplies is read in time linear in its length: a standard's target, a column
@@ -236,6 +270,10 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - CI: the `test` job of `tests.yml` sets `HYPOTHESIS_PROFILE=ci`, so the fuzz tests
   (`tests/test_fuzz_parser.py`, `tests/test_fuzz_ask.py`) draw 1000 examples per property on every
   run, Windows included on the Monday run; until now no workflow set it and CI drew 200.
+- Delay analysis opens on the picked pair of updates; the series over every update ("Every
+  update") is computed on request, by a button, once per session. No figure changes.
+- The comparison of the recalculated dates with the stored ones (INT-01, Debug) reads whole columns
+  instead of one cell at a time: 6.4 s → 0.4 s on 30 000 synthetic activities, same table.
 
 - Files and Baseline are two short windows instead of one long one: F opens Files, B opens Baseline, and a
   link in the foot of each shows the other with what was ticked or chosen kept; Done applies both and stays
@@ -434,12 +472,12 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   closed by plan blocs A to E are listed here as they land; the crashes the fuzzer still
   finds are recorded in `tests/test_fuzz_parser.py` with their finding.
 
-## [0.1.0] - unreleased
+## [0.1.0] - never tagged
 
-First tagged release: the XER parser and model, the CPM engine checked against P6 exports,
+The base the entries above build on: the XER parser and model, the CPM engine checked against P6 exports,
 the P6 Check Schedule, DCMA DECM and DCMA 14-Point standards, earned value, PPC, MTA and the
 changelog series, the Gantt, the Power BI export, the Streamlit app, the CLI and the Docker
 and Tailscale Funnel deployment.
 
-[Unreleased]: https://github.com/Xerscope/xerscope/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/Xerscope/xerscope/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Xerscope/xerscope/compare/v1.0.0-rc.1...HEAD
+[1.0.0-rc.1]: https://github.com/Xerscope/xerscope/releases/tag/v1.0.0-rc.1

@@ -801,6 +801,22 @@ def _stored_snapshot():
     return snap([todo("A", **hours(16)), todo("B", **hours(8))], [("A", "B", "FS", 0)])
 
 
+@pytest.mark.oracle("property")
+def test_comparison_reads_whole_columns_never_one_cell_at_a_time(monkeypatch):
+    """One ``.at`` per value was 6.4 s of the 8.6 s of INT-01 on 30 000 activities (PERF-04, docs/quality-plan.md)."""
+    from xerscope.analysis import cpm
+
+    snapshot = _stored_snapshot()
+    recomputed = schedule(snapshot)
+
+    def refused(frame):
+        raise AssertionError("a cell read with .at")
+
+    monkeypatch.setattr(pd.DataFrame, "at", property(refused))
+    table = cpm._comparison(snapshot, recomputed)
+    assert table["task_code"].tolist() == ["A"] * 6 + ["B"] * 6  # two open activities, the six FIELDS of each
+
+
 def test_comparison_is_built_once_per_snapshot_for_int01_and_debug(comparisons):
     from xerscope.analysis.integrity import int_01_recalculated
     from xerscope.analysis.rules import AnalysisContext

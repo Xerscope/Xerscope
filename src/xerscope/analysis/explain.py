@@ -372,6 +372,15 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
         AACE: "Recalculated finish of this update; its shift from the half-step schedule is the slip or gain due "
         "to the non-progress revisions (3.4.K.4.e)"
     },
+    "Slip due to progress": {
+        AACE: "Shift of the finish from the earlier update to the half-step schedule (3.4.K.4.d); working days of "
+        "the project calendar, days lost negative"
+    },
+    "Overlap between values": {
+        XS: "Shift with every own delay together - sum of the shifts of each value alone. Positive: parallel "
+        "delays, each counted alone; negative: delays that move the finish only once added up"
+    },
+    "Not attributed": {XS: "Slip due to progress - shift with every own delay together; 0 when all is explained"},
     "Longest path float": {
         XS: "Lowest total float on the recalculated longest path / hours per day of the project calendar"
     },
@@ -417,6 +426,15 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
     "Forecast finish (all updates)": {
         LIPKE: "IEAC(t) long form, AT + (PD − ES) / PF(t), from the plan's start",
         XS: "PF(t) = Σ ΔES / Σ ΔAT over every week read since the first update loaded",
+    },
+    "Forecast finish (plan's pace)": {LIPKE: "IEAC(t) long form with PF(t) = 1: AT + (PD − ES), from the plan's start"},
+    "SPI since the baseline": {
+        "DCMA 14-Point": "(BCWPcum − BCWPcum at the baseline) / (BCWScum − BCWScum at the baseline), written for an "
+        "over target baseline (PAM 200.1, 3.1.2.1)",
+        XS: "read at the baseline's own status date, on the tasks the update holds",
+    },
+    "SPI(t) since the baseline": {
+        XS: "(ES − ES at the baseline) / (AT − AT at the baseline): the same differences read in plan time"
     },
     "Pace (4 weeks)": {XS: "PF(t) = Σ ΔES / Σ ΔAT over the weeks of the SPI (4 weeks) window"},
     "Pace (all updates)": {XS: "PF(t) = Σ ΔES / Σ ΔAT over every week read since the first update loaded"},
@@ -804,9 +822,81 @@ READINGS: dict[str, Reading] = {
         ),
         source="`changelog.weekly_change_matrix`",
     ),
+    "report_attention": Reading(
+        how=(
+            "One row per figure that crossed a threshold: PPC under its target, SPI under 0.95, a check that begins to "
+            "fail, negative float, actual dates rewritten. No row: nothing crossed one."
+        ),
+        source="xerscope thresholds",
+    ),
+    "report_steps": Reading(
+        how=(
+            "What each kind of change did to the finish, in working days, days lost negative. The kinds that changed "
+            "nothing are left out."
+        ),
+        source="AACE RP 29R-03 MIP 3.4",
+    ),
+    "report_code_values": Reading(
+        how=(
+            "Per value of the task code: tasks off plan by themselves, and the shift of the finish had only they left "
+            "the plan. A value says who carries the task, not who answers for the delay."
+        ),
+        source="xerscope's reading of the AACE RP 29R-03 MIP 3.4 half-step; docs/formulas.md §5.4",
+    ),
+    "report_code_tasks": Reading(
+        how=(
+            "The tasks that left the plan by themselves: how far their own start and duration moved, in working days, "
+            "days lost negative. A task only pushed by another is not listed."
+        ),
+        source="docs/formulas.md §5.4",
+    ),
+    "report_path": Reading(
+        how=("Tasks that entered or left the longest path, the chain that sets the finish, since the previous update."),
+        source="AACE RP 29R-03 3.4.E.9",
+    ),
+    "report_missed": Reading(
+        how=("Starts and finishes the previous update announced for this period that did not take place."),
+        source="Last Planner System",
+    ),
+    "report_ahead": Reading(
+        how=("Starts and finishes still open, due within 14 calendar days of the status date, overdue ones first."),
+        source="xerscope, dates of the update",
+    ),
+    "report_milestones": Reading(
+        how=(
+            "Milestones still open, by date: where they stand, how far they moved in this period and since the first "
+            "update, in working days, days lost negative."
+        ),
+        source="docs/formulas.md §5",
+    ),
+    "report_quality": Reading(
+        how=("One row per standard: criteria passed out of those evaluated, now and before, and what changed between."),
+        source="P6 Check Schedule, DCMA 14-Point, DECM; docs/formulas.md §1.6",
+    ),
+    "report_changes": Reading(
+        how=("Number of changes between the two updates, by category, with the kinds seen."),
+        source="docs/formulas.md §5",
+    ),
     "forensics_steps": Reading(
         how="step, finish once applied, shift (wd), changes applied: the table of the half-step bars.",
         source="AACE RP 29R-03 MIP 3.4",
+    ),
+    "forensics_code_values": Reading(
+        how=(
+            "One row per value of the task code: tasks off plan by themselves, and the shift of the finish had only "
+            "they left the plan. A task pushed by a late predecessor is not listed: the predecessor is. Two "
+            "values in parallel each show their shift, so the rows can add up to more than the slip (see Overlap). A "
+            "value says who carries the task, not who answers for the delay."
+        ),
+        source="xerscope's reading of the AACE RP 29R-03 MIP 3.4 half-step; docs/formulas.md §5.4",
+    ),
+    "forensics_code_tasks": Reading(
+        how=(
+            "One row per task off plan by itself: how late it started beyond what its predecessors allowed, and "
+            "what it lost once started, in days of its calendar (negative = lost). A task within its float is listed "
+            "too, whether or not it moved the finish."
+        ),
+        source="docs/formulas.md §5.4",
     ),
     "forensics_series": Reading(
         how=(
@@ -860,6 +950,30 @@ READINGS: dict[str, Reading] = {
         conclude="a week with few planned hours weighs little; the week with the largest gap is the one to look at.",
         source="xerscope (docs/formulas.md, Earned Schedule): weekly gains, each week read on the plan in force.",
     ),
+    "bl_candidates": Reading(
+        how=(
+            "One row per baseline the update may have: its id, status date and tasks, the version of the export "
+            "holding it, and the evidence. With the comparison on: tasks of the update it holds, BAC, PV, EV, SPI."
+        ),
+        meaning=(
+            "suggested = a version of the export has the update's status date, was added after its project and "
+            "holds this baseline: a likely copy of the project, which carries the baseline then in force."
+        ),
+        conclude="close SPIs: the choice matters little; far apart: ask the planner which baseline was in force.",
+        source="xerscope, from the P6 help, Copy Project Options (Baselines); docs/architecture.md.",
+    ),
+    "ev_anomalies": Reading(
+        how=(
+            "One row per anomaly of an update: what does not add up, then the hours earned and spent since the "
+            "previous update (ev_gain_hr, ac_gain_hr); the first update is read from the start of the project."
+        ),
+        meaning=(
+            "hours that fall were corrected or lost; hours earned without any spent, or the reverse, are progress "
+            "and actuals entered in different weeks, or work outside the baseline."
+        ),
+        conclude="check the actuals of that week in P6 before reading a CPI or an EV / AC that includes it.",
+        source="docs/formulas.md §3: GAO-20-195G, chapter 19, Validate the Data; DOE EVMSIH 2.0, 16.A.3.",
+    ),
     "ev_calculation": Reading(
         how=(
             "measure, P6 column, formula, value this update: each EV figure with its P6 name and the numbers behind "
@@ -901,6 +1015,19 @@ READINGS: dict[str, Reading] = {
     "ppc_wbs": Reading(
         how="Per WBS level 1: progress points, earned and actual hours this week, budget, tasks progressed.",
         source="docs/formulas.md §4 Roll-up",
+    ),
+    "site_alerts": Reading(
+        how="Open Dalux items whose every candidate task is complete (DX-01), or not complete and on the longest "
+        "path, with an item older than the limit (DX-02). One line per item and task.",
+        source="docs/adr/0034",
+    ),
+    "site_not_judged": Reading(
+        how="Items with a task but no verdict; the note says what is missing. Not the same as an item without alert.",
+        source="docs/adr/0034",
+    ),
+    "site_unlinked": Reading(
+        how="Rooms and lots of the export no task carries, most items first: names to add to the column file.",
+        source="docs/adr/0033",
     ),
     "ppc_unplanned": Reading(
         how="Tasks absent from W−1 with an actual start by W's status date: work done outside W−1's plan.",

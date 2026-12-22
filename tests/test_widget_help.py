@@ -25,6 +25,7 @@ WIDGET_ELEMENTS = (
     "toggle",
     "checkbox",
     "text_input",
+    "text_area",
     "number_input",
     "file_uploader",
     "radio",
@@ -59,13 +60,14 @@ def widgets_without_help(app: AppTest) -> list[str]:
 # Helps built by the code, not written as a literal: reviewed by reading each (file, kind of expression).
 # downloads.py and ui.py pass a help_text parameter or variable built from the label (ui._filter_help),
 # files_window.py the details line of a file, loading.py an f-string of the projects read, state.py the
-# joined lines of the Files button.
+# joined lines of the Files button, site_items.py the text each of its two uploads is given.
 REVIEWED_COMPUTED_HELP = {
     ("downloads.py", "Name"),
     ("files_window.py", "Name"),
     ("ui.py", "Name"),
     ("loading.py", "IfExp"),
     ("state.py", "Call"),
+    ("views/site_items.py", "Name"),
 }
 
 

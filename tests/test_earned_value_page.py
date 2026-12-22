@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from conftest import read_folder
+from conftest import baseline_box, read_folder
 from streamlit.testing.v1 import AppTest
 
 import xerscope
@@ -52,3 +52,23 @@ def test_the_percent_toggle_draws_the_s_curve_as_a_share_of_the_bac(sample_dir):
     assert percent_spec["layout"]["yaxis"]["title"]["text"] == "% of BAC"
     assert last_earned_value(percent_spec) == pytest.approx(share, abs=0.05)
     assert hours != pytest.approx(share, abs=0.05)  # without the toggle the point is in hours, not the share
+
+
+@pytest.mark.oracle("property")
+def test_a_baseline_made_under_way_adds_the_indices_since_it_was_made(sample_dir):
+    """The demo series against its first update (work not started) has no figure since the baseline; against its
+    third, made with work under way, the page shows SPI and SPI(t) since then, and the cumulative ones stay."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("XERSCOPE_DATA", str(sample_dir))
+        patch.delenv("XERSCOPE_BASELINE", raising=False)
+        patch.delenv("XERSCOPE_DATA_LOCKED", raising=False)
+        app = read_folder(AppTest.from_file(APP, default_timeout=180).run())
+        app.switch_page("views/earned_value.py").run()
+        labels = [metric.label for metric in app.metric]
+        assert "SPI since the baseline" not in labels
+        third = app.session_state["store"].labels[2]
+        baseline_box(app, "bl_choice").select(third)
+        assert not app.exception, [error.value for error in app.exception]
+        shown = {metric.label: metric.value for metric in app.metric}
+    assert {"SPI (labor units)", "SPI(t)", "SPI since the baseline", "SPI(t) since the baseline"} <= set(shown)
+    assert float(shown["SPI since the baseline"]) > 0

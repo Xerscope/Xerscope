@@ -89,6 +89,29 @@ def longest_path(snapshot: Snapshot) -> tuple[list[str], str]:
     return sorted(set(funnel.rows["task_code"])), source
 
 
+def due_soon(snapshot: Snapshot, days: int) -> pd.DataFrame:
+    """Return starts and finishes forecast within ``days`` calendar days of the status date, overdue ones included.
+
+    One row per start and per finish still open, by date: ``due_date``, ``due`` ("Start" or "Finish"), the
+    task, ``on_longest_path``. Level of effort is left out: it follows other tasks.
+    """
+    columns = ["due_date", "due", "task_code", "task_name", "on_longest_path"]
+    if snapshot.data_date is None:
+        return pd.DataFrame(columns=columns)
+    limit = snapshot.data_date + pd.Timedelta(days=days)
+    work = snapshot.activities[~snapshot.activities["is_loe"].astype(bool)]
+    starts = work[~work["is_started"].astype(bool) & (work["start"] <= limit)]
+    finishes = work[~work["is_complete"].astype(bool) & (work["finish"] <= limit)]
+    due = pd.concat(
+        [
+            starts.assign(due="Start", due_date=starts["start"]),
+            finishes.assign(due="Finish", due_date=finishes["finish"]),
+        ]
+    )
+    due["on_longest_path"] = due["task_code"].isin(longest_path(snapshot)[0])
+    return due.sort_values(["due_date", "task_code"], kind="stable")[columns].reset_index(drop=True)
+
+
 def _change_of(code: str, before: set[str], after: set[str], new: Snapshot) -> str:
     """Change of ``code``, on the path of one update at least, between the two updates."""
     if code in after:

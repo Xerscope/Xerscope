@@ -85,7 +85,8 @@ def versions_of_the_same_date(status_date: str, project_added: str, versions: It
     baseline then in force (Oracle, "Copy Project Options dialog box", Baselines). Kept: a version of
     the same status day, added to the database (DateAdded) once the update's project was
     (PROJECT.add_date; a version added before it cannot be a copy of it), whose Project Baseline the
-    export holds. Shown by the Debug page; ``resolution`` does not read it.
+    export holds. Shown by the Debug page and, for an undecided update, by the Baseline window
+    (``suggested_candidate``); ``resolution`` does not read it.
     """
     if not status_date or not project_added:
         return []
@@ -135,6 +136,43 @@ def resolutions(snapshots: Iterable[Snapshot], export: Export | None) -> list[Re
         )
         for update in updates
     ]
+
+
+def undecided_candidates(found: Resolution, export: Export, same_date: Iterable[Version]) -> dict[str, str]:
+    """Return the baselines an undecided update may have: baseline id -> the version of the export holding it.
+
+    Those of the versions around its project, then those of the copies made at its status date
+    (``same_date``, from ``versions_of_the_same_date``) that are no copy of a baseline already listed.
+    """
+    around = (found.version_before, found.version_after)
+    held_by = {export.project_baselines[version]: version for version in around if version in export.project_baselines}
+    for version in same_date:
+        if not any(_is_copy(version.baseline_id, listed, export) for listed in held_by):
+            held_by[version.baseline_id] = version.object_id
+    return held_by
+
+
+def suggested_candidate(candidates: Iterable[str], export: Export, same_date: Iterable[Version]) -> str:
+    """Return the candidate every copy made at the update's status date holds.
+
+    Blank without such a copy, or when the copies hold different baselines.
+
+    A copy of the project carries a copy of the baseline then in force (Oracle, "Copy Project Options
+    dialog box", Baselines). That the version of the same day is a copy of the update's project is
+    likely, not proven: the candidate is suggested, never applied without the user.
+    """
+    held = [version.baseline_id for version in same_date]
+    if not held:
+        return ""
+    for candidate in candidates:
+        if all(_is_copy(other, candidate, export) for other in held):
+            return candidate
+    return ""
+
+
+def _is_copy(one: str, other: str, export: Export) -> bool:
+    """Tell whether two baselines of the export are one, or copies of one."""
+    return one == other or export.same_content(one, other)
 
 
 def _between_versions(project_id: str, export: Export) -> Resolution:

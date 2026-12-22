@@ -26,7 +26,7 @@ anglais).
 
 Le guide décrit les versions suivantes :
 
-- xerscope 0.1.0. La ligne de commande n'a pas d'option `--version` et l'application n'affiche
+- xerscope 1.0.0rc1. La ligne de commande n'a pas d'option `--version` et l'application n'affiche
   aucune version.
 - Python 3.11 ou version ultérieure. Les tests automatisés s'exécutent sur 3.11, 3.13 et 3.14.
 - Le standard P6 Check Schedule (vérification du planning) suit la documentation de P6 Professional
@@ -669,7 +669,11 @@ Procédez comme suit sur la page **Delay analysis** (Analyse des retards) :
    sur la fin : avancement, périmètre, durées, logique, contraintes, puis calendriers et options.
 4. Dans la section **Longest path**, lisez quelles activités sont restées sur le Longest Path, y
    sont entrées ou en sont sorties, ainsi que les engagements de la semaine sur ce chemin.
-5. Dans la section **Every update** (Chaque mise à jour), lisez la série : une fin affichée qui ne
+5. Dans la section **Slip by task code** (Glissement par code de tâche), choisissez un code
+   d'activité, par exemple une discipline ou une entreprise, pour lire le glissement dû à
+   l'avancement par valeur de ce code.
+6. Dans la section **Every update** (Chaque mise à jour), cliquez sur
+   **Compute the series on the N updates** (Calculer la série), puis lisez la série : une fin affichée qui ne
    bouge pas alors que la fin avant replanification continue de glisser est un retard absorbé par la
    replanification.
 
@@ -937,6 +941,8 @@ d'une commande. Certaines options y figurent sans description.
 | `export` | Écrire les tables Power BI | `folder` : un dossier |
 | `crosscheck` | Comparer xerscope avec MPXJ | `paths` : un ou plusieurs fichiers ou dossiers |
 | `pv-compare` | Comparer PV et EV avec un export Activities de P6 | `path` : un fichier, la mise à jour |
+| `report` | Écrire le rapport de la dernière mise à jour (HTML, imprimable en PDF) | `folder` : un dossier |
+| `dalux` | Lire un export de liste Dalux et compter ses points ; avec `--xer`, les relier aux tâches | `file` : l'export XLSX ; inutile avec `--template` |
 | `sample` | Générer la série de démonstration | Aucun |
 | `ask-bench` | Noter la lecture du champ **Ask the schedule** | `path` : un fichier ou un dossier ; la dernière mise à jour est lue |
 | `lexicon` | Lister ou construire les mots que le champ **Ask the schedule** lit comme un seul | `folder` : un dossier facultatif de groupes `*.toml` ; ou `build`, puis `source`, un dossier de fichiers `.xer` |
@@ -995,6 +1001,15 @@ ne prend pas de valeur.
 | `pv-compare` | `--tolerance H` | `0.01` | Écart en heures en dessous duquel une activité concorde. |
 | `pv-compare` | `--p6-total H` | Aucune | Total PV labor units affiché par P6. Ajoute une ligne de totaux. |
 | `pv-compare` | `--out OUT` | `pv_compare` | Dossier des cinq tables, créé s'il manque. |
+| `report` | `--layout LAYOUT` | `weekly` | `weekly`, `management`, `delay`, ou un `.toml` enregistré depuis la page **Report**. |
+| `report` | `--code NAME` | Aucun | Le code de tâche par lequel lire le glissement, par exemple `Discipline`. |
+| `report` | `--baseline BASELINE` | Aucune | `.xer` de Baseline ou export P6 XML, pour le SPI et les contrôles qui en lisent une. |
+| `report` | `--out OUT` | `report.html` | Le fichier HTML à écrire. |
+| `dalux` | `--columns TOML` | Les titres intégrés | Votre fichier de colonnes. |
+| `dalux` | `--template FILE` | Aucun | Écrit à ce chemin le fichier de colonnes à modifier. |
+| `dalux` | `--xer UPDATE` | Aucun | Compare les points à ce fichier XER, ou au dernier d'un dossier. |
+| `dalux` | `--max-open-days N` | `14` | Nombre de jours au-delà duquel un point ouvert sur le Longest Path est une alerte. |
+| `dalux` | `--out OUT` | Aucune | Avec `--xer`, écrit chaque point et chaque tâche dans ce CSV, sans objet ni description. |
 | `sample` | `--out OUT` | `data/sample` | Dossier de destination, créé avec ses parents. |
 | `sample` | `--weeks WEEKS` | `8` | Nombre de fichiers hebdomadaires. Avec 0 ou moins, aucun fichier n'est écrit et le dossier est tout de même créé. |
 | `ask-bench` | `--cases CASES` | Aucune | Fichier TOML de phrases `[[case]]` dont les filtres sont connus. Répétable. La commande a besoin de `--cases`, de `--self` ou des deux. |
@@ -1109,10 +1124,12 @@ autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 | Analysis | **Schedule health** | Partagée | **Standard** (démarre sur P6 Check Schedule), **Failed checks only** (Contrôles en échec uniquement) ; cartes de score et de décompte ; **Results** ; **Show the sets of** (Afficher les ensembles de) ; **Detail by check** avec **Expand all** ; **Trend across updates** ; **Compare with a P6 Check Schedule report** ; **Use your own standard**. |
 | Analysis | **Audit** | Partagée | **Standard**, **Check** ; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**) ; **Calculation** (Calcul) ; **Sets** ; **Calculation sheet: population, fields, sources, worked example** (standard P6 uniquement) ; **Settings: how to change this check for good**. |
 | Analysis | **Changelog** | **From (older)**, **To (newer)** | Boutons **Previous** (Précédente), **4 back** (4 en arrière), **First** (Première) ; six cartes ; **Changes by category** (Modifications par catégorie) ; **All changes** avec **Category**, **Change**, **Search** ; **Every week, side by side** (Chaque semaine, côte à côte). |
-| Analysis | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path** ; **Every update**. La Baseline n'est pas lue. |
+| Analysis | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path** ; **Slip by task code** (Glissement par code de tâche) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |
 | Analysis | **Earned value** | Partagée | **P6 view: the file's baseline** (désactivé) ; les cartes ; les chiffres d'Earned Schedule ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the 4 weeks' figures** (Les semaines des chiffres sur 4 semaines) ; **Earned hours by task**. |
 | Analysis | **Milestone trend** | La dernière | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear** ; le graphique ; **Slippage** ; **Data** (Données). |
 | Analysis | **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Percent plan complete by week** (PPC par semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **Commitments** ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
+| Analysis | **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes d'activité de local et de lot, jamais par ressemblance. |
+| Report | **Report** (Rapport) | Partagée | Composer le rapport d'une mise à jour : choisir, ordonner et renommer les sections, les commenter, télécharger un fichier HTML qui s'imprime en PDF, enregistrer la mise en page en TOML ([report.md](report.md), en anglais). |
 | Data | **Export for Power BI** | La dernière | Les quatre tables avec leurs lignes et leurs colonnes ; **Format** ; le téléchargement ; **Preview fact_activity** (Aperçu de fact_activity) ; **Anonymized XER extract**. |
 | Data | **Messages** | Toutes | Ce que la lecture des fichiers a signalé : sous **By message** (Par message), une ligne par message avec sa catégorie (calendriers, codes, dates, valeurs, structure, limites), les fichiers d'où il vient et les lignes qu'il compte, additionnées ; sous **By file** (Par fichier), la ligne propre à chaque fichier. **Categories** (Catégories) filtre les deux. |
 | Data | **Debug** | Partagée | Ce que xerscope a lu dans le fichier et ce qu'il a décidé, en 14 blocs numérotés, et **Diagnostic**. Masquée quand les données sont verrouillées. |
@@ -1381,7 +1398,7 @@ cités tels que l'outil les affiche. Une partie entre chevrons représente un no
 | `several files per status date, keep one per date: <date>: <files>` (dans l'application, le message se termine par `Untick the others.`) | Deux fichiers ont la même Data Date. | Conservez un seul fichier par Data Date. |
 | `<file>: project '<name>' not found (has [...])` | `--project` ne correspond à aucun nom court de projet du fichier. La comparaison est sensible à la casse. | Utilisez l'un des noms que liste le message. |
 | `xerscope: --baseline-in-file needs distinct file names` | Deux fichiers de deux dossiers portent le même nom. | Renommez-en un, ou contrôlez les dossiers un par un. |
-| `xerscope --version` affiche l'usage et une erreur | Il n'existe pas d'option `--version`. | La version est 0.1.0. |
+| `xerscope --version` affiche l'usage et une erreur | Il n'existe pas d'option `--version`. | La version est 1.0.0rc1. |
 | `Port 8501 is not available` ; code de sortie 1 | Un autre programme, ou un autre xerscope, utilise le port. | Arrêtez-le, ou démarrez l'application avec `--port` et un autre numéro. |
 | Après `Ctrl+C`, une trace d'appels Python `KeyboardInterrupt` suit `Stopping...` | La commande `app` n'intercepte pas l'interruption. | Rien : l'application est arrêtée. |
 | La fenêtre **Files and baseline** affiche **Folder not found** (Dossier introuvable) | Le dossier n'existe pas, ou vous avez saisi un chemin relatif. Un chemin relatif est lu à partir du dossier de l'application elle-même, si bien que le chemin `data/sample` que suggère le message d'ouverture est introuvable. | Saisissez un chemin absolu ou un chemin qui commence par `~`. |

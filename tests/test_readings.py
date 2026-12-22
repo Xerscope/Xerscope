@@ -46,6 +46,7 @@ KNOWN_SOURCES = (
     "DCMA 14-Point",
     "TOML",
     "docs/formulas.md",
+    "docs/adr/",
     "`source`",  # the field of a check in standards/*.toml
     "settings_table",
     "weekly_change_matrix",

@@ -48,7 +48,9 @@ def main() -> None:
                 st.Page(VIEWS / "earned_value.py", title="Earned value", icon=":material/stacked_line_chart:"),
                 st.Page(VIEWS / "milestones.py", title="Milestone trend", icon=":material/flag:"),
                 st.Page(VIEWS / "ppc.py", title="PPC & progress", icon=":material/task_alt:"),
+                st.Page(VIEWS / "site_items.py", title="Site items", icon=":material/construction:"),
             ],
+            "Report": [st.Page(VIEWS / "report.py", title="Report", icon=":material/description:")],
             "Data": [
                 st.Page(VIEWS / "export.py", title="Export for Power BI", icon=":material/download:"),
                 st.Page(VIEWS / "messages.py", title="Messages", icon=":material/info:"),

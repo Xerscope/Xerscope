@@ -145,6 +145,25 @@ identical (234 differ).
       the successor's calendar. The engine now gives P6's date there (`crosscheck --p6`), so
       INT-08 can list such a link as broken: compare on the lag calendar.
 
+## Delay analysis
+
+- [ ] **Slip by activity code** (`analysis/delay_by_code.py`): codes only; a discipline kept in a user
+      defined field needs the UDF value read per activity (`xer/model.py` counts them, no more).
+- [ ] **Project complete before the status date**: the recalculated finish is the status date, not the last
+      actual finish, so the half-step's slip holds the days between the two
+      (`tests/test_delay_by_code.py`). What P6 shows is to be read before changing it.
+- [ ] **Monthly report**: the report compares two updates; a month read week by week needs the half-step series per
+      period, without adding the values of a task code across weeks.
+- [ ] Not implemented: discipline to contract mapping, time impact analysis (MIP 3.7).
+## Dalux exports
+
+- [ ] **Titles and statuses read on no real export.** `dalux/columns.toml` marks three titles as provisional
+      (Numéro, Statut, Créé le) and lists no status, so every item reads as of unknown status until
+      the lists are filled. Settled by the header row and the status names of one export (`xerscope dalux FILE`).
+- [ ] A cell that names several rooms is kept as written: Dalux's separator is not known.
+- [ ] Links tried on no real pair of files: the names of the room and lot codes and the lot table are the
+      user's to write (`xerscope dalux FILE --columns TOML --xer UPDATE.xer`).
+
 ## App
 
 - [ ] Not reachable by AppTest: the upload path (`file_uploader`) and a WBS row selection

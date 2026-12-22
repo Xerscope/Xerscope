@@ -1,0 +1,97 @@
+"""The Site items page: a Dalux export uploaded against the latest update (app/views/site_items.py)."""
+
+from pathlib import Path
+
+import pytest
+from conftest import read_folder
+from streamlit.testing.v1 import AppTest
+from test_site_alerts import COLUMNS, DATA_DATE, ON_PATH
+from xerkit import done, todo, xer_text
+from xlsxkit import xlsx_bytes
+
+import xerscope
+
+pytestmark = pytest.mark.oracle("property")
+
+APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+HEADER = ["Pièces", "Sujet", "Statut", "Créé le"]
+EXPORT = xlsx_bytes(
+    [
+        HEADER,
+        ["R1", "Leak", "Ouvert", "10/02/2026"],  # A1200, finished on 13/02 in the latest update only
+        ["R2", "Crack", "Ouvert", "12/02/2026"],  # A1400, on the longest path: 18 days
+        ["R3", "Paint", "Ouvert", "12/02/2026"],  # A1500 finished, A1510 not
+        ["R9", "Door", "Ouvert", "12/02/2026"],  # no such room
+    ]
+)
+CODES = [("A1200", "Room", "R1"), ("A1400", "Room", "R2"), ("A1500", "Room", "R3"), ("A1510", "Room", "R3")]
+
+
+@pytest.fixture
+def page(tmp_path, monkeypatch):
+    """The page on two updates; in the earlier one A1200 is not finished."""
+    rest = [todo("A1400", **ON_PATH), done("A1500"), todo("A1510")]
+    for name, data_date, first in (("b", "2026-02-02 08:00", todo("A1200")), ("a", DATA_DATE, done("A1200"))):
+        (tmp_path / f"{name}.xer").write_text(xer_text([first, *rest], codes=CODES, data_date=data_date))
+    monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
+    monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
+    monkeypatch.delenv("XERSCOPE_DATA_LOCKED", raising=False)
+    app = read_folder(AppTest.from_file(APP, default_timeout=60).run())
+    return checked(app.switch_page("views/site_items.py").run())
+
+
+def checked(app):
+    assert not app.exception, [error.value for error in app.exception]
+    return app
+
+
+def upload(app, export=EXPORT, columns=COLUMNS):
+    app.file_uploader(key="site_columns_upload").set_value(("mine.toml", columns.encode(), "application/toml"))
+    return checked(app.file_uploader(key="site_export_upload").set_value(("2026-03-02.xlsx", export, XLSX)).run())
+
+
+def counts(app):
+    return {metric.label: metric.value for metric in app.main.metric}
+
+
+def test_the_alerts_are_those_of_the_latest_update(page):
+    app = upload(page)
+    shown = counts(app)
+    assert (shown["Open item, finished task"], shown["Old item on the longest path"]) == ("1", "1")
+    assert (shown["To confirm"], shown["Not linked"], shown["Not judged"]) == ("1", "1", "2")
+    alerts, not_judged, unlinked = (table.value for table in app.main.dataframe)
+    assert alerts[["alert", "task_code", "subject"]].to_numpy().tolist() == [
+        ["DX-01", "A1200", "Leak"],
+        ["DX-02", "A1400", "Crack"],
+    ]
+    assert not_judged["task_code"].tolist() == ["A1500", "A1510"]
+    assert unlinked["room"].tolist() == ["R9"]
+    assert not app.main.warning
+
+
+def test_the_days_typed_move_the_limit(page):
+    app = upload(page)
+    checked(app.main.number_input[0].set_value(18).run())
+    assert counts(app)["Old item on the longest path"] == "0"
+
+
+def test_the_files_and_the_days_are_kept_while_another_page_is_visited(page):
+    app = upload(page)
+    app.main.number_input[0].set_value(18).run()
+    app.switch_page("views/overview.py").run()
+    checked(app.switch_page("views/site_items.py").run())
+    assert counts(app)["Open item, finished task"] == "1" and app.main.number_input[0].value == 18
+    checked(app.button(key="site_export_forget").click().run())
+    assert not app.main.metric and app.main.info
+
+
+def test_an_unusable_file_is_said_without_a_traceback(page):
+    app = upload(page, export=b"not a workbook")
+    assert "2026" in app.main.error[0].value and not app.main.metric
+
+
+def test_a_column_file_without_a_room_code_lists_the_codes_of_the_update(page):
+    app = upload(page, columns=COLUMNS.replace('room_code = "Room"', ""))
+    assert "room" in app.main.error[0].value
+    assert any("Room" in caption.value for caption in app.main.caption)

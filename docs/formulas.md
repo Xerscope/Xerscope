@@ -408,11 +408,20 @@ one of them works); a plan day = the hours per day of the update's project calen
 | `weekly_gains` | per update after the first, both ends read on the baseline of the opening update (the plan in force during the week), the time gains from date to date on its plan time: `ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min`; `baseline_changed` when the closing update names another plan |
 | `moving_window`, `gain_ratio` | the weeks from the last update dated at least 28 days before the data date, summed; SPI (4 weeks) = Σ EV gained / Σ PV gained (`spi_by_window`, `spi_4w`), pace = Σ ES gained / Σ AT gained; `gains_since_first` the same over every week with all four gains (pace, all updates) |
 | `baseline_changes` | per update whose baseline differs from the previous update's: `gap_calendar_d` on the old and the new plan, `absorbed_d` = new − old, BAC of each, activities added and removed |
+| `gains_since_baseline` (`analysis/ev_since_baseline.py`) | EV, PV, ES and AT of the update less their values at the status date of the baseline's own project, measured on itself (its % complete is the progress it was copied with), on the tasks the update holds at both ends. SPI since the baseline = `(EV − EV₀) / (PV − PV₀)` (DCMA PAM 200.1 §3.1.2.1, written for an over target baseline; applied here to any baseline made under way); SPI(t) since the baseline = `(ES − ES₀) / (AT − AT₀)` (xerscope: the same differences in plan time; Lipke restarts AT and PD at a re-plan). None with planned dates, with a baseline dated on or after the update, or when nothing was planned nor earned at that date. The cumulative SPI and SPI(t) are unchanged |
 | `copied_lag` | in-progress activities that the baseline's own project had already started, with an EV finish before the baseline's status date, and their PV − EV (a baseline copied from a project under way) |
 | `schedule_gap_by_status` | EV − PV of the measured activities by status: count, BL hours, PV, EV, hours ahead and behind |
 
 The Earned value page shows plan reached, time gap and SPI(t); SPI, pace (4 weeks) and pace (all
-updates); planned finish, the two forecast finishes and TSPI. Pinned by `tests/test_earned_schedule.py`.
+updates); planned finish, the forecast finishes (4 weeks, all updates, and the plan's pace, PF(t) = 1) and TSPI;
+and, for a baseline made under way, the SPI and SPI(t) since it was made. Pinned by
+`tests/test_earned_schedule.py` and `tests/test_ev_since_baseline.py`.
+
+**Anomalies** (`analysis/ev_anomalies.py`; GAO-20-195G chapter 19, "Validate the Data"; DOE EVMSIH 2.0, 16.A.3), read
+between one update and the next, the first from the start of the project: actual hours fell; earned hours fell;
+earned hours without actual hours; actual hours without earned hours; earned hours without planned hours (told at the
+update it begins at). A move under 0.01 h is rounding. GAO's "unusually large performance swings" are not flagged: it
+gives no threshold. Pinned by `tests/test_ev_anomalies.py`.
 
 ## 4. Progress (analysis/progress.py, store.py)
 
@@ -683,6 +692,42 @@ finish, resource dependent, on the recalculated longest path. `departure_forms`:
 counted by form, with no Activity ID and no date, for a diagnostic that can be shared. Pinned by
 tests/test_diagnostic.py: test_departures_keep_the_activities_where_the_recalculation_first_differs,
 test_departure_forms_are_in_the_anonymous_diagnostic_without_codes_or_dates.
+
+### 5.4 Slip due to progress by activity code (analysis/delay_by_code.py)
+
+Reads the `slip_wd` of 5.1 by value of a P6 activity code (a discipline, a contractor). xerscope's own
+reading: AACE RP 29R-03 gives the half-step (MIP 3.4), not this split, and its section 4.2
+(concurrency) is not implemented. Decision and options: [ADR-0033](adr/0033-slip-by-activity-code.md).
+
+| Quantity | Definition |
+|---|---|
+| own start delay | hours, on the activity's calendar, from the start its predecessors allowed to its start in the half-step; an early start counts only when an FS or SS link held it, else it is read with the duration |
+| own duration delay | hours from the finish the plan gives, once its start is in place, to its finish in the half-step; a gain is at most the remaining duration |
+| how they are found (`own_delays`) | the earlier plan is compared with the half-step; a gap no other gap precedes is the activity's own; it is put back in the plan, which is rescheduled, and the remaining gaps are read in turn. Complete work and levels of effort are left out |
+| how they are put back | late start: a wait inserted before the activity, which takes over its FS and SS links, start constraints and external early start; early start: a lead on its FS and SS links; duration: `cpm.schedule(extra_hours)` |
+| `alone_wd` of a value | shift of the earlier update's finish with the own delays of that value's activities only; project calendar, days lost negative |
+| `together_wd` | the same with every own delay |
+| `overlap_wd` | `together_wd − Σ alone_wd`. Positive: parallel delays, each counted alone. Negative: delays that move the finish only once added up |
+| `unattributed_wd` | `slip_wd − together_wd`: 0 when the own delays explain the slip |
+| value of an activity | the one the earlier update assigns; `(no value)` when none; every value named (`CIV + ELEC`) when the file assigns several |
+
+Worked example (`test_parallel_delays_overlap`): CIV critical and 8 wd late, ELEC 10 wd late with 4 wd of
+float. Alone: −8 and −6. Together: −8. Overlap: −8 − (−14) = +6 wd, shown and not shared out.
+
+Limits:
+
+- A value says who carries the activity, not who answers for the delay: an electrician waiting for the
+  client's drawings reads as ELEC, unless the drawings are an activity of the plan.
+- An overlap is not a finding of concurrent delay, which depends on the contract.
+- Impossible histories (actual dates rewritten, started work set back to not started, a status date that
+  goes back) can leave a part not attributed; the page warns.
+- On a project complete before the status date, the recalculated finish of the half-step is the status
+  date, so the days between the last actual finish and it are not attributed.
+- The engine's own limits (5.1, `engine_gap_wd`) apply. No P6 output exists for this reading.
+
+Pinned by tests/test_delay_by_code.py: hand cases (parallel, chain, start-to-start late and early,
+start constraint, milestone, several values, not attributed) and 60 seeded random networks whose injected delays
+must be found again, the expected values coming from a forward pass written in the test.
 
 ## 6. CPM output compared with P6 (analysis/cpm.py `compare_with_stored`, `compare_assignments`)
 

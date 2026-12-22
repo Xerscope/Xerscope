@@ -135,6 +135,11 @@ def _apply_progress(derivation: _Derivation, before: Snapshot) -> Snapshot:
     return replace(before, tasks=tasks, data_date=derivation.new.data_date)
 
 
+def progressed(old: Snapshot, new: Snapshot) -> Snapshot:
+    """Return the half-step update: the plan of ``old`` with ``new``'s progress data, at ``new``'s status date."""
+    return _apply_progress(_Derivation(old, new, sorted(set(old.by_code.index) & set(new.by_code.index))), old)
+
+
 def _apply_scope(derivation: _Derivation, before: Snapshot) -> Snapshot:
     """Carry the work the later plan holds.
 
@@ -296,7 +301,7 @@ class HalfStep:
         return pd.notna(self.period_wd) and self.slip_wd < -self.period_wd - 0.005
 
 
-def _shift_wd(new: Snapshot, before: pd.Timestamp | None, after: pd.Timestamp | None) -> float:
+def finish_move_wd(new: Snapshot, before: pd.Timestamp | None, after: pd.Timestamp | None) -> float:
     """Working days from ``before`` to ``after`` on the later update's project calendar, days lost negative.
 
     ``0.0 - x``, not ``-x``: an unmoved finish reads 0.0, never -0.0.
@@ -314,11 +319,11 @@ def engine_gap_wd(snapshot: Snapshot, recomputed: Schedule | None = None) -> flo
     finish is its latest activity finish (``Snapshot.finish_date``).
     """
     recomputed = schedule(snapshot) if recomputed is None else recomputed
-    return _shift_wd(snapshot, snapshot.finish_date, recomputed.finish)
+    return finish_move_wd(snapshot, snapshot.finish_date, recomputed.finish)
 
 
 def _step_row(name: str, before: pd.Timestamp | None, after: pd.Timestamp | None, changes: int, new: Snapshot) -> dict:
-    return {"step": name, "finish": after, "shift_wd": _shift_wd(new, before, after), "changes": changes}
+    return {"step": name, "finish": after, "shift_wd": finish_move_wd(new, before, after), "changes": changes}
 
 
 def half_step(old: Snapshot, new: Snapshot) -> HalfStep:
@@ -343,7 +348,7 @@ def half_step(old: Snapshot, new: Snapshot) -> HalfStep:
         steps=pd.DataFrame(rows, columns=STEP_COLUMNS),
         old_finish=old_finish,
         new_finish=new_finish,
-        residual_wd=_shift_wd(new, finish, new_finish),
+        residual_wd=finish_move_wd(new, finish, new_finish),
         period_wd=period_wd,
         old_engine_gap_wd=engine_gap_wd(old, old_schedule),
         new_engine_gap_wd=engine_gap_wd(new, new_schedule),

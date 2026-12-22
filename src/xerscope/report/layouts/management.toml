@@ -1,0 +1,16 @@
+# A short report for management: the alerts, the finish, the milestones and the decisions needed.
+[report]
+title = "Schedule summary for management"
+
+[[section]]
+kind = "attention"
+
+[[section]]
+kind = "finish"
+
+[[section]]
+kind = "milestones"
+
+[[section]]
+kind = "text"
+title = "Decisions needed"
