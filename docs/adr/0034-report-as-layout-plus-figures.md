@@ -29,7 +29,9 @@ from week to week, and stay defensible: a figure in it is the one xerscope calcu
 - The sentences are rules on the figures. No language model writes them (ADR-0020).
 - A month is the sum of its weeks, not a comparison of its two ends: a duration raised before the task starts would
   read as progress at the end of the month.
-- The reason of a change is kept under the change's date and place, never a task's name: a draft can be shared.
+- The reason of a change is kept under the change's date, place and a 16-bit mark of its whole week, never a task's
+  name: a draft can be shared. A mark per change was refused: the hash of one short task ID can be guessed. When a file
+  is replaced, its reasons are kept in the draft and listed, not printed.
 - Reasons are typed in one field per change, 20 at a time. An editable table was tried: it lost keystrokes to the
   app's keyboard shortcuts.
 - The week and the month each keep their own draft.

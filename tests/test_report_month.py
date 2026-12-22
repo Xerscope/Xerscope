@@ -32,7 +32,7 @@ from xerscope.cli import main
 from xerscope.report.figures import check_results
 from xerscope.report.html import ROW_LIMIT, _table, render
 from xerscope.report.layout import builtin_layout, dumps_layout, loads_layout
-from xerscope.report.month import change_names, gather_month, month_without_names, months
+from xerscope.report.month import change_names, gather_month, month_without_names, months, reasons_unplaced
 from xerscope.report.month_sections import MONTH_CONTENTS, headline, summary_sentences
 from xerscope.report.sections import Table
 from xerscope.store import SnapshotStore
@@ -235,7 +235,7 @@ def test_the_path_and_the_next_lowest_float_share_no_task(sample_dir):
 def test_every_change_of_the_plan_is_listed_and_named_without_naming_a_task(figures):
     names = change_names(figures.changes)
     assert len(set(names)) == len(figures.changes) > 0
-    assert any(re.fullmatch(r"2026-03-09 \d/\d remaining duration increased", name) for name in names)
+    assert any(re.fullmatch(r"2026-03-09 \d/\d #[0-9a-f]{4} remaining duration increased", name) for name in names)
     assert set(figures.changes["category"]) == {"Durations"}  # no progress, date or float: nobody typed them
 
 
@@ -379,3 +379,81 @@ def test_a_long_list_of_changes_is_shown_by_parts_and_loses_no_reason(tmp_path, 
     assert len(fields()) == total - 20 * (len(parts.options) - 1)
     ran(app.sidebar.toggle(key="anon_exports").set_value(False))
     assert "Agreed on site" in built(app).data.decode()
+
+
+# --- a file replaced after its reasons were written -----------------------------------------------------
+
+
+def files_with_c_raised() -> dict[str, bytes]:
+    """The month's first two updates, the second one replaced: C is raised from 5 to 10 days, B is not."""
+    first, second = list(month_files().items())[:2]
+    tasks = [
+        done("A", act_start_date="2026-03-02 08:00", act_end_date="2026-03-06 17:00", task_name="Pour raft"),
+        todo("B", **hours(80), **dates("03-09", "03-20"), task_name="Pull cables"),
+        todo("C", **hours(80), **dates("03-23", "04-06"), task_name="Test panels"),
+    ]
+    replaced = xer_text(tasks, LINKS, codes=CODES, data_date="2026-03-09 08:00").encode()
+    return dict([first, (second[0], replaced)])
+
+
+def two_updates(files: dict[str, bytes]):
+    store = SnapshotStore([build_snapshot(parse_bytes(data, source=name)) for name, data in files.items()])
+    return read(store, code_type=None)
+
+
+@pytest.mark.oracle("property")
+def test_a_reason_is_not_printed_beside_the_change_of_a_replaced_file():
+    """B raised, then C raised in its place: as many changes, of the same kinds, at the same places."""
+    before = two_updates(dict(list(month_files().items())[:2]))
+    after = two_updates(files_with_c_raised())
+    assert before.changes["change"].tolist() == after.changes["change"].tolist()
+    assert (set(before.changes["task_code"]), set(after.changes["task_code"])) == ({"A", "B"}, {"A", "C"})
+    layout = builtin_layout("monthly").with_reasons(dict.fromkeys(before.changes["name"], "Longer cable route"))
+    assert "Longer cable route" in render(layout, before) and reasons_unplaced(before, layout.reasons) == []
+    assert "Longer cable route" not in render(layout, after)
+    assert reasons_unplaced(after, layout.reasons) == list(layout.reasons)
+
+
+@pytest.mark.oracle("property")
+def test_the_same_files_give_the_same_names_and_the_anonymized_month_keeps_them(figures):
+    assert two_updates(month_files()).changes["name"].tolist() == figures.changes["name"].tolist()
+    anonymous = Anonymizer.from_raws([parse_bytes(data, source=name) for name, data in month_files().items()])
+    layout = builtin_layout("monthly").with_reasons({figures.changes["name"][0]: "Agreed on site"})
+    assert "Agreed on site" in render(layout, month_without_names(figures, anonymous.frame))
+
+
+@pytest.mark.oracle("property")
+def test_only_the_reasons_of_the_month_shown_are_unplaced(figures):
+    """A name saved before the week's mark existed, one no date can be read in, and one of another month."""
+    old = ("2026-03-09 1/2 remaining duration increased", "Old draft")
+    unreadable, other = ("by hand", "Typed"), ("2026-02-09 1/1 #0000 lag changed", "February")
+    assert reasons_unplaced(figures, (old, unreadable, other)) == [old, unreadable]
+
+
+@pytest.mark.oracle("property")
+def test_the_page_keeps_the_reasons_of_a_replaced_file_until_they_are_emptied(page):
+    old = "2026-03-09 1/2 remaining duration increased"
+    page.session_state["report_draft"] = {"month": builtin_layout("monthly").with_reasons({old: "Old Pull cables"})}
+    ran(page.run())
+
+    def unplaced():
+        return [box for box in page.text_input if box.placeholder == "Emptied: deleted"]
+
+    assert [box.value for box in unplaced()] == ["Old Pull cables"]
+    ran(page.button(key="report_build").click())
+    refused = " ".join(shown.value for shown in [*page.error, *page.warning])
+    assert "hold a name" in refused  # Anonymous exports is on: a reason kept is checked too
+    ran(page.sidebar.toggle(key="anon_exports").set_value(False))
+    assert "Old Pull cables" not in built(page).data.decode()
+    ran(unplaced()[0].set_value(""))
+    assert unplaced() == [] and page.session_state["report_draft"]["month"].reasons == ()
+
+
+@pytest.mark.oracle("property")
+def test_the_command_says_how_many_reasons_it_left_out(folder, tmp_path, capsys):
+    draft = tmp_path / "draft.toml"
+    old = {"2026-03-09 1/2 remaining duration increased": "Old draft"}
+    draft.write_text(dumps_layout(builtin_layout("monthly").with_reasons(old)), encoding="utf-8")
+    out = tmp_path / "m.html"
+    assert main(["report", str(folder), "--layout", str(draft), "--out", str(out)]) == 0
+    assert "1 reason not printed" in capsys.readouterr().err and "Old draft" not in out.read_text(encoding="utf-8")

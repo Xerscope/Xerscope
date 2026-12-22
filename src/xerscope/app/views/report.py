@@ -1,5 +1,6 @@
 """Report page, weekly or monthly: choose the sections, read them, comment on them, download it (report/)."""
 
+import re
 from collections.abc import Callable
 from dataclasses import replace
 
@@ -16,7 +17,7 @@ from xerscope.app.state import RULE_ORIGIN, baseline_warnings, page_header, requ
 from xerscope.report.figures import Results, gather
 from xerscope.report.html import AnyFigures, render
 from xerscope.report.layout import BUILTIN, MAX_SECTIONS, TEXT, Layout, builtin_layout, dumps_layout, loads_layout
-from xerscope.report.month import Span, gather_month, months
+from xerscope.report.month import MonthFigures, Span, gather_month, months, reasons_unplaced
 from xerscope.report.periods import PERIODS
 from xerscope.report.sections import Table
 from xerscope.store import SnapshotStore
@@ -66,7 +67,7 @@ def reason_key(change: str) -> str:
 
 def reasons_typed() -> dict[str, str]:
     """Return the reasons the fields of the page hold now, by change."""
-    shown = st.session_state.get(head_key("changes"), ())
+    shown = [change for part in ("changes", "unplaced") for change in st.session_state.get(head_key(part), ())]
     return {change: st.session_state[reason_key(change)] for change in shown if reason_key(change) in st.session_state}
 
 
@@ -235,6 +236,26 @@ def show_reasons(table: Table, draft: Layout) -> None:
         )
 
 
+def show_unplaced(reasons: list[tuple[str, str]]) -> None:
+    """Show the reasons no change bears any more, to copy to their change or to delete; the first ones when many."""
+    if not reasons:
+        return
+    ui.block("Reasons written for an earlier version of a file")
+    st.caption(
+        f"{len(reasons)} not printed: the changes of that week are no longer the same. Copy each one to its change "
+        "above, or empty it to delete it."
+    )
+    st.session_state[head_key("unplaced")] = [change for change, _reason in reasons[:CHANGES_SHOWN]]
+    for change, reason in reasons[:CHANGES_SHOWN]:
+        st.text_input(
+            ui.label_text(re.sub(r" \d+/\d+( #[0-9a-f]{4})? ", " · ", change)),
+            value=reason,
+            key=reason_key(change),
+            placeholder="Emptied: deleted",
+            help="Kept in your draft, not printed in the report. Empty it to delete it.",
+        )
+
+
 def show_table(table: Table, draft: Layout) -> None:
     """Show one table of a section."""
     if table.heading:
@@ -270,6 +291,8 @@ def show_section(index: int, draft: Layout, figures: AnyFigures) -> None:
             ui.chart(content.chart)
         for table in content.tables:
             show_table(table, draft)
+        if isinstance(figures, MonthFigures) and section.kind == "changes":
+            show_unplaced(reasons_unplaced(figures, draft.reasons))
         comment_box(index, section.text, section.kind)
 
 

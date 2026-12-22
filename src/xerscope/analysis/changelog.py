@@ -13,6 +13,8 @@ is the working days elapsed between the two updates.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import numpy as np
 import pandas as pd
 
@@ -55,24 +57,12 @@ def _change(category, change, task_code, field, before, after, delta=None, unit=
 
 def _to_frame(changes: list[tuple], previous: pd.DataFrame, current: pd.DataFrame) -> pd.DataFrame:
     """Rows with the activity name and WBS looked up in the new update, else in the old one."""
-    rows = []
-    for category, change, task_code, field, before, after, delta, unit in changes:
-        source = current if task_code in current.index else previous
-        known = task_code in source.index
-        rows.append(
-            {
-                "category": category,
-                "change": change,
-                "task_code": task_code,
-                "task_name": source.loc[task_code, "task_name"] if known else None,
-                "wbs_code": source.loc[task_code, "wbs_code"] if known else None,
-                "field": field,
-                "before": before,
-                "after": after,
-                "delta": delta,
-                "unit": unit,
-            }
-        )
+    names = _by_task_code(previous, "task_name") | _by_task_code(current, "task_name")
+    wbs_codes = _by_task_code(previous, "wbs_code") | _by_task_code(current, "wbs_code")
+    rows = [
+        (category, change, task_code, names.get(task_code), wbs_codes.get(task_code), *values)
+        for category, change, task_code, *values in changes
+    ]
     frame = pd.DataFrame(rows, columns=COLS)
     for column in ("before", "after"):
         frame[column] = frame[column].map(_format_value)
@@ -80,9 +70,22 @@ def _to_frame(changes: list[tuple], previous: pd.DataFrame, current: pd.DataFram
     return frame
 
 
+def _by_task_code(activities: pd.DataFrame, column: str) -> dict:
+    """The values of ``column`` by Task ID: a lookup per change costs far less here than in the table."""
+    return dict(zip(activities.index, activities[column].tolist(), strict=True))
+
+
 def _differs(before: pd.Series, after: pd.Series) -> pd.Series:
     """True where the value changed (two missing values are equal)."""
     return ~((before == after) | (before.isna() & after.isna()))
+
+
+def _rows_where(is_changed: pd.Series, *columns: pd.Series) -> Iterator[tuple]:
+    """The Task ID, then the value of each of ``columns``, for every activity where ``is_changed``.
+
+    Whole columns are filtered: a table lookup per value was most of the time of a changelog.
+    """
+    return zip(is_changed.index[is_changed], *(column[is_changed].tolist() for column in columns), strict=True)
 
 
 def changelog(old: Snapshot, new: Snapshot) -> pd.DataFrame:
@@ -148,11 +151,10 @@ def _activity_changes(old: Snapshot, new: Snapshot, previous: pd.DataFrame, curr
         ("type", "type changed"),
         ("clndr_id", "calendar changed"),
     ]:
-        for code in previous.index[_differs(previous[column], current[column])]:
-            before, after = previous.loc[code, column], current.loc[code, column]
-            if column == "clndr_id":
-                before, after = calendar_names.get(before, before), calendar_names.get(after, after)
-            changes.append(_change("Tasks", change, code, column, before, after))
+        names = calendar_names if column == "clndr_id" else {}
+        is_changed = _differs(previous[column], current[column])
+        for code, before, after in _rows_where(is_changed, previous[column], current[column]):
+            changes.append(_change("Tasks", change, code, column, names.get(before, before), names.get(after, after)))
     return changes
 
 
@@ -160,25 +162,24 @@ def _duration_changes(previous: pd.DataFrame, current: pd.DataFrame) -> list:
     """Durations compared in hours, as P6 stores them: a calendar change alone re-expresses the same
     hours in other days. The delta is in days of the new calendar, the old duration converted on it."""
     changes = []
-    old_in_new_days = previous[["target_drtn_hr_cnt", "remain_drtn_hr_cnt"]].div(current["hours_per_day"], axis=0)
-    for code in previous.index[_differs(previous["target_drtn_hr_cnt"], current["target_drtn_hr_cnt"])]:
-        before, after = previous.loc[code, "original_d"], current.loc[code, "original_d"]
-        delta = after - old_in_new_days.loc[code, "target_drtn_hr_cnt"]
+    original_delta_d = current["original_d"] - previous["target_drtn_hr_cnt"] / current["hours_per_day"]
+    is_changed = _differs(previous["target_drtn_hr_cnt"], current["target_drtn_hr_cnt"])
+    for code, before, after, delta in _rows_where(
+        is_changed, previous["original_d"], current["original_d"], original_delta_d
+    ):
         changes.append(
             _change("Durations", "original duration changed", code, "original duration", before, after, delta, "wd")
         )
+    remaining = previous["remaining_d"], current["remaining_d"]
+    remaining_delta_d = current["remaining_d"] - previous["remain_drtn_hr_cnt"] / current["hours_per_day"]
     grew = (current["remain_drtn_hr_cnt"] > previous["remain_drtn_hr_cnt"] + 1e-9) & ~current["is_complete"]
-    for code in previous.index[grew]:
-        before, after = previous.loc[code, "remaining_d"], current.loc[code, "remaining_d"]
-        delta = after - old_in_new_days.loc[code, "remain_drtn_hr_cnt"]
+    for code, before, after, delta in _rows_where(grew, *remaining, remaining_delta_d):
         changes.append(
             _change("Durations", "remaining duration increased", code, "remaining duration", before, after, delta, "wd")
         )
     # work under way loses remaining duration as it progresses; on work not started a cut is a plan change
     cut = (current["remain_drtn_hr_cnt"] < previous["remain_drtn_hr_cnt"] - 1e-9) & ~current["is_started"]
-    for code in previous.index[cut]:
-        before, after = previous.loc[code, "remaining_d"], current.loc[code, "remaining_d"]
-        delta = after - old_in_new_days.loc[code, "remain_drtn_hr_cnt"]
+    for code, before, after, delta in _rows_where(cut, *remaining, remaining_delta_d):
         changes.append(
             _change("Durations", "remaining duration cut", code, "remaining duration", before, after, delta, "wd")
         )
@@ -188,8 +189,8 @@ def _duration_changes(previous: pd.DataFrame, current: pd.DataFrame) -> list:
 def _progress_changes(previous: pd.DataFrame, current: pd.DataFrame) -> list:
     changes = []
     status_rank = {"Not started": 0, "In progress": 1, "Complete": 2}
-    for code in previous.index[_differs(previous["status"], current["status"])]:
-        before, after = previous.loc[code, "status"], current.loc[code, "status"]
+    is_changed = _differs(previous["status"], current["status"])
+    for code, before, after in _rows_where(is_changed, previous["status"], current["status"]):
         if status_rank.get(after, 0) < status_rank.get(before, 0):
             change = "status reverted"
         elif after == "Complete":
@@ -201,16 +202,16 @@ def _progress_changes(previous: pd.DataFrame, current: pd.DataFrame) -> list:
         before, after = previous[column], current[column]
         moved = before.notna() & after.notna() & (before != after)
         removed = before.notna() & after.isna()
-        for code in previous.index[moved]:
-            changes.append(
-                _change("Progress", f"{label} changed (retroactive)", code, label, before[code], after[code])
-            )
-        for code in previous.index[removed]:
-            changes.append(_change("Progress", f"{label} removed", code, label, before[code], None))
+        for code, old_date, new_date in _rows_where(moved, before, after):
+            changes.append(_change("Progress", f"{label} changed (retroactive)", code, label, old_date, new_date))
+        for code, old_date in _rows_where(removed, before):
+            changes.append(_change("Progress", f"{label} removed", code, label, old_date, None))
     pct_gain = (current["pct_complete"] - previous["pct_complete"]).round(2)
-    for code in previous.index[pct_gain.fillna(0) != 0]:
-        before, after = previous.loc[code, "pct_complete"], current.loc[code, "pct_complete"]
-        changes.append(_change("Progress", "% complete", code, "% complete", before, after, pct_gain[code], "pts"))
+    has_gain = pct_gain.fillna(0) != 0
+    for code, before, after, delta in _rows_where(
+        has_gain, previous["pct_complete"], current["pct_complete"], pct_gain
+    ):
+        changes.append(_change("Progress", "% complete", code, "% complete", before, after, delta, "pts"))
     return changes
 
 
@@ -221,20 +222,20 @@ def _date_and_float_changes(new: Snapshot, previous: pd.DataFrame, current: pd.D
     for column, label in [("start", "start moved"), ("finish", "finish moved")]:
         # working days gained (+) or lost (-): a date that goes later reads negative
         move = 0.0 - new.working_days(current["clndr_id"], previous[column], current[column]).round(2)
-        for code in previous.index[is_open & (move.abs() > 0.005)]:
-            before, after = previous.loc[code, column], current.loc[code, column]
-            changes.append(_change("Dates", label, code, column, before, after, move[code], "wd"))
+        has_moved = is_open & (move.abs() > 0.005)
+        for code, before, after, delta in _rows_where(has_moved, previous[column], current[column], move):
+            changes.append(_change("Dates", label, code, column, before, after, delta, "wd"))
     # in hours, as P6 stores float (a calendar change alone re-expresses the same hours in other
     # days), the delta in days of the new calendar, as for durations
     float_change = ((current["total_float_hr_cnt"] - previous["total_float_hr_cnt"]) / current["hours_per_day"]).where(
         previous["total_float_d"].notna() & current["total_float_d"].notna()
     )
     float_change = float_change.round(2)
-    for code in previous.index[is_open & (float_change.abs() > 0.005)]:
-        before, after = previous.loc[code, "total_float_d"], current.loc[code, "total_float_d"]
-        changes.append(
-            _change("Float", "total float changed", code, "total float", before, after, float_change[code], "wd")
-        )
+    is_changed = is_open & (float_change.abs() > 0.005)
+    for code, before, after, delta in _rows_where(
+        is_changed, previous["total_float_d"], current["total_float_d"], float_change
+    ):
+        changes.append(_change("Float", "total float changed", code, "total float", before, after, delta, "wd"))
     for code in previous.index[~previous["is_critical"] & current["is_critical"]]:
         changes.append(_change("Float", "became critical", code, "critical", "no", "yes"))
     for code in previous.index[previous["is_critical"] & ~current["is_critical"] & is_open]:
@@ -276,35 +277,25 @@ def _constraint_changes(previous: pd.DataFrame, current: pd.DataFrame) -> list:
 
 def _budget_changes(previous: pd.DataFrame, current: pd.DataFrame) -> list:
     hours_change = (current["labor_budget_hr"] - previous["labor_budget_hr"]).round(2)
-    changes = []
-    for code in previous.index[hours_change.fillna(0) != 0]:
-        before, after = previous.loc[code, "labor_budget_hr"], current.loc[code, "labor_budget_hr"]
-        changes.append(
-            _change(
-                "Resources",
-                "budgeted labour hours changed",
-                code,
-                "budget labour h",
-                before,
-                after,
-                hours_change[code],
-                "h",
-            )
-        )
-    return changes
+    has_changed = hours_change.fillna(0) != 0
+    budgets = previous["labor_budget_hr"], current["labor_budget_hr"]
+    return [
+        _change("Resources", "budgeted labour hours changed", code, "budget labour h", before, after, delta, "h")
+        for code, before, after, delta in _rows_where(has_changed, *budgets, hours_change)
+    ]
 
 
 def _assignment_changes(old: Snapshot, new: Snapshot, previous_all: pd.DataFrame, current_all: pd.DataFrame) -> list:
     """Resource assignments added / removed, and budgeted units changed, per activity and resource."""
 
-    def units(snapshot: Snapshot) -> pd.Series:
+    def units(snapshot: Snapshot) -> dict[tuple[str, str], float]:
         assignments = snapshot.assignments
         if assignments.empty:
-            return pd.Series(dtype=float)
+            return {}
         who = assignments["rsrc_short_name"].fillna(assignments["rsrc_name"]).fillna(assignments["rsrc_id"]).astype(str)
         role_name = "role " + assignments["rsrc_name"].fillna(assignments["role_id"]).astype(str)
         who = who.where(assignments["rsrc_type"] != "role", role_name)
-        return assignments["target_qty"].fillna(0.0).groupby([assignments["task_code"], who]).sum()
+        return assignments["target_qty"].fillna(0.0).groupby([assignments["task_code"], who]).sum().to_dict()
 
     def assignment_change(change, task_code, who, before, after, delta=None):
         unit = "units" if delta is not None else ""
@@ -314,16 +305,16 @@ def _assignment_changes(old: Snapshot, new: Snapshot, previous_all: pd.DataFrame
     changes = []
     # added / deleted activities are in Scope already
     both = set(previous_all.index) & set(current_all.index)
-    for code, who in sorted(set(new_units.index) - set(old_units.index)):
+    for code, who in sorted(set(new_units) - set(old_units)):
         if code in both:
-            changes.append(assignment_change("resource assigned", code, who, None, new_units[(code, who)]))
-    for code, who in sorted(set(old_units.index) - set(new_units.index)):
+            changes.append(assignment_change("resource assigned", code, who, None, new_units[code, who]))
+    for code, who in sorted(set(old_units) - set(new_units)):
         if code in both:
-            changes.append(assignment_change("resource removed", code, who, old_units[(code, who)], None))
-    for key in sorted(set(old_units.index) & set(new_units.index)):
-        delta = round(float(new_units[key] - old_units[key]), 2)
+            changes.append(assignment_change("resource removed", code, who, old_units[code, who], None))
+    for key in sorted(set(old_units) & set(new_units)):
+        delta = round(new_units[key] - old_units[key], 2)
         if delta:
-            # key is a (task_code, resource) pair, the two index levels of ``units``: *key fills task_code and who
+            # key is a (task_code, resource) pair, the keys of ``units``: *key fills task_code and who
             changes.append(
                 assignment_change(  # type: ignore[call-arg]
                     "budgeted units changed", *key, old_units[key], new_units[key], delta
