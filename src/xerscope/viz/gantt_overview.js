@@ -20,8 +20,7 @@ function ganttOverview(scroll) {
 
   const placeFrame = () => {
     const scale = node.clientHeight / Math.max(1, scroll.scrollHeight);
-    frame.style.top = scroll.scrollTop * scale + "px";
-    frame.style.height = scroll.clientHeight * scale + "px";
+    placeAt(frame, { top: scroll.scrollTop * scale, height: scroll.clientHeight * scale });
   };
   // off when every row is in sight
   const show = (rowPx) => { node.classList.toggle("off", scroll.scrollHeight <= scroll.clientHeight + rowPx); };

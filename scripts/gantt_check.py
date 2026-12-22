@@ -459,6 +459,16 @@ def full_screen(gantt, check) -> None:
     check(f"Esc: the page is back (rows at {kept:.0f} px, were at {scrolled:.0f})", is_left and menu.is_visible())
 
 
+def drag(page, node, right_px, down_px=0) -> None:
+    """Press on the middle of ``node``, move by so many px and let go."""
+    box = node.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + right_px, y + down_px, steps=6)
+    page.mouse.up()
+
+
 HELD_MS = 700  # longer than long_press.js: LONG_PRESS_MS
 # the cards of Trace Logic: how many, the one traced, where that one stands, and whether each is drawn whole
 CARDS = """root => {
@@ -491,12 +501,7 @@ def trace_logic(gantt, check) -> None:
     strangers = trace.evaluate(NOT_THE_CHART)
     check(f"a long press traces the task ({opened['code']}, {opened['count']} cards)", bool(opened["code"]))
     check(f"Trace Logic covers the page (others: {', '.join(strangers) or 'none'})", not strangers)
-    box = trace.locator(".card.center").bounding_box()
-    middle = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-    page.mouse.move(*middle)
-    page.mouse.down()
-    page.mouse.move(middle[0] + 60, middle[1] + 40, steps=5)
-    page.mouse.up()
+    drag(page, trace.locator(".card.center"), 60, 40)
     moved = trace.evaluate(CARDS)
     check(
         f"a drag from a card moves the logic ({moved['x'] - opened['x']} px)", abs(moved["x"] - opened["x"] - 60) <= 6
@@ -649,12 +654,7 @@ def splitter_and_fit(gantt, check) -> None:
     low, high = (int(splitter.get_attribute(f"aria-value{edge}")) for edge in ("min", "max"))
     step = 90 if before["grid"] + 90 <= high else -min(90, before["grid"] - low)  # towards the room there is
     splitter.scroll_into_view_if_needed()
-    box = splitter.bounding_box()
-    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
-    page.mouse.move(x, y)
-    page.mouse.down()
-    page.mouse.move(x + step, y, steps=6)
-    page.mouse.up()
+    drag(page, splitter, step)
     page.wait_for_timeout(400)
     after = gantt.state()
     check(
@@ -690,6 +690,7 @@ def keyboard_and_touch(gantt, check, phone) -> None:
         )
 
 
+UNSAID_WIDTH = '[role="separator"]:not([aria-valuenow])'  # a separator a screen reader reads without its width
 # the width of the grid, of the name and of the column titled "Float (wd)", in px
 COLUMN_WIDTHS = """root => {
   const width = node => Math.round(node.getBoundingClientRect().width);
@@ -705,16 +706,11 @@ def columns_resize(gantt, check, phone) -> None:
         return
     gantt.press("Expand all")  # a task to pick
     page, root = gantt.page, gantt.root
-    unsaid = root.locator('[role="separator"]:not([aria-valuenow])').count()
+    unsaid = root.locator(UNSAID_WIDTH).count()
     check(f"every separator says its width before any focus ({unsaid} do not)", unsaid == 0)
     edge = root.get_by_role("separator", name="Width of the column Float (wd)")
     first = root.evaluate(COLUMN_WIDTHS)
-    box = edge.bounding_box()
-    x, y = box["x"] + box["width"] / 2, box["y"] + 6
-    page.mouse.move(x, y)
-    page.mouse.down()
-    page.mouse.move(x - 30, y, steps=5)
-    page.mouse.up()
+    drag(page, edge, -30)
     page.wait_for_timeout(200)
     dragged = root.evaluate(COLUMN_WIDTHS)
     widths = f"column {first['float']} -> {dragged['float']} px, name {first['name']} -> {dragged['name']} px"
@@ -731,6 +727,30 @@ def columns_resize(gantt, check, phone) -> None:
     page.wait_for_timeout(200)
     back = root.evaluate(COLUMN_WIDTHS)["float"]
     check(f"a double click gives its first width back ({back} px)", back == first["float"])
+
+
+# counts the listeners the chart leaves on the window, in window.scrollListeners
+COUNT_LISTENERS = """() => {
+  window.scrollListeners = 0;
+  for (const [name, step] of [['addEventListener', 1], ['removeEventListener', -1]]) {
+    const original = window[name];
+    window[name] = function (type, ...rest) {
+      if (type === 'scroll') window.scrollListeners += step;
+      return original.call(this, type, ...rest);
+    };
+  }
+}"""
+
+
+def leaves_nothing_behind(gantt, check) -> None:
+    """Each pick draws the chart again: the drawing before is let go, not kept by a listener of the window."""
+    gantt.press("Expand all")
+    gantt.page.evaluate(COUNT_LISTENERS)
+    for index in range(3):
+        gantt.root.locator(".gcol .row.task:not(.sel)").nth(index).click()
+        settle(gantt.page)
+    added = gantt.page.evaluate("window.scrollListeners")
+    check(f"three picks leave no listener behind ({added} more)", added <= 0)
 
 
 ANSWER_MS = 250  # a click is marked before the page has answered, which takes it longer on a large schedule
@@ -768,7 +788,7 @@ def tasks_page(page, check) -> None:
     state = gantt.state()
     shown = gantt.root.locator(".tcol").evaluate("node => getComputedStyle(node).display")
     separators = gantt.root.locator(".splitter:not(.column)").count()
-    unsaid = gantt.root.locator('[role="separator"]:not([aria-valuenow])').count()
+    unsaid = gantt.root.locator(UNSAID_WIDTH).count()
     check(f"Tasks page: every column says its width before any focus ({unsaid} do not)", unsaid == 0)
     wide = state["grid"] > 0.8 * gantt.root.bounding_box()["width"]
     detail = f"timeline {shown}, overflow {state['overflow']:.0f} px, {state['rows']} rows, {separators} separator"
@@ -811,6 +831,7 @@ def run_suite(browser, address, theme, size, shots, check, only=None) -> list[st
         (splitter_and_fit, (gantt, check)),
         (columns_resize, (gantt, check, phone)),
         (answers_at_once, (gantt, check)),
+        (leaves_nothing_behind, (gantt, check)),
         (full_screen, (gantt, check)),
         (trace_logic, (gantt, check)),
         (menu_switch, (gantt, check)),

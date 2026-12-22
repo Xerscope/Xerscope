@@ -2,22 +2,13 @@
    colours and fonts come from the theme's --st-* variables, which Streamlit updates live when the viewer
    switches theme; the bars' (--Normal, --colour on each bar), --deleted and --path come from the data.
    light-dark() follows the color-scheme Streamlit sets on the app. */
-* { box-sizing: border-box; }
 #gantt {
-  --ink: var(--st-text-color);
   --secondary: color-mix(in srgb, var(--st-text-color) 75%, var(--st-background-color));
   --muted: color-mix(in srgb, var(--st-text-color) 60%, var(--st-background-color));
-  --background: var(--st-background-color);
-  --band: var(--st-secondary-background-color);
-  --axis: var(--st-border-color);
   --grid: color-mix(in srgb, var(--st-border-color) 45%, transparent);
   --card: var(--st-secondary-background-color);
   --shadow: light-dark(rgba(60, 50, 30, 0.1), rgba(0, 0, 0, 0.45));
-  --accent: var(--st-link-color);
-  --added: var(--st-green-color);
-  --path: var(--st-orange-color); /* the longest path: amber, on the bars' line and on its links */
   --late: var(--st-red-color); /* a finish later than before, a negative float: the frame of a bar */
-  --late-text: var(--st-red-text-color, var(--st-red-color)); /* the same in text: 4.5:1 on a WBS band too */
   --bar: var(--Normal);
   --line: color-mix(in srgb, var(--st-text-color) 55%, var(--st-background-color));
   --motion: 180ms cubic-bezier(0.22, 0.8, 0.3, 1);
@@ -25,13 +16,7 @@
   display: flex; flex-direction: column; gap: 10px; position: relative; /* the separator is placed in it */
   font: 13.5px/1.3 var(--st-font); color: var(--ink); background: var(--background);
 }
-button, input, select { font: inherit; color: inherit; }
-.loss { color: var(--late-text); }
-.gain { color: var(--st-green-text-color, var(--ink)); }
-button { cursor: pointer; }
 button:focus-visible, .find:focus-visible, select:focus-visible, .scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.label { color: var(--secondary); font: 11px var(--st-code-font); letter-spacing: 0.09em; text-transform: uppercase; }
-.gap { flex: 1; }
 
 /* The command bar: the search, what is drawn (rows, relationships, scale), the changes, the full screen */
 .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

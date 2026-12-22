@@ -25,12 +25,7 @@ export default function (component) {
   // --- tree ----------------------------------------------------------------------------
   const rows = payload.rows;
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const children = new Map();
-  for (const row of rows) {
-    if (!row.parent) continue;
-    if (!children.has(row.parent)) children.set(row.parent, []);
-    children.get(row.parent).push(row.id);
-  }
+  const children = grouped(rows.filter((row) => row.parent).map((row) => [row.parent, row.id]));
   // the branches opened by the viewer stay open across reruns (a pick, a toggle on the page): the
   // page sends the branches it needs open (the chosen node's, every one under a filter), the host
   // element keeps the viewer's, and the two are merged; the page's epoch changes when it recomputed
@@ -100,7 +95,8 @@ export default function (component) {
   const selectedTask = byId.has(payload.selected) && byId.get(payload.selected).kind === "task" ? payload.selected : null;
   // the task picked with what drives it and what it drives: drawn in the accent, nothing else dimmed
   const sequence = selectedTask ? sequenceOf(selectedTask, links) : new Set();
-  const isInSequence = (link) => link.isDriving && link.change !== "deleted" && sequence.has(link.from) && sequence.has(link.to);
+  const isInSequence = (link) => stillDrives(link) && sequence.has(link.from) && sequence.has(link.to);
+  const familyOf = (link) => (!link.change && isInSequence(link) ? "seq" : linkFamily(link));
 
   // --- view state ------------------------------------------------------------------------
   // Everything the viewer can change about the view is here, before anything reads it, and
@@ -312,12 +308,9 @@ export default function (component) {
   // --- skeleton ------------------------------------------------------------------------
   const viewBar = element("div", "toolbar views");
   const toolbar = element("div", "toolbar tree"); // the tree's own tools, in the corner of the header
-  const button = (label, onClick, bar = toolbar) => {
-    const buttonElement = element("button", null, label);
-    buttonElement.type = "button";
-    buttonElement.addEventListener("click", onClick);
-    bar.append(buttonElement);
-    return buttonElement;
+  const button = (label, onClick) => {
+    toolbar.append(actionButton(label, onClick));
+    return toolbar.lastChild;
   };
   const treeButtons = [];
   const treeButton = (label, onClick, name) => { treeButtons.push(named(button(label, onClick), name)); };
@@ -354,26 +347,12 @@ export default function (component) {
   // the lines of the relationships drawn, and no other: the legend follows what the chart shows
   const showLineLegend = () => {
     for (const item of [...legend.children]) if (item.querySelector(".line")) item.remove();
-    const families = new Set(links.filter(isLinkShown).map((link) => link.change || (isInSequence(link) ? "seq" : linkFamily(link))));
+    const families = new Set(links.filter(isLinkShown).map(familyOf));
     for (const [family, label] of LINE_LEGEND) if (families.has(family)) legendItem("line " + family, label);
   };
 
   // --- the command bar -------------------------------------------------------------------
   // a search, three lists that say what is drawn (rows, relationships, scale), the changes, the full screen
-  const picker = (label, help, choices, value, onPick) => {
-    const field = element("label", "picker");
-    field.title = help;
-    const list = element("select");
-    for (const [name, text] of choices) {
-      const option = element("option", null, text);
-      option.value = name;
-      list.append(option);
-    }
-    list.value = value;
-    list.addEventListener("change", () => onPick(list.value));
-    field.append(element("span", null, label), list);
-    return field;
-  };
   const modes = element("div", "rows-shown");
   const showModes = () => {
     for (const tool of treeButtons) tool.disabled = mode() !== "wbs";
@@ -387,13 +366,7 @@ export default function (component) {
       scroll.scrollTop = 0;
     }));
   };
-  const find = element("input", "find");
-  find.type = "search";
-  find.placeholder = "Find a task";
-  find.setAttribute("aria-label", "Find a Task ID, a name or a WBS node; Enter goes to the next one");
-  const found = element("span", "label");
-  found.setAttribute("role", "status");
-  viewBar.append(find, found, element("span", "gap"), modes);
+  viewBar.append(...findBox(rows, (row) => showRow(row)), element("span", "gap"), modes);
   const scaleBar = element("div", "scales");
   const showScalePicker = () => {
     const choices = Object.keys(SCALES).map((name) => [name, name[0].toUpperCase() + name.slice(1)]);
@@ -403,7 +376,6 @@ export default function (component) {
       + "Whole project opens every branch and keeps the names alone. Sequence frames the task picked with what drives it and what it drives.";
     scaleBar.replaceChildren(picker("Scale", help, choices, scaleShown(), pickScale));
   };
-  let panelButton = null;
   const showFull = () => {
     if (!payload.timeline) return;
     const top = scroll.scrollTop; // a part that moves in the page loses its place
@@ -414,29 +386,20 @@ export default function (component) {
     fullButton.setAttribute("aria-pressed", String(isFull()));
   };
   const setFull = (isWanted) => { host.xsFull = isWanted; render(); };
-  const fullButton = element("button", null);
-  fullButton.type = "button";
+  const fullButton = actionButton(null, () => setFull(!isFull()));
   fullButton.title = "The chart over the whole page. Esc, or this button again, brings the page back.";
-  fullButton.addEventListener("click", () => setFull(!isFull()));
   dialog.setAttribute("aria-label", "Gantt, full screen");
   dialog.onclose = () => { if (isFull() && !dialog.open) setFull(false); }; // Esc, which the browser handles
-  if (payload.timeline) {
-    viewBar.append(scaleBar, fullButton);
-    if (payload.hasLogic) {
-      panelButton = element("button", null, "Changes (" + changedLinks.length + ")");
-      panelButton.type = "button";
-      panelButton.addEventListener("click", () => setSide(host.xsSide === "changes" ? null : "changes"));
-      panelButton.title = "The relationships added, deleted or changed since the update compared with.";
-      viewBar.insertBefore(panelButton, fullButton);
-    }
-  }
+  const panelButton = actionButton(`Changes (${changedLinks.length})`, () => setSide(host.xsSide === "changes" ? null : "changes"));
+  panelButton.title = "The relationships added, deleted or changed since the update compared with.";
+  if (payload.timeline) viewBar.append(scaleBar, ...(payload.hasLogic ? [panelButton] : []), fullButton);
 
   // the relationships drawn: one choice, with the number each one draws
   const linkBar = element("div", "relations");
   const LINK_CHOICES = [
     ["none", "None", () => false, "No relationship drawn, but those of the task picked."],
     ["path", "Longest path", (link) => link.isOnPath && link.change !== "deleted", "Driving relationships between two tasks that carry P6's Longest Path flag: the chain that sets the project finish."],
-    ["driving", "Driving", (link) => link.isDriving && link.change !== "deleted", "A relationship drives when it sets its successor's early dates. Recalculated by xerscope's CPM: the XER does not export P6's Driving flag."],
+    ["driving", "Driving", stillDrives, "A relationship drives when it sets its successor's early dates. Recalculated by xerscope's CPM: the XER does not export P6's Driving flag."],
     ["changed", "Changed", (link) => Boolean(link.change), "Relationships added, deleted, or whose type or lag changed since the update compared with."],
   ];
   // Before the viewer chooses: what changed; when nothing did, the driving relationships, so that a chart
@@ -465,9 +428,7 @@ export default function (component) {
       render();
     }));
     if (payload.isLogicPending) {
-      const wait = element("span", "pending", "Computing the relationships…");
-      wait.setAttribute("role", "status");
-      linkBar.append(wait);
+      linkBar.append(withAttributes(element("span", "pending", "Computing the relationships…"), { role: "status" }));
     }
   };
   // Drawn without the relationships, so that the page opens at once: the chart asks
@@ -492,7 +453,7 @@ export default function (component) {
   const timelineColumn = element("div", "tcol");
   body.append(gridColumn, timelineColumn);
   scroll.append(header, body);
-  const tip = element("div", "tip");
+  const tip = rowTip(payload.compareLabel);
   const panel = element("aside", "panel");
   const main = element("div", "main");
   main.append(scroll, panel);
@@ -501,8 +462,7 @@ export default function (component) {
   footer.append(legend);
   if (payload.hasLogic) { showLinkBar(); viewBar.insertBefore(linkBar, payload.timeline ? scaleBar : null); }
   askLogic();
-  root.append(viewBar, main, footer);
-  root.append(tip);
+  root.append(viewBar, main, footer, tip.node);
   showModes();
   if (!payload.hasLogic) modes.style.display = "none";
 
@@ -511,53 +471,16 @@ export default function (component) {
     widthPx: () => gridColumn.offsetWidth, setPx: setGridPx, leastPx: minGridPx, mostPx: maxGridPx, reset: fitNames,
   });
   const placeSplitter = () => {
-    splitter.node.style.left = scroll.offsetLeft + gridColumn.offsetWidth + "px";
-    splitter.node.style.top = scroll.offsetTop + "px";
-    splitter.node.style.height = scroll.clientHeight + scroll.clientTop + "px"; // not over the scrollbar under it
+    placeAt(splitter.node, {
+      left: scroll.offsetLeft + gridColumn.offsetWidth, top: scroll.offsetTop,
+      height: scroll.clientHeight + scroll.clientTop, // not over the scrollbar under it
+    });
     splitter.announce();
   };
   if (payload.timeline) root.append(splitter.node); // no separator on the grid alone (Tasks)
 
   // --- time axis -----------------------------------------------------------------------
   const pixelX = (timeMs) => ((timeMs - windowStartMs) / DAY_MS) * pxPerDay;
-
-  // --- tooltip -------------------------------------------------------------------------
-  const tooltipLines = (row) => {
-    const lines = [["Start", dayText(row.start)], ["Finish", dayText(row.finish)]];
-    if (row.kind === "task") {
-      lines.push(["Status", row.status], ["% complete", row.pct === null ? "–" : row.pct + " %"]);
-      lines.push(["Total float", row.float_d === null ? "–" : row.float_d + " d"]);
-      if (payload.compareLabel) {
-        const shift = signedText(row.shift_wd, "wd");
-        lines.push(["Finish vs " + payload.compareLabel, row.cmp_finish ? shift || "–" : "not in " + payload.compareLabel]);
-      }
-    } else {
-      lines.push(["% complete", row.pct === null ? "–" : row.pct + " %"], ["Tasks", row.activities]);
-      const shift = signedText(row.shift_wd, "wd");
-      if (shift) lines.push(["Finish vs BL (baselined tasks)", shift]);
-    }
-    return lines;
-  };
-  let tipRow = null, tipRect = null; // written and measured once per row: the pointer moves far more often
-  const writeTip = (row) => {
-    tip.replaceChildren(element("div", "title", (row.code ? row.code + "  " : "") + row.name));
-    for (const [label, value] of tooltipLines(row)) tip.append(element("div", "line", label + ": " + value));
-    tip.style.display = "block";
-    tipRow = row;
-    tipRect = tip.getBoundingClientRect();
-  };
-  const showTip = (row, event) => {
-    if (row !== tipRow) writeTip(row);
-    const left = Math.min(event.clientX + 14, window.innerWidth - tipRect.width - 8);
-    const top = event.clientY + 14 + tipRect.height > window.innerHeight ? event.clientY - tipRect.height - 10 : event.clientY + 14;
-    tip.style.left = Math.max(4, left) + "px";
-    tip.style.top = Math.max(4, top) + "px";
-  };
-  const hideTip = () => {
-    if (!tipRow) return;
-    tip.style.display = "none";
-    tipRow = null;
-  };
 
   // --- rows ----------------------------------------------------------------------------
   // Only the rows in view (plus a margin) exist in the DOM: a 15,000-activity schedule
@@ -576,10 +499,15 @@ export default function (component) {
   const gridLayer = element("div", "layer");
   const timeLayer = element("div", "layer");
   const gridLines = element("div", "layer");
-  const linkSvg = svgElement("svg", "links");
   gridColumn.append(gridLayer);
-  const labelLayer = element("div", "layer labels");
-  timelineColumn.append(gridLines, timeLayer, linkSvg, labelLayer);
+  const linkKey = (link) => link.from + " " + link.to + " " + link.type;
+  const isFocus = (link) => linkKey(link) === host.xsFocus;
+  const touchesSelected = (link) => selectedTask !== null && (link.from === selectedTask || link.to === selectedTask);
+  const linksDrawn = linkLayer({
+    isDrivingKnown: payload.isDrivingKnown, familyOf, isFocus,
+    isLabelled: (link) => link.change || isFocus(link) || touchesSelected(link),
+  });
+  timelineColumn.append(gridLines, timeLayer, linksDrawn.svg, linksDrawn.labels);
 
   const toggle = (row) => {
     if (!children.has(row.id) || mode() !== "wbs") return; // the other modes draw their rows open
@@ -596,9 +524,8 @@ export default function (component) {
     if (row.id === host.xsFound) classes += " found";
     if (payload.levelBands && row.kind === "wbs") classes += " band" + Math.min(row.depth, 4);
     const shell = element("div", classes);
-    shell.style.top = index * payload.rowPx + "px";
     shell.dataset.i = String(index);
-    return shell;
+    return placeAt(shell, { top: index * payload.rowPx });
   };
 
   const gridRow = (row, index) => {
@@ -619,24 +546,13 @@ export default function (component) {
   const finishMs = rows.reduce((latest, row) => (row.finishMs === null ? latest : Math.max(latest || 0, row.finishMs)), null);
   // where the longest path runs under each WBS row: the spans of the activities below it, joined
   const PATH_GAP_MS = 4 * DAY_MS; // a weekend between two activities does not cut the line
-  const pathSpans = new Map();
-  for (const row of rows) {
-    if (!row.path || !isDated(row)) continue;
-    for (const id of ancestorsOf(row.id).slice(1)) {
-      if (!pathSpans.has(id)) pathSpans.set(id, []);
-      pathSpans.get(id).push([row.startMs, row.finishMs]);
-    }
-  }
+  const pathSpans = grouped(rows.filter((row) => row.path && isDated(row))
+    .flatMap((row) => ancestorsOf(row.id).slice(1).map((id) => [id, [row.startMs, row.finishMs]])));
   for (const [id, spans] of pathSpans) pathSpans.set(id, mergedSpans(spans, PATH_GAP_MS));
 
   // --- motion --------------------------------------------------------------------------
-  // The browser's own animations, none when the viewer asks for less motion. Bars slide from their
-  // dates in the update drawn before (kept on the host); rows slide to their new place when a branch
-  // opens or the rows shown change; links are drawn in.
-  const isCalm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const animate = (node, frames, duration) => {
-    if (!isCalm) node.animate(frames, { duration, easing: "cubic-bezier(.2,.7,.2,1)" });
-  };
+  // Bars slide from their dates in the update drawn before (kept on the host); rows slide to their new
+  // place when a branch opens or the rows shown change; links are drawn in.
   const datesBefore = host.xsDates || new Map();
   let isFirstDraw = true;
   const moved = (node, row) => {
@@ -673,10 +589,8 @@ export default function (component) {
   if (payload.timeline) main.insertBefore(overview.node, panel);
 
   // --- links ---------------------------------------------------------------------------
-  const linkKey = (link) => link.from + " " + link.to + " " + link.type;
-  const touchesSelected = (link) => selectedTask !== null && (link.from === selectedTask || link.to === selectedTask);
   const isLinkShown = (link) => {
-    if (linkKey(link) === host.xsFocus || touchesSelected(link) || isInSequence(link)) return true;
+    if (isFocus(link) || touchesSelected(link) || isInSequence(link)) return true;
     if (mode() === "driving" && link.isDriving && !link.change) return true;
     return linkChoice()[2](link);
   };
@@ -689,17 +603,16 @@ export default function (component) {
   };
   const endOf = (id, atStart) => {
     const row = byId.get(id);
-    let timeMs = atStart ? row.startMs : row.finishMs;
-    if (row.milestone) timeMs = row.milestone === "start" ? row.startMs : row.finishMs;
+    const isAtStart = row.milestone ? row.milestone === "start" : atStart;
+    const timeMs = isAtStart ? row.startMs : row.finishMs;
     const index = shownIndex(id);
     if (index === undefined || timeMs === null) return null;
     return { x: pixelX(timeMs), y: (index + 0.5) * payload.rowPx, half: shown[index].kind === "wbs" ? 3 : 5, index };
   };
   // the links to draw with the rows as they are shown, routed once: scrolling only picks among them
-  let routedLinks = [];
-  const routeLinks = () => {
+  const routedLinks = () => {
     const entering = new Map(); // successor -> links already routed into it
-    routedLinks = [];
+    const routed = [];
     for (const link of links) {
       if (!isLinkShown(link)) continue;
       const from = endOf(link.from, link.type === "SS" || link.type === "SF");
@@ -709,75 +622,14 @@ export default function (component) {
       entering.set(link.to, lane + 1);
       const corners = linkCorners(link.type, from, to, Math.min(lane, 6), payload.rowPx);
       const rowsCrossed = [Math.min(from.index, to.index), Math.max(from.index, to.index)];
-      routedLinks.push({ link, corners, rowsCrossed, nodes: [] });
+      routed.push({ link, corners, rowsCrossed, nodes: [] });
     }
     // what changed is drawn last, over the rest
-    routedLinks.sort((a, b) => Boolean(a.link.change) - Boolean(b.link.change));
-  };
-  // the label of a link beside its longest vertical run, moved up or down until it covers no other one
-  const placeLabel = (link, middle, placed) => {
-    const text = (CHANGE_MARKS[link.change] || "") + link.label;
-    const labelPx = text.length * 7 + 14;
-    const left = middle.x + 6 + labelPx < timelinePx ? middle.x + 6 : Math.max(0, middle.x - 6 - labelPx);
-    for (const offset of [0, 20, -20, 40, -40, 60, -60]) {
-      const top = middle.y - 9 + offset;
-      const isTaken = placed.some((other) => Math.abs(other.top - top) < 19 && left < other.left + other.px && other.left < left + labelPx);
-      if (isTaken || top < 0) continue;
-      placed.push({ left, top, px: labelPx });
-      const label = element("div", "link-label " + linkFamily(link), text);
-      label.style.left = left + "px";
-      label.style.top = top + "px";
-      return label;
-    }
-    return null; // no room: the list of changes has it
-  };
-  // the links of the row under the pointer, the others stepping back
-  const lightLinks = (index) => {
-    let isAny = false;
-    for (const { rowsCrossed, nodes } of routedLinks) {
-      if (!nodes.length) continue; // out of sight
-      const isLit = index >= 0 && rowsCrossed.includes(index);
-      isAny = isAny || (isLit && nodes.length > 0);
-      for (const node of nodes) node.classList.toggle("lit", isLit);
-    }
-    linkSvg.classList.toggle("lighting", isAny);
-  };
-  const drawLinks = (firstIndex, lastIndex) => {
-    const lines = [];
-    const labels = [];
-    const placed = [];
-    for (const { link, corners, rowsCrossed, nodes } of routedLinks) {
-      nodes.length = 0;
-      if (rowsCrossed[1] < firstIndex || rowsCrossed[0] > lastIndex) continue; // crosses no drawn row
-      const isFocus = linkKey(link) === host.xsFocus;
-      const isDashed = !link.isDriving && link.change !== "deleted" && payload.isDrivingKnown;
-      const family = link.change || (isInSequence(link) ? "seq" : linkFamily(link));
-      const classes = "link " + family + (isDashed ? " dashed" : "") + (isFocus ? " focus" : "");
-      const line = svgElement("path", classes, { d: roundedPath(corners) });
-      const middle = middleOf(corners);
-      nodes.push(line, svgElement("path", "head " + family, { d: arrowHead(corners) }));
-      if (link.change === "deleted") {
-        nodes.push(svgElement("path", "link deleted", { d: `M${middle.x - 4},${middle.y - 4} l8,8 m0,-8 l-8,8` }));
-      }
-      lines.push(...nodes);
-      if (link.label && (link.change || isFocus || touchesSelected(link))) labels.push(placeLabel(link, middle, placed));
-      if (areLinksNew) drawIn(line, isDashed);
-    }
-    linkSvg.replaceChildren(...lines);
-    labelLayer.replaceChildren(...labels.filter(Boolean));
-    if (areLinksNew) animate(labelLayer, [{ opacity: 0 }, { opacity: 1 }], 500);
-    areLinksNew = false;
+    return routed.sort((a, b) => Boolean(a.link.change) - Boolean(b.link.change));
   };
   // drawn in when they appear, not at each scroll nor when the page answers a click with the same ones
   let areLinksNew = host.xsLinksDrawn !== links.length;
   host.xsLinksDrawn = links.length;
-  const drawIn = (line, isDashed) => {
-    if (isDashed) { animate(line, [{ opacity: 0 }, { opacity: 1 }], 500); return; }
-    linkSvg.append(line); // measured in the page
-    const length = line.getTotalLength();
-    animate(line, [{ strokeDasharray: `0 ${length}` }, { strokeDasharray: `${length} 0` }], 600);
-  };
-
   // rows from firstIndex to lastIndex (inclusive) that the scroll position shows, with `margin` rows around
   const windowRows = (margin) => {
     const top = scroll.scrollTop - body.offsetTop;
@@ -822,7 +674,8 @@ export default function (component) {
     dropRows((index) => force || index < firstIndex || index > lastIndex);
     addRows(firstIndex, lastIndex);
     placeBefore = null;
-    drawLinks(firstIndex, lastIndex);
+    linksDrawn.draw(firstIndex, lastIndex, areLinksNew);
+    areLinksNew = false;
   };
 
   // The scroller's height for the rows drawn. The horizontal scrollbar, when the timeline scrolls, takes
@@ -834,7 +687,7 @@ export default function (component) {
     // with no row the first-paint height stays: it leaves the room the "no activity" notice needs
     if (!shown.length) return;
     const scrollbarPx = scroll.offsetHeight - scroll.clientHeight - 2 * scroll.clientTop;
-    const aroundRowsPx = root.offsetHeight - scroll.offsetHeight + scroll.querySelector(".head").offsetHeight + 2 * scroll.clientTop;
+    const aroundRowsPx = root.offsetHeight - scroll.offsetHeight + header.offsetHeight + 2 * scroll.clientTop;
     root.style.height = Math.min(payload.maxHeight, aroundRowsPx + Math.max(rowsPx + scrollbarPx, sideShown() ? SIDE_MIN_PX : 0)) + "px";
   };
 
@@ -844,9 +697,7 @@ export default function (component) {
     const idsBefore = indexById;
     indexById = new Map(shown.map((row, index) => [row.id, index]));
     const areRowsSame = idsBefore.size === indexById.size && shown.every((row, index) => idsBefore.get(row.id) === index);
-    if (!areRowsSame) {
-      if (idsBefore.size) { areLinksNew = true; placeBefore = idsBefore; }
-    }
+    if (idsBefore.size && !areRowsSame) { areLinksNew = true; placeBefore = idsBefore; }
     const height = shown.length * payload.rowPx;
     showFull();
     gridColumn.style.height = timelineColumn.style.height = height + "px";
@@ -859,39 +710,21 @@ export default function (component) {
     }
     fitHeight(height);
     drawnWidthPx = scroll.clientWidth;
-    routeLinks(); // on the scale just applied
+    linksDrawn.setRoutes(routedLinks(), timelinePx, height); // on the scale just applied
     showLineLegend();
     const marks = ticksOf(headerScale(), windowStartMs, windowEndMs, pixelX);
     scale.replaceChildren(...scaleNodes(marks, pixelX, timelinePx));
     if (payload.timeline) showScalePicker();
-    linkSvg.setAttribute("width", String(timelinePx));
-    linkSvg.setAttribute("height", String(height));
-    const lines = marks.bottom.map((tick) => {
-      const line = element("div", "vline");
-      line.style.left = pixelX(tick.timeMs) + "px";
-      line.style.height = height + "px";
-      return line;
-    });
+    const lineAt = (timeMs, kind = "") => placeAt(element("div", "vline " + kind), { left: pixelX(timeMs), height });
+    const lines = marks.bottom.map((tick) => lineAt(tick.timeMs));
     if (payload.dataDate) {
-      const line = element("div", "vline dd");
-      const nowPx = pixelX(timestampMs(payload.dataDate));
-      line.style.left = nowPx + "px";
-      line.style.height = height + "px";
-      const past = element("div", "past");
-      past.style.width = Math.max(0, nowPx) + "px";
-      past.style.height = height + "px";
+      const nowMs = timestampMs(payload.dataDate), nowPx = pixelX(nowMs);
+      lines.push(placeAt(element("div", "past"), { width: Math.max(0, nowPx), height }), lineAt(nowMs, "dd"));
       const label = element("div", "now", "Status date");
       label.title = dayText(payload.dataDate) + ": the date the update is statused at (P6 data date). Work before it is actual, work after it is forecast.";
-      label.style.left = Math.max(36, Math.min(timelinePx - 36, nowPx)) + "px";
-      scale.append(label);
-      lines.push(past, line);
+      scale.append(placeAt(label, { left: Math.max(36, Math.min(timelinePx - 36, nowPx)) }));
     }
-    if (finishMs !== null) { // the forecast finish of what is drawn
-      const line = element("div", "vline finish");
-      line.style.left = pixelX(finishMs) + "px";
-      line.style.height = height + "px";
-      lines.push(line);
-    }
+    if (finishMs !== null) lines.push(lineAt(finishMs, "finish")); // the forecast finish of what is drawn
     gridLines.replaceChildren(...lines);
     empty.style.display = shown.length ? "none" : "block";
     drawWindow(true);
@@ -914,33 +747,16 @@ export default function (component) {
   };
   const goToRow = (id) => {
     const top = Math.max(0, (indexById.get(id) + 1) * payload.rowPx - scroll.clientHeight / 2);
-    scroll.scrollTo({ top, behavior: isCalm ? "auto" : "smooth" });
+    scroll.scrollTo({ top, behavior: isCalm() ? "auto" : "smooth" });
     host.xsFound = id;
     drawWindow(true);
   };
-  const plainText = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  let matchIndex = -1;
-  const matchingRows = () => {
-    const wanted = plainText(find.value.trim());
-    return wanted ? rows.filter((row) => plainText(row.code + " " + row.name).includes(wanted)) : [];
-  };
-  const showFound = (text) => found.replaceChildren(element("span", null, text));
-  find.addEventListener("input", () => {
-    matchIndex = -1;
-    const count = matchingRows().length;
-    showFound(find.value.trim() ? count + " found" + (count ? ", Enter to go" : "") : "");
-  });
-  find.addEventListener("keydown", (event) => {
-    const matches = matchingRows();
-    if (event.key !== "Enter" || !matches.length) return;
-    matchIndex = (matchIndex + (event.shiftKey ? matches.length - 1 : 1)) % matches.length;
-    showFound(matchIndex + 1 + " of " + matches.length);
-    revealRow(matches[matchIndex].id);
-    centreOnStart(matches[matchIndex]);
+  const showRow = (row) => {
+    revealRow(row.id);
+    centreOnStart(row);
     render();
-    goToRow(matches[matchIndex].id);
-  });
-
+    goToRow(row.id);
+  };
   // --- beside the chart: the task picked, or the changes (gantt_side.js) -------------------------
   if (payload.task && host.xsSideFor !== payload.task.code) host.xsSide = "task"; // a task just picked shows itself
   host.xsSideFor = payload.task ? payload.task.code : null;
@@ -956,11 +772,8 @@ export default function (component) {
   const goToChange = (link) => {
     host.xsFocus = linkKey(link);
     revealRow(link.from);
-    revealRow(link.to);
     areLinksNew = true;
-    centreOnStart(byId.get(link.to));
-    render();
-    goToRow(link.to);
+    showRow(byId.get(link.to));
   };
   const taskActions = {
     openTask: (code) => setTriggerValue("opened", code),
@@ -973,7 +786,7 @@ export default function (component) {
     panel.style.display = side ? "" : "none";
     main.classList.toggle("with-side", Boolean(side));
     panel.setAttribute("aria-label", side === "task" ? "Task picked" : "Changed relationships");
-    if (panelButton) panelButton.setAttribute("aria-pressed", String(side === "changes"));
+    panelButton.setAttribute("aria-pressed", String(side === "changes"));
     if (side === "task") panel.replaceChildren(...taskSheet(payload.task, taskActions));
     if (side === "changes") panel.replaceChildren(...changeList(changedLinks, byId, payload.logicSince, goToChange));
   };
@@ -998,7 +811,7 @@ export default function (component) {
     if (index === hovered) return;
     for (const node of body.querySelectorAll(".hover")) node.classList.remove("hover");
     hovered = index;
-    lightLinks(index);
+    linksDrawn.light(index);
     if (index >= 0) for (const node of body.querySelectorAll(`[data-i="${index}"]`)) node.classList.add("hover");
   };
   const rowIndexAt = (event) => {
@@ -1008,12 +821,12 @@ export default function (component) {
   body.addEventListener("mousemove", (event) => {
     const index = rowIndexAt(event);
     setHover(index);
-    if (index >= 0) showTip(shown[index], event); else hideTip();
+    if (index >= 0) tip.show(shown[index], event); else tip.hide();
   });
-  body.addEventListener("mouseleave", () => { setHover(-1); hideTip(); });
+  body.addEventListener("mouseleave", () => { setHover(-1); tip.hide(); });
   // the page scrolling under the pointer (wheel outside the chart's own scroll box): the tip would
   // stay where the row was
-  window.addEventListener("scroll", hideTip, { passive: true });
+  listenOnce(host, "xsOnScroll", "scroll", tip.hide);
   // a WBS row opens or closes; an activity row sends its row id ("a:<Activity ID>") and only
   // that: the page reads every value it shows from the loaded schedule (app/task_panel.py)
   // held, the row of a task opens Trace Logic on it; the sheet beside the chart has a button that does the same
@@ -1044,7 +857,7 @@ export default function (component) {
 
   let pending = false;
   scroll.addEventListener("scroll", () => {
-    hideTip();
+    tip.hide();
     rememberCentre();
     host.xsScroll = scroll.scrollTop;
     overview.placeFrame();
@@ -1079,6 +892,6 @@ export default function (component) {
   drawWindow(false);
   return () => {
     widthObserver.disconnect();
-    window.removeEventListener("scroll", hideTip);
+    window.removeEventListener("scroll", tip.hide);
   };
 }

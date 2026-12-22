@@ -6,11 +6,8 @@
 // `chart` is what a row is drawn with: { pixelX, sequence, pathSpans, compareLabel, moved }.
 
 const timeBox = (className, startMs, endMs, pixelX) => {
-  const node = element("div", className);
   const left = pixelX(startMs);
-  node.style.left = left + "px";
-  node.style.width = Math.max(2, pixelX(endMs) - left) + "px";
-  return node;
+  return placeAt(element("div", className), { left, width: Math.max(2, pixelX(endMs) - left) });
 };
 const isDated = (row) => row.startMs !== null && row.finishMs !== null;
 
@@ -43,15 +40,9 @@ const milestoneMarks = (row, chart) => {
   const atMs = milestoneMs(row);
   if (atMs === null) return [];
   const nodes = [];
-  if (row.path) {
-    const under = element("div", "lp-line");
-    under.style.left = chart.pixelX(atMs) - 7 + "px";
-    under.style.width = "14px";
-    nodes.push(under);
-  }
-  const diamond = element("div", "diamond" + factClasses(row, chart));
-  diamond.style.left = chart.pixelX(atMs) + "px";
-  nodes.push(chart.moved(diamond, row));
+  const left = chart.pixelX(atMs);
+  if (row.path) nodes.push(placeAt(element("div", "lp-line"), { left: left - 7, width: 14 }));
+  nodes.push(chart.moved(placeAt(element("div", "diamond" + factClasses(row, chart)), { left }), row));
   return nodes;
 };
 
@@ -81,8 +72,7 @@ const varianceTag = (row, chart) => {
   if (row.cmp_finish && !row.shift_wd) return [];
   const isLater = Boolean(row.cmp_finish) && row.shift_wd < 0;
   const tag = element("span", "tag" + (isLater ? " loss" : " gain"), row.cmp_finish ? signedText(row.shift_wd, "wd") : "new");
-  tag.style.left = chart.pixelX(endMs) + (row.milestone ? 12 : 8) + "px";
-  return [tag];
+  return [placeAt(tag, { left: chart.pixelX(endMs) + (row.milestone ? 12 : 8) })];
 };
 
 const timelineMarks = (row, chart) => {

@@ -93,8 +93,7 @@ const placedTicks = (ticks, className, leastGapPx, pixelX) => {
     if (left - lastLeft < leastGapPx) continue;
     const node = element("div", className);
     node.append(element("span", null, tick.label));
-    node.style.left = left + "px";
-    placed.push({ node, left });
+    placed.push({ node: placeAt(node, { left }), left });
     lastLeft = left;
   }
   return placed;
@@ -106,7 +105,7 @@ const placedTicks = (ticks, className, leastGapPx, pixelX) => {
 const scaleNodes = ({ top, bottom }, pixelX, widthPx) => {
   const units = placedTicks(top, "tick tier1", UPPER_GAP_PX, pixelX);
   units.forEach(({ node, left }, i) => {
-    node.style.width = (i + 1 < units.length ? units[i + 1].left : widthPx) - left + "px";
+    placeAt(node, { width: (i + 1 < units.length ? units[i + 1].left : widthPx) - left });
   });
   return [...units, ...placedTicks(bottom, "tick tier2", LOWER_GAP_PX, pixelX)].map(({ node }) => node);
 };

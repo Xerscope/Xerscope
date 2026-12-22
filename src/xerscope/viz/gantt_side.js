@@ -4,16 +4,9 @@
 const CHANGE_MARKS = { added: "+ ", deleted: "✕ ", changed: "Δ " };
 const CHANGES_MAX = 200; // changes listed: past it the update was rebuilt, the Changelog page has them all
 
-function sideButton(className, label, onClick) {
-  const node = element("button", className, label);
-  node.type = "button";
-  node.addEventListener("click", onClick);
-  return node;
-}
-
 // one task the picked one is linked to: its name, its dates, the relationship
 function neighbourCard(neighbour, openTask) {
-  const card = sideButton("neighbour" + (neighbour.isDriving ? " driving" : ""), null, () => openTask(neighbour.code));
+  const card = actionButton(null, () => openTask(neighbour.code), "neighbour" + (neighbour.isDriving ? " driving" : ""));
   card.title = neighbour.code + (neighbour.isDriving ? ": driving relationship" : "") + ". Click to pick this task.";
   card.disabled = !neighbour.isInUpdate; // a task of another project has no sheet
   const words = element("span", "words");
@@ -32,15 +25,15 @@ function neighbourList(title, neighbours, openTask) {
 // `task`: viz/task_sheet.py: task_sheet. `actions`: { openTask, trace, showHistory, close }
 function taskSheet(task, actions) {
   const top = element("div", "side-top");
-  const close = sideButton("close", "×", actions.close);
+  const close = actionButton("×", actions.close, "close");
   close.setAttribute("aria-label", "Close the task");
   top.append(element("span", "code", task.code), close);
   const nodes = [top, element("h2", null, task.name), element("div", null, task.when)];
   if (task.float) nodes.push(element("div", task.isNegative ? "late" : "names", task.float));
-  const trace = sideButton("primary", "Open Trace Logic", actions.trace);
+  const trace = actionButton("Open Trace Logic", actions.trace, "primary");
   trace.title = "The task between all its predecessors and its successors. A long press on a task of the chart does the same.";
   nodes.push(trace);
-  if (task.updates > 1) nodes.push(sideButton("secondary", "History, " + task.updates + " updates", actions.showHistory));
+  if (task.updates > 1) nodes.push(actionButton("History, " + task.updates + " updates", actions.showHistory, "secondary"));
   return [
     ...nodes,
     ...neighbourList("Waits for", task.waitsFor, actions.openTask),
@@ -57,7 +50,7 @@ function pendingSheet(row) {
 
 function changeCard(link, byId, onPick) {
   const successor = byId.get(link.to);
-  const card = sideButton("change " + link.change, null, () => onPick(link));
+  const card = actionButton(null, () => onPick(link), "change " + link.change);
   card.append(
     element("span", "link-label " + link.change, CHANGE_MARKS[link.change] + link.label),
     element("span", "ends", byId.get(link.from).code + " → " + successor.code),

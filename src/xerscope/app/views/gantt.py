@@ -639,17 +639,15 @@ def show_explorer(task_code: str, settings) -> None:
             help="Follow only the links that set their successor's date: the chain that drives the task "
             "(P6's Driving checkbox, recalculated by the CPM because the XER does not export it).",
         )
-        back = st.button(
+        st.button(
             "Back",
             icon=":material/arrow_back:",
             key="gantt_trail_back",
             type="tertiary",
             disabled=len(trail) < 2,
             help="Opens the task shown before this one.",
+            on_click=_trace_previous,
         )
-    if back:
-        st.session_state[TRAIL_KEY] = trail[:-1]
-        open_from_panel(trail[-2])
     old = store.by_label(since) if since else snapshot  # compared with itself: the logic without changes
     links = memo(("links_with_driving", old.label, snapshot.label), links_with_driving, old, snapshot, baseline=False)
     log = memo(("changelog", old.label, snapshot.label), changelog, old, snapshot, baseline=False)

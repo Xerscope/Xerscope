@@ -13,16 +13,15 @@ function updateCells(node, updates) {
   return cells;
 }
 
-function taskCard(node, payload) {
+function taskCard(node, payload, onClick) {
   const [width, height] = payload.card;
   const isExternal = node.state === "external";
   const classes = ["card", node.state, node.level === 0 ? "center" : "", node.isOnPath ? "on-path" : ""];
-  const card = element("button", classes.filter(Boolean).join(" "));
-  card.type = "button";
+  const card = actionButton(null, onClick, classes.filter(Boolean).join(" "));
   card.dataset.card = node.code;
   card.dataset.focus = "card:" + node.code;
   card.disabled = isExternal || node.state === "deleted"; // neither is a task of the update shown
-  card.style.cssText = `left: ${node.x}px; top: ${node.y}px; width: ${width}px; height: ${height}px;`;
+  placeAt(card, { left: node.x, top: node.y, width, height });
   const foot = element("div", "foot");
   foot.append(element("span", "code", node.code));
   if (STATE_TEXT[node.state]) foot.append(element("span", "state", STATE_TEXT[node.state]));
@@ -96,8 +95,7 @@ function drawnLinks(payload, byCode) {
     const far = farEnd(from, to).code, nth = pillsUnder.get(far) || 0;
     pillsUnder.set(far, nth + 1);
     const [x, y] = pillPlace(from, to, points, payload.card, nth);
-    pill.style.left = x + "px";
-    pill.style.top = y + "px";
+    placeAt(pill, { left: x, top: y });
     return { link, path, pill };
   });
 }
@@ -139,9 +137,11 @@ function tooltipOn(root, wordsOf) {
     tip.replaceChildren(...wordsOf(marked));
     tip.style.display = "block";
     const at = marked.getBoundingClientRect(), size = tip.getBoundingClientRect();
-    tip.style.left = Math.max(8, Math.min(at.left, window.innerWidth - size.width - 8)) + "px";
     const above = at.top - size.height - 8;
-    tip.style.top = (above > 8 ? above : Math.min(window.innerHeight - size.height - 8, at.bottom + 8)) + "px";
+    placeAt(tip, {
+      left: Math.max(8, Math.min(at.left, window.innerWidth - size.width - 8)),
+      top: above > 8 ? above : Math.min(window.innerHeight - size.height - 8, at.bottom + 8),
+    });
   };
   root.addEventListener("mouseover", (event) => show(event.target));
   root.addEventListener("mouseleave", hide);

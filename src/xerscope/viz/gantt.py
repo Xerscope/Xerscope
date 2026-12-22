@@ -342,6 +342,9 @@ GANTT_SCRIPTS = [
     "gantt_splitter.js",
     "gantt_columns.js",
     "gantt_side.js",
+    "gantt_bar.js",
+    "gantt_tip.js",
+    "gantt_links.js",
 ]
 
 
@@ -364,6 +367,6 @@ def component_assets(name: str, helpers: Sequence[str] = ()) -> dict[str, str]:
 
     return {
         "html": f'<div id="{name}"></div><dialog class="cover"></dialog>',
-        "css": joined(["page_cover.css", f"{name}.css"]),
+        "css": joined(["theme.css", "page_cover.css", f"{name}.css"]),
         "js": joined([*SHARED_SCRIPTS, *helpers, f"{name}.js"]),
     }

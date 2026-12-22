@@ -22,12 +22,10 @@ export default function (component) {
 
   // --- the bar: back, the task, the levels, its history ----------------------------------------
   const button = (label, help, action, focusName) => {
-    const node = element("button", "", label);
-    node.type = "button";
+    const node = actionButton(label, action);
     node.title = help;
     node.dataset.focus = focusName; // the keyboard finds its place again once the data are drawn anew
     if (label.length === 1) node.setAttribute("aria-label", help); // "−" and "+": the name is what they do
-    node.addEventListener("click", action);
     return node;
   };
   const [levelsBefore, levelsAfter] = payload.layers;
@@ -73,7 +71,7 @@ export default function (component) {
     const sheet = element("div", "sheet");
     const titles = payload.columns.map((column) => {
       const box = element("div", "layer");
-      box.style.cssText = `left: ${column.x - BOX_PAD}px; width: ${column.width + 2 * BOX_PAD}px; height: ${height + BOX_PAD}px;`;
+      placeAt(box, { left: column.x - BOX_PAD, width: column.width + 2 * BOX_PAD, height: height + BOX_PAD });
       const title = element("div", "layer-title", column.title);
       box.append(title);
       sheet.append(box);
@@ -86,8 +84,7 @@ export default function (component) {
       for (const { link, path } of links) path.classList.toggle("off", code !== null && link.from !== code && link.to !== code);
     };
     const cards = payload.nodes.map((node) => {
-      const card = taskCard(node, payload);
-      card.addEventListener("click", () => { if (node.level !== 0) setTriggerValue("traced", node.code); });
+      const card = taskCard(node, payload, () => { if (node.level !== 0) setTriggerValue("traced", node.code); });
       card.addEventListener("mouseenter", () => lightLinks(node.code));
       card.addEventListener("mouseleave", () => lightLinks(null));
       return card;
