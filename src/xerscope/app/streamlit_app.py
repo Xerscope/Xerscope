@@ -54,7 +54,8 @@ def main() -> None:
             st.Page(VIEWS / "site_items.py", title="Site items"),
         ],
         "Outputs": [
-            st.Page(VIEWS / "report.py", title="Report"),
+            # set aside until its content is settled: out of the menus, still open at /report and tested
+            st.Page(VIEWS / "report.py", title="Report", visibility="hidden"),
             st.Page(VIEWS / "export.py", title="Export for Power BI"),
             # the Debug page lists what the app read and decided, file by file: not on a deployed
             # instance (XERSCOPE_DATA_LOCKED) unless asked for with XERSCOPE_DEBUG_PAGE=1

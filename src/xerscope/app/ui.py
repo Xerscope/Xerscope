@@ -51,7 +51,7 @@ STATUS_STYLE = {
 # component, not an iframe, so its colours follow the theme's --st-* variables in the browser.
 # gantt_assets() holds only the html, css and js strings; mypy reads its dict[str, str] as also feeding the bool option
 GANTT = st.components.v2.component("xerscope_gantt", **gantt_assets())  # type: ignore[arg-type]
-# the logic explorer of the Gantt's task panel (viz/logic_graph.js), registered the same way
+# the Gantt's Trace Logic (viz/logic_graph.js), registered the same way
 LOGIC_GRAPH = st.components.v2.component("xerscope_logic_graph", **logic_graph_assets())  # type: ignore[arg-type]
 
 
@@ -820,7 +820,7 @@ def small_screen_menu(groups: dict[str, list], current) -> None:
     menu = st.sidebar.container(key="menu_small")
     for group, group_pages in groups.items():
         menu.caption(group)
-        for page in group_pages:
+        for page in (page for page in group_pages if page.visibility == "visible"):
             menu.page_link(page, label=f"{page.title} · current page" if page is current else page.title)
 
 

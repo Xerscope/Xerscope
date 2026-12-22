@@ -281,23 +281,12 @@ def test_gantt_payload_carries_the_row_size_the_height_cap_and_an_epoch_that_fol
 
 
 @pytest.mark.oracle("property")
-def test_gantt_offers_the_four_timescales_month_by_default_and_sends_the_pick(app):
-    """Project (the whole project fits), Quarter, Month and Week, Month chosen first; the page sends the
-    name of the scale picked, in the order and the words of ``viz.gantt.TIMESCALES``; a pick cleared
-    (the control allows it) falls back to Month."""
-    from xerscope.viz.gantt import TIMESCALES
-
+def test_the_page_opens_the_gantt_on_the_month_scale(app):
+    """The scale is picked in the chart itself, so that it can be in full screen too (gantt.js: pickScale;
+    browser check: scripts/gantt_check.py): the page sends the one the chart opens on, and no control of its own."""
     app.switch_page("views/gantt.py").run()
-    group = _group(app, "gantt_timescale")
-    assert group.options == ["Project", "Quarter", "Month", "Week"] and group.value == "Month"
-    assert [name.capitalize() for name in TIMESCALES] == group.options
     assert _gantt_data(app)["timescale"] == "month"
-    for option in group.options:
-        _group(app, "gantt_timescale").set_value(option).run()
-        _ok(app)
-        assert _gantt_data(app)["timescale"] == option.lower()
-    _group(app, "gantt_timescale").set_value(None).run()
-    assert _gantt_data(app)["timescale"] == "month"
+    assert not [group for group in app.button_group if group.key == "gantt_timescale"]
 
 
 @pytest.mark.oracle("property")
@@ -319,14 +308,12 @@ def test_the_gantt_opens_without_a_cpm_pass_and_computes_the_driving_links_when_
     first = _gantt_data(app)
     assert passes == []
     assert first["isLogicPending"] and first["hasLogic"] and first["links"] == [] and not first["isDrivingKnown"]
-    assert {update["added"] for update in first["updates"]} == {None}
     app.session_state["gantt_logic_asked"] = True
     app.run()
     _ok(app)
     asked = _gantt_data(app)
     assert passes and not asked["isLogicPending"] and asked["isDrivingKnown"]
     assert asked["links"]
-    assert None not in {update["added"] for update in asked["updates"]}
     app.run()  # held by the session from then on: not pending again
     assert not _gantt_data(app)["isLogicPending"]
 
@@ -337,7 +324,7 @@ def test_a_run_stopped_while_the_gantt_computes_its_links_is_taken_up_by_the_nex
     asking again; and each drawing without links carries a new request number, so that the chart can ask again."""
     from xerscope.analysis import relationship_changes
 
-    counted = relationship_changes.changes_by_update
+    compared = relationship_changes.relationship_changes
 
     def stopped(*_arguments, **_options):
         raise RuntimeError("the run was stopped")
@@ -346,11 +333,11 @@ def test_a_run_stopped_while_the_gantt_computes_its_links_is_taken_up_by_the_nex
     first = _gantt_data(app)["logicRequest"]
     app.run()
     assert _gantt_data(app)["logicRequest"] > first > 0  # another drawing without links: another request
-    monkeypatch.setattr(relationship_changes, "changes_by_update", stopped)
+    monkeypatch.setattr(relationship_changes, "relationship_changes", stopped)
     app.session_state["gantt_logic_asked"] = True
     app.run()
     assert app.exception  # stopped before anything was held
-    monkeypatch.setattr(relationship_changes, "changes_by_update", counted)
+    monkeypatch.setattr(relationship_changes, "relationship_changes", compared)
     app.run()
     _ok(app)
     data = _gantt_data(app)
@@ -422,8 +409,6 @@ def test_gantt_wbs_choice_filters_and_options(app, store):
     app.button(key="ask_clear").click().run()  # Show all empties the field
     _ok(app)
     assert app.text_input[0].value == "" and _chips(app) == []
-    _group(app, "gantt_timescale").set_value("Week").run()
-    assert _gantt_data(app)["timescale"] == "week"
     app.selectbox(key="gantt_cmp").set_value("Baseline (BL)").run()
     # the baseline outline is the file's planned dates (target_start_date, target_end_date), start before finish
     data = _gantt_data(app)

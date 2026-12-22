@@ -6,14 +6,16 @@ scroll, the others scroll, no two ticks overlap); the upper tier names the year 
 timeline is scrolled to; the header, the bars and the data-date line move together while the grid stays; the
 data-date line is centred on opening and the date under the centre is kept when the scale changes; the
 tooltip and the links stay aligned after a scroll, a click opens the task and keeps the scroll; Whole
-project and Back to my view give back the scale, the scroll, the branches and the width; the separator
+project and the scale after it give back the scroll, the branches and the width; the separator
 and Fit names; the arrow keys and a touch scroll; the Tasks page, which has no timeline; no console error.
 
     uv sync --locked --group accessibility
     uv run playwright install chromium
-    uv run python scripts/gantt_check.py [--address URL] [--shots DIR]
+    uv run python scripts/gantt_check.py [--address URL] [--shots DIR] [--only GROUP]
+        [--theme THEME] [--size SIZE]
 
-``--address`` checks an app already running on the demo series; ``--shots`` saves a picture of each scale.
+``--address`` checks an app already running on the demo series; ``--shots`` saves a picture of each scale;
+``--only``, ``--theme`` and ``--size`` run a part of the checks.
 Exit status 0 when every check holds, 1 otherwise; each check prints one line.
 """
 
@@ -28,9 +30,9 @@ from pathlib import Path
 from accessibility import THEMES, WIDTHS, demo_app, open_from_menu, settle
 
 SCALES = ["Project", "Quarter", "Month", "Week"]
-# whether each scale scrolls on the demo series (a window of 218 days) on a desktop (a timeline about 750 px
-# wide, beside the grid's four columns) and on a phone (about 160 px): Quarter is 1.3 px a day, Month 4, Week 12
-SCROLLS = {"Project": (False, False), "Quarter": (False, True), "Month": (True, True), "Week": (True, True)}
+# whether each scale scrolls on the demo series (a window of 218 days) on a desktop (a timeline about 940 px
+# wide, beside the grid's two columns) and on a phone (about 160 px): Quarter is 1.3 px a day, Month 4, Week 12
+SCROLLS = {"Project": (False, False), "Quarter": (False, True), "Month": (False, True), "Week": (True, True)}
 ROW_PX = 26
 STATE = """root => {
   const scroller = root.querySelector('.scroll'), grid = root.querySelector('.gcol').getBoundingClientRect();
@@ -129,11 +131,9 @@ class Gantt:
         return self.root.evaluate(STATE)
 
     def pick(self, scale: str) -> None:
-        """Choose a scale; picking the one already chosen would clear the control, so it is left alone."""
-        button = self.page.locator("[data-testid=stButtonGroup] button[role=radio]", has_text=scale)
-        if button.get_attribute("aria-checked") != "true":
-            button.click()
-            settle(self.page)
+        """Choose a scale, or another view of the timeline, in the chart's own list."""
+        self.root.get_by_label("Scale").select_option(label=scale)
+        self.page.wait_for_timeout(400)
 
     def press(self, label: str) -> None:
         self.root.get_by_role("button", name=label, exact=True).click()
@@ -335,7 +335,7 @@ def stays_aligned(gantt, check) -> None:
     page = gantt.page
     gantt.pick("Week")
     gantt.press("Expand all")
-    gantt.root.locator(".relations button", has_text="Driving").click()  # the driving relationships drawn
+    gantt.root.get_by_role("combobox", name="Relationships").select_option("driving")
     page.wait_for_timeout(400)
     gantt.scroll_to(500)
     gantt.scroller.evaluate("(scroller, rowPx) => { scroller.scrollTop = 4 * rowPx; }", ROW_PX)  # past the WBS rows
@@ -360,16 +360,12 @@ def stays_aligned(gantt, check) -> None:
     before = gantt.offset()
     page.mouse.click(x, y)
     settle(page)
-    check("click on a task opens its panel", page.get_by_role("heading", name="Trace Logic").count() > 0)
+    check("click on a task opens its sheet", gantt.root.locator(".panel .code").first.inner_text() == code)
     check(
         f"the scroll is kept across the rerun ({before:+.1f} -> {gantt.offset():+.1f} px)",
         abs(gantt.offset() - before) <= 2,
     )
-    # the Trace Logic drawer folded (a phone opens it folded) and the rows at the top: the chart has its
-    # height back, and the WBS row is in sight to click
-    fold = page.locator("#logic").get_by_role("button", name="Close")
-    if fold.count():
-        fold.click()
+    gantt.press("Close the task")  # the rows have the width back, and the WBS row is in sight to click
     gantt.scroller.evaluate("scroller => { scroller.scrollTop = 0; }")
     page.wait_for_timeout(400)
     # the rows' whole height says how many are shown: the rows in the page are only those near the view
@@ -394,20 +390,18 @@ LAST_ROW_IN_SIGHT = """root => {
   const last = seen.sort((a, b) => a.top - b.top).pop();
   return last ? [last.left + last.width / 2, last.top + last.height / 2] : null;
 }"""
-# whether the row picked is drawn between the chart's header and what covers its foot (the drawer, the window)
+# whether the row picked is drawn between the chart's header and its foot, or the window's
 PICKED_IN_SIGHT = """root => {
   const picked = root.querySelector('.row.sel');
   if (!picked) return false;
   const box = picked.getBoundingClientRect(), view = root.querySelector('.scroll').getBoundingClientRect();
-  const drawer = document.querySelector('#logic .drawer');
-  const foot = Math.min(view.bottom, innerHeight, drawer ? drawer.getBoundingClientRect().top : Infinity);
+  const foot = Math.min(view.bottom, innerHeight);
   return box.top >= view.top + 60 && box.bottom <= foot + 1;
 }"""
 
 
 def picked_stays_in_sight(gantt, check) -> None:
-    """A task picked at the foot of the chart is still in sight once the Trace Logic drawer has opened under
-    it and taken rows from the chart."""
+    """A task picked at the foot of the chart is still in sight once its sheet has opened beside the rows."""
     page = gantt.page
     gantt.press("Expand all")
     gantt.scroller.scroll_into_view_if_needed()
@@ -419,7 +413,116 @@ def picked_stays_in_sight(gantt, check) -> None:
     settle(page)
     page.wait_for_timeout(800)
     code = gantt.root.locator(".row.sel .code").first.inner_text() if gantt.root.locator(".row.sel").count() else "?"
-    check(f"the task picked ({code}) stays in sight above the drawer", gantt.root.evaluate(PICKED_IN_SIGHT))
+    check(f"the task picked ({code}) stays in sight beside its sheet", gantt.root.evaluate(PICKED_IN_SIGHT))
+
+
+# the points of the window (a grid of 12 by 8) where something else than the chart, or nothing, takes the click
+NOT_THE_CHART = """root => {
+  const strangers = [];
+  for (let column = 0; column < 12; column++) for (let line = 0; line < 8; line++) {
+    const point = [innerWidth * (column + 0.5) / 12, innerHeight * (line + 0.5) / 8];
+    const inPage = document.elementFromPoint(...point);
+    const shadow = root.getRootNode();
+    const node = inPage === shadow.host ? shadow.elementFromPoint(...point) : inPage;
+    const isChart = node && (root.contains(node) || node.contains(root)) && inPage === shadow.host;
+    if (!isChart) strangers.push(inPage ? inPage.dataset.testid || inPage.tagName : 'nothing');
+  }
+  return [...new Set(strangers)];
+}"""
+FOCUS_IN_CHART = "root => root.contains(root.getRootNode().activeElement)"
+
+
+def full_screen(gantt, check) -> None:
+    """Full screen covers the whole window: no part of the page over the chart, the keyboard stays in it, a
+    click on a task keeps it, and Esc gives the page back with the rows where they were."""
+    page, root = gantt.page, gantt.root
+    gantt.press("Full screen")
+    strangers = root.evaluate(NOT_THE_CHART)
+    check(f"full screen: the chart alone takes the clicks (others: {', '.join(strangers) or 'none'})", not strangers)
+    bar = root.evaluate(VISIBLE_BAR)
+    if bar:
+        page.mouse.click(*bar)
+        settle(page)
+    strangers = root.evaluate(NOT_THE_CHART)
+    check(f"full screen: kept once a task is picked (others: {', '.join(strangers) or 'none'})", not strangers)
+    for _ in range(25):
+        page.keyboard.press("Tab")
+    is_focus_in = root.evaluate(FOCUS_IN_CHART) or page.evaluate("document.activeElement === document.body")
+    check("full screen: the keyboard stays out of the page underneath", is_focus_in)
+    scrolled = gantt.scroller.evaluate("scroller => scroller.scrollTop")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(500)
+    is_left = root.get_by_role("button", name="Full screen", exact=True).count() == 1
+    kept = gantt.scroller.evaluate("scroller => scroller.scrollTop")
+    menu = page.locator("[data-testid=stHeader]").first
+    check(f"Esc: the page is back (rows at {kept:.0f} px, were at {scrolled:.0f})", is_left and menu.is_visible())
+
+
+HELD_MS = 700  # longer than long_press.js: LONG_PRESS_MS
+# the cards of Trace Logic: how many, the one traced, where that one stands, and whether each is drawn whole
+CARDS = """root => {
+  const task = root.querySelector('.card.center');
+  return {
+    count: root.querySelectorAll('.card').length, code: task && task.dataset.card,
+    x: task && Math.round(task.getBoundingClientRect().left), width: task && task.getBoundingClientRect().width,
+  };
+}"""
+
+
+def trace_logic(gantt, check) -> None:
+    """A long press on a task opens Trace Logic over the page, the chart in full screen included; it is moved
+    from a card, zoomed with the wheel; a card clicked is traced; Esc closes it alone, then the full screen."""
+    page, root = gantt.page, gantt.root
+    trace = page.locator("#logic_graph")
+    gantt.press("Expand all")
+    gantt.pick("Project")
+    gantt.press("Full screen")
+    bar = root.evaluate(VISIBLE_BAR)
+    if bar is None:
+        check("a task bar is in sight to hold", False)
+        return
+    page.mouse.move(*bar)
+    page.mouse.down()
+    page.wait_for_timeout(HELD_MS)
+    page.mouse.up()
+    settle(page)
+    opened = trace.evaluate(CARDS)
+    strangers = trace.evaluate(NOT_THE_CHART)
+    check(f"a long press traces the task ({opened['code']}, {opened['count']} cards)", bool(opened["code"]))
+    check(f"Trace Logic covers the page (others: {', '.join(strangers) or 'none'})", not strangers)
+    box = trace.locator(".card.center").bounding_box()
+    middle = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.move(*middle)
+    page.mouse.down()
+    page.mouse.move(middle[0] + 60, middle[1] + 40, steps=5)
+    page.mouse.up()
+    moved = trace.evaluate(CARDS)
+    check(
+        f"a drag from a card moves the logic ({moved['x'] - opened['x']} px)", abs(moved["x"] - opened["x"] - 60) <= 6
+    )
+    page.mouse.wheel(0, 400)
+    page.wait_for_timeout(200)
+    zoomed = trace.evaluate(CARDS)
+    check(f"the wheel zooms ({moved['width']:.0f} -> {zoomed['width']:.0f} px)", zoomed["width"] < moved["width"])
+    trace.get_by_role("button", name="Levels after: one more").click()
+    settle(page)
+    deeper = trace.evaluate(CARDS)
+    held = f"{deeper['count']} cards, the task moved {deeper['x'] - zoomed['x']} px"
+    check(f"a level more leaves the task in place ({held})", abs(deeper["x"] - zoomed["x"]) <= 2)
+    trace.get_by_role("button", name="Fit").click()
+    other = trace.locator(".card:not(.center):enabled").first
+    code = other.get_attribute("data-card")
+    other.click()
+    settle(page)
+    check(f"a click on a card traces it ({code})", trace.evaluate(CARDS)["code"] == code)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(500)
+    is_full = root.get_by_role("button", name="Exit full screen").count() == 1
+    check("Esc closes Trace Logic and leaves the chart in full screen", is_full and not trace.locator(".card").count())
+    check(f"the chart shows the task traced ({code})", root.locator(".panel .code").first.inner_text() == code)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(500)
+    check("Esc again gives the page back", root.get_by_role("button", name="Full screen", exact=True).count() == 1)
 
 
 # which menus the page offers: the top bar's, the app's own links for a narrow screen (app/ui.py:
@@ -475,7 +578,7 @@ COUNTED = re.compile(r"Driving · \d+")  # the link bar once the relationships a
 
 
 def links_after_a_click(browser, check) -> None:
-    """A click on a scale while the chart waits for its relationships stops the run that computes them: they
+    """A click on a filter while the chart waits for its relationships stops the run that computes them: they
     still arrive, and the wait ends."""
     with tempfile.TemporaryDirectory() as folder, contextlib.ExitStack() as stack:
         Path(folder, "sitecustomize.py").write_text(SLOWED, encoding="utf-8")
@@ -492,7 +595,8 @@ def links_after_a_click(browser, check) -> None:
         waiting.wait_for(timeout=60_000)
         page.wait_for_timeout(700)  # the run the chart asked for is computing
         check("the chart waits for its relationships while they are computed", waiting.count() == 1)
-        page.locator("[data-testid=stButtonGroup] button", has_text="Week").first.click()
+        page.get_by_role("button", name="Filters").click()
+        page.get_by_text("Hide LOE").click()
         try:
             waiting.wait_for(state="detached", timeout=(4 * SLOW_S + 10) * 1000)
         except Exception as error:  # still waiting: said below
@@ -503,13 +607,13 @@ def links_after_a_click(browser, check) -> None:
 
 
 def whole_project(gantt, check) -> None:
-    """Whole project fits the project with every branch open; Back to my view gives back the scale, the scroll,
+    """Whole project fits the project with every branch open; another scale gives back the scroll,
     the branches and the width."""
     gantt.pick("Week")
     gantt.press("Collapse all")
     gantt.scroll_to(800)
     before = gantt.state()
-    gantt.press("Whole project")
+    gantt.pick("Whole project, names only")
     whole = gantt.state()
     years = gantt.tick_text(lower=False)
     opened = f"{before['rows']} -> {whole['rows']} rows"
@@ -519,16 +623,16 @@ def whole_project(gantt, check) -> None:
         f"Whole project: the Project scale (upper ticks {' '.join(years)})",
         all(re.fullmatch(r"20\d\d", y) for y in years),
     )
-    gantt.press("Back to my view")
+    gantt.pick("Week")
     back = gantt.state()
     shown = f"scroll {back['scroll']:.0f} (was {before['scroll']:.0f}), {back['rows']} rows (was {before['rows']})"
     same = abs(back["scroll"] - before["scroll"]) <= 2 and back["rows"] == before["rows"]
     check(
-        f"Back to my view: {shown}, grid {back['grid']:.0f} px (was {before['grid']:.0f})",
+        f"Week again: {shown}, grid {back['grid']:.0f} px (was {before['grid']:.0f})",
         same and abs(back["grid"] - before["grid"]) <= 1,
     )
     check(
-        "Back to my view: the Week scale again",
+        "Week again: the Week scale again",
         all(re.fullmatch(r"\d\d", week) for week in gantt.tick_text(lower=True)),
     )
 
@@ -604,7 +708,7 @@ def tasks_page(page, check) -> None:
     )
 
 
-def run_suite(browser, address, theme, size, shots, check) -> list[str]:
+def run_suite(browser, address, theme, size, shots, check, only=None) -> list[str]:
     """Every check on a freshly opened Gantt page, in one theme at one size; returns the console errors."""
     width, height = WIDTHS[size]
     errors = []
@@ -635,10 +739,14 @@ def run_suite(browser, address, theme, size, shots, check) -> list[str]:
         (stays_aligned, (gantt, check)),
         (whole_project, (gantt, check)),
         (splitter_and_fit, (gantt, check)),
+        (full_screen, (gantt, check)),
+        (trace_logic, (gantt, check)),
         (menu_switch, (gantt, check)),
         (tasks_page, (page, check)),
     ]
     for group, arguments in groups:
+        if only not in (None, "all") and group.__name__ != only:
+            continue
         print(f"-- {theme} {size}: {group.__name__}", flush=True)
         try:
             group(*arguments)
@@ -654,6 +762,9 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--address", help="the address of an app already running on the demo series")
     parser.add_argument("--shots", type=Path, help="a folder for a picture of each scale")
+    parser.add_argument("--only", help="the name of one group of checks, for work on it")
+    parser.add_argument("--theme", choices=THEMES, help="one theme alone, to run the suites side by side")
+    parser.add_argument("--size", choices=list(WIDTHS), help="one size alone, likewise")
     parser.add_argument("--chromium", help="path of a Chromium executable, when Playwright's own is not installed")
     args = parser.parse_args(argv)
     results = []
@@ -673,12 +784,13 @@ def main(argv=None) -> int:
         )
         errors = [
             error
-            for theme in THEMES
-            for size in WIDTHS
-            for error in run_suite(browser, address, theme, size, args.shots, check)
+            for theme in ([args.theme] if args.theme else THEMES)
+            for size in ([args.size] if args.size else WIDTHS)
+            for error in run_suite(browser, address, theme, size, args.shots, check, args.only)
         ]
-        print("-- a click while the relationships are computed", flush=True)
-        links_after_a_click(browser, check)
+        if not args.only:  # its own app, slowed: not in a part of the checks
+            print("-- a click while the relationships are computed", flush=True)
+            links_after_a_click(browser, check)
         browser.close()
     check(f"no console error ({len(errors)}){': ' + errors[0] if errors else ''}", not errors)
     return 0 if all(results) else 1

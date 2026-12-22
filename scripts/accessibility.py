@@ -143,6 +143,7 @@ def _findings(axe: str, page, state: str) -> list[dict]:
 
 def open_from_menu(page, name: str, wait: bool = True) -> None:
     """Open a page from the top bar: its link is in the menu of its group, opened here when it is not in sight.
+    A page in no menu (Report, set aside) is opened by its address, within the session.
 
     ``wait`` False returns at the click, for a check of what the page shows while its script still runs.
     """
@@ -155,7 +156,12 @@ def open_from_menu(page, name: str, wait: bool = True) -> None:
         if link.count() and link.first.is_visible():
             break
         page.keyboard.press("Escape")
-    link.first.click()
+    if link.count():
+        link.first.click()
+    else:
+        page.evaluate(
+            "name => { history.pushState({}, '', '/' + name); dispatchEvent(new PopStateEvent('popstate')); }", name
+        )
     if wait:
         settle(page)
 

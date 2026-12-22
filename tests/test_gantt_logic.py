@@ -1,4 +1,4 @@
-"""The relationships of the Gantt: what is drawn, what changed, the longest path and the update strip.
+"""The relationships of the Gantt: what is drawn, what changed, the longest path.
 
 Expected values are read off the hand-made networks below. The line styles are P6's Trace Logic (solid =
 driving); the DCMA checks named are those of the 14-Point Assessment on leads (2), lags (3) and types (4).
@@ -6,7 +6,6 @@ driving); the DCMA checks named are those of the 14-Point Assessment on leads (2
 
 from __future__ import annotations
 
-import dataclasses
 import json
 import shutil
 import subprocess
@@ -15,15 +14,12 @@ import pytest
 from xerkit import hours, snap, todo
 
 from xerscope.analysis.relationship_changes import (
-    changes_by_update,
     relationship_changes,
     relationships_awaited,
-    updates_listed,
 )
 from xerscope.analysis.wbs import rollup
-from xerscope.store import SnapshotStore
 from xerscope.viz import categorise, gantt_assets, gantt_data, gantt_rows
-from xerscope.viz.gantt_logic import DRIVING, ON_PATH, dcma_notes, update_strip
+from xerscope.viz.gantt_logic import DRIVING, ON_PATH, dcma_notes
 
 FIRST, SECOND = "2026-03-02 08:00", "2026-03-09 08:00"
 
@@ -103,19 +99,6 @@ def test_the_dcma_checks_a_relationship_is_read_by(label, expected):
     assert dcma_notes(label) == expected
 
 
-@pytest.mark.oracle("property")
-def test_the_strip_counts_each_update_against_the_one_before(two_updates):
-    """One link added, one deleted, one changed in the second update; nothing on the first."""
-    old, new = (dataclasses.replace(update, source=name) for update, name in zip(two_updates, "ab", strict=True))
-    store = SnapshotStore([old, new])
-    updates = changes_by_update(store)
-    assert updates[["added", "deleted", "changed"]].values.tolist() == [[0, 0, 0], [1, 1, 1]]
-    first, second = update_strip(updates, store.labels[1])
-    assert (first["shift"], first["shown"], second["shown"]) == (None, False, True)
-    assert second["date"] == "09 Mar 2026" and second["shift"] == round(store.summary["finish_shift_wd"].iloc[1], 1)
-    json.dumps([first, second])
-
-
 HELPERS = """
 const link = (from, to, flags, change = "") => readLink([from, to, "FS", "FS", change, flags, []]);
 const at = (x, y) => ({ x, y, half: 6 });
@@ -160,17 +143,3 @@ def test_a_first_drawing_has_the_link_bar_and_no_link(two_updates):
     assert data["links"] == [] and awaited.path == {}
     assert data["isLogicPending"] and data["logicRequest"] == 3 and data["hasLogic"] and not data["isDrivingKnown"]
     assert not gantt_data(rows)["isLogicPending"]
-
-
-@pytest.mark.oracle("property")
-def test_the_updates_of_a_first_drawing_are_listed_without_their_tallies(two_updates):
-    """Same updates, dates and move of the finish as ``changes_by_update``; the tallies are None, not 0."""
-    store = SnapshotStore(list(two_updates))
-    counted, listed = (
-        update_strip(changes_by_update(store), store.labels[-1]),
-        update_strip(updates_listed(store), store.labels[-1]),
-    )
-    for key in ("date", "shift", "shown"):
-        assert [update[key] for update in listed] == [update[key] for update in counted]
-    assert [(update["added"], update["deleted"], update["changed"]) for update in listed] == [(None, None, None)] * 2
-    assert counted[1]["deleted"] == 1  # D -> B went: a tally the first drawing must not show as 0

@@ -325,7 +325,7 @@
 .st-key-gantt_page h1 { font-size: 1rem; letter-spacing: 0; padding: 0; }
 .st-key-gantt_page > div { width: auto !important; flex: none; }
 /* The Gantt's figures on one line where the page is wide enough, the forecast finish first and larger:
-   the chart, and the Trace Logic drawer under it, keep the height. */
+   the chart keeps the height. */
 @media (min-width: 1000px) {
   .st-key-gantt_hero [class*="st-key-kpis_"] { display: grid; grid-template-columns: minmax(max-content, 1fr) repeat(4, max-content); gap: 0.35rem 2rem; }
   .st-key-gantt_hero [data-testid="stColumn"]:first-child [data-testid="stElementContainer"]:first-child { grid-row: span 2; }
