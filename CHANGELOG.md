@@ -8,11 +8,19 @@ minor versions.
 
 A release is a git tag `vX.Y.Z` on `main`, cut by the maintainer after the version and date
 below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xerscope/xerscope:X.Y.Z`
-`xerscope-caddy:X.Y.Z` and `xerscope-tailscale:X.Y.Z` with their provenance (docs/deploy.md §7).
+`xerscope-caddy:X.Y.Z`, `xerscope-tailscale:X.Y.Z`, `xerscope-oauth2-proxy:X.Y.Z` and `xerscope-pocket-id:X.Y.Z` with their provenance (docs/deploy.md §7).
 
 ## [Unreleased]
 
 ### Security
+
+- Remote stack: Caddy, Tailscale, oauth2-proxy and Pocket ID run on Go 1.27.5 and golang.org/x/net
+  0.64.0 (CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050, CVE-2026-97053), Caddy on
+  klauspost/compress 1.20.2 (CVE-2026-116591). No release of the last three carries the fixes yet: their
+  binaries are compiled here from the pinned release. Tailscale moves from v1.106.4 to v1.106.6;
+  oauth2-proxy (v7.15.6) and Pocket ID (v2.19.3) keep their version and become two new packages,
+  `ghcr.io/xerscope/xerscope-oauth2-proxy` and `ghcr.io/xerscope/xerscope-pocket-id`: on the NAS, make
+  them public first (docs/deploy.md §2), then copy `deploy/compose.yaml`, Build.
 
 - No scan exception is kept: a HIGH or CRITICAL finding with a fix is built into the image. The app
   image lays OpenSSL 3.5.10 over its distroless base (CVE-2026-107494, CVE-2026-124709). Tailscale
