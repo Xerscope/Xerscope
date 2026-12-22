@@ -1,0 +1,17 @@
+# The month for someone who reads one page.
+[report]
+title = "Monthly schedule summary"
+period = "month"
+
+[[section]]
+kind = "attention"
+
+[[section]]
+kind = "finish"
+
+[[section]]
+kind = "milestones"
+
+[[section]]
+kind = "text"
+title = "Decisions needed"

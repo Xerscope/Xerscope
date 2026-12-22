@@ -103,11 +103,16 @@ def quality_table(results: Results) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["standard", "passed_now", "passed_before", "newly_failing", "fixed"])
 
 
-def check_results(store: SnapshotStore, baseline: Baseline | None) -> Results:
-    """Return the built-in standards on the last two updates, against one baseline."""
-    now, before = (AnalysisContext(store[index], store, baseline=baseline) for index in (-1, -2))
-    standards = builtin_standards().values()
-    return {standard.name: (run_standard(standard, now), run_standard(standard, before)) for standard in standards}
+def check_results(store: SnapshotStore, baseline: Baseline | None, start: int = -2, end: int = -1) -> Results:
+    """Return the built-in standards on updates ``end`` and ``start`` (the last two), against one baseline.
+
+    ``store`` is the whole series: some checks read the update before.
+    """
+    now, before = (AnalysisContext(store[index], store, baseline=baseline) for index in (end, start))
+    return {
+        standard.name: (run_standard(standard, now), run_standard(standard, before))
+        for standard in builtin_standards().values()
+    }
 
 
 def _recalculated(old: Snapshot, new: Snapshot, code_type: str | None) -> dict:
@@ -162,7 +167,7 @@ def gather(store: SnapshotStore, results: Results, baseline: Baseline | None, co
     )
 
 
-def _renamed_tasks(frame: pd.DataFrame, rename: Callable[[pd.DataFrame], pd.DataFrame]) -> pd.DataFrame:
+def renamed_tasks(frame: pd.DataFrame, rename: Callable[[pd.DataFrame], pd.DataFrame]) -> pd.DataFrame:
     """``frame`` with its Task IDs and names replaced; its other columns are xerscope's own words, dates and counts."""
     renamed = rename(frame[IDENTITY])
     return frame.assign(**{column: renamed[column] for column in IDENTITY})
@@ -171,7 +176,7 @@ def _renamed_tasks(frame: pd.DataFrame, rename: Callable[[pd.DataFrame], pd.Data
 def _by_code_renamed(by_code: DelayByCode, rename: Callable[[pd.DataFrame], pd.DataFrame]) -> DelayByCode:
     """Return the reading by code with its tasks renamed and its values numbered in the order of the table."""
     numbered = {value: f"Value {number}" for number, value in enumerate(by_code.values["code_value"], 1)}
-    tasks = _renamed_tasks(by_code.tasks, rename)
+    tasks = renamed_tasks(by_code.tasks, rename)
     return replace(
         by_code,
         values=by_code.values.assign(code_value=by_code.values["code_value"].map(numbered)),
@@ -185,7 +190,7 @@ def without_names(figures: Figures, rename: Callable[[pd.DataFrame], pd.DataFram
     ``rename`` gives a table of Task IDs and names its new ones (``Anonymizer.frame``).
     """
     tables = ("path_moves", "missed", "ahead", "milestones", "rewritten")
-    renamed = {name: _renamed_tasks(getattr(figures, name), rename) for name in tables}
+    renamed = {name: renamed_tasks(getattr(figures, name), rename) for name in tables}
     return replace(
         figures,
         **renamed,

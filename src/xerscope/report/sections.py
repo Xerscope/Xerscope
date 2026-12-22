@@ -20,12 +20,16 @@ SMALLEST_WD = 0.005  # a move under it is a rounding of the calendars, not a day
 
 @dataclass(frozen=True)
 class Table:
-    """A table of a section: ``key`` names it on the page, ``empty`` replaces it when it has no row."""
+    """A table of a section: ``key`` names it on the page, ``empty`` replaces it when it has no row.
+
+    ``change_names``: one per row when the planner gives the reason of each (``Layout.reasons``), else empty.
+    """
 
     key: str
     frame: pd.DataFrame
     empty: str
     heading: str = ""
+    change_names: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -53,7 +57,7 @@ def format_wd(value: float | None) -> str:
     return "0 wd" if abs(value) < 0.05 else f"{value:+.1f} wd"
 
 
-def _in_words(value: float | None) -> str:
+def in_words(value: float | None) -> str:
     """Return a move of the finish as a planner says it: "2 working days lost"."""
     if value is None or pd.isna(value):
         return "move not known"
@@ -63,11 +67,13 @@ def _in_words(value: float | None) -> str:
     return f"{days} working day{'' if days == '1' else 's'} {'lost' if value < 0 else 'gained'}"
 
 
-def _percent(value: object) -> str:
+def format_percent(value: object) -> str:
+    """Return a percentage without decimals, or a dash."""
     return "–" if value is None or pd.isna(value) else f"{value:.0f} %"
 
 
-def _index(value: float | None) -> str:
+def format_index(value: float | None) -> str:
+    """Return an index such as SPI with two decimals, or a dash."""
     return "–" if value is None else f"{value:.2f}"
 
 
@@ -76,7 +82,7 @@ def _ppc_words(figures: Figures) -> str:
     if not week["committed"]:
         return "Nothing was committed for this period, so there is no PPC."
     kept = f"{week['kept']} of {week['committed']} commitments were kept"
-    return f"{kept} (PPC {_percent(week['ppc_week'])}, target {PPC_TARGET} %)."
+    return f"{kept} (PPC {format_percent(week['ppc_week'])}, target {PPC_TARGET} %)."
 
 
 def summary_sentences(figures: Figures) -> list[str]:
@@ -84,8 +90,8 @@ def summary_sentences(figures: Figures) -> list[str]:
     last = figures.updates.iloc[-1]
     finish = format_date(last["forecast_finish"])
     sentences = [
-        f"The forecast finish is {finish}: {_in_words(last['finish_shift_wd'])} since the previous update, "
-        f"{_in_words(figures.since_first_wd)} since the first one ({format_date(figures.first_date)})."
+        f"The forecast finish is {finish}: {in_words(last['finish_shift_wd'])} since the previous update, "
+        f"{in_words(figures.since_first_wd)} since the first one ({format_date(figures.first_date)})."
     ]
     if figures.read is not None:
         sentences.append(
@@ -102,11 +108,11 @@ def headline(figures: Figures) -> list[tuple[str, str, str]]:
     return [
         ("Forecast finish", format_date(last["forecast_finish"]), format_wd(last["finish_shift_wd"]) + " this period"),
         ("Longest path float", "–" if float_d is None else f"{float_d:.1f} wd", "negative: a date set is missed"),
-        ("PPC", _percent(ppc.iloc[-1]), f"{_percent(ppc.iloc[-2]) if len(ppc) > 1 else '–'} before"),
+        ("PPC", format_percent(ppc.iloc[-1]), f"{format_percent(ppc.iloc[-2]) if len(ppc) > 1 else '–'} before"),
         (
             "SPI (labor units)",
-            _index(figures.spi),
-            f"{_index(figures.spi_before)} before" if figures.spi is not None else "no baseline",
+            format_index(figures.spi),
+            f"{format_index(figures.spi_before)} before" if figures.spi is not None else "no baseline",
         ),
     ]
 
@@ -119,7 +125,7 @@ def _finish_alerts(figures: Figures) -> list[tuple[str, str]]:
     if read is None:
         return [("Reading", f"The updates cannot be recalculated: {figures.unread}.")]
     if read.slip_wd < -SMALLEST_WD:
-        found.append(("Finish", f"Progress alone moved the finish: {_in_words(read.slip_wd)}."))
+        found.append(("Finish", f"Progress alone moved the finish: {in_words(read.slip_wd)}."))
         if read.replanning_wd > SMALLEST_WD:
             found.append(("Replanning", "Part of the slip was absorbed by replanning: check the new plan can be held."))
     if not read.is_finish_reproduced:
@@ -158,7 +164,7 @@ def _performance_alerts(figures: Figures) -> list[tuple[str, str]]:
     current = figures.ppc["ppc_week"].iloc[-1]
     if pd.notna(current) and current < PPC_TARGET:
         below = f"{int((ppc < PPC_TARGET).sum())} of the {len(ppc)} periods read are below it"
-        found.append(("Commitments", f"PPC is {_percent(current)}, under the {PPC_TARGET} % target; {below}."))
+        found.append(("Commitments", f"PPC is {format_percent(current)}, under the {PPC_TARGET} % target; {below}."))
     if figures.spi is not None and figures.spi < INDEX_ALERT:
         found.append(("Earned value", f"SPI is {figures.spi:.2f}: less work earned than planned to date."))
     failing = figures.quality[figures.quality["newly_failing"] != ""]

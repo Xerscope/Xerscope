@@ -152,8 +152,6 @@ identical (234 differ).
 - [ ] **Project complete before the status date**: the recalculated finish is the status date, not the last
       actual finish, so the half-step's slip holds the days between the two
       (`tests/test_delay_by_code.py`). What P6 shows is to be read before changing it.
-- [ ] **Monthly report**: the report compares two updates; a month read week by week needs the half-step series per
-      period, without adding the values of a task code across weeks.
 - [ ] Not implemented: discipline to contract mapping, time impact analysis (MIP 3.7).
 ## Dalux exports
 

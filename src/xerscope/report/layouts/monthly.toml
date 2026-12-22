@@ -1,0 +1,45 @@
+# The monthly report, complete: the eight points of a schedule narrative (UFGS 01 32 01.00 10, 3.5.2) are in it.
+[report]
+title = "Monthly schedule report"
+period = "month"
+
+[[section]]
+kind = "attention"
+
+[[section]]
+kind = "text"
+title = "Causes and corrective actions"
+
+[[section]]
+kind = "finish"
+
+[[section]]
+kind = "code"
+
+[[section]]
+kind = "milestones"
+
+[[section]]
+kind = "progress"
+
+[[section]]
+kind = "commitments"
+
+[[section]]
+kind = "late"
+
+[[section]]
+kind = "path"
+
+[[section]]
+kind = "changes"
+
+[[section]]
+kind = "ahead"
+
+[[section]]
+kind = "quality"
+
+[[section]]
+kind = "text"
+title = "Answers to comments"

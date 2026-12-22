@@ -1,0 +1,26 @@
+# The month for a delay file: what moved the finish, what was changed and why.
+[report]
+title = "Monthly delay record"
+period = "month"
+
+[[section]]
+kind = "finish"
+
+[[section]]
+kind = "code"
+
+[[section]]
+kind = "path"
+
+[[section]]
+kind = "changes"
+
+[[section]]
+kind = "late"
+
+[[section]]
+kind = "attention"
+
+[[section]]
+kind = "text"
+title = "Events and evidence"

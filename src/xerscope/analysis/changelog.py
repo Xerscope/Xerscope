@@ -452,6 +452,26 @@ def count_changes(counts: pd.DataFrame, category: str, *changes: str) -> int:
     return int(counts[in_category & wanted]["count"].sum())
 
 
+CALCULATED = ("Project", "Dates", "Float")  # categories that follow from the others: nobody typed them
+
+
+def plan_changes(store: SnapshotStore) -> pd.DataFrame:
+    """Return every change someone made to the plan, week by week: what a monthly report must explain.
+
+    The changelog of each consecutive pair, ``data_date`` being the later one's, less what the calculation
+    moved (``CALCULATED``) and less progress, save an actual date already reported then changed or removed.
+    """
+    logs = []
+    for index in range(1, len(store)):
+        log = changelog(store[index - 1], store[index])
+        is_made = ~log["category"].isin(CALCULATED)
+        is_record = log["change"].isin(RETROACTIVE_ACTUALS)
+        kept = log[is_made & ((log["category"] != "Progress") | is_record)]
+        logs.append(kept.assign(data_date=store[index].data_date))
+    columns = ["data_date", "category", "task_code", "task_name", "change", "field", "before", "after", "delta"]
+    return pd.concat(logs, ignore_index=True)[columns]
+
+
 def headline_counts(counts: pd.DataFrame) -> dict[str, int]:
     """The counts the Changelog page shows above its tables (from :func:`summary`): tasks added
     and deleted, relationship changes, duration changes, actual dates edited or removed after
