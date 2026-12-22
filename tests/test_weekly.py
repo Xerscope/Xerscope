@@ -91,6 +91,26 @@ def test_changelog_finds_each_kind_of_change():
     assert pct["delta"] == pytest.approx(33.33)
 
 
+@pytest.mark.oracle("property")
+def test_changelog_reads_the_tables_as_often_for_one_change_as_for_twenty(monkeypatch):
+    """A table lookup per change was most of the time of a changelog (PERF-07, docs/quality-plan.md)."""
+
+    def lookups(count: int) -> int:
+        codes = [f"A{number:02d}" for number in range(count)]
+        before = snap([todo(code, target_drtn_hr_cnt="40", remain_drtn_hr_cnt="40") for code in codes])
+        after = snap([todo(code, target_drtn_hr_cnt="80", remain_drtn_hr_cnt="80") for code in codes])
+        assert before.by_code.index.equals(after.by_code.index)  # both tables are built before the count
+        reads = []
+        original = pd.DataFrame.loc
+        with monkeypatch.context() as patch:
+            patch.setattr(pd.DataFrame, "loc", property(lambda table: reads.append(1) or original.__get__(table)))
+            log = changelog(before, after)
+        assert (log["change"] == "original duration changed").sum() == count
+        return len(reads)
+
+    assert lookups(1) == lookups(20)
+
+
 def test_changelog_relationships():
     log = changelog(OLD, NEW)
     rel = log[log["category"] == "Relationships"].set_index("field")["change"].to_dict()

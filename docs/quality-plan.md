@@ -54,13 +54,17 @@ Risks to decide with the maintainer, same form:
    button, as the Overview's scores), one memoised `HalfStep` per pair shared with the picked pair,
    unchanged steps not rescheduled (36 of 114 on the demo). 13 min → the pair shown only. M.
    Partial: the series waits for its button and the page opens on the picked pair
-   (`tests/test_app_cache.py::test_half_step_series_is_computed_on_request_once`). Open: no
-   `HalfStep` is shared per pair, and unchanged steps are still rescheduled.
+   (`tests/test_app_cache.py::test_half_step_series_is_computed_on_request_once`); the picked pair and
+   the series share one `HalfStep` per pair
+   (`::test_each_pair_of_updates_is_read_once_for_the_picked_pair_and_the_series`). Open: unchanged
+   steps are still rescheduled.
 3. **PERF-06 / ANALYSIS-05** DCMA-12 and 06A401a share one 600-day critical path test per update
    (one `memo` on the snapshot). About −30 s per scored update at scale. S. Open: each rule calls
    `rules.critical_path_output`, which runs `cpm.critical_path_test` again.
 4. **PERF-07** `analysis/changelog.py:56`: `Series.map` instead of `.loc` per change row
-   (5.6 s → 1.0 s on 58 000 activities), the rest of `_to_frame` vectorised. S. Open.
+   (5.6 s → 1.0 s on 58 000 activities), the rest of `_to_frame` vectorised. S.
+   Done: every kind of change is read by column (30 000 synthetic activities, 84 000 changes: 5.9 s → 1.4 s,
+   same table); `tests/test_weekly.py` holds the number of table lookups.
 5. **PERF-10 / ANALYSIS-03 / APP-06** `progress.lookahead_series` and `ppc_series` build each
    week's `committed(W−1, W)` once (61 of 141 calls are repeats). S. Open.
 6. **PERF-08** the Overview scores the four standards on the latest update right after the load
