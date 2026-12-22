@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 #
 # Tailscale for deploy/compose.yaml (the two nodes): the pinned release, its three binaries compiled
 # again with a Go and a golang.org/x/net that carry the fixes its image lacks. A NAS cannot build, so

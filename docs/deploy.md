@@ -500,6 +500,7 @@ The ghcr package can stay private: only the NAS reads the Docker Hub copy.
 - [ ] `docker` shared folder readable by your account only (`.env`: keys in clear; `secrets/` and `pki/*.key` mode 600).
 - [ ] No `ports:` anywhere. `egress` network for the two tailscaled only; `internal` (Caddy, oauth2-proxy, the app) and `identity` (caddy-auth's node, oauth2-proxy, Pocket ID) have no gateway: the app reaches nothing, the LAN does not reach it, and the public identity node cannot reach it either.
 - [ ] Caddy: `admin off`, `default_bind 127.0.0.1`; the log keeps the visitor's IP (`trusted_proxies`, loopback only) and the path, with the prefix replaced by `<prefix>` in the request line, Referer and redirect in the access log, and in the request line and Referer in the error log (global `log` block); it drops Streamlit's XSRF token and session id (WebSocket subprotocol) and the downloaded file's name (the tables export carries the project code).
+- [ ] Caddy answers 403 to a sign-out started by another site and to a WebSocket whose Origin is not `https://<XERSCOPE_HOST>`; signing out clears the site's cookies and storage; more than 30 uploads in ten minutes get 429, a body over 2 MB gets 413.
 - [ ] Caddy refuses with 429, before any sign-in work, a visitor over 300 requests a minute (on each node; per IPv4 address, per IPv6 /64; the CI job `deploy` checks both); the two Caddy containers run the `xerscope-caddy` image (§2 step 3: `list-modules` shows `rate_limit`).
 - [ ] One account per reader, passkeys only (Pocket ID: user verification required, sign-ups off, no email code); `readers/emails.txt` lists exactly the readers of the day; sessions last 8 h at most and end after 30 min without action (ADR-0031).
 - [ ] caddy-auth answers 404 to any request without its entry (`XERSCOPE_AUTH_PATH`) or the pass cookie the entry sets; the entry is masked in both Caddys' logs.
@@ -517,7 +518,8 @@ read at a lower confidence. Nothing else runs: no model, no container, no networ
 Measured on the demo with the tests' generic lexicon (`tests/asklex.py`): 100 % of
 `tests/ask/dev.toml`, 100 % of the held-out sentences, 100 % of the demo's own lexicon
 (`ask-bench --self`); on a company's file, `xerscope ask-bench <folder> --self --lexicon
-<folder>/curated --anonymize` lists what its lexicon should add, without naming anything.
+<folder>/curated --anonymize` counts the labels its lexicon misses, by kind, without naming anything;
+without `--anonymize`, on the PC that holds the file, it names them.
 
 **The lexicon folder lives on the NAS only.** No lexicon file is in the repository or the
 image (`tests/test_docker.py` checks every `.toml` packaged), none can be uploaded (the
@@ -632,6 +634,7 @@ misused a value when read. The backlog says what would change that measurement.
 | sign-in loops back to Pocket ID | the reader is not in `readers/emails.txt`, or their Pocket ID email differs | the same email in both (case does not matter) |
 | 502 on every page, caddy log `x509: certificate signed by unknown authority` or `certificate has expired` | `pki/` from another run of `pki.sh`, or expired | `sh pki.sh <app-uid>`, Build (§3) |
 | Pocket ID: `invalid redirect URI` | the client's callback URL differs from `https://<XERSCOPE_HOST>/<XERSCOPE_PATH>/oauth2/callback` | correct it in Pocket ID → OIDC clients |
+| the page stays blank, Caddy log `_stcore/stream` with `"status": 403` | `XERSCOPE_HOST` is not the name in the address bar: the WebSocket's Origin is compared with it | the node's name without `https://` or a slash, in lower case, in `.env`; Build |
 | 429, Caddy log `"status": 429` | over 300 requests a minute from one address (a crawler, a retry loop, or many people behind one company proxy; one first visit is ~125) | wait a minute; if it is real use, raise `events` in `deploy/Caddyfile`, Build |
 | caddy log `unrecognized directive: rate_limit` | the stock `caddy` image runs instead of `xerscope-caddy` | `compose.yaml` and `.env` (`XERSCOPE_CADDY_IMAGE`) as in `deploy/` |
 | app lists no file | `XERSCOPE_EXPORTS` path/case, or permission | §5 |

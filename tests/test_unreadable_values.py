@@ -92,10 +92,9 @@ def test_a_warning_names_the_first_five_offending_ids_and_counts_all():
         f"a.xer: TASK.target_drtn_hr_cnt: 7 value(s) {WARNING}, read as blank ['A1', 'A2', 'A3', 'A4', 'A5']"
     ]
     clashing = pd.Series([f"[ext]{number}" for number in range(1, 8)])
-    warnings: list[str] = []
+    warnings: list = []
     placeholder_clashes(clashing, clashing, "a.xer", warnings)
     assert len(warnings) == 1
-    assert (
-        "activity ID(s) ['[ext]1', '[ext]2', '[ext]3', '[ext]4', '[ext]5'] are also the placeholder names"
-        in warnings[0]
+    assert "activity ID(s) ['[ext]1', '[ext]2', '[ext]3', '[ext]4', '[ext]5'] are also the placeholder names" in str(
+        warnings[0]
     )

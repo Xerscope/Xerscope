@@ -10,13 +10,12 @@ from __future__ import annotations
 
 import dataclasses
 import random
-import signal
 import sys
 import time
-from contextlib import contextmanager
 
 import pandas as pd
 import pytest
+from deadline import deadline
 from rulekit import STANDARDS, codes, run
 from xerkit import SM, active, done, hours, snap, todo, with_second_project, xer_text
 
@@ -33,22 +32,6 @@ from xerscope.xer import Snapshot, XerError, build_snapshot, parse_text
 
 T = pd.Timestamp
 DD = T("2026-03-02 08:00")
-
-
-@contextmanager
-def deadline(seconds: int):
-    """Fail instead of hanging: a suspected infinite loop is cut by SIGALRM."""
-
-    def _timeout(signum, frame):
-        raise TimeoutError(f"no answer within {seconds} s")
-
-    previous = signal.signal(signal.SIGALRM, _timeout)
-    signal.alarm(seconds)
-    try:
-        yield
-    finally:
-        signal.alarm(0)
-        signal.signal(signal.SIGALRM, previous)
 
 
 def chain(n: int, extra_links: int = 0, seed: int = 0, duration_hr: str = "1"):

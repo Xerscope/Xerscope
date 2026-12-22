@@ -1,8 +1,8 @@
 """Accessibility of the pages as a browser renders them, against WCAG 2.2 level A and AA.
 
 Starts the app on the demo series, opens it in a headless Chromium and runs axe-core (the rules
-tagged WCAG 2.0, 2.1 and 2.2, A and AA) on the files window, on the sidebar's Files line under the
-pointer and on every page, in the light and the dark theme, at a desktop and a phone width.
+tagged WCAG 2.0, 2.1 and 2.2, A and AA) on the files and baseline windows, on the sidebar's Files line
+under the pointer and on every page, in the light and the dark theme, at a desktop and a phone width.
 
     uv sync --locked --group accessibility
     uv run playwright install chromium
@@ -20,7 +20,7 @@ reason), and when axe-core does not report a button without a name planted in th
 sees nothing proves nothing).
 
 Not seen: what axe-core cannot decide (text over an overlay), the cells of the tables (drawn on a
-canvas), the text of the charts, and the states behind a click other than the files window.
+canvas), the text of the charts, and the states behind a click other than those two windows.
 """
 
 import argparse
@@ -39,7 +39,7 @@ from pathlib import Path
 AXE_SHA256 = "20c09fe157a8a34a30e241aaa1fcdade657734f08ab379ecfbeb7d45cc46e878"  # axe-core 4.14.0, axe.min.js
 TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
 PAGES = ["", "gantt", "tasks", "health", "audit", "changelog", "forensics", "earned_value", "milestones", "ppc",
-         "export", "debug"]  # fmt: skip
+         "export", "messages", "debug"]  # fmt: skip
 THEMES = ["light", "dark"]
 WIDTHS = {"desktop": (1440, 900), "phone": (390, 844)}
 
@@ -169,11 +169,17 @@ def measure(address: str, axe: str) -> tuple[int, list[dict], bool]:
                     boxes.nth(index).locator("label").click()
                     settle(page)
             page.get_by_role("button", name="Done").click()
+            # once the ticked files are read, the app asks for their baseline in a second window
+            page.get_by_role("dialog", name="Baseline").wait_for(timeout=120_000)
+            settle(page)
+            findings += _findings(axe, page, f"baseline window, {theme}")
+            page.get_by_role("button", name="Done").click()
+            page.locator("[role=dialog]").wait_for(state="detached")
             settle(page)
             files_line.hover()
             page.wait_for_timeout(600)
             findings += _findings(axe, page, f"Files line under the pointer, {theme}")
-            states += 2
+            states += 3
             for name in PAGES:
                 page.locator(f"[data-testid=stSidebarNav] a[href$='/{name}']").first.click()
                 settle(page)

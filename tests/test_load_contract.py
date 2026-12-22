@@ -18,7 +18,7 @@ import pandas as pd
 import pytest
 from xerkit import active, done, hours, todo, xer_text
 
-from xerscope.xer import XerError, build_snapshot, parse_text
+from xerscope.xer import XerError, build_snapshot, parse_text, read_header
 
 WBS = [
     {
@@ -273,3 +273,17 @@ def test_any_damage_gives_a_snapshot_or_a_xer_error():
             escaped.append(f"{label}: {type(exc).__name__}: {str(exc)[:80]}")
     assert count >= 540  # 547 today: fewer means full_file() lost a table or a column
     assert not escaped, escaped
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("suffix", ["Z", "+02:00"])
+@pytest.mark.parametrize("column", ["last_recalc_date", "plan_start_date", "plan_end_date", "scd_end_date"])
+def test_a_time_zoned_project_date_loads_with_a_warning_or_is_refused(column, suffix):
+    """A file is loaded or refused with XerError, nothing else (ADR-0002): never a TypeError of pandas."""
+    raw = parse_text(xer_text([todo("A")], project={column: "2026-03-02 08:00" + suffix}), source="tz.xer")
+    try:
+        read_header(raw)
+        snapshot = build_snapshot(raw)
+    except XerError:
+        return
+    assert any("time zone" in warning for warning in snapshot.warnings), snapshot.warnings

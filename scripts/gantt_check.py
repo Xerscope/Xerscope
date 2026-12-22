@@ -1,0 +1,543 @@
+"""The Gantt's scales and sideways scroll in a browser: what gantt.js lays out is what the page shows.
+
+Starts the app on the demo series (scripts/accessibility.py: demo_app), reads it, opens the Gantt page and,
+on a desktop and a phone, in the light and the dark theme, checks: the four scales (Project fits with no
+scroll, the others scroll, no two ticks overlap); the upper tier names the year or month wherever the
+timeline is scrolled to; the header, the bars and the data-date line move together while the grid stays; the
+data-date line is centred on opening and the date under the centre is kept when the scale changes; the
+tooltip and the links stay aligned after a scroll, a click opens the task and keeps the scroll; Whole
+project and Back to my view give back the scale, the scroll, the branches and the width; the separator
+and Fit names; the arrow keys and a touch scroll; the Tasks page, which has no timeline; no console error.
+
+    uv sync --locked --group accessibility
+    uv run playwright install chromium
+    uv run python scripts/gantt_check.py [--address URL] [--shots DIR]
+
+``--address`` checks an app already running on the demo series; ``--shots`` saves a picture of each scale.
+Exit status 0 when every check holds, 1 otherwise; each check prints one line.
+"""
+
+import argparse
+import contextlib
+import re
+import sys
+from pathlib import Path
+
+from accessibility import THEMES, WIDTHS, demo_app, settle
+
+SCALES = ["Project", "Quarter", "Month", "Week"]
+# whether each scale scrolls on the demo series (a window of 218 days) on a desktop (a timeline about 600 px
+# wide) and on a phone (about 160 px): Quarter is 1.3 px a day, Month 4, Week 12
+SCROLLS = {"Project": (False, False), "Quarter": (False, True), "Month": (True, True), "Week": (True, True)}
+ROW_PX = 26
+STATE = """root => {
+  const scroller = root.querySelector('.scroll'), grid = root.querySelector('.gcol').getBoundingClientRect();
+  const left = (selector) => {
+    const node = root.querySelector(selector);
+    return node && node.getBoundingClientRect().left;
+  };
+  const opaque = (selector) => getComputedStyle(root.querySelector(selector)).backgroundColor !== 'rgba(0, 0, 0, 0)';
+  const view = scroller.clientWidth - grid.width;
+  return {
+    scroll: scroller.scrollLeft, overflow: scroller.scrollWidth - scroller.clientWidth, grid: grid.width,
+    centre: scroller.getBoundingClientRect().left + scroller.clientLeft + grid.width + view / 2,
+    line: left('.vline.dd'), tick: left('.tier2'), bar: left('.trow .summary, .trow .bar'),
+    gridLeft: grid.left, name: left('.row .name'), head: left('.ghead'),
+    rows: root.querySelectorAll('.row').length, whole: root.classList.contains('whole'),
+    opaque: opaque('.gcol') && opaque('.ghead'),
+  };
+}"""
+TICKS = """root => [...root.querySelectorAll('.tick')].map(node => {
+  const box = node.getBoundingClientRect();
+  return {text: node.textContent, lower: node.classList.contains('tier2'), left: box.left, right: box.right};
+})"""
+MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+# the px of rows the scroller hides, where its rows end (the sideways scrollbar is under them) and where the
+# separator ends
+ROOM = """root => {
+  const scroller = root.querySelector('.scroll');
+  return {
+    hidden: scroller.scrollHeight - scroller.clientHeight,
+    floor: scroller.getBoundingClientRect().top + scroller.clientTop + scroller.clientHeight,
+    separator: root.querySelector('.splitter').getBoundingClientRect().bottom,
+  };
+}"""
+# the scroll positions (about forty, from the start to the end) where no upper label shows at least 20 px of
+# itself right of the grid; the scroll goes back to the start
+BLANK_LABELS = """root => {
+  const scroller = root.querySelector('.scroll'), view = scroller.getBoundingClientRect();
+  const edge = root.querySelector('.gcol').getBoundingClientRect().right;
+  const last = scroller.scrollWidth - scroller.clientWidth, step = Math.max(1, Math.floor(last / 40)), blank = [];
+  for (let left = 0; left <= last; left += step) {
+    scroller.scrollLeft = left;
+    const shown = [...root.querySelectorAll('.tier1 span')].some(label => {
+      const box = label.getBoundingClientRect();
+      return Math.min(box.right, view.right) - Math.max(box.left, edge) >= 20;
+    });
+    if (!shown) blank.push(left);
+  }
+  scroller.scrollLeft = 0;
+  return blank;
+}"""
+# for each end of each link: its distance from the nearer side of the bar it joins (a start-to-start link
+# leaves the left side of a bar, a finish-to-start link the right one)
+LINKS = """(root, rowPx) => {
+  const svg = root.querySelector('svg.links').getBoundingClientRect(), gaps = [];
+  const gap = (x, y) => {
+    const bar = root.querySelector(`.trow[data-i="${Math.floor(y / rowPx)}"] .bar`);
+    if (!bar) return;
+    const box = bar.getBoundingClientRect();
+    gaps.push(Math.min(Math.abs(svg.left + x - box.left), Math.abs(svg.left + x - box.right)));
+  };
+  for (const path of root.querySelectorAll('svg.links path[d^=M]')) {
+    const [startX, startY, , endY, endX] = path.getAttribute('d').match(/-?[\\d.]+/g).map(Number);
+    gap(startX, startY);
+    gap(endX, endY);
+  }
+  return gaps;
+}"""
+# the middle of the visible part of the first task bar the viewer can see: under the header, right of the grid
+VISIBLE_BAR = """root => {
+  const view = root.querySelector('.scroll').getBoundingClientRect();
+  const left = root.querySelector('.gcol').getBoundingClientRect().right + 4, right = view.right - 4;
+  const top = root.querySelector('.head').getBoundingClientRect().bottom, bottom = Math.min(view.bottom, innerHeight);
+  for (const bar of root.querySelectorAll('.trow.task .bar')) {
+    const box = bar.getBoundingClientRect();
+    const shown = [Math.max(box.left, left), Math.min(box.right, right)];
+    if (shown[1] - shown[0] > 8 && box.top > top && box.bottom < bottom) {
+      return [(shown[0] + shown[1]) / 2, box.top + box.height / 2];
+    }
+  }
+  return null;
+}"""
+
+
+class Gantt:
+    """The Gantt component of the page: its state, its scale control and its buttons."""
+
+    def __init__(self, page):
+        self.page = page
+        self.root = page.locator("#gantt")
+        self.scroller = self.root.locator(".scroll")
+
+    def state(self) -> dict:
+        return self.root.evaluate(STATE)
+
+    def pick(self, scale: str) -> None:
+        """Choose a scale; picking the one already chosen would clear the control, so it is left alone."""
+        button = self.page.locator("[data-testid=stButtonGroup] button[role=radio]", has_text=scale)
+        if button.get_attribute("aria-checked") != "true":
+            button.click()
+            settle(self.page)
+
+    def press(self, label: str) -> None:
+        self.root.locator(".toolbar button", has_text=label).click()
+        self.page.wait_for_timeout(400)
+
+    def scroll_to(self, left: float) -> None:
+        self.scroller.evaluate("(scroller, left) => { scroller.scrollLeft = left; }", left)
+        self.page.wait_for_timeout(300)
+
+    def offset(self) -> float:
+        """The data-date line's distance from the middle of the timeline's visible part."""
+        state = self.state()
+        return state["line"] - state["centre"]
+
+    def tick_text(self, lower: bool) -> list[str]:
+        return [tick["text"] for tick in self.root.evaluate(TICKS) if tick["lower"] == lower]
+
+
+def load_series(page) -> None:
+    """Read the demo series in the Files window, then accept the Baseline window the app opens."""
+    page.locator("[data-testid=stSidebar] [data-testid=stBaseButton-tertiary]").first.click()
+    settle(page)
+    boxes = page.locator("[role=dialog] [data-testid=stCheckbox]")
+    for index in range(boxes.count()):
+        if ".xer" in boxes.nth(index).inner_text():
+            boxes.nth(index).locator("label").click()
+            settle(page)
+    page.get_by_role("button", name="Done").click()
+    page.wait_for_selector("[role=dialog]", timeout=120_000)
+    settle(page)
+    page.get_by_role("button", name="Done").click()
+    settle(page)
+
+
+def open_page(page, name: str) -> None:
+    page.locator(f"[data-testid=stSidebarNav] a[href$='/{name}']").first.click()
+    settle(page)
+    page.wait_for_selector("#gantt")
+    page.wait_for_timeout(600)
+
+
+def swipe_left(page, x: float, y: float, distance: int = 150) -> None:
+    """A finger drawn leftwards from (x, y), as a touch screen sends it."""
+    session = page.context.new_cdp_session(page)
+    session.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    for step in range(1, 11):
+        point = {"x": x - distance * step / 10, "y": y}
+        session.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [point]})
+        page.wait_for_timeout(16)
+    session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+
+def centred_on_opening(gantt, check) -> None:
+    """The page opens with the data-date line in the middle of the timeline, or the scroll at an end of the window."""
+    for scale in ("Month", "Week"):
+        gantt.pick(scale)
+        state, offset = gantt.state(), gantt.offset()
+        at_start = state["scroll"] <= 1 and offset < 0
+        at_end = state["scroll"] >= state["overflow"] - 1 and offset > 0
+        where = f"scroll {state['scroll']:.0f} of {state['overflow']:.0f}"
+        check(
+            f"{scale}: data-date line {offset:+.1f} px from the middle ({where})",
+            abs(offset) <= 2 or at_start or at_end,
+        )
+        if scale == "Week":
+            check(f"Week: the scroll is not at an end ({where})", 0 < state["scroll"] < state["overflow"])
+
+
+def scales(gantt, check, shots, tag, phone) -> None:
+    """Each scale scrolls or fits as expected, its ticks stand side by side, and a picture is kept."""
+    for scale in SCALES:
+        gantt.pick(scale)
+        wanted = SCROLLS[scale][phone]
+        overflow = gantt.state()["overflow"]
+        check(f"{scale}: {'scrolls' if wanted else 'fits'} (overflow {overflow:.0f} px)", (overflow > 0) == wanted)
+        ticks = gantt.root.evaluate(TICKS)
+        for lower in (False, True):
+            tier = sorted((tick for tick in ticks if tick["lower"] == lower), key=lambda tick: tick["left"])
+            apart = all(first["right"] <= second["left"] + 0.5 for first, second in zip(tier, tier[1:], strict=False))
+            labels = " ".join(tick["text"] for tick in tier)
+            check(f"{scale}: {'lower' if lower else 'upper'} ticks stand side by side ({labels})", bool(tier) and apart)
+        if shots:
+            gantt.root.screenshot(path=str(shots / f"{tag}-{scale.lower()}.png"))
+
+
+def upper_labels(gantt, check) -> None:
+    """The upper tier names the year or month at every scroll position, not only where its unit starts."""
+    for scale in ("Quarter", "Month", "Week"):
+        gantt.pick(scale)
+        blank = gantt.root.evaluate(BLANK_LABELS)
+        check(f"{scale}: an upper label is in view at every scroll position (blank at {blank[:3]})", not blank)
+
+
+def tick_labels(gantt, check) -> None:
+    """Week ticks stand a week apart (12 px a day), Quarter labels run Q1 to Q4 and Month labels the year round."""
+    gantt.pick("Week")
+    lefts = [tick["left"] for tick in gantt.root.evaluate(TICKS) if tick["lower"]]
+    gaps = [second - first for first, second in zip(lefts, lefts[1:], strict=False)]
+    check(
+        f"Week: ticks stand a week apart ({min(gaps):.0f} to {max(gaps):.0f} px, 84 wanted)",
+        all(abs(gap - 84) <= 1 for gap in gaps),
+    )
+    for scale, names in (("Quarter", ["Q1", "Q2", "Q3", "Q4"]), ("Month", MONTH_NAMES)):
+        gantt.pick(scale)
+        labels = gantt.tick_text(lower=True)
+        in_order = all(
+            names[(names.index(first) + 1) % len(names)] == second
+            for first, second in zip(labels, labels[1:], strict=False)
+        )
+        check(f"{scale}: the labels follow each other ({' '.join(labels)})", len(labels) > 1 and in_order)
+
+
+def scrollbar_room(gantt, check) -> None:
+    """The sideways scrollbar takes nothing from the rows (as many are hidden as on Project, which has none)
+    and the separator stops above it."""
+    gantt.pick("Project")
+    hidden_on_project = gantt.root.evaluate(ROOM)["hidden"]
+    gantt.pick("Month")
+    room = gantt.root.evaluate(ROOM)
+    check(
+        f"Month: the scrollbar takes no room from rows ({room['hidden']} px hidden, {hidden_on_project} on Project)",
+        abs(room["hidden"] - hidden_on_project) <= 1,
+    )
+    check(
+        f"Month: the separator ends at {room['separator']:.0f} px, rows end at {room['floor']:.0f} (scrollbar under)",
+        room["separator"] <= room["floor"] + 1,
+    )
+
+
+def moves_together(gantt, check) -> None:
+    """A sideways scroll moves the ticks, bars and data-date line, not the grid; a vertical one, not the head."""
+    gantt.pick("Week")
+    before = gantt.state()
+    gantt.scroll_to(before["scroll"] + 200)
+    after = gantt.state()
+    moved = after["scroll"] - before["scroll"]
+    shifts = {key: round(before[key] - after[key], 1) for key in ("tick", "bar", "line")}
+    together = all(abs(shift - moved) <= 1 for shift in shifts.values()) and moved > 100
+    check(f"scrolled {moved:.0f} px: ticks, bars, data-date line moved {shifts}", together)
+    stayed = {key: round(after[key] - before[key], 1) for key in ("gridLeft", "name", "head")}
+    check(
+        f"the grid, its names and its header cell stayed {stayed}", all(abs(shift) <= 0.5 for shift in stayed.values())
+    )
+    check("the grid and its header cell are opaque: the timeline does not show through", after["opaque"])
+    gantt.press("Expand all")
+    tick_top = gantt.root.locator(".tier2").first.bounding_box()["y"]
+    row_top = gantt.root.locator(".row").nth(3).bounding_box()["y"]
+    gantt.scroller.evaluate("scroller => { scroller.scrollTop += 60; }")
+    gantt.page.wait_for_timeout(300)
+    row_moved = row_top - gantt.root.locator(".row").nth(3).bounding_box()["y"]
+    tick_moved = gantt.root.locator(".tier2").first.bounding_box()["y"] - tick_top
+    check(
+        f"vertical scroll: rows moved {row_moved:.0f} px, the header {tick_moved:.0f}",
+        row_moved > 0 and abs(tick_moved) <= 0.5,
+    )
+
+
+def keeps_the_centre(gantt, check, phone) -> None:
+    """The date under the middle of the timeline survives a change of scale: the data-date line's distance
+    from the middle changes as the timeline's width does, the density being the width over the same days."""
+    gantt.pick("Week")
+    # twenty days before the window's middle: a date that every scale can put in the middle
+    gantt.scroll_to(gantt.state()["overflow"] / 2 - 240)
+    first = (gantt.offset(), gantt.root.locator(".tcol").bounding_box()["width"])
+    for scale in ["Month", "Quarter", "Week"] if phone else ["Month", "Week"]:
+        gantt.pick(scale)
+        offset, width = gantt.offset(), gantt.root.locator(".tcol").bounding_box()["width"]
+        ratios = (offset / first[0], width / first[1])
+        kept = abs(ratios[0] - ratios[1]) <= 0.03 and abs(first[0]) > 100
+        check(f"Week -> {scale}: the centre date is kept (offsets x{ratios[0]:.3f}, widths x{ratios[1]:.3f})", kept)
+    gantt.pick("Month")
+    month = gantt.offset()
+    gantt.pick("Project")
+    gantt.pick("Month")
+    check(
+        f"Month -> Project -> Month: the same date ({month:+.1f} -> {gantt.offset():+.1f} px)",
+        abs(gantt.offset() - month) <= 2,
+    )
+    gantt.pick("Week")
+    gantt.scroll_to(gantt.state()["overflow"])  # the last week: Month cannot put it in the middle
+    at_end = gantt.state()["scroll"]
+    gantt.pick("Month")
+    gantt.pick("Week")
+    back = gantt.state()["scroll"]
+    check(f"Week at its end -> Month -> Week: the same place ({at_end:.0f} -> {back:.0f} px)", abs(back - at_end) <= 2)
+
+
+def stays_aligned(gantt, check) -> None:
+    """After a scroll, a link ends on the bars it joins, the tooltip follows the pointer on the bar under it,
+    a click on a task opens its panel and keeps the scroll, a click on a WBS folds it."""
+    page = gantt.page
+    page.locator("label", has_text="Logic links").click()
+    settle(page)
+    gantt.pick("Week")
+    gantt.press("Expand all")
+    gantt.scroll_to(500)
+    gantt.scroller.evaluate("(scroller, rowPx) => { scroller.scrollTop = 4 * rowPx; }", ROW_PX)  # past the WBS rows
+    page.wait_for_timeout(300)
+    gaps = gantt.root.evaluate(LINKS, ROW_PX)
+    check(
+        f"links end on their bars after a scroll ({len(gaps) // 2} links, worst {max(gaps, default=99):.1f} px)",
+        bool(gaps) and max(gaps) <= 1.5,
+    )
+    gantt.scroller.scroll_into_view_if_needed()  # a phone's page shows the chart below its options
+    x, y = gantt.root.evaluate(VISIBLE_BAR)
+    page.mouse.move(x, y)
+    page.wait_for_timeout(300)
+    code = gantt.root.locator(".row.hover .code").first.inner_text()
+    tip = gantt.root.locator(".tip")
+    box = tip.bounding_box()
+    wanted = max(4, min(x + 14, page.viewport_size["width"] - box["width"] - 8))  # 14 px right, kept on the screen
+    check(
+        f"tooltip of {code} sits at {box['x']:.1f} px, {wanted:.1f} wanted, and names the bar under the pointer",
+        abs(box["x"] - wanted) <= 1.5 and code in tip.inner_text(),
+    )
+    before = gantt.offset()
+    page.mouse.click(x, y)
+    settle(page)
+    check("click on a task opens its panel", page.get_by_text("Tasks opened, predecessors and successors").count() > 0)
+    check(
+        f"the scroll is kept across the rerun ({before:+.1f} -> {gantt.offset():+.1f} px)",
+        abs(gantt.offset() - before) <= 2,
+    )
+    rows, scroll = gantt.state()["rows"], gantt.state()["scroll"]
+    gantt.root.locator(".row.wbs").nth(1).click()
+    folded = gantt.state()
+    check(
+        f"click on a WBS folds it ({rows} -> {folded['rows']} rows), the scroll is kept",
+        folded["rows"] != rows and abs(folded["scroll"] - scroll) <= 1,
+    )
+
+
+def whole_project(gantt, check) -> None:
+    """Whole project fits the project with every branch open; Back to my view gives back the scale, the scroll,
+    the branches and the width."""
+    gantt.pick("Week")
+    gantt.press("Collapse all")
+    gantt.scroll_to(800)
+    before = gantt.state()
+    gantt.press("Whole project")
+    whole = gantt.state()
+    years = gantt.tick_text(lower=False)
+    opened = f"{before['rows']} -> {whole['rows']} rows"
+    fits = whole["whole"] and whole["overflow"] <= 0 and whole["rows"] > before["rows"]
+    check(f"Whole project: fits (overflow {whole['overflow']:.0f} px), branches open ({opened})", fits)
+    check(
+        f"Whole project: the Project scale (upper ticks {' '.join(years)})",
+        all(re.fullmatch(r"20\d\d", y) for y in years),
+    )
+    gantt.press("Back to my view")
+    back = gantt.state()
+    shown = f"scroll {back['scroll']:.0f} (was {before['scroll']:.0f}), {back['rows']} rows (was {before['rows']})"
+    same = abs(back["scroll"] - before["scroll"]) <= 2 and back["rows"] == before["rows"]
+    check(
+        f"Back to my view: {shown}, grid {back['grid']:.0f} px (was {before['grid']:.0f})",
+        same and abs(back["grid"] - before["grid"]) <= 1,
+    )
+    check(
+        "Back to my view: the Week scale again",
+        all(re.fullmatch(r"\d\d", week) for week in gantt.tick_text(lower=True)),
+    )
+
+
+def splitter_and_fit(gantt, check) -> None:
+    """Dragging the separator moves the grid and keeps the centre date; Fit names fits the names."""
+    page = gantt.page
+    gantt.pick("Week")
+    gantt.press("Expand all")  # a collapsed tree on a phone leaves the separator a pixel to grab
+    gantt.scroll_to(900)
+    before, offset = gantt.state(), gantt.offset()
+    splitter = gantt.root.locator(".splitter")
+    low, high = (int(splitter.get_attribute(f"aria-value{edge}")) for edge in ("min", "max"))
+    step = 90 if before["grid"] + 90 <= high else -min(90, before["grid"] - low)  # towards the room there is
+    splitter.scroll_into_view_if_needed()
+    box = splitter.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + step, y, steps=6)
+    page.mouse.up()
+    page.wait_for_timeout(400)
+    after = gantt.state()
+    check(
+        f"separator dragged {step:+d} px: grid {before['grid']:.0f} -> {after['grid']:.0f} px",
+        step != 0 and abs(after["grid"] - before["grid"] - step) <= 2,
+    )
+    check(
+        f"the centre date is kept while the grid moves ({offset:+.1f} -> {gantt.offset():+.1f} px)",
+        abs(gantt.offset() - offset) <= 4,
+    )
+    gantt.press("Fit names")
+    check(f"Fit names: grid {gantt.state()['grid']:.0f} px", gantt.state()["grid"] != after["grid"])
+
+
+def keyboard_and_touch(gantt, check, phone) -> None:
+    """The scroller takes the arrow keys, and a finger on the timeline scrolls it."""
+    page = gantt.page
+    gantt.pick("Week")
+    gantt.scroll_to(0)
+    gantt.scroller.focus()
+    for _ in range(3):
+        page.keyboard.press("ArrowRight")
+    page.wait_for_timeout(300)
+    keys = gantt.state()["scroll"]
+    check(f"ArrowRight x3 scrolls the timeline ({keys:.0f} px)", keys > 0)
+    if phone:
+        box = gantt.scroller.bounding_box()
+        swipe_left(page, box["x"] + box["width"] - 40, box["y"] + 100)
+        page.wait_for_timeout(500)
+        check(
+            f"a touch swipe scrolls the timeline ({keys:.0f} -> {gantt.state()['scroll']:.0f} px)",
+            gantt.state()["scroll"] > keys + 50,
+        )
+
+
+def tasks_page(page, check) -> None:
+    """The Tasks page keeps its grid alone: no timeline, no sideways scroll, no separator."""
+    size = page.viewport_size
+    page.set_viewport_size({"width": 1440, "height": 900})  # the sidebar, shut on a phone, is at hand
+    open_page(page, "tasks")
+    page.set_viewport_size(size)
+    page.wait_for_timeout(700)
+    gantt = Gantt(page)
+    state = gantt.state()
+    shown = gantt.root.locator(".tcol").evaluate("node => getComputedStyle(node).display")
+    separators = gantt.root.locator(".splitter").count()
+    wide = state["grid"] > 0.8 * gantt.root.bounding_box()["width"]
+    detail = f"timeline {shown}, overflow {state['overflow']:.0f} px, {state['rows']} rows, {separators} separator"
+    check(
+        f"Tasks page: the grid alone, across the page ({detail}, grid {state['grid']:.0f} px)",
+        shown == "none" and state["overflow"] <= 0 and state["rows"] > 0 and not separators and wide,
+    )
+
+
+def run_suite(browser, address, theme, size, shots, check) -> list[str]:
+    """Every check on a freshly opened Gantt page, in one theme at one size; returns the console errors."""
+    width, height = WIDTHS[size]
+    errors = []
+    phone = size == "phone"
+    context = browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme=theme, has_touch=phone)
+    page = context.new_page()
+    page.set_default_timeout(15_000)
+    page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(address)
+    page.wait_for_selector("[data-testid=stSidebar]", timeout=60_000)
+    settle(page)
+    load_series(page)
+    open_page(page, "gantt")  # the sidebar is at hand on a desktop; the phone is sized after
+    page.set_viewport_size({"width": width, "height": height})
+    page.wait_for_timeout(700)
+    gantt = Gantt(page)
+    groups = [
+        (centred_on_opening, (gantt, check)),
+        (scales, (gantt, check, shots, f"{theme}-{size}", phone)),
+        (upper_labels, (gantt, check)),
+        (tick_labels, (gantt, check)),
+        (scrollbar_room, (gantt, check)),
+        (moves_together, (gantt, check)),
+        (keeps_the_centre, (gantt, check, phone)),
+        (keyboard_and_touch, (gantt, check, phone)),
+        (stays_aligned, (gantt, check)),
+        (whole_project, (gantt, check)),
+        (splitter_and_fit, (gantt, check)),
+        (tasks_page, (page, check)),
+    ]
+    for group, arguments in groups:
+        print(f"-- {theme} {size}: {group.__name__}", flush=True)
+        try:
+            group(*arguments)
+        except Exception as error:  # a check that cannot run is a failed check, the others still run
+            check(f"{group.__name__} could not run: {type(error).__name__} {str(error).splitlines()[0]}", False)
+    context.close()
+    return errors
+
+
+def main(argv=None) -> int:
+    from playwright.sync_api import sync_playwright
+
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--address", help="the address of an app already running on the demo series")
+    parser.add_argument("--shots", type=Path, help="a folder for a picture of each scale")
+    parser.add_argument("--chromium", help="path of a Chromium executable, when Playwright's own is not installed")
+    args = parser.parse_args(argv)
+    results = []
+
+    def check(what: str, held: bool) -> None:
+        results.append(held)
+        print(("ok    " if held else "FAIL  ") + what, flush=True)
+
+    if args.shots:
+        args.shots.mkdir(parents=True, exist_ok=True)
+    with contextlib.ExitStack() as stack:
+        address = args.address or stack.enter_context(demo_app())
+        playwright = stack.enter_context(sync_playwright())
+        # classic scrollbars, as on a desktop: the sideways one takes room from the rows
+        browser = playwright.chromium.launch(
+            executable_path=args.chromium, args=["--no-sandbox"], ignore_default_args=["--hide-scrollbars"]
+        )
+        errors = [
+            error
+            for theme in THEMES
+            for size in WIDTHS
+            for error in run_suite(browser, address, theme, size, args.shots, check)
+        ]
+        browser.close()
+    check(f"no console error ({len(errors)}){': ' + errors[0] if errors else ''}", not errors)
+    return 0 if all(results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

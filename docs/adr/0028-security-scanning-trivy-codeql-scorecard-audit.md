@@ -66,8 +66,7 @@ Trivy self-scan allows a Trivy bump before Dependabot's cooldown ends.
 Tailscale image and of the Trivy image, each with its reason, its expiry and the package version it
 covered. They are gone: a finding with a fix is built into the image instead. Where the project
 already built the image, that was the rule: `deploy/caddy/Dockerfile` replaces golang.org/x/net by a
-fixed version, fails unless the binary records the expected Go release (go1.27.4 since `d7a4850`,
-CVE-2026-97054) and upgrades the Alpine packages its base does not carry yet. Tailscale and Trivy
+fixed version, fails unless the binary records the expected Go release (go1.27.5, CVE-2026-97044) and upgrades the Alpine packages its base does not carry yet. Tailscale and Trivy
 publish no rebuilt image of a release, so each is now built here the same way:
 `deploy/tailscale/Dockerfile` (published as `xerscope-tailscale`) and `.github/trivy/Dockerfile`
 (built by `scan.sh`, never published) pin the release by digest and upgrade the Alpine packages
@@ -82,6 +81,7 @@ applies: `deploy/tailscale/Dockerfile`, `deploy/oauth2-proxy/Dockerfile` and
 unless each binary records both, and lay it over the release's own image. The cost is two more
 published images, a source version bumped by hand next to Dependabot's image bump, and, for
 Tailscale, the standard Go in place of Tailscale's fork. The rebuild goes once a release carries the fixes.
+The CI's own Trivy (`.github/trivy/Dockerfile`) is compiled the same way, for the same findings.
 
 **CodeQL.** `codeql.yml` runs GitHub CodeQL on the Python sources with the
 `security-and-quality` queries on every push to `main`, every pull request to `main` and every

@@ -1,5 +1,6 @@
 """The container keeps the app's security defaults (no Docker needed to run this)."""
 
+import json
 import re
 from pathlib import Path
 
@@ -95,7 +96,8 @@ def test_only_a_tested_commit_is_published():
     publish = tests[tests.index("\n  publish:") :]
     jobs = set(re.findall(r"^  ([\w-]+):$", tests[tests.index("\njobs:") :], re.M))
     needs = set(re.search(r"needs: \[([^\]]*)\]", publish).group(1).split(", "))
-    assert needs == jobs - {"changes", "publish"}  # every job gates the publish; changes is PR-only
+    # every job gates the publish; changes and moved-code run on a pull request only
+    assert needs == jobs - {"changes", "moved-code", "publish"}
     # changes is skipped on a push and container needs it: with the default success() the publish was
     # skipped on every push. The condition asks each job for 'success' by name, on a push, nothing else.
     condition = publish[publish.index("    if: >-") : publish.index("    permissions:")]
@@ -128,6 +130,22 @@ def test_a_pull_request_changing_the_image_builds_and_scans_it():
     assert cond in container
 
 
+@pytest.mark.oracle("property")
+def test_a_pull_request_labelled_move_only_is_checked_against_its_base():
+    """The moved-code job runs on a pull request carrying the label `move-only` and on nothing else,
+    compares the merge commit with its base parent and fails with the script: no step may pass on
+    an error, and no expression of the event is written into a shell line."""
+    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
+    job = wf[wf.index("\n  moved-code:") : wf.index("\n  audit:")]
+    condition = "github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'move-only')"
+    assert f"\n    if: {condition}\n" in job
+    assert "fetch-depth: 2" in job and "persist-credentials: false" in job  # HEAD^1 exists, no token kept
+    runs = re.findall(r"^\s+(?:- )?run: (.*)$", job, re.M)
+    assert [run.split("#")[0].strip() for run in runs] == ["python3 scripts/same_code.py HEAD^1"]
+    assert "continue-on-error" not in job and "|| true" not in job
+    assert not any("${{" in run for run in runs)
+
+
 def test_runs_on_main_are_never_cancelled_by_the_next_push():
     """Only a pull request's previous run is cancelled by a new push: every commit merged to main is
     tested to the end, and a publish under way is not cut."""
@@ -135,6 +153,19 @@ def test_runs_on_main_are_never_cancelled_by_the_next_push():
     cancels = {p.name: re.findall(r"cancel-in-progress: (\$\{\{[^}]*\}\}|\S+)", p.read_text()) for p in workflows}
     assert cancels["tests.yml"] == ["${{ github.event_name == 'pull_request' }}"]
     assert not any(c for name, c in cancels.items() if name != "tests.yml"), cancels  # publish runs in tests'
+
+
+@pytest.mark.oracle("property")
+def test_attribution_reads_the_branch_name_from_the_environment():
+    """A merge commit writes the branch name into its subject on main: the attribution workflow
+    checks it. The name is chosen by the pull request's author, so it reaches the shell as an
+    environment variable; no `run:` block of the workflow expands an expression."""
+    wf = (ROOT / ".github" / "workflows" / "attribution.yml").read_text()
+    variables = re.findall(r"^ +(\w+): \$\{\{ github\.head_ref \}\}$", wf, re.M)
+    assert len(variables) == 1, variables
+    runs = re.findall(r"^( +)run:(.*(?:\n\1 +.*)*)", wf, re.M)
+    assert len(runs) == wf.count("run:") and not any("${{" in body for _, body in runs), runs
+    assert sum(f'"${variables[0]}"' in body for _, body in runs) == 1, runs
 
 
 def test_ci_tools_are_pinned_to_one_release():
@@ -182,6 +213,20 @@ def test_ci_cannot_pass_by_skipping_its_evidence():
             assert local or re.search(r"@[0-9a-f]{40} # v", line), line  # pinned by commit, tag in the comment
 
 
+@pytest.mark.oracle("property")
+def test_ci_runs_the_fuzz_tests_with_the_ci_profile():
+    """The records that cite 1000 examples per property (docs/adr 0002 and 0020) hold only if a job
+    selects the profile: the `test` job names it, and tests/conftest.py registers that name."""
+    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
+    test_job = re.search(r"^  test:\n(?:(?:    .*)?\n)+", wf, re.M).group()
+    job_env = re.search(r"^    env:\n((?:      .*\n)+)", test_job, re.M).group(1)
+    assert "      HYPOTHESIS_PROFILE: ci\n" in job_env
+    assert "run: uv run pytest" in test_job  # the job that sets the profile is the one that runs the suite
+    conftest = (ROOT / "tests" / "conftest.py").read_text()
+    assert 'settings.register_profile("ci", max_examples=1000,' in conftest
+    assert 'settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "default"))' in conftest
+
+
 def test_sidecars_hardened():
     c = (ROOT / "deploy" / "compose.yaml").read_text()
     assert c.count("cap_drop: [ALL]") == 8 and c.count("no-new-privileges") == 8
@@ -223,6 +268,19 @@ def test_os_fixes_are_pinned_justified_and_listed_by_ci():
     tests_yml = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
     assert "Debian fixes laid over the distroless base" in tests_yml
     assert "GITHUB_STEP_SUMMARY" in tests_yml[tests_yml.index("Debian fixes laid over") :]
+
+
+@pytest.mark.oracle("property")
+def test_os_fixes_stage_builds_with_an_empty_list():
+    """Once a distroless digest ships every fix, OS_FIXES is empty and the stage must still build.
+    With no package, `apt-get download` exits 100 and `*.deb` matches nothing (docker build of
+    the os-fixes stage with OS_FIXES="" on 43d5c06), so the download and the loop run only when
+    the list holds a package, and the runtime stage still copies an existing /out."""
+    df = (ROOT / "Dockerfile").read_text()
+    stage = df[df.index("AS os-fixes") : df.index("AS build")]
+    assert "mkdir -p /out/var/lib/dpkg/status.d" in stage
+    assert stage.index("mkdir -p /out/var/lib/dpkg/status.d") < stage.index('if [ -n "${OS_FIXES}" ]')
+    assert stage.index('if [ -n "${OS_FIXES}" ]') < stage.index("apt-get download ${OS_FIXES}")
 
 
 def test_caddy_upstream_is_not_shadowed_by_the_tailscale_hostname():
@@ -522,11 +580,15 @@ def test_caddy_image_carries_the_rate_limit_module_at_pinned_versions():
     assert "XERSCOPE_CADDY_IMAGE=<docker-hub-login>/xerscope-caddy" in (ROOT / "deploy" / ".env.example").read_text()
     image = (ROOT / ".github" / "workflows" / "image.yml").read_text()
     assert "{ image: xerscope-caddy, context: deploy/caddy, file: deploy/caddy/Dockerfile }" in image
-    assert "{ image: xerscope-tailscale, context: deploy/tailscale, file: deploy/tailscale/Dockerfile }" in image
+    for name in ("tailscale", "oauth2-proxy", "pocket-id"):
+        assert f"{{ image: xerscope-{name}, context: deploy/{name}, file: deploy/{name}/Dockerfile }}" in image
     assert compose.count("image: ${XERSCOPE_TAILSCALE_IMAGE:-ghcr.io/xerscope/xerscope-tailscale:") == 2  # both nodes
+    assert "image: ${XERSCOPE_OAUTH2_PROXY_IMAGE:-ghcr.io/xerscope/xerscope-oauth2-proxy:latest}" in compose
+    assert "image: ${XERSCOPE_POCKET_ID_IMAGE:-ghcr.io/xerscope/xerscope-pocket-id:latest}" in compose
     assert "docker.io/${{ vars.DOCKERHUB_IMAGE_OWNER }}/${{ matrix.image }}" in image  # the Docker Hub fallback
     dependabot = (ROOT / ".github" / "dependabot.yml").read_text()
-    assert "directory: /deploy/caddy" in dependabot and "directory: /deploy/tailscale" in dependabot
+    for name in ("caddy", "tailscale", "oauth2-proxy", "pocket-id"):
+        assert f"directory: /deploy/{name}\n" in dependabot or f"directory: /deploy/{name} " in dependabot, name
 
     caddy = (ROOT / "deploy" / "Caddyfile").read_text()
     block = caddy[caddy.index("rate_limit {") : caddy.index("forward_auth https://")]
@@ -553,6 +615,7 @@ def test_caddy_build_forces_the_fixed_x_net_and_proves_it():
     assert "go version /usr/bin/caddy | grep -q ' go1\\.27\\.5$'" in df  # CVE-2026-97044, fixed in Go 1.27.5
 
 
+@pytest.mark.oracle("standard")
 @pytest.mark.parametrize(
     ("name", "base", "source", "binaries"),
     [
@@ -590,6 +653,7 @@ def test_rebuilt_images_compile_their_own_release_with_the_fixed_go_and_x_net(na
     assert f"directory: /deploy/{name} " in (ROOT / ".github" / "dependabot.yml").read_text()
 
 
+@pytest.mark.oracle("property")
 def test_pocket_id_is_compiled_from_one_commit_for_its_pages_and_its_server():
     """The pages embedded in the binary and the server come from the same commit, by its full hash (a tag moves)."""
     df = (ROOT / "deploy" / "pocket-id" / "Dockerfile").read_text()
@@ -602,6 +666,51 @@ def test_base_images_pinned_by_digest():
     df = (ROOT / "Dockerfile").read_text()
     froms = re.findall(r"^FROM (\S+)", df, re.M)
     assert len(froms) == 3 and all(re.search(r":[\w.-]+@sha256:[0-9a-f]{64}$", f) for f in froms), froms
+
+
+@pytest.mark.oracle("property")
+def test_dockerfile_frontend_is_pinned_by_digest():
+    """The `# syntax=` line makes BuildKit pull the program that reads the Dockerfile: it is one
+    release and its digest, the same in the five published images, never a tag alone (ADR-0026)."""
+    import subprocess
+
+    published = [ROOT / "Dockerfile", *sorted((ROOT / "deploy").glob("*/Dockerfile"))]
+    assert len(published) == 5
+    frontends = [path.read_text().splitlines()[0] for path in published]
+    pinned = r"# syntax=docker/dockerfile:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}"
+    assert all(re.fullmatch(pinned, frontend) for frontend in frontends), frontends
+    assert len(set(frontends)) == 1, frontends
+    tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+    for name in tracked:  # no other tracked file names a frontend by tag alone
+        if Path(name).name.startswith("Dockerfile"):
+            directives = re.findall(r"^#\s*syntax\s*=.*$", (ROOT / name).read_text(), re.M | re.I)
+            assert all(re.fullmatch(pinned, directive) for directive in directives), (name, directives)
+
+
+@pytest.mark.oracle("property")
+def test_build_backend_is_pinned_with_hashes_in_the_lockfile():
+    """The wheel of the image is built by hatchling: its release is exact in `build-system.requires`,
+    every build constraint is one release with a sha256, uv.lock records the same list, and the
+    Dockerfile's build refuses a build dependency without a hash (ADR-0026)."""
+    import tomllib
+
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    (backend,) = project["build-system"]["requires"]
+    assert re.fullmatch(r"hatchling==\d+\.\d+\.\d+", backend), backend
+    constraints = project["tool"]["uv"]["build-constraint-dependencies"]
+    assert all(isinstance(constraint, dict) for constraint in constraints), constraints
+    assert backend in [constraint["requirement"] for constraint in constraints]
+    expected = []
+    for constraint in constraints:
+        name, version = re.fullmatch(r"([\w-]+)(==[\w.]+)", constraint["requirement"]).groups()
+        assert constraint["hashes"], constraint
+        assert all(re.fullmatch(r"sha256:[0-9a-f]{64}", digest) for digest in constraint["hashes"]), constraint
+        expected.append({"name": name, "specifier": version, "hashes": constraint["hashes"]})
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    locked = {constraint["name"]: constraint for constraint in lock["manifest"]["build-constraints"]}
+    assert locked == {constraint["name"]: constraint for constraint in expected}
+    builds = re.findall(r"uv sync --locked .*--no-editable.*", (ROOT / "Dockerfile").read_text())
+    assert len(builds) == 1 and "--require-build-hashes" in builds[0], builds
 
 
 def test_no_scan_exception_is_kept_and_the_derived_images_carry_their_fixes():
@@ -642,6 +751,16 @@ def test_no_scan_exception_is_kept_and_the_derived_images_carry_their_fixes():
     assert "-v /dev/null:/usr/bin/git:ro" in container, container
 
 
+def _bash() -> str:
+    """bash, and on Windows the one of Git: the first ``bash`` there is the launcher of a Linux subsystem."""
+    import shutil
+    import sys
+
+    if sys.platform != "win32":
+        return "bash"
+    return str(Path(shutil.which("git")).parents[1] / "bin" / "bash.exe")
+
+
 @pytest.mark.parametrize(
     ("listed", "code"),
     [
@@ -660,13 +779,13 @@ def test_scan_refuses_an_exception_whose_finding_is_gone(tmp_path, listed, code)
 
     exceptions = tmp_path / "exceptions.yaml"
     entries = [f"  - id: {cve}" for cve in ("CVE-2026-78661", "CVE-2026-124709", "CVE-2026-107494", "CVE-2026-140044")]
-    exceptions.write_text("\n".join(["vulnerabilities:", *entries]) + "\n")
+    exceptions.write_text("\n".join(["vulnerabilities:", *entries]) + "\n", newline="\n")
     fake = tmp_path / "bin" / "docker"
     fake.parent.mkdir()
-    fake.write_text(f'#!/bin/sh\ncase "$*" in *"--exit-code 0"*) echo "{listed}";; esac\n')
+    fake.write_text(f'#!/bin/sh\ncase "$*" in *"--exit-code 0"*) echo "{listed}";; esac\n', newline="\n")
     fake.chmod(0o755)
     env = {**os.environ, "PATH": f"{fake.parent}{os.pathsep}{os.environ['PATH']}", "HOME": str(tmp_path)}
-    cmd = ["bash", ".github/trivy/scan.sh", "image:tag", str(exceptions)]
+    cmd = [_bash(), ".github/trivy/scan.sh", "image:tag", exceptions.as_posix()]
     out = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, check=False)
     assert out.returncode == code, out.stdout + out.stderr
     assert ("is no longer found in image:tag: delete the entry" in out.stdout) == bool(code)
@@ -684,13 +803,27 @@ def test_deploy_images_are_scanned_on_pull_requests():
     assert "if:" not in deploy[: deploy.index("steps:")]  # the job itself runs on every event
 
 
+@pytest.mark.oracle("standard")
+def test_the_trivy_of_the_ci_is_compiled_from_its_release_with_the_fixed_go_and_x_net():
+    """No Trivy release carries Go 1.27.5 and x/net 0.64.0 (CVE-2026-97044): like the images of the stack, it is
+    compiled from the release whose image it is laid over; the build fails on another Go or x/net."""
+    df = (ROOT / ".github" / "trivy" / "Dockerfile").read_text(encoding="utf-8")
+    froms = re.findall(r"^FROM (\S+)", df, re.M)
+    assert all(re.search(r":[\w.-]+@sha256:[0-9a-f]{64}$", image) for image in froms), froms
+    release = re.search(r"^ARG VERSION=(\S+)$", df, re.M).group(1)
+    assert froms[0].startswith("golang:1.27.5-") and froms[-1].startswith(f"ghcr.io/aquasecurity/trivy:{release}@")
+    assert "go get github.com/aquasecurity/trivy@v${VERSION} golang.org/x/net@v0.64.0" in df
+    assert "go version /out/trivy | grep -q ' go1\\.27\\.5$'" in df
+    assert "go version -m /out/trivy | grep -Eq 'golang\\.org/x/net[[:space:]]+v0\\.64\\.0'" in df
+
+
 def test_trivy_is_pinned_by_digest_and_proposed_a_week_after_release():
     """CI scans with one Trivy release, pinned by digest in .github/trivy/Dockerfile and bumped by
     Dependabot after a 7-day cooldown (Trivy's compromised March 2026 releases were withdrawn
     within hours, GHSA-69fq-xp46-6x23). No Trivy GitHub Action runs: they were part of that
     compromise. The image goes to Trivy as a tar, never with the Docker socket."""
     pin = (ROOT / ".github" / "trivy" / "Dockerfile").read_text()
-    (image,) = re.findall(r"^FROM (\S+)", pin, re.M)  # one image, and it is Trivy's, by digest
+    image = re.findall(r"^FROM (\S+)", pin, re.M)[-1]  # the image run is Trivy's, by digest
     assert re.fullmatch(r"ghcr\.io/aquasecurity/trivy:[\d.]+@sha256:[0-9a-f]{64}", image), image
     dependabot = (ROOT / ".github" / "dependabot.yml").read_text()
     entry = dependabot[dependabot.index("directory: /.github/trivy") :]
@@ -843,17 +976,17 @@ def test_caddy_base_images_pinned_by_digest():
 def test_deployment_documents_immutable_image_refs_and_the_key_check():
     """compose keeps :latest as the first-start default only; the guide pins a release and its digest,
     says how a release is cut and how to check TS_AUTHKEY left the container (AUDIT-DEP-01, -03)."""
-    compose = (ROOT / "deploy" / "compose.yaml").read_text()
+    compose = (ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8")
     # one :latest default per image reference: the app, lexicon-init (the app's image), the two Caddys,
     # the two Tailscale nodes, oauth2-proxy and Pocket ID
     assert compose.count(":latest}") == 8 and "docs/deploy.md §7" in compose
-    env = (ROOT / "deploy" / ".env.example").read_text()
+    env = (ROOT / "deploy" / ".env.example").read_text(encoding="utf-8")
     assert "XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:0.1.0@sha256:<digest>" in env
     assert "XERSCOPE_CADDY_IMAGE=ghcr.io/xerscope/xerscope-caddy:0.1.0@sha256:<digest>" in env
     assert "XERSCOPE_TAILSCALE_IMAGE=ghcr.io/xerscope/xerscope-tailscale:0.1.0@sha256:<digest>" in env
     assert "XERSCOPE_OAUTH2_PROXY_IMAGE=ghcr.io/xerscope/xerscope-oauth2-proxy:0.1.0@sha256:<digest>" in env
     assert "XERSCOPE_POCKET_ID_IMAGE=ghcr.io/xerscope/xerscope-pocket-id:0.1.0@sha256:<digest>" in env
-    guide = (ROOT / "docs" / "deploy.md").read_text()
+    guide = (ROOT / "docs" / "deploy.md").read_text(encoding="utf-8")
     assert "### Pinning and upgrading the image" in guide
     assert "docker buildx imagetools inspect ghcr.io/xerscope/xerscope:0.1.0" in guide
     assert "docker-content-digest" in guide
@@ -861,10 +994,10 @@ def test_deployment_documents_immutable_image_refs_and_the_key_check():
     assert "git tag v0.1.0" in guide and "CHANGELOG.md" in guide
     assert "docker inspect <tailscale-container> --format '{{.Config.Env}}'" in guide
     assert not re.search(r"tskey-auth-[A-Za-z0-9]{4}", guide)  # placeholders only
-    changelog = (ROOT / "CHANGELOG.md").read_text()
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert changelog.startswith("# Changelog") and "## [Unreleased]" in changelog and "## [0.1.0]" in changelog
     assert re.search(r"https://keepachangelog\.com/", changelog)  # the format it follows, linked
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "git tag `v0.1.0`" in readme and "CHANGELOG.md" in readme
 
 
@@ -930,13 +1063,14 @@ def test_the_lexicon_init_service_is_sealed():
 
 
 def test_the_compose_file_is_valid_for_docker_compose(tmp_path):
+    import os
     import shutil
     import subprocess
 
     if not shutil.which("docker"):
         pytest.skip("docker CLI not installed")
     env = {
-        "PATH": "/usr/bin:/bin",
+        **os.environ,  # Windows finds the compose plugin through its own variables
         "XERSCOPE_PATH": "p",
         "XERSCOPE_AUTH_PATH": "a",
         "XERSCOPE_OIDC_CLIENT_ID": "c",
@@ -1286,7 +1420,7 @@ def test_the_pki_script_issues_three_certificates_its_ca_alone_verifies(tmp_path
     import stat
     import subprocess
 
-    if not shutil.which("openssl") or os.geteuid() != 0:
+    if not shutil.which("openssl") or not hasattr(os, "geteuid") or os.geteuid() != 0:
         pytest.skip("pki.sh needs openssl and root (it gives each key to its container's account)")
     shutil.copy(ROOT / "deploy" / "pki.sh", tmp_path / "pki.sh")
     subprocess.run(["sh", "pki.sh", "1028"], cwd=tmp_path, check=True, capture_output=True)
@@ -1404,3 +1538,108 @@ def test_the_identity_node_logs_no_secret_a_reader_or_the_admin_sends():
     wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()  # the deploy job sends each through the real Caddy
     for sent in ('--header "X-Api-Key: ci0secret0key"', "lc/ci0secret0lc", "api/one-time-access-token/ci0secret0token"):
         assert sent in wf, sent
+
+
+PINNED_ACTION = re.compile(r"[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\S+")
+LOCAL_WORKFLOW = re.compile(r"\./\.github/workflows/[\w.-]+\.yml")
+
+
+@pytest.mark.oracle("property")
+def test_every_workflow_action_is_pinned_by_commit_sha():
+    """SECURITY.md ("GitHub Actions are pinned by commit SHA"), docs/adr/0026: every ``uses:`` of every
+    workflow names a 40-hex commit followed by its release in a comment, or a workflow of this repository.
+    A tag (``@v4``) can be moved to other code after the review; a commit cannot."""
+    references = []
+    for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        found = re.findall(r"^\s*(?:- )?uses:\s*(.+?)\s*$", workflow.read_text(encoding="utf-8"), re.M)
+        references += [(workflow.name, reference) for reference in found]
+    assert references, "no `uses:` found under .github/workflows"
+    unpinned = [
+        (workflow_name, reference)
+        for workflow_name, reference in references
+        if not PINNED_ACTION.fullmatch(reference) and not LOCAL_WORKFLOW.fullmatch(reference)
+    ]
+    assert not unpinned, f"pin by commit SHA with the release in a comment (owner/repo@<40 hex> # vX.Y.Z): {unpinned}"
+
+
+def _inside_the_prefix() -> str:
+    """The Caddyfile's directives for the app's prefix, in the order Caddy runs them (``route``), comments out."""
+    caddy = re.sub(r"(?m)(^|\s)#.*$", "", (ROOT / "deploy" / "Caddyfile").read_text())
+    return caddy[caddy.index("handle /{$XERSCOPE_PATH}/*") :]
+
+
+@pytest.mark.oracle("standard")
+def test_the_sign_in_redirect_escapes_the_path_asked():
+    """ASVS 5.0.0 1.2.2: a "&" or "#" typed in the path stays in ``rd`` and adds no parameter. The path is read
+    before the prefix is stripped, or the reader would come back outside the app."""
+    inside = _inside_the_prefix()
+    assert re.search(r"oauth2/start\?rd=(\S+) 302", inside).group(1) == "{http.request.uri.path_escaped}"
+    assert inside.index("forward_auth https://oauth2:4443") < inside.index("uri strip_prefix /{$XERSCOPE_PATH}")
+
+
+@pytest.mark.oracle("standard")
+def test_only_the_app_s_own_page_signs_out_and_it_clears_the_browser():
+    """ASVS 5.0.0 3.5.3: another site's link does not sign a reader out. 14.3.1: the sign-out clears cookies,
+    storage and cache. The refusal comes first: the header reaches every answer written after its line."""
+    inside = _inside_the_prefix()
+    refused = re.search(r"@sign_out_from_elsewhere \{(.*?)\}\s*respond @sign_out_from_elsewhere 403", inside, re.S)
+    assert re.findall(r"header Sec-Fetch-Site (\S+)", refused.group(1)) == ["cross-site", "same-site"]
+    cleared = inside.index('header @sign_out >Clear-Site-Data `"cache", "cookies", "storage"`')
+    assert refused.end() < cleared < inside.index("reverse_proxy @oauth2")
+
+
+@pytest.mark.oracle("standard")
+def test_a_websocket_opens_from_the_app_s_own_page_only():
+    """ASVS 5.0.0 4.4.2: the Origin of the handshake is the application's, exactly; asked after the sign-in."""
+    inside = _inside_the_prefix()
+    rule = re.search(
+        r"@websocket_from_elsewhere \{\s*header Upgrade \*\s*not header Origin (\S+)\s*\}"
+        r"\s*respond @websocket_from_elsewhere 403",
+        inside,
+    )
+    assert rule.group(1) == "https://{$XERSCOPE_HOST}"
+    assert inside.index("forward_auth ") < rule.start() < inside.index("reverse_proxy https://app:8501")
+
+
+@pytest.mark.oracle("standard")
+def test_uploads_are_bounded_at_the_edge_and_pocket_id_takes_no_picture():
+    """ASVS 5.0.0 5.2.1: size and number of uploads. The app takes 1 MB; an image is of no use to it."""
+    inside = _inside_the_prefix()
+    assert re.search(r"request_body @upload \{\s*max_size 2MB\s*\}", inside)
+    zone = re.search(r"zone uploads \{.*?events 30\s+window 10m", inside, re.S).group()
+    assert "method PUT" in zone and "/_stcore/upload_file/*" in zone and "key {client_ip}" in zone
+    identity = (ROOT / "deploy" / "Caddyfile.auth").read_text()
+    images = re.search(r"@image_upload \{(.*?)\}\s*respond @image_upload 404", identity, re.S)
+    assert "not method GET HEAD" in images.group(1)
+    for path in ("/api/users/*/profile-picture", "/api/application-images/*", "/api/oidc/clients/*/logo"):
+        assert path in images.group(1)
+    assert images.end() < identity.index("reverse_proxy https://idp:1411")
+
+
+@pytest.mark.oracle("standard")
+def test_the_public_edge_is_https_443_and_hands_every_path_to_caddy_on_the_loopback():
+    """ASVS 5.0.0 12.2.1: no plain HTTP entry; both Caddys' own listeners stay on the loopback of tailscaled."""
+    edge = json.loads((ROOT / "deploy" / "tailscale-serve.json").read_text())
+    assert edge == {
+        "TCP": {"443": {"HTTPS": True}},
+        "Web": {"${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8080"}}}},
+        "AllowFunnel": {"${TS_CERT_DOMAIN}:443": True},
+    }
+    for name in ("Caddyfile", "Caddyfile.auth"):
+        assert re.search(r"^\s+default_bind 127\.0\.0\.1$", (ROOT / "deploy" / name).read_text(), re.M), name
+
+
+@pytest.mark.oracle("property")
+def test_pillow_is_neither_installed_nor_needed_by_a_page():
+    """Pillow 13.0.0, the latest, has a vulnerability without a fix (CVE-2026-137940). Streamlit imports it only
+    to show a picture: it stays out of the lockfile as long as no page shows one (pyproject.toml, [tool.uv])."""
+    import tomllib
+
+    settings = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["uv"]
+    if "pillow" not in settings.get("exclude-dependencies", []):
+        return  # back in the lockfile with its fix
+    packages = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))["package"]
+    assert "pillow" not in {package["name"] for package in packages}
+    pictures = re.compile(r"\bst\.(image|logo|camera_input|pyplot)\(|\bPIL\b")
+    app = (ROOT / "src" / "xerscope").rglob("*.py")
+    assert not [path.name for path in app if pictures.search(path.read_text(encoding="utf-8"))]

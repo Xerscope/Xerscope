@@ -379,7 +379,7 @@ def build_mta(
         ends.append((drawn["data_date"].iloc[-1], drawn["forecast"].iloc[-1], label))
     _add_end_labels(figure, ends, (last_date - first_date).value)
     figure = _with_house_style(
-        figure, "mta", 760, "Forecast date", x_title="Reporting date (status date)", end_labels=True
+        figure, "mta", 640, "Forecast date", x_title="Reporting date (status date)", end_labels=True
     )
     # same range on both axes: the reporting line joins the corners; no 1:1 scale, the plot
     # takes the page's width instead of a square in a third of it

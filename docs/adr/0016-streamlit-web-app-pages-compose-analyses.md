@@ -86,7 +86,8 @@ within `Settings.near_critical_float_days`, normal, complete) and the data (`gan
 - Rows are virtualised: only the rows in view, plus `BUFFER = 30` above and below, exist in the
   DOM, and events are handled once per column, so a schedule of 15,000 activities scrolls like a
   small one (`gantt.js`; measured in `00a0ed3`: 53 rows in the page after Expand all of 17,501).
-- A month or a week timescale (`WEEK_WINDOW`, `SPAN_PAD`), no zoom; row height `ROW_PX = 26`.
+- Four timescales (`TIMESCALES`; the density of each is a table of `gantt.js`), the timeline
+  scrolling sideways under the grid; `SPAN_PAD` around the project; row height `ROW_PX = 26`.
 - Schedule text reaches the browser only as the component's data. `gantt.js` writes every text
   through one helper (`element`), which sets `node.textContent`; it holds no `innerHTML`,
   `eval`, `fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`, dynamic `import(` or
@@ -145,7 +146,7 @@ Negative:
 - `src/xerscope/app/state.py`: `snapshot_picker`, `compare_picker`, `go_to`, `open_in_gantt`,
   `page_header`, `context_banner`.
 - `src/xerscope/viz/gantt.py`: `categorise`, `gantt_rows`, `gantt_data`, `gantt_assets`,
-  `ROW_PX`, `WEEK_WINDOW`; `src/xerscope/viz/gantt.js` (`element`, `BUFFER`); `src/xerscope/viz/gantt.css`.
+  `ROW_PX`, `TIMESCALES`; `src/xerscope/viz/gantt.js` (`element`, `BUFFER`); `src/xerscope/viz/gantt.css`.
 - [docs/architecture.md](../architecture.md) §6 (`gantt.py`, `gantt.js`, `gantt.css`; `charts.py`),
   §7 (`streamlit_app.py`, `ui.py`, `theme.py`, `state.py`, Pages, Import edges).
 - [CONTRIBUTING.md](../../CONTRIBUTING.md), "Where a change goes".

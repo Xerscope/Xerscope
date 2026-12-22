@@ -1,7 +1,10 @@
 """The layer rules of docs/architecture.md (Layer rules), checked against every import of src/xerscope."""
 
 import ast
+import re
 from pathlib import Path
+
+import pytest
 
 SRC = Path(__file__).parents[1] / "src" / "xerscope"
 
@@ -99,6 +102,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "baseline_file",
         "baselines",
         "session",
+        "sign_in",
         "ui",
         "window_draft",
         "xml_baselines",
@@ -113,8 +117,8 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "ui",
         "window_draft",
     },
-    "files_window": {"baseline_window", "file_headers", "session", "ui", "window_draft"},
-    "loading": {"baseline_warnings", "files_window", "reading", "session", "ui", "window_draft"},
+    "files_window": {"baseline_window", "file_headers", "session", "sign_in", "ui", "window_draft"},
+    "loading": {"baseline_warnings", "files_window", "reading", "session", "sign_in", "ui", "window_draft"},
     "downloads": {"baseline_file", "session"},
     "sets": {"downloads", "ui"},
     "xer_columns": {"table_filters"},
@@ -236,3 +240,46 @@ def test_the_app_modules_import_one_way_and_the_pages_read_each_name_from_its_mo
 
     cycles = [reaches(module, [module]) for module in graph]
     assert not any(cycles), [cycle for cycle in cycles if cycle]
+
+
+DOC = Path(__file__).resolve().parents[1] / "docs" / "architecture.md"
+EDGES_SENTENCE = re.compile(r"Each module reads exactly these modules of `app/`:(.*?)\.\s", re.DOTALL)
+MODULE_NAME = re.compile(r"`([\w.]+)`")  # a module as the doc writes it: `ui`, `baseline.baselines`
+
+
+def edge_clauses(text):
+    """The clauses of the doc's sentence of import edges (Import edges, §7), separated by ``;``:
+    ``"`a` and `b` read `ui`"``, ``"`ui` reads `glossary`, `table_filters` and `theme`"``."""
+    sentences = EDGES_SENTENCE.findall(text)
+    assert len(sentences) == 1, "docs/architecture.md holds one sentence of import edges"
+    return [" ".join(clause.split()) for clause in sentences[0].split(";")]
+
+
+def edges_of_clause(clause):
+    """The modules a clause is about and the modules it says they read (none for "no app module")."""
+    parts = re.split(r" reads? ", clause)
+    assert len(parts) == 2, f"not '<modules> read(s) <modules>': {clause}"
+    subjects, targets = (MODULE_NAME.findall(part) for part in parts)
+    assert subjects and (targets or parts[1] == "no app module"), clause
+    return subjects, set(targets)
+
+
+@pytest.mark.oracle("property")
+def test_the_import_edges_written_in_the_doc_are_those_of_app_edges():
+    """docs/architecture.md §7 (Import edges) names every module of APP_EDGES once, with exactly its
+    edges, and no other module: the prose cannot drift from the graph the test above compares."""
+    written = {}
+    for clause in edge_clauses(DOC.read_text(encoding="utf-8")):
+        subjects, targets = edges_of_clause(clause)
+        for module in subjects:
+            assert module not in written, f"{module} is written twice"
+            written[module] = targets
+    assert set(written) == set(APP_EDGES), sorted(set(written) ^ set(APP_EDGES))
+    for module, edges in APP_EDGES.items():
+        assert written[module] == edges, (
+            module,
+            "doc only:",
+            sorted(written[module] - edges),
+            "missing:",
+            sorted(edges - written[module]),
+        )

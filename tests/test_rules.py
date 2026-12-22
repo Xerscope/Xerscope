@@ -945,6 +945,44 @@ def test_critical_path_test_does_not_take_a_level_of_effort_for_the_finish():
     assert r.status == "pass" and "2026-03-27 -> " in r.note and "moved +600.0 wd" in r.note
 
 
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("constraint", ["CS_MANDFIN", "CS_MEOA"])
+def test_critical_path_test_fails_when_a_date_holds_the_delayed_task_in_place(constraint):
+    """A (10 wd) FS B (10 wd), data date Mon 2 Mar 2026; A holds a finish constraint on Fri 1 Mar 2030
+    17:00. +600 wd end A's logic on Mon 3 Jul 2028 (hand count: 610 wd from Mon 2 Mar 2026, Mon-Fri,
+    holiday Fri 3 Apr 2026), before that date: neither A nor B moves. The finish must move by as much
+    as the delay (docs/standards.md, DCMA-12): a finish that does not move at all is a fail, not a
+    calendar effect."""
+    delayed = todo("A", cstr_type=constraint, cstr_date="2030-03-01 17:00")
+    snapshot = snap([delayed, todo("B")], [("A", "B", "FS", 0)])
+    result = run(DCMA, "DCMA-12", snapshot)
+    assert result.status == "fail" and "moved +0.0 wd instead of +600" in result.note
+    assert "the whole delay reached the finish" not in result.note
+    assert run(STANDARDS["DECM"], "06A401a", snapshot).status == "fail"
+
+
+@pytest.mark.oracle("standard")
+def test_critical_path_test_passes_on_resource_dependent_work_beside_an_expected_finish():
+    """A is resource dependent: 80 h of a resource working 8 h a day, 7 days a week. A FS C (10 wd),
+    and A FS B (1 wd, float, expected finish Fri 20 Mar 2026). No date holds A: +600 wd of 8 h are
+    4800 h, 600 days of that resource, so A's finish and the project's both move 600 calendar days.
+    The whole delay reached the finish (docs/standards.md, DCMA-12); B, off the path to the finish,
+    gives up its day without failing the test."""
+    from xerkit import labour_assignment
+
+    resources = [{"rsrc_id": "R1", "rsrc_short_name": "R1", "rsrc_type": "RT_Labor", "clndr_id": "C7D"}]
+    beside = todo("B", expect_end_date="2026-03-20 17:00", **hours(8))
+    snapshot = snap(
+        [todo("A", task_type="TT_Rsrc"), beside, todo("C")],
+        [("A", "C", "FS", 0), ("A", "B", "FS", 0)],
+        resources=resources,
+        assign=[labour_assignment("A", "R1", 80)],
+    )
+    result = run(DCMA, "DCMA-12", snapshot)
+    assert result.status == "pass", result.note
+    assert "+600 calendar days against +600 for A's own finish" in result.note
+
+
 def test_critical_path_test_does_not_blame_a_completed_mandatory_date():
     # a finished activity cannot absorb a delay: its mandatory date is not listed
     chain = CHAIN[:2] + [dict(CHAIN[2], cstr_type="CS_MANDFIN", cstr_date="2026-03-27 17:00")]

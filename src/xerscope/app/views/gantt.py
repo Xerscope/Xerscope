@@ -8,7 +8,7 @@ from xerscope.analysis.activity_trail import linked_chain, logic_by_update
 from xerscope.analysis.explain import KPI_FORMULAS
 from xerscope.analysis.task_filters import branch_tasks, filtered_tasks
 from xerscope.analysis.wbs import ROOT, path_to, rollup, subtree_ids
-from xerscope.app import ui
+from xerscope.app import sign_in, ui
 from xerscope.app.activity_details import recalculated_links, show_card
 from xerscope.app.baselines import (
     baseline_for_checks,
@@ -37,7 +37,7 @@ from xerscope.app.state import (
 )
 from xerscope.app.task_panel import chain_request, show_history, show_trail, task_from_row_id
 from xerscope.viz import categorise, gantt_data, gantt_rows
-from xerscope.viz.gantt import CATEGORY_ORDER, open_row_ids
+from xerscope.viz.gantt import CATEGORY_ORDER, TIMESCALES, open_row_ids
 from xerscope.xer.model import STATUS
 
 NODE_KEY = "gantt_node"  # the WBS node the page opens on, kept across reruns
@@ -57,6 +57,7 @@ TRAIL_LEVELS_KEY = "gantt_trail_levels"  # links followed from the task shown: 1
 TRAIL_DRIVING_KEY = "gantt_trail_driving"  # follow only the driving links
 TRAIL_MAX_LEVELS = 5
 FOCUS_KEY = "gantt_focus"  # {"codes": [...], "label": "P6-01 · Logic"} set by Schedule health; None otherwise
+DEFAULT_TIMESCALE = "Month"  # the scale the page opens on, and the one a cleared pick falls back to
 GANTT_HEIGHT = 680  # px at most (viz.gantt.fitted_height: less for a short tree); the chart scrolls inside
 
 
@@ -312,9 +313,10 @@ hide_loe = options.toggle(
 )
 timescale = options.segmented_control(
     "Timescale",
-    ["Month", "Week"],
-    default="Month",
-    help="Week shows the 12 weeks around the status date",
+    [name.capitalize() for name in TIMESCALES],
+    default=DEFAULT_TIMESCALE,
+    help="Project fits the whole project in the width; Quarter, Month and Week zoom in, and the timeline "
+    "scrolls sideways while the names and columns stay. Opens on the status date.",
     key="gantt_timescale",
 )
 with options:
@@ -420,7 +422,7 @@ def show_chart(picked: str | None) -> None:
             relationships=snapshot.relationships,
             data_date=snapshot.data_date,
             span=(root_row["start"], root_row["finish"]),
-            timescale="week" if timescale == "Week" else "month",
+            timescale=(timescale or DEFAULT_TIMESCALE).lower(),
             open_ids=open_row_ids(rows, nodes, branch_ids, current, picked_wbs_id, filtering),  # type: ignore[arg-type]
             selected=f"a:{picked}" if picked else f"w:{current}",
             compare_label=compare_label or "",
@@ -530,6 +532,7 @@ def show_chain(task_code: str) -> None:
 
 
 @st.fragment
+@sign_in.checked
 def chart_and_task() -> None:
     """The chart, the Task list and the panel of the task picked, on the rows the widgets above kept.
     Picking an activity (a click in the chart, the list, a row of the panel) runs this part alone: the

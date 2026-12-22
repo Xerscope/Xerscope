@@ -64,16 +64,25 @@ export default function (component) {
 
   // --- view state ------------------------------------------------------------------------
   // Everything the viewer can change about the view is here, before anything reads it, and
-  // applyView (called by render) is the one place that puts it on the page: the window and
-  // scale the time axis reads, the "whole" class, the "Whole project" button, the grid width.
-  //   the window and scale: the page's, or the project's on the month scale under "Whole project"
+  // applyView (called by render) is the one place that puts it on the page: the scale and the
+  // timeline's width, the scroll position, the "whole" class, the "Whole project" button, the grid width.
+  //   the window:        the project's (viz/gantt.py), whatever the scale: the scales differ by density
+  //   the scale:         the page's, or "project" (the timeline fits, no scroll) under "Whole project";
+  //                      its density and the timeline's width are worked out by applyScale
+  //   host.xsCentreMs:   the date under the middle of the timeline: the scroll position, kept as a date
+  //                      on the host across reruns (a scale picked, a task clicked); the data date at
+  //                      first and when the update changes (host.xsCentreFor)
   //   host.xsWhole:      set under "Whole project" (the branches and width to give back); kept on
   //                      the host across reruns, as the open branches
   //   host.xsGridPx:     the width the viewer chose by dragging the separator, "Fit names" or
   //                      "Whole project"; kept across reruns
-  let windowStartMs = timestampMs(payload.window[0]);
-  let windowEndMs = timestampMs(payload.window[1]);
+  const windowStartMs = timestampMs(payload.projectWindow[0]);
+  const windowEndMs = timestampMs(payload.projectWindow[1]);
   let timescale = payload.timescale;
+  let pxPerDay = 1;
+  let timelinePx = 1;
+  if (host.xsCentreFor !== payload.dataDate) host.xsCentreMs = timestampMs(payload.dataDate);
+  host.xsCentreFor = payload.dataDate;
   const isWhole = () => Boolean(host.xsWhole);
   let wholeButton = null; // set with the toolbar; none on the grid alone
 
@@ -128,20 +137,42 @@ export default function (component) {
     wholeButton.replaceChildren(element("span", null, isWhole() ? "Back to my view" : "Whole project"));
     wholeButton.setAttribute("aria-pressed", String(isWhole()));
   };
-  const applyWindow = () => {
-    const shownWindow = isWhole() ? payload.projectWindow : payload.window;
-    windowStartMs = timestampMs(shownWindow[0]);
-    windowEndMs = timestampMs(shownWindow[1]);
-    timescale = isWhole() ? "month" : payload.timescale;
-  };
   const applyGridWidth = () => {
     root.classList.toggle("whole", isWhole());
     root.style.setProperty("--grid-w", gridWidthCss());
   };
+  // the part of the scroller the timeline sees: the grid, fixed at the left, takes the rest
+  const timelineViewPx = () => Math.max(1, Math.floor(scroll.clientWidth - gridColumn.getBoundingClientRect().width));
+  // The scale's density, and the timeline's width: the scale's px per day, or more when the project
+  // would not fill what the grid leaves (the Project scale is that alone: it fits, nothing scrolls).
+  const applyScale = () => {
+    timescale = isWhole() ? "project" : payload.timescale;
+    const days = Math.max(1, (windowEndMs - windowStartMs) / DAY_MS);
+    timelinePx = Math.max(timelineViewPx(), Math.round((SCALES[timescale].pxPerDay || 0) * days));
+    pxPerDay = timelinePx / days;
+    root.style.setProperty("--tl-w", timelinePx + "px");
+  };
+  // the centre date in the middle of the timeline's visible part; rememberCentre is its reverse, for
+  // a scroll by the viewer. A timeline that fits has no place the viewer went to: nothing is kept.
+  // Near an end of the project the browser stops short of the centre asked. That place is not one
+  // the viewer went to either: kept, it would move the view at each change of scale.
+  let placedScrollPx = null;
+  const applyScroll = () => {
+    if (host.xsCentreMs === null) return;
+    scroll.scrollLeft = Math.round(((host.xsCentreMs - windowStartMs) / DAY_MS) * pxPerDay - timelineViewPx() / 2);
+    placedScrollPx = scroll.scrollLeft;
+  };
+  const rememberCentre = () => {
+    if (timelinePx <= timelineViewPx()) return;
+    if (placedScrollPx === scroll.scrollLeft) return;
+    placedScrollPx = null;
+    host.xsCentreMs = windowStartMs + ((scroll.scrollLeft + timelineViewPx() / 2) / pxPerDay) * DAY_MS;
+  };
   const applyView = () => {
-    if (!payload.timeline) return; // the grid alone has no window, timescale or separator
-    applyWindow();
+    if (!payload.timeline) return; // the grid alone has no scale, scroll or separator
     applyGridWidth();
+    applyScale();
+    applyScroll();
     showWholeProjectButton();
   };
 
@@ -152,8 +183,8 @@ export default function (component) {
   };
   const fitNames = () => setGridPx(namesFitPx());
   // "Whole project": every branch open, the grid down to the names (no number column), the
-  // timeline over the project's span; a second click brings back the branches and width the
-  // viewer had (the window and timescale follow from isWhole in applyView).
+  // timeline fitted to the project; a second click brings back the branches and width the
+  // viewer had (the scale, and with it the scroll position, follow from isWhole in applyView).
   const startWholeProject = () => {
     host.xsWhole = { open: [...open], gridPx: host.xsGridPx };
     openEverything();
@@ -257,7 +288,7 @@ export default function (component) {
     const gridPx = gridColumn.offsetWidth;
     splitter.style.left = scroll.offsetLeft + gridPx + "px";
     splitter.style.top = scroll.offsetTop + "px";
-    splitter.style.height = scroll.offsetHeight + "px";
+    splitter.style.height = scroll.clientHeight + scroll.clientTop + "px"; // not over the scrollbar under it
     splitter.setAttribute("aria-valuemin", String(minGridPx()));
     splitter.setAttribute("aria-valuemax", String(maxGridPx()));
     splitter.setAttribute("aria-valuenow", String(gridPx));
@@ -292,9 +323,10 @@ export default function (component) {
   });
 
   // --- time axis -----------------------------------------------------------------------
-  let width = 1;
-  const pixelX = (timeMs) => ((timeMs - windowStartMs) / (windowEndMs - windowStartMs)) * width;
+  const pixelX = (timeMs) => ((timeMs - windowStartMs) / DAY_MS) * pxPerDay;
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const UPPER_GAP_PX = 70; // the least room a label of the upper tier needs before the next one
+  const LOWER_GAP_PX = 26;
 
   const monthStarts = () => {
     const starts = [];
@@ -310,44 +342,72 @@ export default function (component) {
     }
   };
   const mondays = () => {
-    const weekTicks = [];
+    const weekStarts = [];
     const first = new Date(windowStartMs);
     const daysToMonday = (8 - first.getUTCDay()) % 7 || 7;
     const firstMondayMs = Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), first.getUTCDate() + daysToMonday);
-    for (let timeMs = firstMondayMs; timeMs <= windowEndMs; timeMs += 7 * DAY_MS) {
-      weekTicks.push({ timeMs, label: String(new Date(timeMs).getUTCDate()).padStart(2, "0") });
-    }
-    return weekTicks;
+    for (let timeMs = firstMondayMs; timeMs <= windowEndMs; timeMs += 7 * DAY_MS) weekStarts.push({ timeMs });
+    return weekStarts;
   };
-  // Two tiers, as in P6: month timescale = years over months, week timescale = months over weeks.
+
+  // The one table of scales (viz/gantt.py: TIMESCALES names them): the density in px per day, none for
+  // the scale that fits the project in the width, and the two tiers of the header as units of UNITS. A
+  // scale is never looser than the room: a project shorter than the width is stretched to it (applyScale).
+  // At these densities a quarter, a month and a week are about 120, 120 and 84 px wide, room for a label.
+  const SCALES = {
+    project: { pxPerDay: null, upper: "year", lower: "month" },
+    quarter: { pxPerDay: 1.3, upper: "year", lower: "quarter" },
+    month: { pxPerDay: 4, upper: "year", lower: "month" },
+    week: { pxPerDay: 12, upper: "month-year", lower: "week" },
+  };
+  // where each unit starts inside the window, and the label of a start (a Date)
+  const UNITS = {
+    year: { starts: () => monthStarts().filter((start) => start.month === 0), text: (date) => String(date.getUTCFullYear()) },
+    "month-year": { starts: monthStarts, text: (date) => MONTHS[date.getUTCMonth()] + " " + date.getUTCFullYear() },
+    quarter: { starts: () => monthStarts().filter((start) => start.month % 3 === 0), text: (date) => "Q" + (Math.floor(date.getUTCMonth() / 3) + 1) },
+    month: { starts: monthStarts, text: (date) => MONTHS[date.getUTCMonth()] },
+    week: { starts: mondays, text: (date) => String(date.getUTCDate()).padStart(2, "0") },
+  };
+  const tierTicks = (unitName) => {
+    const unit = UNITS[unitName];
+    return unit.starts().map((start) => ({ timeMs: start.timeMs, label: unit.text(new Date(start.timeMs)) }));
+  };
+  // Two tiers, as in P6. The upper one also names the unit the window opens in, unless the next unit
+  // starts too soon for that label to be read (it would hide the next one's).
   const ticks = () => {
-    const months = monthStarts();
-    const startDate = new Date(windowStartMs);
-    if (timescale === "week") {
-      const top = [{ timeMs: windowStartMs, label: MONTHS[startDate.getUTCMonth()] + " " + startDate.getUTCFullYear() }];
-      for (const start of months) top.push({ timeMs: start.timeMs, label: MONTHS[start.month] + " " + start.year });
-      return { top, bottom: mondays() };
+    const { upper, lower } = SCALES[timescale];
+    const top = tierTicks(upper);
+    if (!top.length || pixelX(top[0].timeMs) >= UPPER_GAP_PX) {
+      top.unshift({ timeMs: windowStartMs, label: UNITS[upper].text(new Date(windowStartMs)) });
     }
-    const top = [{ timeMs: windowStartMs, label: String(startDate.getUTCFullYear()) }];
-    for (const start of months) if (start.month === 0) top.push({ timeMs: start.timeMs, label: String(start.year) });
-    return { top, bottom: months.map((start) => ({ timeMs: start.timeMs, label: MONTHS[start.month] })) };
+    return { top, bottom: tierTicks(lower) };
   };
 
   const drawScale = ({ top, bottom }) => {
     scale.replaceChildren();
+    // the ticks drawn, with their left edge: a label too close to the previous one is left out
     const place = (tickList, className, minGapPx) => {
+      const placed = [];
       let lastLeft = -Infinity;
       for (const tick of tickList) {
         const left = pixelX(tick.timeMs);
         if (left - lastLeft < minGapPx) continue; // too close to the previous label
-        const node = element("div", className, tick.label);
+        const node = element("div", className);
+        node.append(element("span", null, tick.label));
         node.style.left = left + "px";
         scale.append(node);
+        placed.push({ node, left });
         lastLeft = left;
       }
+      return placed;
     };
-    place(top, "tick", 70);
-    place(bottom, "tick tier2", 26);
+    // an upper label stands for its whole unit: the tick is as wide as the unit, and its label stays at the
+    // grid's edge while the unit is in view (gantt.css), so the year or month is read wherever the timeline is
+    const units = place(top, "tick tier1", UPPER_GAP_PX);
+    units.forEach(({ node, left }, i) => {
+      node.style.width = (i + 1 < units.length ? units[i + 1].left : timelinePx) - left + "px";
+    });
+    place(bottom, "tick tier2", LOWER_GAP_PX);
   };
 
   // --- tooltip -------------------------------------------------------------------------
@@ -526,18 +586,30 @@ export default function (component) {
     drawLinks(firstIndex, lastIndex);
   };
 
+  // The scroller's height for the rows drawn. The horizontal scrollbar, when the timeline scrolls, takes
+  // its thickness from the rows, so it is added: measured on the scroller, 0 when there is none. The
+  // toolbar wraps on a narrow page: what stands around the rows is measured too, chromePx at least.
+  const fitHeight = (rowsPx) => {
+    // with no row the first-paint height stays: it leaves the room the "no activity" notice needs
+    if (!shown.length) return;
+    const scrollbarPx = scroll.offsetHeight - scroll.clientHeight - 2 * scroll.clientTop;
+    const aroundRowsPx = root.offsetHeight - scroll.offsetHeight + scroll.querySelector(".head").offsetHeight + 2 * scroll.clientTop;
+    root.style.height = Math.min(payload.maxHeight, Math.max(payload.chromePx, aroundRowsPx) + rowsPx + scrollbarPx) + "px";
+  };
+
+  let drawnWidthPx = 0;
   function render() {
-    applyView();
-    width = Math.max(1, timelineColumn.clientWidth);
     shown = visibleRows();
     indexById = new Map(shown.map((row, index) => [row.id, index]));
     const height = shown.length * payload.rowPx;
-    // with no row the first-paint height stays: it leaves the room the "no activity" notice needs
-    if (shown.length) root.style.height = Math.min(payload.maxHeight, payload.chromePx + height) + "px";
+    gridColumn.style.height = timelineColumn.style.height = height + "px";
+    fitHeight(height); // before the view is applied: the room it measures is the rows' (a vertical scrollbar)
+    applyView();
+    fitHeight(height); // again: the view may have brought the horizontal scrollbar, or taken it away
+    drawnWidthPx = scroll.clientWidth;
     const marks = ticks();
     drawScale(marks);
-    gridColumn.style.height = timelineColumn.style.height = height + "px";
-    linkSvg.setAttribute("width", String(width));
+    linkSvg.setAttribute("width", String(timelinePx));
     linkSvg.setAttribute("height", String(height));
     const lines = marks.bottom.map((tick) => {
       const line = element("div", "vline");
@@ -599,12 +671,18 @@ export default function (component) {
   let pending = false;
   scroll.addEventListener("scroll", () => {
     hideTip();
+    rememberCentre();
     if (pending) return;
     pending = true;
     requestAnimationFrame(() => { pending = false; drawWindow(false); });
   });
-  const onResize = () => render();
-  window.addEventListener("resize", onResize);
+  // The page's width, and the vertical scrollbar, which the browser removes after the height is set:
+  // either one moves the middle of the view, so the view is drawn again.
+  // A scroller replaced by a newer drawing is out of the page: it must not draw over it.
+  const widthObserver = new ResizeObserver(() => {
+    if (scroll.isConnected && scroll.clientWidth !== drawnWidthPx) render();
+  });
+  widthObserver.observe(scroll);
 
   render();
   const selectedIndex = indexById.get(payload.selected);
@@ -613,7 +691,7 @@ export default function (component) {
     drawWindow(false);
   }
   return () => {
-    window.removeEventListener("resize", onResize);
+    widthObserver.disconnect();
     window.removeEventListener("scroll", hideTip);
   };
 }

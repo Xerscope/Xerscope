@@ -17,6 +17,7 @@ from xerscope.xer.pmxml import DiskFile, PmxmlIndex, index_pmxml
 UPLOAD_TYPES = [suffix.lstrip(".") for suffix in XER_SUFFIXES]
 
 
+PARSED_KEPT = 64  # parsed files kept per session, besides the one being read
 NBSP = "\u00a0"  # thousands separator that does not break a label across lines
 
 
@@ -248,15 +249,16 @@ def _parse(name: str, data: bytes | DiskFile, project_id: str | None = None) -> 
 
     The cache lives in the session's state, never in a process-wide cache: when the session ends
     (server.disconnectedSessionTTL after the tab closes), nothing of the files it read stays in the
-    server.
+    server. Past PARSED_KEPT files, one read adds one file and drops the least recently used.
     """
     cache = st.session_state.setdefault("_parsed", {})
     key = (name, _digest(data), project_id)
     if key not in cache:
-        if len(cache) > 64:
-            cache.clear()
+        if len(cache) > PARSED_KEPT:
+            del cache[next(iter(cache))]
         index = _pmxml_index(name, data) if is_pmxml(data) else None
         cache[key] = load_snapshot(data, name=name, project_id=project_id, pmxml_index=index)
+    cache[key] = cache.pop(key)  # most recently used last
     return cache[key]
 
 

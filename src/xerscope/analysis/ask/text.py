@@ -34,6 +34,7 @@ STOP = frozenset(_STOP_WORDS.split())
 _LEXEME = re.compile(
     r"\d{4}-\d{1,2}-\d{1,2}"  # 2026-12-31
     r"|\d{1,2}/\d{1,2}(?:/\d{2,4})?"  # 31/12, 31/12/2026
+    r"|(?<![a-z0-9])-\d+(?:[.,]\d+)?"  # a negative number; "el-100" and "10-20" keep their two parts
     r"|[a-z0-9]+(?:[.,]\d+)?"  # words, Activity IDs, numbers (10, 10.5, 10,5)
     r"|<=|>=|[<>=%(),]"
 )
@@ -63,7 +64,8 @@ def tokens(text: str) -> list[str]:
     """The folded sentence as tokens: words, numbers, dates, comparison signs, parentheses; a
     number glued to its unit ("10d", "8h") is two tokens."""
     found = []
-    for token in _LEXEME.findall(fold(text).replace("≤", "<=").replace("≥", ">=")):
+    signs = str.maketrans({"≤": "<=", "≥": ">=", "\u2212": "-"})  # U+2212: the typographic minus
+    for token in _LEXEME.findall(fold(text).translate(signs)):
         glued = _WITH_UNIT.fullmatch(token)
         found += list(glued.groups()) if glued else [token]
     return found

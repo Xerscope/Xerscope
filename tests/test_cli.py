@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import sys
 
 import asklex
 import pandas as pd
@@ -419,14 +420,14 @@ def test_lexicon_build_skips_each_refused_export_and_names_it_in_the_report_only
     good = xer_text([todo("A1", task_name="Fondation pile"), todo("A2", task_name="Fondations")], wbs=ROOT_WBS)
     source = tmp_path / "xer"
     source.mkdir()
-    (source / "a.xer").write_text(good)
-    (source / "b-secretname.xer").write_text("qwfpsecret, not an export")
-    (source / "c.xer").write_text(_without_table(good, "TASK"))
-    (source / "d.xer").write_text(_without_table(good, "PROJWBS"))
-    (source / "e.xer").write_text(_without_table(good, "PROJECT"))
-    (source / "f.xer").write_text(good.removesuffix("%E\n"))
+    (source / "a.xer").write_text(good, newline="\n")
+    (source / "b-secretname.xer").write_text("qwfpsecret, not an export", newline="\n")
+    (source / "c.xer").write_text(_without_table(good, "TASK"), newline="\n")
+    (source / "d.xer").write_text(_without_table(good, "PROJWBS"), newline="\n")
+    (source / "e.xer").write_text(_without_table(good, "PROJECT"), newline="\n")
+    (source / "f.xer").write_text(good.removesuffix("%E\n"), newline="\n")
     monkeypatch.setattr(cli, "LEXICON_MAX_BYTES", len(good.encode()) + 10, raising=False)
-    (source / "g.xer").write_text(good + " " * 20)
+    (source / "g.xer").write_text(good + " " * 20, newline="\n")
     for folder in ("generated", "suggested"):
         (tmp_path / folder).mkdir()
     out = run(capsys, "lexicon", "build", source, "--out", tmp_path)
@@ -541,14 +542,17 @@ def test_lexicon_build_rewrites_generated_and_purges_suggested(capsys, sample_di
         tmp_path / "suggested", "ancien", "COM · Commissioning", "wbs", datetime.now(UTC) - timedelta(days=91)
     )
     out = run(capsys, "lexicon", "build", sample_dir, "--out", tmp_path)
-    assert "group(s) from 8 file(s) written, 0 new" in out and "suggestions: 1 kept, 1 purged" in out
+    windows = sys.platform == "win32"  # no flock: record writes nothing there, purge has nothing to read
+    assert "group(s) from 8 file(s) written, 0 new" in out
+    assert f"suggestions: {'0 kept, 0' if windows else '1 kept, 1'} purged" in out
     assert "ancien" not in out and "recent" not in out
     generated = tmp_path / "generated"
     assert sorted(p.name for p in generated.iterdir()) == ["report.txt", "variants.toml"]
-    assert all(stat.S_IMODE(p.stat().st_mode) == 0o600 for p in generated.iterdir())
+    owner_only = 0o666 if windows else 0o600  # Windows has no owner mode: read-only or not is all it reports
+    assert all(stat.S_IMODE(p.stat().st_mode) == owner_only for p in generated.iterdir())
     assert (generated / "variants.toml").read_text(encoding="utf-8").startswith("# Variants generated from the files")
     assert "new since the last run" in (generated / "report.txt").read_text(encoding="utf-8")
-    assert [p.name for p in (tmp_path / "suggested").iterdir()] == ["suggestions.toml"]
+    assert [p.name for p in (tmp_path / "suggested").iterdir()] == ([] if windows else ["suggestions.toml"])
     assert cli.main(["lexicon", "build", str(sample_dir)]) == 2  # --out required
 
 
@@ -567,3 +571,22 @@ def test_lexicon_build_reports_the_groups_new_since_the_last_run(capsys, tmp_pat
     assert "TASK.task_name: fondation, fondations" in report
     out = run(capsys, "lexicon", "build", source, "--out", tmp_path)
     assert "TASK.task_name: 1 group(s), 0 new" in out
+
+
+@pytest.mark.oracle("property")
+def test_ask_bench_self_anonymised_names_nothing_of_the_file(capsys, tmp_path):
+    """Two nodes whose names the grammar cannot tell apart: counted, never named, nor is the file."""
+    nodes = [("QZY", "Zorblat qwerty-77 (south)"), ("QZW", "Zorblat qwerty-77 (north)")]
+    wbs = [
+        {**ROOT_WBS[0], "wbs_id": str(11 + i), "parent_wbs_id": "10", "proj_node_flag": "N",
+         "wbs_short_name": code, "wbs_name": name}
+        for i, (code, name) in enumerate(nodes)
+    ]  # fmt: skip
+    path = tmp_path / "zz-prj-03.xer"
+    path.write_text(xer_text([todo(f"A{i}", wbs_id=str(11 + i)) for i in range(len(nodes))], wbs=[*ROOT_WBS, *wbs]))
+    named = run(capsys, "ask-bench", path, "--self")
+    assert "zz-prj-03" in named and "not reached: WBS QZW" in named  # without the flag, they are named
+    out = run(capsys, "ask-bench", path, "--self", "--anonymize")
+    assert "labels covered" in out and "WBS" in out
+    for original in ("zz-prj-03", "QZY", "QZW", "Zorblat"):
+        assert original not in out, original

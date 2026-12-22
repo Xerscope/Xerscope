@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -125,9 +126,9 @@ def test_the_command_reads_the_base_commit_and_the_description(tmp_path):
 
     (tmp_path / "tests" / "golden").mkdir(parents=True)
     (tmp_path / "src" / "xerscope" / "standards").mkdir(parents=True)
-    (tmp_path / GOLDEN).write_text(golden(4.17))
-    (tmp_path / FLOORS).write_text(floors_file(H1=0.99))
-    (tmp_path / DCMA).write_text(standard())
+    (tmp_path / GOLDEN).write_text(golden(4.17), encoding="utf-8")
+    (tmp_path / FLOORS).write_text(floors_file(H1=0.99), encoding="utf-8")
+    (tmp_path / DCMA).write_text(standard(), encoding="utf-8")
     git("init", "-q")
     git("add", ".")
     git("commit", "-qm", "base")
@@ -135,23 +136,23 @@ def test_the_command_reads_the_base_commit_and_the_description(tmp_path):
     base = base.stdout.strip()
 
     def run(body):
-        env = {"PR_BODY": body, "PATH": "/usr/bin:/bin"}
+        env = {**os.environ, "PR_BODY": body}
         return subprocess.run(
             [sys.executable, str(SCRIPT), base], cwd=tmp_path, capture_output=True, text=True, env=env, check=False
         )
 
     assert run("").returncode == 0
-    (tmp_path / GOLDEN).write_text(golden(8.33))
-    (tmp_path / FLOORS).write_text(floors_file(H1=0.98))
+    (tmp_path / GOLDEN).write_text(golden(8.33), encoding="utf-8")
+    (tmp_path / FLOORS).write_text(floors_file(H1=0.98), encoding="utf-8")
     out = run("")
     assert out.returncode == 1
     assert "FLOORS/H1: 0.99 -> 0.98 lowered" in out.stdout
     assert "demo/A_2026-08-31.xer/DCMA/DCMA-01/value: 4.17 -> 8.33 — <source>" in out.stdout
-    (tmp_path / FLOORS).write_text(floors_file(H1=0.99))
+    (tmp_path / FLOORS).write_text(floors_file(H1=0.99), encoding="utf-8")
     assert run("demo/A_2026-08-31.xer/DCMA/DCMA-01/value: 4.17 -> 8.33 — P6 export").returncode == 0
     # a lowered floor alone fails the command, even with its justification line: "FLOORS only go up"
-    (tmp_path / GOLDEN).write_text(golden(4.17))
-    (tmp_path / FLOORS).write_text(floors_file(H1=0.98))
+    (tmp_path / GOLDEN).write_text(golden(4.17), encoding="utf-8")
+    (tmp_path / FLOORS).write_text(floors_file(H1=0.98), encoding="utf-8")
     out = run("FLOORS/H1: 0.99 -> 0.98 — reason")
     assert out.returncode == 1
     assert "FLOORS/H1: 0.99 -> 0.98 lowered" in out.stdout

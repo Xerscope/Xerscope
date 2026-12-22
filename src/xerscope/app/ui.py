@@ -14,6 +14,7 @@ import os
 import re
 import zlib
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from itertools import takewhile
 from pathlib import Path
 from typing import NamedTuple
 
@@ -334,6 +335,20 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "relationships": ("Relationships", "int", "Count of TASKPRED rows of the update (`store.py`)."),
     "pct_complete_count": ("% complete (count)", "pct", "100 × complete / tasks, a count, not hours (`store.py`)."),
     "category": ("Category", "text", HELP_CATEGORY),
+    # the Messages page: what reading the files said (store.Message)
+    "message": (
+        "Message",
+        "wider",
+        "What reading the file said, without the file name: the same words from several files are one row.",
+    ),
+    "file_count": ("Files", "int", "How many files of the series said it."),
+    "file_names": ("File names", "wide", "The files that said it, in the order of the series."),
+    "rows": (
+        "Rows",
+        "int",
+        "Rows of the file the message counts; summed over the files when the row is a message of several. "
+        "Blank when it counts none.",
+    ),
     "change": ("Change", "text", HELP_CATEGORY),
     "field": ("Field", "text", HELP_CATEGORY),
     "total": ("Changes", "int", "Number of changes in the category."),
@@ -633,11 +648,11 @@ def label_text(value: object) -> str:
     the escapes out: a file name keeps its hyphens, dots, brackets and inner underscores plain.
     """
     text = md_text(value)
+    leading_digits = sum(1 for _ in takewhile(str.isdigit, text))
 
     def unescape(found: re.Match) -> str:
         """Keep the escape on the label's first characters, where a list or heading could start."""
-        before = text[: found.start()]
-        return found.group() if not before or before.isdigit() else ""
+        return found.group() if found.start() <= leading_digits else ""
 
     return _INERT_IN_LABEL.sub(unescape, text)
 

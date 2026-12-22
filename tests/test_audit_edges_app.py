@@ -280,6 +280,21 @@ def test_parsed_file_cache_is_bounded(session):
     assert len(session["_parsed"]) <= 65
 
 
+@pytest.mark.oracle("property")
+def test_a_file_over_the_bound_drops_the_least_recently_read_one_only(session, monkeypatch):
+    """Emptied whole, the cache would have a series of 66 updates read again on the next click."""
+    from xerscope.app import session as session_module
+
+    read = []
+    monkeypatch.setattr(session_module, "load_snapshot", lambda data, name, **_: read.append(name))
+    for i in [*range(65), 0, 65]:  # the first file is asked for again before the 66th comes
+        session_module._parse(f"f{i}.xer", b"ERMHDR\t%d" % i)
+    del read[:]
+    for i in [*range(2, 66), 0, 1]:
+        session_module._parse(f"f{i}.xer", b"ERMHDR\t%d" % i)
+    assert read == ["f1.xer"]
+
+
 def test_no_process_wide_cache_in_state_module():
     """Two sessions never share: no st.cache_data / cache_resource, no module-level dict that grows."""
     import inspect
@@ -405,6 +420,83 @@ def test_csv_safe_touches_text_cells_only():
     assert out["date"].equals(frame["date"])
     assert out["mixed"].tolist()[:2] == ["'-x", 1] and out["mixed"].tolist()[4:] == ["'=", "", " -", "ok", 2.5]
     assert frame["text"].iloc[0] == "=1"  # the caller's frame is untouched
+
+
+BOM = b"\xef\xbb\xbf"
+
+
+@pytest.mark.oracle("standard")
+def test_csv_neutralises_formula_index_values():
+    """ADR-0023 (CWE-1236, OWASP CSV Injection): an index value is a cell of the written file, so each
+    of the six starts gets the apostrophe a cell gets; `recalc --out` writes task_code as its index.
+    Expected bytes written by hand (the csv module quotes the cell holding a carriage return)."""
+    from xerscope.export import csv_bytes
+
+    labels = pd.Index(["=HYPERLINK(1)", "+1", "-1", "@a", "\tb", "\rc", "A1000", "a=b"], name="task_code")
+    frame = pd.DataFrame({"count": [1, 2, 3, 4, 5, 6, 7, 8]}, index=labels)
+    expected = b"task_code,count\n'=HYPERLINK(1),1\n'+1,2\n'-1,3\n'@a,4\n'\tb,5\n\"'\rc\",6\nA1000,7\na=b,8\n"
+    assert csv_bytes(frame, index=True) == BOM + expected
+    assert frame.index[0] == "=HYPERLINK(1)"  # the caller's frame is untouched
+
+
+@pytest.mark.oracle("standard")
+def test_csv_neutralises_formula_column_headers():
+    """ADR-0023: a header is a text cell of the first line; same six starts, same apostrophe. Expected
+    bytes written by hand."""
+    from xerscope.export import csv_bytes
+
+    headers = ["=cmd", "+a", "-a", "@a", "\ta", "\ra", "plain", "a=b"]
+    frame = pd.DataFrame([[1, 2, 3, 4, 5, 6, 7, 8]], columns=headers)
+    assert csv_bytes(frame) == BOM + b"'=cmd,'+a,'-a,'@a,'\ta,\"'\ra\",plain,a=b\n1,2,3,4,5,6,7,8\n"
+    assert list(frame.columns) == headers  # the caller's frame is untouched
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("start", ["=", "+", "-", "@", "\t"])
+def test_csv_neutralises_formula_index_name(start):
+    """ADR-0023: the name of the index is the first header of the file. (A carriage return: next test.)"""
+    from xerscope.export import csv_bytes
+
+    frame = pd.DataFrame({"count": [1]}, index=pd.Index(["A1000"], name=start + "name"))
+    assert csv_bytes(frame, index=True) == BOM + b"'" + start.encode() + b"name,count\nA1000,1\n"
+
+
+@pytest.mark.oracle("standard")
+def test_csv_neutralises_formula_index_name_starting_with_a_carriage_return():
+    from xerscope.export import csv_bytes
+
+    frame = pd.DataFrame({"count": [1]}, index=pd.Index(["A1000"], name="\rname"))
+    assert csv_bytes(frame, index=True) == BOM + b'"\'\rname",count\nA1000,1\n'
+
+
+@pytest.mark.oracle("standard")
+def test_csv_neutralises_every_level_of_a_multi_index():
+    """ADR-0023: each level of a MultiIndex is a column of text cells, each level name a header."""
+    from xerscope.export import csv_bytes
+
+    labels = pd.MultiIndex.from_tuples([("=wbs", "A1000"), ("plain", "-A1010")], names=["@wbs_name", "task_code"])
+    frame = pd.DataFrame({"count": [1, 2]}, index=labels)
+    assert csv_bytes(frame, index=True) == BOM + b"'@wbs_name,task_code,count\n'=wbs,A1000,1\nplain,'-A1010,2\n"
+
+
+@pytest.mark.oracle("standard")
+def test_csv_leaves_a_harmless_index_and_harmless_headers_as_they_are():
+    """ADR-0023: only text changes. Plain Activity IDs stay; a negative number in a numeric index stays
+    a number, as in a numeric column; an unnamed index keeps its empty header."""
+    from xerscope.csv_safe import csv_safe
+    from xerscope.export import csv_bytes
+
+    plain = pd.DataFrame({"task_name": ["Pour slab"]}, index=pd.Index(["A1000"], name="task_code"))
+    assert csv_bytes(plain, index=True) == BOM + b"task_code,task_name\nA1000,Pour slab\n"
+    numbers = pd.DataFrame({"count": [1, 2]}, index=pd.Index([-1, 2]))
+    assert csv_bytes(numbers, index=True) == BOM + b",count\n-1,1\n2,2\n"
+    assert csv_safe(numbers).index.equals(numbers.index) and csv_safe(numbers).index.dtype == numbers.index.dtype
+    floats = pd.DataFrame({"count": [1]}, index=pd.Index([-2.5]))
+    assert csv_bytes(floats, index=True) == BOM + b",count\n-2.5000,1\n"  # floats to 4 decimals
+    dates = pd.DataFrame({"count": [1]}, index=pd.DatetimeIndex(["2026-03-02"], name="day"))
+    assert csv_safe(dates).index.equals(dates.index)
+    numbered_headers = pd.DataFrame([[1, 2]], columns=[-1, 2])
+    assert csv_bytes(numbered_headers) == BOM + b"-1,2\n1,2\n"
 
 
 def test_parquet_export_with_empty_relationship_and_assignment_tables(tmp_path):

@@ -20,6 +20,16 @@ is done, add one when a check or a recalculation disagrees with P6.
 - [ ] **Weekly exports after F9**: `xerscope recalc --report` on them is the only check on
       progressed and resource-dependent work outside the synthetic corpus; each shape it
       lists with differences is a rule to settle, with the P6 dates as the answer.
+- [ ] **Critical path test, a date that holds part of the delay.** A finish constraint on the
+      delayed activity that holds 250 of the 600 wd passes and the note calls it "the whole delay"
+      (the finish moves as many calendar days as the activity's own finish); held entirely, it
+      fails. No source gives a threshold: PAM 200.1 §4.12 reads the proportion "assuming zero
+      float", Oracle says a soft constraint "can distort float". To settle with the maintainer.
+- [ ] **Critical path test, the project finish.** The finish is read on the activities nothing
+      follows; P6 schedules from "the latest early finish date of the last activity" (Oracle,
+      Backward pass). The two differ when the last activity has a start-to-start successor only:
+      held-out H4-12 (P6 finish on A1290, 2026-08-04 10:00) and H2-04. Reading the latest early
+      finish alone no longer fails a Mandatory Finish on the finish milestone.
 
 ## DECM conformance
 
@@ -188,16 +198,24 @@ identical (234 differ).
 - [ ] Verify on the NAS: the two nodes start on `xerscope-tailscale` (v1.106.6, from v1.104.7)
       and keep their state; the package `xerscope-tailscale` is public like the two others
       (docs/deploy.md §2).
+- [ ] Pillow is left out of the lockfile (`exclude-dependencies`, `pyproject.toml`): 13.0.0 carries
+      CVE-2026-137940 without a fix. Drop the line once a fixed release is a week old, or before a page
+      shows a picture (`tests/test_docker.py` refuses one until then).
 - [ ] Tailscale, oauth2-proxy and Pocket ID are compiled here from their pinned release with Go 1.27.5
       and x/net v0.64.0 (CVE-2026-97044, -97048, -97049, -97050, -97053). Once a release carries both, go
       back to its own binary: delete `deploy/oauth2-proxy/` and `deploy/pocket-id/`, or the build
-      stage of `deploy/tailscale/Dockerfile`.
+      stage of `deploy/tailscale/Dockerfile`. The same holds for the CI's Trivy (`.github/trivy/Dockerfile`).
 - [ ] Verify on the NAS: the packages `xerscope-oauth2-proxy` and `xerscope-pocket-id` are public, and
       the readers' accounts and passkeys work on `xerscope-pocket-id` (the same v2.19.3).
 - [ ] Caddy image: `deploy/caddy/Dockerfile` upgrades busybox, ssl_client, libcrypto3 and libssl3 over the
       caddy:2.11.9 base (CVE-2026-140044, CVE-2026-38754, CVE-2026-124747, CVE-2026-107494,
       CVE-2026-124709); drop the line once
       Dependabot brings a rebuilt digest.
+- [ ] Caddy image: `deploy/caddy/Dockerfile` raises github.com/klauspost/compress to v1.20.2
+      (CVE-2026-116591; Caddy 2.11.9 requires v1.20.1). Drop the `--with` and its check once a
+      Caddy release requires v1.20.2 or later. github.com/go-jose/go-jose/v3 v3.0.5
+      (CVE-2026-116587) has no fixed release: listed by the scan, not failing it; bump it once a
+      fix is published and Trivy reports a fixed version.
 - [ ] Trivy is built from `.github/trivy/Dockerfile` (release pinned by digest, Dependabot after a
       7-day cooldown, libcrypto3 and libssl3 upgraded over trivy:0.77.0 for CVE-2026-107494) and is
       scanned with itself daily (`scanner.yml`): a red run there means the image has a fixed

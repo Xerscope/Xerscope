@@ -11,9 +11,10 @@ from what Caddy copied from oauth2-proxy into the WebSocket handshake:
   setting them (forward_auth, Caddy >= 2.11.2) and the app is reached through Caddy only.
 
 Refused, in this order (``refusal``): no reader; a reader no longer in the readers file
-(OWASP ASVS 5.0.0 7.4.2, 7.4.5); a sign-in older than the app's start, since what follows is
-kept in memory; a sign-in older than ``sign_in_max_hours`` (7.3.2); a sign-in idle for more than
-``sign_in_idle_minutes`` (7.3.1); a sign-in ended from "My sessions" (7.4.3, 7.5.2).
+(OWASP ASVS 5.0.0 7.4.2, 7.4.5); a sign-in older than the app's start (``XERSCOPE_STARTED``, set
+by `xerscope app`), since what follows is kept in memory; a sign-in older than
+``sign_in_max_hours`` (7.3.2); a sign-in idle for more than ``sign_in_idle_minutes`` (7.3.1); a
+sign-in ended from "My sessions" (7.4.3, 7.5.2).
 
 Off unless XERSCOPE_SIGN_IN=required (deploy/compose.yaml): on a workstation nobody signs in.
 """
@@ -22,19 +23,25 @@ from __future__ import annotations
 
 import base64
 import binascii
+import functools
 import json
 import logging
 import os
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import ParamSpec, TypeVar
 
 import streamlit as st
 
 from xerscope.config import DEFAULT_SETTINGS
 
-APP_STARTED = time.time()
+# When `xerscope app` launched the server (cli._cmd_app), not when Streamlit first imported this
+# module: that import happens at the first page run, after the first reader signed in. A whole
+# second, like the token's iat, so a sign-in in the same second as the start is not refused.
+APP_STARTED = int(os.environ.get("XERSCOPE_STARTED", time.time()))
 
 # The security events of the sign-in (OWASP ASVS 5.0.0 16.3.1 to 16.3.3): a sign-in first seen, each
 # refusal with its reason, each session ended from "My sessions". To the container's log, beside
@@ -188,18 +195,32 @@ def current_reader() -> Reader | None:
     return reader_from_headers(dict(st.context.headers.items())) if is_required() else None
 
 
-def require_reader() -> Reader | None:
-    """Return the signed-in reader, or stop the run with the way to sign in again; None when signing in is off.
-
-    Called first on every rerun, before the sidebar and the page: a refused run shows nothing of the data.
-    """
-    if not is_required():
-        return None
+def _refusal_now() -> tuple[Reader | None, float, str | None]:
+    """Return this run's reader, the time, and why the reader may not read the app (None when they may)."""
     reader = current_reader()
     now = time.time()
     allowed = readers_allowed(Path(os.environ.get("XERSCOPE_READERS", "")))
-    reason = refusal(reader, now, allowed, REGISTRY)
-    if reason is not None or reader is None or reader.signed_in is None:  # refusal() covers the last two
+    return reader, now, refusal(reader, now, allowed, REGISTRY)
+
+
+def _checked_reader() -> tuple[Reader | None, str | None]:
+    """Return this run's reader and why they are refused (None when accepted), an accepted run recorded as an action."""
+    reader, now, reason = _refusal_now()
+    if reason is None and reader is not None and reader.signed_in is not None:  # refusal() covers the last two
+        record(reader.email, reader.signed_in, reader.device, now, REGISTRY)
+    return reader, reason
+
+
+def require_reader() -> Reader | None:
+    """Return the signed-in reader, or stop the run with the way to sign in again; None when signing in is off.
+
+    Called first on every run of the whole app, before the sidebar and the page: a refused run shows
+    nothing of the data. A fragment's or a dialog's rerun goes through ``checked`` or ``polled`` instead.
+    """
+    if not is_required():
+        return None
+    reader, reason = _checked_reader()
+    if reason is not None or reader is None:
         LOG.warning(
             "sign-in refused: %s reader=%r iat=%s",
             reason,
@@ -211,9 +232,48 @@ def require_reader() -> Reader | None:
         st.link_button("Sign in", sign_out_url(), type="primary", icon=":material/login:")
         st.stop()
         return None  # st.stop raises; for the type checker
-    record(reader.email, reader.signed_in, reader.device, now, REGISTRY)
     st.sidebar.link_button("Sign out", sign_out_url(), icon=":material/logout:")
     return reader
+
+
+Arguments = ParamSpec("Arguments")
+Result = TypeVar("Result")
+
+
+def checked(part: Callable[Arguments, Result]) -> Callable[Arguments, Result]:
+    """Return ``part`` checking the reader first, its rerun recorded as an action, for a fragment or a dialog.
+
+    Streamlit reruns a fragment or a dialog alone, without ``require_reader``. A refused reader gets a
+    run of the whole app instead, which shows "Sign in again" and logs why. Goes right above the def,
+    under Streamlit's st.fragment or st.dialog decorator.
+    """
+
+    @functools.wraps(part)
+    def checked_part(*args: Arguments.args, **kwargs: Arguments.kwargs) -> Result:
+        if is_required():
+            _, reason = _checked_reader()
+            if reason is not None:
+                st.rerun(scope="app")
+        return part(*args, **kwargs)
+
+    return checked_part
+
+
+def polled(part: Callable[Arguments, Result]) -> Callable[Arguments, Result]:
+    """Return ``part`` checking the reader first, like ``checked``, its rerun not recorded, for a fragment on a timer.
+
+    A poll is not the reader's action: counted as one, an open page would never go idle (ASVS 5.0.0 7.3.1).
+    """
+
+    @functools.wraps(part)
+    def polled_part(*args: Arguments.args, **kwargs: Arguments.kwargs) -> Result:
+        if is_required():
+            _, _, reason = _refusal_now()
+            if reason is not None:
+                st.rerun(scope="app")
+        return part(*args, **kwargs)
+
+    return polled_part
 
 
 def account_section(views: Path, signed_in: bool) -> dict[str, list]:

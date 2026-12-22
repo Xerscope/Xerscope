@@ -257,9 +257,11 @@ def _starts_of_calendars(source: _FileBytes, first: int, end: int) -> list[int]:
 def _calendar_spans(source: _FileBytes, first: int, end: int) -> list[tuple[int, int]]:
     """Find the span of each calendar between two positions already read."""
     spans: list[tuple[int, int]] = []
+    previous = first  # the calendar before, known to lie in no section: one that covers the next opens after it
     for start in _starts_of_calendars(source, first, end):
-        if _is_in_section(source, first, start):
+        if _is_in_section(source, previous, start):
             raise NotPlain  # the text of a section that reads as a calendar
+        previous = start
         calendar = _next_element(source, start, b"")
         if _starts_of_calendars(source, calendar.content, calendar.close):
             raise NotPlain  # a calendar inside a calendar

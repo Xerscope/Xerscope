@@ -41,7 +41,8 @@ Tailscale) and `internal`.
 
 **`caddy`** (`deploy/caddy/Dockerfile`: `caddy:2.11.9` built with `xcaddy` and
 `github.com/mholt/caddy-ratelimit` pinned to one commit, `golang.org/x/net` replaced by
-`v0.63.0`; the build fails without `http.handlers.rate_limit`), `network_mode: service:tailscale`.
+`v0.63.0`, `github.com/klauspost/compress` raised to `v1.20.2`; the build fails without
+`http.handlers.rate_limit`), `network_mode: service:tailscale`.
 The `Caddyfile`:
 
 - global: `admin off`, `auto_https off`, `default_bind 127.0.0.1`, `trusted_proxies static
