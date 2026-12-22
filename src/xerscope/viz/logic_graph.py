@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .gantt import PALETTE, categorise, component_assets
+from .gantt import DARK_PALETTE, PALETTE, categorise, component_assets
 from .gantt_logic import LINK_COLOURS
 
 CARD_PX = (212, 84)  # width, height of an activity's card
@@ -57,6 +57,7 @@ def logic_graph_data(
         "size": [len(columns) * _step(0) - GAP_PX[0], HEAD_PX + tallest * _step(1)],
         "card": list(CARD_PX),
         "palette": PALETTE,
+        "darkPalette": DARK_PALETTE,
         "linkColours": LINK_COLOURS,
         "since": since,
     }

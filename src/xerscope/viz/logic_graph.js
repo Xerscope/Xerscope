@@ -118,7 +118,7 @@ export default function (component) {
     const opens = node.level !== 0 && node.state !== "deleted" && node.state !== "external";
     place(box, { type: "button", "aria-disabled": String(!opens) });
     box.style.cssText = `left: ${node.x}px; top: ${node.y}px; width: ${CARD_W}px; height: ${CARD_H}px;`;
-    box.style.setProperty("--stripe", payload.palette[node.category] || "transparent");
+    box.style.setProperty("--stripe", node.category in payload.palette ? `light-dark(${payload.palette[node.category]}, ${payload.darkPalette[node.category]})` : "transparent");
     const title = element("div");
     title.append(element("span", "code", node.code), element("span", "", " " + node.name));
     const lines = element("div", "lines");

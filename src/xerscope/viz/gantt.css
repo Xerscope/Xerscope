@@ -1,6 +1,7 @@
-/* WBS Gantt (gantt.js), a Streamlit component mounted in the page (Shadow DOM). Page colours and
-   font come from the theme's --st-* variables, which Streamlit updates live when the viewer
-   switches theme; bar colours (--Normal and the categories) come from the data. */
+/* WBS Gantt (gantt.js, gantt_logic.js), a Streamlit component mounted in the page (Shadow DOM). Page
+   colours and fonts come from the theme's --st-* variables, which Streamlit updates live when the viewer
+   switches theme; the bars' (--Normal, --colour on each bar), --deleted and --path come from the data.
+   light-dark() follows the color-scheme Streamlit sets on the app. */
 * { box-sizing: border-box; }
 #gantt {
   --ink: var(--st-text-color);
@@ -9,59 +10,117 @@
   --background: var(--st-background-color);
   --band: var(--st-secondary-background-color);
   --axis: var(--st-border-color);
-  --grid: color-mix(in srgb, var(--st-border-color) 55%, var(--st-background-color));
-  --shadow: rgba(0, 0, 0, 0.15);
+  --grid: color-mix(in srgb, var(--st-border-color) 45%, transparent);
+  --card: var(--st-secondary-background-color);
+  --shadow: light-dark(rgba(60, 50, 30, 0.1), rgba(0, 0, 0, 0.45));
   --accent: var(--st-link-color);
   --added: var(--st-green-color);
   --changed: var(--st-orange-color);
-  --motion: 160ms ease-out;
   --line: color-mix(in srgb, var(--st-text-color) 55%, var(--st-background-color));
-  --summary: color-mix(in srgb, var(--st-text-color) 62%, var(--st-background-color));
+  --motion: 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
   --grid-w: min(420px, 55vw); /* the tree grid until gantt.js fits it to the longest WBS label */
-  display: flex; flex-direction: column; position: relative; /* the separator is placed in it */
+  display: flex; flex-direction: column; gap: 10px; position: relative; /* the separator is placed in it */
   font: 13px/1.3 var(--st-font); color: var(--ink); background: var(--background);
 }
-.toolbar { display: flex; align-items: center; gap: 6px; padding: 4px 2px 8px; flex-wrap: wrap; }
-.toolbar button {
-  font: inherit; color: var(--secondary); background: var(--background); cursor: pointer;
-  border: 1px solid var(--axis); border-radius: 4px; padding: 2px 9px;
-  transition: color 160ms ease-out, border-color 160ms ease-out;
-}
-@media (prefers-reduced-motion: reduce) { .toolbar button { transition: none; } }
-.toolbar button:disabled { opacity: 0.45; cursor: default; }
-.toolbar button:hover:enabled { color: var(--ink); border-color: var(--secondary); }
-.toolbar .sep { width: 1px; height: 18px; background: var(--axis); margin: 0 6px; }
-.toolbar .label { color: var(--muted); }
-.legend { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--secondary); }
-.legend span { display: inline-flex; align-items: center; gap: 5px; }
-.legend i { width: 12px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
-.legend i.ring { border: 1px solid var(--secondary); background: none; }
-.legend i.dd { width: 0; height: 12px; border-left: 2px dashed var(--secondary); border-radius: 0; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, .find:focus-visible, .scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.label { color: var(--secondary); }
+.gap { flex: 1; }
 
-.main { display: flex; flex: 1; min-height: 0; }
-.scroll { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; border: 1px solid var(--axis); border-radius: 4px; }
-.head { position: sticky; top: 0; z-index: 3; display: flex; background: var(--band); border-bottom: 1px solid var(--axis); }
-.ghead { display: grid; width: var(--grid-w); flex: none; border-right: 1px solid var(--axis); }
-.ghead div { padding: 0 8px; align-self: end; height: var(--row); line-height: var(--row); color: var(--secondary); font-weight: 600; white-space: nowrap; }
-.ghead div + div { text-align: right; white-space: normal; line-height: 1.2; height: auto; padding-bottom: 4px; } /* a long header on two lines */
-.cols { grid-template-columns: var(--cols); } /* the name, then the columns of the data (gantt.js) */
-@media (max-width: 640px) {
-  .cols { grid-template-columns: 1fr; }
-  .ghead div + div, .row .num { display: none; } /* the columns after the name */
+/* The updates, under the chart: play, then one stop per update; the one shown has its length of the line */
+.strip { display: flex; align-items: center; gap: 20px; padding: 6px 0 2px; }
+.strip button { background: none; border: 0; }
+.strip .play-button {
+  width: 56px; height: 56px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  color: var(--background); background: var(--ink); transition: transform var(--motion);
 }
-.scale { position: relative; flex: 1; height: 52px; overflow: hidden; }
-.scale .tick { position: absolute; color: var(--secondary); white-space: nowrap; padding-left: 4px; border-left: 1px solid var(--axis); height: var(--row); line-height: var(--row); }
-.scale .tier2 { top: var(--row); font-size: 12px; }
+.strip .play-button:hover { transform: scale(1.06); }
+.play { border: 9px solid transparent; border-left: 14px solid currentColor; border-right-width: 0; margin-left: 4px; }
+.pause { width: 14px; height: 16px; border: solid currentColor; border-width: 0 4px; }
+.stops { flex: 1; display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.strip .update {
+  position: relative; flex: 1 0 116px; padding: 13px 8px 4px 0; text-align: left; color: var(--secondary);
+  border-top: 1px solid var(--axis); transition: color var(--motion);
+}
+.strip .update::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--ink);
+  transform: scaleX(0); transform-origin: left; transition: transform 350ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.strip .update:hover { color: var(--ink); }
+.strip .update:hover::before { transform: scaleX(0.25); }
+.strip .update[aria-current] { color: var(--ink); }
+.strip .update[aria-current]::before { transform: none; }
+.date { display: block; white-space: nowrap; }
+.move { display: flex; align-items: center; gap: 8px; margin-top: 3px; font-size: 18px; font-weight: 500; white-space: nowrap; }
+.tally { display: flex; gap: 4px; font-size: 12px; }
+.tally span { padding: 0 6px; border-radius: 9px; line-height: 18px; color: var(--ink); background: color-mix(in srgb, var(--line) 28%, transparent); }
+.loss { color: var(--path); }
+.gain { color: var(--st-green-text-color, var(--ink)); }
+
+/* The command bar: the rows shown, the search, the list of changes, the full screen */
+.toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.toolbar button {
+  color: var(--secondary); background: transparent; border: 1px solid transparent; border-radius: 16px; padding: 5px 12px;
+  transition: color var(--motion), background var(--motion), border-color var(--motion);
+}
+.toolbar button:disabled { opacity: 0.4; cursor: default; }
+.toolbar button:hover:enabled { color: var(--ink); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.toolbar.views > button { border-color: var(--axis); }
+.toolbar button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
+.segments {
+  display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 20px; border: 1px solid var(--axis);
+}
+.toolbar .segments button { padding: 4px 13px; }
+.toolbar .segments button[aria-pressed="true"] { background: var(--ink); color: var(--background); border-color: transparent; }
+.find {
+  width: 250px; padding: 5px 14px; background: transparent; border: 1px solid var(--muted); border-radius: 16px;
+  transition: border-color var(--motion), width var(--motion);
+}
+.find::placeholder { color: var(--secondary); opacity: 1; }
+
+/* The chart on the page itself: no card, hairlines only */
+.main { display: flex; flex: 1; min-height: 0; border-top: 1px solid var(--axis); border-bottom: 1px solid var(--axis); }
+.overview { position: relative; width: 64px; flex: none; margin: 8px 0 8px 14px; background: var(--card); cursor: pointer; touch-action: none; }
+.overview.off { display: none; }
+.overview canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.overview i { position: absolute; left: 0; right: 0; min-height: 8px; border: 1px solid var(--muted); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.overview b { display: none; }
+.path-ink { color: var(--path); }
+.rest-ink { color: var(--muted); }
+.scroll { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+.head { position: sticky; top: 0; z-index: 3; display: flex; background: var(--background); border-bottom: 1px solid var(--axis); }
+.ghead { display: grid; width: var(--grid-w); flex: none; }
+.ghead > div { padding: 0 10px; align-self: end; height: 24px; line-height: 18px; color: var(--secondary); font-size: 12px; white-space: nowrap; }
+.ghead > div + div { text-align: right; white-space: normal; line-height: 1.15; height: auto; padding-bottom: 6px; } /* a long header on two lines */
+.ghead .tree { position: absolute; left: 6px; top: 4px; gap: 2px; flex-wrap: nowrap; }
+.ghead .tree button { min-width: 24px; height: 24px; padding: 0 5px; line-height: 1; border-radius: 6px; }
+.ghead .tree .sep { width: 1px; height: 14px; background: var(--axis); margin: 0 4px; }
+.cols { grid-template-columns: var(--cols); } /* the name, then the columns of the data (gantt.js) */
+.scale { position: relative; flex: 1; height: 70px; overflow: hidden; }
+.scale .tick { position: absolute; top: 5px; color: var(--ink); font-weight: 500; white-space: nowrap; padding-left: 7px; line-height: 22px; }
+.scale .tier2 { top: 28px; font-size: 12px; font-weight: 400; color: var(--secondary); }
+.now {
+  position: absolute; bottom: 0; transform: translateX(-50%); padding: 0 8px; border-radius: 9px; font-size: 11px; line-height: 17px;
+  font-weight: 600; white-space: nowrap; color: var(--background); background: var(--ink); z-index: 1;
+}
 
 .body { display: flex; position: relative; }
-.gcol { width: var(--grid-w); flex: none; position: relative; border-right: 1px solid var(--axis); }
+.gcol { width: var(--grid-w); flex: none; position: relative; }
 .layer { position: absolute; left: 0; top: 0; right: 0; }
 .tcol { flex: 1; position: relative; overflow: hidden; }
-.row, .trow { height: var(--row); }
-.row { position: absolute; left: 0; right: 0; display: grid; align-items: center; border-bottom: 1px solid var(--grid); cursor: default; }
-.row > div { padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.past { position: absolute; top: 0; left: 0; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.vline { position: absolute; top: 0; width: 0; border-left: 1px solid var(--grid); }
+.vline.dd { border-left: 1px solid var(--muted); z-index: 1; }
+.vline.finish { border-left: 2px solid var(--path); }
+
+/* Rows: the WBS nodes on a quiet ground, the activities on the page */
+.row, .trow { height: var(--row); position: absolute; left: 0; right: 0; transition: background var(--motion); }
+.row { display: grid; align-items: center; cursor: default; }
+.row > div { padding: 0 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .row .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--secondary); }
-.row.wbs { background: var(--band); font-weight: 600; cursor: pointer; }
+.row.wbs { font-weight: 600; cursor: pointer; }
+.row.wbs { background: var(--card); border-radius: 4px; }
 /* P6's WBS bands, one shade per level, the top darkest; :where keeps the hover rule below ahead */
 .row.wbs:where(.band0), .trow.wbs:where(.band0) { background: color-mix(in srgb, var(--Normal) 30%, var(--background)); }
 .row.wbs:where(.band1), .trow.wbs:where(.band1) { background: color-mix(in srgb, var(--Normal) 22%, var(--background)); }
@@ -69,149 +128,138 @@
 .row.wbs:where(.band3), .trow.wbs:where(.band3) { background: color-mix(in srgb, var(--Normal) 9%, var(--background)); }
 .row.wbs:where(.band4), .trow.wbs:where(.band4) { background: color-mix(in srgb, var(--Normal) 5%, var(--background)); }
 .row.task, .trow.task { cursor: pointer; } /* a click opens the activity below the chart */
-.row.sel, .trow.sel { box-shadow: inset 3px 0 0 var(--Normal); }
-.row.hover, .trow.hover { background: color-mix(in srgb, var(--Normal) 8%, transparent); }
-.name { display: flex; align-items: center; gap: 4px; }
+.row.sel, .trow.sel { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.row.hover, .trow.hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.row.sel .code, .row.sel .num, .row.hover .code, .row.hover .num { color: var(--ink); }
+.row.found { box-shadow: inset 0 0 0 2px var(--accent); }
+.name { display: flex; align-items: center; gap: 5px; }
 .toggle { width: 14px; flex: none; color: var(--secondary); font-size: 12px; text-align: center; }
-.code { color: var(--secondary); margin-right: 6px; flex: none; }
+.code { color: var(--secondary); margin-right: 5px; flex: none; font: 500 12px var(--st-code-font); letter-spacing: -0.02em; }
 .row.wbs .code { color: var(--ink); }
 .text { overflow: hidden; text-overflow: ellipsis; }
+.mark { /* what changed on a row, after its name */
+  flex: none; margin-left: 3px; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 500; line-height: 17px;
+  color: var(--ink); background: color-mix(in srgb, var(--line) 26%, transparent);
+}
+.mark.on-path { --line: var(--path); }
+.mark.off-path { --line: var(--muted); }
+.meter { display: inline-block; width: 30px; height: 4px; margin-right: 7px; border-radius: 2px; vertical-align: middle; overflow: hidden; background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.meter i { display: block; height: 100%; border-radius: 2px; background: var(--ink); }
+.float.none { padding: 1px 7px; margin-right: -7px; border-radius: 9px; --line: var(--path); color: var(--ink); background: color-mix(in srgb, var(--line) 26%, transparent); }
 
-.trow { position: absolute; left: 0; right: 0; border-bottom: 1px solid var(--grid); }
-.trow.wbs { background: var(--band); }
+/* Bars: --colour is the float category's, a little lighter on the dark theme, with a glow there */
 .bar, .outline, .summary, .diamond { position: absolute; }
-.bar { top: 7px; height: 12px; border-radius: 3px; overflow: hidden; }
-.outline { top: 4px; height: 18px; border: 1px solid var(--secondary); border-radius: 3px; }
-.summary { top: 9px; height: 5px; background: var(--summary); }
-.path-span { position: absolute; top: 15px; height: 3px; border-radius: 2px; background: var(--path); }
+.bar {
+  top: calc(var(--row) / 2 - 3px); height: 6px; border-radius: 1px; overflow: hidden; background: var(--colour);
+}
 .done { height: 100%; }
-.summary::before, .summary::after { content: ""; position: absolute; top: 0; border: 4px solid transparent; border-top-color: var(--summary); }
-.summary::before { left: 0; border-left-color: var(--summary); }
-.summary::after { right: 0; border-right-color: var(--summary); }
-.diamond { top: 7px; width: 12px; height: 12px; transform: translateX(-6px) rotate(45deg); border: 1px solid var(--ink); }
-.vline { position: absolute; top: 0; width: 0; border-left: 1px solid var(--grid); }
-.vline.dd { border-left: 2px dashed var(--secondary); z-index: 1; }
-svg.links { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1; }
-.links .link { fill: none; stroke: var(--line); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
-.links .head { fill: var(--line); }
-.links .dashed { stroke-dasharray: 4 4; }
-.links .added, .links .deleted, .links .changed, .links .path { stroke: var(--line); }
-.links .added, .links .deleted, .links .changed { stroke-width: 2; }
-.links .path { stroke-width: 1.75; }
-.links .head { stroke: none; }
-.links .focus { stroke-width: 4; }
-.labels { z-index: 2; pointer-events: none; }
+.outline { top: calc(var(--row) / 2 - 7px); height: 14px; background: color-mix(in srgb, var(--ink) 20%, transparent); }
+.summary { top: calc(var(--row) / 2 - 2px); height: 3px; overflow: hidden; background: color-mix(in srgb, var(--ink) 38%, var(--background)); }
+.summary i { display: block; height: 100%; background: var(--ink); } /* the % complete of the branch */
+.path-span {
+  position: absolute; top: calc(var(--row) / 2 + 3px); height: 2px; background: var(--path);
+}
+.diamond {
+  top: calc(var(--row) / 2 - 5px); width: 10px; height: 10px; transform: translateX(-5px) rotate(45deg); background: var(--colour);
+}
+
+/* Links: solid = driving, dashed = not (P6's Trace Logic). Under the pointer, a row lights its own. */
 .added { --line: var(--added); }
-.deleted { --line: var(--deleted); }
+.deleted { --line: light-dark(var(--deleted), color-mix(in oklab, var(--deleted) 80%, white)); }
 .changed { --line: var(--changed); }
 .path { --line: var(--path); }
-/* the text of a label in the page's ink: its colour is the border's, readable on both themes */
+svg.links { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1; }
+.links .link { fill: none; stroke: var(--line); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.links .head { background: none; border: 0; fill: var(--line); }
+.links .dashed { stroke-dasharray: 4 5; }
+.links .path { stroke-width: 1.75; }
+.links .added, .links .deleted, .links .changed { stroke-width: 2.5; }
+.links .head { stroke: none; }
+.links .focus, .links .link.lit { stroke-width: 3.5; }
+.links path { transition: opacity var(--motion); }
+.links.lighting path:not(.lit) { opacity: 0.22; }
+.links .flow { fill: none; stroke: white; stroke-width: 1.75; stroke-linecap: round; stroke-dasharray: 5 60; opacity: 0.8; animation: flow 2.6s linear infinite; }
+@keyframes flow { from { stroke-dashoffset: 65; } to { stroke-dashoffset: 0; } }
+.labels { z-index: 2; pointer-events: none; }
+/* the text of a label is the page's ink, readable on both themes: its colour is in the ground */
 .link-label {
-  height: 18px; padding: 0 6px; border: 1px solid var(--line, var(--axis)); border-left-width: 3px; border-radius: 4px;
-  background: var(--background); color: var(--ink); font-size: 12px; line-height: 16px; white-space: nowrap;
+  height: 19px; padding: 0 8px; border-radius: 10px; color: var(--ink); font: 500 11px/19px var(--st-code-font); white-space: nowrap;
+  background: color-mix(in srgb, var(--line) 30%, var(--card)); box-shadow: 0 0 0 1px var(--line), 0 3px 8px -2px var(--shadow);
 }
 .labels .link-label { position: absolute; }
 
-.tip {
-  position: fixed; z-index: 10; pointer-events: none; display: none; max-width: 360px;
-  background: var(--background); border: 1px solid var(--axis); border-radius: 4px;
-  box-shadow: 0 2px 8px var(--shadow); padding: 6px 9px; color: var(--ink);
+/* The list of changed relationships, beside the rows */
+.panel { width: 300px; flex: none; overflow-y: auto; scrollbar-width: thin; margin-left: 14px; border-left: 1px solid var(--axis); }
+.panel-title { position: sticky; top: 0; padding: 12px 14px 10px; font-weight: 600; background: var(--background); }
+.change {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: calc(100% - 16px); margin: 0 8px 8px; padding: 10px 12px;
+  text-align: left; border: 0; border-left: 3px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--line) 8%, transparent);
+  transition: background var(--motion), transform var(--motion);
 }
-.tip .title { font-weight: 600; margin-bottom: 3px; }
+.change:hover { background: color-mix(in srgb, var(--line) 16%, transparent); transform: translateX(3px); }
+.ends { font: 600 13px var(--st-code-font); }
+.names, .effects { color: var(--secondary); font-size: 12px; overflow-wrap: anywhere; }
+
+/* The legend, under the chart: the links on the left (each one a switch), the bars on the right */
+.footer { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; font-size: 12px; }
+.relations { gap: 2px; }
+.relations button { display: inline-flex; align-items: center; gap: 7px; min-height: 25px; padding: 3px 8px; }
+.toolbar.relations button[aria-pressed="true"] { border-color: transparent; }
+.relations button[aria-pressed="false"] span { text-decoration: line-through; }
+.relations button[aria-pressed="false"] .line { opacity: 0.45; }
+.relations .line { width: 20px; border-top: 2.5px solid var(--line); position: relative; }
+.relations .line.other { border-top-style: dashed; }
+.relations .line.deleted::after { content: "✕"; position: absolute; left: 5px; top: -9px; font: 700 11px/16px var(--st-font); color: var(--line); }
+.legend { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--secondary); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 18px; height: 6px; display: inline-block; flex: none; }
+.legend .swatch { background: var(--colour); }
+.legend i.ring { height: 12px; background: color-mix(in srgb, var(--ink) 20%, transparent); }
+
+.tip {
+  position: fixed; z-index: 10; pointer-events: none; display: none; max-width: 360px; padding: 9px 12px; color: var(--ink);
+  background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(10px);
+  border: 1px solid var(--axis); border-radius: 10px; box-shadow: 0 10px 30px -8px var(--shadow);
+}
+.tip .title { font-weight: 600; margin-bottom: 4px; }
 .tip .line { color: var(--secondary); }
 .empty { padding: 16px; color: var(--muted); }
 
+
 /* the grid alone (gantt_data timeline=False): no time scale, no bars, no bar legend */
-.grid-only .scale, .grid-only .tcol, .grid-only .legend { display: none; }
+.grid-only .scale, .grid-only .tcol, .grid-only .footer { display: none; }
+.grid-only .ghead { height: 70px; }
 .grid-only .ghead, .grid-only .gcol { flex: 1; width: auto; border-right: none; }
 
 /* the separator between the grid and the timeline (gantt.js): 9 px to grab, a grip in the header,
-   a bar in the series colour under the pointer, while dragged and under keyboard focus */
+   a bar in the accent under the pointer, while dragged and under keyboard focus */
 .splitter { position: absolute; z-index: 4; width: 9px; margin-left: -5px; cursor: col-resize; touch-action: none; }
 .splitter::before {
-  content: ""; position: absolute; left: 3px; top: 18px; width: 3px; height: 18px;
+  content: ""; position: absolute; left: 3px; top: 19px; width: 3px; height: 18px;
   border-radius: 2px; background: var(--muted);
 }
 .splitter:hover::after, .splitter.drag::after, .splitter:focus-visible::after {
-  content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 3px; background: var(--Normal);
+  content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 3px; background: var(--accent);
 }
 .splitter:focus-visible { outline: none; }
 
 /* "Whole project" (gantt.js): the grid keeps the names, the number columns step aside */
 .whole .cols { grid-template-columns: 1fr; }
-.whole .ghead div:not(:first-child), .whole .row .num { display: none; }
-.toolbar button[aria-pressed="true"] { color: var(--ink); border-color: var(--Normal); }
-
-/* the bars above the chart: the updates, the rows shown and the search, the relationships */
-.strip { display: flex; gap: 2px; padding: 2px 0 8px; overflow-x: auto; }
-.strip button { font: inherit; color: var(--secondary); background: none; border: 0; cursor: pointer; }
-.strip .play-button {
-  flex: none; width: 40px; height: 40px; margin-right: 8px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--st-primary-color); color: #ffffff; transition: transform var(--motion);
-}
-.strip .play-button:hover { transform: scale(1.06); }
-.play { border: 7px solid transparent; border-left: 11px solid currentColor; border-right-width: 0; margin-left: 3px; }
-.pause { width: 11px; height: 13px; border: solid currentColor; border-width: 0 4px; }
-.strip .update {
-  flex: 1 0 104px; display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 6px; text-align: left;
-  border-top: 2px solid var(--axis); transition: color var(--motion), border-color var(--motion), background var(--motion);
-}
-.strip .update:hover { color: var(--ink); background: var(--band); }
-.strip .update[aria-current] { color: var(--ink); border-top-color: var(--accent); background: var(--band); }
-.strip .update[aria-current] .date { font-weight: 600; }
-.date, .tally { white-space: nowrap; display: flex; gap: 8px; }
-.tally { font-size: 12px; }
-.tally .added, .tally .deleted, .tally .changed { color: var(--ink); box-shadow: inset 0 -2px 0 var(--line); }
-.loss { color: var(--st-red-text-color, var(--ink)); }
-.gain { color: var(--st-green-text-color, var(--ink)); }
-
-.views { gap: 8px; }
-.gap { flex: 1; }
-.segments { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--axis); border-radius: 6px; overflow: hidden; }
-.toolbar .segments button { border: 0; border-radius: 0; padding: 4px 12px; }
-.toolbar .segments button[aria-pressed="true"] { background: var(--st-primary-color); color: #ffffff; }
-.find {
-  font: inherit; color: var(--ink); background: var(--background); width: 250px; padding: 4px 9px;
-  border: 1px solid var(--muted); border-radius: 6px;
-}
-.find::placeholder { color: var(--secondary); opacity: 1; }
-.toolbar.views > button { padding: 4px 11px; border-radius: 6px; }
-.relations button { display: inline-flex; align-items: center; gap: 7px; border-color: transparent; min-height: 24px; }
-.toolbar.relations button[aria-pressed="true"] { border-color: transparent; }
-.relations button[aria-pressed="false"] span { text-decoration: line-through; }
-.relations button[aria-pressed="false"] .line { opacity: 0.45; }
-.relations .line { width: 22px; border-top: 2px solid var(--line); position: relative; }
-.relations .line.other { border-top-style: dashed; }
-.relations .line.deleted::after { content: "✕"; position: absolute; left: 6px; top: -9px; font: 700 11px/16px var(--st-font); color: var(--line); }
-button:focus-visible, .find:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-
-/* what changed on a row, after its name */
-.mark {
-  flex: none; margin-left: 4px; padding: 0 5px; border-radius: 3px; font-size: 11px; font-weight: 500; line-height: 16px;
-  color: var(--ink); border: 1px solid var(--line);
-}
-.mark.on-path { --line: var(--path); }
-.mark.off-path { --line: var(--muted); }
-.row.found { box-shadow: inset 0 0 0 2px var(--accent); }
-
-/* the list of changed relationships, beside the chart */
-.panel { width: 300px; flex: none; margin-left: 8px; overflow-y: auto; border: 1px solid var(--axis); border-radius: 4px; }
-.panel-title { position: sticky; top: 0; padding: 8px 10px; font-weight: 600; background: var(--band); border-bottom: 1px solid var(--axis); }
-.change {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; padding: 8px 10px; text-align: left;
-  font: inherit; color: var(--ink); background: none; border: 0; border-bottom: 1px solid var(--grid); cursor: pointer;
-  transition: background var(--motion);
-}
-.change:hover { background: var(--band); }
-.change:focus-visible { outline-offset: -2px; }
-.ends { font-weight: 600; }
-.names, .effects { color: var(--secondary); font-size: 12px; overflow-wrap: anywhere; }
+.whole .ghead > div:not(:first-child), .whole .row .num { display: none; }
 
 /* full screen: the chart takes the display */
-#gantt.full { height: 100vh !important; padding: 12px 16px; }
+#gantt.full { height: 100vh !important; padding: 14px 18px; }
 @media (max-width: 640px) {
+  .cols { grid-template-columns: 1fr; }
+  .ghead > div + div, .row .num { display: none; } /* the columns after the name */
+  .ghead { overflow: hidden; }
+  .overview { display: none; }
+  .strip .play-button { width: 46px; height: 46px; }
   .main { flex-direction: column; }
-  .panel { width: auto; margin: 8px 0 0; max-height: 45%; }
+  .panel { width: auto; max-height: 45%; border-left: 0; border-top: 1px solid var(--axis); }
   .find { width: 100%; }
 }
-@media (prefers-reduced-motion: reduce) { .strip button, .change { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { transition: none !important; animation: none !important; }
+  .links .flow { display: none; }
+}

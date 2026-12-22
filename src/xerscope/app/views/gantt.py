@@ -76,9 +76,10 @@ GANTT_HEIGHT = 760  # px at most (viz.gantt.fitted_height: less for a short tree
 
 
 store = require_store()
-top = st.container()
+top = st.container(key="gantt_page")
+hero = st.container(key="gantt_hero")  # the figures, written once the branch is known
 
-snapshot_column, compare_column, wbs_column = st.columns(3)
+ask_column, snapshot_column, compare_column, wbs_column = st.columns([1.5, 1.55, 1, 1.2])
 with snapshot_column:
     snapshot = snapshot_picker(store, "Update", key="gantt_snap")
 with compare_column:
@@ -89,8 +90,6 @@ with top:
         "Gantt & WBS",
         store,
         snapshot,
-        lead="Bars are coloured by float, their outline is the same task in the comparison you pick; the links "
-        "show the longest path and what changed in the logic since then.",
         baseline=baseline,
         rule=checks_rule(baseline),
     )
@@ -132,7 +131,7 @@ def _choose(text: str, word: str, value: str) -> None:
 # sentence over the rows, the funnel line) is written into ``answer_box`` once the rows are
 # known, below; a × button per filter understood takes it off. max_chars is the browser's; the
 # server cuts too (a message sent past it), keeping one character more so the parser names the cut.
-asked = st.text_input(
+asked = ask_column.text_input(
     "Ask the schedule",
     placeholder='"critical not started in civil works", "jalons en retard", "crew tasks"…',
     key=ASK_KEY,
@@ -298,16 +297,9 @@ def project_indices() -> list[tuple]:
     ]
 
 
-with st.container(key="gantt_kpis"):
+with hero:
     ui.kpis(
         [
-            ("Focus", node["wbs_code"] if current != ROOT else "Whole project", None, node["wbs_name"]),
-            (
-                "% complete",
-                ui.fmt_number(node["pct_complete"], "{:.1f} %"),
-                None,
-                f"Weighted by {node['weight']}",
-            ),
             (
                 "Forecast finish",
                 ui.fmt_date(node["finish"]),
@@ -315,6 +307,13 @@ with st.container(key="gantt_kpis"):
                 "Variance to BL: latest finish of the baselined tasks against their latest BL finish"
                 + (f"; {node['outside_bl']} task(s) not in the baseline left out" if node["outside_bl"] else "")
                 + f". {ui.SHIFT_WD_SENTENCE}",
+            ),
+            ("Focus", node["wbs_code"] if current != ROOT else "Whole project", None, node["wbs_name"]),
+            (
+                "% complete",
+                ui.fmt_number(node["pct_complete"], "{:.1f} %"),
+                None,
+                f"Weighted by {node['weight']}",
             ),
             ("Labor hours", f"{node['actual_hr']:,.0f} / {node['budget_hr']:,.0f}", None, "Actual / budgeted"),
             ("Open critical", int(node["critical"])),
@@ -329,7 +328,7 @@ with st.container(key="gantt_kpis"):
         ]
     )
 
-options = st.container(horizontal=True, vertical_alignment="bottom", gap="medium")
+options = st.container(horizontal=True, vertical_alignment="center", gap="medium")
 filters = options.popover(
     "Filters",
     icon=":material/filter_alt:",
@@ -374,6 +373,7 @@ timescale = options.segmented_control(
     default="Month",
     help="Week shows the 12 weeks around the status date",
     key="gantt_timescale",
+    label_visibility="collapsed",
 )
 with options:
     ui.reading_popover("gantt")
@@ -678,7 +678,7 @@ def chart_and_task() -> None:
         with st.container(border=True):
             if shown != picked:
                 st.caption(f"Task {ui.md_text(shown)} is not drawn in the chart with the filters above.")
-            ui.section("Logic explorer")
+            ui.section("Trace Logic")
             show_explorer(shown)
             # its neighbours in each update, as far as the explorer's settings ask: table and float chart
             depth = int(st.session_state.get(TRAIL_LEVELS_KEY, 1))

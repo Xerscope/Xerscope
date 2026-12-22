@@ -706,21 +706,21 @@ READINGS: dict[str, Reading] = {
             "a tree grid on the left (Activity / WBS, % complete, float) and the timeline on the right, one row "
             "each, in P6 Activities-view order (WBS node, its activities, its child nodes). Bar colour = float "
             "category: Critical (red, P6 critical), Near critical (amber, total float ≤ 10 wd), Normal (blue), "
-            "Complete (grey) (`gantt.PALETTE`, `gantt.categorise`). Diamonds = milestones; a dark thin "
+            "Complete (grey) (`gantt.PALETTE`, `gantt.categorise`). Diamonds = milestones; a thin "
             "bar = WBS summary, the red line under it where the longest path runs; the grey part of a bar = the work "
-            "done up to the data date; a hollow outline behind a bar = the same activity in the comparison update or "
+            "done up to the data date; a grey ghost behind a bar = the same activity in the comparison update or "
             'baseline (legend item with the comparison label); a dashed vertical line = data date. Hover: "Finish '
             'vs <comparison>" in wd, or "Finish vs BL (baselined tasks)". Relationships, drawn as in P6: solid = '
             "driving, dashed = not driving (recalculated by the CPM, the XER does not export it), red = longest path; "
             "green = added, amber = type or lag changed, pink with a cross = deleted, since the update compared with "
             "(the previous one when the baseline is). Δ after a name counts the relationships changed under the row; "
-            '"entered LP" and "left LP" say the activity came on or off the longest path. The strip above the chart '
+            '"entered LP" and "left LP" say the activity came on or off the longest path. The strip under the chart '
             "gives, for each update, the move of the forecast finish and the relationships added (+), deleted (✕) and "
             "changed (Δ) since the one before; Play opens them in turn."
         ),
         meaning=(
-            "slippage reads as the bar leaving its outline; red bars are the path that sets the finish; amber bars "
-            f"are within 10 wd of it. The baseline outline and the variance to BL: {CHECKS_BASELINE}"
+            "slippage reads as the bar leaving its ghost; red bars are the path that sets the finish; amber bars "
+            f"are within 10 wd of it. The baseline ghost and the variance to BL: {CHECKS_BASELINE}"
         ),
         conclude=(
             "red bars not started before the data date line are the week's risk; the Float filter and the Ask field "

@@ -28,16 +28,18 @@ from ..config import DEFAULT_SETTINGS, Settings
 from .charts import SERIES, STATUS
 from .gantt_logic import LINK_COLOURS, drawn_links, mark_path
 
-# Bar colours, the same on both themes (viz/charts.py: >= 3:1 on either background).
+# Bar colours of the light page (viz/charts.py: >= 3:1).
 PALETTE = {
     "Critical": STATUS["critical"],
     "Near critical": STATUS["warning"],
     "Normal": SERIES[0],
     "Complete": STATUS["complete"],
 }
+# On the dark page the same categories, brighter: thin bars on near-black (>= 5:1).
+DARK_PALETTE = {"Critical": "#ff6b45", "Near critical": "#f2b84b", "Normal": "#a9d3ff", "Complete": "#7f8b92"}
 CATEGORY_ORDER = ["Critical", "Near critical", "Normal", "Complete"]
 ROW_PX = 26  # px per row; sent to the browser as rowPx, which gantt.js writes to --row for gantt.css
-CHROME_PX = 96  # px of toolbar, legend, header (52) and borders around the rows; sent as chromePx
+CHROME_PX = 264  # px of the update strip, the bars, the header (70) and the legend around the rows; sent as chromePx
 MIN_ROWS = 4  # rows the component is sized for at least: the "no activity" notice needs the room
 WEEK_WINDOW = (pd.Timedelta(weeks=2), pd.Timedelta(weeks=10))  # week timescale: before / after the data date
 SPAN_PAD = pd.Timedelta(days=7)  # month timescale: margin around the schedule
@@ -300,6 +302,7 @@ def gantt_data(
         "projectWindow": [_iso_text(project_window[0]), _iso_text(project_window[1])],
         "timescale": timescale,
         "palette": PALETTE,
+        "darkPalette": DARK_PALETTE,
         "categories": CATEGORY_ORDER,
         "open": sorted(open_rows),
         "selected": selected,

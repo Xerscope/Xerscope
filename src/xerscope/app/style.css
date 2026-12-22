@@ -31,40 +31,28 @@
 .stApp h2,
 .stApp h3 { letter-spacing: -0.015em; }
 
-/* KPI readout (ui.kpis): each st.metric drawn as one line, label left, value right-aligned,
-   change after it, a hairline under each line and a rule on top. Values in proportional
-   figures: a lone figure lines up with nothing, and tabular ones space out a "1" */
-[class*="st-key-kpis_"] { gap: 0; border-top: 2px solid currentColor; }
-[class*="st-key-kpis_"]:not(:has([data-testid="stHorizontalBlock"])) { max-width: 46rem; }
-[class*="st-key-kpis_"] [data-testid="stVerticalBlock"] { gap: 0; }
-[class*="st-key-kpis_"] [data-testid="stMetric"] > div {
-  display: grid;
-  grid-template-columns: minmax(8rem, 1fr) auto minmax(0, 12rem);
-  column-gap: 1.25rem;
-  align-items: baseline;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--xs-hairline);
-}
-/* the change column is reserved only where a line of the same column carries one: the values
-   of a column stay aligned, and a column without changes gives its width to the labels, which
-   otherwise wrap behind their help icon ("Labor hours", "BEI (P6 / DCMA)") */
-[class*="st-key-kpis_"]:not(:has([data-testid="stMetricDelta"])) [data-testid="stMetric"] > div,
-[class*="st-key-kpis_"] [data-testid="stColumn"]:not(:has([data-testid="stMetricDelta"])) [data-testid="stMetric"] > div {
-  grid-template-columns: minmax(8rem, 1fr) auto;
-}
-[class*="st-key-kpis_"] [data-testid="stMetricLabel"] > div { flex-wrap: nowrap; }
+/* KPI readout (ui.kpis): the figures on the page itself, large and light, under a hairline; "contents"
+   takes ui.kpis' two columns out of the layout, so that a line holds as many as the page allows */
+[class*="st-key-kpis_"] { display: flex; flex-flow: row wrap; gap: 1.1rem 2.2rem; width: 100%; }
+[class*="st-key-kpis_"] [data-testid="stLayoutWrapper"],
+[class*="st-key-kpis_"] [data-testid="stHorizontalBlock"],
+[class*="st-key-kpis_"] [data-testid="stColumn"],
+[class*="st-key-kpis_"] [data-testid="stVerticalBlock"] { display: contents; }
+[class*="st-key-kpis_"] [data-testid="stElementContainer"] { flex: 1 1 auto; width: auto !important; min-width: 0; }
+[class*="st-key-kpis_"] [data-testid="stMetric"] { padding-top: 0.55rem; border-top: 1px solid var(--xs-hairline); }
 [class*="st-key-kpis_"] [data-testid="stMetricLabel"] { margin: 0; min-height: 0; }
-[class*="st-key-kpis_"] [data-testid="stMetricLabel"] p { font-size: 0.95rem; opacity: 0.78; }
+[class*="st-key-kpis_"] [data-testid="stMetricLabel"] p { font-size: 0.85rem; opacity: 0.78; }
 [class*="st-key-kpis_"] [data-testid="stMetricValue"],
 [class*="st-key-kpis_"] [data-testid="stMetricValue"] p {
-  font-size: 1.2rem;
-  font-weight: 550;
-  line-height: 1.3;
-  text-align: right;
+  font-size: 1.9rem;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
   font-variant-numeric: proportional-nums;
 }
 [class*="st-key-kpis_"] [data-testid="stMetricDelta"],
 [class*="st-key-kpis_"] [data-testid="stMetricDelta"] p { font-size: 0.8rem; }
+[class*="st-key-kpis_"] [data-testid="stMetricDelta"] svg { display: none; } /* the sign or the word says it */
 /* a long label or change wraps instead of being cut with an ellipsis */
 [class*="st-key-kpis_"] [data-testid="stMetricLabel"] *,
 [class*="st-key-kpis_"] [data-testid="stMetricDelta"] * {
@@ -140,14 +128,15 @@
   outline-offset: 2px;
 }
 
-/* Sidebar navigation: the current page carries a bar in the accent, the others light up on hover */
-[data-testid="stSidebarNavLink"] {
-  border-left: 2px solid transparent;
-  transition: background-color var(--xs-motion), border-color var(--xs-motion), color var(--xs-motion);
+/* Top navigation: names alone, the current page in full ink over a line, so that the pages fit on one bar */
+[data-testid="stTopNavLink"] [data-testid="stIconMaterial"], [data-testid="stTopNavLink"] [data-testid="stIconEmoji"] { display: none; }
+[data-testid="stTopNavLink"] {
+  background: none !important; border-radius: 0; border-bottom: 2px solid transparent; padding: 0.3rem 0; margin: 0 0.35rem; gap: 0;
+  transition: border-color var(--xs-motion);
 }
-[data-testid="stSidebarNavLink"][aria-current="page"] { border-left-color: var(--accent); }
-[data-testid="stSidebarNavLink"]:not([aria-current="page"]):hover { border-left-color: var(--xs-hairline); }
-[data-testid="stSidebarNavLink"] span[label] { transition: color var(--xs-motion); }
+[data-testid="stTopNavLink"][aria-current="page"] { border-bottom-color: currentColor; }
+[data-testid="stTopNavLink"]:not([aria-current="page"]) span { color: color-mix(in srgb, var(--st-text-color, currentColor) 72%, transparent); }
+[data-testid="stTopNavLink"]:hover { border-bottom-color: var(--xs-field); }
 
 /* Tooltips: a short fade in instead of a pop (Streamlit's and the data grid's) */
 [role="tooltip"],
@@ -318,21 +307,20 @@
   .st-key-context_banner button p { white-space: normal; overflow-wrap: anywhere; }
 }
 
-/* Gantt & WBS: the readout as one strip of figures, label over value, and less room around the page,
-   so that the chart is on the first screen. "contents" takes ui.kpis' two columns out of the layout. */
-[data-testid="stMainBlockContainer"]:has(.st-key-gantt_kpis) { padding: 3rem 2.5rem 2rem; }
-@media (max-width: 640px) { [data-testid="stMainBlockContainer"]:has(.st-key-gantt_kpis) { padding: 3rem 1rem 2rem; } }
-.st-key-gantt_kpis [class*="st-key-kpis_"] {
-  display: flex; flex-flow: row wrap; gap: 0.35rem 1.15rem; max-width: none; padding: 0.5rem 0 0.35rem;
-  border-top: 1px solid var(--xs-hairline); border-bottom: 1px solid var(--xs-hairline);
+/* Gantt & WBS: the forecast finish is the headline, the other figures in two lines beside it; the page's
+   name, already in the menu, steps back */
+[data-testid="stMainBlockContainer"]:has(.st-key-gantt_page) { padding: 4.6rem 2.5rem 2rem; }
+.st-key-gantt_page { flex-flow: row wrap; align-items: baseline; gap: 0 1rem; }
+.st-key-gantt_page h1 { font-size: 1rem; letter-spacing: 0; padding: 0; }
+.st-key-gantt_page > div { width: auto !important; flex: none; }
+@media (min-width: 1000px) {
+  .st-key-gantt_hero [class*="st-key-kpis_"] { display: grid; grid-template-columns: minmax(max-content, 1fr) repeat(4, max-content); gap: 0.5rem 2.4rem; }
+  .st-key-gantt_hero [data-testid="stColumn"]:first-child [data-testid="stElementContainer"]:first-child { grid-row: span 2; }
 }
-.st-key-gantt_kpis [data-testid="stLayoutWrapper"]:not(:has([data-testid="stPopover"])),
-.st-key-gantt_kpis [class*="st-key-kpis_"] [data-testid="stHorizontalBlock"],
-.st-key-gantt_kpis [class*="st-key-kpis_"] [data-testid="stColumn"],
-.st-key-gantt_kpis [class*="st-key-kpis_"] [data-testid="stVerticalBlock"] { display: contents; }
-.st-key-gantt_kpis [data-testid="stElementContainer"] { width: auto !important; flex: none; }
-.st-key-gantt_kpis [data-testid="stMetric"] > div { display: block; padding: 0; border: 0; }
-.st-key-gantt_kpis [data-testid="stMetricLabel"] p { font-size: 0.8rem; }
-.st-key-gantt_kpis [data-testid="stMetricValue"],
-.st-key-gantt_kpis [data-testid="stMetricValue"] p { text-align: left; font-size: 1.15rem; }
-.st-key-gantt_kpis [data-testid="stMetricDelta"] svg { display: none; } /* the sign or the word says it */
+.st-key-gantt_hero [data-testid="stMetric"] { border: 0; padding: 0; }
+.st-key-gantt_hero [data-testid="stMetricValue"], .st-key-gantt_hero [data-testid="stMetricValue"] p { font-size: 1.55rem; }
+.st-key-gantt_hero [data-testid="stColumn"]:first-child [data-testid="stElementContainer"]:first-child [data-testid="stMetricValue"],
+.st-key-gantt_hero [data-testid="stColumn"]:first-child [data-testid="stElementContainer"]:first-child [data-testid="stMetricValue"] p {
+  font-size: clamp(2.8rem, 6.4vw, 5.6rem); letter-spacing: -0.06em; line-height: 1;
+}
+@media (max-width: 640px) { [data-testid="stMainBlockContainer"]:has(.st-key-gantt_page) { padding: 4rem 1rem 2rem; } }

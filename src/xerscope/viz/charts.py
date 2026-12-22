@@ -38,7 +38,7 @@ NEUTRAL = "#7b8794"  # reference lines: data date, reporting line, index 1.0
 # Decoration (app/style.css, through CSS light-dark()), one per theme: the theme's linkColor.
 ACCENT = {"light": "#1d6a73", "dark": "#6cc0c9"}
 # The theme's textColor, for the hover text (app/ui.py: chart): Streamlit's Plotly theme fades it.
-TEXT = {"light": "#1c1917", "dark": "#ece9e4"}
+TEXT = {"light": "#0d1113", "dark": "#f1f4f5"}
 MIN_DATE_SPAN = pd.Timedelta(days=14)  # a date axis narrower than this is widened by DATE_PAD each side
 DATE_PAD = pd.Timedelta(days=7)
 DAY = "%Y-%m-%d"  # a date written to the day, in the labels pandas and Python build

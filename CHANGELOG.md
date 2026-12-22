@@ -39,6 +39,12 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Added
 
+- The look of the app: near-black page in the dark theme, neutral paper in the light one, hairlines in place
+  of cards, large light figures. The pages are in a bar at the top; the sidebar (files, baseline) is folded
+  once the files are read, and open when one could not be. On Gantt & WBS the forecast finish is the headline,
+  the bars are thin over a grey ghost of the update compared with, a line marks the finish, the updates play
+  under the chart, and an overview of every row stands beside it. The bars have brighter colours in the dark
+  theme (`gantt.DARK_PALETTE`). The logic explorer is named Trace Logic, as in P6.
 - Gantt & WBS: the relationships are drawn over the bars, on by default, as P6's Trace Logic draws them
   (solid = driving, dashed = not, red = longest path), with what changed since the update compared with:
   added, deleted, type or lag changed. A red line under each WBS bar shows where the longest path runs, a
@@ -46,7 +52,7 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   update, the move of the forecast finish and the relationships changed, and plays the updates in turn. Three
   views (WBS, longest path and changes, driving path of the task picked), a search in the chart, the list of
   changes with the DCMA 14-Point checks that look at each, and a full screen. The grey part of a bar is the
-  work done up to the data date. The readout is one strip and adds negative float, SPI, BEI and CPLI (as
+  work done up to the data date. The readout adds negative float, SPI, BEI and CPLI (as
   Earned value and Schedule health compute them); the filters are in a popover. The logic explorer draws a
   deleted link in the Gantt's pink, red being the longest path. No figure changes.
 

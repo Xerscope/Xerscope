@@ -11,9 +11,10 @@ export default function (component) {
   root.replaceChildren(); // drawn again from scratch when the data change
   root.style.height = payload.height + "px";
   // page colours come from the theme in gantt.css; the bars' from the data
-  root.style.setProperty("--Normal", palette.Normal);
+  const colourOf = (category) => `light-dark(${palette[category]}, ${payload.darkPalette[category]})`;
+  root.style.setProperty("--Normal", colourOf("Normal"));
   root.style.setProperty("--deleted", payload.linkColours.deleted);
-  root.style.setProperty("--path", payload.linkColours.path);
+  root.style.setProperty("--path", colourOf("Critical"));
   root.style.setProperty("--row", payload.rowPx + "px"); // the row height gantt.css reads
   // the grid's columns after the name (viz/gantt.py: GRID_COLUMNS), each COLUMN_PX wide
   const columns = payload.columns;
@@ -79,6 +80,28 @@ export default function (component) {
       changeCounts.set(id, (changeCounts.get(id) || 0) + 1);
     }
   }
+  const cellText = (row, column) => {
+    const value = row[column.key];
+    if (value === null || value === undefined) return "";
+    return column.kind === "date" ? dayText(value) : value;
+  };
+  // a cell of the grid: % complete with its meter, a float of 0 or less on the critical colour
+  const cell = (row, column) => {
+    const text = cellText(row, column);
+    const isShown = text !== "";
+    const node = element("div", "num");
+    if (column.key === "pct" && isShown) {
+      const meter = element("span", "meter");
+      const level = element("i");
+      level.style.width = text + "%";
+      meter.append(level);
+      node.append(meter);
+    }
+    const isOut = column.key === "float_d" && isShown && text <= 0;
+    node.append(element("span", isOut ? "float none" : null, text));
+    return node;
+  };
+
   // what changed on the row since the update compared with, after its name
   const rowMarks = (row) => {
     const marks = [];
@@ -109,7 +132,9 @@ export default function (component) {
   //   host.xsHidden:     the link families switched off in the legend
   //   host.xsPanel:      whether the list of changed relationships is open
   //   host.xsPlaying:    whether the updates are played one after the other
-  if (!host.xsHidden) host.xsHidden = new Set(["driving", "other"]);
+  // the driving links are on from the start, except on a large schedule where they would cover the bars
+  const DRIVING_MAX = 1500;
+  if (!host.xsHidden) host.xsHidden = new Set(links.length > DRIVING_MAX ? ["driving", "other"] : ["other"]);
   const mode = () => {
     if (!payload.hasLogic || (host.xsMode === "driving" && !selectedTask)) return "wbs";
     return host.xsMode || "wbs";
@@ -245,7 +270,8 @@ export default function (component) {
   };
 
   // --- skeleton ------------------------------------------------------------------------
-  const toolbar = element("div", "toolbar");
+  const viewBar = element("div", "toolbar views");
+  const toolbar = element("div", "toolbar tree"); // the tree's own tools, in the corner of the header
   const button = (label, onClick, bar = toolbar) => {
     const buttonElement = element("button", null, label);
     buttonElement.type = "button";
@@ -254,21 +280,26 @@ export default function (component) {
     return buttonElement;
   };
   const treeButtons = [];
-  const treeButton = (label, onClick) => { treeButtons.push(button(label, onClick)); };
-  treeButton("Collapse all", () => { open.clear(); render(); });
-  treeButton("Expand all", () => { openEverything(); render(); });
+  const treeButton = (label, onClick, name) => { treeButtons.push(named(button(label, onClick), name)); };
+  const named = (tool, name) => {
+    tool.title = name;
+    tool.setAttribute("aria-label", name);
+    return tool;
+  };
+  treeButton("−", () => { open.clear(); render(); }, "Collapse all");
+  treeButton("+", () => { openEverything(); render(); }, "Expand all");
   if (payload.timeline) {
-    wholeButton = button("Whole project", toggleWholeProject);
+    wholeButton = button("Whole project", toggleWholeProject, viewBar);
     wholeButton.title = "Every branch open, the names only, the timeline over the whole project.";
-    button("Fit names", fitNames).title = "Widen the activity columns to the longest name. Drag the separator to set any width.";
+    named(button("↔", fitNames), "Fit names").title = "Fit names: widen the activity columns to the longest name. Drag the separator to set any width.";
   }
-  toolbar.append(element("span", "sep"), element("span", "label", "Level"));
+  toolbar.append(element("span", "sep"));
   for (let level = 1; level <= Math.min(maxDepth + 1, 6); level++) {
     treeButton(String(level), () => {
       open.clear();
       for (const row of rows) if (row.kind === "wbs" && row.depth < level) open.add(row.id);
       render();
-    });
+    }, "Open the WBS to level " + level);
   }
   const legend = element("div", "legend");
   const legendItem = (swatchClass, text) => {
@@ -279,15 +310,11 @@ export default function (component) {
     return swatch;
   };
   for (const category of payload.categories) {
-    const swatch = legendItem(null, category);
-    swatch.style.background = palette[category];
+    legendItem("swatch", category).style.setProperty("--colour", colourOf(category));
   }
   if (payload.compareLabel) legendItem("ring", payload.compareLabel);
-  if (payload.dataDate) legendItem("dd", "Data date").title = dayText(payload.dataDate);
-  toolbar.append(legend);
 
-  // the view bar: what is shown, a search, the list of changes, the full screen
-  const viewBar = element("div", "toolbar views");
+  // the command bar: what is shown, a search, the list of changes, the full screen
   const showModes = () => {
     modes.replaceChildren();
     for (const tool of treeButtons) tool.disabled = mode() !== "wbs";
@@ -307,10 +334,9 @@ export default function (component) {
   find.setAttribute("aria-label", "Find an Activity ID, a name or a WBS node; Enter goes to the next one");
   const found = element("span", "label");
   found.setAttribute("role", "status");
-  viewBar.append(modes, find, found);
+  viewBar.prepend(modes, find, found, element("span", "gap"));
   let panelButton = null;
   if (payload.timeline) {
-    viewBar.append(element("span", "gap"));
     if (payload.hasLogic) {
       panelButton = button("Changes (" + changedLinks.length + ")", () => {
         host.xsPanel = !host.xsPanel;
@@ -334,13 +360,13 @@ export default function (component) {
   const FAMILIES = [
     ["added", "added", "Added since the update compared with"],
     ["deleted", "deleted", "Deleted since the update compared with"],
-    ["changed", "type / lag changed", "Relationship type or lag changed since the update compared with"],
+    ["changed", "type or lag changed", "Relationship type or lag changed since the update compared with"],
     ["path", "longest path", "Driving relationships between two activities of the longest path"],
     ["driving", "driving", "Solid line: the relationship sets its successor's early dates"],
     ["other", payload.isDrivingKnown ? "non-driving" : "other (driving not known)", "Dashed line: the relationship has slack"],
   ];
   const showLinkBar = () => {
-    linkBar.replaceChildren(element("span", "label", "Relationships"));
+    linkBar.replaceChildren();
     for (const [family, label, help] of FAMILIES) {
       if (family === "driving" && !payload.isDrivingKnown) continue;
       const choice = button(null, () => {
@@ -373,23 +399,31 @@ export default function (component) {
     playButton.title = playButton.getAttribute("aria-label");
     playButton.replaceChildren(element("i", host.xsPlaying ? "pause" : "play"));
   };
+  const isLost = (update) => Boolean(update.shift) && update.shift < 0;
   const updateButton = (update, index) => {
-    const choice = button(null, () => { stopPlaying(); openUpdate(index); }, strip);
-    choice.className = "update";
+    const choice = button(null, () => { stopPlaying(); openUpdate(index); }, stops);
+    choice.className = "update" + (isLost(update) ? " lost" : "");
     if (update.shown) choice.setAttribute("aria-current", "true");
     const head = element("span", "date", update.date);
     const shift = signedText(update.shift, "wd");
-    if (update.shift) head.append(element("span", update.shift < 0 ? "loss" : "gain", shift));
     const tally = element("span", "tally");
+    const move = element("span", "move" + (update.shift ? (isLost(update) ? " loss" : " gain") : ""), index ? shift || "–" : "first");
     for (const [kind, mark] of [["added", "+"], ["deleted", "✕"], ["changed", "Δ"]]) {
       if (update[kind]) tally.append(element("span", kind, mark + update[kind]));
     }
-    if (!tally.childElementCount) tally.append(element("span", null, index ? "no logic change" : "first update"));
     choice.title = [
       update.date, "Forecast finish: " + (shift || "–") + " since the update before",
       "Relationships: " + update.added + " added, " + update.deleted + " deleted, " + update.changed + " changed",
     ].join("\n");
-    choice.append(head, tally);
+    move.append(tally);
+    choice.append(head, move);
+  };
+  const stops = element("div", "stops");
+  const svgNode = (tag, className, attributes) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    node.setAttribute("class", className);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    return node;
   };
   if (payload.updates.length > 1) {
     playButton = button(null, () => {
@@ -400,6 +434,7 @@ export default function (component) {
     }, strip);
     playButton.className = "play-button";
     showPlay();
+    strip.append(stops);
     payload.updates.forEach(updateButton);
     if (host.xsPlaying) playNext();
   }
@@ -421,10 +456,13 @@ export default function (component) {
   panel.setAttribute("aria-label", "Changed relationships");
   const main = element("div", "main");
   main.append(scroll, panel);
+  gridHeader.firstChild.append(toolbar);
+  const footer = element("div", "footer");
+  if (payload.hasLogic) { showLinkBar(); footer.append(linkBar); }
+  footer.append(legend);
+  root.append(viewBar, main, footer);
   if (payload.updates.length > 1) root.append(strip);
-  root.append(viewBar, toolbar);
-  if (payload.hasLogic) { showLinkBar(); root.append(linkBar); }
-  root.append(main, tip);
+  root.append(tip);
   showModes();
   if (!payload.hasLogic) modes.style.display = "none";
 
@@ -608,12 +646,6 @@ export default function (component) {
     return shell;
   };
 
-  const cellText = (row, column) => {
-    const value = row[column.key];
-    if (value === null || value === undefined) return "";
-    return column.kind === "date" ? dayText(value) : value;
-  };
-
   const gridRow = (row, index) => {
     const shell = rowShell("row cols", row, index);
     const name = element("div", "name");
@@ -625,10 +657,11 @@ export default function (component) {
     const text = element("span", "text", row.name);
     text.title = row.name;
     name.append(text, ...rowMarks(row));
-    shell.append(name, ...columns.map((column) => element("div", "num", cellText(row, column))));
+    shell.append(name, ...columns.map((column) => cell(row, column)));
     return shell;
   };
 
+  const finishMs = rows.reduce((latest, row) => (row.finishMs === null ? latest : Math.max(latest || 0, row.finishMs)), null);
   const box = (className, startMs, endMs) => {
     const node = element("div", className);
     const left = pixelX(startMs);
@@ -686,30 +719,36 @@ export default function (component) {
   const timelineRow = (row, index) => {
     const shell = rowShell("trow", row, index);
     if (row.kind === "wbs") {
-      if (row.startMs !== null && row.finishMs !== null) shell.append(moved(box("summary", row.startMs, row.finishMs), row));
+      if (row.startMs !== null && row.finishMs !== null) {
+        const summary = box("summary", row.startMs, row.finishMs);
+        const complete = element("i");
+        complete.style.width = (row.pct || 0) + "%";
+        summary.append(complete);
+        shell.append(moved(summary, row));
+      }
       for (const [startMs, finishMs] of pathSpans.get(row.id) || []) shell.append(box("path-span", startMs, finishMs));
       return shell;
     }
     if (row.compareStartMs !== null && row.compareFinishMs !== null && !row.milestone) {
       shell.append(box("outline", row.compareStartMs, row.compareFinishMs));
     }
-    const colour = palette[row.category] || palette.Normal;
+    const colour = colourOf(row.category in palette ? row.category : "Normal");
     if (row.milestone) {
       const milestoneMs = row.milestone === "start" ? row.startMs : row.finishMs;
       if (milestoneMs !== null) {
         const diamond = element("div", "diamond");
         diamond.style.left = pixelX(milestoneMs) + "px";
-        diamond.style.background = colour;
+        diamond.style.setProperty("--colour", colour);
         shell.append(moved(diamond, row));
       }
     } else if (row.startMs !== null && row.finishMs !== null) {
       const bar = box("bar", row.startMs, row.finishMs);
-      bar.style.background = colour;
+      bar.style.setProperty("--colour", colour);
       const doneMs = Math.min(dataDateMs, row.finishMs) - row.startMs;
       if (row.status === "In progress" && doneMs > 0 && row.finishMs > row.startMs) {
         const done = element("div", "done"); // the actual work, up to the data date
         done.style.width = (100 * doneMs) / (row.finishMs - row.startMs) + "%";
-        done.style.background = palette.Complete;
+        done.style.background = colourOf("Complete");
         bar.append(done);
       }
       shell.append(moved(bar, row));
@@ -717,14 +756,51 @@ export default function (component) {
     return shell;
   };
 
+  // --- overview ------------------------------------------------------------------------
+  // every row shown, on one narrow column beside the chart: a frame marks the rows on screen, a click
+  // or a drag goes there. Drawn on a canvas, so that thousands of rows cost one node.
+  const overview = element("div", "overview");
+  overview.title = "All the rows: click or drag to go there";
+  overview.setAttribute("aria-hidden", "true"); // the rows themselves scroll from the keyboard
+  const picture = element("canvas");
+  const frame = element("i");
+  overview.append(picture, frame);
+  if (payload.timeline) main.insertBefore(overview, panel);
+  const placeFrame = () => {
+    const scale = overview.clientHeight / Math.max(1, scroll.scrollHeight);
+    frame.style.top = scroll.scrollTop * scale + "px";
+    frame.style.height = scroll.clientHeight * scale + "px";
+  };
+  const drawOverview = () => {
+    const isUseful = scroll.scrollHeight > scroll.clientHeight + payload.rowPx;
+    overview.classList.toggle("off", !isUseful);
+    if (!isUseful) return;
+    const ratio = window.devicePixelRatio || 1;
+    picture.width = overview.clientWidth * ratio;
+    picture.height = overview.clientHeight * ratio;
+    const pen = picture.getContext("2d");
+    const inks = { path: getComputedStyle(pathInk).color, rest: getComputedStyle(restInk).color };
+    const rowHeight = picture.height / shown.length;
+    shown.forEach((row, index) => {
+      if (row.kind !== "task" || row.startMs === null || row.finishMs === null) return;
+      const left = (pixelX(row.startMs) / width) * picture.width;
+      pen.fillStyle = row.path ? inks.path : inks.rest;
+      pen.fillRect(left, index * rowHeight, Math.max(2, (pixelX(row.finishMs) / width) * picture.width - left), Math.max(1, Math.min(2 * ratio, rowHeight * 0.6)));
+    });
+    placeFrame();
+  };
+  const pathInk = element("b", "path-ink"); // the canvas reads its colours from the page's
+  const restInk = element("b", "rest-ink");
+  overview.append(pathInk, restInk);
+  const goThere = (event) => {
+    const share = (event.clientY - overview.getBoundingClientRect().top) / overview.clientHeight;
+    scroll.scrollTop = share * scroll.scrollHeight - scroll.clientHeight / 2;
+  };
+  overview.addEventListener("pointerdown", (event) => { overview.setPointerCapture(event.pointerId); goThere(event); });
+  overview.addEventListener("pointermove", (event) => { if (event.buttons) goThere(event); });
+
   // --- links ---------------------------------------------------------------------------
   const linkKey = (link) => link.from + " " + link.to + " " + link.type;
-  const svgNode = (tag, className, attributes) => {
-    const node = document.createElementNS(SVG_NAMESPACE, tag);
-    node.setAttribute("class", className);
-    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
-    return node;
-  };
   const touchesSelected = (link) => selectedTask !== null && (link.from === selectedTask || link.to === selectedTask);
   const isLinkShown = (link) => {
     if (linkKey(link) === host.xsFocus || touchesSelected(link)) return true;
@@ -744,7 +820,7 @@ export default function (component) {
     if (row.milestone) timeMs = row.milestone === "start" ? row.startMs : row.finishMs;
     const index = shownIndex(id);
     if (index === undefined || timeMs === null) return null;
-    return { x: pixelX(timeMs), y: (index + 0.5) * payload.rowPx, half: shown[index].kind === "wbs" ? 3 : 6, index };
+    return { x: pixelX(timeMs), y: (index + 0.5) * payload.rowPx, half: shown[index].kind === "wbs" ? 3 : 5, index };
   };
   // the links to draw with the rows as they are shown, routed once: scrolling only picks among them
   let routedLinks = [];
@@ -760,7 +836,7 @@ export default function (component) {
       entering.set(link.to, lane + 1);
       const corners = linkCorners(link.type, from, to, Math.min(lane, 6), payload.rowPx);
       const rowsCrossed = [Math.min(from.index, to.index), Math.max(from.index, to.index)];
-      routedLinks.push({ link, corners, rowsCrossed });
+      routedLinks.push({ link, corners, rowsCrossed, nodes: [] });
     }
     // what changed is drawn last, over the rest
     routedLinks.sort((a, b) => Boolean(a.link.change) - Boolean(b.link.change));
@@ -783,21 +859,37 @@ export default function (component) {
     }
     return null; // no room: the list of changes has it
   };
+  // the longest path flows, while few enough of its links are shown for the browser to redraw them at ease
+  const FLOW_MAX = 60;
+  // the links of the row under the pointer, the others stepping back
+  const lightLinks = (index) => {
+    let isAny = false;
+    for (const { rowsCrossed, nodes } of routedLinks) {
+      const isLit = index >= 0 && rowsCrossed.includes(index);
+      isAny = isAny || (isLit && nodes.length > 0);
+      for (const node of nodes) node.classList.toggle("lit", isLit);
+    }
+    linkSvg.classList.toggle("lighting", isAny);
+  };
   const drawLinks = (firstIndex, lastIndex) => {
     const lines = [];
     const labels = [];
     const placed = [];
-    for (const { link, corners, rowsCrossed } of routedLinks) {
+    const isFlowing = routedLinks.filter(({ link }) => linkFamily(link) === "path").length <= FLOW_MAX;
+    for (const { link, corners, rowsCrossed, nodes } of routedLinks) {
+      nodes.length = 0;
       if (rowsCrossed[1] < firstIndex || rowsCrossed[0] > lastIndex) continue; // crosses no drawn row
       const isFocus = linkKey(link) === host.xsFocus;
       const isDashed = !link.isDriving && link.change !== "deleted" && payload.isDrivingKnown;
       const classes = "link " + linkFamily(link) + (isDashed ? " dashed" : "") + (isFocus ? " focus" : "");
       const line = svgNode("path", classes, { d: roundedPath(corners) });
       const middle = middleOf(corners);
-      lines.push(line, svgNode("path", "head " + linkFamily(link), { d: arrowHead(corners) }));
+      nodes.push(line, svgNode("path", "head " + linkFamily(link), { d: arrowHead(corners) }));
+      if (isFlowing && linkFamily(link) === "path") nodes.push(svgNode("path", "flow", { d: roundedPath(corners) }));
       if (link.change === "deleted") {
-        lines.push(svgNode("path", "link deleted", { d: `M${middle.x - 4},${middle.y - 4} l8,8 m0,-8 l-8,8` }));
+        nodes.push(svgNode("path", "link deleted", { d: `M${middle.x - 4},${middle.y - 4} l8,8 m0,-8 l-8,8` }));
       }
+      lines.push(...nodes);
       if (link.label && (link.change || isFocus || touchesSelected(link))) labels.push(placeLabel(link, middle, placed));
       if (areLinksNew) drawIn(line, isDashed);
     }
@@ -856,7 +948,8 @@ export default function (component) {
     const height = shown.length * payload.rowPx;
     root.classList.toggle("full", isFull());
     // with no row the first-paint height stays: it leaves the room the "no activity" notice needs
-    const chromePx = main.offsetTop + header.offsetHeight + 4; // the bars above the rows, on one line or more
+    // what surrounds the rows: the strip, the bars on one line or more, the header, the legend
+    const chromePx = main.offsetTop + header.offsetHeight + 2 + root.clientHeight - main.offsetTop - main.offsetHeight;
     if (shown.length) root.style.height = Math.min(payload.maxHeight, chromePx + Math.max(height, isPanelOpen() ? 260 : 0)) + "px";
     const marks = ticks();
     drawScale(marks);
@@ -871,14 +964,28 @@ export default function (component) {
     });
     if (payload.dataDate) {
       const line = element("div", "vline dd");
-      line.style.left = pixelX(timestampMs(payload.dataDate)) + "px";
+      const nowPx = pixelX(timestampMs(payload.dataDate));
+      line.style.left = nowPx + "px";
+      line.style.height = height + "px";
+      const past = element("div", "past");
+      past.style.width = Math.max(0, nowPx) + "px";
+      past.style.height = height + "px";
+      const label = element("div", "now", "Data date");
+      label.title = dayText(payload.dataDate);
+      label.style.left = Math.max(36, Math.min(width - 36, nowPx)) + "px";
+      scale.append(label);
+      lines.push(past, line);
+    }
+    if (finishMs !== null) { // the forecast finish of what is drawn
+      const line = element("div", "vline finish");
+      line.style.left = pixelX(finishMs) + "px";
       line.style.height = height + "px";
       lines.push(line);
     }
     gridLines.replaceChildren(...lines);
     empty.style.display = shown.length ? "none" : "block";
     drawWindow(true);
-    if (payload.timeline) placeSplitter();
+    if (payload.timeline) { placeSplitter(); drawOverview(); }
     isFirstDraw = false;
   }
 
@@ -919,7 +1026,7 @@ export default function (component) {
   const isPanelOpen = () => payload.hasLogic && Boolean(host.xsPanel);
   const changeCard = (link) => {
     const successor = byId.get(link.to);
-    const card = element("button", "change");
+    const card = element("button", "change " + link.change);
     card.type = "button";
     const title = element("span", "ends", byId.get(link.from).code + " → " + successor.code);
     card.append(element("span", "link-label " + link.change, MARKS[link.change] + link.label), title);
@@ -959,6 +1066,7 @@ export default function (component) {
     if (index === hovered) return;
     for (const node of body.querySelectorAll(".hover")) node.classList.remove("hover");
     hovered = index;
+    lightLinks(index);
     if (index >= 0) for (const node of body.querySelectorAll(`[data-i="${index}"]`)) node.classList.add("hover");
   };
   const rowIndexAt = (event) => {
@@ -994,6 +1102,7 @@ export default function (component) {
   scroll.addEventListener("scroll", () => {
     hideTip();
     host.xsScroll = scroll.scrollTop;
+    placeFrame();
     if (pending) return;
     pending = true;
     requestAnimationFrame(() => { pending = false; drawWindow(false); });
