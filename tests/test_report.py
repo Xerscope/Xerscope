@@ -22,8 +22,18 @@ from xerscope.app import ui
 from xerscope.cli import main
 from xerscope.report.figures import check_results, gather, without_names
 from xerscope.report.html import LABELS, ROW_LIMIT, _table, render
-from xerscope.report.layout import BUILTIN, TITLES, Layout, Section, builtin_layout, dumps_layout, loads_layout
-from xerscope.report.sections import CONTENTS, Table, summary_sentences
+from xerscope.report.layout import (
+    LAYOUT_NAMES,
+    TITLES,
+    WEEK_TITLES,
+    Layout,
+    Section,
+    builtin_layout,
+    dumps_layout,
+    loads_layout,
+)
+from xerscope.report.periods import PERIODS
+from xerscope.report.sections import Table, summary_sentences
 from xerscope.store import SnapshotStore
 from xerscope.xer.parser import parse_bytes
 
@@ -97,8 +107,8 @@ def test_a_saved_layout_is_read_back_unchanged(text):
 def test_a_layout_offers_every_kind_and_prints_only_those_it_lists():
     layout = loads_layout('[report]\ntitle = "T"\n[[section]]\nkind = "finish"\n')
     assert [section.kind for section in layout.printed] == ["finish"]
-    assert {section.kind for section in layout.sections} == set(TITLES) - {"text"}
-    assert layout.sections[0].title == TITLES["finish"]
+    assert {section.kind for section in layout.sections} == set(WEEK_TITLES) - {"text"}
+    assert layout.sections[0].title == WEEK_TITLES["finish"]
 
 
 @pytest.mark.oracle("property")
@@ -143,8 +153,10 @@ def test_changing_layout_loses_no_text():
 
 @pytest.mark.oracle("property")
 def test_every_kind_has_a_title_and_a_content_and_every_builtin_layout_is_valid():
-    assert set(CONTENTS) == set(TITLES)
-    for name in BUILTIN:
+    assert {period: set(written.contents) for period, written in PERIODS.items()} == {
+        period: set(titles) for period, titles in TITLES.items()
+    }
+    for name in LAYOUT_NAMES:
         assert builtin_layout(name).printed and not builtin_layout(name).own_words
 
 
@@ -212,7 +224,7 @@ def test_the_file_prints_the_layout_and_opens_offline(figures):
 @pytest.mark.oracle("property")
 def test_a_long_table_says_how_many_rows_it_leaves_out():
     frame = pd.DataFrame({"task_code": [f"A{number}" for number in range(ROW_LIMIT + 3)]})
-    text = _table(Table("t", frame, "none"))
+    text = _table(Table("t", frame, "none"), builtin_layout("weekly"))
     assert text.count("<tr>") == ROW_LIMIT + 1 and "3 more rows are in xerscope" in text
 
 

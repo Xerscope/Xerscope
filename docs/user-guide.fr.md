@@ -364,7 +364,7 @@ Pour installer xerscope et créer les fichiers de démonstration, procédez comm
    ```bash
    uv run xerscope --help
    ```
-   La sortie commence par `usage: xerscope [-h]` et liste 12 commandes, de `app` à `lexicon`.
+   La sortie commence par `usage: xerscope [-h]` et liste 14 commandes, de `app` à `lexicon`.
 5. Générez la série de démonstration.
    ```bash
    uv run xerscope sample
@@ -737,6 +737,24 @@ page **PPC & progress** (PPC et avancement) :
    listés à part, hors décomptes. Dans la section **Start and finish variance** (Écart de début et
    de fin), lisez comment les dates de chaque activité se sont déplacées par rapport à W−1 et W−2.
 
+### Construire un rapport hebdomadaire ou mensuel
+
+Utilisez ce guide pour envoyer les chiffres d'une semaine ou d'un mois avec vos commentaires. La page a
+besoin d'au moins deux mises à jour ; un mois a besoin d'une mise à jour par semaine pour bien répartir
+le glissement. Sur la page **Report** :
+
+1. Dans **Period** (Période), choisissez **Week** (Semaine) ou **Month** (Mois), puis la mise à jour ou le mois.
+2. Facultatif : dans **Read the slip by**, choisissez le code d'activité P6 de la discipline ou de l'entreprise.
+3. Choisissez un modèle dans **Layout**, puis **Use this layout**. Vos commentaires sont gardés.
+4. Cochez les sections à imprimer. **Up** et **Down** changent leur ordre.
+5. Écrivez sous chaque section. Pour un mois, **Changes to explain** (Modifications à expliquer) a un champ par
+   modification : dites pourquoi elle a été faite.
+6. Cliquez sur **Build the report**, puis sur **Download the report (HTML)**. Imprimez-le en PDF depuis le
+   navigateur.
+
+Rien n'est gardé quand la page est fermée : utilisez **Save my draft (.toml)** pour reprendre plus tard. Le fichier
+de modèle et les seuils sont dans [docs/report.md](report.md) (en anglais).
+
 ### Explorer le Gantt et interroger le planning
 
 Utilisez ce guide pour examiner une mise à jour sous forme de Gantt regroupé par WBS, et pour le
@@ -942,7 +960,7 @@ Cette partie décrit la ligne de commande, l'application et leurs réglages.
 
 ### Ligne de commande
 
-Le tableau suivant liste les 12 commandes. `uv run xerscope COMMAND --help` affiche les options
+Le tableau suivant liste les 14 commandes. `uv run xerscope COMMAND --help` affiche les options
 d'une commande. Certaines options y figurent sans description.
 
 | Commande | Objet | Arguments positionnels |
@@ -953,10 +971,10 @@ d'une commande. Certaines options y figurent sans description.
 | `standards` | Lister les standards et les règles, ou afficher le modèle | Aucun |
 | `recalc` | Recalculer comme P6 et comparer avec les dates enregistrées | `paths` : un ou plusieurs fichiers ou dossiers |
 | `changelog` | Lister ce qui a changé entre deux fichiers | `old`, puis `new` : deux fichiers |
+| `report` | Écrire le rapport hebdomadaire ou mensuel en un fichier HTML | `folder` : le dossier des mises à jour |
 | `export` | Écrire les tables Power BI | `folder` : un dossier |
 | `crosscheck` | Comparer xerscope avec MPXJ | `paths` : un ou plusieurs fichiers ou dossiers |
 | `pv-compare` | Comparer PV et EV avec un export Activities de P6 | `path` : un fichier, la mise à jour |
-| `report` | Écrire le rapport de la dernière mise à jour (HTML, imprimable en PDF) | `folder` : un dossier |
 | `dalux` | Lire un export de liste Dalux et compter ses points ; avec `--xer`, les relier aux tâches | `file` : l'export XLSX ; inutile avec `--template` |
 | `sample` | Générer la série de démonstration | Aucun |
 | `ask-bench` | Noter la lecture du champ **Ask the schedule** | `path` : un fichier ou un dossier ; la dernière mise à jour est lue |
@@ -1003,6 +1021,11 @@ ne prend pas de valeur.
 | `recalc` | `--report` | Désactivée | Regroupe les différences par forme d'activité. |
 | `recalc` | `--show SHOW` | `20` | Nombre de lignes de différences à afficher, pour les activités puis de nouveau pour les affectations. |
 | `changelog` | `--out OUT` | Aucune | Écrit chaque modification dans ce CSV, une ligne chacune. |
+| `report` | `--layout LAYOUT` | `weekly` | `weekly`, `management`, `delay`, `monthly`, `monthly_short`, `monthly_delay`, ou un `.toml` enregistré depuis la page **Report**. |
+| `report` | `--month YYYY-MM` | Le dernier mois | Mois du rapport, avec un modèle mensuel uniquement. |
+| `report` | `--code NAME` | Aucune | Code d'activité P6 selon lequel lire le glissement, par exemple `Discipline`. |
+| `report` | `--baseline BASELINE` | Aucune | `.xer` de Baseline ou export P6 XML, pour le SPI et les contrôles qui en lisent une. |
+| `report` | `--out OUT` | `report.html` | Fichier HTML à écrire. |
 | `export` | `--out OUT` | `export` | Dossier de destination, créé s'il manque. |
 | `export` | `--format {parquet,csv}` | `parquet` | Format de fichier des tables. |
 | `crosscheck` | `--out OUT` | Aucune | Écrit chaque comparaison dans ce CSV. |
@@ -1016,10 +1039,6 @@ ne prend pas de valeur.
 | `pv-compare` | `--tolerance H` | `0.01` | Écart en heures en dessous duquel une activité concorde. |
 | `pv-compare` | `--p6-total H` | Aucune | Total PV labor units affiché par P6. Ajoute une ligne de totaux. |
 | `pv-compare` | `--out OUT` | `pv_compare` | Dossier des cinq tables, créé s'il manque. |
-| `report` | `--layout LAYOUT` | `weekly` | `weekly`, `management`, `delay`, ou un `.toml` enregistré depuis la page **Report**. |
-| `report` | `--code NAME` | Aucun | Le code de tâche par lequel lire le glissement, par exemple `Discipline`. |
-| `report` | `--baseline BASELINE` | Aucune | `.xer` de Baseline ou export P6 XML, pour le SPI et les contrôles qui en lisent une. |
-| `report` | `--out OUT` | `report.html` | Le fichier HTML à écrire. |
 | `dalux` | `--columns TOML` | Les titres intégrés | Votre fichier de colonnes. |
 | `dalux` | `--template FILE` | Aucun | Écrit à ce chemin le fichier de colonnes à modifier. |
 | `dalux` | `--xer UPDATE` | Aucun | Compare les points à ce fichier XER, ou au dernier d'un dossier. |
@@ -1034,7 +1053,7 @@ ne prend pas de valeur.
 | `ask-bench` | `--show SHOW` | `20` | Phrases manquées à afficher par jeu. |
 | `lexicon` | `--word WORD` | Aucune | Affiche les mots lus comme celui-ci. |
 | `lexicon` | `--out OUT` | Aucune | Avec `build` : le dossier du lexique. Ses sous-dossiers `generated` et `suggested` doivent exister. |
-| `info`, `check`, `recalc`, `changelog`, `export`, `pv-compare` | `--project PROJECT` | Choisi par règle | Nom court du projet (`PROJECT.proj_short_name`), exact et sensible à la casse, pour les fichiers qui contiennent plusieurs projets. `changelog` l'applique aux deux fichiers, `pv-compare` à la mise à jour. |
+| `info`, `check`, `recalc`, `changelog`, `report`, `export`, `pv-compare` | `--project PROJECT` | Choisi par règle | Nom court du projet (`PROJECT.proj_short_name`), exact et sensible à la casse, pour les fichiers qui contiennent plusieurs projets. `changelog` l'applique aux deux fichiers, `pv-compare` à la mise à jour. |
 
 Quand plusieurs options de Baseline de `check` sont données, la première qui existe l'emporte pour
 chaque mise à jour : la Baseline dans le fichier, puis le fichier `--baseline`, puis les dates
@@ -1055,6 +1074,7 @@ Le tableau suivant indique ce que chaque commande affiche sur la sortie standard
 | `standards` | Chaque standard intégré sous la forme `<id> <name> (<n> metrics)`, puis une ligne par contrôle avec son identifiant, son nom, sa cible et sa règle. | Avec `--template FILE` : le modèle, annoncé par `written <FILE>`. |
 | `recalc` | Par fichier : une ligne de titre avec le nombre d'activités, la Data Date et la fin recalculée ; une ligne par champ, `<identical> / <compared> identical`, pour `early_end_date`, `early_start_date`, `free_float_hr_cnt`, `late_end_date`, `late_start_date` et `total_float_hr_cnt` ; un tableau des différences (`task_code`, `field`, `stored`, `computed`, `gap_hr`, `agree`) ; la ligne des affectations ; les avertissements. | Avec `--out` : un CSV des valeurs recalculées, et non de la comparaison, avec les colonnes `task_code`, `status_code`, `es`, `ef`, `remaining_start`, `ls`, `lf`, `tf_hr`, `ff_hr`, `resource_dependent`, `longest_path`, `rem_override_hr`, `task_name`. |
 | `changelog` | Un tableau : `category`, `change`, `count`. Les catégories sont Project, Scope, Tasks, Durations, Relationships, Progress, Dates, Float, Constraints, Resources, Calendars et Options. | Avec `--out` : un CSV avec les colonnes `category`, `change`, `task_code`, `task_name`, `wbs_code`, `field`, `before`, `after`, `delta`, `unit`, annoncé par `written <file> (<n> changes)`. |
+| `report` | `written <file>`. | Le rapport, un fichier HTML qui s'ouvre hors ligne. Les noms ne sont pas anonymisés. |
 | `export` | Les quatre chemins écrits. | `dim_snapshot`, `fact_activity`, `fact_relationship` et `fact_assignment`, avec l'extension du format. Les tables ne sont pas anonymisées. |
 | `crosscheck` | `agree` et `checks` par fichier, puis `<n> disagreement(s) out of <m> checks`. | Avec `--out` : un CSV de chaque comparaison. |
 | `pv-compare` | `<update> at <data date> against <csv> (tolerance 0.01 h)` ; un tableau de totaux par groupe (`all`, `matched`, `only P6`, `only xerscope`, `in update, not in baseline`, `in baseline, not in update`) ; `<n> activities in gap; tables written to <folder>/`. | `10_pv_p6_totals.csv`, `10_pv_p6_by_schedule_pct.csv`, `10_pv_p6_gap_causes.csv`, `10_pv_p6_by_calendar.csv` et `10_pv_p6_activities_in_gap.csv`. Seul le dernier contient des codes et des noms d'activités. |
@@ -1132,22 +1152,22 @@ Le tableau suivant liste les pages dans l'ordre du menu. La colonne Mise à jour
 mise à jour lit une page. *Partagée* désigne la liste **Update**, dont le choix se reporte sur les
 autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 
-| Page | Mise à jour | Contenu |
-|---|---|---|
-| **Overview** (page d'ouverture) | La dernière | **Forecast finish**, **Shift since first update**, **Tasks complete**, **Critical tasks** ; **Score by standard** (Score par standard), une carte par standard disponible, calculée en arrière-plan ; **Forecast finish by update** (Fin prévisionnelle par mise à jour) ; **Updates loaded** (Mises à jour chargées) ; **Limits** (Limites), affichée quand les fichiers contiennent quelque chose que xerscope lit différemment de P6. |
-| **Gantt & WBS** | Partagée | **Compare with** ; **Ask the schedule** ; **WBS** ; cartes **Focus**, **% complete** (% d'avancement), **Forecast finish**, **Labor hours** (Heures de main-d'œuvre), **Open critical** (Critiques ouvertes) ; filtres **Status**, **Float**, **Search**, **Task code (P6 activity code)** (Code de tâche, le code d'activité de P6) ; **Logic links** (activé), **Hide LOE** (activé), **Timescale** ; le graphique, regroupé par WBS, avec les colonnes **Activity / WBS**, **% complete**, **Float (wd)** et les boutons **−** (Tout replier), **+** (Tout déplier), **↔** (Ajuster aux noms) et les niveaux du WBS ; les lignes affichées (**WBS**, **Longest path + changes**, le chemin directeur de la tâche choisie), la recherche, **Whole project** (Projet entier), **Changes** (Modifications), **Full screen** (Plein écran) ; le bandeau des mises à jour ; **Task** ; la carte de l'activité et **History across updates** ; **Population, step by step** ; **Table view**. |
-| **Schedule health** | Partagée | **Standard** (démarre sur P6 Check Schedule), **Failed checks only** (Contrôles en échec uniquement) ; cartes de score et de décompte ; **Results** ; **Show the sets of** (Afficher les ensembles de) ; **Detail by check** avec **Expand all** ; **Trend across updates** ; **Compare with a P6 Check Schedule report** ; **Use your own standard**. |
-| **Audit** | Partagée | **Standard**, **Check** ; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**) ; **Calculation** (Calcul) ; **Sets** ; **Calculation sheet: population, fields, sources, worked example** (standard P6 uniquement) ; **Settings: how to change this check for good**. |
-| **Changelog** | **From (older)**, **To (newer)** | Boutons **Previous** (Précédente), **4 back** (4 en arrière), **First** (Première) ; six cartes ; **Changes by category** (Modifications par catégorie) ; **All changes** avec **Category**, **Change**, **Search** ; **Every week, side by side** (Chaque semaine, côte à côte). |
-| **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path** ; **Slip by task code** (Glissement par code de tâche) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |
-| **Earned value** | Partagée | **P6 view: the file's baseline** (désactivé) ; les cartes ; les chiffres d'Earned Schedule ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the 4 weeks' figures** (Les semaines des chiffres sur 4 semaines) ; **Earned hours by task**. |
-| **Milestone trend** | La dernière | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear** ; le graphique ; **Slippage** ; **Data** (Données). |
-| **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Percent plan complete by week** (PPC par semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **Commitments** ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
-| **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes d'activité de local et de lot, jamais par ressemblance. |
-| **Report** (Rapport) | Partagée | Composer le rapport d'une mise à jour : choisir, ordonner et renommer les sections, les commenter, télécharger un fichier HTML qui s'imprime en PDF, enregistrer la mise en page en TOML ([report.md](report.md), en anglais). |
-| **Export for Power BI** | La dernière | Les quatre tables avec leurs lignes et leurs colonnes ; **Format** ; le téléchargement ; **Preview fact_activity** (Aperçu de fact_activity) ; **Anonymized XER extract**. |
-| **Messages** | Toutes | Ce que la lecture des fichiers a signalé : sous **By message** (Par message), une ligne par message avec sa catégorie (calendriers, codes, dates, valeurs, structure, limites), les fichiers d'où il vient et les lignes qu'il compte, additionnées ; sous **By file** (Par fichier), la ligne propre à chaque fichier. **Categories** (Catégories) filtre les deux. |
-| **Debug** | Partagée | Ce que xerscope a lu dans le fichier et ce qu'il a décidé, en 14 blocs numérotés, et **Diagnostic**. Masquée quand les données sont verrouillées. |
+| Groupe | Page | Mise à jour | Contenu |
+|---|---|---|---|
+| Schedule | **Overview** (page d'ouverture) | La dernière | **Forecast finish**, **Shift since first update**, **Tasks complete**, **Critical tasks** ; **Score by standard** (Score par standard), une carte par standard disponible, calculée en arrière-plan ; **Forecast finish by update** (Fin prévisionnelle par mise à jour) ; **Updates loaded** (Mises à jour chargées) ; **Limits** (Limites), affichée quand les fichiers contiennent quelque chose que xerscope lit différemment de P6. |
+| Schedule | **Gantt & WBS** | Partagée | **Compare with** ; **Ask the schedule** ; **WBS** ; cartes **Focus**, **% complete** (% d'avancement), **Forecast finish**, **Labor hours** (Heures de main-d'œuvre), **Open critical** (Critiques ouvertes) ; filtres **Status**, **Float**, **Search**, **Task code (P6 activity code)** (Code de tâche, le code d'activité de P6) ; **Logic links** (désactivé), **Hide LOE** (activé), **Timescale** ; le graphique, regroupé par WBS, avec les colonnes **Activity / WBS**, **% complete**, **Float (wd)** et les boutons **Collapse all** (Tout replier), **Expand all** (Tout déplier), **Level** (Niveau) ; **Task** ; la carte de l'activité et **History across updates** ; **Population, step by step** ; **Table view**. |
+| Schedule | **Milestone trend** | La dernière | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear** ; le graphique ; **Slippage** ; **Data** (Données). |
+| Quality | **Schedule health** | Partagée | **Standard** (démarre sur P6 Check Schedule), **Failed checks only** (Contrôles en échec uniquement) ; cartes de score et de décompte ; **Results** ; **Show the sets of** (Afficher les ensembles de) ; **Detail by check** avec **Expand all** ; **Trend across updates** ; **Compare with a P6 Check Schedule report** ; **Use your own standard**. |
+| Quality | **Audit** | Partagée | **Standard**, **Check** ; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**) ; **Calculation** (Calcul) ; **Sets** ; **Calculation sheet: population, fields, sources, worked example** (standard P6 uniquement) ; **Settings: how to change this check for good**. |
+| Quality | **Messages** | Toutes | Ce que la lecture des fichiers a signalé : sous **By message** (Par message), une ligne par message avec sa catégorie (calendriers, codes, dates, valeurs, structure, limites), les fichiers d'où il vient et les lignes qu'il compte, additionnées ; sous **By file** (Par fichier), la ligne propre à chaque fichier. **Categories** (Catégories) filtre les deux. |
+| Performance | **Changelog** | **From (older)**, **To (newer)** | Boutons **Previous** (Précédente), **4 back** (4 en arrière), **First** (Première) ; six cartes ; **Changes by category** (Modifications par catégorie) ; **All changes** avec **Category**, **Change**, **Search** ; **Every week, side by side** (Chaque semaine, côte à côte). |
+| Performance | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path** ; **Slip by task code** (Glissement par code de tâche) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |
+| Performance | **Earned value** | Partagée | **P6 view: the file's baseline** (désactivé) ; les cartes ; les chiffres d'Earned Schedule ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the 4 weeks' figures** (Les semaines des chiffres sur 4 semaines) ; **Earned hours by task**. |
+| Performance | **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Percent plan complete by week** (PPC par semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **Commitments** ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
+| Performance | **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes d'activité de local et de lot, jamais par ressemblance. |
+| Outputs | **Report** | **Update**, ou **Month** | **Period** (Week ou Month), **Read the slip by** (Lire le glissement par) ; **1. Start from a layout** ; **2. Choose the sections** ; **3. Read and comment**, avec une raison par modification pour un mois ; **4. Download**. |
+| Outputs | **Export for Power BI** | La dernière | Les quatre tables avec leurs lignes et leurs colonnes ; **Format** ; le téléchargement ; **Preview fact_activity** (Aperçu de fact_activity) ; **Anonymized XER extract**. |
+| Outputs | **Debug** | Partagée | Ce que xerscope a lu dans le fichier et ce qu'il a décidé, en 14 blocs numérotés, et **Diagnostic**. Masquée quand les données sont verrouillées. |
 
 Les éléments suivants figurent sur chaque page :
 
@@ -1212,6 +1232,8 @@ Quand **Anonymous exports** est activé, un téléchargement vient après
 | **Earned value** | **Download deleted tasks (CSV)** (Télécharger les tâches supprimées) | `earned_deleted_<date>.csv` |
 | **PPC & progress** | **Download CSV** | `progress_<date>.csv` |
 | **PPC & progress** | **Download variances (CSV)** (Télécharger les écarts) | `variances_<date>.csv` |
+| **Report** | **Download the report (HTML)** (Télécharger le rapport) | `schedule_report_<week ou month>_<date>.html` |
+| **Report** | **Save my draft (.toml)**, **Save the layout (.toml)** | Les sections avec vos textes, ou les sections seules |
 | **Export for Power BI** | **Download PARQUET tables (.zip)** ou **Download CSV tables (.zip)** | `<project code>_xerscope_<format>.zip` ; anonymisé : `xerscope_<format>.zip` |
 | **Export for Power BI** | **Build anonymized extract**, puis **Download anonymized XER (.zip)** | `xerscope_anonymised_xer.zip`, toujours anonymisé |
 | **Debug** | **Build calendar detail** (Construire le détail des calendriers), puis **Download calendar detail (.zip)** | `xerscope_calendars_<date>.zip` |

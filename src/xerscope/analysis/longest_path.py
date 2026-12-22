@@ -112,6 +112,27 @@ def due_soon(snapshot: Snapshot, days: int) -> pd.DataFrame:
     return due.sort_values(["due_date", "task_code"], kind="stable")[columns].reset_index(drop=True)
 
 
+OPEN_TASK_COLUMNS = ["task_code", "task_name", "status", "start", "finish", "total_float_d"]
+
+
+def open_path(snapshot: Snapshot) -> pd.DataFrame:
+    """Return the open tasks of the longest path, by start."""
+    work = snapshot.activities
+    is_open = work["task_code"].isin(longest_path(snapshot)[0]) & ~work["is_complete"].astype(bool)
+    return work[is_open].sort_values(["start", "finish", "task_code"], ignore_index=True)[OPEN_TASK_COLUMNS]
+
+
+def next_lowest_float(snapshot: Snapshot, count: int) -> pd.DataFrame:
+    """Return the ``count`` open tasks outside the longest path with the least total float.
+
+    The next to drive the finish. Level of effort is left out, and a task without a float.
+    """
+    work = snapshot.activities
+    is_out = ~work["task_code"].isin(longest_path(snapshot)[0]) & ~work["is_loe"].astype(bool)
+    rows = work[is_out & ~work["is_complete"].astype(bool) & work["total_float_d"].notna()]
+    return rows.sort_values(["total_float_d", "start", "task_code"], ignore_index=True)[OPEN_TASK_COLUMNS].head(count)
+
+
 def _change_of(code: str, before: set[str], after: set[str], new: Snapshot) -> str:
     """Change of ``code``, on the path of one update at least, between the two updates."""
     if code in after:

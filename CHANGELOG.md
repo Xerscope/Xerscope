@@ -114,8 +114,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   3.1.2.1); the forecast finish at the plan's pace; the weeks whose earned and actual hours do not add up
   (GAO-20-195G, chapter 19). No existing figure changes.
 - Report page and `xerscope report` (docs/report.md, ADR-0034): choose, order and rename the sections, comment
-  on them, and download one HTML file that opens offline and prints to PDF. Layouts are TOML files; three are
-  built in. The menu now shows every page instead of folding the last ones.
+  on them, and download one HTML file that opens offline and prints to PDF, for a week or for a month. The month
+  is read week by week and asks the reason of each change made to the plan. Layouts are TOML files; three are
+  built in for each period. The menu now shows every page instead of folding the last ones.
 
 - Delay analysis, "Slip by task code" (formulas.md §5.4, ADR-0033): the week's slip due to progress by value of
   a P6 activity code. Each task's own delay is separated from the one its predecessors passed on, each value

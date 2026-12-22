@@ -1,15 +1,15 @@
-# ADR-0034: The report is a layout file plus the figures of one update, edited in native widgets
+# ADR-0034: The report is a layout file plus the figures of a period, edited in native widgets
 
 | | |
 |---|---|
 | Status | Proposed (implemented on its branch; Accepted when the maintainer merges it) |
 | Date | 2026-12-22 |
-| Scope | `src/xerscope/report/`, `src/xerscope/app/views/report.py`, `src/xerscope/cli.py` (`report`), `tests/test_report.py`, [docs/report.md](../report.md) |
+| Scope | `src/xerscope/report/`, `src/xerscope/app/views/report.py`, `src/xerscope/cli.py` (`report`), `tests/test_report.py`, `tests/test_report_month.py`, [docs/report.md](../report.md) |
 | Sources | none settles a report's content; each section names the source of its analysis |
 
 ## Context
 
-A planner sends a report each week. It must be built and commented by someone who does not program, reused
+A planner sends a report each week and each month. It must be built and commented by someone who does not program, reused
 from week to week, and stay defensible: a figure in it is the one xerscope calculates.
 
 ## Options considered
@@ -27,6 +27,12 @@ from week to week, and stay defensible: a figure in it is the one xerscope calcu
 - Changing layout or moving a section never drops a text.
 - The planner's words print beside a line, so a reader tells them from the calculated ones.
 - The sentences are rules on the figures. No language model writes them (ADR-0020).
+- A month is the sum of its weeks, not a comparison of its two ends: a duration raised before the task starts would
+  read as progress at the end of the month.
+- The reason of a change is kept under the change's date and place, never a task's name: a draft can be shared.
+- Reasons are typed in one field per change, 20 at a time. An editable table was tried: it lost keystrokes to the
+  app's keyboard shortcuts.
+- The week and the month each keep their own draft.
 - Anonymous exports apply: names are replaced, and a planner's text that holds a value of the files is refused.
 
 ## Consequences
@@ -37,5 +43,6 @@ from week to week, and stay defensible: a figure in it is the one xerscope calcu
 
 ## Verification
 
-`tests/test_report.py`: a layout read back unchanged, a hand-counted week, the demo's figures against the pages',
+`tests/test_report_month.py`: a hand-counted month whose two ends split differently from its weeks, the reasons, the
+month's bounds. `tests/test_report.py`: a layout read back unchanged, a hand-counted week, the demo's figures against the pages',
 escaping, anonymization, and the page's edits.

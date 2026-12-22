@@ -141,6 +141,46 @@ def committed(previous: Snapshot, current: Snapshot, include_overdue: bool = Tru
     return _commitments(finishes, starts, current)
 
 
+def missed_commitments(store: SnapshotStore) -> pd.DataFrame:
+    """Return the commitments missed over the updates of ``store``, one row per task and end.
+
+    ``times_missed``: weeks it was announced and did not take place; ``first_planned``: the date first
+    announced; ``forecast_now``: its date in the last update. A task since deleted is left out.
+    """
+    weeks = [committed(store[index - 1], store[index]) for index in range(1, len(store))]
+    rows = pd.concat(weeks, ignore_index=True)
+    missed = rows[~rows["kept"].astype(bool) & rows["task_code"].isin(store.latest.by_code.index)]
+    by_end = missed.groupby(["task_code", "commitment"], sort=False)
+    found = by_end.agg(
+        task_name=("task_name", "last"), times_missed=("kept", "size"), first_planned=("planned_date", "first")
+    ).reset_index()
+    now = store.latest.by_code
+    dates = {"Start": now["start"], "Finish": now["finish"]}
+    found["forecast_now"] = [
+        dates[end].get(code) for code, end in zip(found["task_code"], found["commitment"], strict=True)
+    ]
+    found = found.sort_values(["times_missed", "first_planned"], ascending=[False, True], ignore_index=True)
+    return found[["task_code", "task_name", "commitment", "times_missed", "first_planned", "forecast_now"]]
+
+
+def past_late_dates(old: Snapshot, new: Snapshot) -> pd.DataFrame:
+    """Return the starts and finishes the plan of ``old`` could not let pass ``new``'s status date, still open.
+
+    ``late_date``: P6's stored late start or late finish in ``old``, on or before the status date of ``new``.
+    ``due``: "Start" or "Finish"; ``forecast_now``: its date in ``new``. Level of effort is left out.
+    """
+    rows = []
+    work = old.activities[~old.activities["is_loe"].astype(bool) & old.activities["task_code"].isin(new.by_code.index)]
+    ends = (("Start", "late_start_date", "is_started", "start"), ("Finish", "late_end_date", "is_complete", "finish"))
+    for due, late, done, date in ends:
+        now = new.by_code.loc[work["task_code"]]
+        is_open = ~work[done].astype(bool).to_numpy() & ~now[done].astype(bool).to_numpy()
+        passed = work[is_open & (work[late] <= new.data_date).to_numpy()]
+        forecast = passed["task_code"].map(new.by_code[date])
+        rows.append(passed[["task_code", "task_name"]].assign(due=due, late_date=passed[late], forecast_now=forecast))
+    return pd.concat(rows).sort_values(["late_date", "task_code"], kind="stable", ignore_index=True)
+
+
 def committed_milestones(previous: Snapshot, current: Snapshot, include_overdue: bool = True) -> pd.DataFrame:
     """Milestone commitments, read as `committed` reads tasks, listed apart and out of the PPC
     counts: a start milestone commits its start, a finish milestone its finish."""

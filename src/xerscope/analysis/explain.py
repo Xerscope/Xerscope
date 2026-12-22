@@ -891,6 +891,66 @@ READINGS: dict[str, Reading] = {
         how=("One row per standard: criteria passed out of those evaluated, now and before, and what changed between."),
         source="P6 Check Schedule, DCMA 14-Point, DECM; docs/formulas.md §1.6",
     ),
+    "report_weeks": Reading(
+        how=(
+            "One row per week, then the month. Slip: the finish moved because the plan was followed late. Replanning: "
+            "it moved because the plan was changed. Days lost are negative. The weeks add up to the "
+            "month unless the project calendar changed: Needs attention then says so."
+        ),
+        source="AACE RP 29R-03 MIP 3.4",
+    ),
+    "report_code_weeks": Reading(
+        how=(
+            "One row per value of the task code, one column per week: the shift of the finish had only that value left "
+            "the plan. Not to be added up. A value says who carries the task, not who answers for the delay."
+        ),
+        source="xerscope's reading of the AACE RP 29R-03 MIP 3.4 half-step; docs/formulas.md §5.4",
+    ),
+    "report_month_milestones": Reading(
+        how=(
+            "Milestones still open, by date: in the baseline, at the start of the month and now, with the days "
+            "gained or lost in the month and against the baseline."
+        ),
+        source="docs/formulas.md §5",
+    ),
+    "report_progress": Reading(
+        how=("Per update: hours planned to date (PV), hours earned (EV), and their ratio (SPI). Under 1: late."),
+        source="EIA-748 terms; docs/formulas.md §2",
+    ),
+    "report_month_ppc": Reading(
+        how=("Commitments kept out of those made, week by week; the month counts them all."),
+        source="Last Planner System",
+    ),
+    "report_month_missed": Reading(
+        how=("Starts and finishes announced for a week of the month that did not take place, the most repeated first."),
+        source="Last Planner System",
+    ),
+    "report_late": Reading(
+        how=(
+            "Starts and finishes whose late date, in the update that opens the month, has passed while they are still "
+            "open: they had no float left."
+        ),
+        source="late dates stored by P6",
+    ),
+    "report_path_open": Reading(
+        how=("Tasks still open on the longest path, the chain that sets the finish, by start."),
+        source="AACE RP 29R-03 3.4.E.9",
+    ),
+    "report_next_float": Reading(
+        how=("The open tasks outside the longest path with the least total float: the next that could set the finish."),
+        source="total float stored by P6",
+    ),
+    "report_reasons": Reading(
+        how=(
+            "Every change made to the plan in the month: tasks, durations, links, constraints, calendars, resources, "
+            "and actual dates rewritten. Type the reason of each: the report prints it beside the change."
+        ),
+        source="docs/formulas.md §5",
+    ),
+    "report_month_ahead": Reading(
+        how=("Starts and finishes still open, due within 31 calendar days of the status date, overdue ones first."),
+        source="xerscope, dates of the update",
+    ),
     "report_changes": Reading(
         how=("Number of changes between the two updates, by category, with the kinds seen."),
         source="docs/formulas.md §5",

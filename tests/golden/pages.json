@@ -788,9 +788,10 @@
  "report": [
   "title: Report",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (origin of the series) · EV budgeted, planned dates · costs off · 8 files · 1 project",
-  "caption: Build the report of an update: choose the sections, read the figures, add your comments, download it.",
+  "caption: Build the report of a week or a month: choose the sections, read the figures, add your comments, download it.",
+  "radio: Period",
   "selectbox: Update = 2026-10-19 · PRJ-ALPHA_2026-10-19.xer",
-  "caption: The previous update assigns no task code: the slip cannot be read by discipline or contractor.",
+  "caption: The earlier update assigns no task code: the slip cannot be read by discipline or contractor.",
   "subheader: 1. Start from a layout",
   "caption: Your comments are kept when you change layout.",
   "selectbox: Layout = weekly",
