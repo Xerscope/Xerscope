@@ -14,7 +14,12 @@ import subprocess
 import pytest
 from xerkit import hours, snap, todo
 
-from xerscope.analysis.relationship_changes import changes_by_update, relationship_changes
+from xerscope.analysis.relationship_changes import (
+    changes_by_update,
+    relationship_changes,
+    relationships_awaited,
+    updates_listed,
+)
 from xerscope.analysis.wbs import rollup
 from xerscope.store import SnapshotStore
 from xerscope.viz import categorise, gantt_assets, gantt_data, gantt_rows
@@ -143,3 +148,29 @@ def test_the_helpers_of_the_browser():
         "finish": [[50, 13], [94, 13], [94, 65], [80, 65]],
         "spans": [[0, 9], [20, 30]],
     }
+
+
+@pytest.mark.oracle("property")
+def test_a_first_drawing_has_the_link_bar_and_no_link(two_updates):
+    """Nothing to compute: no link, no path, the driving flags not known, and the chart told to ask for them."""
+    new = two_updates[1]
+    awaited = relationships_awaited()
+    rows = gantt_rows(new.activities.assign(category=categorise(new.activities)), rollup(new))
+    data = gantt_data(rows, links=awaited.links, path=awaited.path, is_logic_pending=True)
+    assert data["links"] == [] and awaited.path == {}
+    assert data["isLogicPending"] and data["hasLogic"] and not data["isDrivingKnown"]
+    assert not gantt_data(rows)["isLogicPending"]
+
+
+@pytest.mark.oracle("property")
+def test_the_updates_of_a_first_drawing_are_listed_without_their_tallies(two_updates):
+    """Same updates, dates and move of the finish as ``changes_by_update``; the tallies are None, not 0."""
+    store = SnapshotStore(list(two_updates))
+    counted, listed = (
+        update_strip(changes_by_update(store), store.labels[-1]),
+        update_strip(updates_listed(store), store.labels[-1]),
+    )
+    for key in ("date", "shift", "shown"):
+        assert [update[key] for update in listed] == [update[key] for update in counted]
+    assert [(update["added"], update["deleted"], update["changed"]) for update in listed] == [(None, None, None)] * 2
+    assert counted[1]["deleted"] == 1  # D -> B went: a tally the first drawing must not show as 0

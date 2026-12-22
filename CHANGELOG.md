@@ -145,7 +145,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   relationships are drawn over the bars as P6's Trace Logic draws them (solid = driving, dashed = not),
   chosen among None, Longest path, Driving and Changed, with what changed since the update compared with:
   green = added, violet = type or lag changed, pink dashed with a cross = deleted. A strip gives, for each
-  update, the move of the forecast finish and the relationships changed. The readout adds negative float,
+  update, the move of the forecast finish and the relationships changed. The chart is drawn first and its
+  relationships a moment later, so that the page opens as fast as before on a large schedule. The readout adds negative float,
   SPI, BEI and CPLI (as Earned value and Schedule health compute them); the filters are in a popover; the
   full screen is a state of the page, left by its button or by Esc. The column titles, the relationships and
   the figures say in a tooltip what they are in P6, DCMA 14-Point or EVMS terms.

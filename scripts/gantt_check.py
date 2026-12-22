@@ -169,6 +169,8 @@ def load_series(page) -> None:
 def open_page(page, name: str) -> None:
     open_from_menu(page, name)
     page.wait_for_selector("#gantt")
+    # the chart is drawn first, its links by the run it then asks for: the checks read the complete chart
+    page.wait_for_selector("#gantt .relations .pending", state="detached", timeout=120_000)
     page.wait_for_timeout(600)
 
 

@@ -10,7 +10,13 @@ from xerscope.analysis.evm import ev_point
 from xerscope.analysis.explain import KPI_FORMULAS
 from xerscope.analysis.logic_graph import links_with_driving, logic_graph
 from xerscope.analysis.logic_history import change_by_update, task_by_update
-from xerscope.analysis.relationship_changes import changes_by_update, relationship_changes
+from xerscope.analysis.relationship_changes import (
+    RelationshipChanges,
+    changes_by_update,
+    relationship_changes,
+    relationships_awaited,
+    updates_listed,
+)
 from xerscope.analysis.standards import builtin_standards
 from xerscope.analysis.task_filters import branch_tasks, filtered_tasks
 from xerscope.analysis.wbs import ROOT, path_to, rollup, subtree_ids
@@ -48,6 +54,7 @@ from xerscope.app.task_panel import chain_request, show_history, show_trail, tas
 from xerscope.viz import categorise, gantt_data, gantt_rows, logic_graph_data
 from xerscope.viz.gantt import CATEGORY_ORDER, TIMESCALES, open_row_ids
 from xerscope.viz.gantt_logic import update_strip
+from xerscope.xer import Snapshot
 from xerscope.xer.model import STATUS
 
 NODE_KEY = "gantt_node"  # the WBS node the page opens on, kept across reruns
@@ -61,6 +68,7 @@ PICK_KEY = "gantt_task_pick"  # that list
 ASK_KEY = "gantt_ask"  # a sentence turned into filters (analysis/query.py), added to the widgets above
 DROPPED_KEY = "gantt_ask_dropped"  # (sentence, [labels taken off with their × button])
 CHOSEN_KEY = "gantt_ask_chosen"  # {"text": sentence, "chosen": {word: value}}: answers to Filter.clarify
+LOGIC_ASKED_KEY = "gantt_logic_asked"  # the chart on screen asked for the driving flags and the longest path
 TRAIL_KEY = "gantt_trail"  # the Activity IDs opened in the task panel, in order: what Back returns to
 TRAIL_MAX = 12  # tasks kept there, the oldest dropped first
 TRAIL_LEVELS_KEY = "gantt_trail_levels"  # links followed from the task shown: 1 = its direct neighbours
@@ -486,17 +494,45 @@ def picked_task() -> str | None:
     return picked if picked in drawn else None
 
 
+def _is_held(key: tuple) -> bool:
+    """Whether the session already holds this analysis (app/cache.py: memo, of the analyses that read no baseline)."""
+    return memo(key, lambda: None, keep=False, baseline=False) is not None
+
+
 def logic_options() -> dict:
-    """What ``gantt_data`` draws of the logic: the update strip and, switched on, the relationships."""
-    updates = memo(("changes_by_update",), changes_by_update, store, baseline=False)
+    """What ``gantt_data`` draws of the logic: the update strip and, switched on, the relationships.
+
+    The tallies of the strip compare every pair of updates, the driving flags and the longest path take a CPM
+    pass per update, and a large schedule has thousands of links to draw: the chart is drawn without them
+    first and asks for them once it is on screen (LOGIC_ASKED_KEY), so that the page opens at once.
+    """
+    old = logic_compared()
+    strip_key, links_key = ("changes_by_update",), ("relationship_changes", old.label, snapshot.label)
+    is_asked = st.session_state.pop(LOGIC_ASKED_KEY, False)
+    if not is_asked and not all(map(_is_held, [strip_key, links_key] if show_links else [strip_key])):
+        return _logic_drawn_first(old)
+    updates = memo(strip_key, changes_by_update, store, baseline=False)
     options = {"updates": update_strip(updates, snapshot.label)}
     if not show_links:
         return options
-    old = logic_compared()
-    key = ("relationship_changes", old.label, snapshot.label)
-    changes = memo(key, relationship_changes, old, snapshot, baseline=False)
+    changes = memo(links_key, relationship_changes, old, snapshot, baseline=False)
+    return options | _links_options(changes, old)
+
+
+def _logic_drawn_first(old: Snapshot) -> dict:
+    """The logic a first drawing shows: the updates without their tallies, and no link yet."""
+    options = {"updates": update_strip(updates_listed(store), snapshot.label), "is_logic_pending": True}
+    return options | _links_options(relationships_awaited(), old) if show_links else options
+
+
+def _links_options(changes: RelationshipChanges, old: Snapshot) -> dict:
     since = "" if old is snapshot else ui.fmt_date(old.data_date)
-    return options | {"links": changes.links, "path": changes.path, "logic_since": since}
+    return {"links": changes.links, "path": changes.path, "logic_since": since}
+
+
+def _ask_logic() -> None:
+    """The chart drawn without the driving flags asks for them: the run this causes computes them."""
+    st.session_state[LOGIC_ASKED_KEY] = True
 
 
 def _open_update() -> None:
@@ -534,6 +570,7 @@ def show_chart(picked: str | None) -> None:
         on_picked_change=_clicked,  # a click on an activity row sends "a:<Activity ID>"
         on_focus_change=lambda: None,  # a double click on a WBS row sends "w:<wbs_id>"
         on_update_change=_open_update,  # the update strip sends the index of an update
+        on_logic_change=_ask_logic,  # the chart, once drawn without the driving flags, asks for them
     )
     focused = chart.get("focus")
     if isinstance(focused, str) and focused.startswith("w:") and focused[2:] in branch_ids and focused[2:] != current:

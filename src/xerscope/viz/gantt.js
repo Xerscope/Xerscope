@@ -453,13 +453,26 @@ export default function (component) {
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", "Relationships drawn");
     for (const [name, label, isIn, help] of LINK_CHOICES) {
-      if (name === "driving" && !payload.isDrivingKnown) continue;
-      const count = name === "none" ? "" : " · " + links.filter(isIn).length;
+      if (name === "driving" && !payload.isDrivingKnown && !payload.isLogicPending) continue;
+      const count = name === "none" || payload.isLogicPending ? "" : " · " + links.filter(isIn).length;
       const choice = button(label + count, () => { host.xsLinks = name; areLinksNew = true; showLinkBar(); render(); }, group);
       choice.title = help;
       choice.setAttribute("aria-pressed", String(linksShown() === name));
     }
     linkBar.replaceChildren(element("span", "label", "Relationships"), group);
+    if (payload.isLogicPending) {
+      const wait = element("span", "pending", "Computing the relationships…");
+      wait.setAttribute("role", "status");
+      linkBar.append(wait);
+    }
+  };
+  // Drawn without the relationships and the strip's tallies, so that the page opens at once: the chart asks
+  // for them when it is on screen, once per update shown and compared.
+  const askLogic = () => {
+    const asked = payload.logicSince + "|" + payload.updates.findIndex((update) => update.shown);
+    if (!payload.isLogicPending || host.xsLogicAsked === asked) return;
+    host.xsLogicAsked = asked;
+    requestAnimationFrame(() => setTriggerValue("logic", true));
   };
 
   // --- update strip ---------------------------------------------------------------------
@@ -495,7 +508,8 @@ export default function (component) {
     }
     choice.title = [
       update.date, "Forecast finish: " + (shift || "–") + " since the update before",
-      "Relationships: " + update.added + " added, " + update.deleted + " deleted, " + update.changed + " changed",
+      update.added === null ? "Relationships: computing…"
+        : "Relationships: " + update.added + " added, " + update.deleted + " deleted, " + update.changed + " changed",
     ].join("\n");
     move.append(tally);
     choice.append(head, move);
@@ -547,6 +561,7 @@ export default function (component) {
   const footer = element("div", "footer");
   footer.append(legend);
   if (payload.hasLogic) { showLinkBar(); viewBar.insertBefore(linkBar, find); }
+  askLogic();
   // the span of some tasks, framed by the timeline; the rows fade in at their new place
   const spanOf = (ids) => {
     const dated = ids.map((id) => byId.get(id)).filter((row) => row && row.startMs !== null && row.finishMs !== null);

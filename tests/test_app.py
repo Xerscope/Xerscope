@@ -300,10 +300,43 @@ def test_gantt_offers_the_four_timescales_month_by_default_and_sends_the_pick(ap
     assert _gantt_data(app)["timescale"] == "month"
 
 
+@pytest.mark.oracle("property")
+def test_the_gantt_opens_without_a_cpm_pass_and_computes_the_driving_links_when_asked(app, monkeypatch):
+    """The page's first run draws the chart without its links and schedules no update; the run the chart
+    then asks for (trigger "logic", stored as gantt_logic_asked) gives the driving flags and the path."""
+    from xerscope.analysis import cpm
+
+    passes = []
+    scheduled = cpm._schedule
+
+    def counted_pass(*arguments, **options):
+        passes.append(1)
+        return scheduled(*arguments, **options)
+
+    monkeypatch.setattr(cpm, "_schedule", counted_pass)
+    app.switch_page("views/gantt.py").run()
+    _ok(app)
+    first = _gantt_data(app)
+    assert passes == []
+    assert first["isLogicPending"] and first["hasLogic"] and first["links"] == [] and not first["isDrivingKnown"]
+    assert {update["added"] for update in first["updates"]} == {None}
+    app.session_state["gantt_logic_asked"] = True
+    app.run()
+    _ok(app)
+    asked = _gantt_data(app)
+    assert passes and not asked["isLogicPending"] and asked["isDrivingKnown"]
+    assert asked["links"]
+    assert None not in {update["added"] for update in asked["updates"]}
+    app.run()  # held by the session from then on: not pending again
+    assert not _gantt_data(app)["isLogicPending"]
+
+
 @pytest.mark.oracle("characterization")
 def test_gantt_wbs_choice_filters_and_options(app, store):
     app.switch_page("views/gantt.py").run()
     _ok(app)
+    app.session_state["gantt_logic_asked"] = True  # what the chart sends once drawn: the links are computed
+    app.run()
     data = _gantt_data(app)
     tasks = [r for r in data["rows"] if r["kind"] == "task"]
     assert data["rows"][0]["id"] == "w:__project__" and data["open"] == ["w:__project__"]

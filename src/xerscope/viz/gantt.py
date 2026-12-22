@@ -282,12 +282,14 @@ def gantt_data(
     columns: list[tuple[str, str, str]] | None = None,
     timeline: bool = True,
     logic_since: str = "",
+    is_logic_pending: bool = False,
     level_bands: bool = False,
 ) -> dict:
     """The component's data: rows, links, window and options, all plain JSON values.
 
     ``links``, ``path``: ``analysis.relationship_changes.RelationshipChanges`` (no link drawn without them);
-    ``logic_since``: the update they are compared with; ``updates``: ``gantt_logic.update_strip``.
+    ``logic_since``: the update they are compared with; ``updates``: ``gantt_logic.update_strip``;
+    ``is_logic_pending``: links and tallies are not computed yet, the chart asks for them (trigger "logic").
     ``height``: the most the component takes; the browser then fits the rows it draws. ``open_ids``: the rows
     drawn open (default: the top one); ``open_epoch`` changes when the page computes them again, and the
     browser drops the ones it kept. ``span`` (start, finish) gives ``projectWindow``, the window of every
@@ -307,6 +309,7 @@ def gantt_data(
         "isDrivingKnown": links is not None and bool(links["driving"].notna().any()),
         "linkColours": LINK_COLOURS,
         "logicSince": logic_since,
+        "isLogicPending": is_logic_pending,
         "updates": updates or [],
         "dataDate": _iso_text(data_date),
         "projectWindow": [_iso_text(window[0]), _iso_text(window[1])],

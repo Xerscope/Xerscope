@@ -157,6 +157,9 @@
 /* an element waiting for its rerun dims after a moment rather than at once: a short rerun does not blink */
 .stElementContainer[data-stale="true"] { transition: opacity 250ms ease-out 200ms; }
 .stElementContainer[data-stale="false"] { transition: opacity 120ms ease-out; }
+/* The Gantt is drawn first and completed by a second run (views/gantt.py: logic_options): it stays readable
+   and usable meanwhile, and says itself what it is computing. */
+.stElementContainer.st-key-gantt_chart[data-stale="true"] { opacity: 1; }
 
 @keyframes xs-in { from { opacity: 0; } }
 

@@ -76,15 +76,23 @@ def mark_path(rows: list[dict], path: dict[str, str]) -> None:
         row["path_change"] = place if place in ("entered", "left") else ""
 
 
+def _tally(count) -> int | None:
+    """Return a tally of the strip, None while it is not counted (``relationship_changes.updates_listed``)."""
+    return None if pd.isna(count) else int(count)
+
+
 def update_strip(updates: pd.DataFrame, shown: str) -> list[dict]:
-    """Return the update strip: one entry per row of ``relationship_changes.changes_by_update``."""
+    """Return the update strip: one entry per row of ``relationship_changes.changes_by_update``.
+
+    Or of ``updates_listed``: the tallies are then None.
+    """
     return [
         {
             "date": f"{update.data_date:%d %b %Y}",
             "shift": None if pd.isna(update.finish_shift_wd) else round(float(update.finish_shift_wd), 1),
-            "added": int(update.added),
-            "deleted": int(update.deleted),
-            "changed": int(update.changed),
+            "added": _tally(update.added),
+            "deleted": _tally(update.deleted),
+            "changed": _tally(update.changed),
             "shown": update.label == shown,
         }
         for update in updates.itertuples()

@@ -373,7 +373,9 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   one entry per update. Lines as in P6's Trace Logic: solid = driving, dashed = not, amber = longest path;
   green, violet and pink dashed with a cross = added, changed, deleted; blue = the sequence of the task picked. `gantt_logic.js` holds pure helpers
   (routes, driving path, joined spans), put before `gantt.js` in the same module by `gantt_assets` and
-  run by node in `tests/test_gantt_logic.py`. What the viewer picks (rows shown, families hidden, list of
+  run by node in `tests/test_gantt_logic.py`. The page draws the chart without its links first
+  (`relationships_awaited`, `updates_listed`: no CPM pass, no comparison of the updates); once on screen the
+  chart sends the trigger `logic` and the run it causes computes them (`views/gantt.py: logic_options`). What the viewer picks (rows shown, families hidden, list of
   changes, playback) stays in the browser; only a row id, a WBS id or the index of an update comes back.
   The animations are the browser's own (Web Animations API), none under `prefers-reduced-motion`.
 - **`charts.py`:** S-curve, indices, MTA, PPC, metric trend, an activity's dates and float across

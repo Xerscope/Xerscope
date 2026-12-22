@@ -45,6 +45,16 @@ def relationship_changes(old: Snapshot, new: Snapshot) -> RelationshipChanges:
     return RelationshipChanges(links, path | dict.fromkeys(before - after, "left"))
 
 
+def relationships_awaited() -> RelationshipChanges:
+    """Return no relationship and no path: what a chart draws while ``relationship_changes`` is not computed.
+
+    Comparing two updates' links and reading their driving flags takes a CPM pass per update; a page that
+    must open at once draws this first.
+    """
+    columns = ["pred_code", "succ_code", "change", "kind", "driving_before", "driving", "on_path"]
+    return RelationshipChanges(pd.DataFrame(columns=columns), {})
+
+
 def changes_by_update(store: SnapshotStore) -> pd.DataFrame:
     """Return one row per update (UPDATE_COLS): what changed since the update before.
 
@@ -58,6 +68,13 @@ def changes_by_update(store: SnapshotStore) -> pd.DataFrame:
         tallies = [counts.get(kind, 0) for kind in (ADDED, DELETED, CHANGED)]
         rows.append((label, store[index].data_date, shift_wd, *tallies))
     return pd.DataFrame(rows, columns=UPDATE_COLS)
+
+
+def updates_listed(store: SnapshotStore) -> pd.DataFrame:
+    """Return one row per update (UPDATE_COLS) without comparing them: the tallies of relationships are missing."""
+    updates = pd.DataFrame({"label": store.labels, "data_date": [update.data_date for update in store]})
+    updates["finish_shift_wd"] = store.summary["finish_shift_wd"].to_numpy()
+    return updates.reindex(columns=UPDATE_COLS)
 
 
 def _change_counts(old: Snapshot, new: Snapshot) -> dict[str, int]:

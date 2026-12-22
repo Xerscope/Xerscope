@@ -297,3 +297,4 @@ svg.links { transition: opacity var(--motion); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { transition: none !important; animation: none !important; }
 }
+.relations .pending { margin-left: 10px; font-size: 12px; color: var(--secondary); }
