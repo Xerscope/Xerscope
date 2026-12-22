@@ -1,4 +1,4 @@
-"""The time limit of the tests: it stops an endless loop, and leaves a block that ends alone."""
+"""The time limit of the tests: it stops a loop past it, and leaves a block that ends alone."""
 
 from __future__ import annotations
 
@@ -8,13 +8,17 @@ import pytest
 from deadline import deadline
 
 
+def _loop_for(seconds: float) -> None:
+    """A loop far longer than the limit: it ends alone, so a limit that no longer works fails the test."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        pass
+
+
 @pytest.mark.oracle("property")
-def test_an_endless_loop_is_stopped():
-    start = time.monotonic()
+def test_a_loop_past_the_limit_is_stopped():
     with pytest.raises(TimeoutError, match="no answer within 0.2 s"), deadline(0.2):
-        while True:
-            pass
-    assert time.monotonic() - start < 10
+        _loop_for(10)
 
 
 @pytest.mark.oracle("property")
@@ -28,7 +32,7 @@ def test_a_block_that_ends_in_time_is_not_interrupted():
 @pytest.mark.oracle("property")
 def test_an_error_of_the_block_is_kept():
     with pytest.raises(ZeroDivisionError), deadline(5):
-        1 / 0  # noqa: B018
+        raise ZeroDivisionError("the block's own error")
 
 
 @pytest.mark.oracle("property")
