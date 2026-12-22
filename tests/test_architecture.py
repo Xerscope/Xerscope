@@ -14,7 +14,7 @@ LAYERS = {  # layer -> exactly what it imports from the other layers
     "store": {"xer", "config"},
     "export": {"store", "config", "csv_safe"},
     "anonymize": {"xer", "export"},
-    "analysis": {"xer", "store"},
+    "analysis": {"xer", "store", "dalux.P6Names"},
     "viz": {"config", "analysis.wbs.ROOT"},
     "verify": {"xer", "analysis.cpm", "config"},
     "crosscheck": {"verify"},

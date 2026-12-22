@@ -27,3 +27,17 @@ closed = []
 # How a date written as text reads (Python strptime), tried in order. A date cell needs no format.
 [dates]
 formats = ["%d/%m/%Y %H:%M", "%d/%m/%Y"]
+
+# Linking the items to the activities (xerscope dalux FILE --columns THIS --xer UPDATE.xer): the names,
+# as P6 shows them, of the activity code that holds the room and of the one that holds the lot.
+[p6]
+# room_code = "Room"
+# lot_code = "Trade"
+
+# Dalux name = the P6 values it stands for; a P6 parent value stands for all its children. A name
+# that is the same in P6 needs no line, whatever its case and accents. Nothing is linked by likeness.
+[lots]
+# "Peinture" = ["CSA"]
+
+[rooms]
+# "Local 104" = ["B2-104"]

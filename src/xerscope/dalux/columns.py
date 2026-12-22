@@ -1,4 +1,4 @@
-"""The column file: which title of a Dalux export holds which field, and which statuses are open.
+"""The column file: the titles of a Dalux export, its open statuses, and what its names are in P6.
 
 Dalux exports the columns shown in its list, so the titles depend on the language and on the user's
 view. They are data (``columns.toml`` is the built-in file, a copy of it is yours to edit), checked
@@ -15,12 +15,32 @@ from pathlib import Path
 
 REQUIRED = ("room", "subject", "status")
 OPTIONAL = ("lot", "description", "number", "created")
-TABLES = {"columns": {*REQUIRED, *OPTIONAL}, "status": {"open", "closed"}, "dates": {"formats"}}
+TABLES = {
+    "columns": {*REQUIRED, *OPTIONAL},
+    "status": {"open", "closed"},
+    "dates": {"formats"},
+    "p6": {"room_code", "lot_code"},
+}
+NAME_TABLES = ("lots", "rooms")  # their keys are names of the user's Dalux project
 BUILTIN = resources.files("xerscope") / "dalux" / "columns.toml"
 
 
 class DaluxError(ValueError):
     """Raised when an export or a column file cannot be used; the message names the file and why."""
+
+
+@dataclass(frozen=True)
+class P6Names:
+    """Where rooms and lots are in P6: two activity codes, and the names that differ there.
+
+    ``room_code`` and ``lot_code`` are P6 names of activity codes, "" when not given. ``lots`` and
+    ``rooms`` map a Dalux name to the P6 values it stands for, as the file writes them.
+    """
+
+    room_code: str
+    lot_code: str
+    lots: dict[str, tuple[str, ...]]
+    rooms: dict[str, tuple[str, ...]]
 
 
 @dataclass(frozen=True)
@@ -31,6 +51,7 @@ class DaluxColumns:
     open_statuses: frozenset[str]
     closed_statuses: frozenset[str]
     date_formats: tuple[str, ...]
+    links: P6Names
 
 
 def matching_text(text: str) -> str:
@@ -68,14 +89,17 @@ def loads_columns(text: str, name: str = "columns.toml") -> DaluxColumns:
     if both:
         raise DaluxError(f"{name}: status {both} is both open and closed")
     formats = tuple(_texts(data.get("dates", {}), "formats", name))
-    return DaluxColumns(_titles(data.get("columns", {}), name), open_statuses, closed_statuses, formats)
+    titles = _titles(data.get("columns", {}), name)
+    return DaluxColumns(titles, open_statuses, closed_statuses, formats, _p6_names(data, name))
 
 
 def _check_keys(data: dict, name: str) -> None:
     """Refuse a table or a key the file format does not have: a typing error would be passed over."""
     for table, content in data.items():
-        if table not in TABLES or not isinstance(content, dict):
-            raise DaluxError(f"{name}: {table!r} is not one of the tables {sorted(TABLES)}")
+        if table not in (*TABLES, *NAME_TABLES) or not isinstance(content, dict):
+            raise DaluxError(f"{name}: {table!r} is not one of the tables {sorted((*TABLES, *NAME_TABLES))}")
+        if table in NAME_TABLES:
+            continue
         unknown = sorted(set(content) - TABLES[table])
         if unknown:
             raise DaluxError(f"{name}: [{table}] has no key {unknown}; it takes {sorted(TABLES[table])}")
@@ -94,6 +118,29 @@ def _titles(columns: dict, name: str) -> dict[str, str]:
         if other != field:
             raise DaluxError(f"{name}: [columns] {other} and {field} both name the column {title!r}")
     return dict(columns)
+
+
+def _p6_names(data: dict, name: str) -> P6Names:
+    codes = {"room_code": "", "lot_code": "", **data.get("p6", {})}
+    for key, code in codes.items():
+        if not isinstance(code, str):
+            raise DaluxError(f"{name}: [p6] {key} must be the name of an activity code, got {code!r}")
+    lots, rooms = (_values_by_name(data.get(table, {}), table, name) for table in NAME_TABLES)
+    if lots and not codes["lot_code"]:
+        raise DaluxError(f"{name}: [lots] is read with [p6] lot_code, which is missing")
+    return P6Names(codes["room_code"], codes["lot_code"], lots, rooms)
+
+
+def _values_by_name(names: dict, table: str, name: str) -> dict[str, tuple[str, ...]]:
+    """Return Dalux name -> P6 values; a name written twice, but for its case and spaces, is refused."""
+    seen: set[str] = set()
+    for dalux_name in names:
+        if not _texts(names, dalux_name, name):
+            raise DaluxError(f"{name}: [{table}] {dalux_name!r} names no P6 value")
+        if matching_text(dalux_name) in seen:
+            raise DaluxError(f"{name}: [{table}] {dalux_name!r} is there twice")
+        seen.add(matching_text(dalux_name))
+    return {dalux_name: tuple(values) for dalux_name, values in names.items()}
 
 
 def _texts(table: dict, key: str, name: str) -> list[str]:

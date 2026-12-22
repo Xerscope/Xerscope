@@ -20,6 +20,7 @@ FAIL_ON = {"none": set(), "fail": {"fail", "error"}, "error": {"error"}}
 # Exit codes: 0 done, 1 a finding (--fail-on, --expect), 2 the input could not be used. A script
 # can then tell a schedule that misses the standard from a file that could not be read.
 INPUT_ERROR = 2
+DALUX_LISTED = 20  # how many room and lot pairs `dalux --xer` lists as not linked
 
 
 def fail(message: str) -> NoReturn:
@@ -996,6 +997,9 @@ def _args_dalux(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("file", nargs="?", help="the XLSX file exported from a Dalux list")
     parser.add_argument("--columns", metavar="TOML", help="your column file (default: the built-in titles)")
     parser.add_argument("--template", metavar="FILE", help="write the column file to edit to FILE (UTF-8)")
+    parser.add_argument("--xer", metavar="UPDATE", help="link the items to the activities of this XER file")
+    _add_project(parser)
+    _add_out(parser, "with --xer, write the link of each item to this CSV (no subject, no description)")
 
 
 def _cmd_dalux(args: argparse.Namespace) -> int:
@@ -1007,9 +1011,35 @@ def _cmd_dalux(args: argparse.Namespace) -> int:
         return 0
     if not args.file:
         fail("dalux: give the XLSX file to read, or --template FILE")
-    export = read_dalux_export(args.file, load_columns(args.columns))
+    if args.out and not args.xer:
+        fail("dalux: --out writes the links to an update, give it with --xer")
+    columns = load_columns(args.columns)
+    export = read_dalux_export(args.file, columns)
     _print_dalux_counts(export)
+    if args.xer:
+        _link_dalux_items(export, columns.links, args)
     return 0
+
+
+def _link_dalux_items(export, names, args: argparse.Namespace) -> None:
+    """Print how many items link to an activity of the update and why the others do not; write them to ``--out``."""
+    from .analysis.site_links import LINKED, NOT_LINKED, TO_CONFIRM, site_links
+    from .xer import load_snapshot
+
+    snapshot = load_snapshot(args.xer, args.project)
+    links = site_links(snapshot, export.items, names)
+    counts = links.rows["link"].value_counts()
+    print(f"\n{snapshot.source}  data date {_when(snapshot.data_date)}")
+    print(", ".join(f"{counts.get(link, 0)} {link}" for link in (LINKED, TO_CONFIRM, NOT_LINKED)))
+    not_linked = links.rows[links.rows["link"] == NOT_LINKED]
+    for (reason, room, lot), count in not_linked.value_counts(["reason", "room", "lot"]).head(DALUX_LISTED).items():
+        print(f"  {count:6} {reason}: room {room or '(empty)'}, lot {lot or '(empty)'}")
+    for warning in links.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    if args.out:
+        activities = links.rows["activities"].map(", ".join)
+        _write_csv(links.rows.assign(activities=activities), args.out)
+        print(f"\nwritten {args.out} ({len(links.rows)} items)")
 
 
 def _print_dalux_counts(export) -> None:
