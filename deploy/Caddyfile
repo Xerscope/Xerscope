@@ -70,8 +70,8 @@
                     events 300               # every request counts: a first visit with a cold cache fetches
                     window 1m                # ~125 JS chunks within 20 s, each later page ~15
                 }
-                zone uploads {                   # the one upload left open is a standard (1 MB): files are read
-                    match {                      # from the exports folder
+                zone uploads {                   # the uploads left open are 1 MB each (standard, counts, report
+                    match {                      # layout, Dalux export); updates come from the exports folder
                         method PUT
                         path /{$XERSCOPE_PATH}/_stcore/upload_file/*
                     }

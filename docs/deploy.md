@@ -280,10 +280,12 @@ export placed there, or the file `XERSCOPE_BASELINE` names (commented out in `de
 The visitor reads this folder and nothing else: `XERSCOPE_DATA_LOCKED` removes the files
 window's field that takes a path and the XER uploads (exports and baseline: one parsed 40 MB export
 takes about 1 GB, so a few uploads would exhaust the app's memory cap, §7). New weeks go in
-the shared folder. The uploads left are small text files held in the session only, each capped at
+the shared folder. The uploads left are small files held in the session only, each capped at
 1 MB (`STREAMLIT_SERVER_MAX_UPLOAD_SIZE`): on the Schedule health page a standard (.toml) and the
 counts of a P6 Check Schedule report (.csv), and on the Debug page, when it is on (§9), a P6
-Activities export (.csv). A lexicon file sent as a standard is refused (no `[standard]` table) and
+Activities export (.csv); on the Site items page a Dalux list export (.xlsx) and its column file (.toml); on
+the Report page a layout (.toml). A Dalux export over 1 MB is refused here: read it with `xerscope dalux` on a
+workstation, or export a filtered list. A lexicon file sent as a standard is refused (no `[standard]` table) and
 never read by the Ask field, which reads the NAS folder only (§10).
 A message from the browser is capped at 1 MB (`STREAMLIT_SERVER_MAX_WIDGET_STATE_SIZE`); the
 Ask sentence is cut at 300 characters by the page itself. An error shows no traceback on the page

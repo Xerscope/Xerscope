@@ -46,3 +46,13 @@ def test_missing_table_is_empty():
 def test_rejects_non_xer():
     with pytest.raises(XerError):
         parse_text("hello\nworld")
+
+
+@pytest.mark.oracle("property")
+def test_a_long_field_line_over_short_rows_is_refused():
+    """Short rows are padded to the %F width: 400 kB of file asked for 7.5 GB. Split over tables, it is refused too."""
+    fields = "\t".join(f"c{number}" for number in range(3000))
+    block = f"%F\t{fields}\n" + "%R\t1\n" * 4000
+    with pytest.raises(XerError, match="3000 columns"):
+        parse_text("ERMHDR\t8.0\n" + "".join(f"%T\tT{number}\n{block}" for number in range(2)) + "%E\n")
+    assert parse_text(f"ERMHDR\t8.0\n%T\tT0\n{block}%E\n").table("T0").shape == (4000, 3000)

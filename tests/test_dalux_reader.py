@@ -5,15 +5,16 @@ is found by its title, nothing unknown is guessed, and what is left out is said.
 """
 
 import datetime as dt
+import io
 import unicodedata
 import zipfile
 
 import pandas as pd
 import pytest
-from xlsxkit import xlsx_bytes
+from xlsxkit import MAIN, xlsx_bytes
 
 from xerscope.cli import main
-from xerscope.dalux import DaluxError, load_columns, loads_columns, read_dalux_export, reader, template_text
+from xerscope.dalux import DaluxError, archive, load_columns, loads_columns, read_dalux_export, reader, template_text
 
 pytestmark = pytest.mark.oracle("property")
 
@@ -216,15 +217,81 @@ def test_an_entry_that_fails_its_checksum_is_refused(tmp_path, columns):
 def test_an_archive_that_unpacks_past_the_bound_is_refused(tmp_path, columns, monkeypatch):
     path = tmp_path / "2026-10-19.xlsx"
     path.write_bytes(xlsx_bytes([HEADER, LEAK], extra={"xl/padding.bin": b"0" * 100_000}))
-    monkeypatch.setattr(reader, "MAX_UNPACKED_BYTES", 100_000)
+    monkeypatch.setattr(archive, "MAX_UNPACKED_BYTES", 100_000)
     with pytest.raises(DaluxError, match="unpacks"):
         read_dalux_export(path, columns)
 
 
 def test_a_sheet_past_the_cell_bound_is_refused(read, monkeypatch):
-    monkeypatch.setattr(reader, "MAX_CELLS", 13)  # two rows of seven titles are 14 cells
+    monkeypatch.setattr(archive, "MAX_CELLS", 13)  # two rows of seven titles are 14 cells
     with pytest.raises(DaluxError, match="cells"):
         read([HEADER, LEAK])
+
+
+def hostile_workbook(rows, shared_texts="", sheets=1):
+    """The contents of a workbook whose sheets hold ``rows``, XML written by hand."""
+    blank = [[["x"]]] * sheets
+    source = zipfile.ZipFile(io.BytesIO(xlsx_bytes(*blank)))
+    changed = io.BytesIO()
+    with zipfile.ZipFile(changed, "w", zipfile.ZIP_DEFLATED) as target:
+        for name in source.namelist():
+            is_sheet = "worksheets/" in name and not name.endswith(".rels")
+            text = f'<worksheet xmlns="{MAIN}"><sheetData>{rows}</sheetData></worksheet>'
+            target.writestr(name, text if is_sheet else source.read(name))
+        if shared_texts:
+            target.writestr("xl/sharedStrings.xml", f'<sst xmlns="{MAIN}">{shared_texts}</sst>')
+    return changed.getvalue()
+
+
+TWO_FAR_CELLS = '<row r="1"><c r="A1"><v>1</v></c></row><row r="50000"><c r="CV50000"><v>1</v></c></row>'
+
+
+@pytest.mark.parametrize(
+    "contents, message",
+    [
+        (hostile_workbook(TWO_FAR_CELLS.replace("50000", "950000")), "cells"),  # 95 million, 1 kB of file
+        (hostile_workbook(TWO_FAR_CELLS, sheets=2), "cells"),  # each sheet is at the bound, both are past it
+        (hostile_workbook('<row r="5000000"/><row><c/><c><v>1</v></c></row>'), "cells"),  # no reference
+        (hostile_workbook('<row r="1"><c r="A99999999"/></row>'), "A99999999"),
+        (hostile_workbook('<row r="x"/>'), "row 'x'"),
+        (
+            hostile_workbook('<c t="s"><v>0</v></c>' * 3000, f"<si><t>{'a' * 100_000}</t></si>"),
+            "characters",
+        ),  # one text of 100 kB shown by 3,000 cells: 300 MB
+        (hostile_workbook('<c t="s"><v>-1</v></c>'), "shared text"),
+    ],
+    ids=["far-corner", "two-sheets", "no-reference", "long-reference", "bad-row", "shared-text", "bad-index"],
+)
+def test_a_small_file_that_asks_for_gigabytes_is_refused_before_it_is_opened(contents, message, columns, monkeypatch):
+    monkeypatch.setattr(reader, "CalamineWorkbook", None)  # opening it would fail with another error
+    with pytest.raises(DaluxError, match=message):
+        read_dalux_export(contents, columns, "2026-10-19.xlsx")
+
+
+def test_a_workbook_with_a_doctype_is_refused(columns):
+    source = zipfile.ZipFile(io.BytesIO(xlsx_bytes([HEADER, LEAK])))
+    changed = io.BytesIO()
+    with zipfile.ZipFile(changed, "w") as target:
+        for name in source.namelist():
+            text = source.read(name).decode()
+            target.writestr(name, '<!DOCTYPE x [<!ENTITY a "b">]>' + text if "sheet1" in name else text)
+    with pytest.raises(DaluxError, match="DOCTYPE"):
+        read_dalux_export(changed.getvalue(), columns, "2026-10-19.xlsx")
+
+
+def test_the_column_file_bounds_its_date_formats():
+    """Each date is tried against each format: 2,000 formats took 30 s for 100 dates."""
+    many = ", ".join(f'"%Y-%m-%d {number}"' for number in range(21))
+    for formats, message in ((many, "20 at most"), (f'"{"%Y" + "x" * 99}"', "100 characters"), ('"%d%d"', "%d%d"),
+                             ('"%Q"', "%Q")):  # fmt: skip
+        text = COLUMNS.replace('"%d/%m/%Y %H:%M", "%d/%m/%Y"', formats)
+        with pytest.raises(DaluxError, match=message):
+            loads_columns(text)
+
+
+def test_a_column_file_nested_too_deep_is_refused():
+    with pytest.raises(DaluxError, match="nested"):
+        loads_columns("a = " + "[" * 100_000)
 
 
 @pytest.mark.parametrize(

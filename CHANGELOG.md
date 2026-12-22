@@ -14,6 +14,11 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- A small file can no longer ask for gigabytes of memory. A Dalux export is counted before it is opened (every
+  cell between the corners its sheets name, every shared text a cell shows): 1 kB could end the app's process,
+  every session with it. An `.xer` whose short rows would be padded to more than 20 million cells is refused
+  (400 kB asked for 7.5 GB). A Dalux column file has 20 date formats at most (2 000 took 30 s for 100 dates),
+  and one nested too deep is refused with a message.
 - Pillow is no longer installed: its latest release, 13.0.0, has a vulnerability without a fix (CVE-2026-137940).
   Streamlit requires it and imports it only to show a picture, which no page does.
 

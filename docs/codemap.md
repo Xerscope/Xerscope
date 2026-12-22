@@ -238,8 +238,9 @@ Tests: the `tests/test_*.py` files that import the module or a name from it, or 
 | Module | Layer | Role | Imports | Imported by | Tests |
 |---|---|---|---|---|---|
 | `dalux/__init__.py` | `dalux` | Dalux list exports: an XLSX file on disk in, one row per item out (docs/adr/0032). | `dalux.columns`, `dalux.reader` | `analysis.site_alerts`, `analysis.site_links`, `app.views.site_items`, `cli` | `test_dalux_reader.py`, `test_site_alerts.py`, `test_site_links.py` |
-| `dalux/columns.py` | `dalux` | The column file: the titles of a Dalux export, its open statuses, and what its names are in P6. |  | `dalux`, `dalux.reader` |  |
-| `dalux/reader.py` | `dalux` | A Dalux list export (XLSX) read into one row per item. | `dalux.columns` | `dalux` | `test_dalux_reader.py` |
+| `dalux/archive.py` | `dalux` | What an XLSX file would take in memory, counted before a spreadsheet reader opens it. | `dalux.columns` | `dalux.reader` | `test_dalux_reader.py` |
+| `dalux/columns.py` | `dalux` | The column file: the titles of a Dalux export, its open statuses, and what its names are in P6. |  | `dalux`, `dalux.archive`, `dalux.reader` |  |
+| `dalux/reader.py` | `dalux` | A Dalux list export (XLSX) read into one row per item. | `dalux.archive`, `dalux.columns` | `dalux` | `test_dalux_reader.py` |
 
 ### `report/`
 
