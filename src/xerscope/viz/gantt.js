@@ -99,7 +99,7 @@ export default function (component) {
     if (value === null || value === undefined) return "";
     return column.kind === "date" ? shortDay(value) : value;
   };
-  // a cell of the grid: % complete with its meter, a float of 0 or less on the critical colour
+  // a cell of the grid: % complete with its meter, a float under 0 on the late colour
   const cell = (row, column) => {
     const text = cellText(row, column);
     const isShown = text !== "";

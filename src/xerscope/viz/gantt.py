@@ -6,8 +6,9 @@ Python builds the rows (``gantt_rows``) and the data (``gantt_data``); ``gantt.j
 - Bar colour = float category (critical / near critical / normal / complete), legend shown.
 - Hollow outline behind a bar = the same activity in the comparison snapshot (previous
   update or baseline), so slippage reads as the bar leaving its outline.
-- Grey part of a bar = work done, from the actual start to the data date, as P6's actual bar.
-- Diamonds = milestones. Thin bar = WBS summary, the red line under it where the longest path runs.
+- Full part of a bar = work done, from the actual start to the data date, as P6's actual bar; hatched =
+  complete; thick frame = negative total float.
+- Diamonds = milestones. Thin bar = WBS summary. Amber line under a bar = the longest path runs there.
 - Dashed vertical line = data date. Links: viz/gantt_logic.py.
 
 Schedule text (activity and WBS names come from the XER file) reaches the browser only as

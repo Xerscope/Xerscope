@@ -592,7 +592,7 @@ def _set_layers() -> None:
 
 def show_explorer(task_code: str) -> None:
     """The task shown between its predecessors and successors, and what changed on each since an earlier
-    update; a click on a card opens its task, Back returns to the one before."""
+    update. A click on a card moves the chart to its task; the task traced changes with a click in the chart."""
     trail = trail_with(task_code)
     earlier = store.labels[: store.index_of(snapshot)][::-1]  # the previous update first
     with st.container(horizontal=True, vertical_alignment="bottom", gap="small"):

@@ -2,7 +2,7 @@
 
 ``logic_graph_data`` places the activities and words their changes; ``logic_graph.js`` and
 ``logic_graph.css`` draw them as a Streamlit component (app/ui.py: LOGIC_GRAPH). Encoding:
-- One column per level, nearest the task first; the stripe of a card is its float category, as in the Gantt.
+- One box per layer, nearest the task first; a card on the longest path carries the Gantt's amber line.
 - A link's line and label say what happened to it: added, deleted, changed; thick where it drives.
 - A gain or a loss is written with its sign, as in the changelog: a later date reads negative.
 

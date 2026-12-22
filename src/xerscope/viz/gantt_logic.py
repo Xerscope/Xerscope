@@ -1,8 +1,8 @@
 """The relationships of the Gantt: the links ``gantt_logic.js`` draws over the bars, and the update strip.
 
-Encoding, P6's where P6 has one (Trace Logic: solid = driving, dashed = not driving, red = critical):
-- Red: a link of the longest path. Grey: any other.
-- Green: added since the update compared with. Amber: type or lag changed. Pink with a cross: deleted.
+Encoding, P6's where P6 has one (Trace Logic: solid = driving, dashed = not driving):
+- Amber: a link of the longest path. Grey: any other.
+- Green: added since the update compared with. Violet: type or lag changed. Pink with a cross: deleted.
 """
 
 from __future__ import annotations
