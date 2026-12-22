@@ -7,7 +7,7 @@ Every schedule is on the C8 calendar (Mon-Fri, 08:00-12:00 and 13:00-17:00), dat
 Monday 2 March 2026 08:00 unless stated: a 40 h activity runs Monday to Friday 17:00.
 """
 
-from dataclasses import replace
+from dataclasses import fields, replace
 from pathlib import Path
 
 import pandas as pd
@@ -17,7 +17,7 @@ from xerkit import FM, MON_FRI_8H, active, clndr_data, done, snap, todo
 
 from xerscope.analysis import forensics
 from xerscope.analysis.changelog import changelog
-from xerscope.analysis.cpm import CycleError, schedule
+from xerscope.analysis.cpm import LINK_COLUMNS, NOT_READ, CycleError, has_same_inputs, schedule
 from xerscope.analysis.forensics import (
     AS_SCHEDULED,
     BEYOND_LOOKAHEAD,
@@ -35,7 +35,7 @@ from xerscope.analysis.forensics import (
     revisions_by_horizon,
 )
 from xerscope.store import SnapshotStore
-from xerscope.xer import build_snapshot, read_xer
+from xerscope.xer import Snapshot, build_snapshot, read_xer
 
 WEEK_LATER = "2026-03-09 08:00"  # the Monday after the default data date
 
@@ -210,6 +210,143 @@ def test_a_slip_equal_to_the_period_is_not_flagged_at_the_boundary():
     read = half_step(earlier, later)
     assert shifts(read)["progress"] == -read.period_wd == -5.0
     assert read.is_slip_beyond_period is False
+
+
+# --- a step that changes nothing is not rescheduled -----------------------------------------------
+
+SITE = {"clndr_id": "9", "clndr_name": "Site", "day_hr_cnt": "8", "week_hr_cnt": "40"}
+EIGHT_HOURS = [("08:00", "12:00"), ("13:00", "17:00")]
+
+
+def on_site(blob: str, **calendar) -> Snapshot:
+    """A then B, one week each, on a calendar of the file."""
+    tasks = [todo("A", clndr_id="9", **week()), todo("B", clndr_id="9", **week())]
+    return snap(tasks, chain("A", "B"), calendars=[{**SITE, "clndr_data": blob, **calendar}])
+
+
+def with_cell(plan: Snapshot, table: str, column: str, value) -> Snapshot:
+    """``plan`` with one value of one table changed, on its first row."""
+    frame = getattr(plan, table).copy()
+    frame[column] = [value, *frame[column].tolist()[1:]]
+    return replace(plan, **{table: frame})
+
+
+@pytest.mark.oracle("property")
+def test_every_field_of_a_snapshot_counts_as_an_input_of_the_engine():
+    """A field added to ``Snapshot`` one day counts too; only the raw calendar table does not."""
+    plan = on_site(MON_FRI_8H)
+
+    def changed(name: str):
+        value = getattr(plan, name)
+        if not isinstance(value, pd.DataFrame):
+            return {} if name == "work_calendars" else object()
+        return value.iloc[:0] if len(value) else pd.DataFrame({"any": [1]})
+
+    seen = {
+        read.name
+        for read in fields(Snapshot)
+        if not has_same_inputs(plan, replace(plan, **{read.name: changed(read.name)}))
+    }
+    assert seen == {read.name for read in fields(Snapshot)} - {"calendars"}
+    assert has_same_inputs(plan, on_site(MON_FRI_8H)) and has_same_inputs(plan, replace(plan, tasks=plan.tasks.copy()))
+
+
+@pytest.mark.oracle("property")
+def test_what_is_not_compared_is_not_read_by_the_engine():
+    plan = on_site(MON_FRI_8H)
+    bare = replace(plan, relationships=plan.relationships[LINK_COLUMNS], **dict.fromkeys(NOT_READ))
+    pd.testing.assert_frame_equal(schedule(bare).frame, schedule(plan).frame)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("table", "column", "value"),
+    [
+        ("tasks", "task_type", "TT_Rsrc"),
+        ("tasks", "status_code", "TK_Active"),
+        ("tasks", "clndr_id", "C10"),
+        ("tasks", "remain_drtn_hr_cnt", 41.0),
+        ("tasks", "is_loe", True),
+        ("tasks", "is_wbs_summary", True),
+        ("tasks", "act_start_date", pd.Timestamp("2026-03-02 08:00")),
+        ("tasks", "act_end_date", pd.Timestamp("2026-03-02 08:00")),
+        ("tasks", "cstr_type", "CS_MSO"),
+        ("tasks", "cstr_date", pd.Timestamp("2026-03-09 08:00")),
+        ("tasks", "cstr_type2", "CS_MEOB"),
+        ("tasks", "cstr_date2", pd.Timestamp("2026-03-09 08:00")),
+        ("tasks", "expect_end_date", pd.Timestamp("2026-03-09 08:00")),
+        ("tasks", "external_early_start_date", pd.Timestamp("2026-03-09 08:00")),
+        ("tasks", "external_late_end_date", pd.Timestamp("2026-03-09 08:00")),
+        ("tasks", "resume_date", pd.Timestamp("2026-03-09 08:00")),
+        ("relationships", "pred_code", "B"),
+        ("relationships", "succ_code", "A"),
+        ("relationships", "type", "SS"),
+        ("relationships", "lag_hr", 8.0),
+    ],
+)
+def test_one_value_the_engine_reads_changed_alone_is_seen(table, column, value):
+    plan = on_site(MON_FRI_8H)
+    assert not has_same_inputs(plan, with_cell(plan, table, column, value))
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "other",
+    [
+        on_site(clndr_data(range(2, 7), EIGHT_HOURS, (46115, 46084))),  # a holiday more: Tue 3 March 2026
+        on_site(clndr_data(range(2, 7), EIGHT_HOURS)),  # a holiday less
+        on_site(clndr_data(range(2, 8), EIGHT_HOURS, (46115,))),  # Saturday worked
+        on_site(MON_FRI_8H, day_hr_cnt="10"),
+    ],
+    ids=["holiday added", "holiday removed", "working day added", "hours per day"],
+)
+def test_a_calendar_changed_alone_is_seen(other):
+    plan = on_site(MON_FRI_8H)
+    assert not has_same_inputs(plan, replace(plan, work_calendars=other.work_calendars))
+
+
+@pytest.mark.oracle("property")
+def test_the_order_of_the_calendars_is_seen_the_first_one_is_the_default():
+    plan = snap([todo("A", **week()), todo("B", clndr_id="C10", **week())])
+    turned = dict(reversed(plan.work_calendars.items()))
+    assert len(turned) > 1 and not has_same_inputs(plan, replace(plan, work_calendars=turned))
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "option",
+    [
+        {"progressed": "progress_override"},
+        {"lag_calendar": "rcal_24Hour"},
+        {"must_finish_by": pd.Timestamp("2026-03-09 17:00")},
+        {"sched": {"sched_float_type": "FT_SF"}},
+        {"export": {"version": "26.8"}},
+    ],
+    ids=lambda option: next(iter(option)),
+)
+def test_a_scheduling_option_changed_alone_is_seen(option):
+    plan = on_site(MON_FRI_8H)
+    assert not has_same_inputs(plan, replace(plan, options={**plan.options, **option}))
+
+
+@pytest.mark.oracle("standard")
+def test_a_holiday_added_alone_moves_the_finish_at_the_last_step():
+    """A and B, 40 h each, Mon 2 - Fri 13 March; Tue 3 becomes a holiday: Mon 16 17:00, 1 wd lost."""
+    read = half_step(on_site(MON_FRI_8H), on_site(clndr_data(range(2, 7), EIGHT_HOURS, (46115, 46084))))
+    assert shifts(read)["calendars and options"] == -1.0 and read.residual_wd == 0.0
+
+
+@pytest.mark.oracle("property")
+def test_a_step_that_changes_nothing_is_not_rescheduled(monkeypatch):
+    """Both updates, then one recalculation per step that changes an input: progress and logic here."""
+    tasks, start = [todo("A", **week()), todo("B", **week())], {"plan_start_date": "2026-03-02 08:00"}
+    earlier = snap(tasks, project=start)
+    later = snap(tasks, chain("A", "B"), project=start, data_date=WEEK_LATER)
+    scheduled = []
+    monkeypatch.setattr(forensics, "schedule", lambda plan: scheduled.append(plan) or schedule(plan))
+    read = half_step(earlier, later)
+    assert len(scheduled) == 4
+    assert shifts(read)["progress"] == -5.0 and shifts(read)["logic"] == -5.0 and read.residual_wd == 0.0
 
 
 @pytest.mark.oracle("property")
