@@ -153,6 +153,11 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Changed
 
+- Delay analysis opens on the picked pair of updates; the series over every update ("Every
+  update") is computed on request, by a button, once per session. No figure changes.
+- The comparison of the recalculated dates with the stored ones (INT-01, Debug) reads whole columns
+  instead of one cell at a time: 6.4 s → 0.4 s on 30 000 synthetic activities, same table.
+
 - Files and Baseline are two short windows instead of one long one: F opens Files, B opens Baseline, and a
   link in the foot of each shows the other with what was ticked or chosen kept; Done applies both and stays
   in view as the window scrolls, with the reasons it is blocked above it. A series just read asks for its
