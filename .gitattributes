@@ -1,3 +1,0 @@
-# Run by sh in a container or on the NAS: a carriage return at the end of a line breaks them.
-*.sh text eol=lf
-Dockerfile text eol=lf
