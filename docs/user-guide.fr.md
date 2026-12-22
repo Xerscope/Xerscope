@@ -669,9 +669,10 @@ Procédez comme suit sur la page **Delay analysis** (Analyse des retards) :
    sur la fin : avancement, périmètre, durées, logique, contraintes, puis calendriers et options.
 4. Dans la section **Longest path**, lisez quelles activités sont restées sur le Longest Path, y
    sont entrées ou en sont sorties, ainsi que les engagements de la semaine sur ce chemin.
-5. Dans la section **Every update** (Chaque mise à jour), lisez la série : une fin affichée qui ne
-   bouge pas alors que la fin avant replanification continue de glisser est un retard absorbé par la
-   replanification.
+5. Dans la section **Every update** (Chaque mise à jour), cliquez sur **Compute the series on the N
+   updates** (Calculer la série sur les N mises à jour), puis lisez la série : une fin affichée qui
+   ne bouge pas alors que la fin avant replanification continue de glisser est un retard absorbé par
+   la replanification.
 
 Si la page avertit que xerscope ne recalcule pas la fin que P6 a enregistrée dans le fichier, ne
 lisez les déplacements qu'à titre indicatif.

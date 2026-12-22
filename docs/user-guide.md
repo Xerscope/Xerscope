@@ -581,8 +581,9 @@ steps on the **Delay analysis** page:
    scope, durations, logic, constraints, then calendars and options.
 4. In the **Longest path** section, read which activities stayed on the longest path, entered it
    or left it, and the week's commitments on that path.
-5. In the **Every update** section, read the series: a finish shown that holds still while the
-   finish before replanning keeps slipping is a delay absorbed by replanning.
+5. In the **Every update** section, click **Compute the series on the N updates**, then read the
+   series: a finish shown that holds still while the finish before replanning keeps slipping is a
+   delay absorbed by replanning.
 
 If the page warns that xerscope does not recalculate the finish P6 stored in the file, read the
 shifts as indications only.

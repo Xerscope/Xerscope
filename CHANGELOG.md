@@ -210,6 +210,11 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Changed
 
+- Delay analysis opens on the picked pair of updates; the series over every update ("Every
+  update") is computed on request, by a button, once per session. No figure changes.
+- The comparison of the recalculated dates with the stored ones (INT-01, Debug) reads whole columns
+  instead of one cell at a time: 6.4 s → 0.4 s on 30 000 synthetic activities, same table.
+
 - The labels Ask offers for the words it does not know come 2.4 times faster (2 500 labels: 0.38 s to 0.16 s).
 
 - Gantt: four timescales (Week, Month, Quarter, Project), each at a fixed density; the timeline scrolls

@@ -332,6 +332,32 @@ def test_health_trend_is_computed_on_request_once_and_keeps_numbers_only(app, st
 # --- what the EV basis and the baseline change on the pages ------------------------------------------
 
 
+@pytest.mark.oracle("property")
+def test_half_step_series_is_computed_on_request_once(app, monkeypatch):
+    """The page opens on the picked pair alone; the series, one reading per pair of updates, waits for its button."""
+    from xerscope.analysis import forensics
+
+    calls = []
+    original = forensics.half_step_series
+
+    def counting(store):
+        calls.append(len(store))
+        return original(store)
+
+    monkeypatch.setattr(forensics, "half_step_series", counting)
+    app.switch_page("views/forensics.py").run()
+    assert not app.exception and not calls
+    charts, tables = len(app.get("plotly_chart")), len(app.dataframe)
+    app.button(key="forensics_series_btn").click().run()
+    assert not app.exception and len(calls) == 1
+    assert (len(app.get("plotly_chart")), len(app.dataframe)) == (charts + 1, tables + 1)
+    app.run()  # a rerun, then a return to the page: the session holds the series
+    app.switch_page("views/overview.py").run()
+    app.switch_page("views/forensics.py").run()
+    assert not app.exception and len(calls) == 1
+    assert not [button for button in app.button if button.key == "forensics_series_btn"]
+
+
 def test_another_ev_basis_reruns_the_checks_and_the_sets_are_those_of_a_fresh_calculation(app, store, runs, downloads):
     from xerscope.analysis.audit import sets_long
     from xerscope.export import csv_bytes
