@@ -233,6 +233,8 @@ carry no pointer logic of their own.
 | `wbs.py` | snapshot → WBS tree with roll-ups (`tree`, `rollup`; `ROOT`) | % complete weighted by hours, else duration |
 | `activity_trail.py` | one activity and the activities around it, for the Gantt's task panel: `linked_chain` (the Activity IDs reached through its relationships, upstream, downstream or both, N links deep, every link or the driving ones), `logic_by_update` (in each update, the activity and the activities linked to it up to N links, with level, link, driving flag, P6's floats and constraints), `trail_by_update` (floats and constraints of a list of activities by update), `constraint_history` (the changelog's constraint rows by update), `driving_flags` | driving = `cpm.Schedule.links`, recalculated: P6 does not export its Driving flag ([cpm.md](cpm.md), Driving relationships) |
 | `task_filters.py` | snapshot + filters → the tasks kept (`branch_tasks`, `filtered_tasks`, `CodeFilter`) | the Gantt page's filters (WBS branch, status, float category, text, activity code) and the activity code filter of the PPC and Earned value pages |
+| `site_links.py` | snapshot + Dalux items + `P6Names` → one row per item: linked, to confirm or not linked, with the candidate activities (`site_links`) | same room and same lot, read as P6 activity codes; no likeness, nothing chosen among several ([ADR-0036](adr/0036-dalux-items-linked-by-room-and-lot-codes.md)) |
+| `site_alerts.py` | latest update + Dalux items → the rows of `site_links` with `alert` and `note` (`site_alerts`) | DX-01: open item, finished activity; DX-02: item open for more than 14 days, activity on the longest path; xerscope's readings, in no score ([ADR-0037](adr/0037-dalux-alerts-on-the-latest-update-only.md)) |
 | `explain.py` | `CheckResult` → formula, verdict, population, effective parameters, source (`explain`); `READINGS`: the "How to read" text of each chart and table; `KPI_FORMULAS`; `schedule_reading` | read-only account of a result, shown under every check in the app; the popover of `ui.chart` and `ui.table` |
 | `query.py` + `ask/` | a sentence ("critical not started in civil works") → `Filter`: the Gantt page's filters (WBS node, status, float category, activity codes, resources, milestones, LOE, text, and clauses no widget says: NOT, OR across facets, comparisons, dates) | picks filters the page offers, computes nothing; `query.py` is the one entry point the rest of xerscope imports, the grammar lives in `ask/` (below, "The Gantt "Ask" field") |
 
@@ -264,9 +266,10 @@ Layer rules (imports, as the code has them; `tests/test_architecture.py` holds t
 and checks the code against it, both ways, so a change here must be made there too):
 
 - `xer/` imports only `config.py`; it knows nothing of the layers above.
+- `dalux/` imports nothing of xerscope: it reads a file format of its own and no schedule.
 - `store.py` imports `xer/` and `config.py`; `export.py` imports `store.py`, `config.py` and
   `csv_safe.py`; `anonymize.py` imports `xer/` and `export.py`. `csv_safe.py` imports nothing of xerscope.
-- `analysis/` imports `xer/` and `store.py`; never `viz/`, `app/` or `verify/`.
+- `analysis/` imports `xer/`, `store.py` and, from `dalux/`, `P6Names` and `matching_text` only; never `viz/`, `app/` or `verify/`.
 - `viz/` imports `config.py` and, from `analysis/wbs.py`, the constant `ROOT` only: it draws
   frames, it does not compute schedule results.
 - `report/` imports `store.py`, `xer/`, `analysis/` and `viz/`: it gathers their results into one file and calculates
@@ -274,12 +277,12 @@ and checks the code against it, both ways, so a change here must be made there t
 - `verify/` imports `xer/`, `analysis/cpm.py` and `config.py`; `crosscheck.py` imports `verify/` only
   and re-exports its MPXJ and P6-corpus entry points. Nothing in the app depends on it.
 - `sample.py` imports `xer/`, `analysis/cpm.py` and `config.py`.
-- `app/` imports `xer/`, `store.py`, `analysis/`, `viz/`, `export.py`, `anonymize.py`, `report/` and `config.py`, and is imported
+- `app/` imports `xer/`, `store.py`, `analysis/`, `viz/`, `export.py`, `anonymize.py`, `report/`, `dalux/` and `config.py`, and is imported
   by nothing but Streamlit and `cli.py`. Pages
   compose analyses and figures (some computation still sits in the views: see
   [backlog.md](backlog.md), Structure).
 - `cli.py` is the entry point: it imports `xer/`, `store.py`, `analysis/`, `export.py`, `report/`, `sample.py`,
-  `verify/` (`recalc --report`), `crosscheck.py`, `anonymize.py` (`ask-bench --anonymize`), `config.py`
+  `verify/` (`recalc --report`), `crosscheck.py`, `anonymize.py` (`ask-bench --anonymize`), `dalux/`, `config.py`
   and, of `app/`, `app/diagnostic.py` only (`pv-compare` reads the same frames as the Debug page). It
   does not import `viz/`.
 
@@ -296,6 +299,12 @@ Outside `analysis/`:
   `zip_tables` / `zip_frames`).
 - `csv_safe.py`: `csv_safe` neutralises a cell a spreadsheet would run as a formula (CWE-1236) in every
   CSV xerscope writes: the Power BI tables, the CLI CSVs, the page downloads, the anonymised tables.
+- `dalux/`: a Dalux list export (XLSX) read into one row per item, from a file on disk
+  ([ADR-0035](adr/0035-dalux-exports-read-from-files-with-calamine.md)). `columns.py`: the column file
+  (`columns.toml`, or a copy of it): which title holds which field, which statuses are open, the date
+  formats; a wrong key is refused by name (`DaluxError`). `reader.py`: `read_dalux_export` finds the header
+  row by its titles, keeps the mapped columns only, and says in `DaluxExport.warnings` what it left out or
+  could not read. `analysis/site_links.py` ties the items to activities; the `dalux` command prints counts.
 - `sample.py`: the demo series generator (`generate`), with the findings it plants week by week.
 - `anonymize.py`: anonymised copies of the loaded XER files and of every table the app hands
   out while the sidebar switch "Anonymous exports" is on (the default, per session): page CSVs,
@@ -370,7 +379,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 
 - **`streamlit_app.py`:** declares the pages (`st.navigation`): Schedule (Overview, Gantt & WBS),
   Analysis (Schedule health, Audit, Changelog, Delay analysis, Earned value, Milestone trend, PPC &
-  progress), Report, Data (Export for Power BI, Debug). The Debug page is left out on a
+  progress, Site items), Report, Data (Export for Power BI, Messages, Debug). The Debug page is left out on a
   locked deployment (`XERSCOPE_DATA_LOCKED`) unless `XERSCOPE_DEBUG_PAGE=1` (`session.debug_page`). It
   keeps the app out of the file-reading worker processes (`__mp_main__`).
 - **`baselines.py`:** which baseline each update is measured against, as the session chose it:
@@ -564,9 +573,13 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `Anonymizer.zip_frames` hands them out with the codes of the anonymised extract (dates
   unchanged, cost figures 0 as in the extract).
 - **Pages:** one file per page in `views/` (`overview`, `gantt`, `tasks`, `health`, `audit`, `changelog`,
-  `forensics` for Delay analysis, `earned_value`, `milestones`, `ppc`, `report`, `export`, `messages`, `debug`). Pages compose
-  analyses and figures; the Plotly figures are built in `viz/`. `messages` lists `SnapshotStore.messages`; Overview
+  `forensics` for Delay analysis, `earned_value`, `milestones`, `ppc`, `site_items`, `report`, `export`, `messages`,
+  `debug`). Pages compose   analyses and figures; the Plotly figures are built in `viz/`. `messages` lists `SnapshotStore.messages`; Overview
   counts them in one line linked to it, and the sidebar (`loading.draw_sidebar`) shows the count from every page.
+- **Site items:** a Dalux export and the column file, uploaded, against the latest update only: the alerts, the
+  items not judged, the rooms and lots no task carries. The same functions as `xerscope dalux --xer`
+  (`dalux/`, `analysis/site_alerts.py`). The two files and the limit in days stay in the session while other
+  pages are visited. The CSV holds no subject; anonymous, it loses the rooms, the lots and the numbers too.
 - **`activity_details.py`:** one task in one update, as P6's Activity Details shows it: its card
   (P6 properties), resource assignments, and relationships (predecessors on the left, successors
   on the right, the driving flag of each link recalculated by the CPM); as one block under the
@@ -696,6 +709,7 @@ in [deploy.md](deploy.md) §10.
 | `export` | Power BI tables (`--out`, `--format parquet\|csv`, `--project`) |
 | `crosscheck` | compares the reading with MPXJ (Java); `--cpm` the recalculation with MPXJ's scheduler and the stored dates; `--p6` with P6's held-out corpus (`--out`, `--show`) |
 | `pv-compare` | PV and EV labour units of one update against a P6 Activities view saved as CSV (`--p6 CSV`, `--baseline` or `--planned-baseline`, `--column FIELD=HEADER`, `--tolerance`, `--p6-total`, `--project`, `--out` folder); the frames of Debug block 10 |
+| `dalux` | reads a Dalux list export (XLSX) and prints its counts by status and by lot, never an item's text (`--columns TOML`; `--template FILE` writes the column file to edit); `--xer PATH` sets the items against one update (of a folder, the latest): links and alerts; `--max-open-days N`; `--out CSV` writes one row per item and candidate task |
 | `sample` | generates the demo series (`--out`, `--weeks`) |
 | `ask-bench` | scores the Ask field's grammar on sentences with known filters (`--cases TOML`, `--self`, `--anonymize`, `--lexicon FOLDER`, `--show`) |
 | `lexicon` | checks a lexicon folder (`--word` prints the words read as one); `lexicon build SOURCE --out LEXICON_FOLDER` writes the files' variants to `generated/` and purges `suggested/` |
@@ -734,6 +748,10 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_driving.py` | the driving flag of each relationship: hand cases on calendar C8, the rule on P6's stored dates against the recalculated ones (reference files, held-out corpus), and against P6's own relationship date `TASKPRED.aref` |
 | `test_activity_trail.py` | the task panel's analyses on hand-made networks: chain depth and direction, driving only, loops, levels, floats and constraints by update, constraint history |
 | `test_report.py` | the report: layout file read back, a hand-counted week, the figures of the pages, escaping, anonymization, the page's edits, the command |
+| `test_dalux_reader.py` | a Dalux export built in code (`xlsxkit.py`): columns by title, statuses, dates, rows left out, files refused |
+| `test_site_links.py` | Dalux items and the activities of their room and lot: one, several, none and why; the table, parent values, names one letter apart |
+| `test_site_items_page.py` | the Site items page: uploads, the latest update, the limit typed, files kept between pages, files refused |
+| `test_site_alerts.py` | DX-01 and DX-02 by hand cases: one or several activities, day before and after the finish, 14 and 15 days, latest update of a folder |
 | `test_forensics.py` | the half-step reading: one hand case per step, the invariants, the finish cases, the two changelog categories it needs |
 | `test_delay_by_code.py` | the slip by activity code: one hand case per kind of delay, random networks with known delays, the page |
 | `test_calendar_and_standards.py` | calendar parsing, TOML validation |

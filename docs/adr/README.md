@@ -70,6 +70,9 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0029](0029-typed-folder-read-under-one-root.md) | A folder typed in the Files window is read only under one root | Accepted | 2026-11-20 |
 | [ADR-0030](0030-accessible-self-contained-ui.md) | Accessible, self-contained UI: WCAG 2.2 AA checked in a browser, self-hosted fonts, status colours reserved | Accepted | 2026-11-03 |
 | [ADR-0031](0031-per-reader-passkeys-pocket-id-oauth2-proxy.md) | Per-reader passkeys through Pocket ID and oauth2-proxy, replacing the shared basic_auth login | Proposed | 2026-11-30 |
+| [ADR-0035](0035-dalux-exports-read-from-files-with-calamine.md) | Dalux exports read from files on disk, columns by title, with python-calamine | Proposed | 2026-12-21 |
+| [ADR-0036](0036-dalux-items-linked-by-room-and-lot-codes.md) | Dalux items linked to activities by the room and lot activity codes, never by likeness | Proposed | 2026-12-21 |
+| [ADR-0037](0037-dalux-alerts-on-the-latest-update-only.md) | Dalux alerts read against the latest update only, from the creation date | Proposed | 2026-12-22 |
 
 ## Pending
 

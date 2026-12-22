@@ -767,6 +767,16 @@
   "dataframe: 24 rows | task_code, task_name, status, start, finish, start_var_w1, finish_var_w1, start_var_w2, finish_var_w2, wbs_code",
   "button: Prepare anonymized downloads"
  ],
+ "site_items": [
+  "title: Site items",
+  "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project",
+  "caption: A Dalux list export (XLSX) read against the latest update only: open items on finished tasks, and items open for long on the longest path. A task is found by its room and lot activity codes, never by likeness. The files stay in this session's memory.",
+  "file_uploader: Dalux export (.xlsx)",
+  "file_uploader: Column file (.toml)",
+  "download_button: Column file to edit",
+  "number_input: Open for more than (days)",
+  "info: Upload a Dalux export to compare it with the latest update."
+  ],
  "report": [
   "title: Report",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (origin of the series) · EV budgeted, planned dates · costs off · 8 files · 1 project",

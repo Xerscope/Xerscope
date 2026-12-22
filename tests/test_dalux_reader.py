@@ -1,0 +1,278 @@
+"""Reading a Dalux list export (dalux/): the columns by title, the statuses, the dates, the refusals.
+
+Expected values are read off the rows each test writes. The rules are those of docs/adr/0032: a column
+is found by its title, nothing unknown is guessed, and what is left out is said.
+"""
+
+import datetime as dt
+import unicodedata
+import zipfile
+
+import pandas as pd
+import pytest
+from xlsxkit import xlsx_bytes
+
+from xerscope.cli import main
+from xerscope.dalux import DaluxError, load_columns, loads_columns, read_dalux_export, reader, template_text
+
+pytestmark = pytest.mark.oracle("property")
+
+COLUMNS = """
+[columns]
+room = "Pièces"
+subject = "Sujet"
+description = "Description"
+lot = "Flux de travail"
+number = "Numéro"
+status = "Statut"
+created = "Créé le"
+
+[status]
+open = ["Ouvert", "En cours"]
+closed = ["Fermé"]
+
+[dates]
+formats = ["%d/%m/%Y %H:%M", "%d/%m/%Y"]
+"""
+HEADER = ["Numéro", "Sujet", "Description", "Pièces", "Flux de travail", "Statut", "Créé le"]
+LEAK = ["T1", "Fuite", "Sous évier", "B2-104", "Peinture", "Ouvert", "05/10/2026 09:30"]
+CRACK = ["T2", "Fissure", None, "B2-105", "Cloisons", "Fermé", None]
+
+
+@pytest.fixture
+def columns():
+    return loads_columns(COLUMNS)
+
+
+@pytest.fixture
+def read(tmp_path, columns):
+    def _read(*sheets, name="2026-10-19.xlsx", mapping=columns):
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(xlsx_bytes(*sheets))
+        return read_dalux_export(path, mapping)
+
+    return _read
+
+
+def test_each_field_comes_from_the_column_of_its_title(read):
+    export = read([HEADER, LEAK, CRACK])
+    leak, crack = export.items.to_dict("records")
+    assert (leak["number"], leak["subject"], leak["description"]) == ("T1", "Fuite", "Sous évier")
+    assert (leak["room"], leak["lot"], leak["status"]) == ("B2-104", "Peinture", "Ouvert")
+    assert leak["created"] == pd.Timestamp("2026-10-05 09:30")
+    assert crack["description"] == "" and pd.isna(crack["created"])
+    assert export.items["row"].tolist() == [2, 3]  # the row numbers a reader sees in Excel
+    assert export.warnings == []
+
+
+def test_the_order_of_the_columns_changes_nothing(read):
+    straight = read([HEADER, LEAK, CRACK]).items
+    mirrored = read([row[::-1] for row in (HEADER, LEAK, CRACK)]).items
+    pd.testing.assert_frame_equal(straight, mirrored)
+
+
+def test_a_title_is_matched_whatever_its_case_and_spaces(read):
+    titles = ["  numéro", "SUJET", "description", "pièces ", "Flux\u00a0de  travail", "statut", "créé le"]
+    pd.testing.assert_frame_equal(read([titles, LEAK]).items, read([HEADER, LEAK]).items)
+
+
+def test_a_title_with_decomposed_accents_is_the_same_title(read):  # "e" and its accent apart, as macOS writes them
+    titles = [unicodedata.normalize("NFD", title) for title in HEADER]
+    assert titles != HEADER
+    assert read([titles, LEAK]).items["room"].tolist() == ["B2-104"]
+
+
+def test_a_title_block_above_the_header_is_passed(read):
+    export = read([["Liste des tâches"], [], HEADER, LEAK])
+    assert export.items["row"].tolist() == [4]
+
+
+def test_the_list_is_found_on_another_sheet(read):
+    assert len(read([["Résumé"]], [HEADER, LEAK]).items) == 1
+
+
+def test_a_column_nobody_mapped_is_not_kept(read):
+    export = read([[*HEADER, "Créé par"], [*LEAK, "Jane Doe"]])
+    assert "Jane Doe" not in export.items.astype(str).to_numpy()
+
+
+@pytest.mark.parametrize("title", ["Pièces", "Sujet", "Statut"])
+def test_a_missing_required_column_is_refused_by_name(read, title):
+    position = HEADER.index(title)
+    rows = [row[:position] + row[position + 1 :] for row in (HEADER, LEAK)]
+    with pytest.raises(DaluxError, match=title):
+        read(rows)
+
+
+def test_a_missing_optional_column_is_empty_and_said(read):
+    export = read([HEADER[:-1], LEAK[:-1]])
+    assert export.items["created"].isna().all()
+    assert len(export.warnings) == 1 and "Créé le" in export.warnings[0]
+
+
+def test_a_repeated_title_is_refused(read):
+    with pytest.raises(DaluxError, match="Statut"):
+        read([[*HEADER, "Statut"], [*LEAK, "Fermé"]])
+
+
+def test_open_closed_and_unknown_statuses(read):
+    rows = [[*LEAK[:5], status, *LEAK[6:]] for status in ("Ouvert", "EN COURS", "Fermé", "Rejeté", None)]
+    export = read([HEADER, *rows])
+    assert export.items["is_open"].tolist() == [True, True, False, pd.NA, pd.NA]
+    assert len(export.warnings) == 1
+    assert "2 row(s)" in export.warnings[0] and "Rejeté" in export.warnings[0]
+
+
+@pytest.mark.parametrize("total", [["Total", 1], [None, "Total : 1"], ["Total"]])
+def test_a_total_row_is_left_out_and_said(read, total):
+    export = read([HEADER, LEAK, total])
+    assert export.items["number"].tolist() == ["T1"]
+    assert len(export.warnings) == 1 and "row(s) 3" in export.warnings[0]
+
+
+def test_an_item_without_a_room_is_kept(read):
+    no_room = [*LEAK[:3], None, *LEAK[4:]]
+    export = read([HEADER, no_room])
+    assert export.items["room"].tolist() == [""] and export.warnings == []
+
+
+def test_empty_rows_are_passed_in_silence(read):
+    export = read([HEADER, LEAK, [], ["  "], CRACK])
+    assert export.items["row"].tolist() == [2, 5] and export.warnings == []
+
+
+def test_a_date_cell_and_a_whole_number(read):
+    row = [104, *LEAK[1:6], dt.datetime(2026, 10, 5, 9, 30)]
+    item = read([HEADER, row]).items.iloc[0]
+    assert item["number"] == "104"  # a spreadsheet stores 104 as 104.0
+    assert item["created"] == pd.Timestamp("2026-10-05 09:30")
+
+
+def test_day_comes_before_month_as_the_format_says(read):
+    item = read([HEADER, [*LEAK[:6], "03/04/2026"]]).items.iloc[0]
+    assert item["created"] == pd.Timestamp("2026-04-03")
+
+
+def test_an_unreadable_date_is_blank_and_said(read):
+    export = read([HEADER, [*LEAK[:6], "next week"], [*CRACK[:6], "31/02/2026"]])
+    assert export.items["created"].isna().all()
+    assert len(export.warnings) == 1 and "2 date(s)" in export.warnings[0] and "Créé le" in export.warnings[0]
+
+
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("2026-10-19.xlsx", "2026-10-19"),
+        ("taches_2026-10-19.xlsx", "2026-10-19"),
+        ("2026-10-19/taches.xlsx", "2026-10-19"),
+        ("2026-10-12/taches_2026-10-19.xlsx", "2026-10-19"),  # the file's own name first
+    ],
+)
+def test_the_export_date_comes_from_the_name(read, name, expected):
+    assert read([HEADER, LEAK], name=name).export_date == pd.Timestamp(expected)
+
+
+@pytest.mark.parametrize("name", ["taches.xlsx", "2026-02-30.xlsx", "12026-10-19.xlsx", "2026-10-191.xlsx"])
+def test_no_date_in_the_name_is_said(read, name):
+    export = read([HEADER, LEAK], name=name)
+    assert export.export_date is None
+    assert any("YYYY-MM-DD" in warning for warning in export.warnings)
+
+
+def test_a_list_without_a_row_is_an_empty_table(read):
+    items = read([HEADER]).items
+    assert items.empty and list(items.columns) == list(read([HEADER, LEAK]).items.columns)
+
+
+@pytest.mark.parametrize("data", [b"", b"not a workbook", b"PK\x03\x04 cut short", xlsx_bytes([HEADER, LEAK])[:-200]])
+def test_a_file_that_is_no_workbook_is_refused(tmp_path, columns, data):
+    path = tmp_path / "2026-10-19.xlsx"
+    path.write_bytes(data)
+    with pytest.raises(DaluxError, match=r"2026-10-19\.xlsx"):
+        read_dalux_export(path, columns)
+
+
+def test_the_contents_of_a_file_read_as_the_file(tmp_path, columns):
+    data = xlsx_bytes([HEADER, LEAK, CRACK])
+    (tmp_path / "2026-10-19.xlsx").write_bytes(data)
+    from_disk = read_dalux_export(tmp_path / "2026-10-19.xlsx", columns)
+    from_memory = read_dalux_export(data, columns, "2026-10-19.xlsx")
+    pd.testing.assert_frame_equal(from_memory.items, from_disk.items)
+    assert (from_memory.source, from_memory.export_date) == (from_disk.source, from_disk.export_date)
+
+
+def test_an_entry_that_fails_its_checksum_is_refused(tmp_path, columns):
+    padding = b"a padding entry stored as it is"
+    info = zipfile.ZipInfo("xl/padding.bin")  # a ZipInfo is stored, not deflated: its bytes can be found
+    data = xlsx_bytes([HEADER, LEAK], extra={info: padding})
+    assert data.count(padding) == 1
+    path = tmp_path / "2026-10-19.xlsx"
+    path.write_bytes(data.replace(padding, padding.upper()))
+    with pytest.raises(DaluxError, match="damaged"):
+        read_dalux_export(path, columns)
+
+
+def test_an_archive_that_unpacks_past_the_bound_is_refused(tmp_path, columns, monkeypatch):
+    path = tmp_path / "2026-10-19.xlsx"
+    path.write_bytes(xlsx_bytes([HEADER, LEAK], extra={"xl/padding.bin": b"0" * 100_000}))
+    monkeypatch.setattr(reader, "MAX_UNPACKED_BYTES", 100_000)
+    with pytest.raises(DaluxError, match="unpacks"):
+        read_dalux_export(path, columns)
+
+
+def test_a_sheet_past_the_cell_bound_is_refused(read, monkeypatch):
+    monkeypatch.setattr(reader, "MAX_CELLS", 13)  # two rows of seven titles are 14 cells
+    with pytest.raises(DaluxError, match="cells"):
+        read([HEADER, LEAK])
+
+
+@pytest.mark.parametrize(
+    "old, new, message",
+    [
+        ('room = "Pièces"\n', "", "room"),
+        ('room = "Pièces"', "room = 3", "room"),
+        ('room = "Pièces"', 'room = " "', "room"),
+        ('room = "Pièces"', 'room = "Sujet"', "Sujet"),
+        ('room = "Pièces"', 'room = "Pièces"\nroon = "X"', "roon"),
+        ('closed = ["Fermé"]', 'closed = ["fermé", "OUVERT"]', "OUVERT"),
+        ('closed = ["Fermé"]', 'closed = "Fermé"', "closed"),
+        ("[dates]", "[date]", "date"),
+        ("[columns]", "[columns", "TOML"),
+    ],
+)
+def test_a_wrong_column_file_is_refused_by_name(old, new, message):
+    assert old in COLUMNS
+    with pytest.raises(DaluxError, match=message):
+        loads_columns(COLUMNS.replace(old, new), "mine.toml")
+
+
+def test_the_built_in_columns_load_and_name_no_status():
+    columns = load_columns()
+    assert columns == loads_columns(template_text())
+    assert columns.titles["room"] == "Pièces" and columns.titles["lot"] == "Flux de travail"
+    assert not columns.open_statuses and not columns.closed_statuses  # Dalux's own are not known yet
+
+
+def test_the_command_prints_counts_and_no_item_text(tmp_path, capsys):
+    export, mapping = tmp_path / "2026-10-19.xlsx", tmp_path / "mine.toml"
+    export.write_bytes(xlsx_bytes([HEADER, LEAK, CRACK]))
+    mapping.write_text(COLUMNS, encoding="utf-8")
+    assert main(["dalux", str(export), "--columns", str(mapping)]) == 0
+    printed = capsys.readouterr().out
+    assert "2026-10-19" in printed and "2 items" in printed and "1 open" in printed and "1 closed" in printed
+    assert "Peinture" in printed and "Fuite" not in printed and "Sous évier" not in printed
+
+
+def test_the_command_writes_the_column_file_to_edit(tmp_path, capsys):
+    target = tmp_path / "mine.toml"
+    assert main(["dalux", "--template", str(target)]) == 0
+    assert target.read_text(encoding="utf-8") == template_text()
+
+
+def test_the_command_refuses_an_unusable_file_with_exit_2(tmp_path, capsys):
+    path = tmp_path / "2026-10-19.xlsx"
+    path.write_bytes(b"not a workbook")
+    with pytest.raises(SystemExit) as stop:
+        main(["dalux", str(path)])
+    assert stop.value.code == 2 and "2026-10-19.xlsx" in capsys.readouterr().err

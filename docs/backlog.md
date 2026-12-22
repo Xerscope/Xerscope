@@ -155,6 +155,14 @@ identical (234 differ).
 - [ ] **Monthly report**: the report compares two updates; a month read week by week needs the half-step series per
       period, without adding the values of a task code across weeks.
 - [ ] Not implemented: discipline to contract mapping, time impact analysis (MIP 3.7).
+## Dalux exports
+
+- [ ] **Titles and statuses read on no real export.** `dalux/columns.toml` marks three titles as provisional
+      (Numéro, Statut, Créé le) and lists no status, so every item reads as of unknown status until
+      the lists are filled. Settled by the header row and the status names of one export (`xerscope dalux FILE`).
+- [ ] A cell that names several rooms is kept as written: Dalux's separator is not known.
+- [ ] Links tried on no real pair of files: the names of the room and lot codes and the lot table are the
+      user's to write (`xerscope dalux FILE --columns TOML --xer UPDATE.xer`).
 
 ## App
 

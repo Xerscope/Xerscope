@@ -1,4 +1,4 @@
-"""Command line: ``xerscope {app,info,check,recalc,standards,changelog,export,report,crosscheck,sample}``."""
+"""Command line: ``xerscope {app,info,check,recalc,standards,changelog,export,report,crosscheck,dalux,sample}``."""
 
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ from collections import Counter
 from pathlib import Path
 from typing import NoReturn
 
-from xerscope.config import DATE_FMT, DATETIME_FMT
-from xerscope.xer import xer_files
+from xerscope.config import DATE_FMT, DATETIME_FMT, DEFAULT_SETTINGS
+from xerscope.xer import Snapshot, xer_files
 
 APP_PATH = Path(__file__).parent / "app" / "streamlit_app.py"
 # --fail-on: the statuses that make `check` exit 1 (a CI job or script stops on a schedule that misses the standard)
@@ -22,6 +22,7 @@ FAIL_ON = {"none": set(), "fail": {"fail", "error"}, "error": {"error"}}
 # Exit codes: 0 done, 1 a finding (--fail-on, --expect), 2 the input could not be used. A script
 # can then tell a schedule that misses the standard from a file that could not be read.
 INPUT_ERROR = 2
+DALUX_LISTED = 20  # how many room and lot pairs `dalux --xer` lists as not linked
 
 
 def fail(message: str) -> NoReturn:
@@ -1039,6 +1040,95 @@ def _purge_suggestions(root: Path, now) -> int:
     return 0
 
 
+def _args_dalux(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("file", nargs="?", help="the XLSX file exported from a Dalux list")
+    parser.add_argument("--columns", metavar="TOML", help="your column file (default: the built-in titles)")
+    parser.add_argument("--template", metavar="FILE", help="write the column file to edit to FILE (UTF-8)")
+    parser.add_argument(
+        "--xer", metavar="UPDATE", help="set the items against this XER file, or the latest one of a folder"
+    )
+    limit = DEFAULT_SETTINGS.site_item_max_open_days
+    parser.add_argument("--max-open-days", type=int, default=limit, help=f"for the alert DX-02 (default {limit})")
+    _add_project(parser)
+    _add_out(parser, "with --xer, write each item and task, with the alert, to this CSV (no subject, no description)")
+
+
+def _cmd_dalux(args: argparse.Namespace) -> int:
+    from .dalux import load_columns, read_dalux_export, template_text
+
+    if args.template:
+        Path(args.template).write_text(template_text(), encoding="utf-8")
+        print(f"written {args.template}")
+        return 0
+    if not args.file:
+        fail("dalux: give the XLSX file to read, or --template FILE")
+    if args.out and not args.xer:
+        fail("dalux: --out writes the links to an update, give it with --xer")
+    columns = load_columns(args.columns)
+    export = read_dalux_export(args.file, columns)
+    _print_dalux_counts(export)
+    if args.xer:
+        _print_dalux_alerts(export, columns.links, args)
+    return 0
+
+
+def _latest_update(path: str, project: str | None) -> tuple[Snapshot, int]:
+    """Return the update of latest status date among the files of ``path`` (a file or a folder), and their number."""
+    from .analysis.site_alerts import latest_update
+    from .store import SnapshotStore
+
+    store = SnapshotStore.from_paths(_expand([path]), project)
+    latest = latest_update(store)
+    projects = sorted({str(snapshot.project_code) for snapshot in store})
+    if len(projects) > 1:
+        print(f"warning: several project codes in {path}: {projects}", file=sys.stderr)
+    return latest, len(store)
+
+
+def _print_dalux_alerts(export, names, args: argparse.Namespace) -> None:
+    """Print the links and alerts of the items against the latest update; write them all to ``--out``."""
+    from .analysis.site_alerts import FINISHED_STILL_OPEN, OPEN_ON_PATH, by_activity, site_alerts
+    from .analysis.site_links import LINKED, NOT_LINKED, TO_CONFIRM
+
+    snapshot, file_count = _latest_update(args.xer, args.project)
+    found = site_alerts(snapshot, export.items, names, args.max_open_days, export.export_date)
+    rows = found.rows
+    links, alerts = rows["link"].value_counts(), rows["alert"].value_counts()
+    print(f"\n{snapshot.source}  data date {_when(snapshot.data_date)}  (latest of {file_count})")
+    print(", ".join(f"{links.get(link, 0)} {link}" for link in (LINKED, TO_CONFIRM, NOT_LINKED)))
+    for name in found.names_not_linked.head(DALUX_LISTED).itertuples(index=False):
+        print(f"  {name.items:6} {name.reason}: room {name.room or '(empty)'}, lot {name.lot or '(empty)'}")
+    print(f"\n{alerts.get(FINISHED_STILL_OPEN, 0)} {FINISHED_STILL_OPEN}: open item, finished activity")
+    print(
+        f"{alerts.get(OPEN_ON_PATH, 0)} {OPEN_ON_PATH}: item open for more than {args.max_open_days} days, "
+        f"longest path: {found.path_source}"
+    )
+    for row in rows[rows["alert"] != ""].head(DALUX_LISTED).itertuples(index=False):
+        print(f"  {row.alert} row {row.row} room {row.room}: {', '.join(row.activities)}: {row.note}")
+    for note, count in found.not_judged["note"].value_counts().items():
+        print(f"  {count:6} not judged: {note}")
+    for warning in found.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    if args.out:
+        _write_csv(by_activity(rows, snapshot), args.out)
+        print(f"\nwritten {args.out} ({len(rows)} items)")
+
+
+def _print_dalux_counts(export) -> None:
+    """Print counts, statuses and lots only: a subject or a description can name people."""
+    is_open = export.items["is_open"]
+    opened, closed, unknown = int(is_open.sum()), int((~is_open).sum()), int(is_open.isna().sum())
+    print(f"{export.source}  export date {_when(export.export_date)}")
+    print(f"{len(is_open)} items: {opened} open, {closed} closed, {unknown} of unknown status")
+    print(f"without a room: {int((export.items['room'] == '').sum())}")
+    for column in ("status", "lot"):
+        print(f"\n{column}")
+        for value, count in export.items[column].value_counts().items():
+            print(f"  {count:6} {value or '(empty)'}")
+    for warning in export.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+
+
 # name: (help, adds its arguments, runs); the order is the order of `xerscope --help`
 COMMANDS = {
     "app": ("launch the web app", _args_app, _cmd_app),
@@ -1051,6 +1141,7 @@ COMMANDS = {
     "report": ("write the report of the latest update (HTML, prints to PDF)", _args_report, _cmd_report),
     "crosscheck": ("compare xerscope with MPXJ on XER files (needs Java)", _args_crosscheck, _cmd_crosscheck),
     "pv-compare": ("PV and EV labour units against a P6 Activities export (CSV)", _args_pv_compare, _cmd_pv_compare),
+    "dalux": ("read a Dalux list export (XLSX) and count its items", _args_dalux, _cmd_dalux),
     "sample": ("generate demo weekly XER files", _args_sample, _cmd_sample),
     "ask-bench": (
         "score the Gantt Ask field's parsers on sentences with known filters",
