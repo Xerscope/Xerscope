@@ -154,7 +154,7 @@ def test_every_dependabot_version_update_waits_a_week():
     (GitHub docs: cooldown applies to version updates, not security updates)."""
     dependabot = (ROOT / ".github" / "dependabot.yml").read_text()
     entries = dependabot.split("  - package-ecosystem:")[1:]
-    assert len(entries) == 7
+    assert len(entries) == 8
     for entry in entries:
         days = re.search(r"^    cooldown:\n      default-days: (\d+)", entry, re.M)
         assert days and int(days.group(1)) >= 7, entry
@@ -537,17 +537,65 @@ def test_caddy_image_carries_the_rate_limit_module_at_pinned_versions():
 
 
 def test_caddy_build_forces_the_fixed_x_net_and_proves_it():
-    """Caddy 2.11.8 and 2.11.9 pin golang.org/x/net v0.60.0 (CVE-2026-78661, fixed in 0.62.0). The
-    image is ours, so the build replaces the module rather than excepting the finding, and fails
-    unless the built binary records the replacing x/net (go version -m reads the binary's build info)."""
+    """Caddy 2.11.9 pins golang.org/x/net v0.60.0 (CVE-2026-97044, fixed in 0.64.0) and
+    klauspost/compress 1.20.1 (CVE-2026-116591, fixed in 1.20.2). The image is ours, so the build
+    replaces the modules rather than excepting the findings, and fails unless the built binary records
+    the replacing versions (go version -m reads the binary's build info)."""
     df = (ROOT / "deploy" / "caddy" / "Dockerfile").read_text()
-    fixed = re.search(r"--replace golang\.org/x/net=golang\.org/x/net@(v\d+\.\d+\.\d+)", df)
-    assert fixed and tuple(map(int, fixed.group(1)[1:].split("."))) >= (0, 62, 0), fixed
-    pattern = "golang\\.org/x/net[[:space:]]+" + fixed.group(1).replace(".", "\\.")  # as the grep spells it
-    assert f"go version -m /usr/bin/caddy | grep -Eq '{pattern}'" in df
+    for module, floor in (("golang.org/x/net", (0, 64, 0)), ("github.com/klauspost/compress", (1, 20, 2))):
+        name = re.escape(module)
+        fixed = re.search(rf"--replace {name}={name}@(v\d+\.\d+\.\d+)", df)
+        assert fixed and tuple(map(int, fixed.group(1)[1:].split("."))) >= floor, module
+        pattern = f"{module}[[:space:]]+{fixed.group(1)}".replace(".", "\\.")  # as the grep spells it
+        assert f"go version -m /usr/bin/caddy | grep -Eq '{pattern}'" in df
     assert "go-jose/v4=" not in df  # Caddy 2.11.9 requires v4.1.6 (CVE-2026-116587 fixed): no replace
     assert "grep -Eq 'github\\.com/go-jose/go-jose/v4[[:space:]]+v4\\.1\\.6'" in df
-    assert "go version /usr/bin/caddy | grep -q ' go1\\.27\\.4$'" in df  # CVE-2026-97054, fixed in Go 1.27.4
+    assert "go version /usr/bin/caddy | grep -q ' go1\\.27\\.5$'" in df  # CVE-2026-97044, fixed in Go 1.27.5
+
+
+@pytest.mark.parametrize(
+    ("name", "base", "source", "binaries"),
+    [
+        ("tailscale", "tailscale/tailscale:v{}", "go mod download tailscale.com@v{} ", '"/out/$binary"'),
+        (
+            "oauth2-proxy",
+            "quay.io/oauth2-proxy/oauth2-proxy:v{}",
+            "go mod download github.com/oauth2-proxy/oauth2-proxy/v7@v{} ",
+            "/oauth2-proxy",
+        ),
+        ("pocket-id", "ghcr.io/pocket-id/pocket-id:v{}-distroless", 'common.Version={}"', "/pocket-id"),
+    ],
+)
+def test_rebuilt_images_compile_their_own_release_with_the_fixed_go_and_x_net(name, base, source, binaries):
+    """No release of the three carries Go 1.27.5 and x/net 0.64.0 (CVE-2026-97044): the binaries are compiled
+    from the release's source and laid over the release's image. Dependabot bumps the image alone, so two
+    different releases are refused; every image is pinned by digest; the build fails on another Go or x/net."""
+    df = (ROOT / "deploy" / name / "Dockerfile").read_text()
+    froms = re.findall(r"^FROM (\S+)", df, re.M)
+    assert all(re.search(r":[\w.-]+@sha256:[0-9a-f]{64}$", image) for image in froms), froms
+    release = re.fullmatch(re.escape(base).replace(r"\{\}", r"([\d.]+)"), froms[-1].split("@")[0]).group(1)
+    assert source.format(release) in df, release
+    assert "go get golang.org/x/net@v0.64.0" in df
+    assert f"go version -m {binaries} | grep -Eq 'golang\\.org/x/net[[:space:]]+v0\\.64\\.0'" in df
+    assert f"go version {binaries} | grep -q ' go1\\.27\\.5$'" in df
+    # published, run and built under one name
+    image = (ROOT / ".github" / "workflows" / "image.yml").read_text()
+    assert f"{{ image: xerscope-{name}, context: deploy/{name}, file: deploy/{name}/Dockerfile }}" in image
+    variable = f"XERSCOPE_{name.upper().replace('-', '_')}_IMAGE"
+    assert (
+        f"image: ${{{variable}:-ghcr.io/xerscope/xerscope-{name}:latest}}"
+        in (ROOT / "deploy" / "compose.yaml").read_text()
+    )
+    assert f'docker build -t "${variable}" {name}' in (ROOT / ".github" / "workflows" / "tests.yml").read_text()
+    assert f"directory: /deploy/{name} " in (ROOT / ".github" / "dependabot.yml").read_text()
+
+
+def test_pocket_id_is_compiled_from_one_commit_for_its_pages_and_its_server():
+    """The pages embedded in the binary and the server come from the same commit, by its full hash (a tag moves)."""
+    df = (ROOT / "deploy" / "pocket-id" / "Dockerfile").read_text()
+    commits = re.findall(r"^ADD .*https://github\.com/pocket-id/pocket-id\.git#(\S+) \.$", df, re.M)
+    assert len(commits) == 2 and len(set(commits)) == 1 and re.fullmatch(r"[0-9a-f]{40}", commits[0]), commits
+    assert "install --frozen-lockfile" in df  # npm packages from the release's lock file
 
 
 def test_base_images_pinned_by_digest():
@@ -558,7 +606,7 @@ def test_base_images_pinned_by_digest():
 
 def test_no_scan_exception_is_kept_and_the_derived_images_carry_their_fixes():
     """No Trivy exception file in the repository and no scan is handed one: a finding with a fix fails
-    its scan. Tailscale and Trivy publish no rebuilt image of a release, so each is built here from its
+    its scan. Tailscale and Trivy publish no rebuilt image of a release, so each is built here over its
     release pinned by digest, with the Alpine packages named by a CVE comment upgraded over it. scan.sh
     builds the Trivy it runs from that Dockerfile and keeps git from running in it."""
     assert sorted({*ROOT.glob("**/*.trivyignore*"), *ROOT.glob("**/.trivyignore*")}) == []
@@ -578,7 +626,7 @@ def test_no_scan_exception_is_kept_and_the_derived_images_carry_their_fixes():
         (ROOT / ".github" / "trivy", "ghcr.io/aquasecurity/trivy"),
     ):
         df = (folder / "Dockerfile").read_text()
-        (base,) = re.findall(r"^FROM (\S+)", df, re.M)
+        base = re.findall(r"^FROM (\S+)", df, re.M)[-1]  # the image shipped, after a build stage if any
         assert re.fullmatch(re.escape(release) + r":v?[\d.]+@sha256:[0-9a-f]{64}", base), base
         (upgrade,) = re.findall(r"^RUN apk upgrade --no-cache ([\w -]+?) \\$", df, re.M)
         for package in upgrade.split():
@@ -677,8 +725,9 @@ def test_the_published_images_are_scanned_every_day():
     wf = (ROOT / ".github" / "workflows" / "scanner.yml").read_text()
     job = wf[wf.index("\n  published:") :]
     assert "if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'" in job
-    images = ["ghcr.io/xerscope/xerscope", "ghcr.io/xerscope/xerscope-caddy", "ghcr.io/xerscope/xerscope-tailscale"]
-    assert "image: [" + ", ".join(f"{image}:latest" for image in images) + "]" in job
+    names = ("", "-caddy", "-tailscale", "-oauth2-proxy", "-pocket-id")
+    images = [f"ghcr.io/xerscope/xerscope{name}" for name in names]
+    assert re.findall(r"^          - (\S+):latest$", job, re.M) == images
     assert 'run: .github/trivy/scan.sh "$IMAGE"' in job and "IMAGE: ${{ matrix.image }}" in job
     permissions = job[job.index("    permissions:") : job.index("    strategy:")]
     assert re.findall(r"^      (\w[\w-]*): (\w+)", permissions, re.M) == [("contents", "read"), ("packages", "read")]
@@ -778,7 +827,7 @@ def test_caddy_image_runs_as_an_ordinary_user_without_file_capability():
     assert instructions[-1] == "USER 65532:65532", instructions[-1]
     assert df.count("\nUSER ") == 1  # set once, after the RUN lines that need root (apk upgrade)
     wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
-    assert 'for image in "$XERSCOPE_CADDY_IMAGE" $(sed -n' in wf  # the built image's user is read in the CI job
+    assert 'for image in "$XERSCOPE_CADDY_IMAGE" "$XERSCOPE_OAUTH2_PROXY_IMAGE"' in wf  # read in the CI job
 
 
 def test_caddy_base_images_pinned_by_digest():
@@ -795,13 +844,15 @@ def test_deployment_documents_immutable_image_refs_and_the_key_check():
     """compose keeps :latest as the first-start default only; the guide pins a release and its digest,
     says how a release is cut and how to check TS_AUTHKEY left the container (AUDIT-DEP-01, -03)."""
     compose = (ROOT / "deploy" / "compose.yaml").read_text()
-    # one :latest default per image reference: the app, lexicon-init (the app's image), the two Caddys
-    # and the two Tailscale nodes
-    assert compose.count(":latest}") == 6 and "docs/deploy.md §7" in compose
+    # one :latest default per image reference: the app, lexicon-init (the app's image), the two Caddys,
+    # the two Tailscale nodes, oauth2-proxy and Pocket ID
+    assert compose.count(":latest}") == 8 and "docs/deploy.md §7" in compose
     env = (ROOT / "deploy" / ".env.example").read_text()
     assert "XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:0.1.0@sha256:<digest>" in env
     assert "XERSCOPE_CADDY_IMAGE=ghcr.io/xerscope/xerscope-caddy:0.1.0@sha256:<digest>" in env
     assert "XERSCOPE_TAILSCALE_IMAGE=ghcr.io/xerscope/xerscope-tailscale:0.1.0@sha256:<digest>" in env
+    assert "XERSCOPE_OAUTH2_PROXY_IMAGE=ghcr.io/xerscope/xerscope-oauth2-proxy:0.1.0@sha256:<digest>" in env
+    assert "XERSCOPE_POCKET_ID_IMAGE=ghcr.io/xerscope/xerscope-pocket-id:0.1.0@sha256:<digest>" in env
     guide = (ROOT / "docs" / "deploy.md").read_text()
     assert "### Pinning and upgrading the image" in guide
     assert "docker buildx imagetools inspect ghcr.io/xerscope/xerscope:0.1.0" in guide
@@ -1067,7 +1118,8 @@ def test_pocket_id_takes_passkeys_only_and_its_settings_from_the_file():
     }
     assert {name: env.get(name) for name in expected} == expected
     assert not any(name.startswith("SMTP_") or name == "STATIC_API_KEY" for name in env)  # no mail, no master key
-    assert "v2.19.3-distroless@sha256:" in pocket_id  # fixes GHSA-vrfp-679c-xc3x (<= v2.19.2)
+    df = (ROOT / "deploy" / "pocket-id" / "Dockerfile").read_text()
+    assert "FROM ghcr.io/pocket-id/pocket-id:v2.19.3-distroless@sha256:" in df  # fixes GHSA-vrfp-679c-xc3x (<= v2.19.2)
 
 
 @pytest.mark.oracle("standard")

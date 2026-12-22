@@ -1,0 +1,39 @@
+# syntax=docker/dockerfile:1.7
+#
+# Pocket ID for deploy/compose.yaml: the pinned release, its binary compiled again with a Go and a
+# golang.org/x/net that carry the fixes its image lacks. A NAS cannot build, so
+# .github/workflows/image.yml builds this one next to the app's: ghcr.io/xerscope/xerscope-pocket-id,
+# and a Docker Hub copy when that leg is configured. No scan exception is kept (ADR-0028).
+#
+# v2.19.3 is the latest release (2026-12-22) and holds Go 1.27.4 and x/net v0.62.0:
+#   stdlib: CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050, CVE-2026-97053 (fixed in 1.27.5)
+#   golang.org/x/net: CVE-2026-97044 (fixed in 0.64.0)
+# Once a release carries both, go back to its published image and delete this file.
+#
+# The source is the commit the release's image names (org.opencontainers.image.revision), built as its
+# .goreleaser.yaml does: the pages first (they are embedded in the binary; npm packages from the
+# release's lock file), then the server. The build fails unless the binary records the expected versions.
+# The release is named in the commit, the version and the runtime image: bump them together.
+
+FROM ghcr.io/voidzero-dev/vite-plus:1.4.0@sha256:5dfa2031f7d014b6376407fd99e0747bed329d792c79c184a65ec9a0765bee0e AS pages
+ENV CI=true
+WORKDIR /app
+ADD --chown=vp:vp https://github.com/pocket-id/pocket-id.git#c0abd9322d0a67e200434baacc662e9c7cde1389 .
+RUN vp -C frontend install --frozen-lockfile && BUILD_OUTPUT_PATH=dist vp -C frontend run build \
+  && rm -r frontend/dist/cyclonedx   # the pages' SBOM: the runtime image holds it already
+
+FROM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS build
+WORKDIR /src
+ADD https://github.com/pocket-id/pocket-id.git#c0abd9322d0a67e200434baacc662e9c7cde1389 .
+COPY --from=pages /app/frontend/dist backend/frontend/dist
+WORKDIR /src/backend
+RUN go get golang.org/x/net@v0.64.0
+RUN CGO_ENABLED=0 go build -trimpath -o /pocket-id \
+    -ldflags="-w -s -buildid=2.19.3 -X github.com/pocket-id/pocket-id/backend/internal/common.Version=2.19.3" ./cmd \
+  && go version -m /pocket-id | grep -Eq 'golang\.org/x/net[[:space:]]+v0\.64\.0' \
+  && go version /pocket-id | grep -q ' go1\.27\.5$'
+
+FROM ghcr.io/pocket-id/pocket-id:v2.19.3-distroless@sha256:6a0045a89b80fa6624c091786e7be132a4dde880ca64727a6b019c056b091982
+COPY --from=build /pocket-id /app/pocket-id
+# the release's image has no shell: the binary itself shows that it starts, as the release's user (65532)
+RUN ["/app/pocket-id", "version"]
