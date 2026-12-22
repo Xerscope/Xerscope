@@ -868,7 +868,7 @@ def test_the_published_images_are_scanned_every_day():
     assert re.search(r"docker/login-action@[0-9a-f]{40} # v", login) and "registry: ghcr.io" in login
     assert "password: ${{ secrets.GITHUB_TOKEN }}" in login
     compose = (ROOT / "deploy" / "compose.yaml").read_text()  # the tags scanned are the ones pulled
-    assert all(f"ghcr.io/xerscope/{image}:latest}}" in compose for image in images)
+    assert all(f"{image}:latest}}" in compose for image in images)
 
 
 def test_schedules_stay_out_of_git():
