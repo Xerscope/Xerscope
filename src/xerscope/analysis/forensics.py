@@ -5,10 +5,11 @@ Dynamic / Contemporaneous Split", the bifurcated or half-stepped update analysis
 earlier update is updated with the progress data of the later one and recalculated at the later
 status date (the half-step schedule, H1); the move of its finish from the earlier update is the
 slip due to progress, the move from H1 to the later update is due to the non-progress revisions,
-and the two add up to the move between the updates (3.4.K.4.d to f). The SCL Delay and Disruption
-Protocol, 2nd edition (February 2017), describes the same reading as the time slice windows
-analysis (11.6(c)). Here the non-progress revisions are applied one kind at a time as well, in
-``STEPS`` order, each step a derived snapshot the CPM engine (``analysis.cpm.schedule``)
+and the two add up to the move between the updates (3.4.K.4.d to f). The time slice windows
+analysis of the SCL Delay and Disruption Protocol, 2nd edition (February 2017), 11.6(c), also
+reads the critical delay from one update to the next, without this split. Here the non-progress
+revisions are applied one kind at a time as well, in ``STEPS`` order, each step a derived
+snapshot the CPM engine (``analysis.cpm.schedule``)
 recalculates, so the replanning is read by kind. The baseline is not read: the two updates are.
 
 What is progress and what is a revision follows 3.4.K.4: progress is the actual start, the actual
