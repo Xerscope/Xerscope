@@ -68,8 +68,8 @@ def logic_graph_data(
         "nodes": cards,
         "links": [_link(link) for link in links.itertuples()],
         "columns": [
-            {"x": x, "width": width, "title": _heading(level, len(levels[level]))}
-            for level, (x, width) in layout.boxes.items()
+            {"x": left, "width": width, "title": _heading(level, len(levels[level]))}
+            for level, (left, width) in layout.boxes.items()
         ],
         "size": layout.size,
         "card": list(CARD_PX),
@@ -164,19 +164,27 @@ def _layout(levels: dict[int, list[str]]) -> _Layout:
     rows = {level: _rows(len(codes)) for level, codes in levels.items()}
     tallest = max(min(rows[level], len(codes)) for level, codes in levels.items())
     places: dict[str, tuple[float, float]] = {}
-    boxes, x = {}, 0
+    boxes, left = {}, 0
     for level, codes in levels.items():
-        columns = math.ceil(len(codes) / rows[level])
         top = HEAD_PX + (tallest - min(rows[level], len(codes))) * _step(1) / 2
-        for index, code in enumerate(codes):
-            column, row = divmod(index, rows[level])
-            if level < 0:  # the task is on the right of its predecessors
-                column = columns - 1 - column
-            places[code] = (x + column * FOLD_PX, top + row * _step(1))
-        width = columns * FOLD_PX - GAP_PX[1]
-        boxes[level] = (x, width)
-        x += width + GAP_PX[0]
-    return _Layout(places, boxes, [x - GAP_PX[0], HEAD_PX + tallest * _step(1)])
+        for code, (column, row) in zip(codes, _cells(level, len(codes), rows[level]), strict=True):
+            places[code] = (left + column * FOLD_PX, top + row * _step(1))
+        width = math.ceil(len(codes) / rows[level]) * FOLD_PX - GAP_PX[1]
+        boxes[level] = (left, width)
+        left += width + GAP_PX[0]
+    return _Layout(places, boxes, [left - GAP_PX[0], HEAD_PX + tallest * _step(1)])
+
+
+def _cells(level: int, count: int, rows: int) -> list[tuple[int, int]]:
+    """Return the (column, row) of each card of a level folded into columns of ``rows`` cards.
+
+    The task is on the right of its predecessors: their columns are filled from the right.
+    """
+    cells = [divmod(index, rows) for index in range(count)]
+    if level >= 0:
+        return cells
+    last_column = math.ceil(count / rows) - 1
+    return [(last_column - column, row) for column, row in cells]
 
 
 def _rows(count: int) -> int:
