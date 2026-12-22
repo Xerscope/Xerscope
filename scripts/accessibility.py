@@ -81,8 +81,11 @@ def markdown(states: int, findings: list[dict], new: list[dict], gone: list[tupl
 
 
 @contextlib.contextmanager
-def demo_app():
-    """The app on a fresh demo series, on a free local port; yields its address."""
+def demo_app(more_environment: dict[str, str] | None = None):
+    """The app on a fresh demo series, on a free local port; yields its address.
+
+    ``more_environment``: variables added to the app's own (scripts/gantt_check.py slows an analysis with one).
+    """
     from xerscope.sample import generate
 
     with tempfile.TemporaryDirectory() as folder, socket.socket() as probe:
@@ -93,7 +96,7 @@ def demo_app():
         cli = "import sys; from xerscope.cli import main; sys.exit(main())"
         command = [sys.executable, "-c", cli, "app", "--data", folder, "--port", str(port)]
         # its own process group: the command starts Streamlit as a child, which must end with it
-        environment = os.environ | {"XERSCOPE_SYNC_LOAD": "1"}
+        environment = os.environ | {"XERSCOPE_SYNC_LOAD": "1"} | (more_environment or {})
         app = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=environment,
                                start_new_session=True)  # nosec B603  # fmt: skip
         try:
@@ -138,8 +141,11 @@ def _findings(axe: str, page, state: str) -> list[dict]:
     return found
 
 
-def open_from_menu(page, name: str) -> None:
-    """Open a page from the top bar: its link is in the menu of its group, opened here when it is not in sight."""
+def open_from_menu(page, name: str, wait: bool = True) -> None:
+    """Open a page from the top bar: its link is in the menu of its group, opened here when it is not in sight.
+
+    ``wait`` False returns at the click, for a check of what the page shows while its script still runs.
+    """
     link = page.locator(f"a[href$='/{name}']:not([inert] *)")
     for menu in page.locator("[data-testid=stTopNavSection]").all():
         if link.count() and link.first.is_visible():
@@ -150,7 +156,8 @@ def open_from_menu(page, name: str) -> None:
             break
         page.keyboard.press("Escape")
     link.first.click()
-    settle(page)
+    if wait:
+        settle(page)
 
 
 def measure(address: str, axe: str) -> tuple[int, list[dict], bool]:

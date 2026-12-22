@@ -467,12 +467,13 @@ export default function (component) {
     }
   };
   // Drawn without the relationships and the strip's tallies, so that the page opens at once: the chart asks
-  // for them when it is on screen, once per update shown and compared.
+  // for them when it is on screen.
   const askLogic = () => {
-    const asked = payload.logicSince + "|" + payload.updates.findIndex((update) => update.shown);
-    if (!payload.isLogicPending || host.xsLogicAsked === asked) return;
-    host.xsLogicAsked = asked;
-    requestAnimationFrame(() => setTriggerValue("logic", true));
+    // once per request: this script runs again on the same data, and a later drawing without its logic
+    // (the run that computed it was stopped, the session dropped the result) carries another number
+    if (!payload.isLogicPending || host.xsLogicAsked === payload.logicRequest) return;
+    host.xsLogicAsked = payload.logicRequest;
+    requestAnimationFrame(() => setTriggerValue("logic", payload.logicRequest));
   };
 
   // --- update strip ---------------------------------------------------------------------

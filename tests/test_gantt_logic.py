@@ -156,9 +156,9 @@ def test_a_first_drawing_has_the_link_bar_and_no_link(two_updates):
     new = two_updates[1]
     awaited = relationships_awaited()
     rows = gantt_rows(new.activities.assign(category=categorise(new.activities)), rollup(new))
-    data = gantt_data(rows, links=awaited.links, path=awaited.path, is_logic_pending=True)
+    data = gantt_data(rows, links=awaited.links, path=awaited.path, logic_request=3)
     assert data["links"] == [] and awaited.path == {}
-    assert data["isLogicPending"] and data["hasLogic"] and not data["isDrivingKnown"]
+    assert data["isLogicPending"] and data["logicRequest"] == 3 and data["hasLogic"] and not data["isDrivingKnown"]
     assert not gantt_data(rows)["isLogicPending"]
 
 

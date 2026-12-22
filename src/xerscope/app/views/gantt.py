@@ -69,6 +69,7 @@ ASK_KEY = "gantt_ask"  # a sentence turned into filters (analysis/query.py), add
 DROPPED_KEY = "gantt_ask_dropped"  # (sentence, [labels taken off with their × button])
 CHOSEN_KEY = "gantt_ask_chosen"  # {"text": sentence, "chosen": {word: value}}: answers to Filter.clarify
 LOGIC_ASKED_KEY = "gantt_logic_asked"  # the chart on screen asked for the driving flags and the longest path
+LOGIC_REQUESTS_KEY = "gantt_logic_requests"  # how many drawings awaited their logic: the number of the next
 TRAIL_KEY = "gantt_trail"  # the Activity IDs opened in the task panel, in order: what Back returns to
 TRAIL_MAX = 12  # tasks kept there, the oldest dropped first
 TRAIL_LEVELS_KEY = "gantt_trail_levels"  # links followed from the task shown: 1 = its direct neighbours
@@ -508,20 +509,25 @@ def logic_options() -> dict:
     """
     old = logic_compared()
     strip_key, links_key = ("changes_by_update",), ("relationship_changes", old.label, snapshot.label)
-    is_asked = st.session_state.pop(LOGIC_ASKED_KEY, False)
+    # read, not taken: a run stopped by a click elsewhere leaves the request to the next one
+    is_asked = st.session_state.get(LOGIC_ASKED_KEY, False)
     if not is_asked and not all(map(_is_held, [strip_key, links_key] if show_links else [strip_key])):
         return _logic_drawn_first(old)
     updates = memo(strip_key, changes_by_update, store, baseline=False)
     options = {"updates": update_strip(updates, snapshot.label)}
-    if not show_links:
-        return options
-    changes = memo(links_key, relationship_changes, old, snapshot, baseline=False)
-    return options | _links_options(changes, old)
+    if show_links:
+        changes = memo(links_key, relationship_changes, old, snapshot, baseline=False)
+        options |= _links_options(changes, old)
+    st.session_state.pop(LOGIC_ASKED_KEY, None)  # served
+    return options
 
 
 def _logic_drawn_first(old: Snapshot) -> dict:
     """The logic a first drawing shows: the updates without their tallies, and no link yet."""
-    options = {"updates": update_strip(updates_listed(store), snapshot.label), "is_logic_pending": True}
+    # numbered: the chart asks once per drawing that awaits its logic, and again for a later one
+    request = st.session_state.get(LOGIC_REQUESTS_KEY, 0) + 1
+    st.session_state[LOGIC_REQUESTS_KEY] = request
+    options = {"updates": update_strip(updates_listed(store), snapshot.label), "logic_request": request}
     return options | _links_options(relationships_awaited(), old) if show_links else options
 
 

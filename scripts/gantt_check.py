@@ -19,8 +19,10 @@ Exit status 0 when every check holds, 1 otherwise; each check prints one line.
 
 import argparse
 import contextlib
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 from accessibility import THEMES, WIDTHS, demo_app, open_from_menu, settle
@@ -451,6 +453,55 @@ def menu_switch(gantt, check) -> None:
     page.wait_for_timeout(700)
 
 
+# Run at the start of every Python process of the slowed app (a sitecustomize module on its path): reading
+# the relationships of two updates then takes SLOW_S more, as on a large schedule, so that a click can fall
+# while the chart waits for them.
+SLOW_S = 3
+SLOWED = f"""
+import time
+from xerscope.analysis import relationship_changes
+
+computed = relationship_changes.relationship_changes
+
+
+def slowed(*arguments, **options):
+    time.sleep({SLOW_S})
+    return computed(*arguments, **options)
+
+
+relationship_changes.relationship_changes = slowed
+"""
+COUNTED = re.compile(r"Driving · \d+")  # the link bar once the relationships are there: each choice with its count
+
+
+def links_after_a_click(browser, check) -> None:
+    """A click on a scale while the chart waits for its relationships stops the run that computes them: they
+    still arrive, and the wait ends."""
+    with tempfile.TemporaryDirectory() as folder, contextlib.ExitStack() as stack:
+        Path(folder, "sitecustomize.py").write_text(SLOWED, encoding="utf-8")
+        path = os.pathsep.join(filter(None, [folder, os.environ.get("PYTHONPATH")]))
+        address = stack.enter_context(demo_app({"PYTHONPATH": path}))
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        page.set_default_timeout(15_000)
+        page.goto(address)
+        page.wait_for_selector("[data-testid=stSidebar]", timeout=60_000)
+        settle(page)
+        load_series(page)
+        open_from_menu(page, "gantt", wait=False)
+        waiting = page.locator("#gantt .relations .pending")
+        waiting.wait_for(timeout=60_000)
+        page.wait_for_timeout(700)  # the run the chart asked for is computing
+        check("the chart waits for its relationships while they are computed", waiting.count() == 1)
+        page.locator("[data-testid=stButtonGroup] button", has_text="Week").first.click()
+        try:
+            waiting.wait_for(state="detached", timeout=(4 * SLOW_S + 10) * 1000)
+        except Exception as error:  # still waiting: said below
+            print(f"      {type(error).__name__}", flush=True)
+        bar = " ".join(page.locator("#gantt .relations").inner_text().split())
+        check(f"after a click during the wait, the relationships arrive ({bar})", bool(COUNTED.search(bar)))
+        page.close()
+
+
 def whole_project(gantt, check) -> None:
     """Whole project fits the project with every branch open; Back to my view gives back the scale, the scroll,
     the branches and the width."""
@@ -626,6 +677,8 @@ def main(argv=None) -> int:
             for size in WIDTHS
             for error in run_suite(browser, address, theme, size, args.shots, check)
         ]
+        print("-- a click while the relationships are computed", flush=True)
+        links_after_a_click(browser, check)
         browser.close()
     check(f"no console error ({len(errors)}){': ' + errors[0] if errors else ''}", not errors)
     return 0 if all(results) else 1

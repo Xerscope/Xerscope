@@ -331,6 +331,33 @@ def test_the_gantt_opens_without_a_cpm_pass_and_computes_the_driving_links_when_
     assert not _gantt_data(app)["isLogicPending"]
 
 
+@pytest.mark.oracle("property")
+def test_a_run_stopped_while_the_gantt_computes_its_links_is_taken_up_by_the_next(app, monkeypatch):
+    """A click elsewhere stops the run the chart asked for: the next run still owes the links, without the chart
+    asking again; and each drawing without links carries a new request number, so that the chart can ask again."""
+    from xerscope.analysis import relationship_changes
+
+    counted = relationship_changes.changes_by_update
+
+    def stopped(*_arguments, **_options):
+        raise RuntimeError("the run was stopped")
+
+    app.switch_page("views/gantt.py").run()
+    first = _gantt_data(app)["logicRequest"]
+    app.run()
+    assert _gantt_data(app)["logicRequest"] > first > 0  # another drawing without links: another request
+    monkeypatch.setattr(relationship_changes, "changes_by_update", stopped)
+    app.session_state["gantt_logic_asked"] = True
+    app.run()
+    assert app.exception  # stopped before anything was held
+    monkeypatch.setattr(relationship_changes, "changes_by_update", counted)
+    app.run()
+    _ok(app)
+    data = _gantt_data(app)
+    assert not data["isLogicPending"] and data["links"] and data["logicRequest"] == 0
+    assert "gantt_logic_asked" not in app.session_state  # served: the next series asks for its own
+
+
 @pytest.mark.oracle("characterization")
 def test_gantt_wbs_choice_filters_and_options(app, store):
     app.switch_page("views/gantt.py").run()
