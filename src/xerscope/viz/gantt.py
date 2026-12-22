@@ -340,6 +340,7 @@ GANTT_SCRIPTS = [
     "gantt_bars.js",
     "gantt_overview.js",
     "gantt_splitter.js",
+    "gantt_columns.js",
     "gantt_side.js",
 ]
 

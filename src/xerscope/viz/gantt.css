@@ -242,7 +242,7 @@ svg.links { transition: opacity var(--motion); }
 
 .tip {
   position: fixed; z-index: 10; pointer-events: none; display: none; max-width: 360px; padding: 9px 12px; color: var(--ink);
-  background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(10px);
+  background: var(--card);
   border: 1px solid var(--axis); border-radius: 4px; box-shadow: 0 10px 30px -8px var(--shadow);
 }
 .tip .title { font-weight: 600; margin-bottom: 4px; }
@@ -267,6 +267,10 @@ svg.links { transition: opacity var(--motion); }
   content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 3px; background: var(--accent);
 }
 .splitter:focus-visible { outline: none; }
+/* the same, at the left edge of a column's header (gantt_columns.js) */
+.ghead > div + div { position: relative; }
+.splitter.column { left: 0; bottom: 0; height: 28px; } /* one height, whatever the lines of the title */
+.splitter.column::before { top: 6px; width: 1px; height: 16px; border-radius: 0; background: var(--axis); }
 
 /* "Whole project" (gantt.js): the grid keeps the names, the number columns step aside */
 .whole .cols { grid-template-columns: 1fr; }

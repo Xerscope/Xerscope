@@ -506,10 +506,13 @@ def sheet_of(task_code: str | None) -> dict | None:
     return task_sheet(rows.iloc[0], logic(snapshot, rows.iloc[0]["task_code"]), len(store))
 
 
+# once per run of the page: picking a task, which runs the chart's part alone, changes no row
+rows = gantt_rows(tasks, branch, compare=compare, snapshot=snapshot, keep_empty=not filtering)
+
+
 def show_chart(picked: str | None, shown: str | None) -> None:
     """The chart on the rows the widgets above kept, the sheet of the task ``shown`` beside it; a double click
     on a WBS row moves the page's focus there."""
-    rows = gantt_rows(tasks, branch, compare=compare, snapshot=snapshot, keep_empty=not filtering)
     root_row = nodes[nodes["wbs_id"] == ROOT].iloc[0]
     picked_wbs_id = tasks.loc[tasks["task_code"] == picked, "wbs_id"].iloc[0] if picked else None
     chart = ui.GANTT(

@@ -18,18 +18,7 @@ export default function (component) {
   root.style.setProperty("--deleted", payload.linkColours.deleted);
   root.style.setProperty("--changed", payload.linkColours.changed);
   root.style.setProperty("--row", payload.rowPx + "px"); // the row height gantt.css reads
-  // the grid's columns after the name (viz/gantt.py: GRID_COLUMNS), each COLUMN_PX wide
-  const columns = payload.columns;
-  const COLUMN_PX = { number: 84, date: 98 };
-  // what a column holds, in the words of the planner's standards: the header's tooltip
-  const COLUMN_HELP = {
-    float_d: "Total float (TF): how long the task can slip without moving the project finish, in working days of its calendar. Negative float is counted by P6 Check Schedule (P6-14); more than 44 wd by DECM 06A211a.",
-    start: "Start: the actual start when the task has started, else the start P6 scheduled.",
-    finish: "Finish: the actual finish when the task is complete, else the finish P6 scheduled.",
-    pct: "% complete: the progress the update reports (P6 Activity % Complete). The full part of a bar is the part done.",
-  };
-  const columnsPx = columns.reduce((total, column) => total + COLUMN_PX[column.kind], 0);
-  root.style.setProperty("--cols", ["1fr", ...columns.map((column) => COLUMN_PX[column.kind] + "px")].join(" "));
+  const columns = payload.columns; // the grid's, after the name (viz/gantt.py: GRID_COLUMNS)
   // without the timeline the grid takes the whole width (the Tasks page, P6's Activities view)
   if (!payload.timeline) root.classList.add("grid-only");
 
@@ -135,6 +124,11 @@ export default function (component) {
   //   host.xsScale:      the scale the viewer picked; none picked, the page's
   //   host.xsFit:        [startMs, finishMs] the timeline frames (the sequence of the task picked), until a scale is picked
   //   host.xsSide:       what stands beside the chart: "task" (the one picked), "changes" or nothing
+  //   host.xsColumnPx:   the widths of the columns the viewer set (gantt_columns.js)
+  host.xsColumnPx ||= {};
+  const columnSet = gridColumns(root, columns, host.xsColumnPx, () => gridHeader.offsetWidth, () => {
+    if (payload.timeline) host.xsGridPx ||= gridColumn.offsetWidth; // the grid keeps its width: the name gives way
+  });
   const mode = () => {
     if (!payload.hasLogic || (host.xsMode === "driving" && !selectedTask)) return "wbs";
     return host.xsMode || "wbs";
@@ -184,8 +178,8 @@ export default function (component) {
     if (isWhole() || !columns.length) return false;
     return getComputedStyle(gridHeader.children[1]).display !== "none";
   };
-  const shownColumnsPx = () => (areColumnsShown() ? columnsPx : 0);
-  const minGridPx = () => (areColumnsShown() ? MIN_GRID_PX : MIN_NAMES_PX);
+  const shownColumnsPx = () => (areColumnsShown() ? columnSet.totalPx() : 0);
+  const minGridPx = () => (areColumnsShown() ? Math.max(MIN_GRID_PX, columnSet.totalPx() + LEAST_NAME_PX) : MIN_NAMES_PX);
   const maxGridPx = () => Math.max(minGridPx(), root.clientWidth - MIN_TIMELINE_PX);
   const clampGridPx = (px) => Math.round(Math.min(maxGridPx(), Math.max(minGridPx(), px)));
   // the width that shows every name (WBS and activity) of the view as it is now
@@ -282,7 +276,11 @@ export default function (component) {
   if (payload.timeline) {
     measureWbsLabels();
     if (isWhole()) openEverything(); // a rerun brings the page's branches back: the view stays whole
-    if (document.fonts) document.fonts.ready.then(() => { measureWbsLabels(); render(); });
+    if (document.fonts) document.fonts.ready.then(() => {
+      const measuredPx = wbsLabelsPx;
+      measureWbsLabels();
+      if (wbsLabelsPx !== measuredPx && scroll.isConnected) render();
+    });
   }
 
   // the activities a mode keeps, with the WBS rows above them; null: every row of the tree
@@ -444,12 +442,13 @@ export default function (component) {
   // Before the viewer chooses: what changed; when nothing did, the driving relationships, so that a chart
   // with its logic on is never bare; on a large schedule they would cover the bars: the longest path then.
   const DRIVING_MAX = 1500;
-  const linksShown = () => {
-    if (host.xsLinks) return host.xsLinks;
-    if (links.some((link) => link.change)) return "changed";
+  const firstChoice = () => {
+    if (changedLinks.length) return "changed";
     const driving = links.filter((link) => link.isDriving).length;
     return payload.isDrivingKnown && driving <= DRIVING_MAX ? "driving" : "path";
   };
+  const linksFirstShown = firstChoice(); // counted once: linksShown is asked for each link of the schedule
+  const linksShown = () => host.xsLinks || linksFirstShown;
   const linkChoice = () => LINK_CHOICES.find(([name]) => name === linksShown()) || LINK_CHOICES[0];
   const showLinkBar = () => {
     const choices = [];
@@ -485,12 +484,7 @@ export default function (component) {
   scroll.tabIndex = 0; // the rows scroll from the keyboard (arrow and page keys)
   const header = element("div", "head");
   const gridHeader = element("div", "ghead cols");
-  const columnHeader = (column) => {
-    const head = element("div", null, column.label);
-    if (COLUMN_HELP[column.key]) head.title = COLUMN_HELP[column.key];
-    return head;
-  };
-  gridHeader.append(element("div", null, "Task / WBS"), ...columns.map(columnHeader));
+  gridHeader.append(element("div", null, "Task / WBS"), ...columnSet.headers());
   const scale = element("div", "scale");
   header.append(gridHeader, scale);
   const body = element("div", "body");
@@ -512,9 +506,16 @@ export default function (component) {
   showModes();
   if (!payload.hasLogic) modes.style.display = "none";
 
-  const splitter = ganttSplitter({
-    widthPx: () => gridColumn.offsetWidth, setPx: setGridPx, leastPx: minGridPx, mostPx: maxGridPx, fitNames,
+  const splitter = widthSeparator({
+    label: "Width of the activity columns", help: "Drag to resize, double-click to fit the names", turn: 1,
+    widthPx: () => gridColumn.offsetWidth, setPx: setGridPx, leastPx: minGridPx, mostPx: maxGridPx, reset: fitNames,
   });
+  const placeSplitter = () => {
+    splitter.node.style.left = scroll.offsetLeft + gridColumn.offsetWidth + "px";
+    splitter.node.style.top = scroll.offsetTop + "px";
+    splitter.node.style.height = scroll.clientHeight + scroll.clientTop + "px"; // not over the scrollbar under it
+    splitter.announce();
+  };
   if (payload.timeline) root.append(splitter.node); // no separator on the grid alone (Tasks)
 
   // --- time axis -----------------------------------------------------------------------
@@ -537,22 +538,31 @@ export default function (component) {
     }
     return lines;
   };
-  const showTip = (row, event) => {
+  let tipRow = null, tipRect = null; // written and measured once per row: the pointer moves far more often
+  const writeTip = (row) => {
     tip.replaceChildren(element("div", "title", (row.code ? row.code + "  " : "") + row.name));
     for (const [label, value] of tooltipLines(row)) tip.append(element("div", "line", label + ": " + value));
     tip.style.display = "block";
-    const tipRect = tip.getBoundingClientRect();
+    tipRow = row;
+    tipRect = tip.getBoundingClientRect();
+  };
+  const showTip = (row, event) => {
+    if (row !== tipRow) writeTip(row);
     const left = Math.min(event.clientX + 14, window.innerWidth - tipRect.width - 8);
     const top = event.clientY + 14 + tipRect.height > window.innerHeight ? event.clientY - tipRect.height - 10 : event.clientY + 14;
     tip.style.left = Math.max(4, left) + "px";
     tip.style.top = Math.max(4, top) + "px";
   };
-  const hideTip = () => { tip.style.display = "none"; };
+  const hideTip = () => {
+    if (!tipRow) return;
+    tip.style.display = "none";
+    tipRow = null;
+  };
 
   // --- rows ----------------------------------------------------------------------------
   // Only the rows in view (plus a margin) exist in the DOM: a 15,000-activity schedule
   // draws as fast as a small one. Events are handled once per column, not per row.
-  const BUFFER = 30; // rows drawn above and below the visible ones
+  const BUFFER = 40, MARGIN = 10; // rows drawn above and below the visible ones; drawn again when fewer than MARGIN are left
   for (const row of rows) {
     row.startMs = timestampMs(row.start);
     row.finishMs = timestampMs(row.finish);
@@ -577,11 +587,12 @@ export default function (component) {
     render();
   };
 
+  let pickedId = payload.selected; // the row picked: marked at the click, before the page has answered
   // the opening both columns share: its class (the row's kind, "sel" when picked), place and data-i
   // a WBS row is shaded by its level when the page asks for P6's bands (gantt.css .band0 to .band4)
   const rowShell = (className, row, index) => {
     let classes = className + " " + row.kind;
-    if (row.id === payload.selected) classes += " sel";
+    if (row.id === pickedId) classes += " sel";
     if (row.id === host.xsFound) classes += " found";
     if (payload.levelBands && row.kind === "wbs") classes += " band" + Math.min(row.depth, 4);
     const shell = element("div", classes);
@@ -724,6 +735,7 @@ export default function (component) {
   const lightLinks = (index) => {
     let isAny = false;
     for (const { rowsCrossed, nodes } of routedLinks) {
+      if (!nodes.length) continue; // out of sight
       const isLit = index >= 0 && rowsCrossed.includes(index);
       isAny = isAny || (isLit && nodes.length > 0);
       for (const node of nodes) node.classList.toggle("lit", isLit);
@@ -756,7 +768,9 @@ export default function (component) {
     if (areLinksNew) animate(labelLayer, [{ opacity: 0 }, { opacity: 1 }], 500);
     areLinksNew = false;
   };
-  let areLinksNew = true; // drawn in once, not at each scroll
+  // drawn in when they appear, not at each scroll nor when the page answers a click with the same ones
+  let areLinksNew = host.xsLinksDrawn !== links.length;
+  host.xsLinksDrawn = links.length;
   const drawIn = (line, isDashed) => {
     if (isDashed) { animate(line, [{ opacity: 0 }, { opacity: 1 }], 500); return; }
     linkSvg.append(line); // measured in the page
@@ -764,30 +778,50 @@ export default function (component) {
     animate(line, [{ strokeDasharray: `0 ${length}` }, { strokeDasharray: `${length} 0` }], 600);
   };
 
-  // rows from firstIndex to lastIndex (inclusive) that the scroll position shows, with a margin
-  const windowRows = () => {
+  // rows from firstIndex to lastIndex (inclusive) that the scroll position shows, with `margin` rows around
+  const windowRows = (margin) => {
     const top = scroll.scrollTop - body.offsetTop;
-    const firstIndex = Math.max(0, Math.floor(top / payload.rowPx) - BUFFER);
-    const lastIndex = Math.min(shown.length - 1, Math.ceil((top + scroll.clientHeight) / payload.rowPx) + BUFFER);
+    const firstIndex = Math.max(0, Math.floor(top / payload.rowPx) - margin);
+    const lastIndex = Math.min(shown.length - 1, Math.ceil((top + scroll.clientHeight) / payload.rowPx) + margin);
     return [firstIndex, lastIndex];
   };
+  const isWindowDrawn = () => {
+    const [firstIndex, lastIndex] = windowRows(MARGIN);
+    return firstIndex >= drawn[0] && lastIndex <= drawn[1];
+  };
 
-  const drawWindow = (force) => {
-    const [firstIndex, lastIndex] = windowRows();
-    if (!force && firstIndex === drawn[0] && lastIndex === drawn[1]) return;
-    drawn = [firstIndex, lastIndex];
-    const gridRows = [];
-    const timelineRows = [];
-    for (let index = firstIndex; index <= lastIndex; index++) {
-      gridRows.push(gridRow(shown[index], index));
-      if (payload.timeline) timelineRows.push(timelineRow(shown[index], index));
-      for (const node of [gridRows[gridRows.length - 1], timelineRows[timelineRows.length - 1]]) {
-        if (node) slideRow(node, shown[index], index);
-      }
+  const rowNodes = new Map(); // index -> the nodes of the row drawn there, one per column
+  const dropRows = (isDropped) => {
+    for (const [index, nodes] of rowNodes) {
+      if (!isDropped(index)) continue;
+      for (const node of nodes) node.remove();
+      rowNodes.delete(index);
     }
+  };
+  // the rows of the window not drawn yet, in their order: over or under those already there
+  const addRows = (firstIndex, lastIndex) => {
+    const over = [], under = [];
+    const firstDrawn = rowNodes.size ? Math.min(...rowNodes.keys()) : 0;
+    for (let index = firstIndex; index <= lastIndex; index++) {
+      if (rowNodes.has(index)) continue;
+      const nodes = [gridRow(shown[index], index)];
+      if (payload.timeline) nodes.push(timelineRow(shown[index], index));
+      for (const node of nodes) slideRow(node, shown[index], index);
+      rowNodes.set(index, nodes);
+      (index < firstDrawn ? over : under).push(nodes);
+    }
+    [gridLayer, timeLayer].forEach((layer, column) => {
+      layer.prepend(...over.map((nodes) => nodes[column]).filter(Boolean));
+      layer.append(...under.map((nodes) => nodes[column]).filter(Boolean));
+    });
+  };
+  const drawWindow = (force) => {
+    if (!force && isWindowDrawn()) return;
+    const [firstIndex, lastIndex] = windowRows(BUFFER);
+    drawn = [firstIndex, lastIndex];
+    dropRows((index) => force || index < firstIndex || index > lastIndex);
+    addRows(firstIndex, lastIndex);
     placeBefore = null;
-    gridLayer.replaceChildren(...gridRows);
-    timeLayer.replaceChildren(...timelineRows);
     drawLinks(firstIndex, lastIndex);
   };
 
@@ -811,8 +845,7 @@ export default function (component) {
     indexById = new Map(shown.map((row, index) => [row.id, index]));
     const areRowsSame = idsBefore.size === indexById.size && shown.every((row, index) => idsBefore.get(row.id) === index);
     if (!areRowsSame) {
-      areLinksNew = true;
-      if (idsBefore.size) placeBefore = idsBefore;
+      if (idsBefore.size) { areLinksNew = true; placeBefore = idsBefore; }
     }
     const height = shown.length * payload.rowPx;
     showFull();
@@ -862,7 +895,7 @@ export default function (component) {
     gridLines.replaceChildren(...lines);
     empty.style.display = shown.length ? "none" : "block";
     drawWindow(true);
-    if (payload.timeline) { splitter.place(scroll); overview.draw(shown, (timeMs) => pixelX(timeMs) / timelinePx); }
+    if (payload.timeline) { placeSplitter(); overview.draw(shown, (timeMs) => pixelX(timeMs) / timelinePx); }
     isFirstDraw = false;
   }
 
@@ -944,6 +977,17 @@ export default function (component) {
     if (side === "changes") panel.replaceChildren(...changeList(changedLinks, byId, payload.logicSince, goToChange));
   };
 
+  // the click answered at once: the row marked, its sheet opened; its relationships come with the page's answer
+  const markPicked = (row) => {
+    pickedId = row.id;
+    for (const node of body.querySelectorAll(".sel")) node.classList.remove("sel");
+    for (const node of body.querySelectorAll(`[data-i="${indexById.get(row.id)}"]`)) node.classList.add("sel");
+    host.xsSide = "task";
+    main.classList.add("with-side");
+    panel.style.display = "";
+    panel.replaceChildren(...pendingSheet(row));
+  };
+
   const empty = element("div", "empty", "No task matches the filters.");
   scroll.append(empty);
 
@@ -987,6 +1031,7 @@ export default function (component) {
     host.xsFound = null;
     if (row.kind !== "task") { toggle(row); return; }
     if (row.id === payload.selected) setSide("task"); // its sheet was closed: open again
+    else markPicked(row);
     setTriggerValue("picked", row.id);
   });
   // a double click on a WBS row makes it the page's focus ("w:<wbs_id>"); the two single

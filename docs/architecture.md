@@ -381,7 +381,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   script by `component_assets`: `dom.js` (elements, text only as `textContent`), `page_cover.js` (the full
   page: a native modal `<dialog>`), `pan_zoom.js`, `long_press.js`, `trace_request.js` (the chart asks Trace
   Logic for a task). The Gantt's own parts: `gantt_time.js` (dates and scales), `gantt_bars.js`,
-  `gantt_overview.js`, `gantt_splitter.js`, `gantt_side.js` (the task's sheet, the list of changes). Trace
+  `gantt_overview.js`, `gantt_splitter.js` (a separator that sets a width), `gantt_columns.js` (the columns' widths), `gantt_side.js` (the task's sheet, the list of changes). Trace
   Logic's: `logic_graph_words.js` (every help text), `logic_graph_cards.js` (cards, links, tooltips).
 - **`task_sheet.py`, `dates.py`:** the sheet of the task picked, all it waits for and all it drives, and the
   dates as both components write them.

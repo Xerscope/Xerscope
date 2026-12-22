@@ -780,7 +780,9 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    si elles sont directrices, en tireté sinon. **Scale** (Échelle) : **Project** (Projet), **Quarter**
    (Trimestre), **Month** (Mois) ou **Week** (Semaine), les trois dernières défilant latéralement quand le
    projet est plus large, ou **Whole project, names only** (Projet entier, noms seuls). **Changes**
-   (Modifications) liste ce qui a changé dans les relations.
+   (Modifications) liste ce qui a changé dans les relations. Pour redimensionner une colonne, faites glisser le
+   bord gauche de son titre, ou atteignez ce bord avec `Tab` et utilisez les flèches ; un double-clic lui rend
+   sa première largeur.
 4. Cliquez sur une activité dans le graphique. Elle est tracée en bleu avec la chaîne qui la pilote
    et celle qu'elle pilote, et sa fiche s'ouvre à côté des lignes : ses dates, tout ce qu'elle attend et
    tout ce qu'elle pilote. Cliquez sur l'une de ces activités pour y aller.

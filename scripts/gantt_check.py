@@ -7,7 +7,8 @@ timeline is scrolled to; the header, the bars and the data-date line move togeth
 data-date line is centred on opening and the date under the centre is kept when the scale changes; the
 tooltip and the links stay aligned after a scroll, a click opens the task and keeps the scroll; Whole
 project and the scale after it give back the scroll, the branches and the width; the separator
-and Fit names; the arrow keys and a touch scroll; the Tasks page, which has no timeline; no console error.
+and Fit names; the width of a column; a click answered at once; the arrow keys and a touch scroll; the
+Tasks page, which has no timeline; no console error.
 
     uv sync --locked --group accessibility
     uv run playwright install chromium
@@ -63,7 +64,7 @@ ROOM = """root => {
   return {
     hidden: scroller.scrollHeight - scroller.clientHeight,
     floor: scroller.getBoundingClientRect().top + scroller.clientTop + scroller.clientHeight,
-    separator: root.querySelector('.splitter').getBoundingClientRect().bottom,
+    separator: root.querySelector('.splitter:not(.column)').getBoundingClientRect().bottom,
   };
 }"""
 # the scroll positions (about forty, from the start to the end) where no upper label shows at least 20 px of
@@ -644,7 +645,7 @@ def splitter_and_fit(gantt, check) -> None:
     gantt.press("Expand all")  # a collapsed tree on a phone leaves the separator a pixel to grab
     gantt.scroll_to(900)
     before, offset = gantt.state(), gantt.offset()
-    splitter = gantt.root.locator(".splitter")
+    splitter = gantt.root.locator(".splitter:not(.column)")
     low, high = (int(splitter.get_attribute(f"aria-value{edge}")) for edge in ("min", "max"))
     step = 90 if before["grid"] + 90 <= high else -min(90, before["grid"] - low)  # towards the room there is
     splitter.scroll_into_view_if_needed()
@@ -689,6 +690,70 @@ def keyboard_and_touch(gantt, check, phone) -> None:
         )
 
 
+# the width of the grid, of the name and of the column titled "Float (wd)", in px
+COLUMN_WIDTHS = """root => {
+  const width = node => Math.round(node.getBoundingClientRect().width);
+  const [name, float] = root.querySelector('.ghead').children;
+  return { grid: width(root.querySelector('.ghead')), name: width(name), float: width(float) };
+}"""
+
+
+def columns_resize(gantt, check, phone) -> None:
+    """The edge of a column follows the pointer and the arrow keys, the name takes the rest, the grid keeps its
+    width; a pick, which draws the chart again, keeps the column; a double click gives its first width back."""
+    if phone:  # the names alone there
+        return
+    page, root = gantt.page, gantt.root
+    edge = root.get_by_role("separator", name="Width of the column Float (wd)")
+    first = root.evaluate(COLUMN_WIDTHS)
+    box = edge.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + 6
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x - 30, y, steps=5)
+    page.mouse.up()
+    page.wait_for_timeout(200)
+    dragged = root.evaluate(COLUMN_WIDTHS)
+    widths = f"column {first['float']} -> {dragged['float']} px, name {first['name']} -> {dragged['name']} px"
+    is_moved = abs(dragged["float"] - first["float"] - 30) <= 2 and abs(first["name"] - dragged["name"] - 30) <= 2
+    check(f"a column's edge dragged 30 px widens it ({widths})", is_moved and dragged["grid"] == first["grid"])
+    edge.press("ArrowRight")
+    narrowed = root.evaluate(COLUMN_WIDTHS)
+    check(f"the right arrow moves the edge right ({narrowed['float']} px)", narrowed["float"] < dragged["float"])
+    check("the edge says its width", edge.get_attribute("aria-valuenow") == str(narrowed["float"]))
+    root.locator(".gcol .row.task").first.click()
+    settle(page)
+    check("the column keeps its width after a pick", root.evaluate(COLUMN_WIDTHS)["float"] == narrowed["float"])
+    edge.dblclick()
+    page.wait_for_timeout(200)
+    back = root.evaluate(COLUMN_WIDTHS)["float"]
+    check(f"a double click gives its first width back ({back} px)", back == first["float"])
+
+
+ANSWER_MS = 250  # a click is marked before the page has answered, which takes it longer on a large schedule
+
+
+def answers_at_once(gantt, check) -> None:
+    """A click on a task marks its row and opens its sheet in the browser, without waiting for the page's run."""
+    gantt.press("Expand all")
+    row = gantt.root.locator(".gcol .row.task:not(.sel)").first
+    code = row.locator(".code").inner_text()
+    waited_ms = row.evaluate("""async row => {
+      const start = performance.now(), root = row.getRootNode();
+      const code = row.querySelector('.code').textContent;
+      row.click();
+      while (root.querySelector('.panel .code')?.textContent !== code || !root.querySelector('.row.sel')) {
+        if (performance.now() - start > 5000) break;
+        await new Promise(requestAnimationFrame);
+      }
+      return Math.round(performance.now() - start);
+    }""")
+    check(f"a click on {code} is marked and its sheet opened in {waited_ms} ms", waited_ms <= ANSWER_MS)
+    settle(gantt.page)
+    titles = gantt.root.locator(".panel .side-title").all_inner_texts()
+    check(f"its relationships follow ({', '.join(titles)})", len(titles) == 2)
+
+
 def tasks_page(page, check) -> None:
     """The Tasks page keeps its grid alone: no timeline, no sideways scroll, no separator."""
     size = page.viewport_size
@@ -699,7 +764,7 @@ def tasks_page(page, check) -> None:
     gantt = Gantt(page)
     state = gantt.state()
     shown = gantt.root.locator(".tcol").evaluate("node => getComputedStyle(node).display")
-    separators = gantt.root.locator(".splitter").count()
+    separators = gantt.root.locator(".splitter:not(.column)").count()
     wide = state["grid"] > 0.8 * gantt.root.bounding_box()["width"]
     detail = f"timeline {shown}, overflow {state['overflow']:.0f} px, {state['rows']} rows, {separators} separator"
     check(
@@ -739,6 +804,8 @@ def run_suite(browser, address, theme, size, shots, check, only=None) -> list[st
         (stays_aligned, (gantt, check)),
         (whole_project, (gantt, check)),
         (splitter_and_fit, (gantt, check)),
+        (columns_resize, (gantt, check, phone)),
+        (answers_at_once, (gantt, check)),
         (full_screen, (gantt, check)),
         (trace_logic, (gantt, check)),
         (menu_switch, (gantt, check)),

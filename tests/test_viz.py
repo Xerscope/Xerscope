@@ -599,7 +599,7 @@ def test_gantt_grid_fits_the_longest_wbs_label_within_bounds():
     css = script[script.index("const gridWidthCss") : script.index("const applyGridWidth")]
     assert "if (host.xsGridPx) return" in css
     assert '"min(" + Math.max(320, wbsLabelsPx + shownColumnsPx()) + "px, 60vw, " + maxGridPx() + "px)"' in css
-    assert "document.fonts.ready.then(() => { measureWbsLabels(); render(); })" in script
+    assert "if (wbsLabelsPx !== measuredPx && scroll.isConnected) render();" in script  # fonts loaded: measured again
 
 
 @pytest.mark.oracle("property")
@@ -615,7 +615,7 @@ def test_gantt_separator_resizes_the_grid_by_pointer_and_keyboard_and_keeps_the_
     assert "splitter.tabIndex = 0" in script and "setPointerCapture" in script
     for key in ("ArrowLeft", "ArrowRight", '"Home"', '"End"'):
         assert key in script
-    assert 'addEventListener("dblclick", grid.fitNames)' in script
+    assert 'addEventListener("dblclick", part.reset)' in script and "reset: fitNames" in script
     assert "root.clientWidth - MIN_TIMELINE_PX" in script and "host.xsGridPx = clampGridPx(px)" in script
     assert "if (payload.timeline) root.append(splitter.node)" in script  # no separator on the grid alone (Tasks)
     style = (Path(gantt_module.__file__).parent / "gantt.css").read_text(encoding="utf-8")
@@ -779,9 +779,9 @@ def test_gantt_separator_keys_move_it_in_the_direction_they_point():
     handler = script[script.index('splitter.addEventListener("keydown"') :]
     handler = handler[: handler.index("event.preventDefault()")]
     assert "ArrowLeft: -KEY_STEP_PX, ArrowRight: KEY_STEP_PX" in handler
-    assert "grid.setPx(grid.widthPx() + steps[event.key])" in handler
-    assert 'event.key === "Home") grid.setPx(grid.leastPx())' in handler
-    assert 'event.key === "End") grid.fitNames()' in handler
+    assert "resize(part.widthPx() + part.turn * steps[event.key])" in handler
+    assert 'event.key === "Home") resize(part.leastPx())' in handler
+    assert 'event.key === "End") part.reset()' in handler
     assert "else return;" in handler
 
 
@@ -799,7 +799,7 @@ def test_gantt_one_function_gives_the_width_that_shows_every_name():
     shown = script[script.index("const areColumnsShown") : script.index("const shownColumnsPx")]
     assert "if (isWhole() || !columns.length) return false;" in shown
     assert 'getComputedStyle(gridHeader.children[1]).display !== "none"' in shown
-    assert "const minGridPx = () => (areColumnsShown() ? MIN_GRID_PX : MIN_NAMES_PX);" in script
+    assert "Math.max(MIN_GRID_PX, columnSet.totalPx() + LEAST_NAME_PX) : MIN_NAMES_PX" in script
 
 
 @pytest.mark.oracle("property")
@@ -836,10 +836,10 @@ def test_gantt_every_grid_width_stays_between_the_bounds_the_separator_announces
     the browser behaviour was checked with Playwright at 390 and 1440 px."""
     script = gantt_assets()["js"]
     assert "const clampGridPx = (px) => Math.round(Math.min(maxGridPx(), Math.max(minGridPx(), px)));" in script
-    assert "const shownColumnsPx = () => (areColumnsShown() ? columnsPx : 0);" in script
+    assert "const shownColumnsPx = () => (areColumnsShown() ? columnSet.totalPx() : 0);" in script
     assert "leastPx: minGridPx, mostPx: maxGridPx" in script
-    assert 'setAttribute("aria-valuemin", String(grid.leastPx()))' in script
-    assert 'setAttribute("aria-valuemax", String(grid.mostPx()))' in script
+    assert 'setAttribute("aria-valuemin", String(part.leastPx()))' in script
+    assert 'setAttribute("aria-valuemax", String(part.mostPx()))' in script
     default_width = script[script.index("const gridWidthCss") : script.index("const gridWidthCss") + 300]
     assert 'px, 60vw, " + maxGridPx() + "px)"' in default_width
 

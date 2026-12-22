@@ -48,6 +48,13 @@ function taskSheet(task, actions) {
   ];
 }
 
+// the sheet of a task just picked, until the page has read its relationships
+function pendingSheet(row) {
+  const wait = element("div", "names", "Reading its relationships…");
+  wait.setAttribute("role", "status");
+  return [element("div", "side-top code", row.code), element("h2", null, row.name), wait];
+}
+
 function changeCard(link, byId, onPick) {
   const successor = byId.get(link.to);
   const card = sideButton("change " + link.change, null, () => onPick(link));

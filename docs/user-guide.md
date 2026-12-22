@@ -677,6 +677,8 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
    another type or lag since the update compared with); solid when driving, dashed when not. **Scale**:
    **Project**, **Quarter**, **Month** or **Week** (the last three scroll sideways when the project is wider),
    or **Whole project, names only**. **Changes** lists what changed in the relationships.
+   To resize a column, drag the left edge of its title, or reach the edge with `Tab` and press the arrow keys;
+   a double click gives its first width back.
 4. Click an activity in the chart. It is drawn in blue with the chain that drives it and the
    chain it drives, and its sheet opens beside the rows: its dates, all it waits for and all it drives.
    Click one of them to go to it.

@@ -3169,7 +3169,7 @@ def test_a_finish_that_goes_later_reads_negative_and_red_on_every_readout(app):
     app.run()
     _ok(app)
     finishes = [metric for metric in app.metric if metric.label == "Forecast finish"]
-    finish = finishes[-1]  # the task panel, under the node's
+    finish = finishes[0]  # the task panel, above the node's figures
     assert (finish.delta, finish.color) == ("-15.0 wd since first", normal)
 
 

@@ -155,6 +155,10 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   screen too. The full screen covers the page and is left by its button or by Esc. The column titles, the relationships and
   the figures say in a tooltip what they are in P6, DCMA 14-Point or EVMS terms.
 - Gantt & WBS: a task picked opens its sheet beside the rows: its dates, all it waits for and all it drives.
+- Gantt & WBS and Tasks: the columns are resized by the edge of their title, with the pointer or the arrow keys.
+- Gantt & WBS answers at once on a large schedule: a click is marked before the page has computed the rest, the
+  relationships are counted once and not once per relationship, a scroll keeps the rows already drawn. On a
+  synthetic schedule of 4,000 tasks and 8,000 relationships, a click is marked in 0.06 s instead of 0.8 s.
 - Gantt & WBS: Trace Logic, named as in P6, replaces the breadcrumb of the task panel. It takes the page, opened
   from the sheet or by a long press on a task. The task stands between its predecessors and successors, every
   one of them from the first level on, one box per level, up to six levels on each side; a crowded level is
