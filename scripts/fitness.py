@@ -116,7 +116,7 @@ def import_contracts():
     with tempfile.TemporaryDirectory() as tmp:
         config = Path(tmp) / "importlinter.ini"
         config.write_text(contracts(), encoding="utf-8")
-        cmd = ["lint-imports", "--config", str(config), "--no-cache", "--no-logo"]
+        cmd = ["lint-imports", str(config), "--no-cache", "--no-logo"]
         out = subprocess.run(cmd, check=False, cwd=ROOT, capture_output=True, text=True).stdout
     found = re.search(r"Contracts: (\d+) kept, (\d+) broken", out)
     if not found:

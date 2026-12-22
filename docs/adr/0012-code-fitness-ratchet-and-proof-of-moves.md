@@ -60,7 +60,7 @@ commit and fails on a missing line (ADR-0008). `tests/fitness_baseline.json` is 
 
 **Pinned tools.** The dev group of `pyproject.toml` pins the measuring tools exactly,
 because the baseline holds their numbers and a new release can score the same code
-differently: `complexipy==8.3.0`, `deptry==0.25.1`, `import-linter==2.16`, `mypy==2.4.1`,
+differently: `complexipy==9.0.0`, `deptry==0.25.1`, `import-linter==2.18`, `mypy==2.5.0`,
 `radon==6.0.1`. The CI job runs on Python 3.13, the baseline's (radon 6.0.1 cannot tokenise
 `xer/parser.py` on 3.11).
 
@@ -151,7 +151,7 @@ constant output)".
   `::test_a_fitness_measure_that_improves_needs_no_line`,
   `::test_measures_fitness_reports_without_checking_are_free`,
   `::test_the_baseline_is_watched_owned_and_blocking`.
-- CI: `.github/workflows/tests.yml` job `lint` (`uvx ruff@0.17.7 check src tests scripts`, with
+- CI: `.github/workflows/tests.yml` job `lint` (`uvx ruff@0.17.8 check src tests scripts`, with
   the `D`, `N`, `A` rules) and job `fitness` (`uv run python scripts/fitness.py --markdown
   "$GITHUB_STEP_SUMMARY" --check tests/fitness_baseline.json`, no `continue-on-error`); both are
   in the `needs` of job `publish`. Job `moved-code` (`python3 scripts/same_code.py HEAD^1`, on a

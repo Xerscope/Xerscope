@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
-KILLED = {1, 3}  # mutmut 3.8.1, stats.status_by_exit_code: a failed test, or an internal error of pytest
+KILLED = {1, 3}  # mutmut 3.10.0, stats.status_by_exit_code: a failed test, or an internal error of pytest
 SURVIVED = {0}
 NO_TESTS = {5, 33}  # no test reaches the mutated function
 

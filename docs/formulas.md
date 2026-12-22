@@ -588,10 +588,10 @@ Contemporaneous Split", the bifurcated or half-stepped update analysis (3.4.K.4)
 updated with the later update's progress data and recalculated at the later status date (the half-step
 schedule); its move from the earlier update is the slip due to progress, the move from it to the later
 update is due to the non-progress revisions, and the two add up to the move between the updates
-(3.4.K.4.d to f). The SCL Delay and Disruption Protocol, 2nd ed. (February 2017), 11.6(c), describes
-the same reading as the time slice windows analysis. Here the revisions are also applied one `Step` at
-a time (`cpm.schedule` on a derived snapshot each), so the replanning is read by kind. The baseline
-is not read.
+(3.4.K.4.d to f). The time slice windows analysis of the SCL Delay and Disruption Protocol, 2nd ed.
+(February 2017), 11.6(c), also reads the critical delay from one update to the next, without this
+split. Here the revisions are also applied one `Step` at a time (`cpm.schedule` on a derived
+snapshot each), so the replanning is read by kind. The baseline is not read.
 
 | Step | Carries from the later update (activities in both updates unless stated) | Changelog categories counted |
 |---|---|---|

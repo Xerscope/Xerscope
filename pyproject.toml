@@ -35,18 +35,18 @@ dev = [
     "pytest-xdist>=3.9.0",
     # code fitness (scripts/fitness.py): exact versions, the baseline it checks against holds
     # their numbers and a new release can score the same code differently
-    "complexipy==8.3.0",
+    "complexipy==9.0.0",
     "deptry==0.25.1",
-    "import-linter==2.17",
-    "mypy==2.4.1",
+    "import-linter==2.18",
+    "mypy==2.5.0",
     "radon==6.0.1",
     # mutation score (scripts/mutation.py): exact version, tests/mutation_baseline.json holds its counts
-    "mutmut==3.8.1",
+    "mutmut==3.10.0",
 ]
 # Accessibility check of the rendered pages (scripts/accessibility.py, workflow accessibility.yml).
 # Its own group: a browser driver no test of the suite needs. Exact version: the Chromium build
 # the workflow installs comes with it.
-accessibility = ["playwright==1.66.0"]
+accessibility = ["playwright==1.66.1"]
 
 [build-system]
 # Exact, like everything that enters the published image (ADR-0026): the version, the versions of
@@ -64,7 +64,7 @@ exclude-dependencies = ["pillow"]
 # What builds the wheel in the Dockerfile (`uv sync --locked --no-editable`): hatchling and what it
 # installs with it, one release each and the sha256 of its wheel (pypi.org, "Download files").
 # uv records them in uv.lock ([manifest] build-constraints) and refuses a file whose hash differs.
-# Bumped by hand, to a release at least 7 days old, then `uv lock` (ADR-0026).
+# Bumped by hand, to a release at least 7 days old or announced by its publisher, then `uv lock` (ADR-0026).
 build-constraint-dependencies = [
     { requirement = "hatchling==1.33.0", hashes = ["sha256:415290b84f464d2884303fca8974d38e7b85579069fab02a15db0828fbb1446d"] },
     { requirement = "packaging==26.4", hashes = ["sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2"] },

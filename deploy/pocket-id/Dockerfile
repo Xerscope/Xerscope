@@ -15,14 +15,14 @@
 # release's lock file), then the server. The build fails unless the binary records the expected versions.
 # The release is named in the commit, the version and the runtime image: bump them together.
 
-FROM ghcr.io/voidzero-dev/vite-plus:1.4.0@sha256:5dfa2031f7d014b6376407fd99e0747bed329d792c79c184a65ec9a0765bee0e AS pages
+FROM ghcr.io/voidzero-dev/vite-plus:1.11.1@sha256:cea1da65890c421763de4bda5c91ee91ba874c8a31961ca775bf4fae4b3a0199 AS pages
 ENV CI=true
 WORKDIR /app
 ADD --chown=vp:vp https://github.com/pocket-id/pocket-id.git#c0abd9322d0a67e200434baacc662e9c7cde1389 .
 RUN vp -C frontend install --frozen-lockfile && BUILD_OUTPUT_PATH=dist vp -C frontend run build \
   && rm -r frontend/dist/cyclonedx   # the pages' SBOM: the runtime image holds it already
 
-FROM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS build
+FROM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /src
 ADD https://github.com/pocket-id/pocket-id.git#c0abd9322d0a67e200434baacc662e9c7cde1389 .
 COPY --from=pages /app/frontend/dist backend/frontend/dist

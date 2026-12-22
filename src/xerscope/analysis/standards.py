@@ -30,7 +30,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Literal
 
-from .rules import COMPARE, RULES, Unit
+from .rules import COMPARE, RULES, Rule, Unit
 
 # Read on a stripped text: two runs of blanks around an optional "%" would be tried in every split of a long one
 _TARGET = re.compile(r"(<=|>=|==|<|>)\s*(-?\d+(?:\.\d+)?)\s*(%?)")
@@ -112,8 +112,8 @@ def parse_target(text: str | None, unit: str) -> tuple[str | None, float | None]
 _TEXT_KEYS = ("id", "name", "rule", "description", "unit", "target", "source", "group", "item")
 
 
-def _parse_metric(entry: dict, standard_name: str, seen_ids: set[str]) -> Metric:
-    """One [[metric]] table checked and turned into a Metric; raises ValueError with the reason."""
+def _check_names(entry: dict, seen_ids: set[str]) -> None:
+    """Raise ValueError when a text key is missing or not a text, or the id is malformed or already taken."""
     for key in ("id", "name", "rule"):
         if key not in entry:
             raise ValueError(f"missing {key!r}")
@@ -124,14 +124,10 @@ def _parse_metric(entry: dict, standard_name: str, seen_ids: set[str]) -> Metric
         raise ValueError(f"id {entry['id']!r}: letters, digits, '.', '_' and '-' only")
     if entry["id"] in seen_ids:
         raise ValueError("duplicate id")
-    seen_ids.add(entry["id"])
-    if entry["rule"] not in RULES:
-        raise ValueError(f"unknown rule {entry['rule']!r}; available: {sorted(RULES)}")
-    rule = RULES[entry["rule"]]
-    if not isinstance(entry.get("params", {}), dict):
-        raise ValueError(f'params must be a table, e.g. params = {{ exclude = ["complete"] }}, got {entry["params"]!r}')
-    params = dict(entry.get("params", {}))
-    rule.validate(params)
+
+
+def _checked_unit(entry: dict, rule: Rule) -> Unit:
+    """The unit of a metric, its rule's by default; raises ValueError when the rule cannot give it."""
     unit = entry.get("unit", rule.unit)
     if unit not in UNITS:
         raise ValueError(f"unit {unit!r} not in {sorted(UNITS)}")
@@ -140,6 +136,21 @@ def _parse_metric(entry: dict, standard_name: str, seen_ids: set[str]) -> Metric
             f"metric {entry.get('id')!r}: unit {unit!r} does not fit rule {rule.name!r} ({rule.unit}); "
             "only % and count are interchangeable"
         )
+    return unit
+
+
+def _parse_metric(entry: dict, standard_name: str, seen_ids: set[str]) -> Metric:
+    """One [[metric]] table checked and turned into a Metric; raises ValueError with the reason."""
+    _check_names(entry, seen_ids)
+    seen_ids.add(entry["id"])
+    if entry["rule"] not in RULES:
+        raise ValueError(f"unknown rule {entry['rule']!r}; available: {sorted(RULES)}")
+    rule = RULES[entry["rule"]]
+    if not isinstance(entry.get("params", {}), dict):
+        raise ValueError(f'params must be a table, e.g. params = {{ exclude = ["complete"] }}, got {entry["params"]!r}')
+    params = dict(entry.get("params", {}))
+    rule.validate(params)
+    unit = _checked_unit(entry, rule)
     comparator, threshold = parse_target(entry.get("target"), unit)
     extra = set(entry) - {*_TEXT_KEYS, "params"}
     if extra:

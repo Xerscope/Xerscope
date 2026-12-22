@@ -86,7 +86,7 @@
   "markdown: **Open critical**\n- *P6 Professional* · Open critical activities under the node",
   "markdown: **Negative float**\n- *P6 Professional* · Open activities under the node with Total Float < 0",
   "markdown: **SPI (labor units)**\n- *P6 Professional* · Earned Value Labor Units / Planned Value Labor Units\n- *DCMA EVMS (EIA-748)* · SPI = BCWP / BCWS",
-  "markdown: **BEI**\n- *DCMA 14-Point* · Tasks completed / tasks with BL finish ≤ status date (DCMA-14); < 0.95 is flagged",
+  "markdown: **BEI**\n- *DCMA 14-Point* · Tasks completed / tasks with BL finish ≤ status date or none (DCMA-14); flagged < 0.95",
   "markdown: **CPLI**\n- *DCMA 14-Point* · (critical path length + total float of the finish) / critical path length (DCMA-13)",
   "bidi_component",
   "selectbox: Task = None",

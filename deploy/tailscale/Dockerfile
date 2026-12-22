@@ -17,7 +17,7 @@
 # fails unless each binary records the expected versions.
 # The release is named in the module, the stamps and the runtime image: bump them together.
 
-FROM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS build
+FROM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /src
 RUN go mod download tailscale.com@v1.106.6 \
   && cp -r /go/pkg/mod/tailscale.com@v1.106.6/. . && chmod -R u+w . \

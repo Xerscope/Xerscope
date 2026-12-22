@@ -399,7 +399,7 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
     "Labor hours": {P6: "Actual Labor Units / Budgeted Labor Units of the node's activities"},
     "Open critical": {P6: "Open critical activities under the node"},
     "Negative float": {P6: "Open activities under the node with Total Float < 0"},
-    "BEI": {"DCMA 14-Point": "Tasks completed / tasks with BL finish ≤ status date (DCMA-14); < 0.95 is flagged"},
+    "BEI": {"DCMA 14-Point": "Tasks completed / tasks with BL finish ≤ status date or none (DCMA-14); flagged < 0.95"},
     "CPLI": {"DCMA 14-Point": "(critical path length + total float of the finish) / critical path length (DCMA-13)"},
     "Percent complete": {P6: "Earned Value Labor Units / Budget At Completion", EVMS: "BCWP / BAC"},
     "Percent scheduled": {P6: "Planned Value Labor Units / Budget At Completion", EVMS: "BCWS / BAC"},
