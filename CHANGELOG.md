@@ -25,6 +25,10 @@ documentation go in, and the audit decides whether it becomes 1.0.0.
   every session with it. An `.xer` whose short rows would be padded to more than 20 million cells is refused
   (400 kB asked for 7.5 GB). A Dalux column file has 20 date formats at most (2 000 took 30 s for 100 dates),
   and one nested too deep is refused with a message.
+- Report page: a report built with the real names is no longer offered once "Anonymous exports" is switched on,
+  nor a report built on another baseline: it must be built again.
+- A Dalux export whose archive is damaged (bz2, LZMA) or in an encoding the reader does not know is refused
+  with a message instead of an error page.
 - Pillow is no longer installed: its latest release, 13.0.0, has a vulnerability without a fix (CVE-2026-137940).
   Streamlit requires it and imports it only to show a picture, which no page does.
 
@@ -125,13 +129,13 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - `xerscope dalux FILE`: a Dalux list export (XLSX) read from disk and counted by status and lot;
   `--template FILE` writes the column file to edit (titles, open and closed statuses, date formats),
   `--columns` reads with it. New dependency:
-  python-calamine (docs/adr/0032).
+  python-calamine (docs/adr/0035).
 - `xerscope dalux FILE --columns TOML --xer UPDATE.xer`: each item linked to the activities of its room and
   lot, read as P6 activity codes named in the column file, with a table for the names that differ. Several
-  activities stay to confirm, none is chosen; `--out` writes the links to a CSV (docs/adr/0033).
+  activities stay to confirm, none is chosen; `--out` writes the links to a CSV (docs/adr/0036).
 - Two alerts in that command, against the latest update of `--xer` only: DX-01, an open item on a finished
   activity; DX-02, an item open for more than 14 days (`--max-open-days`) on the longest path. What could
-  not be judged is counted (docs/adr/0034).
+  not be judged is counted (docs/adr/0037).
 - Page Site items: the same alerts from a Dalux export and a column file uploaded in the app, each opening
   its task in the Gantt.
 - The look of the app, in both themes: neutral paper in the light one, anthracite in the dark one, Hanken
@@ -144,19 +148,22 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   amber line under a bar is the longest path; the figure after a bar is its move in working days. The
   relationships are drawn over the bars as P6's Trace Logic draws them (solid = driving, dashed = not),
   chosen among None, Longest path, Driving and Changed, with what changed since the update compared with:
-  green = added, violet = type or lag changed, pink dashed with a cross = deleted. A strip gives, for each
-  update, the move of the forecast finish and the relationships changed. The chart is drawn first and its
+  green = added, violet = type or lag changed, pink dashed with a cross = deleted. The chart is drawn first and its
   relationships a moment later, so that the page opens as fast as before on a large schedule. The readout adds negative float,
-  SPI, BEI and CPLI (as Earned value and Schedule health compute them); the filters are in a popover; the
-  full screen is a state of the page, left by its button or by Esc. The column titles, the relationships and
+  SPI, BEI and CPLI (as Earned value and Schedule health compute them); the WBS branch, the filters and the two switches are in one
+  popover, the figures under the chart; rows, relationships and scale are three lists of the chart, there in full
+  screen too. The full screen covers the page and is left by its button or by Esc. The column titles, the relationships and
   the figures say in a tooltip what they are in P6, DCMA 14-Point or EVMS terms.
-- Gantt & WBS: Trace Logic, named as in P6, replaces the breadcrumb of the task panel. It is a drawer under
-  the chart, resized by its handle, folded or over the whole page. The task picked in the chart stands
-  between its predecessors and successors, one box per layer, up to six layers on each side. A card gives
-  the total float, the dates, the remaining duration and % complete, the WBS and one cell per update, marked
-  where anything changed; a relationship gives its type, its lag and its change. A click on a card moves the
-  chart to that task and leaves the task traced as it is. What changed at each update is listed under the
-  graph. No figure changes.
+- Gantt & WBS: a task picked opens its sheet beside the rows: its dates, all it waits for and all it drives.
+- Gantt & WBS: Trace Logic, named as in P6, replaces the breadcrumb of the task panel. It takes the page, opened
+  from the sheet or by a long press on a task. The task stands between its predecessors and successors, every
+  one of them from the first level on, one box per level, up to six levels on each side; a crowded level is
+  folded into columns. It is moved by a drag from anywhere and zoomed with the wheel or the keyboard. A click
+  on a card traces that task, "Previous task" comes back. A card gives the dates, the total float and one cell
+  per update, marked where anything changed; a relationship gives its type, its lag and its change; what
+  changed at each update is under History. No figure changes.
+
+- The Report page is set aside: out of the menus, still at `/report`; the command `xerscope report` is unchanged.
 
 - Reader (XER-01): a cell the file fills but the reader cannot type (a number or a date it cannot read, an
   infinite number, a date outside 1900-2200) still reads as blank, and is now warned of by table, column,

@@ -232,9 +232,9 @@ carry no pointer logic of their own.
 | `progress.py` | series → MTA trend (`milestone_trend`), PPC (`ppc_series`), look-ahead (`lookahead_series`: tasks anticipated and made ready), `missed_commitments` over the series, `past_late_dates` between two updates, date variances, progress delta | PPC = W-1 finish and start commitments, W outcome |
 | `wbs.py` | snapshot → WBS tree with roll-ups (`tree`, `rollup`; `ROOT`) | % complete weighted by hours, else duration |
 | `activity_trail.py` | one activity and the activities around it, for the Gantt's task panel: `linked_chain` (the Activity IDs reached through its relationships, upstream, downstream or both, N links deep, every link or the driving ones), `logic_by_update` (in each update, the activity and the activities linked to it up to N links, with level, link, driving flag, P6's floats and constraints), `trail_by_update` (floats and constraints of a list of activities by update), `constraint_history` (the changelog's constraint rows by update), `driving_flags` | driving = `cpm.Schedule.links`, recalculated: P6 does not export its Driving flag ([cpm.md](cpm.md), Driving relationships) |
-| `logic_graph.py` | the logic explorer's graph: `logic_graph` (the activities linked to one activity in either of two updates, by level, with their changelog rows and links; `COLUMN_MAX` per level, the others counted), `links_with_driving` (each link of the two updates, its change and whether it drives in each) | changes = the rows of `changelog.py` and its `links_compared`; nothing measured here |
-| `logic_history.py` | the series seen from one task: `task_by_update` (finish, finish variance in wd on its calendar, remaining duration, total float, path, relationships added, deleted or changed against the update before) and `change_by_update` (per task, the updates where a watched value or a relationship changed) | Trace Logic's drawer |
-| `relationship_changes.py` | two snapshots → `relationship_changes`: their links with the kind of change, the driving flag and whether each runs on the longest path, and the activities that stayed on it, entered or left it; the series → `changes_by_update` (links added, deleted, changed, move of the forecast finish) | composes `changelog.links_compared`, `logic_graph.links_with_driving`, `longest_path.longest_path`; measures nothing |
+| `logic_graph.py` | Trace Logic's graph: `logic_graph` (the activities linked to one activity in either of two updates, by level, with their changelog rows and links; every one of them, however many), `links_with_driving` (each link of the two updates, its change and whether it drives in each) | changes = the rows of `changelog.py` and its `links_compared`; nothing measured here |
+| `logic_history.py` | the series seen from one task: `task_by_update` (finish, finish variance in wd on its calendar, remaining duration, total float, path, relationships added, deleted or changed against the update before) and `change_by_update` (per task, the updates where a watched value or a relationship changed) | Trace Logic |
+| `relationship_changes.py` | two snapshots → `relationship_changes`: their links with the kind of change, the driving flag and whether each runs on the longest path, and the activities that stayed on it, entered or left it | composes `changelog.links_compared`, `logic_graph.links_with_driving`, `longest_path.longest_path`; measures nothing |
 | `task_filters.py` | snapshot + filters → the tasks kept (`branch_tasks`, `filtered_tasks`, `CodeFilter`) | the Gantt page's filters (WBS branch, status, float category, text, activity code) and the activity code filter of the PPC and Earned value pages |
 | `site_links.py` | snapshot + Dalux items + `P6Names` → one row per item: linked, to confirm or not linked, with the candidate activities (`site_links`) | same room and same lot, read as P6 activity codes; no likeness, nothing chosen among several ([ADR-0036](adr/0036-dalux-items-linked-by-room-and-lot-codes.md)) |
 | `site_alerts.py` | latest update + Dalux items → the rows of `site_links` with `alert` and `note` (`site_alerts`) | DX-01: open item, finished activity; DX-02: item open for more than 14 days, activity on the longest path; xerscope's readings, in no score ([ADR-0037](adr/0037-dalux-alerts-on-the-latest-update-only.md)) |
@@ -344,40 +344,47 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 ## 6. `viz/`: figures
 
 - **`gantt.py`, `gantt.js`, `gantt.css`:** the Gantt grouped by WBS, laid out like P6's
-  Activities view: a tree grid (Task / WBS, float, start, finish, % complete) on the left and the
+  Activities view: a tree grid (Task / WBS, float, finish) on the left and the
   timeline on the right, one row each. `gantt_rows` builds the rows in P6 order (each
   WBS node, its own activities, then its child nodes) with float categories
   (`categorise`: critical, near critical within `Settings.near_critical_float_days`, normal, complete),
   comparison dates and finish shifts; `gantt_data` hands them, with the options and, when asked, the
   relationships between the activities drawn, to a
   Streamlit component (`app/ui.py: GANTT`, `st.components.v2`) mounted in the page; `gantt_assets`
-  reads `gantt.js` and `gantt.css`. Three options serve the Tasks page with the same
+  joins `gantt.js` and `gantt.css` with the parts both components share (`component_assets`, below). Three options serve the Tasks page with the same
   component: `columns` (the grid's columns after the name, `GRID_COLUMNS` by default,
   `ACTIVITIES_COLUMNS` there), `timeline=False` (the grid alone, the page's width) and
   `level_bands` (each WBS row shaded by its level, as P6 colours its WBS bands).
   A click on a WBS row opens or closes it; a click on an activity row or bar sends its row
   id (`"a:<Activity ID>"`) and nothing else.
   WBS rows open and close in the browser, without a rerun; only the rows in view are
-  in the page, so a schedule of 15,000 activities scrolls like a small one. The page picks one of
-  four timescales (`TIMESCALES`: Project, Quarter, Month, Week) and sends the project's window; the
-  density of each, in px per day, and the units of its header are one table of `gantt.js`
+  in the page, so a schedule of 15,000 activities scrolls like a small one. The viewer picks
+  the scale in the chart itself, so in full screen too (`TIMESCALES`: Project, Quarter, Month, Week); the
+  density of each, in px per day, and the units of its header are one table of `gantt_time.js`
   (`SCALES`). The timeline scrolls sideways with its header, under the grid, which stays; the date
   under its middle is kept across a change of scale. Project fits the window in the width, and
   "Whole project" is that scale with every branch open. Schedule text reaches the browser only as the
-  component's data and is never parsed as HTML (`textContent` only; `gantt.js` holds no
+  component's data and is never parsed as HTML (`textContent` only; the scripts hold no
   network call, checked by a test). Page colours and font come from the theme's `--st-*`
   variables (`gantt.css`), so the Gantt follows a theme switch without a rerun.
-- **`gantt_logic.py`, `gantt_logic.js`:** the relationships over the bars and the update strip.
+- **`gantt_logic.py`, `gantt_logic.js`:** the relationships over the bars.
   `drawn_links` writes each link's ends, label, change, driving and longest path flags and the DCMA
-  14-Point checks that look at it; `mark_path` what entered or left the longest path; `update_strip`
-  one entry per update. Lines as in P6's Trace Logic: solid = driving, dashed = not, amber = longest path;
+  14-Point checks that look at it; `mark_path` what entered or left the longest path. Lines as in P6's Trace Logic: solid = driving, dashed = not, amber = longest path;
   green, violet and pink dashed with a cross = added, changed, deleted; blue = the sequence of the task picked. `gantt_logic.js` holds pure helpers
   (routes, driving path, joined spans), put before `gantt.js` in the same module by `gantt_assets` and
   run by node in `tests/test_gantt_logic.py`. The page draws the chart without its links first
-  (`relationships_awaited`, `updates_listed`: no CPM pass, no comparison of the updates); once on screen the
+  (`relationships_awaited`: no CPM pass); once on screen the
   chart sends the trigger `logic` and the run it causes computes them (`views/gantt.py: logic_options`). What the viewer picks (rows shown, families hidden, list of
-  changes, playback) stays in the browser; only a row id, a WBS id or the index of an update comes back.
+  changes, scale) stays in the browser; only a row id or a WBS id comes back.
   The animations are the browser's own (Web Animations API), none under `prefers-reduced-motion`.
+- **Parts shared by the Gantt and Trace Logic** (ADR-0038), each one file, joined before the component's own
+  script by `component_assets`: `dom.js` (elements, text only as `textContent`), `page_cover.js` (the full
+  page: a native modal `<dialog>`), `pan_zoom.js`, `long_press.js`, `trace_request.js` (the chart asks Trace
+  Logic for a task). The Gantt's own parts: `gantt_time.js` (dates and scales), `gantt_bars.js`,
+  `gantt_overview.js`, `gantt_splitter.js`, `gantt_side.js` (the task's sheet, the list of changes). Trace
+  Logic's: `logic_graph_words.js` (every help text), `logic_graph_cards.js` (cards, links, tooltips).
+- **`task_sheet.py`, `dates.py`:** the sheet of the task picked, all it waits for and all it drives, and the
+  dates as both components write them.
 - **`charts.py`:** S-curve, indices, MTA, PPC, metric trend, an activity's dates and float across
   updates, the finish trend, the half-step and slip charts of the Delay analysis (`build_*`), and the
   app's colours (`STATUS`, `SERIES`, `NEUTRAL`), one set for both themes, each mark >= 3:1 on
@@ -606,13 +613,12 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`task_panel.py`:** the Gantt's panel around one task (its card from `activity_details`) and its
   history across updates. Opened under the Gantt for the activity picked there
   (`task_from_row_id` accepts an `a:` row id only, and the page only an activity the chart
-  draws), or from a row of the panel. Above the card, Trace Logic: a drawer at the foot of
-  the page with the task between the layers of its predecessors and successors (Layers before, Layers
-  after, Driving links only), what changed on each task and link since the earlier update picked
-  (`analysis/logic_graph.py`), a strip of the updates that changed each task and the task from update to
-  update (`analysis/logic_history.py`), drawn by `viz/logic_graph.py`; a click on a card moves the Gantt
-  to its task (the `xerscope:zoom` event, read by `gantt.js`) without changing the task traced, which
-  only a click in the Gantt does. Under it, folded,
+  draws), or from a row of the panel. Trace Logic takes the page over
+  the chart: the task between the levels of its predecessors and successors (all of them; a crowded level is
+  folded into columns by `viz/logic_graph.py: _layout`), what changed on each task and link since the
+  earlier update picked (`analysis/logic_graph.py`), a strip of the updates that changed each task and the
+  task from update to update (`analysis/logic_history.py`), drawn by `viz/logic_graph.py`; a click on a card
+  traces that task, and the Gantt follows. Under the chart, in tabs,
   their floats and constraints by update. Below, one chart of its forecast dates and total
   float on a shared status date axis (one hover per status date for both plots), the chain
   shown alone in the Gantt on request, and its constraint changes. Every value is read from
@@ -766,7 +772,7 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_weekly.py` | changelog, EV/PV, PPC, delta, WBS, MTA |
 | `test_longest_path.py` | the longest path of each update and its churn: the P6 flag, the recalculated fallback, one change per activity |
 | `test_driving.py` | the driving flag of each relationship: hand cases on calendar C8, the rule on P6's stored dates against the recalculated ones (reference files, held-out corpus), and against P6's own relationship date `TASKPRED.aref` |
-| `test_logic_graph.py` | the logic explorer on hand-made networks: both updates' links and tasks, levels, driving in either update, the cap per level, the wording and sign of a change, no HTML from the file |
+| `test_logic_graph.py` | Trace Logic on hand-made networks: both updates' links and tasks, levels, driving in either update, every neighbour drawn, the wording and sign of a change, no HTML from the file |
 | `test_activity_trail.py` | the task panel's analyses on hand-made networks: chain depth and direction, driving only, loops, levels, floats and constraints by update, constraint history |
 | `test_report.py` | the report: layout file read back, a hand-counted week, the figures of the pages, escaping, anonymization, the page's edits, the command |
 | `test_report_month.py` | the monthly report: a hand-counted month read week by week, its bounds, the reasons of the changes, anonymization, the page's two drafts, `--month` |

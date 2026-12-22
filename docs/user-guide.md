@@ -644,7 +644,9 @@ progress** page:
 ### Build a weekly or monthly report
 
 Use this guide to send the figures of a week or a month with your comments. The page needs at least two
-updates; a month needs one update a week to split the slip correctly. On the **Report** page:
+updates; a month needs one update a week to split the slip correctly. The page is set aside for now: it is in no menu,
+and opens at the address of the app followed by `/report`. The command `xerscope report` is unchanged. On the
+**Report** page:
 
 1. In **Period**, choose **Week** or **Month**, then the update or the month.
 2. Optional: in **Read the slip by**, choose the P6 activity code of the discipline or the contractor.
@@ -664,26 +666,34 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
 1. In **Update**, choose the update. In **Compare with**, choose what the thin line under each
    bar shows: **Previous update**, **Baseline (BL)**, **First snapshot**, **None** or another
    loaded update.
-2. To focus on a branch, choose it in **WBS**; the cards and the chart follow. Narrow the rows
-   with **Status**, **Float** and **Search**.
+2. To focus on a branch, open **Filters** and choose it in **WBS**; the chart and the figures follow. Narrow
+   the rows there with **Status**, **Float** and **Search**. Turn off **Logic links** to read the bars alone,
+   and **Hide LOE** to show level of effort activities.
 3. Read the bars: the full part is the work done; an amber line under a bar marks the longest
    path; a hatched bar is complete; a red frame is a negative total float. The figure after a bar
    is its finish variance against the update compared with, in working days, negative when later.
-   In **Relationships**, choose which ones are drawn over the bars: **None**, **Longest path**,
-   **Driving** or **Changed** (added, deleted, or with another type or lag since the update compared
-   with). They are solid when driving and dashed when not. Turn off **Logic links** to read the
-   bars alone. Turn off **Hide LOE** to show level of effort activities. In **Timescale**, choose **Project**, **Quarter**, **Month** or
-   **Week**; the last three scroll sideways.
+   Three lists above the chart set the view. **Rows**: how far the WBS is open. **Relationships**: which ones
+   are drawn over the bars, **None**, **Longest path**, **Driving** or **Changed** (added, deleted, or with
+   another type or lag since the update compared with); solid when driving, dashed when not. **Scale**:
+   **Project**, **Quarter**, **Month** or **Week** (the last three scroll sideways when the project is wider),
+   or **Whole project, names only**. **Changes** lists what changed in the relationships.
 4. Click an activity in the chart. It is drawn in blue with the chain that drives it and the
-   chain it drives, and the **Trace Logic** drawer opens at the foot of the page: the activity
-   between its predecessors and successors, one box per layer. Set **Layers before** and **after**,
-   drag the top edge of the drawer to set its height, and use **Full screen**, **Close** or `Esc`.
-   Each relationship carries its type, its lag and its change; the strip on a card has one cell per
-   update, full where the activity changed. Click a card to move the Gantt to that activity: the
-   activity traced changes only with a click in the Gantt. Under the graph, read the activity from
-   update to update. Below the chart, its card gives its identity, status, dates, constraints,
-   resources and logic, and its **History across updates**.
-5. To keep the rows shown, open **Table view** and click **Download CSV**.
+   chain it drives, and its sheet opens beside the rows: its dates, all it waits for and all it drives.
+   Click one of them to go to it.
+5. For the logic around the activity, click **Open Trace Logic** in the sheet, or hold the pointer down on
+   the activity for half a second. Trace Logic takes the page: every predecessor on the left, every
+   successor on the right, one box per level, folded into several columns when there are many. Drag anywhere
+   to move, turn the wheel or press `+` and `-` to zoom, **Fit** to see it all. The two **Levels** counters, **before** and
+   **after**, follow the chain up to six levels. Click a card to trace that activity, and **Previous task** to
+   come back. Each relationship carries its type, its lag and its change; the strip on a card has one cell per
+   update, full where the activity changed. **History** reads the activity from update to update. **Back to
+   the Gantt** or `Esc` closes it.
+6. **Full screen** gives the chart the whole window; Trace Logic opens over it. `Esc` closes one layer at a
+   time.
+7. Below the chart, the tabs give the activity's identity, status, dates, constraints, resources and logic
+   (**Details**), its **History**, its **Floats and constraints**, and the **Trace Logic settings**. The
+   figures of the branch are under **Figures**.
+8. To keep the rows shown, open **Table view** and click **Download CSV**.
 
 To filter the Gantt with a sentence, follow these steps on the same page:
 
@@ -1031,7 +1041,7 @@ that have one; it starts on the latest update.
 | Group | Page | Update | Content |
 |---|---|---|---|
 | Schedule | **Overview** (opening page) | Latest | **Forecast finish**, **Shift since first update**, **Tasks complete**, **Critical tasks**; **Score by standard**, one card per available standard, computed in the background; **Forecast finish by update**; **Updates loaded**; **Limits**, drawn when the files hold something xerscope reads differently from P6. |
-| Schedule | **Gantt & WBS** | Shared | **Compare with**; **Ask the schedule**; **WBS**; cards **Focus**, **% complete**, **Forecast finish**, **Labor hours**, **Open critical**; filters **Status**, **Float**, **Search**, **Task code (P6 activity code)**; **Logic links** (off), **Hide LOE** (on), **Timescale**; the chart, grouped by WBS, with the columns **Activity / WBS**, **% complete**, **Float (wd)** and the buttons **Collapse all**, **Expand all**, **Level**; **Task**; the task card and **History across updates**; **Population, step by step**; **Table view**. |
+| Schedule | **Gantt & WBS** | Shared | **Compare with**; **Ask the schedule**; **WBS**; **Filters**: **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)**, **Logic links** (on), **Hide LOE** (on); the chart, grouped by WBS, with the columns **Task / WBS**, **Float (wd)**, **Finish** and the lists **Rows**, **Relationships**, **Scale**; the sheet of the task picked; **Trace Logic**, over the page; the tabs **Details**, **History**, **Floats and constraints**, **Trace Logic settings**; **Figures**: **Focus**, **% complete**, **Forecast finish**, **Labor hours**, **Open critical**; **Population, step by step**; **Table view**. |
 | Schedule | **Milestone trend** | Latest | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
 | Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
 | Quality | **Audit** | Shared | **Standard**, **Check**; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**); **Calculation**; **Sets**; **Calculation sheet: population, fields, sources, worked example** (P6 standard only); **Settings: how to change this check for good**. |
@@ -1041,7 +1051,7 @@ that have one; it starts on the latest update.
 | Performance | **Earned value** | Shared | **P6 view: the file's baseline** (off); the cards; the Earned Schedule figures; **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
 | Performance | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
 | Performance | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
-| Outputs | **Report** | **Update**, or **Month** | **Period** (Week or Month), **Read the slip by**; **1. Start from a layout**; **2. Choose the sections**; **3. Read and comment**, with a reason per change for a month; **4. Download**. |
+| None: set aside, at the address `/report` | **Report** | **Update**, or **Month** | **Period** (Week or Month), **Read the slip by**; **1. Start from a layout**; **2. Choose the sections**; **3. Read and comment**, with a reason per change for a month; **4. Download**. |
 | Outputs | **Export for Power BI** | Latest | The four tables with their rows and columns; **Format**; the download; **Preview fact_activity**; **Anonymized XER extract**. |
 | Outputs | **Debug** | Shared | What xerscope read from the file and what it decided, in 14 numbered blocks, and **Diagnostic**. Hidden when the data is locked. |
 
