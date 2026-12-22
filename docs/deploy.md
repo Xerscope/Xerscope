@@ -15,12 +15,12 @@ GitHub Actions ──push──▶ ghcr.io/xerscope/xerscope:<tag>, xerscope-cad
       └───────────────────────────────────────────────────────────────────────────┘
 ```
 
-Seven containers. Tailscale's official image runs twice (the app's node and the identity
-node), oauth2-proxy and Pocket ID run their published images pinned by digest, and two images
-are built here by
-`.github/workflows/image.yml` (the last job, `publish`, of the `tests` workflow), the app and Caddy with the `rate_limit` module
+Seven containers. Tailscale runs twice (the app's node and the identity
+node). The five images are built here by
+`.github/workflows/image.yml` (the last job, `publish`, of the `tests` workflow): the app, Caddy with the `rate_limit` module
 (`deploy/caddy/Dockerfile`; the stock caddy image has no such module and the NAS cannot
-build). Each build is tagged `latest` (main), `sha-<short>` (its commit) and, from a git tag
+build), and Tailscale, oauth2-proxy and Pocket ID, each its pinned release with the binaries compiled
+again on a Go and a golang.org/x/net that carry the fixes the release lacks (`deploy/<name>/Dockerfile`). Each build is tagged `latest` (main), `sha-<short>` (its commit) and, from a git tag
 `v0.1.0`, `0.1.0`; `latest` is the compose default for the first start, the NAS then runs a
 release tag or a digest (§7). A fourth, `lexicon-init`, runs the app's image on demand only,
 then exits: `up` and Build leave it out (§10). Container Manager with Projects (DSM 7.2+) is
@@ -36,7 +36,7 @@ required: the stack is a compose file.
 | node state in a host folder | node state in the Docker named volume `tailscale-state` (`/var/lib/tailscale`): a new node with a new key, nothing moved (§6) |
 
 Caddy and Tailscale are now updated independently of the app (Dependabot bumps the
-Tailscale pin in `deploy/compose.yaml` and the caddy tags in `deploy/caddy/Dockerfile`), and the app container runs read-only, non-root, on an internal network with
+pinned releases in `deploy/<name>/Dockerfile`), and the app container runs read-only, non-root, on an internal network with
 no route to the internet.
 
 ## 2. Pre-flight (from your PC, once)
@@ -239,6 +239,7 @@ folder of the repository:
 | `caddy/` | not used on the NAS: the Caddy image is pulled (`xerscope-caddy`), never built there |
 | `.env.example` | nothing: the template of `.env` (§6) |
 | `tailscale/` | not used on the NAS: the Tailscale image is pulled (`xerscope-tailscale`), never built there |
+| `oauth2-proxy/`, `pocket-id/` | not used on the NAS: their images are pulled (`xerscope-oauth2-proxy`, `xerscope-pocket-id`), never built there |
 | `lexicon/` | create it with `generated/`, `curated/` and `suggested/` in it, owned by the app's account (§10) |
 
 Add a `.env` from `.env.example` (§6). Container Manager's Environment fields at project
@@ -410,22 +411,22 @@ docker buildx imagetools inspect ghcr.io/xerscope/xerscope@sha256:<digest> --for
 A release is cut on `main` by its maintainer: `CHANGELOG.md` gets the version and the date,
 then `git tag v0.1.0 && git push origin v0.1.0`; the tag runs `tests`, whose last job, once
 every other passed, calls `image.yml`, which publishes
-`ghcr.io/xerscope/xerscope:0.1.0` and the four other images of the stack at `0.1.0` (and
+`ghcr.io/xerscope/xerscope:0.1.0` and the four others, `xerscope-caddy:0.1.0` to `xerscope-pocket-id:0.1.0` (and
 the Docker Hub copies) next to `latest`. Nothing but a tag on `main` publishes a version.
 
 To bump: read the new release's digest as above, replace the `XERSCOPE_IMAGE`,
 `XERSCOPE_CADDY_IMAGE`, `XERSCOPE_TAILSCALE_IMAGE`, `XERSCOPE_OAUTH2_PROXY_IMAGE` and
-`XERSCOPE_POCKET_ID_IMAGE` lines in `.env` (they move together: a Dependabot bump of a Dockerfile under
-`deploy/` is a new build of that image), copy any changed `deploy/`
+`XERSCOPE_POCKET_ID_IMAGE` lines in `.env` (they move together: a bump of a
+`deploy/<name>/Dockerfile` is a new build of that image), copy any changed `deploy/`
 file (previous row), Project → Action → Build. Keep the previous lines in a note: rolling back
 is putting them back and building again. `docker ps --format '{{.Image}}'` on the stack (or
 Container → Details → Image) shows what runs.
 
-Caddy/Tailscale bumps: Dependabot opens a PR on `deploy/`. After merge, a Caddy bump is a
-new `xerscope-caddy` image and a Tailscale bump a new `xerscope-tailscale` image (update it as
-above). The Tailscale, oauth2-proxy and Pocket ID images are the releases pinned in their Dockerfiles, compiled
-again when the release was built with a Go or x/net that has a known fix: a scan finding with a fix is
-built in, never excepted. Their `VERSION` line is bumped with the tag. The `caddy-ratelimit` version in
+Release bumps: Dependabot opens a PR on the pinned images of `deploy/<name>/Dockerfile`. After merge, a
+bump is a new `xerscope-<name>` image (update it as above). Tailscale, oauth2-proxy and Pocket ID are
+compiled from their release's source: the version named in the build stage is bumped by hand on that
+PR (`tests/test_docker.py` refuses two different releases). A scan finding with a fix is built in,
+never excepted; once a release carries the fixes, its published image is enough again. The `caddy-ratelimit` version in
 `deploy/caddy/Dockerfile` is bumped by hand, with the caddy tags.
 
 **Memory.** Each container has a memory and a PID cap, and every tmpfs a size

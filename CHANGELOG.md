@@ -20,11 +20,14 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   minutes, and Pocket ID takes no picture or logo (5.2.1). On the NAS: copy `deploy/Caddyfile` and
   `deploy/Caddyfile.auth`, then restart the two Caddys.
 
-- Remote stack: Caddy, Tailscale (v1.106.5), oauth2-proxy (v7.15.6) and Pocket ID (v2.19.3) are built with
-  Go 1.27.5 and golang.org/x/net 0.64.0 (CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050,
-  CVE-2026-97053): no release of the last three carries those fixes yet. oauth2-proxy and Pocket ID are now
-  published as `xerscope-oauth2-proxy` and `xerscope-pocket-id`: on the NAS, make the two packages public
-  (docs/deploy.md §2), copy `deploy/compose.yaml`, Build. The CI's Trivy is built the same way.
+- Remote stack: Caddy, Tailscale, oauth2-proxy and Pocket ID run on Go 1.27.5 and golang.org/x/net
+  0.64.0 (CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050, CVE-2026-97053), Caddy on
+  klauspost/compress 1.20.2 (CVE-2026-116591). No release of the last three carries the fixes yet: their
+  binaries are compiled here from the pinned release. Tailscale moves from v1.106.4 to v1.106.6;
+  oauth2-proxy (v7.15.6) and Pocket ID (v2.19.3) keep their version and become two new packages,
+  `ghcr.io/xerscope/xerscope-oauth2-proxy` and `ghcr.io/xerscope/xerscope-pocket-id`: on the NAS, make
+  them public first (docs/deploy.md §2), then copy `deploy/compose.yaml`, Build.
+  The CI's Trivy is compiled the same way.
 
 - App image: the distroless base moves to `cc-debian13:nonroot@sha256:14722696…`, which ships
   glibc 2.41-12+deb13u6 (CVE-2026-136270), OpenSSL 3.5.10-1~deb13u1 (CVE-2026-107494,

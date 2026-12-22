@@ -57,7 +57,7 @@ image:
 | the Caddy image built from `deploy/caddy/Dockerfile` | `tests.yml`, job `deploy` | every event, pull requests included; no exception file |
 | the Tailscale, oauth2-proxy and Pocket ID images built from `deploy/<name>/Dockerfile` | `tests.yml`, job `deploy` | every event, pull requests included; no exception file |
 | the pinned Trivy image, scanned with itself | `scanner.yml`, job `trivy` | daily, on a pull request or push to `main` that changes `.github/trivy/**`, by hand; no exception file |
-| the five images of the stack at `ghcr.io/<owner>/<name>:latest`, as published | `scanner.yml`, job `published` | daily and by hand; logs in to ghcr.io with the workflow's token (`packages: read`); no exception file |
+| `ghcr.io/<owner>/xerscope:latest`, `xerscope-caddy:latest`, `xerscope-tailscale:latest`, `xerscope-oauth2-proxy:latest` and `xerscope-pocket-id:latest`, as published | `scanner.yml`, job `published` | daily and by hand; logs in to ghcr.io with the workflow's token (`packages: read`); no exception file |
 
 A container or deploy job that fails blocks the publish (ADR-0027). A red daily run of the
 Trivy self-scan allows a Trivy bump before Dependabot's cooldown ends.
@@ -73,13 +73,15 @@ publish no rebuilt image of a release, so each is now built here the same way:
 named in their comments. `scan.sh` keeps its optional exception-file argument and refuses an entry
 whose finding is gone; no scan passes one.
 
-**Releases compiled again (2026-12-21).** The latest releases of Tailscale, oauth2-proxy, Pocket ID v2 and
-Trivy are built with a Go and a golang.org/x/net that carry HIGH findings with a fix. A package upgrade
-cannot fix a Go program, so each Dockerfile compiles the release's own source with Go 1.27.5 and x/net
-0.64.0, lays the program over the release's image and fails unless the program records both versions. The
-oauth2-proxy and Pocket ID images are published for that reason (`xerscope-oauth2-proxy`,
-`xerscope-pocket-id`). Cost: about five minutes more in the `deploy` job, and a `VERSION` line bumped by
-hand with the tag. The compile stage goes once a release is built with those versions.
+**A fix in Go is compiled in (2026-12-22).** Five CVEs of the Go standard library and of
+golang.org/x/net were in the binaries of Caddy, Tailscale, oauth2-proxy and Pocket ID, and the latest
+release of the last three carried no fix: an Alpine upgrade cannot reach a static binary. The same rule
+applies: `deploy/tailscale/Dockerfile`, `deploy/oauth2-proxy/Dockerfile` and
+`deploy/pocket-id/Dockerfile` compile the pinned release's source with a fixed Go and x/net, fail
+unless each binary records both, and lay it over the release's own image. The cost is two more
+published images, a source version bumped by hand next to Dependabot's image bump, and, for
+Tailscale, the standard Go in place of Tailscale's fork. The rebuild goes once a release carries the fixes.
+The CI's own Trivy (`.github/trivy/Dockerfile`) is compiled the same way, for the same findings.
 
 **CodeQL.** `codeql.yml` runs GitHub CodeQL on the Python sources with the
 `security-and-quality` queries on every push to `main`, every pull request to `main` and every

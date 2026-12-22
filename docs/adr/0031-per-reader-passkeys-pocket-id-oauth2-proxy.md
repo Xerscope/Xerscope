@@ -134,14 +134,10 @@ shipping them to the NAS's log server and alerting on failure rates is a follow-
 ID only caddy-auth's (`TRUST_PROXY`): the `internal` network has a fixed subnet and the two
 Tailscale containers, whose namespaces the Caddys share, fixed addresses.
 
-**Images.** `pocket-id:v2.19.3-distroless` (no advisory affects it; v3 is announced and
-breaking), `oauth2-proxy:v7.15.6`, `caddy` 2.11.9 built with Go 1.27.5, x/net 0.64.0
-and klauspost/compress 1.20.2
-(already enforced by `deploy/caddy/Dockerfile`), `tailscale:v1.106.5` (`deploy/tailscale/Dockerfile`).
-Pocket ID, oauth2-proxy and Tailscale are pinned by digest in their Dockerfiles under `deploy/`
-(Dependabot bumps them) and compiled again there with the fixed Go and x/net (ADR-0028); every image
-of the stack defaults to `:latest` for a first start and is pinned by digest in `.env` (docs/deploy.md
-§7). All read-only, non-root, `cap_drop: [ALL]`, memory and PID caps.
+**Images.** `pocket-id:v2.19.3-distroless` (v3 is announced and breaking), `oauth2-proxy:v7.15.6`,
+`tailscale:v1.106.6` and `caddy` 2.11.9, each pinned by digest in `deploy/<name>/Dockerfile`, its
+binaries built there with Go 1.27.5 and x/net 0.64.0 (ADR-0028). All default to `:latest` for a first
+start and are pinned by digest in `.env` (docs/deploy.md §7). All read-only, non-root, `cap_drop: [ALL]`, memory and PID caps.
 
 **Two internal networks.** The app trusts the identity headers Caddy copies, unsigned. Only
 Caddy (the app node's namespace) and oauth2-proxy share its network `internal`; Pocket ID and

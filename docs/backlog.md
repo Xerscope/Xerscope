@@ -187,17 +187,26 @@ identical (234 differ).
 - [ ] Verify on the NAS: the `xerscope-caddy` image starts with the capabilities of
       `deploy/compose.yaml` (user 65532, cap_drop ALL, no capability added), and a
       wrong password in a loop from a PC ends in 429.
-- [ ] Caddy image: `deploy/caddy/Dockerfile` replaces golang.org/x/net by v0.64.0 (CVE-2026-97044; Caddy
-      2.11.9 pins v0.60.0). Drop the replace once a Caddy release requires x/net >= 0.64.0: a replace pins
-      one version and would hold back a newer one.
-- [ ] Tailscale, oauth2-proxy, Pocket ID and Trivy images: compiled again with Go 1.27.5 and x/net 0.64.0
-      (CVE-2026-97044 and four Go findings). Drop the compile stage of each once its release is built with
-      them, and an Alpine package once the release ships its fix.
-- [ ] Verify on the NAS: the stack starts on `xerscope-tailscale`, `xerscope-oauth2-proxy` and
-      `xerscope-pocket-id`, the nodes keep their state and the passkeys still sign in; the three packages
-      are public like the two others (docs/deploy.md §2).
-- [ ] Caddy image: `deploy/caddy/Dockerfile` upgrades busybox, libcrypto3 and libssl3 over the
-      caddy:2.11.9 base (CVE-2026-140044, CVE-2026-107494, CVE-2026-124709); drop the line once
+- [ ] Caddy image: `deploy/caddy/Dockerfile` replaces golang.org/x/net by v0.64.0 (CVE-2026-78661,
+      CVE-2026-97044; Caddy 2.11.9 pins v0.60.0) and github.com/klauspost/compress by v1.20.2
+      (CVE-2026-116591). Drop each replace once a Caddy release requires the fixed version: a
+      replace pins one version and would hold back a newer one.
+- [ ] Tailscale image: `deploy/tailscale/Dockerfile` upgrades busybox and ssl_client over
+      tailscale:v1.106.6 (CVE-2026-38754, CVE-2026-124747); drop a
+      package once a Tailscale release ships its fix. No scan exception is kept: a finding with a
+      fix that Alpine does not ship yet turns `deploy` red until it does.
+- [ ] Verify on the NAS: the two nodes start on `xerscope-tailscale` (v1.106.6, from v1.104.7)
+      and keep their state; the package `xerscope-tailscale` is public like the two others
+      (docs/deploy.md §2).
+- [ ] Tailscale, oauth2-proxy and Pocket ID are compiled here from their pinned release with Go 1.27.5
+      and x/net v0.64.0 (CVE-2026-97044, -97048, -97049, -97050, -97053). Once a release carries both, go
+      back to its own binary: delete `deploy/oauth2-proxy/` and `deploy/pocket-id/`, or the build
+      stage of `deploy/tailscale/Dockerfile`. The same holds for the CI's Trivy (`.github/trivy/Dockerfile`).
+- [ ] Verify on the NAS: the packages `xerscope-oauth2-proxy` and `xerscope-pocket-id` are public, and
+      the readers' accounts and passkeys work on `xerscope-pocket-id` (the same v2.19.3).
+- [ ] Caddy image: `deploy/caddy/Dockerfile` upgrades busybox, ssl_client, libcrypto3 and libssl3 over the
+      caddy:2.11.9 base (CVE-2026-140044, CVE-2026-38754, CVE-2026-124747, CVE-2026-107494,
+      CVE-2026-124709); drop the line once
       Dependabot brings a rebuilt digest.
 - [ ] Caddy image: `deploy/caddy/Dockerfile` raises github.com/klauspost/compress to v1.20.2
       (CVE-2026-116591; Caddy 2.11.9 requires v1.20.1). Drop the `--with` and its check once a

@@ -1,30 +1,30 @@
 # syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 #
-# oauth2-proxy for deploy/compose.yaml: the release image with its program compiled again.
-# .github/workflows/image.yml publishes it as ghcr.io/xerscope/xerscope-oauth2-proxy.
+# oauth2-proxy for deploy/compose.yaml: the pinned release, its binary compiled again with a Go and a
+# golang.org/x/net that carry the fixes its image lacks. A NAS cannot build, so
+# .github/workflows/image.yml builds this one next to the app's: ghcr.io/xerscope/xerscope-oauth2-proxy,
+# and a Docker Hub copy when that leg is configured. No scan exception is kept (ADR-0028).
 #
-# Why compile: v7.15.6, the latest release, is built with Go 1.26.10 and golang.org/x/net 0.62.0. It
-# carries CVE-2026-97044 (x/net, fixed in 0.64.0; Go, fixed in 1.27.5), CVE-2026-97048, CVE-2026-97049
-# and CVE-2026-97053 (Go, fixed in 1.27.5). A finding with a fix fails the scan, and no scan exception
-# is kept.
+# v7.15.6 is the latest release (2026-12-22) and holds Go 1.26.10 and x/net v0.62.0:
+#   stdlib: CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97053 (fixed in 1.26.12 and 1.27.5)
+#   golang.org/x/net: CVE-2026-97044 (fixed in 0.64.0)
+# Once a release carries both, go back to its published image and delete this file.
 #
-# The source is the module github.com/oauth2-proxy/oauth2-proxy/v7 at the release's tag, checked with
-# every module it requires against sum.golang.org. The flags are those of the release's Makefile.
-#
-# To bump: the tag and digest of FROM (Dependabot proposes them), then VERSION. Back to the release's
-# own image once it is built with the versions above.
+# The source is the release's Go module: its checksum and every dependency's are checked against the
+# public database (sum.golang.org). The build fails unless the binary records the expected versions.
+# The release is named twice, in the module and in the runtime image: bump them together.
 
 FROM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS build
-ARG VERSION=v7.15.6
-ENV CGO_ENABLED=0
-WORKDIR /build
-RUN go mod init build && go get github.com/oauth2-proxy/oauth2-proxy/v7@${VERSION} golang.org/x/net@v0.64.0
-RUN go build -mod=mod -trimpath -o /out/oauth2-proxy \
-    -ldflags "-X github.com/oauth2-proxy/oauth2-proxy/v7/pkg/version.VERSION=${VERSION}" \
-    github.com/oauth2-proxy/oauth2-proxy/v7
-# the build fails unless the program records the fixed Go and x/net
-RUN go version /out/oauth2-proxy | grep -q ' go1\.27\.5$' \
-  && go version -m /out/oauth2-proxy | grep -Eq 'golang\.org/x/net[[:space:]]+v0\.64\.0'
+WORKDIR /src
+RUN go mod download github.com/oauth2-proxy/oauth2-proxy/v7@v7.15.6 \
+  && cp -r /go/pkg/mod/github.com/oauth2-proxy/oauth2-proxy/v7@v7.15.6/. . && chmod -R u+w . \
+  && go get golang.org/x/net@v0.64.0
+RUN CGO_ENABLED=0 go build -trimpath -o /oauth2-proxy \
+    -ldflags="-X github.com/oauth2-proxy/oauth2-proxy/v7/pkg/version.VERSION=v7.15.6" . \
+  && go version -m /oauth2-proxy | grep -Eq 'golang\.org/x/net[[:space:]]+v0\.64\.0' \
+  && go version /oauth2-proxy | grep -q ' go1\.27\.5$'
 
 FROM quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
-COPY --from=build /out/oauth2-proxy /bin/oauth2-proxy
+COPY --from=build /oauth2-proxy /bin/oauth2-proxy
+# the release's image has no shell: the binary itself shows that it starts, as the release's user (65532)
+RUN ["/bin/oauth2-proxy", "--version"]

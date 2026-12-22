@@ -269,9 +269,9 @@ jobs:
     # over TLS (internal CA), which sends them to Pocket ID with PKCE S256, a nonce and prompt=login;
     # on the identity node caddy-auth refuses the device flow, PAR, introspection, a POST or a request
     # without PKCE S256, and reaches Pocket ID over TLS; the security headers on every answer; no
-    # prefix, OAuth code or state in the logs; a client over either rate limit gets 429. Caddy runs on
-    # deploy/caddy/Dockerfile, Tailscale, oauth2-proxy and Pocket ID on theirs, all built from this commit:
-    # the images image.yml publishes once merged.
+    # prefix, OAuth code or state in the logs; a client over either rate limit gets 429. Caddy, Tailscale,
+    # oauth2-proxy and Pocket ID run on deploy/<name>/Dockerfile, built from this commit: the images
+    # image.yml publishes once merged.
     runs-on: ubuntu-latest
     env:
       XERSCOPE_PATH: ci0prefix0for0the0log0check
@@ -296,10 +296,9 @@ jobs:
         run: |
           mkdir -p "$XERSCOPE_EXPORTS" secrets readers pocket-id-data
           docker build -t "$XERSCOPE_CADDY_IMAGE" caddy   # fails if rate_limit is not compiled in
-          # the pinned releases, compiled again with the fixed Go and x/net
-          docker build -t "$XERSCOPE_TAILSCALE_IMAGE" tailscale
-          docker build -t "$XERSCOPE_OAUTH2_PROXY_IMAGE" oauth2-proxy
-          docker build -t "$XERSCOPE_POCKET_ID_IMAGE" pocket-id
+          docker build -t "$XERSCOPE_TAILSCALE_IMAGE" tailscale   # the pinned release, rebuilt with its fixes
+          docker build -t "$XERSCOPE_OAUTH2_PROXY_IMAGE" oauth2-proxy   # the same
+          docker build -t "$XERSCOPE_POCKET_ID_IMAGE" pocket-id         # the same
           sudo sh pki.sh 65532                            # the internal CA and the three certificates
           openssl rand 32 > secrets/cookie_secret        # read as is: 16, 24 or 32 bytes, no newline
           openssl rand -base64 32 > secrets/idp_encryption_key
@@ -317,7 +316,7 @@ jobs:
           echo "pocketid=$XERSCOPE_POCKET_ID_IMAGE" >> "$GITHUB_OUTPUT"
       - name: Caddy's image and the two identity images run as a non-root account
         run: |
-          for image in "$XERSCOPE_CADDY_IMAGE" "$XERSCOPE_OAUTH2_PROXY_IMAGE" "$XERSCOPE_POCKET_ID_IMAGE"; do
+          for image in "$XERSCOPE_CADDY_IMAGE" "$XERSCOPE_OAUTH2_PROXY_IMAGE" "$XERSCOPE_POCKET_ID_IMAGE"; do   # built above
             user=$(docker image inspect --format '{{.Config.User}}' "$image"); echo "$image runs as '$user'"
             case "$user" in ""|0|0:*|root|root:*) echo "runs as root"; exit 1 ;; esac
           done

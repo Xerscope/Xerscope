@@ -107,10 +107,10 @@ uv release of the `Dockerfile`'s `FROM` line, on every use. Every `run: uvx` nam
 `axe-core@4.14.0` and refused unless its SHA-256 matches (ADR-0030). `tests.yml` says why by
 hand: "Dependabot reads neither."
 
-**Dependabot: weekly proposals, a week after release.** `.github/dependabot.yml` has six
+**Dependabot: weekly proposals, a week after release.** `.github/dependabot.yml` has eight
 entries: `uv` (`/`, one group `python`), `github-actions` (`/`, one group `actions`), `docker`
-(`/`, the `Dockerfile`'s `FROM` lines), `docker-compose` (`/deploy`, the Tailscale image),
-`docker` (`/deploy/caddy`, group `caddy`), all weekly, and `docker` (`/.github/trivy`) daily.
+(`/`, the `Dockerfile`'s `FROM` lines), `docker` for `/deploy/caddy` (group `caddy`),
+`/deploy/tailscale`, `/deploy/oauth2-proxy` and `/deploy/pocket-id`, all weekly, and `docker` (`/.github/trivy`) daily.
 Every entry carries `cooldown: default-days: 7`: a version update is proposed only once the
 release is a week old, so a compromised release withdrawn within the week is never proposed.
 Security updates are not delayed (GitHub: cooldown applies "for version updates, but not
@@ -163,7 +163,7 @@ digest as well as tag; sign the published images (a keyless cosign step).
   `Dockerfile`'s build).
 - `tests/test_docker.py::test_ci_tools_are_pinned_to_one_release` (every `run: uvx` tool is
   `name@X.Y.Z`; every setup-uv installs the `Dockerfile`'s uv release).
-- `tests/test_docker.py::test_every_dependabot_version_update_waits_a_week` (six entries, each
+- `tests/test_docker.py::test_every_dependabot_version_update_waits_a_week` (eight entries, each
   `default-days` >= 7).
 - `tests/test_docker.py::test_ci_cannot_pass_by_skipping_its_evidence` (every `uses:` of
   `tests.yml` is pinned by commit, tag in the comment),

@@ -5,12 +5,14 @@ name: image
 #   ghcr.io/xerscope/xerscope:latest            every push to main, once tested   (Dockerfile)
 #   ghcr.io/xerscope/xerscope:v1.2.3            every tag v*, once tested; plus a sha-<short> tag each build
 #   ghcr.io/xerscope/xerscope-caddy:<same tags> Caddy + rate_limit for deploy/ (deploy/caddy/Dockerfile)
-#   ghcr.io/xerscope/xerscope-tailscale:<same tags>, xerscope-oauth2-proxy and xerscope-pocket-id: those releases
-#   compiled again with the fixed Go and x/net (deploy/tailscale, deploy/oauth2-proxy, deploy/pocket-id)
+#   ghcr.io/xerscope/xerscope-tailscale:<same tags> Tailscale, rebuilt with its fixes (deploy/tailscale/Dockerfile)
+#   ghcr.io/xerscope/xerscope-oauth2-proxy:<same tags> oauth2-proxy, the same way (deploy/oauth2-proxy/Dockerfile)
+#   ghcr.io/xerscope/xerscope-pocket-id:<same tags> Pocket ID, the same way (deploy/pocket-id/Dockerfile)
 # The owner is lowercased by metadata-action (ghcr.io requires it). A package is private when
 # first published, whatever the repository's visibility; a public one pulls without a token.
 # The images also go to Docker Hub when wanted (a Container Manager that cannot pull
-# from ghcr.io, docs/deploy.md §8), under the same names after <owner>/. That leg needs the
+# from ghcr.io, docs/deploy.md §8): <owner>/xerscope, <owner>/xerscope-caddy,
+# <owner>/xerscope-tailscale, <owner>/xerscope-oauth2-proxy and <owner>/xerscope-pocket-id. That leg needs the
 # repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (hub.docker.com > Account
 # settings > Personal access tokens, Read & Write) and the repository variable
 # DOCKERHUB_IMAGE_OWNER (the Docker Hub account the image is named after; a variable, not a
