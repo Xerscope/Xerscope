@@ -9,6 +9,7 @@ Findings: see the audit report (findings_cpm.md) for the table these IDs refer t
 from __future__ import annotations
 
 import dataclasses
+import math
 import random
 import sys
 import time
@@ -149,18 +150,19 @@ def test_chain_of_10000_activities_schedules_without_recursion():
 
 
 def test_scaling_from_1k_to_4k_is_close_to_linear():
-    """Exponent of the wall time between N = 1,000 and 4,000 (chain + N/4 random links); the 16k and
-    64k points are in the audit script cpm_scaling.py (measured 0.97 - 1.05)."""
-    times = {}
-    for n in (1_000, 4_000):
-        s = snap(*chain(n, extra_links=n // 4))
-        start = time.perf_counter()
-        with deadline(60):
-            schedule(s)
-        times[n] = time.perf_counter() - start
-    import math
+    """Exponent of the processor time between N = 1,000 and 4,000 (chain + N/4 random links); the 16k and
+    64k points are in the audit script cpm_scaling.py (measured 0.97 - 1.05).
 
-    exponent = math.log(times[4_000] / times[1_000]) / math.log(4)
+    The shortest of three runs of each size: one run can be held up by what else the machine does."""
+    times = {1_000: [], 4_000: []}
+    with deadline(60):
+        for _ in range(3):
+            for count, runs in times.items():
+                network = snap(*chain(count, extra_links=count // 4))  # a new one: the result is kept on it
+                start = time.process_time()
+                schedule(network)
+                runs.append(time.process_time() - start)
+    exponent = math.log(min(times[4_000]) / min(times[1_000])) / math.log(4)
     assert exponent < 1.5, times
 
 
