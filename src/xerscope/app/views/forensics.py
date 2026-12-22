@@ -262,13 +262,27 @@ def show_path_series(store) -> None:
 
 
 def show_series(store) -> None:
-    """Every update read against the one before it: chart, table, CSV."""
+    """Every update read against the one before it, computed on request: chart, table, CSV.
+
+    A pair of updates takes about six recalculations, so the page opens without the series.
+    """
     ui.section(
         "Every update",
         "Each update read against the one before it. A finish shown that holds still while the finish before "
         "replanning keeps slipping is a delay absorbed by replanning.",
     )
-    series = memo(("forensics_series",), half_step_series, store, baseline=False)
+    key = ("forensics_series",)
+    series = memo(key, lambda: None, keep=False, baseline=False)  # None until computed for these files
+    if series is None:
+        if not st.button(
+            f"Compute the series on the {len(store)} updates",
+            icon=":material/show_chart:",
+            key="forensics_series_btn",
+            help="Reads every update against the one before it, step by step, once per session. Use it to see "
+            "a delay absorbed by replanning week after week; it takes from seconds to minutes on large files.",
+        ):
+            return
+        series = memo(key, half_step_series, store, baseline=False)
     ui.chart(build_slip_trend(series))
     ui.table(series, key="forensics_series", reading="forensics_series", max_height=ui.TABLE_SHORT)
     csv_download(series, "half_step_series.csv", "Download series (CSV)", sources=sources_of(*list(store)))

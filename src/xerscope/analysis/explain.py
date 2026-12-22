@@ -427,6 +427,15 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
         LIPKE: "IEAC(t) long form, AT + (PD − ES) / PF(t), from the plan's start",
         XS: "PF(t) = Σ ΔES / Σ ΔAT over every week read since the first update loaded",
     },
+    "Forecast finish (plan's pace)": {LIPKE: "IEAC(t) long form with PF(t) = 1: AT + (PD − ES), from the plan's start"},
+    "SPI since the baseline": {
+        "DCMA 14-Point": "(BCWPcum − BCWPcum at the baseline) / (BCWScum − BCWScum at the baseline), written for an "
+        "over target baseline (PAM 200.1, 3.1.2.1)",
+        XS: "read at the baseline's own status date, on the tasks the update holds",
+    },
+    "SPI(t) since the baseline": {
+        XS: "(ES − ES at the baseline) / (AT − AT at the baseline): the same differences read in plan time"
+    },
     "Pace (4 weeks)": {XS: "PF(t) = Σ ΔES / Σ ΔAT over the weeks of the SPI (4 weeks) window"},
     "Pace (all updates)": {XS: "PF(t) = Σ ΔES / Σ ΔAT over every week read since the first update loaded"},
     "TSPI (planned finish)": {LIPKE: "TSPI = (PD − ES) / (TD − AT), the total duration wanted TD = PD"},
@@ -1000,6 +1009,30 @@ READINGS: dict[str, Reading] = {
         conclude="a week with few planned hours weighs little; the week with the largest gap is the one to look at.",
         source="xerscope (docs/formulas.md, Earned Schedule): weekly gains, each week read on the plan in force.",
     ),
+    "bl_candidates": Reading(
+        how=(
+            "One row per baseline the update may have: its id, status date and tasks, the version of the export "
+            "holding it, and the evidence. With the comparison on: tasks of the update it holds, BAC, PV, EV, SPI."
+        ),
+        meaning=(
+            "suggested = a version of the export has the update's status date, was added after its project and "
+            "holds this baseline: a likely copy of the project, which carries the baseline then in force."
+        ),
+        conclude="close SPIs: the choice matters little; far apart: ask the planner which baseline was in force.",
+        source="xerscope, from the P6 help, Copy Project Options (Baselines); docs/architecture.md.",
+    ),
+    "ev_anomalies": Reading(
+        how=(
+            "One row per anomaly of an update: what does not add up, then the hours earned and spent since the "
+            "previous update (ev_gain_hr, ac_gain_hr); the first update is read from the start of the project."
+        ),
+        meaning=(
+            "hours that fall were corrected or lost; hours earned without any spent, or the reverse, are progress "
+            "and actuals entered in different weeks, or work outside the baseline."
+        ),
+        conclude="check the actuals of that week in P6 before reading a CPI or an EV / AC that includes it.",
+        source="docs/formulas.md §3: GAO-20-195G, chapter 19, Validate the Data; DOE EVMSIH 2.0, 16.A.3.",
+    ),
     "ev_calculation": Reading(
         how=(
             "measure, P6 column, formula, value this update: each EV figure with its P6 name and the numbers behind "
@@ -1041,6 +1074,19 @@ READINGS: dict[str, Reading] = {
     "ppc_wbs": Reading(
         how="Per WBS level 1: progress points, earned and actual hours this week, budget, tasks progressed.",
         source="docs/formulas.md §4 Roll-up",
+    ),
+    "site_alerts": Reading(
+        how="Open Dalux items whose every candidate task is complete (DX-01), or not complete and on the longest "
+        "path, with an item older than the limit (DX-02). One line per item and task.",
+        source="docs/adr/0034",
+    ),
+    "site_not_judged": Reading(
+        how="Items with a task but no verdict; the note says what is missing. Not the same as an item without alert.",
+        source="docs/adr/0034",
+    ),
+    "site_unlinked": Reading(
+        how="Rooms and lots of the export no task carries, most items first: names to add to the column file.",
+        source="docs/adr/0033",
     ),
     "ppc_unplanned": Reading(
         how="Tasks absent from W−1 with an actual start by W's status date: work done outside W−1's plan.",

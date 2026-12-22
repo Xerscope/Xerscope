@@ -21,7 +21,7 @@ node). The five images are built here by
 (`deploy/caddy/Dockerfile`; the stock caddy image has no such module and the NAS cannot
 build), and Tailscale, oauth2-proxy and Pocket ID, each its pinned release with the binaries compiled
 again on a Go and a golang.org/x/net that carry the fixes the release lacks (`deploy/<name>/Dockerfile`). Each build is tagged `latest` (main), `sha-<short>` (its commit) and, from a git tag
-`v0.1.0`, `0.1.0`; `latest` is the compose default for the first start, the NAS then runs a
+`v1.0.0-rc.1`, `1.0.0-rc.1`; `latest` is the compose default for the first start, the NAS then runs a
 release tag or a digest (§7). A fourth, `lexicon-init`, runs the app's image on demand only,
 then exits: `up` and Build leave it out (§10). Container Manager with Projects (DSM 7.2+) is
 required: the stack is a compose file.
@@ -280,10 +280,12 @@ export placed there, or the file `XERSCOPE_BASELINE` names (commented out in `de
 The visitor reads this folder and nothing else: `XERSCOPE_DATA_LOCKED` removes the files
 window's field that takes a path and the XER uploads (exports and baseline: one parsed 40 MB export
 takes about 1 GB, so a few uploads would exhaust the app's memory cap, §7). New weeks go in
-the shared folder. The uploads left are small text files held in the session only, each capped at
+the shared folder. The uploads left are small files held in the session only, each capped at
 1 MB (`STREAMLIT_SERVER_MAX_UPLOAD_SIZE`): on the Schedule health page a standard (.toml) and the
 counts of a P6 Check Schedule report (.csv), and on the Debug page, when it is on (§9), a P6
-Activities export (.csv). A lexicon file sent as a standard is refused (no `[standard]` table) and
+Activities export (.csv); on the Site items page a Dalux list export (.xlsx) and its column file (.toml); on
+the Report page a layout (.toml). A Dalux export over 1 MB is refused here: read it with `xerscope dalux` on a
+workstation, or export a filtered list. A lexicon file sent as a standard is refused (no `[standard]` table) and
 never read by the Ask field, which reads the NAS folder only (§10).
 A message from the browser is capped at 1 MB (`STREAMLIT_SERVER_MAX_WIDGET_STATE_SIZE`); the
 Ask sentence is cut at 300 characters by the page itself. An error shows no traceback on the page
@@ -315,8 +317,8 @@ XERSCOPE_OIDC_CLIENT_ID=<client-id>    # §3, first start, step 3
 XERSCOPE_EXPORTS=/volume1/<shared-folder>   # exact case
 XERSCOPE_UID=<uid>                          # the dedicated account (§5)
 XERSCOPE_GID=<gid>
-# XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:0.1.0@sha256:<digest>      # the build to run, pinned (§7)
-# XERSCOPE_CADDY_IMAGE=ghcr.io/xerscope/xerscope-caddy:0.1.0@sha256:<digest>   # the same for Caddy (§7, §8)
+# XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:1.0.0-rc.1@sha256:<digest>      # the build to run, pinned (§7)
+# XERSCOPE_CADDY_IMAGE=ghcr.io/xerscope/xerscope-caddy:1.0.0-rc.1@sha256:<digest>   # the same for Caddy (§7, §8)
 # XERSCOPE_MEM_LIMIT=2g                     # the app's memory cap (§7)
 # XERSCOPE_LOAD_WORKERS=1                  # files read at once (§7)
 # XERSCOPE_DEBUG_PAGE=1                    # the Debug page, for a diagnosis only (§9)
@@ -370,7 +372,7 @@ Nothing auto-updates: an update is a decision. Project → `xerscope` → **Acti
 | Want | Do |
 |---|---|
 | new app, Caddy, Tailscale, oauth2-proxy or Pocket ID build | Container → Image → the image (`ghcr.io/xerscope/xerscope`, `ghcr.io/xerscope/xerscope-caddy`, `ghcr.io/xerscope/xerscope-tailscale`, `ghcr.io/xerscope/xerscope-oauth2-proxy`, `ghcr.io/xerscope/xerscope-pocket-id`, or their Docker Hub copies) → Update, then Project → Action → **Build** (recreates from the new image; the node state is kept, the URL does not change) |
-| pin a build | `.env`: `XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:0.1.0@sha256:<digest>` (and `XERSCOPE_CADDY_IMAGE`, `XERSCOPE_TAILSCALE_IMAGE`, `XERSCOPE_OAUTH2_PROXY_IMAGE`, `XERSCOPE_POCKET_ID_IMAGE`), Build; how to read the digest and bump it: below. Rollback = the previous digest, Build |
+| pin a build | `.env`: `XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:1.0.0-rc.1@sha256:<digest>` (and `XERSCOPE_CADDY_IMAGE`, `XERSCOPE_TAILSCALE_IMAGE`, `XERSCOPE_OAUTH2_PROXY_IMAGE`, `XERSCOPE_POCKET_ID_IMAGE`), Build; how to read the digest and bump it: below. Rollback = the previous digest, Build |
 | a new reader, a reader gone | §3 "Enrol a reader", "Remove a reader": no Build |
 | sign everybody out | a new `secrets/cookie_secret`, Build: every session cookie stops being valid |
 | new `deploy/` files (a merged PR changed `Caddyfile`, `compose.yaml` or `tailscale-serve.json`) | copy the changed files over the ones in `docker/xerscope/`, keep `.env`, add any new variable from `.env.example`, Build |
@@ -382,21 +384,21 @@ Nothing auto-updates: an update is a decision. Project → `xerscope` → **Acti
 ### Pinning and upgrading the image
 
 `compose.yaml` defaults to `:latest` so a first start needs no value, but `latest` moves with
-every merge to `main` and a tag (`latest`, `sha-<short>`, `0.1.0`) can be pushed again by
+every merge to `main` and a tag (`latest`, `sha-<short>`, `1.0.0-rc.1`) can be pushed again by
 whoever holds a push token. The NAS runs a digest: the content hash of the image index,
-which cannot change. A release tag in front of it (`0.1.0@sha256:…`) keeps the line readable;
+which cannot change. A release tag in front of it (`1.0.0-rc.1@sha256:…`) keeps the line readable;
 Docker checks the digest only.
 
 Read the digest of a published build, from a PC:
 
 ```bash
 # the image index (multi-arch manifest list) of a tag, without pulling it
-docker buildx imagetools inspect ghcr.io/xerscope/xerscope:0.1.0 | head -3        # Digest: sha256:...
+docker buildx imagetools inspect ghcr.io/xerscope/xerscope:1.0.0-rc.1 | head -3        # Digest: sha256:...
 # or from the registry API, no Docker needed (an anonymous pull token for a public package)
 TOKEN=$(curl -s 'https://ghcr.io/token?scope=repository:xerscope/xerscope:pull' | python3 -c 'import json,sys;print(json.load(sys.stdin)["token"])')
 curl -sI -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.oci.image.index.v1+json' \
-  https://ghcr.io/v2/xerscope/xerscope/manifests/0.1.0 | grep -i docker-content-digest
-# or, after a pull: docker inspect ghcr.io/xerscope/xerscope:0.1.0 --format '{{index .RepoDigests 0}}'
+  https://ghcr.io/v2/xerscope/xerscope/manifests/1.0.0-rc.1 | grep -i docker-content-digest
+# or, after a pull: docker inspect ghcr.io/xerscope/xerscope:1.0.0-rc.1 --format '{{index .RepoDigests 0}}'
 ```
 
 The `publish` job of the `tests` run prints the same value (`pushing manifest for …@sha256:…`), and the GitHub
@@ -409,9 +411,9 @@ docker buildx imagetools inspect ghcr.io/xerscope/xerscope@sha256:<digest> --for
 ```
 
 A release is cut on `main` by its maintainer: `CHANGELOG.md` gets the version and the date,
-then `git tag v0.1.0 && git push origin v0.1.0`; the tag runs `tests`, whose last job, once
+then `git tag v1.0.0-rc.1 && git push origin v1.0.0-rc.1`; the tag runs `tests`, whose last job, once
 every other passed, calls `image.yml`, which publishes
-`ghcr.io/xerscope/xerscope:0.1.0` and the four others, `xerscope-caddy:0.1.0` to `xerscope-pocket-id:0.1.0` (and
+`ghcr.io/xerscope/xerscope:1.0.0-rc.1` and the four others, `xerscope-caddy:1.0.0-rc.1` to `xerscope-pocket-id:1.0.0-rc.1` (and
 the Docker Hub copies) next to `latest`. Nothing but a tag on `main` publishes a version.
 
 To bump: read the new release's digest as above, replace the `XERSCOPE_IMAGE`,
@@ -489,7 +491,7 @@ The ghcr package can stay private: only the NAS reads the Docker Hub copy.
 - [ ] Tailscale key: tagged, single-use, non-ephemeral; once the node is up, delete it from the admin console and its line from `.env`, Build (`TS_AUTH_ONCE`: it is never replayed, the node lives in the volume), and `docker inspect <tailscale-container> --format '{{.Config.Env}}'` shows no `tskey-auth-` value (§6).
 - [ ] Tailscale container: userspace networking (`TS_USERSPACE`: no TUN device, no route, no DNS change on the NAS, no capability) and no diagnostic logs sent to Tailscale (`TS_NO_LOGS_NO_SUPPORT`).
 - [ ] Tailnet policy: tagged nodes reach nothing (`grants` source `autogroup:member`, §3).
-- [ ] App and Caddy images pinned by digest (`:0.1.0@sha256:…`, §7), not by `latest`; the build verified with `gh attestation verify`; the Dockerfiles' base images are pinned the same way (`Dockerfile`, `deploy/caddy/Dockerfile`).
+- [ ] App and Caddy images pinned by digest (`:1.0.0-rc.1@sha256:…`, §7), not by `latest`; the build verified with `gh attestation verify`; the Dockerfiles' base images are pinned the same way (`Dockerfile`, `deploy/caddy/Dockerfile`).
 - [ ] Memory and PID caps on the eight containers, bounded tmpfs, read-only root filesystems; no CPU quota (§7). The build output carries no `does not support memory limit`.
 - [ ] `lexicon/` (§10): owned by the app's account, mode 700; `curated/` read-only in both containers, `generated/` written by `lexicon-init` only, `suggested/` by the app only (purged by `lexicon-init` and by the app). `lexicon-init` is not started by Build (profile `lexicon`, §10).
 - [ ] The visitor cannot type a folder path nor upload an XER (`XERSCOPE_DATA_LOCKED`), sees no traceback (§5) and no Debug page (`XERSCOPE_DEBUG_PAGE` unset). `XERSCOPE_DEBUG_PAGE=1`

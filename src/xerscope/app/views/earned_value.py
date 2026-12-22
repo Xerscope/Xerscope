@@ -5,6 +5,8 @@ import streamlit as st
 
 from xerscope.analysis import Baseline, builtin_standards
 from xerscope.analysis.baseline import EV_BASES
+from xerscope.analysis.ev_anomalies import ev_anomalies
+from xerscope.analysis.ev_since_baseline import gains_since_baseline
 from xerscope.analysis.evm import (
     EarnedSchedule,
     bei_series,
@@ -46,6 +48,7 @@ from xerscope.app.downloads import (
     csv_download,
     sources_of,
 )
+from xerscope.app.session import counted
 from xerscope.app.state import (
     RULE_ORIGIN,
     RULE_P6_VIEW,
@@ -194,6 +197,50 @@ def copied_lag_text(lagging: int, behind_hr: float) -> str | None:
     )
 
 
+def show_since_baseline(since: pd.Series | None) -> None:
+    """The SPI and SPI(t) without the work done before the baseline was made; nothing when there was none."""
+    if since is None:
+        return
+    made_on = ui.fmt_date(since["baseline_date"])
+    ui.section(
+        "Since the baseline was made",
+        f"The baseline has a status date of {made_on} and work was under way: the cumulative SPI and SPI(t) carry "
+        "that work. These two count only what was planned and earned since.",
+    )
+    ui.kpis(
+        [
+            (
+                "SPI since the baseline",
+                ratio_text(gain_ratio(since, "ev_gain_hr", "pv_gain_hr")),
+                None,
+                f"{since['ev_gain_hr']:,.0f} h earned / {since['pv_gain_hr']:,.0f} h planned since {made_on}. DCMA "
+                "takes the same differences after an over target baseline (PAM 200.1, 3.1.2.1).",
+            ),
+            (
+                "SPI(t) since the baseline",
+                ratio_text(gain_ratio(since, "es_gain_min", "at_gain_min")),
+                None,
+                f"Plan time gained / time elapsed since {made_on}: 1.00 = the plan's pace.",
+            ),
+        ],
+        formulas=KPI_FORMULAS,
+    )
+
+
+def show_anomalies(anomalies: pd.DataFrame) -> None:
+    """The updates whose hours do not add up, warned about; nothing when there is none."""
+    if anomalies.empty:
+        return
+    count = anomalies["data_date"].nunique()
+    st.warning(
+        f"{counted(count, 'update')} up to this one {'has' if count == 1 else 'have'} earned and actual hours that do "
+        "not add up: CPI, EV / AC and the weekly gains of these weeks are to be read with care.",
+        icon=":material/warning:",
+    )
+    with st.expander("The hours that do not add up", icon=":material/table_rows:"):
+        ui.table(anomalies, key="ev_anomalies", reading="ev_anomalies")
+
+
 def show_earned_schedule(
     schedule: EarnedSchedule,
     window: pd.Series | None,
@@ -219,6 +266,7 @@ def show_earned_schedule(
     spi_4w = gain_ratio(window, "ev_gain_hr", "pv_gain_hr")
     pace_4w = gain_ratio(window, "es_gain_min", "at_gain_min")
     pace_all = gain_ratio(since_first, "es_gain_min", "at_gain_min")
+    finish_planned = schedule.finish_at(1.0)
     finish_4w, finish_all = schedule.finish_at(pace_4w), schedule.finish_at(pace_all)
     st.markdown("**Where the project stands**")
     ui.kpis(
@@ -285,6 +333,13 @@ def show_earned_schedule(
                 None,
                 "The same at the pace of every week read since the first update loaded: steadier, slower to "
                 "show a change.",
+            ),
+            (
+                "Forecast finish (plan's pace)",
+                ui.fmt_date(finish_planned, "n/a"),
+                None,
+                "The same if what is left goes exactly as planned: the time gap of today is kept, neither caught "
+                "up nor made worse. An earlier finish needs a pace above 1.00.",
             ),
             (
                 "TSPI (planned finish)",
@@ -655,6 +710,8 @@ show_kpis(row, previous, costs)
 if not costs:
     show_costs_ignored(snapshot)
 show_calculation(row, baseline, snapshot, point, costs)
+show_anomalies(ev_anomalies(series[series["data_date"] <= snapshot.data_date]))
+show_since_baseline(memo(cache_key + ("since", *update_key), gains_since_baseline, part, part_baseline))
 lag = memo(cache_key + ("copied_lag", *update_key), copied_lag, part, part_baseline)
 show_earned_schedule(
     schedule,

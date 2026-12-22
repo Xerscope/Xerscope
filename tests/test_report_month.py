@@ -144,11 +144,11 @@ def test_a_month_opens_with_the_update_before_it_and_a_status_date_on_the_1st_cl
 @pytest.mark.oracle("property")
 def test_a_duration_raised_and_a_gap_between_updates_are_alerts(store, figures):
     alerts = MONTH_CONTENTS["attention"](figures).tables[0].frame
-    assert alerts["alert"].str.contains("B Pull cables: remaining duration raised from 10 to 15 days").any()
-    assert not alerts["alert"].str.contains("days without an update").any()
+    assert alerts["alert_message"].str.contains("B Pull cables: remaining duration raised from 10 to 15 days").any()
+    assert not alerts["alert_message"].str.contains("days without an update").any()
     two = read(SnapshotStore([store.first, store.latest]))
     assert "23 days without an update before 23 Mar 2026" in " ".join(
-        MONTH_CONTENTS["attention"](two).tables[0].frame["alert"]
+        MONTH_CONTENTS["attention"](two).tables[0].frame["alert_message"]
     )
 
 

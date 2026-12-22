@@ -195,6 +195,14 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "constraint": ("Constraint", "text", HELP_CONSTRAINT),
     "constraint2": ("Secondary constraint", "text", HELP_CONSTRAINT),
     "reason": ("Reason", "wide", "Why the check lists this row, as the rule writes it."),
+    "alert": ("Alert", "text", "DX-01: open item, finished task. DX-02: old open item on the longest path."),
+    "link": ("Link", "text", "Tasks with the item's room and lot: one (linked), several (to confirm) or none."),
+    "row": ("Row", "int", "The row of the item in the Excel file."),
+    "number": ("Item", "text", "The item's number in Dalux."),
+    "subject": ("Subject", "wide", "The item's subject, as the export writes it. Not in the CSV."),
+    "room": ("Room", "text", "The room cell of the export, as written."),
+    "lot": ("Lot", "text", "The Dalux workflow of the item."),
+    "created": ("Created", "datetime", "When the item was created in Dalux, local time."),
     "lagged_from": ("Lag from", "text", "The predecessor the listed lag comes from (a relationship check)."),
     "drives": ("Drives", "text", "The successor this task drives (critical path or dangling checks)."),
     "previous": (
@@ -283,6 +291,11 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "eac_hr": ("EAC (h)", "h0", ""),
     "sv_hr": ("SV (h)", "h0", ""),
     "bac_hr": ("BAC (h)", "h0", ""),
+    "ev_gain_hr": ("EV gained (h)", "signed", "Hours earned since the previous update."),
+    "pv_gain_hr": ("PV gained (h)", "signed", "Hours planned since the previous update."),
+    "ac_gain_hr": ("AC gained (h)", "signed", "Actual hours added since the previous update."),
+    "anomaly": ("What does not add up", "text", ""),
+    "tasks_held": ("Tasks held", "int", "Tasks of the update this baseline holds, matched by Task ID."),
     "bac_cost": ("BAC (cost)", "h0", ""),
     "pv_cost": ("PV (cost)", "h0", ""),
     "ev_cost": ("EV (cost)", "h0", ""),
@@ -442,8 +455,8 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     ),
     # Delay analysis (analysis/forensics.py, analysis/longest_path.py)
     # the Report page's own columns
-    "subject": ("Subject", "text", "What the alert is about."),
-    "alert": ("What the figures say", "wider", "The figure that crossed a threshold, and what it means."),
+    "alert_subject": ("Subject", "text", "What the alert is about."),
+    "alert_message": ("What the figures say", "wider", "The figure that crossed a threshold, and what it means."),
     "due_date": ("Due date", "datetime", "Forecast start or finish; before the status date, it is overdue."),
     "due": ("Due", "text", "What is due on that date: the start or the finish of the task."),
     "since_first_wd": (

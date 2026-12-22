@@ -25,6 +25,7 @@ _ = [
     XMLParserType.StartElementHandler,
     XMLParserType.EndElementHandler,
     XMLParserType.CharacterDataHandler,
+    XMLParserType.StartDoctypeDeclHandler,
     # Result fields read by the tests on purpose: the contract the tests pin, not read by the app.
     CptResult.shift_h,  # tests/test_cpm.py, tests/test_reference.py
     Resolution.is_exact,  # tests/test_baseline_resolution.py

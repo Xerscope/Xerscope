@@ -35,6 +35,7 @@ P6_NAMES = {
         "Activity ID",
         "Activity Status",
     ],
+    "views/site_items.py": ["activity codes", "Activity codes"],  # the P6 object, as in code_picker.py
     "glossary.py": ["P6 Activity ID", "Level of Effort activity type"],
     # the P6 names moved with their functions: the window's GUID option and the sidebar's missing-baseline line
     "baseline_window.py": ["Renumber Activity IDs", "Renumber Selected Activities in Baselines"],

@@ -569,7 +569,8 @@ class Anonymizer:
     SAFE_TEXT = frozenset(
         {"type", "status", "constraint", "reason", "check_id", "check", "check_status", "pred_type", "status_now",
          "differences", "previous", "now", "set", "pred_status", "succ_status",
-         "id", "group", "result", "count", "target"}
+         "id", "group", "result", "count", "target",
+         "alert", "link"}
     )  # fmt: skip
 
     def _notes(self, notes: pd.Series) -> list[str]:

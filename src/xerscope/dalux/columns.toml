@@ -1,0 +1,43 @@
+# Which column of a Dalux list export holds which field.
+#
+# Dalux exports the columns shown in the list, under the titles of the user's language: show the
+# columns below in Dalux before exporting, and write here the titles as the file has them.
+# Upper and lower case and extra spaces do not matter; accents do.
+#
+# "Pièces", "Sujet", "Description" and "Flux de travail" are Dalux's titles. The three others are
+# PROVISIONAL: not yet read on a real export (docs/backlog.md).
+
+[columns]
+# required
+room = "Pièces"
+subject = "Sujet"
+status = "Statut"            # provisional
+# optional: remove a line when the list has no such column
+lot = "Flux de travail"      # the Dalux workflow is the trade
+description = "Description"
+number = "Numéro"            # provisional
+created = "Créé le"          # provisional
+
+# Every status of the export, as open or closed. One listed on neither side is reported and
+# never taken as closed.
+[status]
+open = []
+closed = []
+
+# How a date written as text reads (Python strptime), tried in order. A date cell needs no format.
+[dates]
+formats = ["%d/%m/%Y %H:%M", "%d/%m/%Y"]
+
+# Linking the items to the activities (xerscope dalux FILE --columns THIS --xer UPDATE.xer): the names,
+# as P6 shows them, of the activity code that holds the room and of the one that holds the lot.
+[p6]
+# room_code = "Room"
+# lot_code = "Trade"
+
+# Dalux name = the P6 values it stands for; a P6 parent value stands for all its children. A name
+# that is the same in P6 needs no line, whatever its case and accents. Nothing is linked by likeness.
+[lots]
+# "Peinture" = ["CSA"]
+
+[rooms]
+# "Local 104" = ["B2-104"]

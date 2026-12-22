@@ -972,8 +972,8 @@ def schedule_gap_by_status(snapshot: Snapshot, baseline: Baseline) -> pd.DataFra
 GAIN_COLUMNS = ["ev_gain_hr", "pv_gain_hr", "es_gain_min", "at_gain_min"]
 
 
-def _time_gains(opening: EarnedSchedule, closing: EarnedSchedule) -> tuple[float, float]:
-    """(ES gained, time elapsed) over a week, in minutes of the opening update's plan time.
+def time_gains(opening: EarnedSchedule, closing: EarnedSchedule) -> tuple[float, float]:
+    """(ES gained, time elapsed) from ``opening`` to ``closing``, in minutes of the opening update's plan time.
 
     Read from date to date: ``es_min`` and ``at_min`` count from the first baseline task each update still
     holds, an origin that moves when that task is deleted. Missing where either end has no value.
@@ -1023,7 +1023,7 @@ def weekly_gains(
             next_point, next_schedule = _measured(closing, baseline, link_by_guid, code_filter)
             row["ev_gain_hr"] = next_point.ev_hr - point.ev_hr
             row["pv_gain_hr"] = next_point.pv_hr - point.pv_hr
-            row["es_gain_min"], row["at_gain_min"] = _time_gains(schedule, next_schedule)
+            row["es_gain_min"], row["at_gain_min"] = time_gains(schedule, next_schedule)
             row["baseline_changed"] = next_baseline is None or not next_baseline.frame.equals(baseline.frame)
             row["baseline"] = baseline.source or baseline.label
         rows.append(row)

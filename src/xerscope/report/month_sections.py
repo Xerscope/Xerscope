@@ -166,7 +166,7 @@ def _attention(figures: MonthFigures) -> Content:
         *_performance_alerts(figures),
         *_reading_alerts(figures),
     ]
-    frame = pd.DataFrame(alerts, columns=["subject", "alert"])
+    frame = pd.DataFrame(alerts, columns=["alert_subject", "alert_message"])
     return Content(
         tables=(Table("report_attention", frame, "No figure crossed a threshold in this month."),),
         source=f"xerscope thresholds: PPC under {PPC_TARGET} %, SPI under {INDEX_ALERT}, a duration raised by "

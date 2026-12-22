@@ -158,6 +158,9 @@ vulture cannot see (called by name through `getattr`, set for a library, read by
 purpose) goes in `tests/vulture_whitelist.py` with its reason, and a check registered by `@rule`
 is left out by `[tool.vulture]` in `pyproject.toml`.
 
+No duplicated code either: look for the function that already does it before writing one, and extend it
+when it nearly does. `scripts/fitness.py --check` refuses a new structural clone in `src/`.
+
 Then, depending on what changed:
 
 | Changed | Also run | Pass criterion |
@@ -275,6 +278,8 @@ sideways scroll in Chromium, light and dark, on a desktop and a phone.
 
 - One branch per change, merged through a pull request; nothing is pushed to `main`.
   Branch names say what changes (`fix/mta-stop-at-completion`, `docs/nas-env-file`).
+- The features are frozen from the tag `v1.0.0-rc.1` to 1.0.0: only fixes, security updates and documentation are
+  merged.
 - Commit subject: imperative or descriptive, one line, what changes
   (`P6-12: completed activities are out of late activities`). Body: the problem, what
   changes, how it was verified (command and result).

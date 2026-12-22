@@ -24,7 +24,7 @@ and [docs/deploy.md](deploy.md).
 
 The guide describes the following versions:
 
-- xerscope 0.1.0. The command line has no `--version` option and the app shows no version.
+- xerscope 1.0.0rc1. The command line has no `--version` option and the app shows no version.
 - Python 3.11 or later. The automated tests run on 3.11, 3.13 and 3.14.
 - The P6 Check Schedule standard follows the P6 Professional 24 documentation.
 - The recalculation applies the rules of P6 Professional 23.12 / 24. It is checked against
@@ -313,7 +313,7 @@ To install xerscope and create the demo files, follow these steps:
    ```bash
    uv run xerscope --help
    ```
-   The output starts with `usage: xerscope [-h]` and lists 13 commands, from `app` to `lexicon`.
+   The output starts with `usage: xerscope [-h]` and lists 14 commands, from `app` to `lexicon`.
 5. Generate the demo series.
    ```bash
    uv run xerscope sample
@@ -581,7 +581,10 @@ steps on the **Delay analysis** page:
    scope, durations, logic, constraints, then calendars and options.
 4. In the **Longest path** section, read which activities stayed on the longest path, entered it
    or left it, and the week's commitments on that path.
-5. In the **Every update** section, read the series: a finish shown that holds still while the
+5. In the **Slip by task code** section, pick an activity code, such as a discipline or a
+   contractor, to read the slip due to progress by value of that code.
+6. In the **Every update** section, click **Compute the series on the N updates**, then read the
+   series: a finish shown that holds still while the
    finish before replanning keeps slipping is a delay absorbed by replanning.
 
 If the page warns that xerscope does not recalculate the finish P6 stored in the file, read the
@@ -827,7 +830,7 @@ This part describes the command line, the app and their settings.
 
 ### Command line
 
-The following table lists the 13 commands. `uv run xerscope COMMAND --help` prints the options
+The following table lists the 14 commands. `uv run xerscope COMMAND --help` prints the options
 of a command; some options are listed there without a description.
 
 | Command | Purpose | Positional arguments |
@@ -842,6 +845,7 @@ of a command; some options are listed there without a description.
 | `export` | Write the Power BI tables | `folder`: one folder |
 | `crosscheck` | Compare xerscope with MPXJ | `paths`: one or more files or folders |
 | `pv-compare` | Compare PV and EV with a P6 Activities export | `path`: one file, the update |
+| `dalux` | Read a Dalux list export and count its items; with `--xer`, link them to the tasks | `file`: the XLSX export; not needed with `--template` |
 | `sample` | Generate the demo series | None |
 | `ask-bench` | Score the reading of the **Ask the schedule** field | `path`: one file or one folder; the latest update is read |
 | `lexicon` | List or build the words the **Ask the schedule** field reads as one | `folder`: an optional folder of `*.toml` groups; or `build`, then `source`, a folder of `.xer` files |
@@ -904,6 +908,11 @@ The following table lists every option. *Off* is the default of an option that t
 | `pv-compare` | `--tolerance H` | `0.01` | Gap in hours under which an activity agrees. |
 | `pv-compare` | `--p6-total H` | None | PV labor units total shown by P6. Adds a totals line. |
 | `pv-compare` | `--out OUT` | `pv_compare` | Folder for the five tables, created if missing. |
+| `dalux` | `--columns TOML` | The built-in titles | Your column file. |
+| `dalux` | `--template FILE` | None | Write the column file to edit to this path. |
+| `dalux` | `--xer UPDATE` | None | Set the items against this XER file, or the latest one of a folder. |
+| `dalux` | `--max-open-days N` | `14` | Days after which an open item on the longest path is an alert. |
+| `dalux` | `--out OUT` | None | With `--xer`, write each item and task to this CSV, without subject or description. |
 | `sample` | `--out OUT` | `data/sample` | Folder to write to, created with its parents. |
 | `sample` | `--weeks WEEKS` | `8` | Number of weekly files. With 0 or less, no file is written and the folder is still created. |
 | `ask-bench` | `--cases CASES` | None | TOML file of `[[case]]` sentences with known filters. Repeatable. The command needs `--cases`, `--self` or both. |
@@ -1014,10 +1023,11 @@ that have one; it starts on the latest update.
 | Analysis | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
 | Analysis | **Audit** | Shared | **Standard**, **Check**; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**); **Calculation**; **Sets**; **Calculation sheet: population, fields, sources, worked example** (P6 standard only); **Settings: how to change this check for good**. |
 | Analysis | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Category**, **Change**, **Search**; **Every week, side by side**. |
-| Analysis | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Every update**. The baseline is not read. |
+| Analysis | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
 | Analysis | **Earned value** | Shared | **P6 view: the file's baseline** (off); the cards; the Earned Schedule figures; **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
 | Analysis | **Milestone trend** | Latest | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
 | Analysis | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
+| Analysis | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
 | Report | **Report** | **Update**, or **Month** | **Period** (Week or Month), **Read the slip by**; **1. Start from a layout**; **2. Choose the sections**; **3. Read and comment**, with a reason per change for a month; **4. Download**. |
 | Data | **Export for Power BI** | Latest | The four tables with their rows and columns; **Format**; the download; **Preview fact_activity**; **Anonymized XER extract**. |
 | Data | **Messages** | All | What reading the files said: under **By message**, one row per message with its category (calendars, codes, dates, values, structure, limits), the files it comes from and the rows it counts, summed over them; under **By file**, each file's own line. **Categories** filters both. |
@@ -1277,7 +1287,7 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | `several files per status date, keep one per date: <date>: <files>` (in the app, it ends with `Untick the others.`) | Two files have the same data date. | Keep one file per data date. |
 | `<file>: project '<name>' not found (has [...])` | `--project` does not match a project short name of the file. The match is case-sensitive. | Use one of the names that the message lists. |
 | `xerscope: --baseline-in-file needs distinct file names` | Two files of two folders have the same name. | Rename one, or check the folders one at a time. |
-| `xerscope --version` prints the usage and an error | There is no `--version` option. | The version is 0.1.0. |
+| `xerscope --version` prints the usage and an error | There is no `--version` option. | The version is 1.0.0rc1. |
 | `Port 8501 is not available`; exit code 1 | Another program, or another xerscope, uses the port. | Stop it, or start the app with `--port` and another number. |
 | After `Ctrl+C`, a Python `KeyboardInterrupt` traceback follows `Stopping...` | The `app` command does not catch the interrupt. | Nothing: the app has stopped. |
 | The **Files and baseline** window shows **Folder not found** | The folder does not exist, or you entered a relative path. A relative path is read from the app's own folder, so the path `data/sample` that the opening message suggests is not found. | Enter an absolute path or a path that starts with `~`. |
