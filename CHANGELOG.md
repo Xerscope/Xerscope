@@ -16,6 +16,11 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 Release candidate of 1.0.0, and the first tagged release. The features are frozen: until 1.0.0, only fixes,
 security updates and documentation go in. Anything new waits for the version after it.
+## [1.0.0-rc.1] - not tagged yet
+
+Release candidate of 1.0.0, and the first release to be tagged. The visual redesign still goes in before the tag.
+From the tag on, the features are frozen: the candidate is audited, only fixes, security updates and
+documentation go in, and the audit decides whether it becomes 1.0.0.
 
 ### Security
 
