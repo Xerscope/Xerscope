@@ -703,7 +703,10 @@ def columns_resize(gantt, check, phone) -> None:
     width; a pick, which draws the chart again, keeps the column; a double click gives its first width back."""
     if phone:  # the names alone there
         return
+    gantt.press("Expand all")  # a task to pick
     page, root = gantt.page, gantt.root
+    unsaid = root.locator('[role="separator"]:not([aria-valuenow])').count()
+    check(f"every separator says its width before any focus ({unsaid} do not)", unsaid == 0)
     edge = root.get_by_role("separator", name="Width of the column Float (wd)")
     first = root.evaluate(COLUMN_WIDTHS)
     box = edge.bounding_box()

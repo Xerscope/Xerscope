@@ -33,14 +33,18 @@ function gridColumns(root, columns, kept, gridPx, onResize) {
     mostPx: () => mostPx(column),
     reset: () => setPx(column, COLUMN_PX[column.kind]),
   });
+  const separators = [];
   const header = (column) => {
     const node = element("div", null);
     const separator = handle(column);
     separator.node.classList.add("column");
+    separators.push(separator);
     node.append(separator.node, element("span", null, column.label));
     if (COLUMN_HELP[column.key]) node.title = COLUMN_HELP[column.key];
     return node;
   };
   apply();
-  return { totalPx, headers: () => columns.map(header) };
+  // their widths for a screen reader, once the grid is laid out: a separator must say its value before any focus
+  const announce = () => { for (const separator of separators) separator.announce(); };
+  return { totalPx, headers: () => columns.map(header), announce };
 }
