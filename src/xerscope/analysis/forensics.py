@@ -478,7 +478,9 @@ SERIES_COLUMNS = [
 ]
 
 
-def half_step_series(store: SnapshotStore) -> pd.DataFrame:
+def half_step_series(
+    store: SnapshotStore, reading_of: Callable[[Snapshot, Snapshot], HalfStep] = half_step
+) -> pd.DataFrame:
     """One row per update after the first, the week read against the update before it.
 
     Its finish, the finish before replanning, the week's slip and replanning, the residual, how
@@ -487,20 +489,20 @@ def half_step_series(store: SnapshotStore) -> pd.DataFrame:
     replanning. The sum of the moves over the series equals the move between the first and the
     last update (3.4.E.16), the residuals apart. A week that cannot be scheduled (the update
     itself, or a step: links carried one kind at a time can close a loop the two updates do not
-    have) keeps its row, with the reason in ``note`` and no figure.
+    have) keeps its row, with the reason in ``note`` and no figure. ``reading_of`` gives the
+    ``half_step`` of a pair: the app passes its cached one, so a pair already read is not read again.
     """
     rows = []
     for index in range(1, len(store)):
         old, new = store[index - 1], store[index]
         try:
-            rows.append(_series_row(old, new))
+            rows.append(_series_row(reading_of(old, new), new))
         except ScheduleError as error:
             rows.append({"data_date": new.data_date, "note": f"not read: {error}"})
     return pd.DataFrame(rows, columns=SERIES_COLUMNS)
 
 
-def _series_row(old: Snapshot, new: Snapshot) -> dict:
-    read = half_step(old, new)
+def _series_row(read: HalfStep, new: Snapshot) -> dict:
     case, held_by = finish_case(new)
     return {
         "data_date": new.data_date,

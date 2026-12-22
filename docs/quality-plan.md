@@ -54,8 +54,10 @@ Risks to decide with the maintainer, same form:
    button, as the Overview's scores), one memoised `HalfStep` per pair shared with the picked pair,
    unchanged steps not rescheduled (36 of 114 on the demo). 13 min → the pair shown only. M.
    Partial: the series waits for its button and the page opens on the picked pair
-   (`tests/test_app_cache.py::test_half_step_series_is_computed_on_request_once`). Open: no
-   `HalfStep` is shared per pair, and unchanged steps are still rescheduled.
+   (`tests/test_app_cache.py::test_half_step_series_is_computed_on_request_once`); the picked pair and
+   the series share one `HalfStep` per pair
+   (`::test_each_pair_of_updates_is_read_once_for_the_picked_pair_and_the_series`). Open: unchanged
+   steps are still rescheduled.
 3. **PERF-06 / ANALYSIS-05** DCMA-12 and 06A401a share one 600-day critical path test per update
    (one `memo` on the snapshot). About −30 s per scored update at scale. S. Open: each rule calls
    `rules.critical_path_output`, which runs `cpm.critical_path_test` again.

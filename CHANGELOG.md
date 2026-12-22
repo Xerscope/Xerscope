@@ -249,6 +249,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 - The labels Ask offers for the words it does not know come 2.4 times faster (2 500 labels: 0.38 s to 0.16 s).
 
+- Delay analysis reads each pair of updates once per session: the series does not read the picked pair
+  again, and another update picked after the series shows at once. No figure changes.
+
 - Gantt: four timescales, Project, Quarter, Month (the default) and Week, each at a fixed density in the
   browser (px per day), so a long project stays readable and Week is no longer limited to 12 weeks. The
   timeline and its scale scroll sideways together under the activity columns, which stay in place (the year
