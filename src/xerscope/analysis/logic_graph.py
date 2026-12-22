@@ -96,13 +96,13 @@ def logic_graph(
         neighbours = links.groupby(near)[far].agg(list).to_dict()
         for level, codes in _levels(neighbours, task_code, depth, set(levels), changed, new):
             levels |= dict.fromkeys(codes[:COLUMN_MAX], sign * level)
-            if len(codes) > COLUMN_MAX:
-                hidden[sign * level] = len(codes) - COLUMN_MAX
+            hidden[sign * level] = max(0, len(codes) - COLUMN_MAX)
     nodes = pd.DataFrame(
         [_node(old, new, code, level, set(log["task_code"])) for code, level in levels.items()], columns=NODE_COLS
     )
+    left_out = {level: count for level, count in hidden.items() if count}
     drawn = links["pred_code"].isin(levels.keys()) & links["succ_code"].isin(levels.keys())
-    return LogicGraph(nodes, links[drawn], log[log["task_code"].isin(levels.keys())], hidden)
+    return LogicGraph(nodes, links[drawn], log[log["task_code"].isin(levels.keys())], left_out)
 
 
 def _ends_of(links: pd.DataFrame) -> set[str]:

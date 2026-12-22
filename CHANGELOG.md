@@ -262,15 +262,12 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 - The labels Ask offers for the words it does not know come 2.4 times faster (2 500 labels: 0.38 s to 0.16 s).
 
-- Gantt: four timescales (Week, Month, Quarter, Project), each at a fixed density; the timeline scrolls
-  sideways under the grid and keeps its place when the scale changes, at the ends of the project too. The last
-  row is no longer cut when the toolbar takes two lines.
-
 - Gantt: four timescales, Project, Quarter, Month (the default) and Week, each at a fixed density in the
   browser (px per day), so a long project stays readable and Week is no longer limited to 12 weeks. The
   timeline and its scale scroll sideways together under the activity columns, which stay in place (the year
   or month of the scale stays at their edge while it is in view); the page opens on the status date, and a
-  change of scale keeps the date under the middle of the timeline. Project fits the whole project in the
+  change of scale keeps the date under the middle of the timeline, at the ends of the project too. The last row
+  is no longer cut when the toolbar takes two lines. Project fits the whole project in the
   width, as Month did; "Whole project" is that scale with every branch open and the number columns hidden.
   No computed value changes.
 - Text a reader or a file supplies is read in time linear in its length: a standard's target, a column

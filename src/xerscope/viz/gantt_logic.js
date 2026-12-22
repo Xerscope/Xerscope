@@ -107,4 +107,3 @@ const mergedSpans = (spans, gapMs) => {
   }
   return merged;
 };
-

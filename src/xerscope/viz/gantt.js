@@ -1068,16 +1068,14 @@ export default function (component) {
     if (mode() !== "wbs" && !indexById.has(id)) { host.xsMode = "wbs"; showModes(); }
     for (const ancestor of ancestorsOf(id).slice(1)) open.add(ancestor);
   };
-  // the timeline moves to an activity that starts out of its view
-  const showStart = (row) => {
+  // the next render moves the timeline to an activity that starts out of its view
+  const centreOnStart = (row) => {
     if (!payload.timeline || row.startMs === null) return;
     const startPx = pixelX(row.startMs) - scroll.scrollLeft;
     if (startPx >= 0 && startPx < timelineViewPx()) return;
     host.xsCentreMs = row.startMs;
-    applyScroll();
   };
   const goToRow = (id) => {
-    showStart(byId.get(id));
     const top = Math.max(0, (indexById.get(id) + 1) * payload.rowPx - scroll.clientHeight / 2);
     scroll.scrollTo({ top, behavior: isCalm ? "auto" : "smooth" });
     host.xsFound = id;
@@ -1101,6 +1099,7 @@ export default function (component) {
     matchIndex = (matchIndex + (event.shiftKey ? matches.length - 1 : 1)) % matches.length;
     showFound(matchIndex + 1 + " of " + matches.length);
     revealRow(matches[matchIndex].id);
+    centreOnStart(matches[matchIndex]);
     render();
     goToRow(matches[matchIndex].id);
   });
@@ -1123,6 +1122,7 @@ export default function (component) {
       revealRow(link.from);
       revealRow(link.to);
       areLinksNew = true;
+      centreOnStart(byId.get(link.to));
       render();
       goToRow(link.to);
     });

@@ -164,8 +164,10 @@ def suggested_candidate(candidates: Iterable[str], export: Export, same_date: It
     held = [version.baseline_id for version in same_date]
     if not held:
         return ""
-    agreed = [one for one in candidates if all(_is_copy(other, one, export) for other in held)]
-    return agreed[0] if agreed else ""
+    for candidate in candidates:
+        if all(_is_copy(other, candidate, export) for other in held):
+            return candidate
+    return ""
 
 
 def _is_copy(one: str, other: str, export: Export) -> bool:

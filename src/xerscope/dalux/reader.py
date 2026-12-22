@@ -17,7 +17,7 @@ from io import BytesIO
 from pathlib import Path
 
 import pandas as pd
-from python_calamine import CalamineError, CalamineWorkbook
+from python_calamine import CalamineError, CalamineSheet, CalamineWorkbook
 
 from .columns import OPTIONAL, REQUIRED, DaluxColumns, DaluxError, matching_text
 
@@ -77,15 +77,20 @@ def _check_archive(file: Path | BytesIO) -> None:
     """Refuse what is not a whole zip archive, or unpacks past ``MAX_UNPACKED_BYTES``."""
     try:
         with zipfile.ZipFile(file) as archive:
-            unpacked = sum(entry.file_size for entry in archive.infolist())
-            if unpacked > MAX_UNPACKED_BYTES:
-                raise DaluxError(f"unpacks to {unpacked:,} bytes, more than {MAX_UNPACKED_BYTES:,}")
+            _check_unpacked_size(archive)
             # reads every entry up to its stated size: an entry that lies about it fails its checksum
             damaged = archive.testzip()
     except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError) as error:
         raise DaluxError(f"not a readable XLSX file ({error})") from None
     if damaged:
         raise DaluxError(f"damaged XLSX file ({damaged})")
+
+
+def _check_unpacked_size(archive: zipfile.ZipFile) -> None:
+    """Refuse an archive whose entries say they unpack past ``MAX_UNPACKED_BYTES``."""
+    unpacked = sum(entry.file_size for entry in archive.infolist())
+    if unpacked > MAX_UNPACKED_BYTES:
+        raise DaluxError(f"unpacks to {unpacked:,} bytes, more than {MAX_UNPACKED_BYTES:,}")
 
 
 def _sheet_rows(file: Path | BytesIO) -> list[list[list]]:
@@ -95,24 +100,29 @@ def _sheet_rows(file: Path | BytesIO) -> list[list[list]]:
     try:
         with CalamineWorkbook.from_object(file) as workbook:
             sheets = [workbook.get_sheet_by_name(name) for name in workbook.sheet_names]
-            for sheet in sheets:
-                last_row, last_column = sheet.end or (-1, -1)  # counted from 0; an empty sheet has none
-                if (last_row + 1) * (last_column + 1) > MAX_CELLS:
-                    raise DaluxError(f"sheet {sheet.name!r} has more than {MAX_CELLS:,} cells")
+            _check_cell_counts(sheets)
             return [sheet.to_python(skip_empty_area=False) for sheet in sheets]
     except CalamineError as error:
         raise DaluxError(f"not a readable XLSX file ({error})") from None
 
 
+def _check_cell_counts(sheets: list[CalamineSheet]) -> None:
+    """Refuse a sheet of more than ``MAX_CELLS`` cells, before any of them is read."""
+    for sheet in sheets:
+        last_row, last_column = sheet.end or (-1, -1)  # counted from 0; an empty sheet has none
+        if (last_row + 1) * (last_column + 1) > MAX_CELLS:
+            raise DaluxError(f"sheet {sheet.name!r} has more than {MAX_CELLS:,} cells")
+
+
 def _list_found(sheets: list[list[list]], columns: DaluxColumns) -> tuple[list[list], int, dict[str, int]]:
     """Return the first sheet that holds the list, the index of its header row and each field's position."""
     closest: dict[str, int] = {}
-    for rows in sheets:
-        for index, row in enumerate(rows[:HEADER_SEARCH_ROWS]):
-            positions = _positions(row, columns)
-            if all(name in positions for name in REQUIRED):
-                return rows, index, positions
-            closest = max(closest, positions, key=len)
+    candidates = ((rows, index) for rows in sheets for index in range(min(len(rows), HEADER_SEARCH_ROWS)))
+    for rows, index in candidates:
+        positions = _positions(rows[index], columns)
+        if all(name in positions for name in REQUIRED):
+            return rows, index, positions
+        closest = max(closest, positions, key=len)
     missing = [columns.titles[name] for name in REQUIRED if name not in closest]
     raise DaluxError(f"no row has the column titles {missing}; show them in the Dalux list, or correct the column file")
 
@@ -137,7 +147,7 @@ def _mapped_cells(rows: list[list], header_row: int, positions: dict[str, int]) 
     for name in (*REQUIRED, *OPTIONAL):
         values = [row[positions[name]] for row in body] if name in positions else [""] * len(body)
         cells[name] = pd.Series(values, dtype=object)
-    is_filled = pd.Series([any(_text(value) for value in row) for row in body], dtype=bool)
+    is_filled = pd.Series([any(map(_text, row)) for row in body], dtype=bool)
     return cells[is_filled].reset_index(drop=True)
 
 
@@ -207,10 +217,9 @@ def _text(value: object) -> str:
 
 def _date_in_names(names: list[str]) -> pd.Timestamp | None:
     """Return the first valid YYYY-MM-DD in ``names``: the file's, then its folder's."""
-    for name in names:
-        for text in _ISO_DATE.findall(name):
-            try:
-                return pd.Timestamp(dt.date.fromisoformat(text))
-            except ValueError:  # 2026-02-30
-                continue
+    for text in (text for name in names for text in _ISO_DATE.findall(name)):
+        try:
+            return pd.Timestamp(dt.date.fromisoformat(text))
+        except ValueError:  # 2026-02-30
+            continue
     return None

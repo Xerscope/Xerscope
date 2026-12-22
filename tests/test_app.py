@@ -2992,6 +2992,7 @@ def _trail(app, store) -> pd.DataFrame:
     return _panel_table(app, {"task_code", f"{store.first.data_date:%d %b %Y}"})
 
 
+@pytest.mark.oracle("property")
 def test_gantt_panel_drills_through_logic_table_by_update_constraints_and_chain(app, store):
     """C3020 on the demo: its Logic rows carry the driving flag (recalculated: the XER has none) and the
     other task's longest path flag and float; the table by update, a column each, holds the
@@ -3306,16 +3307,19 @@ def test_a_check_opens_the_gantt_on_its_tasks_and_the_audit_on_itself(app):
 
 
 @pytest.mark.oracle("property")
-def test_the_menu_shows_every_page_without_unfolding_it(app, monkeypatch):
-    """Streamlit folds a menu of more than twelve pages behind "View more" unless told not to."""
+def test_the_menu_is_one_bar_at_the_top_without_sections(app, monkeypatch):
+    """Each page is one click away in the bar; Streamlit puts under "N more" those the width has no room for,
+    so the pages read first come first."""
     menus = []
     navigation = streamlit.navigation
     monkeypatch.setattr(
-        streamlit, "navigation", lambda pages, **options: menus.append(options) or navigation(pages, **options)
+        streamlit, "navigation", lambda pages, **options: menus.append((pages, options)) or navigation(pages, **options)
     )
     app.run()
     _ok(app)
-    assert menus and all(options.get("expanded") is True for options in menus)
+    pages, options = menus[-1]
+    assert options.get("position") == "top" and list(pages) == [""]
+    assert [page.title for page in pages[""]][:3] == ["Overview", "Gantt & WBS", "Tasks"]
 
 
 @pytest.mark.oracle("property")

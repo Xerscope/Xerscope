@@ -167,6 +167,7 @@ def test_payload_is_plain_json_and_keeps_a_hostile_name_as_text():
     assert hostile in [node["name"] for node in sent["nodes"]]
 
 
+@pytest.mark.oracle("property")
 def test_script_never_parses_text_as_html_nor_calls_out():
     script = (Path(graph_module.__file__).parent / "logic_graph.js").read_text(encoding="utf-8")
     banned = r"innerHTML|outerHTML|insertAdjacent|document\.write|eval\(|Function\(|fetch\(|XMLHttpRequest|WebSocket"
@@ -175,6 +176,7 @@ def test_script_never_parses_text_as_html_nor_calls_out():
     assert "<img" not in "".join(logic_graph_assets().values())
 
 
+@pytest.mark.oracle("property")
 def test_a_task_of_another_project_has_no_value():
     """``[ext]`` neighbours are in neither update's tasks: a card with the ID alone."""
     update = snap([todo("B", **hours(8))])

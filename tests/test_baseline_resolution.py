@@ -275,11 +275,13 @@ def same_date(version_id: str, baseline_id: str) -> Version:
 UNDECIDED_350 = Resolution(UNDECIDED, "", "300", "400")  # between "june" (301) and "september" (401)
 
 
+@pytest.mark.oracle("property")
 def test_the_candidates_are_the_baselines_of_the_versions_around_the_update():
     assert undecided_candidates(UNDECIDED_350, EXPORT, []) == {"301": "300", "401": "400"}
     assert undecided_candidates(Resolution(UNDECIDED, "", "500", ""), EXPORT, []) == {"501": "500"}
 
 
+@pytest.mark.oracle("property")
 def test_a_copy_of_the_same_status_date_adds_its_baseline_when_it_is_no_copy_of_a_candidate():
     contents = {**CONTENT, "601": "november"}
     export = Export(
@@ -294,12 +296,14 @@ def test_a_copy_of_the_same_status_date_adds_its_baseline_when_it_is_no_copy_of_
     assert undecided_candidates(UNDECIDED_350, export, [same_date("500", "501")]) == {"301": "300", "401": "400"}
 
 
+@pytest.mark.oracle("property")
 def test_the_candidate_every_copy_of_the_same_status_date_holds_is_suggested():
     candidates = {"301": "300", "401": "400"}
     assert suggested_candidate(candidates, EXPORT, [same_date("500", "501")]) == "401"
     assert suggested_candidate(candidates, EXPORT, [same_date("200", "201"), same_date("100", "101")]) == "301"
 
 
+@pytest.mark.oracle("property")
 def test_nothing_is_suggested_without_such_a_copy_or_when_they_disagree():
     candidates = {"301": "300", "401": "400"}
     assert suggested_candidate(candidates, EXPORT, []) == ""
