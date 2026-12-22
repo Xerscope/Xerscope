@@ -247,6 +247,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Changed
 
+- The changelog between two updates reads whole columns instead of one cell at a time: 5.9 s → 1.4 s for
+  84 000 changes on 30 000 synthetic activities, same table. Changelog, Delay analysis and the report read it.
+
 - The labels Ask offers for the words it does not know come 2.4 times faster (2 500 labels: 0.38 s to 0.16 s).
 
 - Gantt: four timescales, Project, Quarter, Month (the default) and Week, each at a fixed density in the

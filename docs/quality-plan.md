@@ -60,7 +60,9 @@ Risks to decide with the maintainer, same form:
    (one `memo` on the snapshot). About −30 s per scored update at scale. S. Open: each rule calls
    `rules.critical_path_output`, which runs `cpm.critical_path_test` again.
 4. **PERF-07** `analysis/changelog.py:56`: `Series.map` instead of `.loc` per change row
-   (5.6 s → 1.0 s on 58 000 activities), the rest of `_to_frame` vectorised. S. Open.
+   (5.6 s → 1.0 s on 58 000 activities), the rest of `_to_frame` vectorised. S.
+   Done: every kind of change is read by column (30 000 synthetic activities, 84 000 changes: 5.9 s → 1.4 s,
+   same table); `tests/test_weekly.py` holds the number of table lookups.
 5. **PERF-10 / ANALYSIS-03 / APP-06** `progress.lookahead_series` and `ppc_series` build each
    week's `committed(W−1, W)` once (61 of 141 calls are repeats). S. Open.
 6. **PERF-08** the Overview scores the four standards on the latest update right after the load
