@@ -10,10 +10,13 @@ import sys
 import time
 from collections import Counter
 from pathlib import Path
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
 
 from xerscope.config import DATE_FMT, DATETIME_FMT, DEFAULT_SETTINGS
 from xerscope.xer import Snapshot, xer_files
+
+if TYPE_CHECKING:
+    from xerscope.analysis import Baseline
 
 APP_PATH = Path(__file__).parent / "app" / "streamlit_app.py"
 # --fail-on: the statuses that make `check` exit 1 (a CI job or script stops on a schedule that misses the standard)
@@ -149,6 +152,39 @@ def _standard(spec: str):
     fail(f"unknown standard {spec!r}: use {', '.join(found)} or a .toml file")
 
 
+def _baseline_snapshot(path: str, update: Snapshot) -> Snapshot:
+    """Return the baseline ``update`` is measured against in the file ``path`` (.xer or P6 XML export).
+
+    An export can hold several baselines: the one the update names (PROJECT.sum_base_proj_id) is read, as the
+    app does, else the export's Project Baseline.
+    """
+    from .xer import is_pmxml, load_snapshot
+    from .xer.pmxml import index_pmxml
+
+    data, name = Path(path).read_bytes(), Path(path).name
+    if not is_pmxml(data):
+        return load_snapshot(data, name=name)
+    index = index_pmxml(data, name)
+    pointer = update.file_baseline.proj_id
+    project_id = pointer if pointer in index.baseline_spans else None
+    return load_snapshot(data, name=name, project_id=project_id, pmxml_index=index)
+
+
+def _baseline_read_once(path: str | None, update: Snapshot, read: dict[str, Baseline]) -> Baseline | None:
+    """Return the baseline of ``update`` from ``read``, by the id it names; read and kept there the first time.
+
+    None without a baseline file.
+    """
+    from .analysis import Baseline
+
+    if not path:
+        return None
+    pointer = update.file_baseline.proj_id
+    if pointer not in read:
+        read[pointer] = Baseline.from_snapshot(_baseline_snapshot(path, update))
+    return read[pointer]
+
+
 def _args_check(parser: argparse.ArgumentParser) -> None:
     _add_paths(parser)
     parser.add_argument("--standard", default="P6", help="P6, DCMA or path to your .toml")
@@ -186,10 +222,9 @@ def _cmd_check(args: argparse.Namespace) -> int:
     from .analysis import AnalysisContext, Baseline, results_frame, run_standard
     from .analysis.baseline import baseline_in_file
     from .store import SnapshotStore
-    from .xer import load_snapshot
 
     standard = _standard(args.standard)
-    baseline_file = Baseline.from_snapshot(load_snapshot(args.baseline)) if args.baseline else None
+    baselines_read: dict[str, Baseline] = {}  # by the id the update names
     files = _expand(args.paths)
     by_name = {path.name: path for path in files}  # Snapshot.source is the file name
     if args.baseline_in_file and len(by_name) < len(files):
@@ -200,6 +235,7 @@ def _cmd_check(args: argparse.Namespace) -> int:
     for snapshot in store:
         file_name = Path(snapshot.source).name
         in_file = baseline_in_file(snapshot, by_name[snapshot.source].read_bytes()) if args.baseline_in_file else None
+        baseline_file = _baseline_read_once(args.baseline, snapshot, baselines_read)
         # first found: the baseline the file holds, the baseline file, the file's own planned dates
         baseline = in_file or baseline_file or (Baseline.planned(snapshot) if args.planned_baseline else None)
         results = run_standard(standard, AnalysisContext(snapshot, store, baseline=baseline))
@@ -457,7 +493,6 @@ def _cmd_report(args: argparse.Namespace) -> int:
     from .report.layout import LAYOUT_NAMES, builtin_layout, loads_layout
     from .report.month import gather_month, reasons_unplaced
     from .store import SnapshotStore
-    from .xer import load_snapshot
 
     path = Path(args.layout)
     layout = builtin_layout(args.layout) if args.layout in LAYOUT_NAMES else loads_layout(path.read_bytes(), path.name)
@@ -467,14 +502,14 @@ def _cmd_report(args: argparse.Namespace) -> int:
     if args.month and layout.period != "month":
         fail("--month needs a monthly layout: --layout monthly, for instance")
     span = _report_month(store, args.month) if layout.period == "month" else None
-    old = store[-2] if span is None else store[span.start]
+    old, new = (store[-2], store[-1]) if span is None else (store[span.start], store[span.end])
     held = sorted(set(old.code_values["code_type"]))
     if args.code and args.code not in held:
         fail(f"no task code {args.code!r} in the earlier update; it holds: {', '.join(held) or 'none'}")
-    baseline = Baseline.from_snapshot(load_snapshot(args.baseline)) if args.baseline else None
+    baseline = Baseline.from_snapshot(_baseline_snapshot(args.baseline, new)) if args.baseline else None
 
     def baseline_for(_update: Snapshot) -> Baseline | None:
-        return baseline  # the one named on the command line, for every update
+        return baseline  # the one of the latest update printed, for every update
 
     if span is None:
         page = render(layout, gather(store, check_results(store, baseline), baseline_for, args.code))
@@ -540,7 +575,7 @@ def _cmd_pv_compare(args: argparse.Namespace) -> int:
 
     snapshot = load_snapshot(args.path, args.project)
     if args.baseline:
-        baseline = Baseline.from_snapshot(load_snapshot(args.baseline))
+        baseline = Baseline.from_snapshot(_baseline_snapshot(args.baseline, snapshot))
     elif args.planned_baseline:
         baseline = Baseline.planned(snapshot)
     else:
