@@ -418,6 +418,37 @@ def picked_stays_in_sight(gantt, check) -> None:
     check(f"the task picked ({code}) stays in sight above the drawer", gantt.root.evaluate(PICKED_IN_SIGHT))
 
 
+# which menus the page offers: the top bar's, the app's own links for a narrow screen (app/ui.py:
+# small_screen_menu), and the list Streamlit puts in the sidebar there, which style.css hides
+MENUS = """() => {
+  const drawn = node => Boolean(node) && node.getClientRects().length > 0;
+  const small = document.querySelector('.st-key-menu_small');
+  return {
+    top: [...document.querySelectorAll('[data-testid=stTopNavSection]')].some(drawn),
+    small: Boolean(small) && getComputedStyle(small).display !== 'none',
+    streamlit: drawn(document.querySelector('[data-testid=stSidebarNav]')),
+  };
+}"""
+MENU_SWITCH_PX = 768  # from this width up, Streamlit keeps the menus in the top bar (style.css: 767.98px)
+
+
+def menu_switch(gantt, check) -> None:
+    """One menu at each width, and only one: the top bar from 768 px, the app's own links under it. A version
+    of Streamlit that moves its threshold fails here."""
+    page = gantt.page
+    size = page.viewport_size
+    for width, wanted in [(MENU_SWITCH_PX, "top"), (MENU_SWITCH_PX - 1, "small")]:
+        page.set_viewport_size({"width": width, "height": size["height"]})
+        page.wait_for_timeout(700)
+        menus = page.evaluate(MENUS)
+        shown = sorted(name for name, is_shown in menus.items() if is_shown)
+        check(
+            f"at {width} px the menu is the {wanted} one alone (shown: {', '.join(shown) or 'none'})", shown == [wanted]
+        )
+    page.set_viewport_size(size)
+    page.wait_for_timeout(700)
+
+
 def whole_project(gantt, check) -> None:
     """Whole project fits the project with every branch open; Back to my view gives back the scale, the scroll,
     the branches and the width."""
@@ -551,6 +582,7 @@ def run_suite(browser, address, theme, size, shots, check) -> list[str]:
         (stays_aligned, (gantt, check)),
         (whole_project, (gantt, check)),
         (splitter_and_fit, (gantt, check)),
+        (menu_switch, (gantt, check)),
         (tasks_page, (page, check)),
     ]
     for group, arguments in groups:
