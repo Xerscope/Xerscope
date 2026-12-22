@@ -54,7 +54,7 @@ instead of re-resolving. `pyproject.toml`'s floors are the latest releases at th
 ignores uv.lock cannot pull an older, vulnerable version. Bump them when you upgrade the lock.").
 Tools whose numbers a committed baseline holds are exact: `complexipy`, `deptry`,
 `import-linter`, `mypy`, `radon` (code fitness, ADR-0012), `mutmut` (ADR-0013) and
-`playwright==1.66.0` (ADR-0030).
+`playwright==1.66.1` (ADR-0030).
 
 **The build backend: one release and its hashes, in the lockfile.** `[build-system].requires` is
 `hatchling==<version>`. `[tool.uv] build-constraint-dependencies` lists hatchling and the five
@@ -64,13 +64,13 @@ packages it installs with it (packaging, pathspec, pluggy, tomlkit, trove-classi
 `Dockerfile` builds the wheel with `uv sync --locked --no-dev --no-editable
 --require-build-hashes`: a build dependency without a hash stops the build. The hashed form
 needs uv 0.13.0 (`required-version = ">=0.13.0"`). These pins are bumped by hand: take the
-newest release at least 7 days old of each package, copy the SHA-256 of its wheel from pypi.org
+newest release at least 7 days old (or announced by its publisher, below) of each package, copy the SHA-256 of its wheel from pypi.org
 ("Download files", "view details"), run `uv lock`, and check that the diff of `uv.lock` touches
 only `build-constraints`.
 
 **Images: a digest behind every tag.**
 
-- `Dockerfile`: its three `FROM` lines (`ghcr.io/astral-sh/uv:0.13.15-trixie-slim` for the
+- `Dockerfile`: its three `FROM` lines (`ghcr.io/astral-sh/uv:0.14.0-trixie-slim` for the
   `os-fixes` and `build` stages, `gcr.io/distroless/cc-debian13:nonroot` for the runtime) are
   `tag@sha256:<digest>`. Its header: "Base images are pinned by digest: a tag can be moved, a
   digest cannot." The lines are literal, because Dependabot cannot follow an `ARG`.
@@ -101,9 +101,9 @@ only `build-constraints`.
 is `owner/action@<40-hex SHA> # vX.Y.Z`; the one exception is the local call
 `uses: ./.github/workflows/image.yml`.
 
-**uv and `uvx` tools: one release, bumped by hand.** setup-uv installs `version: "0.13.15"`, the
+**uv and `uvx` tools: one release, bumped by hand.** setup-uv installs `version: "0.14.0"`, the
 uv release of the `Dockerfile`'s `FROM` line, on every use. Every `run: uvx` names a release
-(`ruff@0.17.4`, `pip-audit@2.10.1`, `bandit@1.9.4`); axe-core is installed as
+(`ruff@0.17.8`, `pip-audit@2.10.1`, `bandit@1.9.4`); axe-core is installed as
 `axe-core@4.14.0` and refused unless its SHA-256 matches (ADR-0030). `tests.yml` says why by
 hand: "Dependabot reads neither."
 
@@ -115,6 +115,10 @@ Every entry carries `cooldown: default-days: 7`: a version update is proposed on
 release is a week old, so a compromised release withdrawn within the week is never proposed.
 Security updates are not delayed (GitHub: cooldown applies "for version updates, but not
 security updates").
+
+**A bump by hand need not wait the week.** A younger release is taken when its publisher has
+announced it: the exact version in its release notes, changelog or blog, read before the bump
+and named in the pull request. Without an announcement the seven days apply.
 
 **Workflows: least privilege by default.** Every workflow but `scorecard.yml` sets
 `permissions: contents: read` at the top (Scorecard's is `read-all`); a job that writes asks for

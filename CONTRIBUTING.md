@@ -133,8 +133,8 @@ Run before opening a pull request, and report what was run and what it printed:
 
 ```bash
 uv run pytest -rs                                # the whole suite; MPXJ tests skip without Java: say so
-uvx ruff@0.17.7 check src tests scripts          # no new finding
-uvx ruff@0.17.7 format --check src tests scripts
+uvx ruff@0.17.8 check src tests scripts          # no new finding
+uvx ruff@0.17.8 format --check src tests scripts
 uvx bandit@1.9.4 -r src -ll                      # medium and high severity only
 uvx vulture@2.16.0 src tests/vulture_whitelist.py  # no dead code: prints nothing
 ```

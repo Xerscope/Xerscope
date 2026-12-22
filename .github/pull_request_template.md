@@ -22,8 +22,8 @@ fitness/<module>.<measure>: old -> new — why, and the pull request that brings
 
 ```
 uv run pytest -rs
-uvx ruff@0.17.7 check src tests scripts
-uvx ruff@0.17.7 format --check src tests scripts
+uvx ruff@0.17.8 check src tests scripts
+uvx ruff@0.17.8 format --check src tests scripts
 uvx bandit@1.9.4 -r src -ll
 ```
 

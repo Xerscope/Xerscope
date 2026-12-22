@@ -36,7 +36,7 @@ Dependencies are pinned in `uv.lock` with version floors in `pyproject.toml`; Gi
 Actions are pinned by commit SHA and the base images by digest; the build backend is pinned with
 its hashes in `uv.lock` and the Dockerfile frontend by digest (both bumped by hand, ADR-0026).
 Dependabot proposes updates (Python, Actions, Docker) after a seven-day cooldown, security updates
-without delay. In CI,
+without delay; a bump by hand takes a younger release only when its publisher has announced it. In CI,
 `pip-audit` and `bandit` run on every pull request, every push to `main` and every Monday;
 CodeQL on every pull request, every push to `main` and every Monday; Trivy scans the
 published images every day.

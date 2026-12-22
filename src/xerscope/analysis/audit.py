@@ -133,6 +133,17 @@ FRONT = ["check_id", "set", "note"]
 PREFIXED_FIELDS = ["wbs_code", "status", "start", "finish", "total_float_d"]  # of a relationship's two activities
 
 
+def _listed_rows(sets: AuditSets | None, activities: pd.DataFrame) -> list[pd.DataFrame]:
+    """The sets of one result that hold a row, each with its name in ``set``."""
+    if sets is None:
+        return []
+    named = zip(SET_NAMES, (sets.counted, sets.not_counted, sets.excluded), strict=True)
+    filled = [(name, frame) for name, frame in named if frame is not None and not frame.empty]
+    if sets.subject == "relationships":
+        filled = [(name, _with_ends(frame, activities)) for name, frame in filled]
+    return [frame.assign(set=name) for name, frame in filled]
+
+
 def sets_long(results: list[CheckResult], snapshot) -> pd.DataFrame:
     """The sets of every result as one table: ``check_id``, ``set``, ``note``, then the item's fields.
 
@@ -143,14 +154,7 @@ def sets_long(results: list[CheckResult], snapshot) -> pd.DataFrame:
     activities = snapshot.activities.drop_duplicates("task_code").set_index("task_code")
     parts = []
     for result in results:
-        sets = split(result, snapshot)
-        rows = []
-        if sets is not None:
-            for name, frame in zip(SET_NAMES, (sets.counted, sets.not_counted, sets.excluded), strict=True):
-                if frame is not None and not frame.empty:
-                    rows.append(
-                        (_with_ends(frame, activities) if sets.subject == "relationships" else frame).assign(set=name)
-                    )
+        rows = _listed_rows(split(result, snapshot), activities)
         part = pd.concat(rows, ignore_index=True) if rows else pd.DataFrame({"set": [""]})
         parts.append(part.assign(note=result.note_with_baseline, check_id=result.metric.id))
     table = pd.concat(parts, ignore_index=True)

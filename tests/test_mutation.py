@@ -25,7 +25,7 @@ BASELINE = {"src/a.py": row(200, 150), "src/b.py": row(40, 10)}
 
 
 def results(tmp_path, **codes_by_module):
-    """A mutants/ folder as mutmut 3.8.1 leaves it: one <module>.meta per mutated file."""
+    """A mutants/ folder as mutmut 3.10.0 leaves it: one <module>.meta per mutated file."""
     for name, codes in codes_by_module.items():
         meta = tmp_path / "mutants" / "src" / f"{name}.py.meta"
         meta.parent.mkdir(parents=True, exist_ok=True)
@@ -34,7 +34,7 @@ def results(tmp_path, **codes_by_module):
 
 
 def test_counts_read_from_the_exit_codes(tmp_path):
-    """Exit codes of mutmut 3.8.1 (stats.status_by_exit_code): 1 and 3 killed, 0 survived,
+    """Exit codes of mutmut 3.10.0 (stats.status_by_exit_code): 1 and 3 killed, 0 survived,
     5 and 33 no test, None not checked; anything else (36 timeout) is none of these.
 
     a: codes 1 1 3 0 0 5 33 None None 36 -> 10 mutants, 3 killed, 2 survived, 2 without test, 2 unchecked.

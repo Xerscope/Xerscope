@@ -16,7 +16,7 @@
 #   busybox, busybox-binsh, ssl_client: CVE-2026-124747 (fixed in 1.37.0-r35), CVE-2026-38754 (1.37.0-r33)
 #   libcrypto3, libssl3: CVE-2026-107494 (3.5.10-r0)
 
-FROM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS build
+FROM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ARG VERSION=0.77.0
 ENV CGO_ENABLED=0
 WORKDIR /build

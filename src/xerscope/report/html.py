@@ -87,15 +87,20 @@ def _cell(value: object, column: str) -> str:
         return "<td>–</td>"
     if isinstance(value, pd.Timestamp):
         return f'<td class="figure">{format_date(value)}</td>'
-    if isinstance(value, float) and column in NUMBER_FORMATS:
-        return f'<td class="figure">{NUMBER_FORMATS[column].format(value)}</td>'
     if isinstance(value, float):
-        return f'<td class="figure">{"0" if abs(value) < 0.05 else f"{value:+.1f}"}</td>'
+        return f'<td class="figure">{_number(value, column)}</td>'
     if isinstance(value, bool):
         return f"<td>{'Yes' if value else 'No'}</td>"
-    if column == "task_code" and len(str(value)) <= UNBROKEN_ID:
-        return f'<td class="figure">{escape(str(value)) or "–"}</td>'
-    return f"<td>{escape(str(value)) or '–'}</td>"
+    is_unbroken = column == "task_code" and len(str(value)) <= UNBROKEN_ID
+    opening = '<td class="figure">' if is_unbroken else "<td>"
+    return f"{opening}{escape(str(value)) or '–'}</td>"
+
+
+def _number(value: float, column: str) -> str:
+    """Write a number in the format of its column; a move, which has none, is signed."""
+    if column in NUMBER_FORMATS:
+        return NUMBER_FORMATS[column].format(value)
+    return "0" if abs(value) < 0.05 else f"{value:+.1f}"
 
 
 def with_reasons(table: Table, layout: Layout) -> pd.DataFrame:

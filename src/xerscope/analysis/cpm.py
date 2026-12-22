@@ -1752,7 +1752,7 @@ class _Run:
         if is_active and pd.isna(actual_start):
             # as a task under way without an actual start (record_early): it starts with what it is tied to
             self.warnings.append(f"{code}: in progress without an actual start")
-        if pd.notna(actual_start):
+        if actual_start is not None and pd.notna(actual_start):
             loe_start = actual_start
         elif tied_starts:
             loe_start = axis.snap_start(max(self.data_date, min(tied_starts)))

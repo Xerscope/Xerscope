@@ -4,8 +4,8 @@
 |---|---|
 | Status | Accepted |
 | Date | 2026-11-12 (`fe37b9b`, "Mutation score with a baseline that cannot go down, on three modules", #201); weekly-only trigger and memory limit the same day (`174f22f`, #202); time limit and baseline from the first full GitHub run (`acf280e`, #206) |
-| Scope | `pyproject.toml` (`[tool.mutmut]`, dev group `mutmut==3.8.1`), `scripts/mutation.py`, `tests/mutation_baseline.json`, `tests/test_mutation.py`, `.github/workflows/mutation.yml`, `.github/CODEOWNERS` |
-| Sources | [CONTRIBUTING.md](../../CONTRIBUTING.md), "Verification" ("Weekly checks"); mutmut 3.8.1 (`stats.status_by_exit_code`, as cited in `scripts/mutation.py`); commits `fe37b9b`, `174f22f`, `acf280e` |
+| Scope | `pyproject.toml` (`[tool.mutmut]`, dev group `mutmut==3.10.0`), `scripts/mutation.py`, `tests/mutation_baseline.json`, `tests/test_mutation.py`, `.github/workflows/mutation.yml`, `.github/CODEOWNERS` |
+| Sources | [CONTRIBUTING.md](../../CONTRIBUTING.md), "Verification" ("Weekly checks"); mutmut 3.10.0 (`stats.status_by_exit_code`, as cited in `scripts/mutation.py`); commits `fe37b9b`, `174f22f`, `acf280e` |
 
 ## Context
 
@@ -60,7 +60,7 @@ internal error of pytest), survived (0), no tests (5, 33) and unchecked (no exit
 A higher score, and a module absent from the baseline, are listed, not failed, so the baseline
 can be raised and the gain kept. The baseline holds, per module, mutants / killed / survived /
 no tests: `analysis/progress.py` 979 / 848 / 131 / 0, `analysis/standards.py` 404 / 256 / 131
-/ 17, `xer/calendar.py` 995 / 745 / 225 / 24. mutmut is pinned to `==3.8.1` in the dev group
+/ 17, `xer/calendar.py` 995 / 745 / 225 / 24. mutmut is pinned to `==3.10.0` in the dev group
 because the baseline holds its counts and the exit-code mapping is its own.
 
 **The workflow.** `.github/workflows/mutation.yml` runs on `workflow_dispatch` and on
@@ -112,7 +112,7 @@ Follow-ups: none recorded in [docs/backlog.md](../backlog.md).
 - `scripts/mutation.py`: `measure`, `compare`, `score`, `markdown`, `KILLED`, `SURVIVED`,
   `NO_TESTS`.
 - `pyproject.toml`: `[tool.mutmut]` (`source_paths`, `also_copy`,
-  `pytest_add_cli_args_test_selection`), `[dependency-groups]` dev (`mutmut==3.8.1`).
+  `pytest_add_cli_args_test_selection`), `[dependency-groups]` dev (`mutmut==3.10.0`).
 - `.github/workflows/mutation.yml`; `tests/mutation_baseline.json`.
 - [CONTRIBUTING.md](../../CONTRIBUTING.md), "Verification" ("Weekly checks");
   [docs/architecture.md](../architecture.md) §9.

@@ -272,6 +272,10 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Changed
 
+- Every dependency at its latest release: urllib3 2.8.1 (CVE-2026-141412 to -141415), PyYAML 6.0.5
+  (CVE-2026-142207), Streamlit 1.69, uv 0.14 and, to build Pocket ID's pages, vite-plus 1.11.1 (three
+  advisories). Held back by another package: numpy (Python 3.11), pyarrow and mando.
+
 - Delay analysis: a step of the week that changes nothing the recalculation reads is not rescheduled. The
   series of 8 updates of 3 000 synthetic activities: 16 s → 11 s, 26 recalculations instead of 50, same table.
 

@@ -25,7 +25,7 @@ ARG PYTHON_VERSION=3.14
 #   3.5.10-1~deb13u1 and libc6 2.41-12+deb13u6, the versions the last entries laid over it)
 ARG OS_FIXES=""
 
-FROM ghcr.io/astral-sh/uv:0.13.15-trixie-slim@sha256:2f16e3053e49ebb0289451eee8f645979427a6dadeb4e3e50e37257026513363 AS os-fixes
+FROM ghcr.io/astral-sh/uv:0.14.0-trixie-slim@sha256:0b87012c8205662b20c0bd21ac93d06455e7b1d44a2c9a07ff41c02c397ce7c8 AS os-fixes
 ARG OS_FIXES
 WORKDIR /pkgs
 RUN mkdir -p /out/var/lib/dpkg/status.d \
@@ -42,7 +42,7 @@ RUN mkdir -p /out/var/lib/dpkg/status.d \
        && rm -rf /var/lib/apt/lists/*; \
      fi
 
-FROM ghcr.io/astral-sh/uv:0.13.15-trixie-slim@sha256:2f16e3053e49ebb0289451eee8f645979427a6dadeb4e3e50e37257026513363 AS build
+FROM ghcr.io/astral-sh/uv:0.14.0-trixie-slim@sha256:0b87012c8205662b20c0bd21ac93d06455e7b1d44a2c9a07ff41c02c397ce7c8 AS build
 ARG PYTHON_VERSION
 ENV UV_PYTHON_INSTALL_DIR=/python \
   UV_PYTHON_PREFERENCE=only-managed \

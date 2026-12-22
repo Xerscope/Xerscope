@@ -72,8 +72,8 @@ A passing subset is not the suite.
 
 ```bash
 uv run pytest -rs -p no:cacheprovider                 # whole suite; the skips named
-uvx ruff@0.17.7 check src tests scripts
-uvx ruff@0.17.7 format --check src tests scripts
+uvx ruff@0.17.8 check src tests scripts
+uvx ruff@0.17.8 format --check src tests scripts
 uvx bandit@1.9.4 -r src -ll
 uv run python scripts/fitness.py --check tests/fitness_baseline.json
 uv run python scripts/duplication.py src --threshold 0.8 | diff <report on the base> -   # removed lines only
