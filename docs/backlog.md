@@ -198,6 +198,9 @@ identical (234 differ).
 - [ ] Verify on the NAS: the two nodes start on `xerscope-tailscale` (v1.106.6, from v1.104.7)
       and keep their state; the package `xerscope-tailscale` is public like the two others
       (docs/deploy.md §2).
+- [ ] Pillow is left out of the lockfile (`exclude-dependencies`, `pyproject.toml`): 13.0.0 carries
+      CVE-2026-137940 without a fix. Drop the line once a fixed release is a week old, or before a page
+      shows a picture (`tests/test_docker.py` refuses one until then).
 - [ ] Tailscale, oauth2-proxy and Pocket ID are compiled here from their pinned release with Go 1.27.5
       and x/net v0.64.0 (CVE-2026-97044, -97048, -97049, -97050, -97053). Once a release carries both, go
       back to its own binary: delete `deploy/oauth2-proxy/` and `deploy/pocket-id/`, or the build

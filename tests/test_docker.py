@@ -1627,3 +1627,19 @@ def test_the_public_edge_is_https_443_and_hands_every_path_to_caddy_on_the_loopb
     }
     for name in ("Caddyfile", "Caddyfile.auth"):
         assert re.search(r"^\s+default_bind 127\.0\.0\.1$", (ROOT / "deploy" / name).read_text(), re.M), name
+
+
+@pytest.mark.oracle("property")
+def test_pillow_is_neither_installed_nor_needed_by_a_page():
+    """Pillow 13.0.0, the latest, has a vulnerability without a fix (CVE-2026-137940). Streamlit imports it only
+    to show a picture: it stays out of the lockfile as long as no page shows one (pyproject.toml, [tool.uv])."""
+    import tomllib
+
+    settings = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["uv"]
+    if "pillow" not in settings.get("exclude-dependencies", []):
+        return  # back in the lockfile with its fix
+    packages = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))["package"]
+    assert "pillow" not in {package["name"] for package in packages}
+    pictures = re.compile(r"\bst\.(image|logo|camera_input|pyplot)\(|\bPIL\b")
+    app = (ROOT / "src" / "xerscope").rglob("*.py")
+    assert not [path.name for path in app if pictures.search(path.read_text(encoding="utf-8"))]
