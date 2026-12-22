@@ -39,6 +39,17 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Added
 
+- Gantt & WBS: the relationships are drawn over the bars, on by default, as P6's Trace Logic draws them
+  (solid = driving, dashed = not, red = longest path), with what changed since the update compared with:
+  added, deleted, type or lag changed. A red line under each WBS bar shows where the longest path runs, a
+  badge how many relationships changed under it and what entered or left the path. A strip gives, for each
+  update, the move of the forecast finish and the relationships changed, and plays the updates in turn. Three
+  views (WBS, longest path and changes, driving path of the task picked), a search in the chart, the list of
+  changes with the DCMA 14-Point checks that look at each, and a full screen. The grey part of a bar is the
+  work done up to the data date. The readout is one strip and adds negative float, SPI, BEI and CPLI (as
+  Earned value and Schedule health compute them); the filters are in a popover. The logic explorer draws a
+  deleted link in the Gantt's pink, red being the longest path. No figure changes.
+
 - Gantt & WBS: a logic explorer replaces the breadcrumb of the task panel. The task is drawn between its
   predecessors and successors, up to five levels, with what changed on each task and link since the
   earlier update picked: added, deleted, type or lag changed, now or no longer driving, finish, float,

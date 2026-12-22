@@ -218,6 +218,7 @@ carry no pointer logic of their own.
 | `wbs.py` | snapshot → WBS tree with roll-ups (`tree`, `rollup`; `ROOT`) | % complete weighted by hours, else duration |
 | `activity_trail.py` | one activity and the activities around it, for the Gantt's task panel: `linked_chain` (the Activity IDs reached through its relationships, upstream, downstream or both, N links deep, every link or the driving ones), `logic_by_update` (in each update, the activity and the activities linked to it up to N links, with level, link, driving flag, P6's floats and constraints), `trail_by_update` (floats and constraints of a list of activities by update), `constraint_history` (the changelog's constraint rows by update), `driving_flags` | driving = `cpm.Schedule.links`, recalculated: P6 does not export its Driving flag ([cpm.md](cpm.md), Driving relationships) |
 | `logic_graph.py` | the logic explorer's graph: `logic_graph` (the activities linked to one activity in either of two updates, by level, with their changelog rows and links; `COLUMN_MAX` per level, the others counted), `links_with_driving` (each link of the two updates, its change and whether it drives in each) | changes = the rows of `changelog.py` and its `links_compared`; nothing measured here |
+| `relationship_changes.py` | two snapshots → `relationship_changes`: their links with the kind of change, the driving flag and whether each runs on the longest path, and the activities that stayed on it, entered or left it; the series → `changes_by_update` (links added, deleted, changed, move of the forecast finish) | composes `changelog.links_compared`, `logic_graph.links_with_driving`, `longest_path.longest_path`; measures nothing |
 | `task_filters.py` | snapshot + filters → the tasks kept (`branch_tasks`, `filtered_tasks`, `CodeFilter`) | the Gantt page's filters (WBS branch, status, float category, text, activity code) and the activity code filter of the PPC and Earned value pages |
 | `explain.py` | `CheckResult` → formula, verdict, population, effective parameters, source (`explain`); `READINGS`: the "How to read" text of each chart and table; `KPI_FORMULAS`; `schedule_reading` | read-only account of a result, shown under every check in the app; the popover of `ui.chart` and `ui.table` |
 | `query.py` + `ask/` | a sentence ("critical not started in civil works") → `Filter`: the Gantt page's filters (WBS node, status, float category, activity codes, resources, milestones, LOE, text, and clauses no widget says: NOT, OR across facets, comparisons, dates) | picks filters the page offers, computes nothing; `query.py` is the one entry point the rest of xerscope imports, the grammar lives in `ask/` (below, "The Gantt "Ask" field") |
@@ -321,7 +322,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   WBS node, its own activities, then its child nodes) with float-category colours
   (`categorise`: critical, near critical within `Settings.near_critical_float_days`, normal, complete),
   comparison dates and finish shifts; `gantt_data` hands them, with the options and, when asked, the
-  logic links between the activities drawn, to a
+  relationships between the activities drawn, to a
   Streamlit component (`app/ui.py: GANTT`, `st.components.v2`) mounted in the page; `gantt_assets`
   reads `gantt.js` and `gantt.css`. Three options serve the Tasks page with the same
   component: `columns` (the grid's columns after the name, `GRID_COLUMNS` by default,
@@ -335,6 +336,15 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   component's data and is never parsed as HTML (`textContent` only; `gantt.js` holds no
   network call, checked by a test). Page colours and font come from the theme's `--st-*`
   variables (`gantt.css`), so the Gantt follows a theme switch without a rerun.
+- **`gantt_logic.py`, `gantt_logic.js`:** the relationships over the bars and the update strip.
+  `drawn_links` writes each link's ends, label, change, driving and longest path flags and the DCMA
+  14-Point checks that look at it; `mark_path` what entered or left the longest path; `update_strip`
+  one entry per update. Lines as in P6's Trace Logic: solid = driving, dashed = not, red = longest path;
+  green, amber and pink with a cross = added, changed, deleted. `gantt_logic.js` holds pure helpers
+  (routes, driving path, joined spans), put before `gantt.js` in the same module by `gantt_assets` and
+  run by node in `tests/test_gantt_logic.py`. What the viewer picks (rows shown, families hidden, list of
+  changes, playback) stays in the browser; only a row id, a WBS id or the index of an update comes back.
+  The animations are the browser's own (Web Animations API), none under `prefers-reduced-motion`.
 - **`charts.py`:** S-curve, indices, MTA, PPC, metric trend, an activity's dates and float across
   updates, the finish trend, the half-step and slip charts of the Delay analysis (`build_*`), and the
   app's colours (`STATUS`, `SERIES`, `NEUTRAL`), one set for both themes, each mark >= 3:1 on

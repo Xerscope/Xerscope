@@ -1,12 +1,14 @@
 """Gantt grouped by WBS, as in P6's Activities view: a tree grid on the left, the
 timeline on the right, one row each, WBS rows folding open and closed in the browser.
 
-Python builds the rows (``gantt_rows``) and the data (``gantt_data``); ``gantt.js`` and
-``gantt.css`` draw them as a Streamlit component (app/ui.py: GANTT). Encoding:
+Python builds the rows (``gantt_rows``) and the data (``gantt_data``); ``gantt.js``,
+``gantt_logic.js`` and ``gantt.css`` draw them as a Streamlit component (app/ui.py: GANTT). Encoding:
 - Bar colour = float category (critical / near critical / normal / complete), legend shown.
 - Hollow outline behind a bar = the same activity in the comparison snapshot (previous
   update or baseline), so slippage reads as the bar leaving its outline.
-- Diamonds = milestones. Dark thin bar = WBS summary. Dashed vertical line = data date.
+- Grey part of a bar = work done, from the actual start to the data date, as P6's actual bar.
+- Diamonds = milestones. Thin bar = WBS summary, the red line under it where the longest path runs.
+- Dashed vertical line = data date. Links: viz/gantt_logic.py.
 
 Schedule text (activity and WBS names come from the XER file) reaches the browser only as
 the component's data, never in its markup, and the script writes it with the DOM property textContent.
@@ -24,6 +26,7 @@ import pandas as pd
 from ..analysis.wbs import ROOT
 from ..config import DEFAULT_SETTINGS, Settings
 from .charts import SERIES, STATUS
+from .gantt_logic import LINK_COLOURS, drawn_links, mark_path
 
 # Bar colours, the same on both themes (viz/charts.py: >= 3:1 on either background).
 PALETTE = {
@@ -249,56 +252,49 @@ def fitted_height(rows: list[dict], open_ids: set[str], height: int) -> int:
     return min(height, CHROME_PX + ROW_PX * max(MIN_ROWS, visible_rows(rows, open_ids)))
 
 
-def _drawn_links(rows: list[dict], relationships: pd.DataFrame | None) -> list[list[str]]:
-    """Return the logic links between two activities of ``rows``: [predecessor row id, successor row id, type]."""
-    if relationships is None or relationships.empty:
-        return []
-    ids = {row["id"] for row in rows}
-    pairs = relationships[["pred_code", "succ_code", "type"]].itertuples(index=False)
-    return [
-        [f"a:{predecessor}", f"a:{successor}", str(link_type)]
-        for predecessor, successor, link_type in pairs
-        if f"a:{predecessor}" in ids and f"a:{successor}" in ids
-    ]
-
-
 def gantt_data(
     rows: list[dict],
     *,
-    relationships: pd.DataFrame | None = None,
+    links: pd.DataFrame | None = None,
+    path: dict[str, str] | None = None,
+    updates: list[dict] | None = None,
     data_date: pd.Timestamp | None = None,
     span: tuple[pd.Timestamp, pd.Timestamp] | None = None,
     timescale: str = "month",
     open_ids: set[str] | None = None,
     selected: str | None = None,
     compare_label: str = "",
-    links: bool = False,
     height: int = 640,
     open_epoch: int = 0,
     columns: list[tuple[str, str, str]] | None = None,
     timeline: bool = True,
+    logic_since: str = "",
     level_bands: bool = False,
 ) -> dict:
     """The component's data: rows, links, window and options, all plain JSON values.
 
-    ``height`` is the most the component takes (``maxHeight``); ``height`` itself is the
-    first-paint estimate for the rows ``open_ids`` show, and the browser then sizes the
-    component to the rows it draws, from ``rowPx`` and ``chromePx``. ``open_epoch`` changes
-    when the page recomputes which branches are open: the browser then drops the ones it kept.
-    ``open_ids`` are the row ids drawn open (default: the top row). ``span`` (start, finish) sets
-    the month timescale, "week" shows WEEK_WINDOW around the data date; ``projectWindow`` is the span.
-    Logic links join the activities drawn, from the predecessor's driving end to the
-    successor's driven end. ``columns`` are the grid's columns after the name (default
-    ``GRID_COLUMNS``); ``timeline`` False draws the grid alone, the page's full width (the Tasks page);
-    ``level_bands`` shades each WBS row by its level, as P6's Activities view colours its WBS bands.
+    ``links``, ``path``: ``analysis.relationship_changes.RelationshipChanges`` (no link drawn without them);
+    ``logic_since``: the update they are compared with; ``updates``: ``gantt_logic.update_strip``.
+    ``height``: the most the component takes; the browser then fits the rows it draws. ``open_ids``: the rows
+    drawn open (default: the top one); ``open_epoch`` changes when the page computes them again, and the
+    browser drops the ones it kept. ``span`` (start, finish) sets the month timescale, "week" shows
+    WEEK_WINDOW around the data date. ``columns``: the grid's, after the name (default ``GRID_COLUMNS``).
+    ``timeline`` False draws the grid alone (the Tasks page); ``level_bands`` shades each WBS row by its
+    level, as P6's Activities view.
     """
-    link_rows = _drawn_links(rows, relationships) if links else []
+    if path is not None:
+        mark_path(rows, path)
     window = _window(rows, timescale, data_date, span)
     project_window = _window(rows, "month", None, span)  # "Whole project" in the browser, any timescale
     open_rows = open_ids if open_ids is not None else {row["id"] for row in rows[:1]}
     payload = {
         "rows": rows,
-        "links": link_rows,
+        "links": [] if links is None else drawn_links(rows, links),
+        "hasLogic": links is not None,
+        "isDrivingKnown": links is not None and bool(links["driving"].notna().any()),
+        "linkColours": LINK_COLOURS,
+        "logicSince": logic_since,
+        "updates": updates or [],
         "dataDate": _iso_text(data_date),
         "window": [_iso_text(window[0]), _iso_text(window[1])],
         "projectWindow": [_iso_text(project_window[0]), _iso_text(project_window[1])],
@@ -322,7 +318,9 @@ def gantt_data(
 
 def gantt_assets() -> dict[str, str]:
     """The component's markup, stylesheet and script (app/ui.py registers them once)."""
-    return component_assets("gantt", element_id="gantt")
+    assets = component_assets("gantt", element_id="gantt")
+    logic = files(__package__).joinpath("gantt_logic.js").read_text(encoding="utf-8")
+    return assets | {"js": logic + assets["js"]}  # one module: the helpers, then the component
 
 
 def component_assets(name: str, element_id: str) -> dict[str, str]:

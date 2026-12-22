@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 from xerkit import snap, todo
 
+from xerscope.analysis.relationship_changes import relationship_changes
 from xerscope.analysis.wbs import rollup
 from xerscope.viz import build_finish_trend, categorise, gantt_assets, gantt_data, gantt_rows
 from xerscope.viz import gantt as gantt_module
@@ -362,7 +363,7 @@ def test_gantt_keeps_schedule_text_out_of_the_markup():
 
 
 def test_gantt_script_never_parses_text_as_html_nor_calls_out():
-    script = (Path(gantt_module.__file__).parent / "gantt.js").read_text(encoding="utf-8")
+    script = gantt_assets()["js"]  # gantt_logic.js and gantt.js, as the browser receives them
     for unsafe in (
         "innerHTML",
         "outerHTML",
@@ -384,7 +385,7 @@ def test_gantt_script_never_parses_text_as_html_nor_calls_out():
 
 def test_gantt_script_writes_every_text_through_one_function():
     """The component is not sandboxed: the only text write is the one in ``element``, which sets textContent."""
-    script = (Path(gantt_module.__file__).parent / "gantt.js").read_text(encoding="utf-8")
+    script = gantt_assets()["js"]  # gantt_logic.js and gantt.js, as the browser receives them
     assert script.count(".textContent =") == 1
     assert "node.textContent = String(text)" in script
     for other_text_write in ("innerText", "createTextNode", "insertAdjacentText"):
@@ -412,11 +413,12 @@ def test_gantt_timescales_and_links():
     week = gantt_data(rows, data_date=s.data_date, timescale="week")
     low, high = (pd.Timestamp(w) for w in week["window"])
     assert high - low == pd.Timedelta(weeks=12) and low < s.data_date < high
-    assert gantt_data(rows, relationships=s.relationships)["links"] == []  # off unless asked
-    linked = gantt_data(rows, relationships=s.relationships, links=True)["links"]
-    assert linked == [["a:A", "a:B", "FS"], ["a:B", "a:C", "FS"]]
+    assert gantt_data(rows)["links"] == []  # off unless asked
+    changes = relationship_changes(s, s)  # compared with itself: the links, no change
+    linked = gantt_data(rows, links=changes.links)["links"]
+    assert [link[:5] for link in linked] == [["a:A", "a:B", "FS", "FS", ""], ["a:B", "a:C", "FS", "FS", ""]]
     no_c = [r for r in rows if r["id"] != "a:C"]
-    assert gantt_data(no_c, relationships=s.relationships, links=True)["links"] == [["a:A", "a:B", "FS"]]
+    assert [link[:2] for link in gantt_data(no_c, links=changes.links)["links"]] == [["a:A", "a:B"]]
 
 
 def test_gantt_rows_scale_to_a_large_schedule():

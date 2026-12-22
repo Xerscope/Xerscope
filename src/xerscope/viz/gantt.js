@@ -12,6 +12,8 @@ export default function (component) {
   root.style.height = payload.height + "px";
   // page colours come from the theme in gantt.css; the bars' from the data
   root.style.setProperty("--Normal", palette.Normal);
+  root.style.setProperty("--deleted", payload.linkColours.deleted);
+  root.style.setProperty("--path", payload.linkColours.path);
   root.style.setProperty("--row", payload.rowPx + "px"); // the row height gantt.css reads
   // the grid's columns after the name (viz/gantt.py: GRID_COLUMNS), each COLUMN_PX wide
   const columns = payload.columns;
@@ -62,6 +64,37 @@ export default function (component) {
   host.xsOpen = open;
   const maxDepth = Math.max(0, ...rows.filter((row) => row.kind === "wbs").map((row) => row.depth));
 
+  // --- relationships --------------------------------------------------------------------
+  // the links of the page (viz/gantt_logic.py), and how many changed ones each row has under it
+  const links = payload.links.map(readLink);
+  const changedLinks = links.filter((link) => link.change);
+  const ancestorsOf = (id) => {
+    const ids = [];
+    for (let row = byId.get(id); row; row = byId.get(row.parent)) ids.push(row.id);
+    return ids;
+  };
+  const changeCounts = new Map();
+  for (const link of changedLinks) {
+    for (const id of new Set([...ancestorsOf(link.from), ...ancestorsOf(link.to)])) {
+      changeCounts.set(id, (changeCounts.get(id) || 0) + 1);
+    }
+  }
+  // what changed on the row since the update compared with, after its name
+  const rowMarks = (row) => {
+    const marks = [];
+    if (row.path_change === "entered") marks.push(["on-path", "entered LP", "Entered the longest path since the update compared with"]);
+    if (row.path_change === "left") marks.push(["off-path", "left LP", "Left the longest path since the update compared with"]);
+    const count = changeCounts.get(row.id);
+    if (count) marks.push(["changed", "Δ" + count, count + " relationship(s) added, deleted or changed"]);
+    return marks.map(([kind, label, help]) => {
+      const mark = element("span", "mark " + kind, label);
+      mark.title = help;
+      return mark;
+    });
+  };
+
+  const selectedTask = byId.has(payload.selected) && byId.get(payload.selected).kind === "task" ? payload.selected : null;
+
   // --- view state ------------------------------------------------------------------------
   // Everything the viewer can change about the view is here, before anything reads it, and
   // applyView (called by render) is the one place that puts it on the page: the window and
@@ -71,6 +104,16 @@ export default function (component) {
   //                      the host across reruns, as the open branches
   //   host.xsGridPx:     the width the viewer chose by dragging the separator, "Fit names" or
   //                      "Whole project"; kept across reruns
+  //   host.xsMode:       the rows shown: "wbs" (the tree), "path" (longest path and changes) or
+  //                      "driving" (the driving path of the activity picked)
+  //   host.xsHidden:     the link families switched off in the legend
+  //   host.xsPanel:      whether the list of changed relationships is open
+  //   host.xsPlaying:    whether the updates are played one after the other
+  if (!host.xsHidden) host.xsHidden = new Set(["driving", "other"]);
+  const mode = () => {
+    if (!payload.hasLogic || (host.xsMode === "driving" && !selectedTask)) return "wbs";
+    return host.xsMode || "wbs";
+  };
   let windowStartMs = timestampMs(payload.window[0]);
   let windowEndMs = timestampMs(payload.window[1]);
   let timescale = payload.timescale;
@@ -98,7 +141,7 @@ export default function (component) {
       if (!kinds.includes(row.kind)) continue;
       probe.className = "row " + row.kind; // a WBS label is bold
       name.style.paddingLeft = 8 + row.depth * 16 + "px";
-      name.replaceChildren(element("span", "toggle", "▸"), element("span", "code", row.code), element("span", "text", row.name));
+      name.replaceChildren(element("span", "toggle", "▸"), element("span", "code", row.code), element("span", "text", row.name), ...rowMarks(row));
       widest = Math.max(widest, probe.getBoundingClientRect().width);
     }
     probe.remove();
@@ -175,7 +218,21 @@ export default function (component) {
     if (document.fonts) document.fonts.ready.then(() => { measureWbsLabels(); render(); });
   }
 
+  // the activities a mode keeps, with the WBS rows above them; null: every row of the tree
+  const keptIds = () => {
+    if (mode() === "wbs") return null;
+    let taskIds;
+    if (mode() === "driving") {
+      taskIds = drivingPathOf(selectedTask, links);
+    } else {
+      taskIds = new Set(rows.filter((row) => row.path || row.path_change).map((row) => row.id));
+      for (const link of changedLinks) taskIds.add(link.from).add(link.to);
+    }
+    return new Set([...taskIds].flatMap(ancestorsOf));
+  };
   const visibleRows = () => {
+    const kept = keptIds();
+    if (kept) return rows.filter((row) => kept.has(row.id));
     const shownIds = new Set();
     const visible = [];
     for (const row of rows) {
@@ -189,15 +246,17 @@ export default function (component) {
 
   // --- skeleton ------------------------------------------------------------------------
   const toolbar = element("div", "toolbar");
-  const button = (label, onClick) => {
+  const button = (label, onClick, bar = toolbar) => {
     const buttonElement = element("button", null, label);
     buttonElement.type = "button";
     buttonElement.addEventListener("click", onClick);
-    toolbar.append(buttonElement);
+    bar.append(buttonElement);
     return buttonElement;
   };
-  button("Collapse all", () => { open.clear(); render(); });
-  button("Expand all", () => { openEverything(); render(); });
+  const treeButtons = [];
+  const treeButton = (label, onClick) => { treeButtons.push(button(label, onClick)); };
+  treeButton("Collapse all", () => { open.clear(); render(); });
+  treeButton("Expand all", () => { openEverything(); render(); });
   if (payload.timeline) {
     wholeButton = button("Whole project", toggleWholeProject);
     wholeButton.title = "Every branch open, the names only, the timeline over the whole project.";
@@ -205,7 +264,7 @@ export default function (component) {
   }
   toolbar.append(element("span", "sep"), element("span", "label", "Level"));
   for (let level = 1; level <= Math.min(maxDepth + 1, 6); level++) {
-    button(String(level), () => {
+    treeButton(String(level), () => {
       open.clear();
       for (const row of rows) if (row.kind === "wbs" && row.depth < level) open.add(row.id);
       render();
@@ -224,8 +283,126 @@ export default function (component) {
     swatch.style.background = palette[category];
   }
   if (payload.compareLabel) legendItem("ring", payload.compareLabel);
-  if (payload.dataDate) legendItem("dd", "Data date " + dayText(payload.dataDate));
+  if (payload.dataDate) legendItem("dd", "Data date").title = dayText(payload.dataDate);
   toolbar.append(legend);
+
+  // the view bar: what is shown, a search, the list of changes, the full screen
+  const viewBar = element("div", "toolbar views");
+  const showModes = () => {
+    modes.replaceChildren();
+    for (const tool of treeButtons) tool.disabled = mode() !== "wbs";
+    const offered = [["wbs", "WBS"], ["path", "Longest path + changes"]];
+    if (selectedTask) offered.push(["driving", "Driving path of " + byId.get(selectedTask).code]);
+    for (const [name, label] of offered) {
+      const choice = button(label, () => { host.xsMode = name; showModes(); render(); scroll.scrollTop = 0; }, modes);
+      choice.setAttribute("aria-pressed", String(mode() === name));
+    }
+  };
+  const modes = element("div", "segments");
+  modes.setAttribute("role", "group");
+  modes.setAttribute("aria-label", "Rows shown");
+  const find = element("input", "find");
+  find.type = "search";
+  find.placeholder = "Find an Activity ID, name or WBS";
+  find.setAttribute("aria-label", "Find an Activity ID, a name or a WBS node; Enter goes to the next one");
+  const found = element("span", "label");
+  found.setAttribute("role", "status");
+  viewBar.append(modes, find, found);
+  let panelButton = null;
+  if (payload.timeline) {
+    viewBar.append(element("span", "gap"));
+    if (payload.hasLogic) {
+      panelButton = button("Changes (" + changedLinks.length + ")", () => {
+        host.xsPanel = !host.xsPanel;
+        showPanel();
+        render();
+      }, viewBar);
+      panelButton.title = "The relationships added, deleted or changed since the update compared with.";
+    }
+    if (document.fullscreenEnabled) {
+      const fullButton = button("Full screen", () => {
+        if (isFull()) document.exitFullscreen(); else root.requestFullscreen();
+      }, viewBar);
+      fullButton.className = "full-button";
+    }
+  }
+  // the component is in a shadow tree: the document names its host, the tree itself the element
+  const isFull = () => root.getRootNode().fullscreenElement === root;
+
+  // the legend of the links: each button shows or hides a family
+  const linkBar = element("div", "toolbar relations");
+  const FAMILIES = [
+    ["added", "added", "Added since the update compared with"],
+    ["deleted", "deleted", "Deleted since the update compared with"],
+    ["changed", "type / lag changed", "Relationship type or lag changed since the update compared with"],
+    ["path", "longest path", "Driving relationships between two activities of the longest path"],
+    ["driving", "driving", "Solid line: the relationship sets its successor's early dates"],
+    ["other", payload.isDrivingKnown ? "non-driving" : "other (driving not known)", "Dashed line: the relationship has slack"],
+  ];
+  const showLinkBar = () => {
+    linkBar.replaceChildren(element("span", "label", "Relationships"));
+    for (const [family, label, help] of FAMILIES) {
+      if (family === "driving" && !payload.isDrivingKnown) continue;
+      const choice = button(null, () => {
+        if (host.xsHidden.has(family)) host.xsHidden.delete(family); else host.xsHidden.add(family);
+        showLinkBar();
+        render();
+      }, linkBar);
+      choice.append(element("i", "line " + family), element("span", null, label));
+      choice.title = help;
+      choice.setAttribute("aria-pressed", String(!host.xsHidden.has(family)));
+    }
+  };
+
+  // --- update strip ---------------------------------------------------------------------
+  // one button per weekly update; Play opens them one after the other, the bars moving in between.
+  // The page draws the update: the browser sends its index only.
+  const PLAY_MS = 1600;
+  const strip = element("div", "strip");
+  const shownUpdate = payload.updates.findIndex((update) => update.shown);
+  let playTimer = 0;
+  const openUpdate = (index) => setTriggerValue("update", index);
+  const stopPlaying = () => { host.xsPlaying = false; clearTimeout(playTimer); showPlay(); };
+  const playNext = () => {
+    if (shownUpdate >= payload.updates.length - 1) stopPlaying();
+    else playTimer = setTimeout(() => openUpdate(shownUpdate + 1), PLAY_MS);
+  };
+  let playButton = null;
+  const showPlay = () => {
+    playButton.setAttribute("aria-label", host.xsPlaying ? "Pause" : "Play the updates one after the other");
+    playButton.title = playButton.getAttribute("aria-label");
+    playButton.replaceChildren(element("i", host.xsPlaying ? "pause" : "play"));
+  };
+  const updateButton = (update, index) => {
+    const choice = button(null, () => { stopPlaying(); openUpdate(index); }, strip);
+    choice.className = "update";
+    if (update.shown) choice.setAttribute("aria-current", "true");
+    const head = element("span", "date", update.date);
+    const shift = signedText(update.shift, "wd");
+    if (update.shift) head.append(element("span", update.shift < 0 ? "loss" : "gain", shift));
+    const tally = element("span", "tally");
+    for (const [kind, mark] of [["added", "+"], ["deleted", "✕"], ["changed", "Δ"]]) {
+      if (update[kind]) tally.append(element("span", kind, mark + update[kind]));
+    }
+    if (!tally.childElementCount) tally.append(element("span", null, index ? "no logic change" : "first update"));
+    choice.title = [
+      update.date, "Forecast finish: " + (shift || "–") + " since the update before",
+      "Relationships: " + update.added + " added, " + update.deleted + " deleted, " + update.changed + " changed",
+    ].join("\n");
+    choice.append(head, tally);
+  };
+  if (payload.updates.length > 1) {
+    playButton = button(null, () => {
+      if (host.xsPlaying) { stopPlaying(); return; }
+      host.xsPlaying = true;
+      showPlay();
+      if (shownUpdate >= payload.updates.length - 1) openUpdate(0); else openUpdate(shownUpdate + 1);
+    }, strip);
+    playButton.className = "play-button";
+    showPlay();
+    payload.updates.forEach(updateButton);
+    if (host.xsPlaying) playNext();
+  }
 
   const scroll = element("div", "scroll");
   scroll.tabIndex = 0; // the rows scroll from the keyboard (arrow and page keys)
@@ -240,7 +417,16 @@ export default function (component) {
   body.append(gridColumn, timelineColumn);
   scroll.append(header, body);
   const tip = element("div", "tip");
-  root.append(toolbar, scroll, tip);
+  const panel = element("aside", "panel");
+  panel.setAttribute("aria-label", "Changed relationships");
+  const main = element("div", "main");
+  main.append(scroll, panel);
+  if (payload.updates.length > 1) root.append(strip);
+  root.append(viewBar, toolbar);
+  if (payload.hasLogic) { showLinkBar(); root.append(linkBar); }
+  root.append(main, tip);
+  showModes();
+  if (!payload.hasLogic) modes.style.display = "none";
 
   // --- separator between the grid and the timeline ---------------------------------------
   // dragged with a mouse, a pen or a finger; from the keyboard: arrows move it, Home narrows the
@@ -400,10 +586,11 @@ export default function (component) {
   const linkSvg = document.createElementNS(SVG_NAMESPACE, "svg");
   linkSvg.setAttribute("class", "links");
   gridColumn.append(gridLayer);
-  timelineColumn.append(gridLines, timeLayer, linkSvg);
+  const labelLayer = element("div", "layer labels");
+  timelineColumn.append(gridLines, timeLayer, linkSvg, labelLayer);
 
   const toggle = (row) => {
-    if (!children.has(row.id)) return;
+    if (!children.has(row.id) || mode() !== "wbs") return; // the other modes draw their rows open
     if (open.has(row.id)) open.delete(row.id); else open.add(row.id);
     render();
   };
@@ -413,6 +600,7 @@ export default function (component) {
   const rowShell = (className, row, index) => {
     let classes = className + " " + row.kind;
     if (row.id === payload.selected) classes += " sel";
+    if (row.id === host.xsFound) classes += " found";
     if (payload.levelBands && row.kind === "wbs") classes += " band" + Math.min(row.depth, 4);
     const shell = element("div", classes);
     shell.style.top = index * payload.rowPx + "px";
@@ -431,12 +619,12 @@ export default function (component) {
     const name = element("div", "name");
     name.style.paddingLeft = 8 + row.depth * 16 + "px";
     let arrow = "";
-    if (children.has(row.id)) arrow = open.has(row.id) ? "▾" : "▸";
+    if (children.has(row.id)) arrow = mode() !== "wbs" || open.has(row.id) ? "▾" : "▸";
     name.append(element("span", "toggle", arrow));
     if (row.code) name.append(element("span", "code", row.code));
     const text = element("span", "text", row.name);
     text.title = row.name;
-    name.append(text);
+    name.append(text, ...rowMarks(row));
     shell.append(name, ...columns.map((column) => element("div", "num", cellText(row, column))));
     return shell;
   };
@@ -449,10 +637,57 @@ export default function (component) {
     return node;
   };
 
+  // where the longest path runs under each WBS row: the spans of the activities below it, joined
+  const PATH_GAP_MS = 4 * DAY_MS; // a weekend between two activities does not cut the line
+  const pathSpans = new Map();
+  for (const row of rows) {
+    if (!row.path || row.startMs === null || row.finishMs === null) continue;
+    for (const id of ancestorsOf(row.id).slice(1)) {
+      if (!pathSpans.has(id)) pathSpans.set(id, []);
+      pathSpans.get(id).push([row.startMs, row.finishMs]);
+    }
+  }
+  for (const [id, spans] of pathSpans) pathSpans.set(id, mergedSpans(spans, PATH_GAP_MS));
+  const dataDateMs = payload.dataDate ? timestampMs(payload.dataDate) : -Infinity;
+
+  // --- motion --------------------------------------------------------------------------
+  // The browser's own animations, none when the viewer asks for less motion. Bars slide from their
+  // dates in the update drawn before (kept on the host); rows slide to their new place when a branch
+  // opens or the rows shown change; links are drawn in.
+  const isCalm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const animate = (node, frames, duration) => {
+    if (!isCalm) node.animate(frames, { duration, easing: "cubic-bezier(.2,.7,.2,1)" });
+  };
+  const datesBefore = host.xsDates || new Map();
+  let isFirstDraw = true;
+  const moved = (node, row) => {
+    const before = datesBefore.get(row.id);
+    if (!isFirstDraw || !before || (before[0] === row.startMs && before[1] === row.finishMs)) return node;
+    const from = { left: pixelX(row.milestone === "start" ? before[0] : before[1]) + "px" };
+    const to = { left: node.style.left };
+    if (!row.milestone) {
+      from.left = pixelX(before[0]) + "px";
+      from.width = Math.max(2, pixelX(before[1]) - pixelX(before[0])) + "px";
+      to.width = node.style.width;
+    }
+    animate(node, [from, to], 700);
+    return node;
+  };
+  let placeBefore = null; // row id -> its index before the rows shown changed, for one draw
+  const slideRow = (node, row, index) => {
+    if (!placeBefore) return;
+    const before = placeBefore.get(row.id);
+    if (before === index) return;
+    if (before === undefined) { animate(node, [{ opacity: 0 }, { opacity: 1 }], 220); return; }
+    const distance = Math.max(-400, Math.min(400, (before - index) * payload.rowPx));
+    animate(node, [{ transform: `translateY(${distance}px)` }, { transform: "none" }], 220);
+  };
+
   const timelineRow = (row, index) => {
     const shell = rowShell("trow", row, index);
     if (row.kind === "wbs") {
-      if (row.startMs !== null && row.finishMs !== null) shell.append(box("summary", row.startMs, row.finishMs));
+      if (row.startMs !== null && row.finishMs !== null) shell.append(moved(box("summary", row.startMs, row.finishMs), row));
+      for (const [startMs, finishMs] of pathSpans.get(row.id) || []) shell.append(box("path-span", startMs, finishMs));
       return shell;
     }
     if (row.compareStartMs !== null && row.compareFinishMs !== null && !row.milestone) {
@@ -465,42 +700,118 @@ export default function (component) {
         const diamond = element("div", "diamond");
         diamond.style.left = pixelX(milestoneMs) + "px";
         diamond.style.background = colour;
-        shell.append(diamond);
+        shell.append(moved(diamond, row));
       }
     } else if (row.startMs !== null && row.finishMs !== null) {
       const bar = box("bar", row.startMs, row.finishMs);
       bar.style.background = colour;
-      shell.append(bar);
+      const doneMs = Math.min(dataDateMs, row.finishMs) - row.startMs;
+      if (row.status === "In progress" && doneMs > 0 && row.finishMs > row.startMs) {
+        const done = element("div", "done"); // the actual work, up to the data date
+        done.style.width = (100 * doneMs) / (row.finishMs - row.startMs) + "%";
+        done.style.background = palette.Complete;
+        bar.append(done);
+      }
+      shell.append(moved(bar, row));
     }
     return shell;
   };
 
-  const drawLinks = (firstIndex, lastIndex) => {
-    linkSvg.replaceChildren();
-    if (!payload.links.length) return;
-    const defs = document.createElementNS(SVG_NAMESPACE, "defs");
-    const marker = document.createElementNS(SVG_NAMESPACE, "marker");
-    for (const [name, value] of Object.entries({ id: "arrow", markerWidth: "6", markerHeight: "6", refX: "5", refY: "3", orient: "auto" })) marker.setAttribute(name, value);
-    const arrowHead = document.createElementNS(SVG_NAMESPACE, "path");
-    arrowHead.setAttribute("d", "M0,0 L6,3 L0,6 Z");
-    marker.append(arrowHead);
-    defs.append(marker);
-    linkSvg.append(defs);
-    for (const [predecessorId, successorId, linkType] of payload.links) {
-      const predecessorIndex = indexById.get(predecessorId);
-      const successorIndex = indexById.get(successorId);
-      if (predecessorIndex === undefined || successorIndex === undefined) continue;
-      if (Math.max(predecessorIndex, successorIndex) < firstIndex || Math.min(predecessorIndex, successorIndex) > lastIndex) continue; // crosses no drawn row
-      const predecessor = byId.get(predecessorId);
-      const successor = byId.get(successorId);
-      const startX = pixelX(linkType === "SS" || linkType === "SF" ? predecessor.startMs : predecessor.finishMs);
-      const endX = pixelX(linkType === "FF" || linkType === "SF" ? successor.finishMs : successor.startMs);
-      if (!isFinite(startX) || !isFinite(endX)) continue;
-      const path = document.createElementNS(SVG_NAMESPACE, "path");
-      path.setAttribute("d", `M${startX},${predecessorIndex * payload.rowPx + payload.rowPx / 2} H${startX + 6} V${successorIndex * payload.rowPx + payload.rowPx / 2} H${endX}`);
-      path.setAttribute("marker-end", "url(#arrow)");
-      linkSvg.append(path);
+  // --- links ---------------------------------------------------------------------------
+  const linkKey = (link) => link.from + " " + link.to + " " + link.type;
+  const svgNode = (tag, className, attributes) => {
+    const node = document.createElementNS(SVG_NAMESPACE, tag);
+    node.setAttribute("class", className);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    return node;
+  };
+  const touchesSelected = (link) => selectedTask !== null && (link.from === selectedTask || link.to === selectedTask);
+  const isLinkShown = (link) => {
+    if (linkKey(link) === host.xsFocus || touchesSelected(link)) return true;
+    if (mode() === "driving" && link.isDriving && !link.change) return true;
+    return !host.xsHidden.has(linkFamily(link));
+  };
+  // an activity under a closed branch: its link ends on the nearest WBS row shown, at its own date
+  // (the other modes leave activities out on purpose: a link to one of them is not drawn)
+  const shownIndex = (id) => {
+    if (mode() !== "wbs") return indexById.get(id);
+    for (const rowId of ancestorsOf(id)) if (indexById.has(rowId)) return indexById.get(rowId);
+    return undefined;
+  };
+  const endOf = (id, atStart) => {
+    const row = byId.get(id);
+    let timeMs = atStart ? row.startMs : row.finishMs;
+    if (row.milestone) timeMs = row.milestone === "start" ? row.startMs : row.finishMs;
+    const index = shownIndex(id);
+    if (index === undefined || timeMs === null) return null;
+    return { x: pixelX(timeMs), y: (index + 0.5) * payload.rowPx, half: shown[index].kind === "wbs" ? 3 : 6, index };
+  };
+  // the links to draw with the rows as they are shown, routed once: scrolling only picks among them
+  let routedLinks = [];
+  const routeLinks = () => {
+    const entering = new Map(); // successor -> links already routed into it
+    routedLinks = [];
+    for (const link of links) {
+      if (!isLinkShown(link)) continue;
+      const from = endOf(link.from, link.type === "SS" || link.type === "SF");
+      const to = endOf(link.to, link.type === "FS" || link.type === "SS");
+      if (!from || !to || from.index === to.index) continue;
+      const lane = entering.get(link.to) || 0;
+      entering.set(link.to, lane + 1);
+      const corners = linkCorners(link.type, from, to, Math.min(lane, 6), payload.rowPx);
+      const rowsCrossed = [Math.min(from.index, to.index), Math.max(from.index, to.index)];
+      routedLinks.push({ link, corners, rowsCrossed });
     }
+    // what changed is drawn last, over the rest
+    routedLinks.sort((a, b) => Boolean(a.link.change) - Boolean(b.link.change));
+  };
+  const MARKS = { added: "+ ", deleted: "✕ ", changed: "Δ " };
+  // the label of a link beside its longest vertical run, moved up or down until it covers no other one
+  const placeLabel = (link, middle, placed) => {
+    const text = (MARKS[link.change] || "") + link.label;
+    const labelPx = text.length * 7 + 14;
+    const left = middle.x + 6 + labelPx < width ? middle.x + 6 : Math.max(0, middle.x - 6 - labelPx);
+    for (const offset of [0, 20, -20, 40, -40, 60, -60]) {
+      const top = middle.y - 9 + offset;
+      const isTaken = placed.some((other) => Math.abs(other.top - top) < 19 && left < other.left + other.px && other.left < left + labelPx);
+      if (isTaken || top < 0) continue;
+      placed.push({ left, top, px: labelPx });
+      const label = element("div", "link-label " + linkFamily(link), text);
+      label.style.left = left + "px";
+      label.style.top = top + "px";
+      return label;
+    }
+    return null; // no room: the list of changes has it
+  };
+  const drawLinks = (firstIndex, lastIndex) => {
+    const lines = [];
+    const labels = [];
+    const placed = [];
+    for (const { link, corners, rowsCrossed } of routedLinks) {
+      if (rowsCrossed[1] < firstIndex || rowsCrossed[0] > lastIndex) continue; // crosses no drawn row
+      const isFocus = linkKey(link) === host.xsFocus;
+      const isDashed = !link.isDriving && link.change !== "deleted" && payload.isDrivingKnown;
+      const classes = "link " + linkFamily(link) + (isDashed ? " dashed" : "") + (isFocus ? " focus" : "");
+      const line = svgNode("path", classes, { d: roundedPath(corners) });
+      const middle = middleOf(corners);
+      lines.push(line, svgNode("path", "head " + linkFamily(link), { d: arrowHead(corners) }));
+      if (link.change === "deleted") {
+        lines.push(svgNode("path", "link deleted", { d: `M${middle.x - 4},${middle.y - 4} l8,8 m0,-8 l-8,8` }));
+      }
+      if (link.label && (link.change || isFocus || touchesSelected(link))) labels.push(placeLabel(link, middle, placed));
+      if (areLinksNew) drawIn(line, isDashed);
+    }
+    linkSvg.replaceChildren(...lines);
+    labelLayer.replaceChildren(...labels.filter(Boolean));
+    if (areLinksNew) animate(labelLayer, [{ opacity: 0 }, { opacity: 1 }], 500);
+    areLinksNew = false;
+  };
+  let areLinksNew = true; // drawn in once, not at each scroll
+  const drawIn = (line, isDashed) => {
+    if (isDashed) { animate(line, [{ opacity: 0 }, { opacity: 1 }], 500); return; }
+    linkSvg.append(line); // measured in the page
+    const length = line.getTotalLength();
+    animate(line, [{ strokeDasharray: `0 ${length}` }, { strokeDasharray: `${length} 0` }], 600);
   };
 
   // rows from firstIndex to lastIndex (inclusive) that the scroll position shows, with a margin
@@ -520,7 +831,11 @@ export default function (component) {
     for (let index = firstIndex; index <= lastIndex; index++) {
       gridRows.push(gridRow(shown[index], index));
       if (payload.timeline) timelineRows.push(timelineRow(shown[index], index));
+      for (const node of [gridRows[gridRows.length - 1], timelineRows[timelineRows.length - 1]]) {
+        if (node) slideRow(node, shown[index], index);
+      }
     }
+    placeBefore = null;
     gridLayer.replaceChildren(...gridRows);
     timeLayer.replaceChildren(...timelineRows);
     drawLinks(firstIndex, lastIndex);
@@ -530,10 +845,19 @@ export default function (component) {
     applyView();
     width = Math.max(1, timelineColumn.clientWidth);
     shown = visibleRows();
+    const idsBefore = indexById;
     indexById = new Map(shown.map((row, index) => [row.id, index]));
+    const areRowsSame = idsBefore.size === indexById.size && shown.every((row, index) => idsBefore.get(row.id) === index);
+    if (!areRowsSame) {
+      areLinksNew = true;
+      if (idsBefore.size) placeBefore = idsBefore;
+    }
+    routeLinks();
     const height = shown.length * payload.rowPx;
+    root.classList.toggle("full", isFull());
     // with no row the first-paint height stays: it leaves the room the "no activity" notice needs
-    if (shown.length) root.style.height = Math.min(payload.maxHeight, payload.chromePx + height) + "px";
+    const chromePx = main.offsetTop + header.offsetHeight + 4; // the bars above the rows, on one line or more
+    if (shown.length) root.style.height = Math.min(payload.maxHeight, chromePx + Math.max(height, isPanelOpen() ? 260 : 0)) + "px";
     const marks = ticks();
     drawScale(marks);
     gridColumn.style.height = timelineColumn.style.height = height + "px";
@@ -555,7 +879,76 @@ export default function (component) {
     empty.style.display = shown.length ? "none" : "block";
     drawWindow(true);
     if (payload.timeline) placeSplitter();
+    isFirstDraw = false;
   }
+
+  // --- finding a row, the list of changes -----------------------------------------------
+  const revealRow = (id) => {
+    if (mode() !== "wbs" && !indexById.has(id)) { host.xsMode = "wbs"; showModes(); }
+    for (const ancestor of ancestorsOf(id).slice(1)) open.add(ancestor);
+  };
+  const goToRow = (id) => {
+    const top = Math.max(0, (indexById.get(id) + 1) * payload.rowPx - scroll.clientHeight / 2);
+    scroll.scrollTo({ top, behavior: isCalm ? "auto" : "smooth" });
+    host.xsFound = id;
+    drawWindow(true);
+  };
+  const plainText = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  let matchIndex = -1;
+  const matchingRows = () => {
+    const wanted = plainText(find.value.trim());
+    return wanted ? rows.filter((row) => plainText(row.code + " " + row.name).includes(wanted)) : [];
+  };
+  const showFound = (text) => found.replaceChildren(element("span", null, text));
+  find.addEventListener("input", () => {
+    matchIndex = -1;
+    const count = matchingRows().length;
+    showFound(find.value.trim() ? count + " found" + (count ? ", Enter to go" : "") : "");
+  });
+  find.addEventListener("keydown", (event) => {
+    const matches = matchingRows();
+    if (event.key !== "Enter" || !matches.length) return;
+    matchIndex = (matchIndex + (event.shiftKey ? matches.length - 1 : 1)) % matches.length;
+    showFound(matchIndex + 1 + " of " + matches.length);
+    revealRow(matches[matchIndex].id);
+    render();
+    goToRow(matches[matchIndex].id);
+  });
+
+  const LIST_MAX = 200; // changes listed: past it the update was rebuilt, the Changelog page has them all
+  const isPanelOpen = () => payload.hasLogic && Boolean(host.xsPanel);
+  const changeCard = (link) => {
+    const successor = byId.get(link.to);
+    const card = element("button", "change");
+    card.type = "button";
+    const title = element("span", "ends", byId.get(link.from).code + " → " + successor.code);
+    card.append(element("span", "link-label " + link.change, MARKS[link.change] + link.label), title);
+    card.append(element("span", "names", byId.get(link.from).name + " → " + successor.name));
+    const effects = [...link.notes];
+    if (link.isOnPath) effects.unshift("on the longest path");
+    if (successor.shift_wd) effects.unshift("successor's finish " + signedText(successor.shift_wd, "wd"));
+    if (effects.length) card.append(element("span", "effects", effects.join(" · ")));
+    card.addEventListener("click", () => {
+      host.xsFocus = linkKey(link);
+      revealRow(link.from);
+      revealRow(link.to);
+      areLinksNew = true;
+      render();
+      goToRow(link.to);
+    });
+    return card;
+  };
+  const showPanel = () => {
+    panel.replaceChildren();
+    panel.style.display = isPanelOpen() ? "" : "none";
+    if (panelButton) panelButton.setAttribute("aria-pressed", String(isPanelOpen()));
+    if (!isPanelOpen()) return;
+    const ranked = [...changedLinks].sort((a, b) => b.isOnPath - a.isOnPath);
+    panel.append(element("div", "panel-title", "Relationships changed since " + (payload.logicSince || "–")));
+    panel.append(...ranked.slice(0, LIST_MAX).map(changeCard));
+    if (!ranked.length) panel.append(element("div", "empty", "No relationship changed between the activities drawn."));
+    if (ranked.length > LIST_MAX) panel.append(element("div", "empty", ranked.length - LIST_MAX + " more on the Changelog page."));
+  };
 
   const empty = element("div", "empty", "No activity matches the filters.");
   scroll.append(empty);
@@ -587,6 +980,7 @@ export default function (component) {
     const index = rowIndexAt(event);
     if (index < 0) return;
     const row = shown[index];
+    host.xsFound = null;
     if (row.kind === "task") setTriggerValue("picked", row.id); else toggle(row);
   });
   // a double click on a WBS row makes it the page's focus ("w:<wbs_id>"); the two single
@@ -599,20 +993,31 @@ export default function (component) {
   let pending = false;
   scroll.addEventListener("scroll", () => {
     hideTip();
+    host.xsScroll = scroll.scrollTop;
     if (pending) return;
     pending = true;
     requestAnimationFrame(() => { pending = false; drawWindow(false); });
   });
   const onResize = () => render();
   window.addEventListener("resize", onResize);
+  root.addEventListener("fullscreenchange", onResize);
 
+  const scrollBefore = host.xsScroll || 0;
+  showPanel();
   render();
+  host.xsDates = new Map(rows.map((row) => [row.id, [row.startMs, row.finishMs]]));
+  // the rows stay where the viewer left them; the row picked is brought into view when it is not
+  scroll.scrollTop = scrollBefore;
   const selectedIndex = indexById.get(payload.selected);
-  if (selectedIndex > 1) {
+  const selectedPx = selectedIndex * payload.rowPx;
+  const rowsPx = scroll.clientHeight - header.offsetHeight;
+  if (selectedIndex > 1 && (selectedPx < scroll.scrollTop || selectedPx + payload.rowPx > scroll.scrollTop + rowsPx)) {
     scroll.scrollTop = (selectedIndex - 1) * payload.rowPx;
-    drawWindow(false);
   }
+  drawWindow(false);
   return () => {
+    clearTimeout(playTimer);
+    root.removeEventListener("fullscreenchange", onResize);
     window.removeEventListener("resize", onResize);
     window.removeEventListener("scroll", hideTip);
   };

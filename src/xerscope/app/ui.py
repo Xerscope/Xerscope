@@ -665,7 +665,7 @@ def kpis(items: Sequence[tuple], formulas: Mapping[str, Mapping[str, str]] | Non
         for index, item in enumerate(items):
             _figure(columns[index // per_column], index, item)
     if formulas:
-        _formulas_popover(labels, formulas)
+        formulas_popover(labels, formulas)
 
 
 def _figure(box, index: int, item: tuple) -> None:
@@ -684,7 +684,7 @@ def _figure(box, index: int, item: tuple) -> None:
     box.metric(label, value, delta=delta, help=help_, delta_color=delta_color)  # type: ignore[arg-type]
 
 
-def _formulas_popover(labels: Sequence[str], formulas: Mapping[str, Mapping[str, str]]) -> None:
+def formulas_popover(labels: Sequence[str], formulas: Mapping[str, Mapping[str, str]]) -> None:
     """A "Formulas" popover: how each figure of the readout is computed, by standard. Nothing when
     ``formulas`` knows none of the labels."""
     known = [label for label in labels if label in formulas]

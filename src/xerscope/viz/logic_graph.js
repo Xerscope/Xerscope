@@ -7,6 +7,7 @@ export default function (component) {
   const { setTriggerValue } = component;
   const root = component.parentElement.querySelector("#logic");
   root.replaceChildren();
+  root.style.setProperty("--deleted", payload.linkColours.deleted);
   const [CARD_W, CARD_H] = payload.card;
   const PAD_Y = 16; // the canvas's offset in the sheet (logic_graph.css), both sides
   const LOOP_ROOM = 56; // a link within one column loops outside the cards, with its label

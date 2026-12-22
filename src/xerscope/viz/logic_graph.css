@@ -1,5 +1,6 @@
 /* The logic explorer (logic_graph.js), a Streamlit component mounted in the page (Shadow DOM). Page
-   colours and font come from the theme's --st-* variables; the stripes' colours from the data. */
+   colours and font come from the theme's --st-* variables; the stripes' colours and --deleted (the Gantt's: red is its
+   longest path) from the data. */
 * { box-sizing: border-box; }
 #logic {
   --ink: var(--st-text-color);
@@ -10,7 +11,6 @@
   --line: color-mix(in srgb, var(--st-text-color) 55%, var(--st-background-color));
   --accent: var(--st-link-color);
   --added: var(--st-green-color);
-  --deleted: var(--st-red-color);
   --changed: var(--st-orange-color);
   font: 13px/1.35 var(--st-font); color: var(--ink); background: var(--background);
 }
@@ -25,7 +25,7 @@
 .legend i { width: 22px; border-top: 2px solid var(--line); }
 .legend .driving i { border-top-width: 4px; }
 .legend .added i { border-color: var(--added); }
-.legend .deleted i { border-color: var(--deleted); border-top-style: dashed; }
+.legend .deleted i { border-color: var(--deleted); }
 .legend .changed i { border-color: var(--changed); }
 
 .view { overflow: auto; border: 1px solid var(--axis); border-radius: 8px; background: var(--band); cursor: grab; }
@@ -41,7 +41,7 @@ svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: no
 path.link { fill: none; stroke: var(--line); stroke-width: 1.25; }
 path.driving { stroke-width: 3; }
 path.added { stroke: var(--added); }
-path.deleted { stroke: var(--deleted); stroke-dasharray: 6 4; }
+path.deleted { stroke: var(--deleted); }
 path.changed { stroke: var(--changed); }
 path.off { opacity: 0.2; }
 marker path { fill: var(--line); }
@@ -53,7 +53,7 @@ svg text {
   paint-order: stroke; stroke: var(--band); stroke-width: 5px; stroke-linejoin: round;
 }
 svg text.added { fill: var(--added); font-weight: 600; }
-svg text.deleted { fill: var(--deleted); font-weight: 600; }
+svg text.deleted { fill: var(--ink); font-weight: 600; }
 svg text.changed { fill: var(--changed); font-weight: 600; }
 
 .card {

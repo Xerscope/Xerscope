@@ -260,10 +260,10 @@ def test_gantt_payload_carries_the_row_size_the_height_cap_and_an_epoch_that_fol
     in Ask or erased, and holds when a run changes no filter."""
     app.switch_page("views/gantt.py").run()
     data = _gantt_data(app)
-    assert (data["rowPx"], data["chromePx"], data["maxHeight"]) == (ROW_PX, CHROME_PX, 680)
+    assert (data["rowPx"], data["chromePx"], data["maxHeight"]) == (ROW_PX, CHROME_PX, 760)
     assert data["height"] <= data["maxHeight"]
     start = data["openEpoch"]
-    _toggle(app, "Logic links", True)
+    _toggle(app, "Logic links", False)
     assert _gantt_data(app)["openEpoch"] == start  # no filter changed
     app.text_input[0].set_value("critical").run()
     typed = _gantt_data(app)["openEpoch"]
@@ -282,15 +282,15 @@ def test_gantt_wbs_choice_filters_and_options(app, store):
     data = _gantt_data(app)
     tasks = [r for r in data["rows"] if r["kind"] == "task"]
     assert data["rows"][0]["id"] == "w:__project__" and data["open"] == ["w:__project__"]
-    assert {r["code"] for r in tasks} >= {"C3020", "M9999"} and data["links"] == []
+    assert {r["code"] for r in tasks} >= {"C3020", "M9999"} and data["links"]  # the logic is drawn unless switched off
     app.selectbox(key="gantt_node").set_value("7003").run()  # demo WBS "CIV"
     _ok(app)
     data = _gantt_data(app)
     assert data["rows"][0]["id"] == "w:7003" and data["selected"] == "w:7003"
     assert {r["code"][0] for r in data["rows"] if r["kind"] == "task"} <= {"C", "M"}  # CIV only
     assert any(m.label == "Focus" and m.value == "CIV" for m in app.metric)
-    _toggle(app, "Logic links", True)
-    assert _gantt_data(app)["links"]
+    _toggle(app, "Logic links", False)
+    assert _gantt_data(app)["links"] == [] and not _gantt_data(app)["hasLogic"]
     app.multiselect[0].set_value(["Not started", "In progress", "Complete"]).run()
     assert _gantt_data(app)["open"] == ["w:7003"]  # every status ticked: nothing filtered, nothing opened
     app.multiselect[0].set_value([]).run()
@@ -2360,6 +2360,7 @@ def test_the_gantt_ask_field_keeps_max_chars_of_a_huge_sentence(app):
     app.button(key="ask_drop:Float: Critical").click().run()
     _ok(app)
     held = [s for key in app.session_state["_memo"] for s in key if isinstance(s, str)]
+    held = [s for s in held if "xxx" in s]  # the keys made from the sentence, not those of a check's definition
     held.append(app.session_state["gantt_ask_dropped"][0])
     assert max(map(len, held)) <= MAX_CHARS + 1
     assert app.text_input(key="gantt_ask").max_chars == MAX_CHARS  # the browser cuts first

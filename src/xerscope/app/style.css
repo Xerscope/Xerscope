@@ -317,3 +317,22 @@
   .st-key-files_done button kbd { display: none; }
   .st-key-context_banner button p { white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* Gantt & WBS: the readout as one strip of figures, label over value, and less room around the page,
+   so that the chart is on the first screen. "contents" takes ui.kpis' two columns out of the layout. */
+[data-testid="stMainBlockContainer"]:has(.st-key-gantt_kpis) { padding: 3rem 2.5rem 2rem; }
+@media (max-width: 640px) { [data-testid="stMainBlockContainer"]:has(.st-key-gantt_kpis) { padding: 3rem 1rem 2rem; } }
+.st-key-gantt_kpis [class*="st-key-kpis_"] {
+  display: flex; flex-flow: row wrap; gap: 0.35rem 1.15rem; max-width: none; padding: 0.5rem 0 0.35rem;
+  border-top: 1px solid var(--xs-hairline); border-bottom: 1px solid var(--xs-hairline);
+}
+.st-key-gantt_kpis [data-testid="stLayoutWrapper"]:not(:has([data-testid="stPopover"])),
+.st-key-gantt_kpis [class*="st-key-kpis_"] [data-testid="stHorizontalBlock"],
+.st-key-gantt_kpis [class*="st-key-kpis_"] [data-testid="stColumn"],
+.st-key-gantt_kpis [class*="st-key-kpis_"] [data-testid="stVerticalBlock"] { display: contents; }
+.st-key-gantt_kpis [data-testid="stElementContainer"] { width: auto !important; flex: none; }
+.st-key-gantt_kpis [data-testid="stMetric"] > div { display: block; padding: 0; border: 0; }
+.st-key-gantt_kpis [data-testid="stMetricLabel"] p { font-size: 0.8rem; }
+.st-key-gantt_kpis [data-testid="stMetricValue"],
+.st-key-gantt_kpis [data-testid="stMetricValue"] p { text-align: left; font-size: 1.15rem; }
+.st-key-gantt_kpis [data-testid="stMetricDelta"] svg { display: none; } /* the sign or the word says it */
