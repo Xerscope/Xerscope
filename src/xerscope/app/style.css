@@ -340,7 +340,7 @@
 @media (max-width: 640px) { [data-testid="stMainBlockContainer"]:has(.st-key-gantt_page) { padding: 4rem 1rem 2rem; } }
 
 /* The menu on a narrow screen. Under 768 px Streamlit moves the top bar's menus into the sidebar, in a list
-   that is not one (streamlit_app.py: small_screen_menu). Its list is hidden, and the app's own links take its
+   that is not one (ui.py: small_screen_menu). Its list is hidden, and the app's own links take its
    place at that width only: above it they are out of the page and of the keyboard's way. */
 [data-testid="stSidebarNav"] { display: none; }
 .st-key-menu_small { display: none; }
