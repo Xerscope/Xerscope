@@ -100,7 +100,7 @@ schedules, and any gap names a rule to fix.
   `.github/workflows/image.yml` (a Docker Hub copy of each when configured, docs/deploy.md §8),
   `:latest` by default; pin a release and its digest with `XERSCOPE_IMAGE` and
   `XERSCOPE_CADDY_IMAGE` in `deploy/.env` (docs/deploy.md §7). A release is a
-  git tag `v0.1.0` on `main`: the tag publishes `:0.1.0`, with SLSA provenance, an SBOM and a
+  git tag `v1.0.0-rc.1` on `main`: the tag publishes `:1.0.0-rc.1`, with SLSA provenance, an SBOM and a
   GitHub build attestation; `CHANGELOG.md` lists what each release carries.
   `tests/test_docker.py` and the CI job `deploy` pin those properties. The Ask field's
   lexicon is built from the exports on demand (`docker compose run --rm lexicon-init`,

@@ -40,9 +40,9 @@ commands. The project tests the properties named in table 1, not each procedure 
 
 ### Versions
 
-The guide describes the repository at commit `4a8eab2`. The package version is `0.1.0`
-([`pyproject.toml`](../pyproject.toml)), and [`CHANGELOG.md`](../CHANGELOG.md) carries the heading
-`## [0.1.0] - unreleased`: no release exists. The command line has no `--version` option and the app
+The guide describes the repository at commit `4a8eab2`. The package version is `1.0.0rc1`
+([`pyproject.toml`](../pyproject.toml)), and [`CHANGELOG.md`](../CHANGELOG.md) lists what
+it holds; its git tag and image tag are written `v1.0.0-rc.1` and `1.0.0-rc.1`. The command line has no `--version` option and the app
 shows its version on no page.
 
 The software is proprietary: [`LICENSE`](../LICENSE) states that no licence is granted. The two

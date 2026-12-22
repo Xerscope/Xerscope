@@ -24,7 +24,7 @@ and [docs/deploy.md](deploy.md).
 
 The guide describes the following versions:
 
-- xerscope 0.1.0. The command line has no `--version` option and the app shows no version.
+- xerscope 1.0.0rc1. The command line has no `--version` option and the app shows no version.
 - Python 3.11 or later. The automated tests run on 3.11, 3.13 and 3.14.
 - The P6 Check Schedule standard follows the P6 Professional 24 documentation.
 - The recalculation applies the rules of P6 Professional 23.12 / 24. It is checked against
@@ -1270,7 +1270,7 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | `several files per status date, keep one per date: <date>: <files>` (in the app, it ends with `Untick the others.`) | Two files have the same data date. | Keep one file per data date. |
 | `<file>: project '<name>' not found (has [...])` | `--project` does not match a project short name of the file. The match is case-sensitive. | Use one of the names that the message lists. |
 | `xerscope: --baseline-in-file needs distinct file names` | Two files of two folders have the same name. | Rename one, or check the folders one at a time. |
-| `xerscope --version` prints the usage and an error | There is no `--version` option. | The version is 0.1.0. |
+| `xerscope --version` prints the usage and an error | There is no `--version` option. | The version is 1.0.0rc1. |
 | `Port 8501 is not available`; exit code 1 | Another program, or another xerscope, uses the port. | Stop it, or start the app with `--port` and another number. |
 | After `Ctrl+C`, a Python `KeyboardInterrupt` traceback follows `Stopping...` | The `app` command does not catch the interrupt. | Nothing: the app has stopped. |
 | The **Files and baseline** window shows **Folder not found** | The folder does not exist, or you entered a relative path. A relative path is read from the app's own folder, so the path `data/sample` that the opening message suggests is not found. | Enter an absolute path or a path that starts with `~`. |

@@ -2,15 +2,20 @@
 
 All notable changes to xerscope are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html): while the version is 0.y.z the
-public API (the CLI, the `xerscope` package, the standards TOML) may still change between
-minor versions.
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html): from 1.0.0 on,
+the public API (the CLI, the `xerscope` package, the standards TOML) changes in a way that breaks
+its users only with a new major version.
 
-A release is a git tag `vX.Y.Z` on `main`, cut by the maintainer after the version and date
+A release is a git tag `vX.Y.Z` (`vX.Y.Z-rc.N` for a candidate) on `main`, cut by the maintainer after the version and date
 below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xerscope/xerscope:X.Y.Z`
 `xerscope-caddy:X.Y.Z` and `xerscope-tailscale:X.Y.Z` with their provenance (docs/deploy.md §7).
 
 ## [Unreleased]
+
+## [1.0.0-rc.1] - 2026-12-22
+
+Release candidate of 1.0.0, and the first tagged release. The features are frozen: until 1.0.0, only fixes,
+security updates and documentation go in. Anything new waits for the version after it.
 
 ### Security
 
@@ -490,12 +495,12 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   closed by plan blocs A to E are listed here as they land; the crashes the fuzzer still
   finds are recorded in `tests/test_fuzz_parser.py` with their finding.
 
-## [0.1.0] - unreleased
+## [0.1.0] - never tagged
 
-First tagged release: the XER parser and model, the CPM engine checked against P6 exports,
+The base the entries above build on: the XER parser and model, the CPM engine checked against P6 exports,
 the P6 Check Schedule, DCMA DECM and DCMA 14-Point standards, earned value, PPC, MTA and the
 changelog series, the Gantt, the Power BI export, the Streamlit app, the CLI and the Docker
 and Tailscale Funnel deployment.
 
-[Unreleased]: https://github.com/Xerscope/xerscope/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/Xerscope/xerscope/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Xerscope/xerscope/compare/v1.0.0-rc.1...HEAD
+[1.0.0-rc.1]: https://github.com/Xerscope/xerscope/releases/tag/v1.0.0-rc.1

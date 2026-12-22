@@ -26,7 +26,7 @@ anglais).
 
 Le guide décrit les versions suivantes :
 
-- xerscope 0.1.0. La ligne de commande n'a pas d'option `--version` et l'application n'affiche
+- xerscope 1.0.0rc1. La ligne de commande n'a pas d'option `--version` et l'application n'affiche
   aucune version.
 - Python 3.11 ou version ultérieure. Les tests automatisés s'exécutent sur 3.11, 3.13 et 3.14.
 - Le standard P6 Check Schedule (vérification du planning) suit la documentation de P6 Professional
@@ -1401,7 +1401,7 @@ cités tels que l'outil les affiche. Une partie entre chevrons représente un no
 | `several files per status date, keep one per date: <date>: <files>` (dans l'application, le message se termine par `Untick the others.`) | Deux fichiers ont la même Data Date. | Conservez un seul fichier par Data Date. |
 | `<file>: project '<name>' not found (has [...])` | `--project` ne correspond à aucun nom court de projet du fichier. La comparaison est sensible à la casse. | Utilisez l'un des noms que liste le message. |
 | `xerscope: --baseline-in-file needs distinct file names` | Deux fichiers de deux dossiers portent le même nom. | Renommez-en un, ou contrôlez les dossiers un par un. |
-| `xerscope --version` affiche l'usage et une erreur | Il n'existe pas d'option `--version`. | La version est 0.1.0. |
+| `xerscope --version` affiche l'usage et une erreur | Il n'existe pas d'option `--version`. | La version est 1.0.0rc1. |
 | `Port 8501 is not available` ; code de sortie 1 | Un autre programme, ou un autre xerscope, utilise le port. | Arrêtez-le, ou démarrez l'application avec `--port` et un autre numéro. |
 | Après `Ctrl+C`, une trace d'appels Python `KeyboardInterrupt` suit `Stopping...` | La commande `app` n'intercepte pas l'interruption. | Rien : l'application est arrêtée. |
 | La fenêtre **Files and baseline** affiche **Folder not found** (Dossier introuvable) | Le dossier n'existe pas, ou vous avez saisi un chemin relatif. Un chemin relatif est lu à partir du dossier de l'application elle-même, si bien que le chemin `data/sample` que suggère le message d'ouverture est introuvable. | Saisissez un chemin absolu ou un chemin qui commence par `~`. |

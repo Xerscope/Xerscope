@@ -981,24 +981,24 @@ def test_deployment_documents_immutable_image_refs_and_the_key_check():
     # the two Tailscale nodes, oauth2-proxy and Pocket ID
     assert compose.count(":latest}") == 8 and "docs/deploy.md §7" in compose
     env = (ROOT / "deploy" / ".env.example").read_text(encoding="utf-8")
-    assert "XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:0.1.0@sha256:<digest>" in env
-    assert "XERSCOPE_CADDY_IMAGE=ghcr.io/xerscope/xerscope-caddy:0.1.0@sha256:<digest>" in env
-    assert "XERSCOPE_TAILSCALE_IMAGE=ghcr.io/xerscope/xerscope-tailscale:0.1.0@sha256:<digest>" in env
-    assert "XERSCOPE_OAUTH2_PROXY_IMAGE=ghcr.io/xerscope/xerscope-oauth2-proxy:0.1.0@sha256:<digest>" in env
-    assert "XERSCOPE_POCKET_ID_IMAGE=ghcr.io/xerscope/xerscope-pocket-id:0.1.0@sha256:<digest>" in env
+    assert "XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:1.0.0-rc.1@sha256:<digest>" in env
+    assert "XERSCOPE_CADDY_IMAGE=ghcr.io/xerscope/xerscope-caddy:1.0.0-rc.1@sha256:<digest>" in env
+    assert "XERSCOPE_TAILSCALE_IMAGE=ghcr.io/xerscope/xerscope-tailscale:1.0.0-rc.1@sha256:<digest>" in env
+    assert "XERSCOPE_OAUTH2_PROXY_IMAGE=ghcr.io/xerscope/xerscope-oauth2-proxy:1.0.0-rc.1@sha256:<digest>" in env
+    assert "XERSCOPE_POCKET_ID_IMAGE=ghcr.io/xerscope/xerscope-pocket-id:1.0.0-rc.1@sha256:<digest>" in env
     guide = (ROOT / "docs" / "deploy.md").read_text(encoding="utf-8")
     assert "### Pinning and upgrading the image" in guide
-    assert "docker buildx imagetools inspect ghcr.io/xerscope/xerscope:0.1.0" in guide
+    assert "docker buildx imagetools inspect ghcr.io/xerscope/xerscope:1.0.0-rc.1" in guide
     assert "docker-content-digest" in guide
     assert "gh attestation verify oci://ghcr.io/xerscope/xerscope@sha256:<digest>" in guide
-    assert "git tag v0.1.0" in guide and "CHANGELOG.md" in guide
+    assert "git tag v1.0.0-rc.1" in guide and "CHANGELOG.md" in guide
     assert "docker inspect <tailscale-container> --format '{{.Config.Env}}'" in guide
     assert not re.search(r"tskey-auth-[A-Za-z0-9]{4}", guide)  # placeholders only
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("# Changelog") and "## [Unreleased]" in changelog and "## [0.1.0]" in changelog
+    assert changelog.startswith("# Changelog") and "## [Unreleased]" in changelog and "## [1.0.0-rc.1]" in changelog
     assert re.search(r"https://keepachangelog\.com/", changelog)  # the format it follows, linked
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "git tag `v0.1.0`" in readme and "CHANGELOG.md" in readme
+    assert "git tag `v1.0.0-rc.1`" in readme and "CHANGELOG.md" in readme
 
 
 def test_nothing_in_src_reaches_the_network():
