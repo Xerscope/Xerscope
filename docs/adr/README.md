@@ -69,6 +69,7 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0031](0031-per-reader-passkeys-pocket-id-oauth2-proxy.md) | Per-reader passkeys through Pocket ID and oauth2-proxy, replacing the shared basic_auth login | Proposed | 2026-11-30 |
 | [ADR-0032](0032-dalux-exports-read-from-files-with-calamine.md) | Dalux exports read from files on disk, columns by title, with python-calamine | Proposed | 2026-12-21 |
 | [ADR-0033](0033-dalux-items-linked-by-room-and-lot-codes.md) | Dalux items linked to activities by the room and lot activity codes, never by likeness | Proposed | 2026-12-21 |
+| [ADR-0034](0034-dalux-alerts-on-the-latest-update-only.md) | Dalux alerts read against the latest update only, from the creation date | Proposed | 2026-12-22 |
 
 ## Pending
 

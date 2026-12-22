@@ -143,8 +143,7 @@ identical (234 differ).
 - [ ] A cell that names several rooms is kept as written: Dalux's separator is not known.
 - [ ] Links tried on no real pair of files: the names of the room and lot codes and the lot table are the
       user's to write (`xerscope dalux FILE --columns TOML --xer UPDATE.xer`).
-- [ ] The alerts (finished activity with an open item; item open for more than 14 days on the longest path)
-      are not built.
+- [ ] The links and alerts (DX-01, DX-02) are in the command line only: no page of the app shows them.
 
 ## App
 

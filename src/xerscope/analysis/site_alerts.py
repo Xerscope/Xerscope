@@ -1,0 +1,127 @@
+"""What the open items of a site export say against one update: finished work still open, old items on the path.
+
+``DX-01``: the item is open and its activity is finished in P6. The creation date tells the item that
+was there when the activity was declared finished (its actual finish is to check) from the one raised
+later (rather a finishing or handover item).
+``DX-02``: the item was created more than ``max_open_days`` calendar days before the data date, its activity is not
+finished and is on the longest path.
+
+An item with several candidate activities raises an alert when each of them would; when only some
+would, no alert is raised and ``note`` says so. These readings are the maintainer's (docs/adr/0034):
+no standard defines them, they enter no score, and an open item does not prove an activity unfinished.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pandas as pd
+
+from ..dalux import P6Names
+from ..xer import Snapshot
+from .longest_path import UNKNOWN, longest_path
+from .site_links import site_links
+
+FINISHED_STILL_OPEN, OPEN_ON_PATH = "DX-01", "DX-02"
+RAISED_BEFORE = "raised by the actual finish: check the actual date"
+RAISED_AFTER = "raised after the actual finish: finishing or handover item?"
+FINISHED = "the activity is finished: check the actual date"
+
+
+@dataclass
+class SiteAlerts:
+    """``rows``: the rows of ``SiteLinks``, one per item, with ``is_open``, ``created``, ``alert``, ``note``.
+
+    ``alert`` is ``DX-01``, ``DX-02`` or empty. ``note`` explains the alert or, without one, why the
+    item could not be judged; it is empty for an item judged without alert.
+    """
+
+    rows: pd.DataFrame
+    path_source: str
+    warnings: list[str]
+
+
+def site_alerts(
+    snapshot: Snapshot, items: pd.DataFrame, names: P6Names, max_open_days: int, export_date: pd.Timestamp | None = None
+) -> SiteAlerts:
+    """Return the links of ``items`` (``DaluxExport.items``) to ``snapshot`` and the alert of each.
+
+    ``ValueError`` as ``site_links``, and for a negative ``max_open_days``.
+    """
+    if max_open_days < 0:
+        raise ValueError(f"the days an item may stay open cannot be negative, got {max_open_days}")
+    links = site_links(snapshot, items, names)
+    path, path_source = longest_path(snapshot)
+    judge = _Judge(snapshot, set(path), max_open_days)
+    rows = links.rows.assign(is_open=items["is_open"].to_numpy(), created=items["created"].to_numpy())
+    found = [judge.judged(item.is_open, item.activities, item.created) for item in rows.itertuples(index=False)]
+    for position, column in enumerate(("alert", "note")):
+        rows[column] = pd.Series([judged[position] for judged in found], index=rows.index, dtype=object)
+    return SiteAlerts(rows, path_source, links.warnings + _limits(snapshot, path_source, export_date))
+
+
+def _limits(snapshot: Snapshot, path_source: str, export_date: pd.Timestamp | None) -> list[str]:
+    """Return what keeps an alert from being read, or makes the two files two different days."""
+    limits = []
+    if snapshot.data_date is None:
+        limits.append(f"{snapshot.source}: no status date, {OPEN_ON_PATH} is not read")
+    elif export_date is not None and export_date.normalize() != snapshot.data_date.normalize():
+        days = (export_date.normalize() - snapshot.data_date.normalize()).days
+        side = "after" if days > 0 else "before"
+        limits.append(f"the export is {abs(days)} day(s) {side} the status date of {snapshot.source}")
+    if path_source == UNKNOWN:
+        limits.append(f"{snapshot.source}: no longest path, {OPEN_ON_PATH} is not read")
+    return limits
+
+
+class _Judge:
+    """Reads one item against its candidate activities."""
+
+    def __init__(self, snapshot: Snapshot, path: set[str], max_open_days: int):
+        tasks = snapshot.by_code
+        complete = tasks[tasks["is_complete"].astype(bool)]
+        self.finishes = complete["act_end_date"].to_dict()
+        self.path = path
+        self.data_date = snapshot.data_date
+        self.max_open_days = max_open_days
+
+    def judged(self, is_open, activities: tuple[str, ...], created: pd.Timestamp) -> tuple[str, str]:
+        """Return the alert of an item and its note."""
+        if pd.isna(is_open):
+            return "", "unknown status"
+        if not is_open:
+            return "", ""
+        if not activities:
+            return "", "not linked"
+        return self._open_item(activities, created)
+
+    def _open_item(self, activities: tuple[str, ...], created: pd.Timestamp) -> tuple[str, str]:
+        finished = [code in self.finishes for code in activities]
+        if all(finished):
+            return FINISHED_STILL_OPEN, self._finish_note(activities, created)
+        on_path = [code in self.path for code in activities]
+        if any(on_path) and pd.isna(created):
+            return "", "no creation date"
+        age_d = self._age_d(created)
+        is_old = age_d is not None and age_d > self.max_open_days
+        if is_old and all(on_path):
+            return OPEN_ON_PATH, f"open for {age_d} days on the longest path"
+        if any(finished) or (is_old and any(on_path)):
+            return "", "an alert for some of its activities only: choose the activity"
+        return "", ""
+
+    def _age_d(self, created: pd.Timestamp) -> int | None:
+        """Return the calendar days from the creation to the data date; None when either is missing."""
+        if self.data_date is None or pd.isna(created):
+            return None
+        return (self.data_date.normalize() - created.normalize()).days
+
+    def _finish_note(self, activities: tuple[str, ...], created: pd.Timestamp) -> str:
+        """Compare by day: P6 often stores a finish at the end of the shift, an item is raised at any hour."""
+        finishes = [self.finishes[code] for code in activities]
+        if pd.isna(created) or any(pd.isna(finish) for finish in finishes):
+            return FINISHED
+        days = [finish.normalize() for finish in finishes]
+        if created.normalize() <= min(days):
+            return RAISED_BEFORE
+        return RAISED_AFTER if created.normalize() > max(days) else FINISHED

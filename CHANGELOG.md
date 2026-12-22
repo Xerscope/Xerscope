@@ -46,6 +46,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - `xerscope dalux FILE --columns TOML --xer UPDATE.xer`: each item linked to the activities of its room and
   lot, read as P6 activity codes named in the column file, with a table for the names that differ. Several
   activities stay to confirm, none is chosen; `--out` writes the links to a CSV (docs/adr/0033).
+- Two alerts in that command, against the latest update of `--xer` only: DX-01, an open item on a finished
+  activity; DX-02, an item open for more than 14 days (`--max-open-days`) on the longest path. What could
+  not be judged is counted (docs/adr/0034).
 
 - Reader (XER-01): a cell the file fills but the reader cannot type (a number or a date it cannot read, an
   infinite number, a date outside 1900-2200) still reads as blank, and is now warned of by table, column,
