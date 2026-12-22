@@ -744,21 +744,33 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
 **Gantt & WBS** :
 
 1. Dans **Update**, choisissez la mise à jour. Dans **Compare with** (Comparer avec), choisissez ce
-   que montre le contour derrière chaque barre : **Previous update** (Mise à jour précédente),
+   que montre le trait fin sous chaque barre : **Previous update** (Mise à jour précédente),
    **Baseline (BL)**, **First snapshot** (Premier snapshot), **None** ou une autre mise à jour
    chargée.
 2. Pour vous concentrer sur une branche, choisissez-la dans **WBS**. Les cartes et le graphique
    suivent. Restreignez les lignes avec **Status** (Statut), **Float** et **Search**.
-3. Les relations sont tracées sur les barres : trait plein si elles sont directrices, tireté sinon,
-   rouge sur le Longest Path, avec celles ajoutées, supprimées ou modifiées depuis la mise à jour
-   comparée. Cliquez sur un type dans la légende sous le graphique pour l'afficher ou le masquer,
-   ou désactivez **Logic links** (Liens logiques) pour ne lire que les barres. Désactivez **Hide LOE**
-   (Masquer les LOE) pour afficher les activités Level of Effort. Dans **Timescale** (Échelle de
-   temps), choisissez **Project** (Projet), **Quarter** (Trimestre), **Month** (Mois) ou **Week** (Semaine) ;
-   les trois dernières défilent latéralement.
-4. Cliquez sur une activité dans le graphique. Sa carte s'ouvre avec son identité, son statut, ses
-   dates, ses contraintes, ses ressources et sa logique, ainsi que son **History across updates**
-   (Historique au fil des mises à jour).
+3. Lisez les barres : la partie pleine est le travail réalisé ; un filet ambre sous une barre marque
+   le Longest Path ; une barre hachurée est terminée ; un cadre rouge signale un Total Float négatif.
+   Le chiffre après une barre est l'écart de fin par rapport à la mise à jour comparée, en jours
+   ouvrés, négatif quand la fin recule. Dans **Relationships** (Relations), choisissez celles qui
+   sont tracées sur les barres : **None** (Aucune), **Longest path**, **Driving** (Directrices) ou
+   **Changed** (Modifiées : ajoutées, supprimées, ou dont le type ou le lag a changé depuis la mise à
+   jour comparée). Elles sont en trait plein si elles sont directrices, en tireté sinon. Désactivez
+   **Logic links** (Liens logiques) pour ne lire que les barres.
+   Désactivez **Hide LOE** (Masquer les LOE) pour afficher les activités Level of Effort. Dans
+   **Timescale** (Échelle de temps), choisissez **Project** (Projet), **Quarter** (Trimestre),
+   **Month** (Mois) ou **Week** (Semaine) ; les trois dernières défilent latéralement.
+4. Cliquez sur une activité dans le graphique. Elle est tracée en bleu avec la chaîne qui la pilote
+   et celle qu'elle pilote, et le volet **Trace Logic** s'ouvre en bas de la page : l'activité entre
+   ses prédécesseurs et ses successeurs, une boîte par couche. Réglez **Layers before** (Couches
+   avant) et **after** (après), faites glisser le bord haut du volet pour régler sa hauteur, et
+   utilisez **Full screen** (Plein écran), **Close** (Fermer) ou `Échap`. Chaque relation porte son
+   type, son lag et son changement ; la frise d'une carte a une case par mise à jour, pleine quand
+   l'activité a changé. Cliquez sur une carte pour amener le Gantt sur cette activité : l'activité
+   tracée ne change que par un clic dans le Gantt. Sous le graphe, lisez l'activité d'une mise à
+   jour à l'autre. Sous le graphique, sa carte donne son identité, son statut, ses dates, ses
+   contraintes, ses ressources et sa logique, ainsi que son **History across updates** (Historique
+   au fil des mises à jour).
 5. Pour conserver les lignes affichées, ouvrez **Table view** (Vue tableau) et cliquez sur
    **Download CSV**.
 

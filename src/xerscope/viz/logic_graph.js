@@ -84,7 +84,9 @@ export default function (component) {
   // --- the drawer ---------------------------------------------------------------------------
   // host.xsDrawer: "open", "closed" or "full". Full is a state of the page, not the browser's full
   // screen: the bar that leaves it stays on screen, and Esc steps down (full, open, closed).
-  if (!host.xsDrawer) host.xsDrawer = "open";
+  // On a small screen it opens folded, the Gantt keeping the height: its bar says which task is traced.
+  const isSmall = () => window.innerWidth < 700 || window.innerHeight < 620;
+  if (!host.xsDrawer) host.xsDrawer = isSmall() ? "closed" : "open";
   let heightPx = Number(remembered("trace.height", 420)) || 420;
   let isZooming = remembered("trace.zoom", "1") === "1";
   const drawer = place(element("section", "drawer"), { "aria-label": "Trace Logic" });
@@ -144,7 +146,8 @@ export default function (component) {
   const mainPart = () => document.querySelector('[data-testid="stMain"]');
   const applyState = () => {
     const state = host.xsDrawer;
-    const shownPx = state === "closed" ? CLOSED_PX : Math.min(heightPx, window.innerHeight - 80);
+    const mostPx = isSmall() ? window.innerHeight * 0.55 : window.innerHeight - 80;
+    const shownPx = state === "closed" ? CLOSED_PX : Math.min(heightPx, mostPx);
     drawer.className = "drawer " + state;
     drawer.style.height = state === "full" ? "" : shownPx + "px";
     root.style.height = (state === "full" ? CLOSED_PX : shownPx) + "px";
@@ -377,9 +380,9 @@ export default function (component) {
   // the graph keeps its size (the text stays readable) and scrolls: the task is brought to the middle
   const fit = () => {
     sheet.style.width = width + 2 * PAD + "px";
-    sheet.style.height = height + 2 * PAD + "px";
+    sheet.style.height = height + PAD + "px";
     view.scrollLeft = task.x + CARD_W / 2 + PAD - view.clientWidth / 2;
-    view.scrollTop = Math.max(0, task.y + CARD_H / 2 + PAD - view.clientHeight / 2);
+    view.scrollTop = Math.max(0, task.y + CARD_H / 2 - view.clientHeight / 2);
   };
   // dragging the background moves the view, as the scroll bars do
   view.addEventListener("pointerdown", (event) => {

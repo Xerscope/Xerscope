@@ -23,12 +23,12 @@ import re
 import sys
 from pathlib import Path
 
-from accessibility import THEMES, WIDTHS, demo_app, settle
+from accessibility import THEMES, WIDTHS, demo_app, open_from_menu, settle
 
 SCALES = ["Project", "Quarter", "Month", "Week"]
-# whether each scale scrolls on the demo series (a window of 218 days) on a desktop (a timeline about 900 px
-# wide) and on a phone (about 160 px): Quarter is 1.3 px a day, Month 4, Week 12
-SCROLLS = {"Project": (False, False), "Quarter": (False, True), "Month": (False, True), "Week": (True, True)}
+# whether each scale scrolls on the demo series (a window of 218 days) on a desktop (a timeline about 750 px
+# wide, beside the grid's four columns) and on a phone (about 160 px): Quarter is 1.3 px a day, Month 4, Week 12
+SCROLLS = {"Project": (False, False), "Quarter": (False, True), "Month": (True, True), "Week": (True, True)}
 ROW_PX = 26
 STATE = """root => {
   const scroller = root.querySelector('.scroll'), grid = root.querySelector('.gcol').getBoundingClientRect();
@@ -167,8 +167,7 @@ def load_series(page) -> None:
 
 
 def open_page(page, name: str) -> None:
-    page.locator(f"[data-testid=stTopNavLink][href$='/{name}']").first.click()
-    settle(page)
+    open_from_menu(page, name)
     page.wait_for_selector("#gantt")
     page.wait_for_timeout(600)
 
@@ -332,6 +331,8 @@ def stays_aligned(gantt, check) -> None:
     page = gantt.page
     gantt.pick("Week")
     gantt.press("Expand all")
+    gantt.root.get_by_role("button", name=re.compile("^Driving")).click()  # the driving relationships drawn
+    page.wait_for_timeout(400)
     gantt.scroll_to(500)
     gantt.scroller.evaluate("(scroller, rowPx) => { scroller.scrollTop = 4 * rowPx; }", ROW_PX)  # past the WBS rows
     page.wait_for_timeout(300)
@@ -360,12 +361,24 @@ def stays_aligned(gantt, check) -> None:
         f"the scroll is kept across the rerun ({before:+.1f} -> {gantt.offset():+.1f} px)",
         abs(gantt.offset() - before) <= 2,
     )
-    rows, scroll = gantt.state()["rows"], gantt.state()["scroll"]
-    gantt.root.locator(".row.wbs").nth(1).click()
-    folded = gantt.state()
+    # the Trace Logic drawer folded (a phone opens it folded) and the rows at the top: the chart has its
+    # height back, and the WBS row is in sight to click
+    fold = page.locator("#logic").get_by_role("button", name="Close")
+    if fold.count():
+        fold.click()
+    gantt.scroller.evaluate("scroller => { scroller.scrollTop = 0; }")
+    page.wait_for_timeout(400)
+    # the rows' whole height says how many are shown: the rows in the page are only those near the view
+    rows_px = "root => root.querySelector('.gcol').offsetHeight"
+    rows, scroll = gantt.root.evaluate(rows_px) // ROW_PX, gantt.state()["scroll"]
+    # the click as the page receives it: a pointer click first brings the row into view, and on a phone that
+    # scrolls the timeline under the sticky grid, which is not what is checked here
+    gantt.root.locator(".row.wbs").nth(1).dispatch_event("click")
+    page.wait_for_timeout(400)
+    folded = gantt.root.evaluate(rows_px) // ROW_PX
     check(
-        f"click on a WBS folds it ({rows} -> {folded['rows']} rows), the scroll is kept",
-        folded["rows"] != rows and abs(folded["scroll"] - scroll) <= 1,
+        f"click on a WBS folds it ({rows} -> {folded} rows), the scroll is kept",
+        folded != rows and abs(gantt.state()["scroll"] - scroll) <= 1,
     )
 
 

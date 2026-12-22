@@ -646,18 +646,28 @@ progress** page:
 Use this guide to look at one update as a Gantt grouped by WBS, and to filter it with a
 sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
 
-1. In **Update**, choose the update. In **Compare with**, choose what the outline behind each
+1. In **Update**, choose the update. In **Compare with**, choose what the thin line under each
    bar shows: **Previous update**, **Baseline (BL)**, **First snapshot**, **None** or another
    loaded update.
 2. To focus on a branch, choose it in **WBS**; the cards and the chart follow. Narrow the rows
    with **Status**, **Float** and **Search**.
-3. The relationships are drawn over the bars: solid when driving, dashed when not, red on the
-   longest path, with those added, deleted or changed since the update compared with. Click a kind
-   in the legend under the chart to show or hide it, or turn off **Logic links** to read the bars
-   alone. Turn off **Hide LOE** to show level of effort activities. In **Timescale**, choose **Project**, **Quarter**, **Month** or
+3. Read the bars: the full part is the work done; an amber line under a bar marks the longest
+   path; a hatched bar is complete; a red frame is a negative total float. The figure after a bar
+   is its finish variance against the update compared with, in working days, negative when later.
+   In **Relationships**, choose which ones are drawn over the bars: **None**, **Longest path**,
+   **Driving** or **Changed** (added, deleted, or with another type or lag since the update compared
+   with). They are solid when driving and dashed when not. Turn off **Logic links** to read the
+   bars alone. Turn off **Hide LOE** to show level of effort activities. In **Timescale**, choose **Project**, **Quarter**, **Month** or
    **Week**; the last three scroll sideways.
-4. Click an activity in the chart. Its card opens with its identity, status, dates,
-   constraints, resources and logic, and its **History across updates**.
+4. Click an activity in the chart. It is drawn in blue with the chain that drives it and the
+   chain it drives, and the **Trace Logic** drawer opens at the foot of the page: the activity
+   between its predecessors and successors, one box per layer. Set **Layers before** and **after**,
+   drag the top edge of the drawer to set its height, and use **Full screen**, **Close** or `Esc`.
+   Each relationship carries its type, its lag and its change; the strip on a card has one cell per
+   update, full where the activity changed. Click a card to move the Gantt to that activity: the
+   activity traced changes only with a click in the Gantt. Under the graph, read the activity from
+   update to update. Below the chart, its card gives its identity, status, dates, constraints,
+   resources and logic, and its **History across updates**.
 5. To keep the rows shown, open **Table view** and click **Download CSV**.
 
 To filter the Gantt with a sentence, follow these steps on the same page:

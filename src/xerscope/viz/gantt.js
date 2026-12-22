@@ -132,7 +132,7 @@ export default function (component) {
 
   // the lines of the relationships, as the legend names them
   const LINE_LEGEND = [
-    ["added", "added"], ["deleted", "deleted"], ["changed", "type or lag changed"], ["path", "longest path"],
+    ["added", "added"], ["deleted", "deleted"], ["changed", "type or lag changed"], ["path", "longest path link"],
     ["driving", "driving"], ["other", "not driving"], ["seq", "sequence of the task picked"],
   ];
   const selectedTask = byId.has(payload.selected) && byId.get(payload.selected).kind === "task" ? payload.selected : null;
@@ -376,7 +376,7 @@ export default function (component) {
     legend.append(item);
     return swatch;
   };
-  legendItem("swatch lp", "longest path").title = "Tasks with P6's Longest Path flag: a line under the bar. Not the same as critical, which follows the project's critical path type (total float threshold, or longest path).";
+  legendItem("swatch lp", "on the longest path").title = "Tasks with P6's Longest Path flag: a line under the bar. Not the same as critical, which follows the project's critical path type (total float threshold, or longest path).";
   legendItem("swatch complete", "complete");
   legendItem("swatch neg", "negative float").title = "Total float below 0: the task cannot meet a constraint or the project's finish date as scheduled.";
   if (payload.compareLabel) legendItem("ring", payload.compareLabel).title = "Line under a bar: where the task stood in " + payload.compareLabel + ". The figure after the bar is the finish variance against it, in working days: negative is later, as in P6.";
@@ -1117,13 +1117,16 @@ export default function (component) {
     if (!shown.length) return;
     const scrollbarPx = scroll.offsetHeight - scroll.clientHeight - 2 * scroll.clientTop;
     const aroundRowsPx = root.offsetHeight - scroll.offsetHeight + scroll.querySelector(".head").offsetHeight + 2 * scroll.clientTop;
-    root.style.height = Math.min(payload.maxHeight, roomPx(), aroundRowsPx + Math.max(rowsPx + scrollbarPx, isPanelOpen() ? PANEL_MIN_PX : 0)) + "px";
+    root.style.height = Math.min(payload.maxHeight, roomPx(aroundRowsPx), aroundRowsPx + Math.max(rowsPx + scrollbarPx, isPanelOpen() ? PANEL_MIN_PX : 0)) + "px";
   };
   // The Trace Logic drawer (logic_graph.js) stands over the foot of the page and says how high: the chart
   // keeps to the room above it, so that its last row is never under the drawer.
-  const ABOVE_PX = 64, LEAST_PX = 300; // the page's top bar; the least the chart is given
+  const ABOVE_PX = 64, LEAST_ROWS = 6; // the page's top bar; the rows the chart keeps whatever the drawer takes
   const drawerPx = () => Number(document.documentElement.dataset.xerscopeDrawer || 0);
-  const roomPx = () => (drawerPx() ? Math.max(LEAST_PX, window.innerHeight - drawerPx() - ABOVE_PX) : Infinity);
+  const roomPx = (aroundRowsPx) => {
+    if (!drawerPx()) return Infinity;
+    return Math.max(aroundRowsPx + LEAST_ROWS * payload.rowPx, window.innerHeight - drawerPx() - ABOVE_PX);
+  };
 
   let drawnWidthPx = 0;
   function render() {

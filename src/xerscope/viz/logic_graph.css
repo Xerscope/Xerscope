@@ -63,10 +63,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .view { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; cursor: grab; background: var(--background); }
 .view.drag { cursor: grabbing; user-select: none; }
 .sheet { position: relative; margin: 0 auto; }
-.canvas { position: absolute; left: 18px; top: 18px; }
+.canvas { position: absolute; left: 18px; top: 0; }
 /* one box per layer, its title at the top */
 .layer { position: absolute; top: 0; border: 1px solid var(--axis); border-radius: 4px; background: color-mix(in srgb, var(--band) 60%, transparent); }
-.layer-title { padding: 7px 10px; color: var(--secondary); font: 11px var(--st-code-font); letter-spacing: 0.09em; text-transform: uppercase; white-space: nowrap; }
+/* the title stays in sight when a tall layer scrolls */
+.layer-title { position: sticky; top: 0; z-index: 3; border-radius: 4px 4px 0 0; background: var(--band); padding: 7px 10px; color: var(--secondary); font: 11px var(--st-code-font); letter-spacing: 0.09em; text-transform: uppercase; white-space: nowrap; }
 .layer-title span { text-transform: none; letter-spacing: 0; }
 
 svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }

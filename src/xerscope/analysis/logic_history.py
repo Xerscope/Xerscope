@@ -62,6 +62,19 @@ def _is_other(before: pd.Series, after: pd.Series) -> bool:
     return False
 
 
+def _finish_variance_wd(store: SnapshotStore, before: dict | None, row: dict) -> float | None:
+    """Return the working days from the finish of ``before`` to the finish of ``row``, negative when later.
+
+    Counted on the task's calendar in the update of ``row``; None without a row before or without one of
+    the finishes.
+    """
+    if before is None or pd.isna(before["finish"]) or pd.isna(row["finish"]):
+        return None
+    clndr_id = row["clndr_id"] if isinstance(row["clndr_id"], str) else None
+    update = store[int(row["snapshot_idx"])]
+    return 0.0 - update.activity_working_days(clndr_id, before["finish"], row["finish"])
+
+
 def task_by_update(store: SnapshotStore, task_code: str) -> pd.DataFrame:
     """Return one row per update holding ``task_code`` (TASK_BY_UPDATE_COLS), oldest first.
 
@@ -77,15 +90,11 @@ def task_by_update(store: SnapshotStore, task_code: str) -> pd.DataFrame:
     for row in history.to_dict("records"):
         update = int(row["snapshot_idx"])
         counts: tuple[int | None, int | None, int | None] = (None, None, None)
-        variance_wd = None
         if before is not None:
             counts = _link_changes(links.get(int(before["snapshot_idx"]), {}), links.get(update, {}))
-            if pd.notna(before["finish"]) and pd.notna(row["finish"]):
-                clndr_id = row["clndr_id"] if isinstance(row["clndr_id"], str) else None
-                variance_wd = 0.0 - store[update].activity_working_days(clndr_id, before["finish"], row["finish"])
         rows.append(
             {column: row[column] for column in TASK_BY_UPDATE_COLS if column in row}
-            | {"finish_variance_wd": variance_wd}
+            | {"finish_variance_wd": _finish_variance_wd(store, before, row)}
             | dict(zip(["links_added", "links_deleted", "links_changed"], counts, strict=True))
         )
         before = row

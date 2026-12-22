@@ -27,7 +27,6 @@ import argparse
 import contextlib
 import hashlib
 import os
-import re
 import signal
 import socket
 import subprocess  # nosec B404
@@ -142,10 +141,16 @@ def _findings(axe: str, page, state: str) -> list[dict]:
 
 
 def open_from_menu(page, name: str) -> None:
-    """Open a page from the menu at the top; the links it has no room for are inert there and under "N more"."""
-    link = page.locator(f"[data-testid=stTopNavLinkContainer] a[href$='/{name}']:not([inert] *)")
-    if not link.count():
-        page.get_by_text(re.compile(r"^\d+ more$")).last.click()
+    """Open a page from the top bar: its link is in the menu of its group, opened here when it is not in sight."""
+    link = page.locator(f"a[href$='/{name}']:not([inert] *)")
+    for menu in page.locator("[data-testid=stTopNavSection]").all():
+        if link.count() and link.first.is_visible():
+            break
+        menu.click()
+        page.wait_for_timeout(300)
+        if link.count() and link.first.is_visible():
+            break
+        page.keyboard.press("Escape")
     link.first.click()
     settle(page)
 
