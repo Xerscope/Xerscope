@@ -206,11 +206,10 @@ fallback, planned dates, a loaded update, a separate file, none) and the rule th
 help reads "Baseline used for <update>: <source>" and why the rule applies, and pressing it opens the Files window. The baseline is
 read per page (`app/baselines.py`): Health, Audit and the Gantt read the one assigned in the update's file when
 it holds one, else the window's choice (`baseline_for_checks`: P6 Check Schedule and the DCMA items are defined
-on it); Earned value reads the origin of the series (`origin_baseline`, the first update's baseline, which does
-not move) and, with its "P6 view" switch, the update's own (`baseline_for`), P6's Planned Value of the week; the
-four weeks' window reads the plan in force each week in both positions. Health,
-Audit and Earned value add the baseline's warnings under it (`state.baseline_warnings`; the Earned value curves
-measure every update against the origin, the BEI against each update's own). Warnings name the files: in the sidebar, updates without a usable
+on it); Earned value reads the update's own (`baseline_for`), P6's Planned Value of the week, and its series
+each update against its own (`evm.evm_series_on_own_baselines`), blank without one. A baseline picked in the
+window (a separate file, a loaded update) applies to the latest update alone (ADR-0038). Health,
+Audit and Earned value add the baseline's warnings under it (`state.baseline_warnings`). Warnings name the files: in the sidebar, updates without a usable
 baseline and what applies instead, a pointer that is not used and why (absent project, `orig_proj_id` of
 another project, no activities), a series that mixes sources; on the pages, a baseline whose data date is after
 the update's, a baseline P6's Update Baseline changed after the update's status date (`last_updated`: the
@@ -397,9 +396,9 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   locked deployment (`XERSCOPE_DATA_LOCKED`) unless `XERSCOPE_DEBUG_PAGE=1` (`session.debug_page`). It
   keeps the app out of the file-reading worker processes (`__mp_main__`).
 - **`baselines.py`:** which baseline each update is measured against, as the session chose it:
-  `baseline_for` (cached per data set), `baseline_for_checks`, `origin_baseline`, the paths that build the `Baseline` of one update (its file's,
+  `baseline_for` (cached per data set), `baseline_for_checks`, the paths that build the `Baseline` of one update (its file's,
   the one resolved from the export, `_resolved_baseline`, the one chosen for an undecided update, the fallback, the planned
-  dates, one baseline for the series), each setting `kind` and `found_by`; `kind_of`, the one
+  dates, the one picked for the latest update), each setting `kind` and `found_by`; `kind_of`, the one
   classifier; `data_identity` and `_baseline_identity` for the cache keys. Draws nothing.
 - **`baseline_file.py`:** the separate baseline file: picked in the folder (the P6 XML exports next to the
   updates, and every file of its `baselines` subfolder), uploaded, or named by

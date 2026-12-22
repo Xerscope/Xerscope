@@ -1556,8 +1556,8 @@ Table 16. Steps of the half-step reading
 ## Earned value and Earned Schedule
 
 Earned value is computed in labour hours against a baseline, with cost figures beside it when the
-sidebar checkbox **Costs** is selected. The **Earned value** page reads the baseline of the first
-update of the series, and the baseline of each update when **P6 view: the file's baseline** is on.
+sidebar checkbox **Costs** is selected. The **Earned value** page reads each update against its
+own baseline, the one in force at its status date.
 The following diagram shows the chain from the baseline and the update to the indices, with the
 figures of the demo series.
 

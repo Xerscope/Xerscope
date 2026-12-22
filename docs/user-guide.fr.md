@@ -130,27 +130,31 @@ choix comporte cinq types :
   enregistre le projet dont elle a été copiée, ce projet est le projet analysé. Si vous disposez
   d'un export P6 XML des Baselines, la Baseline que nomme une mise à jour est lue dans l'export.
 - **Separate baseline file** (Fichier de Baseline séparé) : un seul fichier, XER ou export P6 XML,
-  pour toute la série.
-- Une mise à jour chargée, par exemple le premier export, pris avant tout avancement.
+  pour la dernière mise à jour. Dans un export P6 XML, vous choisissez laquelle de ses Baselines
+  s'applique.
+- Une mise à jour chargée, par exemple le premier export, pris avant tout avancement, pour la
+  dernière mise à jour.
 - **Planned dates in each file (target_*)** (Dates planifiées de chaque fichier) : chaque mise à
   jour par rapport à ses propres dates planifiées.
 - **None** (Aucune).
 
-Le premier type suit une Baseline qui change dans le temps, mise à jour après mise à jour. Les
-autres figent un seul plan. Cela compte quand vous comparez des semaines : des mises à jour mesurées
-par rapport à des plans différents ne montrent pas une tendance unique, et la barre latérale le
-signale quand cela se produit. xerscope enregistre la façon dont la Baseline de chaque mise à jour a
+Rien n'est choisi à votre place : les pages attendent votre choix. Une Baseline est retravaillée
+jusqu'à être figée, et peut être refaite ensuite. Chaque mise à jour est donc lue par rapport à sa
+propre Baseline, celle en vigueur à sa Data Date. La Baseline que vous choisissez s'applique à la
+dernière mise à jour seulement. Les précédentes gardent la Baseline que nomme leur fichier, quand
+elle est disponible, et restent vides sinon. Par exemple, avec huit mises à jour et un fichier de
+Baseline séparé, la dernière est mesurée et les sept précédentes ne le sont pas. Quand une nouvelle
+mise à jour arrive, la fenêtre redemande. Des mises à jour mesurées par rapport à des plans
+différents ne montrent pas une tendance unique, et la barre latérale le signale. xerscope enregistre la façon dont la Baseline de chaque mise à jour a
 été trouvée, par l'un de ces huit mots : *in file*, *exact*, *probable*, *chosen*, *fallback*,
-*planned*, *series* ou *none*. *Exact* désigne la Baseline que nomme la mise à jour, lue dans
-l'export P6 XML, et *series* une seule Baseline pour toutes les mises à jour. Selon la définition du
+*planned*, *picked* ou *none*. *Exact* désigne la Baseline que nomme la mise à jour, lue dans
+l'export P6 XML, et *picked* celle que vous avez choisie pour la dernière mise à jour. Selon la définition du
 code lui-même, seuls *in file* et *exact* correspondent à la Baseline que P6 a lui-même utilisée.
 
-Deux groupes de pages lisent la Baseline différemment. **Schedule health** (Santé du planning),
+**Schedule health** (Santé du planning),
 **Audit** et **Gantt & WBS** lisent la Project Baseline du fichier de la mise à jour chaque fois que
 ce fichier en contient une utilisable, quel que soit votre choix, comme le fait un contrôle P6 sur
-ce fichier. **Earned value** (Valeur acquise) mesure ses chiffres cumulés par rapport à l'origine de
-la série, c'est-à-dire la Baseline qui ne bouge pas d'une mise à jour à la suivante, sauf si vous
-activez sa vue P6.
+ce fichier.
 
 La *base de valeur acquise* est un second choix : elle désigne les heures et les dates de Baseline
 qu'utilisent la valeur planifiée et la valeur acquise. Par défaut, ce sont les valeurs budgétées
@@ -399,10 +403,11 @@ Pour lire les huit fichiers dans l'application, procédez comme suit :
 4. Cliquez sur **Select all** (Tout sélectionner). Le compteur indique **8 of 8 ticked**.
 5. Cliquez sur **Done**. Les fichiers sont lus, et la progression s'affiche dans la barre latérale.
    Puis la fenêtre revient d'elle-même, cette fois avec sa seule section **Baseline** :
-   **Baseline (BL)** est réglé sur `2026-08-31 · PRJ-ALPHA_2026-08-31.xer`, la première mise à jour.
+   rien n'est choisi sous **Baseline of the latest update** (Baseline de la dernière mise à jour).
    La page indique « 8 files · 1 project read. Choose the baseline in the window (the sidebar's
    Baseline line opens it again), then Done: the pages are computed once, against it. »
-6. Cliquez de nouveau sur **Done** pour conserver cette Baseline. La page **Overview** s'affiche. La
+6. Choisissez `2026-08-31 · PRJ-ALPHA_2026-08-31.xer`, la première mise à jour, puis cliquez de
+   nouveau sur **Done**. La page **Overview** s'affiche. La
    barre latérale affiche **Files · 8 files · 1 project** et **Baseline · update 2026-08-31**. Sous
    le titre de la page, une ligne résume ce qui est lu :
    ```text
@@ -487,7 +492,7 @@ guide. Pour lire les fichiers `.xer` d'un dossier, procédez comme suit :
 4. Si un fichier contient plusieurs projets, choisissez le projet à lire dans la liste sous
    **Project read from each file · why** (Projet lu dans chaque fichier · pourquoi).
 5. Cliquez sur **Done**. Les fichiers sont lus, et la fenêtre revient avec sa section **Baseline**.
-6. Dans **Baseline (BL)**, choisissez la Baseline. Si vous choisissez
+6. Dans **Baseline of the latest update**, choisissez la Baseline. Si vous choisissez
    **Baseline in each file (P6 Project Baseline)**, choisissez aussi dans
    **When a file has no baseline** (Quand un fichier n'a pas de Baseline) ce par rapport à quoi les
    autres mises à jour sont mesurées. Avec **None**, leurs contrôles de Baseline affichent `n/a`.
@@ -498,7 +503,7 @@ Pour changer de Baseline plus tard, cliquez sur la ligne **Baseline** de la barr
 choisissez, puis cliquez sur **Done**. La même section contient **Earned value basis** (Base de
 valeur acquise) et **Link renumbered tasks by GUID**. Cochez cette dernière case quand la barre
 latérale signale des activités renumérotées. Pour désigner un fichier de Baseline séparé au
-démarrage, ajoutez `--baseline FILE` à la commande `app` : **Baseline (BL)** démarre alors sur
+démarrage, ajoutez `--baseline FILE` à la commande `app` : **Baseline of the latest update** démarre alors sur
 **Separate baseline file**.
 
 Pour lire un autre dossier sans redémarrer, saisissez un chemin absolu, ou un chemin qui commence
@@ -516,7 +521,7 @@ Primavera P6 XML, Baselines to Export ». Pour utiliser l'export, procédez com
 
 1. Placez le fichier `.xml` dans le dossier des mises à jour, à côté des fichiers `.xer`.
 2. Dans la section **Baseline** de la fenêtre **Files and baseline**, choisissez
-   **Baseline in each file (P6 Project Baseline)** dans **Baseline (BL)**.
+   **Baseline in each file (P6 Project Baseline)** dans **Baseline of the latest update**.
 3. Dans **Baseline file in the folder** (Fichier de Baseline du dossier), vérifiez que le fichier
    `.xml` est choisi. Un fichier `.xml` unique est choisi automatiquement.
 4. Cliquez sur **Done**. Chaque mise à jour est mesurée par rapport à la Baseline que nomme son
@@ -696,11 +701,11 @@ de ce guide. Procédez comme suit sur la page **Earned value** :
    chiffres d'Earned Schedule (méthode du délai acquis).
 3. Dans la section **S-curve** (Courbe en S), lisez PV, EV et AC dans le temps. **Show as % of BAC**
    (Afficher en % du BAC) donne des pourcentages.
-4. Pour mesurer la mise à jour par rapport à sa propre Baseline, comme P6 calcule sa valeur
-   planifiée, activez **P6 view: the file's baseline** (Vue P6 : la Baseline du fichier).
-5. Pour voir les chiffres de coût, cochez **Costs** dans la barre latérale. La page ajoute la carte
+   Le point de chaque mise à jour est lu par rapport à sa propre Baseline ; une mise à jour sans
+   Baseline reste vide.
+4. Pour voir les chiffres de coût, cochez **Costs** dans la barre latérale. La page ajoute la carte
    **SPI** ainsi que les lignes et les colonnes de coût.
-6. Ouvrez **Earned hours by task** (Heures acquises par tâche) pour lire le Schedule %, le
+5. Ouvrez **Earned hours by task** (Heures acquises par tâche) pour lire le Schedule %, le
    Performance % et la technique EV de chaque activité. Sous le tableau, la page liste les activités
    qui ne sont pas dans la Baseline et celles dont la technique EV n'est pas modélisée.
 
@@ -1162,7 +1167,7 @@ autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 | Quality | **Messages** | Toutes | Ce que la lecture des fichiers a signalé : sous **By message** (Par message), une ligne par message avec sa catégorie (calendriers, codes, dates, valeurs, structure, limites), les fichiers d'où il vient et les lignes qu'il compte, additionnées ; sous **By file** (Par fichier), la ligne propre à chaque fichier. **Categories** (Catégories) filtre les deux. |
 | Performance | **Changelog** | **From (older)**, **To (newer)** | Boutons **Previous** (Précédente), **4 back** (4 en arrière), **First** (Première) ; six cartes ; **Changes by category** (Modifications par catégorie) ; **All changes** avec **Category**, **Change**, **Search** ; **Every week, side by side** (Chaque semaine, côte à côte). |
 | Performance | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path** ; **Slip by task code** (Glissement par code de tâche) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |
-| Performance | **Earned value** | Partagée | **P6 view: the file's baseline** (désactivé) ; les cartes ; les chiffres d'Earned Schedule ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the 4 weeks' figures** (Les semaines des chiffres sur 4 semaines) ; **Earned hours by task**. |
+| Performance | **Earned value** | Partagée | Les cartes ; les chiffres d'Earned Schedule ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the 4 weeks' figures** (Les semaines des chiffres sur 4 semaines) ; **Earned hours by task**. |
 | Performance | **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Percent plan complete by week** (PPC par semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **Commitments** ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
 | Performance | **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes d'activité de local et de lot, jamais par ressemblance. |
 | Outputs | **Report** | **Update**, ou **Month** | **Period** (Week ou Month), **Read the slip by** (Lire le glissement par) ; **1. Start from a layout** ; **2. Choose the sections** ; **3. Read and comment**, avec une raison par modification pour un mois ; **4. Download**. |
@@ -1173,9 +1178,8 @@ Les éléments suivants figurent sur chaque page :
 
 - Sous le titre, une ligne qui est aussi un bouton : `<project codes> · status date <date> · BL
   <where> (<rule>) · EV <basis> · costs on|off · N files · K projects`. Un clic sur cette ligne
-  ouvre la fenêtre **Files and baseline**. La règle est l'une des suivantes : « the window's
-  choice », « assigned in this update », « origin of the series » et « P6 view: this update's
-  baseline ».
+  ouvre la fenêtre **Files and baseline**. La règle est « the window's choice » ou
+  « assigned in this update ».
 - Un tableau de plus de 10 lignes dispose d'un élément **Filter columns** (Filtrer les colonnes). Un
   filtre de texte conserve les lignes qui contiennent le texte. Un filtre numérique lit `<0`, `>=5`,
   `=3` ou `-10..0`. Un filtre de date lit `>2026-11-01`, `2026-11` ou `2026-11..2026-12`.
@@ -1275,17 +1279,18 @@ ne lit que le projet, la Data Date et le nombre d'activités de chaque fichier.
 | Files | **Select all**, **Clear** | Sans objet | Sélectionne tous les fichiers lisibles sauf les doublons d'une même Data Date ; efface tout. Le compteur indique **N of M ticked**. |
 | Files | **Project read from each file · why** | Le projet choisi par règle | Une ligne par fichier, et une liste de projets pour un fichier qui en contient plusieurs. |
 | Files | **Selection details** (Détails de la sélection) | Fermé | Un tableau : fichier, projet, règle qui l'a retenu, Data Date et sa source, Baseline dans le fichier, activités. |
-| Baseline | **Baseline (BL)** | Voir la liste qui suit ce tableau | La Baseline de la série. |
+| Baseline | **Baseline of the latest update** (Baseline de la dernière mise à jour) | Aucun choix | La Baseline en vigueur à la dernière mise à jour. La ligne en dessous indique quelle Baseline la mise à jour nomme dans P6, et si la précédente nommait la même. |
 | Baseline | **Earned value basis** | **Budgeted · planned dates** (Budgété · dates planifiées) | Propose aussi **Budgeted · current dates** (Budgété · dates actuelles) et **At completion · current dates** (À l'achèvement · dates actuelles). Fixe les heures et les dates de Baseline de la valeur planifiée et de la valeur acquise, ainsi que les dates d'une Baseline séparée : ses dates planifiées, ou ses dates actuelles avec les deux options « current dates ». Un résultat qui lit une Baseline est recalculé quand la base change. |
 | Baseline | **Link renumbered tasks by GUID** | Décochée | Mesure une activité renumérotée par rapport à l'activité de la Baseline qui porte son GUID. |
-| Baseline | **When a file has no baseline** | **None** | Affiché avec **Baseline in each file (P6 Project Baseline)**. Propose les autres entrées de **Baseline (BL)**. |
+| Baseline | **When a file has no baseline** | **None** | Affiché avec **Baseline in each file (P6 Project Baseline)**. Propose les autres entrées de **Baseline of the latest update**. Un fichier ou une mise à jour choisis ici ne valent que pour la dernière mise à jour. |
 | Baseline | **Baseline of FILE (undecided)** (Baseline de FILE, non tranchée) | Aucun choix | Pour une mise à jour dont l'export ne tranche pas la Baseline : **None: not measured** (Aucune : non mesurée), **Baseline ID, held by version ID** (Baseline ID, portée par la version ID) ou **The fallback above** (Le repli ci-dessus). |
 | Baseline | **Baseline file in the folder** | **(none)** (aucun), ou l'unique fichier `.xml` du dossier | Les fichiers `.xml` situés à côté des mises à jour et les fichiers `.xer` et `.xml` du sous-dossier `baselines`. |
 | Baseline | **Baseline .xer, or a P6 XML export with its baselines** (.xer de Baseline, ou export P6 XML avec ses Baselines) | Vide | Accepte un fichier `.xer` ou `.xml`. Non affiché quand les données sont verrouillées. |
+| Baseline | **Baseline read from the P6 XML export** (Baseline lue dans l'export P6 XML) | La Baseline que nomme la dernière mise à jour, ou la seule du fichier | Une entrée par Baseline de l'export : code, identifiant, nom, Data Date et activités. |
 | Baseline | **Project read from the baseline file** (Projet lu dans le fichier de Baseline) | Le projet choisi par règle | Pour un XER de Baseline de plusieurs projets. |
-| Les deux | **Done** | Sans objet | Applique les choix. Désactivé tant que deux téléversements portent le même nom. |
+| Les deux | **Done** | Sans objet | Applique les choix. Désactivé tant que deux téléversements portent le même nom, ou qu'aucune Baseline n'est choisie pour les fichiers lus. |
 
-**Baseline (BL)** propose les entrées suivantes, dans cet ordre :
+**Baseline of the latest update** propose les entrées suivantes, dans cet ordre :
 
 - **Baseline in each file (P6 Project Baseline)**, uniquement quand un fichier contient une Baseline
   utilisable ou qu'un export P6 XML est disponible ;
@@ -1294,11 +1299,10 @@ ne lit que le projet, la Data Date et le nombre d'activités de chaque fichier.
 - **Planned dates in each file (target_*)** ;
 - **None**.
 
-La liste démarre sur **Baseline in each file (P6 Project Baseline)** quand un fichier contient une
-Baseline utilisable et qu'aucun fichier de Baseline n'a été désigné au démarrage. Elle démarre sur
-**Separate baseline file** quand un fichier a été désigné, et sinon sur la première mise à jour.
+La liste démarre sans aucun choix, ou sur **Separate baseline file** quand un fichier de Baseline a
+été désigné au démarrage.
 Après **Done** sur un nouveau choix de fichiers, la fenêtre se rouvre d'elle-même sur sa section
-**Baseline**, et les pages attendent un second **Done**. Un changement ultérieur de Baseline demande
+**Baseline**, et les pages attendent votre choix et un second **Done**. Un changement ultérieur de Baseline demande
 un seul **Done**.
 
 #### Raccourcis clavier

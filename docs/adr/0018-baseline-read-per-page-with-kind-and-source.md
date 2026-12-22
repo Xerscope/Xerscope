@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Accepted; superseded in part by [ADR-0038](0038-each-update-on-its-own-baseline.md) (the origin of the series and the P6 view of Earned value, the default choice) |
 | Date | 2026-11-21 (`8455e45`, P17 recorded as decided; `f74f6fe`, one contract `kind` / `found_by`); implemented 2026-11-22 (`1b7568f`); each check names its baseline from 2026-11-23 (`4a4fea6`) |
 | Scope | `src/xerscope/app/baselines.py` (`baseline_for`, `baseline_for_checks`, `origin_baseline`, `kind_of`, the builders of each kind), `app/state.py` (`context_banner`, `BASELINE_RULES`), `app/baseline_warnings.py` (`KIND_TEXT`), `app/baseline_window.py`, `app/xml_baselines.py`, `app/views/health.py`, `audit.py`, `gantt.py`, `earned_value.py`; `src/xerscope/analysis/baseline.py` (`Baseline`, `KIND_*`), `analysis/checks.py` (`run_metric`, `CheckResult.baseline`, `note_with_baseline`, `BASELINE_READERS`) |
 | Sources | `8455e45` "docs: P17, the baseline each page reads (Problem, Options, Choice, Verification)"; `1b7568f` "refactor(front): the baseline each page reads"; `f74f6fe` "Baselines: one contract (kind, found_by), one classifier, and the user's choice for an undecided update"; `4a4fea6` "Name on each check the baseline it was measured against"; `2fcdc13` "Default baseline from the file's P6 Project Baseline, manual fallback, every result names its baseline (#83)"; [docs/refactor-front-plan.md](../refactor-front-plan.md) P17 and §6 "Baseline context — which baseline each page reads (decided)"; [docs/architecture.md §5](../architecture.md) "Baseline sources", §7; Oracle P6 help (Project Baselines, Earned Value settings); PMI Practice Standard for Earned Value Management; Lipke 2009 (Earned Schedule reliability studies) |

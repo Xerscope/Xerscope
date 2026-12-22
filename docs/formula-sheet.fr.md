@@ -1666,9 +1666,8 @@ Tableau 16. Étapes de la lecture par demi-pas
 
 L'Earned Value (EV, valeur acquise) est calculée en heures de main-d'œuvre par rapport à une
 Baseline, avec des chiffres de coût à côté quand la case à cocher **Costs** (Coûts) de la barre
-latérale est cochée. La page **Earned value** (Valeur acquise) lit la Baseline de la première mise à
-jour de la série, et la Baseline de chaque mise à jour quand **P6 view: the file's baseline** (Vue
-P6 : la Baseline du fichier) est activé. Le schéma suivant montre la chaîne qui va de la Baseline et
+latérale est cochée. La page **Earned value** (Valeur acquise) lit chaque mise à jour par rapport à sa
+propre Baseline, celle en vigueur à sa Data Date. Le schéma suivant montre la chaîne qui va de la Baseline et
 de la mise à jour aux indices, avec les chiffres de la série de démonstration.
 
 ```mermaid
