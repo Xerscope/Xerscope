@@ -1,0 +1,42 @@
+# The weekly report, complete. Copy this file to make your own layout: docs/report.md.
+[report]
+title = "Weekly schedule report"
+
+[[section]]
+kind = "attention"
+
+[[section]]
+kind = "finish"
+
+[[section]]
+kind = "code"
+
+[[section]]
+kind = "path"
+
+[[section]]
+kind = "commitments"
+
+[[section]]
+kind = "ahead"
+
+[[section]]
+kind = "milestones"
+
+[[section]]
+kind = "quality"
+
+[[section]]
+kind = "changes"
+
+[[section]]
+kind = "text"
+title = "Causes"
+
+[[section]]
+kind = "text"
+title = "Actions, owner, due date"
+
+[[section]]
+kind = "text"
+title = "Decisions needed"

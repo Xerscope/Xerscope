@@ -49,6 +49,7 @@ def main() -> None:
                 st.Page(VIEWS / "milestones.py", title="Milestone trend", icon=":material/flag:"),
                 st.Page(VIEWS / "ppc.py", title="PPC & progress", icon=":material/task_alt:"),
             ],
+            "Report": [st.Page(VIEWS / "report.py", title="Report", icon=":material/description:")],
             "Data": [
                 st.Page(VIEWS / "export.py", title="Export for Power BI", icon=":material/download:"),
                 # the Debug page lists what the app read and decided, file by file: not on a deployed
@@ -56,7 +57,8 @@ def main() -> None:
                 *([st.Page(VIEWS / "debug.py", title="Debug", icon=":material/bug_report:")] if debug_page() else []),
             ],
             **sign_in.account_section(VIEWS, signed_in),
-        }
+        },
+        expanded=True,  # else Streamlit folds the last pages, Report among them, under "View more"
     )
 
     apply_style()

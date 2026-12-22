@@ -426,6 +426,21 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "Tasks Made Ready: the share of what the earlier plan held for the week that was kept.",
     ),
     # Delay analysis (analysis/forensics.py, analysis/longest_path.py)
+    # the Report page's own columns
+    "subject": ("Subject", "text", "What the alert is about."),
+    "message": ("What the figures say", "wider", "The figure that crossed a threshold, and what it means."),
+    "due_date": ("Due date", "datetime", "Forecast start or finish; before the status date, it is overdue."),
+    "due": ("Due", "text", "What is due on that date: the start or the finish of the task."),
+    "since_first_wd": (
+        "Since first update (wd)",
+        "signed",
+        "Move of the milestone's forecast since the first update, in working days of its calendar; days lost negative.",
+    ),
+    "standard": ("Standard", "text", "The set of checks run on the schedule."),
+    "passed_now": ("Criteria passed", "text", "Criteria that pass / criteria evaluated, on this update."),
+    "passed_before": ("Passed before", "text", "The same on the previous update."),
+    "newly_failing": ("Newly failing", "wide", "Criteria that fail on this update and did not on the previous one."),
+    "fixed": ("Fixed", "wide", "Criteria that failed on the previous update and no longer do."),
     "step": (
         "Step",
         "text",

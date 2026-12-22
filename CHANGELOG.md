@@ -39,6 +39,10 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Added
 
+- Report page and `xerscope report` (docs/report.md, ADR-0033): choose, order and rename the sections, comment
+  on them, and download one HTML file that opens offline and prints to PDF. Layouts are TOML files; three are
+  built in. The menu now shows every page instead of folding the last ones.
+
 - Delay analysis, "Slip by task code" (formulas.md §5.4, ADR-0032): the week's slip due to progress by value of
   a P6 activity code. Each task's own delay is separated from the one its predecessors passed on, each value
   is replayed alone, and the overlap between values and any part not attributed are shown. No existing

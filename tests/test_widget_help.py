@@ -25,6 +25,7 @@ WIDGET_ELEMENTS = (
     "toggle",
     "checkbox",
     "text_input",
+    "text_area",
     "number_input",
     "file_uploader",
     "radio",

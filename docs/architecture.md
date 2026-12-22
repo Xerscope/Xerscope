@@ -255,14 +255,16 @@ and checks the code against it, both ways, so a change here must be made there t
 - `analysis/` imports `xer/` and `store.py`; never `viz/`, `app/` or `verify/`.
 - `viz/` imports `config.py` and, from `analysis/wbs.py`, the constant `ROOT` only: it draws
   frames, it does not compute schedule results.
+- `report/` imports `store.py`, `xer/`, `analysis/` and `viz/`: it gathers their results into one file and calculates
+  no schedule result ([report.md](report.md)).
 - `verify/` imports `xer/`, `analysis/cpm.py` and `config.py`; `crosscheck.py` imports `verify/` only
   and re-exports its MPXJ and P6-corpus entry points. Nothing in the app depends on it.
 - `sample.py` imports `xer/`, `analysis/cpm.py` and `config.py`.
-- `app/` imports `xer/`, `store.py`, `analysis/`, `viz/`, `export.py`, `anonymize.py` and `config.py`, and is imported
+- `app/` imports `xer/`, `store.py`, `analysis/`, `viz/`, `export.py`, `anonymize.py`, `report/` and `config.py`, and is imported
   by nothing but Streamlit and `cli.py`. Pages
   compose analyses and figures (some computation still sits in the views: see
   [backlog.md](backlog.md), Structure).
-- `cli.py` is the entry point: it imports `xer/`, `store.py`, `analysis/`, `export.py`, `sample.py`,
+- `cli.py` is the entry point: it imports `xer/`, `store.py`, `analysis/`, `export.py`, `report/`, `sample.py`,
   `verify/` (`recalc --report`), `crosscheck.py`, `anonymize.py` (`ask-bench --anonymize`), `config.py`
   and, of `app/`, `app/diagnostic.py` only (`pv-compare` reads the same frames as the Debug page). It
   does not import `viz/`.
@@ -350,7 +352,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 
 - **`streamlit_app.py`:** declares the pages (`st.navigation`): Schedule (Overview, Gantt & WBS),
   Analysis (Schedule health, Audit, Changelog, Delay analysis, Earned value, Milestone trend, PPC &
-  progress), Data (Export for Power BI, Debug). The Debug page is left out on a
+  progress), Report, Data (Export for Power BI, Debug). The Debug page is left out on a
   locked deployment (`XERSCOPE_DATA_LOCKED`) unless `XERSCOPE_DEBUG_PAGE=1` (`session.debug_page`). It
   keeps the app out of the file-reading worker processes (`__mp_main__`).
 - **`baselines.py`:** which baseline each update is measured against, as the session chose it:
@@ -527,7 +529,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `Anonymizer.zip_frames` hands them out with the codes of the anonymised extract (dates
   unchanged, cost figures 0 as in the extract).
 - **Pages:** one file per page in `views/` (`overview`, `gantt`, `tasks`, `health`, `audit`, `changelog`,
-  `forensics` for Delay analysis, `earned_value`, `milestones`, `ppc`, `export`, `debug`). Pages compose analyses and figures; the
+  `forensics` for Delay analysis, `earned_value`, `milestones`, `ppc`, `report`, `export`, `debug`). Pages compose analyses and figures; the
   Plotly figures are built in `viz/`.
 - **`activity_details.py`:** one task in one update, as P6's Activity Details shows it: its card
   (P6 properties), resource assignments, and relationships (predecessors on the left, successors
@@ -695,6 +697,7 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_longest_path.py` | the longest path of each update and its churn: the P6 flag, the recalculated fallback, one change per activity |
 | `test_driving.py` | the driving flag of each relationship: hand cases on calendar C8, the rule on P6's stored dates against the recalculated ones (reference files, held-out corpus), and against P6's own relationship date `TASKPRED.aref` |
 | `test_activity_trail.py` | the task panel's analyses on hand-made networks: chain depth and direction, driving only, loops, levels, floats and constraints by update, constraint history |
+| `test_report.py` | the report: layout file read back, a hand-counted week, the figures of the pages, escaping, anonymization, the page's edits, the command |
 | `test_forensics.py` | the half-step reading: one hand case per step, the invariants, the finish cases, the two changelog categories it needs |
 | `test_delay_by_code.py` | the slip by activity code: one hand case per kind of delay, random networks with known delays, the page |
 | `test_calendar_and_standards.py` | calendar parsing, TOML validation |

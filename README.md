@@ -197,6 +197,7 @@ update (actuals changed, riding the status date) work too.
 | Audit | one check: the sets behind its count (counted, checked not counted, excluded), its calculation sheet (population, fields, sources, worked example; `src/xerscope/sheets/`), the check re-run with another target or threshold (this page only), the `[[metric]]` table to make it permanent |
 | Changelog | any two files: headline counts, every change (filterable, CSV), weekly counts |
 | Delay analysis | each week read step by step (AACE 29R-03 MIP 3.4, half-stepped update analysis): the finish before replanning and the week's slip, then what scope, durations, logic, constraints, calendars and options did to it; how the finish is held (last task, Must Finish By, Mandatory Finish); the series over every update; the longest path of each update and what entered it, was finished or was left while still open; the slip due to progress by value of a P6 activity code (discipline, contractor), with the overlap between values; the week's commitments on that path and their PPC; where the week's revisions fall, within the lookahead or beyond |
+| Report | build the report of an update: pick, order and rename the sections, comment on them, download one HTML file that prints to PDF; layouts are TOML files ([docs/report.md](docs/report.md)) |
 | Earned value | Earned Schedule (plan reached, time gap, SPI(t), pace and forecast finish over 4 weeks and over all updates, TSPI); PV, EV, AC, forecast S-curve (hours or % BAC); SPI (labor units; the cost SPI, P6 column, and the other cost figures behind the sidebar checkbox Costs, off by default), BEI (P6 / DCMA), EV/AC per update; Schedule %, Performance % and EV technique per activity |
 | Milestone trend | MTA chart of the milestones and tasks picked, slippage in working days on each one's calendar |
 | PPC & progress | PPC per week with target, the week's commitments and outcome (milestones listed apart), progress and earned hours by WBS and activity |
@@ -331,6 +332,7 @@ Step by step on a Synology NAS (DSM 7.4, Container Manager), checks and troubles
 | [docs/cpm.md](docs/cpm.md) | the CPM engine: time axis, options, algorithm, validation, conventions no reference settles |
 | [docs/standards.md](docs/standards.md) | the built-in standards, their sources, and where P6, DCMA and DECM count differently |
 | [docs/formulas.md](docs/formulas.md) | the formula, population and pinning test of every number |
+| [docs/report.md](docs/report.md) | the report: its parts, its layout file, how to add a section |
 | [docs/deploy.md](docs/deploy.md) | the remote deployment on a NAS, the Gantt "Ask" field's lexicon |
 | [docs/backlog.md](docs/backlog.md) | what is known to be wrong, unproven or missing |
 | [docs/adr/](docs/adr/README.md) | architecture decision records |

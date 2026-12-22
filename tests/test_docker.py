@@ -918,14 +918,16 @@ def test_the_compose_file_is_valid_for_docker_compose(tmp_path):
 
 def test_no_lexicon_file_goes_into_the_image():
     """The build context is src/ (.dockerignore); no file under src/xerscope holds lexicon
-    tables, whatever its name: every *.toml there is a standard or Streamlit's config."""
+    tables, whatever its name: every *.toml there is a standard, a report
+    layout (its two tables only) or Streamlit's config."""
     import tomllib
 
     package = ROOT / "src" / "xerscope"
     for path in package.rglob("*.toml"):
         data = tomllib.loads(path.read_text(encoding="utf-8"))
         assert not {"group", "refuse", "suggestion"} & set(data), path
-        assert "standard" in data or path.name == "config.toml", path
+        is_layout = path.parent == package / "report" / "layouts" and set(data) == {"report", "section"}
+        assert "standard" in data or is_layout or path.name == "config.toml", path
     ignore = (ROOT / ".dockerignore").read_text().splitlines()
     assert [x for x in ignore if x.startswith("!")] == ["!pyproject.toml", "!uv.lock", "!README.md", "!src/"]
 
