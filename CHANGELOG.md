@@ -95,6 +95,13 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   (`docs/formula-sheet.md`, French in `docs/formula-sheet.fr.md`): every calculation with the funnel that
   cuts its population, and funnel diagrams per standard. The README
   sections "Command line", "Web app" and "Definitions that matter" moved to the user guide.
+- Baseline window: undecided updates naming the same baseline share one choice; their candidates are shown side by
+  side (status date, tasks, evidence), the one held by a copy of the project made at the update's status date is
+  suggested and taken in one press, and the BAC, PV, EV and SPI on each are given on demand. Nothing is applied
+  without the user.
+- Earned value: SPI and SPI(t) since the baseline was made, when it was made with work under way (DCMA PAM 200.1,
+  3.1.2.1); the forecast finish at the plan's pace; the weeks whose earned and actual hours do not add up
+  (GAO-20-195G, chapter 19). No existing figure changes.
 
 - Reader (XER-01): a cell the file fills but the reader cannot type (a number or a date it cannot read, an
   infinite number, a date outside 1900-2200) still reads as blank, and is now warned of by table, column,

@@ -150,6 +150,8 @@ Week-over-week analysis becomes a groupby; Plotly and Power BI read the same fra
 | `checks.py` | standard + `AnalysisContext` (defined in `rules.py`) → `CheckResult` per metric (`run_metric`, `run_standard`); `standard_score`; `health_history` over the series; `compare_counts` against a P6 summary | a failing rule returns status "error", never crashes the page |
 | `audit.py` | `CheckResult` → the three sets behind its count (`split`, `sets_long`); a metric → the same metric with other settings (`with_settings`) and its `[[metric]]` table (`toml_block`) | cuts what the rule returned, recomputes nothing; read by the Audit and Schedule health pages |
 | `baseline.py` | BL snapshot (or planned dates) → frame `bl_start, bl_finish, bl_labor_hr…` | shared by BEI, missed, late, PV |
+| `ev_since_baseline.py` | an update + its baseline → the hours and plan time gained since the baseline was made; an update + several baselines → what each gives | SPI and SPI(t) since the baseline, the comparison of an undecided update's candidates |
+| `ev_anomalies.py` | `evm_series` → one row per anomaly | the hours that do not add up (GAO-20-195G ch. 19) |
 | `baseline_resolution.py` | an update's Project Baseline pointer + the P6 XML export + the loaded updates → `Resolution` (`resolution`, `resolutions`) | which baseline an update is measured against when its file does not hold the one it names (below) |
 
 **Baseline sources.** A baseline is one of: a separate XER, a loaded update, the planned dates of each update
@@ -180,8 +182,11 @@ the export holds it (exact), else the loaded update whose project the update nam
 versions of the export created just before and after the update's project both hold (`content_digest`); the
 last two are "probable", their `source` says so and every page, warning and download repeats it. An undecided
 update (the versions around it hold different baselines) takes nothing, not even the fallback, until the
-window's Baseline section gets a choice for it (`bl_undecided`: one of the two candidate baselines, applied as
-"chosen" and alerted like a probable one, or the fallback). `Baseline.kind` says how the baseline relates to
+window's Baseline section gets a choice for it (`bl_undecided`: one of the candidate baselines, applied as
+"chosen" and alerted like a probable one, or the fallback). One choice serves every undecided update naming the same
+baseline. The candidates are those of the versions around the project and of the versions of the update's own status
+date added after it (`undecided_candidates`); the one all of these last hold is suggested, never applied without the
+user (`suggested_candidate`), and the window gives on demand the SPI of the update on each (`measures_by_baseline`). `Baseline.kind` says how the baseline relates to
 its update (`analysis.baseline.KIND_*`: in file, exact, probable, chosen, fallback, planned, series) and
 `found_by` what found it; every path that builds a Baseline in the app sets both, and `baselines.kind_of` is the
 one classifier the banner, the sidebar and the Debug page read. A baseline of the export that cannot be read leaves its
@@ -376,7 +381,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`baseline_export.py`:** the P6 XML export in use: its index, what the resolution reads of it
   (`export_contents`), the resolution of each update (`_resolution`, cached for the series), the
   baselines read from it (`_export_baseline`, one read per baseline and basis) and the candidates of an
-  undecided update (`is_undecided`, `candidates`).
+  undecided update (`is_undecided`, `candidates`, `suggestion`).
 - **`baseline_window.py`:** the Baseline window (`baseline_dialog`, shortcut B): the choices it offers and their names
   (`_baseline_options`, `_baseline_short`, `banner_kind`), the fallback and the choice of each undecided
   update, the per-file table, the option "Link renumbered tasks by GUID".

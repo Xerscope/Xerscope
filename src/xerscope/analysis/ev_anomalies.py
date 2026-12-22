@@ -1,0 +1,40 @@
+"""The updates whose earned value data do not add up, before an index is read on them.
+
+GAO-20-195G, chapter 19, "Validate the Data", lists what an analyst checks: "negative values for ACWP, BAC, BCWP,
+BCWS, or EAC; unusually large performance swings (BCWP) from month to month; [...] BCWP with no BCWS; BCWP with no
+ACWP; ACWP with no BCWP". DOE asks it of each period (EVMSIH 2.0, 16.A.3): "There should not be months with
+significant BCWP without ACWP or vice versa". Read here between one update and the next. The large swings are
+left out: GAO gives no threshold.
+"""
+
+from __future__ import annotations
+
+import pandas as pd
+
+TOLERANCE_HR = 0.01  # below this a difference of two sums of hours is rounding (P6 shows two decimals)
+ANOMALY_COLUMNS = ["data_date", "anomaly", "ev_gain_hr", "ac_gain_hr"]
+
+
+def ev_anomalies(series: pd.DataFrame) -> pd.DataFrame:
+    """Return the anomalies of ``evm.evm_series``, one row each, by update.
+
+    What is wrong (``anomaly``) and the hours earned and spent since the previous update. The first update is read
+    from the start of the project.
+    """
+    earned_hr = series["ev_hr"].diff().fillna(series["ev_hr"])
+    actual_hr = series["ac_hr"].diff().fillna(series["ac_hr"])
+    has_earned, has_spent = earned_hr > TOLERANCE_HR, actual_hr > TOLERANCE_HR
+    lost_earned, lost_actual = earned_hr < -TOLERANCE_HR, actual_hr < -TOLERANCE_HR
+    # a cumulative state, not a move of the week: told at the update it begins at
+    is_unplanned = (series["ev_hr"] > TOLERANCE_HR) & (series["pv_hr"] <= TOLERANCE_HR)
+    begins_unplanned = is_unplanned & ~is_unplanned.shift(fill_value=False)
+    rules = {
+        "actual hours fell": lost_actual,
+        "earned hours fell": lost_earned,
+        "earned hours without actual hours": has_earned & ~has_spent & ~lost_actual,
+        "actual hours without earned hours": has_spent & ~has_earned & ~lost_earned,
+        "earned hours without planned hours": begins_unplanned,
+    }
+    moves = pd.DataFrame({"data_date": series["data_date"], "ev_gain_hr": earned_hr, "ac_gain_hr": actual_hr})
+    found = [moves[is_met].assign(anomaly=anomaly) for anomaly, is_met in rules.items()]
+    return pd.concat(found).sort_index(kind="stable")[ANOMALY_COLUMNS].reset_index(drop=True)

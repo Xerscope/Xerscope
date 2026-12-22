@@ -8,10 +8,17 @@ import streamlit as st
 
 from xerscope.analysis import Baseline
 from xerscope.analysis.baseline import DEFAULT_EV_BASIS
-from xerscope.analysis.baseline_resolution import UNDECIDED, Export, Resolution, resolutions
+from xerscope.analysis.baseline_resolution import (
+    UNDECIDED,
+    Export,
+    Resolution,
+    resolutions,
+    suggested_candidate,
+    undecided_candidates,
+)
 from xerscope.app.baseline_file import baseline_items
 from xerscope.app.session import _digest, _parse, _pmxml_index
-from xerscope.app.xml_baselines import export_of
+from xerscope.app.xml_baselines import export_of, same_date_versions
 from xerscope.xer import Snapshot, XerError, is_pmxml
 from xerscope.xer.pmxml import DiskFile, PmxmlIndex
 
@@ -33,13 +40,47 @@ def is_undecided(snapshot: Snapshot) -> bool:
     return found is not None and found.found_by == UNDECIDED
 
 
+def undecided_updates_alike(snapshot: Snapshot) -> list[Snapshot]:
+    """Return the undecided updates of the series that name the same Project Baseline as ``snapshot``, itself included.
+
+    An id names one baseline of the P6 database: these updates have the same one, so one choice serves them all.
+    """
+    pointer = snapshot.file_baseline.proj_id
+    return [
+        update
+        for update in st.session_state.get("store") or ()
+        if update.file_baseline.proj_id == pointer and is_undecided(update)
+    ]
+
+
 def candidates(snapshot: Snapshot) -> dict[str, str]:
-    """Return the baselines an undecided update can be measured against: baseline id -> the version holding it."""
-    found, export = _resolution(snapshot), export_contents()
-    if found is None or export is None:
+    """Return the baselines an undecided update can be measured against: baseline id -> the version holding it.
+
+    Those of every update naming the same baseline (``undecided_updates_alike``).
+    """
+    export, in_use = export_contents(), baseline_export()
+    if export is None or in_use is None:
         return {}
-    versions = (found.version_before, found.version_after)
-    return {export.project_baselines[version]: version for version in versions if version in export.project_baselines}
+    held_by: dict[str, str] = {}
+    for update in undecided_updates_alike(snapshot):
+        found = _resolution(update)
+        if found is not None:
+            held_by = {**undecided_candidates(found, export, same_date_versions(update, in_use[2])), **held_by}
+    return held_by
+
+
+def suggestion(snapshot: Snapshot) -> str:
+    """Return the candidate the copies made at the status dates of these updates point to, blank for none.
+
+    ``baseline_resolution.suggested_candidate``, over every update naming the same baseline.
+    """
+    export, in_use = export_contents(), baseline_export()
+    if export is None or in_use is None:
+        return ""
+    copies = [
+        version for update in undecided_updates_alike(snapshot) for version in same_date_versions(update, in_use[2])
+    ]
+    return suggested_candidate(candidates(snapshot), export, copies)
 
 
 def _is_named_in_export(source: tuple[str, bytes | DiskFile] | None, pointer: str) -> bool:
