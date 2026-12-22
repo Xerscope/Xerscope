@@ -11,10 +11,11 @@ import re
 
 import pandas as pd
 
-from .charts import SERIES, STATUS
+from .charts import SERIES
 
 DRIVING, ON_PATH = 1, 2  # bits of a link's flags
-LINK_COLOURS = {"deleted": SERIES[4], "path": STATUS["critical"]}  # added and changed: the theme's green and amber
+# added is the theme's green and the longest path its amber; a type or lag changed is violet, per theme
+LINK_COLOURS = {"deleted": SERIES[4], "changed": "light-dark(#7a4bc2, #c3a3ff)"}
 _LINK = re.compile(r"(FS|SS|FF|SF)(?:([+-][\d.e+-]+)d)?")
 
 

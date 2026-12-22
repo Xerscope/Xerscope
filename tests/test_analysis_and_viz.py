@@ -107,7 +107,7 @@ def test_gantt_task_rows_carry_p6_durations_and_the_grid_options(store):
         assert row["remaining_d"] == round(float(by_code.loc[row["code"], "remaining_d"]), 1)
     assert all("original_d" not in r for r in rows if r["kind"] == "wbs")
     data = gantt_data(rows)
-    assert [column["key"] for column in data["columns"]] == ["pct", "float_d"]
+    assert [column["key"] for column in data["columns"]] == ["float_d", "start", "finish", "pct"]
     assert (data["timeline"], data["levelBands"]) == (True, False)
     tasks_page = gantt_data(rows, columns=ACTIVITIES_COLUMNS, timeline=False, level_bands=True)
     assert [column["label"] for column in tasks_page["columns"]][:2] == ["Original (wd)", "Remaining (wd)"]

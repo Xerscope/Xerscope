@@ -27,10 +27,15 @@ NODE_COLS = [
     "state",
     "task_name",
     "status",
+    "start",
     "finish",
+    "remaining_d",
+    "pct_complete",
+    "wbs_l1",
     "total_float_d",
     "is_critical",
     "is_complete",
+    "on_longest_path",
 ]
 
 
@@ -80,8 +85,11 @@ def logic_graph(
     task_code: str,
     depth: int = 1,
     driving_only: bool = False,
+    depth_after: int | None = None,
 ) -> LogicGraph:
     """Return the activities within ``depth`` links of ``task_code`` in either update, and their changes.
+
+    ``depth_after``: the links followed towards the successors, when it is not ``depth`` (0: none).
 
     ``links``: ``links_with_driving(old, new)``; ``log``: ``changelog(old, new)``. ``driving_only`` keeps
     the links that drive in either update. An activity is at the level it is first reached, predecessors
@@ -92,9 +100,13 @@ def logic_graph(
     log = log[~log["category"].isin(NOT_ON_A_TASK)]
     changed = set(log["task_code"]) | _ends_of(links[links["change"] != ""])
     levels, hidden = {task_code: 0}, {}
-    for sign, near, far in ((-1, "succ_code", "pred_code"), (1, "pred_code", "succ_code")):
+    depth_after = depth if depth_after is None else depth_after
+    for sign, near, far, side_depth in (
+        (-1, "succ_code", "pred_code", depth),
+        (1, "pred_code", "succ_code", depth_after),
+    ):
         neighbours = links.groupby(near)[far].agg(list).to_dict()
-        for level, codes in _levels(neighbours, task_code, depth, set(levels), changed, new):
+        for level, codes in _levels(neighbours, task_code, side_depth, set(levels), changed, new):
             levels |= dict.fromkeys(codes[:COLUMN_MAX], sign * level)
             hidden[sign * level] = max(0, len(codes) - COLUMN_MAX)
     nodes = pd.DataFrame(

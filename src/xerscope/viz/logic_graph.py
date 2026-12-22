@@ -16,9 +16,10 @@ import pandas as pd
 from .gantt import DARK_PALETTE, PALETTE, categorise, component_assets
 from .gantt_logic import LINK_COLOURS
 
-CARD_PX = (212, 84)  # width, height of an activity's card
-GAP_PX = (128, 18)  # between two columns (the links and their labels), between two cards
+CARD_PX = (212, 92)  # width, height of an activity's card
+GAP_PX = (132, 16)  # between two columns (the links and their labels), between two cards
 HEAD_PX = 34  # the column headings
+MAX_LAYERS = 6  # links followed from the task on each side, at most
 CARD_LINES = 2  # changes written on a card; the others are in its tooltip
 # what a card says first: the changelog's categories, in this order; a start mostly repeats its finish, so it
 # comes after them all
@@ -29,12 +30,22 @@ GAINS = ["no longer critical"]
 
 
 def logic_graph_data(
-    nodes: pd.DataFrame, links: pd.DataFrame, changes: pd.DataFrame, hidden: dict[int, int], since: str
+    nodes: pd.DataFrame,
+    links: pd.DataFrame,
+    changes: pd.DataFrame,
+    hidden: dict[int, int],
+    since: str,
+    by_update: dict | None = None,
+    layers: tuple[int, int] = (1, 1),
 ) -> dict:
     """Return the component's data, all plain JSON values, from the fields of ``analysis.logic_graph.LogicGraph``.
 
-    ``since``: the date of the update compared with, "" when there is none.
+    ``since``: the date of the update compared with, "" when there is none. ``by_update``: the series seen
+    from the task, ``{"updates": status dates, "states": analysis.logic_history.change_by_update, "task":
+    analysis.logic_history.task_by_update}``; without it the cards have no strip and the drawer no table.
+    ``layers``: the links followed before and after the task, as the drawer's steppers show them.
     """
+    by_update = by_update or {"updates": [], "states": {}, "task": None}
     nodes = nodes.assign(category=categorise(nodes)).set_index("task_code", drop=False)
     columns = _columns(nodes, links)
     tallest = max(len(codes) for codes in columns.values())
@@ -46,6 +57,7 @@ def logic_graph_data(
             cards.append(
                 _card(nodes.loc[code], changes[changes["task_code"] == code])
                 | {"x": (level - left) * _step(0), "y": top + row * _step(1)}
+                | {"strip": by_update["states"].get(code, [])}
             )
     return {
         "nodes": cards,
@@ -60,7 +72,68 @@ def logic_graph_data(
         "darkPalette": DARK_PALETTE,
         "linkColours": LINK_COLOURS,
         "since": since,
+        "updates": [_short_day(date) for date in by_update["updates"]],
+        "byUpdate": _task_columns(by_update["task"]),
+        "layers": list(layers),
+        "maxLayers": MAX_LAYERS,
     }
+
+
+def _short_day(date) -> str:
+    return "–" if pd.isna(date) else f"{date:%d %b %y}".lstrip("0")
+
+
+def _number(value, pattern: str) -> str:
+    return "–" if value is None or pd.isna(value) else pattern.format(value)
+
+
+def _task_columns(task: pd.DataFrame | None) -> list[dict]:
+    """Return the task in each update holding it (``logic_history.task_by_update``), as the drawer's table writes it."""
+    if task is None:
+        return []
+    columns = []
+    for row in task.to_dict("records"):
+        variance_wd = row["finish_variance_wd"]
+        counts = [row["links_added"], row["links_deleted"], row["links_changed"]]
+        columns.append(
+            {
+                "index": int(row["snapshot_idx"]),
+                "finish": _short_day(row["finish"]),
+                "variance": _variance_text(variance_wd),
+                "tone": _signed_tone(None if pd.isna(variance_wd) else round(variance_wd)),
+                "remaining": _number(row["remaining_d"], "{:.0f} wd"),
+                "float": _number(row["total_float_d"], "{:.0f} wd"),
+                "isNegative": bool(pd.notna(row["total_float_d"]) and row["total_float_d"] < 0),
+                "path": _path_text(row["on_longest_path"], row["is_critical"]),
+                "links": [0 if count is None or pd.isna(count) else int(count) for count in counts],
+            }
+        )
+    return columns
+
+
+def _variance_text(variance_wd) -> str:
+    """Return a variance to the working day, with its sign; "0 wd" for none, a dash for a blank."""
+    if variance_wd is None or pd.isna(variance_wd):
+        return "–"
+    return f"{round(variance_wd):+d} wd" if round(variance_wd) else "0 wd"
+
+
+def _is_true(value) -> bool:
+    """Return whether a flag is set: a blank (an activity of another project) is not."""
+    return bool(pd.notna(value) and value)
+
+
+def _path_text(on_longest_path, is_critical) -> str:
+    if _is_true(on_longest_path):
+        return "longest path"
+    return "critical" if _is_true(is_critical) else "–"
+
+
+def _signed_tone(value) -> str:
+    """Return "loss" for a negative variance, "gain" for a positive one, "" for none or a blank."""
+    if value is None or pd.isna(value) or not value:
+        return ""
+    return "loss" if value < 0 else "gain"
 
 
 def _step(axis: int) -> int:
@@ -100,6 +173,12 @@ def _mean_row(linked: set[str], column: list[str]) -> float:
 def _card(node: pd.Series, changes: pd.DataFrame) -> dict:
     lines = sorted((_change(change) for change in changes.itertuples()), key=lambda line: line["rank"])
     facts = [text for text in (_day("Finish", node["finish"]), _float_text(node["total_float_d"])) if text]
+    total_float_d = node.get("total_float_d")
+    rest = [
+        _number(node.get("remaining_d"), "{:.0f} wd rem"),
+        _number(node.get("pct_complete"), "{:.0f} %"),
+        _text(node.get("wbs_l1")),
+    ]
     return {
         "code": node["task_code"],
         "name": _text(node["task_name"]),
@@ -108,6 +187,11 @@ def _card(node: pd.Series, changes: pd.DataFrame) -> dict:
         "state": node["state"],
         "category": None if node["state"] == "external" else node["category"],
         "facts": " · ".join(facts),
+        "float": _number(total_float_d, "TF {:.0f}"),
+        "isNegative": bool(pd.notna(total_float_d) and total_float_d < 0),
+        "isOnPath": _is_true(node.get("on_longest_path")),
+        "dates": f"{_short_day(node.get('start'))} → {_short_day(node.get('finish'))}",
+        "rest": " · ".join(text for text in rest if text and text != "–"),
         "changes": [{"text": line["text"], "detail": line["detail"], "tone": line["tone"]} for line in lines],
         "lines": CARD_LINES,
     }

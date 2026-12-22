@@ -35,7 +35,7 @@ def main() -> None:
 
     pages = st.navigation(
         {
-            # four sections, each a menu of the top bar: the schedule itself, its quality, how it performs, what leaves the app
+            # four menus of the top bar: the schedule, its quality, how it performs, what leaves the app
             "Schedule": [
                 st.Page(VIEWS / "overview.py", title="Overview", default=True),
                 st.Page(VIEWS / "gantt.py", title="Gantt & WBS"),

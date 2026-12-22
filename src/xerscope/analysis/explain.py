@@ -721,27 +721,32 @@ READINGS: dict[str, Reading] = {
     ),
     "gantt": Reading(
         how=(
-            "a tree grid on the left (Activity / WBS, % complete, float) and the timeline on the right, one row "
-            "each, in P6 Activities-view order (WBS node, its activities, its child nodes). Bar colour = float "
-            "category: Critical (red, P6 critical), Near critical (amber, total float ≤ 10 wd), Normal (blue), "
-            "Complete (grey) (`gantt.PALETTE`, `gantt.categorise`). Diamonds = milestones; a thin "
-            "bar = WBS summary, the red line under it where the longest path runs; the grey part of a bar = the work "
-            "done up to the data date; a grey ghost behind a bar = the same activity in the comparison update or "
-            'baseline (legend item with the comparison label); a dashed vertical line = data date. Hover: "Finish '
-            'vs <comparison>" in wd, or "Finish vs BL (baselined tasks)". Relationships, drawn as in P6: solid = '
-            "driving, dashed = not driving (recalculated by the CPM, the XER does not export it), red = longest path; "
-            "green = added, amber = type or lag changed, pink with a cross = deleted, since the update compared with "
-            "(the previous one when the baseline is). Δ after a name counts the relationships changed under the row; "
-            '"entered LP" and "left LP" say the activity came on or off the longest path. The strip under the chart '
-            "gives, for each update, the move of the forecast finish and the relationships added (+), deleted (✕) and "
-            "changed (Δ) since the one before; Play opens them in turn."
+            "a tree grid on the left (Task / WBS, total float, start, finish, % complete) and the timeline on the "
+            "right, one row each, in P6 Activities-view order (WBS node, its tasks, its child nodes). Each fact has "
+            "its own sign, so a bar reads without its colour: the full part of a bar = the % complete, the lighter "
+            "part = what is left; an amber line under a bar, on a faint amber ground = the task is on the longest "
+            "path; a hatched bar = complete; a red frame = negative total float; blue = the task picked with the "
+            "chain that drives it and the chain it drives. Diamonds = milestones; a thin bar = WBS summary, the "
+            "amber line under it where the longest path runs; a thin grey line under a bar = the same task in the "
+            "comparison update or baseline; the figure after a bar = its finish variance against that update, in "
+            "wd, negative when later; a dashed vertical line = status date. Relationships: the selector draws none, "
+            "the longest path, the driving ones or the changed ones (those of the task picked are always drawn); "
+            "solid = driving, dashed grey = not driving (recalculated by the CPM, the XER does not export it), amber "
+            "= longest path; green = added, violet = type or lag changed, pink dashed with a cross = deleted, since "
+            "the update compared with (the previous one when the baseline is). Δ after a name counts the "
+            'relationships changed under the row; "entered LP" and "left LP" say the task came on or off the '
+            "longest path. The strip under the chart gives, for each update, the move of the forecast finish and "
+            "the relationships added (+), deleted (✕) and changed (Δ) since the one before; Play opens them in "
+            "turn. Full screen is a state of the page: the same button, or Esc, leaves it."
         ),
         meaning=(
-            "slippage reads as the bar leaving its ghost; red bars are the path that sets the finish; amber bars "
-            f"are within 10 wd of it. The baseline ghost and the variance to BL: {CHECKS_BASELINE}"
+            "slippage reads as the bar leaving the line of the update before; the amber line is the path that sets "
+            "the finish; a red frame is a task that cannot meet a constraint or the finish date as scheduled. "
+            f"The baseline line and the variance to BL: {CHECKS_BASELINE}"
         ),
         conclude=(
-            "red bars not started before the data date line are the week's risk; the Float filter and the Ask field "
+            "tasks on the amber line not started before the status date are the week's risk; the Float filter and "
+            "the Ask field "
             "isolate them. Thresholds: critical = total float ≤ 0 d or the project's critical path type (P6 Define "
             "critical activities); near critical = 10 wd (xerscope setting, no standard). A finish that moves in the "
             "week a relationship of the longest path changed is a change of logic to explain, not only a delay; the "
@@ -1096,18 +1101,25 @@ READINGS: dict[str, Reading] = {
     ),
     "logic_graph": Reading(
         how=(
-            "the task in the middle, its predecessors on the left and its successors on the right, one column per "
-            "level, as far as Levels asks. The graph holds the logic of both updates, so a deleted link or task "
-            "is still drawn. A card gives the task's finish and total float in the update shown, its float "
-            "category as a stripe in the Gantt's colours, and what changed on it since the earlier update: the "
-            "Changelog's rows, where a later date reads negative. A link carries its type and lag, + when added, "
-            "− when deleted, before → after when its type or lag changed; it is thick when it drives (recalculated by "
-            "the CPM, the XER does not export it). Hover a card, or reach it with the Tab key, for every change and "
-            "link; click it to open its task. Past 12 tasks in a column, the changed ones are drawn, then the "
-            "lowest total float; the heading counts the others."
+            "a drawer at the foot of the page, for the task picked in the Gantt: drag its top edge to set its "
+            "height, Full screen covers the page, Close folds it, Esc steps down. The task stands in the middle, "
+            "one box per layer of predecessors on the left and of successors on the right, as far as Layers "
+            "before and Layers after ask. The graph holds the logic of both updates, so a deleted link or task is "
+            "still drawn. A card gives the task's total float, start and finish, remaining duration, % complete "
+            "and first WBS level in the update shown, an amber line when it is on the longest path, and a strip "
+            "of one cell per update of the series: full where a date, the remaining duration, the total float, "
+            "the criticality or a relationship of the task changed against the update before. A link carries its "
+            "type and lag, + when added, − when deleted, before → after when its type or lag changed; it is thick "
+            "when it drives (recalculated by the CPM, the XER does not export it). Hover a card, a link's label or "
+            "a row heading, or reach it with the Tab key, for what it means and every change. A click on a card "
+            "moves the Gantt to that task and its direct neighbours (Zoom Gantt on); the task traced changes only "
+            "with a click in the Gantt. Under the graph, the task from update to update: finish, finish variance "
+            "against the update before (wd, negative when later), remaining duration, total float, path, and "
+            "relationships added, deleted or changed. Past 12 tasks in a layer, the changed ones are drawn, then "
+            "the lowest total float; the heading counts the others."
         ),
         source="P6 TASK and TASKPRED of the two updates; changes: xerscope Changelog (`changelog.changelog`, "
-        "`changelog.links_compared`); driving: xerscope CPM (`cpm.Schedule.links`)",
+        "`changelog.links_compared`); by update: `logic_history`; driving: xerscope CPM (`cpm.Schedule.links`)",
     ),
     "task_trail": Reading(
         how=(

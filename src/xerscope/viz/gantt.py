@@ -25,18 +25,14 @@ import pandas as pd
 
 from ..analysis.wbs import ROOT
 from ..config import DEFAULT_SETTINGS, Settings
-from .charts import SERIES, STATUS
 from .gantt_logic import LINK_COLOURS, drawn_links, mark_path
 
-# Bar colours of the light page (viz/charts.py: >= 3:1).
-PALETTE = {
-    "Critical": STATUS["critical"],
-    "Near critical": STATUS["warning"],
-    "Normal": SERIES[0],
-    "Complete": STATUS["complete"],
-}
-# On the dark page the same categories, brighter: thin bars on near-black (>= 5:1).
-DARK_PALETTE = {"Critical": "#ff6b45", "Near critical": "#f2b84b", "Normal": "#a9d3ff", "Complete": "#7f8b92"}
+# Bar colours of the light page. Open work is one neutral grey whatever its float (>= 3:1 on the page): the
+# longest path is a line under the bar, a negative float a frame round it, a completed task hatched
+# (gantt.css), so that each reads without its colour. The float category stays in the row's data.
+PALETTE = {"Critical": "#8a877e", "Near critical": "#8a877e", "Normal": "#8a877e", "Complete": "#b9b6ad"}
+# On the dark page the same, on anthracite (>= 3:1 for open work).
+DARK_PALETTE = {"Critical": "#6e7986", "Near critical": "#6e7986", "Normal": "#6e7986", "Complete": "#454d57"}
 CATEGORY_ORDER = ["Critical", "Near critical", "Normal", "Complete"]
 ROW_PX = 26  # px per row; sent to the browser as rowPx, which gantt.js writes to --row for gantt.css
 CHROME_PX = 264  # px of the update strip, the bars, the header (70) and the legend around the rows; sent as chromePx
@@ -49,7 +45,12 @@ ISO_MINUTE = "%Y-%m-%dT%H:%M"  # the date text gantt.js reads: date and time to 
 
 # The tree grid's columns after the name: (row key, header, kind). "number" is right-aligned as sent,
 # "date" shows the day of the row's ISO_MINUTE text. A WBS row has no original or remaining duration.
-GRID_COLUMNS = [("pct", "% complete", "number"), ("float_d", "Float (wd)", "number")]
+GRID_COLUMNS = [
+    ("float_d", "Float (wd)", "number"),
+    ("start", "Start", "date"),
+    ("finish", "Finish", "date"),
+    ("pct", "% complete", "number"),
+]
 ACTIVITIES_COLUMNS = [
     ("original_d", "Original (wd)", "number"),
     ("remaining_d", "Remaining (wd)", "number"),

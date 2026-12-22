@@ -34,6 +34,26 @@ const drivingPathOf = (taskId, links) => {
   return reached;
 };
 
+// The sequence of `taskId`: what drives it (drivingPathOf), and the chain it drives in turn, one successor
+// at a time, the one on the longest path first.
+const sequenceOf = (taskId, links) => {
+  const sequence = drivingPathOf(taskId, links);
+  const drivenBy = new Map();
+  for (const link of links) {
+    if (!link.isDriving || link.change === "deleted") continue;
+    if (!drivenBy.has(link.from)) drivenBy.set(link.from, []);
+    drivenBy.get(link.from).push(link);
+  }
+  let current = taskId;
+  for (;;) {
+    const onward = (drivenBy.get(current) || []).filter((link) => !sequence.has(link.to));
+    const next = onward.find((link) => link.isOnPath) || onward[0];
+    if (!next) return sequence;
+    sequence.add(next.to);
+    current = next.to;
+  }
+};
+
 // The corners of a link, from its driving end to its driven end, as P6 routes it. `from` and `to` are
 // {x, y, half}: the end of a bar, the middle of its row, half the bar's height; `lane` spreads the links
 // that enter the same activity.

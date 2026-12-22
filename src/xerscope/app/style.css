@@ -321,14 +321,20 @@
 .st-key-gantt_page { flex-flow: row wrap; align-items: baseline; gap: 0 1rem; }
 .st-key-gantt_page h1 { font-size: 1rem; letter-spacing: 0; padding: 0; }
 .st-key-gantt_page > div { width: auto !important; flex: none; }
+/* The Gantt's figures on one line where the page is wide enough, the forecast finish first and larger:
+   the chart, and the Trace Logic drawer under it, keep the height. */
 @media (min-width: 1000px) {
-  .st-key-gantt_hero [class*="st-key-kpis_"] { display: grid; grid-template-columns: minmax(max-content, 1fr) repeat(4, max-content); gap: 0.5rem 2.4rem; }
+  .st-key-gantt_hero [class*="st-key-kpis_"] { display: grid; grid-template-columns: minmax(max-content, 1fr) repeat(4, max-content); gap: 0.35rem 2rem; }
   .st-key-gantt_hero [data-testid="stColumn"]:first-child [data-testid="stElementContainer"]:first-child { grid-row: span 2; }
 }
+@media (min-width: 1400px) {
+  .st-key-gantt_hero [class*="st-key-kpis_"] { grid-template-columns: minmax(max-content, 1fr) repeat(8, max-content); gap: 0 1.7rem; align-items: end; }
+  .st-key-gantt_hero [data-testid="stColumn"]:first-child [data-testid="stElementContainer"]:first-child { grid-row: auto; }
+}
 .st-key-gantt_hero [data-testid="stMetric"] { border: 0; padding: 0; }
-.st-key-gantt_hero [data-testid="stMetricValue"], .st-key-gantt_hero [data-testid="stMetricValue"] p { font-size: 1.55rem; }
+.st-key-gantt_hero [data-testid="stMetricValue"], .st-key-gantt_hero [data-testid="stMetricValue"] p { font-size: 1.3rem; }
 .st-key-gantt_hero [data-testid="stColumn"]:first-child [data-testid="stElementContainer"]:first-child [data-testid="stMetricValue"],
 .st-key-gantt_hero [data-testid="stColumn"]:first-child [data-testid="stElementContainer"]:first-child [data-testid="stMetricValue"] p {
-  font-size: clamp(2rem, 3.4vw, 2.9rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05;
+  font-size: clamp(1.7rem, 2.4vw, 2.1rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.05;
 }
 @media (max-width: 640px) { [data-testid="stMainBlockContainer"]:has(.st-key-gantt_page) { padding: 4rem 1rem 2rem; } }

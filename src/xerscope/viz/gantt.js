@@ -13,12 +13,20 @@ export default function (component) {
   // page colours come from the theme in gantt.css; the bars' from the data
   const colourOf = (category) => `light-dark(${palette[category]}, ${payload.darkPalette[category]})`;
   root.style.setProperty("--Normal", colourOf("Normal"));
+  root.style.setProperty("--Complete", colourOf("Complete"));
   root.style.setProperty("--deleted", payload.linkColours.deleted);
-  root.style.setProperty("--path", colourOf("Critical"));
+  root.style.setProperty("--changed", payload.linkColours.changed);
   root.style.setProperty("--row", payload.rowPx + "px"); // the row height gantt.css reads
   // the grid's columns after the name (viz/gantt.py: GRID_COLUMNS), each COLUMN_PX wide
   const columns = payload.columns;
-  const COLUMN_PX = { number: 88, date: 108 };
+  const COLUMN_PX = { number: 84, date: 98 };
+  // what a column holds, in the words of the planner's standards: the header's tooltip
+  const COLUMN_HELP = {
+    float_d: "Total float (TF): how long the task can slip without moving the project finish, in working days of its calendar. Negative float is counted by P6 Check Schedule (P6-14); more than 44 wd by DECM 06A211a.",
+    start: "Start: the actual start when the task has started, else the start P6 scheduled.",
+    finish: "Finish: the actual finish when the task is complete, else the finish P6 scheduled.",
+    pct: "% complete: the progress the update reports (P6 Activity % Complete). The full part of a bar is the part done.",
+  };
   const columnsPx = columns.reduce((total, column) => total + COLUMN_PX[column.kind], 0);
   root.style.setProperty("--cols", ["1fr", ...columns.map((column) => COLUMN_PX[column.kind] + "px")].join(" "));
   // without the timeline the grid takes the whole width (the Tasks page, P6's Activities view)
@@ -39,6 +47,12 @@ export default function (component) {
     return Date.UTC(year, month - 1, dayOfMonth, hour, minute);
   };
   const dayText = (iso) => (iso ? iso.slice(0, 10) : "–");
+  const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  // "7 Oct 26": a date of the grid, short enough for its column
+  const shortDay = (iso) => {
+    const [year, month, dayOfMonth] = iso.slice(0, 10).split("-").map(Number);
+    return dayOfMonth + " " + MONTH_NAMES[month - 1] + " " + String(year).slice(2);
+  };
   const signedText = (value, unit) => {
     if (value === null || value === undefined) return null;
     const sign = value > 0 ? "+" : "";
@@ -83,7 +97,7 @@ export default function (component) {
   const cellText = (row, column) => {
     const value = row[column.key];
     if (value === null || value === undefined) return "";
-    return column.kind === "date" ? dayText(value) : value;
+    return column.kind === "date" ? shortDay(value) : value;
   };
   // a cell of the grid: % complete with its meter, a float of 0 or less on the critical colour
   const cell = (row, column) => {
@@ -97,7 +111,7 @@ export default function (component) {
       meter.append(level);
       node.append(meter);
     }
-    const isOut = column.key === "float_d" && isShown && text <= 0;
+    const isOut = column.key === "float_d" && isShown && text < 0;
     node.append(element("span", isOut ? "float none" : null, text));
     return node;
   };
@@ -116,7 +130,15 @@ export default function (component) {
     });
   };
 
+  // the lines of the relationships, as the legend names them
+  const LINE_LEGEND = [
+    ["added", "added"], ["deleted", "deleted"], ["changed", "type or lag changed"], ["path", "longest path"],
+    ["driving", "driving"], ["other", "not driving"], ["seq", "sequence of the task picked"],
+  ];
   const selectedTask = byId.has(payload.selected) && byId.get(payload.selected).kind === "task" ? payload.selected : null;
+  // the task picked with what drives it and what it drives: drawn in the accent, nothing else dimmed
+  const sequence = selectedTask ? sequenceOf(selectedTask, links) : new Set();
+  const isInSequence = (link) => link.isDriving && link.change !== "deleted" && sequence.has(link.from) && sequence.has(link.to);
 
   // --- view state ------------------------------------------------------------------------
   // Everything the viewer can change about the view is here, before anything reads it, and
@@ -134,12 +156,11 @@ export default function (component) {
   //                      "Whole project"; kept across reruns
   //   host.xsMode:       the rows shown: "wbs" (the tree), "path" (longest path and changes) or
   //                      "driving" (the driving path of the activity picked)
-  //   host.xsHidden:     the link families switched off in the legend
+  //   host.xsLinks:      the relationships drawn: "none", "path", "driving" or "changed"
+  //   host.xsFull:       whether the chart covers the page (a state of the page, not the browser's full screen)
   //   host.xsPanel:      whether the list of changed relationships is open
   //   host.xsPlaying:    whether the updates are played one after the other
-  // the driving links are on from the start, except on a large schedule where they would cover the bars
-  const DRIVING_MAX = 1500;
-  if (!host.xsHidden) host.xsHidden = new Set(links.length > DRIVING_MAX ? ["driving", "other"] : ["other"]);
+  if (!host.xsLinks) host.xsLinks = "changed";
   const mode = () => {
     if (!payload.hasLogic || (host.xsMode === "driving" && !selectedTask)) return "wbs";
     return host.xsMode || "wbs";
@@ -153,6 +174,7 @@ export default function (component) {
   host.xsCentreFor = payload.dataDate;
   const isWhole = () => Boolean(host.xsWhole);
   let wholeButton = null; // set with the toolbar; none on the grid alone
+  let showFull = () => {};
 
   // The grid width, in order: the viewer's (a drag, "Fit names", or "Whole project"), else the
   // grid fitted to its longest WBS label (indent, toggle, code and name, in bold) and the columns
@@ -213,10 +235,24 @@ export default function (component) {
   const timelineViewPx = () => Math.max(1, Math.floor(scroll.clientWidth - gridColumn.getBoundingClientRect().width));
   // The scale's density, and the timeline's width: the scale's px per day, or more when the project
   // would not fill what the grid leaves (the Project scale is that alone: it fits, nothing scrolls).
+  // host.xsFit: [startMs, finishMs] the timeline frames (a card of Trace Logic, "Fit to sequence"), until
+  // the viewer picks a scale again. The header's units are those of the nearest scale.
+  if (host.xsFitFor !== payload.timescale) host.xsFit = null;
+  host.xsFitFor = payload.timescale;
+  const FIT_MARGIN = 1.25; // the span framed, with air on both sides
+  const fittedPxPerDay = () => timelineViewPx() / Math.max(7, ((host.xsFit[1] - host.xsFit[0]) / DAY_MS) * FIT_MARGIN);
+  const scaleNear = (density) => ["week", "month", "quarter"].find((name) => SCALES[name].pxPerDay <= density * 1.5) || "quarter";
+  const frameSpan = (startMs, finishMs) => {
+    host.xsFit = [startMs, finishMs];
+    host.xsCentreMs = (startMs + finishMs) / 2;
+  };
+  // the header's units: those of the scale, or of the nearest scale when the timeline frames a span
+  const headerScale = () => (host.xsFit && !isWhole() ? scaleNear(fittedPxPerDay()) : timescale);
   const applyScale = () => {
     timescale = isWhole() ? "project" : payload.timescale;
     const days = Math.max(1, (windowEndMs - windowStartMs) / DAY_MS);
-    timelinePx = Math.max(timelineViewPx(), Math.round((SCALES[timescale].pxPerDay || 0) * days));
+    const density = host.xsFit && !isWhole() ? fittedPxPerDay() : SCALES[timescale].pxPerDay || 0;
+    timelinePx = Math.max(timelineViewPx(), Math.round(density * days));
     pxPerDay = timelinePx / days;
     root.style.setProperty("--tl-w", timelinePx + "px");
   };
@@ -340,10 +376,16 @@ export default function (component) {
     legend.append(item);
     return swatch;
   };
-  for (const category of payload.categories) {
-    legendItem("swatch", category).style.setProperty("--colour", colourOf(category));
+  legendItem("swatch lp", "longest path").title = "Tasks with P6's Longest Path flag: a line under the bar. Not the same as critical, which follows the project's critical path type (total float threshold, or longest path).";
+  legendItem("swatch complete", "complete");
+  legendItem("swatch neg", "negative float").title = "Total float below 0: the task cannot meet a constraint or the project's finish date as scheduled.";
+  if (payload.compareLabel) legendItem("ring", payload.compareLabel).title = "Line under a bar: where the task stood in " + payload.compareLabel + ". The figure after the bar is the finish variance against it, in working days: negative is later, as in P6.";
+  if (payload.hasLogic) {
+    for (const [family, label] of LINE_LEGEND) {
+      if ((family === "driving" || family === "other") && !payload.isDrivingKnown) continue;
+      legendItem("line " + family, label);
+    }
   }
-  if (payload.compareLabel) legendItem("ring", payload.compareLabel);
 
   // the command bar: what is shown, a search, the list of changes, the full screen
   const showModes = () => {
@@ -361,8 +403,8 @@ export default function (component) {
   modes.setAttribute("aria-label", "Rows shown");
   const find = element("input", "find");
   find.type = "search";
-  find.placeholder = "Find an Activity ID, name or WBS";
-  find.setAttribute("aria-label", "Find an Activity ID, a name or a WBS node; Enter goes to the next one");
+  find.placeholder = "Find a Task ID, name or WBS";
+  find.setAttribute("aria-label", "Find a Task ID, a name or a WBS node; Enter goes to the next one");
   const found = element("span", "label");
   found.setAttribute("role", "status");
   viewBar.prepend(modes, find, found, element("span", "gap"));
@@ -376,39 +418,39 @@ export default function (component) {
       }, viewBar);
       panelButton.title = "The relationships added, deleted or changed since the update compared with.";
     }
-    if (document.fullscreenEnabled) {
-      const fullButton = button("Full screen", () => {
-        if (isFull()) document.exitFullscreen(); else root.requestFullscreen();
-      }, viewBar);
-      fullButton.className = "full-button";
-    }
+    const fullButton = button("Full screen", () => { host.xsFull = !host.xsFull; render(); }, viewBar);
+    fullButton.className = "full-button";
+    fullButton.title = "The chart over the whole page. Esc, or this button again, brings the page back.";
+    showFull = () => {
+      fullButton.replaceChildren(element("span", null, isFull() ? "Exit full screen" : "Full screen"));
+      fullButton.setAttribute("aria-pressed", String(isFull()));
+    };
   }
-  // the component is in a shadow tree: the document names its host, the tree itself the element
-  const isFull = () => root.getRootNode().fullscreenElement === root;
+  // a class on the chart, not the browser's full screen: the button that leaves it stays on screen, Esc
+  // leaves it too, and nothing is laid over the page that could keep the clicks
+  const isFull = () => Boolean(host.xsFull);
 
-  // the legend of the links: each button shows or hides a family
+  // the relationships drawn: one choice, with the number each one draws
   const linkBar = element("div", "toolbar relations");
-  const FAMILIES = [
-    ["added", "added", "Added since the update compared with"],
-    ["deleted", "deleted", "Deleted since the update compared with"],
-    ["changed", "type or lag changed", "Relationship type or lag changed since the update compared with"],
-    ["path", "longest path", "Driving relationships between two activities of the longest path"],
-    ["driving", "driving", "Solid line: the relationship sets its successor's early dates"],
-    ["other", payload.isDrivingKnown ? "non-driving" : "other (driving not known)", "Dashed line: the relationship has slack"],
+  const LINK_CHOICES = [
+    ["none", "None", () => false, "No relationship drawn, but those of the task picked."],
+    ["path", "Longest path", (link) => link.isOnPath && link.change !== "deleted", "Driving relationships between two tasks that carry P6's Longest Path flag: the chain that sets the project finish."],
+    ["driving", "Driving", (link) => link.isDriving && link.change !== "deleted", "A relationship drives when it sets its successor's early dates. Recalculated by xerscope's CPM: the XER does not export P6's Driving flag."],
+    ["changed", "Changed", (link) => Boolean(link.change), "Relationships added, deleted, or whose type or lag changed since the update compared with."],
   ];
+  const linkChoice = () => LINK_CHOICES.find(([name]) => name === host.xsLinks) || LINK_CHOICES[0];
   const showLinkBar = () => {
-    linkBar.replaceChildren();
-    for (const [family, label, help] of FAMILIES) {
-      if (family === "driving" && !payload.isDrivingKnown) continue;
-      const choice = button(null, () => {
-        if (host.xsHidden.has(family)) host.xsHidden.delete(family); else host.xsHidden.add(family);
-        showLinkBar();
-        render();
-      }, linkBar);
-      choice.append(element("i", "line " + family), element("span", null, label));
+    const group = element("div", "segments");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", "Relationships drawn");
+    for (const [name, label, isIn, help] of LINK_CHOICES) {
+      if (name === "driving" && !payload.isDrivingKnown) continue;
+      const count = name === "none" ? "" : " · " + links.filter(isIn).length;
+      const choice = button(label + count, () => { host.xsLinks = name; areLinksNew = true; showLinkBar(); render(); }, group);
       choice.title = help;
-      choice.setAttribute("aria-pressed", String(!host.xsHidden.has(family)));
+      choice.setAttribute("aria-pressed", String(host.xsLinks === name));
     }
+    linkBar.replaceChildren(element("span", "label", "Relationships"), group);
   };
 
   // --- update strip ---------------------------------------------------------------------
@@ -474,7 +516,12 @@ export default function (component) {
   scroll.tabIndex = 0; // the rows scroll from the keyboard (arrow and page keys)
   const header = element("div", "head");
   const gridHeader = element("div", "ghead cols");
-  gridHeader.append(element("div", null, "Activity / WBS"), ...columns.map((column) => element("div", null, column.label)));
+  const columnHeader = (column) => {
+    const head = element("div", null, column.label);
+    if (COLUMN_HELP[column.key]) head.title = COLUMN_HELP[column.key];
+    return head;
+  };
+  gridHeader.append(element("div", null, "Task / WBS"), ...columns.map(columnHeader));
   const scale = element("div", "scale");
   header.append(gridHeader, scale);
   const body = element("div", "body");
@@ -489,8 +536,53 @@ export default function (component) {
   main.append(scroll, panel);
   gridHeader.firstChild.append(toolbar);
   const footer = element("div", "footer");
-  if (payload.hasLogic) { showLinkBar(); footer.append(linkBar); }
   footer.append(legend);
+  if (payload.hasLogic) { showLinkBar(); viewBar.insertBefore(linkBar, find); }
+  // the span of some tasks, framed by the timeline; the rows fade in at their new place
+  const spanOf = (ids) => {
+    const dated = ids.map((id) => byId.get(id)).filter((row) => row && row.startMs !== null && row.finishMs !== null);
+    if (!dated.length) return null;
+    return [Math.min(...dated.map((row) => row.startMs)), Math.max(...dated.map((row) => row.finishMs))];
+  };
+  const ZOOM_MS = 560; // slow enough to follow where the view goes
+  const zoomTo = (ids, rowId) => {
+    const span = spanOf(ids);
+    if (!span || !payload.timeline) return;
+    frameSpan(span[0], span[1]);
+    if (rowId) revealRow(rowId);
+    render();
+    if (rowId && indexById.has(rowId)) goToRow(rowId);
+    root.scrollIntoView({ block: "nearest" });
+    animate(timeLayer, [{ opacity: 0.2 }, { opacity: 1 }], ZOOM_MS);
+  };
+  if (payload.timeline && selectedTask) {
+    const fitButton = button("Fit to sequence", () => zoomTo([...sequence], null), viewBar);
+    fitButton.title = "Frames the task picked with what drives it and what it drives. Picking a scale again leaves it.";
+  }
+  // a card of Trace Logic (logic_graph.js) asks for its task and its direct neighbours: the chart moves,
+  // the task picked stays
+  const onZoom = (event) => {
+    const detail = event.detail || {};
+    if (typeof detail.code !== "string" || !Array.isArray(detail.around)) return;
+    const rowId = "a:" + detail.code;
+    if (!byId.has(rowId)) return;
+    zoomTo([rowId, ...detail.around.map((code) => "a:" + code)], rowId);
+  };
+  // one listener per page, whatever the number of times the chart is drawn again
+  const listen = (name, type, listener) => {
+    if (host[name]) window.removeEventListener(type, host[name]);
+    host[name] = listener;
+    window.addEventListener(type, listener);
+  };
+  listen("xsOnZoom", "xerscope:zoom", onZoom);
+  // the drawer opened, closed or changed height: the chart takes the room left, at the top of the page
+  // when a task has just been picked
+  listen("xsOnDrawer", "xerscope:drawer", () => {
+    if (!root.isConnected) return;
+    render();
+    if (drawerPx() && host.xsShownFor !== payload.selected) root.scrollIntoView({ block: "start" });
+    host.xsShownFor = drawerPx() ? payload.selected : null;
+  });
   root.append(viewBar, main, footer);
   if (payload.updates.length > 1) root.append(strip);
   root.append(tip);
@@ -599,7 +691,7 @@ export default function (component) {
   // Two tiers, as in P6. The upper one also names the unit the window opens in, unless the next unit
   // starts too soon for that label to be read (it would hide the next one's).
   const ticks = () => {
-    const { upper, lower } = SCALES[timescale];
+    const { upper, lower } = SCALES[headerScale()];
     const top = tierTicks(upper);
     if (!top.length || pixelX(top[0].timeMs) >= UPPER_GAP_PX) {
       top.unshift({ timeMs: windowStartMs, label: UNITS[upper].text(new Date(windowStartMs)) });
@@ -645,7 +737,7 @@ export default function (component) {
         lines.push(["Finish vs " + payload.compareLabel, row.cmp_finish ? shift || "–" : "not in " + payload.compareLabel]);
       }
     } else {
-      lines.push(["% complete", row.pct === null ? "–" : row.pct + " %"], ["Activities", row.activities]);
+      lines.push(["% complete", row.pct === null ? "–" : row.pct + " %"], ["Tasks", row.activities]);
       const shift = signedText(row.shift_wd, "wd");
       if (shift) lines.push(["Finish vs BL (baselined tasks)", shift]);
     }
@@ -792,26 +884,50 @@ export default function (component) {
     if (row.compareStartMs !== null && row.compareFinishMs !== null && !row.milestone) {
       shell.append(box("outline", row.compareStartMs, row.compareFinishMs));
     }
-    const colour = colourOf(row.category in palette ? row.category : "Normal");
+    // each fact has its own sign, so that a bar reads without its colour: the longest path is a line under
+    // the bar with a faint ground, a completed task is hatched, a negative float is a frame, the sequence
+    // of the task picked is the accent
+    let facts = "";
+    if (row.category === "Complete") facts += " complete";
+    if (row.float_d !== null && row.float_d < 0 && row.category !== "Complete") facts += " neg";
+    if (sequence.has(row.id)) facts += " seq";
+    let endMs = row.finishMs;
     if (row.milestone) {
-      const milestoneMs = row.milestone === "start" ? row.startMs : row.finishMs;
-      if (milestoneMs !== null) {
-        const diamond = element("div", "diamond");
-        diamond.style.left = pixelX(milestoneMs) + "px";
-        diamond.style.setProperty("--colour", colour);
+      endMs = row.milestone === "start" ? row.startMs : row.finishMs;
+      if (endMs !== null) {
+        if (row.path) {
+          const under = element("div", "lp-line");
+          under.style.left = pixelX(endMs) - 7 + "px";
+          under.style.width = "14px";
+          shell.append(under);
+        }
+        const diamond = element("div", "diamond" + facts);
+        diamond.style.left = pixelX(endMs) + "px";
         shell.append(moved(diamond, row));
       }
     } else if (row.startMs !== null && row.finishMs !== null) {
-      const bar = box("bar", row.startMs, row.finishMs);
-      bar.style.setProperty("--colour", colour);
-      const doneMs = Math.min(dataDateMs, row.finishMs) - row.startMs;
-      if (row.status === "In progress" && doneMs > 0 && row.finishMs > row.startMs) {
-        const done = element("div", "done"); // the actual work, up to the data date
-        done.style.width = (100 * doneMs) / (row.finishMs - row.startMs) + "%";
-        done.style.background = colourOf("Complete");
+      if (row.path) shell.append(box("lp-halo", row.startMs, row.finishMs), box("lp-line", row.startMs, row.finishMs));
+      const bar = box("bar" + facts, row.startMs, row.finishMs);
+      if (row.category !== "Complete") {
+        const done = element("div", "done"); // the part done is full, what is left lighter
+        done.style.width = (row.pct || 0) + "%";
         bar.append(done);
       }
       shell.append(moved(bar, row));
+    } else {
+      endMs = null;
+    }
+    // the finish variance against the update compared with, after the bar: negative is later, as in P6
+    if (endMs !== null && payload.compareLabel) {
+      let text = "";
+      let kind = "";
+      if (!row.cmp_finish) { text = "new"; kind = " gain"; }
+      else if (row.shift_wd) { text = signedText(row.shift_wd, "wd"); kind = row.shift_wd < 0 ? " loss" : " gain"; }
+      if (text) {
+        const tag = element("span", "tag" + kind, text);
+        tag.style.left = pixelX(endMs) + (row.milestone ? 12 : 8) + "px";
+        shell.append(tag);
+      }
     }
     return shell;
   };
@@ -864,9 +980,9 @@ export default function (component) {
   const linkKey = (link) => link.from + " " + link.to + " " + link.type;
   const touchesSelected = (link) => selectedTask !== null && (link.from === selectedTask || link.to === selectedTask);
   const isLinkShown = (link) => {
-    if (linkKey(link) === host.xsFocus || touchesSelected(link)) return true;
+    if (linkKey(link) === host.xsFocus || touchesSelected(link) || isInSequence(link)) return true;
     if (mode() === "driving" && link.isDriving && !link.change) return true;
-    return !host.xsHidden.has(linkFamily(link));
+    return linkChoice()[2](link);
   };
   // an activity under a closed branch: its link ends on the nearest WBS row shown, at its own date
   // (the other modes leave activities out on purpose: a link to one of them is not drawn)
@@ -920,8 +1036,6 @@ export default function (component) {
     }
     return null; // no room: the list of changes has it
   };
-  // the longest path flows, while few enough of its links are shown for the browser to redraw them at ease
-  const FLOW_MAX = 60;
   // the links of the row under the pointer, the others stepping back
   const lightLinks = (index) => {
     let isAny = false;
@@ -936,17 +1050,16 @@ export default function (component) {
     const lines = [];
     const labels = [];
     const placed = [];
-    const isFlowing = routedLinks.filter(({ link }) => linkFamily(link) === "path").length <= FLOW_MAX;
     for (const { link, corners, rowsCrossed, nodes } of routedLinks) {
       nodes.length = 0;
       if (rowsCrossed[1] < firstIndex || rowsCrossed[0] > lastIndex) continue; // crosses no drawn row
       const isFocus = linkKey(link) === host.xsFocus;
       const isDashed = !link.isDriving && link.change !== "deleted" && payload.isDrivingKnown;
-      const classes = "link " + linkFamily(link) + (isDashed ? " dashed" : "") + (isFocus ? " focus" : "");
+      const family = link.change || (isInSequence(link) ? "seq" : linkFamily(link));
+      const classes = "link " + family + (isDashed ? " dashed" : "") + (isFocus ? " focus" : "");
       const line = svgNode("path", classes, { d: roundedPath(corners) });
       const middle = middleOf(corners);
-      nodes.push(line, svgNode("path", "head " + linkFamily(link), { d: arrowHead(corners) }));
-      if (isFlowing && linkFamily(link) === "path") nodes.push(svgNode("path", "flow", { d: roundedPath(corners) }));
+      nodes.push(line, svgNode("path", "head " + family, { d: arrowHead(corners) }));
       if (link.change === "deleted") {
         nodes.push(svgNode("path", "link deleted", { d: `M${middle.x - 4},${middle.y - 4} l8,8 m0,-8 l-8,8` }));
       }
@@ -1004,8 +1117,13 @@ export default function (component) {
     if (!shown.length) return;
     const scrollbarPx = scroll.offsetHeight - scroll.clientHeight - 2 * scroll.clientTop;
     const aroundRowsPx = root.offsetHeight - scroll.offsetHeight + scroll.querySelector(".head").offsetHeight + 2 * scroll.clientTop;
-    root.style.height = Math.min(payload.maxHeight, aroundRowsPx + Math.max(rowsPx + scrollbarPx, isPanelOpen() ? PANEL_MIN_PX : 0)) + "px";
+    root.style.height = Math.min(payload.maxHeight, roomPx(), aroundRowsPx + Math.max(rowsPx + scrollbarPx, isPanelOpen() ? PANEL_MIN_PX : 0)) + "px";
   };
+  // The Trace Logic drawer (logic_graph.js) stands over the foot of the page and says how high: the chart
+  // keeps to the room above it, so that its last row is never under the drawer.
+  const ABOVE_PX = 64, LEAST_PX = 300; // the page's top bar; the least the chart is given
+  const drawerPx = () => Number(document.documentElement.dataset.xerscopeDrawer || 0);
+  const roomPx = () => (drawerPx() ? Math.max(LEAST_PX, window.innerHeight - drawerPx() - ABOVE_PX) : Infinity);
 
   let drawnWidthPx = 0;
   function render() {
@@ -1019,6 +1137,7 @@ export default function (component) {
     }
     const height = shown.length * payload.rowPx;
     root.classList.toggle("full", isFull());
+    showFull();
     gridColumn.style.height = timelineColumn.style.height = height + "px";
     fitHeight(height); // before the view is applied: the room it measures is the rows' (a vertical scrollbar)
     showOverview(); // it takes its width from the scroller's
@@ -1044,8 +1163,8 @@ export default function (component) {
       const past = element("div", "past");
       past.style.width = Math.max(0, nowPx) + "px";
       past.style.height = height + "px";
-      const label = element("div", "now", "Data date");
-      label.title = dayText(payload.dataDate);
+      const label = element("div", "now", "Status date");
+      label.title = dayText(payload.dataDate) + ": the date the update is statused at (P6 data date). Work before it is actual, work after it is forecast.";
       label.style.left = Math.max(36, Math.min(timelinePx - 36, nowPx)) + "px";
       scale.append(label);
       lines.push(past, line);
@@ -1136,11 +1255,11 @@ export default function (component) {
     const ranked = [...changedLinks].sort((a, b) => b.isOnPath - a.isOnPath);
     panel.append(element("div", "panel-title", "Relationships changed since " + (payload.logicSince || "–")));
     panel.append(...ranked.slice(0, LIST_MAX).map(changeCard));
-    if (!ranked.length) panel.append(element("div", "empty", "No relationship changed between the activities drawn."));
+    if (!ranked.length) panel.append(element("div", "empty", "No relationship changed between the tasks drawn."));
     if (ranked.length > LIST_MAX) panel.append(element("div", "empty", ranked.length - LIST_MAX + " more on the Changelog page."));
   };
 
-  const empty = element("div", "empty", "No activity matches the filters.");
+  const empty = element("div", "empty", "No task matches the filters.");
   scroll.append(empty);
 
   // one listener per column: hover, tooltip and folding find their row through data-i
@@ -1198,8 +1317,12 @@ export default function (component) {
     if (scroll.isConnected && scroll.clientWidth !== drawnWidthPx) render();
   });
   widthObserver.observe(scroll);
-  const onFullScreen = () => render();
-  root.addEventListener("fullscreenchange", onFullScreen);
+  const onKey = (event) => {
+    if (event.key !== "Escape" || !isFull()) return;
+    host.xsFull = false;
+    render();
+  };
+  listen("xsOnKey", "keydown", onKey);
 
   const scrollBefore = host.xsScroll || 0;
   showPanel();
@@ -1217,7 +1340,8 @@ export default function (component) {
   return () => {
     widthObserver.disconnect();
     clearTimeout(playTimer);
-    root.removeEventListener("fullscreenchange", onFullScreen);
+    window.removeEventListener("keydown", onKey);
+    window.removeEventListener("xerscope:zoom", onZoom);
     window.removeEventListener("scroll", hideTip);
   };
 }

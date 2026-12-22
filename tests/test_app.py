@@ -3307,9 +3307,9 @@ def test_a_check_opens_the_gantt_on_its_tasks_and_the_audit_on_itself(app):
 
 
 @pytest.mark.oracle("property")
-def test_the_menu_is_one_bar_at_the_top_without_sections(app, monkeypatch):
-    """Each page is one click away in the bar; Streamlit puts under "N more" those the width has no room for,
-    so the pages read first come first."""
+def test_the_menu_is_at_the_top_in_four_groups(app, monkeypatch):
+    """The pages in four menus of the top bar, in the order a schedule is read: the schedule itself, its
+    quality, how it performs, what leaves the app. The pages read first come first in the first menu."""
     menus = []
     navigation = streamlit.navigation
     monkeypatch.setattr(
@@ -3318,8 +3318,11 @@ def test_the_menu_is_one_bar_at_the_top_without_sections(app, monkeypatch):
     app.run()
     _ok(app)
     pages, options = menus[-1]
-    assert options.get("position") == "top" and list(pages) == [""]
-    assert [page.title for page in pages[""]][:3] == ["Overview", "Gantt & WBS", "Tasks"]
+    assert options.get("position") == "top"
+    assert list(pages)[:4] == ["Schedule", "Quality", "Performance", "Outputs"]
+    assert [page.title for page in pages["Schedule"]][:3] == ["Overview", "Gantt & WBS", "Tasks"]
+    titles = [page.title for group in list(pages)[:4] for page in pages[group]]
+    assert len(titles) == len(set(titles)) >= 14  # every page in one menu only
 
 
 @pytest.mark.oracle("property")

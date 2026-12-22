@@ -9,6 +9,7 @@ from xerscope.analysis.changelog import changelog
 from xerscope.analysis.evm import ev_point
 from xerscope.analysis.explain import KPI_FORMULAS
 from xerscope.analysis.logic_graph import links_with_driving, logic_graph
+from xerscope.analysis.logic_history import change_by_update, task_by_update
 from xerscope.analysis.relationship_changes import changes_by_update, relationship_changes
 from xerscope.analysis.standards import builtin_standards
 from xerscope.analysis.task_filters import branch_tasks, filtered_tasks
@@ -64,7 +65,8 @@ TRAIL_KEY = "gantt_trail"  # the Activity IDs opened in the task panel, in order
 TRAIL_MAX = 12  # tasks kept there, the oldest dropped first
 TRAIL_LEVELS_KEY = "gantt_trail_levels"  # links followed from the task shown: 1 = its direct neighbours
 TRAIL_DRIVING_KEY = "gantt_trail_driving"  # follow only the driving links
-TRAIL_MAX_LEVELS = 5
+TRAIL_AFTER_KEY = "gantt_trail_after"  # links followed towards the successors
+TRAIL_MAX_LEVELS = 6
 GRAPH_KEY = "gantt_logic_graph"
 GRAPH_SINCE_KEY = "gantt_logic_since"  # the label of the update the explorer compares with
 FOCUS_KEY = "gantt_focus"  # {"codes": [...], "label": "P6-01 · Logic"} set by Schedule health; None otherwise
@@ -579,11 +581,13 @@ def open_from_panel(task_code: str) -> None:
     st.rerun()  # scope "fragment" is refused when the whole page runs, as on the first run
 
 
-def _open_from_graph() -> None:
-    """A click on a card of the explorer: the row id the browser sent, when this update has the task."""
-    task_code = task_from_row_id(st.session_state[GRAPH_KEY].get("picked"))
-    if task_code in snapshot.by_code.index:
-        st.session_state[TASK_KEY] = task_code
+def _set_layers() -> None:
+    """The drawer's steppers: the links to follow before and after the task, within what the inputs allow."""
+    asked = st.session_state[GRAPH_KEY].get("layers")
+    if not isinstance(asked, list) or len(asked) != 2 or not all(isinstance(count, int) for count in asked):
+        return
+    st.session_state[TRAIL_LEVELS_KEY] = min(TRAIL_MAX_LEVELS, max(1, asked[0]))
+    st.session_state[TRAIL_AFTER_KEY] = min(TRAIL_MAX_LEVELS, max(0, asked[1]))
 
 
 def show_explorer(task_code: str) -> None:
@@ -603,14 +607,23 @@ def show_explorer(task_code: str) -> None:
             "since then is marked. The previous update by default.",
         )
         st.number_input(
-            "Levels",
+            "Layers before",
             min_value=1,
             max_value=TRAIL_MAX_LEVELS,
             value=1,
             key=TRAIL_LEVELS_KEY,
-            width=110,
-            help="How many links to follow from the task shown: 1 draws its predecessors and successors, 2 "
-            "adds theirs, and so on, one column per level.",
+            width=130,
+            help="How many links to follow back from the task shown: 1 draws its predecessors, 2 adds theirs, "
+            "and so on, one column per layer. The drawer's steppers set the same value.",
+        )
+        st.number_input(
+            "Layers after",
+            min_value=0,
+            max_value=TRAIL_MAX_LEVELS,
+            value=1,
+            key=TRAIL_AFTER_KEY,
+            width=130,
+            help="How many links to follow forward from the task shown: 1 draws its successors, 0 none.",
         )
         st.toggle(
             "Driving links only",
@@ -640,14 +653,28 @@ def show_explorer(task_code: str) -> None:
         task_code,
         int(st.session_state[TRAIL_LEVELS_KEY]),
         bool(st.session_state[TRAIL_DRIVING_KEY]),
+        int(st.session_state[TRAIL_AFTER_KEY]),
     )
     ui.reading_popover("logic_graph")
+    codes = graph.nodes["task_code"].tolist()
+    by_update = {
+        "updates": [update.data_date for update in store],
+        "states": memo(("change_by_update", tuple(codes)), change_by_update, store, codes),
+        "task": memo(("task_by_update", task_code), task_by_update, store, task_code),
+    }
+    layers = (int(st.session_state[TRAIL_LEVELS_KEY]), int(st.session_state[TRAIL_AFTER_KEY]))
     ui.LOGIC_GRAPH(
         data=logic_graph_data(
-            graph.nodes, graph.links, graph.changes, graph.hidden, ui.fmt_date(old.data_date) if since else ""
+            graph.nodes,
+            graph.links,
+            graph.changes,
+            graph.hidden,
+            ui.fmt_date(old.data_date) if since else "",
+            by_update,
+            layers,
         ),
         key=GRAPH_KEY,
-        on_picked_change=_open_from_graph,  # a click on a card sends "a:<Activity ID>"
+        on_layers_change=_set_layers,  # the drawer's steppers send [before, after]
     )
 
 
