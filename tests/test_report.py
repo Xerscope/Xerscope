@@ -8,7 +8,7 @@ import re
 
 import pandas as pd
 import pytest
-from conftest import read_folder
+from conftest import baseline_box, read_folder
 from streamlit.testing.v1 import AppTest
 from test_page_golden import APP
 from xerkit import active, hours, snap, todo, xer_text
@@ -19,6 +19,7 @@ from xerscope.analysis.forensics import half_step
 from xerscope.analysis.longest_path import due_soon
 from xerscope.anonymize import Anonymizer
 from xerscope.app import ui
+from xerscope.app.session import BL_PLANNED
 from xerscope.cli import main
 from xerscope.report.figures import check_results, gather, without_names
 from xerscope.report.html import LABELS, ROW_LIMIT, _table, render
@@ -290,6 +291,10 @@ def built(app):
     return app.session_state["report_built"][2]
 
 
+def is_report_offered(app) -> bool:
+    return any(button.label.startswith("Download the report") for button in app.get("download_button"))
+
+
 @pytest.mark.oracle("property")
 def test_a_text_typed_stays_with_its_section_when_it_moves_and_when_the_page_is_left(page):
     ran(page.text_area[1].set_value("Look at the crane"))  # the first section, after the summary
@@ -316,6 +321,28 @@ def test_the_report_built_is_the_one_on_the_page(page):
     ran(page.selectbox(key="report_code_type").set_value("Discipline"))
     text = built(page).data.decode()
     assert "<h1>Week 11</h1>" in text and "<h2>Milestones</h2>" not in text and "CIVIL WORKS" in text
+
+
+@pytest.mark.oracle("property")
+def test_a_report_with_the_real_names_is_not_offered_once_exports_are_anonymous(page):
+    """Built with the names of the files, then "Anonymous exports" switched on: the file kept holds the real
+    names, so it must be built again (SEC-04). Switched off again, it is the report asked for."""
+    ran(page.sidebar.toggle(key="anon_exports").set_value(False))
+    assert b"Pull cables" in built(page).data
+    assert is_report_offered(page)
+    ran(page.sidebar.toggle(key="anon_exports").set_value(True))
+    assert not is_report_offered(page)
+
+
+@pytest.mark.oracle("property")
+def test_a_report_is_not_offered_once_the_baseline_has_changed(page):
+    """Its figures are measured against the baseline: another one makes the file kept a stale report."""
+    built(page)
+    assert is_report_offered(page)
+    baseline_box(page).set_value(BL_PLANNED)
+    page.session_state["files_open"] = False  # the box leaves its window open
+    ran(page)
+    assert page.button(key="report_build") and not is_report_offered(page)
 
 
 @pytest.mark.oracle("property")

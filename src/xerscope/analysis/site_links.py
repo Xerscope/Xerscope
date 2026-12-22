@@ -5,7 +5,7 @@ and whose lot code is the item's lot. One candidate is a link; several are all s
 chosen; without any, the reason is given. A name is the P6 value of the same name, or the values the
 user's table gives (``dalux.P6Names``), never a likeness: "CEA" and "CSA" are one letter apart.
 
-These rules are the maintainer's (docs/adr/0033), no standard defines them. Nothing here changes a
+These rules are the maintainer's (docs/adr/0036), no standard defines them. Nothing here changes a
 value read from P6.
 """
 
