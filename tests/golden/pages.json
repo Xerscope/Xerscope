@@ -551,11 +551,7 @@
   "caption: Commitments of the week on the previous update's longest path: 0 kept of 0. PPC counts every commitment alike; a miss here moves the finish.",
   "subheader: Every update",
   "caption: Each update read against the one before it. A finish shown that holds still while the finish before replanning keeps slipping is a delay absorbed by replanning.",
-  "popover: How to read",
-  "plotly_chart: scatter, scatter",
-  "popover: How to read",
-  "dataframe: 7 rows | data_date, finish_case, held_by, finish, finish_before_replanning, slip_wd, replanning_wd, residual_wd, period_wd, engine_gap_wd, longest_path_float_d, tasks_matched, tasks_added, tasks_deleted, note",
-  "button: Prepare anonymized downloads",
+  "button: Compute the series on the 8 updates",
   "popover: How to read",
   "dataframe: 7 rows | data_date, path_source, on_path, stayed, entered, left_finished, left_open, left_deleted, stability, ppc_week, path_committed, path_kept, ppc_path",
   "button: Prepare anonymized downloads"

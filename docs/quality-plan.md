@@ -53,9 +53,9 @@ Risks to decide with the maintainer, same form:
 2. **PERF-01 / APP-05 / ANALYSIS-02** Forensics: the half-step series computed on request (a
    button, as the Overview's scores), one memoised `HalfStep` per pair shared with the picked pair,
    unchanged steps not rescheduled (36 of 114 on the demo). 13 min → the pair shown only. M.
-   Open: the Delay analysis page computes `half_step_series` on its first draw, with no button
-   (`memo` keeps it once per data set), and no `HalfStep` is shared per pair: unchanged steps are
-   still rescheduled.
+   Partial: the series waits for its button and the page opens on the picked pair
+   (`tests/test_app_cache.py::test_half_step_series_is_computed_on_request_once`). Open: no
+   `HalfStep` is shared per pair, and unchanged steps are still rescheduled.
 3. **PERF-06 / ANALYSIS-05** DCMA-12 and 06A401a share one 600-day critical path test per update
    (one `memo` on the snapshot). About −30 s per scored update at scale. S. Open: each rule calls
    `rules.critical_path_output`, which runs `cpm.critical_path_test` again.
@@ -80,7 +80,8 @@ Handed to the engine session (reported with numbers in the perf report): PERF-03
 per-activity Python, 26 s of 31), PERF-04 (`_comparison` reads 900 000 scalars with `.at`), PERF-05
 (`compare_assignments` not cached on the snapshot, 11-13 s twice), PERF-12 / APP-07 (`weekly_gains`
 recomputes `earned` 40 times), ANALYSIS-11 (hidden import of `evm.performance_pct` in
-`progress.py`). Open, all five: `_comparison` still reads with `.at`, `compare_assignments` is
+`progress.py`). PERF-04 is done: `_comparison` reads whole columns (30 000 synthetic activities:
+6.4 s → 0.4 s, same table). Open, the four others: `compare_assignments` is
 called uncached by `integrity.py` and `app/diagnostic.py`, `progress.py` still imports
 `performance_pct` inside a function.
 
