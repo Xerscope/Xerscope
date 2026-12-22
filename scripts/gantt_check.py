@@ -768,6 +768,8 @@ def tasks_page(page, check) -> None:
     state = gantt.state()
     shown = gantt.root.locator(".tcol").evaluate("node => getComputedStyle(node).display")
     separators = gantt.root.locator(".splitter:not(.column)").count()
+    unsaid = gantt.root.locator('[role="separator"]:not([aria-valuenow])').count()
+    check(f"Tasks page: every column says its width before any focus ({unsaid} do not)", unsaid == 0)
     wide = state["grid"] > 0.8 * gantt.root.bounding_box()["width"]
     detail = f"timeline {shown}, overflow {state['overflow']:.0f} px, {state['rows']} rows, {separators} separator"
     check(

@@ -511,7 +511,6 @@ export default function (component) {
     widthPx: () => gridColumn.offsetWidth, setPx: setGridPx, leastPx: minGridPx, mostPx: maxGridPx, reset: fitNames,
   });
   const placeSplitter = () => {
-    if (areColumnsShown()) columnSet.announce();
     splitter.node.style.left = scroll.offsetLeft + gridColumn.offsetWidth + "px";
     splitter.node.style.top = scroll.offsetTop + "px";
     splitter.node.style.height = scroll.clientHeight + scroll.clientTop + "px"; // not over the scrollbar under it
@@ -896,6 +895,7 @@ export default function (component) {
     gridLines.replaceChildren(...lines);
     empty.style.display = shown.length ? "none" : "block";
     drawWindow(true);
+    if (areColumnsShown()) columnSet.announce();
     if (payload.timeline) { placeSplitter(); overview.draw(shown, (timeMs) => pixelX(timeMs) / timelinePx); }
     isFirstDraw = false;
   }
