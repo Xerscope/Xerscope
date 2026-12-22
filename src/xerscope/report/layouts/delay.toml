@@ -1,0 +1,22 @@
+# The delay of the week, for a delay file: what moved the finish, who carried it, what was changed.
+[report]
+title = "Weekly delay record"
+
+[[section]]
+kind = "finish"
+
+[[section]]
+kind = "code"
+
+[[section]]
+kind = "path"
+
+[[section]]
+kind = "changes"
+
+[[section]]
+kind = "attention"
+
+[[section]]
+kind = "text"
+title = "Events and evidence"

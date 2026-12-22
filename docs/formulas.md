@@ -693,6 +693,42 @@ counted by form, with no Activity ID and no date, for a diagnostic that can be s
 tests/test_diagnostic.py: test_departures_keep_the_activities_where_the_recalculation_first_differs,
 test_departure_forms_are_in_the_anonymous_diagnostic_without_codes_or_dates.
 
+### 5.4 Slip due to progress by activity code (analysis/delay_by_code.py)
+
+Reads the `slip_wd` of 5.1 by value of a P6 activity code (a discipline, a contractor). xerscope's own
+reading: AACE RP 29R-03 gives the half-step (MIP 3.4), not this split, and its section 4.2
+(concurrency) is not implemented. Decision and options: [ADR-0033](adr/0033-slip-by-activity-code.md).
+
+| Quantity | Definition |
+|---|---|
+| own start delay | hours, on the activity's calendar, from the start its predecessors allowed to its start in the half-step; an early start counts only when an FS or SS link held it, else it is read with the duration |
+| own duration delay | hours from the finish the plan gives, once its start is in place, to its finish in the half-step; a gain is at most the remaining duration |
+| how they are found (`own_delays`) | the earlier plan is compared with the half-step; a gap no other gap precedes is the activity's own; it is put back in the plan, which is rescheduled, and the remaining gaps are read in turn. Complete work and levels of effort are left out |
+| how they are put back | late start: a wait inserted before the activity, which takes over its FS and SS links, start constraints and external early start; early start: a lead on its FS and SS links; duration: `cpm.schedule(extra_hours)` |
+| `alone_wd` of a value | shift of the earlier update's finish with the own delays of that value's activities only; project calendar, days lost negative |
+| `together_wd` | the same with every own delay |
+| `overlap_wd` | `together_wd − Σ alone_wd`. Positive: parallel delays, each counted alone. Negative: delays that move the finish only once added up |
+| `unattributed_wd` | `slip_wd − together_wd`: 0 when the own delays explain the slip |
+| value of an activity | the one the earlier update assigns; `(no value)` when none; every value named (`CIV + ELEC`) when the file assigns several |
+
+Worked example (`test_parallel_delays_overlap`): CIV critical and 8 wd late, ELEC 10 wd late with 4 wd of
+float. Alone: −8 and −6. Together: −8. Overlap: −8 − (−14) = +6 wd, shown and not shared out.
+
+Limits:
+
+- A value says who carries the activity, not who answers for the delay: an electrician waiting for the
+  client's drawings reads as ELEC, unless the drawings are an activity of the plan.
+- An overlap is not a finding of concurrent delay, which depends on the contract.
+- Impossible histories (actual dates rewritten, started work set back to not started, a status date that
+  goes back) can leave a part not attributed; the page warns.
+- On a project complete before the status date, the recalculated finish of the half-step is the status
+  date, so the days between the last actual finish and it are not attributed.
+- The engine's own limits (5.1, `engine_gap_wd`) apply. No P6 output exists for this reading.
+
+Pinned by tests/test_delay_by_code.py: hand cases (parallel, chain, start-to-start late and early,
+start constraint, milestone, several values, not attributed) and 60 seeded random networks whose injected delays
+must be found again, the expected values coming from a forward pass written in the test.
+
 ## 6. CPM output compared with P6 (analysis/cpm.py `compare_with_stored`, `compare_assignments`)
 
 The engine recalculates early/late dates and floats as described in the module

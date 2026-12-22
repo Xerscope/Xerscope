@@ -1,4 +1,4 @@
-"""Command line: ``xerscope {app,info,check,recalc,standards,changelog,export,crosscheck,sample}``."""
+"""Command line: ``xerscope {app,info,check,recalc,standards,changelog,export,report,crosscheck,sample}``."""
 
 from __future__ import annotations
 
@@ -411,6 +411,40 @@ def _cmd_export(args: argparse.Namespace) -> int:
     store = SnapshotStore.from_folder(args.folder, project_code=args.project)
     for written_path in write_tables(store, args.out, args.format):
         print(written_path)
+    return 0
+
+
+def _args_report(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("folder", help="the folder of the updates; the report reads the latest against the one before")
+    parser.add_argument(
+        "--layout", default="weekly", help="weekly, management, delay, or a .toml saved from the Report page"
+    )
+    parser.add_argument("--code", metavar="NAME", help="the task code the slip is read by, e.g. Discipline")
+    parser.add_argument("--baseline", help="baseline .xer (or P6 XML) for the SPI and the checks that read one")
+    _add_project(parser)
+    parser.add_argument("--out", default="report.html", help="the HTML file to write (default report.html)")
+
+
+def _cmd_report(args: argparse.Namespace) -> int:
+    from .analysis import Baseline
+    from .report.figures import check_results, gather
+    from .report.html import render
+    from .report.layout import BUILTIN, builtin_layout, loads_layout
+    from .store import SnapshotStore
+    from .xer import load_snapshot
+
+    path = Path(args.layout)
+    layout = builtin_layout(args.layout) if args.layout in BUILTIN else loads_layout(path.read_bytes(), path.name)
+    store = SnapshotStore.from_folder(args.folder, project_code=args.project)
+    if len(store) < 2:
+        fail("a report compares two updates: the folder holds one")
+    held = sorted(set(store[-2].code_values["code_type"]))
+    if args.code and args.code not in held:
+        fail(f"no task code {args.code!r} in the previous update; it holds: {', '.join(held) or 'none'}")
+    baseline = Baseline.from_snapshot(load_snapshot(args.baseline)) if args.baseline else None
+    figures = gather(store, check_results(store, baseline), baseline, args.code)
+    Path(args.out).write_text(render(layout, figures), encoding="utf-8")
+    print(f"written {args.out}")
     return 0
 
 
@@ -1014,6 +1048,7 @@ COMMANDS = {
     "recalc": ("reschedule like P6 and compare with the dates stored in the file", _args_recalc, _cmd_recalc),
     "changelog": ("what changed between two XER files", _args_changelog, _cmd_changelog),
     "export": ("write BI tables (Power BI star schema)", _args_export, _cmd_export),
+    "report": ("write the report of the latest update (HTML, prints to PDF)", _args_report, _cmd_report),
     "crosscheck": ("compare xerscope with MPXJ on XER files (needs Java)", _args_crosscheck, _cmd_crosscheck),
     "pv-compare": ("PV and EV labour units against a P6 Activities export (CSV)", _args_pv_compare, _cmd_pv_compare),
     "sample": ("generate demo weekly XER files", _args_sample, _cmd_sample),

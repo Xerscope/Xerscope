@@ -102,6 +102,14 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - Earned value: SPI and SPI(t) since the baseline was made, when it was made with work under way (DCMA PAM 200.1,
   3.1.2.1); the forecast finish at the plan's pace; the weeks whose earned and actual hours do not add up
   (GAO-20-195G, chapter 19). No existing figure changes.
+- Report page and `xerscope report` (docs/report.md, ADR-0034): choose, order and rename the sections, comment
+  on them, and download one HTML file that opens offline and prints to PDF. Layouts are TOML files; three are
+  built in. The menu now shows every page instead of folding the last ones.
+
+- Delay analysis, "Slip by task code" (formulas.md §5.4, ADR-0033): the week's slip due to progress by value of
+  a P6 activity code. Each task's own delay is separated from the one its predecessors passed on, each value
+  is replayed alone, and the overlap between values and any part not attributed are shown. No existing
+  figure changes.
 
 - Reader (XER-01): a cell the file fills but the reader cannot type (a number or a date it cannot read, an
   infinite number, a date outside 1900-2200) still reads as blank, and is now warned of by table, column,

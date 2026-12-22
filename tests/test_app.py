@@ -67,6 +67,7 @@ PAGES = [
     "views/earned_value.py",
     "views/milestones.py",
     "views/ppc.py",
+    "views/report.py",
     "views/export.py",
     "views/messages.py",
     "views/debug.py",

@@ -226,6 +226,7 @@ carry no pointer logic of their own.
 | `resource_placement.py` | the driving assignments of one activity, its time axis and bounds → dates (`place_forward`, `place_backward`, `assignment_late_dates`) | pure functions the CPM engine calls for resource-dependent work; the rules and their corpus sources are given where `cpm.py` calls them |
 | `changelog.py` | two snapshots → one row per change (`changelog`); `summary`, `category_totals`, `weekly_change_matrix` over the series | dates and durations in working days |
 | `forensics.py` | two snapshots → `HalfStep` (`half_step`: the finish of the earlier one rescheduled with the later one's changes applied one `Step` at a time), `finish_case`, `longest_path_float_d`, `engine_gap_wd`, `revisions_by_horizon` (`Settings.lookahead_weeks`); `half_step_series` over the series | AACE RP 29R-03 MIP 3.4 (half-stepped update analysis); reads `changelog` for the kinds of change and `cpm.schedule` on derived snapshots (`dataclasses.replace`); the baseline is not read ([formulas.md](formulas.md) 5.1) |
+| `delay_by_code.py` | two snapshots and a P6 activity code type → `DelayByCode` (`delay_by_code`: the slip due to progress by code value, alone and together, the overlap, the part not attributed, the activities off plan); `own_delays` | xerscope's reading of the half-step; replays each delay with `cpm.schedule` on a derived snapshot ([formulas.md](formulas.md) 5.4, [ADR-0033](adr/0033-slip-by-activity-code.md)) |
 | `longest_path.py` | a snapshot → the open activities on its longest path (`longest_path`: P6's flag, else recalculated) and where it was read; two snapshots → `path_changes` (stayed, entered, left finished / still open / deleted), `path_commitments`; `path_churn` over the series | AACE RP 29R-03 3.4.E.9, SVP 2.3.B.6 ([formulas.md](formulas.md) 5.2) |
 | `evm.py` | baseline + series → PV curve (`pv_curve`), EV/AC/SPI per update (`evm_series`), Earned Schedule (`earned_schedule`), four weeks' window (`moving_window`, `spi_by_window`), BEI series (`bei_series`), forecast curve | labour units as P6: PV = BL × Schedule % Complete (exact working time), EV = BL × Performance % Complete (WBS EV technique); cost: BAC from `target_cost`, PV per assignment, EV = BAC × Performance %, SPI = EV cost / PV cost; `pv_p6_comparison` holds PV against a P6 Activities export |
 | `progress.py` | series → MTA trend (`milestone_trend`), PPC (`ppc_series`), look-ahead (`lookahead_series`: tasks anticipated and made ready), date variances, progress delta | PPC = W-1 finish and start commitments, W outcome |
@@ -268,14 +269,16 @@ and checks the code against it, both ways, so a change here must be made there t
 - `analysis/` imports `xer/` and `store.py`; never `viz/`, `app/` or `verify/`.
 - `viz/` imports `config.py` and, from `analysis/wbs.py`, the constant `ROOT` only: it draws
   frames, it does not compute schedule results.
+- `report/` imports `store.py`, `xer/`, `analysis/` and `viz/`: it gathers their results into one file and calculates
+  no schedule result ([report.md](report.md)).
 - `verify/` imports `xer/`, `analysis/cpm.py` and `config.py`; `crosscheck.py` imports `verify/` only
   and re-exports its MPXJ and P6-corpus entry points. Nothing in the app depends on it.
 - `sample.py` imports `xer/`, `analysis/cpm.py` and `config.py`.
-- `app/` imports `xer/`, `store.py`, `analysis/`, `viz/`, `export.py`, `anonymize.py` and `config.py`, and is imported
+- `app/` imports `xer/`, `store.py`, `analysis/`, `viz/`, `export.py`, `anonymize.py`, `report/` and `config.py`, and is imported
   by nothing but Streamlit and `cli.py`. Pages
   compose analyses and figures (some computation still sits in the views: see
   [backlog.md](backlog.md), Structure).
-- `cli.py` is the entry point: it imports `xer/`, `store.py`, `analysis/`, `export.py`, `sample.py`,
+- `cli.py` is the entry point: it imports `xer/`, `store.py`, `analysis/`, `export.py`, `report/`, `sample.py`,
   `verify/` (`recalc --report`), `crosscheck.py`, `anonymize.py` (`ask-bench --anonymize`), `config.py`
   and, of `app/`, `app/diagnostic.py` only (`pv-compare` reads the same frames as the Debug page). It
   does not import `viz/`.
@@ -367,7 +370,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 
 - **`streamlit_app.py`:** declares the pages (`st.navigation`): Schedule (Overview, Gantt & WBS),
   Analysis (Schedule health, Audit, Changelog, Delay analysis, Earned value, Milestone trend, PPC &
-  progress), Data (Export for Power BI, Debug). The Debug page is left out on a
+  progress), Report, Data (Export for Power BI, Debug). The Debug page is left out on a
   locked deployment (`XERSCOPE_DATA_LOCKED`) unless `XERSCOPE_DEBUG_PAGE=1` (`session.debug_page`). It
   keeps the app out of the file-reading worker processes (`__mp_main__`).
 - **`baselines.py`:** which baseline each update is measured against, as the session chose it:
@@ -561,7 +564,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `Anonymizer.zip_frames` hands them out with the codes of the anonymised extract (dates
   unchanged, cost figures 0 as in the extract).
 - **Pages:** one file per page in `views/` (`overview`, `gantt`, `tasks`, `health`, `audit`, `changelog`,
-  `forensics` for Delay analysis, `earned_value`, `milestones`, `ppc`, `export`, `messages`, `debug`). Pages compose
+  `forensics` for Delay analysis, `earned_value`, `milestones`, `ppc`, `report`, `export`, `messages`, `debug`). Pages compose
   analyses and figures; the Plotly figures are built in `viz/`. `messages` lists `SnapshotStore.messages`; Overview
   counts them in one line linked to it, and the sidebar (`loading.draw_sidebar`) shows the count from every page.
 - **`activity_details.py`:** one task in one update, as P6's Activity Details shows it: its card
@@ -730,7 +733,9 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_longest_path.py` | the longest path of each update and its churn: the P6 flag, the recalculated fallback, one change per activity |
 | `test_driving.py` | the driving flag of each relationship: hand cases on calendar C8, the rule on P6's stored dates against the recalculated ones (reference files, held-out corpus), and against P6's own relationship date `TASKPRED.aref` |
 | `test_activity_trail.py` | the task panel's analyses on hand-made networks: chain depth and direction, driving only, loops, levels, floats and constraints by update, constraint history |
+| `test_report.py` | the report: layout file read back, a hand-counted week, the figures of the pages, escaping, anonymization, the page's edits, the command |
 | `test_forensics.py` | the half-step reading: one hand case per step, the invariants, the finish cases, the two changelog categories it needs |
+| `test_delay_by_code.py` | the slip by activity code: one hand case per kind of delay, random networks with known delays, the page |
 | `test_calendar_and_standards.py` | calendar parsing, TOML validation |
 | `test_analysis_and_viz.py` | the demo's planted findings are found, figures build |
 | `test_architecture.py` | the layer rules (`LAYERS`) and the app's import edges (`APP_EDGES`) of section 7, against every import of `src/xerscope` |

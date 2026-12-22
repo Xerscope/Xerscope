@@ -5,6 +5,7 @@ from functools import partial
 import streamlit as st
 
 from xerscope.analysis.cpm import ScheduleError
+from xerscope.analysis.delay_by_code import delay_by_code
 from xerscope.analysis.explain import KPI_FORMULAS
 from xerscope.analysis.forensics import (
     LAST_ACTIVITY,
@@ -130,6 +131,76 @@ def show_steps(read, old, new) -> None:
     )
 
 
+def show_by_code(old, new) -> None:
+    """Pick a task code, then show the week's slip due to progress by value of that code."""
+    ui.section(
+        "Slip by task code",
+        "Which discipline, contractor or area left the plan, and what each did to the finish on its own: the "
+        "slip due to progress, read by value of a task code of the previous update.",
+    )
+    code_types = list(dict.fromkeys(old.code_values["code_type"]))
+    if not code_types:
+        st.caption("The previous update assigns no task code: the slip cannot be read by code.")
+        return
+    code_type = st.selectbox(
+        "Read the slip by",
+        code_types,
+        index=None,
+        placeholder="Pick a task code",
+        help="Picks the task code (ACTVTYPE in the file) that says who carries each task, such as a discipline or a "
+        "contractor. Nothing is calculated until one is picked.",
+        key="forensics_code_type",
+    )
+    if code_type is not None:
+        show_code_values(old, new, code_type)
+
+
+def show_code_values(old, new, code_type: str) -> None:
+    """Figures, values and tasks of the slip read by ``code_type``, with the CSV of the tasks."""
+    try:
+        by_code = memo(
+            ("forensics_by_code", old.label, new.label, code_type), delay_by_code, old, new, code_type, baseline=False
+        )
+    except ScheduleError as error:
+        ui.caveat(f"The slip cannot be read by task code: {ui.without_addresses(str(error))}")
+        return
+    ui.kpis(
+        [
+            ("Slip due to progress", ui.SHIFT_WD_FORMAT.format(by_code.slip_wd)),
+            ("Overlap between values", ui.SHIFT_WD_FORMAT.format(by_code.overlap_wd)),
+            ("Not attributed", ui.SHIFT_WD_FORMAT.format(by_code.unattributed_wd)),
+        ],
+        formulas=KPI_FORMULAS,
+    )
+    if abs(by_code.unattributed_wd) > 0.005:
+        ui.caveat(
+            f"{by_code.unattributed_wd:+.1f} wd of the slip are explained by no task: do not share them out. Look for "
+            "actual dates rewritten since the previous update, started tasks set back to not started, a status date "
+            "that went back, or a project already complete at the status date."
+        )
+    ui.table(
+        by_code.values,
+        key="forensics_code_values",
+        reading="forensics_code_values",
+        empty="No task left the plan by itself in this period.",
+    )
+    if by_code.tasks.empty:
+        return
+    ui.table(
+        by_code.tasks,
+        key="forensics_code_tasks",
+        reading="forensics_code_tasks",
+        max_height=ui.TABLE_SHORT,
+        open_task=partial(open_in_gantt, snapshot=new),
+    )
+    csv_download(
+        by_code.tasks,
+        f"slip_by_code_{ui.stamp(old.data_date)}_{ui.stamp(new.data_date)}.csv",
+        "Download tasks off plan (CSV)",
+        sources=sources_of(old, new),
+    )
+
+
 def show_horizon(old, new) -> None:
     """Where the week's revisions fall: within the lookahead, where work is made ready, or beyond it."""
     weeks = DEFAULT_SETTINGS.lookahead_weeks
@@ -251,6 +322,7 @@ show_case(new)
 show_engine_gap(read, old, new)
 show_kpis(read, new)
 show_steps(read, old, new)
+show_by_code(old, new)
 show_horizon(old, new)
 show_longest_path(old, new)
 show_path_commitments(old, new)

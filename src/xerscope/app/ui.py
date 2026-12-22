@@ -446,6 +446,21 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "Tasks Made Ready: the share of what the earlier plan held for the week that was kept.",
     ),
     # Delay analysis (analysis/forensics.py, analysis/longest_path.py)
+    # the Report page's own columns
+    "subject": ("Subject", "text", "What the alert is about."),
+    "message": ("What the figures say", "wider", "The figure that crossed a threshold, and what it means."),
+    "due_date": ("Due date", "datetime", "Forecast start or finish; before the status date, it is overdue."),
+    "due": ("Due", "text", "What is due on that date: the start or the finish of the task."),
+    "since_first_wd": (
+        "Since first update (wd)",
+        "signed",
+        "Move of the milestone's forecast since the first update, in working days of its calendar; days lost negative.",
+    ),
+    "standard": ("Standard", "text", "The set of checks run on the schedule."),
+    "passed_now": ("Criteria passed", "text", "Criteria that pass / criteria evaluated, on this update."),
+    "passed_before": ("Passed before", "text", "The same on the previous update."),
+    "newly_failing": ("Newly failing", "wide", "Criteria that fail on this update and did not on the previous one."),
+    "fixed": ("Fixed", "wide", "Criteria that failed on the previous update and no longer do."),
     "step": (
         "Step",
         "text",
@@ -455,6 +470,25 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "left": ("Left", "int", "Rows left after the step; the last step's left is the denominator."),
     "shift_wd": ("Shift (wd)", "signed", ""),
     "changes": ("Changes applied", "int", ""),
+    # Delay analysis by activity code (analysis/delay_by_code.py)
+    "code_value": ("Code value", "text", "Value of the task code picked, as the earlier update assigns it."),
+    "delayed_tasks": ("Tasks off plan", "int", "Tasks of this value that lost or gained time by themselves."),
+    "alone_wd": (
+        "Finish shift, alone (wd)",
+        "signed",
+        "Shift of the finish if only the tasks of this value had left the plan; days lost negative. "
+        "The values do not add up when delays run in parallel.",
+    ),
+    "start_move_d": (
+        "Own start move (wd)",
+        "signed",
+        "Days of the task's calendar between the start its predecessors allowed and its start; late is negative.",
+    ),
+    "duration_move_d": (
+        "Own duration move (wd)",
+        "signed",
+        "Days of the task's calendar lost (negative) or gained once started.",
+    ),
     "finish_case": ("Finish held by", "text", ""),
     "held_by": ("Date that holds it", "datetime", ""),
     "finish_before_replanning": ("Finish before replanning", "datetime", ""),

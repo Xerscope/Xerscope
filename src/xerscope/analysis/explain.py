@@ -372,6 +372,15 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
         AACE: "Recalculated finish of this update; its shift from the half-step schedule is the slip or gain due "
         "to the non-progress revisions (3.4.K.4.e)"
     },
+    "Slip due to progress": {
+        AACE: "Shift of the finish from the earlier update to the half-step schedule (3.4.K.4.d); working days of "
+        "the project calendar, days lost negative"
+    },
+    "Overlap between values": {
+        XS: "Shift with every own delay together - sum of the shifts of each value alone. Positive: parallel "
+        "delays, each counted alone; negative: delays that move the finish only once added up"
+    },
+    "Not attributed": {XS: "Slip due to progress - shift with every own delay together; 0 when all is explained"},
     "Longest path float": {
         XS: "Lowest total float on the recalculated longest path / hours per day of the project calendar"
     },
@@ -813,9 +822,81 @@ READINGS: dict[str, Reading] = {
         ),
         source="`changelog.weekly_change_matrix`",
     ),
+    "report_attention": Reading(
+        how=(
+            "One row per figure that crossed a threshold: PPC under its target, SPI under 0.95, a check that begins to "
+            "fail, negative float, actual dates rewritten. No row: nothing crossed one."
+        ),
+        source="xerscope thresholds",
+    ),
+    "report_steps": Reading(
+        how=(
+            "What each kind of change did to the finish, in working days, days lost negative. The kinds that changed "
+            "nothing are left out."
+        ),
+        source="AACE RP 29R-03 MIP 3.4",
+    ),
+    "report_code_values": Reading(
+        how=(
+            "Per value of the task code: tasks off plan by themselves, and the shift of the finish had only they left "
+            "the plan. A value says who carries the task, not who answers for the delay."
+        ),
+        source="xerscope's reading of the AACE RP 29R-03 MIP 3.4 half-step; docs/formulas.md §5.4",
+    ),
+    "report_code_tasks": Reading(
+        how=(
+            "The tasks that left the plan by themselves: how far their own start and duration moved, in working days, "
+            "days lost negative. A task only pushed by another is not listed."
+        ),
+        source="docs/formulas.md §5.4",
+    ),
+    "report_path": Reading(
+        how=("Tasks that entered or left the longest path, the chain that sets the finish, since the previous update."),
+        source="AACE RP 29R-03 3.4.E.9",
+    ),
+    "report_missed": Reading(
+        how=("Starts and finishes the previous update announced for this period that did not take place."),
+        source="Last Planner System",
+    ),
+    "report_ahead": Reading(
+        how=("Starts and finishes still open, due within 14 calendar days of the status date, overdue ones first."),
+        source="xerscope, dates of the update",
+    ),
+    "report_milestones": Reading(
+        how=(
+            "Milestones still open, by date: where they stand, how far they moved in this period and since the first "
+            "update, in working days, days lost negative."
+        ),
+        source="docs/formulas.md §5",
+    ),
+    "report_quality": Reading(
+        how=("One row per standard: criteria passed out of those evaluated, now and before, and what changed between."),
+        source="P6 Check Schedule, DCMA 14-Point, DECM; docs/formulas.md §1.6",
+    ),
+    "report_changes": Reading(
+        how=("Number of changes between the two updates, by category, with the kinds seen."),
+        source="docs/formulas.md §5",
+    ),
     "forensics_steps": Reading(
         how="step, finish once applied, shift (wd), changes applied: the table of the half-step bars.",
         source="AACE RP 29R-03 MIP 3.4",
+    ),
+    "forensics_code_values": Reading(
+        how=(
+            "One row per value of the task code: tasks off plan by themselves, and the shift of the finish had only "
+            "they left the plan. A task pushed by a late predecessor is not listed: the predecessor is. Two "
+            "values in parallel each show their shift, so the rows can add up to more than the slip (see Overlap). A "
+            "value says who carries the task, not who answers for the delay."
+        ),
+        source="xerscope's reading of the AACE RP 29R-03 MIP 3.4 half-step; docs/formulas.md §5.4",
+    ),
+    "forensics_code_tasks": Reading(
+        how=(
+            "One row per task off plan by itself: how late it started beyond what its predecessors allowed, and "
+            "what it lost once started, in days of its calendar (negative = lost). A task within its float is listed "
+            "too, whether or not it moved the finish."
+        ),
+        source="docs/formulas.md §5.4",
     ),
     "forensics_series": Reading(
         how=(
