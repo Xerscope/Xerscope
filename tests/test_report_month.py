@@ -21,7 +21,7 @@ from conftest import read_folder
 from streamlit.testing.v1 import AppTest
 from test_page_golden import APP
 from test_report import built, labelled, ran, ticks
-from xerkit import active, done, hours, snap, todo, xer_text
+from xerkit import MON_FRI_8H, active, done, hours, snap, todo, xer_text
 
 from xerscope.analysis import Baseline
 from xerscope.analysis.forensics import half_step
@@ -36,6 +36,7 @@ from xerscope.report.month import change_names, gather_month, month_without_name
 from xerscope.report.month_sections import MONTH_CONTENTS, headline, summary_sentences
 from xerscope.report.sections import Table
 from xerscope.store import SnapshotStore
+from xerscope.xer import build_snapshot
 from xerscope.xer.parser import parse_bytes
 
 CODES = [("A", "Discipline", "CIVIL WORKS"), ("B", "Discipline", "ELECTRICAL"), ("C", "Discipline", "CIVIL WORKS")]
@@ -120,6 +121,24 @@ def test_the_month_is_the_sum_of_its_weeks_and_not_its_two_ends(store, figures):
     assert "Progress accounts for -2.0 wd and replanning for -5.0 wd." in summary_sentences(figures)
     ends = half_step(store.first, store.latest)
     assert (ends.slip_wd, ends.replanning_wd) == (-7.0, 0.0)
+
+
+@pytest.mark.oracle("property")
+def test_a_calendar_changed_in_the_month_is_said_when_the_weeks_do_not_add_up_to_it(figures):
+    """The last update takes Thursday 2 April off (46114) and C ends on the 9th.
+
+    The month, on that calendar: 30, 31 March, 1, 6, 7, 8, 9 April, 7 d lost. The weeks, each on its own: 5 + 2 + 1.
+    """
+    files = month_files()
+    name, last = list(files.items())[-1]
+    day_off = MON_FRI_8H.replace("(0||0(d|46115)())", "(0||0(d|46114)())(0||1(d|46115)())")
+    changed = last.decode().replace(MON_FRI_8H, day_off).replace("2026-04-08 17:00", "2026-04-09 17:00")
+    files[name] = changed.encode()
+    moved = read(SnapshotStore([build_snapshot(parse_bytes(data, source=name)) for name, data in files.items()]))
+    assert (moved.finish_shift_wd, moved.weeks["finish_shift_wd"].sum()) == (-7.0, -8.0)
+    alerts = " ".join(MONTH_CONTENTS["attention"](moved).tables[0].frame["alert_message"])
+    assert "The weeks add up to -8.0 wd and the month to -7.0 wd" in alerts
+    assert "add up to" not in " ".join(MONTH_CONTENTS["attention"](figures).tables[0].frame["alert_message"])
 
 
 @pytest.mark.oracle("property")

@@ -876,7 +876,8 @@ READINGS: dict[str, Reading] = {
     "report_weeks": Reading(
         how=(
             "One row per week, then the month. Slip: the finish moved because the plan was followed late. Replanning: "
-            "it moved because the plan was changed. Days lost are negative, and the weeks add up to the month."
+            "it moved because the plan was changed. Days lost are negative. The weeks add up to the "
+            "month unless the project calendar changed: Needs attention then says so."
         ),
         source="AACE RP 29R-03 MIP 3.4",
     ),

@@ -2,7 +2,8 @@
 
 A month compared end to end gives the right total and the wrong causes: a duration raised before a task
 starts reads as slow progress once the task has started. So each week is read against the one before it and
-the weeks are added up; the finish moves of the weeks add up to the month's (AACE RP 29R-03 3.4.E.16).
+the weeks are added up; the finish moves of the weeks add up to the month's (AACE RP 29R-03 3.4.E.16), unless
+the project calendar changed: each week is counted on its own update's, the month on the last one's.
 Nothing is calculated here that ``analysis/`` does not give.
 """
 
@@ -194,8 +195,9 @@ def _milestones(store: SnapshotStore, month: SnapshotStore, baseline: Baseline |
 def change_names(changes: pd.DataFrame) -> tuple[str, ...]:
     """Return the name of each change, to tie the planner's reason to it: its week, its place in it, its kind.
 
-    No task is named, so a saved draft names none. The name holds the number of changes of the week: when a
-    file of that week is replaced, a reason finds no change rather than a wrong one.
+    No task is named, so a saved draft names none. The name holds the number of changes of the week: a file
+    replaced by one with another number drops its reasons. With the same number and the same kind at the same
+    place, a reason stays, though the task may be another.
     """
     by_week = changes.groupby("data_date")["change"]
     places, sizes = by_week.cumcount() + 1, by_week.transform("size")

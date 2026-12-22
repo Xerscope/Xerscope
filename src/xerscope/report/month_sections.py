@@ -78,6 +78,17 @@ def headline(figures: MonthFigures) -> list[tuple[str, str, str]]:
 # --- alerts ---------------------------------------------------------------------------------------------
 
 
+def _calendar_alert(figures: MonthFigures) -> list[str]:
+    """Say that the weeks do not add up to the month: each is counted on the calendar of its own update."""
+    weeks, month = _total(figures, "finish_shift_wd"), figures.finish_shift_wd
+    if weeks is None or month is None or abs(weeks - month) <= SMALLEST_WD:
+        return []
+    return [
+        f"The weeks add up to {format_wd(weeks)} and the month to {format_wd(month)}: the project calendar changed "
+        "during the month. Each week is counted on its own update's calendar, the month on the last one's."
+    ]
+
+
 def _reading_alerts(figures: MonthFigures) -> list[tuple[str, str]]:
     """Say what makes the month hard to read: updates missing, weeks not recalculated, moves not explained."""
     found, weeks = [], figures.weeks
@@ -92,6 +103,7 @@ def _reading_alerts(figures: MonthFigures) -> list[tuple[str, str]]:
     found += [f"The week to {format_date(row.data_date)} is {row.note}." for row in unread.itertuples()]
     if (weeks["engine_gap_wd"].abs() > SMALLEST_WD).any():
         found.append("The recalculated finish of a week differs from P6's: read the shifts as indications.")
+    found += _calendar_alert(figures)
     if weeks["residual_wd"].abs().sum() > SMALLEST_WD:
         found.append(f"{format_wd(weeks['residual_wd'].sum())} of the move are explained by no listed change.")
     if figures.unattributed_wd > SMALLEST_WD:

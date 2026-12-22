@@ -114,6 +114,7 @@ A month applies the same thresholds and adds:
 | Late dates | open work past the late date it had when the month opened |
 | Commitments | the same start or finish missed more than once |
 | Reading | more than `LONGEST_GAP_D` (10 calendar days) between two updates |
+| Reading | the weeks do not add up to the month: the project calendar changed, and each week is counted on its own |
 
 The complete monthly layout has a place for the eight points of the narrative report of UFGS 01 32 01.00 10 (August
 2026) §3.5.2: next month's work, longest path and next lowest float, causes and corrective actions, work past its late
@@ -121,6 +122,9 @@ dates, every change and its reason, out-of-sequence work, moves of the longest p
 
 ## Limits
 
+- A reason is tied to a change by its date, place and kind. If a file is replaced by one with as many changes that
+  week and the same kind at the same place, the reason is printed beside the new change: read the reasons again
+  after replacing a file.
 - A month with an update missing is still reported, with an alert: what happened between the two updates is split
   as one week.
 - The slip is read by a P6 activity code. A discipline kept in a user-defined field is not read.
