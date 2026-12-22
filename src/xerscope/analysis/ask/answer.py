@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import difflib
+import functools
 import re
 
 import pandas as pd
@@ -171,29 +172,38 @@ def suggestions(word: str, vocab: Vocabulary, limit: int = 3) -> list[tuple[str,
     over the WBS nodes (code, name, name words and their synonyms) and the resources; at most
     ``limit``, each at least SUGGEST. The page offers them as buttons; a click teaches the word."""
     word = fold(word)
+    bound = difflib.SequenceMatcher(None, "", word)  # counts the letters of the word once for every label
     best: dict[tuple[str, str], float] = {}
     labels = [("wbs", label) for label in vocab.wbs.values()]
     labels += [("resource", short or name) for short, name in vocab.resources.values()]
     for kind, label in labels:
-        ratio = max((_ratio(word, c) for c in _said_for(kind, label, vocab)), default=0)
+        ratio = max((_ratio(word, c, bound) for c in _said_for(kind, label, vocab)), default=0)
         if ratio >= SUGGEST:
             best[(kind, label)] = max(best.get((kind, label), 0.0), ratio)
     ranked = sorted(best.items(), key=lambda item: (-item[1], item[0][1]))
     return [(kind, label, round(ratio, 2)) for (kind, label), ratio in ranked[:limit]]
 
 
-def _ratio(word: str, said: str) -> float:
+def _ratio(word: str, said: str, bound: difflib.SequenceMatcher) -> float:
     """difflib's ratio of the two, or 0 when an upper bound of it is already below SUGGEST (the
     label could not be offered): first real_quick_ratio, 2 * shorter / total length, computed
-    without building the matcher, then quick_ratio."""
+    without a matcher, then the quick_ratio of ``bound``, the matcher that holds ``word``: the letters
+    in common, the same whichever of the two comes first. Only a label past both is compared in full."""
     if 2 * min(len(word), len(said)) < SUGGEST * (len(word) + len(said)):
         return 0.0
-    matcher = difflib.SequenceMatcher(None, word, said)
-    return matcher.ratio() if matcher.quick_ratio() >= SUGGEST else 0.0
+    bound.set_seq1(said)
+    return difflib.SequenceMatcher(None, word, said).ratio() if bound.quick_ratio() >= SUGGEST else 0.0
 
 
 def _said_for(kind: str, label: str, vocab: Vocabulary) -> list[str]:
+    """What a label is called: its own words and their synonyms in the lexicon."""
+    return with_synonyms(list(_words_of_label(kind, label)), vocab.lexicon)
+
+
+@functools.lru_cache(maxsize=16_384)
+def _words_of_label(kind: str, label: str) -> tuple[str, ...]:
+    """Code, name and name words of a label, folded; kept, as each unknown word goes over every label."""
     code, _, name = label.partition(" · ")
     said = [plain(code), plain(name)] if kind == "wbs" else [plain(label)]
     said += [w for w in re.split(r"[^a-z0-9]+", plain(name if kind == "wbs" else label)) if len(w) >= 4]
-    return with_synonyms([w for w in said if w], vocab.lexicon)
+    return tuple(w for w in said if w)

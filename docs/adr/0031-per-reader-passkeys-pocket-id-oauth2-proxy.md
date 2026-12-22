@@ -91,7 +91,7 @@ explicitly (3.3.1 to 3.3.4).
 |---|---|---|
 | Absolute 8 h (7.3.2) | oauth2-proxy | `cookie_refresh=0`, `cookie_expire=8h`: without a refresh the signed timestamp keeps the login time (`stored_session.go:272` only resets it on refresh) |
 | Refresh token (10.4.8) | Pocket ID | per-client refresh lifetime at its minimum (1 min); the client never refreshes. Residual: Pocket ID's refresh is sliding (fosite v1.4.3 `flow_refresh.go:118`), to report upstream |
-| Inactivity 30 min (7.3.1) | app | the time of the last rerun kept per sign-in (`iat`) in the app's memory; past 30 min every page of that sign-in shows only the way to sign in again, a tab reopened later included. A restart of the app empties that memory, so every sign-in from before it is refused too |
+| Inactivity 30 min (7.3.1) | app | the time of the last rerun kept per sign-in (`iat`) in the app's memory; past 30 min every page of that sign-in shows only the way to sign in again, a tab reopened later included. A restart of the app empties that memory, so every sign-in from before it is refused too; the start is the moment `xerscope app` launches the server (`XERSCOPE_STARTED`), not Streamlit's first import of `app/sign_in.py`, which follows the first sign-in |
 | Logout (7.4.1, 7.4.4) | app + oauth2-proxy + Pocket ID | a "Sign out" link on every page: `/oauth2/sign_out?rd=/<prefix>/`. oauth2-proxy drops its cookie and calls Pocket ID's end-session with the ID token (`--backend-logout-url`), which revokes that sign-in's tokens (`end_session_service.go`, `RevokeSessionsByIDTokenHint`) and answers a redirect to its public `/logout` page; oauth2-proxy follows it, cannot resolve the public name inside the stack and logs `error while calling backend logout` after the revocation (seen on the NAS, 2026-12-02). Pocket ID's own browser session (15 min) is not ended: the next sign-in asks for the passkey anyway (`prompt=login`) |
 | Revocation (7.4.2, 7.4.5) | oauth2-proxy + app | `authenticated_emails_file`, reloaded on change (`validator.go:30`) and checked on every request (`oauthproxy.go:1191`); the app checks the same file on each interaction, since the WebSocket outlives the HTTP check; the account is also disabled in Pocket ID |
 | My sessions (7.4.3, 7.5.2) | app | oauth2-proxy passes the ID token (`pass_authorization_header`); the app lists the reader's sessions (device, sign-in time, token `iat`) and ends one or all others; a per-reader "not before" time refuses older tokens. Offered after a passkey change |
@@ -134,13 +134,10 @@ shipping them to the NAS's log server and alerting on failure rates is a follow-
 ID only caddy-auth's (`TRUST_PROXY`): the `internal` network has a fixed subnet and the two
 Tailscale containers, whose namespaces the Caddys share, fixed addresses.
 
-**Images.** `pocket-id:v2.19.3-distroless` (no advisory affects it; v3 is announced and
-breaking), `oauth2-proxy:v7.15.6`, both pinned by digest, `caddy` 2.11.9 built with Go 1.27.4 and x/net 0.63.0
-(already enforced by `deploy/caddy/Dockerfile`), `tailscale:v1.106.4` (`deploy/tailscale/Dockerfile`).
-Pocket ID and oauth2-proxy are pinned by digest in the compose file; Tailscale by digest in its
-Dockerfile (Dependabot bumps it); the app and
-Caddy default to `:latest` for a first start and are pinned by digest in `.env` (docs/deploy.md
-§7). All read-only, non-root, `cap_drop: [ALL]`, memory and PID caps.
+**Images.** `pocket-id:v2.19.3-distroless` (v3 is announced and breaking), `oauth2-proxy:v7.15.6`,
+`tailscale:v1.106.6` and `caddy` 2.11.9, each pinned by digest in `deploy/<name>/Dockerfile`, its
+binaries built there with Go 1.27.5 and x/net 0.64.0 (ADR-0028). All default to `:latest` for a first
+start and are pinned by digest in `.env` (docs/deploy.md §7). All read-only, non-root, `cap_drop: [ALL]`, memory and PID caps.
 
 **Two internal networks.** The app trusts the identity headers Caddy copies, unsigned. Only
 Caddy (the app node's namespace) and oauth2-proxy share its network `internal`; Pocket ID and

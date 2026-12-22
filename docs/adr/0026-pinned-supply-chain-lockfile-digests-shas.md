@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Status | Accepted |
-| Date | 2026-10-29 (`49ad764`, initial commit: `uv.lock`, `uv sync --locked`, actions pinned by commit SHA, Dependabot for uv and github-actions); base images pinned by digest from 2026-11-02 (`1ce74f9`); the Trivy image pinned and a 7-day cooldown on its updates from 2026-11-06 (`345ff33`, #143); the cooldown on every ecosystem and `uvx` tools pinned to one release from 2026-11-09 (`2075740`, #171) |
-| Scope | `uv.lock`, `pyproject.toml` (dependency floors), `Dockerfile`, `deploy/caddy/Dockerfile`, `deploy/compose.yaml`, `deploy/.env.example`, `.github/trivy/Dockerfile`, `.github/dependabot.yml`, `.github/workflows/*.yml`; `tests/test_docker.py` |
-| Sources | `49ad764` "initial git commit"; `1ce74f9` "Deploy: memory and PID caps, read-only tailscaled, locked data folder, security headers"; `345ff33` "Deploy/tailscale trivy exception (#143)"; `5ca0f45` "Software audit: edge-case tests, load contract, typed errors, supply chain, app findings (#165)" (Caddy bases by digest, release tag and digest documented for the NAS); `2075740` "CI: no scan exceptions; images published after tests; provenance, SBOM, daily scan of published images (#171)"; GitHub Docs, "Optimizing the creation of pull requests for Dependabot version updates" (cooldown applies to version updates, not security updates); GHSA-69fq-xp46-6x23 (Trivy's compromised March 2026 releases); [docs/deploy.md §7](../deploy.md) "Pinning and upgrading the image"; [SECURITY.md](../../SECURITY.md) |
+| Date | 2026-10-29 (`49ad764`, initial commit: `uv.lock`, `uv sync --locked`, actions pinned by commit SHA, Dependabot for uv and github-actions); base images pinned by digest from 2026-11-02 (`1ce74f9`); the Trivy image pinned and a 7-day cooldown on its updates from 2026-11-06 (`345ff33`, #143); the cooldown on every ecosystem and `uvx` tools pinned to one release from 2026-11-09 (`2075740`, #171); the build backend pinned with hashes and the Dockerfile frontend by digest from 2026-12-21 |
+| Scope | `uv.lock`, `pyproject.toml` (dependency floors, `[build-system]`, `[tool.uv]`), `Dockerfile`, `deploy/caddy/Dockerfile`, `deploy/tailscale/Dockerfile`, `deploy/compose.yaml`, `deploy/.env.example`, `.github/trivy/Dockerfile`, `.github/dependabot.yml`, `.github/workflows/*.yml`; `tests/test_docker.py` |
+| Sources | `49ad764` "initial git commit"; `1ce74f9` "Deploy: memory and PID caps, read-only tailscaled, locked data folder, security headers"; `345ff33` "Deploy/tailscale trivy exception (#143)"; `5ca0f45` "Software audit: edge-case tests, load contract, typed errors, supply chain, app findings (#165)" (Caddy bases by digest, release tag and digest documented for the NAS); `2075740` "CI: no scan exceptions; images published after tests; provenance, SBOM, daily scan of published images (#171)"; GitHub Docs, "Optimizing the creation of pull requests for Dependabot version updates" (cooldown applies to version updates, not security updates); GHSA-69fq-xp46-6x23 (Trivy's compromised March 2026 releases); [docs/deploy.md §7](../deploy.md) "Pinning and upgrading the image"; [SECURITY.md](../../SECURITY.md); uv reference, Settings, `build-constraint-dependencies` ("Hashes can be included to verify downloaded build dependency archives [...] uv records these hashes in uv.lock") and `uv sync --require-build-hashes` (uv 0.13.0 and later); Docker Docs, "Dockerfile reference", `syntax` parser directive |
 
 ## Context
 
@@ -24,6 +24,12 @@ of `dependabot.yml` had a cooldown. Before `1ce74f9` the `Dockerfile` only recom
 bases by digest ("in production"); before `5ca0f45` `deploy/caddy/Dockerfile` pinned Caddy by tag
 and `deploy/compose.yaml` documented `:latest` as the thing to run.
 
+Until 2026-12-21 two inputs of the published images were still named by something that moves.
+`pyproject.toml` asked for `hatchling>=1.33.0`: `uv.lock` did not hold the build backend, so the
+`uv sync --locked --no-editable` of the `Dockerfile` resolved it, and the five packages it installs
+with it, at build time, without version or hash. The first line of the three published
+Dockerfiles, `# syntax=docker/dockerfile:1.7`, made BuildKit pull its frontend by tag.
+
 The NAS deployment (ADR-0025) pulls images and runs them without a terminal: what it pulls must
 be the build that was tested (ADR-0027), and a rollback must name the previous build exactly.
 
@@ -33,7 +39,7 @@ be the build that was tested (ADR-0027), and a rollback must name the previous b
 |---|---|---|
 | Version ranges, tags and bare tool names, upgraded as they come | nothing to maintain | a tag or a range can resolve to a different, possibly compromised, artifact at any run; CI can turn red with no change in the repository; a rollback cannot name the exact previous build |
 | Pin everything, update by hand only | no automation to trust | pins fall behind; security fixes reach the repository only when someone looks |
-| **Pin everything to an immutable identifier, let Dependabot propose the updates a week after release, security updates without delay (chosen)** | a lockfile, digests and SHAs to bump (mostly by Dependabot PRs); uv and the `uvx` tools bumped by hand | a release compromised and not withdrawn within the week is still proposed; Dependabot reads neither the uv version of setup-uv nor `uvx` versions nor the `caddy-ratelimit` version; the Tailscale image is pinned by tag, not digest ([docs/backlog.md](../backlog.md), "Deployment and CI") |
+| **Pin everything to an immutable identifier, let Dependabot propose the updates a week after release, security updates without delay (chosen)** | a lockfile, digests and SHAs to bump (mostly by Dependabot PRs); uv and the `uvx` tools bumped by hand | a release compromised and not withdrawn within the week is still proposed; Dependabot reads neither the uv version of setup-uv nor `uvx` versions nor the `caddy-ratelimit` version, and is not known to read the build constraints or the `# syntax=` line; the Tailscale image is pinned by tag, not digest ([docs/backlog.md](../backlog.md), "Deployment and CI") |
 
 ## Decision
 
@@ -48,14 +54,32 @@ instead of re-resolving. `pyproject.toml`'s floors are the latest releases at th
 ignores uv.lock cannot pull an older, vulnerable version. Bump them when you upgrade the lock.").
 Tools whose numbers a committed baseline holds are exact: `complexipy`, `deptry`,
 `import-linter`, `mypy`, `radon` (code fitness, ADR-0012), `mutmut` (ADR-0013) and
-`playwright==1.64.1` (ADR-0030).
+`playwright==1.66.0` (ADR-0030).
+
+**The build backend: one release and its hashes, in the lockfile.** `[build-system].requires` is
+`hatchling==<version>`. `[tool.uv] build-constraint-dependencies` lists hatchling and the five
+packages it installs with it (packaging, pathspec, pluggy, tomlkit, trove-classifiers), each as
+`{ requirement = "name==version", hashes = ["sha256:<wheel>"] }`; `uv lock` records the list in
+`uv.lock` (`[manifest] build-constraints`), and uv refuses a file whose hash differs. The
+`Dockerfile` builds the wheel with `uv sync --locked --no-dev --no-editable
+--require-build-hashes`: a build dependency without a hash stops the build. The hashed form
+needs uv 0.13.0 (`required-version = ">=0.13.0"`). These pins are bumped by hand: take the
+newest release at least 7 days old of each package, copy the SHA-256 of its wheel from pypi.org
+("Download files", "view details"), run `uv lock`, and check that the diff of `uv.lock` touches
+only `build-constraints`.
 
 **Images: a digest behind every tag.**
 
-- `Dockerfile`: its three `FROM` lines (`ghcr.io/astral-sh/uv:0.13.8-trixie-slim` for the
+- `Dockerfile`: its three `FROM` lines (`ghcr.io/astral-sh/uv:0.13.15-trixie-slim` for the
   `os-fixes` and `build` stages, `gcr.io/distroless/cc-debian13:nonroot` for the runtime) are
   `tag@sha256:<digest>`. Its header: "Base images are pinned by digest: a tag can be moved, a
   digest cannot." The lines are literal, because Dependabot cannot follow an `ARG`.
+- The first line of `Dockerfile`, `deploy/caddy/Dockerfile` and `deploy/tailscale/Dockerfile`:
+  `# syntax=docker/dockerfile:<x.y.z>@sha256:<digest>`, the same frontend release in the three.
+  Bumped by hand: the newest `x.y.z` tag at least 7 days old on Docker Hub (`docker/dockerfile`),
+  with the digest of its image index (`docker buildx imagetools inspect
+  docker/dockerfile:<x.y.z>`, line "Digest"). `.github/trivy/Dockerfile` has no such line: it
+  is read by the frontend built into the runner's BuildKit.
 - `deploy/caddy/Dockerfile`: `caddy:<version>-builder` and `caddy:<version>`, each by digest,
   one Caddy release for both (Dependabot group `caddy`). The `caddy-ratelimit` version in its
   `RUN` line is bumped by hand.
@@ -63,9 +87,11 @@ Tools whose numbers a committed baseline holds are exact: `complexipy`, `deptry`
   Alpine fixes that release does not carry. `scan.sh` builds it; Dependabot proposes each Trivy
   release (ADR-0028). No Trivy GitHub Action is used: `aquasecurity/trivy-action` and `setup-trivy`
   were the components rewritten in the March 2026 compromise (`345ff33`).
-- `deploy/tailscale/Dockerfile`: Tailscale is pinned to one release and its digest
-  (`tailscale/tailscale:v1.106.4@sha256:<digest>`), with the Alpine fixes it does not carry.
-- `deploy/compose.yaml`: the app, Caddy and Tailscale images default to `:latest` for a first start only. The documented setting
+- `deploy/tailscale/Dockerfile`, `deploy/oauth2-proxy/Dockerfile` and `deploy/pocket-id/Dockerfile`: one
+  release and its digest each, its program compiled again from the same version (ADR-0028). The source
+  is a Go module checked by sum.golang.org, or a commit hash for Pocket ID; the builder images are
+  pinned by digest.
+- `deploy/compose.yaml`: the images of the stack default to `:latest` for a first start only. The documented setting
   for the NAS is a release tag and its digest in `deploy/.env.example`
   (`XERSCOPE_IMAGE=ghcr.io/<owner>/xerscope:0.1.0@sha256:<digest>`, the same for
   `XERSCOPE_CADDY_IMAGE`); [docs/deploy.md §7](../deploy.md) "Pinning and upgrading the image"
@@ -75,16 +101,16 @@ Tools whose numbers a committed baseline holds are exact: `complexipy`, `deptry`
 is `owner/action@<40-hex SHA> # vX.Y.Z`; the one exception is the local call
 `uses: ./.github/workflows/image.yml`.
 
-**uv and `uvx` tools: one release, bumped by hand.** setup-uv installs `version: "0.13.8"`, the
+**uv and `uvx` tools: one release, bumped by hand.** setup-uv installs `version: "0.13.15"`, the
 uv release of the `Dockerfile`'s `FROM` line, on every use. Every `run: uvx` names a release
 (`ruff@0.17.4`, `pip-audit@2.10.1`, `bandit@1.9.4`); axe-core is installed as
 `axe-core@4.14.0` and refused unless its SHA-256 matches (ADR-0030). `tests.yml` says why by
 hand: "Dependabot reads neither."
 
-**Dependabot: weekly proposals, a week after release.** `.github/dependabot.yml` has six
+**Dependabot: weekly proposals, a week after release.** `.github/dependabot.yml` has eight
 entries: `uv` (`/`, one group `python`), `github-actions` (`/`, one group `actions`), `docker`
-(`/`, the `Dockerfile`'s `FROM` lines), `docker-compose` (`/deploy`, the Tailscale image),
-`docker` (`/deploy/caddy`, group `caddy`), all weekly, and `docker` (`/.github/trivy`) daily.
+(`/`, the `Dockerfile`'s `FROM` lines), `docker` for `/deploy/caddy` (group `caddy`),
+`/deploy/tailscale`, `/deploy/oauth2-proxy` and `/deploy/pocket-id`, all weekly, and `docker` (`/.github/trivy`) daily.
 Every entry carries `cooldown: default-days: 7`: a version update is proposed only once the
 release is a week old, so a compromised release withdrawn within the week is never proposed.
 Security updates are not delayed (GitHub: cooldown applies "for version updates, but not
@@ -111,7 +137,11 @@ Positive:
 Negative:
 
 - Bumps are work: Dependabot PRs every week, and the hand-bumped versions (uv, the `uvx` tools,
-  `caddy-ratelimit`, the `OS_FIXES` of the `Dockerfile`) depend on someone reading the releases.
+  `caddy-ratelimit`, the `OS_FIXES` of the `Dockerfile`, the build backend and its hashes, the
+  Dockerfile frontend) depend on someone reading the releases.
+- uv older than 0.13.0 cannot read `pyproject.toml` (the hashed build constraints) and says so
+  (`required-version`); `--require-build-hashes` is announced as experimental by uv 0.13.8, so a
+  uv bump can change it, which the `container` job of `tests.yml` would show.
 - A fix that is not a security advisory waits the cooldown too; a red daily scan of the Trivy
   image allows a bump before it ends ([docs/backlog.md](../backlog.md), "Deployment and CI").
 
@@ -126,9 +156,14 @@ digest as well as tag; sign the published images (a keyless cosign step).
   `tag@sha256:<64 hex>`), `::test_caddy_base_images_pinned_by_digest` (two caddy bases, one
   release, two digests), `::test_trivy_is_pinned_by_digest_and_proposed_a_week_after_release`
   (one Trivy image by digest, cooldown of at least 7 days, no Trivy action in any workflow).
+- `tests/test_docker.py::test_dockerfile_frontend_is_pinned_by_digest` (the three first lines are
+  one `x.y.z@sha256:<64 hex>`; no tracked Dockerfile names a frontend otherwise) and
+  `::test_build_backend_is_pinned_with_hashes_in_the_lockfile` (`hatchling==x.y.z`; every build
+  constraint exact with a SHA-256; the same list in `uv.lock`; `--require-build-hashes` on the
+  `Dockerfile`'s build).
 - `tests/test_docker.py::test_ci_tools_are_pinned_to_one_release` (every `run: uvx` tool is
   `name@X.Y.Z`; every setup-uv installs the `Dockerfile`'s uv release).
-- `tests/test_docker.py::test_every_dependabot_version_update_waits_a_week` (six entries, each
+- `tests/test_docker.py::test_every_dependabot_version_update_waits_a_week` (eight entries, each
   `default-days` >= 7).
 - `tests/test_docker.py::test_ci_cannot_pass_by_skipping_its_evidence` (every `uses:` of
   `tests.yml` is pinned by commit, tag in the comment),
@@ -145,8 +180,9 @@ digest as well as tag; sign the published images (a keyless cosign step).
 
 ## References
 
-- `uv.lock`; `pyproject.toml` (`dependencies` and their floors comment, `[dependency-groups]`).
-- `Dockerfile` (header, `ARG OS_FIXES`, the three `FROM` lines, `uv sync --locked`);
+- `uv.lock`; `pyproject.toml` (`dependencies` and their floors comment, `[dependency-groups]`,
+  `[build-system]`, `[tool.uv]`).
+- `Dockerfile` (first line, header, `ARG OS_FIXES`, the three `FROM` lines, `uv sync --locked`);
   `deploy/caddy/Dockerfile` (header, `FROM` lines); `.github/trivy/Dockerfile`;
   `deploy/compose.yaml` (`image:` lines); `deploy/.env.example`.
 - `.github/dependabot.yml`; `.github/workflows/tests.yml` (header comment on pinning,

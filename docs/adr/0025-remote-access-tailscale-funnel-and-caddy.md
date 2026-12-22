@@ -31,8 +31,8 @@ and names downloads after the project code. The local defaults (ADR-0024) still 
 **Path of a request:** `https://xerscope.<tailnet>.ts.net/<random>/` → `tailscale` (Funnel,
 TLS) → `caddy` on `127.0.0.1:8080` of the same namespace → `xerscope` (alias `app`, port 8501).
 
-**`tailscale`** (`xerscope-tailscale`, built from `deploy/tailscale/Dockerfile`: `tailscale/tailscale:v1.106.4`
-by digest with its Alpine fixes): `TS_USERSPACE: "true"` (no TUN device, route
+**`tailscale`** (`xerscope-tailscale`, built from `deploy/tailscale/Dockerfile`: `tailscale/tailscale:v1.106.6`
+by digest, its binaries rebuilt with their fixes, ADR-0028): `TS_USERSPACE: "true"` (no TUN device, route
 or DNS change), `TS_AUTH_ONCE: "true"` (the auth key is read on the first start only;
 `TS_AUTHKEY` may then be deleted), `--advertise-tags=tag:xerscope`, `TS_NO_LOGS_NO_SUPPORT`,
 node state in the named volume `tailscale-state`. `tailscale-serve.json` terminates HTTPS on 443,
@@ -41,7 +41,8 @@ Tailscale) and `internal`.
 
 **`caddy`** (`deploy/caddy/Dockerfile`: `caddy:2.11.9` built with `xcaddy` and
 `github.com/mholt/caddy-ratelimit` pinned to one commit, `golang.org/x/net` replaced by
-`v0.63.0`; the build fails without `http.handlers.rate_limit`), `network_mode: service:tailscale`.
+`v0.63.0`, `github.com/klauspost/compress` raised to `v1.20.2`; the build fails without
+`http.handlers.rate_limit`), `network_mode: service:tailscale`.
 The `Caddyfile`:
 
 - global: `admin off`, `auto_https off`, `default_bind 127.0.0.1`, `trusted_proxies static

@@ -28,12 +28,6 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-  - package-ecosystem: docker-compose   # image: lines (oauth2-proxy, pocket-id) in the Funnel stack
-    directory: /deploy
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
   - package-ecosystem: docker           # the two caddy tags of the Funnel stack's Caddy image; the
     directory: /deploy/caddy            # caddy-ratelimit version in its RUN line is bumped by hand
     schedule:
@@ -44,7 +38,19 @@ updates:
       caddy:
         patterns: ["caddy"]             # builder and runtime move together: one Caddy release
   - package-ecosystem: docker           # the Tailscale release of the Funnel stack's two nodes
-    directory: /deploy/tailscale        # (deploy/tailscale/Dockerfile)
+    directory: /deploy/tailscale        # and its builder; the source's version is bumped by hand
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+  - package-ecosystem: docker           # the oauth2-proxy release and its builder; the source's
+    directory: /deploy/oauth2-proxy     # version is bumped by hand (a test refuses two releases)
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+  - package-ecosystem: docker           # the Pocket ID release and its builder; the source's
+    directory: /deploy/pocket-id        # version is bumped by hand (a test refuses two releases)
     schedule:
       interval: weekly
     cooldown:

@@ -22,6 +22,7 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0004](0004-hours-stored-working-days-on-activity-calendar.md) | Units: hours stored, working days of the activity's own calendar, exact working time on a minute axis | Accepted | 2026-10-29 |
 | [ADR-0005](0005-p6-professional-as-reference-sources-settle-behaviour.md) | Primavera P6 Professional as the reference; every rule names its source, open questions are recorded not guessed | Accepted | 2026-10-29 |
 | [ADR-0006](0006-weekly-series-store-one-snapshot-per-data-date.md) | A weekly series store: one snapshot per data date, long-format frames for every analysis | Accepted | 2026-10-29 |
+| [ADR-0032](0032-archive-with-project-key-and-movement-journal.md) | An archive written by an ingest command, keyed by its own project key, with a journal of movements rebuilt from the raw exports | Proposed | 2026-12-14 |
 
 ### Engine and evidence
 

@@ -7,12 +7,12 @@ protects that.
 ## Setup
 
 ```bash
-uv sync --locked                                  # Python >= 3.11, dev tools included
+uv sync --locked                                  # Python >= 3.11, uv >= 0.13.0, dev tools included
 uv run python tests/reference/fetch.py            # pinned third-party XERs (checksum-verified)
 uv run python tests/reference/fetch_p6_heldout.py # P6 23.12.1 held-out corpus (pinned commit, needs git)
 uv sync --locked --extra crosscheck               # optional: MPXJ + jpype, needs a JDK 21 or 25
 uv run python tests/reference/mpxj_cpm.py         # optional: MPXJ's scheduler, pinned commit (git, javac)
-uv sync --locked --group accessibility            # optional: playwright, for scripts/accessibility.py and scripts/windows_check.py
+uv sync --locked --group accessibility            # optional: playwright, for scripts/accessibility.py, windows_check.py and gantt_check.py
 ```
 
 The fetched files land in `tests/reference/data/` (not tracked). A test whose evidence is
@@ -133,14 +133,15 @@ Run before opening a pull request, and report what was run and what it printed:
 
 ```bash
 uv run pytest -rs                                # the whole suite; MPXJ tests skip without Java: say so
-uvx ruff@0.17.4 check src tests scripts          # no new finding
-uvx ruff@0.17.4 format --check src tests scripts
+uvx ruff@0.17.7 check src tests scripts          # no new finding
+uvx ruff@0.17.7 format --check src tests scripts
 uvx bandit@1.9.4 -r src -ll                      # medium and high severity only
-uvx vulture@2.14.0 src tests/vulture_whitelist.py  # no dead code: prints nothing
+uvx vulture@2.16.0 src tests/vulture_whitelist.py  # no dead code: prints nothing
 ```
 
 The versions are the ones `.github/workflows/tests.yml` pins (jobs `lint` and `audit`); CI
-also runs the suite in parallel (`uv run pytest -rs -n auto --dist loadfile`), the fitness
+also runs the suite in parallel (`uv run pytest -rs -n auto --dist loadfile`) with
+`HYPOTHESIS_PROFILE=ci` (1000 examples per fuzz property instead of 200), the fitness
 check below, `pip-audit` on the lock file, the MPXJ crosscheck on Windows with Java 21 and
 25, the image build and scan (on a pull request, only when it touches the `Dockerfile`, the
 lock, `pyproject.toml`, `src/` or the Trivy pin), and the `deploy/` stack. The `test` job ends
@@ -214,7 +215,12 @@ the same test caps the `src/` entries at `MAX_DEBT` (file, rule) pairs.
 definition of `src/xerscope` with `main`, wherever it now lives, and fails on one that
 differs: the proof that a pull request only moves code. With `--ignore-docstrings`, the proof
 that it only rewrites docstrings. It reads the code as text, runs nothing and reads no
-schedule; what it leaves out is listed at the top of the script.
+schedule; what it leaves out is listed at the top of the script. A pull request that claims to
+only move code carries the label `move-only`: the job `moved-code` of the `tests` workflow then
+runs the script against the base of the pull request and fails on a definition that differs. The
+job runs on no other pull request (an ordinary change differs by design) and never with
+`--ignore-docstrings`. The label is read when a run starts: set it when opening the pull
+request, or push again (or re-run the workflow) after adding it.
 
 **Code fitness.** `uv run python scripts/fitness.py --check tests/fitness_baseline.json`
 measures each module (maintainability index, cyclomatic and cognitive complexity,
@@ -236,7 +242,9 @@ axe-core 4.14.0 on every page against WCAG 2.2 A and AA, and fails on a finding 
 script's `KNOWN` list (Streamlit's own markup). `scripts/windows_check.py` (same
 group, no argument) replays the Files window scenarios in Chromium: the counter and the
 boxes ticked in the page must agree. The `windows` workflow runs it on each pull request
-that touches `src/xerscope/app/`, and gates nothing.
+that touches `src/xerscope/app/`, and gates nothing. `scripts/gantt_check.py` (same group,
+run by hand when `viz/gantt.js` or `gantt.css` change) measures the Gantt's four scales and its
+sideways scroll in Chromium, light and dark, on a desktop and a phone.
 
 **Against P6 on your own file** (locally, never committed):
 `uv run xerscope check FILE.xer --standard P6 --expect p6-summary.csv` and
@@ -278,7 +286,10 @@ that touches `src/xerscope/app/`, and gates nothing.
 - Author and committer are the contributor's own name and email, never a tool's: set
   `git config user.name` / `user.email` in the clone before the first commit. The
   `attribution` workflow (run again when the description is edited) fails a pull request
-  whose commits (author, committer, message), title or description break these two rules.
+  whose commits (author, committer, message), title or description break these two rules,
+  or whose branch name carries a tool's name: a merge commit writes the branch name into
+  its subject, so a branch is named after its change (`fix/...`, `docs/...`, `tests/...`,
+  `ci/...`, `deps/...`, `deploy/...`).
 - The `values` workflow, also run again on an edit of the description, fails a pull request
   whose description lacks a line for a moved value (Verification, Moved values).
 - Pull requests are squash-merged: edit the squash message so the subject describes the
@@ -291,6 +302,11 @@ that touches `src/xerscope/app/`, and gates nothing.
 Docs and comments state what the code does, why, and the source. A pull request that
 changes behaviour updates the doc that describes it in the same pull request; a known
 gap goes to [docs/backlog.md](docs/backlog.md), and leaves it when fixed.
+
+[docs/codemap.md](docs/codemap.md) lists every module with its layer, role, imports and tests. It is
+generated: after adding, moving or removing a module, or changing an import or a module's first
+docstring line, run `uv run python scripts/codemap.py` and commit the result
+(`tests/test_codemap.py` fails otherwise). Only its hand-written blocks are edited by hand.
 
 A technical decision that the code alone does not explain (a choice between several ways of
 doing it, a rule no source settles, a trade-off kept on purpose) is recorded as an

@@ -12,7 +12,7 @@ from collections.abc import Mapping
 
 from .clauses import Composer, raw
 from .filters import Choice
-from .grammar import LONGEST, PHRASES_OF_SIZE, TABLE, And, Atom
+from .grammar import GRAMMAR_WORDS, LONGEST, PHRASES_OF_SIZE, TABLE, And, Atom
 from .text import (
     MARGIN,
     MAX_FUZZY,
@@ -120,8 +120,10 @@ def _typo_items(tokens: list[str], used: set[int], found: list[Item], vocab: Voc
 
 
 def _typo_candidate(token: str, vocab: Vocabulary) -> bool:
-    """A word a typo pass may read: ``typo_word``, and not a word of the file as is."""
-    return typo_word(token) and not (vocab.words and token in vocab.words)
+    """A word a typo pass may read: ``typo_word``, spelt neither as the file nor as the grammar spells it.
+
+    "finish" without a date is a grammar word left alone, not "finis" (complete) misspelt."""
+    return typo_word(token) and token not in GRAMMAR_WORDS and not (vocab.words and token in vocab.words)
 
 
 class _Rest:
@@ -218,13 +220,14 @@ def _typo_node(rest: _Rest, vocab: Vocabulary, add) -> float:
     """The closest node word to a sentence word, per node; unsure when two nodes score as close."""
     scores: dict[str, float] = {}
     best = None
+    synonyms = vocab.synonyms(*WBS_COLUMNS)  # merged once per sentence, not once per node
     for wbs_id, label in vocab.wbs.items():
         code, _, name = label.partition(" · ")
         # the node's code, name words and own words: a common word is no typo candidate
         # (typo_word) and no own word (vocab._reserved), so "starting" never reads "setting"
         words = [w for w in re.split(r"[^a-z0-9]+", fold(name)) if len(w) >= 5 and w not in STOP]
         words += sorted(vocab.node_words.get(wbs_id, ()))
-        close = closest(rest.unread(vocab), with_synonyms([fold(code), *words], vocab.synonyms(*WBS_COLUMNS)))
+        close = closest(rest.unread(vocab), with_synonyms([fold(code), *words], synonyms))
         if close:
             scores[wbs_id] = close[2]
             if best is None or close[2] > best[2]:

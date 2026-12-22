@@ -204,13 +204,15 @@ store = require_store()
 available = standards()
 top = st.container()
 # the standards on a row of their own (as on Schedule health): in a column their names were cut
+# set before the widget, not as its default: Schedule health's "Audit this check" sets the same key
+st.session_state.setdefault("audit_std", "P6" if "P6" in available else None)
 standard_id = st.segmented_control(
     "Standard",
     list(available),
     format_func=lambda key: available[key].name,
     key="audit_std",
     help="The standard whose checks can be audited: P6 Check Schedule, DCMA 14-Point, DCMA DECM v8.0, "
-    "Integrity, or an uploaded one. Pick the one your report follows.",
+    "Integrity, or an uploaded one. Pick the one your report follows; P6 is the default.",
 )
 snapshot_column, check_column = st.columns(2, vertical_alignment="bottom")
 with snapshot_column:

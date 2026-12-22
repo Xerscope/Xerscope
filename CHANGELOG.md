@@ -14,6 +14,36 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- Pillow is no longer installed: its latest release, 13.0.0, has a vulnerability without a fix (CVE-2026-137940).
+  Streamlit requires it and imports it only to show a picture, which no page does.
+
+- Remote stack, rules at the edge (OWASP ASVS 5.0.0): the sign-in redirect escapes the path asked (1.2.2); a
+  sign-out another site starts is refused (3.5.3), the app's own clears cookies, storage and cache in the browser
+  (14.3.1); the page's WebSocket opens from the page only (4.4.2); an upload is held to 2 MB and 30 in ten
+  minutes, and Pocket ID takes no picture or logo (5.2.1). On the NAS: copy `deploy/Caddyfile` and
+  `deploy/Caddyfile.auth`, then restart the two Caddys.
+
+- Remote stack: Caddy, Tailscale, oauth2-proxy and Pocket ID run on Go 1.27.5 and golang.org/x/net
+  0.64.0 (CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050, CVE-2026-97053), Caddy on
+  klauspost/compress 1.20.2 (CVE-2026-116591). No release of the last three carries the fixes yet: their
+  binaries are compiled here from the pinned release. Tailscale moves from v1.106.4 to v1.106.6;
+  oauth2-proxy (v7.15.6) and Pocket ID (v2.19.3) keep their version and become two new packages,
+  `ghcr.io/xerscope/xerscope-oauth2-proxy` and `ghcr.io/xerscope/xerscope-pocket-id`: on the NAS, make
+  them public first (docs/deploy.md §2), then copy `deploy/compose.yaml`, Build.
+  The CI's Trivy is compiled the same way.
+
+- App image: the distroless base moves to `cc-debian13:nonroot@sha256:14722696…`, which ships
+  glibc 2.41-12+deb13u6 (CVE-2026-136270), OpenSSL 3.5.10-1~deb13u1 (CVE-2026-107494,
+  CVE-2026-124709) and zlib 1:1.3.dfsg+really1.3.1-1+deb13u1 (CVE-2026-85091, CVE-2026-76844)
+  itself. `OS_FIXES` is now empty, and the `os-fixes` stage builds with an empty list instead of
+  failing, so the next fix the base lacks goes back in the same way.
+- Remote stack: a click in a panel or a window that Streamlit reruns alone (the Files and Baseline
+  windows, the Gantt chart and task panel, "Show the sets of", the reading progress, the Overview's
+  score cards) now checks the reader first, like a run of the whole page: a reader removed from
+  `readers/emails.txt`, ended from "My sessions" or past the 8 h or 30 min limit gets "Sign in
+  again" at that click instead of reading on (OWASP ASVS 5.0.0 7.3.1, 7.3.2, 7.4.2, 7.4.3, 7.4.5;
+  ADR-0031). A click there counts as an action for the 30 min limit; a poll on a timer does not.
+
 - No scan exception is kept: a HIGH or CRITICAL finding with a fix is built into the image. The app
   image lays OpenSSL 3.5.10 over its distroless base (CVE-2026-107494, CVE-2026-124709). Tailscale
   moves from v1.104.7 to v1.106.4 (golang.org/x/net fixed, CVE-2026-78661) and is now built by
@@ -22,6 +52,18 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   until made public, docs/deploy.md §2), copy `deploy/compose.yaml`, Build. The CI's Trivy moves to
   0.77.0, built with its OpenSSL fix. `deploy/tailscale.trivyignore.yaml` and
   `.github/trivy/self.trivyignore.yaml` are deleted.
+- Caddy image: `deploy/caddy/Dockerfile` raises github.com/klauspost/compress from v1.20.1 (required
+  by Caddy 2.11.9, the latest release) to v1.20.2, CVE-2026-116591 (zstd denial of service); the build
+  fails unless the binary records v1.20.2. github.com/go-jose/go-jose/v3 v3.0.5 (CVE-2026-116587)
+  has no fixed release: the scan lists it and does not fail on it.
+
+- The last two inputs of the published images that were not pinned are: the build backend
+  (hatchling 1.33.0 and the five packages it installs with it) is exact, with the SHA-256 of each
+  wheel, in `pyproject.toml` (`[tool.uv] build-constraint-dependencies`) and `uv.lock`, and the
+  image's build refuses a build dependency without a hash (`uv sync --require-build-hashes`); the
+  `# syntax=` line of the three Dockerfiles names `docker/dockerfile:1.29.0` by digest instead of
+  the tag `1.7`. Both are bumped by hand (ADR-0026). `uv` 0.13.0 or later is now required to work
+  in the repository.
 
 - Remote stack: each reader signs in with their own passkey (Pocket ID on a second Funnel
   node, oauth2-proxy behind Caddy's `forward_auth`), replacing the shared basic-auth login;
@@ -38,6 +80,21 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 `docs/backlog.md`).
 
 ### Added
+
+- Messages page: what reading the files said, one row per message with its category (calendars, codes, dates,
+  values, structure, limits), the files it comes from and the rows it counts summed over them, filterable by
+  category, each file's own line on demand. Overview says it in one line ("N messages while reading the files,
+  M to check", the limits) linked to the page, instead of one warning box per line and per file; the sidebar
+  shows the count from every page. The lines are structured where they are made (`xer/load_warnings.py`) and
+  grouped by the store (`SnapshotStore.messages`).
+- Documentation: a user guide (`docs/user-guide.md`, French in `docs/user-guide.fr.md`) laid out as
+  concepts, a first run on the demo series, one how-to per goal, reference, troubleshooting, limits and
+  glossary; an IT deployment guide (`docs/it-deployment-guide.md`, French in
+  `docs/it-deployment-guide.fr.md`) for hosting on an internal server: flow matrix, accounts and secrets,
+  container hardening against ANSSI-FT-082, origin of the images, procedures, known gaps; a formula sheet
+  (`docs/formula-sheet.md`, French in `docs/formula-sheet.fr.md`): every calculation with the funnel that
+  cuts its population, and funnel diagrams per standard. The README
+  sections "Command line", "Web app" and "Definitions that matter" moved to the user guide.
 
 - Reader (XER-01): a cell the file fills but the reader cannot type (a number or a date it cannot read, an
   infinite number, a date outside 1900-2200) still reads as blank, and is now warned of by table, column,
@@ -158,6 +215,33 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - The comparison of the recalculated dates with the stored ones (INT-01, Debug) reads whole columns
   instead of one cell at a time: 6.4 s → 0.4 s on 30 000 synthetic activities, same table.
 
+- The labels Ask offers for the words it does not know come 2.4 times faster (2 500 labels: 0.38 s to 0.16 s).
+
+- Gantt: four timescales (Week, Month, Quarter, Project), each at a fixed density; the timeline scrolls
+  sideways under the grid and keeps its place when the scale changes, at the ends of the project too. The last
+  row is no longer cut when the toolbar takes two lines.
+
+- Gantt: four timescales, Project, Quarter, Month (the default) and Week, each at a fixed density in the
+  browser (px per day), so a long project stays readable and Week is no longer limited to 12 weeks. The
+  timeline and its scale scroll sideways together under the activity columns, which stay in place (the year
+  or month of the scale stays at their edge while it is in view); the page opens on the status date, and a
+  change of scale keeps the date under the middle of the timeline. Project fits the whole project in the
+  width, as Month did; "Whole project" is that scale with every branch open and the number columns hidden.
+  No computed value changes.
+- Text a reader or a file supplies is read in time linear in its length: a standard's target, a column
+  filter, a file's label, and a P6 XML export whose name is a CDATA section (32 000 blanks after a target
+  took 4 s, now under 0.01 s). A folder of more than 256 exports has its headers read once, not on every
+  click. Ask merges the lexicon once per sentence, not once per WBS node.
+- Milestone trend: the chart is wide, not close to a square (640 px high instead of 760, over the page's width).
+- Audit opens on P6 Check Schedule, as Schedule health does; it opened with no standard picked. A series of
+  more than 64 files is no longer read again whole when one more file is read.
+- CI: a pull request labelled `move-only` is checked by the new job `moved-code` of the `tests`
+  workflow, which runs `scripts/same_code.py` against the base of the pull request and fails on a
+  definition of `src/xerscope` that differs. Until now the script was run by hand only (ADR-0012).
+- CI: the `test` job of `tests.yml` sets `HYPOTHESIS_PROFILE=ci`, so the fuzz tests
+  (`tests/test_fuzz_parser.py`, `tests/test_fuzz_ask.py`) draw 1000 examples per property on every
+  run, Windows included on the Monday run; until now no workflow set it and CI drew 200.
+
 - Files and Baseline are two short windows instead of one long one: F opens Files, B opens Baseline, and a
   link in the foot of each shows the other with what was ticked or chosen kept; Done applies both and stays
   in view as the window scrolls, with the reasons it is blocked above it. A series just read asks for its
@@ -171,6 +255,14 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   files of a folder (project, status date, tasks). A separate baseline file is described and checked in the
   Baseline window, and Done waits while it cannot be read.
   The empty page shows the errors of the read the sidebar shows.
+
+- Reader: a coded value that is a P6 code but for its case ('TT_TASK', 'TK_COMPLETE', 'PR_ff') reads as that
+  code in TASK.status_code, task_type, complete_pct_type and TASKPRED.pred_type, before milestones, LOE,
+  resource-dependent activities, statuses and relationship types are derived, and is said once per value with
+  its rows ("TASK.task_type 'TT_TASK' read as TT_Task: P6 writes 'TT_Task' (165 rows)"). It read as no P6 code
+  (a task-dependent activity, a started one, a physical %, a link left out of the recalculation). A value that
+  is no P6 code keeps its reading; its warning now ends with the row count. "268 holidays or exceptions
+  inherited" in the plural.
 
 - Baseline dates of a separate baseline follow the earned value basis, as P6's BL Project Start / Finish
   do: the planned dates of the baseline's activities with "Budgeted values with planned dates" (the
@@ -248,9 +340,56 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   `Dockerfile` already pins its bases (AUDIT-DEP-01).
 - `.github/workflows/image.yml`: the job declares its own permissions (`packages`,
   `id-token`, `attestations` write; `contents` read).
+- `.github/workflows/attribution.yml`: a pull request whose branch name carries a tool's name
+  fails, as its commits, title and description already do; a merge commit writes the branch
+  name into its subject on `main`.
 
 ### Fixed
 
+- On Windows, a CSV export ends its lines as it does on the NAS (line feed), and the files of a folder are listed
+  in the same order.
+
+- The menu shows every page: with the Messages page added, Streamlit folded it and Export was behind "View more".
+
+- Remote app: the first sign-in after each start of the app is no longer refused as "The app
+  restarted since you signed in". The start is now taken when `xerscope app` launches the server
+  (`XERSCOPE_STARTED`), not when Streamlit first imports `app/sign_in.py`, which happens after that
+  sign-in.
+- Held-out P6 score: an activity P6 scheduled and xerscope's recalculation did not is scored as six
+  values that differ instead of being skipped, so a CPM change that loses an activity can no longer
+  raise a set's share. WBS summary activities stay out of the score, by name. No share moves on the
+  corpus (54,726 values, 54,492 identical).
+- CSV files: an index value, an index name or a column header starting with `=`, `+`, `-`, `@`, a tab
+  or a carriage return is neutralised as a cell is (CWE-1236, ADR-0023); `recalc --out` wrote the
+  Activity ID of the imported file as is.
+- Critical path test (DCMA-12, DECM 06A401a): when a date holds the delayed activity's own finish
+  in place (a Mandatory Finish or a Finish On or After later than the delayed logic), the finish
+  does not move and the test fails; it passed as "a calendar effect, the whole delay reached the
+  finish".
+- Ask the schedule: an Activity ID made of digits only ("1000") finds that activity, where it was read
+  as a number and dropped without a word; a negative threshold keeps its sign ("float < -5 d" was read
+  as below 5 days); "finish" without a date is no longer read as the status Complete.
+- Earned Schedule: the time a week gained is read from date to date. When the first baseline task was
+  deleted or renumbered, the week showed no time elapsed and a negative gain.
+- Activity code filter: a value picked from the list holds in an update that changed its description.
+  That update kept no task, so its PPC and earned value read zero without a message.
+- Load: a PROJECT date written with a time zone is read as blank with a warning, as a TASK date is. The
+  file stopped the Files window and `xerscope check` with an internal error.
+- Calculation box: a check's note is shown literally in the formula and the verdict. An Activity ID
+  written as a Markdown link showed as a link.
+- `ask-bench --self --anonymize` names nothing of the file: it counts the labels the grammar misses by
+  kind. It printed the file name and the WBS codes and names.
+- `crosscheck`: an activity placed by a Mandatory date or an expected finish is no longer reported as MPXJ
+  contradicting itself when both engines agree; one such report excused every difference of the file.
+- Gantt, Ask field: a date range written without years across new year ("finish between 15/12 and
+  15/01") no longer ends before it starts when the data date is nearer the January already past than
+  the next one: the end of a range is the first such date after its start.
+- Gantt, Ask field: a preposition before a week or a month ("due by next week", "starting before next
+  month", "finissent avant le mois prochain") bounds the start or the finish, as it does before a day
+  or a named month; it was dropped and the sentence read as the activities under way in that period.
+- Gantt, Ask field: a French date range written with its articles ("finissent entre le 01/11 et le
+  30/11") is read as the range, as "entre 01/11 et 30/11" was; it was read as the activities under
+  way on both days, with the verb and "entre" left out.
 - Delay analysis: a completed activity carrying a Mandatory Finish no longer reads as what holds the
   project finish; a Mandatory Finish holds it only when it carries the project's early finish, and is
   read before a Must Finish By (ANALYSIS-01).

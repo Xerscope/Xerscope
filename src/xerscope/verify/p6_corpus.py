@@ -109,11 +109,12 @@ def _write_as_xer_text(table: pd.DataFrame, rows: pd.Series, columns: dict[str, 
 
 
 def p6_heldout_score(set_dir: str | Path, overlay: bool = True) -> pd.DataFrame:
-    """One row per (case, unfinished activity, field): P6's value, xerscope's, ``agree``.
+    """Return one row per (case, unfinished activity, field): P6's value, xerscope's, ``agree``.
 
     ``early_start`` of work under way is P6's remaining early start (xerscope's
     ``remaining_start``). Dates agree on the same clock time, floats within 0.01 h.
-    ``resource_dependent`` marks activities P6's import re-sized.
+    ``resource_dependent`` marks activities P6's import re-sized. Every activity P6 scheduled is
+    scored, one xerscope did not schedule as six values that differ; WBS summaries are left out.
     """
     set_dir = Path(set_dir)
     p6_results = pd.read_csv(set_dir / "p6-results.csv")
@@ -144,16 +145,19 @@ def _case_rows(set_dir: Path, case: str, p6_activities: pd.DataFrame, overlay: b
         )
         return [case_columns | cannot_schedule]
     resource_dependent = set(resized) | set(snapshot.by_code.index[snapshot.by_code["task_type"] == "TT_Rsrc"])
+    # xerscope schedules no WBS summary (Snapshot.activities): P6's dates for one are not scored
+    wbs_summaries = set(snapshot.tasks.loc[snapshot.tasks["is_wbs_summary"], "task_code"])
     rows = []
     for p6_activity in p6_activities.itertuples(index=False):
-        if p6_activity.task_code not in computed.index:
+        if p6_activity.task_code in wbs_summaries:
             continue
         activity_columns = dict(
             task_code=p6_activity.task_code,
             status=p6_activity.status[3:],
             resource_dependent=p6_activity.task_code in resource_dependent,
         )
-        for field_columns in _compared_fields(p6_activity, computed.loc[p6_activity.task_code]):
+        computed_activity = computed.loc[p6_activity.task_code] if p6_activity.task_code in computed.index else None
+        for field_columns in _compared_fields(p6_activity, computed_activity):
             rows.append(case_columns | activity_columns | field_columns)
     return rows
 
@@ -171,13 +175,18 @@ def _scheduling_options_label(snapshot) -> str:
     )
 
 
-def _compared_fields(p6_activity, computed_activity: pd.Series) -> list[dict[str, Any]]:
-    """P6's value and xerscope's for each CPM field of one activity."""
+def _compared_fields(p6_activity, computed_activity: pd.Series | None) -> list[dict[str, Any]]:
+    """Return P6's value and xerscope's for each CPM field of one activity.
+
+    An activity xerscope's recalculation lost (no computed row) gives six values of None,
+    which agree with nothing: a lost activity lowers the share instead of leaving it.
+    """
     compared = []
     for cpm_field, p6_field in P6_FIELD.items():
         # work under way: P6's early start is the remaining early start
         is_remaining_start = cpm_field == "es" and p6_activity.status == "TK_Active"
-        xerscope_value = computed_activity["remaining_start" if is_remaining_start else cpm_field]
+        xerscope_field = "remaining_start" if is_remaining_start else cpm_field
+        xerscope_value = None if computed_activity is None else computed_activity[xerscope_field]
         p6_value = getattr(p6_activity, p6_field)
         compared.append(
             dict(field=p6_field, p6=p6_value, xerscope=xerscope_value, agree=same_value(xerscope_value, p6_value))

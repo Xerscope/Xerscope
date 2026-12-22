@@ -730,6 +730,20 @@ READINGS: dict[str, Reading] = {
         ),
         source="xerscope `SnapshotStore.summary`",
     ),
+    "messages": Reading(
+        how=(
+            "One row per message: what reading the files said, in the same words for every file, with its "
+            "category, how many files said it and which, and the rows it counts summed over them (blank when it "
+            "counts none). Categories: calendars, codes, dates, values, structure (keys, tables, projects) and "
+            "limits, what xerscope reads differently from P6. The By file table gives each file's own line."
+        ),
+        source="xerscope `SnapshotStore.messages`",
+    ),
+    "messages_by_file": Reading(
+        how="One row per file and message, in the order of the series: the message as that file said it, "
+        "with its own row count.",
+        source="xerscope `SnapshotStore.load_warnings`",
+    ),
     "health_results": Reading(
         how=(
             "One row per check in the standard's order: status (pass red/green labels), id, group, check, result in "

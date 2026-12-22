@@ -68,7 +68,7 @@ a canvas), the text inside the charts, and states behind a click other than the 
 
 **When it runs.** `.github/workflows/accessibility.yml`: every Monday (06:23 UTC) and by hand,
 never on a pull request or a push, outside `tests.yml`, with a 20-minute timeout. It runs
-`uv sync --locked --group accessibility` (`playwright==1.64.1`, an exact version because the
+`uv sync --locked --group accessibility` (`playwright==1.66.0`, an exact version because the
 Chromium build installed comes with it, in its own group so the test jobs do not install it),
 `playwright install --with-deps chromium`, `npm install --no-save --ignore-scripts
 axe-core@4.14.0`, then the script, whose Markdown summary goes to the job summary.

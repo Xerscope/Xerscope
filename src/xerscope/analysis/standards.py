@@ -32,7 +32,8 @@ from typing import Literal
 
 from .rules import COMPARE, RULES, Unit
 
-_TARGET = re.compile(r"^\s*(<=|>=|==|<|>)\s*(-?\d+(?:\.\d+)?)\s*(%?)\s*$")
+# Read on a stripped text: two runs of blanks around an optional "%" would be tried in every split of a long one
+_TARGET = re.compile(r"(<=|>=|==|<|>)\s*(-?\d+(?:\.\d+)?)\s*(%?)")
 # A metric id names memo keys, CSV columns and the `--flagged` files (<file>_<id>.csv): no separator
 _ID = re.compile(r"^[A-Za-z0-9._-]+$")
 UNITS = {"%", "ratio", "count", "days", "pass/fail"}
@@ -98,7 +99,7 @@ def parse_target(text: str | None, unit: str) -> tuple[str | None, float | None]
         if unit != "pass/fail":
             raise ValueError(f"target 'pass' needs unit 'pass/fail', the metric unit is {unit!r}")
         return "==", 1.0
-    m = _TARGET.match(str(text))
+    m = _TARGET.fullmatch(str(text).strip())
     if not m:
         raise ValueError(f"target {text!r}: write e.g. '<= 5%', '>= 0.95', '== 0' or 'pass'")
     if unit == "pass/fail":

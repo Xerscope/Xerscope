@@ -24,7 +24,7 @@ os.environ.setdefault("XERSCOPE_STRICT_READINGS", "1")
 
 
 # The fuzz tests (tests/test_fuzz_parser.py, tests/test_fuzz_ask.py): 200 examples per property,
-# 1000 with HYPOTHESIS_PROFILE=ci.
+# 1000 with HYPOTHESIS_PROFILE=ci, which the `test` job of .github/workflows/tests.yml sets on every run.
 _HEALTH = [HealthCheck.too_slow, HealthCheck.filter_too_much]
 settings.register_profile("default", max_examples=200, deadline=None, suppress_health_check=_HEALTH)
 settings.register_profile("ci", max_examples=1000, deadline=None, suppress_health_check=_HEALTH)

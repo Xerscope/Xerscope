@@ -294,7 +294,9 @@ finish must move by as much (PAM §4.12 names "a task of the critical path"; the
 delayed activity ignores its expected finish, which would otherwise fix its early finish and absorb the
 slip. The move is read in working days of the delayed activity's calendar and, because the downstream path
 may run on calendars with other non-working days, also in calendar days against the delayed activity's own
-finish: the test passes when either reading reaches the delay, and the note gives both readings (hand case:
+finish: the test passes when either reading reaches the delay, the calendar-day one only when the delayed
+activity's own finish moved (a date that holds it in place leaves both moves at zero: a fail), and the note
+gives both readings (hand case:
 a week off in the delayed activity's calendar between its finish and the project's reads +595 wd for a
 +600 delay that fully reached the finish). The other activities keep their expected finishes, so an expected finish downstream absorbs the slip (its activity's
 remaining duration is cut, to 0 once pushed past that date, as P6 does with the option on): the test

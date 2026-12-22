@@ -1,6 +1,6 @@
 """Names vulture reports as unused in src/ that are used, each with the reason (CONTRIBUTING.md, Verification).
 
-vulture reads this file beside src/ (``uvx vulture@2.14.0 src tests/vulture_whitelist.py``): a name
+vulture reads this file beside src/ (``uvx vulture@2.16.0 src tests/vulture_whitelist.py``): a name
 used here counts as used. It is never imported. The checks registered by ``@rule`` (analysis/rules.py,
 p6/, dcma/, decm/, integrity.py) are left out by ``ignore_decorators`` in pyproject.toml, not here.
 A new entry names its reason; an entry whose name is gone is removed.
