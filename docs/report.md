@@ -79,13 +79,15 @@ period = "month"
 kind = "changes"
 
 [[reason]]
-change = "2026-10-05 2/2 remaining duration increased"
+change = "2026-10-05 2/2 #3f9a remaining duration increased"
 text = "The fabricator confirmed 70 days."
 ```
 
-`change` is the status date, the change's place among those of that update, their number, and what changed: it
-names no task, so a draft can be shared. If the file of that week is replaced and its number of changes differs,
-the reason is not printed rather than set beside another change.
+`change` is the status date, the change's place among those of that update, their number, the mark of the week and
+what changed. It names no task, so a draft can be shared. The mark is 16 bits taken from all the changes of the week:
+a file replaced by another one gives another mark, whose reasons are no longer printed. The page lists them under
+"Reasons written for an earlier version of a file", to copy or to delete; the command says how many it left out. A
+draft saved before the marks opens the same way.
 
 ```bash
 xerscope report FOLDER --layout weekly --code Discipline --baseline baseline.xer --out week-42.html
@@ -122,9 +124,6 @@ dates, every change and its reason, out-of-sequence work, moves of the longest p
 
 ## Limits
 
-- A reason is tied to a change by its date, place and kind. If a file is replaced by one with as many changes that
-  week and the same kind at the same place, the reason is printed beside the new change: read the reasons again
-  after replacing a file.
 - A month with an update missing is still reported, with an alert: what happened between the two updates is split
   as one week.
 - The slip is read by a P6 activity code. A discipline kept in a user-defined field is not read.

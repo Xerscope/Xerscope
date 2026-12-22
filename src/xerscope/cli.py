@@ -443,12 +443,19 @@ def _report_month(store, wanted: str | None):
     return spans[wanted or list(spans)[-1]]
 
 
+def _say_left_out(count: int) -> None:
+    """Say on stderr how many of the draft's reasons no change bears any more."""
+    if count:
+        noun = "reason" if count == 1 else "reasons"
+        print(f"{count} {noun} not printed: written for an earlier version of a file", file=sys.stderr)
+
+
 def _cmd_report(args: argparse.Namespace) -> int:
     from .analysis import Baseline
     from .report.figures import check_results, gather
     from .report.html import render
     from .report.layout import LAYOUT_NAMES, builtin_layout, loads_layout
-    from .report.month import gather_month
+    from .report.month import gather_month, reasons_unplaced
     from .store import SnapshotStore
     from .xer import load_snapshot
 
@@ -469,7 +476,9 @@ def _cmd_report(args: argparse.Namespace) -> int:
         page = render(layout, gather(store, check_results(store, baseline), baseline, args.code))
     else:
         results = check_results(store, baseline, span.start, span.end)
-        page = render(layout, gather_month(store, results, baseline, args.code, span))
+        figures = gather_month(store, results, baseline, args.code, span)
+        page = render(layout, figures)
+        _say_left_out(len(reasons_unplaced(figures, layout.reasons)))
     Path(args.out).write_text(page, encoding="utf-8")
     print(f"written {args.out}")
     return 0
