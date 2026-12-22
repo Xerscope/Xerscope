@@ -417,6 +417,11 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- DECM 06A504a and 06A504b compare the actual dates by calendar day: an actual start moved from 08:00 to 09:00
+  the same day was counted as changed.
+- The DECM texts no longer say that DCMA applies v8.0 "from FY2026", nor that the 06A401a constraint is "six months"
+  before the baseline finish: the specification sheets say neither.
+
 - On Windows, a CSV export ends its lines as it does on the NAS (line feed), and the files of a folder are listed
   in the same order.
 

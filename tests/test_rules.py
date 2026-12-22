@@ -2050,6 +2050,31 @@ def test_actuals_changed_counts_a_removed_date_on_both_sides():
     assert sorted(out.flagged["task_code"]) == ["A", "B"] and (out.numerator, out.denominator) == (2, 2)
 
 
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("metric_id", "column", "moved_to", "is_changed"),
+    [
+        ("06A504a", "act_start_date", "2026-02-23 00:00", False),
+        ("06A504a", "act_start_date", "2026-02-23 23:59", False),
+        ("06A504a", "act_start_date", "2026-02-22 23:59", True),
+        ("06A504a", "act_start_date", "2026-02-24 00:00", True),
+        ("06A504b", "act_end_date", "2026-02-27 09:00", False),
+        ("06A504b", "act_end_date", "2026-02-28 00:00", True),
+    ],
+)
+def test_actuals_changed_compares_dates_not_hours(metric_id, column, moved_to, is_changed):
+    """06A504a / b v8.0 block 10 step 3: "the actual start dates are different between the previous and current
+    month". A ran from Mon 23 Feb 08:00 to Fri 27 Feb 17:00: another hour of that day is the same date."""
+    from xerscope.store import SnapshotStore
+
+    dates = {"act_start_date": "2026-02-23 08:00", "act_end_date": "2026-02-27 17:00"}
+    before = snap([done("A", **dates)])
+    now = snap([done("A", **{**dates, column: moved_to})], data_date="2026-03-30 08:00")
+    store = SnapshotStore([before, now])
+    found = run_metric(DECM[metric_id], AnalysisContext(store[1], store))
+    assert (found.numerator, found.denominator) == (int(is_changed), 1)
+
+
 # --- no data date ------------------------------------------------------------------------------
 
 
