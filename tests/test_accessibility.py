@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from accessibility import KNOWN, judge, main, markdown  # noqa: E402
+from accessibility import judge, main, markdown  # noqa: E402
 
 KNOWN_FOR_TESTS = {("list", "stSidebarNavItems"): "the menu's markup", ("target-size", "stMultiSelect"): "a button"}
 
@@ -78,7 +78,9 @@ def test_exit_code(monkeypatch, tmp_path):
             return False
 
     monkeypatch.setattr(accessibility, "demo_app", App)
-    seen = [finding(rule, testid) for rule, testid in KNOWN]
+    # a list of its own: the run's is empty when nothing is tolerated, and the last case needs an entry
+    monkeypatch.setattr(accessibility, "judge", lambda findings: judge(findings, KNOWN_FOR_TESTS))
+    seen = [finding(rule, testid) for rule, testid in KNOWN_FOR_TESTS]
     for measured, code in [
         ((48, seen, True), 0),
         ((48, seen, False), 1),  # the planted button was not reported

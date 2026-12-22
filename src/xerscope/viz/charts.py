@@ -36,16 +36,16 @@ STATUS = {
 }
 NEUTRAL = "#7b8794"  # reference lines: data date, reporting line, index 1.0
 # Decoration (app/style.css, through CSS light-dark()), one per theme: the theme's linkColor.
-ACCENT = {"light": "#1d6a73", "dark": "#6cc0c9"}
+ACCENT = {"light": "#2456d6", "dark": "#7fa8ff"}
 # The theme's textColor, for the hover text (app/ui.py: chart): Streamlit's Plotly theme fades it.
-TEXT = {"light": "#1c1917", "dark": "#ece9e4"}
+TEXT = {"light": "#15171a", "dark": "#eceef0"}
 MIN_DATE_SPAN = pd.Timedelta(days=14)  # a date axis narrower than this is widened by DATE_PAD each side
 DATE_PAD = pd.Timedelta(days=7)
 DAY = "%Y-%m-%d"  # a date written to the day, in the labels pandas and Python build
 LINE = 1.5  # data line width, px
 # The theme's body font (app/.streamlit/config.toml, served from app/static/): the charts are
 # drawn in the page, so the font the theme loads applies to them.
-FONT_FAMILY = "Onest, sans-serif"
+FONT_FAMILY = "IBM Plex Sans, sans-serif"
 FONT = dict(size=13)
 TICK = dict(size=12)
 END_LABEL_MARGIN_PX = 110  # right margin of a chart with labels at the end of its lines

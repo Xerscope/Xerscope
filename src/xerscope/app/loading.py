@@ -441,6 +441,9 @@ def sidebar_loader() -> None:
         with sidebar:
             _poll_load()
     draw_sidebar(store, files_line)
+    # the sidebar holds the files and the baseline: open while there is something to say there, else out of the way
+    is_settled = store is not None and not st.session_state.get("errors")
+    st.set_page_config(initial_sidebar_state="collapsed" if is_settled else "expanded")
 
 
 def _ask_for_the_baseline() -> None:

@@ -31,40 +31,36 @@
 .stApp h2,
 .stApp h3 { letter-spacing: -0.015em; }
 
-/* KPI readout (ui.kpis): each st.metric drawn as one line, label left, value right-aligned,
-   change after it, a hairline under each line and a rule on top. Values in proportional
-   figures: a lone figure lines up with nothing, and tabular ones space out a "1" */
-[class*="st-key-kpis_"] { gap: 0; border-top: 2px solid currentColor; }
-[class*="st-key-kpis_"]:not(:has([data-testid="stHorizontalBlock"])) { max-width: 46rem; }
-[class*="st-key-kpis_"] [data-testid="stVerticalBlock"] { gap: 0; }
-[class*="st-key-kpis_"] [data-testid="stMetric"] > div {
-  display: grid;
-  grid-template-columns: minmax(8rem, 1fr) auto minmax(0, 12rem);
-  column-gap: 1.25rem;
-  align-items: baseline;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--xs-hairline);
-}
-/* the change column is reserved only where a line of the same column carries one: the values
-   of a column stay aligned, and a column without changes gives its width to the labels, which
-   otherwise wrap behind their help icon ("Labor hours", "BEI (P6 / DCMA)") */
-[class*="st-key-kpis_"]:not(:has([data-testid="stMetricDelta"])) [data-testid="stMetric"] > div,
-[class*="st-key-kpis_"] [data-testid="stColumn"]:not(:has([data-testid="stMetricDelta"])) [data-testid="stMetric"] > div {
-  grid-template-columns: minmax(8rem, 1fr) auto;
-}
-[class*="st-key-kpis_"] [data-testid="stMetricLabel"] > div { flex-wrap: nowrap; }
+/* KPI readout (ui.kpis): the figures on the page itself, large and light, under a hairline; "contents"
+   takes ui.kpis' two columns out of the layout, so that a line holds as many as the page allows */
+[class*="st-key-kpis_"] { display: flex; flex-flow: row wrap; gap: 1.1rem 2.2rem; width: 100%; }
+[class*="st-key-kpis_"] [data-testid="stLayoutWrapper"],
+[class*="st-key-kpis_"] [data-testid="stHorizontalBlock"],
+[class*="st-key-kpis_"] [data-testid="stColumn"],
+[class*="st-key-kpis_"] [data-testid="stVerticalBlock"] { display: contents; }
+[class*="st-key-kpis_"] [data-testid="stElementContainer"] { flex: 1 1 auto; width: auto !important; min-width: 0; }
+[class*="st-key-kpis_"] [data-testid="stMetric"] { padding-top: 0.55rem; border-top: 1px solid var(--xs-hairline); }
 [class*="st-key-kpis_"] [data-testid="stMetricLabel"] { margin: 0; min-height: 0; }
-[class*="st-key-kpis_"] [data-testid="stMetricLabel"] p { font-size: 0.95rem; opacity: 0.78; }
+/* the label as a small capital line in the code face, the figure in the heading face */
+[class*="st-key-kpis_"] [data-testid="stMetricLabel"] p {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  opacity: 0.78;
+}
 [class*="st-key-kpis_"] [data-testid="stMetricValue"],
 [class*="st-key-kpis_"] [data-testid="stMetricValue"] p {
-  font-size: 1.2rem;
-  font-weight: 550;
-  line-height: 1.3;
-  text-align: right;
+  font-family: "Hanken Grotesk", sans-serif;
+  font-size: 1.9rem;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
   font-variant-numeric: proportional-nums;
 }
 [class*="st-key-kpis_"] [data-testid="stMetricDelta"],
 [class*="st-key-kpis_"] [data-testid="stMetricDelta"] p { font-size: 0.8rem; }
+[class*="st-key-kpis_"] [data-testid="stMetricDelta"] svg { display: none; } /* the sign or the word says it */
 /* a long label or change wraps instead of being cut with an ellipsis */
 [class*="st-key-kpis_"] [data-testid="stMetricLabel"] *,
 [class*="st-key-kpis_"] [data-testid="stMetricDelta"] * {
@@ -98,7 +94,7 @@
   background: color-mix(in srgb, var(--tag) 14%, transparent) !important;
   border: 1px solid color-mix(in srgb, var(--tag) 60%, transparent);
   border-left: 3px solid var(--tag);
-  border-radius: 4px !important;
+  border-radius: 3px !important;
   color: inherit !important;
 }
 .st-key-mta_pick [data-tag] button { color: inherit; }
@@ -140,14 +136,15 @@
   outline-offset: 2px;
 }
 
-/* Sidebar navigation: the current page carries a bar in the accent, the others light up on hover */
-[data-testid="stSidebarNavLink"] {
-  border-left: 2px solid transparent;
-  transition: background-color var(--xs-motion), border-color var(--xs-motion), color var(--xs-motion);
+/* Top navigation: names alone, the current page in full ink over a line, so that the pages fit on one bar */
+[data-testid="stTopNavLink"] [data-testid="stIconMaterial"], [data-testid="stTopNavLink"] [data-testid="stIconEmoji"] { display: none; }
+[data-testid="stTopNavLink"] {
+  background: none !important; border-radius: 0; border-bottom: 2px solid transparent; padding: 0.3rem 0; margin: 0 0.35rem; gap: 0;
+  transition: border-color var(--xs-motion);
 }
-[data-testid="stSidebarNavLink"][aria-current="page"] { border-left-color: var(--accent); }
-[data-testid="stSidebarNavLink"]:not([aria-current="page"]):hover { border-left-color: var(--xs-hairline); }
-[data-testid="stSidebarNavLink"] span[label] { transition: color var(--xs-motion); }
+[data-testid="stTopNavLink"][aria-current="page"] { border-bottom-color: currentColor; }
+[data-testid="stTopNavLink"]:not([aria-current="page"]) span { color: color-mix(in srgb, var(--st-text-color, currentColor) 72%, transparent); }
+[data-testid="stTopNavLink"]:hover { border-bottom-color: var(--xs-field); }
 
 /* Tooltips: a short fade in instead of a pop (Streamlit's and the data grid's) */
 [role="tooltip"],
@@ -160,6 +157,9 @@
 /* an element waiting for its rerun dims after a moment rather than at once: a short rerun does not blink */
 .stElementContainer[data-stale="true"] { transition: opacity 250ms ease-out 200ms; }
 .stElementContainer[data-stale="false"] { transition: opacity 120ms ease-out; }
+/* The Gantt is drawn first and completed by a second run (views/gantt.py: logic_options): it stays readable
+   and usable meanwhile, and says itself what it is computing. */
+.stElementContainer.st-key-gantt_chart[data-stale="true"] { opacity: 1; }
 
 @keyframes xs-in { from { opacity: 0; } }
 
@@ -303,8 +303,8 @@
 
 /* Gantt Ask: the answer banner, as the Schedule health focus; amber when a word was left out
    or the reading is unsure (--status-warning, STATUS["warning"] in viz/charts.py). */
-.st-key-ask_banner { box-shadow: inset 3px 0 0 var(--accent); border-radius: 8px; }
-.st-key-ask_banner_warn { box-shadow: inset 3px 0 0 var(--status-warning); border-radius: 8px; }
+.st-key-ask_banner { box-shadow: inset 3px 0 0 var(--accent); border-radius: 3px; }
+.st-key-ask_banner_warn { box-shadow: inset 3px 0 0 var(--status-warning); border-radius: 3px; }
 
 /* Narrow screens (a phone): the KPI readout on two lines, the shortcut badges (F, B, Ctrl+Enter) of the
    sidebar buttons and of the windows' Done hidden, and the context banner wrapped, where the cut would
@@ -317,3 +317,41 @@
   .st-key-files_done button kbd { display: none; }
   .st-key-context_banner button p { white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* Gantt & WBS: the forecast finish is the headline, the other figures in two lines beside it; the page's
+   name, already in the menu, steps back */
+[data-testid="stMainBlockContainer"]:has(.st-key-gantt_page) { padding: 4.6rem 2.5rem 2rem; }
+.st-key-gantt_page { flex-flow: row wrap; align-items: baseline; gap: 0 1rem; }
+.st-key-gantt_page h1 { font-size: 1rem; letter-spacing: 0; padding: 0; }
+.st-key-gantt_page > div { width: auto !important; flex: none; }
+/* The Gantt's figures on one line where the page is wide enough, the forecast finish first and larger:
+   the chart, and the Trace Logic drawer under it, keep the height. */
+@media (min-width: 1000px) {
+  .st-key-gantt_hero [class*="st-key-kpis_"] { display: grid; grid-template-columns: minmax(max-content, 1fr) repeat(4, max-content); gap: 0.35rem 2rem; }
+  .st-key-gantt_hero [data-testid="stColumn"]:first-child [data-testid="stElementContainer"]:first-child { grid-row: span 2; }
+}
+@media (min-width: 1400px) {
+  .st-key-gantt_hero [class*="st-key-kpis_"] { grid-template-columns: minmax(max-content, 1fr) repeat(8, max-content); gap: 0 1.7rem; align-items: end; }
+  .st-key-gantt_hero [data-testid="stColumn"]:first-child [data-testid="stElementContainer"]:first-child { grid-row: auto; }
+}
+.st-key-gantt_hero [data-testid="stMetric"] { border: 0; padding: 0; }
+.st-key-gantt_hero [data-testid="stMetricValue"], .st-key-gantt_hero [data-testid="stMetricValue"] p { font-size: 1.3rem; }
+.st-key-gantt_hero [data-testid="stColumn"]:first-child [data-testid="stElementContainer"]:first-child [data-testid="stMetricValue"],
+.st-key-gantt_hero [data-testid="stColumn"]:first-child [data-testid="stElementContainer"]:first-child [data-testid="stMetricValue"] p {
+  font-size: clamp(1.7rem, 2.4vw, 2.1rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.05;
+}
+@media (max-width: 640px) { [data-testid="stMainBlockContainer"]:has(.st-key-gantt_page) { padding: 4rem 1rem 2rem; } }
+
+/* The menu on a narrow screen. Under 768 px Streamlit moves the top bar's menus into the sidebar, in a list
+   that is not one (ui.py: small_screen_menu). Its list is hidden, and the app's own links take its
+   place at that width only: above it they are out of the page and of the keyboard's way. */
+[data-testid="stSidebarNav"] { display: none; }
+.st-key-menu_small { display: none; }
+@media (max-width: 767.98px) {
+  .st-key-menu_small { display: flex; gap: 0.1rem; margin-bottom: 0.8rem; }
+  .st-key-menu_small [data-testid="stCaptionContainer"] { margin-top: 0.6rem; font-family: var(--st-code-font, monospace); letter-spacing: 0.09em; text-transform: uppercase; }
+}
+
+/* The button that clears a multiselect is 22.5 px in Streamlit; a pointer target is 24 px at least
+   (WCAG 2.5.8). */
+[data-testid="stMultiSelect"] button[aria-label="Clear all"] { min-width: 24px; min-height: 24px; }

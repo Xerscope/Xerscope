@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Accepted |
-| Date | 2026-11-03 (`67d9a98`, #51: fonts served from `app/static/`, SIL OFL licences beside them); Onest and JetBrains Mono with the warm theme from 2026-11-05 (`0844f9a`, #109); the axe-core check of the rendered pages from 2026-11-13 (`0f57291`, #214); the field outline at 3:1 from 2026-11-19 (`7a05c8c`). The single colour set in `viz/charts.py` dates from 2026-10-29 (`49ad764`) and was reworked since |
+| Date | 2026-11-03 (`67d9a98`, #51: fonts served from `app/static/`, SIL OFL licences beside them); Onest and JetBrains Mono with the warm theme from 2026-11-05 (`0844f9a`, #109); the axe-core check of the rendered pages from 2026-11-13 (`0f57291`, #214); the field outline at 3:1 from 2026-11-19 (`7a05c8c`). The single colour set in `viz/charts.py` dates from 2026-10-29 (`49ad764`) and was reworked since. Hanken Grotesk, IBM Plex Sans and IBM Plex Mono with the paper and anthracite themes replace Onest and JetBrains Mono from 2026-12-22 |
 | Scope | `scripts/accessibility.py`, `.github/workflows/accessibility.yml`, `pyproject.toml` (`[dependency-groups] accessibility`), `src/xerscope/app/static/`, `src/xerscope/app/.streamlit/config.toml`, `src/xerscope/app/theme.py`, `src/xerscope/app/style.css`, `src/xerscope/viz/charts.py` (`SERIES`, `STATUS`, `NEUTRAL`, `ACCENT`), `src/xerscope/viz/gantt.css`, `src/xerscope/app/ui.py` (`STATUS_STYLE`); `tests/test_accessibility.py`, `tests/test_analysis_and_viz.py` |
 | Sources | WCAG 2.2: SC 1.4.3 (contrast, 4.5:1 for text), SC 1.4.11 (non-text contrast, 3:1), SC 2.1.1 (keyboard); axe-core 4.14.0; `67d9a98` "UI/fonts hud (#51)"; `0844f9a` "App: warm theme with a petrol accent, Onest, KPIs as a readout (#109)"; `0f57291` "Weekly accessibility check of the rendered pages with axe-core (#214)"; `7a05c8c` "Fields: the outline at rest reaches 3:1 on every background"; [docs/architecture.md](../architecture.md) §6 (`charts.py`), §7 (`static/`, `style.css`, `.streamlit/config.toml`); [CONTRIBUTING.md](../../CONTRIBUTING.md) (the `accessibility` group and script) |
 
@@ -93,12 +93,12 @@ keeps clear of those hues. `ACCENT` is the one colour set per theme (the theme's
 through CSS `light-dark()`, `theme.apply_style`). Text, grid and axes are left to Streamlit's
 Plotly theme, and the Gantt reads the theme's `--st-*` variables (`gantt.css`).
 
-**Fonts served by the app.** `app/static/` holds Onest and JetBrains Mono as variable woff2 files
-(weight axis, latin subset) with their SIL OFL 1.1 licences (`OFL-Onest.txt`,
-`OFL-JetBrainsMono.txt`). `config.toml` sets `enableStaticServing = true` (it serves that folder
-at `app/static/` and nothing else) and declares both as `[[theme.fontFaces]]`; the same body
+**Fonts served by the app.** `app/static/` holds Hanken Grotesk (titles and figures) and IBM Plex Sans
+(text) as variable woff2 files, and IBM Plex Mono (codes and labels) in two weights, latin subset, with
+their SIL OFL 1.1 licences (`OFL-HankenGrotesk.txt`, `OFL-IBMPlexSans.txt`, `OFL-IBMPlexMono.txt`). `config.toml` sets `enableStaticServing = true` (it serves that folder
+at `app/static/` and nothing else) and declares them as `[[theme.fontFaces]]`; the same body
 family is set on the Plotly charts. When Streamlit did not read the config (`theme.theme_loaded()`
-false), `theme.font_fallback_css()` inlines both files as `data:` URLs from `FONT_FILES`, since
+false), `theme.font_fallback_css()` inlines the files as `data:` URLs from `FONT_FILES`, since
 the static folder is then not served. No request leaves for a font host.
 
 ## Consequences
