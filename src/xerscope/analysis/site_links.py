@@ -16,9 +16,8 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from ..dalux import P6Names
+from ..dalux import P6Names, matching_text
 from ..xer import Snapshot
-from .ask.text import fold
 from .populations import without
 
 LINKED, TO_CONFIRM, NOT_LINKED = "linked", "to confirm", "not linked"
@@ -69,11 +68,11 @@ class _CodeReader:
         assigned = snapshot.task_codes[snapshot.task_codes["code_id"].isin(values_of_code["code_id"])]
         self.tasks_by_value = assigned.groupby("code_id")["task_code"].agg(set).to_dict()
         self.ids_by_value, self.ids_by_description = (
-            values_of_code.groupby(values_of_code[column].map(_name_key))["code_id"].agg(set).to_dict()
+            values_of_code.groupby(values_of_code[column].map(matching_text))["code_id"].agg(set).to_dict()
             for column in ("value", "name")
         )
         self.children = values_of_code.groupby("parent_id")["code_id"].agg(set).to_dict()
-        self.table = {_name_key(name): targets for name, targets in table.items()}
+        self.table = {matching_text(name): targets for name, targets in table.items()}
         for name, targets in table.items():
             unknown = [target for target in targets if not self._value_ids(target)]
             if unknown:
@@ -82,7 +81,7 @@ class _CodeReader:
     def tasks(self, name: str) -> set[str] | None:
         """Return the activities ``name`` stands for, children of its values included; None if P6 has no such value."""
         value_ids: set[str] = set()
-        for target in self.table.get(_name_key(name), (name,)):
+        for target in self.table.get(matching_text(name), (name,)):
             value_ids |= self._value_ids(target)
         if not value_ids:
             return None
@@ -90,7 +89,7 @@ class _CodeReader:
 
     def _value_ids(self, name: str) -> set[str]:
         """Return the values called ``name``, else those described as ``name``."""
-        key = _name_key(name)
+        key = matching_text(name)
         return self.ids_by_value.get(key) or self.ids_by_description.get(key, set())
 
     def _with_children(self, value_ids: set[str]) -> set[str]:
@@ -101,11 +100,6 @@ class _CodeReader:
             level = children - reached  # a file whose values loop ends here too
             reached |= level
         return reached
-
-
-def _name_key(name: str) -> str:
-    """Return a name as it is compared: no case, accents or extra spaces; punctuation kept ("-1.04" is not "1.04")."""
-    return " ".join(fold(name).split())
 
 
 def _link(

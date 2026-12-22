@@ -55,8 +55,12 @@ class DaluxColumns:
 
 
 def matching_text(text: str) -> str:
-    """Return ``text`` as titles and statuses are compared: no case, single spaces, accents kept."""
-    return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
+    """Return a title, a status or a name as it is compared: no case, accents or extra spaces.
+
+    Punctuation is kept: the room "-1.04" is not "1.04".
+    """
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    return " ".join("".join(char for char in decomposed if not unicodedata.combining(char)).split())
 
 
 def template_text() -> str:
@@ -64,15 +68,21 @@ def template_text() -> str:
     return BUILTIN.read_text(encoding="utf-8")
 
 
-def load_columns(path: str | Path | None = None) -> DaluxColumns:
-    """Return the column file at ``path``, the built-in one without a path; ``DaluxError`` if it is wrong."""
-    if path is None:
+def load_columns(source: str | Path | bytes | None = None, name: str = "") -> DaluxColumns:
+    """Return a column file: a path, or its contents plus the file ``name``; the built-in one without a source.
+
+    ``DaluxError`` if it is wrong.
+    """
+    if source is None:
         return loads_columns(template_text(), BUILTIN.name)
-    file = Path(path)
+    if isinstance(source, bytes):
+        content = source
+    else:
+        content, name = Path(source).read_bytes(), Path(source).name
     try:
-        return loads_columns(file.read_text(encoding="utf-8-sig"), file.name)
+        return loads_columns(content.decode("utf-8-sig"), name)
     except UnicodeDecodeError:
-        raise DaluxError(f"{file.name}: not a UTF-8 text file") from None
+        raise DaluxError(f"{name}: not a UTF-8 text file") from None
 
 
 def loads_columns(text: str, name: str = "columns.toml") -> DaluxColumns:
@@ -132,7 +142,7 @@ def _p6_names(data: dict, name: str) -> P6Names:
 
 
 def _values_by_name(names: dict, table: str, name: str) -> dict[str, tuple[str, ...]]:
-    """Return Dalux name -> P6 values; a name written twice, but for its case and spaces, is refused."""
+    """Return Dalux name -> P6 values; a name written twice, but for its case, accents and spaces, is refused."""
     seen: set[str] = set()
     for dalux_name in names:
         if not _texts(names, dalux_name, name):

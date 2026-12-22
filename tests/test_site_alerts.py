@@ -9,10 +9,12 @@ import pytest
 from xerkit import done, snap, todo, xer_text
 from xlsxkit import xlsx_bytes
 
-from xerscope.analysis.site_alerts import FINISHED, RAISED_AFTER, RAISED_BEFORE, site_alerts
+from xerscope.analysis.site_alerts import FINISHED, RAISED_AFTER, RAISED_BEFORE, by_activity, site_alerts
+from xerscope.anonymize import Anonymizer
 from xerscope.cli import main
 from xerscope.config import DEFAULT_SETTINGS
 from xerscope.dalux import loads_columns
+from xerscope.xer import parse_text
 
 pytestmark = pytest.mark.oracle("property")
 
@@ -204,3 +206,25 @@ def test_one_file_without_a_data_date_is_read(files, capsys):
     alone.write_text(xer_text([done("A")], codes=[("A", "Room", "R1")], data_date=""))
     assert main([*command, str(alone)]) == 0
     assert "1 DX-01" in capsys.readouterr().out
+
+
+def test_one_row_per_item_and_candidate_with_its_name():
+    snapshot = update()
+    rows = pd.concat([alerts("all path", OLD).rows, alerts("nowhere", OLD).rows], ignore_index=True)
+    listed = by_activity(rows, snapshot)
+    assert listed[["room", "task_code", "task_name"]].to_numpy().tolist() == [
+        ["all path", "PATH1", "PATH1"],
+        ["all path", "PATH2", "PATH2"],
+        ["nowhere", "", ""],
+    ]
+    assert "activities" not in listed and by_activity(rows.head(0), snapshot).empty
+
+
+def test_the_anonymised_csv_keeps_the_verdict_and_no_word_of_the_export():
+    raw = parse_text(xer_text(TASKS, codes=[("DONE1", "Room", "finished")], data_date=DATA_DATE), source="test.xer")
+    anonymous = Anonymizer.from_raws([raw])
+    out = anonymous.frame(by_activity(alerts("finished", OLD).rows, update()))
+    row = out.iloc[0]
+    assert (row["alert"], row["link"], row["note"]) == ("DX-01", "linked", RAISED_BEFORE)
+    assert (row["room"], row["number"]) == ("", "")
+    assert row["task_code"] not in ("", "DONE1")

@@ -200,11 +200,12 @@ update (actuals changed, riding the status date) work too.
 | Earned value | Earned Schedule (plan reached, time gap, SPI(t), pace and forecast finish over 4 weeks and over all updates, TSPI); PV, EV, AC, forecast S-curve (hours or % BAC); SPI (labor units; the cost SPI, P6 column, and the other cost figures behind the sidebar checkbox Costs, off by default), BEI (P6 / DCMA), EV/AC per update; Schedule %, Performance % and EV technique per activity |
 | Milestone trend | MTA chart of the milestones and tasks picked, slippage in working days on each one's calendar |
 | PPC & progress | PPC per week with target, the week's commitments and outcome (milestones listed apart), progress and earned hours by WBS and activity |
+| Site items | a Dalux list export (XLSX) against the latest update only: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path; tasks found by room and lot activity codes, never by likeness |
 | Export for Power BI | `dim_snapshot`, `fact_activity`, `fact_relationship`, `fact_assignment` (Parquet or CSV); an anonymised XER extract of every loaded file and of the separate baseline file |
 | Debug | what the app read and decided, file by file, in numbered blocks (scheduling options, expected finish, INT-01 / INT-03 differences, Check Schedule parameters, baseline and calendars, load warnings, costs, EV settings, XER tables, PV against a P6 export, project settings, app runtime, calendar detail, Ask vocabulary), and a diagnostic zip |
 
 The pages are grouped as Schedule (Overview, Gantt & WBS), Analysis (Schedule health to PPC
-& progress) and Data (Export for Power BI, Debug). The sidebar's *Anonymous exports* toggle,
+& progress, Site items) and Data (Export for Power BI, Debug). The sidebar's *Anonymous exports* toggle,
 on by default, gives every download (CSV, Power BI, Debug) new Task IDs and names, other text
 emptied; the pages always show the files' own data.
 

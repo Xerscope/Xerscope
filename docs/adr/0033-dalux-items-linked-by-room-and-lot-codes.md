@@ -37,5 +37,5 @@ tie would accuse the wrong activity.
 
 - A broad P6 lot gives several candidates per room: many items stay to confirm, by design.
 - A cell that names several rooms is one unknown room: Dalux's separator is not known (docs/backlog.md).
-- `analysis/` imports `P6Names` from `dalux/`, and nothing else of it.
+- `analysis/` imports `P6Names` and `matching_text` from `dalux/`, and nothing else of it.
 - Verified on schedules and exports built in code only (`tests/test_site_links.py`).

@@ -26,7 +26,7 @@ file also holds names of people. xerscope reads no XLSX today.
 ## Decision
 
 - **Files only.** `read_dalux_export` reads an XLSX on disk; nothing goes over the network.
-- **Columns by title.** `columns.toml` links each field to a title, compared without case or extra spaces.
+- **Columns by title.** `columns.toml` links each field to a title, compared without case, accents or extra spaces.
   Room, subject and status are required: without one the file is refused and the title named. An optional
   column missing leaves its field empty, with a warning. A title present twice is refused.
 - **Nothing guessed.** A status listed neither as open nor as closed is unknown, never closed. A date no

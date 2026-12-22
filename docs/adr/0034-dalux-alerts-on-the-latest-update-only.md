@@ -4,7 +4,7 @@
 |---|---|
 | Status | Proposed |
 | Date | 2026-12-22 |
-| Scope | `src/xerscope/analysis/site_alerts.py`, `src/xerscope/config.py` (`site_item_max_open_days`), `src/xerscope/cli.py` (`dalux --xer`) |
+| Scope | `src/xerscope/analysis/site_alerts.py`, `src/xerscope/config.py` (`site_item_max_open_days`), `src/xerscope/cli.py` (`dalux --xer`), `src/xerscope/app/views/site_items.py` |
 | Sources | the maintainer's decisions of 2026-12-21 and 2026-12-22 (creation date and not deadline; 14 days, adjustable; the latest XER only). No standard defines these alerts |
 
 ## Context

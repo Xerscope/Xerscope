@@ -1003,7 +1003,7 @@ def _args_dalux(parser: argparse.ArgumentParser) -> None:
     limit = DEFAULT_SETTINGS.site_item_max_open_days
     parser.add_argument("--max-open-days", type=int, default=limit, help=f"for the alert DX-02 (default {limit})")
     _add_project(parser)
-    _add_out(parser, "with --xer, write the link and alert of each item to this CSV (no subject, no description)")
+    _add_out(parser, "with --xer, write each item and task, with the alert, to this CSV (no subject, no description)")
 
 
 def _cmd_dalux(args: argparse.Namespace) -> int:
@@ -1027,21 +1027,20 @@ def _cmd_dalux(args: argparse.Namespace) -> int:
 
 def _latest_update(path: str, project: str | None) -> tuple[Snapshot, int]:
     """Return the update of latest status date among the files of ``path`` (a file or a folder), and their number."""
+    from .analysis.site_alerts import latest_update
     from .store import SnapshotStore
 
     store = SnapshotStore.from_paths(_expand([path]), project)
-    undated = [snapshot.source for snapshot in store if snapshot.data_date is None]
-    if undated and len(store) > 1:
-        fail(f"dalux: no status date in {', '.join(undated)}: the latest update is not known")
+    latest = latest_update(store)
     projects = sorted({str(snapshot.project_code) for snapshot in store})
     if len(projects) > 1:
         print(f"warning: several project codes in {path}: {projects}", file=sys.stderr)
-    return store.latest, len(store)
+    return latest, len(store)
 
 
 def _print_dalux_alerts(export, names, args: argparse.Namespace) -> None:
-    """Print the links and alerts of the items against the latest update; write one row per item to ``--out``."""
-    from .analysis.site_alerts import FINISHED_STILL_OPEN, OPEN_ON_PATH, site_alerts
+    """Print the links and alerts of the items against the latest update; write them all to ``--out``."""
+    from .analysis.site_alerts import FINISHED_STILL_OPEN, OPEN_ON_PATH, by_activity, site_alerts
     from .analysis.site_links import LINKED, NOT_LINKED, TO_CONFIRM
 
     snapshot, file_count = _latest_update(args.xer, args.project)
@@ -1050,9 +1049,8 @@ def _print_dalux_alerts(export, names, args: argparse.Namespace) -> None:
     links, alerts = rows["link"].value_counts(), rows["alert"].value_counts()
     print(f"\n{snapshot.source}  data date {_when(snapshot.data_date)}  (latest of {file_count})")
     print(", ".join(f"{links.get(link, 0)} {link}" for link in (LINKED, TO_CONFIRM, NOT_LINKED)))
-    not_linked = rows[rows["link"] == NOT_LINKED]
-    for (reason, room, lot), count in not_linked.value_counts(["reason", "room", "lot"]).head(DALUX_LISTED).items():
-        print(f"  {count:6} {reason}: room {room or '(empty)'}, lot {lot or '(empty)'}")
+    for name in found.names_not_linked.head(DALUX_LISTED).itertuples(index=False):
+        print(f"  {name.items:6} {name.reason}: room {name.room or '(empty)'}, lot {name.lot or '(empty)'}")
     print(f"\n{alerts.get(FINISHED_STILL_OPEN, 0)} {FINISHED_STILL_OPEN}: open item, finished activity")
     print(
         f"{alerts.get(OPEN_ON_PATH, 0)} {OPEN_ON_PATH}: item open for more than {args.max_open_days} days, "
@@ -1060,13 +1058,12 @@ def _print_dalux_alerts(export, names, args: argparse.Namespace) -> None:
     )
     for row in rows[rows["alert"] != ""].head(DALUX_LISTED).itertuples(index=False):
         print(f"  {row.alert} row {row.row} room {row.room}: {', '.join(row.activities)}: {row.note}")
-    not_judged = rows.loc[(rows["alert"] == "") & (rows["note"] != ""), "note"].value_counts()
-    for note, count in not_judged.items():
+    for note, count in found.not_judged["note"].value_counts().items():
         print(f"  {count:6} not judged: {note}")
     for warning in found.warnings:
         print(f"warning: {warning}", file=sys.stderr)
     if args.out:
-        _write_csv(rows.assign(activities=rows["activities"].map(", ".join)), args.out)
+        _write_csv(by_activity(rows, snapshot), args.out)
         print(f"\nwritten {args.out} ({len(rows)} items)")
 
 

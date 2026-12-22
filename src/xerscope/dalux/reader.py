@@ -13,6 +13,7 @@ import re
 import zipfile
 import zlib
 from dataclasses import dataclass, field
+from io import BytesIO
 from pathlib import Path
 
 import pandas as pd
@@ -43,29 +44,36 @@ class DaluxExport:
     warnings: list[str] = field(default_factory=list)
 
 
-def read_dalux_export(path: str | Path, columns: DaluxColumns) -> DaluxExport:
-    """Return the items of the XLSX file at ``path``; ``DaluxError`` when it is not a usable export."""
-    file = Path(path)
+def read_dalux_export(source: str | Path | bytes, columns: DaluxColumns, name: str = "") -> DaluxExport:
+    """Return the items of an XLSX file: a path, or its contents plus the file ``name``.
+
+    ``DaluxError`` when it is not a usable export.
+    """
+    file = BytesIO(source) if isinstance(source, bytes) else Path(source)
+    dated_names = [name]
+    if isinstance(file, Path):
+        name = file.name
+        dated_names = [name, file.absolute().parent.name]
     warnings: list[str] = []
     try:
         _check_archive(file)
         sheets = _sheet_rows(file)
         rows, header_row, positions = _list_found(sheets, columns)
     except DaluxError as error:
-        raise DaluxError(f"{file.name}: {error}") from None
-    for name, title in columns.titles.items():
-        if name not in positions:
-            warnings.append(f"{file.name}: no column {title!r}; {name} is empty")
+        raise DaluxError(f"{name}: {error}") from None
+    for field_name, title in columns.titles.items():
+        if field_name not in positions:
+            warnings.append(f"{name}: no column {title!r}; {field_name} is empty")
     cells = _mapped_cells(rows, header_row, positions)
-    cells = _without_other_rows(cells, file.name, warnings)
-    items = _typed_items(cells, columns, file.name, warnings)
-    export_date = _date_in_name(file)
+    cells = _without_other_rows(cells, name, warnings)
+    items = _typed_items(cells, columns, name, warnings)
+    export_date = _date_in_names(dated_names)
     if export_date is None:
-        warnings.append(f"{file.name}: no date YYYY-MM-DD in the name of the file or of its folder")
-    return DaluxExport(items, file.name, export_date, warnings)
+        warnings.append(f"{name}: no date YYYY-MM-DD in the name of the file or of its folder")
+    return DaluxExport(items, name, export_date, warnings)
 
 
-def _check_archive(file: Path) -> None:
+def _check_archive(file: Path | BytesIO) -> None:
     """Refuse what is not a whole zip archive, or unpacks past ``MAX_UNPACKED_BYTES``."""
     try:
         with zipfile.ZipFile(file) as archive:
@@ -80,10 +88,12 @@ def _check_archive(file: Path) -> None:
         raise DaluxError(f"damaged XLSX file ({damaged})")
 
 
-def _sheet_rows(file: Path) -> list[list[list]]:
+def _sheet_rows(file: Path | BytesIO) -> list[list[list]]:
     """Return the cells of every sheet, from the first row and column of the spreadsheet."""
+    if isinstance(file, BytesIO):
+        file.seek(0)  # calamine reads from where the archive check stopped
     try:
-        with CalamineWorkbook.from_path(file) as workbook:
+        with CalamineWorkbook.from_object(file) as workbook:
             sheets = [workbook.get_sheet_by_name(name) for name in workbook.sheet_names]
             for sheet in sheets:
                 last_row, last_column = sheet.end or (-1, -1)  # counted from 0; an empty sheet has none
@@ -195,9 +205,9 @@ def _text(value: object) -> str:
     return str(value).strip()
 
 
-def _date_in_name(file: Path) -> pd.Timestamp | None:
-    """Return the first valid YYYY-MM-DD in the name of the file, else of its folder."""
-    for name in (file.name, file.absolute().parent.name):
+def _date_in_names(names: list[str]) -> pd.Timestamp | None:
+    """Return the first valid YYYY-MM-DD in ``names``: the file's, then its folder's."""
+    for name in names:
         for text in _ISO_DATE.findall(name):
             try:
                 return pd.Timestamp(dt.date.fromisoformat(text))

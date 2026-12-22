@@ -888,6 +888,19 @@ READINGS: dict[str, Reading] = {
         how="Per WBS level 1: progress points, earned and actual hours this week, budget, tasks progressed.",
         source="docs/formulas.md §4 Roll-up",
     ),
+    "site_alerts": Reading(
+        how="Open Dalux items whose every candidate task is complete (DX-01), or not complete and on the longest "
+        "path, with an item older than the limit (DX-02). One line per item and task.",
+        source="docs/adr/0034",
+    ),
+    "site_not_judged": Reading(
+        how="Items with a task but no verdict; the note says what is missing. Not the same as an item without alert.",
+        source="docs/adr/0034",
+    ),
+    "site_unlinked": Reading(
+        how="Rooms and lots of the export no task carries, most items first: names to add to the column file.",
+        source="docs/adr/0033",
+    ),
     "ppc_unplanned": Reading(
         how="Tasks absent from W−1 with an actual start by W's status date: work done outside W−1's plan.",
         source="docs/formulas.md §4",

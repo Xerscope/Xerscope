@@ -193,6 +193,15 @@ def test_a_file_that_is_no_workbook_is_refused(tmp_path, columns, data):
         read_dalux_export(path, columns)
 
 
+def test_the_contents_of_a_file_read_as_the_file(tmp_path, columns):
+    data = xlsx_bytes([HEADER, LEAK, CRACK])
+    (tmp_path / "2026-10-19.xlsx").write_bytes(data)
+    from_disk = read_dalux_export(tmp_path / "2026-10-19.xlsx", columns)
+    from_memory = read_dalux_export(data, columns, "2026-10-19.xlsx")
+    pd.testing.assert_frame_equal(from_memory.items, from_disk.items)
+    assert (from_memory.source, from_memory.export_date) == (from_disk.source, from_disk.export_date)
+
+
 def test_an_entry_that_fails_its_checksum_is_refused(tmp_path, columns):
     padding = b"a padding entry stored as it is"
     info = zipfile.ZipInfo("xl/padding.bin")  # a ZipInfo is stored, not deflated: its bytes can be found

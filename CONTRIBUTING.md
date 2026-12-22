@@ -157,6 +157,9 @@ vulture cannot see (called by name through `getattr`, set for a library, read by
 purpose) goes in `tests/vulture_whitelist.py` with its reason, and a check registered by `@rule`
 is left out by `[tool.vulture]` in `pyproject.toml`.
 
+No duplicated code either: look for the function that already does it before writing one, and extend it
+when it nearly does. `scripts/fitness.py --check` refuses a new structural clone in `src/`.
+
 Then, depending on what changed:
 
 | Changed | Also run | Pass criterion |

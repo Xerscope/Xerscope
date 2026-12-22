@@ -18,12 +18,13 @@ from dataclasses import dataclass
 import pandas as pd
 
 from ..dalux import P6Names
+from ..store import SnapshotStore
 from ..xer import Snapshot
 from .longest_path import UNKNOWN, longest_path
-from .site_links import site_links
+from .site_links import NOT_LINKED, site_links
 
 FINISHED_STILL_OPEN, OPEN_ON_PATH = "DX-01", "DX-02"
-RAISED_BEFORE = "raised by the actual finish: check the actual date"
+RAISED_BEFORE = "raised on or before the actual finish: check the actual date"
 RAISED_AFTER = "raised after the actual finish: finishing or handover item?"
 FINISHED = "the activity is finished: check the actual date"
 
@@ -39,6 +40,17 @@ class SiteAlerts:
     rows: pd.DataFrame
     path_source: str
     warnings: list[str]
+
+    @property
+    def not_judged(self) -> pd.DataFrame:
+        """The items without alert because something is missing: ``note`` says what."""
+        return self.rows[(self.rows["alert"] == "") & (self.rows["note"] != "")]
+
+    @property
+    def names_not_linked(self) -> pd.DataFrame:
+        """The ``reason``, ``room`` and ``lot`` of the items not linked, with their number ``items``, most first."""
+        not_linked = self.rows[self.rows["link"] == NOT_LINKED]
+        return not_linked.value_counts(["reason", "room", "lot"]).reset_index(name="items")
 
 
 def site_alerts(
@@ -58,6 +70,26 @@ def site_alerts(
     for position, column in enumerate(("alert", "note")):
         rows[column] = pd.Series([judged[position] for judged in found], index=rows.index, dtype=object)
     return SiteAlerts(rows, path_source, links.warnings + _limits(snapshot, path_source, export_date))
+
+
+def latest_update(store: SnapshotStore) -> Snapshot:
+    """Return the update of latest status date; ``ValueError`` when a file without one makes it unknown."""
+    undated = [snapshot.source for snapshot in store if snapshot.data_date is None]
+    if undated and len(store) > 1:
+        raise ValueError(f"no status date in {', '.join(undated)}: the latest update is not known")
+    return store.latest
+
+
+def by_activity(rows: pd.DataFrame, snapshot: Snapshot) -> pd.DataFrame:
+    """Return ``SiteAlerts.rows`` with one row per item and candidate: ``task_code`` and ``task_name``, "" without one.
+
+    The two columns take the place of ``activities``.
+    """
+    candidates = rows.explode("activities").rename(columns={"activities": "task_code"})
+    candidates["task_code"] = candidates["task_code"].fillna("").astype(object)
+    names = candidates["task_code"].map(snapshot.by_code["task_name"]).fillna("").astype(object)
+    candidates.insert(candidates.columns.get_loc("task_code") + 1, "task_name", names)
+    return candidates.reset_index(drop=True)
 
 
 def _limits(snapshot: Snapshot, path_source: str, export_date: pd.Timestamp | None) -> list[str]:

@@ -176,6 +176,7 @@ def test_a_table_line_to_no_value_is_said():
         ('[lots]\n"Peinture" = "CSA"\n', "Peinture"),
         ('[lots]\n"Peinture" = []\n', "Peinture"),
         ('[lots]\n"Peinture" = ["CSA"]\n"PEINTURE" = ["ELEC"]\n', "PEINTURE"),
+        (P6 + '[lots]\n"Métal" = ["CSA"]\n"Metal" = ["ELEC"]\n', "Metal"),
         ('[p6]\nroom_code = "Room"\n[lots]\n"Peinture" = ["CSA"]\n', "lot_code"),
     ],
 )
@@ -203,7 +204,7 @@ def test_the_command_counts_the_links_and_writes_them(tmp_path, capsys):
     printed = capsys.readouterr().out
     assert "1 linked, 1 to confirm, 1 not linked" in printed and "Sécurité" in printed
     written = out.read_text(encoding="utf-8-sig")
-    assert "A1200, A1210" in written and "Secret" not in written + printed
+    assert "A1200" in written and "A1210" in written and "Secret" not in written + printed
 
 
 def test_the_command_writes_no_links_without_an_update(tmp_path, capsys):
