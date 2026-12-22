@@ -1,0 +1,90 @@
+"""The relationships of the Gantt: the links ``gantt_logic.js`` draws over the bars, and the update strip.
+
+Encoding, P6's where P6 has one (Trace Logic: solid = driving, dashed = not driving, red = critical):
+- Red: a link of the longest path. Grey: any other.
+- Green: added since the update compared with. Amber: type or lag changed. Pink with a cross: deleted.
+"""
+
+from __future__ import annotations
+
+import re
+
+import pandas as pd
+
+from .charts import SERIES, STATUS
+
+DRIVING, ON_PATH = 1, 2  # bits of a link's flags
+LINK_COLOURS = {"deleted": SERIES[4], "path": STATUS["critical"]}  # added and changed: the theme's green and amber
+_LINK = re.compile(r"(FS|SS|FF|SF)(?:([+-][\d.e+-]+)d)?")
+
+
+def drawn_links(rows: list[dict], links: pd.DataFrame) -> list[list]:
+    """Return the links between two activities of ``rows``, for the component.
+
+    Each is ``[predecessor row id, successor row id, type, label, change, flags, notes]``. A pair tied twice
+    (SS and FF) gives one line each. ``links``: ``analysis.relationship_changes.RelationshipChanges.links``.
+    """
+    row_ids = {row["id"] for row in rows}
+    drawn = []
+    for link in links.itertuples():
+        ends = [f"a:{link.pred_code}", f"a:{link.succ_code}"]
+        if row_ids.issuperset(ends):
+            drawn += [ends + line for line in _lines(link)]
+    return drawn
+
+
+def _lines(link) -> list[list]:
+    """Return ``[type, label, change, flags, notes]`` for each relationship of one pair."""
+    change = link.kind
+    drives = link.driving_before if change == "deleted" else link.driving
+    flags = DRIVING * (drives is True) + ON_PATH * bool(link.on_path)
+    labels = (link.after or link.before).split(", ")
+    if change == "changed":  # the pair changed as a whole: said once, on its first line
+        said = [f"{link.before} → {link.after}"] + [""] * (len(labels) - 1)
+    else:
+        said = labels
+    notes = [] if change in ("", "deleted") else dcma_notes(link.after)
+    return [[label[:2], text, change, flags, notes] for label, text in zip(labels, said, strict=True)]
+
+
+def dcma_notes(label: str) -> list[str]:
+    """Return the DCMA 14-Point checks that look at the relationships of ``label`` ("FF+7d, SS").
+
+    Leads (2), lags (3), relationship types other than FS (4).
+    """
+    notes = []
+    for link_type, lag_d in _LINK.findall(label):
+        if lag_d:
+            notes.append("lead (DCMA-02)" if lag_d.startswith("-") else "lag (DCMA-03)")
+        if link_type != "FS":
+            notes.append(f"{link_type}, not FS (DCMA-04)")
+    return list(dict.fromkeys(notes))
+
+
+def mark_path(rows: list[dict], path: dict[str, str]) -> None:
+    """Write on each activity row its place on the longest path.
+
+    ``path`` (``RelationshipChanges.path``) gives each row ``path``, whether it is on it, and ``path_change``,
+    "entered" or "left" since the update compared with, or "".
+    """
+    for row in rows:
+        if row["kind"] != "task":
+            continue
+        place = path.get(row["code"], "")
+        row["path"] = place in ("stayed", "entered")
+        row["path_change"] = place if place in ("entered", "left") else ""
+
+
+def update_strip(updates: pd.DataFrame, shown: str) -> list[dict]:
+    """Return the update strip: one entry per row of ``relationship_changes.changes_by_update``."""
+    return [
+        {
+            "date": f"{update.data_date:%d %b %Y}",
+            "shift": None if pd.isna(update.finish_shift_wd) else round(float(update.finish_shift_wd), 1),
+            "added": int(update.added),
+            "deleted": int(update.deleted),
+            "changed": int(update.changed),
+            "shown": update.label == shown,
+        }
+        for update in updates.itertuples()
+    ]

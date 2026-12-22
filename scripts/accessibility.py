@@ -181,7 +181,7 @@ def measure(address: str, axe: str) -> tuple[int, list[dict], bool]:
             findings += _findings(axe, page, f"Files line under the pointer, {theme}")
             states += 3
             for name in PAGES:
-                page.locator(f"[data-testid=stSidebarNav] a[href$='/{name}']").first.click()
+                page.locator(f"[data-testid=stTopNavLink][href$='/{name}']").first.click()
                 settle(page)
                 for width, (pixels, height) in WIDTHS.items():
                     page.set_viewport_size({"width": pixels, "height": height})

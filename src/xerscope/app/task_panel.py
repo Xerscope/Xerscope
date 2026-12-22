@@ -29,7 +29,7 @@ from xerscope.viz.charts import build_activity_history, link_text
 ROW_PREFIX = "a:"  # Gantt row id of an activity (viz/gantt.py); "w:" is a WBS row
 MAX_ID = 200  # characters: longer than any Activity ID P6 stores, shorter than a forged payload
 
-OPENED = "opened"  # a breadcrumb row: a task opened in the panel, before its neighbours
+OPENED = "opened"  # a row of the table by update: a task opened in the panel, before its neighbours
 ROLE_LABEL = {PREDECESSOR: "predecessor", SUCCESSOR: "successor"}
 CHAIN_DIRECTIONS = {UPSTREAM: "Predecessors", DOWNSTREAM: "Successors", BOTH: "Both"}
 CHAIN_DEPTH = 3  # links followed by default: a reader's usual look around a task, a few dozen tasks at most
@@ -92,7 +92,7 @@ def chain_request(task_code: str) -> tuple[str, int, bool] | None:
 
 
 def show_trail(store, trail: list[str], logic: pd.DataFrame, open_task: Callable[[str], None]) -> None:
-    """The breadcrumb, one row per task and a column per status date: the tasks opened (the one shown
+    """The table by update, one row per task and a column per status date: the tasks opened (the one shown
     last), then the predecessors and successors of the one shown, as each update links them (link type,
     driving), with P6's total and free float and the constraints. A blank cell: not in that update, or
     not linked to the task there. Selecting a row opens its task."""
@@ -119,7 +119,7 @@ def show_trail(store, trail: list[str], logic: pd.DataFrame, open_task: Callable
 
 
 def _trail_rows(trail: list[str], opened: pd.DataFrame, neighbours: pd.DataFrame) -> list[tuple[str, str]]:
-    """The breadcrumb's rows in order: the tasks opened as they were opened, then predecessors, then
+    """The rows of the table by update, in order: the tasks opened as they were opened, then predecessors, then
     successors, nearest first."""
     present = set(opened["task_code"])
     rows = [(OPENED, code) for code in trail if code in present]

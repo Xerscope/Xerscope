@@ -112,7 +112,7 @@ def _link(
     if in_room is None:
         return NOT_LINKED, "room matches no P6 value", ()
     is_lot_read = lots is not None and lot != ""
-    in_lot = lots.tasks(lot) if is_lot_read else in_room
+    in_lot = lots.tasks(lot) if lots is not None and lot else in_room
     if in_lot is None:
         return NOT_LINKED, "lot matches no P6 value", ()
     candidates = tuple(sorted(in_room & in_lot & work))

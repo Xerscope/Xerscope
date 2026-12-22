@@ -26,9 +26,9 @@ from pathlib import Path
 from accessibility import THEMES, WIDTHS, demo_app, settle
 
 SCALES = ["Project", "Quarter", "Month", "Week"]
-# whether each scale scrolls on the demo series (a window of 218 days) on a desktop (a timeline about 600 px
+# whether each scale scrolls on the demo series (a window of 218 days) on a desktop (a timeline about 900 px
 # wide) and on a phone (about 160 px): Quarter is 1.3 px a day, Month 4, Week 12
-SCROLLS = {"Project": (False, False), "Quarter": (False, True), "Month": (True, True), "Week": (True, True)}
+SCROLLS = {"Project": (False, False), "Quarter": (False, True), "Month": (False, True), "Week": (True, True)}
 ROW_PX = 26
 STATE = """root => {
   const scroller = root.querySelector('.scroll'), grid = root.querySelector('.gcol').getBoundingClientRect();
@@ -79,20 +79,23 @@ BLANK_LABELS = """root => {
   scroller.scrollLeft = 0;
   return blank;
 }"""
-# for each end of each link: its distance from the nearer side of the bar it joins (a start-to-start link
-# leaves the left side of a bar, a finish-to-start link the right one)
+# for each end of each link, deleted ones aside: its distance from the nearer side of the bar it joins (a
+# start-to-start link leaves the left side of a bar, a finish-to-start link the right one). A finish-to-start link
+# enters a bar from above or below, 4 px after its start and 5 px more for each link already there, 34 at most
+# (gantt_logic.js: linkCorners): that room is taken off
 LINKS = """(root, rowPx) => {
   const svg = root.querySelector('svg.links').getBoundingClientRect(), gaps = [];
-  const gap = (x, y) => {
+  const gap = (x, y, room) => {
     const bar = root.querySelector(`.trow[data-i="${Math.floor(y / rowPx)}"] .bar`);
     if (!bar) return;
     const box = bar.getBoundingClientRect();
-    gaps.push(Math.min(Math.abs(svg.left + x - box.left), Math.abs(svg.left + x - box.right)));
+    gaps.push(Math.max(0, Math.min(Math.abs(svg.left + x - box.left), Math.abs(svg.left + x - box.right)) - room));
   };
-  for (const path of root.querySelectorAll('svg.links path[d^=M]')) {
-    const [startX, startY, , endY, endX] = path.getAttribute('d').match(/-?[\\d.]+/g).map(Number);
-    gap(startX, startY);
-    gap(endX, endY);
+  for (const path of root.querySelectorAll('svg.links path.link:not(.deleted)')) {
+    const numbers = path.getAttribute('d').match(/-?[\\d.]+/g).map(Number);
+    const [endX, endY] = numbers.slice(-2), beforeX = numbers.slice(-4)[0];
+    gap(numbers[0], numbers[1], 0);
+    gap(endX, endY, Math.abs(endX - beforeX) < 0.5 ? 34 : 0);
   }
   return gaps;
 }"""
@@ -131,7 +134,7 @@ class Gantt:
             settle(self.page)
 
     def press(self, label: str) -> None:
-        self.root.locator(".toolbar button", has_text=label).click()
+        self.root.get_by_role("button", name=label, exact=True).click()
         self.page.wait_for_timeout(400)
 
     def scroll_to(self, left: float) -> None:
@@ -164,7 +167,7 @@ def load_series(page) -> None:
 
 
 def open_page(page, name: str) -> None:
-    page.locator(f"[data-testid=stSidebarNav] a[href$='/{name}']").first.click()
+    page.locator(f"[data-testid=stTopNavLink][href$='/{name}']").first.click()
     settle(page)
     page.wait_for_selector("#gantt")
     page.wait_for_timeout(600)
@@ -246,14 +249,14 @@ def scrollbar_room(gantt, check) -> None:
     and the separator stops above it."""
     gantt.pick("Project")
     hidden_on_project = gantt.root.evaluate(ROOM)["hidden"]
-    gantt.pick("Month")
+    gantt.pick("Week")
     room = gantt.root.evaluate(ROOM)
     check(
-        f"Month: the scrollbar takes no room from rows ({room['hidden']} px hidden, {hidden_on_project} on Project)",
+        f"Week: the scrollbar takes no room from rows ({room['hidden']} px hidden, {hidden_on_project} on Project)",
         abs(room["hidden"] - hidden_on_project) <= 1,
     )
     check(
-        f"Month: the separator ends at {room['separator']:.0f} px, rows end at {room['floor']:.0f} (scrollbar under)",
+        f"Week: the separator ends at {room['separator']:.0f} px, rows end at {room['floor']:.0f} (scrollbar under)",
         room["separator"] <= room["floor"] + 1,
     )
 
@@ -289,6 +292,9 @@ def moves_together(gantt, check) -> None:
 def keeps_the_centre(gantt, check, phone) -> None:
     """The date under the middle of the timeline survives a change of scale: the data-date line's distance
     from the middle changes as the timeline's width does, the density being the width over the same days."""
+    if not phone:  # Month scrolls on a narrower page only (SCROLLS)
+        gantt.page.set_viewport_size({"width": 1000, "height": 900})
+        gantt.page.wait_for_timeout(700)
     gantt.pick("Week")
     # twenty days before the window's middle: a date that every scale can put in the middle
     gantt.scroll_to(gantt.state()["overflow"] / 2 - 240)
@@ -314,14 +320,16 @@ def keeps_the_centre(gantt, check, phone) -> None:
     gantt.pick("Week")
     back = gantt.state()["scroll"]
     check(f"Week at its end -> Month -> Week: the same place ({at_end:.0f} -> {back:.0f} px)", abs(back - at_end) <= 2)
+    if not phone:
+        width, height = WIDTHS["desktop"]
+        gantt.page.set_viewport_size({"width": width, "height": height})
+        gantt.page.wait_for_timeout(700)
 
 
 def stays_aligned(gantt, check) -> None:
     """After a scroll, a link ends on the bars it joins, the tooltip follows the pointer on the bar under it,
     a click on a task opens its panel and keeps the scroll, a click on a WBS folds it."""
     page = gantt.page
-    page.locator("label", has_text="Logic links").click()
-    settle(page)
     gantt.pick("Week")
     gantt.press("Expand all")
     gantt.scroll_to(500)
@@ -347,7 +355,7 @@ def stays_aligned(gantt, check) -> None:
     before = gantt.offset()
     page.mouse.click(x, y)
     settle(page)
-    check("click on a task opens its panel", page.get_by_text("Tasks opened, predecessors and successors").count() > 0)
+    check("click on a task opens its panel", page.get_by_role("heading", name="Trace Logic").count() > 0)
     check(
         f"the scroll is kept across the rerun ({before:+.1f} -> {gantt.offset():+.1f} px)",
         abs(gantt.offset() - before) <= 2,

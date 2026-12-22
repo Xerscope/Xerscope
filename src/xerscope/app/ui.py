@@ -27,7 +27,7 @@ from xerscope.app.glossary import GLOSSARY, spelled_out
 from xerscope.app.table_filters import FILTER_HINT, FILTER_RULE, as_dates, keep_mask
 from xerscope.app.theme import STYLE, theme_loaded
 from xerscope.config import DEFAULT_SETTINGS
-from xerscope.viz import gantt_assets
+from xerscope.viz import gantt_assets, logic_graph_assets
 from xerscope.viz.charts import STATUS, TEXT
 
 
@@ -51,6 +51,8 @@ STATUS_STYLE = {
 # component, not an iframe, so its colours follow the theme's --st-* variables in the browser.
 # gantt_assets() holds only the html, css and js strings; mypy reads its dict[str, str] as also feeding the bool option
 GANTT = st.components.v2.component("xerscope_gantt", **gantt_assets())  # type: ignore[arg-type]
+# the logic explorer of the Gantt's task panel (viz/logic_graph.js), registered the same way
+LOGIC_GRAPH = st.components.v2.component("xerscope_logic_graph", **logic_graph_assets())  # type: ignore[arg-type]
 
 
 STRICT_READINGS = "XERSCOPE_STRICT_READINGS"  # set by the tests: a figure without a reading raises
@@ -455,8 +457,8 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     ),
     # Delay analysis (analysis/forensics.py, analysis/longest_path.py)
     # the Report page's own columns
-    "subject": ("Subject", "text", "What the alert is about."),
-    "message": ("What the figures say", "wider", "The figure that crossed a threshold, and what it means."),
+    "alert_subject": ("Subject", "text", "What the alert is about."),
+    "alert_message": ("What the figures say", "wider", "The figure that crossed a threshold, and what it means."),
     "due_date": ("Due date", "datetime", "Forecast start or finish; before the status date, it is overdue."),
     "due": ("Due", "text", "What is due on that date: the start or the finish of the task."),
     "since_first_wd": (
@@ -725,7 +727,7 @@ def kpis(items: Sequence[tuple], formulas: Mapping[str, Mapping[str, str]] | Non
         for index, item in enumerate(items):
             _figure(columns[index // per_column], index, item)
     if formulas:
-        _formulas_popover(labels, formulas)
+        formulas_popover(labels, formulas)
 
 
 def _figure(box, index: int, item: tuple) -> None:
@@ -744,7 +746,7 @@ def _figure(box, index: int, item: tuple) -> None:
     box.metric(label, value, delta=delta, help=help_, delta_color=delta_color)  # type: ignore[arg-type]
 
 
-def _formulas_popover(labels: Sequence[str], formulas: Mapping[str, Mapping[str, str]]) -> None:
+def formulas_popover(labels: Sequence[str], formulas: Mapping[str, Mapping[str, str]]) -> None:
     """A "Formulas" popover: how each figure of the readout is computed, by standard. Nothing when
     ``formulas`` knows none of the labels."""
     known = [label for label in labels if label in formulas]

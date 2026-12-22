@@ -18,6 +18,7 @@ import xerscope
 from xerscope.analysis import Baseline, health_history
 from xerscope.analysis.activity_trail import logic_by_update
 from xerscope.analysis.explain import READINGS
+from xerscope.analysis.relationship_changes import relationship_changes
 from xerscope.analysis.wbs import rollup
 from xerscope.app import theme as app_theme
 from xerscope.app import ui
@@ -87,7 +88,7 @@ def test_gantt_rows_on_the_demo_series(store):
     assert sorted(drawn) == sorted(s.activities["task_code"])  # every activity once
     assert rows[0]["id"] == "w:__project__" and rows[0]["depth"] == 0
     assert {r["category"] for r in rows if r["kind"] == "task"} >= {"Critical", "Complete"}
-    data = gantt_data(rows, relationships=s.relationships, data_date=s.data_date, links=True)
+    data = gantt_data(rows, links=relationship_changes(s, s).links, data_date=s.data_date)
     assert "Critical" in data["palette"] and data["links"]
 
 

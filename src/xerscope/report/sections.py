@@ -172,7 +172,7 @@ def _performance_alerts(figures: Figures) -> list[tuple[str, str]]:
 
 def _attention(figures: Figures) -> Content:
     alerts = [*_finish_alerts(figures), *_record_alerts(figures), *_performance_alerts(figures)]
-    frame = pd.DataFrame(alerts, columns=["subject", "message"])
+    frame = pd.DataFrame(alerts, columns=["alert_subject", "alert_message"])
     return Content(
         tables=(Table("report_attention", frame, "No figure crossed a threshold in this period."),),
         source=f"xerscope thresholds: PPC under {PPC_TARGET} %, SPI under {INDEX_ALERT}, a check that begins to fail",

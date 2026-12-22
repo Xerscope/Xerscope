@@ -35,32 +35,29 @@ def main() -> None:
 
     pages = st.navigation(
         {
-            "Schedule": [
-                st.Page(VIEWS / "overview.py", title="Overview", icon=":material/dashboard:", default=True),
-                st.Page(VIEWS / "gantt.py", title="Gantt & WBS", icon=":material/view_timeline:"),
-                st.Page(VIEWS / "tasks.py", title="Tasks", icon=":material/list_alt:"),
-            ],
-            "Analysis": [
-                st.Page(VIEWS / "health.py", title="Schedule health", icon=":material/fact_check:"),
-                st.Page(VIEWS / "audit.py", title="Audit", icon=":material/manage_search:"),
-                st.Page(VIEWS / "changelog.py", title="Changelog", icon=":material/difference:"),
-                st.Page(VIEWS / "forensics.py", title="Delay analysis", icon=":material/timeline:"),
-                st.Page(VIEWS / "earned_value.py", title="Earned value", icon=":material/stacked_line_chart:"),
-                st.Page(VIEWS / "milestones.py", title="Milestone trend", icon=":material/flag:"),
-                st.Page(VIEWS / "ppc.py", title="PPC & progress", icon=":material/task_alt:"),
-                st.Page(VIEWS / "site_items.py", title="Site items", icon=":material/construction:"),
-            ],
-            "Report": [st.Page(VIEWS / "report.py", title="Report", icon=":material/description:")],
-            "Data": [
-                st.Page(VIEWS / "export.py", title="Export for Power BI", icon=":material/download:"),
-                st.Page(VIEWS / "messages.py", title="Messages", icon=":material/info:"),
+            # no section: every page is one click away in the bar
+            "": [
+                st.Page(VIEWS / "overview.py", title="Overview", default=True),
+                st.Page(VIEWS / "gantt.py", title="Gantt & WBS"),
+                st.Page(VIEWS / "tasks.py", title="Tasks"),
+                st.Page(VIEWS / "health.py", title="Schedule health"),
+                st.Page(VIEWS / "audit.py", title="Audit"),
+                st.Page(VIEWS / "changelog.py", title="Changelog"),
+                st.Page(VIEWS / "forensics.py", title="Delay analysis"),
+                st.Page(VIEWS / "earned_value.py", title="Earned value"),
+                st.Page(VIEWS / "milestones.py", title="Milestone trend"),
+                st.Page(VIEWS / "ppc.py", title="PPC & progress"),
+                st.Page(VIEWS / "site_items.py", title="Site items"),
+                st.Page(VIEWS / "report.py", title="Report"),
+                st.Page(VIEWS / "export.py", title="Export for Power BI"),
+                st.Page(VIEWS / "messages.py", title="Messages"),
                 # the Debug page lists what the app read and decided, file by file: not on a deployed
                 # instance (XERSCOPE_DATA_LOCKED) unless asked for with XERSCOPE_DEBUG_PAGE=1
-                *([st.Page(VIEWS / "debug.py", title="Debug", icon=":material/bug_report:")] if debug_page() else []),
+                *([st.Page(VIEWS / "debug.py", title="Debug")] if debug_page() else []),
             ],
             **sign_in.account_section(VIEWS, signed_in),
         },
-        expanded=True,  # past twelve pages Streamlit folds the menu, and Export was behind "View more"
+        position="top",
     )
 
     apply_style()

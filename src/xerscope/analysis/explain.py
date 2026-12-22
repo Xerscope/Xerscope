@@ -398,6 +398,9 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
     },
     "Labor hours": {P6: "Actual Labor Units / Budgeted Labor Units of the node's activities"},
     "Open critical": {P6: "Open critical activities under the node"},
+    "Negative float": {P6: "Open activities under the node with Total Float < 0"},
+    "BEI": {"DCMA 14-Point": "Tasks completed / tasks with BL finish ≤ status date (DCMA-14); < 0.95 is flagged"},
+    "CPLI": {"DCMA 14-Point": "(critical path length + total float of the finish) / critical path length (DCMA-13)"},
     "Percent complete": {P6: "Earned Value Labor Units / Budget At Completion", EVMS: "BCWP / BAC"},
     "Percent scheduled": {P6: "Planned Value Labor Units / Budget At Completion", EVMS: "BCWS / BAC"},
     "SPI (labor units)": {P6: "Earned Value Labor Units / Planned Value Labor Units", EVMS: "SPI = BCWP / BCWS"},
@@ -721,23 +724,33 @@ READINGS: dict[str, Reading] = {
             "a tree grid on the left (Activity / WBS, % complete, float) and the timeline on the right, one row "
             "each, in P6 Activities-view order (WBS node, its activities, its child nodes). Bar colour = float "
             "category: Critical (red, P6 critical), Near critical (amber, total float ≤ 10 wd), Normal (blue), "
-            "Complete (grey) (`gantt.PALETTE`, `gantt.categorise`). Diamonds = milestones; a dark thin "
-            "bar = WBS summary; a hollow outline behind a bar = the same activity in the comparison update or "
+            "Complete (grey) (`gantt.PALETTE`, `gantt.categorise`). Diamonds = milestones; a thin "
+            "bar = WBS summary, the red line under it where the longest path runs; the grey part of a bar = the work "
+            "done up to the data date; a grey ghost behind a bar = the same activity in the comparison update or "
             'baseline (legend item with the comparison label); a dashed vertical line = data date. Hover: "Finish '
-            'vs <comparison>" in wd, or "Finish vs BL (baselined tasks)".'
+            'vs <comparison>" in wd, or "Finish vs BL (baselined tasks)". Relationships, drawn as in P6: solid = '
+            "driving, dashed = not driving (recalculated by the CPM, the XER does not export it), red = longest path; "
+            "green = added, amber = type or lag changed, pink with a cross = deleted, since the update compared with "
+            "(the previous one when the baseline is). Δ after a name counts the relationships changed under the row; "
+            '"entered LP" and "left LP" say the activity came on or off the longest path. The strip under the chart '
+            "gives, for each update, the move of the forecast finish and the relationships added (+), deleted (✕) and "
+            "changed (Δ) since the one before; Play opens them in turn."
         ),
         meaning=(
-            "slippage reads as the bar leaving its outline; red bars are the path that sets the finish; amber bars "
-            f"are within 10 wd of it. The baseline outline and the variance to BL: {CHECKS_BASELINE}"
+            "slippage reads as the bar leaving its ghost; red bars are the path that sets the finish; amber bars "
+            f"are within 10 wd of it. The baseline ghost and the variance to BL: {CHECKS_BASELINE}"
         ),
         conclude=(
             "red bars not started before the data date line are the week's risk; the Float filter and the Ask field "
             "isolate them. Thresholds: critical = total float ≤ 0 d or the project's critical path type (P6 Define "
-            "critical activities); near critical = 10 wd (xerscope setting, no standard)."
+            "critical activities); near critical = 10 wd (xerscope setting, no standard). A finish that moves in the "
+            "week a relationship of the longest path changed is a change of logic to explain, not only a delay; the "
+            "list of changes names the DCMA 14-Point checks that look at it (leads, lags, types other than FS)."
         ),
         source=(
             "Oracle P6 Professional Activities view and Define critical activities (via "
-            "`explain.critical_definition`); xerscope `config.Settings`."
+            "`explain.critical_definition`); Oracle P6 Trace Logic (lines of the relationships); xerscope "
+            "`config.Settings`, `changelog.links_compared`, `cpm.Schedule.links`, `longest_path.longest_path`."
         ),
     ),
     "overview_updates": Reading(
@@ -1080,6 +1093,21 @@ READINGS: dict[str, Reading] = {
             "tree's tasks."
         ),
         source="P6 TASK and PROJWBS of the update; roll-up: xerscope (`wbs.rollup`)",
+    ),
+    "logic_graph": Reading(
+        how=(
+            "the task in the middle, its predecessors on the left and its successors on the right, one column per "
+            "level, as far as Levels asks. The graph holds the logic of both updates, so a deleted link or task "
+            "is still drawn. A card gives the task's finish and total float in the update shown, its float "
+            "category as a stripe in the Gantt's colours, and what changed on it since the earlier update: the "
+            "Changelog's rows, where a later date reads negative. A link carries its type and lag, + when added, "
+            "− when deleted, before → after when its type or lag changed; it is thick when it drives (recalculated by "
+            "the CPM, the XER does not export it). Hover a card, or reach it with the Tab key, for every change and "
+            "link; click it to open its task. Past 12 tasks in a column, the changed ones are drawn, then the "
+            "lowest total float; the heading counts the others."
+        ),
+        source="P6 TASK and TASKPRED of the two updates; changes: xerscope Changelog (`changelog.changelog`, "
+        "`changelog.links_compared`); driving: xerscope CPM (`cpm.Schedule.links`)",
     ),
     "task_trail": Reading(
         how=(

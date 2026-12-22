@@ -265,10 +265,10 @@ def test_gantt_payload_carries_the_row_size_the_height_cap_and_an_epoch_that_fol
     in Ask or erased, and holds when a run changes no filter."""
     app.switch_page("views/gantt.py").run()
     data = _gantt_data(app)
-    assert (data["rowPx"], data["chromePx"], data["maxHeight"]) == (ROW_PX, CHROME_PX, 680)
+    assert (data["rowPx"], data["chromePx"], data["maxHeight"]) == (ROW_PX, CHROME_PX, 760)
     assert data["height"] <= data["maxHeight"]
     start = data["openEpoch"]
-    _toggle(app, "Logic links", True)
+    _toggle(app, "Logic links", False)
     assert _gantt_data(app)["openEpoch"] == start  # no filter changed
     app.text_input[0].set_value("critical").run()
     typed = _gantt_data(app)["openEpoch"]
@@ -307,15 +307,15 @@ def test_gantt_wbs_choice_filters_and_options(app, store):
     data = _gantt_data(app)
     tasks = [r for r in data["rows"] if r["kind"] == "task"]
     assert data["rows"][0]["id"] == "w:__project__" and data["open"] == ["w:__project__"]
-    assert {r["code"] for r in tasks} >= {"C3020", "M9999"} and data["links"] == []
+    assert {r["code"] for r in tasks} >= {"C3020", "M9999"} and data["links"]  # the logic is drawn unless switched off
     app.selectbox(key="gantt_node").set_value("7003").run()  # demo WBS "CIV"
     _ok(app)
     data = _gantt_data(app)
     assert data["rows"][0]["id"] == "w:7003" and data["selected"] == "w:7003"
     assert {r["code"][0] for r in data["rows"] if r["kind"] == "task"} <= {"C", "M"}  # CIV only
     assert any(m.label == "Focus" and m.value == "CIV" for m in app.metric)
-    _toggle(app, "Logic links", True)
-    assert _gantt_data(app)["links"]
+    _toggle(app, "Logic links", False)
+    assert _gantt_data(app)["links"] == [] and not _gantt_data(app)["hasLogic"]
     app.multiselect[0].set_value(["Not started", "In progress", "Complete"]).run()
     assert _gantt_data(app)["open"] == ["w:7003"]  # every status ticked: nothing filtered, nothing opened
     app.multiselect[0].set_value([]).run()
@@ -2388,6 +2388,7 @@ def test_the_gantt_ask_field_keeps_max_chars_of_a_huge_sentence(app):
     app.button(key="ask_drop:Float: Critical").click().run()
     _ok(app)
     held = [s for key in app.session_state["_memo"] for s in key if isinstance(s, str)]
+    held = [s for s in held if "xxx" in s]  # the keys made from the sentence, not those of a check's definition
     held.append(app.session_state["gantt_ask_dropped"][0])
     assert max(map(len, held)) <= MAX_CHARS + 1
     assert app.text_input(key="gantt_ask").max_chars == MAX_CHARS  # the browser cuts first
@@ -2987,13 +2988,13 @@ def _relationship_tables(app) -> list[pd.DataFrame]:
 
 
 def _trail(app, store) -> pd.DataFrame:
-    """The breadcrumb matrix: a column per status date, headed as the panel writes a date."""
+    """The table by update under the explorer: a column per status date, headed as the panel writes a date."""
     return _panel_table(app, {"task_code", f"{store.first.data_date:%d %b %Y}"})
 
 
-def test_gantt_panel_drills_through_logic_breadcrumb_constraints_and_chain(app, store):
+def test_gantt_panel_drills_through_logic_table_by_update_constraints_and_chain(app, store):
     """C3020 on the demo: its Logic rows carry the driving flag (recalculated: the XER has none) and the
-    other task's longest path flag and float; the breadcrumb, a matrix with a column per update, holds the
+    other task's longest path flag and float; the table by update, a column each, holds the
     tasks opened then the predecessors and successors of the one shown; opening a predecessor adds it;
     Back returns; the chain button draws the chain alone in the Gantt."""
     app.switch_page("views/gantt.py").run()
@@ -3039,6 +3040,42 @@ def test_gantt_panel_drills_through_logic_breadcrumb_constraints_and_chain(app, 
     _ok(app)
     focus = app.session_state["gantt_focus"]
     assert focus["codes"][0] == "C3020" and predecessor in focus["codes"]
+
+
+def _logic_graph(app) -> dict:
+    """The logic explorer's data: the page's second component, after the Gantt."""
+    return json.loads(app.get("bidi_component")[1].proto.json)
+
+
+@pytest.mark.oracle("characterization")
+def test_gantt_logic_explorer_draws_the_changes_since_the_update_picked(app, store):
+    """C3040 on the demo: between the updates of 21 and 28 September its link to C3060 was deleted and
+    C3045 slipped in between. Since the previous update, nothing of that; since 21 September, all of it.
+    The task opened before is where Back returns."""
+    app.switch_page("views/gantt.py").run()
+    assert len(app.get("bidi_component")) == 1  # nothing picked: the Gantt alone
+    app.session_state["gantt_task"] = "C3040"
+    app.run()
+    _ok(app)
+    assert {link["state"] for link in _logic_graph(app)["links"]} == {"unchanged"}
+    since = app.selectbox(key="gantt_logic_since")
+    assert since.options == store.labels[-2::-1] and since.value == store.labels[-2]
+    since.set_value(next(label for label in store.labels if label.startswith("2026-09-21"))).run()
+    _ok(app)
+    graph = _logic_graph(app)
+    links = {(link["from"], link["to"]): link["state"] for link in graph["links"]}
+    assert links == {
+        ("C3020", "C3040"): "unchanged",
+        ("C3040", "C3045"): "added",
+        ("C3040", "C3060"): "deleted",
+        ("C3045", "C3060"): "added",
+    }
+    assert {node["code"]: node["state"] for node in graph["nodes"]}["C3045"] == "added"
+    first = app.selectbox(key="gantt_snap")
+    first.set_value(first.options[-1] if first.options[0] == store.labels[-1] else first.options[0]).run()
+    _ok(app)  # the first update has none before it: the logic alone, and the picker says so
+    assert app.selectbox(key="gantt_logic_since").disabled
+    assert _logic_graph(app)["since"] == ""
 
 
 def test_gantt_a_click_in_the_chart_picks_an_activity_drawn_only(app):
