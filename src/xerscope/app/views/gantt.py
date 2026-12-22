@@ -332,7 +332,7 @@ options = st.container(horizontal=True, vertical_alignment="center", gap="medium
 filters = options.popover(
     "Filters",
     icon=":material/filter_alt:",
-    help="Status, float, text and activity code: the tasks drawn. Use it to read one trade or the critical work alone.",
+    help="Status, float, text and P6 code: the tasks drawn. Use it to read one trade or the critical work alone.",
 )
 with filters:
     status = st.multiselect(
