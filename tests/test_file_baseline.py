@@ -1114,20 +1114,10 @@ def test_a_baseline_that_finds_few_activities_is_flagged_on_the_pages(tmp_path, 
 
 
 def test_the_pages_say_which_baseline_the_update_uses(tmp_path, monkeypatch):
-    """Health and Audit read the baseline assigned in b (none); Earned value reads the origin of the series,
-    a's own baseline, until its P6 view switch asks for b's."""
+    """Health, Audit and Earned value read the baseline assigned in b: none, and not a's."""
     at = _series(tmp_path, monkeypatch)
-    for page in ("views/health.py", "views/audit.py"):
+    for page in ("views/health.py", "views/audit.py", "views/earned_value.py"):
         assert "Baseline used for 2026-03-09: none" in _banner(at.switch_page(page).run()), page
-    at = at.switch_page("views/earned_value.py").run()
-    assert any(
-        line.startswith(
-            "Baseline used for 2026-03-09: origin of the series (a.xer): P6 Project Baseline in the file (BL"
-        )
-        for line in _banner(at)
-    )
-    at.toggle(key="ev_p6_view").set_value(True).run()
-    assert "Baseline used for 2026-03-09: none" in _banner(at)
 
 
 # --- a file exported with several projects -------------------------------------------------------------
@@ -1161,11 +1151,9 @@ def test_a_file_whose_baseline_copy_ties_on_activities_is_read_for_its_project(t
 
 
 def test_the_fallback_applies_on_the_earned_value_page_of_a_portfolio_file(tmp_path, monkeypatch):
-    """In the P6 view, which reads the update's own baseline: the default reads the origin of the series."""
     at = _portfolio(tmp_path, monkeypatch)
     baseline_box(at, "bl_fallback").select("Planned dates in each file (target_*)")
     at = at.run().switch_page("views/earned_value.py").run()
-    at.toggle(key="ev_p6_view").set_value(True).run()
     assert any(
         m.startswith("Baseline used for 2026-03-09: fallback (Planned dates in each file (target_*))")
         for m in _banner(at)
@@ -1173,9 +1161,7 @@ def test_the_fallback_applies_on_the_earned_value_page_of_a_portfolio_file(tmp_p
 
 
 def test_an_update_without_baseline_says_where_to_pick_one(tmp_path, monkeypatch):
-    """In the P6 view of Earned value: by default the page reads the origin of the series, which b has."""
     at = _series(tmp_path, monkeypatch).switch_page("views/earned_value.py").run()
-    at.toggle(key="ev_p6_view").set_value(True).run()
     assert any(
         "b.xer: Baseline: none in file" in i and "When a file has no baseline" in i
         for i in (element.value.replace("\\", "") for element in at.info)
@@ -1334,8 +1320,8 @@ def test_a_separate_baseline_file_of_another_project_is_named_against_the_pointe
 
 
 def test_a_loaded_update_as_baseline_is_named_against_the_pointer(tmp_path, monkeypatch):
-    """Both updates name project 370 (flag Y), absent; the user takes the first update as baseline:
-    the same warning, since P6 measures against 370, not against that update."""
+    """Both updates name project 370 (flag Y), absent; the user takes the first update as baseline of the
+    latest, the one update it applies to: the same warning, since P6 measures against 370, not against that update."""
     from xerscope.app.session import BL_EACH, BL_FILE, BL_NONE, BL_PLANNED
 
     files = {
@@ -1349,7 +1335,7 @@ def test_a_loaded_update_as_baseline_is_named_against_the_pointer(tmp_path, monk
     at.run()
     assert not at.exception, [e.value for e in at.exception]
     (warning,) = [w for w in _warnings(at) if "baseline (a loaded update) is" in w]
-    assert "is UPD, status date" in warning and "a project no loaded file holds (2 updates)" in warning
+    assert "is UPD, status date" in warning and "a project no loaded file holds (1 update)" in warning
     assert "370" not in warning
 
 
@@ -1399,7 +1385,8 @@ def _app_on_series_and_export(tmp_path, monkeypatch, exports=("export.xml",), se
 def test_once_the_series_is_read_the_window_asks_for_the_baseline_and_nothing_is_computed_before_done(
     tmp_path, monkeypatch
 ):
-    """The window opens on its Baseline section, "Baseline in each file" and the folder's only export offered;
+    """The window opens on its Baseline section, nothing chosen, the folder's only export at hand once
+    "Baseline in each file" is;
     the page says it waits, no baseline of the export is read and no update is looked for in it. Done: the
     page draws, the updates are looked for once and each baseline they are measured against read once."""
     from conftest import is_waiting_for_baseline
@@ -1409,7 +1396,8 @@ def test_once_the_series_is_read_the_window_asks_for_the_baseline_and_nothing_is
     at, calls = _app_on_series_and_export(tmp_path, monkeypatch)
     assert not at.exception, [e.value for e in at.exception]
     assert is_waiting_for_baseline(at)
-    assert widget_named(at, "bl_choice").value == BL_EACH
+    assert widget_named(at, "bl_choice").value is None
+    widget_named(at, "bl_choice").set_value(BL_EACH).run()
     assert widget_named(at, "bl_folder_file").value == "export.xml"
     assert any("Choose the baseline" in info.value for info in at.info)
     assert calls == {"resolutions": 0, "reads": {}}
@@ -1428,6 +1416,8 @@ def test_a_window_closed_without_done_leaves_the_pages_waiting_and_the_baseline_
 ):
     from conftest import close_window, is_waiting_for_baseline
 
+    from xerscope.app.session import BL_EACH
+
     at, calls = _app_on_series_and_export(tmp_path, monkeypatch)
     close_window(at)
     assert not any(button.key == "files_done" for button in at.button)  # not opened again by itself
@@ -1435,8 +1425,8 @@ def test_a_window_closed_without_done_leaves_the_pages_waiting_and_the_baseline_
     assert any("Choose the baseline" in info.value for info in at.info)
     at.button(key="baseline_button").click()
     at.run()
-    at.button(key="files_done").click()
-    at.run()
+    widget_named(at, "bl_choice").set_value(BL_EACH).run()
+    files_done(at)
     assert not is_waiting_for_baseline(at)
     assert calls["resolutions"] == 1
 

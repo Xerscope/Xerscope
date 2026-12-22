@@ -39,15 +39,14 @@ from xerkit import active, hours, todo, with_second_project, xer_text
 
 import xerscope
 from xerscope.analysis import Baseline
-from xerscope.analysis.baseline import DEFAULT_EV_BASIS
 from xerscope.analysis.changelog import category_totals, changelog, summary
-from xerscope.analysis.evm import earned, evm_series
+from xerscope.analysis.evm import earned, evm_series, evm_series_on_own_baselines
 from xerscope.analysis.progress import ppc_of_week, ppc_series
 from xerscope.app import theme, ui
 from xerscope.app.baseline_file import _picked_folder_baseline
 from xerscope.app.diagnostic import baseline_pointers
 from xerscope.app.downloads import anonymizers_built
-from xerscope.app.session import BL_FILE, BL_PLANNED
+from xerscope.app.session import BL_EACH, BL_FILE, BL_PLANNED
 from xerscope.app.theme import font_fallback_css
 from xerscope.app.xml_baselines import with_names
 from xerscope.csv_safe import csv_safe
@@ -558,18 +557,18 @@ def _banner(at) -> str:
     return at.button(key="context_banner").label.replace("\\", "")
 
 
-def test_earned_value_says_the_planned_dates_history_follows_the_update_shown(app, store):
-    """With the planned dates as baseline, every update is measured against the planned dates of
-    the update shown: the page says so, and names that update."""
+def test_earned_value_says_each_update_is_read_on_its_own_planned_dates(app):
+    """With the planned dates as baseline, every update is measured against its own: the page says so, and
+    leaves none blank."""
     app.switch_page("views/earned_value.py").run()
     _ok(app)
-    assert not any("planned dates (`target_*`) of the update shown" in text for text in _caption_texts(app))
+    assert not any("against its own planned dates (`target_*`)" in text for text in _caption_texts(app))
     baseline_box(app).set_value(BL_PLANNED)
     app.session_state["files_open"] = False
     app.run()
     _ok(app)
-    legend = [text for text in _caption_texts(app) if "planned dates (`target_*`) of the update shown" in text]
-    assert len(legend) == 1 and ui.md_text(store.latest.label) in legend[0]
+    legend = [text for text in _caption_texts(app) if "against its own planned dates (`target_*`)" in text]
+    assert len(legend) == 1 and "Left blank" not in legend[0]
 
 
 def test_the_context_banner_states_each_setting_and_follows_its_changes(app, store):
@@ -579,13 +578,13 @@ def test_the_context_banner_states_each_setting_and_follows_its_changes(app, sto
     first = store.labels[0].split(" · ")[0]
     code = store.latest.project_code
     assert _banner(app) == (
-        f"{code} · status date {ui.fmt_date(store.latest.data_date)} · BL update {first} (origin of the series) · "
+        f"{code} · status date {ui.fmt_date(store.latest.data_date)} · BL update {first} (the window's choice) · "
         "EV budgeted, planned dates · costs off · 8 files · 1 project"
     )
     app.selectbox(key="ev_snap").set_value(store.labels[2]).run()
     assert f"status date {ui.fmt_date(store[2].data_date)} ·" in _banner(app)
     baseline_box(app).set_value(BL_PLANNED)
-    assert " · BL planned dates (origin of the series) · " in _banner(app)
+    assert " · BL planned dates (the window's choice) · " in _banner(app)
     baseline_box(app, "ev_basis").set_value("at_completion_current")
     assert " · EV at completion, current dates · " in _banner(app)
     app.session_state["files_open"] = False  # baseline_box leaves the window open
@@ -731,10 +730,12 @@ def test_earned_value_shows_the_cpi_beside_ev_per_ac_on_baselined_work(app):
 def test_ev_calculation_rows_add_up_as_shown(app, store):
     """The operands shown, one decimal, give the result shown to the last digit: an
     independently rounded pair could otherwise read 186,420 − 186,110 = +311. The BAC, PV, EV, AC
-    and ETC rows are read against the series of the planned dates of the first update (the
-    default baseline of the origin of the series); the BAC is the same in every update here."""
+    and ETC rows are read against each update's own planned dates."""
     app.switch_page("views/earned_value.py").run()
-    series = evm_series(store, Baseline.planned(store.first, DEFAULT_EV_BASIS))
+    baseline_box(app).set_value(BL_PLANNED)
+    app.session_state["files_open"] = False
+    app.run()
+    series = evm_series_on_own_baselines(store, Baseline.planned)
     for label in app.selectbox(key="ev_snap").options:
         app.selectbox(key="ev_snap").set_value(label).run()
         table = next(d.value for d in app.dataframe if "measure" in d.value.columns).set_index("measure")
@@ -744,7 +745,7 @@ def test_ev_calculation_rows_add_up_as_shown(app, store):
             for measure, text in shown.items()
         }
         point = series.iloc[store.labels.index(label)]
-        assert numbers["BAC"] == [8040.0], label  # the baseline hours of the fixture's tasks, 6 WBS
+        assert numbers["BAC"] == [pytest.approx(point["bac_hr"], abs=0.05)], label
         assert numbers["PV"] == [pytest.approx(point["pv_hr"], abs=0.05), pytest.approx(point["pv_pct"], abs=0.05)], (
             label
         )
@@ -951,20 +952,26 @@ def test_earned_value_shows_the_date_the_plan_is_reached_and_the_gap_in_days(tmp
 
 
 def test_earned_value_shows_the_spi_of_the_last_four_weeks_and_the_forecast_finish(tmp_path, monkeypatch):
-    """The six weekly updates of ``test_evm_weekly``, all against plan 1 (four weeks of 40 h, ending Friday
-    03-20). At the last one, Friday 03-27: 140 h earned of 160, SPI 0.88 since the start. Over the four
-    weeks from the update of 02-27: 120 h earned for 120 planned, SPI 1.00; 15 working days of plan gained
-    (2.5 to 17.5) in 20: pace 0.75. 2.5 days are left: 3.33 at that pace, Thursday 04-02. Every week read
-    is in the window: the forecast at the pace of all updates is the same date."""
-    from test_evm_weekly import FRIDAYS, PLAN_1, PROGRESS, WEEKS, tasks_at
+    """The six weekly updates of ``test_evm_weekly``, which all name one baseline of a P6 XML export, plan 1 (four
+    weeks of 40 h, ending Friday 03-20). At the last one, Friday 03-27: 140 h earned of 160, SPI 0.88 since the
+    start. Over the four weeks from the update of 02-27: 120 h earned for 120 planned, SPI 1.00; 15 working days
+    of plan gained (2.5 to 17.5) in 20: pace 0.75. 2.5 days are left: 3.33 at that pace, Thursday 04-02. Every
+    week read is in the window: the forecast at the pace of all updates is the same date."""
+    from pmxmlkit import activity, baseline, pmxml_bytes
+    from test_evm_weekly import FRIDAYS, PLAN_1, PROGRESS, tasks_at
 
-    data, other = tmp_path / "data", tmp_path / "baseline"
-    data.mkdir()
-    other.mkdir()
-    (other / "plan.xer").write_text(xer_text(tasks_at(PLAN_1, {}), data_date=WEEKS[0][0]), encoding="utf-8")
+    monkeypatch.setattr("pmxmlkit.EXCEPTIONS", [])  # Monday to Friday, without the half Saturday of the kit
+    activities = [
+        activity(code, str(number), f"{start.replace(' ', 'T')}:00", f"{finish.replace(' ', 'T')}:00", 40)
+        for number, (code, (start, finish)) in enumerate(PLAN_1.items())
+    ]
+    (tmp_path / "export.xml").write_bytes(pmxml_bytes([baseline("370", "BL-1", activities)], current_baseline="370"))
     for index, (friday, percents) in enumerate(zip(FRIDAYS, PROGRESS, strict=True)):
-        (data / f"w{index}.xer").write_text(xer_text(tasks_at(PLAN_1, percents), data_date=friday), encoding="utf-8")
-    at = _run(data, monkeypatch, baseline=other / "plan.xer")
+        update = xer_text(tasks_at(PLAN_1, percents), data_date=friday, project={"sum_base_proj_id": "370"})
+        (tmp_path / f"w{index}.xer").write_text(update, encoding="utf-8")
+    at = _run(tmp_path, monkeypatch)
+    baseline_box(at).set_value(BL_EACH)
+    at.session_state["files_open"] = False
     at.switch_page("views/earned_value.py").run()
     _ok(at)
 
@@ -972,6 +979,8 @@ def test_earned_value_shows_the_spi_of_the_last_four_weeks_and_the_forecast_fini
         return next(metric.value for metric in at.metric if metric.label == label)
 
     assert (card("SPI (labor units)"), card("SPI (4 weeks)")) == ("0.88", "1.00")
+    spi = next(metric for metric in at.metric if metric.label == "SPI (labor units)")
+    assert re.fullmatch(r"[+-]\d\.\d\d", spi.delta), spi.delta  # one plan in both updates: the change is read
     assert card("Planned finish") == "20 Mar 2026"
     assert (card("Forecast finish (4 weeks)"), card("Forecast finish (all updates)")) == ("02 Apr 2026", "02 Apr 2026")
     # 15 days of plan gained in the 20 of the four weeks, the same since the first update: pace 0.75
@@ -1001,12 +1010,12 @@ def test_the_help_of_the_spi_over_four_weeks_names_the_settings_as_the_baseline_
         assert f"*{label}*" in card.help
     window_source = Path(baseline_window.__file__).read_text(encoding="utf-8")  # the window's Baseline section
     for field in (
-        "Baseline (BL)",
+        "Baseline of the latest update",
         "Earned value basis",
         "When a file has no baseline",
         "Link renumbered tasks by GUID",
     ):
-        assert f"{field}: " in card.help and f'"{field}"' in window_source
+        assert f"{field}: " in card.help and f'"{field}' in window_source
 
 
 def test_debug_reads_the_earned_schedule_on_a_task_code(tmp_path, monkeypatch):
@@ -1089,7 +1098,7 @@ def test_baseline_file_from_env_and_its_date_check(sample_dir, tmp_path, monkeyp
     # the last export as the baseline: newer than every loaded update
     at = _run(tmp_path, monkeypatch, baseline=files[-1])
     _ok(at)
-    assert any("after the first update" in w.value for w in at.sidebar.warning)
+    assert any("after the latest update" in w.value for w in at.sidebar.warning)
 
 
 def _run_choice(data_dir, monkeypatch, names):
@@ -1341,14 +1350,14 @@ def test_a_baseline_read_from_its_xer_or_from_the_p6_xml_export_is_the_same_base
 
 
 def test_debug_draws_without_the_baselines_of_an_export_that_cannot_be_read(tmp_path, monkeypatch):
-    """export.xml cut short, picked as the baseline file of two updates that name no baseline: the sidebar
+    """export.xml, picked as the baseline file of two updates that name no baseline, then cut short: the sidebar
     says it was not read, and the Debug page draws without the list of its baselines."""
     _updates_and_a_p6_xml_export(tmp_path)
-    whole = (tmp_path / "export.xml").read_bytes()
-    (tmp_path / "export.xml").write_bytes(whole[: len(whole) // 2])
     monkeypatch.setenv("XERSCOPE_DATA_LOCKED", "true")
     monkeypatch.setenv("XERSCOPE_DEBUG_PAGE", "1")
     at = _pick_the_folder_baseline_file(_run(tmp_path, monkeypatch), "export.xml")
+    whole = (tmp_path / "export.xml").read_bytes()
+    (tmp_path / "export.xml").write_bytes(whole[: len(whole) // 2])
     at.switch_page("views/debug.py").run()
     _ok(at)
     assert any(error.value.startswith("Baseline not read: export") for error in at.sidebar.error)
@@ -1521,6 +1530,7 @@ def test_debug_holds_the_baselines_of_the_p6_xml_file_against_what_each_update_n
         return pointers, listed, found
 
     at = _run(tmp_path, monkeypatch)
+    baseline_box(at).set_value(BL_EACH)
     baseline_box(at, "bl_folder_file").set_value("")  # the folder's only export is picked by default
     pointers, listed, found = debug_tables(at)
     assert pointers["baseline_in_xml_file"].tolist() == ["–", "–"] and not listed  # blank: no P6 XML file
@@ -1573,6 +1583,7 @@ def test_the_window_that_asks_for_the_baseline_shows_no_file_and_done_keeps_the_
     assert file_boxes(at) == []
     series, source = at.session_state["store"], at.session_state["files_source"]
     assert len(series) == 8  # the demo: eight weekly updates
+    widget_named(at, "bl_choice").set_value(series.labels[0]).run()
 
     at.button(key="files_done").click()
     at.run()
@@ -3453,14 +3464,15 @@ def test_audit_lists_every_standard_in_one_full_width_control(app):
 
 
 def test_earned_value_vac_delta_starts_with_its_sign_and_indices_read_to_two_decimals(app):
-    """st.metric colours a delta by the sign it starts with: "VAC -648 h" read as a gain."""
+    """st.metric colours a delta by the sign it starts with: "VAC -648 h" read as a gain. The first update is the
+    baseline of the latest alone: the SPI has no change since an update that was not measured."""
     app.switch_page("views/earned_value.py").run()
     _ok(app)
     metrics = {m.label: m for m in app.metric}
     assert re.fullmatch(r"[+-][\d,]+ h", metrics["EAC"].delta), metrics["EAC"].delta
     assert "VAC" in metrics["EAC"].proto.help
     assert re.fullmatch(r"\d\.\d\d", metrics["SPI (labor units)"].value)
-    assert re.fullmatch(r"[+-]\d\.\d\d", metrics["SPI (labor units)"].delta)
+    assert metrics["SPI (labor units)"].delta == ""
     series = next(d.value for d in app.dataframe if "spi" in d.value.columns)
     assert series["spi"].iloc[0] == "–" and re.fullmatch(r"\d\.\d\d", series["spi"].iloc[-1])
     assert "None" not in series.astype(str).to_numpy()

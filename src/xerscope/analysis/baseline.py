@@ -47,7 +47,7 @@ KIND_PROBABLE = "probable"  # a copy of the same generation, or the loaded updat
 KIND_CHOSEN = "chosen"  # one of the candidates of an undecided update, chosen in the window
 KIND_FALLBACK = "fallback"  # the window's "When a file has no baseline"
 KIND_PLANNED = "planned"  # the planned dates (target_*) of the update itself
-KIND_SERIES = "series"  # one baseline for every update: a separate file or a loaded update
+KIND_PICKED = "picked"  # picked in the window for the latest update: a separate file or a loaded update
 KIND_NONE = "none"
 
 

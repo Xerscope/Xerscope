@@ -15,9 +15,9 @@ from xerscope.analysis.baseline import (
     KIND_FALLBACK,
     KIND_IN_FILE,
     KIND_NONE,
+    KIND_PICKED,
     KIND_PLANNED,
     KIND_PROBABLE,
-    KIND_SERIES,
     absent_project_baselines,
     other_project_baselines,
     project_codes,
@@ -30,7 +30,7 @@ from xerscope.app.baseline_file import _folder_baseline_names, is_xml_name
 from xerscope.app.baseline_window import _baseline_options, _baseline_short, _fallback_options
 from xerscope.app.baselines import _baseline_from_choice, _fallback_picker, baseline_for, kind_of
 from xerscope.app.cache import memo
-from xerscope.app.session import BASELINE_SET, BL_EACH, BL_FILE, BL_NONE, BL_PLANNED, counted
+from xerscope.app.session import BASELINE_ASKED, BASELINE_SET, BL_EACH, BL_FILE, BL_NONE, BL_PLANNED, counted
 from xerscope.app.window_draft import _open_window
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
@@ -38,12 +38,11 @@ from xerscope.xer import Snapshot
 
 def _describe_baseline(sidebar, store: SnapshotStore, baseline: Baseline) -> None:
     sidebar.caption(f"{ui.md_text(baseline.label)} · {len(baseline.frame)} tasks · {baseline.bac_hours:,.0f} labor h")
-    baseline_date, first_date = baseline.snapshot.data_date, store.first.data_date
-    if baseline_date is not None and first_date is not None and baseline_date > first_date:
+    baseline_date, latest_date = baseline.snapshot.data_date, store.latest.data_date
+    if baseline_date is not None and latest_date is not None and baseline_date > latest_date:
         sidebar.warning(
-            f"The baseline's status date ({ui.fmt_date(baseline_date)}) is after the first update's "
-            f"({ui.fmt_date(first_date)}): "
-            "BEI, missed tasks and PV before that date compare against a plan that did not exist yet.",
+            f"The baseline's status date ({ui.fmt_date(baseline_date)}) is after the latest update's "
+            f"({ui.fmt_date(latest_date)}): it compares against a plan that did not exist yet.",
             icon=":material/warning:",
         )
 
@@ -55,7 +54,7 @@ KIND_TEXT = {  # how the sidebar names each kind of baseline (``analysis.baselin
     KIND_CHOSEN: "a baseline chosen in the window",
     KIND_FALLBACK: "the fallback",
     KIND_PLANNED: "its planned dates",
-    KIND_SERIES: "the baseline of the series",
+    KIND_PICKED: "the baseline picked in the window",
     KIND_NONE: "no baseline",
 }
 
@@ -236,11 +235,11 @@ def _primary_baseline_notice(sidebar, store: SnapshotStore) -> None:
 def _other_baseline_warning(sidebar, store: SnapshotStore, choice: str, baseline) -> None:
     """Show the warning on a separate baseline file or a loaded update in force.
 
-    For every update or as the fallback of those without a usable baseline in their file, whose project is
-    not the Project Baseline those updates name.
+    For the latest update, picked or as the fallback, when its project is not the Project Baseline that update
+    names.
     """
     if choice not in (BL_EACH, BL_PLANNED, BL_NONE):  # the separate file or a loaded update
-        separate, updates, kind = baseline, list(store), choice
+        separate, updates, kind = baseline, [store.latest], choice
     elif choice == BL_EACH and st.session_state.get("bl_fallback") not in (None, BL_PLANNED, BL_NONE):
         separate = st.session_state.get("fallback")
         # the other updates found their own baseline
@@ -276,6 +275,14 @@ ABSENT_BASELINES_SHOWN = 3  # baselines named in the sidebar line; the rest coun
 MATCH_WARN_BELOW = 0.9  # share of the update's activities the baseline must find
 
 
+def _drop_the_choice(default: str | None) -> None:
+    """Put ``default`` in place of a choice no longer offered; without one the window asks again, the pages wait."""
+    had_a_choice = st.session_state.get("bl_choice") is not None
+    st.session_state["bl_choice"] = default
+    if had_a_choice and default is None:
+        st.session_state.update({BASELINE_ASKED: False, BASELINE_SET: False})
+
+
 def _baseline_picker(store: SnapshotStore) -> None:
     """Apply the window's baseline choice: the sidebar line names it, the warnings follow it."""
     sidebar = st.sidebar
@@ -292,7 +299,7 @@ def _baseline_picker(store: SnapshotStore) -> None:
         st.session_state["bl_folder_file"] = xml[0] if len(xml) == 1 and not env_path else ""
     options, default = _baseline_options(store, env_path, exports)
     if st.session_state.get("bl_choice") not in options:
-        st.session_state["bl_choice"] = default
+        _drop_the_choice(default)
     if st.session_state.get("ev_basis") not in EV_BASES:
         st.session_state["ev_basis"] = DEFAULT_EV_BASIS
     if st.session_state.get("bl_fallback") not in _fallback_options(store, exports):
@@ -320,7 +327,7 @@ def _baseline_picker(store: SnapshotStore) -> None:
     _renumbered_notice(sidebar, store)
 
 
-def _baseline_line(line, choice: str, options: list[str]) -> None:
+def _baseline_line(line, choice: str | None, options: list[str]) -> None:
     """Show the sidebar's Baseline line: the choice in force; it opens the window on its Baseline section.
 
     Its help names the fallback only when ``options`` (the baselines offered) hold the per-file mode it belongs to.

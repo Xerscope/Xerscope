@@ -98,7 +98,7 @@ def read(store, code_type="Discipline", baseline=True):
     span = months(store)[-1]
     against = Baseline.from_snapshot(store.first) if baseline else None
     results = check_results(store, against, span.start, span.end)
-    return gather_month(store, results, against, code_type, span)
+    return gather_month(store, results, lambda update: against, code_type, span)
 
 
 @pytest.fixture(scope="module")

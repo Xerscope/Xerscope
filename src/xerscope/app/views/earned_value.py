@@ -3,7 +3,7 @@ from functools import partial
 import pandas as pd
 import streamlit as st
 
-from xerscope.analysis import Baseline, builtin_standards
+from xerscope.analysis import builtin_standards
 from xerscope.analysis.baseline import EV_BASES
 from xerscope.analysis.ev_anomalies import ev_anomalies
 from xerscope.analysis.ev_since_baseline import gains_since_baseline
@@ -17,7 +17,7 @@ from xerscope.analysis.evm import (
     etc_settings,
     etc_technique_counts,
     ev_point,
-    evm_series,
+    evm_series_on_own_baselines,
     forecast_curve,
     gain_ratio,
     gains_since_first,
@@ -33,11 +33,7 @@ from xerscope.analysis.evm import (
 )
 from xerscope.analysis.explain import KPI_FORMULAS, SPI_WINDOW_READING, schedule_reading
 from xerscope.app import ui
-from xerscope.app.baselines import (
-    baseline_for,
-    baseline_for_checks,
-    origin_baseline,
-)
+from xerscope.app.baselines import baseline_for, baseline_for_checks
 from xerscope.app.cache import (
     memo,
     metric_result,
@@ -50,16 +46,13 @@ from xerscope.app.downloads import (
 )
 from xerscope.app.session import counted
 from xerscope.app.state import (
-    RULE_ORIGIN,
-    RULE_P6_VIEW,
     baseline_warnings,
+    checks_rule,
     page_header,
     require_store,
     snapshot_picker,
 )
-from xerscope.store import SnapshotStore
 from xerscope.viz.charts import INDEX_ALERT, build_index_trend, build_scurve
-from xerscope.xer import Snapshot
 
 COST_COLUMNS = ["bac_cost", "pv_cost", "ev_cost", "spi_cost"]
 COST_MEASURES = ["BAC cost", "PV cost", "EV cost", "SPI"]  # the rows of the calculation table that read costs
@@ -82,21 +75,6 @@ ACTIVITY_COLUMNS = [
 
 
 EV_BASIS_COLUMNS = {"bl_labor_hr": "ev_labor_hr", "bl_start": "ev_start", "bl_finish": "ev_finish"}
-
-
-def cumulative_baselines(
-    store: SnapshotStore, snapshot: Snapshot, p6_view: bool
-) -> tuple[Baseline | None, Baseline | None]:
-    """Return the baseline the cumulative figures of ``snapshot`` read, and the same not relinked.
-
-    PV, EV, SPI, the Earned Schedule and the S-curve read the origin of the series (``origin_baseline``): a
-    cumulative index needs a baseline that does not move. With ``p6_view`` they read this update's own
-    baseline, P6's Planned Value of the week. The second one is for ``evm_series``, which relinks each
-    update's renumbered tasks itself.
-    """
-    if p6_view:
-        return baseline_for(snapshot), baseline_for(snapshot, link=False)
-    return origin_baseline(store, snapshot), origin_baseline(store, snapshot, link=False)
 
 
 def format_points(change: float) -> str:
@@ -178,6 +156,8 @@ def window_text(window: pd.Series | None) -> str:
     )
     if window["baseline_changes"]:
         text += "; the baseline changed in between, each week is read on the plan in force that week"
+    if pd.isna(window["ev_gain_hr"]):
+        text += "; not summed: a week opens on an update without a baseline of its own"
     return text + "."
 
 
@@ -511,6 +491,16 @@ def show_calculation(row: pd.Series, baseline, snapshot, point, costs: bool) -> 
         )
 
 
+def own_baselines_text(series: pd.DataFrame, is_planned: bool) -> str:
+    """Which baseline the points of the series are read against, and how many updates are left blank."""
+    against = "its own planned dates (`target_*`)" if is_planned else "its own baseline"
+    text = f"Each update is read against {against}, true at its status date."
+    without = int(series["bac_hr"].isna().sum())
+    if without:
+        text += f" Left blank, without a baseline at hand: {counted(without, 'update')}."
+    return text
+
+
 def show_charts(series: pd.DataFrame, curve: pd.DataFrame, snapshot, baseline, costs: bool, code_filter) -> None:
     ui.section(
         "S-curve",
@@ -549,16 +539,11 @@ def show_charts(series: pd.DataFrame, curve: pd.DataFrame, snapshot, baseline, c
     if costs and series["spi_cost"].notna().any():
         indices = {"spi_cost": "SPI", **indices}
     ui.chart(build_index_trend(series, indices))
-    if baseline.is_planned:
-        st.caption(
-            f"Baseline = the planned dates (`target_*`) of the update shown, {ui.md_text(snapshot.label)}: every "
-            "update's PV and SPI above is measured against them. Showing another update measures the whole "
-            "history against that update's planned dates."
-        )
+    st.caption(own_baselines_text(series, baseline.is_planned))
     # VAC and the actual hours of baselined work are read above, for the update shown
     hidden = ["bac_hr", "vac_hr", "ac_baselined_hr"] + ([] if costs else COST_COLUMNS)
     # the first update has no PV yet: its indices are missing, written as a dash
-    shown, overrides = ui.numbers_as_text(series.drop(columns=hidden), INDEX_COLUMNS)
+    shown, overrides = ui.numbers_as_text(series.drop(columns=[*hidden, "baseline_changed"]), INDEX_COLUMNS)
     ui.table(shown, overrides=overrides, key="ev_updates", reading="ev_updates")
 
 
@@ -613,20 +598,8 @@ def show_activity_detail(snapshot, baseline, point, earned_values: pd.DataFrame)
 
 store = require_store()
 top = st.container()
-snapshot_column, view_column = st.columns([3, 1], vertical_alignment="bottom")
-with snapshot_column:
-    snapshot = snapshot_picker(store, "Update", key="ev_snap")
-with view_column:
-    p6_view = st.toggle(
-        "P6 view: the file's baseline",
-        value=False,
-        key="ev_p6_view",
-        help="Reads PV, EV, SPI, the Earned Schedule and the S-curve against this update's own baseline, as P6 "
-        "computes its Planned Value. Off, they read the origin of the series, the baseline that does not move "
-        "from one update to the next. The four weeks' window reads the plan in force each week either way.",
-    )
-baseline, series_baseline = cumulative_baselines(store, snapshot, p6_view)
-rule = RULE_P6_VIEW if p6_view else RULE_ORIGIN
+snapshot = snapshot_picker(store, "Update", key="ev_snap")
+baseline = baseline_for(snapshot)
 with top:
     page_header(
         "Earned value",
@@ -635,11 +608,11 @@ with top:
         lead="Labor hours, computed like P6's earned value fields. Planned value follows the baseline dates, "
         "earned value follows the % complete reported in the update.",
         baseline=baseline,
-        rule=rule,
+        rule=checks_rule(baseline),
     )
-    baseline_warnings(snapshot, baseline, series=True)
+    baseline_warnings(snapshot, baseline)
 if baseline is None:
-    ui.need("Choose a baseline from the sidebar's Baseline line (a loaded snapshot or a separate BL file).")
+    ui.need("No baseline for this update. Choose a baseline from the sidebar's Baseline line, or show another update.")
     st.stop()
 if baseline.bac_hours <= 0:
     st.warning(
@@ -661,9 +634,8 @@ if code_filter is not None:
 
 # which baseline: its label alone is not unique (two baselines of one P6 XML export with the same data
 # date); its source and the project it was read from are ("planned dates" baselines differ per update);
-# the switch too, so that a figure of one view is never read in the other
 identity = (baseline.label, baseline.source, baseline.snapshot.source, baseline.snapshot.project_id)
-cache_key = ("evm", p6_view, *identity, baseline.ev_basis, code_filter)
+cache_key = ("evm", *identity, baseline.ev_basis, code_filter)
 update_key = (snapshot.source, str(snapshot.data_date))
 # the update's lists (techniques not modelled, tasks not in the baseline, curves) as its KPIs computed them
 point = memo(cache_key + ("point", *update_key), ev_point, part, part_baseline)
@@ -679,11 +651,12 @@ gains = memo(
     st.session_state.get("guid_link", False),
     code_filter,
 )
+# each update on its own baseline: the same for whichever update is shown
 series = memo(
-    cache_key + ("series",),
-    evm_series,
+    ("evm_series", code_filter),
+    evm_series_on_own_baselines,
     store,
-    series_baseline,  # each update linked to it on its own renumbered tasks
+    partial(baseline_for, link=False),  # linked in the series, on each update's own renumbered tasks
     st.session_state.get("guid_link", False),
     code_filter,
 )

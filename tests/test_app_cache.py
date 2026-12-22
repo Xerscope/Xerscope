@@ -326,7 +326,9 @@ def test_health_trend_is_computed_on_request_once_and_keeps_numbers_only(app, st
     assert not [b for b in app.button if b.key == "health_trend_btn"]
     history = app.session_state["_memo"][_history_keys(app)[0]]
     baseline = Baseline.from_snapshot(store.first, app.session_state["ev_basis"])
-    pd.testing.assert_frame_equal(history, health_history(store, standard, baseline))
+    own = {store.latest.source: baseline}  # picked for the latest update; the others have none
+    expected = health_history(store, standard, lambda update: own.get(update.source))
+    pd.testing.assert_frame_equal(history, expected)
 
 
 # --- what the EV basis and the baseline change on the pages ------------------------------------------
@@ -829,7 +831,8 @@ def test_another_baseline_is_built_once_and_the_pages_follow_it(app, builds, sto
     assert not app.exception
     assert builds["Baseline.from_snapshot"] == 1  # the sidebar's, shared by the two runs
     assert app.session_state["_baselines_for"] != before
-    (baseline,) = {value.label for key, value in app.session_state["_baselines_for"][1].items() if key[1] is False}
+    built = {key: value for key, value in app.session_state["_baselines_for"][1].items() if key[1] is False}
+    (baseline,) = {value.label for value in built.values() if value is not None}
     assert baseline == Baseline.from_snapshot(store.by_label(store.labels[2]), "budgeted_planned").label
 
 

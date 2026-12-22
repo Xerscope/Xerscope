@@ -347,9 +347,9 @@ SPI_WINDOW_READING = (
     "week, at 168 h, gives 0.76 here and 0.77 with the weights: the figure moves by 0.03 here, by 0.12 "
     "with the weights, for the same work.\n\n"
     "**Settings it is meant for** (sidebar, Baseline).\n"
-    "- Baseline (BL): *Baseline in each file (P6 Project Baseline)*, so that each update is measured against "
-    "the baseline its file names. With one baseline for every update, all the weeks are read on it: the "
-    "figure then says how the month went against that plan only.\n"
+    "- Baseline of the latest update: *Baseline in each file (P6 Project Baseline)*, so that each update is "
+    "measured against the baseline its file names. A baseline picked for the latest update alone leaves the "
+    "figure empty: the weeks before it open on updates without one.\n"
     "- Earned value basis: the one set in P6, *Budgeted · planned dates* unless it was changed there. The "
     "current-dates bases move the planned value with the schedule, and a delay partly disappears.\n"
     "- When a file has no baseline: *None*. A week without a baseline then leaves the figure empty; with "
@@ -484,10 +484,10 @@ CHECKS_BASELINE = (
     "Against the baseline assigned in this update, as P6 Check Schedule and the DCMA 14-Point Assessment define "
     "their items; the window's choice when the file holds none."
 )
-ORIGIN_BASELINE = (
-    "PV, EV, SPI and the Earned Schedule are computed against the origin baseline of the series: a cumulative "
-    "index needs a baseline that does not move (Lipke 2009: the Earned Schedule reliability studies exclude "
-    "re-planned projects); switch to the P6 view to read the file's own Planned Value."
+OWN_BASELINE = (
+    "PV, EV, SPI and the Earned Schedule of an update are computed against its own baseline, the one in force at "
+    "its status date, as P6 computes its Planned Value. A baseline is made again in the life of a project: two "
+    "updates on two baselines are not one trend, and an update without a baseline at hand is left blank."
 )
 
 FUNNEL_READING = Reading(
@@ -536,7 +536,7 @@ READINGS: dict[str, Reading] = {
             "EV under PV at the status date is work planned and not earned; AC above EV is hours spent for less "
             "work; the forecast end above BAC is an overrun in hours."
         ),
-        conclude=f"SV < 0 is behind plan in hours; the gap EV–PV read along x is the time behind. {ORIGIN_BASELINE}",
+        conclude=f"SV < 0 is behind plan in hours; the gap EV–PV read along x is the time behind. {OWN_BASELINE}",
         source=(
             "Oracle P6 glossary definitions quoted in docs/formulas.md §3 (PV, EV, BAC, SPI); EVMS EIA-748 / PMI "
             "Practice Standard for EVM for the names (explain.py `EVMS`)."
@@ -550,7 +550,7 @@ READINGS: dict[str, Reading] = {
         ),
         meaning=(
             "1.0 = on plan; SPI < 1 = less earned than planned to date; SPI (4 weeks) = the last month alone "
-            f"(`SPI_WINDOW_READING`); BEI = tasks completed / tasks due. {ORIGIN_BASELINE} "
+            f"(`SPI_WINDOW_READING`); BEI = tasks completed / tasks due. {OWN_BASELINE} "
             "The BEI, a check, is computed against the baseline assigned in each update."
         ),
         conclude=(
@@ -1055,21 +1055,21 @@ READINGS: dict[str, Reading] = {
     "ev_calculation": Reading(
         how=(
             "measure, P6 column, formula, value this update: each EV figure with its P6 name and the numbers behind "
-            f"it. {ORIGIN_BASELINE}"
+            f"it. {OWN_BASELINE}"
         ),
         source="Oracle P6 glossary (docs/formulas.md §3); EVMS EIA-748 names",
     ),
     "ev_updates": Reading(
         how=(
             "One row per update: PV, EV, AC, SV, SPI, SPI 4 weeks, BEI P6 / DCMA, CPI, EV / AC baselined; indices "
-            f"written as text with a dash on the first update. {ORIGIN_BASELINE}"
+            f"written as text with a dash on the first update. {OWN_BASELINE}"
         ),
         source="docs/formulas.md §3; DCMA 14-Point item 14 (BEI)",
     ),
     "ev_tasks": Reading(
         how=(
             "Per baseline task present in the update: EV budget, schedule %, PV, technique, performance %, EV, "
-            f"actual hours, EV finish. {ORIGIN_BASELINE}"
+            f"actual hours, EV finish. {OWN_BASELINE}"
         ),
         source="docs/formulas.md §3",
     ),
