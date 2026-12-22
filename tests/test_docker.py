@@ -976,17 +976,17 @@ def test_caddy_base_images_pinned_by_digest():
 def test_deployment_documents_immutable_image_refs_and_the_key_check():
     """compose keeps :latest as the first-start default only; the guide pins a release and its digest,
     says how a release is cut and how to check TS_AUTHKEY left the container (AUDIT-DEP-01, -03)."""
-    compose = (ROOT / "deploy" / "compose.yaml").read_text()
+    compose = (ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8")
     # one :latest default per image reference: the app, lexicon-init (the app's image), the two Caddys,
     # the two Tailscale nodes, oauth2-proxy and Pocket ID
     assert compose.count(":latest}") == 8 and "docs/deploy.md §7" in compose
-    env = (ROOT / "deploy" / ".env.example").read_text()
+    env = (ROOT / "deploy" / ".env.example").read_text(encoding="utf-8")
     assert "XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:0.1.0@sha256:<digest>" in env
     assert "XERSCOPE_CADDY_IMAGE=ghcr.io/xerscope/xerscope-caddy:0.1.0@sha256:<digest>" in env
     assert "XERSCOPE_TAILSCALE_IMAGE=ghcr.io/xerscope/xerscope-tailscale:0.1.0@sha256:<digest>" in env
     assert "XERSCOPE_OAUTH2_PROXY_IMAGE=ghcr.io/xerscope/xerscope-oauth2-proxy:0.1.0@sha256:<digest>" in env
     assert "XERSCOPE_POCKET_ID_IMAGE=ghcr.io/xerscope/xerscope-pocket-id:0.1.0@sha256:<digest>" in env
-    guide = (ROOT / "docs" / "deploy.md").read_text()
+    guide = (ROOT / "docs" / "deploy.md").read_text(encoding="utf-8")
     assert "### Pinning and upgrading the image" in guide
     assert "docker buildx imagetools inspect ghcr.io/xerscope/xerscope:0.1.0" in guide
     assert "docker-content-digest" in guide
