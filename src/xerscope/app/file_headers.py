@@ -14,6 +14,7 @@ from xerscope.xer import FileHeader, XerError, load_header
 from xerscope.xer.model import HEADER_TABLES, INCOMPLETE, read_header
 from xerscope.xer.parser import parse_bytes
 
+HEADERS_KEPT = 4096  # per session, about 1.5 kB each: 78 years of weekly exports
 DOUBLE_OF = "same date as "  # the reason of a file that shares its status date with an earlier one
 
 
@@ -25,8 +26,8 @@ def _cached_header(key: tuple, load: Callable[[], FileHeader]) -> FileHeader | s
     """
     cache = st.session_state.setdefault("_headers", {})
     if key not in cache:
-        if len(cache) > 256:
-            cache.clear()
+        if len(cache) >= HEADERS_KEPT:
+            del cache[next(iter(cache))]  # the oldest: emptied whole, a longer folder would be read again on every run
         try:
             cache[key] = load()
         except XerError as exc:

@@ -55,14 +55,16 @@ def load_header(path: str | Path) -> FileHeader:
 
 
 def xer_files(folder: str | Path) -> list[Path]:
-    """The .xer files of a folder, sorted by name."""
-    return sorted(p for p in Path(folder).iterdir() if p.is_file() and _is_xer(p))
+    """The .xer files of a folder, sorted by name: the same order on every system (Windows compares two
+    paths without their case)."""
+    return sorted((p for p in Path(folder).iterdir() if p.is_file() and _is_xer(p)), key=lambda path: path.name)
 
 
 def pmxml_files(folder: str | Path) -> list[Path]:
     """The .xml files of a folder, sorted by name: P6 XML exports, which hold a project's baselines
     (an XER holds none). Never read as updates."""
-    return sorted(p for p in Path(folder).iterdir() if p.is_file() and p.suffix.lower() == ".xml")
+    xml_files = (p for p in Path(folder).iterdir() if p.is_file() and p.suffix.lower() == ".xml")
+    return sorted(xml_files, key=lambda path: path.name)
 
 
 __all__ = [

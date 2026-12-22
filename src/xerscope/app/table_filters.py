@@ -20,7 +20,8 @@ FILTER_HINT = {
     "date": ">2026-11-01, 2026-11, 2026-11..2026-12",
 }
 FILTER_RULE = "Every filter must hold; an empty text filters nothing."
-_OPERATOR = re.compile(r"^(<=|>=|<|>|=)?\s*(.+)$")
+# the value starts at a character that is not a blank: one way only to split a long run of blanks
+_OPERATOR = re.compile(r"(<=|>=|<|>|=)?\s*(\S.*)")
 _YEAR_MONTH_OR_DAY = re.compile(r"\d{4}(-\d{2}(-\d{2})?)?")
 
 
@@ -48,7 +49,7 @@ def _range(text: str) -> tuple[str, str] | None:
 
 def _operator_and_value(text: str) -> tuple[str, str]:
     """Split a filter into the comparison it starts with ("" when it has none) and the value after it."""
-    found = _OPERATOR.match(text)
+    found = _OPERATOR.fullmatch(text)
     if found is None:  # the pattern reads one line: a value holding a line break is not a filter
         raise ValueError(f"not a filter: {text!r}")
     operator, value = found.groups()

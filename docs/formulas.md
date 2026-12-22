@@ -2,7 +2,8 @@
 
 Every number xerscope computes, as the code computes it. File and function names refer
 to `src/xerscope/`; test names to `tests/`. Where this document and the code differ, the
-code is right and this document is wrong.
+code is right and this document is wrong. The compact view, one entry per calculation with its
+funnel and diagrams, is the [formula sheet](formula-sheet.md).
 
 ## 1. Conventions
 
@@ -325,7 +326,8 @@ expected finish dropped, `schedule(extra_hours=..., base=...)`); the schedule is
 Finish = max early finish over the end points (activities no non-LOE activity follows, LOE left
 out), before and after. Shift = working hours between the two finishes on the delayed activity's
 calendar. Pass when the whole delay arrived (`shift >= delay − 1e-6 h`, or the finish moved at
-least as many calendar days as the delayed activity's own finish), or when part of it arrived with
+least as many calendar days as the delayed activity's own finish, that own finish having moved),
+or when part of it arrived with
 nothing stopping the rest (the end points that finish the plain schedule moved and no expected
 finish downstream gave up remaining duration). The note gives the move in working days (and on
 the project calendar when it is less than the delay); on failure it names a delayed activity
@@ -403,7 +405,7 @@ one of them works); a plan day = the hours per day of the update's project calen
 | `gap_calendar_d` | `(es_date − status date)` in calendar days, weekends included; none once ES = PD |
 | `tspi` | `(PD − ES) / (PD − AT)` (Lipke, TD taken as PD); none once ES >= PD or AT >= PD |
 | `finish_at(pace)` | status date + `(PD − ES) / pace` minutes of plan time (Lipke, IEAC(t) = AT + (PD − ES) / PF(t)); none without ES, once ES = PD, or without a pace above 0 |
-| `weekly_gains` | per update after the first, both ends read on the baseline of the opening update (the plan in force during the week): `ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min`; `baseline_changed` when the closing update names another plan |
+| `weekly_gains` | per update after the first, both ends read on the baseline of the opening update (the plan in force during the week), the time gains from date to date on its plan time: `ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min`; `baseline_changed` when the closing update names another plan |
 | `moving_window`, `gain_ratio` | the weeks from the last update dated at least 28 days before the data date, summed; SPI (4 weeks) = Σ EV gained / Σ PV gained (`spi_by_window`, `spi_4w`), pace = Σ ES gained / Σ AT gained; `gains_since_first` the same over every week with all four gains (pace, all updates) |
 | `baseline_changes` | per update whose baseline differs from the previous update's: `gap_calendar_d` on the old and the new plan, `absorbed_d` = new − old, BAC of each, activities added and removed |
 | `copied_lag` | in-progress activities that the baseline's own project had already started, with an EV finish before the baseline's status date, and their PV − EV (a baseline copied from a project under way) |
@@ -686,7 +688,7 @@ test_departure_forms_are_in_the_anonymous_diagnostic_without_codes_or_dates.
 
 Reads the `slip_wd` of 5.1 by value of a P6 activity code (a discipline, a contractor). xerscope's own
 reading: AACE RP 29R-03 gives the half-step (MIP 3.4), not this split, and its section 4.2
-(concurrency) is not implemented. Decision and options: [ADR-0032](adr/0032-slip-by-activity-code.md).
+(concurrency) is not implemented. Decision and options: [ADR-0033](adr/0033-slip-by-activity-code.md).
 
 | Quantity | Definition |
 |---|---|

@@ -7,6 +7,8 @@ import os
 import re
 import subprocess
 import sys
+import time
+from collections import Counter
 from pathlib import Path
 from typing import NoReturn
 
@@ -70,6 +72,9 @@ def _cmd_app(args: argparse.Namespace) -> int:
     ):
         if getattr(args, flag):
             env[var] = str(Path(getattr(args, flag)).expanduser().resolve())
+    # The start of the app for the sign-in (app/sign_in.py), taken here because Streamlit imports
+    # that module only at the first page run, after the first reader signed in.
+    env["XERSCOPE_STARTED"] = str(int(time.time()))
     cmd = [
         sys.executable,
         "-m",
@@ -780,7 +785,7 @@ def _cmd_ask_bench(args: argparse.Namespace) -> int:
     if not args.cases and not args.self:
         raise SystemExit("xerscope ask-bench: give --cases FILE and/or --self")
     if args.self:
-        _print_own_coverage(real, args.lexicon, args.show)
+        _print_own_coverage(real, args.lexicon, args.show, names_shown=not args.anonymize)
     for cases_path in args.cases:
         _print_scores(cases_path, real, latest if args.anonymize else None, args.lexicon, args.show)
     return 0
@@ -796,15 +801,23 @@ def _bench_lexicon(folder: str):
     return lexicon
 
 
-def _print_own_coverage(real, lexicon_folder: str, show: int) -> None:
-    """``--self``: how many labels of the file the grammar reaches, and the phrases that miss the others."""
+def _print_own_coverage(real, lexicon_folder: str, show: int, names_shown: bool) -> None:
+    """``--self``: how many labels of the file the grammar reaches, and the phrases that miss the others.
+
+    ``names_shown`` False (``--anonymize``): the labels missed are counted by kind, and neither they nor
+    the file is named.
+    """
     from .analysis import query
 
     vocab = query.vocabulary(real, lexicon=_bench_lexicon(lexicon_folder))
     scored, missed = query.coverage(vocab)
     labels = scored["label"].nunique()
-    print(f"\n{real.source}: {len(scored)} phrases for {labels} labels of the file")
+    print(f"\n{real.source if names_shown else 'the file'}: {len(scored)} phrases for {labels} labels of the file")
     print(f"  labels covered: {labels - len(missed)}/{labels} = {(labels - len(missed)) / labels:.0%}")
+    if not names_shown:
+        kinds = Counter(label.split(" ", 1)[0] for label in missed)
+        print("  not reached: " + (", ".join(f"{count} {kind}" for kind, count in sorted(kinds.items())) or "none"))
+        return
     for label in missed:
         phrases = scored.loc[(scored["label"] == label) & ~scored["exact"], "text"].tolist()
         print(f"  not reached: {label}: {', '.join(repr(phrase) for phrase in phrases[:show])}")

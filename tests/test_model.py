@@ -552,7 +552,7 @@ def test_a_file_without_activity_codes_has_none():
 def test_unknown_status_code_warns_and_reads_as_started(code, name):
     s = snap([todo("A", status_code=code), todo("B", status_code=code), todo("C")])
     assert [w for w in s.warnings if "status_code" in w] == [
-        f"test.xer: TASK.status_code {name} is not a P6 code (2 rows): read as started"
+        f"test.xer: TASK.status_code {name} is not a P6 code: read as started (2 rows)"
     ]
     assert s.tasks.set_index("task_code")["is_started"].to_dict() == {"A": True, "B": True, "C": False}
 
@@ -569,16 +569,18 @@ def test_unknown_percent_complete_type_warns_and_reads_as_physical():
         [todo("A", complete_pct_type="CP_Scope", phys_complete_pct="30"), todo("B"), todo("C", complete_pct_type="")]
     )
     assert [w for w in s.warnings if "complete_pct_type" in w] == [
-        "test.xer: TASK.complete_pct_type 'CP_Scope' is not a P6 code (1 row): % complete read as Physical"
+        "test.xer: TASK.complete_pct_type 'CP_Scope' is not a P6 code: % complete read as Physical (1 row)"
     ]
     assert s.tasks.set_index("task_code").at["A", "pct_complete"] == 30.0
 
 
 def test_unknown_task_type_warns_once_per_code():
+    """TT_TASK is P6's TT_Task in another case: read as it, and said (tests/test_reading_messages.py);
+    TT_X is no P6 code: read as Task Dependent."""
     s = snap([todo("A", task_type="TT_TASK"), todo("B", task_type="TT_TASK"), todo("C", task_type="TT_X"), todo("D")])
     assert [w for w in s.warnings if "task_type" in w] == [
-        "test.xer: TASK.task_type 'TT_TASK' is not a P6 code (2 rows): read as Task Dependent",
-        "test.xer: TASK.task_type 'TT_X' is not a P6 code (1 row): read as Task Dependent",
+        "test.xer: TASK.task_type 'TT_TASK' read as TT_Task: P6 writes 'TT_Task' (2 rows)",
+        "test.xer: TASK.task_type 'TT_X' is not a P6 code: read as Task Dependent (1 row)",
     ]
     assert not s.tasks[["is_milestone", "is_loe", "is_wbs_summary"]].any().any()
 
@@ -586,8 +588,8 @@ def test_unknown_task_type_warns_once_per_code():
 def test_unknown_pred_type_warns_and_keeps_its_code():
     s = snap([todo("A"), todo("B"), todo("C")], [("A", "B", "FS", 0), ("B", "C", "XX", 0)])
     assert [w for w in s.warnings if "pred_type" in w] == [
-        "test.xer: TASKPRED.pred_type 'PR_XX' is not a P6 code (1 row): "
-        "kept with its code, ignored by the recalculation"
+        "test.xer: TASKPRED.pred_type 'PR_XX' is not a P6 code: "
+        "kept with its code, ignored by the recalculation (1 row)"
     ]
     assert sorted(s.relationships["type"]) == ["FS", "PR_XX"]
 

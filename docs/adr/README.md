@@ -22,6 +22,7 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0004](0004-hours-stored-working-days-on-activity-calendar.md) | Units: hours stored, working days of the activity's own calendar, exact working time on a minute axis | Accepted | 2026-10-29 |
 | [ADR-0005](0005-p6-professional-as-reference-sources-settle-behaviour.md) | Primavera P6 Professional as the reference; every rule names its source, open questions are recorded not guessed | Accepted | 2026-10-29 |
 | [ADR-0006](0006-weekly-series-store-one-snapshot-per-data-date.md) | A weekly series store: one snapshot per data date, long-format frames for every analysis | Accepted | 2026-10-29 |
+| [ADR-0032](0032-archive-with-project-key-and-movement-journal.md) | An archive written by an ingest command, keyed by its own project key, with a journal of movements rebuilt from the raw exports | Proposed | 2026-12-14 |
 
 ### Engine and evidence
 
@@ -54,8 +55,8 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0021](0021-ask-lexicon-as-data-outside-repository-and-image.md) | Ask lexicon as data outside the repository and the image: curated, generated and suggested folders | Accepted | 2026-11-09 |
 | [ADR-0022](0022-power-bi-star-schema-export.md) | Power BI export as a star schema in Parquet or CSV | Accepted | 2026-10-29 |
 | [ADR-0023](0023-csv-formula-injection-neutralised.md) | Every CSV neutralised against formula injection (CWE-1236) | Accepted | 2026-11-09 |
-| [ADR-0032](0032-slip-by-activity-code.md) | The slip due to progress read by activity code: own delays replayed alone and together, the overlap shown and not shared out | Proposed | 2026-12-21 |
-| [ADR-0033](0033-report-as-layout-plus-figures.md) | The report is a layout file plus the figures of one update, edited in native widgets | Proposed | 2026-12-22 |
+| [ADR-0033](0033-slip-by-activity-code.md) | The slip due to progress read by activity code: own delays replayed alone and together, the overlap shown and not shared out | Proposed | 2026-12-21 |
+| [ADR-0034](0034-report-as-layout-plus-figures.md) | The report is a layout file plus the figures of one update, edited in native widgets | Proposed | 2026-12-22 |
 
 ### Deployment and supply chain
 

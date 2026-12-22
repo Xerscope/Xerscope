@@ -35,11 +35,16 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     permissions:
       contents: read
-      packages: read                                # pull the three private images from ghcr.io
+      packages: read                                # pull the private images from ghcr.io
     strategy:
       fail-fast: false                              # each image scanned even if another fails
       matrix:
-        image: [ghcr.io/xerscope/xerscope:latest, ghcr.io/xerscope/xerscope-caddy:latest, ghcr.io/xerscope/xerscope-tailscale:latest]
+        image:
+          - ghcr.io/xerscope/xerscope:latest
+          - ghcr.io/xerscope/xerscope-caddy:latest
+          - ghcr.io/xerscope/xerscope-tailscale:latest
+          - ghcr.io/xerscope/xerscope-oauth2-proxy:latest
+          - ghcr.io/xerscope/xerscope-pocket-id:latest
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

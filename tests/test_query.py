@@ -3,6 +3,7 @@
 import pandas as pd
 import pytest
 from asklex import LEXICON
+from xerkit import snap, todo
 
 from xerscope.analysis import query, wbs
 from xerscope.analysis.ask import vocab as vocab_module
@@ -447,6 +448,48 @@ def test_blocking_names_no_set():
 def test_an_activity_id_is_that_activity_exactly(store):
     assert _rows("C3020", store) == {"C3020"}
     assert _rows("c3020 ou c3030", store) == _rows("c3020 c3030", store) == {"C3020", "C3030"}
+
+
+def _ask(text, file) -> set[str]:
+    """The Activity IDs a sentence keeps, on the file's own vocabulary."""
+    got = query.parse_keywords(text, query.vocabulary(file))
+    return set(query.apply(got, file.activities, file).rows["task_code"])
+
+
+@pytest.mark.oracle("standard")
+def test_an_activity_id_of_digits_only_is_that_activity_exactly():
+    """A number no clause reads is still an Activity ID (ADR-0020: nothing is silent)."""
+    file = snap([todo("1000"), todo("1010"), todo("A2000")])
+    assert _ask("1000", file) == {"1000"}
+    assert _ask("1000 or 1010", file) == {"1000", "1010"}
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    "text",
+    [
+        "float < -5 d",
+        "float < −5 d",
+        "float < -5d",
+        "marge inférieure à -5 jours",
+        "float between -12 and -2 d",
+    ],
+)
+@pytest.mark.oracle("property")
+def test_a_negative_threshold_keeps_its_sign(text):
+    """Total float at 8 h a day: A1 -80 h = -10 wd, A2 24 h = 3 wd, A3 0, A4 200 h = 25 wd: only A1 is below -5."""
+    floats = {"A1": "-80", "A2": "24", "A3": "0", "A4": "200"}
+    file = snap([todo(code, total_float_hr_cnt=hours) for code, hours in floats.items()])
+    assert _ask(text, file) == {"A1"}
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("text", ["finish late", "activities which finish late", "finishes late"])
+def test_a_finish_word_without_a_date_is_never_read_as_complete(text):
+    """A1 is open and forecast after its planned finish of 4 March: late. A2, planned 31 March, is on time."""
+    file = snap([todo("A1", target_end_date="2026-03-04 17:00"), todo("A2", target_end_date="2026-03-31 17:00")])
+    assert "Complete" not in query.parse_keywords(text, query.vocabulary(file)).status
+    assert _ask(text, file) == {"A1"}
 
 
 def test_a_typo_is_bounded_never_an_id_never_a_common_word_onto_a_node():

@@ -8,6 +8,7 @@ import hashlib
 import json
 import platform
 import re
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -68,6 +69,7 @@ PAGES = [
     "views/ppc.py",
     "views/report.py",
     "views/export.py",
+    "views/messages.py",
     "views/debug.py",
 ]
 
@@ -274,6 +276,26 @@ def test_gantt_payload_carries_the_row_size_the_height_cap_and_an_epoch_that_fol
     assert reworded not in (start, typed)
     app.text_input[0].set_value("").run()
     assert _gantt_data(app)["openEpoch"] not in (start, typed, reworded)
+
+
+@pytest.mark.oracle("property")
+def test_gantt_offers_the_four_timescales_month_by_default_and_sends_the_pick(app):
+    """Project (the whole project fits), Quarter, Month and Week, Month chosen first; the page sends the
+    name of the scale picked, in the order and the words of ``viz.gantt.TIMESCALES``; a pick cleared
+    (the control allows it) falls back to Month."""
+    from xerscope.viz.gantt import TIMESCALES
+
+    app.switch_page("views/gantt.py").run()
+    group = _group(app, "gantt_timescale")
+    assert group.options == ["Project", "Quarter", "Month", "Week"] and group.value == "Month"
+    assert [name.capitalize() for name in TIMESCALES] == group.options
+    assert _gantt_data(app)["timescale"] == "month"
+    for option in group.options:
+        _group(app, "gantt_timescale").set_value(option).run()
+        _ok(app)
+        assert _gantt_data(app)["timescale"] == option.lower()
+    _group(app, "gantt_timescale").set_value(None).run()
+    assert _gantt_data(app)["timescale"] == "month"
 
 
 @pytest.mark.oracle("characterization")
@@ -2319,6 +2341,9 @@ def test_a_correction_lands_in_suggested_without_the_sentence_and_is_not_read_ba
     app.button(key="teach_commiss_wbs_COM · Commissioning").click().run()
     _ok(app)
     assert "WBS: COM · Commissioning" in _chips(app)
+    if sys.platform == "win32":  # no flock: nothing is recorded, the word holds for the session as above
+        assert not [p for p in lexicon_root.rglob("*") if p.is_file()]
+        return
     written = (lexicon_root / "suggested" / "suggestions.toml").read_text(encoding="utf-8")
     assert sentence not in written and "jalons" not in written and "retard" not in written
     (entry,) = tomllib.loads(written)["suggestion"]
@@ -3241,6 +3266,28 @@ def test_a_check_opens_the_gantt_on_its_tasks_and_the_audit_on_itself(app):
     assert app.session_state["audit_std"] == "P6" and app.session_state["audit_check:P6"] == metric_id
 
 
+@pytest.mark.oracle("property")
+def test_the_menu_shows_every_page_without_unfolding_it(app, monkeypatch):
+    """Streamlit folds a menu of more than twelve pages behind "View more" unless told not to."""
+    menus = []
+    navigation = streamlit.navigation
+    monkeypatch.setattr(
+        streamlit, "navigation", lambda pages, **options: menus.append(options) or navigation(pages, **options)
+    )
+    app.run()
+    _ok(app)
+    assert menus and all(options.get("expanded") is True for options in menus)
+
+
+@pytest.mark.oracle("property")
+def test_audit_opens_on_the_p6_checks_as_health_does(app):
+    """A direct visit offers the checks of P6 Check Schedule: only the check is left to pick."""
+    app.switch_page("views/audit.py").run()
+    _ok(app)
+    assert app.session_state["audit_std"] == "P6"
+    assert app.selectbox(key="audit_check:P6").value is None
+
+
 def test_a_table_with_task_ids_offers_to_open_the_gantt(app):
     """A table with Task IDs (here the milestone slips) is selectable: a selected row's task opens
     in the Gantt. AppTest cannot select a row: the offer is checked here, the click in a browser."""
@@ -3541,8 +3588,10 @@ def test_score_cards_carry_the_whole_list_of_failed_checks_in_their_help(app):
     assert "evaluated" in card.delta and card.delta in card.proto.help.replace("\\", "")
 
 
-def test_overview_lists_a_period_across_midnight_under_limits(tmp_path, monkeypatch):
-    """A calendar period 22:00-06:00 loads (no work counted, as MPXJ) and is named under "Limits"."""
+@pytest.mark.oracle("property")
+def test_overview_counts_a_period_across_midnight_as_a_limit_listed_on_messages(tmp_path, monkeypatch):
+    """A calendar period 22:00-06:00 loads (no work counted, as MPXJ): Overview counts it as one message to
+    check, and Messages lists it under "limits"."""
     periods = "(0||0(s|22:00|f|06:00)())(0||1(s|08:00|f|12:00)())"
     night = f"(0||CalendarData()((0||DaysOfWeek()((0||2()({periods}))))))"
     calendar = {"clndr_id": "40", "clndr_name": "", "day_hr_cnt": "4", "clndr_data": night}
@@ -3550,10 +3599,14 @@ def test_overview_lists_a_period_across_midnight_under_limits(tmp_path, monkeypa
     at = _run(tmp_path, monkeypatch)
     at.switch_page("views/overview.py").run()
     _ok(at)
-    assert any("crosses midnight" in w.value and "may differ from P6" in w.value for w in at.warning), [
-        w.value for w in at.warning
+    assert [link.proto.label for link in at.main.get("page_link")] == [
+        "1 message while reading the files, 1 to check → Messages"
     ]
-    assert "Limits" in [s.value for s in at.subheader]
+    at.switch_page("views/messages.py").run()
+    _ok(at)
+    messages = at.main.dataframe[0].value
+    assert messages["category"].tolist() == ["limits"]
+    assert "crosses midnight" in messages.at[0, "message"] and "may differ from P6" in messages.at[0, "message"]
 
 
 # --- a standard of your own: the funnel names its source, the picker lists it on the run it loads

@@ -18,7 +18,7 @@ together move it once (``overlap_wd``). xerscope shows the overlap and does not 
 is a matter of contract. A value names who carries the activity, not who answers for the delay.
 
 This reading is xerscope's own; AACE RP 29R-03 gives the half-step only (MIP 3.4), and its section
-4.2 on concurrency is not implemented. Rules and limits: docs/formulas.md 5.4, docs/adr/0032.
+4.2 on concurrency is not implemented. Rules and limits: docs/formulas.md 5.4, docs/adr/0033.
 Shifts of the finish are working days of the later update's project calendar, days lost negative.
 """
 

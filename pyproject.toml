@@ -31,12 +31,12 @@ dev = [
     "hypothesis>=6.170.14",
     "pytest>=9.2.0",
     # the CI test job runs the test files in parallel, one whole file per process (tests.yml)
-    "pytest-xdist>=3.8.0",
+    "pytest-xdist>=3.9.0",
     # code fitness (scripts/fitness.py): exact versions, the baseline it checks against holds
     # their numbers and a new release can score the same code differently
     "complexipy==8.3.0",
     "deptry==0.25.1",
-    "import-linter==2.16",
+    "import-linter==2.17",
     "mypy==2.4.1",
     "radon==6.0.1",
     # mutation score (scripts/mutation.py): exact version, tests/mutation_baseline.json holds its counts
@@ -45,11 +45,33 @@ dev = [
 # Accessibility check of the rendered pages (scripts/accessibility.py, workflow accessibility.yml).
 # Its own group: a browser driver no test of the suite needs. Exact version: the Chromium build
 # the workflow installs comes with it.
-accessibility = ["playwright==1.64.1"]
+accessibility = ["playwright==1.66.0"]
 
 [build-system]
-requires = ["hatchling>=1.33.0"]
+# Exact, like everything that enters the published image (ADR-0026): the version, the versions of
+# its own dependencies and the hashes of all six are in [tool.uv] build-constraint-dependencies.
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
+
+[tool.uv]
+# The hashed form of build-constraint-dependencies is read by uv 0.13.0 and later.
+required-version = ">=0.13.0"
+# Streamlit requires Pillow and imports it only to show a picture, which no page does. Pillow 13.0.0, its latest
+# release, has a known vulnerability without a fix (CVE-2026-137940): it is left out.
+# Drop the line once a fixed release is a week old (docs/backlog.md).
+exclude-dependencies = ["pillow"]
+# What builds the wheel in the Dockerfile (`uv sync --locked --no-editable`): hatchling and what it
+# installs with it, one release each and the sha256 of its wheel (pypi.org, "Download files").
+# uv records them in uv.lock ([manifest] build-constraints) and refuses a file whose hash differs.
+# Bumped by hand, to a release at least 7 days old, then `uv lock` (ADR-0026).
+build-constraint-dependencies = [
+    { requirement = "hatchling==1.33.0", hashes = ["sha256:415290b84f464d2884303fca8974d38e7b85579069fab02a15db0828fbb1446d"] },
+    { requirement = "packaging==26.4", hashes = ["sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2"] },
+    { requirement = "pathspec==1.1.1", hashes = ["sha256:a00ce642f577bf7f473932318056212bc4f8bfdf53128c78bbd5af0b9b20b189"] },
+    { requirement = "pluggy==1.7.0", hashes = ["sha256:7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec"] },
+    { requirement = "tomlkit==0.15.3", hashes = ["sha256:a83ce6de3b648e68dd9b50aabadad749ba823eb58b1d026f3c0a283c4767a9c1"] },
+    { requirement = "trove-classifiers==2026.9.21.13", hashes = ["sha256:8b1ff4f9c191b1040b71c37f1e445ab99732911e3cd91de52838453a854d7a17"] },
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/xerscope"]
@@ -59,6 +81,7 @@ testpaths = ["tests"]
 addopts = "-q"
 markers = [
     "oracle(kind): where the expected values come from: p6, mpxj, standard, property or characterization (tests/conftest.py)",
+    "slow: runs a schedule of thousands of activities (tests/test_scale_*.py); selected by default, -m 'not slow' leaves them out",
 ]
 filterwarnings = [
     "ignore::DeprecationWarning:streamlit.*",
@@ -96,6 +119,11 @@ pytest_add_cli_args_test_selection = [
     "tests/test_characterization.py",
     "tests/test_scores.py",
     "tests/test_explain.py",
+    "tests/test_lookahead.py",
+    "tests/test_renumbered.py",
+    "tests/test_ppc_code_filter.py",
+    "tests/test_calendar_blob_error_blind.py",
+    "tests/test_audit_edges_xer.py",
 ]
 
 [tool.ruff]
@@ -198,7 +226,7 @@ convention = "pep257"
 quote-style = "double"
 
 [tool.vulture]
-# Dead code in src/ (CI job lint: uvx vulture@2.14.0 src tests/vulture_whitelist.py). Every report
+# Dead code in src/ (CI job lint: uvx vulture@2.16 src tests/vulture_whitelist.py). Every report
 # counts, whatever its confidence; the other names it cannot see used are in the whitelist file.
 ignore_decorators = ["@rule"]  # a check registered by @rule is called through RULES, never by name
 

@@ -12,6 +12,7 @@ import pandas as pd
 import pytest
 from xerkit import todo, xer_text
 
+from xerscope import export
 from xerscope.anonymize import LeakError
 from xerscope.app import downloads
 from xerscope.app.downloads import anonymizer, anonymizers_built, downloads_ready, fetch, held, hold
@@ -170,3 +171,11 @@ def test_csv_bytes_is_the_only_csv_writer():
         if ".to_csv(" in line
     ]
     assert len(found) == 1 and found[0].startswith("export.py:"), found
+
+
+@pytest.mark.oracle("property")
+def test_a_csv_is_the_same_bytes_whatever_the_system_writes_at_the_end_of_a_line(monkeypatch):
+    """pandas ends a line as the machine does: the export of a Windows desktop differed from the NAS's."""
+    frame = pd.DataFrame({"task_code": ["A1000"], "hours": [8.0]})
+    monkeypatch.setattr("os.linesep", "\r\n")
+    assert export.csv_bytes(frame) == b"\xef\xbb\xbftask_code,hours\nA1000,8.0000\n"

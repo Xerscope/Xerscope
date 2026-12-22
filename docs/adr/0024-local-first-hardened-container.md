@@ -44,13 +44,13 @@ Streamlit from the app folder, `cli._cmd_app`):
 **The image** (`Dockerfile`):
 
 - three stages, every base pinned by digest (ADR-0026); `os-fixes` and `build` start from
-  `ghcr.io/astral-sh/uv:0.13.8-trixie-slim`. `build` installs a uv-managed CPython (`PYTHON_VERSION=3.14`,
+  `ghcr.io/astral-sh/uv:0.13.15-trixie-slim`. `build` installs a uv-managed CPython (`PYTHON_VERSION=3.14`,
   `UV_PYTHON_PREFERENCE=only-managed`) and runs `uv sync --locked --no-dev` twice (dependencies,
   then the package, `--no-editable`) into `/app/.venv`; it removes pip, its dist-info and its
   scripts from the managed CPython, never run in the image and whose vendored packages the
   scanner flags;
 - `os-fixes` downloads the Debian packages listed in `ARG OS_FIXES` (each `package=version`
-  with a comment naming the CVE it closes; today `zlib1g`, `libssl3t64` and `libc6`), extracts them and writes their dpkg
+  with a comment naming the CVE it closes; empty today: the base ships every fix it held), extracts them and writes their dpkg
   record and md5sums under `/var/lib/dpkg/status.d`, so the scanner reads the fixed version; an
   entry is removed once a distroless digest ships it;
 - runtime `gcr.io/distroless/cc-debian13:nonroot` (glibc and libstdc++ for pyarrow, no shell, no

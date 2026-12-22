@@ -22,10 +22,10 @@ executor).
 | P6c baseline domain by responsibility | Partial | `app/baseline_file.py`, `baseline_export.py`, `baselines.py`, `baseline_window.py`, `baseline_warnings.py`, `cache.py` exist. Differs from the specification: `_parse` and `_pmxml_index` stayed in `session.py`, `data_identity` is in `baselines.py`, `EV_BASIS_LABEL` in `session.py`, `_baseline_picker`, `_baseline_line`, `_renumbered_notice`, `_renumbered_counts` in `baseline_warnings.py` (not `state.py`), `_baselines_without_guid` no longer exists; the edges are `cache -> baselines` and `baseline_warnings -> cache, baseline_window` (`APP_EDGES`, `tests/test_architecture.py`) |
 | P6d pages import from the defining module | Done | `tests/test_architecture.py` `test_the_app_modules_import_one_way_and_the_pages_read_each_name_from_its_module` (only `streamlit_app` and the pages import `state`; no cycle) and `test_every_form_of_an_import_of_an_app_module_is_read` |
 | P7 no baseline rebuilt on rerun | Done | `tests/test_app_cache.py` `test_a_rerun_with_nothing_changed_builds_no_baseline_and_lists_the_folder_once`, `test_the_digest_of_the_uploaded_baseline_is_computed_once_when_it_is_held`, `test_a_series_change_reads_only_the_files_the_session_has_not_parsed` |
-| P7b cache policy | Open | `session._parse` still clears its dict past 64 entries; no shared LRU helper; `builtin_standards` not cached |
+| P7b cache policy | Partial | `session._parse` drops the least recently used file past 64, one at a time (`PARSED_KEPT`); no shared LRU helper; `builtin_standards` not cached |
 | P8 downloads and column builders | Done | `downloads.built_download`, `downloads.download_text`, `ui.count_columns`, `ui.number_columns`; one `st.download_button` in `app/` (`downloads.py`) |
 | P9a visual consistency | Done | `views/activity.py` removed (the task panel is `app/task_panel.py`, opened from the Gantt); `ui.need`, `ui.caveat`, `ui.SHIFT_WD_FORMAT`, `ui.SHIFT_WD_SENTENCE`; `first_forecast` and `slip_wd` in `ui.COLUMNS` |
-| P9b Audit default standard, one key | Open | `views/audit.py` `st.segmented_control("Standard", …, key="audit_std")` has no default; Health keeps `key="health_std"` |
+| P9b Audit default standard, one key | Done (option 2) | `views/audit.py` opens on P6; the keys `audit_std` and `health_std` stay separate, so a standard picked on one page does not move the other |
 | P10 chart house style and tokens | Done | `charts._with_house_style`, `END_LABEL_MARGIN_PX` / `PLAIN_MARGIN_PX`; `--status-*` written by `theme.apply_style`, read by `style.css`; `"muted"` in `charts.STATUS`; `ui.TABLE_SHORT = 420`, `ui.TABLE_LONG = 640`; one `@media (max-width: 640px)` in `style.css`; `--grid-w: min(420px, 55vw)` in `gantt.css` |
 | P11a layer rules, computations out of pages | Open | `app/diagnostic.py` and `expected_finish_forms.py` still in `app/` (`cli` imports `app.diagnostic`, `LAYERS` in `tests/test_architecture.py`); `INDEX_ALERT`, `PPC_TARGET` still in `viz/charts.py`; no `Settings.index_alert` |
 | P11b export data date from the model | Open | `views/export._data_date` still reads `last_recalc_date` only |
@@ -495,7 +495,7 @@ on a four-name tuple), `:1603` (`noqa: BLE001` around Streamlit's internal page 
 tooling change of this plan: a `-` and a `+` line with identical text after the first character
 cancel out.
 
-**Verification.** The P1 digest base vs tree identical; `uvx ruff@0.17.4 check` passes with the
+**Verification.** The P1 digest base vs tree identical; `uvx ruff@0.17.7 check` passes with the
 three markers gone; `uv run pytest tests/test_app.py -q`; planted defect: `_page_title` raising
 through a `TypeError` is a behaviour change only if it happens, so the planted defect is the
 removed `except` clause itself (AppTest with no page context must still render).
@@ -527,7 +527,7 @@ definitions. The one-line removal in `pyproject.toml` is the only protected-file
 shrinks the debt.
 
 **Verification.** `uv run python scripts/same_code.py <base> --ignore-docstrings` prints
-nothing; the P1 digest base vs tree identical; `uvx ruff@0.17.4 check src/xerscope/app/state.py`
+nothing; the P1 digest base vs tree identical; `uvx ruff@0.17.7 check src/xerscope/app/state.py`
 with the entry removed: no finding; `uv run pytest tests/test_docstrings.py -q` passes with the
 count down by five. Planted defect: one summary left in the indicative, ruff names its line.
 

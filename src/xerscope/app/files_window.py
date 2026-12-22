@@ -7,7 +7,7 @@ import hashlib
 import pandas as pd
 import streamlit as st
 
-from xerscope.app import ui
+from xerscope.app import sign_in, ui
 from xerscope.app.baseline_window import baseline_dialog
 from xerscope.app.file_headers import (
     first_of_each_date,
@@ -321,6 +321,7 @@ def _projects_fields(draft: WindowDraft, store: SnapshotStore) -> None:
 
 
 @st.dialog("Files", width="large", on_dismiss=_close_window)
+@sign_in.checked
 def _files_dialog(store: SnapshotStore | None) -> None:
     """Show the Files window of the sidebar's Files line.
 

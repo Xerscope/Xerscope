@@ -10,8 +10,9 @@ def show_calculation(result, explanation) -> None:
     """Show the calculation box, the population, the note and the baseline of one check."""
     with st.container(border=True):
         st.caption("Calculation")
-        st.markdown(f"**{explanation.formula}**")  # not a heading: each check would enter the outline
-        st.markdown(explanation.verdict)
+        # both may repeat the check's note, which can name an activity of the file: shown literally
+        st.markdown(f"**{ui.md_text(explanation.formula)}**")  # not a heading: each check would enter the outline
+        st.markdown(ui.md_text(explanation.verdict))
     if explanation.population:
         st.markdown("**Population**")
         st.markdown("\n".join(f"- {line}" for line in explanation.population))

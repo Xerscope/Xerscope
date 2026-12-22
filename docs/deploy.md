@@ -5,7 +5,7 @@ Target: a few readers outside the home network, on laptops that can install noth
 (ADR-0031). The NAS publishes no port; everything goes out through Tailscale Funnel.
 
 ```
-GitHub Actions ──push──▶ ghcr.io/xerscope/xerscope:<tag>, xerscope-caddy:<tag>, xerscope-tailscale:<tag> (public, no login)
+GitHub Actions ──push──▶ ghcr.io/xerscope/xerscope:<tag>, xerscope-caddy:<tag>, xerscope-tailscale:<tag>, xerscope-oauth2-proxy:<tag>, xerscope-pocket-id:<tag> (public, no login)
                                    │ pull (Container Manager > Project)
       ┌──────────────────── project "xerscope" on the DS918+ ─────────────────────┐
       │ tailscale (Funnel) ◀── https ── reader's browser ── https ──▶ tailscale-auth │
@@ -15,12 +15,12 @@ GitHub Actions ──push──▶ ghcr.io/xerscope/xerscope:<tag>, xerscope-cad
       └───────────────────────────────────────────────────────────────────────────┘
 ```
 
-Seven containers. Tailscale's official image runs twice (the app's node and the identity
-node), oauth2-proxy and Pocket ID run their published images pinned by digest, and two images
-are built here by
-`.github/workflows/image.yml` (the last job, `publish`, of the `tests` workflow), the app and Caddy with the `rate_limit` module
+Seven containers. Tailscale runs twice (the app's node and the identity
+node). The five images are built here by
+`.github/workflows/image.yml` (the last job, `publish`, of the `tests` workflow): the app, Caddy with the `rate_limit` module
 (`deploy/caddy/Dockerfile`; the stock caddy image has no such module and the NAS cannot
-build). Each build is tagged `latest` (main), `sha-<short>` (its commit) and, from a git tag
+build), and Tailscale, oauth2-proxy and Pocket ID, each its pinned release with the binaries compiled
+again on a Go and a golang.org/x/net that carry the fixes the release lacks (`deploy/<name>/Dockerfile`). Each build is tagged `latest` (main), `sha-<short>` (its commit) and, from a git tag
 `v0.1.0`, `0.1.0`; `latest` is the compose default for the first start, the NAS then runs a
 release tag or a digest (§7). A fourth, `lexicon-init`, runs the app's image on demand only,
 then exits: `up` and Build leave it out (§10). Container Manager with Projects (DSM 7.2+) is
@@ -36,14 +36,14 @@ required: the stack is a compose file.
 | node state in a host folder | node state in the Docker named volume `tailscale-state` (`/var/lib/tailscale`): a new node with a new key, nothing moved (§6) |
 
 Caddy and Tailscale are now updated independently of the app (Dependabot bumps the
-Tailscale pin in `deploy/compose.yaml` and the caddy tags in `deploy/caddy/Dockerfile`), and the app container runs read-only, non-root, on an internal network with
+pinned releases in `deploy/<name>/Dockerfile`), and the app container runs read-only, non-root, on an internal network with
 no route to the internet.
 
 ## 2. Pre-flight (from your PC, once)
 
 1. **Image published.** GitHub → Actions → `tests` → last run on `main` green, its `publish`
    jobs (`image.yml`, one per image) included. Package list: `github.com/orgs/Xerscope/packages`.
-2. **Packages public.** Packages `xerscope`, `xerscope-caddy` and `xerscope-tailscale` → Package settings → Danger
+2. **Packages public.** Packages `xerscope`, `xerscope-caddy`, `xerscope-tailscale`, `xerscope-oauth2-proxy` and `xerscope-pocket-id` → Package settings → Danger
    zone → visibility **Public**. A public image pulls anonymously; the repository is public, the image adds
    nothing to what is already readable. (A private package would need a classic PAT
    `read:packages`, and Container Manager cannot log in to `ghcr.io` — use the Docker Hub
@@ -239,6 +239,7 @@ folder of the repository:
 | `caddy/` | not used on the NAS: the Caddy image is pulled (`xerscope-caddy`), never built there |
 | `.env.example` | nothing: the template of `.env` (§6) |
 | `tailscale/` | not used on the NAS: the Tailscale image is pulled (`xerscope-tailscale`), never built there |
+| `oauth2-proxy/`, `pocket-id/` | not used on the NAS: their images are pulled (`xerscope-oauth2-proxy`, `xerscope-pocket-id`), never built there |
 | `lexicon/` | create it with `generated/`, `curated/` and `suggested/` in it, owned by the app's account (§10) |
 
 Add a `.env` from `.env.example` (§6). Container Manager's Environment fields at project
@@ -368,8 +369,8 @@ Nothing auto-updates: an update is a decision. Project → `xerscope` → **Acti
 
 | Want | Do |
 |---|---|
-| new app, Caddy or Tailscale build | Container → Image → the image (`ghcr.io/xerscope/xerscope`, `ghcr.io/xerscope/xerscope-caddy`, `ghcr.io/xerscope/xerscope-tailscale`, or their Docker Hub copies) → Update, then Project → Action → **Build** (recreates from the new image; the node state is kept, the URL does not change) |
-| pin a build | `.env`: `XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:0.1.0@sha256:<digest>` (and `XERSCOPE_CADDY_IMAGE`, `XERSCOPE_TAILSCALE_IMAGE`), Build; how to read the digest and bump it: below. Rollback = the previous digest, Build |
+| new app, Caddy, Tailscale, oauth2-proxy or Pocket ID build | Container → Image → the image (`ghcr.io/xerscope/xerscope`, `ghcr.io/xerscope/xerscope-caddy`, `ghcr.io/xerscope/xerscope-tailscale`, `ghcr.io/xerscope/xerscope-oauth2-proxy`, `ghcr.io/xerscope/xerscope-pocket-id`, or their Docker Hub copies) → Update, then Project → Action → **Build** (recreates from the new image; the node state is kept, the URL does not change) |
+| pin a build | `.env`: `XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:0.1.0@sha256:<digest>` (and `XERSCOPE_CADDY_IMAGE`, `XERSCOPE_TAILSCALE_IMAGE`, `XERSCOPE_OAUTH2_PROXY_IMAGE`, `XERSCOPE_POCKET_ID_IMAGE`), Build; how to read the digest and bump it: below. Rollback = the previous digest, Build |
 | a new reader, a reader gone | §3 "Enrol a reader", "Remove a reader": no Build |
 | sign everybody out | a new `secrets/cookie_secret`, Build: every session cookie stops being valid |
 | new `deploy/` files (a merged PR changed `Caddyfile`, `compose.yaml` or `tailscale-serve.json`) | copy the changed files over the ones in `docker/xerscope/`, keep `.env`, add any new variable from `.env.example`, Build |
@@ -410,21 +411,22 @@ docker buildx imagetools inspect ghcr.io/xerscope/xerscope@sha256:<digest> --for
 A release is cut on `main` by its maintainer: `CHANGELOG.md` gets the version and the date,
 then `git tag v0.1.0 && git push origin v0.1.0`; the tag runs `tests`, whose last job, once
 every other passed, calls `image.yml`, which publishes
-`ghcr.io/xerscope/xerscope:0.1.0`, `xerscope-caddy:0.1.0` and `xerscope-tailscale:0.1.0` (and
+`ghcr.io/xerscope/xerscope:0.1.0` and the four others, `xerscope-caddy:0.1.0` to `xerscope-pocket-id:0.1.0` (and
 the Docker Hub copies) next to `latest`. Nothing but a tag on `main` publishes a version.
 
 To bump: read the new release's digest as above, replace the `XERSCOPE_IMAGE`,
-`XERSCOPE_CADDY_IMAGE` and `XERSCOPE_TAILSCALE_IMAGE` lines in `.env` (they move together: a
-Caddy or Tailscale release, or a Dependabot bump of `deploy/caddy/Dockerfile` or
-`deploy/tailscale/Dockerfile`, is a new build of that image), copy any changed `deploy/`
+`XERSCOPE_CADDY_IMAGE`, `XERSCOPE_TAILSCALE_IMAGE`, `XERSCOPE_OAUTH2_PROXY_IMAGE` and
+`XERSCOPE_POCKET_ID_IMAGE` lines in `.env` (they move together: a bump of a
+`deploy/<name>/Dockerfile` is a new build of that image), copy any changed `deploy/`
 file (previous row), Project → Action → Build. Keep the previous lines in a note: rolling back
 is putting them back and building again. `docker ps --format '{{.Image}}'` on the stack (or
 Container → Details → Image) shows what runs.
 
-Caddy/Tailscale bumps: Dependabot opens a PR on `deploy/`. After merge, a Caddy bump is a
-new `xerscope-caddy` image and a Tailscale bump a new `xerscope-tailscale` image (update it as
-above). The Tailscale image is the release pinned in `deploy/tailscale/Dockerfile` with the
-Alpine fixes it does not carry yet: a scan finding with a fix is built in, never excepted. The `caddy-ratelimit` version in
+Release bumps: Dependabot opens a PR on the pinned images of `deploy/<name>/Dockerfile`. After merge, a
+bump is a new `xerscope-<name>` image (update it as above). Tailscale, oauth2-proxy and Pocket ID are
+compiled from their release's source: the version named in the build stage is bumped by hand on that
+PR (`tests/test_docker.py` refuses two different releases). A scan finding with a fix is built in,
+never excepted; once a release carries the fixes, its published image is enough again. The `caddy-ratelimit` version in
 `deploy/caddy/Dockerfile` is bumped by hand, with the caddy tags.
 
 **Memory.** Each container has a memory and a PID cap, and every tmpfs a size
@@ -498,6 +500,7 @@ The ghcr package can stay private: only the NAS reads the Docker Hub copy.
 - [ ] `docker` shared folder readable by your account only (`.env`: keys in clear; `secrets/` and `pki/*.key` mode 600).
 - [ ] No `ports:` anywhere. `egress` network for the two tailscaled only; `internal` (Caddy, oauth2-proxy, the app) and `identity` (caddy-auth's node, oauth2-proxy, Pocket ID) have no gateway: the app reaches nothing, the LAN does not reach it, and the public identity node cannot reach it either.
 - [ ] Caddy: `admin off`, `default_bind 127.0.0.1`; the log keeps the visitor's IP (`trusted_proxies`, loopback only) and the path, with the prefix replaced by `<prefix>` in the request line, Referer and redirect in the access log, and in the request line and Referer in the error log (global `log` block); it drops Streamlit's XSRF token and session id (WebSocket subprotocol) and the downloaded file's name (the tables export carries the project code).
+- [ ] Caddy answers 403 to a sign-out started by another site and to a WebSocket whose Origin is not `https://<XERSCOPE_HOST>`; signing out clears the site's cookies and storage; more than 30 uploads in ten minutes get 429, a body over 2 MB gets 413.
 - [ ] Caddy refuses with 429, before any sign-in work, a visitor over 300 requests a minute (on each node; per IPv4 address, per IPv6 /64; the CI job `deploy` checks both); the two Caddy containers run the `xerscope-caddy` image (§2 step 3: `list-modules` shows `rate_limit`).
 - [ ] One account per reader, passkeys only (Pocket ID: user verification required, sign-ups off, no email code); `readers/emails.txt` lists exactly the readers of the day; sessions last 8 h at most and end after 30 min without action (ADR-0031).
 - [ ] caddy-auth answers 404 to any request without its entry (`XERSCOPE_AUTH_PATH`) or the pass cookie the entry sets; the entry is masked in both Caddys' logs.
@@ -515,7 +518,8 @@ read at a lower confidence. Nothing else runs: no model, no container, no networ
 Measured on the demo with the tests' generic lexicon (`tests/asklex.py`): 100 % of
 `tests/ask/dev.toml`, 100 % of the held-out sentences, 100 % of the demo's own lexicon
 (`ask-bench --self`); on a company's file, `xerscope ask-bench <folder> --self --lexicon
-<folder>/curated --anonymize` lists what its lexicon should add, without naming anything.
+<folder>/curated --anonymize` counts the labels its lexicon misses, by kind, without naming anything;
+without `--anonymize`, on the PC that holds the file, it names them.
 
 **The lexicon folder lives on the NAS only.** No lexicon file is in the repository or the
 image (`tests/test_docker.py` checks every `.toml` packaged), none can be uploaded (the
@@ -630,6 +634,7 @@ misused a value when read. The backlog says what would change that measurement.
 | sign-in loops back to Pocket ID | the reader is not in `readers/emails.txt`, or their Pocket ID email differs | the same email in both (case does not matter) |
 | 502 on every page, caddy log `x509: certificate signed by unknown authority` or `certificate has expired` | `pki/` from another run of `pki.sh`, or expired | `sh pki.sh <app-uid>`, Build (§3) |
 | Pocket ID: `invalid redirect URI` | the client's callback URL differs from `https://<XERSCOPE_HOST>/<XERSCOPE_PATH>/oauth2/callback` | correct it in Pocket ID → OIDC clients |
+| the page stays blank, Caddy log `_stcore/stream` with `"status": 403` | `XERSCOPE_HOST` is not the name in the address bar: the WebSocket's Origin is compared with it | the node's name without `https://` or a slash, in lower case, in `.env`; Build |
 | 429, Caddy log `"status": 429` | over 300 requests a minute from one address (a crawler, a retry loop, or many people behind one company proxy; one first visit is ~125) | wait a minute; if it is real use, raise `events` in `deploy/Caddyfile`, Build |
 | caddy log `unrecognized directive: rate_limit` | the stock `caddy` image runs instead of `xerscope-caddy` | `compose.yaml` and `.env` (`XERSCOPE_CADDY_IMAGE`) as in `deploy/` |
 | app lists no file | `XERSCOPE_EXPORTS` path/case, or permission | §5 |
