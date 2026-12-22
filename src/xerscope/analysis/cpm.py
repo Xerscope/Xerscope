@@ -75,7 +75,7 @@ import math
 import re
 from collections import defaultdict, deque
 from collections.abc import Iterator
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 
 import pandas as pd
 from pandas.errors import OutOfBoundsDatetime
@@ -345,6 +345,41 @@ class _Axes:
         return self[self.snapshot.calendar(clndr_id)]
 
 
+LINK_COLUMNS = ["pred_code", "succ_code", "type", "lag_hr"]  # the only columns of a link the engine reads
+NOT_READ = {"calendars"}  # the table as the file gives it: the engine reads ``work_calendars``
+
+
+def has_same_inputs(one: Snapshot, other: Snapshot) -> bool:
+    """Tell whether the engine reads the same thing in both snapshots, so ``schedule`` gives the same result.
+
+    Every field counts but ``NOT_READ``: one added to ``Snapshot`` counts without a change here. A difference
+    the engine would not see (a task renamed, a row moved, 8 against 8.0) also answers False: the cost is a
+    recalculation, never a wrong date.
+    """
+    names = [read.name for read in fields(Snapshot) if read.name not in NOT_READ]
+    return all(_is_same(name, getattr(one, name), getattr(other, name)) for name in names)
+
+
+def _is_same(name: str, one, other) -> bool:
+    if one is other:
+        return True
+    if name == "relationships":
+        one, other = one[LINK_COLUMNS], other[LINK_COLUMNS]
+    if isinstance(one, pd.DataFrame):
+        return one.reset_index(drop=True).equals(other.reset_index(drop=True))
+    if name == "work_calendars":
+        return _calendar_values(one) == _calendar_values(other)
+    return bool(one == other)
+
+
+def _calendar_values(calendars: dict[str, WorkCalendar]) -> list[tuple]:
+    """Each calendar with its exceptions, which ``WorkCalendar`` leaves out of its own equality.
+
+    In order: the first calendar is the default of a project that names none.
+    """
+    return [(key, calendar, calendar.exceptions) for key, calendar in calendars.items()]
+
+
 def _date_range(snapshot: Snapshot):
     activities = snapshot.activities
     date_columns = [
@@ -534,7 +569,7 @@ class _Run:
         self.succs: dict[str, list] = defaultdict(list)
         self.loe_preds: dict[str, list] = defaultdict(list)
         self.loe_succs: dict[str, list] = defaultdict(list)
-        links = self.snapshot.relationships[["pred_code", "succ_code", "type", "lag_hr"]]
+        links = self.snapshot.relationships[LINK_COLUMNS]
         self.linked_on = set(links["pred_code"])  # has a successor of any kind (LOE, WBS summary included)
         links = self._readable_links(links)
         self._file_links(links)

@@ -49,7 +49,7 @@ import pandas as pd
 from ..store import SnapshotStore
 from ..xer import Snapshot
 from .changelog import changelog
-from .cpm import Schedule, ScheduleError, schedule
+from .cpm import Schedule, ScheduleError, has_same_inputs, schedule
 from .populations import has_successor_in_project, without
 
 PROGRESS_COLUMNS = [
@@ -329,6 +329,7 @@ def _step_row(name: str, before: pd.Timestamp | None, after: pd.Timestamp | None
 def half_step(old: Snapshot, new: Snapshot) -> HalfStep:
     """Finish of ``old`` rescheduled with ``new``'s changes applied one step at a time (``STEPS``).
 
+    A step that leaves every input of the engine as it was (``has_same_inputs``) keeps the finish before it.
     Raises ``ScheduleError`` when one of the snapshots, or a derived one, cannot be scheduled.
     """
     derivation = _Derivation(old, new, sorted(set(old.by_code.index) & set(new.by_code.index)))
@@ -339,8 +340,8 @@ def half_step(old: Snapshot, new: Snapshot) -> HalfStep:
     rows = [{"step": AS_SCHEDULED, "finish": old_finish, "shift_wd": float("nan"), "changes": 0}]
     derived, finish = old, old_finish
     for step in STEPS:
-        derived = step.apply(derivation, derived)
-        stepped_finish = schedule(derived).finish
+        before, derived = derived, step.apply(derivation, derived)
+        stepped_finish = finish if has_same_inputs(before, derived) else schedule(derived).finish
         changes = int(step.is_carried(log).sum())
         rows.append(_step_row(step.name, finish, stepped_finish, changes, new))
         finish = stepped_finish
