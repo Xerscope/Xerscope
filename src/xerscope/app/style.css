@@ -144,6 +144,7 @@
 /* The menu (ui.page_menu) and the tabs of a section (ui.section_tabs): names alone, the current one in full
    ink, on a panel in the menu, over a line in the tabs */
 :is(.st-key-page_menu, .st-key-section_tabs) a { color: inherit; } /* else the browser's link colours */
+:is(.st-key-page_menu, .st-key-section_tabs) a em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .st-key-page_menu { gap: 0.15rem; margin-bottom: 1.2rem; }
 .st-key-section_tabs { gap: 0 1.6rem; border-bottom: 1px solid var(--xs-hairline); }
 .st-key-page_menu a { padding: 0.45rem 0.7rem; }

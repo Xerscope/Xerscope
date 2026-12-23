@@ -30,7 +30,7 @@ nine figures and two tables of the same weight, and not what to read first.
 | The top bar (before) | a second menu for narrow screens; a page is two clicks away and out of sight |
 | Streamlit's own sidebar menu | fourteen entries in sight, and the list markup axe-core reports |
 | `st.tabs` inside one page per section | every tab runs at each rerun, the slowest page included |
-| **Hidden navigation, own links (chosen)** | the current entry is told by bold text: `st.page_link` sets no `aria-current` |
+| **Hidden navigation, own links (chosen)** | the current entry is told by bold text and, for a screen reader, in words: `st.page_link` sets no `aria-current` |
 
 ## Consequences
 

@@ -814,9 +814,10 @@ def _shown_pages(section: list[st.Page]) -> list[st.Page]:
 
 
 def _page_links(box, links: Mapping[str, st.Page], current: str) -> None:
-    """Write one link per page in ``box``; ``current`` in bold, as st.page_link sets no aria-current."""
+    """Write one link per page in ``box``; ``current`` in bold, and in words for a screen reader (st.page_link
+    sets no aria-current; style.css hides them from the eye)."""
     for label, page in links.items():
-        box.page_link(page, label=f"**{label}**" if label == current else label)
+        box.page_link(page, label=f"**{label}** *(current)*" if label == current else label)
 
 
 def page_menu(sections: Mapping[str, list[st.Page]], current: st.Page) -> None:

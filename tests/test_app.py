@@ -3349,7 +3349,7 @@ def test_a_check_opens_the_gantt_on_its_tasks_and_the_audit_on_itself(app):
 @pytest.mark.oracle("property")
 def test_every_page_is_a_tab_of_one_of_the_six_entries_of_the_menu(app):
     """The menu in the order a schedule is read; the pages of an entry are tabs above the page, the current entry
-    and the current tab in bold. Report, set aside, is in neither."""
+    and the current tab in bold and in words, which a screen reader says. Report, set aside, is in neither."""
     menu = {
         "Overview": [],
         "Schedule": ["Gantt & WBS", "Tasks", "Milestone trend"],
@@ -3363,13 +3363,16 @@ def test_every_page_is_a_tab_of_one_of_the_six_entries_of_the_menu(app):
     def labels(block, count):
         return [link.proto.label for link in block.get("page_link")][:count]
 
+    def named(names, current):
+        return [f"**{name}** *(current)*" if name == current else name for name in names]
+
     for page, (entry, tabs) in zip(first_pages, menu.items(), strict=True):
         app.switch_page(f"views/{page}.py").run()
         _ok(app)
-        assert labels(app.sidebar, len(menu)) == [f"**{name}**" if name == entry else name for name in menu]
-        assert labels(app.main, len(tabs)) == [f"**{tab}**" if tab == tabs[0] else tab for tab in tabs]
+        assert labels(app.sidebar, len(menu)) == named(menu, entry)
+        assert labels(app.main, len(tabs)) == named(tabs, tabs[0] if tabs else None)
     app.switch_page("views/report.py").run()
-    assert labels(app.sidebar, len(menu))[-1] == "**Reports**"
+    assert labels(app.sidebar, len(menu))[-1] == "**Reports** *(current)*"
     assert labels(app.main, None) == menu["Reports"]
 
 

@@ -1,6 +1,6 @@
 {
  "sidebar": [
-  "page_link: **Overview**",
+  "page_link: **Overview** *(current)*",
   "page_link: Schedule",
   "page_link: Changes",
   "page_link: Progress",
@@ -52,7 +52,7 @@
   "dataframe: 8 rows | data_date, source, forecast_finish, activities, complete, in_progress, not_started, critical, relationships, pct_complete_count, finish_shift_wd"
  ],
  "gantt": [
-  "page_link: **Gantt & WBS**",
+  "page_link: **Gantt & WBS** *(current)*",
   "page_link: Tasks",
   "page_link: Milestone trend",
   "title: Gantt & WBS",
@@ -109,7 +109,7 @@
  ],
  "tasks": [
   "page_link: Gantt & WBS",
-  "page_link: **Tasks**",
+  "page_link: **Tasks** *(current)*",
   "page_link: Milestone trend",
   "title: Tasks",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project",
@@ -120,7 +120,7 @@
   "caption: Select a task in the tree for its details."
  ],
  "health": [
-  "page_link: **Schedule health**",
+  "page_link: **Schedule health** *(current)*",
   "page_link: Audit",
   "page_link: Messages",
   "title: Schedule health",
@@ -488,7 +488,7 @@
  ],
  "audit": [
   "page_link: Schedule health",
-  "page_link: **Audit**",
+  "page_link: **Audit** *(current)*",
   "page_link: Messages",
   "title: Audit",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project",
@@ -499,7 +499,7 @@
   "info: Pick a check."
  ],
  "changelog": [
-  "page_link: **Changelog**",
+  "page_link: **Changelog** *(current)*",
   "page_link: Delay analysis",
   "title: Changelog",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project",
@@ -554,7 +554,7 @@
  ],
  "forensics": [
   "page_link: Changelog",
-  "page_link: **Delay analysis**",
+  "page_link: **Delay analysis** *(current)*",
   "title: Delay analysis",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project",
   "caption: What moved the project finish since the previous update, kind of change by kind of change: the previous plan is rescheduled with this update's progress first (the half-step schedule), then its revisions. AACE RP 29R-03 MIP 3.4, contemporaneous split (half-stepped update analysis); the baseline is not read.",
@@ -599,7 +599,7 @@
   "button: Prepare anonymized downloads"
  ],
  "earned_value": [
-  "page_link: **Earned value**",
+  "page_link: **Earned value** *(current)*",
   "page_link: PPC & progress",
   "page_link: Site items",
   "title: Earned value",
@@ -697,7 +697,7 @@
  "milestones": [
   "page_link: Gantt & WBS",
   "page_link: Tasks",
-  "page_link: **Milestone trend**",
+  "page_link: **Milestone trend** *(current)*",
   "title: Milestone trend",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project",
   "caption: Each line is one milestone's forecast date in every update. Flat = stable, rising = slipping. A milestone complete before an update's status date is not drawn in that update.",
@@ -727,7 +727,7 @@
  ],
  "ppc": [
   "page_link: Earned value",
-  "page_link: **PPC & progress**",
+  "page_link: **PPC & progress** *(current)*",
   "page_link: Site items",
   "title: PPC & weekly progress",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project",
@@ -818,7 +818,7 @@
  "site_items": [
   "page_link: Earned value",
   "page_link: PPC & progress",
-  "page_link: **Site items**",
+  "page_link: **Site items** *(current)*",
   "title: Site items",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project",
   "caption: A Dalux list export (XLSX) read against the latest update only: open items on finished tasks, and items open for long on the longest path. A task is found by its room and lot activity codes, never by likeness. The files stay in this session's memory.",
@@ -945,7 +945,7 @@
   "caption: Build the report first: the two files below it, to save your work, then show here."
  ],
  "export": [
-  "page_link: **Export for Power BI**",
+  "page_link: **Export for Power BI** *(current)*",
   "page_link: Debug",
   "title: Export for Power BI",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project",
@@ -1009,7 +1009,7 @@
  "messages": [
   "page_link: Schedule health",
   "page_link: Audit",
-  "page_link: **Messages**",
+  "page_link: **Messages** *(current)*",
   "title: Messages",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project",
   "caption: What reading the files said: one row per message, with the files it comes from. A file that P6 would not write still loads; each line says what was read and how.",
@@ -1017,7 +1017,7 @@
  ],
  "debug": [
   "page_link: Export for Power BI",
-  "page_link: **Debug**",
+  "page_link: **Debug** *(current)*",
   "title: Debug",
   "button: PRJ\\-ALPHA · status date 19 Oct 2026 · BL update 2026\\-08\\-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project",
   "caption: What xerscope read from this file and what it decided, to hold against P6. Read-only. Columns keep the XER and analysis field names.",

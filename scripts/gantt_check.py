@@ -545,7 +545,7 @@ def bar_on_two_lines(gantt, check) -> None:
 
 def menu_and_tabs(gantt, check) -> None:
     """One menu at every width: beside the page on a desktop, behind its button on a phone. The current entry
-    and the current tab are in bold, and a tab opens its page."""
+    and the current tab are in bold, their link says so in words, and a tab opens its page."""
     page = gantt.page
     size, menu, tabs = page.viewport_size, page.locator(".st-key-page_menu"), page.locator(".st-key-section_tabs")
     page.set_viewport_size({"width": 390, "height": size["height"]})
@@ -560,6 +560,12 @@ def menu_and_tabs(gantt, check) -> None:
     settle(page)
     current = [box.locator("strong").all_inner_texts() for box in (menu, tabs)]
     check(f"the tab Tasks opens its page, still in Schedule ({current})", current == [["Schedule"], ["Tasks"]])
+    said = [box.get_by_role("link", name="(current)").count() for box in (menu, tabs)]
+    seen_px = tabs.locator("em").evaluate("node => node.getBoundingClientRect().width")
+    check(
+        f"a screen reader is told the current entry and tab ({said}), unseen ({seen_px} px)",
+        (said, seen_px) == ([1, 1], 1),
+    )
     page.set_viewport_size(size)
     open_page(page, "gantt")
 
