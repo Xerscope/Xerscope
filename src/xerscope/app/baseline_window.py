@@ -54,10 +54,12 @@ from xerscope.app.session import (
     _undecided_key,
     counted,
 )
-from xerscope.app.window_draft import WindowDraft, collect_widgets, draw_foot
+from xerscope.app.window_draft import LAST_CHOICE, LastChoice, WindowDraft, collect_widgets, draw_foot
 from xerscope.app.xml_baselines import baseline_per_file, candidates_table
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot, XerError, is_pmxml
+
+NO_BASELINE_FILE = "Upload or pick the baseline file"
 
 
 def _fallback_options(store: SnapshotStore, exports: list[str]) -> list[str]:
@@ -154,12 +156,12 @@ def _reset_stale_drafts(
 def _baseline_file_fields(draft: WindowDraft, store: SnapshotStore, folder_files: list[str]) -> None:
     """Show the pickers of a baseline file: the one in the folder, and the upload of a .xer or P6 XML.
 
-    The folder picker serves the separate baseline file and each file's own baseline (the file looked for
-    in it); the upload only the separate file.
+    The folder picker serves the separate baseline file and the updates' own baselines (the export looked for
+    in), so every choice but planned dates; the upload only the separate file.
     """
     choice = draft.baseline["bl_choice"]
     wants_file = choice == BL_FILE or (choice == BL_EACH and draft.baseline["bl_fallback"] == BL_FILE)
-    if (wants_file or choice == BL_EACH) and len(folder_files) > 1:
+    if choice not in (None, BL_PLANNED) and len(folder_files) > 1:
         st.selectbox(
             "Baseline file in the folder",
             folder_files,
@@ -170,7 +172,7 @@ def _baseline_file_fields(draft: WindowDraft, store: SnapshotStore, folder_files
             f"Export), and the .xer and P6 XML files of the '{BASELINES_FOLDER}' subfolder, which can carry the "
             "name of an update. The one picked is the separate baseline file; it is never read as an update. With "
             f"'{BL_EACH}', each update is looked for in a P6 XML one: the baseline its file names, else a copy of "
-            "it (Debug, block 5).",
+            "it (Debug, block 5). With another choice, the updates before the latest are.",
         )
     if wants_file and not _data_locked():
         _baseline_upload(draft)
@@ -258,10 +260,13 @@ def _baseline_file_project(draft: WindowDraft, store: SnapshotStore, folder_file
     The baselines of a P6 XML export, the projects of an XER; an XER of one project has nothing to pick.
     """
     source = drafted_baseline_file(draft.baseline["bl_folder_file"], draft.upload, folder_files)
-    if source is not None and is_pmxml(source[1]):
+    if source is None:
+        draft.baseline_error = NO_BASELINE_FILE
+        return
+    if is_pmxml(source[1]):
         _export_baseline_field(draft, source, store.latest)
         return
-    snapshot = None if source is None else _baseline_file_snapshot(draft, source)
+    snapshot = _baseline_file_snapshot(draft, source)
     if snapshot is None or len(snapshot.file_projects) < 2:
         return
     projects = snapshot.file_projects
@@ -320,6 +325,8 @@ def _baseline_fields(draft: WindowDraft, store: SnapshotStore) -> None:
         "file names, when it is held, and are not measured otherwise.",
     )
     st.caption(named_baseline_text(store, export_contents()))
+    if choice is None:
+        _last_choice_field(draft, options)
     st.selectbox(
         "Earned value basis",
         list(EV_BASES),
@@ -345,6 +352,28 @@ def _baseline_fields(draft: WindowDraft, store: SnapshotStore) -> None:
     if st.session_state.get(BASELINE_SET):  # before the first Done nothing is read for the baseline
         _baseline_per_file(store, options)
     _baseline_file_fields(draft, store, folder_files)
+
+
+def _last_choice_field(draft: WindowDraft, options: list[str]) -> None:
+    """Show the baseline chosen for the files read before these, and the button that takes it again."""
+    last = st.session_state.get(LAST_CHOICE)
+    if last is None or last.baseline not in options:
+        return
+    st.caption(f"For {ui.fmt_date(last.data_date)} you chose {ui.md_text(_baseline_short(last.baseline))}.")
+    st.button(
+        "Use it again",
+        key="bl_use_again",
+        on_click=_take_last_choice,
+        args=(draft, last),
+        help="Fills in the choice above; Done applies it. Check that this baseline is still the one in force.",
+    )
+
+
+def _take_last_choice(draft: WindowDraft, last: LastChoice) -> None:
+    """Draft the baseline chosen for the files read before; the selectors start from it."""
+    collect_widgets(draft)
+    draft.baseline.update({"bl_choice": last.baseline, "bl_file_project": last.file_project})
+    ui.start_afresh(BASELINE_SCOPE)
 
 
 def _fallback_fields(draft: WindowDraft, store: SnapshotStore, fallback_options: list[str]) -> None:

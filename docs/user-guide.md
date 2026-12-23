@@ -112,14 +112,15 @@ result says which baseline it used. The choice has five kinds:
   you pick which of its baselines applies.
 - A loaded update, for example the first export, taken before any progress, for the latest update.
 - **Planned dates in each file (target_*)**: each update against its own planned dates.
-- **None**.
+- **None**, for the latest update.
 
 Nothing is chosen for you: the pages wait until you choose. A baseline is reworked until it is
 frozen, and can be made again later, so each update is read against its own baseline, the one in
 force at its status date. The baseline you pick applies to the latest update only. The earlier
-updates keep the baseline their file names, when it is at hand, and are left blank otherwise. For
-example, with eight updates and a separate baseline file, the latest update is measured and the
-seven before it are not. When a new update arrives, the window asks again. Updates measured against
+updates keep the baseline their file names, whatever you pick, when it is at hand, and are left
+blank otherwise. For example, with eight updates that hold no baseline and a separate baseline
+`.xer`, the latest update is measured and the seven before it are not. When a new update arrives, the
+window asks again and reminds you of your last choice: **Use it again** fills it in. Updates measured against
 different plans do not show one trend, and the sidebar says so when it happens. xerscope records how each update's
 baseline was found, in one of eight words: *in file*, *exact*, *probable*, *chosen*, *fallback*,
 *planned*, *picked* or *none*. *Exact* is the baseline the update names, read from the P6 XML
@@ -1153,7 +1154,7 @@ the project, the data date and the number of activities of each file.
 | Baseline | **Baseline .xer, or a P6 XML export with its baselines** | Empty | Takes one `.xer` or `.xml` file. Not drawn when the data is locked. |
 | Baseline | **Baseline read from the P6 XML export** | The baseline the latest update names, or the only one of the file | One entry per baseline of the export: code, id, name, status date and tasks. |
 | Baseline | **Project read from the baseline file** | The project chosen by rule | For a baseline XER of several projects. |
-| Both | **Done** | Not applicable | Applies the choices. Disabled while two uploads share a name, or while no baseline is chosen for the files read. |
+| Both | **Done** | Not applicable | Applies the choices. Disabled while two uploads share a name, while no baseline is chosen for the files read, or while the separate baseline file is not given. |
 
 **Baseline of the latest update** offers the following entries, in this order:
 

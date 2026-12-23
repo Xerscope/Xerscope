@@ -165,18 +165,19 @@ def _file_baseline_warnings(sidebar, store: SnapshotStore) -> None:
 def _updates_without_a_baseline(store: SnapshotStore) -> list[Snapshot]:
     """Return the updates ``_absent_baseline_help`` looks at.
 
-    All of them, less, in the per-file mode, those measured against a baseline: the one they name, a
-    probable one (said by ``_resolution_warnings``), and those left undecided, which the window offers
-    candidates for. Counting a probable baseline as missing told a user with 6 exact and 14 probable
-    baselines that 14 were missing.
+    Those measured against none, or against the fallback; all of them on planned dates, which are no
+    baseline. A probable baseline is one (said by ``_resolution_warnings``): counting it as missing told a
+    user with 6 exact and 14 probable baselines that 14 were missing. In the per-file mode the undecided
+    updates are left out: they have their own warning, and the window offers their candidates.
     """
-    if st.session_state.get("baseline") != BL_EACH:
+    if st.session_state.get("baseline") == BL_PLANNED:
         return list(store)
-    return [
-        snapshot
-        for snapshot in store
-        if kind_of(baseline_for(snapshot, link=False)) in (KIND_FALLBACK, KIND_NONE) and not is_undecided(snapshot)
+    without = [
+        snapshot for snapshot in store if kind_of(baseline_for(snapshot, link=False)) in (KIND_FALLBACK, KIND_NONE)
     ]
+    if st.session_state.get("baseline") != BL_EACH:
+        return without
+    return [snapshot for snapshot in without if not is_undecided(snapshot)]
 
 
 def _absent_baseline_help(sidebar, store: SnapshotStore) -> None:

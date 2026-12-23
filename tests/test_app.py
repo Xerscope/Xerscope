@@ -1168,6 +1168,7 @@ def test_locked_folder_gives_the_visitor_no_path_field_and_no_upload(sample_dir,
     assert "…or read a folder" in [t.label for t in at.text_input]
     assert len(at.get("file_uploader")) == 1  # the exports, in the Files window
     at.button(key="window_link").click().run()
+    widget_named(at, "bl_choice").set_value(BL_FILE).run()
     assert len(at.get("file_uploader")) == 1  # the baseline file, in the Baseline window
     monkeypatch.setenv("XERSCOPE_DATA_LOCKED", "true")
     at = _run(sample_dir, monkeypatch)
@@ -1223,7 +1224,7 @@ def test_locked_server_offers_the_p6_xml_files_of_its_folder_as_the_baseline_fil
     assert baseline_box(at, "bl_folder_file").options == ["(none)", "export.xml"]
     assert baseline_box(at, "bl_folder_file").value == "export.xml"  # the folder's only export, by default
     baseline_box(at, "bl_folder_file").set_value("")
-    assert at.session_state["baseline"] is None  # none picked: no file is read
+    assert at.button(key="files_done").disabled  # none picked: Done waits for a file
     _pick_the_folder_baseline_file(at, "export.xml")
     assert not at.get("file_uploader")
     assert at.button(key="baseline_button").label == "Baseline · export.xml"

@@ -115,8 +115,7 @@ def test_a_baseline_upload_cancelled_by_esc_is_not_applied_at_the_next_done(at, 
     at.button(key="baseline_button").click()
     at.run()
     widget_named(at, "bl_choice").set_value(BL_FILE).run()
-    at.button(key="files_done").click()
-    at.run()
+    assert at.button(key="files_done").disabled  # the file cancelled is not there: Done waits for one
     assert "bl_file" not in at.session_state or not at.session_state["bl_file"]
 
 

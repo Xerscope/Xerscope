@@ -233,7 +233,8 @@ def selection(at):
 class BaselineBox:
     """A baseline selector of the window (``bl_choice``, ``ev_basis``, ``bl_fallback``), read and set
     as a user does: the window opened from the sidebar's Baseline line, the choice made on its draft,
-    then Done. The window is opened again after Done, so the selectors can be read back."""
+    then Done. The window is opened again after Done, so the selectors can be read back; it stays open on
+    its draft when the choice leaves Done waiting (a separate file not given yet)."""
 
     def __init__(self, at, key):
         self.at, self.key = at, key
@@ -259,6 +260,8 @@ class BaselineBox:
     def set_value(self, value):
         self.element.set_value(value)
         self.at.run()
+        if self.at.button(key="files_done").disabled:
+            return self
         self.at.button(key="files_done").click()
         self.at.run()
         self.at.button(key="baseline_button").click()

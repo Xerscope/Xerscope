@@ -1166,7 +1166,7 @@ def test_an_update_without_baseline_says_where_to_pick_one(tmp_path, monkeypatch
         "b.xer: Baseline: none in file" in i and "When a file has no baseline" in i
         for i in (element.value.replace("\\", "") for element in at.info)
     )
-    baseline_box(at, "bl_fallback").select("Separate baseline file")
+    at.session_state["bl_fallback"] = "Separate baseline file"  # in force, its file gone since: Done asks for one
     at.run()
     assert any("P6 XML export of the baselines" in element.value for element in at.info)
 

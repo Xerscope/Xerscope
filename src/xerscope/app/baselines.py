@@ -263,8 +263,8 @@ def baseline_for(snapshot: Snapshot, link: bool | None = None) -> Baseline | Non
     """Return the baseline ``snapshot`` is measured against, its own.
 
     An update is true at its status date, and a baseline is made again in the life of a project: the one
-    picked in the window (a separate file, a loaded update) applies to the latest update alone. The earlier
-    ones keep the baseline their file names, when it is held, and have none otherwise.
+    picked in the window (a separate file, a loaded update, none) applies to the latest update alone. The
+    earlier ones keep the baseline their file names, when it is held, and have none otherwise.
 
     ``link`` (default: the window's option "Link renumbered tasks by GUID"): with the tasks ``snapshot``
     renumbered under their new IDs. Built once per data set: the banner, the page and each check ask
@@ -285,10 +285,10 @@ def _built_baseline(snapshot: Snapshot, link: bool) -> Baseline | None:
         baseline = _per_file_baseline(snapshot)
     elif choice == BL_PLANNED:
         baseline = _planned(snapshot)
-    elif isinstance(choice, Baseline):
-        baseline = choice if _is_latest_update(snapshot) else _named_baseline(snapshot)
+    elif _is_latest_update(snapshot):
+        baseline = choice  # the one picked, or None
     else:
-        baseline = None
+        baseline = _named_baseline(snapshot)
     return relinked(baseline, snapshot) if link and baseline is not None else baseline
 
 
@@ -340,27 +340,28 @@ def _per_file_baseline(snapshot: Snapshot) -> Baseline | None:
 
 
 def _baseline_identity() -> tuple:
-    """Return what the sidebar's baseline is.
+    """Return what the baselines of the updates depend on.
 
-    The choice, the EV basis with the GUID link option (always:
-    ``baseline_for`` relinks the baseline whatever the analysis reads), and, for an uploaded file, its
-    bytes and the project read from it.
+    The choice; the EV basis with the GUID link option (always: ``baseline_for`` relinks the baseline whatever
+    the analysis reads); the separate file's bytes and the project read from it. Then what gives the updates
+    their own, whatever is picked for the latest: the project each file names, the fallback, the choice of the
+    undecided ones and the export they are looked for in. Planned dates need none of these.
     """
     baseline = st.session_state.get("baseline")
     project = st.session_state.get("bl_file_project")
     basis = (st.session_state.get("ev_basis"), st.session_state.get("guid_link", False))
-    if isinstance(baseline, Baseline):
-        return baseline.label, basis, st.session_state.get("baseline_digest"), project
-    if baseline == BL_EACH:  # resolved per snapshot: which project each file names
-        store = st.session_state.get("store")
-        pointers = tuple(
-            (snapshot.source, snapshot.file_baseline.proj_id, snapshot.file_baseline.usable) for snapshot in store or ()
-        )
-        fallback = (st.session_state.get("bl_fallback"), st.session_state.get("baseline_digest"), project)
-        chosen = tuple(sorted(st.session_state.get("bl_undecided", {}).items()))
-        export = baseline_files_tag(st.session_state)  # the export the updates are looked for in
-        return baseline, basis, pointers, fallback, chosen, export
-    return baseline, basis  # None, or BL_PLANNED (resolved per snapshot)
+    if baseline == BL_PLANNED:
+        return baseline, basis
+    picked = baseline.label if isinstance(baseline, Baseline) else baseline
+    separate_file = (st.session_state.get("baseline_digest"), project)
+    pointers = tuple(
+        (snapshot.source, snapshot.file_baseline.proj_id, snapshot.file_baseline.usable)
+        for snapshot in st.session_state.get("store") or ()
+    )
+    fallback = st.session_state.get("bl_fallback")
+    undecided = tuple(sorted(st.session_state.get("bl_undecided", {}).items()))
+    export = baseline_files_tag(st.session_state)
+    return picked, basis, pointers, separate_file, fallback, undecided, export
 
 
 def data_identity(baseline: bool = True) -> tuple:

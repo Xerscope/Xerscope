@@ -18,6 +18,7 @@ import hashlib
 import os
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 import streamlit as st
@@ -48,6 +49,22 @@ UNLOADS = "Tick a file: Done with none would unload the series"
 # The choices of the Baseline window, by the key the app reads (``session._baseline_key`` names each one's
 # widget): Done copies each into the draft's ``baseline``.
 DRAFTS = ("bl_choice", "ev_basis", "bl_fallback", "bl_folder_file", "bl_file_project", "guid_link")
+
+
+LAST_CHOICE = "bl_last_choice"  # the LastChoice of the series read before this one
+
+
+@dataclass(frozen=True)
+class LastChoice:
+    """The baseline chosen for the files read before these.
+
+    ``baseline``: the choice of the window; ``file_project``: the project or baseline read from the separate
+    file, None for its default; ``data_date``: the status date of the update it was chosen for.
+    """
+
+    baseline: str
+    file_project: str | None
+    data_date: datetime | None
 
 
 @dataclass
@@ -212,26 +229,33 @@ def _hold_upload(draft: WindowDraft) -> None:
     st.session_state["bl_file_digest"] = (contents, hashlib.sha256(contents).hexdigest())
 
 
+def _keep_last_choice() -> None:
+    """Keep the baseline chosen for the series read, for the window to propose it on the next one."""
+    state = st.session_state
+    if state.get("store") is not None and state.get("bl_choice") is not None:
+        state[LAST_CHOICE] = LastChoice(
+            state["bl_choice"], state.get("bl_file_project"), state["store"].latest.data_date
+        )
+
+
 def apply(draft: WindowDraft) -> None:
     """On Done, make the draft the choice in force, close the window and drop the draft.
 
     The one place Done writes the validated state from.
 
-    Other files than the ones read: their baseline is asked once they are read, with nothing chosen unless
-    this draft did, as the latest update may no longer be the same. The same files in a window that held a
-    series: the baseline just chosen is set.
+    Other files than the ones read: their baseline is asked once they are read, with nothing chosen, as the
+    window asked for the latest update of the files before; the choice made for it is kept to be proposed.
+    The same files in a window that held a series: the baseline just chosen is set.
     """
     state = st.session_state
-    is_chosen_here = draft.baseline.get("bl_choice") != state.get("bl_choice")
     state.update(draft.baseline)
     state["bl_undecided"] = dict(draft.undecided)
     _apply_projects(draft)
     _hold_upload(draft)
     if draft.files != state.get("files_source"):
-        state.update({BASELINE_ASKED: False, BASELINE_SET: False})
-        if not is_chosen_here:
-            state["bl_choice"] = None
-            state.pop("bl_file_project", None)
+        _keep_last_choice()
+        state.update({BASELINE_ASKED: False, BASELINE_SET: False, "bl_choice": None})
+        state.pop("bl_file_project", None)
     elif draft.has_series:
         state[BASELINE_SET] = True
     state["files_source"] = draft.files

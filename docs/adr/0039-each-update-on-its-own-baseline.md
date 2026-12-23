@@ -34,9 +34,12 @@ a draft. Two behaviours did not fit:
 - **An update is read against its own baseline** (`baseline_for`): the one its file holds, or the one it names
   read from the P6 XML export. "Planned dates in each file" are each update's own too.
 - **A baseline picked in the window** (a separate file, a loaded update, also as the fallback) applies to the
-  latest update alone, kind `picked`. An earlier update without its baseline at hand is left blank.
+  latest update alone, kind `picked`. So does "None": it is said of the latest update. Whatever is picked, the
+  earlier updates are looked for in their own file and in the export at hand; one without its baseline there is
+  left blank.
 - **The window asks.** Nothing is chosen beforehand, save the file a server names (`XERSCOPE_BASELINE`), and
-  Done waits for the choice; "None" is one. Another choice of files asks again. In a P6 XML export the baseline
+  Done waits for the choice; "None" is one, a separate file not given yet is not. Another choice of files asks
+  again, and proposes the last choice beside its date without ticking it. In a P6 XML export the baseline
   is picked among those it holds, starting on the one the latest update names.
 - **A change is told, never applied**: the window says when the latest update names another baseline than the
   update before it, and with the export whether it is a copy or another plan.
@@ -55,4 +58,5 @@ a draft. Two behaviours did not fit:
 
 ## Verification
 
-`tests/test_own_baselines.py` (hand values), `tests/test_baseline_per_page.py`, `tests/test_baseline_choice.py`.
+`tests/test_own_baselines.py` (hand values), `tests/test_baseline_per_page.py`, `tests/test_baseline_choice.py`,
+`tests/test_baseline_of_earlier_updates.py`.

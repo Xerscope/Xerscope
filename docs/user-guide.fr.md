@@ -136,15 +136,16 @@ choix comporte cinq types :
   dernière mise à jour.
 - **Planned dates in each file (target_*)** (Dates planifiées de chaque fichier) : chaque mise à
   jour par rapport à ses propres dates planifiées.
-- **None** (Aucune).
+- **None** (Aucune), pour la dernière mise à jour.
 
 Rien n'est choisi à votre place : les pages attendent votre choix. Une Baseline est retravaillée
 jusqu'à être figée, et peut être refaite ensuite. Chaque mise à jour est donc lue par rapport à sa
 propre Baseline, celle en vigueur à sa Data Date. La Baseline que vous choisissez s'applique à la
-dernière mise à jour seulement. Les précédentes gardent la Baseline que nomme leur fichier, quand
-elle est disponible, et restent vides sinon. Par exemple, avec huit mises à jour et un fichier de
-Baseline séparé, la dernière est mesurée et les sept précédentes ne le sont pas. Quand une nouvelle
-mise à jour arrive, la fenêtre redemande. Des mises à jour mesurées par rapport à des plans
+dernière mise à jour seulement. Les précédentes gardent la Baseline que nomme leur fichier, quel que
+soit votre choix, quand elle est disponible, et restent vides sinon. Par exemple, avec huit mises à
+jour qui ne contiennent aucune Baseline et un `.xer` de Baseline séparé, la dernière est mesurée et
+les sept précédentes ne le sont pas. Quand une nouvelle mise à jour arrive, la fenêtre redemande et
+rappelle votre dernier choix : **Use it again** (Le reprendre) le remplit. Des mises à jour mesurées par rapport à des plans
 différents ne montrent pas une tendance unique, et la barre latérale le signale. xerscope enregistre la façon dont la Baseline de chaque mise à jour a
 été trouvée, par l'un de ces huit mots : *in file*, *exact*, *probable*, *chosen*, *fallback*,
 *planned*, *picked* ou *none*. *Exact* désigne la Baseline que nomme la mise à jour, lue dans
@@ -1288,7 +1289,7 @@ ne lit que le projet, la Data Date et le nombre d'activités de chaque fichier.
 | Baseline | **Baseline .xer, or a P6 XML export with its baselines** (.xer de Baseline, ou export P6 XML avec ses Baselines) | Vide | Accepte un fichier `.xer` ou `.xml`. Non affiché quand les données sont verrouillées. |
 | Baseline | **Baseline read from the P6 XML export** (Baseline lue dans l'export P6 XML) | La Baseline que nomme la dernière mise à jour, ou la seule du fichier | Une entrée par Baseline de l'export : code, identifiant, nom, Data Date et activités. |
 | Baseline | **Project read from the baseline file** (Projet lu dans le fichier de Baseline) | Le projet choisi par règle | Pour un XER de Baseline de plusieurs projets. |
-| Les deux | **Done** | Sans objet | Applique les choix. Désactivé tant que deux téléversements portent le même nom, ou qu'aucune Baseline n'est choisie pour les fichiers lus. |
+| Les deux | **Done** | Sans objet | Applique les choix. Désactivé tant que deux téléversements portent le même nom, qu'aucune Baseline n'est choisie pour les fichiers lus, ou que le fichier de Baseline séparé manque. |
 
 **Baseline of the latest update** propose les entrées suivantes, dans cet ordre :
 
