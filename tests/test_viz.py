@@ -431,6 +431,17 @@ def test_gantt_timescales_and_links():
     assert [link[:2] for link in gantt_data(no_c, links=changes.links)["links"]] == [["a:A", "a:B"]]
 
 
+@pytest.mark.oracle("property")
+def test_the_rows_and_links_the_browser_holds_are_not_sent_again():
+    """The rest of the data is the same: the window, the branches open and the height come from the rows."""
+    rows = _rows(_wbs_snapshot())
+    sent, held = (gantt_data(rows, drawing="first", is_held=is_held) for is_held in (False, True))
+    assert sent["rows"] == rows and held["rows"] is None and held["links"] == []
+    assert {name: value for name, value in held.items() if name != "rows"} == {
+        name: value for name, value in sent.items() if name != "rows"
+    }
+
+
 def test_gantt_rows_scale_to_a_large_schedule():
     """3,000 activities on 300 WBS nodes: rows are built in one pass, not one pandas lookup per cell
     (per-node sorting and itertuples took about 3 s here, and kept a real schedule loading)."""

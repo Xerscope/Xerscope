@@ -264,6 +264,12 @@ def fitted_height(rows: list[dict], open_ids: set[str], height: int) -> int:
     return min(height, CHROME_PX + ROW_PX * max(MIN_ROWS, visible_rows(rows, open_ids)))
 
 
+def _rows_and_links(rows: list[dict], links: pd.DataFrame | None, is_held: bool) -> dict:
+    if is_held:
+        return {"rows": None, "links": []}
+    return {"rows": rows, "links": [] if links is None else drawn_links(rows, links)}
+
+
 def gantt_data(
     rows: list[dict],
     *,
@@ -283,6 +289,8 @@ def gantt_data(
     logic_since: str = "",
     logic_request: int = 0,
     level_bands: bool = False,
+    drawing: str = "",
+    is_held: bool = False,
 ) -> dict:
     """The component's data: rows, links, window and options, all plain JSON values.
 
@@ -296,14 +304,16 @@ def gantt_data(
     ``columns``: the grid's, after the name (default ``GRID_COLUMNS``).
     ``timeline`` False draws the grid alone (the Tasks page); ``level_bands`` shades each WBS row by its
     level, as P6's Activities view.
+    ``drawing`` names the rows and links sent; ``is_held``: the browser has them, the rest goes alone (it asks
+    for them, trigger "missing", when it has not).
     """
     if path is not None:
         mark_path(rows, path)
     window = _window(rows, span)
     open_rows = open_ids if open_ids is not None else {row["id"] for row in rows[:1]}
     payload = {
-        "rows": rows,
-        "links": [] if links is None else drawn_links(rows, links),
+        "drawing": drawing,
+        **_rows_and_links(rows, links, is_held),
         "hasLogic": links is not None,
         "isDrivingKnown": links is not None and bool(links["driving"].notna().any()),
         "linkColours": LINK_COLOURS,

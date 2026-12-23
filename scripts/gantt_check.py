@@ -31,9 +31,10 @@ from pathlib import Path
 from accessibility import THEMES, WIDTHS, demo_app, open_by_address, settle
 
 SCALES = ["Project", "Quarter", "Month", "Week"]
-# whether each scale scrolls on the demo series (a window of 218 days) on a desktop (a timeline about 940 px
-# wide, beside the grid's two columns) and on a phone (about 160 px): Quarter is 1.3 px a day, Month 4, Week 12
-SCROLLS = {"Project": (False, False), "Quarter": (False, True), "Month": (False, True), "Week": (True, True)}
+# whether each scale scrolls on the demo series (a window of 218 days) on a desktop (a timeline about 660 px
+# wide, beside the menu and the grid's two columns) and on a phone (about 160 px): Quarter is
+# 1.3 px a day, Month 4, Week 12
+SCROLLS = {"Project": (False, False), "Quarter": (False, True), "Month": (True, True), "Week": (True, True)}
 ROW_PX = 26
 STATE = """root => {
   const scroller = root.querySelector('.scroll'), grid = root.querySelector('.gcol').getBoundingClientRect();
@@ -754,6 +755,33 @@ def leaves_nothing_behind(gantt, check) -> None:
     check(f"three picks leave no listener behind ({added} more)", added <= 0)
 
 
+# what the browser keeps of the drawing sent (gantt.js: host.xsDrawn): marked, read or lost
+DRAWN = """(root, action) => {
+  let host = root;
+  while (!host.xsDrawn) host = host.parentNode;
+  if (action === 'mark') host.xsDrawn.isMarked = true;
+  if (action === 'lose') host.xsDrawn = { drawing: 'another' };
+  return Boolean(host.xsDrawn.isMarked);
+}"""
+
+
+def rows_sent_once(gantt, check) -> None:
+    """A pick keeps the rows the browser holds; a browser that lost them asks for them, and the chart is drawn."""
+    gantt.press("Expand all")
+    tasks = gantt.root.locator(".gcol .row.task:not(.sel)")
+    gantt.root.evaluate(DRAWN, "mark")
+    tasks.first.click()
+    settle(gantt.page)
+    check("a pick does not send the rows again", gantt.root.evaluate(DRAWN, "read"))
+    gantt.root.evaluate(DRAWN, "lose")
+    code = tasks.nth(1).locator(".code").inner_text()
+    tasks.nth(1).click()
+    settle(gantt.page)
+    picked = gantt.root.locator(".gcol .row.sel .code").inner_text()
+    check(f"the rows lost are sent again: {code} is picked ({picked})", picked == code)
+    check("and only then", not gantt.root.evaluate(DRAWN, "read"))
+
+
 ANSWER_MS = 250  # a click is marked before the page has answered, which takes it longer on a large schedule
 
 
@@ -833,6 +861,7 @@ def run_suite(browser, address, theme, size, shots, check, only=None) -> list[st
         (columns_resize, (gantt, check, phone)),
         (answers_at_once, (gantt, check)),
         (leaves_nothing_behind, (gantt, check)),
+        (rows_sent_once, (gantt, check)),
         (full_screen, (gantt, check)),
         (trace_logic, (gantt, check)),
         (bar_on_two_lines, (gantt, check)),

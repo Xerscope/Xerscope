@@ -7,6 +7,13 @@ export default function (component) {
   const { setTriggerValue } = component;
   const palette = payload.palette;
   const host = component.parentElement; // kept from one drawing to the next: what the viewer chose stays on it
+  // the rows and the links are sent once per drawing (viz/gantt.py: gantt_data), and kept for the picks that follow
+  if (payload.rows) host.xsDrawn = payload;
+  else if (host.xsDrawn?.drawing !== payload.drawing) {
+    requestAnimationFrame(() => setTriggerValue("missing", payload.drawing));
+    return;
+  }
+  const { rows, links: sentLinks } = host.xsDrawn;
   const root = host.querySelector("#gantt");
   const dialog = host.querySelector("dialog.cover"); // covers the page with the chart (page_cover.js)
   root.replaceChildren(); // drawn again from scratch when the data change
@@ -23,7 +30,6 @@ export default function (component) {
   if (!payload.timeline) root.classList.add("grid-only");
 
   // --- tree ----------------------------------------------------------------------------
-  const rows = payload.rows;
   const byId = new Map(rows.map((row) => [row.id, row]));
   const children = grouped(rows.filter((row) => row.parent).map((row) => [row.parent, row.id]));
   // the branches opened by the viewer stay open across reruns (a pick, a toggle on the page): the
@@ -38,7 +44,7 @@ export default function (component) {
 
   // --- relationships --------------------------------------------------------------------
   // the links of the page (viz/gantt_logic.py), and how many changed ones each row has under it
-  const links = payload.links.map(readLink);
+  const links = sentLinks.map(readLink);
   const changedLinks = links.filter((link) => link.change);
   const ancestorsOf = (id) => {
     const ids = [];

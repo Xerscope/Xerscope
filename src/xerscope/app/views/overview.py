@@ -36,6 +36,7 @@ summary = store.summary
 last = summary.iloc[-1]
 before = summary.iloc[-2] if len(summary) > 1 else None
 point = project_point(latest, store)
+spi = None if point is None else point.spi
 
 
 def headline() -> str:
@@ -75,7 +76,7 @@ def show_figures() -> None:
             ),
             (
                 "SPI (labor units)",
-                ui.fmt_number(point and point.spi, "{:.2f}"),
+                ui.fmt_number(spi, "{:.2f}"),
                 None,
                 "Whole project; below 1, less work earned than planned. The figure of the Earned value page.",
             ),
@@ -168,7 +169,7 @@ def week_alerts() -> list[tuple[str, str]]:
         return []
     lost = in_words(last["finish_shift_wd"])
     moved = [("Finish", f"The finish went later in this update: {lost}.")] if lost.endswith("lost") else []
-    return moved + performance_alerts(ppc_by_week(store)["ppc_week"], point and point.spi)
+    return moved + performance_alerts(ppc_by_week(store)["ppc_week"], spi)
 
 
 def show_to_look_at() -> None:

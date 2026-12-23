@@ -3376,7 +3376,7 @@ def test_every_page_is_a_tab_of_one_of_the_six_entries_of_the_menu(app):
 @pytest.mark.oracle("property")
 def test_overview_says_the_finish_then_what_is_under_a_threshold(app):
     """Demo series: 15 working days lost since the first update, 2 in the last (tests/test_weekly.py). "To look at"
-    gives each figure under a threshold with its page; the P6 checks join it once computed (score 29 %: 5 of 17 pass)."""
+    gives each figure under a threshold with its page; the P6 checks join it once computed (score 29 %, 5 of 17)."""
     app.switch_page("views/overview.py").run()
     _ok(app)
     assert app.title[0].value == "The project finishes on 23 Mar 2027: 15 working days lost since the first update"

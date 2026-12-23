@@ -374,7 +374,9 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   (routes, driving path, joined spans), put before `gantt.js` in the same module by `gantt_assets` and
   run by node in `tests/test_gantt_logic.py`. The page draws the chart without its links first
   (`relationships_awaited`: no CPM pass); once on screen the
-  chart sends the trigger `logic` and the run it causes computes them (`views/gantt.py: logic_options`). What the viewer picks (rows shown, families hidden, list of
+  chart sends the trigger `logic` and the run it causes computes them (`views/gantt.py: logic_options`). The rows
+  and the links are sent once per drawing: a pick sends the sheet and the row picked alone (`drawing_options`), and a
+  browser that has not got the drawing asks for it (trigger `missing`). What the viewer picks (rows shown, families hidden, list of
   changes, scale) stays in the browser; only a row id or a WBS id comes back.
   The animations are the browser's own (Web Animations API), none under `prefers-reduced-motion`.
 - **Parts shared by the Gantt and Trace Logic** (ADR-0038), each one file, joined before the component's own

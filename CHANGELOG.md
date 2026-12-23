@@ -161,7 +161,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - Gantt & WBS and Tasks: the columns are resized by the edge of their title, with the pointer or the arrow keys.
 - Gantt & WBS answers at once on a large schedule: a click is marked before the page has computed the rest, the
   relationships are counted once and not once per relationship, a scroll keeps the rows already drawn. On a
-  synthetic schedule of 4,000 tasks and 8,000 relationships, a click is marked in 0.06 s instead of 0.8 s.
+  synthetic schedule of 4,000 tasks and 8,000 relationships, a click is marked in 0.06 s instead of 0.8 s,
+  and sends 0.5 MB to the browser instead of 3.6 MB.
   Each click also left the chart drawn before in memory: it no longer does.
 - Gantt & WBS: Trace Logic, named as in P6, replaces the breadcrumb of the task panel. It takes the page, opened
   from the sheet or by a long press on a task. The task stands between its predecessors and successors, every

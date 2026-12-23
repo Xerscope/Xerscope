@@ -1,4 +1,5 @@
 from functools import partial
+from uuid import uuid4
 
 import pandas as pd
 import streamlit as st
@@ -55,6 +56,7 @@ from xerscope.xer.model import STATUS
 NODE_KEY = "gantt_node"  # the WBS node the page opens on, kept across reruns
 NEXT_NODE_KEY = "gantt_node_next"  # a node to open on the next run (the picker is drawn before the chart)
 TASK_KEY = "gantt_task"  # the Activity ID picked in the chart or in the list under it
+SENT_KEY = "gantt_sent"  # the drawing whose rows and links the browser was sent
 CHART_KEY = "gantt_chart"
 OPEN_STATE_KEY = "gantt_open_state"  # (filtering, Ask text) of the last run: what the open branches were computed on
 OPEN_EPOCH_KEY = "gantt_open_epoch"  # counted up when that state changes; the chart drops the branches it kept
@@ -507,6 +509,22 @@ def sheet_of(task_code: str | None) -> dict | None:
 
 # once per run of the page: picking a task, which runs the chart's part alone, changes no row
 rows = gantt_rows(tasks, branch, compare=compare, snapshot=snapshot, keep_empty=not filtering)
+page_run = uuid4().hex
+
+
+def drawing_options() -> dict:
+    """The logic to draw, and whether the browser holds the rows and the links already: megabytes on a large
+    schedule, sent once per run of the page and once more with the relationships."""
+    options = logic_options()
+    drawing = f"{page_run} {'awaited' if 'logic_request' in options else 'complete'}"
+    is_held = st.session_state.get(SENT_KEY) == drawing
+    st.session_state[SENT_KEY] = drawing
+    return options | {"drawing": drawing, "is_held": is_held}
+
+
+def _send_again() -> None:
+    """The browser was sent a drawing it did not get, replaced by the next one before it was shown."""
+    st.session_state.pop(SENT_KEY, None)
 
 
 def show_chart(picked: str | None, shown: str | None) -> None:
@@ -517,7 +535,7 @@ def show_chart(picked: str | None, shown: str | None) -> None:
     chart = ui.GANTT(
         data=gantt_data(
             rows,
-            **logic_options(),
+            **drawing_options(),
             data_date=snapshot.data_date,
             span=(root_row["start"], root_row["finish"]),
             task=sheet_of(shown),
@@ -531,6 +549,7 @@ def show_chart(picked: str | None, shown: str | None) -> None:
         on_picked_change=_clicked,  # a click on an activity row sends "a:<Activity ID>"
         on_focus_change=lambda: None,  # a double click on a WBS row sends "w:<wbs_id>"
         on_opened_change=partial(_open_sent, CHART_KEY, "opened"),  # a card of the sheet sends a Task ID
+        on_missing_change=_send_again,
         on_logic_change=_ask_logic,  # the chart, once drawn without the driving flags, asks for them
     )
     focused = chart.get("focus")
