@@ -699,7 +699,8 @@ de ce guide. Procédez comme suit sur la page **Earned value** :
    **SPI (labor units)** (SPI en unités de main-d'œuvre), **SV**, **BEI (P6 / DCMA)** et **EAC**.
    Dessous, **Who carries the variance** (Qui porte l'écart) répartit la SV par niveau 1 de WBS ou par
    valeur d'un code d'activité, le plus en retard d'abord. Sur la démo, 792 h de retard : le génie civil
-   en porte 616.
+   en porte 616. **Lowest float (wd)** (Marge la plus faible) dit si ces heures menacent la fin : à zéro ou
+   moins, oui.
 2. Dans les sections **Where the project stands** (Où en est le projet), **At what pace** (À quel
    rythme) et **Does it end on the planned finish** (Se termine-t-il à la fin planifiée), lisez les
    chiffres d'Earned Schedule (méthode du délai acquis). **Forecast finish (P6)** (Fin prévue par P6) est

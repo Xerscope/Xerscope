@@ -24,6 +24,7 @@ import hashlib
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field, replace
 
+import numpy as np
 import pandas as pd
 
 from ..xer import Snapshot, XerError, load_snapshot
@@ -41,7 +42,8 @@ EV_BASES = {
 DEFAULT_EV_BASIS = "budgeted_planned"
 # What makes two baselines one plan (``is_same_plan``). The name, the calendar's id and the duration of a task may
 # differ between two copies of a plan without a date, an hour or a cost of it moving.
-PLAN_COLS = ["bl_start", "bl_finish", "bl_labor_hr", *EV_COLS, "bl_cost"]
+PLAN_DATES = ["bl_start", "bl_finish", "ev_start", "ev_finish"]
+PLAN_AMOUNTS = ["bl_labor_hr", "ev_labor_hr", "bl_cost"]
 # How the baseline of an update relates to it (``Baseline.kind``), as the app chose it. Shown with every
 # result; "none" stands for no baseline. Only "in file" and "exact" are what P6 measured against.
 KIND_IN_FILE = "in file"  # the P6 Project Baseline held by the update's own file
@@ -367,13 +369,19 @@ def renumbered(old: Snapshot, new: Snapshot) -> pd.DataFrame:
 
 
 def is_same_plan(one: Baseline | None, other: Baseline | None) -> bool:
-    """Tell whether two baselines ask for the same thing: the same tasks, dates, hours and costs (``PLAN_COLS``).
+    """Tell whether two baselines ask for the same thing: the same tasks, dates, hours and costs.
 
-    Whatever the P6 id of each: the weekly copy of a project carries its baseline under another one.
+    Whatever the P6 id of each: the weekly copy of a project carries its baseline under another one. Hours and
+    costs are compared as numbers, to the hundredth: 40 and 40.0 are one budget. A task moved to another calendar
+    between the same dates is not seen.
     """
     if one is None or other is None:
         return False
-    return one.frame[PLAN_COLS].sort_index().equals(other.frame[PLAN_COLS].sort_index())
+    first, second = one.frame.sort_index(), other.frame.sort_index()
+    if not first[PLAN_DATES].equals(second[PLAN_DATES]):  # the tasks too: they are the index
+        return False
+    amounts, other_amounts = (frame[PLAN_AMOUNTS].to_numpy(dtype=float) for frame in (first, second))
+    return np.allclose(amounts, other_amounts, rtol=0, atol=0.005, equal_nan=True)
 
 
 def restricted(baseline: Baseline, task_codes: Collection[str]) -> Baseline:

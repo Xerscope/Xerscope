@@ -504,6 +504,11 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "shift_wd": ("Shift (wd)", "signed", ""),
     "changes": ("Changes applied", "int", ""),
     # who carries the variance (analysis/variance_by_group.py)
+    "lowest_float_d": (
+        "Lowest float (wd)",
+        "d1",
+        "Lowest total float among the tasks behind: at zero or below, the hours missing threaten the finish.",
+    ),
     "tasks_behind": ("Tasks behind", "int", "Those that earned fewer hours than planned at the status date."),
     # Delay analysis by activity code (analysis/delay_by_code.py)
     "code_value": ("Code value", "text", "Value of the task code picked, as the earlier update assigns it."),

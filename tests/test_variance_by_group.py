@@ -7,6 +7,8 @@ A done, B and C at 50 %, D not started, E done. CIV holds A and B, MEC holds C a
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pandas as pd
 import pytest
 from conftest import baseline_box, read_folder
@@ -24,8 +26,11 @@ from xerscope.anonymize import Anonymizer
 pytestmark = pytest.mark.oracle("standard")
 
 
+NO_FLOAT = pd.Series(dtype=float)  # no total float at hand
+
+
 def _by_discipline(update, baseline) -> pd.DataFrame:
-    return variance_by_group(earned(update, baseline), group_of_tasks(update, "Discipline"))
+    return variance_by_group(earned(update, baseline), group_of_tasks(update, "Discipline"), NO_FLOAT)
 
 
 def test_the_variance_is_shared_out_by_code_value():
@@ -41,11 +46,27 @@ def test_the_variance_is_shared_out_by_code_value():
     assert table["task_code"].tolist() == ["D", "B", ""]
 
 
+def test_the_lowest_float_of_the_late_tasks_says_whether_the_finish_is_at_risk():
+    """MEC is late by C (3 days of float) and D (-2): -2. CIV by B alone (10), not A (0), which is done."""
+    update = end_of_week_2()
+    floats = pd.Series({"A": 0.0, "B": 10.0, "C": 3.0, "D": -2.0, "E": 5.0})
+    table = variance_by_group(earned(update, the_plan()), group_of_tasks(update, "Discipline"), floats)
+    lowest = table.set_index("code_value")["lowest_float_d"]
+    assert (lowest["MEC"], lowest["CIV"]) == (-2.0, 10.0)
+    assert pd.isna(lowest["(no value)"])
+
+
+def test_tasks_on_the_project_node_have_a_name():
+    update = end_of_week_2()
+    update = replace(update, tasks=update.tasks.assign(wbs_l1=""))
+    assert set(group_of_tasks(update, WBS_LEVEL_1)) == {"(project level)"}
+
+
 @pytest.mark.parametrize("group", ["Discipline", WBS_LEVEL_1])
 def test_the_groups_add_up_to_the_figures_of_the_page(group):
     """BAC 200, PV 200, EV 120: SV -80, by any group."""
     update, baseline = end_of_week_2(), the_plan()
-    table = variance_by_group(earned(update, baseline), group_of_tasks(update, group))
+    table = variance_by_group(earned(update, baseline), group_of_tasks(update, group), NO_FLOAT)
     point = ev_point(update, baseline)
     sums = table[["bac_hr", "pv_hr", "ev_hr", "sv_hr"]].sum().tolist()
     assert sums == [point.bac_hr, point.pv_hr, point.ev_hr, point.ev_hr - point.pv_hr] == [200.0, 200.0, 120.0, -80.0]
@@ -70,15 +91,18 @@ def test_a_group_with_nothing_to_earn_is_left_out_and_one_not_due_has_no_spi():
         },
         index=pd.Index(["A", "B"], name="task_code"),
     )
-    table = variance_by_group(values, pd.Series({"A": "milestones", "B": "later"}))
+    table = variance_by_group(values, pd.Series({"A": "milestones", "B": "later"}), NO_FLOAT)
     assert table["code_value"].tolist() == ["later"]
     assert table["spi"].isna().all()
 
 
-def test_an_anonymised_export_does_not_name_the_groups():
-    """A code value can be a company: no text column of the table is one the anonymiser writes as it is."""
+def test_an_anonymised_export_numbers_the_groups_and_names_none():
+    """A code value can be a company: the rows are told apart by a number, as in the monthly report."""
     table = _by_discipline(end_of_week_2(), the_plan())
-    assert {"code_value", "task_code", "task_name"} <= set(table)
+    table.insert(0, "split_by", "Discipline")
+    anonymous = Anonymizer().frame(table)
+    assert anonymous["code_value"].tolist() == ["Value 1", "Value 2", "Value 3"]
+    assert set(anonymous["split_by"]) == {""}
     assert not Anonymizer.SAFE_TEXT & set(table)
 
 

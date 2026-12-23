@@ -1038,13 +1038,13 @@ READINGS: dict[str, Reading] = {
     "ev_variance": Reading(
         how=(
             "One row per value of the group picked, the furthest behind first: the baseline tasks it holds, those that "
-            "earned less than planned, BAC, PV, EV, SV, SPI, and the task with the most hours missing. The SV of the "
-            "rows adds up to the page's."
+            "earned less than planned, BAC, PV, EV, SV, SPI, the lowest total float of the tasks behind, and the task "
+            "with the most hours missing. The SV of the rows adds up to the page's."
         ),
         meaning="A total SV says how many hours are missing, not where: a group ahead hides another behind.",
         conclude=(
-            "call the first row's owner first, starting with the task named. A low SPI on few hours weighs less than "
-            "a better one on many."
+            "call the first row's owner first, starting with the task named; a group whose tasks behind have no float "
+            "left threatens the finish even with fewer hours missing."
         ),
         source="docs/formulas.md §3 (EV, PV); the split is xerscope's.",
     ),
@@ -1252,15 +1252,18 @@ def schedule_reading(
     finish_all: str,
     plan_finish: str,
     tspi: float | None,
+    against_p6: str = "",
 ) -> str:
     """The Earned Schedule figures of an update put into one paragraph, in the order a reader asks: where the
     project stands, at what pace, whether it ends on the planned finish. Dates come formatted; a figure
-    missing leaves its sentence out. The only judgement is Lipke's TSPI band, which the TSPI help cites.
+    missing leaves its sentence out. ``against_p6`` (``p6_finish_reading``) takes the place of the finishes at the
+    recent and overall paces: one finish at a pace in the text, the others on their cards. The only judgement is
+    Lipke's TSPI band, which the TSPI help cites.
     """
     sentences = [
         _standing(gap_d, plan_reached),
         _pace(pace_4w, pace_all),
-        _forecasts(finish_4w, finish_all),
+        against_p6 or _forecasts(finish_4w, finish_all),
         _tspi(tspi, plan_finish),
     ]
     return " ".join(sentence for sentence in sentences if sentence)

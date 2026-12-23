@@ -206,6 +206,16 @@ class CodeClash(LeakError):
     """Two original values of one kind would get the same new code."""
 
 
+# A value of a P6 activity code can name a company: numbered, so that the rows are still told apart.
+CODE_VALUE_COLUMN = "code_value"
+
+
+def _numbered(values: pd.Series) -> list[str]:
+    """``values`` as "Value 1", "Value 2" in the order they first appear, as the monthly report numbers them."""
+    numbers, _ = pd.factorize(values)
+    return [f"Value {number + 1}" for number in numbers]
+
+
 @dataclass
 class Anonymizer:
     """New codes and the text values to keep out, for one set of XER files (one session)."""
@@ -615,9 +625,11 @@ class Anonymizer:
         return ", ".join(items)
 
     def _renamed(self, column: str, values: pd.Series) -> list | None:
-        """The notes or the project ids of ``frame`` renamed; None for any other column."""
+        """The notes, the project ids or the code values of ``frame`` renamed; None for any other column."""
         if column == "note":
             return self._notes(values)
+        if column == CODE_VALUE_COLUMN:
+            return _numbered(values)
         if is_project_id_column(column):
             return [self._project_ids(value) for value in values]
         return None

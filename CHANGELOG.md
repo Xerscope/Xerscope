@@ -18,7 +18,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   baseline was made again, the same against the plan in force before, so that the delay the new plan took in stays
   in sight.
 - Earned value: who carries the variance. The SV shared out by WBS level 1 or by the values of a task code, the
-  furthest behind first, with the task that misses the most hours.
+  furthest behind first, with the lowest float of its late tasks and the one that misses the most hours.
 - Earned value: P6's forecast finish beside the date the plan ends at the pace held so far, SPI(t), or SPI(t) since
   the baseline when it was made with work under way. It needs one update and its baseline.
 - Earned value: a new baseline is marked on the index chart and told: hours, tasks added and removed, and the

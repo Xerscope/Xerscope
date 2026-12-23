@@ -137,6 +137,24 @@ def test_other_hours_or_costs_are_another_plan(column):
     assert len(changes) == 1 and before is old
 
 
+def test_whole_hours_and_decimal_hours_are_the_same_plan():
+    """40 in one export and 40.0 in the next, or a rounding of the last digit: the same 40 hours."""
+    old = plan(PLAN_1)
+    whole = replace(old, frame=old.frame.astype({"bl_labor_hr": int, "ev_labor_hr": int}))
+    rounded = replace(old, frame=old.frame.assign(bl_labor_hr=old.frame["bl_labor_hr"] + 1e-7))
+    for new in (whole, rounded):
+        changes, before = _changes_and_plan_before(_updates(1, 2), [old, new])
+        assert changes.empty and before is None
+
+
+def test_a_missing_date_or_task_is_another_plan():
+    old = plan(PLAN_1)
+    undated = old.frame.assign(bl_finish=old.frame["bl_finish"].where(old.frame.index != "D"))
+    for frame in (undated, old.frame.drop(index="D")):
+        changes, _ = _changes_and_plan_before(_updates(1, 2), [old, replace(old, frame=frame)])
+        assert len(changes) == 1
+
+
 def test_planned_dates_are_no_plan_to_change_from_or_to():
     """They move with each update: neither side of a change of baseline."""
     first, second, third = _updates(1, 2, 3)
@@ -268,7 +286,7 @@ def test_earned_value_sets_p6s_finish_beside_the_pace_so_far(tmp_path, monkeypat
     assert cards["Forecast finish (pace so far)"] == "02 Apr 2026"
     told = [said.value for said in at.info if "13 calendar days later than P6's forecast" in said.value]
     assert len(told) == 1
-    assert "at the overall pace" not in told[0]  # one finish at a pace of the whole project in the text
+    assert told[0].count("the plan ends") == 1 and "The plan ends" not in told[0]  # one finish at a pace in the text
 
 
 def test_the_milestone_page_has_no_plan_before_with_planned_dates(tmp_path, monkeypatch):

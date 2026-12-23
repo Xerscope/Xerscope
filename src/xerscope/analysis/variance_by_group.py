@@ -12,51 +12,55 @@ from ..xer import Snapshot
 from .delay_by_code import NO_VALUE, value_of_tasks
 
 WBS_LEVEL_1 = "WBS level 1"
+PROJECT_LEVEL = "(project level)"  # the activities on the project node or on no WBS
 VARIANCE_COLUMNS = [
-    "code_value", "tasks_held", "tasks_behind", "bac_hr", "pv_hr", "ev_hr", "sv_hr", "spi", "task_code", "task_name",
+    "code_value", "tasks_held", "tasks_behind", "bac_hr", "pv_hr", "ev_hr", "sv_hr", "spi", "lowest_float_d",
+    "task_code", "task_name",
 ]  # fmt: skip
 
 
 def group_of_tasks(snapshot: Snapshot, group: str) -> pd.Series:
     """Return the group of each Activity ID of ``snapshot``: its WBS level 1, or its value of the code type ``group``.
 
-    ``group`` is ``WBS_LEVEL_1`` or the file's label of a P6 activity code type. A task without one is left out.
+    ``group`` is ``WBS_LEVEL_1`` or the file's label of a P6 activity code type; a task without a value of it is
+    left out.
     """
     if group == WBS_LEVEL_1:
-        return snapshot.by_code["wbs_l1"]
+        return snapshot.by_code["wbs_l1"].replace("", PROJECT_LEVEL)
     return pd.Series(value_of_tasks(snapshot, group), dtype=object)
 
 
-def variance_by_group(earned_values: pd.DataFrame, group_of_task: pd.Series) -> pd.DataFrame:
+def variance_by_group(earned_values: pd.DataFrame, group_of_task: pd.Series, total_float_d: pd.Series) -> pd.DataFrame:
     """Return one row per group with hours to earn, the furthest behind first: its BAC, PV, EV, SV and SPI in hours.
 
-    ``earned_values``: ``evm.earned``, of which the tasks the update holds count. ``tasks_behind``: those that
-    earned less than planned; ``task_code`` and ``task_name``: the one with the most hours missing, empty without
-    any. No SPI where nothing was planned yet. The group is ``code_value``, a column the anonymised exports empty: it
-    can name a company.
+    ``earned_values``: ``evm.earned``, of which the tasks the update holds count. No SPI where nothing was planned
+    yet. ``tasks_behind``: the tasks that earned less than planned; ``lowest_float_d``: the lowest of their total
+    floats (``total_float_d``, by Activity ID), as hours missing on tasks with float do not move the finish yet;
+    ``task_code`` and ``task_name``: the one with the most hours missing. The group is ``code_value``, a column the
+    anonymised exports number: it can name a company.
     """
     held = earned_values[earned_values["in_snapshot"]]
-    gap_hr = held["ev_hr"] - held["pv_hr"]
-    tasks = pd.DataFrame(
-        {
-            "code_value": held.index.map(group_of_task).fillna(NO_VALUE),
-            "tasks_held": 1,
-            "tasks_behind": (gap_hr.round(2) < 0).astype(int),
-            "bac_hr": held["bl_labor_hr"],
-            "pv_hr": held["pv_hr"],
-            "ev_hr": held["ev_hr"],
-            "sv_hr": gap_hr,
-        },
-        index=held.index,
+    tasks = held.rename(columns={"bl_labor_hr": "bac_hr"})[["task_name", "bac_hr", "pv_hr", "ev_hr"]].assign(
+        code_value=held.index.map(group_of_task).fillna(NO_VALUE),
+        sv_hr=held["ev_hr"] - held["pv_hr"],
+        lowest_float_d=total_float_d.reindex(held.index),
     )
-    groups = tasks.groupby("code_value").sum()
+    groups = tasks.groupby("code_value")[["bac_hr", "pv_hr", "ev_hr", "sv_hr"]].sum()
+    groups["tasks_held"] = tasks.groupby("code_value").size()
     groups["spi"] = groups["ev_hr"] / groups["pv_hr"].where(groups["pv_hr"] > 0)
-    behind = tasks[tasks["tasks_behind"] == 1].sort_values("sv_hr", kind="stable")
-    furthest = behind.reset_index(names="task_code").groupby("code_value")["task_code"].first()
-    groups["task_code"] = furthest.reindex(groups.index).fillna("")
-    groups["task_name"] = groups["task_code"].map(held["task_name"]).fillna("")
+    groups = groups.join(_tasks_behind(tasks[tasks["sv_hr"].round(2) < 0]))
+    groups["tasks_behind"] = groups["tasks_behind"].fillna(0).astype(int)
+    groups[["task_code", "task_name"]] = groups[["task_code", "task_name"]].fillna("")
     with_hours = groups[groups["bac_hr"] > 0].reset_index()
     return with_hours.sort_values(["sv_hr", "code_value"], ignore_index=True)[VARIANCE_COLUMNS]
+
+
+def _tasks_behind(behind: pd.DataFrame) -> pd.DataFrame:
+    """Return, per group, how many tasks are ``behind``, their lowest float and the one with the most hours missing."""
+    furthest = behind.sort_values("sv_hr", kind="stable").drop_duplicates("code_value").reset_index(names="task_code")
+    by_group = behind.groupby("code_value")
+    counts = pd.DataFrame({"tasks_behind": by_group.size(), "lowest_float_d": by_group["lowest_float_d"].min()})
+    return counts.join(furthest.set_index("code_value")[["task_code", "task_name"]])
 
 
 def variance_reading(groups: pd.DataFrame) -> str:

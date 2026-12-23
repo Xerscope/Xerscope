@@ -366,11 +366,12 @@ def show_earned_schedule(
         pace_4w,
         pace_all,
         ui.fmt_date(finish_4w, ""),
-        "",  # the finish at the pace of all updates stays on its card: the text gives one, at the pace held
+        ui.fmt_date(finish_all, ""),
         ui.fmt_date(schedule.plan_finish),
         schedule.tspi,
+        against_p6,
     )
-    st.info(f"{reading} {against_p6}".strip(), icon=":material/schedule:")
+    st.info(reading, icon=":material/schedule:")
     lag_text = copied_lag_text(*lag)
     if lag_text is not None:
         st.warning(lag_text, icon=":material/warning:")
@@ -392,7 +393,7 @@ def show_variance_by_group(snapshot, earned_values: pd.DataFrame) -> None:
         "work: the first row is then who to call.",
         key="ev_variance_group",
     )
-    groups = variance_by_group(earned_values, group_of_tasks(snapshot, group))
+    groups = variance_by_group(earned_values, group_of_tasks(snapshot, group), snapshot.by_code["total_float_d"])
     st.info(ui.md_text(variance_reading(groups)), icon=":material/groups:")
     ui.table(
         groups,
@@ -404,7 +405,10 @@ def show_variance_by_group(snapshot, earned_values: pd.DataFrame) -> None:
         },
     )
     csv_download(
-        groups, f"variance_{ui.stamp(snapshot.data_date)}.csv", key="ev_variance_csv", sources=[snapshot.source]
+        groups.assign(split_by=group),
+        f"variance_{ui.stamp(snapshot.data_date)}.csv",
+        key="ev_variance_csv",
+        sources=[snapshot.source],
     )
 
 
