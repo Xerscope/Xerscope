@@ -44,8 +44,9 @@ its session ended (`5a2db20`).
 (`_parsed_snapshots`) and ordered most recent first (`files_window.most_recent_first`).
 `LoadJob.run` hands the others to `reading.read_updates`:
 
-- `reading.worker_count` takes `XERSCOPE_LOAD_WORKERS` (`WORKERS_VARIABLE`), else one per core,
-  never above `MAX_WORKERS = 2` nor above the number of files. A value that is not a whole ASCII
+- `reading.worker_count` takes `XERSCOPE_LOAD_WORKERS` (`WORKERS_VARIABLE`), else `DEFAULT_WORKERS = 2`,
+  never above one per core nor above the number of files (until 2026-12-23 two was also the ceiling of the variable,
+  set for the NAS of ADR-0025, since given up). A value that is not a whole ASCII
   number of at least 1 (`""`, `"0"`, `"-1"`, `"two"`, `"²"`, `"1.5"`) is ignored and the default
   applies.
 - With more than one file and more than one worker, `_read_on_workers` reads on a
@@ -162,7 +163,7 @@ Negative:
 
 ## References
 
-- `src/xerscope/app/reading.py`: `MAX_WORKERS`, `WORKERS_VARIABLE`, `worker_count`, `read_update`,
+- `src/xerscope/app/reading.py`: `DEFAULT_WORKERS`, `WORKERS_VARIABLE`, `worker_count`, `read_update`,
   `read_updates`, `_read_on_workers`, `store_of`.
 - `src/xerscope/app/loading.py`: `LoadJob`, `_start_load`, `_parsed_snapshots`, `_collect`,
   `_poll_load`, `background_jobs`, `_forget_previous_series`, `_keep_parsed`, `load_series`.

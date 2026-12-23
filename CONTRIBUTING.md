@@ -277,7 +277,7 @@ sideways scroll in Chromium, light and dark, on a desktop and a phone.
 ## Commits and pull requests
 
 - One branch per change, merged through a pull request; nothing is pushed to `main`.
-  Branch names say what changes (`fix/mta-stop-at-completion`, `docs/nas-env-file`).
+  Branch names say what changes (`fix/mta-stop-at-completion`, `docs/host-env-file`).
 - The features are frozen from the tag `v1.0.0-rc.1` to 1.0.0: only fixes, security updates and documentation are
   merged.
 - Commit subject: imperative or descriptive, one line, what changes
