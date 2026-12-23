@@ -1227,6 +1227,9 @@ READINGS: dict[str, Reading] = {
 TSPI_HOLDS, TSPI_CATCH_UP = 1.00, 1.10  # Lipke: up to 1.00 the date holds; above 1.10 it is rarely caught up
 
 
+SHORT_PACE_DAYS = 28  # the window of the recent pace (``evm.moving_window``)
+
+
 def schedule_reading(
     gap_d: float | None,
     plan_reached: str,
@@ -1250,38 +1253,60 @@ def schedule_reading(
     return " ".join(sentence for sentence in sentences if sentence)
 
 
-def p6_finish_reading(p6_finish: pd.Timestamp | None, at_pace: pd.Timestamp | None, pace: float | None) -> str:
-    """P6's forecast finish set against the date the plan ends at the pace held so far; empty without either."""
+def p6_finish_reading(
+    p6_finish: pd.Timestamp | None,
+    at_pace: pd.Timestamp | None,
+    pace: float | None,
+    days: int,
+    baseline_date: pd.Timestamp | None = None,
+) -> str:
+    """P6's forecast finish set against the date the plan ends at the pace held so far; empty without either.
+
+    ``days``: the calendar days that pace covers, from ``baseline_date`` when it does not start with the plan. Under
+    four weeks, the window of the other paces, the two dates are given and not compared.
+    """
     if p6_finish is None or at_pace is None or pace is None or pd.isna(p6_finish):
         return ""
-    days = (at_pace.normalize() - p6_finish.normalize()).days
-    side = "later" if days > 0 else "earlier"
-    gap = f"{abs(days)} calendar days {side} than P6's forecast" if days else "the date P6 forecasts"
+    held = "so far" if baseline_date is None else f"since the baseline of {baseline_date:%d %b %Y}"
     return (
-        f"P6 forecasts the finish on {p6_finish:%d %b %Y}. At the pace held so far ({pace:.2f}) the plan ends on "
-        f"{at_pace:%d %b %Y}, {gap}."
+        f"P6 forecasts the finish on {p6_finish:%d %b %Y}. At the pace held {held} ({pace:.2f} over {days} days) the "
+        f"plan ends on {at_pace:%d %b %Y}{_against_p6(p6_finish, at_pace, days)}."
     )
+
+
+def _against_p6(p6_finish: pd.Timestamp, at_pace: pd.Timestamp, days_covered: int) -> str:
+    """How far the date of the pace held is from P6's; under four weeks, why that is not told."""
+    if days_covered < SHORT_PACE_DAYS:
+        return ": too few days to judge P6's date by, read it again after four weeks"
+    days = (at_pace.normalize() - p6_finish.normalize()).days
+    if days == 0:
+        return ", the date P6 forecasts"
+    return f", {abs(days)} calendar days {'later' if days > 0 else 'earlier'} than P6's forecast"
 
 
 def baseline_change_text(change: pd.Series) -> str:
-    """One row of ``evm.baseline_changes`` in words: the hours, the tasks and the lag the new plan moved."""
+    """One row of ``evm.baseline_changes`` in words: the hours, the tasks and the lag on each of the two plans."""
     old_hours, new_hours = change["bac_old_hr"], change["bac_new_hr"]
-    hours = (
-        f"BAC {old_hours:,.0f} → {new_hours:,.0f} h"
-        if round(old_hours) != round(new_hours)
-        else (f"BAC {new_hours:,.0f} h in both")
-    )
+    hours = f"BAC {new_hours:,.0f} h in both"
+    if round(old_hours) != round(new_hours):
+        hours = f"BAC {old_hours:,.0f} → {new_hours:,.0f} h"
     scope = f"tasks: {change['added']} added, {change['removed']} removed"
-    return f"{change['data_date']:%d %b %Y}: new baseline. {hours}; {scope}.{_absorbed(change['absorbed_d'])}"
+    lag = _lag_on_each_plan(change["gap_old_d"], change["gap_new_d"])
+    return f"{change['data_date']:%d %b %Y}: new baseline. {hours}; {scope}.{lag}"
 
 
-def _absorbed(days: float) -> str:
-    """The lag a change of baseline takes out of the figures, or adds to them; empty when it moves none."""
-    if pd.isna(days) or round(days) == 0:
+def _lag_on_each_plan(old_d: float, new_d: float) -> str:
+    """Where the update stands on the plan it leaves and on the one it takes; empty when it stands the same."""
+    if pd.isna(old_d) or pd.isna(new_d) or round(old_d) == round(new_d):
         return ""
-    if days > 0:
-        return f" It takes {days:.0f} calendar days of lag out of the figures from then on."
-    return f" It adds {-days:.0f} calendar days of lag to the figures from then on."
+    return f" The update is {_gap_text(old_d)} on the plan before and {_gap_text(new_d)} on the new one."
+
+
+def _gap_text(gap_d: float) -> str:
+    """A time gap in words: calendar days behind when negative, ahead when positive."""
+    if round(gap_d) == 0:
+        return "on time"
+    return f"{abs(gap_d):.0f} calendar days {'behind' if gap_d < 0 else 'ahead'}"
 
 
 def _standing(gap_d: float | None, plan_reached: str) -> str:

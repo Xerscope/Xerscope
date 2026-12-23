@@ -6,18 +6,22 @@ figure read on the new one. These readings put them back beside it.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pandas as pd
 import pytest
 from pmxmlkit import activity, baseline, pmxml_bytes
 from test_baseline_choice import _done, _read, _started
-from test_evm_weekly import FRIDAYS, PLAN_1, PLAN_2, PROGRESS, series, tasks_at, two_plans
+from test_evm_weekly import FRIDAYS, PLAN_1, PLAN_2, PROGRESS, plan, series, tasks_at, two_plans
 from xerkit import snap, todo, xer_text
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.evm import baseline_changes, plan_before
+from xerscope.analysis.ev_since_baseline import pace_held
+from xerscope.analysis.evm import baseline_changes, earned_schedule, plan_before
 from xerscope.analysis.explain import baseline_change_text, p6_finish_reading
 from xerscope.analysis.progress import milestone_slips, milestone_trend, milestones_against_baseline
-from xerscope.app.session import BL_EACH
+from xerscope.analysis.task_filters import CodeFilter
+from xerscope.app.session import BL_EACH, BL_PLANNED
 from xerscope.store import SnapshotStore
 from xerscope.viz.charts import build_index_trend
 
@@ -49,7 +53,7 @@ def test_a_milestone_is_read_against_its_baseline_and_the_plan_before():
         Baseline.from_snapshot(_on("2026-03-09 17:00")),
     )
     row = read.set_index("task_code").loc["M"]
-    assert row["bl_finish"] == pd.Timestamp("2026-03-13 17:00")
+    assert row["bl_date"] == pd.Timestamp("2026-03-13 17:00")
     assert (row["baseline_wd"], row["plan_before_wd"]) == (-3.0, -7.0)
 
 
@@ -68,7 +72,7 @@ def test_a_start_milestone_is_read_on_its_start_and_an_early_one_reads_positive(
 def test_a_milestone_the_baseline_does_not_hold_has_no_date_and_no_gap():
     other = Baseline.from_snapshot(snap([_milestone("N", "2026-03-13 17:00")], data_date="2026-03-02 08:00"))
     read = milestones_against_baseline(_slips(_on("2026-03-18 17:00")), _on("2026-03-18 17:00"), other, None)
-    assert read["bl_finish"].isna().all() and read["baseline_wd"].isna().all()
+    assert read["bl_date"].isna().all() and read["baseline_wd"].isna().all()
 
 
 def test_the_plan_before_is_the_last_one_that_differs():
@@ -93,7 +97,75 @@ def test_a_change_of_baseline_is_told_with_what_it_absorbed():
     text = baseline_change_text(changes.iloc[0])
     assert text.startswith("13 Mar 2026: new baseline.")
     assert "BAC 160 h in both" in text
-    assert "4 calendar days of lag out" in text
+    assert text.endswith("The update is 4 calendar days behind on the plan before and on time on the new one.")
+
+
+def test_the_lag_is_told_on_each_side_when_the_new_plan_puts_the_update_ahead():
+    """2.2 days behind on the old plan, 4.8 ahead on the new: 7 days between them, of which 2 were lag."""
+    columns = ["data_date", "bac_old_hr", "bac_new_hr", "added", "removed", "gap_old_d", "gap_new_d"]
+    change = pd.Series([pd.Timestamp("2026-03-06 17:00"), 160.0, 160.0, 0, 0, -2.2, 4.8], index=columns)
+    text = baseline_change_text(change)
+    assert "2 calendar days behind on the plan before and 5 calendar days ahead on the new one" in text
+
+
+def _changes_and_plan_before(updates, baselines, code_filter=None):
+    """What both readings of a change of baseline say of ``updates``, each read on the baseline beside it."""
+    of_update = {id(update): baseline for update, baseline in zip(updates, baselines, strict=True)}
+    store = SnapshotStore(updates)
+    changes = baseline_changes(store, lambda update: of_update[id(update)], code_filter=code_filter)
+    return changes, plan_before(store, lambda update: of_update[id(update)])
+
+
+def _updates(*weeks: int):
+    return [snap(tasks_at(PLAN_1, PROGRESS[week]), data_date=FRIDAYS[week]) for week in weeks]
+
+
+@pytest.mark.parametrize("column", ["bl_name", "bl_clndr_id", "bl_duration_hr"])
+def test_the_same_dates_and_hours_are_the_same_plan(column):
+    """A task renamed, a calendar copied under another id, a duration held otherwise: no figure moves."""
+    old = plan(PLAN_1)
+    new = replace(old, frame=old.frame.assign(**{column: "other" if column != "bl_duration_hr" else 1.0}))
+    changes, before = _changes_and_plan_before(_updates(1, 2), [old, new])
+    assert changes.empty and before is None
+
+
+@pytest.mark.parametrize("column", ["bl_labor_hr", "ev_labor_hr", "bl_cost"])
+def test_other_hours_or_costs_are_another_plan(column):
+    old = plan(PLAN_1)
+    new = replace(old, frame=old.frame.assign(**{column: old.frame[column] + 8.0}))
+    changes, before = _changes_and_plan_before(_updates(1, 2), [old, new])
+    assert len(changes) == 1 and before is old
+
+
+def test_planned_dates_are_no_plan_to_change_from_or_to():
+    """They move with each update: neither side of a change of baseline."""
+    first, second, third = _updates(1, 2, 3)
+    planned_dates = [Baseline.planned(update) for update in (first, second, third)]
+    changes, before = _changes_and_plan_before([first, second], [planned_dates[0], plan(PLAN_2)])
+    assert changes.empty and before is None
+    changes, before = _changes_and_plan_before([first, second], [plan(PLAN_2), planned_dates[1]])
+    assert changes.empty and before is None
+    changes, before = _changes_and_plan_before([first, second, third], [plan(PLAN_1), planned_dates[1], plan(PLAN_2)])
+    assert len(changes) == 1 and before is not None and not before.is_planned
+
+
+def test_an_update_without_a_baseline_does_not_hide_the_change():
+    """Plan 1, blank, plan 2: told at the third update, as the milestones' plan before."""
+    changes, before = _changes_and_plan_before(_updates(1, 2, 3), [plan(PLAN_1), None, plan(PLAN_2)])
+    assert changes["data_date"].tolist() == [pd.Timestamp(FRIDAYS[3])]
+    assert before is not None
+
+
+def test_a_change_outside_the_code_shown_is_no_change_of_that_part():
+    """The new plan drops C and D, of MEC: CIV (A, B) keeps its plan, MEC loses two tasks."""
+    codes = [(task, "Discipline", value) for task, value in zip("ABCD", ["CIV", "CIV", "MEC", "MEC"], strict=True)]
+    updates = [snap(tasks_at(PLAN_1, PROGRESS[week]), data_date=FRIDAYS[week], codes=codes) for week in (1, 2)]
+    old = plan(PLAN_1)
+    baselines = [old, replace(old, frame=old.frame.loc[["A", "B"]])]
+    civ, _ = _changes_and_plan_before(updates, baselines, CodeFilter("Discipline", ("CIV",)))
+    mec, _ = _changes_and_plan_before(updates, baselines, CodeFilter("Discipline", ("MEC",)))
+    assert civ.empty
+    assert mec["removed"].tolist() == [2]
 
 
 @pytest.mark.parametrize(
@@ -105,13 +177,35 @@ def test_a_change_of_baseline_is_told_with_what_it_absorbed():
     ],
 )
 def test_p6s_finish_is_set_against_the_pace_so_far(p6, at_pace, said):
-    text = p6_finish_reading(pd.Timestamp(p6), pd.Timestamp(at_pace), 0.78)
+    text = p6_finish_reading(pd.Timestamp(p6), pd.Timestamp(at_pace), 0.78, 49)
     assert "0.78" in text and said in text
 
 
 def test_no_pace_or_no_finish_says_nothing():
-    assert p6_finish_reading(pd.Timestamp("2027-03-23"), None, None) == ""
-    assert p6_finish_reading(None, pd.Timestamp("2027-03-23"), 1.0) == ""
+    assert p6_finish_reading(pd.Timestamp("2027-03-23"), None, None, 49) == ""
+    assert p6_finish_reading(None, pd.Timestamp("2027-03-23"), 1.0, 49) == ""
+
+
+@pytest.mark.parametrize(("days", "is_short"), [(27, True), (28, False)])
+def test_a_pace_of_less_than_four_weeks_is_not_set_against_p6s_date(days, is_short):
+    """A baseline made two weeks ago: 0.50 is the pace of two weeks, not of the project."""
+    finishes = pd.Timestamp("2027-03-23"), pd.Timestamp("2027-08-20")
+    text = p6_finish_reading(*finishes, 0.5, days, pd.Timestamp("2026-10-05"))
+    assert f"since the baseline of 05 Oct 2026 (0.50 over {days} days)" in text
+    assert ("150 calendar days later" in text) is not is_short
+    assert ("read it again after four weeks" in text) is is_short
+
+
+def test_the_pace_held_says_what_it_covers():
+    """U5, Friday 27 March, on plan 1 from Monday 23 February: 32 days, 17.5 plan days in 25, 0.70. Since a
+    baseline of 6 March, 21 days before: 7.5 plan days gained in 15, 0.50."""
+    update = snap(tasks_at(PLAN_1, PROGRESS[5]), data_date=FRIDAYS[5])
+    held = pace_held(earned_schedule(update, plan(PLAN_1)), None)
+    assert (held.ratio, held.days, held.baseline_date) == (pytest.approx(0.70), 32, None)
+    made_on = pd.Timestamp(FRIDAYS[2])
+    since = pd.Series({"baseline_date": made_on, "es_gain_min": 7.5 * 480, "at_gain_min": 15 * 480})
+    held = pace_held(earned_schedule(update, plan(PLAN_1)), since)
+    assert (held.ratio, held.days, held.baseline_date) == (0.5, 21, made_on)
 
 
 def test_the_index_chart_marks_the_change_of_baseline():
@@ -172,7 +266,22 @@ def test_earned_value_sets_p6s_finish_beside_the_pace_so_far(tmp_path, monkeypat
     cards = {metric.label: metric.value for metric in at.metric}
     assert (cards["SPI(t)"], cards["Forecast finish (P6)"]) == ("0.700", "20 Mar 2026")
     assert cards["Forecast finish (pace so far)"] == "02 Apr 2026"
-    assert any("13 calendar days later than P6's forecast" in said.value for said in at.info)
+    told = [said.value for said in at.info if "13 calendar days later than P6's forecast" in said.value]
+    assert len(told) == 1
+    assert "at the overall pace" not in told[0]  # one finish at a pace of the whole project in the text
+
+
+def test_the_milestone_page_has_no_plan_before_with_planned_dates(tmp_path, monkeypatch):
+    for number, (day, date) in enumerate((("02", "2026-03-13 17:00"), ("09", "2026-03-18 17:00"))):
+        text = xer_text([_milestone("M", date)], data_date=f"2026-03-{day} 08:00")
+        (tmp_path / f"w{number}.xer").write_text(text, encoding="utf-8")
+    at = _read(_started(tmp_path, monkeypatch), 2)
+    box = next(box for box in at.selectbox if (box.key or "").startswith("baseline:bl_choice"))
+    box.set_value(BL_PLANNED).run()
+    at = _done(at).switch_page("views/milestones.py").run()
+    assert not at.exception, [error.value for error in at.exception]
+    assert not [frame for frame in at.dataframe if "plan_before_wd" in frame.value.columns]
+    assert not [said for said in at.caption if "The plan before" in said.value]
 
 
 def test_the_milestone_page_shows_the_baseline(tmp_path, monkeypatch):

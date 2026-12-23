@@ -39,6 +39,9 @@ EV_BASES = {
     "at_completion_current": "At Completion values with current dates",
 }
 DEFAULT_EV_BASIS = "budgeted_planned"
+# What makes two baselines one plan (``is_same_plan``). The name, the calendar's id and the duration of a task may
+# differ between two copies of a plan without a date, an hour or a cost of it moving.
+PLAN_COLS = ["bl_start", "bl_finish", "bl_labor_hr", *EV_COLS, "bl_cost"]
 # How the baseline of an update relates to it (``Baseline.kind``), as the app chose it. Shown with every
 # result; "none" stands for no baseline. Only "in file" and "exact" are what P6 measured against.
 KIND_IN_FILE = "in file"  # the P6 Project Baseline held by the update's own file
@@ -361,6 +364,16 @@ def renumbered(old: Snapshot, new: Snapshot) -> pd.DataFrame:
     ]
     pairs = pairs.rename(columns={"task_code_old": "old_code", "task_code_new": "new_code"})
     return pairs[RENUMBERED_COLUMNS].sort_values("old_code").reset_index(drop=True)
+
+
+def is_same_plan(one: Baseline | None, other: Baseline | None) -> bool:
+    """Tell whether two baselines ask for the same thing: the same tasks, dates, hours and costs (``PLAN_COLS``).
+
+    Whatever the P6 id of each: the weekly copy of a project carries its baseline under another one.
+    """
+    if one is None or other is None:
+        return False
+    return one.frame[PLAN_COLS].sort_index().equals(other.frame[PLAN_COLS].sort_index())
 
 
 def restricted(baseline: Baseline, task_codes: Collection[str]) -> Baseline:

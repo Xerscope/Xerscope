@@ -83,7 +83,7 @@ def milestones_against_baseline(
 ) -> pd.DataFrame:
     """Return ``slips`` (``milestone_slips``) with each milestone's date in the baseline of ``snapshot``.
 
-    ``bl_finish`` and ``baseline_wd``: that date and the working days the latest forecast is from it, late
+    ``bl_date`` and ``baseline_wd``: that date and the working days the latest forecast is from it, late
     negative. ``plan_before_wd``: the same against ``before``, the plan in force before (``evm.plan_before``):
     what a plan made again took out of the first is the difference of the two. Columns without a plan to read
     are not added; a milestone deleted since has no gap.
@@ -91,7 +91,7 @@ def milestones_against_baseline(
     read = slips.copy()
     if baseline is not None:
         in_force = _dates_and_gaps(slips, snapshot, baseline)
-        read["bl_finish"], read["baseline_wd"] = in_force["planned"], in_force["gap_wd"]
+        read["bl_date"], read["baseline_wd"] = in_force["planned"], in_force["gap_wd"]
     if before is not None:
         read["plan_before_wd"] = _dates_and_gaps(slips, snapshot, before)["gap_wd"]
     return read

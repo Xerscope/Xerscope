@@ -474,6 +474,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "signed",
         "Move of the milestone in the month, in working days of its calendar; days lost negative.",
     ),
+    "bl_date": ("BL date", "datetime", "Its date in the baseline: the start of a start milestone, else the finish."),
     "baseline_wd": (
         "Against baseline (wd)",
         "signed",

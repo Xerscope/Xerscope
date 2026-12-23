@@ -20,7 +20,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Earned value: P6's forecast finish beside the date the plan ends at the pace held so far, SPI(t), or SPI(t) since
   the baseline when it was made with work under way. It needs one update and its baseline.
 - Earned value: a new baseline is marked on the index chart and told: hours, tasks added and removed, and the
-  calendar days of lag it takes out of the figures.
+  time gap of the update on the old plan and on the new one.
 
 ### Changed
 

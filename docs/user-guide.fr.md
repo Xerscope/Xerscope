@@ -726,7 +726,7 @@ jour à l'autre. La tendance a besoin d'au moins deux mises à jour. Procédez c
 2. Lisez le graphique, une ligne par jalon. Le dernier point est rouge quand le jalon est devenu
    plus tardif dans la dernière mise à jour, et vert quand il est devenu plus précoce.
 3. Dans la section **Slippage** (Glissement), lisez le glissement de chaque jalon en jours ouvrés
-   sur son propre calendrier. Une date plus tardive se lit en négatif. Avec une Baseline, **BL finish**
+   sur son propre calendrier. Une date plus tardive se lit en négatif. Avec une Baseline, **BL date**
    est la date du jalon dans celle-ci et **Against baseline (wd)** (Par rapport à la Baseline) les jours
    ouvrés d'écart. Quand la Baseline a été refaite, **Against the plan before (wd)** (Par rapport au plan
    précédent) lit le même jalon sur le plan remplacé : −3 à côté de −7 signifie que le nouveau plan a

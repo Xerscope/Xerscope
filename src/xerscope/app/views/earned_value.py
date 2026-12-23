@@ -6,7 +6,7 @@ import streamlit as st
 from xerscope.analysis import builtin_standards
 from xerscope.analysis.baseline import EV_BASES
 from xerscope.analysis.ev_anomalies import ev_anomalies
-from xerscope.analysis.ev_since_baseline import gains_since_baseline, pace_so_far
+from xerscope.analysis.ev_since_baseline import gains_since_baseline, pace_held
 from xerscope.analysis.evm import (
     EarnedSchedule,
     baseline_changes,
@@ -257,8 +257,8 @@ def show_earned_schedule(
     pace_4w = gain_ratio(window, "es_gain_min", "at_gain_min")
     pace_all = gain_ratio(since_first, "es_gain_min", "at_gain_min")
     finish_planned = schedule.finish_at(1.0)
-    held_pace = pace_so_far(schedule, since_baseline)
-    finish_so_far = schedule.finish_at(held_pace)
+    held = pace_held(schedule, since_baseline)
+    finish_so_far = schedule.finish_at(held.ratio)
     finish_4w, finish_all = schedule.finish_at(pace_4w), schedule.finish_at(pace_all)
     st.markdown("**Where the project stands**")
     ui.kpis(
@@ -324,7 +324,7 @@ def show_earned_schedule(
                 ui.fmt_date(finish_so_far, "n/a"),
                 None,
                 "When the plan ends if what is left of it is done at the SPI(t) of this update; since the baseline "
-                "was made when work was under way then. It needs this update alone.",
+                "was made when work was under way then: the text below says how many days that covers.",
             ),
             (
                 "Forecast finish (4 weeks)",
@@ -358,17 +358,18 @@ def show_earned_schedule(
         ],
         formulas=KPI_FORMULAS,
     )
+    against_p6 = p6_finish_reading(p6_finish, finish_so_far, held.ratio, held.days, held.baseline_date)
     reading = schedule_reading(
         gap,
         ui.fmt_date(schedule.es_date),
         pace_4w,
         pace_all,
         ui.fmt_date(finish_4w, ""),
-        ui.fmt_date(finish_all, ""),
+        "",  # the finish at the pace of all updates stays on its card: the text gives one, at the pace held
         ui.fmt_date(schedule.plan_finish),
         schedule.tspi,
     )
-    st.info(f"{reading} {p6_finish_reading(p6_finish, finish_so_far, held_pace)}".strip(), icon=":material/schedule:")
+    st.info(f"{reading} {against_p6}".strip(), icon=":material/schedule:")
     lag_text = copied_lag_text(*lag)
     if lag_text is not None:
         st.warning(lag_text, icon=":material/warning:")
@@ -733,7 +734,6 @@ show_earned_schedule(
     part.activities["finish"].max(),  # of the tasks shown: finish_date stays the project's under a task code
     since_baseline,
 )
-# planned dates move with each update: they are no baseline made again
 changes = memo(
     ("baseline_changes", code_filter),
     baseline_changes,
@@ -742,7 +742,5 @@ changes = memo(
     st.session_state.get("guid_link", False),
     code_filter,
 )
-show_charts(
-    series, curve, part, part_baseline, costs, code_filter, changes.iloc[:0] if baseline.is_planned else changes
-)
+show_charts(series, curve, part, part_baseline, costs, code_filter, changes)
 show_activity_detail(snapshot, baseline, point, earned_values)
