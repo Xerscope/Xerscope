@@ -155,9 +155,15 @@ def test_a_word_nothing_holds_is_named_and_no_task_set_is_passed_for_it(update):
     assert asked.offers == ()
 
 
-def test_the_sets_that_give_no_task_come_last(update):
-    counts = [len(offer.funnel.rows) for offer in _ask(update, "commissioning in April").offers]
-    assert counts == [1, 1, 0, 0, 0, 0]  # A3 starts, then is under way, in April; nothing else is
+def test_a_set_of_filters_that_gives_no_task_is_not_offered(update):
+    # in April, A3 alone starts, then is under way: no task coded Commissioning, none of that name
+    assert set(_sets(_ask(update, "commissioning in April")).values()) == {"A3"}
+
+
+def test_a_period_without_any_task_offers_the_names_whenever_they_run(update):
+    offered = _sets(_ask(update, "commissioning in September"))
+    assert next(iter(offered.items())) == (("WBS: Commissioning (2 branches)",), "A1A2A3")
+    assert all(len(labels) == 1 for labels in offered)
 
 
 def test_each_filter_is_a_step_of_the_funnel(update):
@@ -181,3 +187,26 @@ def test_a_question_in_plain_words_leaves_nothing_unread(update):
 
 def test_a_singular_and_its_plural_are_one_filter(update):
     assert len(_ask(update, "essais du data hall 1").offers) == 1
+
+
+@pytest.mark.parametrize(("halls", "asked"), [(6, True), (7, False)])
+def test_which_branch_is_asked_only_when_every_one_can_be_listed(halls, asked):
+    nodes = [_node(f"H{n}", "10", f"DH{n}", f"Data Hall {n}") for n in range(1, halls + 1)]
+    nodes += [_node(f"C{n}", f"H{n}", "COM", "Commissioning") for n in range(1, halls + 1)]
+    task = _task("A1", "Test", "C1", "2026-05-04", "2026-05-08")
+    question = _ask(snap([task], wbs=[*ROOT_WBS, *nodes], data_date="2026-04-01 08:00"), "commissioning").question
+    assert (question is not None and len(question.options) == halls) is asked
+
+
+def test_a_filter_taken_off_leaves_the_others_applied(update):
+    offer = _ask(update, "commissioning en mai").offers[0]
+    left = query.kept(offer, {"Start 01/05/2026–31/05/2026"}, update.activities, update, tree(update))
+    assert [step.label for step in left.steps] == ["WBS: Commissioning (2 branches)"]
+    assert "".join(sorted(left.rows["task_code"])) == "A1A2A3"
+
+
+@pytest.mark.parametrize(("sentence", "named"), [("LOE en mai", True), ("commissioning en mai", False)])
+def test_a_sentence_naming_level_of_effort_is_known_before_the_page_hides_it(sentence, named):
+    effort = {**_task("L1", "Management", "40", "2026-05-04", "2026-05-08"), "task_type": "TT_LOE"}
+    update = snap([*TASKS, effort], wbs=NODES, data_date="2026-04-01 08:00")
+    assert query.names_level_of_effort(sentence, query.vocabulary(update, tree(update))) is named

@@ -512,6 +512,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `baseline_export` reads `baseline_file`, `session` and `xml_baselines`;
   `baselines` reads `baseline_export`, `baseline_file`, `session` and `ui`;
   `cache` reads `baselines`;
+  `ask_field` reads `cache`, `loading` and `ui`;
   `window_draft` reads `baseline_file`, `session` and `ui`;
   `baseline_window` reads `baseline_export`, `baseline_file`, `baselines`, `session`, `sign_in`, `ui`,
   `window_draft` and `xml_baselines`;

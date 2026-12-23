@@ -12,7 +12,7 @@ place that holds it is one reading. A name merely close to a word of the file is
 from __future__ import annotations
 
 import itertools
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 
 import pandas as pd
@@ -31,7 +31,7 @@ from .vocab import Vocabulary
 
 MAX_OFFERS = 6  # sets of filters shown at once
 MAX_READINGS = 4  # of one word
-MAX_OPTIONS = 6  # answers offered to one question
+MAX_OPTIONS = 6  # answers a question may offer: past it, a second name in the sentence says more than a list
 LONGEST_NAME = 6  # words of a name looked up as one
 # what a planner writes around the names: it filters nothing
 FILLER = frozenset(
@@ -67,10 +67,15 @@ class Reading:
 
 @dataclass(frozen=True)
 class Offer:
-    """One set of filters, and the funnel that applies them: a step each."""
+    """One set of filters, (label, expression) each, and the funnel that applies them: a step each."""
 
-    labels: tuple[str, ...]
+    filters: tuple[tuple[str, Expr], ...]
     funnel: Funnel
+
+    @property
+    def labels(self) -> tuple[str, ...]:
+        """The filters in words, in the order applied."""
+        return tuple(label for label, _ in self.filters)
 
 
 @dataclass(frozen=True)
@@ -108,10 +113,34 @@ def propose(
     if unread or not items:
         return Proposals((), question, unread)
     context = Context(snapshot, nodes, baseline)
-    offers = [
-        _offer(choice, tasks, snapshot, context, vocab) for choice in _combinations(items, words, _date_said(said))
-    ]
-    return Proposals(_ranked(offers), question)
+
+    def offers(some: list[Item]) -> list[Offer]:
+        choices = _combinations(some, words, _date_said(said))
+        return [_offer(choice, tasks, snapshot, context, vocab) for choice in choices]
+
+    found = _giving_tasks(offers(items))
+    if not found and (undated := [item for item in items if not _is_period(item)]):
+        found = _giving_tasks(offers(undated))  # nothing in that period: the same names, whenever they run
+    return Proposals(found, question)
+
+
+def kept(
+    offer: Offer,
+    dropped: Collection[str],
+    tasks: pd.DataFrame,
+    snapshot: Snapshot,
+    nodes: pd.DataFrame,
+    baseline: Baseline | None = None,
+) -> Funnel:
+    """Return the funnel of ``offer`` over ``tasks`` without the filters whose labels are ``dropped``."""
+    filters = [(label, expr) for label, expr in offer.filters if label not in dropped]
+    return _applied(filters, tasks, snapshot, Context(snapshot, nodes, baseline))
+
+
+def names_level_of_effort(text: str, vocab: Vocabulary) -> bool:
+    """Return whether ``text`` asks for level-of-effort tasks, which a page may hide by default."""
+    items, _ = clause_items(tokens(text[:MAX_CHARS]), vocab)
+    return any(isinstance(value, Atom) and value.kind == "loe" for _, _, value in items)
 
 
 # --- the names of the sentence ------------------------------------------------------------------
@@ -265,8 +294,8 @@ def _question(words: Mapping[str, list[Reading]], names: Names, answers: Mapping
         if not words[word] and (close := names.close_to(word)):
             return Question(word, tuple(close))
     for word in words:
-        if word not in answers and len(branches := names.branches_named(word)) > 1:
-            return Question(word, tuple(branches[:MAX_OPTIONS]))
+        if word not in answers and 1 < len(branches := names.branches_named(word)) <= MAX_OPTIONS:
+            return Question(word, tuple(branches))
     return None
 
 
@@ -309,12 +338,16 @@ def _offer(choice: list[Item], tasks: pd.DataFrame, snapshot: Snapshot, context:
     """Return the choice as a funnel over ``tasks``, one step per filter."""
     labels = {item[2].expr: item[2].label for item in choice if isinstance(item[2], Reading)}
     plain_items = [(at, kind, value.expr if isinstance(value, Reading) else value) for at, kind, value in choice]
-    filters = _branches_apart_added(parsed(plain_items), tasks, context)
+    found = _branches_apart_added(parsed(plain_items), tasks, context)
+    filters = tuple((labels.get(expr) or _label(expr, labels, vocab), expr) for expr in found)
+    return Offer(filters, _applied(filters, tasks, snapshot, context))
+
+
+def _applied(filters: Iterable[tuple[str, Expr]], tasks: pd.DataFrame, snapshot: Snapshot, context: Context) -> Funnel:
     funnel = Funnel(tasks, snapshot.data_date)
-    for expr in filters:
-        label = labels.get(expr) or _label(expr, labels, vocab)
+    for label, expr in filters:
         funnel.keep(label, "ask", lambda rows, expr=expr: mask(expr, rows, context))  # type: ignore[misc]
-    return Offer(tuple(step.label for step in funnel.steps), funnel)
+    return funnel
 
 
 def _label(expr: Expr, labels: Mapping[Expr, str], vocab: Vocabulary) -> str:
@@ -338,7 +371,11 @@ def _is_wbs(expr: Expr) -> bool:
     return all(isinstance(atom, Atom) and atom.kind == "wbs" for atom in atoms)
 
 
-def _ranked(offers: list[Offer]) -> tuple[Offer, ...]:
-    """Return the offers once each, those that give no task last, the order kept otherwise."""
-    once = {offer.labels: offer for offer in offers if offer.labels}
-    return tuple(sorted(once.values(), key=lambda offer: offer.funnel.rows.empty)[:MAX_OFFERS])
+def _giving_tasks(offers: list[Offer]) -> tuple[Offer, ...]:
+    """Return the offers that give a task, once each, the likeliest first."""
+    once = {offer.labels: offer for offer in offers if offer.labels and not offer.funnel.rows.empty}
+    return tuple(once.values())[:MAX_OFFERS]
+
+
+def _is_period(item: Item) -> bool:
+    return isinstance(item[2], Atom) and item[2].kind == "date"

@@ -35,7 +35,7 @@ from .ask.generated import to_toml as variants_toml
 from .ask.grammar import CATEGORIES, STATUSES, And, Atom, Expr, Not, Or
 from .ask.lexicon import CURATED, GENERATED, SUGGESTED, Lexicon, json_quote, learn, lexicon_from_groups, load_lexicon
 from .ask.parser import MAX_CHARS, parse_keywords
-from .ask.proposals import propose
+from .ask.proposals import Offer, Question, kept, names_level_of_effort, propose
 from .ask.text import FUZZY, MARGIN, MAX_FUZZY, SURE, fold
 from .ask.vocab import Vocabulary, vocabulary
 from .populations import Funnel
@@ -46,7 +46,7 @@ __all__ = [
     "Choice", "Expr", "Filter", "Lexicon", "Not", "Or", "Vocabulary", "answer", "apply", "by_confidence",
     "canonical", "conjuncts", "coverage", "expected_filter", "facts", "fold", "funnel_line",
     "json_quote", "language", "learn", "lexicon_from_groups", "load_cases", "load_lexicon", "mask", "parse_keywords",
-    "propose", "ratios", "said", "score", "self_cases",
+    "propose", "Offer", "Question", "kept", "names_level_of_effort", "ratios", "said", "score", "self_cases",
     "suggestions", "understood", "vocabulary", "without", "written", "variants", "lexicons",
     "load_variants", "variant_counts", "variants_toml", "load_refusals", "refuse", "near_spellings_from", "terms",
     "worst_float_first",
