@@ -13,9 +13,11 @@ import pandas as pd
 
 from .glossary import GLOSSARY
 from .grammar import And, Atom, Expr, Or
-from .labels import resource_name
+from .labels import resource_name, say_label
 from .text import closest, plain
 from .vocab import CODE_COLUMNS, NAME_COLUMN, RESOURCE_COLUMNS, WBS_COLUMNS, Vocabulary
+
+DRIVING = "driving"  # on the longest path, but also a trade word ("pile driving"): the names of the file come first
 
 
 @dataclass(frozen=True)
@@ -69,6 +71,9 @@ class Names:
                     found.setdefault(reading.label, reading)
         for reading in self._single_branches(name):
             found.setdefault(reading.label, reading)
+        if name == DRIVING:
+            drives = Atom("longest")
+            found.setdefault(DRIVING, Reading(say_label(drives, self.vocab), drives))
         return list(found.values())
 
     def path(self, wbs_id: str) -> str:

@@ -724,6 +724,22 @@ compares measures (`float < 10 d`) and reads dates (`starting next week`). The w
 a WBS node, a code or a resource must be the file's own. The field uses a keyword grammar; no
 model is involved.
 
+### Driving tasks
+
+A task drives when it is open and on the longest path: the sequence of tasks that sets the project finish. For
+example, A then B then C sets the finish and D, linked to C, has 5 days of float: A, B and C drive, D does not,
+even when a constraint brings its float to 0. Driving is therefore not the same as critical.
+
+Under **Filters**, **Driving tasks only** keeps them, and **Read from** says where they are read:
+
+- **P6 only** (default): the tasks P6 flagged in its Longest Path column, and no other. When P6 flagged none, the
+  page says so and draws no task.
+- **P6, else recalculated**: the same, or the longest path xerscope recalculates when P6 flagged none.
+
+A line gives the number of driving tasks in the project, where they were read, and how many are level of effort
+(P6 may flag them; **Hide LOE** leaves them out of the chart). In **Ask the schedule**, `driving tasks` reads P6's
+flag.
+
 ### Driving relationships
 
 A relationship drives when the date it allows reaches the date of its successor, so that it holds it there:
@@ -1066,7 +1082,7 @@ that have one; it starts on the latest update.
 | Menu | Page | Update | Content |
 |---|---|---|---|
 | Overview | **Overview** (opening page) | Latest | Its title says when the project finishes and the working days lost or gained since the first update; under it, those of this update. **Percent complete**, **SPI (labor units)**, **Tasks complete**, **Critical tasks**; **Forecast finish by update**; **To look at**, the figures under a threshold, each with the page that explains it; folded: **Score by standard**, one card per available standard, computed in the background, and **Updates loaded**. |
-| Schedule | **Gantt & WBS** | Shared | **Compare with**; **Ask the schedule**; **WBS**; **Filters**: **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)**, **Logic links** (on), **Hide LOE** (on); the chart, grouped by WBS, with the columns **Task / WBS**, **Float (wd)**, **Finish** and the lists **Rows**, **Relationships**, **Scale**; the sheet of the task picked; **Trace Logic**, over the page; the tabs **Details**, **History**, **Floats and constraints**, **Trace Logic settings**; **Figures**: **Focus**, **% complete**, **Forecast finish**, **Labor hours**, **Open critical**; **Population, step by step**; **Table view**. |
+| Schedule | **Gantt & WBS** | Shared | **Compare with**; **Ask the schedule**; **WBS**; **Filters**: **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)**, **Driving tasks only** (off), **Logic links** (on), **Hide LOE** (on); the chart, grouped by WBS, with the columns **Task / WBS**, **Float (wd)**, **Finish** and the lists **Rows**, **Relationships**, **Scale**; the sheet of the task picked; **Trace Logic**, over the page; the tabs **Details**, **History**, **Floats and constraints**, **Trace Logic settings**; **Figures**: **Focus**, **% complete**, **Forecast finish**, **Labor hours**, **Open critical**; **Population, step by step**; **Table view**. |
 | Schedule | **Tasks** | Shared | The WBS and its tasks, with the original and remaining durations, **% complete**, start, finish and float; under it, for the task clicked, the tabs **General**, **Status**, **Resources**, **Relationships** and **Constraints**. |
 | Schedule | **Milestone trend** | Latest | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Category**, **Change**, **Search**; **Every week, side by side**. |

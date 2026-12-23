@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 from askkit import funnel, kept, read
 from asklex import LEXICON
-from xerkit import SM, active, snap, todo
+from xerkit import SM, active, done, snap, todo
 
 from xerscope.analysis import query, wbs
 from xerscope.analysis.ask.grammar import CATEGORIES, TABLE, Atom
@@ -166,7 +166,9 @@ def test_constraints_open_ends_and_longest_path(store):
     no_succ = set(tasks.loc[~has_successor_in_project(snapshot, tasks) & ~tasks["has_external_succ"], "task_code"])
     assert no_pred and _rows("sans prédécesseur", store) == no_pred and _rows("sans successeur", store) == no_succ
     assert _rows("open ends", store) == no_pred | no_succ
-    assert _rows("longest path", store) == set(tasks.loc[tasks["on_longest_path"], "task_code"])
+    driving = set(tasks.loc[tasks["on_longest_path"] & ~tasks["is_complete"], "task_code"])
+    for sentence in ("longest path", "driving", "driving tasks", "chemin directeur"):
+        assert _rows(sentence, store) == driving, sentence
 
 
 @pytest.mark.oracle("property")
@@ -477,6 +479,23 @@ def test_a_value_two_code_types_hold_is_a_reading_per_type_and_one_alone_once_th
     if len(value) > 1:  # a letter alone is an article ("a"), read only after its type
         (slot,) = query.propose(value, vocab, nodes).slots
         assert {f"Zone: {value}", f"Room: {value}"} <= {reading.label for reading in slot.readings}
+
+
+@pytest.mark.oracle("standard")
+def test_driving_is_open_work_on_the_longest_path_and_a_trade_word_where_the_file_says_so():
+    """Oracle: "Longest path defines the sequence of driving activities". A finished task drives nothing any more.
+    In a file with pile driving, "pile driving" is the work, "driving" offers both."""
+    tasks = [
+        todo("A", task_name="Pile driving zone A"),
+        todo("B", task_name="Pile caps", driving_path_flag="Y"),
+        done("C", task_name="Survey", driving_path_flag="Y"),
+    ]
+    update = snap(tasks)
+    assert set(funnel("driving tasks", update).rows["task_code"]) == {"B"}
+    assert set(funnel("pile driving", update).rows["task_code"]) == {"A"}
+    nodes = wbs.tree(update)
+    (slot,) = query.propose("driving", query.vocabulary(update, nodes), nodes).slots
+    assert [reading.label for reading in slot.readings] == ['Name contains "driving"', "Driving (P6 longest path)"]
 
 
 def _tasks_with(store, **columns) -> tuple:

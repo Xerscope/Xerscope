@@ -1504,11 +1504,12 @@ Table 16. Steps of the half-step reading
 
 ### Longest path of an update
 
-- **Identifier**: `longest_path`, `longest_path_funnel`; source `P6 longest path`, `recalculated`
-  or `none`.
-- **Shown**: **Delay analysis** page, section **Longest path**, with the funnel steps.
+- **Identifier**: `longest_path`, `driving_tasks`, `longest_path_funnel`; source `P6 longest path`,
+  `recalculated` or `none`.
+- **Shown**: **Delay analysis** page, section **Longest path**, with the funnel steps; **Gantt & WBS** page,
+  filter **Driving tasks only**.
 - **Formula**: the activities not complete that P6 flagged (`TASK.driving_path_flag`). When the
-  file flags none, the activities not complete on the recalculated longest path.
+  file flags none, the activities not complete on the recalculated longest path; none with **P6 only**.
 - **Funnel**: activities (30) → not complete [AACE 29R-03] (23) → on the longest path (P6
   longest path) [AACE 29R-03] (10) → population (10).
 - **Target and status**: none.

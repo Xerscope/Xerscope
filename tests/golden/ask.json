@@ -70,7 +70,7 @@
   "WBS name contains \"electrical\" -> 5"
  ],
  "chemin le plus long": [
-  "On the longest path -> 10"
+  "Driving (P6 longest path) -> 10"
  ],
  "comissioning not strated": [],
  "commence cette semaine": [
@@ -355,10 +355,10 @@
   "Remaining duration > 352 h -> 2"
  ],
  "longest path": [
-  "On the longest path -> 10"
+  "Driving (P6 longest path) -> 10"
  ],
  "longest path not started": [
-  "On the longest path -> 10",
+  "Driving (P6 longest path) -> 10",
   "Not started -> 8"
  ],
  "marge > 2 semaines": [],

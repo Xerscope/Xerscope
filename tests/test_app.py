@@ -301,6 +301,35 @@ def test_the_page_opens_the_gantt_on_the_month_scale(app):
     assert not [group for group in app.button_group if group.key == "gantt_timescale"]
 
 
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("flagged", "p6_only", "else_recalculated"),
+    [
+        ({"C": "Y"}, {"C"}, {"C"}),  # P6's own path is read, whatever xerscope would recalculate
+        ({}, set(), {"A", "B"}),  # none flagged: A (80 h) then B (80 h) sets the finish, C (8 h) has float
+    ],
+)
+def test_the_gantt_keeps_the_driving_tasks_alone(tmp_path, monkeypatch, flagged, p6_only, else_recalculated):
+    """Driving: on the longest path, "the sequence of driving activities that determine the project end date"
+    (Oracle, About Critical Path Activities). P6's flags alone by default, and the page says when there are none."""
+    tasks = [
+        todo(code, **hours(length), driving_path_flag=flagged.get(code, "N"))
+        for code, length in [("A", 80), ("B", 80), ("C", 8)]
+    ]
+    (tmp_path / "path.xer").write_text(xer_text(tasks, [("A", "B", "FS", 0)]), encoding="utf-8")
+    at = _run(tmp_path, monkeypatch)
+    at.switch_page("views/gantt.py").run()
+    assert _drawn(at) == {"A", "B", "C"}
+    _toggle(at, "Driving tasks only", True)
+    assert _drawn(at) == p6_only
+    assert any("P6 flagged no driving task" in info.value for info in at.info) == (not p6_only)
+    at.radio(key="gantt_driving_source").set_value("P6, else recalculated").run()
+    _ok(at)
+    assert _drawn(at) == else_recalculated
+    read = "flagged by P6" if flagged else "recalculated: P6 flagged none"
+    assert any(f"driving tasks in the project ({read})" in caption.value for caption in at.caption)
+
+
 @pytest.mark.oracle("property")
 def test_the_gantt_opens_without_a_cpm_pass_and_computes_the_driving_links_when_asked(app, monkeypatch):
     """The page's first run draws the chart without its links and schedules no update; the run the chart

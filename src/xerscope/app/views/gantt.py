@@ -9,6 +9,7 @@ from xerscope.analysis.changelog import changelog
 from xerscope.analysis.explain import KPI_FORMULAS
 from xerscope.analysis.logic_graph import links_with_driving, logic_graph
 from xerscope.analysis.logic_history import change_by_update, task_by_update
+from xerscope.analysis.longest_path import P6_FLAG, UNKNOWN, driving_tasks
 from xerscope.analysis.relationship_changes import (
     RelationshipChanges,
     relationship_changes,
@@ -72,6 +73,12 @@ GRAPH_KEY = "gantt_logic_graph"
 GRAPH_SINCE_KEY = "gantt_logic_since"  # the label of the update the explorer compares with
 FOCUS_KEY = "gantt_focus"  # {"codes": [...], "label": "P6-01 · Logic"} set by Schedule health; None otherwise
 COMPARE_KEY = "gantt_cmp"
+P6_ONLY, P6_ELSE_RECALCULATED = "P6 only", "P6, else recalculated"  # where the driving tasks are read
+NO_DRIVING_P6 = (
+    "P6 flagged no driving task in this update (Longest Path column): the file was not scheduled, or exported "
+    f"without it. Under Filters, “{P6_ELSE_RECALCULATED}” reads xerscope's own longest path."
+)
+NO_DRIVING = "No driving task: P6 flagged none in this update, and its longest path cannot be recalculated."
 GANTT_FIGURES = ["% complete", "Forecast finish", "Labor hours", "Open critical", "Negative float"]
 INDEX_FIGURES = ["SPI (labor units)", "BEI", "CPLI"]
 INDEX_FLOOR = 0.95  # BEI and CPLI below it are flagged (DCMA-EA PAM 200.1 §3.1.2.3 and §3.1.2.4)
@@ -216,6 +223,23 @@ with filters:
         help="Keeps the tasks whose Task ID or name contains the text, ignoring case and accents.",
     )
     code_type, code_ids = pick_activity_code(snapshot, "gantt")
+    is_driving_only = st.toggle(
+        "Driving tasks only",
+        key="gantt_driving_only",
+        help="Keeps the open tasks on the longest path: those that set the project finish through their "
+        "relationships. Not the same as critical: a constraint can bring a task's float to 0 without it driving "
+        "the finish.",
+    )
+    driving_source = P6_ONLY
+    if is_driving_only:
+        driving_source = st.radio(
+            "Read from",
+            [P6_ONLY, P6_ELSE_RECALCULATED],
+            key="gantt_driving_source",
+            horizontal=True,
+            help="P6 only: the tasks P6 flagged (Longest Path column, TASK.driving_path_flag), none when the file "
+            "flags none. P6, else recalculated: xerscope's longest path when the file flags none.",
+        )
 show_links = filters.toggle(
     "Logic links",
     value=True,
@@ -235,7 +259,27 @@ branch = nodes[nodes["wbs_id"].isin(branch_ids)]
 hide_loe = hide_loe and not asks_for_level_of_effort(asked, snapshot, nodes)
 in_branch = branch_tasks(snapshot, None if current == ROOT else branch_ids, hide_loe=hide_loe)
 in_branch = in_branch.assign(category=categorise(in_branch))
+
+
+def driving_codes() -> list[str]:
+    """The driving tasks of the update; says how many there are and where they were read."""
+    is_p6_only = driving_source == P6_ONLY
+    codes, source = memo(
+        ("driving_tasks", snapshot.source, is_p6_only), driving_tasks, snapshot, is_p6_only, baseline=False
+    )
+    if source == UNKNOWN:
+        st.info(NO_DRIVING_P6 if is_p6_only else NO_DRIVING)
+        return codes
+    level_of_effort = int(snapshot.by_code["is_loe"].reindex(codes).sum())
+    read = "flagged by P6" if source == P6_FLAG else "recalculated: P6 flagged none"
+    said = f", {level_of_effort} of them level of effort" if level_of_effort else ""
+    st.caption(f"{len(codes)} driving tasks in the project ({read}){said}.")
+    return codes
+
+
 tasks = filtered_tasks(in_branch, snapshot, status, categories, search, code_type, code_ids)
+if is_driving_only:
+    tasks = tasks[tasks["task_code"].isin(driving_codes())]
 with answer_box:
     ask_funnel = asked_funnel(asked, "gantt", tasks, snapshot, nodes, baseline)  # "late" reads the page's baseline
 if ask_funnel is not None:

@@ -34,12 +34,18 @@ def drawn_links(rows: list[dict], links: pd.DataFrame) -> list[list]:
     return drawn
 
 
+def _flags(link) -> int:
+    """Return the bits of a link; a deleted one drove in the update before, whose P6 dates are not read here."""
+    if link.kind == "deleted":
+        return DRIVING * (link.driving_before is True) + ON_PATH * bool(link.on_path)
+    is_p6_driving = link.driving_on_p6_dates is True
+    return DRIVING * (link.driving is True) + ON_PATH * bool(link.on_path) + P6_DRIVING * is_p6_driving
+
+
 def _lines(link) -> list[list]:
     """Return ``[type, label, change, flags, notes]`` for each relationship of one pair."""
     change = link.kind
-    drives = link.driving_before if change == "deleted" else link.driving
-    is_p6_driving = change != "deleted" and link.driving_on_p6_dates is True
-    flags = DRIVING * (drives is True) + ON_PATH * bool(link.on_path) + P6_DRIVING * is_p6_driving
+    flags = _flags(link)
     labels = (link.after or link.before).split(", ")
     if change == "changed":  # the pair changed as a whole: said once, on its first line
         said = [f"{link.before} → {link.after}"] + [""] * (len(labels) - 1)

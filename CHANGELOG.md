@@ -188,6 +188,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   popover, the figures under the chart; rows, relationships and scale are three lists of the chart, there in full
   screen too. The full screen covers the page and is left by its button or by Esc. The column titles, the relationships and
   the figures say in a tooltip what they are in P6, DCMA 14-Point or EVMS terms.
+- Gantt & WBS: the filter "Driving tasks only" keeps the open tasks on the longest path, as P6 flagged them ("P6
+  only") or, when P6 flagged none, as recalculated. In Ask, "driving" and "longest path" no longer keep finished
+  tasks.
 - Gantt & WBS: "Driving (P6 dates)" says which relationships drive on the dates P6 stored, without recalculating
   them; it is what the chart draws solid. "Driving (recalculated)" keeps the former reading.
 - Ask the schedule proposes filters instead of choosing one: each word opens a list of what it may mean in the

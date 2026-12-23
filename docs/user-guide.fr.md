@@ -840,6 +840,24 @@ parenthèses, compare des mesures (`float < 10 d`) et lit des dates (`starting n
 qui nomment un nœud WBS, un code ou une ressource doivent être ceux du fichier. Le champ utilise une
 grammaire de mots-clés. Aucun modèle n'intervient.
 
+### Tâches directrices (Driving)
+
+Une tâche est directrice quand elle n'est pas terminée et se trouve sur le Longest Path : la suite de tâches qui
+fixe la fin du projet. Par exemple, A puis B puis C fixent la fin et D, liée à C, a 5 jours de Float : A, B et C
+sont directrices, pas D, même quand une contrainte amène son Float à 0. Directrice ne veut donc pas dire critique.
+
+Sous **Filters**, **Driving tasks only** (Tâches directrices seulement) les garde, et **Read from** (Lues dans) dit
+où elles sont lues :
+
+- **P6 only** (P6 seulement, par défaut) : les tâches que P6 a marquées dans sa colonne Longest Path, et aucune
+  autre. Quand P6 n'en a marqué aucune, la page le dit et ne dessine aucune tâche.
+- **P6, else recalculated** (P6, sinon recalculé) : les mêmes, ou le Longest Path que xerscope recalcule quand P6
+  n'en a marqué aucune.
+
+Une ligne donne le nombre de tâches directrices du projet, où elles ont été lues, et combien sont des Level of
+Effort (P6 peut en marquer ; **Hide LOE** les retire du graphique). Dans **Ask the schedule**, `driving tasks` ou
+`chemin directeur` lit la marque de P6.
+
 ### Liens directeurs (Driving)
 
 Un lien est directeur quand la date qu'il autorise atteint celle de son successeur, et le tient donc en place :
@@ -1198,7 +1216,7 @@ autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 | Menu | Page | Mise à jour | Contenu |
 |---|---|---|---|
 | Overview | **Overview** (page d'ouverture) | La dernière | Son titre dit quand le projet finit et les jours ouvrés perdus ou gagnés depuis la première mise à jour ; dessous, ceux de cette mise à jour. **Percent complete** (% d'avancement), **SPI (labor units)**, **Tasks complete**, **Critical tasks** ; **Forecast finish by update** (Fin prévisionnelle par mise à jour) ; **To look at** (À regarder), les chiffres sous un seuil, chacun avec la page qui l'explique ; repliés : **Score by standard** (Score par standard), une carte par standard disponible, calculée en arrière-plan, et **Updates loaded** (Mises à jour chargées). |
-| Schedule | **Gantt & WBS** | Partagée | **Compare with** ; **Ask the schedule** ; **WBS** ; **Filters** : **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)** (Code de tâche, le code d'activité de P6), **Logic links** (activé), **Hide LOE** (activé) ; le graphique, regroupé par WBS, avec les colonnes **Task / WBS**, **Float (wd)**, **Finish** et les listes **Rows**, **Relationships**, **Scale** ; la fiche de l'activité choisie ; **Trace Logic**, sur toute la page ; les onglets **Details**, **History**, **Floats and constraints**, **Trace Logic settings** ; **Figures** : **Focus**, **% complete** (% d'avancement), **Forecast finish**, **Labor hours** (Heures de main-d'œuvre), **Open critical** (Critiques ouvertes) ; **Population, step by step** ; **Table view**. |
+| Schedule | **Gantt & WBS** | Partagée | **Compare with** ; **Ask the schedule** ; **WBS** ; **Filters** : **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)** (Code de tâche, le code d'activité de P6), **Driving tasks only** (désactivé), **Logic links** (activé), **Hide LOE** (activé) ; le graphique, regroupé par WBS, avec les colonnes **Task / WBS**, **Float (wd)**, **Finish** et les listes **Rows**, **Relationships**, **Scale** ; la fiche de l'activité choisie ; **Trace Logic**, sur toute la page ; les onglets **Details**, **History**, **Floats and constraints**, **Trace Logic settings** ; **Figures** : **Focus**, **% complete** (% d'avancement), **Forecast finish**, **Labor hours** (Heures de main-d'œuvre), **Open critical** (Critiques ouvertes) ; **Population, step by step** ; **Table view**. |
 | Schedule | **Tasks** (Activités) | Partagée | Le WBS et ses activités, avec les durées d'origine et restante, le **% complete**, le début, la fin et la marge ; dessous, pour l'activité cliquée, les onglets **General**, **Status**, **Resources**, **Relationships** et **Constraints**. |
 | Schedule | **Milestone trend** | La dernière | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear** ; le graphique ; **Slippage** ; **Data** (Données). |
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Boutons **Previous** (Précédente), **4 back** (4 en arrière), **First** (Première) ; six cartes ; **Changes by category** (Modifications par catégorie) ; **All changes** avec **Category**, **Change**, **Search** ; **Every week, side by side** (Chaque semaine, côte à côte). |

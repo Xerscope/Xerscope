@@ -160,5 +160,5 @@ ATOMS = {  # atom kind -> the rows it names
     "constraint": _constrained,
     "pred": lambda rows, value, context: _linked(rows, "pred", context),
     "succ": lambda rows, value, context: _linked(rows, "succ", context),
-    "longest": lambda rows, value, context: rows["on_longest_path"],  # P6's Longest Path flag (driving_path_flag)
+    "longest": lambda rows, value, context: rows["on_longest_path"] & ~rows["is_complete"],  # driving, as P6 flags it
 }

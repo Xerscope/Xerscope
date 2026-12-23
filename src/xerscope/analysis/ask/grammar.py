@@ -263,8 +263,8 @@ OPEN_ENDS = {
     "fr": ["extremite ouverte", "extremites ouvertes", "logique ouverte"],
 }
 LONGEST_PATH = {
-    "en": ["longest path", "longest"],
-    "fr": ["chemin le plus long", "plus long chemin", "le plus long chemin"],
+    "en": ["longest path", "longest", "driving path", "driving tasks", "driving task", "driving activities"],
+    "fr": ["chemin le plus long", "plus long chemin", "le plus long chemin", "chemin directeur", "taches directrices"],
 }
 # P6 Check Schedule "Long Durations" (101248): remaining duration over 352 h (LARGE_HOURS)
 LONG_DURATIONS = {

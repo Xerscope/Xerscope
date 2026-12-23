@@ -1608,12 +1608,13 @@ Tableau 16. Étapes de la lecture par demi-pas
 
 ### Longest Path d'une mise à jour
 
-- **Identifiant** : `longest_path`, `longest_path_funnel` ; source `P6 longest path`, `recalculated`
-  ou `none`.
+- **Identifiant** : `longest_path`, `driving_tasks`, `longest_path_funnel` ; source `P6 longest path`,
+  `recalculated` ou `none`.
 - **Affichage** : page **Delay analysis**, section **Longest path** (Chemin le plus long), avec les
-  étapes de l'entonnoir.
+  étapes de l'entonnoir ; page **Gantt & WBS**, filtre **Driving tasks only** (Tâches directrices seulement).
 - **Formule** : les activités non terminées que P6 a marquées (`TASK.driving_path_flag`). Quand le
-  fichier n'en marque aucune, les activités non terminées du Longest Path recalculé.
+  fichier n'en marque aucune, les activités non terminées du Longest Path recalculé ; aucune avec **P6 only**
+  (P6 seulement).
 - **Entonnoir** : activités (30) → not complete [AACE 29R-03] (23) → on the longest path (P6 longest
   path) [AACE 29R-03] (10) → population (10). La dernière étape se lit « sur le Longest Path
   (Longest Path de P6) ».

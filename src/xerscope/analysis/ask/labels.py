@@ -44,7 +44,7 @@ SAY: dict = {
     },
     "pred": "with a predecessor",
     "succ": "with a successor",
-    "longest": "on the longest path",
+    "longest": "driving (P6 longest path)",
     "without": {"constraint": "without constraint", "pred": "without predecessor", "succ": "without successor"},
     "measure": {"tf": "total float", "od": "original duration", "rd": "remaining duration", "pct": "% complete"},
     "unit": {"d": " d", "h": " h", "%": " %"},
