@@ -1,14 +1,14 @@
 """The Gantt's scales and sideways scroll in a browser: what gantt.js lays out is what the page shows.
 
-Starts the app on the demo series (scripts/accessibility.py: demo_app), reads it, opens the Gantt page and,
-on a desktop and a phone, in the light and the dark theme, checks: the four scales (Project fits with no
-scroll, the others scroll, no two ticks overlap); the upper tier names the year or month wherever the
-timeline is scrolled to; the header, the bars and the data-date line move together while the grid stays; the
-data-date line is centred on opening and the date under the centre is kept when the scale changes; the
-tooltip and the links stay aligned after a scroll, a click opens the task and keeps the scroll,
-unless its bar is out of view; Whole project and the scale after it give back the scroll, the branches and the
-width; the separator and Fit names; the width of a column; a click answered at once; the arrow keys and a touch scroll; the
-Tasks page, which has no timeline; the pages on a screen scaled at 300 %; no console error.
+Starts the app on the demo series (scripts/accessibility.py: demo_app), reads it, opens the Gantt page and, on
+a desktop and a phone, in the light and the dark theme, checks: the four scales (Project fits with no scroll,
+the others scroll, no two ticks overlap); the upper tier names the year or month wherever the timeline is
+scrolled to; the header, the bars and the data-date line move together while the grid stays; the data-date
+line is centred on opening and the date under the centre is kept when the scale changes; the tooltip and the
+links stay aligned after a scroll, a click opens the task and keeps the scroll, unless its bar is out of view;
+Whole project and the scale after it give back the scroll, the branches and the width; the separator and Fit
+names; the width of a column; a click answered at once; the arrow keys and a touch scroll; the Tasks page,
+which has no timeline; the pages on a screen scaled at 300 %; no console error.
 
     uv sync --locked --group accessibility
     uv run playwright install chromium
