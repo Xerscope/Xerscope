@@ -42,7 +42,7 @@ def test_funnel_stack_publishes_nothing_on_the_host():
     assert "--advertise-routes" not in compose and "exit-node" not in compose
     assert "STREAMLIT_SERVER_BASE_URL_PATH" not in compose  # Funnel strips the secret prefix: the app stays at "/"
     assert 'TS_AUTH_ONCE: "true"' in compose  # a single-use key must not be replayed on restart
-    # the node state is a named volume: root without DAC_OVERRIDE cannot write a host folder owned by a NAS user
+    # the node state is a named volume: root without DAC_OVERRIDE cannot write a host folder owned by a host user
     assert "- tailscale-state:/var/lib/tailscale" in compose and "./tailscale-state" not in compose
     caddy = (ROOT / "deploy" / "Caddyfile").read_text()
     assert "basic_auth" not in caddy and "reverse_proxy https://app:8501" in caddy and "auto_https off" in caddy
@@ -68,7 +68,7 @@ def test_funnel_stack_publishes_nothing_on_the_host():
 
 def test_funnel_stack_pulls_the_published_image_and_takes_its_secrets_from_the_environment():
     compose = (ROOT / "deploy" / "compose.yaml").read_text()
-    assert "build:" not in compose  # no Dockerfile on a NAS: the image is pulled
+    assert "build:" not in compose  # the host never builds: the image is pulled
     assert "image: ${XERSCOPE_IMAGE:-ghcr.io/xerscope/xerscope:" in compose
     for var in ("TS_AUTHKEY", "TS_AUTHKEY_AUTH", "XERSCOPE_PATH", "XERSCOPE_EXPORTS", "XERSCOPE_OIDC_CLIENT_ID"):
         assert "${" + var in compose, var  # no secret written in the file
@@ -238,11 +238,11 @@ def test_sidecars_hardened():
             assert f"- {folder}:uid=65532,gid=65532,mode=700,size=16m" in caddy, (name, folder)
     app = (ROOT / "compose.yaml").read_text()  # the app's writable dirs belong to its user, not root
     assert "/home/nonroot:uid=65532,gid=65532" in app and "/tmp:uid=65532,gid=65532" in app
-    nas = (ROOT / "deploy" / "compose.yaml").read_text()  # same user as `user:`, the image's nonroot by default
+    remote = (ROOT / "deploy" / "compose.yaml").read_text()  # same user as `user:`, the image's nonroot by default
     uid, gid = "${XERSCOPE_UID:-65532}", "${XERSCOPE_GID:-65532}"
-    assert f'user: "{uid}:{gid}"' in nas and "HOME: /home/nonroot" in nas
-    assert f"/home/nonroot:uid={uid},gid={gid}" in nas and f"/tmp:uid={uid},gid={gid}" in nas
-    app_and_init = _service(nas, "xerscope") + _service(nas, "lexicon-init")
+    assert f'user: "{uid}:{gid}"' in remote and "HOME: /home/nonroot" in remote
+    assert f"/home/nonroot:uid={uid},gid={gid}" in remote and f"/tmp:uid={uid},gid={gid}" in remote
+    app_and_init = _service(remote, "xerscope") + _service(remote, "lexicon-init")
     assert "65532," not in app_and_init.replace(uid, "").replace(gid, "")  # no uid written outside the variables
     assert 'TS_NO_LOGS_NO_SUPPORT: "true"' in c and 'TS_USERSPACE: "true"' in c
 
@@ -328,19 +328,16 @@ def test_caddy_error_log_redacts_the_secret_prefix():
 
 
 def test_tailscale_key_is_optional_once_the_node_exists():
-    """TS_AUTH_ONCE: the key is read on the first start only, so it can leave the NAS afterwards."""
+    """TS_AUTH_ONCE: the key is read on the first start only, so it can leave the host afterwards."""
     compose = (ROOT / "deploy" / "compose.yaml").read_text()
     assert "TS_AUTHKEY: ${TS_AUTHKEY:-}" in compose and 'TS_AUTH_ONCE: "true"' in compose
 
 
-def test_funnel_stack_bounds_what_it_takes_from_the_nas():
-    """A memory and a PID cap per container and bounded tmpfs, so the app cannot starve the NAS.
-    No CPU quota: Docker refuses to create a container with one on a kernel without CFS
-    bandwidth control, while it only drops a memory or PID cap it cannot apply."""
+def test_funnel_stack_bounds_what_it_takes_from_the_host():
+    """A memory and a PID cap per container and bounded tmpfs, so the app cannot starve the host."""
     c = (ROOT / "deploy" / "compose.yaml").read_text()
     assert c.count("mem_limit:") == 8 and c.count("pids_limit:") == 8
     assert "mem_limit: ${XERSCOPE_MEM_LIMIT:-2g}" in c
-    assert not re.search(r"^\s+(cpus|cpu_quota|cpu_period|cpuset):", c, re.M)
     tmpfs = re.findall(r"^\s+- (/[\w/]+)(\S*)", c, re.M)  # tmpfs entries are the only "- /path" list items
     assert len(tmpfs) == 13 and all("size=" in opts for _, opts in tmpfs), tmpfs
     assert c.count("read_only: true") == 8  # tailscaled writes its socket to tmpfs, its state to the volume
@@ -852,7 +849,7 @@ def test_the_pinned_trivy_is_scanned_every_day():
 
 
 def test_the_published_images_are_scanned_every_day():
-    """The images the NAS pulls are scanned by the daily scanner run with the same pinned Trivy, so a
+    """The images the host pulls are scanned by the daily scanner run with the same pinned Trivy, so a
     CVE published after the last push is seen the next day. The ghcr packages are private: the job
     logs in with the workflow's token, which may read packages and nothing more."""
     wf = (ROOT / ".github" / "workflows" / "scanner.yml").read_text()
@@ -873,7 +870,7 @@ def test_the_published_images_are_scanned_every_day():
 
 def test_schedules_stay_out_of_git():
     """Real exports never reach the public repository: the folders the compose files read and
-    every .xer are ignored, CI fails on a tracked one, and the remote stack logs to the NAS default driver."""
+    every .xer are ignored, and CI fails on a tracked one."""
     import subprocess
 
     probes = ["exports/a.xer", "deploy/a.xer", "a.XER", "data/a.xer", "export/a.csv"]
@@ -882,9 +879,6 @@ def test_schedules_stay_out_of_git():
     tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     assert not re.search(r"\.(xer|parquet|xlsx?|csv)$", tracked, re.I | re.M)
     assert "git ls-files | grep -iE" in (ROOT / ".github" / "workflows" / "tests.yml").read_text()
-    c = (ROOT / "deploy" / "compose.yaml").read_text()
-    # the daemon's default driver: Container Manager's Log tab shows nothing for json-file or local
-    assert not re.search(r"^\s+logging:", c, re.M)
 
 
 def _uses(workflow: str) -> list[str]:
@@ -1021,11 +1015,11 @@ def _service(compose: str, name: str) -> str:
     return compose[start : start + 1 + end.start()] if end else compose[start:]
 
 
-LEXICON = "${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}"
+LEXICON = "${XERSCOPE_LEXICON_DIR:-./lexicon}"
 
 
-def test_the_app_reads_the_nas_lexicon_and_writes_suggested_only():
-    """The lexicon folder lives on the NAS: read-only in the app, but for suggested/, where the
+def test_the_app_reads_the_host_lexicon_and_writes_suggested_only():
+    """The lexicon folder lives on the host: read-only in the app, but for suggested/, where the
     Ask corrections are appended; the app starts on its own, with the last generated/ (or none)."""
     app = _service((ROOT / "deploy" / "compose.yaml").read_text(), "xerscope")
     assert re.search(r"^\s+XERSCOPE_LEXICON: /lexicon\s", app, re.M)
@@ -1039,8 +1033,8 @@ def test_the_lexicon_init_service_is_sealed():
     `docker compose run --rm lexicon-init` runs it, docs/deploy.md §10): the exports read-only,
     the lexicon read-only but for generated/ (rewritten) and suggested/ (purged), no network, no
     capability, read-only root, the app's user, no restart."""
-    nas = (ROOT / "deploy" / "compose.yaml").read_text()
-    init = _service(nas, "lexicon-init")
+    remote = (ROOT / "deploy" / "compose.yaml").read_text()
+    init = _service(remote, "lexicon-init")
     assert re.search(r"^\s+profiles: \[lexicon\]", init, re.M)
     assert "docker compose run --rm lexicon-init" in (ROOT / "docs" / "deploy.md").read_text(encoding="utf-8")
     assert "image: ${XERSCOPE_IMAGE:-ghcr.io/xerscope/xerscope:latest}" in init  # the app's own image
@@ -1365,7 +1359,7 @@ def test_pocket_id_answers_only_through_its_secret_entry_or_its_pass():
 
 @pytest.mark.oracle("property")
 def test_no_response_names_its_server_errors_included():
-    """The NAS's log showed "Server: Caddy" on each 429 and "Via: 2.0 Caddy" on every proxied response:
+    """The first deployment's log showed "Server: Caddy" on each 429 and "Via: 2.0 Caddy" on every proxied response:
     a deferred `header -Server` skips an error, and reverse_proxy adds Via. Both Caddyfiles delete both,
     at the site level and in the error route; the deploy job reads the 404, the 302 and the 429."""
     for name in ("Caddyfile", "Caddyfile.auth"):
@@ -1409,7 +1403,7 @@ def test_every_hop_inside_the_stack_is_tls_trusting_the_internal_ca_only():
     script = (ROOT / "deploy" / "pki.sh").read_text()
     assert "issue app" in script and "issue oauth2" in script and "issue idp" in script
     assert "rm -f ca.key" in script  # the CA signs once and is gone: a stolen pki/ issues nothing
-    # never `req -x509 -addext`: some openssl.cnf (DSM's) already add basicConstraints, and the CA then holds
+    # never `req -x509 -addext`: some openssl.cnf already add basicConstraints, and the CA then holds
     # it twice, which Caddy and oauth2-proxy (Go) refuse at start
     commands = [line for line in script.splitlines() if line.lstrip().startswith("openssl")]
     assert not any("-addext" in line for line in commands) and "-extfile ca.ext" in script
@@ -1499,7 +1493,7 @@ def _masked_by(caddyfile: str, field: str, text: str) -> str:
 
 @pytest.mark.oracle("standard")
 def test_the_identity_node_logs_no_secret_a_reader_or_the_admin_sends():
-    """ASVS 16.2.5. The NAS's log of 2026-12-02 held, in clear: the admin's API key (X-Api-Key, the curl
+    """ASVS 16.2.5. The first deployment's log of 2026-12-02 held, in clear: the admin's API key (X-Api-Key, the curl
     of docs/deploy.md §3), a reader's one-time code (/lc/<code>, POST /api/one-time-access-token/<code>),
     the app's prefix (redirect_uri, Pocket ID's redirect to the callback, a prefix typed on this host),
     and the challenge and nonce the entry's redirect repeats. Each sample has the shape of a line of that

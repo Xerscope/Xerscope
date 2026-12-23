@@ -27,7 +27,7 @@ def test_worker_count_follows_the_variable_and_never_exceeds_the_files(monkeypat
 
 @pytest.mark.parametrize("asked", ["3", "4", "16"])
 def test_worker_count_never_exceeds_two(monkeypatch, asked):
-    # two processes is the most the NAS deployment stays stable with (docs/deploy.md section 7)
+    # each process holds the file it reads, about 1.1 GB for a 40 MB export (docs/deploy.md section 7)
     monkeypatch.setenv("XERSCOPE_LOAD_WORKERS", asked)
     assert worker_count(10) == 2
 

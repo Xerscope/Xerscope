@@ -1,7 +1,7 @@
 name: image
 
-# Builds the container images and publishes them to GitHub's registry, so a machine without a
-# terminal (a NAS running Container Manager) only pulls them:
+# Builds the container images and publishes them to GitHub's registry, so the host of the
+# remote stack only pulls them:
 #   ghcr.io/xerscope/xerscope:latest            every push to main, once tested   (Dockerfile)
 #   ghcr.io/xerscope/xerscope:v1.2.3            every tag v*, once tested; plus a sha-<short> tag each build
 #   ghcr.io/xerscope/xerscope-caddy:<same tags> Caddy + rate_limit for deploy/ (deploy/caddy/Dockerfile)
@@ -10,8 +10,8 @@ name: image
 #   ghcr.io/xerscope/xerscope-pocket-id:<same tags> Pocket ID, the same way (deploy/pocket-id/Dockerfile)
 # The owner is lowercased by metadata-action (ghcr.io requires it). A package is private when
 # first published, whatever the repository's visibility; a public one pulls without a token.
-# The images also go to Docker Hub when wanted (a Container Manager that cannot pull
-# from ghcr.io, docs/deploy.md §8): <owner>/xerscope, <owner>/xerscope-caddy,
+# The images also go to Docker Hub when wanted (a host that cannot reach
+# ghcr.io, docs/deploy.md §8): <owner>/xerscope, <owner>/xerscope-caddy,
 # <owner>/xerscope-tailscale, <owner>/xerscope-oauth2-proxy and <owner>/xerscope-pocket-id. That leg needs the
 # repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (hub.docker.com > Account
 # settings > Personal access tokens, Read & Write) and the repository variable

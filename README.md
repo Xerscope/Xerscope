@@ -55,7 +55,7 @@ With Docker, `docker compose up -d --build` serves the app on `http://localhost:
 | [User guide](docs/user-guide.md) ([français](docs/user-guide.fr.md)) | concepts (updates, baselines, standards, units), a first run on the demo series, one how-to per goal in the app and on the command line, the reference of every command, option, page and environment variable, troubleshooting, limits, glossary |
 | [IT deployment guide](docs/it-deployment-guide.md) ([français](docs/it-deployment-guide.fr.md)) | hosting on an internal server: data handled, architecture, flow matrix, accounts and secrets, container hardening against ANSSI-FT-082, origin and integrity of the images, procedures, logging, known gaps |
 | [Formula sheet](docs/formula-sheet.md) ([français](docs/formula-sheet.fr.md)) | every calculation in one entry: formula, unit and calendar, the funnel that cuts its population (start set, each step and its source, what is counted), target, source; funnel diagrams per standard |
-| [docs/deploy.md](docs/deploy.md) | the shipped remote stack (Tailscale Funnel, Caddy) step by step on a Synology NAS |
+| [docs/deploy.md](docs/deploy.md) | the shipped remote stack (Tailscale Funnel, Caddy) step by step on a Linux host |
 
 ## Validation
 
@@ -117,7 +117,7 @@ Allow Funnel for the tag in the tailnet ACL
 (`"nodeAttrs": [{"target": ["tag:xerscope"], "attr": ["funnel"]}]`). No email server is
 needed: the admin enrols each reader with a one-time code sent by hand (docs/deploy.md §3).
 
-Step by step on a Synology NAS (DSM 7.4, Container Manager), checks and troubleshooting:
+Step by step on a Linux host with Docker Compose, checks and troubleshooting:
 [docs/deploy.md](docs/deploy.md).
 
 ## Documentation
@@ -129,7 +129,7 @@ Step by step on a Synology NAS (DSM 7.4, Container Manager), checks and troubles
 | [docs/standards.md](docs/standards.md) | the built-in standards, their sources, and where P6, DCMA and DECM count differently |
 | [docs/report.md](docs/report.md) | the report: its parts, its layout file, how to add a section |
 | [docs/formulas.md](docs/formulas.md) | the formula, population and pinning test of every number |
-| [docs/deploy.md](docs/deploy.md) | the remote deployment on a NAS, the Gantt "Ask" field's lexicon |
+| [docs/deploy.md](docs/deploy.md) | the remote deployment on a Linux host, the Gantt "Ask" field's lexicon |
 | [docs/backlog.md](docs/backlog.md) | what is known to be wrong, unproven or missing |
 | [docs/adr/](docs/adr/README.md) | architecture decision records |
 | [docs/structure-proposal.md](docs/structure-proposal.md) | proposed, not applied: sub-packages and file splits of `src/xerscope` and `tests/`, with the pull request plan |

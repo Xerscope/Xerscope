@@ -21,7 +21,7 @@ from concurrent.futures.process import BrokenProcessPool
 from xerscope.store import DuplicateDataDate, SnapshotStore
 from xerscope.xer import Snapshot, load_snapshot
 
-MAX_WORKERS = 2  # the most the NAS deployment stays stable with; each process holds a file being read
+MAX_WORKERS = 2  # each process holds the file it reads: about 1.1 GB for a 40 MB export
 WORKERS_VARIABLE = "XERSCOPE_LOAD_WORKERS"  # set to 1 to read in the calling thread
 
 

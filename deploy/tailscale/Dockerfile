@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 #
 # Tailscale for deploy/compose.yaml (the two nodes): the pinned release, its three binaries compiled
-# again with a Go and a golang.org/x/net that carry the fixes its image lacks. A NAS cannot build, so
+# again with a Go and a golang.org/x/net that carry the fixes its image lacks. The host pulls and never builds:
 # .github/workflows/image.yml builds this one next to the app's and Caddy's:
 # ghcr.io/xerscope/xerscope-tailscale, and a Docker Hub copy when that leg is configured.
 # No scan exception is kept (ADR-0028).

@@ -56,7 +56,7 @@
                 key {client_ip}
                 ipv6_prefix 64
                 events 300               # a first visit loads ~135 files of Pocket ID's pages within seconds
-                                         # (measured on the NAS: 120 answered 429 to its JS chunks)
+                                         # (measured on the first deployment: 120 answered 429 to its JS chunks)
                 window 1m
             }
         }
@@ -114,7 +114,7 @@
         }
     }
     # an error (the rate limit's 429, a proxy's 502) skips deferred header ops, so `header -Server` above
-    # does not reach it: the error route removes the names itself (the log of the NAS showed "Server: Caddy"
+    # does not reach it: the error route removes the names itself (the log of the first deployment showed "Server: Caddy"
     # on each 429). Caddy also adds "Via: 2.0 Caddy" to every proxied response; neither names a version,
     # neither has to tell a visitor what answers
     handle_errors {

@@ -155,8 +155,8 @@ Whether the supplier is a "sous-traitant" in the GDPR sense is not answered by t
 depends on whether the supplier processes data on your behalf, and nothing in the shipped files
 gives the supplier access to your data.
 
-The shipped files target a workstation (options A and B) and, in the words of the header of
-`deploy/compose.yaml`, "a PC and for a NAS" (option C). If you choose a cloud offer instead, the
+The shipped files target a workstation (options A and B) and, for option C, a Linux host with
+Docker Compose (`deploy/compose.yaml`). If you choose a cloud offer instead, the
 questions that SecNumCloud raises for sensitive systems are yours. The ANSSI guide on cloud hosting
 notes that the qualification "ne préjuge en revanche pas du niveau de sécurité des services
 numériques des clients qui seront portés par ces offres cloud."
@@ -269,9 +269,9 @@ The Compose file sets no project name. Started from a folder called `deploy`, th
 | `deploy/compose.yaml` | `tailscale` | `./tailscale-serve.json:/config/serve.json` | Read-only |
 | `deploy/compose.yaml` | `caddy` | `./Caddyfile:/etc/caddy/Caddyfile` | Read-only |
 | `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_EXPORTS:-../exports}:/data` | Read-only |
-| `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}:/lexicon` | Read-only |
-| `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}/suggested:/lexicon/suggested` | Read-write |
-| `deploy/compose.yaml` | `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}/generated:/lexicon/generated` | Read-write |
+| `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}:/lexicon` | Read-only |
+| `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}/suggested:/lexicon/suggested` | Read-write |
+| `deploy/compose.yaml` | `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}/generated:/lexicon/generated` | Read-write |
 
 ### Option A: a workstation with uv
 
@@ -307,8 +307,8 @@ authentication. Inside the prefix it applies a rate limit, then `basic_auth`, th
 `/_stcore/metrics` and `/_stcore/agent/*`, then proxies to `app:8501`. The prefix exists because, as
 the file's comment says, scanners find every `*.ts.net` name from the public certificate logs. The
 app's service is locked (`XERSCOPE_DATA_LOCKED: "true"`): no folder field, no `.xer` upload, no
-Debug page unless you ask for it. For the step-by-step on a Synology NAS, see the [Synology
-deployment guide](deploy.md).
+Debug page unless you ask for it. For the step-by-step on a Linux host, see the
+[deployment guide](deploy.md).
 
 A sensitive organisation has to weigh this option against its own rules. No ANSSI or CNIL text cited
 in this guide addresses third-party tunnelling or relay services by name. Table 9 therefore pairs
@@ -425,7 +425,7 @@ Table 12 lists the flows of the remote stack.
 | Install | Administrator's browser | Tailscale's admin console | 443, HTTPS | Administrator | Tailnet policy and auth key. Third-party service, not described by the files |
 
 Nothing listens on the host in option C: the file has no `ports:` key and no host network. The
-certificate of the public name is obtained by Tailscale. The Synology deployment guide says that
+certificate of the public name is obtained by Tailscale. The remote deployment guide says that
 Tailscale asks Let's Encrypt for it on the first request: not established.
 
 ### Flows of option D
@@ -568,7 +568,7 @@ Table 17 lists the 13 variables that `deploy/compose.yaml` reads from `deploy/.e
 | `XERSCOPE_CADDY_IMAGE` | `ghcr.io/xerscope/xerscope-caddy:latest` | Image of `caddy` |
 | `XERSCOPE_MEM_LIMIT` | `2g` | Memory limit of `xerscope` and of `lexicon-init` |
 | `XERSCOPE_LOAD_WORKERS` | `1` | See table 16 |
-| `XERSCOPE_LEXICON_DIR` | `/docker/xerscope/lexicon` | Host folder mounted on `/lexicon`. The mounts are unconditional, although `.env.example` calls the line optional |
+| `XERSCOPE_LEXICON_DIR` | `./lexicon` | Host folder mounted on `/lexicon`. The mounts are unconditional, although `.env.example` calls the line optional |
 | `XERSCOPE_DEBUG_PAGE` | Empty | See table 16 |
 
 Three settings are not reachable from `.env`: a baseline file named by `XERSCOPE_BASELINE` (a
@@ -607,7 +607,7 @@ Table 18 gives the position of each file. The titles are the document's.
 | R8- "Limiter l'utilisation des capabilities" | Not applicable | Used by `caddy`: `cap_drop: [ALL]` and `cap_add: [NET_BIND_SERVICE]`. The file's reason: the binary carries that file capability and the kernel refuses to run it with an empty bounding set. Caddy listens on 8080. The document's list of 19 "sensibles" capabilities does not hold `CAP_NET_BIND_SERVICE`; of that capability it says that the application "doit être configurée sur des ports non priviligiés", which Caddy is (8080) |
 | R9 "Dédier les Control groups pour chaque conteneur" | Met: no `cgroup_parent:` key | Met: no `cgroup_parent:` key |
 | R10 "Limiter l'utilisation de la mémoire de l'hôte pour chaque conteneur" | Not met: no `mem_limit` | Partly met: `mem_limit` on the four services (`256m`, `256m`, `${XERSCOPE_MEM_LIMIT:-2g}` twice); no swap limit (`memswap_limit`) |
-| R11 "Limiter l'utilisation du CPU de l'hôte pour chaque conteneur" | Not met: no CPU limit | Not met: no CPU limit. The file's reason: Docker refuses to create a container with a quota on a kernel without CFS bandwidth control |
+| R11 "Limiter l'utilisation du CPU de l'hôte pour chaque conteneur" | Not met: no CPU limit | Not met: no CPU limit |
 | R12 "Restreindre en lecture le système de fichiers racine de chaque conteneur" | Met: `read_only: true` | Met: `read_only: true` on the four services |
 | R12- "Limiter l'écriture de l'espace de stockage de chaque conteneur" | Not applicable: R12 is met | Not applicable |
 | R12- - "Limiter l'écriture de l'espace de stockage de l'ensemble des conteneurs" | Not applicable | Not applicable |
@@ -707,7 +707,7 @@ The build step sets `provenance: mode=max` and `sbom: true`. A second step,
 `subject-name: ghcr.io/xerscope/<image>` and `push-to-registry: true`. The images carry no cosign
 signature: no workflow has a cosign step. What the SBOM lists is not established.
 
-The verification commands are recorded in the workflow and in the Synology deployment guide. No job
+The verification commands are recorded in the workflow and in the remote deployment guide. No job
 of the project runs them. The first verifies the attestation; the two others print the provenance
 and the SBOM:
 
@@ -820,7 +820,7 @@ build.
 
 To run the remote stack, you need Docker with Compose, a tailnet whose policy grants Funnel to
 `tag:xerscope`, an auth key with that tag, and access to the three images. The policy and the key
-are created in Tailscale's admin console: the Synology deployment guide describes them.
+are created in Tailscale's admin console: the remote deployment guide describes them.
 
 1. In the `deploy` folder, create the settings file:
 

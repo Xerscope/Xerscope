@@ -171,7 +171,7 @@ identical (234 differ).
       XML file keep their digest. Noticeable above ~50 MB only.
 - [ ] Memory per loaded file: a synthetic 43 MB export (97,121 activities) holds about
       0.65 GB parsed, plus its raw bytes in session state. This sets how many weeks fit under
-      the NAS's memory cap (docs/deploy.md §7): drop the bytes once parsed.
+      the host's memory cap (docs/deploy.md §7): drop the bytes once parsed.
 - [ ] Baseline in each file: building the baseline from the file re-reads the whole export, cached per
       session; costly on ~40 MB files. It also needs the raw bytes kept in session state, which the
       item above would drop.
@@ -179,8 +179,7 @@ identical (234 differ).
       0.95 and passes > 0.95); Python rounds half to even, Streamlit tables half away from zero
       (2.5 h: 2 on a card, 3 in a table); the Gantt % has no decimals (99.6 % shows 100 %).
 - [ ] Gantt "Ask", a model: none deployed (docs/deploy.md §10 holds the measurements:
-      55 % understanding, a third of grounded summaries misusing a value, on a 4-core x86
-      faster than the NAS). What would change the measurement, in order: a per-request literal grammar
+      55 % understanding, a third of grounded summaries misusing a value, on a 4-core x86). What would change the measurement, in order: a per-request literal grammar
       (IDs, dates, floats as the only alternatives in a fixed sentence frame) with a role
       check; `ngram-simple` speculation and `-lm mmap+mlock` on llama-server; a fine-tuned
       Flan-T5-small on synthetic pairs under ONNX Runtime; or a GPU host on the tailnet. The
@@ -193,15 +192,15 @@ identical (234 differ).
 
 ## Deployment and CI
 
-- [ ] Verify on the NAS, after the next pull: `TS_AUTH_ONCE` across a restart; the Docker
+- [ ] Verify on the new host, at the first start: `TS_AUTH_ONCE` across a restart; the Docker
       Hub login step now conditioned on a job-level secret; the tailscale state in its
-      named volume (`tailscale-state`) kept across a Build; the hardened sidecars
+      named volume (`tailscale-state`) kept when the stack is recreated; the hardened sidecars
       (`cap_drop`, Caddy read-only) still start.
 - [ ] Tailscale in `deploy/compose.yaml` pinned by tag, not digest (the app's Dockerfile and
       the two caddy bases of `deploy/caddy/Dockerfile` are): `docker buildx imagetools
       inspect` the tag once and write `@sha256:` after it (Dependabot keeps tag and digest
       together).
-- [ ] Verify on the NAS: the `xerscope-caddy` image starts with the capabilities of
+- [ ] Verify on the new host: the `xerscope-caddy` image starts with the capabilities of
       `deploy/compose.yaml` (user 65532, cap_drop ALL, no capability added), and a
       wrong password in a loop from a PC ends in 429.
 - [ ] Caddy image: `deploy/caddy/Dockerfile` replaces golang.org/x/net by v0.64.0 (CVE-2026-78661,
@@ -212,7 +211,7 @@ identical (234 differ).
       tailscale:v1.106.6 (CVE-2026-38754, CVE-2026-124747); drop a
       package once a Tailscale release ships its fix. No scan exception is kept: a finding with a
       fix that Alpine does not ship yet turns `deploy` red until it does.
-- [ ] Verify on the NAS: the two nodes start on `xerscope-tailscale` (v1.106.6, from v1.104.7)
+- [ ] Verify on the new host: the two nodes start on `xerscope-tailscale` (v1.106.6)
       and keep their state; the package `xerscope-tailscale` is public like the two others
       (docs/deploy.md §2).
 - [ ] Pillow is left out of the lockfile (`exclude-dependencies`, `pyproject.toml`): 13.0.0 carries
@@ -222,7 +221,7 @@ identical (234 differ).
       and x/net v0.64.0 (CVE-2026-97044, -97048, -97049, -97050, -97053). Once a release carries both, go
       back to its own binary: delete `deploy/oauth2-proxy/` and `deploy/pocket-id/`, or the build
       stage of `deploy/tailscale/Dockerfile`. The same holds for the CI's Trivy (`.github/trivy/Dockerfile`).
-- [ ] Verify on the NAS: the packages `xerscope-oauth2-proxy` and `xerscope-pocket-id` are public, and
+- [ ] Verify on the new host: the packages `xerscope-oauth2-proxy` and `xerscope-pocket-id` are public, and
       the readers' accounts and passkeys work on `xerscope-pocket-id` (the same v2.19.3).
 - [ ] Caddy image: `deploy/caddy/Dockerfile` upgrades busybox, ssl_client, libcrypto3 and libssl3 over the
       caddy:2.11.9 base (CVE-2026-140044, CVE-2026-38754, CVE-2026-124747, CVE-2026-107494,
@@ -238,9 +237,9 @@ identical (234 differ).
       scanned with itself daily (`scanner.yml`): a red run there means the image has a fixed
       HIGH/CRITICAL finding; bump Trivy then, without waiting for the cooldown, or add the Alpine
       fix to that Dockerfile. Drop the upgrade line once a Trivy release ships the fix.
-- [ ] Verify on the NAS: tailscaled on a read-only root (the CI job `deploy` checks it on
-      GitHub's Docker, not on the Synology kernel) and the memory caps applied (no
-      `does not support memory limit` in the Project's build output).
+- [ ] Verify on the new host: tailscaled on a read-only root (the CI job `deploy` checks it on
+      GitHub's Docker only) and the memory caps applied (no
+      `does not support memory limit` from `docker compose up`).
 - [x] Password hash in bcrypt cost 10 and one login shared by every visitor: closed by
       ADR-0031 (one passkey account per reader, no password left).
 - [ ] Pocket ID accepts PKCE `plain` (`EnablePKCEPlainChallengeMethod: true`) and slides its
@@ -248,7 +247,7 @@ identical (234 differ).
       client that never refreshes (ADR-0031); propose the option upstream, then drop the filter.
 - [ ] The CI job `deploy` checks the sign-in up to Pocket ID's authorization request; a full
       sign-in with a virtual authenticator (WebAuthn in Playwright), then revocation, logout
-      and the 8 h cookie, is not run yet. **Priority**: the first NAS deployment (2026-12-02)
+      and the 8 h cookie, is not run yet. **Priority**: the first deployment (2026-12-02)
       met four faults this run would have caught: the resumed sign-in refused by the PKCE
       filter, Streamlit's WebSocket refused behind TLS (Host), a 6-character login code the
       page cannot submit, an account without email. The run should also enrol a reader with a
@@ -262,10 +261,10 @@ identical (234 differ).
       client and oauth2-proxy's sign-out sent through Pocket ID's end-session
       (`post_logout_redirect_uri`) instead of the server-to-server call, which revokes the
       tokens but fails on the redirect to the public `/logout` (ADR-0031, 7.4.1).
-- [ ] Ship the containers' logs to the NAS's Log Center and alert on failed sign-ins (ASVS
+- [ ] Ship the containers' logs to a separate system and alert on failed sign-ins (ASVS
       16.4.3; Pocket ID's audit log keeps 90 days).
 - [ ] The published image carries an SBOM and provenance (`image.yml`, docs/deploy.md §7) but
-      no signature: a keyless cosign step (verified from a PC; Container Manager checks none).
+      no signature: a keyless cosign step.
 - [ ] The container job in CI starts the app image and reads its health endpoint
       (`/_stcore/health`) but runs no page: an AppTest-like request through the published port
       would catch a broken runtime.

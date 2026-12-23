@@ -83,7 +83,7 @@ folder, 0600, then `os.replace`), then purges `ROOT/suggested/`. A missing `gene
 of `docker compose up`; run with `docker compose run --rm lexicon-init`), `network_mode: none`,
 `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges`, healthcheck disabled, memory cap
 `XERSCOPE_MEM_LIMIT` (default `2g`), 64 PIDs, `restart: "no"`. `/data` and
-`XERSCOPE_LEXICON_DIR` (default `/docker/xerscope/lexicon`) are mounted read-only, with
+`XERSCOPE_LEXICON_DIR` (default `./lexicon` since 2026-12-23) are mounted read-only, with
 `generated/` and `suggested/` mounted writable over them. The app sets
 `XERSCOPE_LEXICON: /lexicon`, mounts the folder read-only and `suggested/` writable, and does
 not depend on `lexicon-init`: it starts with the last `generated/` (or none).
@@ -155,7 +155,7 @@ language-model item of its "App" section concerns the Ask grammar (ADR-0020).
   `::test_a_file_removed_between_open_and_check_leaks_no_descriptor`,
   `::test_a_date_written_without_time_zone_is_read_as_utc_and_purged`,
   `::test_an_invisible_hangul_filler_is_refused`, and the other tests of the file.
-- `tests/test_docker.py::test_the_app_reads_the_nas_lexicon_and_writes_suggested_only`,
+- `tests/test_docker.py::test_the_app_reads_the_host_lexicon_and_writes_suggested_only`,
   `::test_the_lexicon_init_service_is_sealed`, `::test_the_compose_file_is_valid_for_docker_compose`
   (skipped without the docker CLI), `::test_no_lexicon_file_goes_into_the_image` (every `*.toml`
   packaged under `src/xerscope` is a standard or Streamlit's `config.toml`).
