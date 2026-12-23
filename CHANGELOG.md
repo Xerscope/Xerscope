@@ -12,6 +12,18 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ## [Unreleased]
 
+### Added
+
+- Milestone trend: the date of each milestone in the baseline and the working days it is from it; and, when the
+  baseline was made again, the same against the plan in force before, so that the delay the new plan took in stays
+  in sight.
+- Earned value: who carries the variance. The SV shared out by WBS level 1 or by the values of a task code, the
+  furthest behind first, with the lowest float of its late tasks and the one that misses the most hours.
+- Earned value: P6's forecast finish beside the date the plan ends at the pace held so far, SPI(t), or SPI(t) since
+  the baseline when it was made with work under way. It needs one update and its baseline.
+- Earned value: a new baseline is marked on the index chart and told: hours, tasks added and removed, and the
+  time gap of the update on the old plan and on the new one.
+
 ### Changed
 
 - The Baseline window asks for the baseline instead of proposing one: nothing is chosen beforehand, and Done waits
@@ -31,6 +43,17 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- Text the app did not write is shown as written: a standard's names and descriptions, the browser's name in "My
+  sessions", and file names, relationship types and Activity IDs in the charts could draw a link or an image, and an
+  Activity ID holding `%{y}` changed the float chart's hover.
+- An uploaded standard holds 64 checks at most, with bounded texts, and one is kept at a time. A report count that is
+  not a whole number of zero or more is refused, naming the check: it stopped the page, or was compared as valid.
+- One series is read at a time in the whole app: two readers' loads side by side could pass its memory cap and end
+  every session.
+- CI signs in with a passkey: the whole remote stack, a browser with a virtual authenticator, a reader who is listed
+  and one who is not, the WebSocket's origin, the cookies, Sign out, the logs (`signed-in.yml`).
+- `docs/security.md` says who may do what, what the data is, which keys exist and what to do when one leaks, what is
+  logged, and the limits; `SECURITY.md` gives the time to fix a flaw.
 - "Sign out" ends the sign-in in every open tab. The tabs kept working until 30 idle minutes or 8 hours.
 - "End all other sessions" also ends those the page cannot list, and a reader removed from the readers file then
   put back does not get the earlier sessions back.

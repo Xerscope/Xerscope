@@ -142,7 +142,7 @@ def _file_baseline_warnings(sidebar, store: SnapshotStore) -> None:
     updates it concerns, a series that mixes sources.
     """
     choice = st.session_state.get("bl_fallback", BL_NONE)
-    instead = "their baseline checks are n/a" if choice == BL_NONE else f"fallback: {choice}"
+    instead = "their baseline checks are n/a" if choice == BL_NONE else f"fallback: {ui.md_text(choice)}"
     kinds = _kinds(store)
     unusable = _resolution_warnings(sidebar, store, kinds)
     if unusable:
@@ -263,13 +263,13 @@ def _other_baseline_warning(sidebar, store: SnapshotStore, choice: str, baseline
     codes = project_codes([*store, separate.snapshot])
     loaded = separate.snapshot
     named = "; ".join(
-        f"{codes.get(proj_id, 'a project no loaded file holds')} ({counted(len(snapshots), 'update')})"
+        f"{ui.md_text(codes.get(proj_id, 'a project no loaded file holds'))} ({counted(len(snapshots), 'update')})"
         for proj_id, snapshots in sorted(others.items(), key=lambda item: -len(item[1]))
     )
     what = "separate baseline file" if kind == BL_FILE else "baseline (a loaded update)"
     sidebar.warning(
-        f"The {what} is {loaded.project_code}, status date {ui.fmt_date(loaded.data_date)}, but the updates "
-        "name another P6 Project "
+        f"The {what} is {ui.md_text(loaded.project_code)}, status date {ui.fmt_date(loaded.data_date)}, but the "
+        "updates name another P6 Project "
         f"Baseline: {named}. Their planned value, BEI and late tasks will not match P6's. (Compared by P6's "
         "internal project id, which holds within one P6 database only.) Ask for the export of the project they "
         "name: Debug, block 5, lists the pointers.",
@@ -344,7 +344,7 @@ def _baseline_line(line, choice: str | None, options: list[str]) -> None:
     """
     fallback = " and the fallback" if BL_EACH in options else ""
     line.button(
-        f"Baseline · {_baseline_short(choice)}",
+        f"Baseline · {ui.label_text(_baseline_short(choice))}",
         key="baseline_button",
         help=f"Open to change the baseline{',' if fallback else ' and'} the earned value basis{fallback}.",
         type="tertiary",

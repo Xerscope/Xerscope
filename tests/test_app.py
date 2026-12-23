@@ -226,6 +226,8 @@ def test_earned_value_renders_with_a_single_update(one_file_app):
         "Pace (4 weeks)",
         "Pace (all updates)",
         "Planned finish",
+        "Forecast finish (P6)",
+        "Forecast finish (pace so far)",
         "Forecast finish (4 weeks)",
         "Forecast finish (all updates)",
         "Forecast finish (plan's pace)",
@@ -492,7 +494,7 @@ def test_integrity_page_states_its_purpose(app):
     assert not any("Integrity answers one question" in c.value for c in app.caption)
     app.get("button_group")[0].set_value("INTEGRITY").run()
     _ok(app)
-    purpose = [c.value for c in app.caption if "Integrity answers one question" in c.value]
+    purpose = [_shown(c.value) for c in app.caption if "Integrity answers one question" in c.value]
     assert purpose and "Schedule Project Log" in purpose[0] and "reschedule in P6 (F9)" in purpose[0]
     summary = app.dataframe[0].value
     assert list(summary["id"]) == [f"INT-0{n}" for n in range(1, 9)]
@@ -525,6 +527,10 @@ def test_health_compares_counts_typed_from_a_p6_report(app):
     row = compared.iloc[0]  # xerscope's own counts, typed back as the report
     text = f"id,found,total\nP6-01,{row['found']},{row['total']}\n".encode()
     report().set_value(("report.csv", text, "text/csv")).run()
+    _ok(app)
+    assert not app.error and [s.value for s in app.success] == ["All 1 checks match the report"]
+    # a count the report writes "n/a" is a blank one: not compared, and the other lines still are
+    report().set_value(("report.csv", text + b"P6-02,n/a,NA\n", "text/csv")).run()
     _ok(app)
     assert not app.error and [s.value for s in app.success] == ["All 1 checks match the report"]
 
@@ -3506,7 +3512,7 @@ def test_earned_value_vac_delta_starts_with_its_sign_and_indices_read_to_two_dec
     assert "VAC" in metrics["EAC"].proto.help
     assert re.fullmatch(r"\d\.\d\d", metrics["SPI (labor units)"].value)
     assert metrics["SPI (labor units)"].delta == ""
-    series = next(d.value for d in app.dataframe if "spi" in d.value.columns)
+    series = next(d.value for d in app.dataframe if {"data_date", "spi"} <= set(d.value.columns))
     assert series["spi"].iloc[0] == "–" and re.fullmatch(r"\d\.\d\d", series["spi"].iloc[-1])
     assert "None" not in series.astype(str).to_numpy()
 
@@ -3571,7 +3577,7 @@ FLOAT = "audit:CUSTOM:CUS-06"
 def _settings_in_words(at) -> list[str]:
     """The sentences under the settings form (the only st.info of the Audit page once a check is picked)."""
     (said,) = at.info
-    return said.value.split("  \n")
+    return _shown(said.value).split("  \n")
 
 
 def _toml(at) -> str:
@@ -3610,7 +3616,7 @@ def test_the_audit_form_asks_for_the_end_of_a_band_only_under_a_band(float_audit
     assert [n.label for n in at.number_input] == ["value"]
     at.selectbox(key=f"{FLOAT}:op").set_value("between").run()
     assert [n.label for n in at.number_input] == ["value", "value_max"]
-    assert "needs value_max (0) >= value (30.0)" in at.error[0].value  # the rule's own refusal, as before
+    assert "needs value_max (0) >= value (30.0)" in _shown(at.error[0].value)  # the rule's own refusal, as before
     at.number_input(key=f"{FLOAT}:value_max").set_value(60.0).run()
     _ok(at)
     assert not at.error and "Flagged when total float is from 30 to 60 days (both included)." in _settings_in_words(at)
@@ -3770,7 +3776,7 @@ def test_funnel_caption_names_the_standard_source_behind_an_exclusion_of_your_ow
     from xerscope.app.sets import source_caption
 
     funnel = Funnel(pd.DataFrame(), steps=[Step("not complete", "xerscope", pd.DataFrame(), 0)])
-    assert source_caption(funnel, "Internal procedure XYZ rev. A") == "xerscope: Internal procedure XYZ rev. A"
+    assert _shown(source_caption(funnel, "Internal procedure XYZ rev. A")) == "xerscope: Internal procedure XYZ rev. A"
     assert source_caption(funnel).startswith("xerscope: docs/standards.md")
     oracle = Funnel(pd.DataFrame(), steps=[Step("not complete", "101248", pd.DataFrame(), 0)])
     assert source_caption(oracle, "Internal procedure XYZ rev. A") == "101248"

@@ -18,6 +18,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+import pandas as pd
+
 from ..xer import Snapshot
 from ..xer.model import CONSTRAINT
 from .checks import CheckResult, fmt_value
@@ -444,6 +446,11 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
         XS: "PF(t) = Σ ΔES / Σ ΔAT over every week read since the first update loaded",
     },
     "Forecast finish (plan's pace)": {LIPKE: "IEAC(t) long form with PF(t) = 1: AT + (PD − ES), from the plan's start"},
+    "Forecast finish (P6)": {P6: "Latest Finish of the project's activities, as P6 last scheduled them"},
+    "Forecast finish (pace so far)": {
+        LIPKE: "IEAC(t) long form, AT + (PD − ES) / PF(t), PF(t) = SPI(t)",
+        XS: "PF(t) = SPI(t) since the baseline when it was made with work under way",
+    },
     "SPI since the baseline": {
         "DCMA 14-Point": "(BCWPcum − BCWPcum at the baseline) / (BCWScum − BCWScum at the baseline), written for an "
         "over target baseline (PAM 200.1, 3.1.2.1)",
@@ -1058,6 +1065,19 @@ READINGS: dict[str, Reading] = {
         conclude="a week with few planned hours weighs little; the week with the largest gap is the one to look at.",
         source="xerscope (docs/formulas.md, Earned Schedule): weekly gains, each week read on the plan in force.",
     ),
+    "ev_variance": Reading(
+        how=(
+            "One row per value of the group picked, the furthest behind first: the baseline tasks it holds, those that "
+            "earned less than planned, BAC, PV, EV, SV, SPI, the lowest total float of the tasks behind, and the task "
+            "with the most hours missing. The SV of the rows adds up to the page's."
+        ),
+        meaning="A total SV says how many hours are missing, not where: a group ahead hides another behind.",
+        conclude=(
+            "call the first row's owner first, starting with the task named; a group whose tasks behind have no float "
+            "left threatens the finish even with fewer hours missing."
+        ),
+        source="docs/formulas.md §3 (EV, PV); the split is xerscope's.",
+    ),
     "bl_candidates": Reading(
         how=(
             "One row per baseline the update may have: its id, status date and tasks, the version of the export "
@@ -1115,7 +1135,12 @@ READINGS: dict[str, Reading] = {
     "mta_slips": Reading(
         how=(
             "Per milestone: first and latest forecast, slip since first (wd), last update (wd), on its own "
-            "calendar; later = negative."
+            "calendar; later = negative. With a baseline: its date there and the working days from it, then the "
+            "same against the plan in force before, when the baseline changed."
+        ),
+        conclude=(
+            "a small gap to the baseline beside a large one to the plan before: the new plan took the delay in, "
+            "the milestone did not get closer."
         ),
         source="docs/formulas.md §4 MTA",
     ),
@@ -1254,6 +1279,9 @@ READINGS: dict[str, Reading] = {
 TSPI_HOLDS, TSPI_CATCH_UP = 1.00, 1.10  # Lipke: up to 1.00 the date holds; above 1.10 it is rarely caught up
 
 
+SHORT_PACE_DAYS = 28  # the window of the recent pace (``evm.moving_window``)
+
+
 def schedule_reading(
     gap_d: float | None,
     plan_reached: str,
@@ -1263,18 +1291,77 @@ def schedule_reading(
     finish_all: str,
     plan_finish: str,
     tspi: float | None,
+    against_p6: str = "",
 ) -> str:
     """The Earned Schedule figures of an update put into one paragraph, in the order a reader asks: where the
     project stands, at what pace, whether it ends on the planned finish. Dates come formatted; a figure
-    missing leaves its sentence out. The only judgement is Lipke's TSPI band, which the TSPI help cites.
+    missing leaves its sentence out. ``against_p6`` (``p6_finish_reading``) takes the place of the finishes at the
+    recent and overall paces: one finish at a pace in the text, the others on their cards. The only judgement is
+    Lipke's TSPI band, which the TSPI help cites.
     """
     sentences = [
         _standing(gap_d, plan_reached),
         _pace(pace_4w, pace_all),
-        _forecasts(finish_4w, finish_all),
+        against_p6 or _forecasts(finish_4w, finish_all),
         _tspi(tspi, plan_finish),
     ]
     return " ".join(sentence for sentence in sentences if sentence)
+
+
+def p6_finish_reading(
+    p6_finish: pd.Timestamp | None,
+    at_pace: pd.Timestamp | None,
+    pace: float | None,
+    days: int,
+    baseline_date: pd.Timestamp | None = None,
+) -> str:
+    """P6's forecast finish set against the date the plan ends at the pace held so far; empty without either.
+
+    ``days``: the calendar days that pace covers, from ``baseline_date`` when it does not start with the plan. Under
+    four weeks, the window of the other paces, the two dates are given and not compared.
+    """
+    if p6_finish is None or at_pace is None or pace is None or pd.isna(p6_finish):
+        return ""
+    held = "so far" if baseline_date is None else f"since the baseline of {baseline_date:%d %b %Y}"
+    return (
+        f"P6 forecasts the finish on {p6_finish:%d %b %Y}. At the pace held {held} ({pace:.2f} over {days} days) the "
+        f"plan ends on {at_pace:%d %b %Y}{_against_p6(p6_finish, at_pace, days)}."
+    )
+
+
+def _against_p6(p6_finish: pd.Timestamp, at_pace: pd.Timestamp, days_covered: int) -> str:
+    """How far the date of the pace held is from P6's; under four weeks, why that is not told."""
+    if days_covered < SHORT_PACE_DAYS:
+        return ": too few days to judge P6's date by, read it again after four weeks"
+    days = (at_pace.normalize() - p6_finish.normalize()).days
+    if days == 0:
+        return ", the date P6 forecasts"
+    return f", {abs(days)} calendar days {'later' if days > 0 else 'earlier'} than P6's forecast"
+
+
+def baseline_change_text(change: pd.Series) -> str:
+    """One row of ``evm.baseline_changes`` in words: the hours, the tasks and the lag on each of the two plans."""
+    old_hours, new_hours = change["bac_old_hr"], change["bac_new_hr"]
+    hours = f"BAC {new_hours:,.0f} h in both"
+    if round(old_hours) != round(new_hours):
+        hours = f"BAC {old_hours:,.0f} → {new_hours:,.0f} h"
+    scope = f"tasks: {change['added']} added, {change['removed']} removed"
+    lag = _lag_on_each_plan(change["gap_old_d"], change["gap_new_d"])
+    return f"{change['data_date']:%d %b %Y}: new baseline. {hours}; {scope}.{lag}"
+
+
+def _lag_on_each_plan(old_d: float, new_d: float) -> str:
+    """Where the update stands on the plan it leaves and on the one it takes; empty when it stands the same."""
+    if pd.isna(old_d) or pd.isna(new_d) or round(old_d) == round(new_d):
+        return ""
+    return f" The update is {_gap_text(old_d)} on the plan before and {_gap_text(new_d)} on the new one."
+
+
+def _gap_text(gap_d: float) -> str:
+    """A time gap in words: calendar days behind when negative, ahead when positive."""
+    if round(gap_d) == 0:
+        return "on time"
+    return f"{abs(gap_d):.0f} calendar days {'behind' if gap_d < 0 else 'ahead'}"
 
 
 def _standing(gap_d: float | None, plan_reached: str) -> str:

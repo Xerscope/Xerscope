@@ -702,9 +702,16 @@ de ce guide. Procédez comme suit sur la page **Earned value** :
 1. Dans **Update**, choisissez la mise à jour, puis lisez les premières cartes :
    **Percent complete** (Pourcentage d'avancement), **Percent scheduled** (Pourcentage planifié),
    **SPI (labor units)** (SPI en unités de main-d'œuvre), **SV**, **BEI (P6 / DCMA)** et **EAC**.
+   Dessous, **Who carries the variance** (Qui porte l'écart) répartit la SV par niveau 1 de WBS ou par
+   valeur d'un code d'activité, le plus en retard d'abord. Sur la démo, 792 h de retard : le génie civil
+   en porte 616. **Lowest float (wd)** (Marge la plus faible) dit si ces heures menacent la fin : à zéro ou
+   moins, oui.
 2. Dans les sections **Where the project stands** (Où en est le projet), **At what pace** (À quel
    rythme) et **Does it end on the planned finish** (Se termine-t-il à la fin planifiée), lisez les
-   chiffres d'Earned Schedule (méthode du délai acquis).
+   chiffres d'Earned Schedule (méthode du délai acquis). **Forecast finish (P6)** (Fin prévue par P6) est
+   la date du planning ; **Forecast finish (pace so far)** (Fin prévue au rythme tenu) est la date de fin
+   du plan si le reste avance au rythme tenu jusqu'ici. Sur la démo, 23 mars 2027 et 2 mai 2027 : le
+   planning compte sur un rythme que le projet n'a pas encore tenu.
 3. Dans la section **Earned Schedule min-max**, lisez **Forecast finish (ESmin)** (Fin prévisionnelle
    selon ESmin) et **Forecast finish (ESmax)** (Fin prévisionnelle selon ESmax) : la fin donnée par
    le chemin le plus en retard et par le plus en avance, si le reste se déroule comme prévu. Sous les
@@ -744,7 +751,11 @@ jour à l'autre. La tendance a besoin d'au moins deux mises à jour. Procédez c
 2. Lisez le graphique, une ligne par jalon. Le dernier point est rouge quand le jalon est devenu
    plus tardif dans la dernière mise à jour, et vert quand il est devenu plus précoce.
 3. Dans la section **Slippage** (Glissement), lisez le glissement de chaque jalon en jours ouvrés
-   sur son propre calendrier. Une date plus tardive se lit en négatif.
+   sur son propre calendrier. Une date plus tardive se lit en négatif. Avec une Baseline, **BL date**
+   est la date du jalon dans celle-ci et **Against baseline (wd)** (Par rapport à la Baseline) les jours
+   ouvrés d'écart. Quand la Baseline a été refaite, **Against the plan before (wd)** (Par rapport au plan
+   précédent) lit le même jalon sur le plan remplacé : −3 à côté de −7 signifie que le nouveau plan a
+   absorbé 4 jours, pas que le jalon s'est rapproché.
 
 ### Mesurer le PPC
 
@@ -1511,6 +1522,8 @@ Le tableau suivant liste des valeurs fixées dans le code. Aucune option, aucune
 | Taille d'un fichier téléversé | 200 Mo au plus | Les champs de téléversement |
 | Processus qui lisent des fichiers | 2 au plus | L'application |
 | Longueur d'une phrase | 300 caractères au plus | Champ **Ask the schedule** |
+| Longueur d'un texte saisi dans un rapport | 20 000 caractères au plus | Page **Report** |
+| Taille d'un standard | 64 contrôles ; 200 caractères pour un nom, 4000 pour une description ou une source | Tout fichier de standard ; un seul téléversé à la fois |
 | Jalons ou activités sélectionnés | 6 au plus | Page **Milestone trend** |
 
 ## Dépannage

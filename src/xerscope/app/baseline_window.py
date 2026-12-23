@@ -452,7 +452,7 @@ def _undecided_box(draft: WindowDraft, updates: list[Snapshot], held_by: dict[st
     drafted = draft.undecided.get(first.source)
     others = f" and {counted(len(updates) - 1, 'other update')}" if len(updates) > 1 else ""
     picked = st.selectbox(
-        f"Baseline of {first.source}{others} (undecided)",
+        f"Baseline of {ui.label_text(first.source)}{others} (undecided)",
         options,
         index=options.index(drafted) if drafted in options else 0,
         key=_undecided_key(first.source),
@@ -475,7 +475,7 @@ def _candidates_fields(update: Snapshot, held_by: dict[str, str], suggested: str
         return
     table = candidates_table(update, held_by, suggested, export[2])
     is_measured = st.toggle(
-        f"Compare the earned value of {update.source} on each",
+        f"Compare the earned value of {ui.label_text(update.source)} on each",
         key=ui.fresh_key(BASELINE_SCOPE, f"measure:{update.source}"),
         help="Reads each candidate in the export and gives the BAC, PV, EV and SPI of the update against it, on "
         "the earned value basis in force: how much the choice changes.",

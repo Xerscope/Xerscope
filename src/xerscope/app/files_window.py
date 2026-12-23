@@ -285,7 +285,7 @@ def _projects_fields(draft: WindowDraft, store: SnapshotStore) -> None:
                 continue
             picked = draft.projects.get(snapshot.source)
             st.selectbox(
-                f"Project of {snapshot.source}",
+                f"Project of {ui.label_text(snapshot.source)}",
                 list(labels),
                 index=list(labels).index(picked if picked in labels else snapshot.project_id),
                 format_func=labels.get,
