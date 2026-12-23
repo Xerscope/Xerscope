@@ -77,7 +77,7 @@ def folder(tmp_path_factory):
 def figures(folder):
     store = SnapshotStore.from_folder(folder)
     baseline = Baseline.from_snapshot(store.first)
-    return gather(store, check_results(store, baseline), baseline, "Discipline")
+    return gather(store, check_results(store, baseline), lambda update: baseline, "Discipline")
 
 
 @pytest.fixture(scope="module")
@@ -187,7 +187,7 @@ def test_due_soon_lists_open_starts_and_finishes_of_the_window():
 def test_the_report_of_the_demo_holds_the_figures_of_the_pages(sample_dir):
     store = SnapshotStore.from_folder(sample_dir)
     baseline = Baseline.from_snapshot(store.first)
-    demo = gather(store, {}, baseline, None)
+    demo = gather(store, {}, lambda update: baseline, None)
     read = half_step(store[-2], store[-1])
     assert (demo.read.slip_wd, demo.read.replanning_wd) == (read.slip_wd, read.replanning_wd)
     assert [demo.spi_before, demo.spi] == evm_series(store, baseline)["spi"].tolist()[-2:]
@@ -196,7 +196,7 @@ def test_the_report_of_the_demo_holds_the_figures_of_the_pages(sample_dir):
 @pytest.mark.oracle("property")
 def test_a_report_without_baseline_or_code_says_so(folder):
     store = SnapshotStore.from_folder(folder)
-    page = render(builtin_layout("weekly"), gather(store, check_results(store, None), None, None))
+    page = render(builtin_layout("weekly"), gather(store, check_results(store, None), lambda update: None, None))
     assert "no baseline" in page and "no task code was picked" in page
 
 

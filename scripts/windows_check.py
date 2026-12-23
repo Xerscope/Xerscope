@@ -3,7 +3,8 @@
 Starts the app on the demo series (like scripts/accessibility.py) and replays the scenario of the bug
 AppTest cannot see, because it has no browser-side widget state: tick three files, Done, Esc on the
 Baseline window the app opens by itself (the page then stops with st.stop()), reopen the Baseline window
-(B), pick "Separate baseline file", go to the Files window by its link, Done. At each step the counter
+(B), pick "Separate baseline file", go to the Files window by its link, where
+Done waits for that file; pick another baseline, Done. At each step the counter
 ("3 of 8 ticked") must equal the boxes ticked in the page, and Done must not unload the series. A tick
 made in the Files window must still be there after a visit to the Baseline window and back. Clear must
 disable Done while a series is loaded. Before that, files uploaded and cancelled by Esc must leave no box
@@ -24,7 +25,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from accessibility import demo_app, settle
+from accessibility import demo_app, pick_baseline, settle
 
 TICKED = 3
 UPLOAD_BOXES = "[role=dialog] .st-key-files_list_upload [data-testid=stCheckbox] input"
@@ -120,9 +121,8 @@ def replay(page, uploads: list[str], planted: list[str]) -> list[tuple[str, bool
     page.locator(".st-key-baseline_button button").first.click()
     settle(page)
     check("the Baseline line opens the Baseline window alone", page.locator(BOXES).count() == 0)
-    page.locator("[role=dialog] [data-testid=stSelectbox]", has_text="Baseline (BL)").first.click()
-    page.get_by_role("option", name="Separate baseline file").first.click()
-    settle(page)
+    check("no baseline is chosen, Done waits for one", page.get_by_role("button", name="Done").is_disabled())
+    pick_baseline(page, "Separate baseline file")
     page.locator("[role=dialog]").get_by_role("button", name=re.compile("›$")).click()
     settle(page)
     counted, ticked = counted_and_ticked(page)
@@ -139,6 +139,12 @@ def replay(page, uploads: list[str], planted: list[str]) -> list[tuple[str, bool
     check(f"tick kept over a visit to Baseline: counter {counted}, {ticked} boxes", counted == ticked == TICKED + 1)
     page.locator(BOXES).nth(TICKED).locator("xpath=ancestor::label").click()
     settle(page)
+    check(
+        "a separate baseline without its file keeps Done waiting", page.get_by_role("button", name="Done").is_disabled()
+    )
+    page.locator("[role=dialog]").get_by_role("button", name=re.compile("›$")).click()
+    settle(page)
+    pick_baseline(page, "Planned dates in each file")
     page.get_by_role("button", name="Done").click()
     settle(page)
     check(f"Done keeps the series ({files_line(page)!r})", f"{TICKED} files" in files_line(page))

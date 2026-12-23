@@ -22,10 +22,7 @@ from xerscope.analysis.task_filters import branch_tasks, filtered_tasks
 from xerscope.analysis.wbs import ROOT, path_to, rollup, subtree_ids
 from xerscope.app import sign_in, ui
 from xerscope.app.activity_details import recalculated_links, show_card
-from xerscope.app.baselines import (
-    baseline_for_checks,
-    origin_baseline,
-)
+from xerscope.app.baselines import baseline_for, baseline_for_checks
 from xerscope.app.cache import (
     memo,
     metric_result,
@@ -295,10 +292,10 @@ def index_figure(label: str, value: float | None, help_text: str) -> tuple:
 
 def project_indices() -> list[tuple]:
     """SPI, BEI and CPLI of the whole project, as Earned value and Schedule health compute them."""
-    origin = origin_baseline(store, snapshot)
+    own = baseline_for(snapshot)
     spi = None
-    if origin is not None and origin.bac_hours > 0:
-        spi = memo(("gantt_ev_point", snapshot.source, str(snapshot.data_date)), ev_point, snapshot, origin).spi
+    if own is not None and own.bac_hours > 0:
+        spi = memo(("gantt_ev_point", snapshot.source, str(snapshot.data_date)), ev_point, snapshot, own).spi
     checks = builtin_standards()["DCMA"]
     whole = "Whole project, whatever the focus."
     bei, cpli = (metric_result(checks[metric_id], snapshot, store).value for metric_id in ("DCMA-14", "DCMA-13"))

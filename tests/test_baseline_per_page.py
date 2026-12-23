@@ -1,10 +1,9 @@
 """Which baseline each page reads (docs/architecture.md, the context banner).
 
-Health, Audit and the Gantt read the P6 Project Baseline assigned in the update's file when it holds one,
-whatever the window chose for the series: P6 Check Schedule and the DCMA 14-Point Assessment define their
-items on it. Earned value reads the origin of the series, the first update's baseline, which does not move
-from one update to the next; its "P6 view" switch reads the update's own baseline instead, P6's Planned
-Value of the week. The four weeks' window reads the plan in force each week in both positions.
+Each update is read against its own baseline: what a file says is true at its status date. Health, Audit
+and the Gantt read the P6 Project Baseline assigned in the update's file when it holds one, whatever the
+window picked: P6 Check Schedule and the DCMA 14-Point Assessment define their items on it. A baseline
+picked in the window applies to the latest update alone, never to the updates before it.
 
 The series: two updates, each holding its own baseline copy, A1 of 40 h on calendar C8 (Monday to Friday,
 8 h). a.xer, status date 2026-03-02 08:00, baseline A1 03-02 08:00 to 03-06 17:00; b.xer, status date
@@ -107,7 +106,7 @@ def _pv_pct_against(folder, update_name: str, baseline_name: str) -> str:
 
 
 @pytest.mark.parametrize("page", CHECK_PAGES)
-def test_health_audit_and_gantt_read_the_baseline_assigned_in_the_update_under_a_series_choice(
+def test_health_audit_and_gantt_read_the_baseline_assigned_in_the_update_whatever_is_picked(
     two_baselines, tmp_path, page
 ):
     at = two_baselines
@@ -118,71 +117,61 @@ def test_health_audit_and_gantt_read_the_baseline_assigned_in_the_update_under_a
     assert _baseline_used(at).startswith("P6 Project Baseline in the file (BL2, ")
 
 
-def test_earned_value_reads_the_origin_then_the_update_s_own_baseline_in_the_p6_view(two_baselines, tmp_path):
-    """Against a's baseline (the origin) b is fully scheduled; against its own, a third. The switch moves the
-    figure and the cache follows it: switched back, the figure is the one read first."""
+def test_earned_value_reads_each_update_on_its_own_baseline(two_baselines, tmp_path):
+    """b on its own baseline: a third scheduled (100 % on a's, the baseline of the first update). The updates'
+    table holds a on BL1 and b on BL2: 0 and 13.3 h planned."""
     at = two_baselines
-    assert baseline_box(at).value == BL_EACH  # both files hold their baseline: the per-file mode by default
+    assert baseline_box(at).value == BL_EACH
     at = _on_second_update(at, "views/earned_value.py")
-    assert " · BL series (origin of the series) · " in _banner_label(at)
-    assert (
-        _baseline_used(at)
-        == "origin of the series (a.xer): P6 Project Baseline in the file (BL1, last update not recorded)"
-    )
-    against_origin = _metric(at, PERCENT_SCHEDULED)
-    assert against_origin == _pv_pct_against(tmp_path, "b.xer", "a.xer") == "100.0 %"
-    window_against_origin = [caption.value for caption in at.caption if caption.value.startswith("Last 4 weeks")]
-
-    at.toggle(key="ev_p6_view").set_value(True).run()
-    assert not at.exception, [error.value for error in at.exception]
-    assert " · BL in file (P6 view: this update's baseline) · " in _banner_label(at)
+    assert " · BL in file (assigned in this update) · " in _banner_label(at)
     assert _baseline_used(at).startswith("P6 Project Baseline in the file (BL2, ")
+    assert _pv_pct_against(tmp_path, "b.xer", "a.xer") == "100.0 %"
     assert _metric(at, PERCENT_SCHEDULED) == _pv_pct_against(tmp_path, "b.xer", "b.xer") == "33.3 %"
-    # the weekly window reads the plan in force each week in both positions: one entry, the same text
-    assert [
-        caption.value for caption in at.caption if caption.value.startswith("Last 4 weeks")
-    ] == window_against_origin
-    assert sum(1 for key in at.session_state["_memo"] if "evm_weekly" in key) == 1
-
-    at.toggle(key="ev_p6_view").set_value(False).run()
-    assert _metric(at, PERCENT_SCHEDULED) == against_origin
+    updates = next(frame for frame in at.dataframe if "pv_hr" in frame.value.columns).value
+    assert updates["pv_hr"].tolist() == pytest.approx([0, 40 * 5 / 15])
 
 
-def test_the_switch_changes_nothing_under_a_series_choice(two_baselines):
-    """With one baseline chosen for the series, the origin and the update's own are that choice."""
-    at = two_baselines
-    first_update = next(option for option in baseline_box(at).options if option.startswith("2026-03-02"))
-    baseline_box(at).select(first_update)
+def test_a_picked_baseline_applies_to_the_latest_update_alone(tmp_path, monkeypatch):
+    """Neither file holds its baseline; the first update is picked for the latest. The first one is not
+    measured: the page says why, and the latest's table leaves its row blank."""
+    for name, data_date in (("a.xer", "2026-03-02 08:00"), ("b.xer", "2026-03-09 08:00")):
+        tasks = [{"task_code": "A1", "target_work_qty": "40"}]
+        (tmp_path / name).write_text(xer_text(tasks, data_date=data_date))
+    at = _app(tmp_path, monkeypatch)
+    baseline_box(at).select(at.session_state["store"].labels[0])
     at = _on_second_update(at, "views/earned_value.py")
-    before = _metric(at, PERCENT_SCHEDULED)
-    assert " · BL update 2026-03-02 (origin of the series) · " in _banner_label(at)
-    at.toggle(key="ev_p6_view").set_value(True).run()
-    assert _metric(at, PERCENT_SCHEDULED) == before
-    assert " · BL update 2026-03-02 (P6 view: this update's baseline) · " in _banner_label(at)
+    assert " · BL update 2026-03-02 (the window's choice) · " in _banner_label(at)
+    updates = next(frame for frame in at.dataframe if "pv_hr" in frame.value.columns).value
+    assert updates["pv_hr"].isna().tolist() == [True, False]
+    assert any("Left blank, without a baseline at hand: 1 update." in caption.value for caption in at.caption)
+    picker = at.selectbox(key="ev_snap")
+    picker.select(next(option for option in picker.options if option.startswith("2026-03-02"))).run()
+    assert not at.exception, [error.value for error in at.exception]
+    assert not at.metric
+    assert any("applies to the latest update only" in info.value for info in at.info)
 
 
-def test_a_probable_origin_keeps_the_warning_on_the_earned_value_page(tmp_path, monkeypatch):
-    """a's baseline is probable (held by the versions around its project); d's own is exact. Earned value on
-    d reads the origin, a's, so the warning every page gives a probable baseline stays."""
+def test_a_probable_baseline_warns_on_its_own_update_only(tmp_path, monkeypatch):
+    """a's baseline is probable (held by the versions around its project); d's own is exact."""
     _series_and_export(tmp_path)
     at = _app(tmp_path, monkeypatch)
     baseline_box(at, "bl_choice").select(BL_EACH)
     baseline_box(at, "bl_folder_file").select("export.xml")
     at = at.run().switch_page("views/earned_value.py").run()
-    picker = next(box for box in at.selectbox if box.key == "ev_snap")
-    picker.select(next(option for option in picker.options if option.startswith("2026-03-23")))
-    at.run()
-    assert not at.exception, [error.value for error in at.exception]
-    warnings = [warning.value.replace("\\", "") for warning in at.main.warning]
-    assert any(
-        warning.startswith("Baseline of this update: origin of the series (a.xer): probable: ") for warning in warnings
-    )
-    at.toggle(key="ev_p6_view").set_value(True).run()
-    assert not any("probable" in warning.value for warning in at.main.warning)
+
+    def is_warned(stamp: str) -> bool:
+        picker = next(box for box in at.selectbox if box.key == "ev_snap")
+        picker.select(next(option for option in picker.options if option.startswith(stamp)))
+        at.run()
+        assert not at.exception, [error.value for error in at.exception]
+        return any("probable" in warning.value for warning in at.main.warning)
+
+    first = min(at.session_state["store"].labels)[:10]
+    assert is_warned(first) and not is_warned("2026-03-23")
 
 
-def test_on_the_demo_the_earned_value_page_reads_the_first_update_as_origin(sample_dir, monkeypatch):
-    """The demo's sidebar holds the first update as the series' baseline: the page's cumulative figures are
+def test_on_the_demo_the_earned_value_page_reads_the_baseline_picked(sample_dir, monkeypatch):
+    """The first update is picked for the latest of the demo: the page's cumulative figures are
     ``ev_point`` and ``earned_schedule`` of the update shown against ``Baseline.from_snapshot(store[0])``."""
     store = SnapshotStore.from_folder(sample_dir)
     origin = Baseline.from_snapshot(store[0])

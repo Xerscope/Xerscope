@@ -48,6 +48,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
+from itertools import pairwise
 
 import numpy as np
 import pandas as pd
@@ -725,6 +726,9 @@ def update_and_baseline_of_code(
     return replace(snapshot, tasks=tasks[tasks["task_code"].isin(kept)]), restricted(baseline, kept)
 
 
+BaselineOf = Callable[[Snapshot], Baseline | None]  # the baseline of each update, its own; None without one
+
+
 def evm_series(
     store: SnapshotStore, baseline: Baseline, link_by_guid: bool = False, code_filter: CodeFilter | None = None
 ) -> pd.DataFrame:
@@ -738,13 +742,51 @@ def evm_series(
     return pd.DataFrame(rows)
 
 
+def evm_series_on_own_baselines(
+    store: SnapshotStore,
+    baseline_for: BaselineOf,
+    link_by_guid: bool = False,
+    code_filter: CodeFilter | None = None,
+) -> pd.DataFrame:
+    """Return ``evm_series`` with each update read against its own baseline, the one ``baseline_for`` gives it.
+
+    A baseline is made again in the life of a project, and an update is true at its status date: one
+    baseline over the whole series would give the earlier updates a plan they did not have. An update
+    without a baseline keeps its date and nothing else. ``baseline_changed``: the update before it was not
+    read on the same plan, so the difference of the two is no progress; False for the first update.
+    """
+    baselines = [baseline_for(snapshot) for snapshot in store]
+    rows = [
+        _own_row(snapshot, baseline, link_by_guid, code_filter)
+        for snapshot, baseline in zip(store, baselines, strict=True)
+    ]
+    changed = [not _is_same_plan(before, after) for before, after in pairwise(baselines)]
+    return pd.DataFrame(rows).assign(baseline_changed=[False, *changed])
+
+
+def _own_row(snapshot: Snapshot, baseline: Baseline | None, link_by_guid: bool, code_filter: CodeFilter | None) -> dict:
+    """The figures of ``snapshot`` against ``baseline``, or its date alone without one."""
+    if baseline is None:
+        return {"data_date": snapshot.data_date}
+    linked = relinked(baseline, snapshot) if link_by_guid else baseline
+    return ev_point(*update_and_baseline_of_code(snapshot, linked, code_filter)).as_row()
+
+
+def _is_same_plan(one: Baseline | None, other: Baseline | None) -> bool:
+    """Tell whether two updates are read on one plan: the same tasks, dates and hours, under whatever P6 id."""
+    return one is not None and other is not None and one.frame.equals(other.frame)
+
+
 def update_and_previous(series: pd.DataFrame, data_date: pd.Timestamp) -> tuple[pd.Series, pd.Series | None]:
     """From :func:`evm_series`: the row of the update at ``data_date`` (the last one when several
     updates share the date) and the row of the update before it (the last one with an earlier
-    date), None for the first update."""
+    date). None for the first update, and for one read on another plan than the update before it
+    (:func:`evm_series_on_own_baselines`)."""
     row = series[series["data_date"] == data_date].iloc[-1]
     earlier = series[series["data_date"] < data_date]
-    return row, None if earlier.empty else earlier.iloc[-1]
+    if earlier.empty or row.get("baseline_changed", False):
+        return row, None
+    return row, earlier.iloc[-1]
 
 
 def change_since_previous(row: pd.Series, previous: pd.Series | None, column: str) -> float | None:
@@ -999,7 +1041,7 @@ def _measured(
 
 def weekly_gains(
     store: SnapshotStore,
-    baseline_for: Callable[[Snapshot], Baseline | None],
+    baseline_for: BaselineOf,
     link_by_guid: bool = False,
     code_filter: CodeFilter | None = None,
 ) -> pd.DataFrame:
@@ -1057,7 +1099,7 @@ def _change_row(
 
 def baseline_changes(
     store: SnapshotStore,
-    baseline_for: Callable[[Snapshot], Baseline | None],
+    baseline_for: BaselineOf,
     link_by_guid: bool = False,
     code_filter: CodeFilter | None = None,
 ) -> pd.DataFrame:
@@ -1094,7 +1136,7 @@ def moving_window(gains: pd.DataFrame, data_date: pd.Timestamp, days: int = 28) 
     window = upto[upto["week_start"] >= starts.max()]
     sums = window[GAIN_COLUMNS].astype(float).sum(skipna=False)
     counts = {"window_start": starts.max(), "weeks": len(window)}
-    return pd.Series({**sums, **counts, "baseline_changes": int(window["baseline_changed"].fillna(False).sum())})
+    return pd.Series({**sums, **counts, "baseline_changes": int(window["baseline_changed"].eq(True).sum())})
 
 
 def window_weeks(gains: pd.DataFrame, data_date: pd.Timestamp, hours_per_day: float, days: int = 28) -> pd.DataFrame:
@@ -1199,7 +1241,7 @@ def forecast_curve(snapshot: Snapshot) -> pd.DataFrame:
 def bei_series(
     store: SnapshotStore,
     bei_metrics: Mapping[str, Metric],
-    baseline_for: Callable[[Snapshot], Baseline | None],
+    baseline_for: BaselineOf,
     result_of: Callable[[Metric, Snapshot], CheckResult] | None = None,
     code_filter: CodeFilter | None = None,
 ) -> pd.DataFrame:

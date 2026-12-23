@@ -108,24 +108,27 @@ result says which baseline it used. The choice has five kinds:
   usable on three conditions. It is another project of the same file. It owns activities. When
   it records the project it was copied from, that project is the analysed project. With a P6 XML
   export of the baselines at hand, the baseline an update names is read from the export.
-- **Separate baseline file**: one file, an XER or a P6 XML export, for the whole series.
-- A loaded update, for example the first export, taken before any progress.
+- **Separate baseline file**: an XER or a P6 XML export, for the latest update. In a P6 XML export,
+  you pick which of its baselines applies.
+- A loaded update, for example the first export, taken before any progress, for the latest update.
 - **Planned dates in each file (target_*)**: each update against its own planned dates.
-- **None**.
+- **None**, for the latest update.
 
-The first kind follows a baseline that changes over time, update by update; the others hold one
-plan still. That matters when you compare weeks: updates measured against different plans do not
-show one trend, and the sidebar says so when it happens. xerscope records how each update's
+Nothing is chosen for you: the pages wait until you choose. A baseline is reworked until it is
+frozen, and can be made again later, so each update is read against its own baseline, the one in
+force at its status date. The baseline you pick applies to the latest update only. The earlier
+updates keep the baseline their file names, whatever you pick, when it is at hand, and are left
+blank otherwise. For example, with eight updates that hold no baseline and a separate baseline
+`.xer`, the latest update is measured and the seven before it are not. When a new update arrives, the
+window asks again and reminds you of your last choice: **Use it again** fills it in. Updates measured against
+different plans do not show one trend, and the sidebar says so when it happens. xerscope records how each update's
 baseline was found, in one of eight words: *in file*, *exact*, *probable*, *chosen*, *fallback*,
-*planned*, *series* or *none*. *Exact* is the baseline the update names, read from the P6 XML
-export, and *series* is one baseline for every update. By the code's own definition, only *in
+*planned*, *picked* or *none*. *Exact* is the baseline the update names, read from the P6 XML
+export, and *picked* is the one you picked for the latest update. By the code's own definition, only *in
 file* and *exact* are the baseline P6 itself used.
 
-Two groups of pages read the baseline differently. **Schedule health**, **Audit** and
-**Gantt & WBS** read the Project Baseline of the update's own file whenever the file holds a
-usable one, whatever you chose, as a P6 check on that file does. **Earned value** measures its
-cumulative figures against the origin of the series, the baseline that does not move from one
-update to the next, unless you turn on its P6 view.
+**Schedule health**, **Audit** and **Gantt & WBS** read the Project Baseline of the update's own
+file whenever the file holds a usable one, whatever you picked, as a P6 check on that file does.
 
 The *earned value basis* is a second choice: which baseline hours and dates planned and earned
 value use. The default is budgeted values with planned dates. The help text of the control names
@@ -345,11 +348,11 @@ To read the eight files in the app, follow these steps:
    ticked**.
 4. Click **Select all**. The counter reads **8 of 8 ticked**.
 5. Click **Done**. The files are read, with the progress in the sidebar. Then the window comes
-   back by itself, this time with its **Baseline** section only: **Baseline (BL)** is set to
-   `2026-08-31 · PRJ-ALPHA_2026-08-31.xer`, the first update. The page says "8 files · 1 project
+   back by itself, this time with its **Baseline** section only: nothing is chosen
+   under **Baseline of the latest update**. The page says "8 files · 1 project
    read. Choose the baseline in the window (the sidebar's Baseline line opens it again), then
    Done: the pages are computed once, against it."
-6. Click **Done** again to keep that baseline. The **Overview** page is drawn. The sidebar shows
+6. Choose `2026-08-31 · PRJ-ALPHA_2026-08-31.xer`, the first update, then click **Done** again. The **Overview** page is drawn. The sidebar shows
    **Files · 8 files · 1 project** and **Baseline · update 2026-08-31**. Under the page title,
    one line sums up what is read:
    ```text
@@ -423,7 +426,7 @@ this guide. To read the `.xer` files of a folder, follow these steps:
 4. If a file holds several projects, choose the project to read in the list under **Project read
    from each file · why**.
 5. Click **Done**. The files are read, and the window comes back with its **Baseline** section.
-6. In **Baseline (BL)**, choose the baseline. If you choose **Baseline in each file (P6 Project
+6. In **Baseline of the latest update**, choose the baseline. If you choose **Baseline in each file (P6 Project
    Baseline)**, also choose in **When a file has no baseline** what the other updates are
    measured against; with **None**, their baseline checks read `n/a`.
 7. Click **Done**. The pages are computed against the baseline. The sidebar's **Baseline** line
@@ -432,7 +435,7 @@ this guide. To read the `.xer` files of a folder, follow these steps:
 To change the baseline later, click the sidebar's **Baseline** line, choose, and click **Done**.
 The same section holds **Earned value basis** and **Link renumbered tasks by GUID**; select the
 latter when the sidebar reports renumbered tasks. To name a separate baseline file at start, add
-`--baseline FILE` to the `app` command: **Baseline (BL)** then starts on **Separate baseline
+`--baseline FILE` to the `app` command: **Baseline of the latest update** then starts on **Separate baseline
 file**.
 
 To read another folder without restarting, enter an absolute path, or a path that starts with
@@ -449,7 +452,7 @@ Export". To use the export, follow these steps:
 
 1. Put the `.xml` file in the folder of the updates, next to the `.xer` files.
 2. In the **Baseline** section of the **Files and baseline** window, choose **Baseline in each
-   file (P6 Project Baseline)** in **Baseline (BL)**.
+   file (P6 Project Baseline)** in **Baseline of the latest update**.
 3. In **Baseline file in the folder**, make sure that the `.xml` file is chosen. A single `.xml`
    file is chosen by itself.
 4. Click **Done**. Each update is measured against the baseline its file names, read from the
@@ -603,11 +606,10 @@ this guide. Follow these steps on the **Earned value** page:
    **Does it end on the planned finish** sections, read the Earned Schedule figures.
 3. In the **S-curve** section, read PV, EV and AC over time. **Show as % of BAC** gives
    percentages.
-4. To measure the update against its own baseline, as P6 computes its planned value, turn on
-   **P6 view: the file's baseline**.
-5. To see cost figures, select **Costs** in the sidebar. The page adds the **SPI** card and the
+   Each update's point is read against its own baseline; an update without one is left blank.
+4. To see cost figures, select **Costs** in the sidebar. The page adds the **SPI** card and the
    cost rows and columns.
-6. Open **Earned hours by task** to read Schedule %, Performance % and the EV technique of each
+5. Open **Earned hours by task** to read Schedule %, Performance % and the EV technique of each
    activity. Under the table, the page lists the activities that are not in the baseline and
    those whose EV technique is not modelled.
 
@@ -1038,7 +1040,7 @@ that have one; it starts on the latest update.
 | Quality | **Messages** | All | What reading the files said: under **By message**, one row per message with its category (calendars, codes, dates, values, structure, limits), the files it comes from and the rows it counts, summed over them; under **By file**, each file's own line. **Categories** filters both. |
 | Performance | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Category**, **Change**, **Search**; **Every week, side by side**. |
 | Performance | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
-| Performance | **Earned value** | Shared | **P6 view: the file's baseline** (off); the cards; the Earned Schedule figures; **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
+| Performance | **Earned value** | Shared | The cards; the Earned Schedule figures; **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
 | Performance | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
 | Performance | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
 | Outputs | **Report** | **Update**, or **Month** | **Period** (Week or Month), **Read the slip by**; **1. Start from a layout**; **2. Choose the sections**; **3. Read and comment**, with a reason per change for a month; **4. Download**. |
@@ -1049,8 +1051,8 @@ The following elements are on every page:
 
 - Under the title, a line that is also a button: `<project codes> · status date <date> · BL
   <where> (<rule>) · EV <basis> · costs on|off · N files · K projects`. Clicking it opens the
-  **Files and baseline** window. The rule is one of "the window's choice", "assigned in this
-  update", "origin of the series" and "P6 view: this update's baseline".
+  **Files and baseline** window. The rule is "the window's choice" or "assigned in this
+  update".
 - A table with more than 10 rows has a **Filter columns** control. A text filter keeps the rows
   that contain the text. A number filter reads `<0`, `>=5`, `=3` or `-10..0`. A date filter
   reads `>2026-11-01`, `2026-11` or `2026-11..2026-12`.
@@ -1143,17 +1145,18 @@ the project, the data date and the number of activities of each file.
 | Files | **Select all**, **Clear** | Not applicable | Select every readable file except the doubles of one data date; clear all. The counter reads **N of M ticked**. |
 | Files | **Project read from each file · why** | The project chosen by rule | One line per file, and a list of projects for a file that holds several. |
 | Files | **Selection details** | Closed | A table: file, project, the rule that picked it, data date and its source, baseline in the file, tasks. |
-| Baseline | **Baseline (BL)** | See the list that follows this table | The baseline of the series. |
+| Baseline | **Baseline of the latest update** | None chosen | The baseline in force at the latest update. The line under it says which baseline the update names in P6, and whether the update before named the same. |
 | Baseline | **Earned value basis** | **Budgeted · planned dates** | Also offers **Budgeted · current dates** and **At completion · current dates**. Sets the baseline hours and dates of planned and earned value, and the dates of a separate baseline: its planned dates, or its current dates with the two current dates options. A result that reads a baseline is computed again when the basis changes. |
 | Baseline | **Link renumbered tasks by GUID** | Cleared | Measures a renumbered activity against the baseline activity that has its GUID. |
-| Baseline | **When a file has no baseline** | **None** | Drawn with **Baseline in each file (P6 Project Baseline)**. Offers the other entries of **Baseline (BL)**. |
+| Baseline | **When a file has no baseline** | **None** | Drawn with **Baseline in each file (P6 Project Baseline)**. Offers the other entries of **Baseline of the latest update**. A file or an update picked here applies to the latest update only. |
 | Baseline | **Baseline of FILE (undecided)** | None chosen | For an update whose baseline the export does not settle: **None: not measured**, **Baseline ID, held by version ID** or **The fallback above**. |
 | Baseline | **Baseline file in the folder** | **(none)**, or the folder's single `.xml` file | The `.xml` files next to the updates and the `.xer` and `.xml` files of the `baselines` subfolder. |
 | Baseline | **Baseline .xer, or a P6 XML export with its baselines** | Empty | Takes one `.xer` or `.xml` file. Not drawn when the data is locked. |
+| Baseline | **Baseline read from the P6 XML export** | The baseline the latest update names, or the only one of the file | One entry per baseline of the export: code, id, name, status date and tasks. |
 | Baseline | **Project read from the baseline file** | The project chosen by rule | For a baseline XER of several projects. |
-| Both | **Done** | Not applicable | Applies the choices. Disabled while two uploads share a name. |
+| Both | **Done** | Not applicable | Applies the choices. Disabled while two uploads share a name, while no baseline is chosen for the files read, or while the separate baseline file is not given. |
 
-**Baseline (BL)** offers the following entries, in this order:
+**Baseline of the latest update** offers the following entries, in this order:
 
 - **Baseline in each file (P6 Project Baseline)**, only when a file holds a usable baseline or a
   P6 XML export is at hand;
@@ -1162,11 +1165,10 @@ the project, the data date and the number of activities of each file.
 - **Planned dates in each file (target_*)**;
 - **None**.
 
-The list starts on **Baseline in each file (P6 Project Baseline)** when a file holds a usable
-baseline and no baseline file was named at start. It starts on **Separate baseline file** when
-one was named, and otherwise on the first update. After **Done** on a new choice of files, the
-window opens again by itself on its **Baseline** section, and the pages wait for a second
-**Done**. A later change of baseline takes one **Done**.
+The list starts with nothing chosen, or on **Separate baseline file** when a baseline file was
+named at start. After **Done** on a new choice of files, the
+window opens again by itself on its **Baseline** section, and the pages wait for your choice and
+a second **Done**. A later change of baseline takes one **Done**.
 
 #### Keyboard shortcuts
 

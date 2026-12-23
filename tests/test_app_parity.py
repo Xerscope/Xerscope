@@ -18,7 +18,7 @@ from xerkit import done, hours, snap, todo, xer_text
 import xerscope
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_standard
 from xerscope.analysis.checks import results_frame, run_metric
-from xerscope.analysis.evm import bei_series, evm_series
+from xerscope.analysis.evm import bei_series, evm_series, evm_series_on_own_baselines
 from xerscope.analysis.explain import fmt_value
 from xerscope.analysis.progress import ppc_series
 from xerscope.app import ui
@@ -53,7 +53,8 @@ def _number(value) -> float:
 
 
 def _baseline(store, choice: str, snapshot):
-    if choice == BL_NONE:
+    """The baseline of ``snapshot``: its own planned dates, or the update picked, for the latest update alone."""
+    if choice == BL_NONE or (choice != BL_PLANNED and snapshot is not store.latest):
         return None
     if choice == BL_PLANNED:
         return Baseline.planned(snapshot)
@@ -91,23 +92,23 @@ def test_health_table_equals_run_standard(app, store, standard_id, bl_choice):
 
 
 def test_earned_value_kpis_equal_evm_series(app, store):
-    """EV %, PV %, SPI, SV, BEI and EAC of every update; BEI is the value of the Health checks P6-13 / DCMA-14."""
-    baseline_box(app).set_value(store.labels[0])
+    """EV %, PV %, SPI, SV, BEI and EAC of every update, each on its own planned dates; BEI is the value of the
+    Health checks P6-13 / DCMA-14."""
+    baseline_box(app).set_value(BL_PLANNED)
     _run(app)
     app.switch_page("views/earned_value.py")
     _run(app)
     assert "SPI" not in _metrics(app)  # Costs off by default: no cost card
     app.sidebar.checkbox(key="costs").set_value(True)
     _run(app)
-    baseline = Baseline.from_snapshot(store.first)
-    series = evm_series(store, baseline)
+    series = evm_series_on_own_baselines(store, Baseline.planned)
     bei_metrics = {"P6": STANDARDS["P6"]["P6-13"], "DCMA": STANDARDS["DCMA"]["DCMA-14"]}
-    bei = bei_series(store, bei_metrics, lambda _snapshot: baseline).set_index("data_date")
+    bei = bei_series(store, bei_metrics, Baseline.planned).set_index("data_date")
     for snapshot in store:
         app.selectbox(key="ev_snap").set_value(snapshot.label)
         _run(app)
         row = series[series["data_date"] == snapshot.data_date].iloc[-1]
-        context = AnalysisContext(snapshot, store, baseline)
+        context = AnalysisContext(snapshot, store, Baseline.planned(snapshot))
         health_bei = [_number(run_metric(metric, context).value) for metric in bei_metrics.values()]
         assert list(bei.loc[snapshot.data_date, ["bei_p6", "bei_dcma"]]) == pytest.approx(health_bei, nan_ok=True)
         shown = _metrics(app)
