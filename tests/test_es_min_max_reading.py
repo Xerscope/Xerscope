@@ -1,4 +1,4 @@
-"""ESmin, ESmax and their finishes put into words (``explain.es_min_max_reading``).
+"""ESmin, ESmax and their finishes put into words (``readings.es_min_max_reading``).
 
 Hand cases: one sentence per path, the most delayed then the most advanced, each from the figures given. The
 bounds are the words of Ballesteros-Pérez et al., Automation in Construction 103 (2019) 279-290: ESmin gives
@@ -8,7 +8,7 @@ both finishes are forecast.
 
 import pytest
 
-from xerscope.analysis.explain import es_min_max_reading
+from xerscope.analysis.readings import es_min_max_reading
 
 pytestmark = pytest.mark.oracle("standard")
 
