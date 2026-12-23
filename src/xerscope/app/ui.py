@@ -38,6 +38,7 @@ class StatusStyle(NamedTuple):
 
 
 # Check status -> style. Red / amber / green are reserved for status.
+FILTER_CHARS = 200  # the longest text a filter field takes: as long as a name
 STATUS_STYLE = {
     "pass": StatusStyle("Pass", "good", ":green[**PASS**]"),
     "fail": StatusStyle("Fail", "critical", ":red[**FAIL**]"),
@@ -818,7 +819,7 @@ def score_cards(scores: dict) -> None:
     with st.container(key="score_cards"):
         cols = st.columns(len(scores))
     for col, (name, score) in zip(cols, scores.items(), strict=True):
-        label = f"{name} score"
+        label = f"{label_text(name)} score"
         help_ = "\n\n".join(part for part in (SCORE_HELP, spelled_out(label)) if part)
         if score is None:
             # a short value: a long one is cut with an ellipsis in a card
@@ -1073,7 +1074,9 @@ def _filter_inputs(
         else:
             hint = FILTER_HINT[filter_kind(column, frame[column])]
             help_text = _filter_help(label, f"Operators: {hint}", FILTER_RULE)
-            filters[column] = st.text_input(label, key=widget_key, placeholder=hint, help=help_text)
+            filters[column] = st.text_input(
+                label, key=widget_key, placeholder=hint, help=help_text, max_chars=FILTER_CHARS
+            )
     return filters, statuses_picked
 
 

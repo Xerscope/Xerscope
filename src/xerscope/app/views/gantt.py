@@ -221,6 +221,7 @@ with filters:
     search = st.text_input(
         "Search",
         placeholder="Task ID or name",
+        max_chars=ui.FILTER_CHARS,
         help="Keeps the tasks whose Task ID or name contains the text, ignoring case and accents.",
     )
     code_type, code_ids = pick_activity_code(snapshot, "gantt")

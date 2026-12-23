@@ -1359,6 +1359,8 @@ changes them, except where the table says so.
 | Size of an uploaded file | 200 MB at most | The upload fields |
 | Processes that read files | 2 at most | The app |
 | Length of a sentence | 300 characters at most | **Ask the schedule** field |
+| Length of a text typed in a report | 20,000 characters at most | **Report** page |
+| Size of a standard | 64 checks; 200 characters a name, 4000 a description or a source | Every standard file; one uploaded at a time |
 | Milestones or activities picked | 6 at most | **Milestone trend** page |
 
 ## Troubleshooting

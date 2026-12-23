@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 
 import streamlit as st
 
-from xerscope.app import sign_in
+from xerscope.app import sign_in, ui
 
 
 def _when(seconds: float) -> str:
@@ -34,7 +34,9 @@ for signed_in, seen in sorted(sessions.items(), reverse=True):
     this_one = signed_in == reader.signed_in
     with st.container(border=True):
         st.markdown(f"**{'This browser' if this_one else 'Another browser'}** · signed in {_when(signed_in)}")
-        st.caption(f"{seen.device or 'unknown browser'} · last action {int((now - seen.last_seen) // 60)} min ago")
+        st.caption(
+            f"{ui.md_text(seen.device or 'unknown browser')} · last action {int((now - seen.last_seen) // 60)} min ago"
+        )
         if not this_one and st.button(
             "End this session",
             key=f"end_{signed_in}",
