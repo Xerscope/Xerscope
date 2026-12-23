@@ -14,10 +14,13 @@ from pathlib import Path
 import streamlit as st
 
 from xerscope.app.file_headers import date_doubles
-from xerscope.app.session import BL_EACH, BL_FILE, _data_locked, _digest
+from xerscope.app.session import BL_FILE, BL_PLANNED, _data_locked, _digest
 from xerscope.xer import is_pmxml, pmxml_files, xer_files
 from xerscope.xer.pmxml import DiskFile
 
+# Session key: the ``baseline_files_tag`` of the run, taken once by the sidebar (``baseline_warnings``): every figure
+# kept asks for it, and taking it lists the folder and reads an XER baseline whole.
+BASELINE_FILES = "baseline_files"
 BASELINES_FOLDER = "baselines"  # the subfolder of the updates' folder that holds baseline files only
 
 
@@ -54,7 +57,9 @@ def _picked_folder_baseline(session: MutableMapping | None = None, exports: list
     builds a path elsewhere.
     """
     session = st.session_state if session is None else session
-    name = session.get("bl_folder_file") or ""
+    name = session.get("bl_folder_file")
+    if not name:
+        return None  # the folder is not listed for nothing: each figure kept asks which file is in use
     exports = _folder_baseline_names(session) if exports is None else exports
     if name not in exports:
         return None
@@ -109,11 +114,12 @@ def _baseline_file_source(env_path: str | None, exports: list[str]) -> tuple[str
 def baseline_items(session: MutableMapping) -> list[tuple[str, bytes | DiskFile]]:
     """Return the separate baseline file as (name, contents), when one is in use.
 
-    Picked in the folder, uploaded or XERSCOPE_BASELINE: the baseline or the fallback of the window, or,
-    in the per-file mode, the P6 XML export the updates are looked for in (an XER is no such export).
+    Picked in the folder, uploaded or XERSCOPE_BASELINE: the baseline or the fallback of the window, else the
+    P6 XML export the updates are looked for in (an XER is no such export), whatever is picked for the latest.
+    None while nothing is chosen, nor on planned dates, which each file holds.
     """
     is_the_baseline = session.get("bl_choice") == BL_FILE or session.get("bl_fallback") == BL_FILE
-    if not is_the_baseline and session.get("bl_choice") != BL_EACH:
+    if not is_the_baseline and session.get("bl_choice") in (None, BL_PLANNED):
         return []
     held = _picked_folder_file(session)
     if held is None and not _data_locked():
@@ -132,6 +138,12 @@ def baseline_files_tag(session: MutableMapping) -> tuple[tuple[str, str], ...]:
     With the signature, which files an anonymizer or an extract was built from.
     """
     return tuple((name, _digest(data)) for name, data in baseline_items(session))
+
+
+def separate_file_tag() -> tuple[tuple[str, str], ...]:
+    """Return ``baseline_files_tag`` as if the separate file were the choice: the file it would be read from now."""
+    asked = ("bl_file", "bl_folder_file", "files_source")
+    return baseline_files_tag({**{key: st.session_state.get(key) for key in asked}, "bl_choice": BL_FILE})
 
 
 def drafted_baseline_file(folder_file: str, upload, exports: list[str]) -> tuple[str, bytes | DiskFile] | None:

@@ -301,7 +301,7 @@ def index_figure(label: str, value: float | None, help_text: str) -> tuple:
 
 def project_indices() -> list[tuple]:
     """SPI, BEI and CPLI of the whole project, as Earned value and Schedule health compute them."""
-    point = project_point(snapshot, store)
+    point = project_point(snapshot)
     checks = builtin_standards()["DCMA"]
     whole = "Whole project, whatever the focus."
     bei, cpli = (metric_result(checks[metric_id], snapshot, store).value for metric_id in ("DCMA-14", "DCMA-13"))

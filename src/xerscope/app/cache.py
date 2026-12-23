@@ -14,7 +14,7 @@ from xerscope.analysis.evm import EvPoint, ev_point
 from xerscope.analysis.progress import ppc_series
 from xerscope.analysis.standards import Metric
 from xerscope.analysis.task_filters import CodeFilter
-from xerscope.app.baselines import baseline_for_checks, data_identity, origin_baseline, snapshot_identity
+from xerscope.app.baselines import baseline_for, baseline_for_checks, data_identity, snapshot_identity
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
@@ -47,12 +47,12 @@ def memo(key: tuple, function, *arguments, keep: bool = True, baseline: bool = T
     return value
 
 
-def project_point(snapshot: Snapshot, store: SnapshotStore) -> EvPoint | None:
+def project_point(snapshot: Snapshot) -> EvPoint | None:
     """Return the earned value of the whole project as Earned value reads it, None without baseline hours."""
-    origin = origin_baseline(store, snapshot)
-    if origin is None or origin.bac_hours <= 0:
+    own = baseline_for(snapshot)
+    if own is None or own.bac_hours <= 0:
         return None
-    return memo(("project_point", snapshot.source, str(snapshot.data_date)), ev_point, snapshot, origin)
+    return memo(("project_point", snapshot.source, str(snapshot.data_date)), ev_point, snapshot, own)
 
 
 def ppc_by_week(

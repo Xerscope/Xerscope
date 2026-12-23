@@ -3,6 +3,7 @@
 import re
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 
 import pandas as pd
 import streamlit as st
@@ -10,10 +11,10 @@ import streamlit as st
 from xerscope.analysis import builtin_standards
 from xerscope.anonymize import Anonymizer, LeakError
 from xerscope.app import ui
-from xerscope.app.baselines import data_identity, origin_baseline
+from xerscope.app.baselines import baseline_for, data_identity
 from xerscope.app.cache import memo, standard_results
 from xerscope.app.downloads import anonymous_exports, built_download, download, downloads_ready
-from xerscope.app.state import RULE_ORIGIN, baseline_warnings, page_header, require_store, snapshot_picker
+from xerscope.app.state import baseline_warnings, checks_rule, page_header, require_store, snapshot_picker
 from xerscope.report.figures import Results, gather
 from xerscope.report.html import AnyFigures, render
 from xerscope.report.layout import BUILTIN, MAX_SECTIONS, TEXT, Layout, builtin_layout, dumps_layout, loads_layout
@@ -431,12 +432,12 @@ def both_results(store: SnapshotStore, span: Span) -> Results:
 def read_period(store: SnapshotStore, span: Span, code_type: str | None) -> AnyFigures:
     """Return the figures of the period; a report on an earlier update ignores the later ones."""
     new = store[span.end]
-    results, baseline = both_results(store, span), origin_baseline(store, new, link=False)
+    results, own = both_results(store, span), partial(baseline_for, link=False)
     key = ("report", period(), store[span.start].label, new.label, code_type)
     if period() == "month":
         with st.spinner("Reading the month week by week…"):
-            return memo(key, gather_month, store, results, baseline, code_type, span)
-    return memo(key, gather, SnapshotStore(list(store)[: span.end + 1]), results, baseline, code_type)
+            return memo(key, gather_month, store, results, own, code_type, span)
+    return memo(key, gather, SnapshotStore(list(store)[: span.end + 1]), results, own, code_type)
 
 
 store = require_store()
@@ -461,7 +462,7 @@ span = pick_month(store) if period() == "month" else pick_week(store)
 if span is None:
     st.stop()
 new = store[span.end]
-baseline = origin_baseline(store, new)
+baseline = baseline_for(new)
 with top:
     page_header(
         "Report",
@@ -470,9 +471,9 @@ with top:
         lead="Build the report of a week or a month: choose the sections, read the figures, add your comments, "
         "download it.",
         baseline=baseline,
-        rule=RULE_ORIGIN,
+        rule=checks_rule(baseline),
     )
-    baseline_warnings(new, baseline, series=True)
+    baseline_warnings(new, baseline)
 
 code_type = show_code_type(store[span.start])
 figures = read_period(store, span, code_type)

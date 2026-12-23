@@ -33,9 +33,8 @@ def _joined(at, key: str):
 
 
 def test_the_pages_wait_for_the_whole_series_then_draw_once(sample_dir, monkeypatch):
-    """No page is drawn on a partial series: they redrew on every file read and the default baseline
-    moved with them. The pages show the reading, then the complete series, its first update the
-    default baseline."""
+    """No page is drawn on a partial series: they redrew on every file read. The pages show the reading, then
+    the complete series, its baseline still to choose."""
     monkeypatch.setenv("XERSCOPE_DATA", str(sample_dir))
     monkeypatch.delenv("XERSCOPE_SYNC_LOAD", raising=False)
     monkeypatch.setenv("XERSCOPE_LOAD_WORKERS", "2")  # the worker processes, not the in-thread fallback
@@ -50,7 +49,7 @@ def test_the_pages_wait_for_the_whole_series_then_draw_once(sample_dir, monkeypa
     assert len(at.session_state["store"]) == len(list(sample_dir.glob("*.xer")))
     assert at.session_state["_load_job"] is None and not at.get("progress")
     assert not any(i.value.startswith("Reading") for i in at.info)
-    assert at.session_state["bl_choice"] == at.session_state["store"].labels[0]
+    assert at.session_state["bl_choice"] is None
     files_done(at)  # the window opened on its Baseline section: the pages wait for Done
     # the parse cache keeps the files of this series only
     assert {key[0] for key in at.session_state["_parsed"]} == {p.name for p in sample_dir.glob("*.xer")}

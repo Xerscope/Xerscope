@@ -78,15 +78,19 @@ def test_the_link_of_each_window_shows_the_other_and_keeps_the_draft(at):
 
 @pytest.mark.oracle("property")
 def test_done_in_the_baseline_window_applies_the_files_drafted_in_the_other(at):
+    """The baseline chosen there was asked for the third update: it is proposed for the fourth, not applied."""
     open_files(at)
     file_boxes(at)[3].check()
     at.run()
     at.button(key="window_link").click().run()
     widget_named(at, "bl_choice").set_value(BL_PLANNED).run()
-    files_done(at)  # reads the fourth file, then the Baseline window it asks for
+    at.button(key="files_done").click().run()  # reads the fourth file, then asks for its baseline
+    assert is_waiting_for_baseline(at) and widget_named(at, "bl_choice").value is None
+    at.button(key="bl_use_again").click().run()
+    files_done(at)
     assert not is_waiting_for_baseline(at)
     assert files_line(at) == "Files · 4 files · 1 project"
-    assert at.session_state["bl_choice"] == BL_PLANNED  # the Baseline window's own choice, applied with the files
+    assert at.session_state["bl_choice"] == BL_PLANNED  # the Baseline window's own choice, taken again
     assert not at.session_state["files_open"]
 
 

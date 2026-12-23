@@ -35,7 +35,7 @@ latest = store.latest
 summary = store.summary
 last = summary.iloc[-1]
 before = summary.iloc[-2] if len(summary) > 1 else None
-point = project_point(latest, store)
+point = project_point(latest)
 spi = None if point is None else point.spi
 
 

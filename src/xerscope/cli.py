@@ -507,11 +507,15 @@ def _cmd_report(args: argparse.Namespace) -> int:
     if args.code and args.code not in held:
         fail(f"no task code {args.code!r} in the earlier update; it holds: {', '.join(held) or 'none'}")
     baseline = Baseline.from_snapshot(_baseline_snapshot(args.baseline, new)) if args.baseline else None
+
+    def baseline_for(_update: Snapshot) -> Baseline | None:
+        return baseline  # the one of the latest update printed, for every update
+
     if span is None:
-        page = render(layout, gather(store, check_results(store, baseline), baseline, args.code))
+        page = render(layout, gather(store, check_results(store, baseline), baseline_for, args.code))
     else:
         results = check_results(store, baseline, span.start, span.end)
-        figures = gather_month(store, results, baseline, args.code, span)
+        figures = gather_month(store, results, baseline_for, args.code, span)
         page = render(layout, figures)
         _say_left_out(len(reasons_unplaced(figures, layout.reasons)))
     Path(args.out).write_text(page, encoding="utf-8")

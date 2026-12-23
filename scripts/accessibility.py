@@ -27,6 +27,7 @@ import argparse
 import contextlib
 import hashlib
 import os
+import re
 import signal
 import socket
 import subprocess  # nosec B404
@@ -42,6 +43,7 @@ PAGES = ["", "gantt", "tasks", "health", "audit", "changelog", "forensics", "ear
          "site_items", "report", "export", "messages", "debug"]  # fmt: skip
 THEMES = ["light", "dark"]
 WIDTHS = {"desktop": (1440, 900), "phone": (390, 844)}
+FIRST_UPDATE = re.compile(r"^\d{4}-\d{2}-\d{2} · ")  # an update as the Baseline window lists it, the oldest first
 
 # (axe rule, data-testid of the element or of an ancestor): why it is not ours to fix
 KNOWN: dict[tuple[str, str], str] = {}
@@ -123,6 +125,13 @@ def settle(page) -> None:
     page.wait_for_timeout(1200)
 
 
+def pick_baseline(page, option: str | re.Pattern) -> None:
+    """Pick ``option`` in the Baseline window: it opens with nothing chosen, and Done waits for the choice."""
+    page.locator("[role=dialog] [data-testid=stSelectbox]", has_text="Baseline of the latest update").first.click()
+    page.get_by_role("option", name=option).first.click()
+    settle(page)
+
+
 def _findings(axe: str, page, state: str) -> list[dict]:
     found = []
     page.evaluate(axe)
@@ -185,6 +194,7 @@ def measure(address: str, axe: str) -> tuple[int, list[dict], bool]:
             page.get_by_role("dialog", name="Baseline").wait_for(timeout=120_000)
             settle(page)
             findings += _findings(axe, page, f"baseline window, {theme}")
+            pick_baseline(page, FIRST_UPDATE)
             page.get_by_role("button", name="Done").click()
             page.locator("[role=dialog]").wait_for(state="detached")
             settle(page)

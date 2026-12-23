@@ -144,14 +144,30 @@ def folder_input(at):
 
 
 def files_done(at):
-    """Press Done in the open window. Once a new series is read, the Baseline window opens by itself and
-    the pages wait: Done there too, which keeps the baseline offered by default."""
+    """Press Done in the open window. Once a new series is read, the Baseline window opens by itself with
+    nothing chosen and the pages wait: a baseline is chosen (``choose_a_baseline``), then Done."""
+    if is_waiting_for_baseline(at):  # already open on the baseline, the series read in the background
+        choose_a_baseline(at)
     at.button(key="files_done").click()
     at.run()
     if is_waiting_for_baseline(at):
+        choose_a_baseline(at)
         at.button(key="files_done").click()
         at.run()
     return at
+
+
+def choose_a_baseline(at):
+    """Choose, in the Baseline window open on a series just read, the baseline the tests start from: each
+    file's own when a file holds one, else the first update. A choice already made is left alone."""
+    box = widget_named(at, "bl_choice")
+    if box is None or box.value is not None:
+        at.run()  # what was ticked in the window is taken into account, as a browser does at once
+        return
+    holds_one = any(update.file_baseline.usable for update in at.session_state["store"])
+    in_each_file = next((option for option in box.options if option.startswith("Baseline in each file")), None)
+    box.set_value(in_each_file if holds_one else at.session_state["store"].labels[0])
+    at.run()
 
 
 def is_waiting_for_baseline(at) -> bool:
@@ -217,7 +233,8 @@ def selection(at):
 class BaselineBox:
     """A baseline selector of the window (``bl_choice``, ``ev_basis``, ``bl_fallback``), read and set
     as a user does: the window opened from the sidebar's Baseline line, the choice made on its draft,
-    then Done. The window is opened again after Done, so the selectors can be read back."""
+    then Done. The window is opened again after Done, so the selectors can be read back; it stays open on
+    its draft when the choice leaves Done waiting (a separate file not given yet)."""
 
     def __init__(self, at, key):
         self.at, self.key = at, key
@@ -243,6 +260,9 @@ class BaselineBox:
     def set_value(self, value):
         self.element.set_value(value)
         self.at.run()
+        if self.at.button(key="files_done").disabled:
+            assert any("Upload or pick the baseline file" in caption.value for caption in self.at.caption)
+            return self
         self.at.button(key="files_done").click()
         self.at.run()
         self.at.button(key="baseline_button").click()

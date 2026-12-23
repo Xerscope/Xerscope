@@ -37,30 +37,21 @@ from xerscope.app.window_draft import _open_window
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
-# The rule a page reads its baseline by, as the banner names it, and why (its help). Health, Audit and
-# the Gantt read the baseline assigned in the update (``baselines.baseline_for_checks``); Earned value
-# the origin of the series (``baselines.origin_baseline``), or this update's own with its P6 view switch.
+# The rule a page reads its baseline by, as the banner names it, and why (its help). Every page reads the
+# update shown against its own baseline: the one its file holds, else the one the Baseline window gives it.
 RULE_WINDOW = "the window's choice"
 RULE_CHECKS = "assigned in this update"
-RULE_ORIGIN = "origin of the series"
-RULE_P6_VIEW = "P6 view: this update's baseline"
 BASELINE_RULES = {
     RULE_WINDOW: "the page reads the baseline the Baseline window gives this update.",
     RULE_CHECKS: (
-        "the checks read the baseline assigned in this update, as P6 Check Schedule and the DCMA 14-Point "
-        "Assessment define their items."
+        "the page reads the baseline assigned in this update, as P6 Check Schedule and the DCMA 14-Point "
+        "Assessment define their items, and as P6 computes its Planned Value."
     ),
-    RULE_ORIGIN: (
-        "the cumulative figures read the origin baseline of the series: a cumulative index needs a baseline "
-        "that does not move (Lipke 2009: the Earned Schedule reliability studies exclude re-planned projects). "
-        "Switch to the P6 view to read the file's own Planned Value."
-    ),
-    RULE_P6_VIEW: "the cumulative figures read this update's own baseline: P6's Planned Value and BEI of the week.",
 }
 
 
 def checks_rule(baseline: Baseline | None) -> str:
-    """Return the rule Health, Audit and the Gantt read ``baseline`` by (``baseline_for_checks``).
+    """Return the rule a page reads ``baseline`` by (``baseline_for_checks``, ``baseline_for``).
 
     The one assigned in the update when its file holds it, else the window's choice.
     """
@@ -141,22 +132,20 @@ def _what_to_do(snapshot: Snapshot) -> str:
     return "pick what applies instead under 'When a file has no baseline' (the sidebar's Baseline line)"
 
 
-def baseline_warnings(snapshot: Snapshot, baseline: Baseline | None, series: bool = False) -> None:
-    """Show, under a page header, what is wrong with the baseline an update is measured against.
-
-    ``series``: the page measures every update against this baseline (the PV / EV / SPI curves).
-    """
+def baseline_warnings(snapshot: Snapshot, baseline: Baseline | None) -> None:
+    """Show, under a page header, what is wrong with the baseline an update is measured against."""
     name = ui.md_text(snapshot.source)
     if baseline is None:
         if st.session_state.get("baseline") == BL_EACH:
             st.info(
                 f"{name}: {ui.md_text(snapshot.file_baseline.text)}. To measure this update, {_what_to_do(snapshot)}."
             )
+        elif isinstance(st.session_state.get("baseline"), Baseline):
+            st.info(
+                f"{name}: its own baseline is not at hand. The one picked in the Baseline window applies to the latest "
+                "update only: an update is read against the baseline it had."
+            )
         return
-    if series and st.session_state.get("baseline") == BL_EACH and len(st.session_state["store"]) > 1:
-        st.caption(
-            "The PV, EV and SPI curves measure every update against this baseline; the BEI uses each update's own."
-        )
     _date_warnings(name, snapshot, baseline)
     codes = set(snapshot.activities["task_code"])
     matched = len(codes) - len(baseline.unbaselined(snapshot))

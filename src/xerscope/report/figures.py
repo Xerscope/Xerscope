@@ -16,7 +16,7 @@ from ..analysis.changelog import summary as change_summary
 from ..analysis.checks import CheckResult
 from ..analysis.cpm import ScheduleError
 from ..analysis.delay_by_code import DelayByCode, delay_by_code
-from ..analysis.evm import evm_series
+from ..analysis.evm import BaselineOf, evm_series_on_own_baselines
 from ..analysis.forensics import HalfStep, half_step, longest_path_float_d
 from ..analysis.longest_path import STAYED, change_counts, due_soon, path_changes
 from ..analysis.progress import (
@@ -73,16 +73,28 @@ def _ratio(value: float | None) -> float | None:
     return None if value is None or pd.isna(value) else float(value)
 
 
-def _spi(store: SnapshotStore, baseline: Baseline | None) -> tuple[float | None, float | None]:
-    """SPI of the last two updates, in labor units."""
-    if baseline is None:
+def _spi(store: SnapshotStore, baseline_for: BaselineOf) -> tuple[float | None, float | None]:
+    """SPI of the last update and of the one before, in labor units, each against its own baseline."""
+    last_two = evm_series_on_own_baselines(SnapshotStore([store[-2], store[-1]]), baseline_for)
+    if "spi" not in last_two:
         return None, None
-    before, now = evm_series(store, baseline)["spi"].tolist()[-2:]
+    before, now = last_two["spi"].tolist()
     return _ratio(now), _ratio(before)
 
 
 def _named(result_id: str, names: dict[str, str]) -> str:
     return f"{result_id} {names[result_id]}" if result_id in names else result_id
+
+
+def _began_to_fail(results: list[CheckResult], others: list[CheckResult]) -> list[str]:
+    """Return the criteria failing in ``results`` and not in ``others``, the same checks on another update.
+
+    A check ``others`` did not evaluate (no baseline that week) is left out: nothing says it changed.
+    """
+    evaluated = {result.metric.id for result in others if result.status in ("pass", "fail")}
+    comparable = [result for result in results if result.metric.id in evaluated]
+    failed_there = standard_score(others).failed_ids
+    return [label for label in standard_score(comparable).failed_ids if label not in failed_there]
 
 
 def quality_table(results: Results) -> pd.DataFrame:
@@ -96,8 +108,8 @@ def quality_table(results: Results) -> pd.DataFrame:
                 "standard": standard,
                 "passed_now": f"{score.passed} / {score.evaluated}",
                 "passed_before": f"{earlier.passed} / {earlier.evaluated}",
-                "newly_failing": "; ".join(_named(i, names) for i in score.failed_ids if i not in earlier.failed_ids),
-                "fixed": "; ".join(_named(i, names) for i in earlier.failed_ids if i not in score.failed_ids),
+                "newly_failing": "; ".join(_named(label, names) for label in _began_to_fail(now, before)),
+                "fixed": "; ".join(_named(label, names) for label in _began_to_fail(before, now)),
             }
         )
     return pd.DataFrame(rows, columns=["standard", "passed_now", "passed_before", "newly_failing", "fixed"])
@@ -127,10 +139,10 @@ def _recalculated(old: Snapshot, new: Snapshot, code_type: str | None) -> dict:
     return fields
 
 
-def gather(store: SnapshotStore, results: Results, baseline: Baseline | None, code_type: str | None) -> Figures:
+def gather(store: SnapshotStore, results: Results, baseline_for: BaselineOf, code_type: str | None) -> Figures:
     """Return the figures of the last update of ``store`` against the one before it.
 
-    ``results``: the checks of both updates (``check_results``). ``baseline``: the one the earned value reads.
+    ``results``: the checks of both updates (``check_results``). ``baseline_for``: the baseline of each update.
     ``code_type``: the task code the slip is read by, None for none.
     """
     old, new = store[-2], store[-1]
@@ -139,7 +151,8 @@ def gather(store: SnapshotStore, results: Results, baseline: Baseline | None, co
     moves = path_changes(old, new)
     commitments = committed(old, new)
     milestones = milestone_slips(milestone_trend(store), store)
-    spi, spi_before = _spi(store, baseline)
+    spi, spi_before = _spi(store, baseline_for)
+    baseline = baseline_for(new)
     return Figures(
         project=new.project_code,
         sources=(old.source, new.source),

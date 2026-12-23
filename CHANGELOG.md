@@ -12,6 +12,21 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ## [Unreleased]
 
+### Changed
+
+- The Baseline window asks for the baseline instead of proposing one: nothing is chosen beforehand, and Done waits
+  for the choice, and for the separate baseline file when that is the choice. It is asked again when other files
+  are read, since the latest update is then another; the last choice is proposed, not ticked. The window
+  says which baseline the latest update names in P6 and whether the update before it named the same one. In a P6
+  XML export, the baseline is picked among those the file holds.
+- Each update is read against its own baseline, the one in force at its status date. A baseline picked in the
+  window (a separate file, a loaded update, none) applies to the latest update alone; an earlier update keeps the
+  baseline its file names when it is at hand, and is left blank otherwise. Earned value no longer measures the
+  whole series against the baseline of the first update, and its "P6 view" switch, now the only reading, is gone
+  (ADR-0039). No change since the previous update is shown when the two are read on different plans.
+- The report no longer says a check is "now failing", or fixed, when it was not evaluated in the other update, for
+  want of a baseline.
+
 ## [1.0.0-rc.1] - not tagged yet
 
 Release candidate of 1.0.0, and the first release to be tagged. The visual redesign still goes in before the tag.
@@ -458,6 +473,7 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - `check`, `report` and `pv-compare` with `--baseline export.xml` read the baseline the update names
   (`sum_base_proj_id`), as the app does, when a P6 XML export holds several. They read the export's own Project
   Baseline: P6-12, for one, could count a task late against a baseline that was not the update's.
+- On Windows, a CSV export ends its lines as it does on the NAS (line feed), and the files of a folder are listed
 
 - On Windows, a CSV export ends its lines as it does on Linux (line feed), and the files of a folder are listed
   in the same order.
