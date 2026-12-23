@@ -610,12 +610,26 @@ this guide. Follow these steps on the **Earned value** page:
    scheduled**, **SPI (labor units)**, **SV**, **BEI (P6 / DCMA)** and **EAC**.
 2. In the **Where the project stands**, **At what pace** and
    **Does it end on the planned finish** sections, read the Earned Schedule figures.
-3. In the **S-curve** section, read PV, EV and AC over time. **Show as % of BAC** gives
+3. In the **Earned Schedule min-max** section, read **Forecast finish (ESmin)** and **Forecast finish
+   (ESmax)**: the finish given by the most delayed path and by the most advanced one, if what is
+   left goes as planned. Under the cards:
+   - The paragraph names the task that sets each and where it stands on the baseline. In the
+     article, the first finish is on average an upper bound of the project duration and the second
+     a lower bound; the paragraph says so when the first is the earlier of the two.
+   - `n/a` on a finish means its path has reached the plan finish; `n/a` on **ESmin** means no
+     unfinished task holds a baseline total float.
+   - The figures are in working days of the project calendar: a crew that works while it is closed
+     gains no position until it reopens.
+   - A warning says when tasks had already started in the baseline's file: their float is not the
+     slack the method reads.
+   - **The tasks behind ESmin and ESmax** lists every task with its position; **How to read**
+     gives the rule. **Include level of effort** adds the level of effort tasks.
+4. In the **S-curve** section, read PV, EV and AC over time. **Show as % of BAC** gives
    percentages.
    Each update's point is read against its own baseline; an update without one is left blank.
-4. To see cost figures, select **Costs** in the sidebar. The page adds the **SPI** card and the
+5. To see cost figures, select **Costs** in the sidebar. The page adds the **SPI** card and the
    cost rows and columns.
-5. Open **Earned hours by task** to read Schedule %, Performance % and the EV technique of each
+6. Open **Earned hours by task** to read Schedule %, Performance % and the EV technique of each
    activity. Under the table, the page lists the activities that are not in the baseline and
    those whose EV technique is not modelled.
 
@@ -1060,7 +1074,7 @@ that have one; it starts on the latest update.
 | Schedule | **Milestone trend** | Latest | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Category**, **Change**, **Search**; **Every week, side by side**. |
 | Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
-| Progress | **Earned value** | Shared | The cards; the Earned Schedule figures; **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
+| Progress | **Earned value** | Shared | The cards; the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
 | Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
 | Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
 | Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |

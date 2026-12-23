@@ -1890,6 +1890,32 @@ flowchart TD
 - **Code**: `analysis/evm.py`, `EarnedSchedule.finish_at`.
 - **Deeper reading**: Formulas 3.
 
+### Earned Schedule min and max
+
+- **Identifier**: `earned_schedule_min_max` (`es_min_wd`, `es_max_wd`, `finish_at_es_min`,
+  `finish_at_es_max`, `activities`); cards **ESmin**, **ESmax**, **Forecast finish
+  (ESmin)** and **Forecast finish (ESmax)**.
+- **Shown**: **Earned value** page, section **Earned Schedule min-max**, with a paragraph that puts
+  the figures in words (`explain.es_min_max_reading`) and the table **The tasks behind ESmin and
+  ESmax**.
+- **Formula**: per activity, ES_i = baseline start + % complete × baseline duration, on the
+  activity's own baseline calendar. ESmin = lowest (ES_i + baseline total float) of the activities
+  below 100 %; ESmax = highest ES_i of the activities above 0 %. Forecast finish = data date +
+  (PD − ESmin), and data date + (PD − ESmax), in working days of the project calendar.
+- **Funnel**: the baseline activities the update holds with a baseline start and duration, level of
+  effort left out unless **Include level of effort** is on (28 in the demo). The demo reads AT 49.0,
+  PD 190.0, ESmin 35.0 and ESmax 38.8 wd: finishes 2027-03-22 and 2027-03-19.
+- **Target and status**: none; `n/a` for ESmin once no measured activity is below 100 % with a
+  baseline float, for ESmax while none is above 0 %, for a finish once its path has reached the plan
+  finish.
+- **Needs**: a baseline holding labour hours, as the whole page, and its total floats; a data date.
+  A baseline made before the work starts: the page warns otherwise.
+- **Source**: Ballesteros-Pérez et al., Automation in Construction 103 (2019) 279-290, equations
+  (1) to (5). What the article does not settle (% complete, start, slack, calendars, population,
+  level of effort, milestones, boundaries, ties) is listed in Formulas 3.1 and ADR-0041.
+- **Code**: `analysis/earned_schedule_min_max.py`, `earned_schedule_min_max`.
+- **Deeper reading**: Formulas 3.1.
+
 ### Baseline changes, copied lag and gap by status
 
 - **Identifier**: `baseline_changes` (`gap_old_d`, `gap_new_d`, `absorbed_d`, `bac_old_hr`,
