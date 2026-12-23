@@ -809,7 +809,8 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    sa première largeur.
 4. Cliquez sur une activité dans le graphique. Elle est tracée en bleu avec la chaîne qui la pilote
    et celle qu'elle pilote, et sa fiche s'ouvre à côté des lignes : ses dates, tout ce qu'elle attend et
-   tout ce qu'elle pilote. Cliquez sur l'une de ces activités pour y aller.
+   tout ce qu'elle pilote. Cliquez sur l'une de ces activités pour y aller. Quand sa barre est
+   hors de vue, l'échelle de temps se déplace jusqu'à elle.
 5. Pour la logique autour de l'activité, cliquez sur **Open Trace Logic** (Ouvrir Trace Logic) dans la fiche,
    ou maintenez le pointeur appuyé une demi-seconde sur l'activité. Trace Logic prend la page : tous les
    prédécesseurs à gauche, tous les successeurs à droite, une boîte par niveau, repliée en plusieurs colonnes
@@ -1367,6 +1368,7 @@ désactivée pour toute autre valeur.
 | `XERSCOPE_STANDARDS` | Non définie | Dossier de fichiers `.toml` de standards, relu à chaque exécution d'une page. Un fichier qui réutilise l'identifiant d'un standard intégré le remplace. Un dossier qui n'existe pas est ignoré sans message. Définie par `app --standards`. |
 | `XERSCOPE_FOLDER_ROOT` | `XERSCOPE_DATA`, sinon votre répertoire personnel | Le dossier sous lequel doit se trouver un chemin saisi dans la fenêtre **Files and baseline**. La valeur `/` n'accepte aucun dossier autre que `/`. |
 | `XERSCOPE_DATA_LOCKED` | Désactivée | Oui ou non. Activée : pas de champ de dossier, pas de téléversement de planning ni de Baseline, et pas de page **Debug**. Seuls les fichiers de `XERSCOPE_DATA` sont proposés. |
+| `XERSCOPE_SIGN_IN` | Non définie | `required` sur un serveur derrière le proxy de connexion : aucune page sans lecteur connecté. Toute autre valeur n'affiche aucune page. |
 | `XERSCOPE_DEBUG_PAGE` | Désactivée | Oui ou non. Activée : la page **Debug** est affichée même quand les données sont verrouillées. La page décrit la lecture de chaque fichier à quiconque peut ouvrir l'application. |
 | `XERSCOPE_LOAD_WORKERS` | `2` | Nombre de fichiers lus en même temps, jamais plus d'un par cœur. `1` lit dans le fil d'exécution appelant. Une valeur invalide est ignorée. |
 | `XERSCOPE_LEXICON` | Non définie | Dossier du lexique du champ **Ask the schedule**, avec les sous-dossiers `curated`, `generated` et `suggested`. |

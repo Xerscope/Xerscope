@@ -541,6 +541,8 @@ Table 16 lists the environment variables that the app's code reads.
 | `XERSCOPE_STANDARDS` | Unset; `/data` in option C | Folder of your own standards (`*.toml`), read at each page draw. Set by `--standards` |
 | `XERSCOPE_FOLDER_ROOT` | Unset | Root under which a typed folder is read; else `XERSCOPE_DATA`, else the home directory |
 | `XERSCOPE_DATA_LOCKED` | Unset; `"true"` in option C | With `1`, `true` or `yes` (any case): no folder field, no `.xer` or baseline upload, no Debug page |
+| `XERSCOPE_SIGN_IN` | Unset; `required` in option C | `required`: no page without a reader named by the sign-in proxy. Any other value, or a reader named while it is unset: no page at all |
+| `XERSCOPE_READERS` | Unset; `/readers/emails.txt` in option C | The readers file, one email per line, checked at each interaction when the sign-in is required |
 | `XERSCOPE_DEBUG_PAGE` | Unset | With `1`, `true` or `yes`: the Debug page on a locked instance, "to whoever holds the URL". Its runtime block stays hidden |
 | `XERSCOPE_LOAD_WORKERS` | `2`; `1` in option C | Number of reading processes, never more than one per core |
 | `XERSCOPE_LEXICON` | Unset; `/lexicon` in option C | Lexicon folder of the **Ask the schedule** field. Unset: the app writes no file at all |
@@ -606,12 +608,12 @@ Table 18 gives the position of each file. The titles are the document's.
 | R8 "Interdire l'utilisation des capabilities" | Met: `cap_drop: [ALL]` | Met for `tailscale`, `xerscope` and `lexicon-init`: `cap_drop: [ALL]`. Not met for `caddy`: see R8- |
 | R8- "Limiter l'utilisation des capabilities" | Not applicable | Used by `caddy`: `cap_drop: [ALL]` and `cap_add: [NET_BIND_SERVICE]`. The file's reason: the binary carries that file capability and the kernel refuses to run it with an empty bounding set. Caddy listens on 8080. The document's list of 19 "sensibles" capabilities does not hold `CAP_NET_BIND_SERVICE`; of that capability it says that the application "doit être configurée sur des ports non priviligiés", which Caddy is (8080) |
 | R9 "Dédier les Control groups pour chaque conteneur" | Met: no `cgroup_parent:` key | Met: no `cgroup_parent:` key |
-| R10 "Limiter l'utilisation de la mémoire de l'hôte pour chaque conteneur" | Not met: no `mem_limit` | Partly met: `mem_limit` on the four services (`256m`, `256m`, `${XERSCOPE_MEM_LIMIT:-2g}` twice); no swap limit (`memswap_limit`) |
-| R11 "Limiter l'utilisation du CPU de l'hôte pour chaque conteneur" | Not met: no CPU limit | Not met: no CPU limit |
+| R10 "Limiter l'utilisation de la mémoire de l'hôte pour chaque conteneur" | Met: `mem_limit: ${XERSCOPE_MEM_LIMIT:-2g}`, `memswap_limit` equal to it (no swap) | Met: `mem_limit` on every service, `memswap_limit` equal to it (no swap) |
+| R11 "Limiter l'utilisation du CPU de l'hôte pour chaque conteneur" | Partly met: `cpu_shares: 512`, a weight that acts when the host is short of CPU. No quota: Docker refuses to start a container with one on a kernel without CFS bandwidth control | Partly met: `cpu_shares` on every service, the app's (512) below the sign-in's (1024). No quota, for the same reason |
 | R12 "Restreindre en lecture le système de fichiers racine de chaque conteneur" | Met: `read_only: true` | Met: `read_only: true` on the four services |
 | R12- "Limiter l'écriture de l'espace de stockage de chaque conteneur" | Not applicable: R12 is met | Not applicable |
 | R12- - "Limiter l'écriture de l'espace de stockage de l'ensemble des conteneurs" | Not applicable | Not applicable |
-| R13 "Créer un système de stockage pour les données non persistantes" | Partly met: tmpfs on `/tmp` (`mode=1777`) and `/home/nonroot` (`mode=700`), owned by 65532, with no size | Partly met: seven tmpfs, each with a size. A mode is set on the two of `xerscope` only |
+| R13 "Créer un système de stockage pour les données non persistantes" | Met: tmpfs on `/tmp` (`mode=1777,size=256m`) and `/home/nonroot` (`mode=700,size=16m`), owned by 65532 | Met: each tmpfs has a size and a mode |
 | R14 "Créer un système de stockage pour les données persistantes ou partagées" | Met for the read-only part: `./exports:/data:ro`. No writable mount | Partly met: read-only mounts carry `:ro`. The writable ones (`tailscale-state`, `generated/`, `suggested/`) carry no size limit. The app stops recording suggestions at 256 KB |
 | R15 "Restreindre l'accès aux répertoires et aux fichiers sensibles" | Met by the mount list. File permissions: left to the host | Met by the mount list and by the uid of `XERSCOPE_UID`. Permissions on `deploy/.env`, the exports and the lexicon folder: left to the host |
 | R16 "Exporter les journaux avec Docker" | Left to the host (Docker service). No `logging:` key | Left to the host. No `logging:` key, by choice stated in the file's header |
@@ -632,11 +634,11 @@ Table 19 lists the limits that each service carries.
 
 | Service | Memory | Processes | CPU | tmpfs | Restart | Health check |
 |---|---|---|---|---|---|---|
-| `xerscope` (option B) | None | None | None | `/tmp`, `/home/nonroot`, no size | `unless-stopped` | The image's |
-| `tailscale` | `mem_limit: 256m` | `pids_limit: 128` | None | `/tmp:size=16m`, `/var/run/tailscale:size=1m` | `unless-stopped` | None |
-| `caddy` | `mem_limit: 256m` | `pids_limit: 128` | None | `/tmp`, `/data`, `/config`, `size=16m` each | `unless-stopped` | None |
-| `xerscope` (option C) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | None | `/tmp` (`mode=1777,size=256m`), `/home/nonroot` (`mode=700,size=16m`) | `unless-stopped` | The image's |
-| `lexicon-init` | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 64` | None | None | `"no"` | Disabled |
+| `xerscope` (option B) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | `cpu_shares: 512` | `/tmp` (`mode=1777,size=256m`), `/home/nonroot` (`mode=700,size=16m`) | `unless-stopped` | The image's |
+| `tailscale` | `mem_limit: 256m` | `pids_limit: 128` | `cpu_shares: 1024` | `/tmp:mode=1777,size=16m`, `/var/run/tailscale:mode=755,size=1m` | `unless-stopped` | None |
+| `caddy` | `mem_limit: 256m` | `pids_limit: 128` | `cpu_shares: 1024` | `/tmp`, `/data`, `/config`, `size=16m` each | `unless-stopped` | None |
+| `xerscope` (option C) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | `cpu_shares: 512` | `/tmp` (`mode=1777,size=256m`), `/home/nonroot` (`mode=700,size=16m`) | `unless-stopped` | The image's |
+| `lexicon-init` | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 64` | `cpu_shares: 256` | None | `"no"` | Disabled |
 
 The image's health check is
 `HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3`, a request to
@@ -1032,7 +1034,7 @@ action plan, not a commitment of the supplier.
 | No release exists; `latest` moves with `main`; package visibility not established | No stable version to name in a contract or a file | Pin by digest; ask the supplier for a tagged release |
 | No image signature; no job of the project runs the verification commands; SBOM content not established | Integrity rests on digests and on the attestation | Run the verification commands; record the results |
 | One architecture, and no job of the project builds for another; reproducibility not established; CPython patch level not pinned | A rebuild can differ from the published image | Build from source in your own pipeline if you require it |
-| No CPU limit and no swap limit; no limit at all in option B | One container can use the host's CPU; option B can use its memory | Add limits in your copy of the Compose file |
+| No CPU quota, a weight only (`cpu_shares`) | One container can use the CPU that the others leave free | Add `cpus:` in your copy of the Compose file if the kernel accepts it |
 | No test of the project measures the sizing figures; capacity per session not established | The default `2g` can be too small or too large | Measure with your own exports |
 | Option B is not locked; `/_stcore/metrics` answers on a direct instance | Anyone on the host's loopback reads everything | Keep it for one-person use |
 | **Anonymous exports** is not enforced | A visitor can download plain tables | Treat downloads as sensitive as the exports |

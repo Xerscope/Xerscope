@@ -14,9 +14,12 @@ Refused, in this order (``refusal``): no reader; a reader no longer in the reade
 (OWASP ASVS 5.0.0 7.4.2, 7.4.5); a sign-in older than the app's start (``XERSCOPE_STARTED``, set
 by `xerscope app`), since what follows is kept in memory; a sign-in older than
 ``sign_in_max_hours`` (7.3.2); a sign-in idle for more than ``sign_in_idle_minutes`` (7.3.1); a
-sign-in ended from "My sessions" (7.4.3, 7.5.2).
+sign-in ended (7.4.1, 7.4.3, 7.4.5, 7.5.2): by "Sign out", from "My sessions", or because the reader's
+line left the readers file, even if it is back since.
 
-Off unless XERSCOPE_SIGN_IN=required (deploy/compose.yaml): on a workstation nobody signs in.
+Off when XERSCOPE_SIGN_IN is unset: on a workstation nobody signs in. ``required`` turns it on
+(deploy/compose.yaml); any other value, or a reader named while it is unset, shows no page
+(``setting_refusal``): a mistyped or deleted line must not drop the checks in silence.
 """
 
 from __future__ import annotations
@@ -44,7 +47,7 @@ from xerscope.config import DEFAULT_SETTINGS
 APP_STARTED = int(os.environ.get("XERSCOPE_STARTED", time.time()))
 
 # The security events of the sign-in (OWASP ASVS 5.0.0 16.3.1 to 16.3.3): a sign-in first seen, each
-# refusal with its reason, each session ended from "My sessions". To the container's log, beside
+# refusal with its reason, each session ended and how. To the container's log, beside
 # Caddy's and Pocket ID's; the email is written with repr() so a crafted value cannot forge a line
 # (16.4.1). No token is ever logged, only its iat.
 LOG = logging.getLogger("xerscope.sign_in")
@@ -72,21 +75,52 @@ class SignIn:
     last_seen: float
 
 
+@dataclass(frozen=True)
+class NotBefore:
+    """A reader's sign-ins older than ``time`` are ended, but ``kept`` (the browser that ended the others)."""
+
+    time: int
+    kept: int | None
+
+
 @dataclass
 class Registry:
-    """Every reader's sign-ins seen since the app started, and the ones ended from "My sessions"."""
+    """Every reader's sign-ins seen since the app started, and the ones ended."""
 
     sign_ins: dict[str, dict[int, SignIn]] = field(default_factory=dict)
     ended: set[tuple[str, int]] = field(default_factory=set)
+    not_before: dict[str, NotBefore] = field(default_factory=dict)
+    readers: set[str] = field(default_factory=set)  # the readers file at the last check
     lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def is_ended(self, email: str, signed_in: int) -> bool:
+        """Return whether this sign-in was ended. The caller holds the lock."""
+        limit = self.not_before.get(email)
+        too_old = limit is not None and signed_in < limit.time and signed_in != limit.kept
+        return too_old or (email, signed_in) in self.ended
 
 
 REGISTRY = Registry()  # one per process: every Streamlit session of the app shares it
 
 
+def _setting() -> str:
+    return os.environ.get("XERSCOPE_SIGN_IN", "").strip().lower()
+
+
 def is_required() -> bool:
     """Return whether every page needs a signed-in reader (XERSCOPE_SIGN_IN=required)."""
-    return os.environ.get("XERSCOPE_SIGN_IN", "").lower() == "required"
+    return _setting() == "required"
+
+
+def setting_refusal(headers: dict[str, str]) -> str | None:
+    """Return why the app may show no page at all, None when XERSCOPE_SIGN_IN is sound for this request."""
+    if is_required():
+        return None
+    if _setting():
+        return f"XERSCOPE_SIGN_IN={_setting()!r} is neither unset nor 'required'"
+    if reader_from_headers(headers) is not None:
+        return "a sign-in proxy names a reader, but XERSCOPE_SIGN_IN is not 'required'"
+    return None
 
 
 def token_issued_at(authorization: str) -> int | None:
@@ -143,8 +177,8 @@ def refusal(reader: Reader | None, now: float, allowed: set[str], registry: Regi
         seen = registry.sign_ins.get(reader.email, {}).get(reader.signed_in)
         if seen is not None and now - seen.last_seen > DEFAULT_SETTINGS.sign_in_idle_minutes * 60:
             return f"No action for {DEFAULT_SETTINGS.sign_in_idle_minutes:g} minutes."
-        if (reader.email, reader.signed_in) in registry.ended:
-            return "This session was ended from My sessions."
+        if registry.is_ended(reader.email, reader.signed_in):
+            return "This session was ended."
     return None
 
 
@@ -169,7 +203,7 @@ def sign_ins_of(email: str, registry: Registry) -> dict[int, SignIn]:
         return {
             signed_in: SignIn(seen.device, seen.last_seen)
             for signed_in, seen in registry.sign_ins.get(email, {}).items()
-            if (email, signed_in) not in registry.ended
+            if not registry.is_ended(email, signed_in)
         }
 
 
@@ -178,6 +212,39 @@ def end(email: str, signed_in_list: list[int], registry: Registry) -> None:
     with registry.lock:
         registry.ended.update((email, signed_in) for signed_in in signed_in_list)
     LOG.warning("sessions ended from My sessions: reader=%r iat=%s", email, sorted(signed_in_list))
+
+
+def end_all_but(email: str, kept: int | None, now: float, registry: Registry) -> None:
+    """End every sign-in of a reader but one, those that opened no page since the app started included."""
+    with registry.lock:
+        registry.not_before[email] = NotBefore(int(now), kept)
+    LOG.warning("sessions ended from My sessions: reader=%r all but iat=%s", email, kept)
+
+
+def end_sign_ins_of_removed_readers(allowed: set[str], now: float, registry: Registry) -> None:
+    """End for good the sign-ins of each reader whose line left the readers file since the last check.
+
+    Put back, the line gives the access, not the old sessions. A file without any reader ends nothing:
+    an editor may empty it for the moment it takes to write it.
+    """
+    if not allowed:
+        return
+    with registry.lock:
+        removed = registry.readers - allowed
+        registry.readers = allowed
+        for email in removed:
+            registry.not_before[email] = NotBefore(int(now), None)
+    for email in sorted(removed):
+        LOG.warning("sessions ended, reader removed from the readers file: reader=%r", email)
+
+
+def sign_out(reader: Reader | None, registry: Registry) -> None:
+    """End this sign-in in the app: its other tabs keep a WebSocket that oauth2-proxy never sees again."""
+    if reader is None or reader.signed_in is None:
+        return
+    with registry.lock:
+        registry.ended.add((reader.email, reader.signed_in))
+    LOG.info("signed out: reader=%r iat=%d", reader.email, reader.signed_in)
 
 
 def sign_out_url() -> str:
@@ -200,6 +267,7 @@ def _refusal_now() -> tuple[Reader | None, float, str | None]:
     reader = current_reader()
     now = time.time()
     allowed = readers_allowed(Path(os.environ.get("XERSCOPE_READERS", "")))
+    end_sign_ins_of_removed_readers(allowed, now, REGISTRY)
     return reader, now, refusal(reader, now, allowed, REGISTRY)
 
 
@@ -217,6 +285,12 @@ def require_reader() -> Reader | None:
     Called first on every run of the whole app, before the sidebar and the page: a refused run shows
     nothing of the data. A fragment's or a dialog's rerun goes through ``checked`` or ``polled`` instead.
     """
+    unsound = setting_refusal(dict(st.context.headers.items()))
+    if unsound is not None:
+        LOG.error("no page shown: %s", unsound)
+        st.title("The app is not set up")
+        st.write("Its sign-in setting is wrong. The administrator finds the reason in the app's log.")
+        st.stop()
     if not is_required():
         return None
     reader, reason = _checked_reader()
@@ -229,10 +303,19 @@ def require_reader() -> Reader | None:
         )
         st.title("Sign in again")
         st.write(reason)
-        st.link_button("Sign in", sign_out_url(), type="primary", icon=":material/login:")
+        st.link_button(
+            "Sign in",
+            sign_out_url(),
+            type="primary",
+            icon=":material/login:",
+            on_click=sign_out,
+            args=(reader, REGISTRY),
+        )
         st.stop()
         return None  # st.stop raises; for the type checker
-    st.sidebar.link_button("Sign out", sign_out_url(), icon=":material/logout:")
+    st.sidebar.link_button(
+        "Sign out", sign_out_url(), icon=":material/logout:", on_click=sign_out, args=(reader, REGISTRY)
+    )
     return reader
 
 
