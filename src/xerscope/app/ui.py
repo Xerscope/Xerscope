@@ -299,6 +299,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "spi_week": ("SPI of the week", "d2", "Hours earned in the week over the hours its opening update asked of it."),
     "ac_gain_hr": ("AC gained (h)", "signed", "Actual hours added since the previous update."),
     "anomaly": ("What does not add up", "text", ""),
+    "named_in_p6": ("Named in P6 by", "text", "The update whose P6 Project Baseline it is (PROJECT.sum_base_proj_id)."),
     "tasks_held": ("Tasks held", "int", "Tasks of the update this baseline holds, matched by Task ID."),
     "bac_cost": ("BAC (cost)", "h0", ""),
     "pv_cost": ("PV (cost)", "h0", ""),

@@ -101,7 +101,9 @@ APP_EDGES = {  # module -> exactly the app modules it imports
     "baselines": {"baseline_export", "baseline_file", "session", "ui"},
     "cache": {"baselines"},
     "window_draft": {"baseline_file", "session", "ui"},
+    "baseline_comparison": {"baseline_file", "baselines", "session", "ui", "window_draft"},
     "baseline_window": {
+        "baseline_comparison",
         "baseline_export",
         "baseline_file",
         "baselines",
@@ -141,7 +143,14 @@ APP_EDGES = {  # module -> exactly the app modules it imports
     "sign_in": set(),  # the reader of the remote stack (ADR-0031): headers, readers file, limits
     "streamlit_app": {"loading", "session", "sign_in", "theme", "ui"},
 }
-BASELINE_DOMAIN = {"baseline_file", "baseline_export", "baselines", "baseline_window", "baseline_warnings"}
+BASELINE_DOMAIN = {
+    "baseline_file",
+    "baseline_export",
+    "baselines",
+    "baseline_comparison",
+    "baseline_window",
+    "baseline_warnings",
+}
 
 
 def subpackages():

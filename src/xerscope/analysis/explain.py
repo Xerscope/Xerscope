@@ -1060,6 +1060,20 @@ READINGS: dict[str, Reading] = {
         ),
         source="docs/formulas.md §3 (EV, PV); the split is xerscope's.",
     ),
+    "bl_compared": Reading(
+        how=(
+            "One row per plan at hand, the oldest first: the earlier updates, the baseline held by the latest file, "
+            "the separate file picked (each baseline of a P6 XML export). Whether the latest update names it in P6, "
+            "its status date and planned finish, the tasks of that update it holds, then its BAC, PV, EV and SPI on it."
+        ),
+        meaning="The work done is the same on every row: only the plan it is compared with changes.",
+        conclude=(
+            "SPIs, finishes and BAC close together: the choice matters little. Far apart: check in P6, or in the "
+            "contract, which one was in force at the status date. A plan made again late reads better because "
+            "it took the delay in."
+        ),
+        source="docs/formulas.md §3; the comparison is xerscope's.",
+    ),
     "bl_candidates": Reading(
         how=(
             "One row per baseline the update may have: its id, status date and tasks, the version of the export "

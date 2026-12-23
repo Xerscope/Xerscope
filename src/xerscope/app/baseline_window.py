@@ -13,6 +13,7 @@ from xerscope.analysis.baseline import EV_BASES, KIND_FALLBACK, KIND_IN_FILE, KI
 from xerscope.analysis.baseline_resolution import NOT_FOUND, Export
 from xerscope.analysis.ev_since_baseline import measures_by_baseline
 from xerscope.app import sign_in, ui
+from xerscope.app.baseline_comparison import comparison_fields
 from xerscope.app.baseline_export import (
     _is_named_in_export,
     _read_export_baseline,
@@ -348,6 +349,7 @@ def _baseline_fields(draft: WindowDraft, store: SnapshotStore) -> None:
         "(Renumber Activity IDs > Renumber Selected Activities in Baselines). Off: it counts as deleted and "
         "new, as P6 does otherwise.",
     )
+    comparison_fields(draft, store, folder_files)
     if choice == BL_EACH:
         _fallback_fields(draft, store, fallback_options)
     if st.session_state.get(BASELINE_SET):  # before the first Done nothing is read for the baseline

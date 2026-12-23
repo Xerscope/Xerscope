@@ -410,6 +410,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   (`export_contents`), the resolution of each update (`_resolution`, cached for the series), the
   baselines read from it (`_export_baseline`, one read per baseline and basis) and the candidates of an
   undecided update (`is_undecided`, `candidates`, `suggestion`).
+- **`baseline_comparison.py`:** the latest update measured on each baseline at hand, in the Baseline window, before
+  one is chosen; on demand
 - **`baseline_window.py`:** the Baseline window (`baseline_dialog`, shortcut B): the choices it offers and their names
   (`_baseline_options`, `_baseline_short`, `banner_kind`), the fallback and the choice of each undecided
   update, the per-file table, the option "Link renumbered tasks by GUID".
@@ -505,7 +507,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `baselines` reads `baseline_export`, `baseline_file`, `session` and `ui`;
   `cache` reads `baselines`;
   `window_draft` reads `baseline_file`, `session` and `ui`;
-  `baseline_window` reads `baseline_export`, `baseline_file`, `baselines`, `session`, `sign_in`, `ui`,
+  `baseline_comparison` reads `baseline_file`, `baselines`, `session`, `ui` and `window_draft`;
+  `baseline_window` reads `baseline_comparison`, `baseline_export`, `baseline_file`, `baselines`, `session`, `sign_in`, `ui`,
   `window_draft` and `xml_baselines`;
   `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `cache`, `session`,
   `ui` and `window_draft`;
@@ -519,7 +522,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `session`, `ui` and `window_draft`;
   `streamlit_app` reads `loading`, `session`, `sign_in`, `theme` and `ui`.
   `tests/test_architecture.py` compares that sentence with `APP_EDGES`, module by module. `ui` is the shared look
-  any module may read. The baseline domain (`baseline_file`, `baseline_export`, `baselines`, `baseline_window`,
+  any module may read. The baseline domain (`baseline_file`, `baseline_export`, `baselines`, `baseline_comparison`,
+  `baseline_window`,
   `baseline_warnings`) never reads `state`, `loading` or `downloads`; of the pages' machinery only
   `baseline_warnings` reads `cache`. `xer_columns` reads `table_filters` for `as_dates`, so `pv-compare` loads
   no Streamlit. `state` is read by the pages only. No module reads
