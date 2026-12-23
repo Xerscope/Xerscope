@@ -416,6 +416,9 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "deleted": ("Deleted", "bool", HELP_NEW),
     "earned_hr_week": ("Earned this week (h)", "h0", HELP_EARNED_HR_WEEK),
     "actual_hr_week": ("Actual this week (h)", "h0", HELP_EARNED_HR_WEEK),
+    "budget_before_hr": ("Budget before (h)", "h0", "Budgeted labor hours in the schedule compared against."),
+    "budget_now_hr": ("Budget now (h)", "h0", "Budgeted labor hours in the update."),
+    "ev_now_hr": ("EV, new budget (h)", "h0", "Hours earned if the update's own budget were used."),
     "budget_hr": ("Budget (h)", "h0", "Σ labor budget hours of the WBS node's tasks (docs/formulas.md)."),
     "activities_progressed": (
         "Tasks progressed",

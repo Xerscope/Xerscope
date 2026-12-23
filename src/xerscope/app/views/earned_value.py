@@ -5,6 +5,13 @@ import streamlit as st
 
 from xerscope.analysis import builtin_standards
 from xerscope.analysis.baseline import EV_BASES
+from xerscope.analysis.confidence import (
+    CONFIDENCE_LOW_BELOW,
+    changed_tasks,
+    confidence_pct,
+    confidence_reading,
+    tasks_since_baseline,
+)
 from xerscope.analysis.ev_anomalies import ev_anomalies
 from xerscope.analysis.ev_since_baseline import gains_since_baseline, pace_held
 from xerscope.analysis.evm import (
@@ -42,7 +49,7 @@ from xerscope.analysis.explain import (
     schedule_reading,
 )
 from xerscope.analysis.variance_by_group import WBS_LEVEL_1, group_of_tasks, variance_by_group, variance_reading
-from xerscope.analysis.week_by_week import weeks_on_their_schedule
+from xerscope.analysis.week_by_week import tasks_of_the_weeks, weeks_on_their_schedule
 from xerscope.app import ui
 from xerscope.app.baselines import baseline_for, baseline_for_checks
 from xerscope.app.cache import (
@@ -159,10 +166,11 @@ def ratio_text(ratio: float | None) -> str:
     return "–" if ratio is None else f"{ratio:.2f}"
 
 
-def show_last_four_weeks(weeks: pd.DataFrame) -> None:
+def show_last_four_weeks(weeks: pd.DataFrame, tasks: pd.DataFrame) -> None:
     """Whether each of the last weeks held the schedule that opened it: the SPI of the window, then its weeks.
 
-    ``weeks``: ``weeks_on_their_schedule`` in the window of the update shown. It reads no baseline.
+    ``weeks``: ``weeks_on_their_schedule`` in the window of the update shown; ``tasks``: ``tasks_of_the_weeks`` of
+    these. It reads no baseline.
     """
     ui.section(
         "The last 4 weeks",
@@ -172,6 +180,8 @@ def show_last_four_weeks(weeks: pd.DataFrame) -> None:
     if weeks.empty:
         st.caption(NO_WINDOW)
         return
+    first, last = ui.fmt_date(weeks["week_start"].min()), ui.fmt_date(weeks["data_date"].max())
+    st.caption(f"{first} → {last}, read over {counted(len(weeks) + 1, 'update')}.")
     asked_hr, earned_hr = weeks["pv_gain_hr"].sum(), weeks["ev_gain_hr"].sum()
     ui.kpis(
         [
@@ -188,6 +198,27 @@ def show_last_four_weeks(weeks: pd.DataFrame) -> None:
         key="ev_last_weeks",
         reading="ev_last_weeks",
     )
+    show_confidence(tasks, "ev_weeks_changed", "SPI (4 weeks)")
+
+
+def show_confidence(tasks: pd.DataFrame, key: str, index: str) -> None:
+    """Show how far ``index`` can be trusted given the tasks that changed (``confidence``), then these tasks."""
+    share = confidence_pct(tasks)
+    if share is None:
+        return
+    show = ui.caveat if share < CONFIDENCE_LOW_BELOW else st.caption
+    show(confidence_reading(tasks, index))
+    changed = changed_tasks(tasks)
+    if changed.empty:
+        return
+    with st.expander(f"The tasks that changed ({changed.index.nunique()})", icon=":material/table_rows:"):
+        columns = ["task_name", "change", "budget_before_hr", "budget_now_hr", "pct_prev", "pct_now", "pv_hr", "ev_hr"]
+        first = ["week_start", "task_code"] if "week_start" in changed else ["task_code"]
+        ui.table(
+            changed.rename_axis("task_code").reset_index()[[*first, *columns, "ev_now_hr"]],
+            key=key,
+            reading="ev_changed_tasks",
+        )
 
 
 def window_text(window: pd.Series | None) -> str:
@@ -714,12 +745,16 @@ with top:
     )
     baseline_warnings(snapshot, baseline)
 code_filter = pick_code_filter(snapshot, "ev")
+link = st.session_state.get("guid_link", False)
 # the chain of the updates, each true until the next: the same for whichever update is shown
-weeks = memo(("weeks_on_their_schedule", code_filter), weeks_on_their_schedule, store, code_filter)
+weeks = memo(("weeks_on_their_schedule", code_filter), weeks_on_their_schedule, store, code_filter, link)
 last_weeks = weeks_in_window(weeks, snapshot.data_date)
+changed_weeks = memo(
+    ("tasks_of_the_weeks", snapshot.source, code_filter), tasks_of_the_weeks, store, last_weeks, code_filter, link
+)
 if baseline is None:
     if not last_weeks.empty:
-        show_last_four_weeks(last_weeks)
+        show_last_four_weeks(last_weeks, changed_weeks)
     ui.need(f"No baseline for this update. {_what_measures(snapshot, store)}, or show another update.")
     st.stop()
 if baseline.bac_hours <= 0:
@@ -787,12 +822,15 @@ row, previous = update_and_previous(series, snapshot.data_date)
 
 costs = costs_shown()
 show_kpis(row, previous, costs)
+if not baseline.is_planned:  # planned dates are the update's own: nothing to compare it with
+    compared = memo(cache_key + ("confidence", *update_key), tasks_since_baseline, snapshot, baseline, code_filter)
+    show_confidence(compared, "ev_changed", "SPI")
 if not costs:
     show_costs_ignored(snapshot)
 show_calculation(row, baseline, snapshot, point, costs)
 show_anomalies(ev_anomalies(series[series["data_date"] <= snapshot.data_date]))
 show_variance_by_group(part, baseline, earned_values)
-show_last_four_weeks(last_weeks)
+show_last_four_weeks(last_weeks, changed_weeks)
 since_baseline = memo(cache_key + ("since", *update_key), gains_since_baseline, part, part_baseline)
 show_since_baseline(since_baseline)
 lag = memo(cache_key + ("copied_lag", *update_key), copied_lag, part, part_baseline)

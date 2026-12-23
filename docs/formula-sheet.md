@@ -1865,6 +1865,22 @@ flowchart TD
 - **Code**: `analysis/week_by_week.py`; `analysis/evm.py`, `weeks_in_window`, `spi_by_window`.
 - **Deeper reading**: Formulas 3.
 
+### Confidence in the SPI
+
+- **Identifier**: `confidence_pct`, `spi_range`, `changed_tasks`.
+- **Shown**: **Earned value** page, under the cards (against the baseline) and under **The last 4 weeks** (week by
+  week); a warning below 90 %, with **The tasks that changed**.
+- **Formula**: hours on tasks both schedules hold with the same budget / hours of every task, each task weighing the
+  largest of its hours planned and earned. The range: the lowest and highest SPI over the ways of counting the tasks
+  added, deleted or given another budget.
+- **Example**: 100 h unchanged, a task gone from 100 to 200 h, one of 100 h deleted, one added with 20 h done:
+  100 / 420 = 23 %.
+- **Target and status**: none in a standard; 90 % is xerscope's. It is a share of hours, not a probability.
+- **Needs**: a baseline, or an update dated 28 days before.
+- **Source**: xerscope, on P6's budgeted labor units and Performance %.
+- **Code**: `analysis/confidence.py`; `analysis/week_by_week.py`, `tasks_of_the_weeks`.
+- **Deeper reading**: Formulas 3.
+
 ### Weekly gains and pace
 
 - **Identifier**: `weekly_gains` (`ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min`,

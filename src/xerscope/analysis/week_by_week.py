@@ -7,8 +7,12 @@ says whether each week's schedule was held, not how late the project is on its c
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pandas as pd
 
+from xerscope.analysis.baseline import renumbered
+from xerscope.analysis.confidence import ADDED, REBUDGETED, compared_tasks
 from xerscope.analysis.evm import CodeFilter, _elapsed, performance_pct
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
@@ -16,14 +20,19 @@ from xerscope.xer import Snapshot
 WEEK_COLUMNS = ["data_date", "week_start", "pv_gain_hr", "ev_gain_hr"]
 
 
-def weeks_on_their_schedule(store: SnapshotStore, code_filter: CodeFilter | None = None) -> pd.DataFrame:
+def weeks_on_their_schedule(
+    store: SnapshotStore, code_filter: CodeFilter | None = None, link_by_guid: bool = False
+) -> pd.DataFrame:
     """Return one row per update after the first: the hours the week before it was asked, and those it earned.
 
-    ``code_filter``: only the tasks it holds in the update that opens the week.
+    ``code_filter``: only the tasks it holds in the update that opens the week. ``link_by_guid``: a task renumbered in
+    the week is followed under its new Activity ID.
     """
     rows = []
     for index in range(1, len(store)):
         opening, closing = store[index - 1], store[index]
+        if link_by_guid:
+            closing = _under_the_old_ids(opening, closing)
         work = work_of_the_week(opening, closing)
         if code_filter is not None:
             work = work[work.index.isin(code_filter.tasks(opening))]
@@ -39,8 +48,57 @@ def work_of_the_week(opening: Snapshot, closing: Snapshot) -> pd.DataFrame:
     ``ev_gain_hr``: the rise of Performance % x the budgeted hours of ``opening``; negative when it was lowered.
     A task added or deleted in the week is left out, as P6 leaves out what a baseline or a project does not hold.
     """
+    work = _work_of_every_task(opening, closing)
+    return work[work.index.isin(closing.by_code.index)]
+
+
+def tasks_of_the_weeks(
+    store: SnapshotStore, weeks: pd.DataFrame, code_filter: CodeFilter | None = None, link_by_guid: bool = False
+) -> pd.DataFrame:
+    """Return ``tasks_of_the_week`` of each of ``weeks`` (rows of ``weeks_on_their_schedule``), one after another.
+
+    ``week_start`` says which. A task the filter holds in one of the two updates counts, so one added is seen.
+    """
+    found = []
+    for index in range(1, len(store)):
+        opening, closing = store[index - 1], store[index]
+        if closing.data_date not in set(weeks["data_date"]):
+            continue
+        linked = _under_the_old_ids(opening, closing) if link_by_guid else closing
+        tasks = tasks_of_the_week(opening, linked)
+        if code_filter is not None:
+            added = code_filter.tasks(linked) - set(opening.by_code.index)
+            tasks = tasks[tasks.index.isin(code_filter.tasks(opening) | added)]
+        found.append(tasks.assign(week_start=opening.data_date))
+    return pd.concat(found) if found else pd.DataFrame()
+
+
+def tasks_of_the_week(opening: Snapshot, closing: Snapshot) -> pd.DataFrame:
+    """Return ``confidence.compared_tasks`` of two consecutive updates, planned and earned in the week between them.
+
+    At the budget each update has: what the closing one reports done less what the opening one did. The hours asked
+    stay those of the opening update, which was in force that week.
+    """
+    work = _work_of_every_task(opening, closing)
+    tasks = compared_tasks(opening, closing, work.rename(columns={"pv_gain_hr": "pv_hr", "ev_gain_hr": "ev_hr"}))
+    done_before_hr = (tasks["budget_before_hr"] * tasks["pct_prev"] / 100).fillna(0.0)
+    done_now_hr = tasks["budget_now_hr"] * tasks["pct_now"] / 100
+    counted_again = tasks["change"].isin([REBUDGETED, ADDED])
+    return tasks.assign(ev_now_hr=tasks["ev_now_hr"].mask(counted_again, done_now_hr - done_before_hr))
+
+
+def _under_the_old_ids(opening: Snapshot, closing: Snapshot) -> Snapshot:
+    """Return ``closing`` with each task renumbered since ``opening`` under the Activity ID it had there."""
+    pairs = renumbered(opening, closing)
+    if pairs.empty:
+        return closing
+    old_ids = dict(zip(pairs["new_code"], pairs["old_code"], strict=True))
+    return replace(closing, tasks=closing.tasks.assign(task_code=closing.tasks["task_code"].replace(old_ids)))
+
+
+def _work_of_every_task(opening: Snapshot, closing: Snapshot) -> pd.DataFrame:
+    """Return the columns of ``work_of_the_week`` for every task of ``opening``; one deleted earned an unknown."""
     tasks = opening.by_code
-    tasks = tasks[tasks.index.isin(closing.by_code.index)]
     done_before = performance_pct(opening)["perf_pct"].reindex(tasks.index)
     done_after = performance_pct(closing)["perf_pct"].reindex(tasks.index)
     budget_hr = tasks["labor_budget_hr"].astype(float)
