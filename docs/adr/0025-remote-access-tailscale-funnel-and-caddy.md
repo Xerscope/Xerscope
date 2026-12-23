@@ -93,7 +93,7 @@ needs to exec), `no-new-privileges`, a memory cap (256 MB for `tailscale` and `c
 `XERSCOPE_MEM_LIMIT` default `2g` for the app and `lexicon-init`) and a PID cap; sized tmpfs for
 `tailscale`, `caddy` and `xerscope` (`lexicon-init` has none: it writes only its two bind-mounted
 folders);
-no CPU quota (Docker refuses one on a kernel without CFS bandwidth control). No `ports:` in the
+no swap, a CPU weight but no CPU quota (Docker refuses one on a kernel without CFS bandwidth control). No `ports:` in the
 file. The five required settings (the secrets `TS_AUTHKEY`, `XERSCOPE_USER`,
 `XERSCOPE_PASSWORD_HASH`, `XERSCOPE_PATH`, and the exports folder `XERSCOPE_EXPORTS`) come from
 `deploy/.env`, interpolated by Compose; none is written in the compose file.

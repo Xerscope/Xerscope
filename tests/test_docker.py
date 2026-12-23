@@ -1259,8 +1259,14 @@ def test_pocket_id_takes_passkeys_only_and_its_settings_from_the_file():
         "TLS_KEY_FILE": "/pki/idp.key",
         "EMAILS_VERIFIED": "true",  # oauth2-proxy refuses an ID token with email_verified=false (provider_data.go)
         "LOG_LEVEL": "warn",  # no request lines: their query holds state and nonce
+        "ALLOW_OWN_ACCOUNT_EDIT": "false",  # a reader cannot take another's email, the key of the readers file
+        "REQUIRE_USER_EMAIL": "true",
+        "SESSION_DURATION": "15",
+        "AUDIT_LOG_RETENTION_DAYS": "90",  # ADR-0031, "Logs"
+        "APP_URL": "https://${XERSCOPE_AUTH_HOST}",
+        "TRUST_PROXY": "172.30.32.11/32",
     }
-    assert {name: env.get(name) for name in expected} == expected
+    assert env == expected  # nothing else: DISABLE_RATE_LIMITING or a second TRUSTED_PLATFORM would weaken it
     assert not any(name.startswith("SMTP_") or name == "STATIC_API_KEY" for name in env)  # no mail, no master key
     df = (ROOT / "deploy" / "pocket-id" / "Dockerfile").read_text()
     assert "FROM ghcr.io/pocket-id/pocket-id:v2.19.3-distroless@sha256:" in df  # fixes GHSA-vrfp-679c-xc3x (<= v2.19.2)
@@ -1653,3 +1659,66 @@ def test_pillow_is_neither_installed_nor_needed_by_a_page():
     pictures = re.compile(r"\bst\.(image|logo|camera_input|pyplot)\(|\bPIL\b")
     app = (ROOT / "src" / "xerscope").rglob("*.py")
     assert not [path.name for path in app if pictures.search(path.read_text(encoding="utf-8"))]
+
+
+@pytest.mark.oracle("standard")
+def test_the_app_checks_every_reader_against_the_file_oauth2_proxy_reads():
+    """ASVS 5.0.0 7.3.1, 7.3.2, 7.4.2, 8.2.1: without XERSCOPE_SIGN_IN=required the app checks nobody, and
+    with another file than oauth2-proxy's a removed reader keeps an open page."""
+    compose = (ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8")
+    app, proxy = _service(compose, "xerscope"), _service(compose, "oauth2-proxy")
+    settings = re.findall(r"^\s+(XERSCOPE_SIGN_IN|XERSCOPE_READERS): (\S+)", app, re.M)
+    assert sorted(settings) == [("XERSCOPE_READERS", "/readers/emails.txt"), ("XERSCOPE_SIGN_IN", "required")]
+    assert _flags("oauth2-proxy")["authenticated-emails-file"] == "/readers/emails.txt"
+    mounts = [re.findall(r"^\s+- (\S+:/readers\S*)", block, re.M) for block in (app, proxy)]
+    assert mounts == [["./readers:/readers:ro"]] * 2
+
+
+@pytest.mark.oracle("standard")
+def test_the_identity_reaches_the_app_one_way_only():
+    """ASVS 5.0.0 4.1.3: oauth2-proxy names the reader, Caddy copies those two headers and nothing sets
+    them otherwise; a variable of oauth2-proxy could override a flag this file checks, so it has none."""
+    flags = _flags("oauth2-proxy")
+    assert flags["set-xauthrequest"] == flags["set-authorization-header"] == "true"
+    assert flags["reverse-proxy"] == "true"
+    proxy = _service((ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8"), "oauth2-proxy")
+    assert not re.search(r"^\s+[\"']?(environment|env_file|<<)[\"']?:", proxy, re.M)
+    caddy = (ROOT / "deploy" / "Caddyfile").read_text(encoding="utf-8")
+    assert re.findall(r"^\s+copy_headers (.*?)\s*(?:#.*)?$", caddy, re.M) == ["X-Auth-Request-Email Authorization"]
+    assert not re.search(r"^\s+(header_up|request_header) \S*(X-Auth-Request|Authorization)", caddy, re.M | re.I)
+
+
+@pytest.mark.oracle("standard")
+def test_each_service_behind_caddy_gets_the_visitor_s_address_from_caddy_alone():
+    """ASVS 5.0.0 15.3.4: Caddy appends its peer (tailscaled, 127.0.0.1) to X-Forwarded-For, and Pocket ID
+    reads the list from the right: one address for everybody, so one visitor's failed passkeys throttled
+    all of them. oauth2-proxy logs X-Real-IP and X-Request-Id: a visitor must not choose them."""
+    auth = (ROOT / "deploy" / "Caddyfile.auth").read_text(encoding="utf-8")
+    pocket_id = auth[auth.index("reverse_proxy https://idp:1411 {") :]
+    assert re.search(r"^\s+header_up X-Forwarded-For \{client_ip\}$", pocket_id, re.M)
+    assert len(re.findall(r"^\s+header_up \S*X-Forwarded-For", auth, re.M)) == 1
+    assert "client_ip_headers" not in auth
+    for name, first_proxy in (("Caddyfile", "reverse_proxy @oauth2"), ("Caddyfile.auth", "reverse_proxy https://idp")):
+        text = (ROOT / "deploy" / name).read_text(encoding="utf-8")
+        before = text[text.index("route {") : text.index(first_proxy)]  # route: run in the order written
+        assert re.search(r"^\s+request_header X-Real-IP \{client_ip\}$", before, re.M), name
+        assert re.search(r"^\s+request_header -X-Request-Id$", before, re.M), name
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("path", ["compose.yaml", "deploy/compose.yaml"])
+def test_each_container_has_its_share_of_the_host(path):
+    """ANSSI-FT-082 R10 (memory, swap included), R11 (CPU: a weight, a quota being refused by a kernel
+    without CFS bandwidth control, ADR-0025), R13 (each tmpfs with a size and a mode)."""
+    compose = (ROOT / path).read_text(encoding="utf-8")
+    services = re.findall(r"^  ([\w-]+):", re.split(r"\nservices:|\n(?:networks|volumes|secrets):", compose)[1], re.M)
+    assert services
+    for name in services:
+        block = _service(compose, name)
+        memory = re.search(r"^    mem_limit: (\S+)", block, re.M)
+        swap = re.search(r"^    memswap_limit: (\S+)", block, re.M)
+        assert memory and swap and memory.group(1) == swap.group(1), name  # equal: no swap
+        assert re.search(r"^    pids_limit: \d+", block, re.M), name
+        assert re.search(r"^    cpu_shares: \d+", block, re.M), name
+        for folder in re.findall(r"^      - (/[\w/]+:\S*(?:size|mode)=\S+)", block, re.M):
+            assert "size=" in folder and "mode=" in folder, (name, folder)

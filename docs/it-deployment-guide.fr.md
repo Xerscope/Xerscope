@@ -579,6 +579,8 @@ Le tableau 16 liste les variables d'environnement que lit le code de l'applicati
 | `XERSCOPE_STANDARDS` | Non définie ; `/data` dans l'option C | Dossier de vos propres standards (`*.toml`), lu à chaque affichage de page. Définie par `--standards` |
 | `XERSCOPE_FOLDER_ROOT` | Non définie | Racine sous laquelle un dossier saisi est lu ; sinon `XERSCOPE_DATA`, sinon le répertoire personnel |
 | `XERSCOPE_DATA_LOCKED` | Non définie ; `"true"` dans l'option C | Avec `1`, `true` ou `yes` (quelle que soit la casse) : pas de champ de dossier, pas de téléversement de `.xer` ni de Baseline, pas de page Debug |
+| `XERSCOPE_SIGN_IN` | Non définie ; `required` dans l'option C | `required` : aucune page sans un lecteur nommé par le proxy de connexion. Toute autre valeur, ou un lecteur nommé alors qu'elle n'est pas définie : aucune page |
+| `XERSCOPE_READERS` | Non définie ; `/readers/emails.txt` dans l'option C | Le fichier des lecteurs, un e-mail par ligne, vérifié à chaque interaction quand la connexion est exigée |
 | `XERSCOPE_DEBUG_PAGE` | Non définie | Avec `1`, `true` ou `yes` : la page Debug sur une instance verrouillée, « to whoever holds the URL » (pour quiconque détient l'URL). Son bloc sur l'environnement d'exécution reste masqué |
 | `XERSCOPE_LOAD_WORKERS` | `2` ; `1` dans l'option C | Nombre de processus de lecture, jamais plus d'un par cœur |
 | `XERSCOPE_LEXICON` | Non définie ; `/lexicon` dans l'option C | Dossier du lexique du champ **Ask the schedule**. Non définie : l'application n'écrit aucun fichier |
@@ -645,12 +647,12 @@ Le tableau 18 donne la position de chaque fichier. Les titres sont ceux du docum
 | R8 « Interdire l'utilisation des capabilities » | Appliquée : `cap_drop: [ALL]` | Appliquée pour `tailscale`, `xerscope` et `lexicon-init` : `cap_drop: [ALL]`. Non appliquée pour `caddy` : voir R8- |
 | R8- « Limiter l'utilisation des capabilities » | Sans objet | Utilisée par `caddy` : `cap_drop: [ALL]` et `cap_add: [NET_BIND_SERVICE]`. La raison donnée par le fichier : le binaire porte cette capability de fichier et le noyau refuse de l'exécuter avec un ensemble limite (bounding set) vide. Caddy écoute sur 8080. La liste des 19 capabilities « sensibles » du document ne contient pas `CAP_NET_BIND_SERVICE`. De cette capability, il dit que l'application « doit être configurée sur des ports non priviligiés », ce qui est le cas de Caddy (8080) |
 | R9 « Dédier les Control groups pour chaque conteneur » | Appliquée : pas de clé `cgroup_parent:` | Appliquée : pas de clé `cgroup_parent:` |
-| R10 « Limiter l'utilisation de la mémoire de l'hôte pour chaque conteneur » | Non appliquée : pas de `mem_limit` | Partiellement appliquée : `mem_limit` sur les quatre services (`256m`, `256m`, `${XERSCOPE_MEM_LIMIT:-2g}` deux fois). Pas de limite de swap (`memswap_limit`) |
-| R11 « Limiter l'utilisation du CPU de l'hôte pour chaque conteneur » | Non appliquée : pas de limite de CPU | Non appliquée : pas de limite de CPU |
+| R10 « Limiter l'utilisation de la mémoire de l'hôte pour chaque conteneur » | Appliquée : `mem_limit: ${XERSCOPE_MEM_LIMIT:-2g}`, `memswap_limit` égal (pas de swap) | Appliquée : `mem_limit` sur chaque service, `memswap_limit` égal (pas de swap) |
+| R11 « Limiter l'utilisation du CPU de l'hôte pour chaque conteneur » | Partiellement appliquée : `cpu_shares: 512`, un poids qui agit quand l'hôte manque de CPU. Pas de quota : Docker refuse de démarrer un conteneur qui en a un sur un noyau sans contrôle de bande passante CFS | Partiellement appliquée : `cpu_shares` sur chaque service, celui de l'application (512) sous ceux de la connexion (1024). Pas de quota, pour la même raison |
 | R12 « Restreindre en lecture le système de fichiers racine de chaque conteneur » | Appliquée : `read_only: true` | Appliquée : `read_only: true` sur les quatre services |
 | R12- « Limiter l'écriture de l'espace de stockage de chaque conteneur » | Sans objet : R12 est appliquée | Sans objet |
 | R12- - « Limiter l'écriture de l'espace de stockage de l'ensemble des conteneurs » | Sans objet | Sans objet |
-| R13 « Créer un système de stockage pour les données non persistantes » | Partiellement appliquée : tmpfs sur `/tmp` (`mode=1777`) et `/home/nonroot` (`mode=700`), appartenant à 65532, sans taille | Partiellement appliquée : sept tmpfs, chacun avec une taille. Un mode n'est défini que sur les deux de `xerscope` |
+| R13 « Créer un système de stockage pour les données non persistantes » | Appliquée : tmpfs sur `/tmp` (`mode=1777,size=256m`) et `/home/nonroot` (`mode=700,size=16m`), appartenant à 65532 | Appliquée : chaque tmpfs a une taille et un mode |
 | R14 « Créer un système de stockage pour les données persistantes ou partagées » | Appliquée pour la partie en lecture seule : `./exports:/data:ro`. Aucun montage inscriptible | Partiellement appliquée : les montages en lecture seule portent `:ro`. Les montages inscriptibles (`tailscale-state`, `generated/`, `suggested/`) n'ont pas de limite de taille. L'application cesse d'enregistrer des suggestions à 256 Ko |
 | R15 « Restreindre l'accès aux répertoires et aux fichiers sensibles » | Appliquée par la liste des montages. Permissions des fichiers : à la charge de l'exploitant | Appliquée par la liste des montages et par l'uid de `XERSCOPE_UID`. Permissions sur `deploy/.env`, les exports et le dossier du lexique : à la charge de l'exploitant |
 | R16 « Exporter les journaux avec Docker » | À la charge de l'exploitant (service Docker). Pas de clé `logging:` | À la charge de l'exploitant. Pas de clé `logging:`, par un choix énoncé dans l'en-tête du fichier |
@@ -672,11 +674,11 @@ Le tableau 19 liste les limites que porte chaque service.
 
 | Service | Mémoire | Processus | CPU | tmpfs | Redémarrage | Contrôle de santé |
 |---|---|---|---|---|---|---|
-| `xerscope` (option B) | Aucune | Aucune | Aucune | `/tmp`, `/home/nonroot`, sans taille | `unless-stopped` | Celui de l'image |
-| `tailscale` | `mem_limit: 256m` | `pids_limit: 128` | Aucune | `/tmp:size=16m`, `/var/run/tailscale:size=1m` | `unless-stopped` | Aucun |
-| `caddy` | `mem_limit: 256m` | `pids_limit: 128` | Aucune | `/tmp`, `/data`, `/config`, `size=16m` chacun | `unless-stopped` | Aucun |
-| `xerscope` (option C) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | Aucune | `/tmp` (`mode=1777,size=256m`), `/home/nonroot` (`mode=700,size=16m`) | `unless-stopped` | Celui de l'image |
-| `lexicon-init` | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 64` | Aucune | Aucun | `"no"` | Désactivé |
+| `xerscope` (option B) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | `cpu_shares: 512` | `/tmp` (`mode=1777,size=256m`), `/home/nonroot` (`mode=700,size=16m`) | `unless-stopped` | Celui de l'image |
+| `tailscale` | `mem_limit: 256m` | `pids_limit: 128` | `cpu_shares: 1024` | `/tmp:mode=1777,size=16m`, `/var/run/tailscale:mode=755,size=1m` | `unless-stopped` | Aucun |
+| `caddy` | `mem_limit: 256m` | `pids_limit: 128` | `cpu_shares: 1024` | `/tmp`, `/data`, `/config`, `size=16m` chacun | `unless-stopped` | Aucun |
+| `xerscope` (option C) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | `cpu_shares: 512` | `/tmp` (`mode=1777,size=256m`), `/home/nonroot` (`mode=700,size=16m`) | `unless-stopped` | Celui de l'image |
+| `lexicon-init` | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 64` | `cpu_shares: 256` | Aucun | `"no"` | Désactivé |
 
 Le contrôle de santé de l'image est
 `HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3`, une requête vers
@@ -1096,7 +1098,7 @@ est un élément d'entrée pour votre plan d'action, non un engagement du fourni
 | Aucune version publiée n'existe. `latest` évolue avec `main`. Visibilité des paquets non établie | Aucune version stable à nommer dans un contrat ou un dossier | Épinglez par condensé. Demandez au fournisseur une version publiée et étiquetée |
 | Pas de signature d'image. Aucune tâche du projet n'exécute les commandes de vérification. Contenu du SBOM non établi | L'intégrité repose sur les condensés et sur l'attestation | Exécutez les commandes de vérification. Consignez les résultats |
 | Une seule architecture, et aucune tâche du projet ne construit pour une autre. Reproductibilité non établie. Niveau de correctif de CPython non épinglé | Une reconstruction peut différer de l'image publiée | Construisez à partir des sources dans votre propre chaîne si vous l'exigez |
-| Pas de limite de CPU ni de limite de swap. Aucune limite dans l'option B | Un conteneur peut utiliser le CPU de l'hôte. L'option B peut utiliser sa mémoire | Ajoutez des limites dans votre copie du fichier Compose |
+| Pas de quota de CPU, un poids seulement (`cpu_shares`) | Un conteneur peut utiliser le CPU que les autres laissent libre | Ajoutez `cpus:` dans votre copie du fichier Compose si le noyau l'accepte |
 | Aucun test du projet ne mesure les chiffres de dimensionnement. Capacité par session non établie | La valeur par défaut `2g` peut être trop petite ou trop grande | Mesurez avec vos propres exports |
 | L'option B n'est pas verrouillée. `/_stcore/metrics` répond sur une instance directe | Quiconque se trouve sur l'interface de bouclage de l'hôte lit tout | Réservez-la à un usage par une seule personne |
 | **Anonymous exports** n'est pas imposé | Un visiteur peut télécharger des tables non anonymisées | Traitez les téléchargements comme aussi sensibles que les exports |

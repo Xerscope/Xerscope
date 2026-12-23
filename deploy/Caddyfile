@@ -81,6 +81,10 @@
                     window 10m
                 }
             }
+            # oauth2-proxy logs the visitor's address as this Caddy read it (trusted_proxies), never the
+            # client's own copy of these two headers (ASVS 15.3.4)
+            request_header X-Real-IP {client_ip}
+            request_header -X-Request-Id
             # oauth2-proxy's own pages (--proxy-prefix=/<prefix>/oauth2): start, callback, sign_out. The prefix
             # is kept: oauth2-proxy builds its redirect URLs from it
             # a sign-out another site starts (a link, a form) is refused: the browser says where a request comes
