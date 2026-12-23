@@ -46,10 +46,16 @@ def write(folder: str, name: str, tasks: list[dict], assigned: list[tuple[str, s
 @pytest.fixture
 def ppc_page():
     folder = tempfile.mkdtemp()
-    first = [todo(code, **plan("03", "06")) for code in "ABCT"]
+    first = [todo(code, **plan("03", "06")) for code in "ACT"]
+    first.insert(1, todo("B", task_name="Rebar", **plan("03", "06")))
     first.append(todo("M", **FM, early_end_date="2026-03-05 17:00"))
     early = dict(DONE, act_end_date="2026-03-05 17:00")  # one day before the plan
-    second = [todo("A", **DONE), todo("B", **plan("10", "13")), todo("C", **DONE), todo("T", **early)]
+    second = [
+        todo("A", **DONE),
+        todo("B", task_name="Rebar", **plan("10", "13")),
+        todo("C", **DONE),
+        todo("T", **early),
+    ]
     second.append(
         todo("M", **FM, early_end_date="2026-03-05 17:00", act_end_date="2026-03-04 17:00", status_code="TK_Complete")
     )
@@ -103,6 +109,54 @@ def test_without_filter_the_page_shows_every_task(ppc_page):
         "progress": {"A", "C", "T", "M"},
         "variances": {"B", "T", "M"},
     }
+
+
+def ask(at, sentence: str) -> None:
+    """Type a sentence in the Ask field and apply its likeliest readings."""
+    at.text_input(key="ppc_ask").set_value(sentence).run()
+    at.button(key="ppc_ask_apply").click().run()
+    assert not at.exception
+
+
+def test_a_sentence_gives_the_ppc_of_the_week_of_its_tasks_read_in_w1(ppc_page):
+    """CIV in W-1 = A, B, T: 4 kept of 6, T with them although W gives it to MEC. Every list of the week follows,
+    but the unplanned work, absent from W-1; the page says the ratio of the whole beside, 6 of 8."""
+    ask(ppc_page, "civ")
+    assert "PPC W/W−1 = 4 / 6 = " in counts_line(ppc_page)
+    metrics = {metric.label: metric.value for metric in ppc_page.metric}
+    assert (metrics["PPC W/W−1"], metrics["Starts kept"]) == ("67 %", "2 / 3")
+    assert any("67 % (4 of 6) against 75 % (6 of 8)" in info.value for info in ppc_page.info)
+    assert shown(ppc_page) == {
+        "commitments and milestones": {"A", "B", "T", "M"},
+        "unplanned": {"N"},
+        "progress": {"A", "T", "M"},
+        "variances": {"B", "T", "M"},
+    }
+
+
+def test_every_list_of_the_week_follows_the_sentence(ppc_page):
+    """The name "Rebar" is B's alone: due in the week, not done, moved a week later."""
+    ask(ppc_page, "rebar")
+    assert shown(ppc_page) == {
+        "commitments and milestones": {"B"},
+        "unplanned": {"N"},
+        "progress": set(),
+        "variances": {"B"},
+    }
+
+
+def test_a_status_said_is_the_one_the_task_had_when_the_week_was_committed(ppc_page):
+    """No task was started in W-1: "not started" keeps the 8 commitments, though W shows 6 of them done."""
+    ask(ppc_page, "not started")
+    assert "PPC W/W−1 = 6 / 8 = " in counts_line(ppc_page)
+
+
+def test_a_sentence_and_the_task_code_filter_add_up(ppc_page):
+    """The code filter keeps CIV (A, B, T), the sentence the task B: 0 kept of 2, against 4 of 6 for CIV."""
+    pick(ppc_page, "civ")
+    ask(ppc_page, "rebar")
+    assert "PPC W/W−1 = 0 / 2 = " in counts_line(ppc_page)
+    assert any("0 % (0 of 2) against 67 % (4 of 6)" in info.value for info in ppc_page.info)
 
 
 def test_civil_keeps_what_each_block_reads_in_its_own_update(ppc_page):

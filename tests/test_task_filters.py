@@ -9,10 +9,12 @@ Five tasks under Eng (W1) > Design (W11) and Civil (W2), with the activity code 
     E  not started  W2   "Rebar"
 """
 
+from datetime import date
+
 import pandas as pd
 from xerkit import active, done, snap, todo
 
-from xerscope.analysis.task_filters import branch_tasks, filtered_tasks, matching_code_ids, search_mask
+from xerscope.analysis.task_filters import branch_tasks, dated_within, filtered_tasks, matching_code_ids, search_mask
 from xerscope.analysis.wbs import ROOT, path_to, rollup
 
 
@@ -85,6 +87,20 @@ def test_filtered_tasks_keep_every_task_without_a_filter_and_intersect_those_giv
     # three filters at once: not started, Normal float, "o" in the name: B (Formwork) and D (Site supervision)
     kept = filtered_tasks(tasks, SCHEDULE, statuses=["Not started"], categories=["Normal"], search="o")
     assert _codes(kept) == ["B", "D"]
+
+
+def test_a_period_holds_its_first_and_last_day_whole_and_no_task_without_the_date():
+    """9 to 13 March: midnight of the 9th and the last minute of the 13th are in, a minute before or after is not."""
+    dates = {
+        "before": "2026-03-08 23:59",
+        "first": "2026-03-09 00:00",
+        "last": "2026-03-13 23:59",
+        "after": "2026-03-14 00:00",
+        "none": None,
+    }
+    tasks = pd.DataFrame({"task_code": list(dates), "late_end_date": pd.to_datetime(list(dates.values()))})
+    assert _codes(dated_within(tasks, "late_end_date", date(2026, 3, 9), date(2026, 3, 13))) == ["first", "last"]
+    assert _codes(dated_within(tasks, "late_end_date", date(2026, 3, 13), date(2026, 3, 13))) == ["last"]
 
 
 def test_filtered_tasks_keep_the_tasks_assigned_one_of_the_code_values():
