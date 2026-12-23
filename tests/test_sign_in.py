@@ -227,6 +227,7 @@ FRAGMENTS = {
     "views.gantt.chart_and_task": "sign_in.checked",
     "views.health.show_check_sets": "sign_in.checked",
     "views.overview.poll_scores": "sign_in.polled",
+    "views.tasks.tree_and_details": "sign_in.checked",
 }
 FRAGMENT_MAKERS = {"st.fragment", "st.dialog"}
 READER_CHECKS = {"sign_in.checked", "sign_in.polled"}

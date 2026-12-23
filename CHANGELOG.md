@@ -211,6 +211,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   relationships are counted once and not once per relationship, a scroll keeps the rows already drawn. On a
   synthetic schedule of 4,000 tasks and 8,000 relationships, a click is marked in 0.06 s instead of 0.8 s,
   and sends 0.5 MB to the browser instead of 3.6 MB.
+- Tasks: a click on a task no longer sends every row to the browser again: 0.13 MB instead of 1.6 MB on the
+  synthetic large project (`xerscope sample --units 120`).
   Each click also left the chart drawn before in memory: it no longer does.
 - Gantt & WBS: Trace Logic, named as in P6, replaces the breadcrumb of the task panel. It takes the page, opened
   from the sheet or by a long press on a task. The task stands between its predecessors and successors, every
