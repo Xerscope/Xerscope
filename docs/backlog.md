@@ -152,6 +152,11 @@ identical (234 differ).
 - [ ] **Project complete before the status date**: the recalculated finish is the status date, not the last
       actual finish, so the half-step's slip holds the days between the two
       (`tests/test_delay_by_code.py`). What P6 shows is to be read before changing it.
+- [ ] **Longest path float under a Mandatory Finish** (`forensics.longest_path_float_d`): the card reads 0.0
+      while the activity before the pinned one is late, when its finish does not fall on the pinned date (a 40 h
+      end activity pinned two days before its logic: the predecessor holds −16 h and is off the recalculated
+      longest path). Whether P6 keeps that predecessor on its longest path is to be read in P6 before changing
+      the number.
 - [ ] Not implemented: discipline to contract mapping, time impact analysis (MIP 3.7).
 ## Dalux exports
 
@@ -282,6 +287,14 @@ identical (234 differ).
 - [ ] Duplications: `set_index("task_code")` in 18 places where `Snapshot.by_code` could
       serve; three changelog row builders (`_change`, `assignment_change` inside
       `_assignment_changes`, `_relationship_change`).
+- [ ] Hours turned into working days by hand where `xer/calendar.hours_to_days` exists: `changelog.py`
+      (`_duration_changes`, `total_float_change_wd`), `rules.py` (the finish variance), `delay_by_code.py`,
+      `forensics.py` (`longest_path_float_d`), `dcma/fourteen_point.py` (CPLI), `evm.py`, and the messages of
+      `cpm.py`. The shared function rounds to 6 decimals and these round to 2 or not at all: one call may move
+      a value, so each is switched with its golden values compared.
+- [ ] Two pickers of an earlier update: Changelog (From, one update back) and the Gantt's logic explorer
+      (Changes since, the previous update). One helper in `app/state.py` would hold the rule on a pick that is
+      no longer before the update shown.
 - [ ] Computations still inside `app/views` (changelog, health, ppc, gantt): pure
       functions per page would be testable without AppTest. One cache policy
       (`_parse` and `memo`, both in session state).
