@@ -191,6 +191,12 @@ identical (234 differ).
       and the rest passed over, without a warning. None in the 407 XER files of
       `tests/reference`.
 
+- [ ] MCP server (set aside on 2026-12-23, on the roadmap, after the 1.0): a read-only server in its own
+      repository, plugged into an existing assistant (Claude, Copilot), that calls xerscope and returns
+      its results with their data date and baseline. The model never computes; no tool returns the raw
+      XER; names and codes are anonymised by default, since what a tool returns reaches the model's
+      provider. Waits for a record of which baseline is official for each update. No fine-tuning.
+
 ## Deployment and CI
 
 - [ ] Verify on the NAS, after the next pull: `TS_AUTH_ONCE` across a restart; the Docker
