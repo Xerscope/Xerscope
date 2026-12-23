@@ -662,6 +662,18 @@ def test_pocket_id_is_compiled_from_one_commit_for_its_pages_and_its_server():
     assert "install --frozen-lockfile" in df  # npm packages from the release's lock file
 
 
+@pytest.mark.oracle("property")
+def test_pocket_id_pages_are_built_with_the_fixed_axios_and_say_so():
+    """Pocket ID 2.19.3 locks axios 1.20.0 (CVE-2026-139876, fixed in 1.21.0). The build raises it in the lock
+    file with its sha512, fails unless the list of packages it wrote names the fixed one, and ships that list
+    over the release's, which would still name the old one."""
+    df = (ROOT / "deploy" / "pocket-id" / "Dockerfile").read_text(encoding="utf-8")
+    assert re.search(r"-e 's\|sha512-[\w+/]{86}==\|sha512-[\w+/]{86}==\|'", df)
+    assert "grep -q 'pkg:npm/axios@1\\.21\\.0' frontend.cdx.json" in df
+    runtime = df[df.rindex("\nFROM ") :]
+    assert "COPY --from=pages /app/frontend.cdx.json /usr/share/doc/pocket-id/frontend.cdx.json" in runtime
+
+
 def test_base_images_pinned_by_digest():
     df = (ROOT / "Dockerfile").read_text()
     froms = re.findall(r"^FROM (\S+)", df, re.M)

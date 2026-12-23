@@ -29,6 +29,8 @@ documentation go in, and the audit decides whether it becomes 1.0.0.
   nor a report built on another baseline: it must be built again.
 - A Dalux export whose archive is damaged (bz2, LZMA) or in an encoding the reader does not know is refused
   with a message instead of an error page.
+- Pocket ID image: axios 1.21.0 in its pages (CVE-2026-139876), 1.20.0 in the release. The list of packages the
+  image shows is the one of the pages built here.
 - Pillow is no longer installed: its latest release, 13.0.0, has a vulnerability without a fix (CVE-2026-137940).
   Streamlit requires it and imports it only to show a picture, which no page does.
 
