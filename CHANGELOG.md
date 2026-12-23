@@ -26,6 +26,18 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   (ADR-0039). No change since the previous update is shown when the two are read on different plans.
 - The report no longer says a check is "now failing", or fixed, when it was not evaluated in the other update, for
   want of a baseline.
+- `compose.yaml` caps the app at 2 GB of memory, without swap, 256 processes and 272 MB of temporary files.
+  `XERSCOPE_MEM_LIMIT` raises the memory for a long series of large exports.
+
+### Security
+
+- "Sign out" ends the sign-in in every open tab. The tabs kept working until 30 idle minutes or 8 hours.
+- "End all other sessions" also ends those the page cannot list, and a reader removed from the readers file then
+  put back does not get the earlier sessions back.
+- A mistyped `XERSCOPE_SIGN_IN` shows no page, and so does a missing one behind the sign-in proxy. Both
+  turned the app's own checks off without a word.
+- Pocket ID sees each visitor's own address. It saw one for everybody: a visitor who failed enough passkeys slowed
+  every reader's sign-in, and its audit log told no one apart. oauth2-proxy no longer logs an address the visitor chose.
 
 ## [1.0.0-rc.1] - not tagged yet
 
