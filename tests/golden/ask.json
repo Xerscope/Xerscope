@@ -1,0 +1,586 @@
+{
+ "": [],
+ "   ": [],
+ "% complete < 25": [
+  "% complete < 25 % -> 21"
+ ],
+ "((critique)": [
+  "Critical -> 18"
+ ],
+ "(critique ou quasi critique) non démarrées": [
+  "Critical or Near critical -> 18",
+  "Not started -> 14"
+ ],
+ "A1000": [],
+ "C3020": [
+  "Activity ID: C3020 -> 1"
+ ],
+ "C3021": [],
+ "ENG in progress": [
+  "WBS: Ingénierie -> 5",
+  "In progress -> 1"
+ ],
+ "LOE": [
+  "Level of effort -> 1"
+ ],
+ "MEC": [
+  "WBS: Mechanical & electrical -> 5"
+ ],
+ "Mechanical & electrical": [
+  "WBS: Mechanical & electrical -> 5"
+ ],
+ "achats en retard": [
+  "WBS: Procurement -> 5",
+  "Late (finish after baseline finish) -> 3"
+ ],
+ "achevées en ingénierie": [
+  "Complete -> 7",
+  "WBS: Ingénierie -> 3"
+ ],
+ "activities in MEC or COM": [
+  "WBS: Mechanical & electrical or WBS: Commissioning -> 9"
+ ],
+ "activités avec contrainte": [
+  "With a constraint -> 2"
+ ],
+ "activités critiques de la mécanique": [
+  "Critical -> 18",
+  "WBS name contains \"mechanical\" -> 5"
+ ],
+ "activités critiques non démarrées": [
+  "Critical -> 18",
+  "Not started -> 14"
+ ],
+ "activités de la semaine prochaine": [
+  "Start 26/10/2026–01/11/2026 -> 2"
+ ],
+ "avancement > 50%": [
+  "% complete > 50 % -> 8"
+ ],
+ "behind schedule": [
+  "Late (finish after baseline finish) -> 23"
+ ],
+ "c3020 c3030": [
+  "Activity ID: C3020 or Activity ID: C3030 -> 2"
+ ],
+ "ce qui bloque la fin du lot mécanique": [
+  "WBS name contains \"mechanical\" -> 5"
+ ],
+ "ce qui bloque la fin du lot électricité": [
+  "WBS name contains \"electrical\" -> 5"
+ ],
+ "chemin le plus long": [
+  "Driving (P6 longest path) -> 10"
+ ],
+ "comissioning not strated": [],
+ "commence cette semaine": [
+  "Start 19/10/2026–25/10/2026 -> 2"
+ ],
+ "commence en novembre": [
+  "Start 01/11/2026–30/11/2026 -> 3"
+ ],
+ "commissioning not started": [
+  "WBS: Commissioning -> 4",
+  "Not started -> 4"
+ ],
+ "complete civil works": [
+  "Complete -> 7",
+  "WBS: Civil works -> 1"
+ ],
+ "completed": [
+  "Complete -> 7"
+ ],
+ "contraintes": [
+  "With a constraint -> 2"
+ ],
+ "contraintes dures": [
+  "With a hard constraint (P6: Mandatory Start, Start On, Mandatory Finish, Finish On) -> 0"
+ ],
+ "crew tasks not started": [
+  "Resource: CREW -> 23",
+  "Not started -> 14"
+ ],
+ "critical and in progress": [
+  "Critical -> 18",
+  "In progress -> 4"
+ ],
+ "critical but not started": [
+  "Critical -> 18",
+  "Not started -> 14"
+ ],
+ "critical jalons": [
+  "Critical -> 18",
+  "Milestones -> 2"
+ ],
+ "critical milestones": [
+  "Critical -> 18",
+  "Milestones -> 2"
+ ],
+ "critical milestones or loe": [
+  "Critical -> 18",
+  "Milestones or Level of effort -> 3"
+ ],
+ "critical not started in civil works": [
+  "Critical -> 18",
+  "Not started -> 14",
+  "WBS: Civil works -> 2"
+ ],
+ "critical or": [
+  "Critical -> 18"
+ ],
+ "critical or complete": [
+  "Critical or Complete -> 25"
+ ],
+ "critical path milestones": [
+  "Critical -> 18",
+  "Milestones -> 2"
+ ],
+ "critical starting next week": [
+  "Critical -> 18",
+  "Start 26/10/2026–01/11/2026 -> 2"
+ ],
+ "critique ET (en cours OU terminé)": [
+  "Critical -> 18",
+  "In progress or Complete -> 4"
+ ],
+ "critique et en cours": [
+  "Critical -> 18",
+  "In progress -> 4"
+ ],
+ "critique et quasi critique": [
+  "Critical or Near critical -> 18"
+ ],
+ "critique ou terminé": [
+  "Critical or Complete -> 25"
+ ],
+ "critique ou terminé en génie civil": [
+  "Critical or Complete -> 25",
+  "WBS name contains \"civil\" -> 4"
+ ],
+ "critique ou xyzzy": [
+  "Critical -> 18"
+ ],
+ "critique sans successeur": [
+  "Critical -> 18",
+  "Without successor -> 1"
+ ],
+ "critique xyzzy": [
+  "Critical -> 18"
+ ],
+ "critique)": [
+  "Critical -> 18"
+ ],
+ "critiques non démarrées CIV": [
+  "Critical -> 18",
+  "Not started -> 14",
+  "WBS: Civil works -> 2"
+ ],
+ "critiques non démarrés en génie civil": [
+  "Critical -> 18",
+  "Not started -> 14",
+  "WBS name contains \"civil\" -> 2"
+ ],
+ "critiques, non démarrées": [
+  "Critical -> 18",
+  "Not started -> 14"
+ ],
+ "critque": [],
+ "design": [
+  "Name contains \"design\" -> 4"
+ ],
+ "due next month": [
+  "Finish 01/11/2026–30/11/2026 -> 5"
+ ],
+ "due this month": [
+  "Finish 01/10/2026–31/10/2026 -> 6"
+ ],
+ "duration = 0": [
+  "Original duration = 0 d -> 5"
+ ],
+ "durée > 20": [
+  "Original duration > 20 d -> 6"
+ ],
+ "durée restante supérieure à 10 jours": [
+  "Remaining duration > 10 d -> 14"
+ ],
+ "durée supérieure à 20 jours": [
+  "Original duration > 20 d -> 6"
+ ],
+ "earthworks": [
+  "Name contains \"earthworks\" -> 1"
+ ],
+ "electrical": [
+  "WBS name contains \"electrical\" -> 5"
+ ],
+ "en cours": [
+  "In progress -> 4"
+ ],
+ "en cours et terminées": [
+  "In progress or Complete -> 11"
+ ],
+ "en retard": [
+  "Late (finish after baseline finish) -> 23"
+ ],
+ "en retard mechanical": [
+  "Late (finish after baseline finish) -> 23",
+  "WBS name contains \"mechanical\" -> 5"
+ ],
+ "equipment delivery": [
+  "Name contains \"equipment delivery\" -> 1"
+ ],
+ "except LOE": [
+  "Not level of effort -> 29"
+ ],
+ "finish before 31/12": [
+  "Finish before 31/12/2026 -> 19"
+ ],
+ "finish between 01/11 and 30/11": [
+  "Finish 01/11/2026–30/11/2026 -> 5"
+ ],
+ "finish by 2026-11-30": [
+  "Finish before 01/12/2026 -> 15"
+ ],
+ "finissent avant fin décembre": [
+  "Finish before 01/01/2027 -> 19"
+ ],
+ "finissent avant le 31/12/2026": [
+  "Finish before 31/12/2026 -> 19"
+ ],
+ "float < 10": [
+  "Total float < 10 d -> 18"
+ ],
+ "float < 10h": [
+  "Total float < 10 h -> 18"
+ ],
+ "float between 0 and 10 days": [
+  "Total float >= 0 d and total float <= 10 d -> 5"
+ ],
+ "float less than 10 days": [
+  "Total float < 10 d -> 18"
+ ],
+ "float zero": [
+  "Total float = 0 d -> 5"
+ ],
+ "fondation": [
+  "Name contains \"foundations\" -> 1"
+ ],
+ "fondations": [
+  "Name contains \"foundations\" -> 1"
+ ],
+ "foundations": [
+  "Name contains \"foundations\" -> 1"
+ ],
+ "fournisseur": [
+  "Resource: VENDOR -> 2"
+ ],
+ "fournisseur en cours": [
+  "Resource: VENDOR -> 2",
+  "In progress -> 1"
+ ],
+ "hamacs vendor": [
+  "Level of effort -> 1",
+  "Resource: VENDOR -> 0"
+ ],
+ "handover": [
+  "Name contains \"handover\" -> 1"
+ ],
+ "hard constraints": [
+  "With a hard constraint (P6: Mandatory Start, Start On, Mandatory Finish, Finish On) -> 0"
+ ],
+ "hors chemin critique": [
+  "Not critical -> 12"
+ ],
+ "in progress": [
+  "In progress -> 4"
+ ],
+ "incomplete": [
+  "Not started or in progress -> 23"
+ ],
+ "ingénierie terminée": [
+  "WBS: Ingénierie -> 5",
+  "Complete -> 3"
+ ],
+ "installation design": [
+  "Name contains \"installation design\" -> 0"
+ ],
+ "jalons": [
+  "Milestones -> 4"
+ ],
+ "jalons avant fin décembre": [
+  "Milestones -> 4",
+  "Start before 01/01/2027 -> 2"
+ ],
+ "jalons critiques en retard dans MEC": [
+  "Milestones -> 4",
+  "Critical -> 2",
+  "Late (finish after baseline finish) -> 2",
+  "WBS: Mechanical & electrical -> 1"
+ ],
+ "jalons en retard": [
+  "Milestones -> 4",
+  "Late (finish after baseline finish) -> 3"
+ ],
+ "jalons non démarrés": [
+  "Milestones -> 4",
+  "Not started -> 3"
+ ],
+ "jalons non terminés": [
+  "Milestones -> 4",
+  "Not complete -> 3"
+ ],
+ "jalons not started": [
+  "Milestones -> 4",
+  "Not started -> 3"
+ ],
+ "k5020 non terminé": [
+  "Activity ID: K5020 -> 1",
+  "Not complete -> 1"
+ ],
+ "late activities": [
+  "Late (finish after baseline finish) -> 23"
+ ],
+ "late or critical": [
+  "Late (finish after baseline finish) or Critical -> 23"
+ ],
+ "les LOE": [
+  "Level of effort -> 1"
+ ],
+ "level of effort": [
+  "Level of effort -> 1"
+ ],
+ "long": [
+  "Name contains \"long\" -> 1"
+ ],
+ "long durations": [
+  "Remaining duration > 352 h -> 2"
+ ],
+ "longest path": [
+  "Driving (P6 longest path) -> 10"
+ ],
+ "longest path not started": [
+  "Driving (P6 longest path) -> 10",
+  "Not started -> 8"
+ ],
+ "marge > 2 semaines": [],
+ "marge inférieure à 5 jours": [
+  "Total float < 5 d -> 18"
+ ],
+ "marge négative": [
+  "Total float < 0 d -> 13"
+ ],
+ "marge totale au moins 15 jours": [
+  "Total float >= 15 d -> 5"
+ ],
+ "marge totale nulle": [
+  "Total float = 0 d -> 5"
+ ],
+ "mecanque critque": [],
+ "milestones": [
+  "Milestones -> 4"
+ ],
+ "milestones not started": [
+  "Milestones -> 4",
+  "Not started -> 3"
+ ],
+ "mise en service non commencée": [
+  "WBS: Commissioning -> 4",
+  "Not started -> 4"
+ ],
+ "motor pump": [],
+ "mécanique critique": [
+  "WBS name contains \"mechanical\" -> 5",
+  "Critical -> 5"
+ ],
+ "near critical commissioning": [
+  "Near critical -> 0",
+  "WBS: Commissioning -> 0"
+ ],
+ "negative float": [
+  "Total float < 0 d -> 13"
+ ],
+ "negative float or near critical": [
+  "Total float < 0 d or Near critical -> 13"
+ ],
+ "ni critique ni terminé": [
+  "Not critical -> 12",
+  "Not complete -> 5"
+ ],
+ "no predecessor or no successor": [
+  "Without predecessor or without successor -> 3"
+ ],
+ "non critique": [
+  "Not critical -> 12"
+ ],
+ "non critique ou terminé": [
+  "Not critical or complete -> 12"
+ ],
+ "non démarrées": [
+  "Not started -> 19"
+ ],
+ "non terminées": [
+  "Not complete -> 23"
+ ],
+ "not": [],
+ "not complete": [
+  "Not complete -> 23"
+ ],
+ "not in progress": [
+  "Not in progress -> 26"
+ ],
+ "not near critical": [
+  "Not near critical -> 30"
+ ],
+ "not not critical": [
+  "Not not critical -> 18"
+ ],
+ "not started": [
+  "Not started -> 19"
+ ],
+ "not strated": [],
+ "open ends": [
+  "Without predecessor or without successor -> 3"
+ ],
+ "or": [],
+ "pas critique": [
+  "Not critical -> 12"
+ ],
+ "pas critique et pas terminé": [
+  "Not critical -> 12",
+  "Not complete -> 5"
+ ],
+ "pas démarré": [
+  "Not started -> 19"
+ ],
+ "pas en génie civil": [
+  "Not in CIV · Civil works -> 22"
+ ],
+ "pas non critique": [
+  "Not not critical -> 18"
+ ],
+ "pas xyzzy critique": [
+  "Critical -> 18"
+ ],
+ "piping": [
+  "Name contains \"piping\" -> 1"
+ ],
+ "piping in progress": [
+  "Name contains \"piping\" -> 1",
+  "In progress -> 0"
+ ],
+ "procurement en cours": [
+  "WBS: Procurement -> 5",
+  "In progress -> 1"
+ ],
+ "project management critical": [
+  "WBS: Project management -> 3",
+  "Critical -> 2"
+ ],
+ "pump motor": [],
+ "quasi critique en cours": [
+  "Near critical -> 0",
+  "In progress -> 0"
+ ],
+ "remaining duration over 80 h": [
+  "Remaining duration > 80 h -> 14"
+ ],
+ "restantes": [
+  "Not started or in progress -> 23"
+ ],
+ "sans contrainte": [
+  "Without constraint -> 28"
+ ],
+ "sans prédécesseur": [
+  "Without predecessor -> 1"
+ ],
+ "sans successeur": [
+  "Without successor -> 2"
+ ],
+ "sauf jalons": [
+  "Not milestones -> 26"
+ ],
+ "show me critical activities starting this week in procurement": [
+  "Critical -> 18",
+  "WBS: Procurement -> 3"
+ ],
+ "show me the earthworks in CIV": [
+  "Name contains \"earthworks\" -> 1",
+  "WBS: Civil works -> 1"
+ ],
+ "site crew en cours": [
+  "Resource: CREW -> 23",
+  "In progress -> 3"
+ ],
+ "site crew in progress": [
+  "Resource: CREW -> 23",
+  "In progress -> 3"
+ ],
+ "soft constraints": [
+  "With a soft constraint -> 2"
+ ],
+ "sous critique en cours CIV": [
+  "Near critical -> 0",
+  "In progress -> 0",
+  "WBS: Civil works -> 0"
+ ],
+ "start before end of December": [
+  "Start before 01/01/2027 -> 22"
+ ],
+ "started by the vendor": [
+  "In progress -> 4",
+  "Resource: VENDOR -> 1"
+ ],
+ "starting": [],
+ "starting after 15/11": [
+  "Start from 16/11/2026 -> 13"
+ ],
+ "starting next week": [
+  "Start 26/10/2026–01/11/2026 -> 2"
+ ],
+ "terminées": [
+  "Complete -> 7"
+ ],
+ "this week": [
+  "Start 19/10/2026–25/10/2026 -> 2"
+ ],
+ "total float <= 0": [
+  "Total float <= 0 d -> 18"
+ ],
+ "tout ce qui est terminé": [
+  "Complete -> 7"
+ ],
+ "tuyauterie et instrumentation": [
+  "Name contains \"piping\" -> 1",
+  "Name contains \"instrumentation\" -> 0"
+ ],
+ "tâches critiques": [
+  "Critical -> 18"
+ ],
+ "tâches en retard": [
+  "Late (finish after baseline finish) -> 23"
+ ],
+ "tâches normales commissioning": [
+  "With float -> 5",
+  "WBS: Commissioning -> 1"
+ ],
+ "unstarted roads": [
+  "Not started -> 19",
+  "Name contains \"roads\" -> 1"
+ ],
+ "vendeur en cours": [
+  "Resource: VENDOR -> 2",
+  "In progress -> 1"
+ ],
+ "vendor": [
+  "Resource: VENDOR -> 2"
+ ],
+ "what is late in procurement": [
+  "Late (finish after baseline finish) -> 23",
+  "WBS: Procurement -> 3"
+ ],
+ "xyzzy": [],
+ "zone Q9": [],
+ "études terminées": [
+  "WBS: Ingénierie -> 5",
+  "Complete -> 3"
+ ]
+}

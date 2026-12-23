@@ -1504,11 +1504,12 @@ Table 16. Steps of the half-step reading
 
 ### Longest path of an update
 
-- **Identifier**: `longest_path`, `longest_path_funnel`; source `P6 longest path`, `recalculated`
-  or `none`.
-- **Shown**: **Delay analysis** page, section **Longest path**, with the funnel steps.
+- **Identifier**: `longest_path`, `driving_tasks`, `longest_path_funnel`; source `P6 longest path`,
+  `recalculated` or `none`.
+- **Shown**: **Delay analysis** page, section **Longest path**, with the funnel steps; **Gantt & WBS** page,
+  filter **Driving tasks only**.
 - **Formula**: the activities not complete that P6 flagged (`TASK.driving_path_flag`). When the
-  file flags none, the activities not complete on the recalculated longest path.
+  file flags none, the activities not complete on the recalculated longest path; none with **P6 only**.
 - **Funnel**: activities (30) → not complete [AACE 29R-03] (23) → on the longest path (P6
   longest path) [AACE 29R-03] (10) → population (10).
 - **Target and status**: none.
@@ -1901,6 +1902,32 @@ flowchart TD
 - **Code**: `analysis/evm.py`, `EarnedSchedule.finish_at`.
 - **Deeper reading**: Formulas 3.
 
+### Earned Schedule min and max
+
+- **Identifier**: `earned_schedule_min_max` (`es_min_wd`, `es_max_wd`, `finish_at_es_min`,
+  `finish_at_es_max`, `activities`); cards **ESmin**, **ESmax**, **Forecast finish
+  (ESmin)** and **Forecast finish (ESmax)**.
+- **Shown**: **Earned value** page, section **Earned Schedule min-max**, with a paragraph that puts
+  the figures in words (`explain.es_min_max_reading`) and the table **The tasks behind ESmin and
+  ESmax**.
+- **Formula**: per activity, ES_i = baseline start + % complete × baseline duration, on the
+  activity's own baseline calendar. ESmin = lowest (ES_i + baseline total float) of the activities
+  below 100 %; ESmax = highest ES_i of the activities above 0 %. Forecast finish = data date +
+  (PD − ESmin), and data date + (PD − ESmax), in working days of the project calendar.
+- **Funnel**: the baseline activities the update holds with a baseline start and duration, level of
+  effort left out unless **Include level of effort** is on (28 in the demo). The demo reads AT 49.0,
+  PD 190.0, ESmin 35.0 and ESmax 38.8 wd: finishes 2027-03-22 and 2027-03-19.
+- **Target and status**: none; `n/a` for ESmin once no measured activity is below 100 % with a
+  baseline float, for ESmax while none is above 0 %, for a finish once its path has reached the plan
+  finish.
+- **Needs**: a baseline holding labour hours, as the whole page, and its total floats; a data date.
+  A baseline made before the work starts: the page warns otherwise.
+- **Source**: Ballesteros-Pérez et al., Automation in Construction 103 (2019) 279-290, equations
+  (1) to (5). What the article does not settle (% complete, start, slack, calendars, population,
+  level of effort, milestones, boundaries, ties) is listed in Formulas 3.1 and ADR-0041.
+- **Code**: `analysis/earned_schedule_min_max.py`, `earned_schedule_min_max`.
+- **Deeper reading**: Formulas 3.1.
+
 ### Baseline changes, copied lag and gap by status
 
 - **Identifier**: `baseline_changes` (`gap_old_d`, `gap_new_d`, `absorbed_d`, `bac_old_hr`,
@@ -2129,10 +2156,9 @@ a comparison update.
 
 ### Forecast finish and its shift
 
-- **Identifier**: `finish_date`, card **Forecast finish**; `finish_shift_wd`;
-  `finish_shift_since_first`, card **Shift since first update**.
-- **Shown**: **Overview** page, cards, chart **Forecast finish by update** and table **Updates
-  loaded**; `xerscope info FOLDER` for `forecast_finish` and `finish_shift_wd`.
+- **Identifier**: `finish_date`; `finish_shift_wd`; `finish_shift_since_first`.
+- **Shown**: **Overview** page, its title and the line under it, chart **Forecast finish by update**
+  and table **Updates loaded**; `xerscope info FOLDER` for `forecast_finish` and `finish_shift_wd`.
 - **Formula**: the forecast finish is the latest Finish of the activities. `finish_shift_wd` =
   −(working days from the forecast finish of the previous update to this one), on the project
   calendar of this update, not rounded. The shift since the first update is the same from the
@@ -2238,36 +2264,21 @@ number of its own: every count it prints is the size of a set the page's filters
 
 ### Funnel of a sentence
 
-- **Identifier**: `query.apply`; `funnel_line`.
-- **Shown**: **Gantt & WBS** page, field **Ask the schedule**: the caption under the answer, and
-  expander **Population, step by step**.
-- **Formula**: the rows of the page after its own filters, cut by one step per filter the
-  sentence holds: WBS branch, status, float category, activity code, resource, milestones, level
+- **Identifier**: `query.funnel_of`; `funnel_line`.
+- **Shown**: **Gantt & WBS** page, field **Ask the schedule**: the number beside each reading, the line under
+  the lists, and expander **Population, step by step**.
+- **Formula**: the rows of the page after its own filters, cut by one step per reading picked in the lists of
+  the sentence: WBS branch, status, float category, activity code, resource, milestones, level
   of effort, words of the name, and the clauses with `not` and `or`. The count is the number of
   rows left. A comparison in days is made in hours, the number of days × the activity's
   `hours_per_day`.
-- **Funnel**: for `critical not started` on the demo: rows of the page (30) → status Not started
-  [ask] (19) → float Critical [ask] (14) → population (14). The page prints
-  `30 → status Not started 19 → float Critical 14`.
-- **Target and status**: none. A sentence of which nothing is understood keeps no row.
+- **Funnel**: for `critical not started` on the demo: rows of the page (30) → Critical [ask] (18) → Not
+  started [ask] (14) → population (14). The page prints `30 → Critical 18 → Not started 14`.
+- **Target and status**: none. A sentence of which nothing is understood filters nothing.
 - **Needs**: one update; the word `late` reads the baseline of the page, and the planned finish
   where the baseline has none.
 - **Source**: xerscope; `late` follows P6-12 and the constraint words follow P6-02 and P6-03.
-- **Code**: `analysis/ask/funnel.py`, `apply`, `mask`; `analysis/query.py`.
-- **Deeper reading**: Architecture, Ask.
-
-### Answer sentence
-
-- **Identifier**: `query.answer`.
-- **Shown**: **Gantt & WBS** page, banner under **Ask the schedule**.
-- **Formula**: the count of rows of the funnel, the worst total float among them and the latest
-  Finish. The worst float is that of the row with the lowest `total_float_hr_cnt`, printed in wd
-  of that activity's calendar.
-- **Funnel**: the population of the funnel of the sentence.
-- **Target and status**: none.
-- **Needs**: one update.
-- **Source**: xerscope.
-- **Code**: `analysis/ask/answer.py`, `answer`.
+- **Code**: `analysis/ask/proposals.py`, `funnel_of`, `counts`; `analysis/ask/funnel.py`, `mask`.
 - **Deeper reading**: Architecture, Ask.
 
 ## Other numbers on the pages

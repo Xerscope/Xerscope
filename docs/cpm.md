@@ -348,7 +348,11 @@ successor's calendar; past a mandatory start or finish it does not (the constrai
 date; corpus H10-04 A1310). Checked against P6's own relationship date, TASKPRED.aref, which
 P6 writes on every link of the Hotel, Terminal, PV and xereditor exports (the corpus leaves
 it blank): the link drives exactly when aref reaches the successor's remaining start, 7,742
-links of 7,742, As Late As Possible successors included (tests/test_driving.py). Links of a
+links of 7,742, As Late As Possible successors included (tests/test_driving.py). The same rule reads the dates P6
+stored, without any pass (`driving_on_p6_dates`, the Gantt's **Driving (P6 dates)**): remaining start and early
+finish of the file, and aref in place of the date the link allows when P6 wrote it; a link with an open end P6
+never dated is left out. On P6's own results of the 23.12 corpus (20,187 links) the two readings differ on 280
+links, each with an end the recalculation dates otherwise than P6. Links of a
 level-of-effort activity place the LOE and are not listed. Only the plain recalculation
 (the one cached on the snapshot) lists them; a delayed run (critical path test, what-if) does not. Open: a successor whose date
 no link reaches (MPXJ marks its latest predecessor driving; UNRESOLVED

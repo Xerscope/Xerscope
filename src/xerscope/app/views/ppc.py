@@ -13,7 +13,6 @@ from xerscope.analysis.progress import (
     lookahead_series,
     moved_variances,
     ppc_of_week,
-    ppc_series,
     progress_delta,
     progress_of_code,
     progressed_tasks,
@@ -24,7 +23,7 @@ from xerscope.analysis.progress import (
 )
 from xerscope.app import ui
 from xerscope.app.baselines import baseline_for
-from xerscope.app.cache import memo
+from xerscope.app.cache import memo, ppc_by_week
 from xerscope.app.code_picker import pick_code_filter
 from xerscope.app.downloads import csv_download, sources_of
 from xerscope.app.state import page_header, require_store
@@ -354,7 +353,7 @@ if code_filter is not None:
         "values picked, in the update that makes each figure (W−1 for the commitments, W for the rest). "
         "A file without this code type holds no task."
     )
-ppc = memo(("ppc", include_overdue, code_filter), ppc_series, store, include_overdue, code_filter, baseline=False)
+ppc = ppc_by_week(store, include_overdue, code_filter)
 ui.section("Percent plan complete by week")
 ui.chart(build_ppc(ppc, target))
 show_ppc_weeks(ppc)

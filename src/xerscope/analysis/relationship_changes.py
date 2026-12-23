@@ -1,4 +1,4 @@
-"""The relationships of an update as the Gantt draws them, and what each update changed in them.
+"""The relationships of an update as the Gantt draws them, and what changed in them since another.
 
 Nothing is measured here: the changes are the changelog's (``changelog.links_compared``), the driving
 flags the CPM's (``logic_graph.links_with_driving``), the longest path the one P6 stored in the file, else
@@ -11,14 +11,11 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from ..store import SnapshotStore
 from ..xer import Snapshot
-from .changelog import links_compared
 from .logic_graph import links_with_driving
 from .longest_path import longest_path
 
 ADDED, DELETED, CHANGED = "added", "deleted", "changed"
-UPDATE_COLS = ["label", "data_date", "finish_shift_wd", ADDED, DELETED, CHANGED]
 
 
 @dataclass(frozen=True)
@@ -51,35 +48,17 @@ def relationships_awaited() -> RelationshipChanges:
     Comparing two updates' links and reading their driving flags takes a CPM pass per update; a page that
     must open at once draws this first.
     """
-    columns = ["pred_code", "succ_code", "change", "kind", "driving_before", "driving", "on_path"]
+    columns = [
+        "pred_code",
+        "succ_code",
+        "change",
+        "kind",
+        "driving_before",
+        "driving",
+        "driving_on_p6_dates",
+        "on_path",
+    ]
     return RelationshipChanges(pd.DataFrame(columns=columns), {})
-
-
-def changes_by_update(store: SnapshotStore) -> pd.DataFrame:
-    """Return one row per update (UPDATE_COLS): what changed since the update before.
-
-    Relationships added, deleted and changed (type or lag), 0 on the first update; the move of the
-    forecast finish, missing on it.
-    """
-    rows = []
-    for index, label in enumerate(store.labels):
-        counts = _change_counts(store[index - 1], store[index]) if index else {}
-        shift_wd = store.summary["finish_shift_wd"].iloc[index]
-        tallies = [counts.get(kind, 0) for kind in (ADDED, DELETED, CHANGED)]
-        rows.append((label, store[index].data_date, shift_wd, *tallies))
-    return pd.DataFrame(rows, columns=UPDATE_COLS)
-
-
-def updates_listed(store: SnapshotStore) -> pd.DataFrame:
-    """Return one row per update (UPDATE_COLS) without comparing them: the tallies of relationships are missing."""
-    updates = pd.DataFrame({"label": store.labels, "data_date": [update.data_date for update in store]})
-    updates["finish_shift_wd"] = store.summary["finish_shift_wd"].to_numpy()
-    return updates.reindex(columns=UPDATE_COLS)
-
-
-def _change_counts(old: Snapshot, new: Snapshot) -> dict[str, int]:
-    change = links_compared(old, new)["change"]
-    return change[change != ""].map(_change_kind).value_counts().to_dict()
 
 
 def _change_kind(change: str) -> str:

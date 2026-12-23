@@ -4,7 +4,7 @@ name: scanner
 # every day, since new CVEs land without a push, and on any change to its pin (a Dependabot bump is
 # checked before it is merged). A finding here allows a bump before Dependabot's cooldown ends, or
 # an Alpine fix in that Dockerfile. No exception file.
-# The images the NAS pulls (image.yml, latest) are scanned every day too: a CVE published
+# The images the host pulls (image.yml, latest) are scanned every day too: a CVE published
 # between two pushes is seen the next morning, not at the next push or Monday run. The ghcr
 # packages are private (GitHub's default for a first publish): the job logs in with the
 # workflow's token, which reads packages and nothing more.

@@ -7,6 +7,12 @@
 | Scope | `deploy/compose.yaml`, `deploy/Caddyfile`, `deploy/caddy/Dockerfile`, `deploy/tailscale-serve.json`, `deploy/.env.example`, `src/xerscope/app/session.py` (`_data_locked`, `debug_page`), `.github/workflows/tests.yml` (job `deploy`) |
 | Sources | Tailscale, Funnel and userspace networking; Caddy documentation (`basic_auth`, `handle_path`, `header`, `log` filters, `trusted_proxies`) and `github.com/mholt/caddy-ratelimit`; OWASP ASVS 5.0.0, 3.4.1 and 3.4.3 (HSTS, CSP minimum, cited in `37323a1`); [docs/deploy.md](../deploy.md) §3 (secrets), §7 (update, memory), §9 (security checklist); [README.md](../../README.md), "Deployment"; [SECURITY.md](../../SECURITY.md), scope; commits listed in Date |
 
+**Amended 2026-12-23.** The host is a Linux machine with Docker Compose; the Synology NAS the stack was first
+written for is given up. What existed only for it is gone: the Container Manager steps of docs/deploy.md, the
+lexicon default `/docker/xerscope/lexicon` (now `./lexicon`), and the two bans that came from it, on a
+`logging:` block (its Log tab) and on a CPU quota (its kernel). The path of a request, the networks, the sign-in
+and the hardening do not change. "NAS" in this record and in the others names that first host.
+
 ## Context
 
 Some readers of the schedules work on a corporate laptop that can install nothing (no Tailscale
@@ -87,7 +93,7 @@ needs to exec), `no-new-privileges`, a memory cap (256 MB for `tailscale` and `c
 `XERSCOPE_MEM_LIMIT` default `2g` for the app and `lexicon-init`) and a PID cap; sized tmpfs for
 `tailscale`, `caddy` and `xerscope` (`lexicon-init` has none: it writes only its two bind-mounted
 folders);
-no CPU quota (Docker refuses one on a kernel without CFS bandwidth control). No `ports:` in the
+no swap, a CPU weight but no CPU quota (Docker refuses one on a kernel without CFS bandwidth control). No `ports:` in the
 file. The five required settings (the secrets `TS_AUTHKEY`, `XERSCOPE_USER`,
 `XERSCOPE_PASSWORD_HASH`, `XERSCOPE_PATH`, and the exports folder `XERSCOPE_EXPORTS`) come from
 `deploy/.env`, interpolated by Compose; none is written in the compose file.
@@ -129,7 +135,7 @@ memory caps verified on the NAS kernel.
 
 - `tests/test_docker.py::test_funnel_stack_publishes_nothing_on_the_host`,
   `::test_funnel_stack_pulls_the_published_image_and_takes_its_secrets_from_the_environment`,
-  `::test_sidecars_hardened`, `::test_funnel_stack_bounds_what_it_takes_from_the_nas`,
+  `::test_sidecars_hardened`, `::test_funnel_stack_bounds_what_it_takes_from_the_host`,
   `::test_tailscale_key_is_optional_once_the_node_exists`,
   `::test_remote_debug_page_follows_the_env_file_and_is_off_by_default`,
   `::test_remote_load_workers_follow_the_env_file_and_default_to_one`,

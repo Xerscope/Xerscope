@@ -319,6 +319,19 @@ LPS = "Last Planner (PPC)"
 LIPKE = "Earned Schedule (Lipke)"
 XS = "xerscope"
 AACE = "AACE RP 29R-03 MIP 3.4"
+ES_MIN_MAX = "Ballesteros-Pérez et al. 2019"
+
+# The Earned Schedule min-max of the Earned value page: the clock its figures are counted on, and the
+# warning of a baseline exported under way (docs/formulas.md 3.1).
+ES_MIN_MAX_CLOCK = (
+    "Each task is placed on its own baseline calendar; the figures are counted in working days of the project "
+    "calendar, so work done while that calendar is closed counts when it reopens."
+)
+ES_MIN_MAX_STARTED_BASELINE = (
+    "{count} of the tasks measured had already started in the baseline's file: their baseline float is that of "
+    "their remaining work, not the slack of a plan made before the start, which the method reads. ESmin can then "
+    "pass ESmax."
+)
 
 
 # The help of the "SPI (4 weeks)" figure: what it says, how it is calculated, what it does not say.
@@ -440,6 +453,25 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
     "Pace (4 weeks)": {XS: "PF(t) = Σ ΔES / Σ ΔAT over the weeks since the last update dated 28 days before or more"},
     "Pace (all updates)": {XS: "PF(t) = Σ ΔES / Σ ΔAT over every week read since the first update loaded"},
     "TSPI (planned finish)": {LIPKE: "TSPI = (PD − ES) / (TD − AT), the total duration wanted TD = PD"},
+    "ESmin": {
+        ES_MIN_MAX: "MIN(ES_i + s_i) over the activities with PC_i in [0, 1), ES_i = SD_i + PC_i × d_i (3, 4): "
+        "planned start, percentage of completion, planned duration and baseline slack of each activity",
+        XS: "SD_i and d_i = P6's BL start and baseline duration, PC_i = Activity % Complete, s_i = the Total "
+        "Float the baseline's file stores; each activity on its own baseline calendar, the result in "
+        "working days of the project calendar from the plan start (ADR-0041)",
+    },
+    "ESmax": {
+        ES_MIN_MAX: "MAX(ES_i) over the activities with PC_i in (0, 1] (5)",
+        XS: "as ESmin, without the float (ADR-0041)",
+    },
+    "Forecast finish (ESmin)": {
+        ES_MIN_MAX: "EAC(t) = AT + PD − ESmin (1), from the plan's start",
+        XS: "counted on the project calendar",
+    },
+    "Forecast finish (ESmax)": {
+        ES_MIN_MAX: "EAC(t) = AT + PD − ESmax (2), from the plan's start",
+        XS: "counted on the project calendar",
+    },
     "PPC Start": {
         XS: "Starts kept / starts committed: not started at W−1 with a W−1 start on or before W's status date; "
         "kept = actual start in W on or before that date (milestones and LOE left out)"
@@ -1092,6 +1124,15 @@ READINGS: dict[str, Reading] = {
         ),
         source="docs/formulas.md §3",
     ),
+    "ev_es_min_max": Reading(
+        how=(
+            "Per baseline task present in the update, with a baseline start and duration: the baseline date its "
+            "% complete reaches (ES_i = SD_i + PC_i × d_i), the same with its baseline total float added, and the "
+            f"position of both from the plan start. {ES_MIN_MAX_CLOCK} ESmin is the lowest late position among "
+            "the tasks below 100 %, ESmax the highest earned position among those above 0 %."
+        ),
+        source="Ballesteros-Pérez et al., Automation in Construction 103 (2019) 279-290; docs/formulas.md §3.1",
+    ),
     "mta_slips": Reading(
         how=(
             "Per milestone: first and latest forecast, slip since first (wd), last update (wd), on its own "
@@ -1121,15 +1162,15 @@ READINGS: dict[str, Reading] = {
     "site_alerts": Reading(
         how="Open Dalux items whose every candidate task is complete (DX-01), or not complete and on the longest "
         "path, with an item older than the limit (DX-02). One line per item and task.",
-        source="docs/adr/0034",
+        source="docs/adr/0037",
     ),
     "site_not_judged": Reading(
         how="Items with a task but no verdict; the note says what is missing. Not the same as an item without alert.",
-        source="docs/adr/0034",
+        source="docs/adr/0037",
     ),
     "site_unlinked": Reading(
         how="Rooms and lots of the export no task carries, most items first: names to add to the column file.",
-        source="docs/adr/0033",
+        source="docs/adr/0036",
     ),
     "ppc_unplanned": Reading(
         how="Tasks absent from W−1 with an actual start by W's status date: work done outside W−1's plan.",
@@ -1185,22 +1226,22 @@ READINGS: dict[str, Reading] = {
     ),
     "logic_graph": Reading(
         how=(
-            "a drawer at the foot of the page, for the task picked in the Gantt: drag its top edge to set its "
-            "height, Full screen covers the page, Close folds it, Esc steps down. The task stands in the middle, "
-            "one box per layer of predecessors on the left and of successors on the right, as far as Layers "
-            "before and Layers after ask. The graph holds the logic of both updates, so a deleted link or task is "
-            "still drawn. A card gives the task's total float, start and finish, remaining duration, % complete "
+            "opened over the page by Open Trace Logic in the task's sheet, or by a long press on a task of the "
+            "Gantt; Back to the Gantt or Esc closes it. The task stands in the middle, "
+            "one box per level of predecessors on the left and of successors on the right, every one of them, as "
+            "far as the two Levels counters ask. The graph holds the logic of both updates, so a deleted link or task "
+            "is still drawn. A card gives the task's total float, start and finish, remaining duration, % complete "
             "and first WBS level in the update shown, an amber line when it is on the longest path, and a strip "
             "of one cell per update of the series: full where a date, the remaining duration, the total float, "
             "the criticality or a relationship of the task changed against the update before. A link carries its "
             "type and lag, + when added, − when deleted, before → after when its type or lag changed; it is thick "
             "when it drives (recalculated by the CPM, the XER does not export it). Hover a card, a link's label or "
             "a row heading, or reach it with the Tab key, for what it means and every change. A click on a card "
-            "moves the Gantt to that task and its direct neighbours (Zoom Gantt on); the task traced changes only "
-            "with a click in the Gantt. Under the graph, the task from update to update: finish, finish variance "
-            "against the update before (wd, negative when later), remaining duration, total float, path, and "
-            "relationships added, deleted or changed. Past 12 tasks in a layer, the changed ones are drawn, then "
-            "the lowest total float; the heading counts the others."
+            "traces that task, Previous task comes back, and the Gantt follows. Under History, the task from "
+            "update to update: finish, finish variance against the update before (wd, negative when later), "
+            "remaining duration, total float, path, and relationships added, deleted or changed. Past 12 tasks, "
+            "a level is folded into columns, the changed ones nearest the task, then the lowest total float; "
+            "the heading counts them all."
         ),
         source="P6 TASK and TASKPRED of the two updates; changes: xerscope Changelog (`changelog.changelog`, "
         "`changelog.links_compared`); by update: `logic_history`; driving: xerscope CPM (`cpm.Schedule.links`)",
@@ -1363,3 +1404,45 @@ def _tspi(tspi: float | None, plan_finish: str) -> str:
     else:
         verdict = "it is rarely caught up (Lipke)"
     return f"Ending on the planned finish ({plan_finish}) needs a pace of {tspi:.2f}: {verdict}."
+
+
+NO_ES_MIN = "No ESmin: no task below 100 % holds a baseline total float."
+NO_ES_MAX = "No ESmax: no task is above 0 %."
+
+
+def es_min_max_reading(
+    es_min_wd: float | None,
+    es_min_task: str,
+    finish_at_es_min: str,
+    es_max_wd: float | None,
+    es_max_task: str,
+    finish_at_es_max: str,
+    is_es_min_finish_earlier: bool = False,
+) -> str:
+    """Put ESmin, ESmax and their finishes into one paragraph: the most delayed path, then the most advanced.
+
+    Dates and task names come formatted; a finish not forecast comes empty, a figure not computed None.
+    The bounds are the article's words (Ballesteros-Pérez et al. 2019), given only with both finishes.
+    """
+    sentences = [
+        _path("most delayed", es_min_wd, es_min_task, finish_at_es_min, NO_ES_MIN),
+        _path("most advanced", es_max_wd, es_max_task, finish_at_es_max, NO_ES_MAX),
+    ]
+    if finish_at_es_min and finish_at_es_max:
+        sentences.append(
+            "In the article the first finish is on average an upper bound of the project duration, the second a "
+            "lower bound."
+        )
+        if is_es_min_finish_earlier:
+            sentences.append("Here the first is the earlier of the two.")
+    return " ".join(sentences)
+
+
+def _path(name: str, position_wd: float | None, task: str, finish: str, missing: str) -> str:
+    """Where one path stands on the baseline and the finish it forecasts; ``missing`` without a position."""
+    if position_wd is None:
+        return missing
+    standing = f"The {name} path, set by {task}, stands at {position_wd:.1f} wd on the baseline"
+    if not finish:
+        return f"{standing}, at or past the plan finish: it forecasts no finish."
+    return f"{standing}: if what is left goes as planned, the plan ends on {finish}."

@@ -207,5 +207,5 @@ def test_the_task_picker_of_the_gantt_writes_the_task_id_and_its_name(pages, sto
     app.switch_page("views/gantt.py").run()
     tasks = store.latest.activities
     expected = [f"{code} · {name}" for code, name in zip(tasks["task_code"], tasks["task_name"], strict=True)]
-    options = app.selectbox(key="gantt_task_pick").options
+    options = next(box for box in app.selectbox if box.label == "Task").options
     assert len(options) > 20 and set(options) <= set(expected)  # the page's default filters leave some out

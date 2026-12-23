@@ -8,14 +8,12 @@ import os
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from pathlib import Path
 
 import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 
 from xerscope.analysis import query
-from xerscope.analysis.ask import suggested
 from xerscope.app import sign_in, ui
 from xerscope.app.baseline_warnings import _baseline_picker
 from xerscope.app.files_window import draw_window, most_recent_first
@@ -83,7 +81,7 @@ def background_jobs() -> bool:
 
 
 def _lexicon_dirs(name: str) -> list[Path]:
-    """Return the folder ``name`` (generated, curated, suggested) of XERSCOPE_LEXICON; none when unset."""
+    """Return the folder ``name`` (generated, curated) of XERSCOPE_LEXICON; none when unset."""
     root = os.environ.get("XERSCOPE_LEXICON", "")
     return [Path(root) / name] if root else []
 
@@ -124,29 +122,6 @@ def file_variants() -> dict[str, list[list[str]]]:
     generated = query.refuse(query.load_variants(*_lexicon_dirs(query.GENERATED)), refusals())
     curated = query.load_variants(*_lexicon_dirs(query.CURATED))
     return {c: generated.get(c, []) + curated.get(c, []) for c in sorted({*generated, *curated})}
-
-
-def session_lexicon() -> query.Lexicon:
-    """Return the app's lexicon plus the words taught this session (``teach``): what the Ask field reads."""
-    found = lexicon()
-    for word, label in st.session_state.get("taught", []):
-        found = query.learn(found, word, label)
-    return found
-
-
-def teach(word: str, label: str, kind: str) -> bool:
-    """Read ``word`` as ``label`` (a ``kind`` of query.suggestions) from now on in this session.
-
-    Append the correction to XERSCOPE_LEXICON's suggested/ for review (``ask.suggested``: the word, the
-    label, its column, the filter and the date, never the sentence). The Ask field reads it from a file
-    only once copied into curated/. False when a guard refused to record it.
-    """
-    taught = st.session_state.setdefault("taught", [])
-    if (word, label) in taught:
-        return True
-    taught.append((word, label))
-    folders = _lexicon_dirs(query.SUGGESTED)
-    return not folders or suggested.record(folders[0], word, label, kind, datetime.now(UTC), lexicon())
 
 
 @dataclass
@@ -441,9 +416,9 @@ def sidebar_loader() -> None:
         with sidebar:
             _poll_load()
     draw_sidebar(store, files_line)
-    # the sidebar holds the files and the baseline: open while there is something to say there, else out of the way
+    # auto: beside the page on a desktop, behind its button on a phone, unless there is something to say there
     is_settled = store is not None and not st.session_state.get("errors")
-    st.set_page_config(initial_sidebar_state="collapsed" if is_settled else "expanded")
+    st.set_page_config(initial_sidebar_state="auto" if is_settled else "expanded")
 
 
 def _ask_for_the_baseline() -> None:
