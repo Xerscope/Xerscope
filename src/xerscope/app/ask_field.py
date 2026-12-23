@@ -18,7 +18,7 @@ from xerscope.analysis.baseline import Baseline
 from xerscope.analysis.populations import Funnel
 from xerscope.app import ui
 from xerscope.app.cache import memo
-from xerscope.app.loading import file_variants, lexicon
+from xerscope.app.loading import file_variants, lexicon, refusals
 from xerscope.xer import Snapshot
 
 PER_ROW = 3  # lists side by side
@@ -95,8 +95,7 @@ def _vocabulary(snapshot: Snapshot, nodes: pd.DataFrame) -> Vocabulary:
         snapshot,
         nodes,
         lexicon(),
-        (),
-        query.lexicons(file_variants()),
+        query.lexicons(query.refuse(query.variants([snapshot]), refusals()), file_variants()),
         baseline=False,
     )
 

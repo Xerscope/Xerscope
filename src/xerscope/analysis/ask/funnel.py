@@ -1,4 +1,4 @@
-"""The Filter over the page's rows, as the steps of a population funnel."""
+"""The tasks an expression names, as a mask over the page's rows; a funnel of them in one line."""
 
 from __future__ import annotations
 
@@ -10,8 +10,7 @@ import pandas as pd
 from ...xer import Snapshot
 from ..baseline import Baseline
 from ..populations import Funnel
-from .filters import Filter
-from .grammar import And, Atom, Expr, Not, Or
+from .grammar import And, Expr, Not, Or
 from .text import fold
 
 
@@ -23,66 +22,6 @@ class Context:
     snapshot: Snapshot
     nodes: pd.DataFrame | None = None
     baseline: Baseline | None = None
-
-
-def apply(
-    ask: Filter,
-    tasks: pd.DataFrame,
-    snapshot: Snapshot,
-    nodes: pd.DataFrame | None = None,
-    baseline: Baseline | None = None,
-) -> Funnel:
-    """The sentence's filters as the steps of a ``Funnel`` over ``tasks`` (the page's frame, with
-    its ``category`` column), one named step per filter understood, source ``ask``: a reader
-    sees what each removed and how many are left, as under every check. ``nodes`` is the WBS
-    tree (``analysis.wbs.tree``) for the branch step; without it a WBS filter is skipped.
-    ``baseline``: the page's baseline, which "late" reads (P6-12); none: the planned finish. A
-    sentence of which nothing was understood but words were left out keeps no row (the page
-    then offers the closest labels), never every row."""
-    funnel = Funnel(tasks, snapshot.data_date)
-    if ask.empty and ask.ignored:
-        return funnel.keep("nothing understood", "ask", lambda rows: pd.Series(False, index=rows.index))
-    context = Context(snapshot, nodes, baseline)
-    for label, expr in [*facet_steps(ask, tasks, snapshot, nodes), *ask.clauses]:
-        # the default argument pins this step's expression; mypy rejects any lambda with one against Callable[[X], Y]
-        funnel.keep(label, "ask", lambda rows, expr=expr: mask(expr, rows, context))  # type: ignore[misc]
-    return funnel
-
-
-def facet_steps(
-    ask: Filter, tasks: pd.DataFrame, snapshot: Snapshot, nodes: pd.DataFrame | None
-) -> list[tuple[str, Expr]]:
-    """(step label, expression) of each facet the filter holds, as the funnel names them."""
-    steps: list[tuple[str, Expr]] = []
-    if ask.wbs_id and nodes is not None:  # a node of another update only: no row here
-        node = nodes.loc[nodes["wbs_id"] == ask.wbs_id]
-        label = f"{node.iloc[0]['wbs_code']} · {node.iloc[0]['wbs_name']}" if len(node) else "not in this update"
-        steps.append((f"WBS {label}", Atom("wbs", ask.wbs_id)))
-    if ask.status:
-        steps.append((f"status {' / '.join(ask.status)}", _any("status", ask.status)))
-    if ask.categories and "category" in tasks:
-        steps.append((f"float {' / '.join(ask.categories)}", _any("float", ask.categories)))
-    if ask.code_type and ask.code_ids:
-        values = snapshot.code_values
-        named = sorted(values.loc[values["code_id"].isin(ask.code_ids), "value"])
-        steps.append((f"{ask.code_type} {' / '.join(named)}", _any("code", sorted(ask.code_ids))))
-    if ask.resources:
-        assigned = snapshot.assignments
-        names = assigned.loc[assigned["rsrc_id"].isin(ask.resources), "rsrc_short_name"].dropna().unique()
-        steps.append((f"resource {' / '.join(map(str, sorted(names)))}", _any("resource", sorted(ask.resources))))
-    steps += [("milestones", Atom("milestone"))] if ask.milestones else []
-    steps += [("level of effort", Atom("loe"))] if ask.loe else []
-    if ask.search:  # every word, in any order (an AND of words, not one phrase)
-        words = ask.search.split()
-        steps.append(
-            ("name contains " + " and ".join(f'"{w}"' for w in words), And(tuple(Atom("word", w) for w in words)))
-        )
-    return steps
-
-
-def _any(kind: str, values) -> Expr:
-    atoms = tuple(Atom(kind, v) for v in values)
-    return atoms[0] if len(atoms) == 1 else Or(atoms)
 
 
 def funnel_line(funnel: Funnel) -> str:

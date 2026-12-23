@@ -20,13 +20,13 @@ import pandas as pd
 from ...xer import Snapshot
 from ..baseline import Baseline
 from ..populations import Funnel, as_flag
-from .filters import say_label
 from .funnel import Context, mask
 from .grammar import ANCHORS, FACETS, PHRASES_OF_SIZE, TABLE, UNKNOWN, And, Atom, Expr, Not, Or
+from .labels import say_label
 from .lexer import Item, clause_items
 from .names import Names, Reading
 from .parser import MAX_CHARS, parsed
-from .text import STOP, closest, tokens
+from .text import MAX_FUZZY, STOP, closest, tokens
 from .vocab import Vocabulary
 
 LIKELY = 4  # readings of one word tried when looking for the choices that give a task together
@@ -97,18 +97,13 @@ def propose(text: str, vocab: Vocabulary, nodes: pd.DataFrame) -> Asked:
     operators = [item for item in items if item[1] != "x"]
     if any(_is_period(slot) for slot in slots.values()):  # "the starts of ... in May": said by the dates' list
         used = used | {at for at, word in enumerate(said) if _names_a_date(word)}
-    unread: list[Item] = []
-    for slot in _name_slots(said, used, Names(vocab, nodes)):
-        found = slot if slot.readings else _misspelt_phrase(slot, said, operators, vocab)
-        if found is None:
-            unread.append((slot.at, "u", slot.word))
-        else:
-            slots[found.at] = found
-    places: list[Item] = [(at, "x", at) for at in slots]
+    named, unread = _names_read(said, used, operators, Names(vocab, nodes))
+    slots |= {slot.at: slot for slot in named}
+    places: list[Item] = [(at, "x", at) for at in slots] + [(slot.at, "u", slot.word) for slot in unread]
     return Asked(
         tuple(slots[at] for at in sorted(slots)),
-        tuple(str(word) for _, _, word in unread),
-        tuple(sorted(operators + places + unread, key=lambda item: item[0])),
+        tuple(slot.word for slot in unread),
+        tuple(sorted(operators + places, key=lambda item: item[0])),
     )
 
 
@@ -194,8 +189,8 @@ def _misspelt_phrase(slot: Slot, said: list[str], operators: list[Item], vocab: 
     negation = next((item for item in operators if item[0] == slot.at - 1 and item[1] == "not"), None)
     tried = [f"{said[slot.at - 1]} {slot.word}"] if negation else []
     for phrase in [*tried, slot.word]:
-        close = closest([phrase], PHRASES_OF_SIZE[len(phrase.split())], spaced=True)
-        kind, value, _ = TABLE[tuple(close[1].split())] if close else (None, None, None)
+        close = closest(phrase, PHRASES_OF_SIZE[len(phrase.split())])
+        kind, value, _ = TABLE[tuple(close.split())] if close else (None, None, None)
         if kind == "x":
             if phrase in tried and negation:
                 operators.remove(negation)
@@ -203,23 +198,39 @@ def _misspelt_phrase(slot: Slot, said: list[str], operators: list[Item], vocab: 
     return None
 
 
+def _names_read(said: list[str], used: set[int], operators: list[Item], names: Names) -> tuple[list[Slot], list[Slot]]:
+    """Return the names the grammar does not read: those the file holds or nearly, and those it does not."""
+    named: list[Slot] = []
+    unread: list[Slot] = []
+    for slot in _name_slots(said, used, names):
+        found = slot if slot.readings else None
+        if found is None and len(unread) < MAX_FUZZY:
+            found = _misspelt_phrase(slot, said, operators, names.vocab) or _misspelt_name(slot, names)
+        if found is None:
+            unread.append(slot)
+        else:
+            named.append(found)
+    return named, unread
+
+
 def _name_slots(said: list[str], used: set[int], names: Names) -> list[Slot]:
-    """Return a slot for each name the grammar does not read, without a reading when nothing is close to it."""
+    """Return a slot for each name the grammar does not read, without a reading when the file does not hold it."""
     slots = []
     at = 0
     while at < len(said):
         size = 1 if at in used else _longest_name(said, at, used, names)
         name = " ".join(said[at : at + size])
         if at not in used and not _says_nothing(name):
-            slots.append(_name_slot(at, name, names))
+            slots.append(Slot(at, name, tuple(names.readings(name))))
         at += size
     return slots
 
 
-def _name_slot(at: int, name: str, names: Names) -> Slot:
-    readings = names.readings(name)
-    close = [] if readings else [reading for word in names.close_to(name) for reading in names.readings(word)]
-    return Slot(at, name, tuple(readings or close), is_guess=bool(close))
+def _misspelt_name(slot: Slot, names: Names) -> Slot | None:
+    """Return the readings of the word of the file one letter from ``slot``; None when nothing is."""
+    close = names.close_to(slot.word)
+    readings = names.readings(close) if close else []
+    return Slot(slot.at, slot.word, tuple(readings), is_guess=True) if readings else None
 
 
 def _longest_name(said: list[str], at: int, used: set[int], names: Names) -> int:

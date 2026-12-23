@@ -18,10 +18,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from ...xer.model import STATUS
 from .text import tokens
 
-STATUSES = list(STATUS.values())  # "Not started", "In progress", "Complete"
 CATEGORIES = ["Critical", "Near critical", "Normal", "Complete"]  # viz.gantt.CATEGORY_ORDER (checked by a test)
 
 
@@ -336,4 +334,3 @@ PHRASES_OF_SIZE = {
     size: sorted(" ".join(key) for key, entry in TABLE.items() if len(key) == size and entry[0] == "x")
     for size in (1, 2)
 }
-GRAMMAR_WORDS = frozenset(word for key in TABLE for word in key)

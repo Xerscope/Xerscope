@@ -8,7 +8,6 @@ import hashlib
 import json
 import platform
 import re
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -2373,7 +2372,7 @@ def lexicon_root(tmp_path, monkeypatch):
     """XERSCOPE_LEXICON with its three folders; the app's cached reads start and end empty."""
     from xerscope.app import loading
 
-    for folder in ("generated", "curated", "suggested"):
+    for folder in ("generated", "curated"):
         (tmp_path / folder).mkdir()
     monkeypatch.setenv("XERSCOPE_LEXICON", str(tmp_path))
     for read in (loading.lexicon_and_errors, loading.refusals, loading.file_variants):
@@ -2384,57 +2383,13 @@ def lexicon_root(tmp_path, monkeypatch):
 
 
 def test_the_ask_field_reads_curated_words_only(app, lexicon_root):
-    """Trade words come from curated/ only: a group in suggested/ or at the root is not read."""
-    for where, word in (("curated", "qwfp"), ("suggested", "zxcv"), (".", "vbnm")):
+    """Trade words come from curated/ only: a group at the root is not read."""
+    for where, word in (("curated", "qwfp"), (".", "vbnm")):
         group = f'[[group]]\nwords = ["{word}", "CIV", "Civil works"]\n'
         (lexicon_root / where / "words.toml").write_text(group, encoding="utf-8")
     app.switch_page("views/gantt.py").run()
     assert _ask(app, "qwfp")["qwfp"][0] == "WBS: Civil works"
-    for word in ("zxcv", "vbnm"):
-        assert word not in _ask(app, word), word
-
-
-def test_a_correction_lands_in_suggested_without_the_sentence_and_is_not_read_back(app, lexicon_root):
-    """A click on a suggestion records the unknown word, the label, its column, the filter and
-    the date in suggested/, never the sentence asked; the word holds for the session only."""
-    import tomllib
-
-    sentence = "jalons commiss en retard"
-    app.switch_page("views/gantt.py").run()
-    app.text_input[0].set_value(sentence).run()
-    app.button(key="teach_commiss_wbs_COM · Commissioning").click().run()
-    _ok(app)
-    assert "WBS: COM · Commissioning" in _chips(app)
-    if sys.platform == "win32":  # no flock: nothing is recorded, the word holds for the session as above
-        assert not [p for p in lexicon_root.rglob("*") if p.is_file()]
-        return
-    written = (lexicon_root / "suggested" / "suggestions.toml").read_text(encoding="utf-8")
-    assert sentence not in written and "jalons" not in written and "retard" not in written
-    (entry,) = tomllib.loads(written)["suggestion"]
-    assert {k: v for k, v in entry.items() if k != "at"} == {
-        "word": "commiss", "label": "COM · Commissioning", "column": "PROJWBS.wbs_name", "facet": "wbs",
-        "value": "COM",
-    }  # fmt: skip
-    assert [p.name for p in lexicon_root.rglob("*") if p.is_file()] == ["suggestions.toml"]
-    fresh = read_folder(AppTest.from_file(APP, default_timeout=120).run())  # a new session
-    fresh.switch_page("views/gantt.py").run()
-    fresh.text_input[0].set_value("commiss").run()
-    assert _chips(fresh) == []  # not read until copied into curated/
-
-
-def test_a_correction_refused_by_a_guard_says_so_without_the_word(app, lexicon_root):
-    from xerscope.analysis.ask import suggested
-
-    full = lexicon_root / "suggested" / suggested.FILE
-    full.write_bytes(b"#" * suggested.MAX_BYTES)
-    app.switch_page("views/gantt.py").run()
-    app.text_input[0].set_value("commiss").run()
-    app.button(key="teach_commiss_wbs_COM · Commissioning").click().run()
-    _ok(app)
-    assert _chips(app) == ["WBS: COM · Commissioning"]  # taught for the session all the same
-    note = [c.value for c in app.caption if "not kept as a suggestion" in c.value]
-    assert note == ["Taught for this session; not kept as a suggestion."]
-    assert full.read_bytes() == b"#" * suggested.MAX_BYTES
+    assert "vbnm" not in _ask(app, "vbnm")
 
 
 def test_the_gantt_ask_field_keeps_max_chars_of_a_huge_sentence(app):
@@ -2537,9 +2492,6 @@ def test_generated_variants_are_read_less_the_curated_refusals(lexicon_root):
         '[[refuse]]\ncolumn = "PROJWBS.wbs_name"\nwords = ["fondation", "fondations"]\n'
         '[[group]]\ncolumn = "TASK.task_name"\nwords = ["coffrage", "coffrages"]\n',
         encoding="utf-8",
-    )
-    (lexicon_root / "suggested" / "suggestions.toml").write_text(
-        '[[group]]\ncolumn = "TASK.task_name"\nwords = ["pose", "poses"]\n', encoding="utf-8"
     )
     assert loading.file_variants() == {
         "PROJWBS.wbs_name": [["beton", "betons"]],

@@ -8,7 +8,6 @@ A new entry names its reason; an entry whose name is gone is removed.
 
 from xml.parsers.expat import XMLParserType
 
-from xerscope.analysis.ask.filters import _Facets
 from xerscope.analysis.baseline_resolution import Resolution
 from xerscope.analysis.cpm import CptResult
 from xerscope.analysis.evm import evm_series
@@ -17,11 +16,6 @@ from xerscope.app.glossary import unknown_acronyms
 from xerscope.xer.pmxml import XmlBaseline
 
 _ = [
-    # Filter methods the ask parser calls by name: getattr(self, f"_{kind}") in _Facets.
-    _Facets._float,
-    _Facets._milestone,
-    _Facets._loe,
-    _Facets._word,
     # expat calls the handlers assigned to its parser (xer/pmxml.py).
     XMLParserType.StartElementHandler,
     XMLParserType.EndElementHandler,

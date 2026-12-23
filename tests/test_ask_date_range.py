@@ -7,15 +7,15 @@ rule is applied to each end on its own, so from mid-June to mid-July "15/12" is 
 
 import pandas as pd
 import pytest
+from askkit import read
 
-from xerscope.analysis import query
 from xerscope.analysis.query import Vocabulary
 
 
 def date_clause(data_date: str, text: str) -> tuple[str, tuple]:
     """The label and the (column, from, to) of the one date clause read from ``text``."""
     vocab = Vocabulary(wbs={}, words=frozenset(), data_date=pd.Timestamp(data_date))
-    ((label, atom),) = query.parse_keywords(text, vocab).clauses
+    ((label, atom),) = read(text, vocab).clauses
     assert atom.kind == "date"
     return label, atom.value
 
