@@ -2226,36 +2226,21 @@ number of its own: every count it prints is the size of a set the page's filters
 
 ### Funnel of a sentence
 
-- **Identifier**: `query.apply`; `funnel_line`.
-- **Shown**: **Gantt & WBS** page, field **Ask the schedule**: the caption under the answer, and
-  expander **Population, step by step**.
-- **Formula**: the rows of the page after its own filters, cut by one step per filter the
-  sentence holds: WBS branch, status, float category, activity code, resource, milestones, level
+- **Identifier**: `query.funnel_of`; `funnel_line`.
+- **Shown**: **Gantt & WBS** page, field **Ask the schedule**: the number beside each reading, the line under
+  the lists, and expander **Population, step by step**.
+- **Formula**: the rows of the page after its own filters, cut by one step per reading picked in the lists of
+  the sentence: WBS branch, status, float category, activity code, resource, milestones, level
   of effort, words of the name, and the clauses with `not` and `or`. The count is the number of
   rows left. A comparison in days is made in hours, the number of days × the activity's
   `hours_per_day`.
-- **Funnel**: for `critical not started` on the demo: rows of the page (30) → status Not started
-  [ask] (19) → float Critical [ask] (14) → population (14). The page prints
-  `30 → status Not started 19 → float Critical 14`.
-- **Target and status**: none. A sentence of which nothing is understood keeps no row.
+- **Funnel**: for `critical not started` on the demo: rows of the page (30) → Critical [ask] (18) → Not
+  started [ask] (14) → population (14). The page prints `30 → Critical 18 → Not started 14`.
+- **Target and status**: none. A sentence of which nothing is understood filters nothing.
 - **Needs**: one update; the word `late` reads the baseline of the page, and the planned finish
   where the baseline has none.
 - **Source**: xerscope; `late` follows P6-12 and the constraint words follow P6-02 and P6-03.
-- **Code**: `analysis/ask/funnel.py`, `apply`, `mask`; `analysis/query.py`.
-- **Deeper reading**: Architecture, Ask.
-
-### Answer sentence
-
-- **Identifier**: `query.answer`.
-- **Shown**: **Gantt & WBS** page, banner under **Ask the schedule**.
-- **Formula**: the count of rows of the funnel, the worst total float among them and the latest
-  Finish. The worst float is that of the row with the lowest `total_float_hr_cnt`, printed in wd
-  of that activity's calendar.
-- **Funnel**: the population of the funnel of the sentence.
-- **Target and status**: none.
-- **Needs**: one update.
-- **Source**: xerscope.
-- **Code**: `analysis/ask/answer.py`, `answer`.
+- **Code**: `analysis/ask/proposals.py`, `funnel_of`, `counts`; `analysis/ask/funnel.py`, `mask`.
 - **Deeper reading**: Architecture, Ask.
 
 ## Other numbers on the pages

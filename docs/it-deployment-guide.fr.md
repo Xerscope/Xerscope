@@ -94,7 +94,7 @@ pas être oublié quelque part. Le tableau 2 donne le détail et les exceptions.
 | Mémoire de session de l'application | Octets téléversés, fichiers analysés, résultats calculés (au plus 128 résultats en cache par session), tables de correspondance de l'outil d'anonymisation (au plus quatre jeux) | La session. xerscope ne fixe pas la durée pendant laquelle Streamlit conserve une session après le départ du navigateur |
 | Mémoire du processus de l'application | Le lexique du champ **Ask the schedule** (Interroger le planning), lu une fois par processus. Il ne contient aucune donnée de session | Le processus |
 | Répertoire temporaire | Un fichier téléversé de plus de 1 Mo passe par un fichier temporaire pendant son arrivée, sans nom sous Linux et supprimé une fois lu (gestionnaire de téléversement de Streamlit, d'après son code source). Dans les deux fichiers Compose, `/tmp` est un tmpfs, c'est-à-dire de la mémoire | Le téléversement |
-| Dossier du lexique (option C) | `suggested/suggestions.toml`, écrit par l'application : une entrée par correction sur laquelle un visiteur clique (mot, libellé, colonne, facette, valeur, heure UTC), jamais la phrase saisie. `generated/variants.toml` et `generated/report.txt`, écrits par `lexicon-init` | Suggestions : purgées après 90 jours. Fichier plafonné à 256 Ko |
+| Dossier du lexique (option C) | `generated/variants.toml` et `generated/report.txt`, écrits par `lexicon-init` ; l'application n'y écrit rien | Remplacés à chaque exécution |
 | Volume `tailscale-state` (option C) | L'identité du nœud Tailscale | Jusqu'à la suppression du volume |
 | Journaux des conteneurs | Voir [Journalisation](#journalisation) de ce guide | Fixée par le service Docker |
 | Dossier des exports | Vos fichiers, montés en lecture seule (`:ro`) dans les deux fichiers Compose | Celle que vous décidez |
@@ -129,9 +129,8 @@ remis. Les dates, les durées, les unités et la logique restent inchangées.
 
 N'importe quel visiteur peut désactiver le bouton bascule pour une session, et aucun réglage ne
 l'impose. Lorsqu'il est désactivé, l'export des tables se nomme
-`<project code>_xerscope_<format>.zip`. Deux endroits gardent des traces des visiteurs : le journal
-de Caddy conserve leur adresse IP, et le fichier des suggestions conserve les mots sur lesquels ils
-ont cliqué.
+`<project code>_xerscope_<format>.zip`. Un endroit garde des traces
+des visiteurs : le journal de Caddy conserve leur adresse IP.
 
 Pour votre registre, deux points découlent des fichiers livrés. La finalité du traitement est
 à la charge de l'exploitant : le logiciel lit les exports et dessine les rapports nommés dans la
@@ -288,7 +287,6 @@ s'appelle `deploy`, les réseaux `deploy_egress` et `deploy_internal`, et le vol
 | `deploy/compose.yaml` | `caddy` | `./Caddyfile:/etc/caddy/Caddyfile` | Lecture seule |
 | `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_EXPORTS:-../exports}:/data` | Lecture seule |
 | `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}:/lexicon` | Lecture seule |
-| `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}/suggested:/lexicon/suggested` | Lecture et écriture |
 | `deploy/compose.yaml` | `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}/generated:/lexicon/generated` | Lecture et écriture |
 
 ### Option A : un poste de travail avec uv
@@ -494,7 +492,7 @@ service Docker, aux fichiers du déploiement et au dossier des exports.
 |---|---|---|---|
 | Comptes applicatifs | Aucun | Aucun | L'application n'a ni procédure de connexion, ni rôle, ni liste d'utilisateurs |
 | Identifiant partagé de l'option C | `XERSCOPE_USER` et `XERSCOPE_PASSWORD_HASH`, lus par le `basic_auth` de Caddy | Toutes les pages de l'application | Un seul identifiant pour tous les lecteurs |
-| Utilisateur du conteneur de l'application | `USER nonroot` (65532) dans l'image ; `user: "${XERSCOPE_UID:-65532}:${XERSCOPE_GID:-65532}"` dans l'option C | Lit le dossier des exports ; écrit dans `suggested/` ; `lexicon-init` écrit aussi dans `generated/` | Le dossier des exports doit être lisible par cet uid |
+| Utilisateur du conteneur de l'application | `USER nonroot` (65532) dans l'image ; `user: "${XERSCOPE_UID:-65532}:${XERSCOPE_GID:-65532}"` dans l'option C | Lit le dossier des exports ; `lexicon-init` écrit dans `generated/` | Le dossier des exports doit être lisible par cet uid |
 | Utilisateur du conteneur `caddy` | Pas de clé `user:` | L'utilisateur par défaut de l'image, avec `NET_BIND_SERVICE` pour seule capability | Root dans l'image d'origine : non établi |
 | Utilisateur du conteneur `tailscale` | Pas de clé `user:` | L'utilisateur par défaut de l'image, sans aucune capability | Root d'après le commentaire du fichier : non établi |
 | Compte de l'hôte qui exécute Docker | Votre hôte | Ceux de Docker | À la charge de l'exploitant |
@@ -653,7 +651,7 @@ Le tableau 18 donne la position de chaque fichier. Les titres sont ceux du docum
 | R12- « Limiter l'écriture de l'espace de stockage de chaque conteneur » | Sans objet : R12 est appliquée | Sans objet |
 | R12- - « Limiter l'écriture de l'espace de stockage de l'ensemble des conteneurs » | Sans objet | Sans objet |
 | R13 « Créer un système de stockage pour les données non persistantes » | Appliquée : tmpfs sur `/tmp` (`mode=1777,size=256m`) et `/home/nonroot` (`mode=700,size=16m`), appartenant à 65532 | Appliquée : chaque tmpfs a une taille et un mode |
-| R14 « Créer un système de stockage pour les données persistantes ou partagées » | Appliquée pour la partie en lecture seule : `./exports:/data:ro`. Aucun montage inscriptible | Partiellement appliquée : les montages en lecture seule portent `:ro`. Les montages inscriptibles (`tailscale-state`, `generated/`, `suggested/`) n'ont pas de limite de taille. L'application cesse d'enregistrer des suggestions à 256 Ko |
+| R14 « Créer un système de stockage pour les données persistantes ou partagées » | Appliquée pour la partie en lecture seule : `./exports:/data:ro`. Aucun montage inscriptible | Partiellement appliquée : les montages en lecture seule portent `:ro`. Les montages inscriptibles (`tailscale-state`, `generated/`) n'ont pas de limite de taille |
 | R15 « Restreindre l'accès aux répertoires et aux fichiers sensibles » | Appliquée par la liste des montages. Permissions des fichiers : à la charge de l'exploitant | Appliquée par la liste des montages et par l'uid de `XERSCOPE_UID`. Permissions sur `deploy/.env`, les exports et le dossier du lexique : à la charge de l'exploitant |
 | R16 « Exporter les journaux avec Docker » | À la charge de l'exploitant (service Docker). Pas de clé `logging:` | À la charge de l'exploitant. Pas de clé `logging:`, par un choix énoncé dans l'en-tête du fichier |
 | R16- « Exporter les journaux depuis l'intérieur du conteneur » | Non appliquée : pas d'exportateur dans l'image | Non appliquée : aucun exportateur dans les conteneurs |
@@ -888,8 +886,8 @@ Tailscale : le guide de déploiement distant les décrit.
    et `XERSCOPE_EXPORTS`. Les commentaires de `.env.example` donnent la commande qui génère
    l'empreinte et celle qui génère le préfixe. Conservez les guillemets simples autour de
    l'empreinte.
-3. Dans `.env`, définissez `XERSCOPE_LEXICON_DIR` sur un dossier existant qui contient `generated/`,
-   `curated/` et `suggested/` et dans lequel le compte de l'application peut écrire. Les montages
+3. Dans `.env`, définissez `XERSCOPE_LEXICON_DIR` sur un dossier existant qui contient `generated/`
+   et `curated/` et qui appartient au compte de l'application. Les montages
    sont inconditionnels, et ce que Docker fait d'un dossier manquant n'est pas établi.
 4. Vérifiez que les réglages sont complets :
 
@@ -1053,7 +1051,6 @@ standard, et le service Docker conserve les lignes avec son pilote par défaut.
 | Caddy, journaliseur par défaut | Erreurs du mandataire, JSON | Le préfixe est remplacé dans l'URI de la requête et le `Referer`. `Sec-Websocket-Protocol` est supprimé |
 | tailscaled | Ses propres lignes | `TS_NO_LOGS_NO_SUPPORT: "true"` est défini pour qu'aucun journal de diagnostic ne soit envoyé à Tailscale. Contenu non établi |
 | `lexicon-init` | Des décomptes, des noms de colonnes sources et le chemin du dossier dans un message d'erreur | Aucun nom d'export et aucun mot. `generated/report.txt` nomme les fichiers qu'il a ignorés |
-| Suggestions du champ **Ask the schedule** | Aucune | Rien de ce qui concerne une suggestion n'est affiché ni journalisé |
 
 La tâche de CI `deploy` échoue lorsque le préfixe secret atteint le journal de Caddy. Le `Caddyfile`
 n'a pas de filtre pour les en-têtes de requête `Authorization` et `Cookie`. Ce que Caddy écrit pour

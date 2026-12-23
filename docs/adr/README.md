@@ -52,8 +52,9 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0018](0018-baseline-read-per-page-with-kind-and-source.md) | The baseline is read per page, and every baseline carries its kind, how it was found and its source | Accepted, superseded in part by ADR-0039 | 2026-11-21 |
 | [ADR-0039](0039-each-update-on-its-own-baseline.md) | Each update is read against its own baseline, and the user chooses the latest update's | Accepted | 2026-12-22 |
 | [ADR-0019](0019-p6-xml-export-for-baselines.md) | P6 XML (PMXML) export read for baselines, streamed and converted to the XER tables | Accepted | 2026-11-06 |
-| [ADR-0020](0020-ask-field-deterministic-grammar-no-llm.md) | The Gantt 'Ask' field is a deterministic bilingual grammar over the file's own lexicon; no language model is deployed | Accepted | 2026-11-06 |
-| [ADR-0021](0021-ask-lexicon-as-data-outside-repository-and-image.md) | Ask lexicon as data outside the repository and the image: curated, generated and suggested folders | Accepted | 2026-11-09 |
+| [ADR-0020](0020-ask-field-deterministic-grammar-no-llm.md) | The Gantt 'Ask' field is a deterministic bilingual grammar over the file's own lexicon; no language model is deployed | Accepted, superseded in part by ADR-0042 | 2026-11-06 |
+| [ADR-0021](0021-ask-lexicon-as-data-outside-repository-and-image.md) | Ask lexicon as data outside the repository and the image: curated, generated and suggested folders | Accepted, superseded in part by ADR-0042 | 2026-11-09 |
+| [ADR-0042](0042-ask-proposes-filters-the-reader-picks.md) | Ask proposes the filters each word may mean, and the reader picks | Accepted | 2026-12-23 |
 | [ADR-0022](0022-power-bi-star-schema-export.md) | Power BI export as a star schema in Parquet or CSV | Accepted | 2026-10-29 |
 | [ADR-0023](0023-csv-formula-injection-neutralised.md) | Every CSV neutralised against formula injection (CWE-1236) | Accepted | 2026-11-09 |
 | [ADR-0033](0033-slip-by-activity-code.md) | The slip due to progress read by activity code: own delays replayed alone and together, the overlap shown and not shared out | Proposed | 2026-12-21 |

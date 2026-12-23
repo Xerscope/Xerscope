@@ -2389,37 +2389,22 @@ les filtres de la page peuvent construire.
 
 ### Entonnoir d'une phrase
 
-- **Identifiant** : `query.apply` ; `funnel_line`.
-- **Affichage** : page **Gantt & WBS**, champ **Ask the schedule** (Interroger le planning) : la
-  légende sous la réponse, et le volet dépliable **Population, step by step**.
-- **Formule** : les lignes de la page après ses propres filtres, découpées par une étape par filtre
-  que contient la phrase : branche WBS, statut, catégorie de Float, code d'activité, ressource,
+- **Identifiant** : `query.funnel_of` ; `funnel_line`.
+- **Affichage** : page **Gantt & WBS**, champ **Ask the schedule** (Interroger le planning) : le
+  nombre à côté de chaque lecture, la ligne sous les listes, et le volet dépliable **Population, step by step**.
+- **Formule** : les lignes de la page après ses propres filtres, découpées par une étape par lecture
+  choisie dans les listes de la phrase : branche WBS, statut, catégorie de Float, code d'activité, ressource,
   jalons, Level of Effort, mots du nom, et les clauses avec `not` et `or`. Le décompte est le nombre
   de lignes restantes. Une comparaison en jours est faite en heures, le nombre de jours × le
   `hours_per_day` de l'activité.
-- **Entonnoir** : pour `critical not started` sur la démonstration : lignes de la page (30) → status
-  Not started [ask] (19) → float Critical [ask] (14) → population (14). La page affiche
-  `30 → status Not started 19 → float Critical 14`. Les deux étapes se lisent « statut non
-  commencée » et « Float critique ».
-- **Cible et statut** : aucune. Une phrase dont rien n'est compris ne conserve aucune ligne.
+- **Entonnoir** : pour `critical not started` sur la démonstration : lignes de la page (30) → Critical
+  [ask] (18) → Not started [ask] (14) → population (14). La page affiche
+  `30 → Critical 18 → Not started 14`. Les deux étapes se lisent « critique » et « non commencée ».
+- **Cible et statut** : aucune. Une phrase dont rien n'est compris ne filtre rien.
 - **Prérequis** : une mise à jour ; le mot `late` lit la Baseline de la page, et la fin planifiée là
   où la Baseline n'en a pas.
 - **Source** : xerscope ; `late` suit P6-12 et les mots de contrainte suivent P6-02 et P6-03.
-- **Code** : `analysis/ask/funnel.py`, `apply`, `mask` ; `analysis/query.py`.
-- **Pour approfondir** : Architecture, Ask.
-
-### Phrase de réponse
-
-- **Identifiant** : `query.answer`.
-- **Affichage** : page **Gantt & WBS**, bandeau sous **Ask the schedule**.
-- **Formule** : le nombre de lignes de l'entonnoir, le pire Total Float parmi elles et le Finish le
-  plus tardif. Le pire Float est celui de la ligne dont le `total_float_hr_cnt` est le plus bas,
-  affiché en wd du calendrier de cette activité.
-- **Entonnoir** : la population de l'entonnoir de la phrase.
-- **Cible et statut** : aucune.
-- **Prérequis** : une mise à jour.
-- **Source** : xerscope.
-- **Code** : `analysis/ask/answer.py`, `answer`.
+- **Code** : `analysis/ask/proposals.py`, `funnel_of`, `counts` ; `analysis/ask/funnel.py`, `mask`.
 - **Pour approfondir** : Architecture, Ask.
 
 ## Autres chiffres des pages

@@ -1,12 +1,14 @@
 // The Gantt's relationships: where each link runs, how it is drawn, and which activities a driving path
 // holds. Pure helpers, put before gantt.js in the same module (viz/gantt.py: gantt_assets).
-const DRIVING = 1, ON_PATH = 2; // bits of a link's flags (viz/gantt_logic.py)
+const DRIVING = 1, ON_PATH = 2, P6_DRIVING = 4; // bits of a link's flags (viz/gantt_logic.py)
 const CORNER_PX = 5, STUB_PX = 9, LANE_PX = 5;
 
-// [from, to, type, label, change, flags, notes] -> a named link
-const readLink = ([from, to, type, label, change, flags, notes]) => ({
+// [from, to, type, label, change, flags, notes] -> a named link; `hasP6Driving`: the update holds P6's dates,
+// which then say what drives, else the recalculation does
+const readLink = ([from, to, type, label, change, flags, notes], hasP6Driving) => ({
   from, to, type, label, change, notes,
-  isDriving: Boolean(flags & DRIVING),
+  isDriving: Boolean(flags & (hasP6Driving && change !== "deleted" ? P6_DRIVING : DRIVING)),
+  isRecalculatedDriving: Boolean(flags & DRIVING),
   isOnPath: Boolean(flags & ON_PATH),
 });
 

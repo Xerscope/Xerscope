@@ -436,6 +436,18 @@ def schedule(
     return _schedule(snapshot, extra_hours, options, base)
 
 
+def driving_on_p6_dates(snapshot: Snapshot) -> pd.DataFrame:
+    """Return whether each relationship drives its successor on the dates P6 stored (LINK_COLS), nothing recalculated.
+
+    The rule of ``Schedule.links``, read on the remaining start and the early finish of the file, and on
+    P6's own date of the relationship (TASKPRED.aref) where P6 writes it. A relationship with an open end P6
+    never dated is left out: nothing tells whether it drives.
+
+    Raises as ``schedule`` does on a file it cannot read a network from.
+    """
+    return _Run(snapshot, {}, Options.from_snapshot(snapshot), None).driving_on_p6_dates()
+
+
 def _number_or_zero(value) -> float:
     """A number of the assignment table as a float, 0 when the file gives none."""
     return float(value) if pd.notna(value) else 0.0
@@ -1926,14 +1938,18 @@ class _Run:
         Relationship.Driving: "this relationship determines the early dates for the successor activity").
         A finished predecessor drives nothing, nor does any link into finished work; work under way has
         no driving link under Progress Override: its logic is ignored."""
-        if self.status[predecessor] == "TK_Complete" or self.status[code] == "TK_Complete":
-            return False
-        if self.status[code] == "TK_Active" and self.options.progressed == "progress_override":
+        if not self.can_drive(predecessor, code):
             return False
         if predecessor not in self.early_finish or code not in self.early_finish:
             return False
         bound = self.early_bound_through(predecessor, code, link_type, lag)
         return self.is_driven_by(code, link_type, bound)
+
+    def can_drive(self, predecessor: str, code: str) -> bool:
+        """False when no date makes the link drive: finished work at either end, or Progress Override."""
+        if self.status[predecessor] == "TK_Complete" or self.status[code] == "TK_Complete":
+            return False
+        return self.status[code] != "TK_Active" or self.options.progressed != "progress_override"
 
     def driving_links(self) -> pd.DataFrame:
         """Every relationship of the run (LINK_COLS) and whether it drives its successor."""
@@ -1943,6 +1959,46 @@ class _Run:
                 driving = self.is_driving_link(predecessor, code, link_type, lag)
                 rows.append({"pred_code": predecessor, "succ_code": code, "type": link_type, "driving": driving})
         return pd.DataFrame(rows, columns=LINK_COLS)
+
+    def driving_on_p6_dates(self) -> pd.DataFrame:
+        """``driving_links`` on the dates P6 stored: read, the passes not run."""
+        self._read_p6_dates()
+        relationships = self.snapshot.relationships
+        ends = zip(relationships["pred_code"], relationships["succ_code"], relationships["type"], strict=True)
+        p6_bounds = {link: bound for link, bound in zip(ends, relationships["aref"], strict=True) if pd.notna(bound)}
+        rows = []
+        for code, links in self.preds.items():
+            for predecessor, link_type, lag in links:
+                bound = p6_bounds.get((predecessor, code, link_type))
+                driving = self._drives_on_p6_dates(predecessor, code, link_type, lag, bound)
+                if driving is not None:
+                    rows.append((predecessor, code, link_type, driving))
+        return pd.DataFrame(rows, columns=LINK_COLS)
+
+    def _read_p6_dates(self) -> None:
+        """Take the remaining start and the early finish P6 stored for the open activities it dated in full."""
+        dates = self.activities[["restart_date", "early_start_date", "reend_date", "early_end_date"]]
+        starts = dates["restart_date"].fillna(dates["early_start_date"])
+        finishes = dates["reend_date"].fillna(dates["early_end_date"])
+        is_dated = starts.notna() & finishes.notna()
+        self.remaining_start = starts[is_dated].to_dict()
+        self.early_finish = finishes[is_dated].to_dict()
+
+    def _drives_on_p6_dates(
+        self, predecessor: str, code: str, link_type: str, lag: float, p6_bound: pd.Timestamp | None
+    ) -> bool | None:
+        """Tell whether the link drives on the dates P6 stored; None when P6 dated one of its ends in part.
+
+        ``p6_bound``: TASKPRED.aref, the start the link allows its successor whatever the link's type
+        (7,742 links of P6's exports, tests/test_driving.py).
+        """
+        if not self.can_drive(predecessor, code):
+            return False
+        if predecessor not in self.early_finish or code not in self.early_finish:
+            return None
+        if p6_bound is not None:
+            return self.is_driven_by(code, "FS", p6_bound)
+        return self.is_driven_by(code, link_type, self.early_bound_through(predecessor, code, link_type, lag))
 
     def early_bound_through(self, predecessor: str, code: str, link_type: str, lag: float) -> pd.Timestamp:
         """Earliest date a link from an unfinished predecessor allows ``code``: the predecessor's early

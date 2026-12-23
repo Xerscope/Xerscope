@@ -86,7 +86,7 @@ Table 2 gives the details and the exceptions.
 | Session memory of the app | Uploaded bytes, parsed files, computed results (at most 128 cached results per session), anonymiser mappings (at most four sets) | The session. How long Streamlit keeps a session after the browser leaves is not set by xerscope |
 | Process memory of the app | The lexicon of the **Ask the schedule** field, read once per process. It holds no session data | The process |
 | Temporary directory | An uploaded file over 1 MB passes through a temporary file while it arrives, unnamed on Linux and deleted when read (Streamlit's upload handler, as its source reads). In both Compose files `/tmp` is a tmpfs, that is, memory | The upload |
-| Lexicon folder (option C) | `suggested/suggestions.toml`, written by the app: one entry per correction a visitor clicks (word, label, column, facet, value, UTC time), never the sentence typed. `generated/variants.toml` and `generated/report.txt`, written by `lexicon-init` | Suggestions: purged after 90 days; file capped at 256 KB |
+| Lexicon folder (option C) | `generated/variants.toml` and `generated/report.txt`, written by `lexicon-init`; the app writes nothing there | Replaced at each run |
 | Volume `tailscale-state` (option C) | The identity of the Tailscale node | Until the volume is removed |
 | Container logs | See [Logging](#logging) in this guide | Set by the Docker service |
 | Exports folder | Your files, mounted read-only (`:ro`) in both Compose files | Yours |
@@ -118,8 +118,8 @@ become `ANON`. A file that still holds an original value is refused instead of b
 Dates, durations, units and logic are unchanged.
 
 Any visitor can turn the switch off for a session, and no setting forces it. With the switch off,
-the tables export is named `<project code>_xerscope_<format>.zip`. Two places keep traces of
-visitors: Caddy's log keeps their IP address, and the suggestions file keeps the words they clicked.
+the tables export is named `<project code>_xerscope_<format>.zip`. One place keeps traces of
+visitors: Caddy's log keeps their IP address.
 
 For your register, two points follow from the shipped files. The purpose of the processing is left
 to the host: the software reads the exports and draws the reports named in the system summary, and
@@ -270,7 +270,6 @@ The Compose file sets no project name. Started from a folder called `deploy`, th
 | `deploy/compose.yaml` | `caddy` | `./Caddyfile:/etc/caddy/Caddyfile` | Read-only |
 | `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_EXPORTS:-../exports}:/data` | Read-only |
 | `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}:/lexicon` | Read-only |
-| `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}/suggested:/lexicon/suggested` | Read-write |
 | `deploy/compose.yaml` | `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}/generated:/lexicon/generated` | Read-write |
 
 ### Option A: a workstation with uv
@@ -461,7 +460,7 @@ deployment and the exports folder.
 |---|---|---|---|
 | Application accounts | None | None | The app has no login, no role and no user list |
 | Shared login of option C | `XERSCOPE_USER` and `XERSCOPE_PASSWORD_HASH`, read by Caddy's `basic_auth` | Every page of the app | One login for all readers |
-| App container user | `USER nonroot` (65532) in the image; `user: "${XERSCOPE_UID:-65532}:${XERSCOPE_GID:-65532}"` in option C | Reads the exports folder; writes `suggested/`; `lexicon-init` also writes `generated/` | The exports folder must be readable by that uid |
+| App container user | `USER nonroot` (65532) in the image; `user: "${XERSCOPE_UID:-65532}:${XERSCOPE_GID:-65532}"` in option C | Reads the exports folder; `lexicon-init` writes `generated/` | The exports folder must be readable by that uid |
 | `caddy` container user | No `user:` key | The image's default user, with `NET_BIND_SERVICE` as its only capability | Root in the stock image: not established |
 | `tailscale` container user | No `user:` key | The image's default user, with no capability | Root according to the file's comment: not established |
 | Host account that runs Docker | Your host | Docker's own | Left to the host |
@@ -614,7 +613,7 @@ Table 18 gives the position of each file. The titles are the document's.
 | R12- "Limiter l'écriture de l'espace de stockage de chaque conteneur" | Not applicable: R12 is met | Not applicable |
 | R12- - "Limiter l'écriture de l'espace de stockage de l'ensemble des conteneurs" | Not applicable | Not applicable |
 | R13 "Créer un système de stockage pour les données non persistantes" | Met: tmpfs on `/tmp` (`mode=1777,size=256m`) and `/home/nonroot` (`mode=700,size=16m`), owned by 65532 | Met: each tmpfs has a size and a mode |
-| R14 "Créer un système de stockage pour les données persistantes ou partagées" | Met for the read-only part: `./exports:/data:ro`. No writable mount | Partly met: read-only mounts carry `:ro`. The writable ones (`tailscale-state`, `generated/`, `suggested/`) carry no size limit. The app stops recording suggestions at 256 KB |
+| R14 "Créer un système de stockage pour les données persistantes ou partagées" | Met for the read-only part: `./exports:/data:ro`. No writable mount | Partly met: read-only mounts carry `:ro`. The writable ones (`tailscale-state`, `generated/`) carry no size limit |
 | R15 "Restreindre l'accès aux répertoires et aux fichiers sensibles" | Met by the mount list. File permissions: left to the host | Met by the mount list and by the uid of `XERSCOPE_UID`. Permissions on `deploy/.env`, the exports and the lexicon folder: left to the host |
 | R16 "Exporter les journaux avec Docker" | Left to the host (Docker service). No `logging:` key | Left to the host. No `logging:` key, by choice stated in the file's header |
 | R16- "Exporter les journaux depuis l'intérieur du conteneur" | Not met: no exporter in the image | Not met: no exporter in any container |
@@ -833,8 +832,8 @@ are created in Tailscale's admin console: the remote deployment guide describes 
 2. In `.env`, fill in `TS_AUTHKEY`, `XERSCOPE_USER`, `XERSCOPE_PASSWORD_HASH`, `XERSCOPE_PATH` and
    `XERSCOPE_EXPORTS`. The comments of `.env.example` give the command that generates the hash and
    the command that generates the prefix. Keep the single quotes around the hash.
-3. In `.env`, set `XERSCOPE_LEXICON_DIR` to an existing folder that holds `generated/`, `curated/`
-   and `suggested/`, writable by the app's account. The mounts are unconditional, and what Docker
+3. In `.env`, set `XERSCOPE_LEXICON_DIR` to an existing folder that holds `generated/` and `curated/`,
+   owned by the app's account. The mounts are unconditional, and what Docker
    does with a missing folder is not established.
 4. Check that the settings are complete:
 
@@ -991,7 +990,6 @@ Docker service keeps the lines with its default driver.
 | Caddy, default logger | Proxy errors, JSON | The prefix is replaced in the request URI and the `Referer`; `Sec-Websocket-Protocol` is deleted |
 | tailscaled | Its own lines | `TS_NO_LOGS_NO_SUPPORT: "true"` is set so that no diagnostic log is sent to Tailscale. Content not established |
 | `lexicon-init` | Counts, source column names, and the folder path in one error message | No export name and no word. `generated/report.txt` names the files it skipped |
-| Suggestions of the **Ask the schedule** field | None | Nothing about a suggestion is printed or logged |
 
 The CI job `deploy` fails when the secret prefix reaches Caddy's log. The `Caddyfile` has no filter
 for the `Authorization` and `Cookie` request headers: what Caddy writes for them is Caddy's default

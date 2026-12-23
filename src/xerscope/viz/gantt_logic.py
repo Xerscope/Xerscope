@@ -13,7 +13,7 @@ import pandas as pd
 
 from .charts import SERIES
 
-DRIVING, ON_PATH = 1, 2  # bits of a link's flags
+DRIVING, ON_PATH, P6_DRIVING = 1, 2, 4  # bits of a link's flags
 # added is the theme's green and the longest path its amber; a type or lag changed is violet, per theme
 LINK_COLOURS = {"deleted": SERIES[4], "changed": "light-dark(#7a4bc2, #c3a3ff)"}
 _LINK = re.compile(r"(FS|SS|FF|SF)(?:([+-][\d.e+-]+)d)?")
@@ -38,7 +38,8 @@ def _lines(link) -> list[list]:
     """Return ``[type, label, change, flags, notes]`` for each relationship of one pair."""
     change = link.kind
     drives = link.driving_before if change == "deleted" else link.driving
-    flags = DRIVING * (drives is True) + ON_PATH * bool(link.on_path)
+    is_p6_driving = change != "deleted" and link.driving_on_p6_dates is True
+    flags = DRIVING * (drives is True) + ON_PATH * bool(link.on_path) + P6_DRIVING * is_p6_driving
     labels = (link.after or link.before).split(", ")
     if change == "changed":  # the pair changed as a whole: said once, on its first line
         said = [f"{link.before} → {link.after}"] + [""] * (len(labels) - 1)
