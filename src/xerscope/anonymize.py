@@ -207,7 +207,7 @@ class CodeClash(LeakError):
 
 
 # A value of a P6 activity code can name a company: numbered, so that the rows are still told apart.
-CODE_VALUE_COLUMN = "code_value"
+CODE_VALUE_COLUMNS = frozenset({"code_value", "work_part"})
 
 
 def _numbered(values: pd.Series) -> list[str]:
@@ -575,7 +575,7 @@ class Anonymizer:
     WBS_CODE_COLUMNS = frozenset({"wbs_code", "pred_wbs_code", "succ_wbs_code"})
     # columns xerscope writes itself (statuses, P6 enumerations, rule reasons, check names)
     # lists of Activity IDs a rule writes: "B2, C3" (drives, lagged_from) or "B2 (FS), C3 (SS)" (ahead_of)
-    CODE_LIST_COLUMNS = frozenset({"drives", "lagged_from", "ahead_of"})
+    CODE_LIST_COLUMNS = frozenset({"drives", "lagged_from", "ahead_of", "furthest_behind"})
     SAFE_TEXT = frozenset(
         {"type", "status", "constraint", "reason", "check_id", "check", "check_status", "pred_type", "status_now",
          "differences", "previous", "now", "set", "pred_status", "succ_status",
@@ -628,7 +628,7 @@ class Anonymizer:
         """The notes, the project ids or the code values of ``frame`` renamed; None for any other column."""
         if column == "note":
             return self._notes(values)
-        if column == CODE_VALUE_COLUMN:
+        if column in CODE_VALUE_COLUMNS:
             return _numbered(values)
         if is_project_id_column(column):
             return [self._project_ids(value) for value in values]

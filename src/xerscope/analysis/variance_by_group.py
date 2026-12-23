@@ -14,8 +14,8 @@ from .delay_by_code import NO_VALUE, value_of_tasks
 WBS_LEVEL_1 = "WBS level 1"
 PROJECT_LEVEL = "(project level)"  # the activities on the project node or on no WBS
 VARIANCE_COLUMNS = [
-    "code_value", "tasks_held", "tasks_behind", "bac_hr", "pv_hr", "ev_hr", "sv_hr", "spi", "lowest_float_d",
-    "task_code", "task_name",
+    "work_part", "tasks_held", "tasks_behind", "bac_hr", "pv_hr", "ev_hr", "sv_hr", "spi", "lowest_float_d",
+    "furthest_behind", "task_name",
 ]  # fmt: skip
 
 
@@ -36,31 +36,33 @@ def variance_by_group(earned_values: pd.DataFrame, group_of_task: pd.Series, tot
     ``earned_values``: ``evm.earned``, of which the tasks the update holds count. No SPI where nothing was planned
     yet. ``tasks_behind``: the tasks that earned less than planned; ``lowest_float_d``: the lowest of their total
     floats (``total_float_d``, by Activity ID), as hours missing on tasks with float do not move the finish yet;
-    ``task_code`` and ``task_name``: the one with the most hours missing. The group is ``code_value``, a column the
+    ``furthest_behind`` and ``task_name``: the one with the most hours missing. The group is ``work_part``, a column the
     anonymised exports number: it can name a company.
     """
     held = earned_values[earned_values["in_snapshot"]]
     tasks = held.rename(columns={"bl_labor_hr": "bac_hr"})[["task_name", "bac_hr", "pv_hr", "ev_hr"]].assign(
-        code_value=held.index.map(group_of_task).fillna(NO_VALUE),
+        work_part=held.index.map(group_of_task).fillna(NO_VALUE),
         sv_hr=held["ev_hr"] - held["pv_hr"],
         lowest_float_d=total_float_d.reindex(held.index),
     )
-    groups = tasks.groupby("code_value")[["bac_hr", "pv_hr", "ev_hr", "sv_hr"]].sum()
-    groups["tasks_held"] = tasks.groupby("code_value").size()
+    groups = tasks.groupby("work_part")[["bac_hr", "pv_hr", "ev_hr", "sv_hr"]].sum()
+    groups["tasks_held"] = tasks.groupby("work_part").size()
     groups["spi"] = groups["ev_hr"] / groups["pv_hr"].where(groups["pv_hr"] > 0)
     groups = groups.join(_tasks_behind(tasks[tasks["sv_hr"].round(2) < 0]))
     groups["tasks_behind"] = groups["tasks_behind"].fillna(0).astype(int)
-    groups[["task_code", "task_name"]] = groups[["task_code", "task_name"]].fillna("")
+    groups[["furthest_behind", "task_name"]] = groups[["furthest_behind", "task_name"]].fillna("")
     with_hours = groups[groups["bac_hr"] > 0].reset_index()
-    return with_hours.sort_values(["sv_hr", "code_value"], ignore_index=True)[VARIANCE_COLUMNS]
+    return with_hours.sort_values(["sv_hr", "work_part"], ignore_index=True)[VARIANCE_COLUMNS]
 
 
 def _tasks_behind(behind: pd.DataFrame) -> pd.DataFrame:
     """Return, per group, how many tasks are ``behind``, their lowest float and the one with the most hours missing."""
-    furthest = behind.sort_values("sv_hr", kind="stable").drop_duplicates("code_value").reset_index(names="task_code")
-    by_group = behind.groupby("code_value")
+    furthest = (
+        behind.sort_values("sv_hr", kind="stable").drop_duplicates("work_part").reset_index(names="furthest_behind")
+    )
+    by_group = behind.groupby("work_part")
     counts = pd.DataFrame({"tasks_behind": by_group.size(), "lowest_float_d": by_group["lowest_float_d"].min()})
-    return counts.join(furthest.set_index("code_value")[["task_code", "task_name"]])
+    return counts.join(furthest.set_index("work_part")[["furthest_behind", "task_name"]])
 
 
 def variance_reading(groups: pd.DataFrame) -> str:
@@ -68,7 +70,7 @@ def variance_reading(groups: pd.DataFrame) -> str:
     behind = groups[groups["sv_hr"].round() < 0]
     if behind.empty:
         return "No group is behind plan."
-    first, first_hr, behind_hr = behind["code_value"].iloc[0], -behind["sv_hr"].iloc[0], -behind["sv_hr"].sum()
+    first, first_hr, behind_hr = behind["work_part"].iloc[0], -behind["sv_hr"].iloc[0], -behind["sv_hr"].sum()
     share_pct = 100 * first_hr / behind_hr
     carried = f"{behind_hr:,.0f} h behind plan: {first} carries {first_hr:,.0f} h of them ({share_pct:.0f} %)."
     if len(behind) == 1:

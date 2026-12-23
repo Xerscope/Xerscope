@@ -3476,7 +3476,7 @@ def test_earned_value_vac_delta_starts_with_its_sign_and_indices_read_to_two_dec
     assert "VAC" in metrics["EAC"].proto.help
     assert re.fullmatch(r"\d\.\d\d", metrics["SPI (labor units)"].value)
     assert metrics["SPI (labor units)"].delta == ""
-    series = next(d.value for d in app.dataframe if "spi" in d.value.columns)
+    series = next(d.value for d in app.dataframe if {"data_date", "spi"} <= set(d.value.columns))
     assert series["spi"].iloc[0] == "–" and re.fullmatch(r"\d\.\d\d", series["spi"].iloc[-1])
     assert "None" not in series.astype(str).to_numpy()
 

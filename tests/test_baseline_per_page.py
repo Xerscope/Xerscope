@@ -127,7 +127,7 @@ def test_earned_value_reads_each_update_on_its_own_baseline(two_baselines, tmp_p
     assert _baseline_used(at).startswith("P6 Project Baseline in the file (BL2, ")
     assert _pv_pct_against(tmp_path, "b.xer", "a.xer") == "100.0 %"
     assert _metric(at, PERCENT_SCHEDULED) == _pv_pct_against(tmp_path, "b.xer", "b.xer") == "33.3 %"
-    updates = next(frame for frame in at.dataframe if "pv_hr" in frame.value.columns).value
+    updates = next(frame for frame in at.dataframe if {"data_date", "pv_hr"} <= set(frame.value.columns)).value
     assert updates["pv_hr"].tolist() == pytest.approx([0, 40 * 5 / 15])
 
 
@@ -141,7 +141,7 @@ def test_a_picked_baseline_applies_to_the_latest_update_alone(tmp_path, monkeypa
     baseline_box(at).select(at.session_state["store"].labels[0])
     at = _on_second_update(at, "views/earned_value.py")
     assert " · BL update 2026-03-02 (the window's choice) · " in _banner_label(at)
-    updates = next(frame for frame in at.dataframe if "pv_hr" in frame.value.columns).value
+    updates = next(frame for frame in at.dataframe if {"data_date", "pv_hr"} <= set(frame.value.columns)).value
     assert updates["pv_hr"].isna().tolist() == [True, False]
     assert any("Left blank, without a baseline at hand: 1 update." in caption.value for caption in at.caption)
     picker = at.selectbox(key="ev_snap")
@@ -181,5 +181,5 @@ def test_on_the_demo_the_earned_value_page_reads_the_baseline_picked(sample_dir,
     assert _metric(at, "Percent complete") == f"{point['ev_pct']:.1f} %"
     assert _metric(at, PERCENT_SCHEDULED) == f"{point['pv_pct']:.1f} %"
     assert _metric(at, "Plan reached") == ui.fmt_date(schedule.es_date)
-    updates = next(frame for frame in at.dataframe if "pv_hr" in frame.value.columns).value
+    updates = next(frame for frame in at.dataframe if {"data_date", "pv_hr"} <= set(frame.value.columns)).value
     assert len(updates) == len(store)

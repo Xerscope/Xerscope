@@ -33,17 +33,17 @@ def _by_discipline(update, baseline) -> pd.DataFrame:
     return variance_by_group(earned(update, baseline), group_of_tasks(update, "Discipline"), NO_FLOAT)
 
 
-def test_the_variance_is_shared_out_by_code_value():
+def test_the_variance_is_shared_out_by_work_part():
     """CIV: 40 + 20 earned of 80 planned, -20, SPI 0.75. MEC: 20 + 0 of 80, -60, SPI 0.25. No discipline: E, on
     plan. The value furthest behind comes first; its largest gap is D, 40 h."""
-    table = _by_discipline(end_of_week_2(), the_plan()).set_index("code_value")
+    table = _by_discipline(end_of_week_2(), the_plan()).set_index("work_part")
     assert table.index.tolist() == ["MEC", "CIV", "(no value)"]
     assert table["sv_hr"].tolist() == [-60.0, -20.0, 0.0]
     assert table["spi"].tolist() == [0.25, 0.75, 1.0]
     assert table["bac_hr"].tolist() == [80.0, 80.0, 40.0]
     assert table["tasks_held"].tolist() == [2, 2, 1]
     assert table["tasks_behind"].tolist() == [2, 1, 0]
-    assert table["task_code"].tolist() == ["D", "B", ""]
+    assert table["furthest_behind"].tolist() == ["D", "B", ""]
 
 
 def test_the_lowest_float_of_the_late_tasks_says_whether_the_finish_is_at_risk():
@@ -51,7 +51,7 @@ def test_the_lowest_float_of_the_late_tasks_says_whether_the_finish_is_at_risk()
     update = end_of_week_2()
     floats = pd.Series({"A": 0.0, "B": 10.0, "C": 3.0, "D": -2.0, "E": 5.0})
     table = variance_by_group(earned(update, the_plan()), group_of_tasks(update, "Discipline"), floats)
-    lowest = table.set_index("code_value")["lowest_float_d"]
+    lowest = table.set_index("work_part")["lowest_float_d"]
     assert (lowest["MEC"], lowest["CIV"]) == (-2.0, 10.0)
     assert pd.isna(lowest["(no value)"])
 
@@ -92,7 +92,7 @@ def test_a_group_with_nothing_to_earn_is_left_out_and_one_not_due_has_no_spi():
         index=pd.Index(["A", "B"], name="task_code"),
     )
     table = variance_by_group(values, pd.Series({"A": "milestones", "B": "later"}), NO_FLOAT)
-    assert table["code_value"].tolist() == ["later"]
+    assert table["work_part"].tolist() == ["later"]
     assert table["spi"].isna().all()
 
 
@@ -101,13 +101,13 @@ def test_an_anonymised_export_numbers_the_groups_and_names_none():
     table = _by_discipline(end_of_week_2(), the_plan())
     table.insert(0, "split_by", "Discipline")
     anonymous = Anonymizer().frame(table)
-    assert anonymous["code_value"].tolist() == ["Value 1", "Value 2", "Value 3"]
+    assert anonymous["work_part"].tolist() == ["Value 1", "Value 2", "Value 3"]
     assert set(anonymous["split_by"]) == {""}
     assert not Anonymizer.SAFE_TEXT & set(table)
 
 
 def _table(**gaps: float) -> pd.DataFrame:
-    return pd.DataFrame({"code_value": list(gaps), "sv_hr": list(gaps.values())}).sort_values("sv_hr")
+    return pd.DataFrame({"work_part": list(gaps), "sv_hr": list(gaps.values())}).sort_values("sv_hr")
 
 
 def test_the_reading_names_who_carries_most_of_the_hours_behind():
@@ -140,7 +140,7 @@ def _shown(folder, monkeypatch) -> AppTest:
 
 def _variances(at: AppTest) -> dict[str, float]:
     table = next(frame.value for frame in at.dataframe if "tasks_behind" in frame.value)
-    return dict(zip(table["code_value"], table["sv_hr"], strict=True))
+    return dict(zip(table["work_part"], table["sv_hr"], strict=True))
 
 
 def test_earned_value_shares_the_variance_by_wbs_level_1(sample_dir, monkeypatch):

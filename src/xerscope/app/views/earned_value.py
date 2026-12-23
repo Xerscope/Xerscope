@@ -389,7 +389,7 @@ def show_variance_by_group(snapshot, earned_values: pd.DataFrame) -> None:
     group = st.selectbox(
         "Share the variance by",
         [WBS_LEVEL_1, *dict.fromkeys(snapshot.code_values["code_type"])],
-        help="WBS level 1, or a P6 activity code type of the update (ACTVTYPE). Pick the one that says who does the "
+        help="WBS level 1, or a task code of the update (ACTVTYPE in the file). Pick the one that says who does the "
         "work: the first row is then who to call.",
         key="ev_variance_group",
     )
@@ -399,10 +399,6 @@ def show_variance_by_group(snapshot, earned_values: pd.DataFrame) -> None:
         groups,
         key="ev_variance",
         reading="ev_variance",
-        overrides={
-            "code_value": st.column_config.TextColumn(group),
-            "task_code": st.column_config.TextColumn("Furthest behind", help="The task with the most hours missing."),
-        },
     )
     csv_download(
         groups.assign(split_by=group),

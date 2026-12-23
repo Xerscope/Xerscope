@@ -504,6 +504,8 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "shift_wd": ("Shift (wd)", "signed", ""),
     "changes": ("Changes applied", "int", ""),
     # who carries the variance (analysis/variance_by_group.py)
+    "work_part": ("Part of the work", "text", "WBS level 1, or value of the task code picked above the table."),
+    "furthest_behind": ("Furthest behind", "text", "The task with the most hours missing."),
     "lowest_float_d": (
         "Lowest float (wd)",
         "d1",
