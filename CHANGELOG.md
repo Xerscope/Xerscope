@@ -275,6 +275,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - Remote stack: the host is a Linux machine with Docker Compose, no longer a Synology NAS. docs/deploy.md is
   rewritten for it. The lexicon folder defaults to `deploy/lexicon` instead of `/docker/xerscope/lexicon`: a stack
   that relied on the old default sets `XERSCOPE_LEXICON_DIR`.
+- `XERSCOPE_LOAD_WORKERS` is followed above 2, up to one process per core; unset, the app still reads two files at
+  once at most.
 
 - Every dependency at its latest release: urllib3 2.8.1 (CVE-2026-141412 to -141415), PyYAML 6.0.5
   (CVE-2026-142207), Streamlit 1.69, uv 0.14 and, to build Pocket ID's pages, vite-plus 1.11.1 (three

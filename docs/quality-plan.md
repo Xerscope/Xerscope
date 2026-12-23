@@ -77,9 +77,9 @@ Risks to decide with the maintainer, same form:
 8. **PERF-14 / APP-08** memory: raw file bytes kept for the session's life (about 1 GB for twenty
    exports) and schedule frames held per page; drop the bytes once parsed, bound the memo. M.
    Open (docs/backlog.md, App).
-9. **PERF-09** `MAX_WORKERS = 2` is a memory limit written as a constant: a `Settings` value. S.
-   Open: `MAX_WORKERS` is still a constant of `app/reading.py`; `XERSCOPE_LOAD_WORKERS` only
-   lowers it.
+9. **PERF-09** `MAX_WORKERS = 2` was a memory limit written as a constant. S.
+   Done: two is the default only (`DEFAULT_WORKERS`, `app/reading.py`); `XERSCOPE_LOAD_WORKERS`
+   raises it, up to one process per core.
 
 Handed to the engine session (reported with numbers in the perf report): PERF-03 (`_Engine.result`
 per-activity Python, 26 s of 31), PERF-04 (`_comparison` reads 900 000 scalars with `.at`), PERF-05

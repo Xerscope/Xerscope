@@ -580,7 +580,7 @@ Le tableau 16 liste les variables d'environnement que lit le code de l'applicati
 | `XERSCOPE_FOLDER_ROOT` | Non définie | Racine sous laquelle un dossier saisi est lu ; sinon `XERSCOPE_DATA`, sinon le répertoire personnel |
 | `XERSCOPE_DATA_LOCKED` | Non définie ; `"true"` dans l'option C | Avec `1`, `true` ou `yes` (quelle que soit la casse) : pas de champ de dossier, pas de téléversement de `.xer` ni de Baseline, pas de page Debug |
 | `XERSCOPE_DEBUG_PAGE` | Non définie | Avec `1`, `true` ou `yes` : la page Debug sur une instance verrouillée, « to whoever holds the URL » (pour quiconque détient l'URL). Son bloc sur l'environnement d'exécution reste masqué |
-| `XERSCOPE_LOAD_WORKERS` | Un processus par cœur, au plus 2 ; `1` dans l'option C | Nombre de processus de lecture. Une valeur supérieure à 2 est lue comme 2 |
+| `XERSCOPE_LOAD_WORKERS` | `2` ; `1` dans l'option C | Nombre de processus de lecture, jamais plus d'un par cœur |
 | `XERSCOPE_LEXICON` | Non définie ; `/lexicon` dans l'option C | Dossier du lexique du champ **Ask the schedule**. Non définie : l'application n'écrit aucun fichier |
 | `XERSCOPE_SYNC_LOAD`, `XERSCOPE_STRICT_READINGS` | Non définies | Utilisées par les tests uniquement |
 
