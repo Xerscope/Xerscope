@@ -128,6 +128,7 @@ def settings_form(metric, prefix: str) -> tuple[str, dict]:
         saved.get(f"{prefix}:target", metric.threshold_label),
         key=ui.fresh_key(prefix, "target"),
         label_visibility="collapsed",
+        max_chars=ui.FILTER_CHARS,
         help=f"The result that passes, written as: {TARGET_FORMS}. Change it to see the status the check would "
         "have; the standard itself is not changed.",
     )
@@ -209,7 +210,7 @@ st.session_state.setdefault("audit_std", "P6" if "P6" in available else None)
 standard_id = st.segmented_control(
     "Standard",
     list(available),
-    format_func=lambda key: available[key].name,
+    format_func=lambda key: ui.label_text(available[key].name),
     key="audit_std",
     help="The standard whose checks can be audited: P6 Check Schedule, DCMA 14-Point, DCMA DECM v8.0, "
     "Integrity, or an uploaded one. Pick the one your report follows; P6 is the default.",
@@ -261,9 +262,9 @@ target, params = settings_form(metric, prefix)
 try:
     audited = with_settings(metric, target, params)
 except ValueError as exc:
-    st.error(str(exc), icon=":material/block:")
+    st.error(ui.md_text(exc), icon=":material/block:")
     st.stop()
-st.info("  \n".join(settings_lines(audited)), icon=":material/rule:")
+st.info("  \n".join(ui.md_text(line) for line in settings_lines(audited)), icon=":material/rule:")
 
 standard_result = metric_result(metric, snapshot, store)
 # through the session's cache, like the standard's: a redraw that changes no setting computes nothing

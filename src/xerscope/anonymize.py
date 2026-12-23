@@ -206,6 +206,16 @@ class CodeClash(LeakError):
     """Two original values of one kind would get the same new code."""
 
 
+# A value of a P6 activity code can name a company: numbered, so that the rows are still told apart.
+CODE_VALUE_COLUMNS = frozenset({"code_value", "work_part"})
+
+
+def _numbered(values: pd.Series) -> list[str]:
+    """``values`` as "Value 1", "Value 2" in the order they first appear, as the monthly report numbers them."""
+    numbers, _ = pd.factorize(values)
+    return [f"Value {number + 1}" for number in numbers]
+
+
 @dataclass
 class Anonymizer:
     """New codes and the text values to keep out, for one set of XER files (one session)."""
@@ -565,7 +575,7 @@ class Anonymizer:
     WBS_CODE_COLUMNS = frozenset({"wbs_code", "pred_wbs_code", "succ_wbs_code"})
     # columns xerscope writes itself (statuses, P6 enumerations, rule reasons, check names)
     # lists of Activity IDs a rule writes: "B2, C3" (drives, lagged_from) or "B2 (FS), C3 (SS)" (ahead_of)
-    CODE_LIST_COLUMNS = frozenset({"drives", "lagged_from", "ahead_of"})
+    CODE_LIST_COLUMNS = frozenset({"drives", "lagged_from", "ahead_of", "furthest_behind"})
     SAFE_TEXT = frozenset(
         {"type", "status", "constraint", "reason", "check_id", "check", "check_status", "pred_type", "status_now",
          "differences", "previous", "now", "set", "pred_status", "succ_status",
@@ -615,9 +625,11 @@ class Anonymizer:
         return ", ".join(items)
 
     def _renamed(self, column: str, values: pd.Series) -> list | None:
-        """The notes or the project ids of ``frame`` renamed; None for any other column."""
+        """The notes, the project ids or the code values of ``frame`` renamed; None for any other column."""
         if column == "note":
             return self._notes(values)
+        if column in CODE_VALUE_COLUMNS:
+            return _numbered(values)
         if is_project_id_column(column):
             return [self._project_ids(value) for value in values]
         return None

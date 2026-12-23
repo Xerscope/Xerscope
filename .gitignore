@@ -21,3 +21,5 @@ deploy/secrets/
 deploy/lexicon/
 deploy/readers/
 deploy/pocket-id-data/
+deploy/ci/edge.key
+deploy/ci/edge.crt

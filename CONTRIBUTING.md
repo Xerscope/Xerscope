@@ -245,7 +245,9 @@ axe-core 4.14.0 on every page against WCAG 2.2 A and AA, and fails on a finding 
 script's `KNOWN` list (Streamlit's own markup). `scripts/windows_check.py` (same
 group, no argument) replays the Files window scenarios in Chromium: the counter and the
 boxes ticked in the page must agree. The `windows` workflow runs it on each pull request
-that touches `src/xerscope/app/`, and gates nothing. `scripts/gantt_check.py` (same group,
+that touches `src/xerscope/app/`, and gates nothing. The `signed-in` workflow (`scripts/signed_in.py`)
+signs in to the whole of `deploy/` with a passkey, on each pull request that touches it or the app, and
+on Mondays; it gates nothing either. `scripts/gantt_check.py` (same group,
 run by hand when `viz/gantt.js` or `gantt.css` change) measures the Gantt's four scales and its
 sideways scroll in Chromium, light and dark, on a desktop and a phone, and reads every page at the sizes a
 4K and a 1440p screen scaled at 300 % leave. `--units 120` runs it on a project of over 3,000 activities.

@@ -96,8 +96,13 @@ value in `st.session_state["_memo"]`, never process-wide. The full key is
 - `key` names the analysis and everything else it reads.
 - An analysis that reads no baseline (change log, PPC, milestones, exports, forecast) passes
   `baseline=False`: a change of baseline or of EV basis then recomputes nothing for it.
-- Past `MEMO_SIZE = 128` entries the least recently used goes. `keep=False` returns the value
+- Past `MEMO_SIZE = 128` entries, plus one per check of the uploaded standard (64 at most, one standard at a
+  time), the least recently used goes. `keep=False` returns the value
   without storing it (a series over every update that should not hold each update's frames).
+
+**One series read at a time.** `LoadJob.run` holds a lock of the whole process: two readers pressing Done together
+would parse two exports at about a gigabyte each and pass the memory cap, which ends every session. The second
+load waits, and reads nothing if its choice changed meanwhile.
 
 **One result per check.** `cache.metric_result(metric, snapshot, store)` holds one `CheckResult`
 per (metric as written, update, baseline, EV basis): its key is `("metric", repr(metric), source,

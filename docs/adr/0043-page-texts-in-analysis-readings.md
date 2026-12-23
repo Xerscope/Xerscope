@@ -27,7 +27,7 @@ rule parameters.
 
 - `analysis/readings.py` holds what a page shows next to a figure, a chart or a table: the names of the
   sources, `KPI_FORMULAS`, `Reading`, `READINGS` and its shared paragraphs, `schedule_reading`,
-  `es_min_max_reading`. It imports nothing from the package.
+  `p6_finish_reading`, `es_min_max_reading`, `baseline_change_text`. It imports nothing from the package.
 - `analysis/explain.py` keeps the account of a check: `explain`, `Explanation`, `settings_lines`,
   `critical_definition`.
 - No name is re-exported from `explain`: each importer names the module that holds what it uses.
@@ -43,7 +43,7 @@ rule parameters.
 
 ## Consequences
 
-- `explain.py` is 308 lines; `readings.py` is 1 065, of which `READINGS` alone is about 700: a single
+- `explain.py` is 308 lines; `readings.py` is 1 152, of which `READINGS` alone is about 720: a single
   assignment that cannot be cut at a definition boundary.
 - The file that grows with each page is now the one whose name says so.
 - The other splits of docs/structure-proposal.md are not decided by this record.

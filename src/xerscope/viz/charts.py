@@ -277,8 +277,14 @@ def _add_schedule_variance(
     )
 
 
-def build_index_trend(series: pd.DataFrame, columns: dict[str, str]) -> go.Figure:
-    """Performance indices per update on one ratio axis, 1.0 and the alert threshold marked."""
+def build_index_trend(
+    series: pd.DataFrame, columns: dict[str, str], new_baselines: Sequence[pd.Timestamp] = ()
+) -> go.Figure:
+    """Performance indices per update on one ratio axis, 1.0 and the alert threshold marked.
+
+    ``new_baselines``: the status dates of the updates read on another plan than the one before, each marked,
+    as the line on its left and on its right are not one trend.
+    """
     figure = go.Figure()
     ends = []
     for i, (column, name) in enumerate(columns.items()):
@@ -309,6 +315,9 @@ def build_index_trend(series: pd.DataFrame, columns: dict[str, str]) -> go.Figur
         annotation_text=f"{INDEX_ALERT:g}",
         annotation_position="bottom left",
     )
+    for date in new_baselines:
+        figure.add_vline(x=date, line=dict(color=NEUTRAL, width=1, dash="dash"))
+        figure.add_annotation(x=date, y=1, yref="paper", text="New baseline", showarrow=False, xanchor="left", xshift=4)
     return _with_house_style(figure, "index_trend", 380, "index", end_labels=True)
 
 
@@ -375,7 +384,7 @@ def build_mta(
         move_colour = _mta_move_colour(drift_wd, last_wd)
         drawn = rows.loc[: rows["forecast"].last_valid_index()]  # blank forecast = hidden update: the line breaks
         figure.add_trace(_mta_trace(code, drawn, line_colour, move_colour))
-        label = _mta_end_label(code, drift_wd, last_wd, move_colour)
+        label = _mta_end_label(_plotly_text(code), drift_wd, last_wd, move_colour)
         ends.append((drawn["data_date"].iloc[-1], drawn["forecast"].iloc[-1], label))
     _add_end_labels(figure, ends, (last_date - first_date).value)
     figure = _with_house_style(
@@ -408,7 +417,7 @@ def _mta_trace(code: str, drawn: pd.DataFrame, line_colour: str, move_colour: st
         x=drawn["data_date"],
         y=drawn["forecast"].astype(object).where(drawn["forecast"].notna(), None),
         mode="lines+markers",
-        name=f"{code} {drawn['task_name'].iloc[-1]}",
+        name=_plotly_text(f"{code} {drawn['task_name'].iloc[-1]}"),
         line=dict(color=line_colour, width=LINE),
         marker=dict(
             # the last point bigger when it drifted: red / orange series stay apart
@@ -416,7 +425,8 @@ def _mta_trace(code: str, drawn: pd.DataFrame, line_colour: str, move_colour: st
             symbol=["diamond" if is_complete else "circle" for is_complete in drawn["is_complete"].to_numpy()],
             color=[line_colour] * earlier_points + [move_colour or line_colour],
         ),
-        hovertemplate=f"{code}: " + "%{y|%Y-%m-%d}<extra></extra>",
+        meta=_plotly_text(code),
+        hovertemplate="%{meta}: %{y|%Y-%m-%d}<extra></extra>",
         cliponaxis=False,  # the first update's points sit on the left edge: drawn whole
     )
 
@@ -550,16 +560,24 @@ def build_activity_history(history: pd.DataFrame, logic: pd.DataFrame, shown: Se
     return figure
 
 
+def _plotly_text(value: object) -> str:
+    """Text from a file for a Plotly label or hover, which read HTML: shown as written."""
+    return html.escape(str(value), quote=False)
+
+
 def _logic_line(rows: pd.DataFrame, role: str, colour: str, notes: Sequence[str] | None = None) -> go.Scatter:
     """One activity's total float across the updates; ``notes``: a hover line per point, after the float."""
     if rows.empty:
         return go.Scatter(x=[], y=[], name=LOGIC_ROLE[role], line=dict(color=colour))
-    code = html.escape(str(rows["task_code"].iloc[0]))
+    code = _plotly_text(rows["task_code"].iloc[0])
     role_text = _role_text(role, int(rows["level"].min()))
     constraints = [
         _constraints_text(first, second) for first, second in zip(rows["primary"], rows["secondary"], strict=True)
     ]
-    link = [link_text(kind, driving) for kind, driving in zip(rows["link_type"], rows["driving_link"], strict=True)]
+    link = [
+        _plotly_text(link_text(kind, driving))
+        for kind, driving in zip(rows["link_type"], rows["driving_link"], strict=True)
+    ]
     notes = [""] * len(rows) if notes is None else list(notes)
     return go.Scatter(
         x=rows["data_date"],
@@ -569,7 +587,8 @@ def _logic_line(rows: pd.DataFrame, role: str, colour: str, notes: Sequence[str]
         line=dict(color=colour, width=LINE * 2 if role == "task" else LINE, dash=LOGIC_DASH[role]),
         marker=_logic_markers(constraints, rows["driving_link"]),
         customdata=np.stack([link, [_hover_line(text) for text in constraints], notes], axis=-1),
-        hovertemplate=f"<b>{code}</b> · {role_text} %{{customdata[0]}}: TF %{{y}} wd"
+        meta=code,  # through %{meta}: written into the template, an ID holding %{y} would name a field
+        hovertemplate=f"<b>%{{meta}}</b> · {role_text} %{{customdata[0]}}: TF %{{y}} wd"
         "%{customdata[1]}%{customdata[2]}<extra></extra>",
     )
 
@@ -645,7 +664,7 @@ def build_finish_trend(summary: pd.DataFrame) -> go.Figure:
             mode="lines+markers",
             line=dict(color=colour, width=LINE),
             marker=dict(size=8, color=colour),
-            customdata=np.stack([updates["source"], shift_texts], axis=-1) if len(updates) else None,
+            customdata=np.stack([updates["source"].map(_plotly_text), shift_texts], axis=-1) if len(updates) else None,
             hovertemplate="Update %{x|%Y-%m-%d}<br>Forecast finish %{y|%Y-%m-%d}%{customdata[1]}"
             "<br>%{customdata[0]}<extra></extra>",
         )

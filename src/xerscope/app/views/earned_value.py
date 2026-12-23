@@ -7,9 +7,10 @@ from xerscope.analysis import builtin_standards
 from xerscope.analysis.baseline import EV_BASES
 from xerscope.analysis.earned_schedule_min_max import EarnedScheduleMinMax, earned_schedule_min_max
 from xerscope.analysis.ev_anomalies import ev_anomalies
-from xerscope.analysis.ev_since_baseline import gains_since_baseline
+from xerscope.analysis.ev_since_baseline import gains_since_baseline, pace_held
 from xerscope.analysis.evm import (
     EarnedSchedule,
+    baseline_changes,
     bei_series,
     change_since_previous,
     copied_lag,
@@ -37,9 +38,12 @@ from xerscope.analysis.readings import (
     ES_MIN_MAX_STARTED_BASELINE,
     KPI_FORMULAS,
     SPI_WINDOW_READING,
+    baseline_change_text,
     es_min_max_reading,
+    p6_finish_reading,
     schedule_reading,
 )
+from xerscope.analysis.variance_by_group import WBS_LEVEL_1, group_of_tasks, variance_by_group, variance_reading
 from xerscope.app import ui
 from xerscope.app.baselines import baseline_for, baseline_for_checks
 from xerscope.app.cache import (
@@ -235,12 +239,15 @@ def show_earned_schedule(
     since_first: pd.Series,
     lag: tuple[int, float],
     weeks: pd.DataFrame,
+    p6_finish: pd.Timestamp | None,
+    since_baseline: pd.Series | None,
 ) -> None:
     """Where the update stands on its plan in time, at what pace, and whether it ends on the planned finish.
 
     Three groups of figures, one per question, then the figures put in words (``schedule_reading``) and the
     weeks the 4 weeks' figures add up (``window_weeks``). ``lag``: ``copied_lag`` of the update, warned
-    about under the figures.
+    about under the figures. ``p6_finish``: the finish P6 forecasts, set against the pace held so far: SPI(t),
+    or SPI(t) ``since_baseline`` was made (``gains_since_baseline``) when work was under way then.
     """
     ui.section(
         "Earned Schedule",
@@ -255,6 +262,8 @@ def show_earned_schedule(
     pace_4w = gain_ratio(window, "es_gain_min", "at_gain_min")
     pace_all = gain_ratio(since_first, "es_gain_min", "at_gain_min")
     finish_planned = schedule.finish_at(1.0)
+    held = pace_held(schedule, since_baseline)
+    finish_so_far = schedule.finish_at(held.ratio)
     finish_4w, finish_all = schedule.finish_at(pace_4w), schedule.finish_at(pace_all)
     st.markdown("**Where the project stands**")
     ui.kpis(
@@ -309,6 +318,20 @@ def show_earned_schedule(
         [
             ("Planned finish", ui.fmt_date(schedule.plan_finish), None, "The last planned finish of the baseline."),
             (
+                "Forecast finish (P6)",
+                ui.fmt_date(p6_finish, "n/a"),
+                None,
+                "The latest finish of the update, as P6 scheduled what is left: the durations entered, not the "
+                "pace held. Compare it with the next one.",
+            ),
+            (
+                "Forecast finish (pace so far)",
+                ui.fmt_date(finish_so_far, "n/a"),
+                None,
+                "When the plan ends if what is left of it is done at the SPI(t) of this update; since the baseline "
+                "was made when work was under way then: the text below says how many days that covers.",
+            ),
+            (
                 "Forecast finish (4 weeks)",
                 ui.fmt_date(finish_4w, "n/a"),
                 None,
@@ -340,25 +363,54 @@ def show_earned_schedule(
         ],
         formulas=KPI_FORMULAS,
     )
-    st.info(
-        schedule_reading(
-            gap,
-            ui.fmt_date(schedule.es_date),
-            pace_4w,
-            pace_all,
-            ui.fmt_date(finish_4w, ""),
-            ui.fmt_date(finish_all, ""),
-            ui.fmt_date(schedule.plan_finish),
-            schedule.tspi,
-        ),
-        icon=":material/schedule:",
+    against_p6 = p6_finish_reading(p6_finish, finish_so_far, held.ratio, held.days, held.baseline_date)
+    reading = schedule_reading(
+        gap,
+        ui.fmt_date(schedule.es_date),
+        pace_4w,
+        pace_all,
+        ui.fmt_date(finish_4w, ""),
+        ui.fmt_date(finish_all, ""),
+        ui.fmt_date(schedule.plan_finish),
+        schedule.tspi,
+        against_p6,
     )
+    st.info(reading, icon=":material/schedule:")
     lag_text = copied_lag_text(*lag)
     if lag_text is not None:
         st.warning(lag_text, icon=":material/warning:")
     if not weeks.empty:
         with st.expander("The weeks of the 4 weeks' figures", icon=":material/table_rows:"):
             ui.table(weeks, key="ev_window_weeks", reading="ev_window_weeks")
+
+
+def show_variance_by_group(snapshot, baseline, earned_values: pd.DataFrame) -> None:
+    """Who carries the variance: the SV of the page by WBS level 1 or by the values of a task code, and in words."""
+    ui.section(
+        "Who carries the variance",
+        "The SV above, shared out: which part of the WBS, discipline or contractor is behind plan, and by how much.",
+    )
+    group = st.selectbox(
+        "Share the variance by",
+        [WBS_LEVEL_1, *dict.fromkeys(snapshot.code_values["code_type"])],
+        help="WBS level 1, or a task code of the update (ACTVTYPE in the file). Pick the one that says who does the "
+        "work: the first row is then who to call.",
+        key="ev_variance_group",
+    )
+    groups = variance_by_group(earned_values, group_of_tasks(snapshot, group), snapshot.by_code["total_float_d"])
+    st.info(ui.md_text(variance_reading(groups)), icon=":material/groups:")
+    ui.table(
+        groups,
+        key="ev_variance",
+        reading="ev_variance",
+    )
+    csv_download(
+        groups.assign(split_by=group),
+        f"variance_{ui.stamp(snapshot.data_date)}.csv",
+        "Download the variance by group (CSV)",
+        key="ev_variance_csv",
+        sources=sources_of(snapshot, baseline=baseline),  # as the page's other downloads: prepared once for all
+    )
 
 
 def show_costs_ignored(snapshot) -> None:
@@ -516,7 +568,10 @@ def own_baselines_text(series: pd.DataFrame, is_planned: bool) -> str:
     return text
 
 
-def show_charts(series: pd.DataFrame, curve: pd.DataFrame, snapshot, baseline, costs: bool, code_filter) -> None:
+def show_charts(
+    series: pd.DataFrame, curve: pd.DataFrame, snapshot, baseline, costs: bool, code_filter, changes: pd.DataFrame
+) -> None:
+    """The S-curve, the indices by update and their table; ``changes``: ``baseline_changes``, marked and told."""
     ui.section(
         "S-curve",
         "Planned value from the baseline, earned value and actual hours per update, "
@@ -553,8 +608,11 @@ def show_charts(series: pd.DataFrame, curve: pd.DataFrame, snapshot, baseline, c
     }
     if costs and series["spi_cost"].notna().any():
         indices = {"spi_cost": "SPI", **indices}
-    ui.chart(build_index_trend(series, indices))
+    ui.chart(build_index_trend(series, indices, changes["data_date"].tolist()))
     st.caption(own_baselines_text(series, baseline.is_planned))
+    if not changes.empty:
+        told = "\n".join(f"- {ui.md_text(baseline_change_text(change))}" for _, change in changes.iterrows())
+        st.info(f"The indices on each side of a new baseline are not one trend.\n{told}", icon=":material/flag:")
     # VAC and the actual hours of baselined work are read above, for the update shown
     hidden = ["bac_hr", "vac_hr", "ac_baselined_hr"] + ([] if costs else COST_COLUMNS)
     # the first update has no PV yet: its indices are missing, written as a dash
@@ -804,7 +862,9 @@ if not costs:
     show_costs_ignored(snapshot)
 show_calculation(row, baseline, snapshot, point, costs)
 show_anomalies(ev_anomalies(series[series["data_date"] <= snapshot.data_date]))
-show_since_baseline(memo(cache_key + ("since", *update_key), gains_since_baseline, part, part_baseline))
+show_variance_by_group(part, baseline, earned_values)
+since_baseline = memo(cache_key + ("since", *update_key), gains_since_baseline, part, part_baseline)
+show_since_baseline(since_baseline)
 lag = memo(cache_key + ("copied_lag", *update_key), copied_lag, part, part_baseline)
 show_earned_schedule(
     schedule,
@@ -812,7 +872,17 @@ show_earned_schedule(
     gains_since_first(gains, snapshot.data_date),
     lag,
     window_weeks(gains, snapshot.data_date, schedule.hours_per_day),
+    part.activities["finish"].max(),  # of the tasks shown: finish_date stays the project's under a task code
+    since_baseline,
 )
 show_earned_schedule_min_max(part, part_baseline, cache_key + ("es_min_max", *update_key))
-show_charts(series, curve, part, part_baseline, costs, code_filter)
+changes = memo(
+    ("baseline_changes", code_filter),
+    baseline_changes,
+    store,
+    partial(baseline_for, link=False),
+    st.session_state.get("guid_link", False),
+    code_filter,
+)
+show_charts(series, curve, part, part_baseline, costs, code_filter, changes)
 show_activity_detail(snapshot, baseline, point, earned_values)

@@ -12,6 +12,18 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ## [Unreleased]
 
+### Added
+
+- Milestone trend: the date of each milestone in the baseline and the working days it is from it; and, when the
+  baseline was made again, the same against the plan in force before, so that the delay the new plan took in stays
+  in sight.
+- Earned value: who carries the variance. The SV shared out by WBS level 1 or by the values of a task code, the
+  furthest behind first, with the lowest float of its late tasks and the one that misses the most hours.
+- Earned value: P6's forecast finish beside the date the plan ends at the pace held so far, SPI(t), or SPI(t) since
+  the baseline when it was made with work under way. It needs one update and its baseline.
+- Earned value: a new baseline is marked on the index chart and told: hours, tasks added and removed, and the
+  time gap of the update on the old plan and on the new one.
+
 ### Changed
 
 - The Baseline window asks for the baseline instead of proposing one: nothing is chosen beforehand, and Done waits
@@ -31,6 +43,17 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- Text the app did not write is shown as written: a standard's names and descriptions, the browser's name in "My
+  sessions", and file names, relationship types and Activity IDs in the charts could draw a link or an image, and an
+  Activity ID holding `%{y}` changed the float chart's hover.
+- An uploaded standard holds 64 checks at most, with bounded texts, and one is kept at a time. A report count that is
+  not a whole number of zero or more is refused, naming the check: it stopped the page, or was compared as valid.
+- One series is read at a time in the whole app: two readers' loads side by side could pass its memory cap and end
+  every session.
+- CI signs in with a passkey: the whole remote stack, a browser with a virtual authenticator, a reader who is listed
+  and one who is not, the WebSocket's origin, the cookies, Sign out, the logs (`signed-in.yml`).
+- `docs/security.md` says who may do what, what the data is, which keys exist and what to do when one leaks, what is
+  logged, and the limits; `SECURITY.md` gives the time to fix a flaw.
 - "Sign out" ends the sign-in in every open tab. The tabs kept working until 30 idle minutes or 8 hours.
 - "End all other sessions" also ends those the page cannot list, and a reader removed from the readers file then
   put back does not get the earlier sessions back.
@@ -186,13 +209,21 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   part of a bar is the work done, a hatched bar is complete, a thick frame is a negative total float, an
   amber line under a bar is the longest path; the figure after a bar is its move in working days. The
   relationships are drawn over the bars as P6's Trace Logic draws them (solid = driving, dashed = not),
-  chosen among None, Longest path, Driving and Changed, with what changed since the update compared with:
+  chosen among None, Longest path, Driving (P6 dates), Driving (recalculated) and Changed, with what changed since the update compared with:
   green = added, violet = type or lag changed, pink dashed with a cross = deleted. The chart is drawn first and its
   relationships a moment later, so that the page opens as fast as before on a large schedule. The readout adds negative float,
   SPI, BEI and CPLI (as Earned value and Schedule health compute them); the WBS branch, the filters and the two switches are in one
   popover, the figures under the chart; rows, relationships and scale are three lists of the chart, there in full
   screen too. The full screen covers the page and is left by its button or by Esc. The column titles, the relationships and
   the figures say in a tooltip what they are in P6, DCMA 14-Point or EVMS terms.
+- Gantt & WBS: the filter "Driving tasks only" keeps the open tasks on the longest path, as P6 flagged them ("P6
+  only") or, when P6 flagged none, as recalculated. In Ask, "driving" and "longest path" no longer keep finished
+  tasks.
+- Gantt & WBS: "Driving (P6 dates)" says which relationships drive on the dates P6 stored, without recalculating
+  them; it is what the chart draws solid. "Driving (recalculated)" keeps the former reading.
+- Ask the schedule proposes filters instead of choosing one: each word opens a list of what it may mean in the
+  schedule (a WBS branch, a task code, words of the task names, start or finish in a period), each with the tasks
+  it gives, and nothing is applied before a click (ADR-0042). A word found nowhere is named and left out.
 - Gantt & WBS: a task picked opens its sheet beside the rows: its dates, all it waits for and all it drives.
 - Gantt & WBS and Tasks: the columns are resized by the edge of their title, with the pointer or the arrow keys.
 - Gantt & WBS answers at once on a large schedule: a click is marked before the page has computed the rest, the

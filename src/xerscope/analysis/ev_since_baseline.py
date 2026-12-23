@@ -12,12 +12,13 @@ These figures stand beside the cumulative ones of ``evm``, which they do not cha
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 import pandas as pd
 
 from ..xer import Snapshot
 from .baseline import Baseline, restricted
-from .evm import earned_schedule, ev_point, time_gains
+from .evm import EarnedSchedule, earned_schedule, ev_point, gain_ratio, time_gains
 
 MEASURE_COLUMNS = ["baseline", "tasks_held", "bac_hr", "pv_hr", "ev_hr", "spi"]
 
@@ -53,6 +54,30 @@ def gains_since_baseline(snapshot: Snapshot, baseline: Baseline) -> pd.Series | 
             "at_gain_min": at_gain_min,
         }
     )
+
+
+@dataclass(frozen=True)
+class PaceHeld:
+    """The pace held up to an update and what it covers."""
+
+    ratio: float | None  # plan time gained / time elapsed: 1 = the plan's pace
+    days: int  # calendar days covered, up to the status date
+    baseline_date: pd.Timestamp | None  # where it starts, when it does not start with the plan
+
+
+def pace_held(schedule: EarnedSchedule, since: pd.Series | None) -> PaceHeld:
+    """Return the pace held up to the update: SPI(t), or SPI(t) ``since`` the baseline (``gains_since_baseline``).
+
+    The second when the baseline was made with work under way, which the first carries. It reads the update and
+    its baseline alone, no other update. No ratio when the schedule has no plan to read.
+    """
+    started, status = schedule.plan_start, schedule.status_date
+    if started is None or status is None:
+        return PaceHeld(None, 0, None)
+    if since is None:
+        return PaceHeld(schedule.spi_t, (status - started).days, None)
+    made_on = since["baseline_date"]
+    return PaceHeld(gain_ratio(since, "es_gain_min", "at_gain_min"), (status - made_on).days, made_on)
 
 
 def measures_by_baseline(snapshot: Snapshot, baselines: Mapping[str, Baseline]) -> pd.DataFrame:

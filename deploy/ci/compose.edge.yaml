@@ -1,0 +1,25 @@
+# In CI only (.github/workflows/signed-in.yml): both Tailscale nodes replaced by a TLS edge a browser of the
+# runner can reach, everything behind them unchanged. Used from the first `up`: Caddy shares the network
+# namespace of the node it starts with.
+#
+#   docker compose -f compose.yaml -f ci/compose.edge.yaml up -d
+x-edge: &edge
+  image: ${XERSCOPE_CADDY_IMAGE:?the Caddy image of this commit}
+  user: "65532:65532"
+  command: [caddy, run, --config, /edge/Caddyfile, --adapter, caddyfile]
+  environment: !override {}
+  volumes: !override
+    - ./ci/edge.Caddyfile:/edge/Caddyfile:ro
+    - ./ci/edge.crt:/edge/edge.crt:ro
+    - ./ci/edge.key:/edge/edge.key:ro
+  tmpfs: !override
+    - /data:uid=65532,gid=65532,mode=700,size=1m
+    - /config:uid=65532,gid=65532,mode=700,size=1m
+
+services:
+  tailscale:
+    <<: *edge
+    ports: ["127.0.0.1:8443:8443"]
+  tailscale-auth:
+    <<: *edge
+    ports: ["127.0.0.1:9443:8443"]
