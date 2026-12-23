@@ -11,6 +11,7 @@ from xml.parsers.expat import XMLParserType
 from xerscope.analysis.ask.filters import _Facets
 from xerscope.analysis.baseline_resolution import Resolution
 from xerscope.analysis.cpm import CptResult
+from xerscope.analysis.evm import evm_series
 from xerscope.app.downloads import anonymizers_built
 from xerscope.app.glossary import unknown_acronyms
 from xerscope.xer.pmxml import XmlBaseline
@@ -33,5 +34,6 @@ _ = [
     XmlBaseline.original_project_id,
     # Test-support helpers kept in src/ beside the state they read.
     anonymizers_built,  # tests/test_app.py, tests/test_downloads.py: the anonymizers held in the session
+    evm_series,  # tests/test_evm_weekly.py and others: every update on one baseline, what the app's series is held to
     unknown_acronyms,  # tests/test_glossary.py: acronyms of a page text missing from the glossary
 ]

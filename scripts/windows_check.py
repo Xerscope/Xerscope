@@ -24,7 +24,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from accessibility import demo_app, settle
+from accessibility import demo_app, pick_baseline, settle
 
 TICKED = 3
 UPLOAD_BOXES = "[role=dialog] .st-key-files_list_upload [data-testid=stCheckbox] input"
@@ -120,9 +120,8 @@ def replay(page, uploads: list[str], planted: list[str]) -> list[tuple[str, bool
     page.locator(".st-key-baseline_button button").first.click()
     settle(page)
     check("the Baseline line opens the Baseline window alone", page.locator(BOXES).count() == 0)
-    page.locator("[role=dialog] [data-testid=stSelectbox]", has_text="Baseline (BL)").first.click()
-    page.get_by_role("option", name="Separate baseline file").first.click()
-    settle(page)
+    check("no baseline is chosen, Done waits for one", page.get_by_role("button", name="Done").is_disabled())
+    pick_baseline(page, "Separate baseline file")
     page.locator("[role=dialog]").get_by_role("button", name=re.compile("›$")).click()
     settle(page)
     counted, ticked = counted_and_ticked(page)

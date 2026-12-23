@@ -25,7 +25,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from accessibility import THEMES, WIDTHS, demo_app, open_from_menu, settle
+from accessibility import FIRST_UPDATE, THEMES, WIDTHS, demo_app, open_from_menu, pick_baseline, settle
 
 SCALES = ["Project", "Quarter", "Month", "Week"]
 # whether each scale scrolls on the demo series (a window of 218 days) on a desktop (a timeline about 750 px
@@ -153,7 +153,7 @@ class Gantt:
 
 
 def load_series(page) -> None:
-    """Read the demo series in the Files window, then accept the Baseline window the app opens."""
+    """Read the demo series in the Files window, then pick its first update in the Baseline window the app opens."""
     page.locator("[data-testid=stSidebar] [data-testid=stBaseButton-tertiary]").first.click()
     settle(page)
     boxes = page.locator("[role=dialog] [data-testid=stCheckbox]")
@@ -164,6 +164,7 @@ def load_series(page) -> None:
     page.get_by_role("button", name="Done").click()
     page.wait_for_selector("[role=dialog]", timeout=120_000)
     settle(page)
+    pick_baseline(page, FIRST_UPDATE)
     page.get_by_role("button", name="Done").click()
     settle(page)
 
