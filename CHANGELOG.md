@@ -38,6 +38,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   not a whole number of zero or more is refused, naming the check: it stopped the page, or was compared as valid.
 - One series is read at a time in the whole app: two readers' loads side by side could pass its memory cap and end
   every session.
+- CI signs in with a passkey: the whole remote stack, a browser with a virtual authenticator, a reader who is listed
+  and one who is not, the WebSocket's origin, the cookies, Sign out, the logs (`signed-in.yml`).
 - `docs/security.md` says who may do what, what the data is, which keys exist and what to do when one leaks, what is
   logged, and the limits; `SECURITY.md` gives the time to fix a flaw.
 - "Sign out" ends the sign-in in every open tab. The tabs kept working until 30 idle minutes or 8 hours.
