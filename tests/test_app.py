@@ -3207,8 +3207,7 @@ def test_a_finish_that_goes_later_reads_negative_and_red_on_every_readout(app):
     assert finish.delta.startswith("-") and finish.delta.endswith(" wd vs BL") and finish.color == normal
     app.selectbox(key="gantt_node").set_value("__project__").run()  # back to the whole project
     app.session_state["gantt_task"] = "M9999"  # the project finish milestone: it follows the forecast finish
-    app.run()
-    _ok(app)
+    _open_task_tab(app, "History")
     finishes = [metric for metric in app.metric if metric.label == "Forecast finish"]
     finish = finishes[0]  # the task panel, above the node's figures
     assert (finish.delta, finish.color) == ("-15.0 wd since first", normal)
