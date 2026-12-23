@@ -902,7 +902,7 @@ def answers_at_once(gantt, check) -> None:
 
 
 def tasks_page(page, check) -> None:
-    """The Tasks page keeps its grid alone: no timeline, no sideways scroll, no separator."""
+    """The Tasks page keeps its grid alone (no timeline, no sideways scroll, no separator) and its rows at a click."""
     size = page.viewport_size
     page.set_viewport_size({"width": 1440, "height": 900})  # the sidebar, shut on a phone, is at hand
     open_page(page, "tasks")
@@ -920,6 +920,14 @@ def tasks_page(page, check) -> None:
         f"Tasks page: the grid alone, across the page ({detail}, grid {state['grid']:.0f} px)",
         shown == "none" and state["overflow"] <= 0 and state["rows"] > 0 and not separators and wide,
     )
+    gantt.press("Expand all")
+    gantt.root.evaluate("root => { window.keptRows = root.getRootNode().xsDrawn.rows; }")
+    gantt.root.locator(".gcol .row.task").first.click()
+    page.get_by_role("button", name="Next task").click()
+    settle(page)
+    are_kept = gantt.root.evaluate("root => root.getRootNode().xsDrawn.rows === window.keptRows")
+    picked = gantt.root.locator(".gcol .row.task.sel").count()
+    check(f"Tasks page: a click and Next task send no row again ({picked} picked)", are_kept and picked == 1)
 
 
 def run_suite(browser, address, theme, size, shots, check, only=None, units=1) -> list[str]:
