@@ -3788,6 +3788,30 @@ def test_uploaded_standard_is_in_the_picker_on_the_run_that_loads_it(app):
     assert "My standard" in app.segmented_control(key="health_std").options
 
 
+@pytest.mark.oracle("property")
+def test_the_tasks_page_keeps_the_tasks_of_a_sentence_once_the_reader_shows_them(app, store):
+    """The page keeps what the Gantt keeps: the tasks of the filters picked, with the branches that hold them, open.
+    A task picked before and hidden by the filters is no longer detailed; "Show all" brings the tree back."""
+    tasks = store.latest.activities
+    wanted = set(tasks.loc[(tasks["status"] == "Not started") & tasks["is_milestone"], "task_code"])
+    assert wanted and "C3010" not in wanted
+    app.switch_page("views/tasks.py").run()
+    app.session_state["tasks_picked"] = "C3010"
+    app.text_input(key="tasks_ask").set_value("milestones not started").run()
+    _ok(app)
+    assert _drawn(app) == set(tasks["task_code"])  # nothing is filtered before the button
+    app.button(key="tasks_ask_apply").click().run()
+    _ok(app)
+    data = _gantt_data(app)
+    branches = {row["id"] for row in data["rows"] if row["kind"] == "wbs"}
+    assert _drawn(app) == wanted and set(data["open"]) == branches
+    assert branches < {f"w:{wbs_id}" for wbs_id in store.latest.wbs["wbs_id"]} | {data["rows"][0]["id"]}
+    assert data["selected"] is None and not app.tabs
+    app.button(key="tasks_ask_clear").click().run()
+    _ok(app)
+    assert _drawn(app) == set(tasks["task_code"])
+
+
 def test_tasks_lists_the_wbs_and_its_tasks_and_details_the_one_picked(app):
     """The Tasks page, P6's Activities view, on the demo: the Gantt's tree without its timeline, WBS bands
     shaded by level, P6's columns; the project row first, each WBS node before its activities; C3020 picked
