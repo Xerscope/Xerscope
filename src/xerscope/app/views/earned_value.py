@@ -380,7 +380,7 @@ def show_earned_schedule(
             ui.table(weeks, key="ev_window_weeks", reading="ev_window_weeks")
 
 
-def show_variance_by_group(snapshot, earned_values: pd.DataFrame) -> None:
+def show_variance_by_group(snapshot, baseline, earned_values: pd.DataFrame) -> None:
     """Who carries the variance: the SV of the page by WBS level 1 or by the values of a task code, and in words."""
     ui.section(
         "Who carries the variance",
@@ -403,8 +403,9 @@ def show_variance_by_group(snapshot, earned_values: pd.DataFrame) -> None:
     csv_download(
         groups.assign(split_by=group),
         f"variance_{ui.stamp(snapshot.data_date)}.csv",
+        "Download the variance by group (CSV)",
         key="ev_variance_csv",
-        sources=[snapshot.source],
+        sources=sources_of(snapshot, baseline=baseline),  # as the page's other downloads: prepared once for all
     )
 
 
@@ -752,7 +753,7 @@ if not costs:
     show_costs_ignored(snapshot)
 show_calculation(row, baseline, snapshot, point, costs)
 show_anomalies(ev_anomalies(series[series["data_date"] <= snapshot.data_date]))
-show_variance_by_group(part, earned_values)
+show_variance_by_group(part, baseline, earned_values)
 since_baseline = memo(cache_key + ("since", *update_key), gains_since_baseline, part, part_baseline)
 show_since_baseline(since_baseline)
 lag = memo(cache_key + ("copied_lag", *update_key), copied_lag, part, part_baseline)
