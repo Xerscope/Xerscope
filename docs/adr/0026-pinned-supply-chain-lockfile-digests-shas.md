@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Status | Accepted |
-| Date | 2026-10-29 (`49ad764`, initial commit: `uv.lock`, `uv sync --locked`, actions pinned by commit SHA, Dependabot for uv and github-actions); base images pinned by digest from 2026-11-02 (`1ce74f9`); the Trivy image pinned and a 7-day cooldown on its updates from 2026-11-06 (`345ff33`, #143); the cooldown on every ecosystem and `uvx` tools pinned to one release from 2026-11-09 (`2075740`, #171); the build backend pinned with hashes and the Dockerfile frontend by digest from 2026-12-21 |
-| Scope | `uv.lock`, `pyproject.toml` (dependency floors, `[build-system]`, `[tool.uv]`), `Dockerfile`, `deploy/caddy/Dockerfile`, `deploy/tailscale/Dockerfile`, `deploy/compose.yaml`, `deploy/.env.example`, `.github/trivy/Dockerfile`, `.github/dependabot.yml`, `.github/workflows/*.yml`; `tests/test_docker.py` |
-| Sources | `49ad764` "initial git commit"; `1ce74f9` "Deploy: memory and PID caps, read-only tailscaled, locked data folder, security headers"; `345ff33` "Deploy/tailscale trivy exception (#143)"; `5ca0f45` "Software audit: edge-case tests, load contract, typed errors, supply chain, app findings (#165)" (Caddy bases by digest, release tag and digest documented for the NAS); `2075740` "CI: no scan exceptions; images published after tests; provenance, SBOM, daily scan of published images (#171)"; GitHub Docs, "Optimizing the creation of pull requests for Dependabot version updates" (cooldown applies to version updates, not security updates); GHSA-69fq-xp46-6x23 (Trivy's compromised March 2026 releases); [docs/deploy.md §7](../deploy.md) "Pinning and upgrading the image"; [SECURITY.md](../../SECURITY.md); uv reference, Settings, `build-constraint-dependencies` ("Hashes can be included to verify downloaded build dependency archives [...] uv records these hashes in uv.lock") and `uv sync --require-build-hashes` (uv 0.13.0 and later); Docker Docs, "Dockerfile reference", `syntax` parser directive |
+| Date | 2026-10-29 (`49ad764`, initial commit: `uv.lock`, `uv sync --locked`, actions pinned by commit SHA, Dependabot for uv and github-actions); base images pinned by digest from 2026-11-02 (`1ce74f9`); the Trivy image pinned and a 7-day cooldown on its updates from 2026-11-06 (`345ff33`, #143); the cooldown on every ecosystem and `uvx` tools pinned to one release from 2026-11-09 (`2075740`, #171); the build backend pinned with hashes and the Dockerfile frontend by digest from 2026-12-21, both proposed for an update by a weekly issue (`pins.yml`) from the same day |
+| Scope | `uv.lock`, `pyproject.toml` (dependency floors, `[build-system]`, `[tool.uv]`), `Dockerfile`, `deploy/caddy/Dockerfile`, `deploy/tailscale/Dockerfile`, `deploy/compose.yaml`, `deploy/.env.example`, `.github/trivy/Dockerfile`, `.github/dependabot.yml`, `.github/workflows/*.yml`, `scripts/pin_updates.py`; `tests/test_docker.py`, `tests/test_pin_updates.py` |
+| Sources | `49ad764` "initial git commit"; `1ce74f9` "Deploy: memory and PID caps, read-only tailscaled, locked data folder, security headers"; `345ff33` "Deploy/tailscale trivy exception (#143)"; `5ca0f45` "Software audit: edge-case tests, load contract, typed errors, supply chain, app findings (#165)" (Caddy bases by digest, release tag and digest documented for the NAS); `2075740` "CI: no scan exceptions; images published after tests; provenance, SBOM, daily scan of published images (#171)"; GitHub Docs, "Optimizing the creation of pull requests for Dependabot version updates" (cooldown applies to version updates, not security updates); GHSA-69fq-xp46-6x23 (Trivy's compromised March 2026 releases); [docs/deploy.md §7](../deploy.md) "Pinning and upgrading the image"; [SECURITY.md](../../SECURITY.md); uv reference, Settings, `build-constraint-dependencies` ("Hashes can be included to verify downloaded build dependency archives [...] uv records these hashes in uv.lock") and `uv sync --require-build-hashes` (uv 0.13.0 and later); Docker Docs, "Dockerfile reference", `syntax` parser directive; GitHub Docs, "Dependabot supported ecosystems and repositories" and "Dependabot options reference" (read 2026-12-21: neither names the `# syntax=` line or `build-constraint-dependencies` among what the `docker` and `uv` ecosystems update) |
 
 ## Context
 
@@ -39,7 +39,7 @@ be the build that was tested (ADR-0027), and a rollback must name the previous b
 |---|---|---|
 | Version ranges, tags and bare tool names, upgraded as they come | nothing to maintain | a tag or a range can resolve to a different, possibly compromised, artifact at any run; CI can turn red with no change in the repository; a rollback cannot name the exact previous build |
 | Pin everything, update by hand only | no automation to trust | pins fall behind; security fixes reach the repository only when someone looks |
-| **Pin everything to an immutable identifier, let Dependabot propose the updates a week after release, security updates without delay (chosen)** | a lockfile, digests and SHAs to bump (mostly by Dependabot PRs); uv and the `uvx` tools bumped by hand | a release compromised and not withdrawn within the week is still proposed; Dependabot reads neither the uv version of setup-uv nor `uvx` versions nor the `caddy-ratelimit` version, and is not known to read the build constraints or the `# syntax=` line; the Tailscale image is pinned by tag, not digest ([docs/backlog.md](../backlog.md), "Deployment and CI") |
+| **Pin everything to an immutable identifier, let Dependabot propose the updates a week after release, security updates without delay (chosen)** | a lockfile, digests and SHAs to bump (mostly by Dependabot PRs); uv and the `uvx` tools bumped by hand; a script and a weekly job for the two pins Dependabot's documentation does not cover | a release compromised and not withdrawn within the week is still proposed; Dependabot reads neither the uv version of setup-uv nor `uvx` versions nor the `caddy-ratelimit` version, and is not documented to read the build constraints or the `# syntax=` line (`pins.yml` proposes those two); the Tailscale image is pinned by tag, not digest ([docs/backlog.md](../backlog.md), "Deployment and CI") |
 
 ## Decision
 
@@ -63,10 +63,10 @@ packages it installs with it (packaging, pathspec, pluggy, tomlkit, trove-classi
 `uv.lock` (`[manifest] build-constraints`), and uv refuses a file whose hash differs. The
 `Dockerfile` builds the wheel with `uv sync --locked --no-dev --no-editable
 --require-build-hashes`: a build dependency without a hash stops the build. The hashed form
-needs uv 0.13.0 (`required-version = ">=0.13.0"`). These pins are bumped by hand: take the
-newest release at least 7 days old (or announced by its publisher, below) of each package, copy the SHA-256 of its wheel from pypi.org
-("Download files", "view details"), run `uv lock`, and check that the diff of `uv.lock` touches
-only `build-constraints`.
+needs uv 0.13.0 (`required-version = ">=0.13.0"`). These pins are proposed by an issue each
+Monday (below) and bumped by hand: take the newest release at least 7 days old (or announced by its publisher, below) of each
+package, copy the SHA-256 of its wheel from pypi.org ("Download files", "view details"; the issue gives the
+same value), run `uv lock`, and check that the diff of `uv.lock` touches only `build-constraints`.
 
 **Images: a digest behind every tag.**
 
@@ -76,9 +76,10 @@ only `build-constraints`.
   digest cannot." The lines are literal, because Dependabot cannot follow an `ARG`.
 - The first line of `Dockerfile`, `deploy/caddy/Dockerfile` and `deploy/tailscale/Dockerfile`:
   `# syntax=docker/dockerfile:<x.y.z>@sha256:<digest>`, the same frontend release in the three.
-  Bumped by hand: the newest `x.y.z` tag at least 7 days old on Docker Hub (`docker/dockerfile`),
-  with the digest of its image index (`docker buildx imagetools inspect
-  docker/dockerfile:<x.y.z>`, line "Digest"). `.github/trivy/Dockerfile` has no such line: it
+  Proposed by an issue each Monday (below) and bumped by hand: the newest `x.y.z` tag of the
+  pinned major line at least 7 days old on Docker Hub (`docker/dockerfile`), with the digest of
+  its image index (`docker buildx imagetools inspect docker/dockerfile:<x.y.z>`, line "Digest";
+  the issue gives the same value). `.github/trivy/Dockerfile` has no such line: it
   is read by the frontend built into the runner's BuildKit.
 - `deploy/caddy/Dockerfile`: `caddy:<version>-builder` and `caddy:<version>`, each by digest,
   one Caddy release for both (Dependabot group `caddy`). The `caddy-ratelimit` version in its
@@ -120,11 +121,26 @@ security updates").
 announced it: the exact version in its release notes, changelog or blog, read before the bump
 and named in the pull request. Without an announcement the seven days apply.
 
+**The two pins Dependabot's documentation does not cover: a weekly issue, never a change.**
+`scripts/pin_updates.py` (standard library only) reads the `# syntax=` line of every tracked
+Dockerfile and the build constraints of `pyproject.toml`, asks Docker Hub and pypi.org what is
+published, and applies the rule of the cooldown: the newest stable release published at least
+7 days ago (no pre-release; for the frontend, the major line already pinned). It prints one line
+per pin that is behind, with the publication date and the sha256 to paste, and exits 0 (none
+behind), 1 (some) or 2 (a registry was not read, which is neither). A version or a digest read
+from a registry is printed only when it has the expected form; requests are HTTPS only, with a
+timeout, and follow no redirection. `.github/workflows/pins.yml` runs it every Monday
+(`cron: "13 7 * * 1"`) and by hand. Its one job has `contents: read` and `issues: write`: on exit
+1 it opens the issue "Pinned versions behind: Dockerfile frontend, build backend", or replaces
+the body of the one already open; on exit 0 it closes it; on exit 2 it fails and touches no
+issue. It pushes nothing and opens no pull request: the maintainer makes the bump as written
+above, and checks each sha256 against its registry before pasting it.
+
 **Workflows: least privilege by default.** Every workflow but `scorecard.yml` sets
 `permissions: contents: read` at the top (Scorecard's is `read-all`); a job that writes asks for
 exactly what it writes (the publish job: `packages`, `id-token`, `attestations`; CodeQL and
-Scorecard: `security-events`; the `published` scan: `packages: read`). Every `actions/checkout`
-step (18 across the workflows) sets `persist-credentials: false`, so no later step finds the
+Scorecard: `security-events`; the `published` scan: `packages: read`; the `pins` job: `issues`).
+Every `actions/checkout` step (21 across the workflows) sets `persist-credentials: false`, so no later step finds the
 token in `.git/config`.
 
 ## Consequences
@@ -141,8 +157,11 @@ Positive:
 Negative:
 
 - Bumps are work: Dependabot PRs every week, and the hand-bumped versions (uv, the `uvx` tools,
-  `caddy-ratelimit`, the `OS_FIXES` of the `Dockerfile`, the build backend and its hashes, the
-  Dockerfile frontend) depend on someone reading the releases.
+  `caddy-ratelimit`, the `OS_FIXES` of the `Dockerfile`) depend on someone reading the releases;
+  the build backend with its hashes and the Dockerfile frontend are announced by the Monday issue
+  and still bumped by hand.
+- The Monday issue trusts Docker Hub's date of a tag and pypi.org's upload time; a registry that
+  does not answer turns the run red instead of opening or closing anything.
 - uv older than 0.13.0 cannot read `pyproject.toml` (the hashed build constraints) and says so
   (`required-version`); `--require-build-hashes` is announced as experimental by uv 0.13.8, so a
   uv bump can change it, which the `container` job of `tests.yml` would show.
@@ -165,6 +184,11 @@ digest as well as tag; sign the published images (a keyless cosign step).
   `::test_build_backend_is_pinned_with_hashes_in_the_lockfile` (`hatchling==x.y.z`; every build
   constraint exact with a SHA-256; the same list in `uv.lock`; `--require-build-hashes` on the
   `Dockerfile`'s build).
+- `tests/test_pin_updates.py` (the rule on hand-written registry answers, without network: 7 days
+  to the second, no pre-release, the major line of the frontend, a malformed digest refused,
+  exit 0, 1 and 2) and `tests/test_docker.py::test_the_hand_bumped_pins_are_proposed_by_a_job_that_cannot_write_code`,
+  `::test_registry_text_reaches_the_pins_issue_through_a_file_only` (`pins.yml`: `contents: read`,
+  `issues: write` on the job and no other write, no `${{ }}` in `run:`, the body through a file).
 - `tests/test_docker.py::test_ci_tools_are_pinned_to_one_release` (every `run: uvx` tool is
   `name@X.Y.Z`; every setup-uv installs the `Dockerfile`'s uv release).
 - `tests/test_docker.py::test_every_dependabot_version_update_waits_a_week` (eight entries, each
@@ -189,8 +213,8 @@ digest as well as tag; sign the published images (a keyless cosign step).
 - `Dockerfile` (first line, header, `ARG OS_FIXES`, the three `FROM` lines, `uv sync --locked`);
   `deploy/caddy/Dockerfile` (header, `FROM` lines); `.github/trivy/Dockerfile`;
   `deploy/compose.yaml` (`image:` lines); `deploy/.env.example`.
-- `.github/dependabot.yml`; `.github/workflows/tests.yml` (header comment on pinning,
-  `permissions`), every workflow's `uses:` and `actions/checkout` steps.
+- `.github/dependabot.yml`; `.github/workflows/pins.yml` and `scripts/pin_updates.py`;
+  `.github/workflows/tests.yml` (header comment on pinning, `permissions`), every workflow's `uses:` and `actions/checkout` steps.
 - [docs/deploy.md](../deploy.md) §7 "Pinning and upgrading the image", §9 (security checklist);
   [SECURITY.md](../../SECURITY.md); [CONTRIBUTING.md](../../CONTRIBUTING.md), "Verification"
   (the pinned tool versions).

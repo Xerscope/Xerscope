@@ -961,6 +961,71 @@ def test_codeql_and_scorecard_run_pinned_with_minimal_permissions():
     assert "package-ecosystem: github-actions" in dependabot  # the pins move with Dependabot, not by hand
 
 
+def _run_blocks(workflow: str) -> list[str]:
+    """The text of every `run:` of a workflow: the line itself and, for a block, the deeper lines after it."""
+    lines = workflow.splitlines()
+    blocks = []
+    for number, line in enumerate(lines):
+        if not re.match(r"\s*(- )?run:", line):
+            continue
+        indent = len(line) - len(line.lstrip())
+        block = [line]
+        for following in lines[number + 1 :]:
+            if following.strip() and len(following) - len(following.lstrip()) <= indent:
+                break
+            block.append(following)
+        blocks.append("\n".join(block))
+    return blocks
+
+
+@pytest.mark.oracle("property")
+def test_the_hand_bumped_pins_are_proposed_by_a_job_that_cannot_write_code():
+    """The pins Dependabot does not read are proposed, never changed (ADR-0026): pins.yml runs
+    scripts/pin_updates.py every Monday and by hand, reads the repository, and its one job writes
+    issues only. No expression is expanded inside a shell script, the action is pinned by commit and
+    leaves no token behind."""
+    wf = (ROOT / ".github" / "workflows" / "pins.yml").read_text()
+    on = wf[wf.index("\non:\n") : wf.index("\nconcurrency:")]
+    assert re.findall(r"^  (\w+):", on, re.M) == ["workflow_dispatch", "schedule"], on
+    assert re.search(r"cron: \"([1-9]|[1-5]\d) \d+ \* \* 1\"", on), on  # Mondays, not on the hour
+    assert re.search(r"^concurrency:\n  group: pins\n", wf, re.M) and "cancel-in-progress" not in wf
+    assert re.search(r"^permissions:\n  contents: read\n\n", wf, re.M)  # the whole of the top-level block
+    writes = re.findall(r"^\s+([\w-]+): write\b", wf, re.M)
+    assert writes == ["issues"], writes
+    assert not re.search(r"write-all|pull_request_target|id-token", wf)
+    jobs = wf[wf.index("\njobs:\n") :]
+    assert len(re.findall(r"^  [\w-]+:\n", jobs, re.M)) == 1  # one job
+    assert re.search(r"^    permissions:\n      contents: read\n      issues: write", jobs, re.M)
+    assert re.search(r"^    timeout-minutes: \d+", jobs, re.M)
+    uses = _uses(wf)
+    assert len(uses) == 1 and re.fullmatch(
+        r"- uses: actions/checkout@[0-9a-f]{40} # v\d+\.\d+\.\d+", uses[0].strip()
+    ), uses
+    assert wf.count("persist-credentials: false") == 1
+
+
+@pytest.mark.oracle("property")
+def test_registry_text_reaches_the_pins_issue_through_a_file_only():
+    """What a registry answers is untrusted (CWE-78, script injection in a workflow): no `${{ }}` in
+    a `run:` of pins.yml, the token and the title come through `env`, the body of the issue is the
+    file the script wrote, and a registry that was not read (any exit code but 0 and 1) stops the
+    job before any call of gh."""
+    wf = (ROOT / ".github" / "workflows" / "pins.yml").read_text()
+    runs = _run_blocks(wf)
+    assert len(runs) == 1 and not any("${{" in run for run in runs), runs
+    (run,) = runs
+    assert 'python3 scripts/pin_updates.py --markdown > "$RUNNER_TEMP/body.md" || status=$?' in run
+    assert "GH_TOKEN: ${{ github.token }}" in wf and re.search(r'^          TITLE: "[^"$`]+"$', wf, re.M)
+    assert run.count("gh issue ") == 4 and "gh pr " not in run and "git push" not in run and "gh api" not in run
+    for call in ("gh issue create", "gh issue edit"):
+        (line,) = [line for line in run.splitlines() if call in line]
+        assert line.endswith('--body-file "$RUNNER_TEMP/body.md"') and "--body " not in line, line
+    assert "$(cat" not in run and "eval" not in run
+    refusal = run.index('if [ "$status" -ne 0 ] && [ "$status" -ne 1 ]; then')
+    assert refusal < run.index("exit 1") < run.index("gh issue list")  # red, and no issue touched
+    assert run.index("gh issue list") < run.index("gh issue create")  # looked for before it is opened
+
+
 def test_caddy_image_runs_as_an_ordinary_user_without_file_capability():
     """Caddy listens on 127.0.0.1:8080: no root, no capability. The builder image sets XCADDY_SETCAP=1
     (xcaddy then gives the binary cap_net_bind_service); the build turns it off, fails if the copied

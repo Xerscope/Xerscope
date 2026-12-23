@@ -272,3 +272,11 @@ only where its snapshots come from changes.
    and no field-level history. Should the journal ever read `TASKFIN` / `TRSRCFIN`?
 10. ADR number: 0032 is the next free number on `main`. An unmerged branch may claim it first.
     Renumber on merge if so.
+11. (2026-12-23) Should ingestion also store computed values (the checks, the earned value, one row per
+    update, metric and baseline), and does that need a service of its own or only `xerscope ingest`?
+    Undecided. The archive above holds the frames and the journal, not the results. To compare on one
+    series before choosing: reading the `.xer` files and computing at each session, as today, against
+    reading stored values (opening time, memory, code to maintain). A stored value is stale once its
+    export, its baseline, the metric's definition or the code that computed it changes, and some checks
+    read other updates too: its key has to name all of them. The choice of an earlier update stays on
+    every page either way.
