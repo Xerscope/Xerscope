@@ -122,7 +122,10 @@ def test_the_helpers_of_the_browser():
     (65 - 6), into an earlier one along the row's edge (65 - 13); FF goes round both finishes, one lane out
     (80 + 9 + 5). Spans 2 apart are one."""
     helpers = gantt_assets()["js"].split("export default", 1)[0]
-    printed = subprocess.run(["node", "-e", helpers + HELPERS], capture_output=True, text=True, check=True).stdout
+    read_by_node = helpers + HELPERS  # on its standard input: a Windows command line stops at 32,767 characters
+    printed = subprocess.run(
+        ["node", "-"], input=read_by_node, capture_output=True, encoding="utf-8", check=True
+    ).stdout
     assert json.loads(printed) == {
         "path": ["A", "B", "C"],
         "family": ["added", "path", "driving", "other"],
