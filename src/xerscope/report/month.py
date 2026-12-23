@@ -23,6 +23,7 @@ from ..analysis.evm import BaselineOf, evm_series_on_own_baselines, forecast_cur
 from ..analysis.forensics import half_step_series
 from ..analysis.longest_path import STAYED, due_soon, next_lowest_float, open_path, path_changes
 from ..analysis.progress import (
+    baseline_date_and_gap,
     finish_shift_since_first,
     milestone_slips,
     milestone_trend,
@@ -170,10 +171,8 @@ def _milestones(store: SnapshotStore, month: SnapshotStore, baseline: Baseline |
     is_open = ~slips["complete"].astype(bool) & ~slips["deleted"]
     rows = []
     for code, slip in slips[is_open].iterrows():
-        task, now = new.by_code.loc[code], slip["latest_forecast"]
-        end = "start" if task["is_start_milestone"] else "finish"
-        planned = None if baseline is None else baseline.frame[f"bl_{end}"].get(code)
-        lost = None if pd.isna(planned) else 0.0 - new.activity_working_days(task["clndr_id"], planned, now)
+        now = slip["latest_forecast"]
+        planned, gap_wd = (None, None) if baseline is None else baseline_date_and_gap(new, code, now, baseline)
         is_new = code not in old.by_code.index
         rows.append(
             {
@@ -183,7 +182,7 @@ def _milestones(store: SnapshotStore, month: SnapshotStore, baseline: Baseline |
                 "month_start": None if is_new else slip["first_forecast"],
                 "latest_forecast": now,
                 "month_wd": None if is_new else slip["slip_wd"],
-                "baseline_wd": None if lost is None else round(lost, 1),
+                "baseline_wd": gap_wd,
             }
         )
     columns = ["task_code", "task_name", "bl_finish", "month_start", "latest_forecast", "month_wd", "baseline_wd"]

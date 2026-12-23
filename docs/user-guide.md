@@ -603,7 +603,10 @@ this guide. Follow these steps on the **Earned value** page:
 1. In **Update**, choose the update, and read the first cards: **Percent complete**, **Percent
    scheduled**, **SPI (labor units)**, **SV**, **BEI (P6 / DCMA)** and **EAC**.
 2. In the **Where the project stands**, **At what pace** and
-   **Does it end on the planned finish** sections, read the Earned Schedule figures.
+   **Does it end on the planned finish** sections, read the Earned Schedule figures. **Forecast finish
+   (P6)** is the date of the schedule; **Forecast finish (pace so far)** is the date the plan ends if the
+   rest goes at the pace held up to now. On the demo, 23 Mar 2027 and 02 May 2027: the schedule counts on
+   a pace the project has not held yet.
 3. In the **S-curve** section, read PV, EV and AC over time. **Show as % of BAC** gives
    percentages.
    Each update's point is read against its own baseline; an update without one is left blank.
@@ -624,7 +627,10 @@ needs at least two updates. Follow these steps on the **Milestone trend** page:
 2. Read the chart, one line per milestone. The last point is red when the milestone moved later
    in the last update and green when it moved earlier.
 3. In the **Slippage** section, read the slip of each milestone in working days on its own
-   calendar. A later date reads negative.
+   calendar. A later date reads negative. With a baseline, **BL finish** is the milestone's date in it
+   and **Against baseline (wd)** the working days from it. When the baseline was made again, **Against
+   the plan before (wd)** reads the same milestone on the plan it replaced: −3 beside −7 means that the
+   new plan took in 4 days, not that the milestone came closer.
 
 ### Measure PPC
 

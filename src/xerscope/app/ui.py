@@ -479,6 +479,11 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "signed",
         "Its date now against the baseline's, in working days of its calendar; days lost negative.",
     ),
+    "plan_before_wd": (
+        "Against the plan before (wd)",
+        "signed",
+        "Its date now against the baseline in force before, in working days of its calendar; days lost negative.",
+    ),
     "times_missed": ("Times missed", "int", "Weeks of the month it was announced and did not take place."),
     "first_planned": ("First announced for", "datetime", "The date the month's first plan to announce it gave."),
     "late_date": ("Late date", "datetime", "Latest date the plan allowed, as P6 stored it at the start of the month."),

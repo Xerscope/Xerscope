@@ -27,7 +27,7 @@ import pandas as pd
 
 from ..store import SnapshotStore
 from ..xer import Snapshot
-from .baseline import RENUMBERED_COLUMNS
+from .baseline import RENUMBERED_COLUMNS, Baseline
 from .baseline import renumbered as renumbered_by_guid
 from .task_filters import CodeFilter
 
@@ -57,6 +57,54 @@ def milestone_trend(store: SnapshotStore, codes: list[str] | None = None) -> pd.
     milestones["forecast"] = pd.to_datetime(milestones["forecast"])
     columns = ["snapshot_idx", "data_date", "task_code", "task_name", "forecast", "is_complete", "is_milestone"]
     return milestones[columns].sort_values(["task_code", "snapshot_idx"]).reset_index(drop=True)
+
+
+def baseline_date_and_gap(
+    snapshot: Snapshot, task_code: str, forecast: pd.Timestamp, baseline: Baseline
+) -> tuple[pd.Timestamp | None, float | None]:
+    """Return the date ``baseline`` gives a milestone and the working days ``forecast`` is from it, late negative.
+
+    On the milestone's own calendar in ``snapshot``; a start milestone is read on its start. None for a
+    milestone the baseline does not hold or dates nowhere, and no gap without a forecast.
+    """
+    task = snapshot.by_code.loc[task_code]
+    end = "start" if task["is_start_milestone"] else "finish"
+    planned = baseline.frame[f"bl_{end}"].get(task_code)
+    if pd.isna(planned):
+        return None, None
+    if pd.isna(forecast):
+        return planned, None
+    late_wd = snapshot.activity_working_days(task["clndr_id"], planned, forecast)
+    return planned, round(0.0 - late_wd, 1)  # 0.0 - x: a milestone on its date never reads -0.0
+
+
+def milestones_against_baseline(
+    slips: pd.DataFrame, snapshot: Snapshot, baseline: Baseline | None, before: Baseline | None
+) -> pd.DataFrame:
+    """Return ``slips`` (``milestone_slips``) with each milestone's date in the baseline of ``snapshot``.
+
+    ``bl_finish`` and ``baseline_wd``: that date and the working days the latest forecast is from it, late
+    negative. ``plan_before_wd``: the same against ``before``, the plan in force before (``evm.plan_before``):
+    what a plan made again took out of the first is the difference of the two. Columns without a plan to read
+    are not added; a milestone deleted since has no gap.
+    """
+    read = slips.copy()
+    if baseline is not None:
+        in_force = _dates_and_gaps(slips, snapshot, baseline)
+        read["bl_finish"], read["baseline_wd"] = in_force["planned"], in_force["gap_wd"]
+    if before is not None:
+        read["plan_before_wd"] = _dates_and_gaps(slips, snapshot, before)["gap_wd"]
+    return read
+
+
+def _dates_and_gaps(slips: pd.DataFrame, snapshot: Snapshot, plan: Baseline) -> pd.DataFrame:
+    """Return ``baseline_date_and_gap`` of each milestone of ``slips`` on ``plan``; blank for one deleted since."""
+    found = [
+        baseline_date_and_gap(snapshot, code, forecast, plan) if code in snapshot.by_code.index else (None, None)
+        for code, forecast in zip(slips["task_code"], slips["latest_forecast"], strict=True)
+    ]
+    table = pd.DataFrame(found, columns=["planned", "gap_wd"], index=slips.index)
+    return table.assign(planned=pd.to_datetime(table["planned"]), gap_wd=table["gap_wd"].astype(float))
 
 
 def plotted_trend(trend: pd.DataFrame) -> pd.DataFrame:

@@ -18,6 +18,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+import pandas as pd
+
 from ..xer import Snapshot
 from ..xer.model import CONSTRAINT
 from .checks import CheckResult, fmt_value
@@ -431,6 +433,11 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
         XS: "PF(t) = Σ ΔES / Σ ΔAT over every week read since the first update loaded",
     },
     "Forecast finish (plan's pace)": {LIPKE: "IEAC(t) long form with PF(t) = 1: AT + (PD − ES), from the plan's start"},
+    "Forecast finish (P6)": {P6: "Latest Finish of the project's activities, as P6 last scheduled them"},
+    "Forecast finish (pace so far)": {
+        LIPKE: "IEAC(t) long form, AT + (PD − ES) / PF(t), PF(t) = SPI(t)",
+        XS: "PF(t) = SPI(t) since the baseline when it was made with work under way",
+    },
     "SPI since the baseline": {
         "DCMA 14-Point": "(BCWPcum − BCWPcum at the baseline) / (BCWScum − BCWScum at the baseline), written for an "
         "over target baseline (PAM 200.1, 3.1.2.1)",
@@ -1076,7 +1083,12 @@ READINGS: dict[str, Reading] = {
     "mta_slips": Reading(
         how=(
             "Per milestone: first and latest forecast, slip since first (wd), last update (wd), on its own "
-            "calendar; later = negative."
+            "calendar; later = negative. With a baseline: its date there and the working days from it, then the "
+            "same against the plan in force before, when the baseline changed."
+        ),
+        conclude=(
+            "a small gap to the baseline beside a large one to the plan before: the new plan took the delay in, "
+            "the milestone did not get closer."
         ),
         source="docs/formulas.md §4 MTA",
     ),
@@ -1236,6 +1248,40 @@ def schedule_reading(
         _tspi(tspi, plan_finish),
     ]
     return " ".join(sentence for sentence in sentences if sentence)
+
+
+def p6_finish_reading(p6_finish: pd.Timestamp | None, at_pace: pd.Timestamp | None, pace: float | None) -> str:
+    """P6's forecast finish set against the date the plan ends at the pace held so far; empty without either."""
+    if p6_finish is None or at_pace is None or pace is None or pd.isna(p6_finish):
+        return ""
+    days = (at_pace.normalize() - p6_finish.normalize()).days
+    side = "later" if days > 0 else "earlier"
+    gap = f"{abs(days)} calendar days {side} than P6's forecast" if days else "the date P6 forecasts"
+    return (
+        f"P6 forecasts the finish on {p6_finish:%d %b %Y}. At the pace held so far ({pace:.2f}) the plan ends on "
+        f"{at_pace:%d %b %Y}, {gap}."
+    )
+
+
+def baseline_change_text(change: pd.Series) -> str:
+    """One row of ``evm.baseline_changes`` in words: the hours, the tasks and the lag the new plan moved."""
+    old_hours, new_hours = change["bac_old_hr"], change["bac_new_hr"]
+    hours = (
+        f"BAC {old_hours:,.0f} → {new_hours:,.0f} h"
+        if round(old_hours) != round(new_hours)
+        else (f"BAC {new_hours:,.0f} h in both")
+    )
+    scope = f"tasks: {change['added']} added, {change['removed']} removed"
+    return f"{change['data_date']:%d %b %Y}: new baseline. {hours}; {scope}.{_absorbed(change['absorbed_d'])}"
+
+
+def _absorbed(days: float) -> str:
+    """The lag a change of baseline takes out of the figures, or adds to them; empty when it moves none."""
+    if pd.isna(days) or round(days) == 0:
+        return ""
+    if days > 0:
+        return f" It takes {days:.0f} calendar days of lag out of the figures from then on."
+    return f" It adds {-days:.0f} calendar days of lag to the figures from then on."
 
 
 def _standing(gap_d: float | None, plan_reached: str) -> str:

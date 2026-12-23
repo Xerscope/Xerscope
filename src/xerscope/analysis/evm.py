@@ -777,6 +777,22 @@ def _is_same_plan(one: Baseline | None, other: Baseline | None) -> bool:
     return one is not None and other is not None and one.frame.equals(other.frame)
 
 
+def plan_before(store: SnapshotStore, baseline_for: BaselineOf) -> Baseline | None:
+    """Return the plan in force before the latest update's: the last one read by an earlier update that differs.
+
+    None without a baseline on the latest update, or when no earlier one was read on another plan. A copy of
+    the baseline under a new P6 id is the same plan.
+    """
+    in_force = baseline_for(store.latest)
+    if in_force is None:
+        return None
+    for index in range(len(store) - 2, -1, -1):
+        earlier = baseline_for(store[index])
+        if earlier is not None and not _is_same_plan(earlier, in_force):
+            return earlier
+    return None
+
+
 def update_and_previous(series: pd.DataFrame, data_date: pd.Timestamp) -> tuple[pd.Series, pd.Series | None]:
     """From :func:`evm_series`: the row of the update at ``data_date`` (the last one when several
     updates share the date) and the row of the update before it (the last one with an earlier

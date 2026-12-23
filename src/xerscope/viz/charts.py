@@ -277,8 +277,14 @@ def _add_schedule_variance(
     )
 
 
-def build_index_trend(series: pd.DataFrame, columns: dict[str, str]) -> go.Figure:
-    """Performance indices per update on one ratio axis, 1.0 and the alert threshold marked."""
+def build_index_trend(
+    series: pd.DataFrame, columns: dict[str, str], new_baselines: Sequence[pd.Timestamp] = ()
+) -> go.Figure:
+    """Performance indices per update on one ratio axis, 1.0 and the alert threshold marked.
+
+    ``new_baselines``: the status dates of the updates read on another plan than the one before, each marked,
+    as the line on its left and on its right are not one trend.
+    """
     figure = go.Figure()
     ends = []
     for i, (column, name) in enumerate(columns.items()):
@@ -309,6 +315,9 @@ def build_index_trend(series: pd.DataFrame, columns: dict[str, str]) -> go.Figur
         annotation_text=f"{INDEX_ALERT:g}",
         annotation_position="bottom left",
     )
+    for date in new_baselines:
+        figure.add_vline(x=date, line=dict(color=NEUTRAL, width=1, dash="dash"))
+        figure.add_annotation(x=date, y=1, yref="paper", text="New baseline", showarrow=False, xanchor="left", xshift=4)
     return _with_house_style(figure, "index_trend", 380, "index", end_labels=True)
 
 

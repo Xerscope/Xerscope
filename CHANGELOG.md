@@ -12,6 +12,16 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ## [Unreleased]
 
+### Added
+
+- Milestone trend: the date of each milestone in the baseline and the working days it is from it; and, when the
+  baseline was made again, the same against the plan in force before, so that the delay the new plan took in stays
+  in sight.
+- Earned value: P6's forecast finish beside the date the plan ends at the pace held so far, SPI(t), or SPI(t) since
+  the baseline when it was made with work under way. It needs one update and its baseline.
+- Earned value: a new baseline is marked on the index chart and told: hours, tasks added and removed, and the
+  calendar days of lag it takes out of the figures.
+
 ### Changed
 
 - The Baseline window asks for the baseline instead of proposing one: nothing is chosen beforehand, and Done waits

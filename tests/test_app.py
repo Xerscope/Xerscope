@@ -227,6 +227,8 @@ def test_earned_value_renders_with_a_single_update(one_file_app):
         "Pace (4 weeks)",
         "Pace (all updates)",
         "Planned finish",
+        "Forecast finish (P6)",
+        "Forecast finish (pace so far)",
         "Forecast finish (4 weeks)",
         "Forecast finish (all updates)",
         "Forecast finish (plan's pace)",

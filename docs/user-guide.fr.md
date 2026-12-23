@@ -699,7 +699,10 @@ de ce guide. Procédez comme suit sur la page **Earned value** :
    **SPI (labor units)** (SPI en unités de main-d'œuvre), **SV**, **BEI (P6 / DCMA)** et **EAC**.
 2. Dans les sections **Where the project stands** (Où en est le projet), **At what pace** (À quel
    rythme) et **Does it end on the planned finish** (Se termine-t-il à la fin planifiée), lisez les
-   chiffres d'Earned Schedule (méthode du délai acquis).
+   chiffres d'Earned Schedule (méthode du délai acquis). **Forecast finish (P6)** (Fin prévue par P6) est
+   la date du planning ; **Forecast finish (pace so far)** (Fin prévue au rythme tenu) est la date de fin
+   du plan si le reste avance au rythme tenu jusqu'ici. Sur la démo, 23 mars 2027 et 2 mai 2027 : le
+   planning compte sur un rythme que le projet n'a pas encore tenu.
 3. Dans la section **S-curve** (Courbe en S), lisez PV, EV et AC dans le temps. **Show as % of BAC**
    (Afficher en % du BAC) donne des pourcentages.
    Le point de chaque mise à jour est lu par rapport à sa propre Baseline ; une mise à jour sans
@@ -723,7 +726,11 @@ jour à l'autre. La tendance a besoin d'au moins deux mises à jour. Procédez c
 2. Lisez le graphique, une ligne par jalon. Le dernier point est rouge quand le jalon est devenu
    plus tardif dans la dernière mise à jour, et vert quand il est devenu plus précoce.
 3. Dans la section **Slippage** (Glissement), lisez le glissement de chaque jalon en jours ouvrés
-   sur son propre calendrier. Une date plus tardive se lit en négatif.
+   sur son propre calendrier. Une date plus tardive se lit en négatif. Avec une Baseline, **BL finish**
+   est la date du jalon dans celle-ci et **Against baseline (wd)** (Par rapport à la Baseline) les jours
+   ouvrés d'écart. Quand la Baseline a été refaite, **Against the plan before (wd)** (Par rapport au plan
+   précédent) lit le même jalon sur le plan remplacé : −3 à côté de −7 signifie que le nouveau plan a
+   absorbé 4 jours, pas que le jalon s'est rapproché.
 
 ### Mesurer le PPC
 

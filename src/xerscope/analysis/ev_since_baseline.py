@@ -17,7 +17,7 @@ import pandas as pd
 
 from ..xer import Snapshot
 from .baseline import Baseline, restricted
-from .evm import earned_schedule, ev_point, time_gains
+from .evm import EarnedSchedule, earned_schedule, ev_point, gain_ratio, time_gains
 
 MEASURE_COLUMNS = ["baseline", "tasks_held", "bac_hr", "pv_hr", "ev_hr", "spi"]
 
@@ -53,6 +53,15 @@ def gains_since_baseline(snapshot: Snapshot, baseline: Baseline) -> pd.Series | 
             "at_gain_min": at_gain_min,
         }
     )
+
+
+def pace_so_far(schedule: EarnedSchedule, since: pd.Series | None) -> float | None:
+    """Return the pace held up to the update: SPI(t), or SPI(t) ``since`` the baseline (``gains_since_baseline``).
+
+    The second when the baseline was made with work under way, which the first carries. It reads the update and
+    its baseline alone, no other update.
+    """
+    return schedule.spi_t if since is None else gain_ratio(since, "es_gain_min", "at_gain_min")
 
 
 def measures_by_baseline(snapshot: Snapshot, baselines: Mapping[str, Baseline]) -> pd.DataFrame:

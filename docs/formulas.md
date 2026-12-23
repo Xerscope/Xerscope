@@ -413,9 +413,11 @@ one of them works); a plan day = the hours per day of the update's project calen
 | `schedule_gap_by_status` | EV − PV of the measured activities by status: count, BL hours, PV, EV, hours ahead and behind |
 
 The Earned value page shows plan reached, time gap and SPI(t); SPI, pace (4 weeks) and pace (all
-updates); planned finish, the forecast finishes (4 weeks, all updates, and the plan's pace, PF(t) = 1) and TSPI;
-and, for a baseline made under way, the SPI and SPI(t) since it was made. Pinned by
-`tests/test_earned_schedule.py` and `tests/test_ev_since_baseline.py`.
+updates); planned finish, P6's forecast finish, the forecast finishes (pace so far, 4 weeks, all updates, and the
+plan's pace, PF(t) = 1) and TSPI; and, for a baseline made under way, the SPI and SPI(t) since it was made. The pace
+so far (`pace_so_far`) is SPI(t), or SPI(t) since the baseline when there is one: it reads one update. Each row of
+`baseline_changes` is marked on the index chart and told under it. Pinned by `tests/test_earned_schedule.py`,
+`tests/test_ev_since_baseline.py` and `tests/test_baseline_moves.py`.
 
 **Anomalies** (`analysis/ev_anomalies.py`; GAO-20-195G chapter 19, "Validate the Data"; DOE EVMSIH 2.0, 16.A.3), read
 between one update and the next, the first from the start of the project: actual hours fell; earned hours fell;
@@ -515,6 +517,9 @@ test_milestone_slip_in_working_days. The chart rows (`plotted_trend`) blank the 
 update in which the milestone is complete with a forecast before that update's data date (it
 only repeats the actual date below the diagonal), so the line breaks there; open, reopened
 or complete-on-or-after-the-data-date points stay; the slippage table reads the full trend.
+With a baseline it adds (`milestones_against_baseline`) the milestone's date in it (start milestones: BL start) and
+`baseline_wd` = −(working days from that date to the latest forecast), then `plan_before_wd`, the same against the last
+earlier update's baseline that differs (`evm.plan_before`). Pinned by tests/test_baseline_moves.py.
 Pinned by test_mta_drops_a_milestone_complete_before_the_data_date. Each line keeps its own
 series colour (`viz/charts.py` `build_mta`); the last point and the end label show the sign of `last_week_wd`:
 red < 0 (later), green > 0 (earlier), no mark at 0. Pinned by
