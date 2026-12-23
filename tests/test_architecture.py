@@ -22,7 +22,8 @@ LAYERS = {  # layer -> exactly what it imports from the other layers
     "report": {"store", "xer", "analysis", "viz"},
     "verify": {"xer", "analysis.cpm", "config"},
     "crosscheck": {"verify"},
-    "sample": {"xer", "analysis.cpm", "config"},
+    "sample": {"xer", "analysis.cpm", "config", "sample_units"},
+    "sample_units": set(),
     "app": {"xer", "store", "analysis", "viz", "export", "anonymize", "report", "dalux", "config"},
     "cli": {
         "xer",

@@ -81,15 +81,16 @@ def markdown(states: int, findings: list[dict], new: list[dict], gone: list[tupl
 
 
 @contextlib.contextmanager
-def demo_app(more_environment: dict[str, str] | None = None):
+def demo_app(more_environment: dict[str, str] | None = None, units: int = 1):
     """The app on a fresh demo series, on a free local port; yields its address.
 
     ``more_environment``: variables added to the app's own (scripts/gantt_check.py slows an analysis with one).
+    ``units``: the process units of the project (sample.generate); 120 make over 3,000 activities.
     """
     from xerscope.sample import generate
 
     with tempfile.TemporaryDirectory() as folder, socket.socket() as probe:
-        generate(folder, weeks=8)
+        generate(folder, weeks=8, units=units)
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
         probe.close()
