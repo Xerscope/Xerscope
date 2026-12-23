@@ -619,21 +619,21 @@ ES_MIN_MAX_COLUMNS = [
     "bl_duration_d",
     "pct_complete",
     "earned_date",
-    "es_plan_d",
+    "es_wd",
     "bl_total_float_d",
     "late_earned_date",
-    "late_es_plan_d",
+    "late_es_wd",
 ]
 
 
 def es_min_max_gaps(result: EarnedScheduleMinMax) -> list[str]:
     """Return why ESmin, ESmax or one of their finishes is not given, one phrase each."""
     gaps = []
-    if result.es_min_plan_d is None:
+    if result.es_min_wd is None:
         gaps.append("no ESmin: no task below 100 % holds a baseline total float")
     elif result.finish_at_es_min is None:
         gaps.append("no finish from ESmin: its path has reached the plan finish")
-    if result.es_max_plan_d is None:
+    if result.es_max_wd is None:
         gaps.append("no ESmax: no task is above 0 %")
     elif result.finish_at_es_max is None:
         gaps.append("no finish from ESmax: its path has reached the plan finish")
@@ -648,10 +648,9 @@ def show_es_min_max_notes(result: EarnedScheduleMinMax) -> None:
         if task_code
     ]
     st.caption(
-        f"Actual time {result.actual_time_plan_d:.1f} plan d, planned duration "
-        f"{result.planned_duration_plan_d:.1f} plan d, from {ui.fmt_date(result.plan_start)}. Set: "
-        f"{', '.join(set_by) or 'by no task'}. A plan day is a day of the project calendar; each task is placed on "
-        "its own baseline calendar."
+        f"Actual time {result.actual_time_wd:.1f} wd, planned duration {result.planned_duration_wd:.1f} wd, from "
+        f"{ui.fmt_date(result.plan_start)}. Set: {', '.join(set_by) or 'by no task'}. Each task is placed on its own "
+        "baseline calendar; the figures are counted in working days of the project calendar."
     )
     gaps = es_min_max_gaps(result)
     if gaps:
@@ -689,20 +688,20 @@ def show_earned_schedule_min_max(snapshot: Snapshot, baseline: Baseline, cache_k
         st.caption(f"Not computed: {result.note}.")
         return
 
-    def plan_days(value: float | None) -> str:
-        return "n/a" if value is None else f"{value:.1f} plan d"
+    def working_days(value: float | None) -> str:
+        return "n/a" if value is None else f"{value:.1f} wd"
 
     ui.kpis(
         [
             (
                 "ESmin",
-                plan_days(result.es_min_plan_d),
+                working_days(result.es_min_wd),
                 None,
                 "The most delayed path: the lowest baseline position, float added, of the tasks below 100 %.",
             ),
             (
                 "ESmax",
-                plan_days(result.es_max_plan_d),
+                working_days(result.es_max_wd),
                 None,
                 "The most advanced path: the highest baseline position of the tasks above 0 %.",
             ),

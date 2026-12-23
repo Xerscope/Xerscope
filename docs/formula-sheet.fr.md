@@ -2032,7 +2032,7 @@ flowchart TD
 
 ### Earned Schedule min et max
 
-- **Identifiant** : `earned_schedule_min_max` (`es_min_plan_d`, `es_max_plan_d`, `finish_at_es_min`,
+- **Identifiant** : `earned_schedule_min_max` (`es_min_wd`, `es_max_wd`, `finish_at_es_min`,
   `finish_at_es_max`, `activities`) ; cartes **ESmin**, **ESmax**, **Forecast finish
   (ESmin)** (Fin prévisionnelle selon ESmin) et **Forecast finish (ESmax)** (Fin prévisionnelle selon
   ESmax).
@@ -2041,11 +2041,11 @@ flowchart TD
 - **Formule** : par activité, ES_i = début de Baseline + % d'avancement × durée de Baseline, sur le
   calendrier de Baseline de l'activité. ESmin = plus petit (ES_i + Total Float de Baseline) des
   activités sous 100 % ; ESmax = plus grand ES_i des activités au-dessus de 0 %. Fin prévisionnelle =
-  Data Date + (PD − ESmin), et Data Date + (PD − ESmax), en temps de plan.
+  Data Date + (PD − ESmin), et Data Date + (PD − ESmax), en jours ouvrés du calendrier du projet.
 - **Entonnoir** : les activités de la Baseline présentes dans la mise à jour, avec un début et une
   durée de Baseline, les Level of Effort écartées sauf si **Include level of effort** (Inclure les
   Level of Effort) est activé (28 dans la démonstration). La démonstration donne AT 49.0, PD 190.0,
-  ESmin 35.0 et ESmax 38.8 jours de plan : fins le 2027-03-22 et le 2027-03-19.
+  ESmin 35.0 et ESmax 38.8 wd : fins le 2027-03-22 et le 2027-03-19.
 - **Cible et statut** : aucune ; `n/a` pour ESmin dès qu'aucune activité mesurée n'est sous 100 % avec
   un Total Float de Baseline, pour ESmax tant qu'aucune n'est au-dessus de 0 %, pour une fin dès que son chemin a atteint la fin
   du plan.

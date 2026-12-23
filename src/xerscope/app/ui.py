@@ -185,8 +185,8 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "BL start moved by % complete × BL duration on the task's baseline calendar.",
     ),
     "late_earned_date": ("Late earned date", "datetime", "Earned date moved by the task's baseline total float."),
-    "es_plan_d": ("Earned position (plan d)", "d1", "Plan days from the plan start to the earned date."),
-    "late_es_plan_d": ("Late position (plan d)", "d1", "Plan days from the plan start to the late earned date."),
+    "es_wd": ("Earned position (wd)", "d1", "Project calendar days from the plan start to the earned date."),
+    "late_es_wd": ("Late position (wd)", "d1", "Project calendar days from the plan start to the late earned date."),
     "bl_duration_d": (
         "BL duration (wd)",
         "d1",

@@ -18,17 +18,17 @@ import pandas as pd
 from ..xer import Snapshot
 from ..xer.calendar import TimeAxis
 from .baseline import Baseline
-from .evm import BEFORE_THE_PLAN, NO_STATUS_DATE, PLANNED_DATES_BASELINE, date_after, plan_time_of
+from .evm import BEFORE_THE_PLAN, NO_STATUS_DATE, PLANNED_DATES_BASELINE, date_after
 
 COLUMNS = [
     "bl_start",
     "bl_duration_d",
     "pct_complete",
     "earned_date",
-    "es_plan_d",
+    "es_wd",
     "bl_total_float_d",
     "late_earned_date",
-    "late_es_plan_d",
+    "late_es_wd",
 ]
 
 NOTHING_MEASURED = "no activity of the update holds a baseline start and a baseline duration"
@@ -40,7 +40,7 @@ def _no_activities() -> pd.DataFrame:
 
 @dataclass(frozen=True)
 class EarnedScheduleMinMax:
-    """Hold ESmin, ESmax and the finishes they forecast, in plan days from the plan start.
+    """Hold ESmin, ESmax and the finishes they forecast, in working days of the project calendar.
 
     ``activities``: one row per measured activity (``COLUMNS``), the lowest late position first.
     ``es_min_task_code`` / ``es_max_task_code``: the activity that sets each. ESmin is None once no
@@ -53,10 +53,10 @@ class EarnedScheduleMinMax:
     activities: pd.DataFrame = field(default_factory=_no_activities)
     plan_start: pd.Timestamp | None = None
     plan_finish: pd.Timestamp | None = None
-    planned_duration_plan_d: float | None = None
-    actual_time_plan_d: float | None = None
-    es_min_plan_d: float | None = None
-    es_max_plan_d: float | None = None
+    planned_duration_wd: float | None = None
+    actual_time_wd: float | None = None
+    es_min_wd: float | None = None
+    es_max_wd: float | None = None
     es_min_task_code: str = ""
     es_max_task_code: str = ""
     finish_at_es_min: pd.Timestamp | None = None
@@ -135,9 +135,9 @@ def earned_schedule_min_max(
 
     ESmin: the lowest ES_i + s_i of the activities below 100 %; ESmax: the highest ES_i of those above
     0 %; a tie goes to the first Activity ID in text order. Each finish is the status date moved by
-    PD - ES of plan time (AT + PD - ES from the plan start), None when nothing of the plan is left
-    (ES at or past PD). Measured: the baseline activities the update holds, with a baseline start and
-    duration, milestones included.
+    PD - ES working days of the project calendar (AT + PD - ES from the plan start), None when nothing
+    of the plan is left (ES at or past PD). Measured: the baseline activities the update holds, with a
+    baseline start and duration, milestones included.
     """
     if snapshot.data_date is None:
         return EarnedScheduleMinMax(note=NO_STATUS_DATE)
@@ -150,51 +150,51 @@ def earned_schedule_min_max(
     plan_finish = pd.concat([rows["bl_start"], rows["bl_finish"]]).max()
     if snapshot.data_date < plan_start:
         return EarnedScheduleMinMax(note=BEFORE_THE_PLAN)
-    hours_per_day = snapshot.calendar().hours_per_day
-    plan_time = plan_time_of(baseline.snapshot, rows, hours_per_day)
-    axis = plan_time.axis()
+    project_calendar = snapshot.calendar()
+    hours_per_day = project_calendar.hours_per_day
+    axis = project_calendar.axis()
     from_plan_start = axis.work(plan_start)
 
-    def plan_days(dates: pd.Series) -> pd.Series:
+    def working_days(dates: pd.Series) -> pd.Series:
         minutes = pd.Series(axis.work_many(dates) - from_plan_start, index=dates.index, dtype=float)
         return (minutes / 60 / hours_per_day).where(dates.notna())
 
     activities = _placed(snapshot, baseline, rows)
-    activities["es_plan_d"] = plan_days(activities["earned_date"])
-    activities["late_es_plan_d"] = plan_days(activities["late_earned_date"])
-    activities = activities[COLUMNS].sort_index().sort_values("late_es_plan_d", kind="stable", na_position="last")
-    planned_duration_plan_d = (axis.work(plan_finish) - from_plan_start) / 60 / hours_per_day
+    activities["es_wd"] = working_days(activities["earned_date"])
+    activities["late_es_wd"] = working_days(activities["late_earned_date"])
+    activities = activities[COLUMNS].sort_index().sort_values("late_es_wd", kind="stable", na_position="last")
+    planned_duration_wd = (axis.work(plan_finish) - from_plan_start) / 60 / hours_per_day
     result = EarnedScheduleMinMax(
         activities=activities,
         plan_start=plan_start,
         plan_finish=plan_finish,
-        planned_duration_plan_d=planned_duration_plan_d,
-        actual_time_plan_d=(axis.work(snapshot.data_date) - from_plan_start) / 60 / hours_per_day,
+        planned_duration_wd=planned_duration_wd,
+        actual_time_wd=(axis.work(snapshot.data_date) - from_plan_start) / 60 / hours_per_day,
         started_in_baseline=int(baseline.snapshot.by_code["act_start_date"].reindex(rows.index).notna().sum()),
     )
 
-    def finish_at(es_plan_d: float) -> pd.Timestamp | None:
-        days_left = planned_duration_plan_d - es_plan_d
+    def finish_at(es_wd: float) -> pd.Timestamp | None:
+        days_left = planned_duration_wd - es_wd
         if days_left <= 0:
             return None
-        return date_after(plan_time, snapshot.data_date, days_left * hours_per_day * 60)
+        return date_after(project_calendar, snapshot.data_date, days_left * hours_per_day * 60)
 
-    unfinished = activities[(activities["pct_complete"] < 100) & activities["late_es_plan_d"].notna()]
-    started = activities[(activities["pct_complete"] > 0) & activities["es_plan_d"].notna()].sort_index()
+    unfinished = activities[(activities["pct_complete"] < 100) & activities["late_es_wd"].notna()]
+    started = activities[(activities["pct_complete"] > 0) & activities["es_wd"].notna()].sort_index()
     if not unfinished.empty:
-        es_min_plan_d = float(unfinished["late_es_plan_d"].iloc[0])
+        es_min_wd = float(unfinished["late_es_wd"].iloc[0])
         result = replace(
             result,
-            es_min_plan_d=es_min_plan_d,
+            es_min_wd=es_min_wd,
             es_min_task_code=unfinished.index[0],
-            finish_at_es_min=finish_at(es_min_plan_d),
+            finish_at_es_min=finish_at(es_min_wd),
         )
     if not started.empty:
-        es_max_plan_d = float(started["es_plan_d"].max())
+        es_max_wd = float(started["es_wd"].max())
         result = replace(
             result,
-            es_max_plan_d=es_max_plan_d,
-            es_max_task_code=started["es_plan_d"].idxmax(),
-            finish_at_es_max=finish_at(es_max_plan_d),
+            es_max_wd=es_max_wd,
+            es_max_task_code=started["es_wd"].idxmax(),
+            finish_at_es_max=finish_at(es_max_wd),
         )
     return result

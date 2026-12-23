@@ -884,15 +884,15 @@ PLANNED_DATES_BASELINE = "baseline = the planned dates of the update: a late sta
 BEFORE_THE_PLAN = "status date before the plan starts"
 
 
-def date_after(plan_time: WorkCalendar, date: pd.Timestamp, minutes: float) -> pd.Timestamp | None:
-    """Return ``date`` moved by ``minutes`` of ``plan_time``; None beyond what a calendar can hold."""
+def date_after(calendar: WorkCalendar, date: pd.Timestamp, minutes: float) -> pd.Timestamp | None:
+    """Return ``date`` moved by ``minutes`` of working time of ``calendar``; None beyond what it can hold."""
     try:
-        return plan_time.axis().add(date, minutes)
+        return calendar.axis().add(date, minutes)
     except ValueError:
         return None
 
 
-def plan_time_of(baseline_snapshot: Snapshot, frame: pd.DataFrame, hours_per_day: float) -> WorkCalendar:
+def _plan_time(baseline_snapshot: Snapshot, frame: pd.DataFrame, hours_per_day: float) -> WorkCalendar:
     """The working time of at least one of the calendars the rows of ``frame`` are spread on, as
     ``_Spread`` reads them (a blank id: the baseline's project calendar)."""
     calendar_ids = frame["bl_clndr_id"].fillna("").unique()
@@ -931,7 +931,7 @@ def earned_schedule(snapshot: Snapshot, baseline: Baseline) -> EarnedSchedule:
     dates = pd.concat([measured["bl_start"], measured["bl_finish"]])  # a finish before its start: _Spread
     plan_start, plan_finish = dates.min(), dates.max()
     frame = baseline.frame.loc[measured.index]
-    plan_time = plan_time_of(baseline.snapshot, frame, result.hours_per_day)
+    plan_time = _plan_time(baseline.snapshot, frame, result.hours_per_day)
     axis = plan_time.axis()
     pd_min = axis.work(plan_finish) - axis.work(plan_start)
     at_min = axis.work(snapshot.data_date) - axis.work(plan_start)

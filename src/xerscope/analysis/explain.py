@@ -447,15 +447,21 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
         ES_MIN_MAX: "MIN(ES_i + s_i) over the activities with PC_i in [0, 1), ES_i = SD_i + PC_i × d_i (3, 4): "
         "planned start, percentage of completion, planned duration and baseline slack of each activity",
         XS: "SD_i and d_i = P6's BL start and baseline duration, PC_i = Activity % Complete, s_i = the Total "
-        "Float the baseline's file stores; each activity on its own baseline calendar, the result in plan "
-        "days from the plan start (ADR-0038)",
+        "Float the baseline's file stores; each activity on its own baseline calendar, the result in "
+        "working days of the project calendar from the plan start (ADR-0038)",
     },
     "ESmax": {
         ES_MIN_MAX: "MAX(ES_i) over the activities with PC_i in (0, 1] (5)",
         XS: "as ESmin, without the float (ADR-0038)",
     },
-    "Forecast finish (ESmin)": {ES_MIN_MAX: "EAC(t) = AT + PD − ESmin (1), from the plan's start"},
-    "Forecast finish (ESmax)": {ES_MIN_MAX: "EAC(t) = AT + PD − ESmax (2), from the plan's start"},
+    "Forecast finish (ESmin)": {
+        ES_MIN_MAX: "EAC(t) = AT + PD − ESmin (1), from the plan's start",
+        XS: "counted on the project calendar",
+    },
+    "Forecast finish (ESmax)": {
+        ES_MIN_MAX: "EAC(t) = AT + PD − ESmax (2), from the plan's start",
+        XS: "counted on the project calendar",
+    },
     "PPC Start": {
         XS: "Starts kept / starts committed: not started at W−1 with a W−1 start on or before W's status date; "
         "kept = actual start in W on or before that date (milestones and LOE left out)"
@@ -1091,7 +1097,8 @@ READINGS: dict[str, Reading] = {
         how=(
             "Per baseline task present in the update, with a baseline start and duration: the baseline date its "
             "% complete reaches on its own baseline calendar (ES_i = SD_i + PC_i × d_i), the same with its "
-            "baseline total float added, and both in plan days from the plan start. ESmin is the lowest late "
+            "baseline total float added, and both in working days of the project calendar from the plan start. "
+            "ESmin is the lowest late "
             "value among the tasks below 100 %, ESmax the highest earned value among those above 0 %."
         ),
         source="Ballesteros-Pérez et al., Automation in Construction 103 (2019) 279-290; docs/formulas.md §3.1",

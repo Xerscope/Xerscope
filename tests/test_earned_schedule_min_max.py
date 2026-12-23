@@ -44,5 +44,5 @@ def test_an_activity_at_half_a_percent_is_started_and_sets_es_max():
     )
     result = earned_schedule_min_max(update, Baseline.from_snapshot(baseline_file))
     assert result.activities.loc["FIRST", "pct_complete"] == pytest.approx(0.5)
-    assert result.es_max_plan_d == pytest.approx(0.025)
+    assert result.es_max_wd == pytest.approx(0.025)
     assert result.es_max_task_code == "FIRST"

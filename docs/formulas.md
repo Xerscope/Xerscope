@@ -443,11 +443,10 @@ performance factor is 1.
 | s_i | the Total Float the baseline's file stores for the activity (`TASK.total_float_hr_cnt`); blank: the activity has no late value |
 | `earned_date` (ES_i) | `bl_start` moved forward by PC_i × d_i working hours on the activity's own baseline calendar, its holidays and non-working days skipped |
 | `late_earned_date` (ES_i + s_i) | `earned_date` moved by s_i working hours on the same calendar; a negative float moves it earlier |
-| plan time | as the Earned Schedule above: the time at least one baseline calendar of the activities measured works; a plan day = the hours per day of the update's project calendar |
-| plan start, plan finish, PD, AT | the earliest baseline start and the latest baseline finish of the activities measured; plan time from the plan start to the plan finish (PD) and to the status date (AT) |
-| `es_plan_d`, `late_es_plan_d` | plan days from the plan start to `earned_date` and to `late_earned_date` |
-| ESmin, ESmax | the lowest `late_es_plan_d` of the activities below 100 %; the highest `es_plan_d` of those above 0 %; a tie goes to the first Activity ID in text order, which the page names |
-| forecast finishes | the status date moved by PD − ESmin, and by PD − ESmax, of plan time, rounded to the minute; none once ES is at or past PD: nothing of the plan is left on that path |
+| plan start, plan finish, PD, AT | the earliest baseline start and the latest baseline finish of the activities measured; working days of the update's project calendar (1.4) from the plan start to the plan finish (PD) and to the status date (AT) |
+| `es_wd`, `late_es_wd` | working days of the project calendar from the plan start to `earned_date` and to `late_earned_date`; a date outside the project calendar's working time counts the working time before it |
+| ESmin, ESmax | the lowest `late_es_wd` of the activities below 100 %; the highest `es_wd` of those above 0 %; a tie goes to the first Activity ID in text order, which the page names |
+| forecast finishes | the status date moved by PD − ESmin, and by PD − ESmax, working days of the project calendar, rounded to the minute; none once ES is at or past PD: nothing of the plan is left on that path |
 | `started_in_baseline` | the activities measured that the baseline's file had already started; the page warns when there are any |
 
 What the article does not settle, and what is done here ([ADR-0038](adr/0038-earned-schedule-min-max-on-p6-data.md)):
@@ -464,8 +463,11 @@ What the article does not settle, and what is done here ([ADR-0038](adr/0038-ear
   forecast from it. A baseline read from a P6 XML export holds no float here: no ESmin.
 - **Several calendars**: the article counts on one axis of working days. Each activity is placed on its own
   baseline calendar, so a weather calendar or a shutdown moves its position as it moved its plan; the
-  project figures are then counted on one axis, plan time. Next to a calendar that works the lunch break or
-  the weekend, five days of a Monday-to-Friday activity read more than five plan days.
+  project figures are then counted on one axis, the project calendar. A crew that works when the project
+  calendar does not (a weekend) gains no position until the project calendar opens again, so two
+  percentages can read the same position, and ES_i is SD_i + PC_i × d_i only for an activity on the project
+  calendar. A forecast finish is a working instant of the project calendar, not of a crew's. The Earned
+  Schedule above counts on another clock, plan time, so its AT and PD can differ from these.
 - **Actual time**: counted from the plan start, the earliest baseline start; the article counts it from the
   start of the project. The finishes do not depend on it.
 - **Population**: the article takes "the set of all activities in the project". Here, the baseline
@@ -476,8 +478,8 @@ What the article does not settle, and what is done here ([ADR-0038](adr/0038-ear
 - **Milestones**: measured, as activities of no duration: a milestone reached early can set ESmax, one
   not reached can set ESmin.
 - **A boundary**: a position that falls between two working periods is the end of the earlier one; the late
-  position of an activity with no progress is a late start, the beginning of the later one. With a crew
-  working the weekend, the two readings differ by that weekend.
+  position of an activity with no progress is a late start, the beginning of the later one. On a project
+  calendar that works the weekend, the two readings differ by that weekend.
 - **A tie**: the first Activity ID in text order is named.
 
 Worked example, the article's Figure 1 (PD = 10 days, AT = 6): ES_i = 3, 6, 5, 7, 8 for slacks 0, 2, 0, 1, 0
