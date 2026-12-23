@@ -116,8 +116,6 @@ def replay(page, uploads: list[str], planted: list[str]) -> list[tuple[str, bool
     settle(page)
     page.keyboard.press("Escape")
     settle(page)
-    page.get_by_test_id("stExpandSidebarButton").click()  # the app shuts the sidebar once files are read
-    page.wait_for_timeout(500)
     page.locator(".st-key-baseline_button button").first.click()
     settle(page)
     check("the Baseline line opens the Baseline window alone", page.locator(BOXES).count() == 0)

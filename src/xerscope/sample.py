@@ -34,6 +34,7 @@ from pathlib import Path
 import pandas as pd
 
 from .config import DATE_FMT, DATETIME_FMT
+from .sample_units import unit_activities, unit_links, unit_wbs
 from .xer.calendar import clndr_data_node
 
 HOURS_PER_DAY = 8
@@ -82,6 +83,7 @@ class Activity:
     productivity: float = 1.0
     has_resource: bool = True
     since: int = 0  # first snapshot index the activity exists in
+    wbs_id: str = ""  # of its discipline in the first unit (WBS_ID) when empty
     # runtime
     remaining: float = 0.0
     act_start: int | None = None
@@ -171,10 +173,10 @@ LINKS: list[tuple[str, str, str, int, tuple[int, int]]] = [
 ]
 
 
-def _links(snapshot_index: int, activities: dict[str, Activity]):
+def _links(all_links: list[tuple], snapshot_index: int, activities: dict[str, Activity]):
     return [
         (predecessor, successor, link_type, lag)
-        for predecessor, successor, link_type, lag, (first_snapshot, last_snapshot) in LINKS
+        for predecessor, successor, link_type, lag, (first_snapshot, last_snapshot) in all_links
         if first_snapshot <= snapshot_index <= last_snapshot and predecessor in activities and successor in activities
     ]
 
@@ -512,8 +514,9 @@ def _store_assignment_dates(assignment_rows: list[list], recomputed) -> None:
             row[position[stored_column]] = _stamp(dates[computed_column])
 
 
-def _task_id(snapshot_index: int, row_index: int) -> int:
-    return 100000 + snapshot_index * 1000 + row_index
+def _first_id(table_start: int, snapshot_index: int, rows: int) -> int:
+    """The id of the first of ``rows`` rows: every weekly file has ids of its own."""
+    return table_start + snapshot_index * max(1000, 10 ** len(str(rows)))
 
 
 def _set_targets(activities: dict[str, Activity], day_schedule: dict) -> None:
@@ -581,7 +584,7 @@ def _labour_hours(activity: Activity, remaining_days: int, data_day: int) -> tup
 
 
 def _task_row(
-    snapshot_index: int, row_index: int, activity: Activity, dates: dict, data_day: int
+    snapshot_index: int, task_id: int, activity: Activity, dates: dict, data_day: int
 ) -> tuple[list, tuple[int, int, int]]:
     """One TASK row, and the (budget, actual, remaining) labour hours that go with it."""
     done = activity.act_finish is not None
@@ -591,9 +594,9 @@ def _task_row(
     actual_end_text = _actual_finish_text(snapshot_index, activity, data_day)
     hours = _labour_hours(activity, remaining_days, data_day)
     row = [
-        _task_id(snapshot_index, row_index),
+        task_id,
         PROJECT_ID,
-        WBS_ID[activity.wbs],
+        activity.wbs_id or WBS_ID[activity.wbs],
         CALENDAR_ID,
         percent,
         "CP_Phys",
@@ -629,9 +632,10 @@ def _task_row(
 
 
 def _link_rows(snapshot_index: int, links: list, task_ids: dict[str, int]) -> list[list]:
+    first_id = _first_id(900000, snapshot_index, len(links))
     return [
         [
-            900000 + snapshot_index * 1000 + index,
+            first_id + index,
             task_ids[successor],
             task_ids[predecessor],
             PROJECT_ID,
@@ -646,10 +650,11 @@ def _link_rows(snapshot_index: int, links: list, task_ids: dict[str, int]) -> li
 def _assignment_rows(
     snapshot_index: int, activities: dict[str, Activity], task_ids: dict[str, int], hours: dict[str, tuple]
 ) -> list[list]:
+    first_labour_id, first_vendor_id = (_first_id(start, snapshot_index, len(task_ids)) for start in (800000, 890000))
     # units per hour = crew size, so remaining units / rate = the activity's remaining hours
     rows = [
         [
-            800000 + snapshot_index * 1000 + index,
+            first_labour_id + index,
             task_ids[code],
             PROJECT_ID,
             RSRC_CREW,
@@ -667,7 +672,7 @@ def _assignment_rows(
     ]
     rows += [
         [
-            890000 + snapshot_index * 1000 + index,
+            first_vendor_id + index,
             task_ids[code],
             PROJECT_ID,
             RSRC_VENDOR,
@@ -712,7 +717,7 @@ def _project_table(data_day: int, finish_day: int) -> tuple[list[str], list[list
     return columns, [row]
 
 
-def _fixed_tables() -> dict[str, tuple[list[str], list[list]]]:
+def _fixed_tables(wbs: list[tuple]) -> dict[str, tuple[list[str], list[list]]]:
     """The tables that are the same in every weekly file."""
     return {
         "CALENDAR": (
@@ -763,7 +768,7 @@ def _fixed_tables() -> dict[str, tuple[list[str], list[list]]]:
         ),
         "PROJWBS": (
             ["wbs_id", "proj_id", "seq_num", "proj_node_flag", "wbs_short_name", "wbs_name", "parent_wbs_id"],
-            [[wid, PROJECT_ID, n, flag, short, name, parent] for n, (wid, short, name, parent, flag) in enumerate(WBS)],
+            [[wid, PROJECT_ID, n, flag, short, name, parent] for n, (wid, short, name, parent, flag) in enumerate(wbs)],
         ),
         "RSRC": (
             ["rsrc_id", "rsrc_short_name", "rsrc_name", "rsrc_type", "clndr_id"],
@@ -775,18 +780,21 @@ def _fixed_tables() -> dict[str, tuple[list[str], list[list]]]:
     }
 
 
-def _tables(snapshot_index: int, activities: dict[str, Activity], links, day_schedule: dict, data_day: int) -> dict:
+def _tables(
+    snapshot_index: int, wbs: list[tuple], activities: dict[str, Activity], links, day_schedule: dict, data_day: int
+) -> dict:
     """The tables of one weekly file, in the order the file writes them."""
     task_rows = []
     hours: dict[str, tuple[int, int, int]] = {}
-    for row_index, (code, activity) in enumerate(activities.items()):
-        row, hours[code] = _task_row(snapshot_index, row_index, activity, day_schedule[code], data_day)
+    first_id = _first_id(100000, snapshot_index, len(activities))
+    task_ids = {code: first_id + index for index, code in enumerate(activities)}
+    for code, activity in activities.items():
+        row, hours[code] = _task_row(snapshot_index, task_ids[code], activity, day_schedule[code], data_day)
         task_rows.append(row)
-    task_ids = {code: _task_id(snapshot_index, row_index) for row_index, code in enumerate(activities)}
     finish_day = max(dates["ef"] for dates in day_schedule.values())
     return {
         "PROJECT": _project_table(data_day, finish_day),
-        **_fixed_tables(),
+        **_fixed_tables(wbs),
         "TASK": (XER_TASK_FIELDS, task_rows),
         "TASKPRED": (
             ["task_pred_id", "task_id", "pred_task_id", "proj_id", "pred_proj_id", "pred_type", "lag_hr_cnt"],
@@ -796,11 +804,20 @@ def _tables(snapshot_index: int, activities: dict[str, Activity], links, day_sch
     }
 
 
-def generate(out_dir: str | Path, weeks: int = 8, seed: int = 7) -> list[Path]:
+def generate(out_dir: str | Path, weeks: int = 8, seed: int = 7, units: int = 1) -> list[Path]:
+    """Write the weekly files of the demo project in ``out_dir`` and return their paths.
+
+    ``units``: how many times its process unit is repeated (sample_units.py), 27 activities each; 120 make a
+    project of over 3,000.
+    """
     output_dir = Path(out_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     rng = random.Random(seed)
-    pool = {activity.code: activity for activity in _activities()}
+    first_unit = _activities()
+    repeated = unit_activities(first_unit, WBS_ID, units, random.Random(seed))  # its own draws: unit 1 stays the same
+    pool = {activity.code: activity for activity in first_unit + repeated}
+    all_links = LINKS + unit_links(LINKS, units)
+    wbs = WBS + unit_wbs(WBS, units)
     for activity in pool.values():
         activity.remaining = activity.duration
     paths: list[Path] = []
@@ -809,7 +826,7 @@ def generate(out_dir: str | Path, weeks: int = 8, seed: int = 7) -> list[Path]:
     for snapshot_index in range(weeks):
         data_day = 7 * snapshot_index
         activities = {code: activity for code, activity in pool.items() if activity.since <= snapshot_index}
-        links = _links(snapshot_index, activities)
+        links = _links(all_links, snapshot_index, activities)
         if snapshot_index > 0:
             _progress(activities, links, previous_data_day, data_day, rng, STALLS.get(snapshot_index))
         if snapshot_index == 5 and activities["P2030"].act_finish is None:
@@ -817,7 +834,7 @@ def generate(out_dir: str | Path, weeks: int = 8, seed: int = 7) -> list[Path]:
         day_schedule = _early_dates(activities, links, data_day)
         _set_targets(activities, day_schedule)
 
-        tables = _tables(snapshot_index, activities, links, day_schedule, data_day)
+        tables = _tables(snapshot_index, wbs, activities, links, day_schedule, data_day)
         data_date = _day(data_day)
         path = output_dir / f"{PROJECT_CODE}_{data_date:{DATE_FMT}}.xer"
         _write(path, tables, data_date + timedelta(days=1))

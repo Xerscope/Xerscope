@@ -2299,11 +2299,9 @@ mise à jour de comparaison.
 
 ### Fin prévisionnelle et son déplacement
 
-- **Identifiant** : `finish_date`, carte **Forecast finish** ; `finish_shift_wd` ;
-  `finish_shift_since_first`, carte **Shift since first update** (Déplacement depuis la première
-  mise à jour).
-- **Affichage** : page **Overview**, cartes, graphique **Forecast finish by update** (Fin
-  prévisionnelle par mise à jour) et tableau **Updates loaded** (Mises à jour chargées) ;
+- **Identifiant** : `finish_date` ; `finish_shift_wd` ; `finish_shift_since_first`.
+- **Affichage** : page **Overview**, son titre et la ligne dessous, graphique **Forecast finish by
+  update** (Fin prévisionnelle par mise à jour) et tableau **Updates loaded** (Mises à jour chargées) ;
   `xerscope info FOLDER` pour `forecast_finish` et `finish_shift_wd`.
 - **Formule** : la fin prévisionnelle est le Finish le plus tardif des activités. `finish_shift_wd`
   = −(jours ouvrés de la fin prévisionnelle de la mise à jour précédente à celle de cette mise à

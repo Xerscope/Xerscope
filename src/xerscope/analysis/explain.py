@@ -1127,15 +1127,15 @@ READINGS: dict[str, Reading] = {
     "site_alerts": Reading(
         how="Open Dalux items whose every candidate task is complete (DX-01), or not complete and on the longest "
         "path, with an item older than the limit (DX-02). One line per item and task.",
-        source="docs/adr/0034",
+        source="docs/adr/0037",
     ),
     "site_not_judged": Reading(
         how="Items with a task but no verdict; the note says what is missing. Not the same as an item without alert.",
-        source="docs/adr/0034",
+        source="docs/adr/0037",
     ),
     "site_unlinked": Reading(
         how="Rooms and lots of the export no task carries, most items first: names to add to the column file.",
-        source="docs/adr/0033",
+        source="docs/adr/0036",
     ),
     "ppc_unplanned": Reading(
         how="Tasks absent from W−1 with an actual start by W's status date: work done outside W−1's plan.",
@@ -1191,22 +1191,22 @@ READINGS: dict[str, Reading] = {
     ),
     "logic_graph": Reading(
         how=(
-            "a drawer at the foot of the page, for the task picked in the Gantt: drag its top edge to set its "
-            "height, Full screen covers the page, Close folds it, Esc steps down. The task stands in the middle, "
-            "one box per layer of predecessors on the left and of successors on the right, as far as Layers "
-            "before and Layers after ask. The graph holds the logic of both updates, so a deleted link or task is "
-            "still drawn. A card gives the task's total float, start and finish, remaining duration, % complete "
+            "opened over the page by Open Trace Logic in the task's sheet, or by a long press on a task of the "
+            "Gantt; Back to the Gantt or Esc closes it. The task stands in the middle, "
+            "one box per level of predecessors on the left and of successors on the right, every one of them, as "
+            "far as the two Levels counters ask. The graph holds the logic of both updates, so a deleted link or task "
+            "is still drawn. A card gives the task's total float, start and finish, remaining duration, % complete "
             "and first WBS level in the update shown, an amber line when it is on the longest path, and a strip "
             "of one cell per update of the series: full where a date, the remaining duration, the total float, "
             "the criticality or a relationship of the task changed against the update before. A link carries its "
             "type and lag, + when added, − when deleted, before → after when its type or lag changed; it is thick "
             "when it drives (recalculated by the CPM, the XER does not export it). Hover a card, a link's label or "
             "a row heading, or reach it with the Tab key, for what it means and every change. A click on a card "
-            "moves the Gantt to that task and its direct neighbours (Zoom Gantt on); the task traced changes only "
-            "with a click in the Gantt. Under the graph, the task from update to update: finish, finish variance "
-            "against the update before (wd, negative when later), remaining duration, total float, path, and "
-            "relationships added, deleted or changed. Past 12 tasks in a layer, the changed ones are drawn, then "
-            "the lowest total float; the heading counts the others."
+            "traces that task, Previous task comes back, and the Gantt follows. Under History, the task from "
+            "update to update: finish, finish variance against the update before (wd, negative when later), "
+            "remaining duration, total float, path, and relationships added, deleted or changed. Past 12 tasks, "
+            "a level is folded into columns, the changed ones nearest the task, then the lowest total float; "
+            "the heading counts them all."
         ),
         source="P6 TASK and TASKPRED of the two updates; changes: xerscope Changelog (`changelog.changelog`, "
         "`changelog.links_compared`); by update: `logic_history`; driving: xerscope CPM (`cpm.Schedule.links`)",

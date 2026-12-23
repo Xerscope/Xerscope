@@ -2143,10 +2143,9 @@ a comparison update.
 
 ### Forecast finish and its shift
 
-- **Identifier**: `finish_date`, card **Forecast finish**; `finish_shift_wd`;
-  `finish_shift_since_first`, card **Shift since first update**.
-- **Shown**: **Overview** page, cards, chart **Forecast finish by update** and table **Updates
-  loaded**; `xerscope info FOLDER` for `forecast_finish` and `finish_shift_wd`.
+- **Identifier**: `finish_date`; `finish_shift_wd`; `finish_shift_since_first`.
+- **Shown**: **Overview** page, its title and the line under it, chart **Forecast finish by update**
+  and table **Updates loaded**; `xerscope info FOLDER` for `forecast_finish` and `finish_shift_wd`.
 - **Formula**: the forecast finish is the latest Finish of the activities. `finish_shift_wd` =
   −(working days from the forecast finish of the previous update to this one), on the project
   calendar of this update, not rounded. The shift since the first update is the same from the

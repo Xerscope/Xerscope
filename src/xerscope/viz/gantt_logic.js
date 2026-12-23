@@ -14,14 +14,22 @@ const readLink = ([from, to, type, label, change, flags, notes]) => ({
 // than the path, the path more than driving.
 const linkFamily = (link) => link.change || (link.isOnPath ? "path" : link.isDriving ? "driving" : "other");
 
+// a driving link of the update shown: a deleted one drives no more
+const stillDrives = (link) => link.isDriving && link.change !== "deleted";
+
+// [key, value] pairs -> key: its values, in their order
+const grouped = (pairs) => {
+  const groups = new Map();
+  for (const [key, value] of pairs) {
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(value);
+  }
+  return groups;
+};
+
 // The activities that drive `taskId`, itself included: its driving links followed back to the start.
 const drivingPathOf = (taskId, links) => {
-  const driversOf = new Map();
-  for (const link of links) {
-    if (!link.isDriving || link.change === "deleted") continue;
-    if (!driversOf.has(link.to)) driversOf.set(link.to, []);
-    driversOf.get(link.to).push(link.from);
-  }
+  const driversOf = grouped(links.filter(stillDrives).map((link) => [link.to, link.from]));
   const reached = new Set([taskId]);
   const waiting = [taskId];
   while (waiting.length) {
@@ -38,12 +46,7 @@ const drivingPathOf = (taskId, links) => {
 // at a time, the one on the longest path first.
 const sequenceOf = (taskId, links) => {
   const sequence = drivingPathOf(taskId, links);
-  const drivenBy = new Map();
-  for (const link of links) {
-    if (!link.isDriving || link.change === "deleted") continue;
-    if (!drivenBy.has(link.from)) drivenBy.set(link.from, []);
-    drivenBy.get(link.from).push(link);
-  }
+  const drivenBy = grouped(links.filter(stillDrives).map((link) => [link.from, link]));
   let current = taskId;
   for (;;) {
     const onward = (drivenBy.get(current) || []).filter((link) => !sequence.has(link.to));

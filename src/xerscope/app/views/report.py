@@ -11,7 +11,7 @@ import streamlit as st
 from xerscope.analysis import builtin_standards
 from xerscope.anonymize import Anonymizer, LeakError
 from xerscope.app import ui
-from xerscope.app.baselines import baseline_for
+from xerscope.app.baselines import baseline_for, data_identity
 from xerscope.app.cache import memo, standard_results
 from xerscope.app.downloads import anonymous_exports, built_download, download, downloads_ready
 from xerscope.app.state import baseline_warnings, checks_rule, page_header, require_store, snapshot_picker
@@ -346,7 +346,15 @@ def save_file(name: str, label: str, layout: Layout, why: str) -> None:
     )
 
 
-def show_downloads(draft: Layout, figures: AnyFigures) -> None:
+def report_tag(draft: Layout, span: Span, code_type: str | None) -> tuple:
+    """Return all that the report built depends on: when one changes, the file kept is not offered any more.
+
+    The switch "Anonymous exports" is one of them: a file built with the real names must not outlive it (SEC-04).
+    """
+    return *data_identity(), anonymous_exports(), draft, span.start, span.end, code_type
+
+
+def show_downloads(draft: Layout, figures: AnyFigures, span: Span) -> None:
     """Build the report on request, and save the layout or the draft to go on later."""
     ui.section("4. Download", "To get a PDF: open the report in your browser, then Print, then Save as PDF.")
     if anonymous_exports():
@@ -357,7 +365,7 @@ def show_downloads(draft: Layout, figures: AnyFigures) -> None:
     stamp = ui.stamp(figures.data_date)
     built_download(
         "report_built",
-        (draft, figures.data_date, figures.code_type),
+        report_tag(draft, span, figures.code_type),
         "Build the report",
         "Download the report (HTML)",
         f"schedule_report_{draft.period}_{stamp}.html",
@@ -473,4 +481,4 @@ draft = current_draft()
 show_start()
 show_order(draft)
 show_report(draft, figures)
-show_downloads(draft, figures)
+show_downloads(draft, figures, span)

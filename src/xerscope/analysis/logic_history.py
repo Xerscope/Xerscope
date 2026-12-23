@@ -1,4 +1,4 @@
-"""One task and its neighbours from update to update: what the Trace Logic drawer shows under its graph.
+"""One task and its neighbours from update to update: what Trace Logic shows under History.
 
 Every value is read from the series as loaded (``SnapshotStore.history``, ``relationship_history``):
 nothing is recalculated here. A finish variance is counted on the task's own calendar, a later finish
@@ -15,7 +15,6 @@ ABSENT, FIRST, SAME, CHANGED = "absent", "first", "same", "changed"
 # what a planner follows on a task from one update to the next: its dates, the work left, its float and
 # whether it is critical or on the longest path
 WATCHED = ["start", "finish", "remaining_d", "total_float_d", "is_critical", "on_longest_path"]
-LINK_KEY = ["pred_code", "succ_code", "type"]
 TASK_BY_UPDATE_COLS = [
     "snapshot_idx",
     "data_date",

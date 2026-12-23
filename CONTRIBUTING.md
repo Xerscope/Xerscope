@@ -247,7 +247,8 @@ group, no argument) replays the Files window scenarios in Chromium: the counter 
 boxes ticked in the page must agree. The `windows` workflow runs it on each pull request
 that touches `src/xerscope/app/`, and gates nothing. `scripts/gantt_check.py` (same group,
 run by hand when `viz/gantt.js` or `gantt.css` change) measures the Gantt's four scales and its
-sideways scroll in Chromium, light and dark, on a desktop and a phone.
+sideways scroll in Chromium, light and dark, on a desktop and a phone, and reads every page at the sizes a
+4K and a 1440p screen scaled at 300 % leave. `--units 120` runs it on a project of over 3,000 activities.
 
 **Against P6 on your own file** (locally, never committed):
 `uv run xerscope check FILE.xer --standard P6 --expect p6-summary.csv` and

@@ -1,4 +1,5 @@
 from functools import partial
+from uuid import uuid4
 
 import pandas as pd
 import streamlit as st
@@ -6,26 +7,24 @@ import streamlit as st
 from xerscope.analysis import query
 from xerscope.analysis.activity_trail import linked_chain, logic_by_update
 from xerscope.analysis.changelog import changelog
-from xerscope.analysis.evm import ev_point
 from xerscope.analysis.explain import KPI_FORMULAS
 from xerscope.analysis.logic_graph import links_with_driving, logic_graph
 from xerscope.analysis.logic_history import change_by_update, task_by_update
 from xerscope.analysis.relationship_changes import (
     RelationshipChanges,
-    changes_by_update,
     relationship_changes,
     relationships_awaited,
-    updates_listed,
 )
 from xerscope.analysis.standards import builtin_standards
 from xerscope.analysis.task_filters import branch_tasks, filtered_tasks
 from xerscope.analysis.wbs import ROOT, path_to, rollup, subtree_ids
 from xerscope.app import sign_in, ui
-from xerscope.app.activity_details import recalculated_links, show_card
-from xerscope.app.baselines import baseline_for, baseline_for_checks
+from xerscope.app.activity_details import logic, recalculated_links, show_card
+from xerscope.app.baselines import baseline_for_checks
 from xerscope.app.cache import (
     memo,
     metric_result,
+    project_point,
 )
 from xerscope.app.code_picker import pick_activity_code
 from xerscope.app.downloads import (
@@ -38,7 +37,7 @@ from xerscope.app.loading import (
     session_lexicon,
     teach,
 )
-from xerscope.app.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV, SNAP_CHOICE
+from xerscope.app.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV
 from xerscope.app.sets import show_steps
 from xerscope.app.state import (
     checks_rule,
@@ -49,19 +48,21 @@ from xerscope.app.state import (
 )
 from xerscope.app.task_panel import chain_request, show_history, show_trail, task_from_row_id
 from xerscope.viz import categorise, gantt_data, gantt_rows, logic_graph_data
-from xerscope.viz.gantt import CATEGORY_ORDER, TIMESCALES, open_row_ids
-from xerscope.viz.gantt_logic import update_strip
+from xerscope.viz.gantt import CATEGORY_ORDER, open_row_ids
+from xerscope.viz.task_sheet import task_sheet
 from xerscope.xer import Snapshot
 from xerscope.xer.model import STATUS
 
 NODE_KEY = "gantt_node"  # the WBS node the page opens on, kept across reruns
 NEXT_NODE_KEY = "gantt_node_next"  # a node to open on the next run (the picker is drawn before the chart)
 TASK_KEY = "gantt_task"  # the Activity ID picked in the chart or in the list under it
+SENT_KEY = "gantt_sent"  # the drawing whose rows and links the browser was sent
 CHART_KEY = "gantt_chart"
 OPEN_STATE_KEY = "gantt_open_state"  # (filtering, Ask text) of the last run: what the open branches were computed on
 OPEN_EPOCH_KEY = "gantt_open_epoch"  # counted up when that state changes; the chart drops the branches it kept
 CLICK_KEY = "gantt_clicked"  # the Activity ID of a click in the chart, until the run it causes
-PICK_KEY = "gantt_task_pick"  # that list
+PICK_KEY = "gantt_task_pick"  # that list, with the number of picks made elsewhere (_list_key)
+ELSEWHERE_KEY = "gantt_picked_elsewhere"  # that number
 ASK_KEY = "gantt_ask"  # a sentence turned into filters (analysis/query.py), added to the widgets above
 DROPPED_KEY = "gantt_ask_dropped"  # (sentence, [labels taken off with their × button])
 CHOSEN_KEY = "gantt_ask_chosen"  # {"text": sentence, "chosen": {word: value}}: answers to Filter.clarify
@@ -73,10 +74,10 @@ TRAIL_LEVELS_KEY = "gantt_trail_levels"  # links followed from the task shown: 1
 TRAIL_DRIVING_KEY = "gantt_trail_driving"  # follow only the driving links
 TRAIL_AFTER_KEY = "gantt_trail_after"  # links followed towards the successors
 TRAIL_MAX_LEVELS = 6
+TABS_KEY = "gantt_task_tabs"
 GRAPH_KEY = "gantt_logic_graph"
 GRAPH_SINCE_KEY = "gantt_logic_since"  # the label of the update the explorer compares with
 FOCUS_KEY = "gantt_focus"  # {"codes": [...], "label": "P6-01 · Logic"} set by Schedule health; None otherwise
-DEFAULT_TIMESCALE = "Month"  # the scale the page opens on, and the one a cleared pick falls back to
 COMPARE_KEY = "gantt_cmp"
 GANTT_FIGURES = ["% complete", "Forecast finish", "Labor hours", "Open critical", "Negative float"]
 INDEX_FIGURES = ["SPI (labor units)", "BEI", "CPLI"]
@@ -86,9 +87,10 @@ GANTT_HEIGHT = 760  # px at most (viz.gantt.fitted_height: less for a short tree
 
 store = require_store()
 top = st.container(key="gantt_page")
-hero = st.container(key="gantt_hero")  # the figures, written once the branch is known
 
-ask_column, snapshot_column, compare_column, wbs_column = st.columns([1.5, 1.55, 1, 1.2])
+ask_column, snapshot_column, compare_column, filters_column = st.columns(
+    [2.2, 1.7, 1.2, 0.8], vertical_alignment="bottom"
+)
 with snapshot_column:
     snapshot = snapshot_picker(store, "Update", key="gantt_snap")
 with compare_column:
@@ -238,13 +240,20 @@ if ask is not None:
 
 # "CIV · Civil works › ZA · Zone A": each node and the nodes above it, built once (the list
 # formats every node on each rerun)
+filters = filters_column.popover(
+    "Filters",
+    icon=":material/filter_alt:",
+    width="stretch",
+    help="WBS branch, status, float, text and P6 code: the tasks drawn. Use it to read one trade or the critical "
+    "work alone.",
+)
 path_labels = {
     wbs_id: " › ".join(labels[a] for a in reversed(ancestors) if a != ROOT) or labels[ROOT]
     for wbs_id, ancestors in zip(nodes["wbs_id"], nodes["ancestors"], strict=True)
 }
 
 # every option is a key of path_labels (both come from nodes["wbs_id"]), so .get never gives None
-current = wbs_column.selectbox(
+current = filters.selectbox(
     "WBS",
     nodes["wbs_id"].tolist(),
     format_func=path_labels.get,  # type: ignore[arg-type]
@@ -292,57 +301,22 @@ def index_figure(label: str, value: float | None, help_text: str) -> tuple:
 
 def project_indices() -> list[tuple]:
     """SPI, BEI and CPLI of the whole project, as Earned value and Schedule health compute them."""
-    own = baseline_for(snapshot)
-    spi = None
-    if own is not None and own.bac_hours > 0:
-        spi = memo(("gantt_ev_point", snapshot.source, str(snapshot.data_date)), ev_point, snapshot, own).spi
+    point = project_point(snapshot)
     checks = builtin_standards()["DCMA"]
     whole = "Whole project, whatever the focus."
     bei, cpli = (metric_result(checks[metric_id], snapshot, store).value for metric_id in ("DCMA-14", "DCMA-13"))
     return [
-        ("SPI (labor units)", ui.fmt_number(spi, "{:.2f}"), None, f"{whole} The figure of the Earned value page."),
+        (
+            "SPI (labor units)",
+            ui.fmt_number(point and point.spi, "{:.2f}"),
+            None,
+            f"{whole} The figure of the Earned value page.",
+        ),
         index_figure("BEI", bei, f"{whole} Check DCMA-14 of Schedule health."),
         index_figure("CPLI", cpli, f"{whole} Check DCMA-13 of Schedule health."),
     ]
 
 
-with hero:
-    ui.kpis(
-        [
-            (
-                "Forecast finish",
-                ui.fmt_date(node["finish"]),
-                None if pd.isna(node["finish_variance_wd"]) else f"{node['finish_variance_wd']:+.1f} wd vs BL",
-                "Variance to BL: latest finish of the baselined tasks against their latest BL finish"
-                + (f"; {node['outside_bl']} task(s) not in the baseline left out" if node["outside_bl"] else "")
-                + f". {ui.SHIFT_WD_SENTENCE}",
-            ),
-            ("Focus", node["wbs_code"] if current != ROOT else "Whole project", None, node["wbs_name"]),
-            (
-                "% complete",
-                ui.fmt_number(node["pct_complete"], "{:.1f} %"),
-                None,
-                f"Weighted by {node['weight']}",
-            ),
-            ("Labor hours", f"{node['actual_hr']:,.0f} / {node['budget_hr']:,.0f}", None, "Actual / budgeted"),
-            ("Open critical", int(node["critical"])),
-            (
-                "Negative float",
-                negative_float_count(),
-                None,
-                "Open tasks of the focus with a total float below 0: they finish later than a constraint or the "
-                "project's Must Finish By allows.",
-            ),
-            *project_indices(),
-        ]
-    )
-
-options = st.container(horizontal=True, vertical_alignment="center", gap="medium")
-filters = options.popover(
-    "Filters",
-    icon=":material/filter_alt:",
-    help="Status, float, text and P6 code: the tasks drawn. Use it to read one trade or the critical work alone.",
-)
 with filters:
     status = st.multiselect(
         "Status",
@@ -364,31 +338,18 @@ with filters:
         help="Keeps the tasks whose Task ID or name contains the text, ignoring case and accents.",
     )
     code_type, code_ids = pick_activity_code(snapshot, "gantt")
-show_links = options.toggle(
+show_links = filters.toggle(
     "Logic links",
     value=True,
     help="Draws the relationships between the tasks shown and what changed in them since the update compared "
     "with; the legend above the chart shows or hides each kind. Switch it off to read the bars alone.",
 )
-hide_loe = options.toggle(
+hide_loe = filters.toggle(
     "Hide LOE",
     value=True,
     help="Leaves out Level of Effort tasks, whose bars span their predecessors and successors and carry "
     "no float of their own. Switch it off to see hammocks and management tasks.",
 )
-timescale = options.segmented_control(
-    "Timescale",
-    [name.capitalize() for name in TIMESCALES],
-    default=DEFAULT_TIMESCALE,
-    help="Project fits the whole project in the width; Quarter, Month and Week zoom in, and the timeline "
-    "scrolls sideways while the names and columns stay. Opens on the status date.",
-    key="gantt_timescale",
-    label_visibility="collapsed",
-)
-with options:
-    ui.reading_popover("gantt")
-    ui.formulas_popover(GANTT_FIGURES + INDEX_FIGURES, KPI_FORMULAS)
-
 # st.selectbox types its value as None-able for an empty option list; nodes always holds the ROOT row
 branch_ids = set(nodes["wbs_id"]) if current == ROOT else subtree_ids(nodes, current)  # type: ignore[arg-type]
 branch = nodes[nodes["wbs_id"].isin(branch_ids)]
@@ -477,8 +438,12 @@ def _clicked() -> None:
     st.session_state[CLICK_KEY] = task_from_row_id(st.session_state[CHART_KEY].get("picked"))
 
 
+def _list_key() -> str:
+    return f"{PICK_KEY}_{st.session_state.get(ELSEWHERE_KEY, 0)}"
+
+
 def _pick_from_list() -> None:
-    st.session_state[TASK_KEY] = st.session_state[PICK_KEY]
+    st.session_state[TASK_KEY] = st.session_state[_list_key()]
 
 
 def picked_task() -> str | None:
@@ -498,34 +463,28 @@ def _is_held(key: tuple) -> bool:
 
 
 def logic_options() -> dict:
-    """What ``gantt_data`` draws of the logic: the update strip and, switched on, the relationships.
+    """What ``gantt_data`` draws of the logic, switched on: the relationships and what changed in them.
 
-    The tallies of the strip compare every pair of updates, the driving flags and the longest path take a CPM
-    pass per update, and a large schedule has thousands of links to draw: the chart is drawn without them
-    first and asks for them once it is on screen (LOGIC_ASKED_KEY), so that the page opens at once.
+    The driving flags and the longest path take a CPM pass per update, and a large schedule has thousands of
+    links to draw: the chart is drawn without them first and asks for them once it is on screen
+    (LOGIC_ASKED_KEY), so that the page opens at once.
     """
+    if not show_links:
+        return {}
     old = logic_compared()
-    strip_key, links_key = ("changes_by_update",), ("relationship_changes", old.label, snapshot.label)
+    links_key = ("relationship_changes", old.label, snapshot.label)
     # read, not taken: a run stopped by a click elsewhere leaves the request to the next one
-    is_asked = st.session_state.get(LOGIC_ASKED_KEY, False)
-    if not is_asked and not all(map(_is_held, [strip_key, links_key] if show_links else [strip_key])):
-        return _logic_drawn_first(old)
-    updates = memo(strip_key, changes_by_update, store, baseline=False)
-    options = {"updates": update_strip(updates, snapshot.label)}
-    if show_links:
-        changes = memo(links_key, relationship_changes, old, snapshot, baseline=False)
-        options |= _links_options(changes, old)
+    if not st.session_state.get(LOGIC_ASKED_KEY, False) and not _is_held(links_key):
+        return _links_options(relationships_awaited(), old) | {"logic_request": _next_request()}
+    changes = memo(links_key, relationship_changes, old, snapshot, baseline=False)
     st.session_state.pop(LOGIC_ASKED_KEY, None)  # served
-    return options
+    return _links_options(changes, old)
 
 
-def _logic_drawn_first(old: Snapshot) -> dict:
-    """The logic a first drawing shows: the updates without their tallies, and no link yet."""
-    # numbered: the chart asks once per drawing that awaits its logic, and again for a later one
-    request = st.session_state.get(LOGIC_REQUESTS_KEY, 0) + 1
-    st.session_state[LOGIC_REQUESTS_KEY] = request
-    options = {"updates": update_strip(updates_listed(store), snapshot.label), "logic_request": request}
-    return options | _links_options(relationships_awaited(), old) if show_links else options
+def _next_request() -> int:
+    """The number of a drawing that awaits its logic: the chart asks once per drawing, and again for a later one."""
+    st.session_state[LOGIC_REQUESTS_KEY] = st.session_state.get(LOGIC_REQUESTS_KEY, 0) + 1
+    return st.session_state[LOGIC_REQUESTS_KEY]
 
 
 def _links_options(changes: RelationshipChanges, old: Snapshot) -> dict:
@@ -538,31 +497,54 @@ def _ask_logic() -> None:
     st.session_state[LOGIC_ASKED_KEY] = True
 
 
-def _open_update() -> None:
-    """A click in the update strip: the index the browser sent, when it is one of the updates."""
-    index = st.session_state[CHART_KEY].get("update")
-    if isinstance(index, int) and 0 <= index < len(store):
-        st.session_state[SNAP_CHOICE] = store.labels[index]
+def _open_sent(component_key: str, trigger: str) -> None:
+    """Pick the task a component sent (``trigger``: its Task ID), drawn by the filters or not, when this
+    update has it."""
+    sent = st.session_state[component_key].get(trigger)
+    if sent in set(snapshot.activities["task_code"]):
+        st.session_state[TASK_KEY] = sent
 
 
-def follow_update_strip() -> None:
-    """Draw the whole page again on the update clicked in the strip: its picker is above the chart."""
-    if st.session_state.get(SNAP_CHOICE, snapshot.label) != snapshot.label:
-        st.rerun(scope="app")
+def sheet_of(task_code: str | None) -> dict | None:
+    """The sheet beside the chart: the task picked with all its predecessors and successors."""
+    rows = snapshot.activities[snapshot.activities["task_code"] == task_code]
+    if len(rows) != 1:  # none picked, or a Task ID on several rows: the card under the chart says so
+        return None
+    return task_sheet(rows.iloc[0], logic(snapshot, rows.iloc[0]["task_code"]), len(store))
 
 
-def show_chart(picked: str | None) -> None:
-    """The chart on the rows the widgets above kept; a double click on a WBS row moves the page's focus there."""
-    rows = gantt_rows(tasks, branch, compare=compare, snapshot=snapshot, keep_empty=not filtering)
+# once per run of the page: picking a task, which runs the chart's part alone, changes no row
+rows = gantt_rows(tasks, branch, compare=compare, snapshot=snapshot, keep_empty=not filtering)
+page_run = uuid4().hex
+
+
+def drawing_options() -> dict:
+    """The logic to draw, and whether the browser holds the rows and the links already: megabytes on a large
+    schedule, sent once per run of the page and once more with the relationships."""
+    options = logic_options()
+    drawing = f"{page_run} {'awaited' if 'logic_request' in options else 'complete'}"
+    is_held = st.session_state.get(SENT_KEY) == drawing
+    st.session_state[SENT_KEY] = drawing
+    return options | {"drawing": drawing, "is_held": is_held}
+
+
+def _send_again() -> None:
+    """The browser was sent a drawing it did not get, replaced by the next one before it was shown."""
+    st.session_state.pop(SENT_KEY, None)
+
+
+def show_chart(picked: str | None, shown: str | None) -> None:
+    """The chart on the rows the widgets above kept, the sheet of the task ``shown`` beside it; a double click
+    on a WBS row moves the page's focus there."""
     root_row = nodes[nodes["wbs_id"] == ROOT].iloc[0]
     picked_wbs_id = tasks.loc[tasks["task_code"] == picked, "wbs_id"].iloc[0] if picked else None
     chart = ui.GANTT(
         data=gantt_data(
             rows,
-            **logic_options(),
+            **drawing_options(),
             data_date=snapshot.data_date,
             span=(root_row["start"], root_row["finish"]),
-            timescale=(timescale or DEFAULT_TIMESCALE).lower(),
+            task=sheet_of(shown),
             open_ids=open_row_ids(rows, nodes, branch_ids, current, picked_wbs_id, filtering),  # type: ignore[arg-type]
             selected=f"a:{picked}" if picked else f"w:{current}",
             compare_label=compare_label or "",
@@ -572,7 +554,8 @@ def show_chart(picked: str | None) -> None:
         key=CHART_KEY,
         on_picked_change=_clicked,  # a click on an activity row sends "a:<Activity ID>"
         on_focus_change=lambda: None,  # a double click on a WBS row sends "w:<wbs_id>"
-        on_update_change=_open_update,  # the update strip sends the index of an update
+        on_opened_change=partial(_open_sent, CHART_KEY, "opened"),  # a card of the sheet sends a Task ID
+        on_missing_change=_send_again,
         on_logic_change=_ask_logic,  # the chart, once drawn without the driving flags, asks for them
     )
     focused = chart.get("focus")
@@ -582,15 +565,21 @@ def show_chart(picked: str | None) -> None:
 
 
 def show_task_picker(picked: str | None) -> None:
-    """The Task list under the chart, on the picked activity."""
+    """The Task list under the chart, on the picked activity.
+
+    A pick made elsewhere starts another list: a run started before the browser has it carries the former
+    value, which the same list would take for a choice.
+    """
     names = tasks.set_index("task_code")["task_name"]  # the names of the update shown, not the latest ones
-    st.session_state[PICK_KEY] = picked
+    if st.session_state.get(_list_key()) != picked:
+        st.session_state[ELSEWHERE_KEY] = st.session_state.get(ELSEWHERE_KEY, 0) + 1
+    st.session_state[_list_key()] = picked  # also None: the list would open on its first task
     st.selectbox(
         "Task",
         tasks["task_code"].tolist(),
         format_func=partial(ui.code_label, names),
         placeholder="Click a task in the chart, or pick one here",
-        key=PICK_KEY,
+        key=_list_key(),
         on_change=_pick_from_list,
         help="The task whose card (P6 properties, assignments, logic) and history are shown under the chart. "
         "Click a bar or a row in the chart, or pick a Task ID here.",
@@ -622,7 +611,7 @@ def open_from_panel(task_code: str) -> None:
 
 
 def _set_layers() -> None:
-    """The drawer's steppers: the links to follow before and after the task, within what the inputs allow."""
+    """Trace Logic's steppers: the links to follow before and after the task, within what the inputs allow."""
     asked = st.session_state[GRAPH_KEY].get("layers")
     if not isinstance(asked, list) or len(asked) != 2 or not all(isinstance(count, int) for count in asked):
         return
@@ -630,12 +619,21 @@ def _set_layers() -> None:
     st.session_state[TRAIL_AFTER_KEY] = min(TRAIL_MAX_LEVELS, max(0, asked[1]))
 
 
-def show_explorer(task_code: str) -> None:
-    """The task shown between its predecessors and successors, and what changed on each since an earlier
-    update. A click on a card moves the chart to its task; the task traced changes with a click in the chart."""
+def _trace_previous() -> None:
+    """Trace Logic's "Previous task": the one opened before the task shown."""
+    trail = st.session_state.get(TRAIL_KEY, [])
+    if len(trail) > 1:
+        st.session_state[TRAIL_KEY] = trail[:-1]
+        st.session_state[TASK_KEY] = trail[-2]
+
+
+def show_explorer(task_code: str, settings) -> None:
+    """What Trace Logic follows from the task shown, and Trace Logic itself: the task between all its
+    predecessors and its successors, with what changed on each since an earlier update. ``settings``: where its
+    settings are written; Trace Logic itself stays out of the tabs, a tab that is shut would hide it."""
     trail = trail_with(task_code)
     earlier = store.labels[: store.index_of(snapshot)][::-1]  # the previous update first
-    with st.container(horizontal=True, vertical_alignment="bottom", gap="small"):
+    with settings, st.container(horizontal=True, vertical_alignment="bottom", gap="small"):
         since = st.selectbox(
             "Changes since",
             earlier,
@@ -654,7 +652,7 @@ def show_explorer(task_code: str) -> None:
             key=TRAIL_LEVELS_KEY,
             width=130,
             help="How many links to follow back from the task shown: 1 draws its predecessors, 2 adds theirs, "
-            "and so on, one column per layer. The drawer's steppers set the same value.",
+            "and so on, one column per layer. Trace Logic's own steppers set the same value.",
         )
         st.number_input(
             "Layers after",
@@ -671,17 +669,15 @@ def show_explorer(task_code: str) -> None:
             help="Follow only the links that set their successor's date: the chain that drives the task "
             "(P6's Driving checkbox, recalculated by the CPM because the XER does not export it).",
         )
-        back = st.button(
+        st.button(
             "Back",
             icon=":material/arrow_back:",
             key="gantt_trail_back",
             type="tertiary",
             disabled=len(trail) < 2,
             help="Opens the task shown before this one.",
+            on_click=_trace_previous,
         )
-    if back:
-        st.session_state[TRAIL_KEY] = trail[:-1]
-        open_from_panel(trail[-2])
     old = store.by_label(since) if since else snapshot  # compared with itself: the logic without changes
     links = memo(("links_with_driving", old.label, snapshot.label), links_with_driving, old, snapshot, baseline=False)
     log = memo(("changelog", old.label, snapshot.label), changelog, old, snapshot, baseline=False)
@@ -695,7 +691,8 @@ def show_explorer(task_code: str) -> None:
         bool(st.session_state[TRAIL_DRIVING_KEY]),
         int(st.session_state[TRAIL_AFTER_KEY]),
     )
-    ui.reading_popover("logic_graph")
+    with settings:
+        ui.reading_popover("logic_graph")
     codes = graph.nodes["task_code"].tolist()
     by_update = {
         "updates": [update.data_date for update in store],
@@ -708,13 +705,15 @@ def show_explorer(task_code: str) -> None:
             graph.nodes,
             graph.links,
             graph.changes,
-            graph.hidden,
             ui.fmt_date(old.data_date) if since else "",
             by_update,
             layers,
+            previous=trail[-2] if len(trail) > 1 else "",
         ),
         key=GRAPH_KEY,
-        on_layers_change=_set_layers,  # the drawer's steppers send [before, after]
+        on_layers_change=_set_layers,  # its steppers send [before, after]
+        on_traced_change=partial(_open_sent, GRAPH_KEY, "traced"),  # a click on a card sends its Task ID
+        on_back_change=_trace_previous,
     )
 
 
@@ -733,6 +732,33 @@ def show_chain(task_code: str) -> None:
     st.rerun(scope="app")
 
 
+def show_details(task_code: str) -> None:
+    """The task shown under the chart: its card and logic, its history, its neighbours' floats and
+    constraints, one tab each. The two tabs that read the logic of every update are written once open: each
+    update is scheduled for them, seconds on a large project."""
+    card, history, floats, trace = st.tabs(
+        ["Details", "History", "Floats and constraints", "Trace Logic settings"], key=TABS_KEY, on_change="rerun"
+    )
+    with trace:
+        settings = st.container()
+    show_explorer(task_code, settings)
+    with card:
+        show_card(snapshot, task_code, open_task=open_from_panel)
+        show_chain(task_code)
+    if history.open:
+        with history:
+            show_history(store, task_code, neighbours_by_update(task_code))
+    if floats.open:
+        with floats:
+            show_trail(store, st.session_state[TRAIL_KEY], neighbours_by_update(task_code), open_task=open_from_panel)
+
+
+def neighbours_by_update(task_code: str) -> pd.DataFrame:
+    """The neighbours of the task in each update, as far as Trace Logic follows them."""
+    depth = int(st.session_state.get(TRAIL_LEVELS_KEY, 1))
+    return logic_by_update(store, task_code, depth, bool(st.session_state.get(TRAIL_DRIVING_KEY, False)))
+
+
 @st.fragment
 @sign_in.checked
 def chart_and_task() -> None:
@@ -740,28 +766,51 @@ def chart_and_task() -> None:
     Picking an activity (a click in the chart, the list, a row of the panel) runs this part alone: the
     page above and the sidebar are not drawn again."""
     picked = picked_task()
-    show_chart(picked)
-    follow_update_strip()
-    show_task_picker(picked)
     shown = shown_task(picked)
+    show_chart(picked, shown)
+    show_task_picker(picked)
     if shown:
         with st.container(border=True):
             if shown != picked:
                 st.caption(f"Task {ui.md_text(shown)} is not drawn in the chart with the filters above.")
-            ui.section("Trace Logic")
-            show_explorer(shown)
-            # its neighbours in each update, as far as the explorer's settings ask: table and float chart
-            depth = int(st.session_state.get(TRAIL_LEVELS_KEY, 1))
-            logic = logic_by_update(store, shown, depth, bool(st.session_state.get(TRAIL_DRIVING_KEY, False)))
-            with st.expander("Floats and constraints of these tasks, by update"):
-                show_trail(store, st.session_state[TRAIL_KEY], logic, open_task=open_from_panel)
-            show_card(snapshot, shown, open_task=open_from_panel)
-            show_chain(shown)
-            ui.section("History across updates")
-            show_history(store, shown, logic)
+            show_details(shown)
 
 
 chart_and_task()
+
+with st.expander("Figures"), st.container(key="gantt_hero"):
+    ui.kpis(
+        [
+            (
+                "Forecast finish",
+                ui.fmt_date(node["finish"]),
+                None if pd.isna(node["finish_variance_wd"]) else f"{node['finish_variance_wd']:+.1f} wd vs BL",
+                "Variance to BL: latest finish of the baselined tasks against their latest BL finish"
+                + (f"; {node['outside_bl']} task(s) not in the baseline left out" if node["outside_bl"] else "")
+                + f". {ui.SHIFT_WD_SENTENCE}",
+            ),
+            ("Focus", node["wbs_code"] if current != ROOT else "Whole project", None, node["wbs_name"]),
+            (
+                "% complete",
+                ui.fmt_number(node["pct_complete"], "{:.1f} %"),
+                None,
+                f"Weighted by {node['weight']}",
+            ),
+            ("Labor hours", f"{node['actual_hr']:,.0f} / {node['budget_hr']:,.0f}", None, "Actual / budgeted"),
+            ("Open critical", int(node["critical"])),
+            (
+                "Negative float",
+                negative_float_count(),
+                None,
+                "Open tasks of the focus with a total float below 0: they finish later than a constraint or the "
+                "project's Must Finish By allows.",
+            ),
+            *project_indices(),
+        ]
+    )
+    with st.container(horizontal=True):
+        ui.reading_popover("gantt")
+        ui.formulas_popover(GANTT_FIGURES + INDEX_FIGURES, KPI_FORMULAS)
 
 if ask_funnel is not None and ask_funnel.steps:
     with st.expander("Population, step by step"):

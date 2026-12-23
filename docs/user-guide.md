@@ -329,6 +329,11 @@ To install xerscope and create the demo files, follow these steps:
    ...
    data/sample/PRJ-ALPHA_2026-10-19.xer
    ```
+   To try the app on a large project, repeat the process unit of the demo: `--units 120` makes over
+   3,000 activities in 12 areas.
+   ```bash
+   uv run xerscope sample --units 120 --out data/large
+   ```
 
 ### Start the app and read the files
 
@@ -358,15 +363,16 @@ To read the eight files in the app, follow these steps:
    ```text
    PRJ-ALPHA · status date 19 Oct 2026 · BL update 2026-08-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project
    ```
-   Four figures follow: **Forecast finish** `23 Mar 2027`, **Shift since first update**
-   `-15.0 wd`, **Tasks complete** `7 / 30` and **Critical tasks** `18`. The forecast finish is
-   15 working days later than in the first update.
+   The title reads "The project finishes on 23 Mar 2027: 15 working days lost since the first
+   update". Four figures follow: **Percent complete** `21.0 %`, **SPI (labor units)** `0.68`,
+   **Tasks complete** `7 / 30` and **Critical tasks** `18`. **To look at** then lists what is under
+   a threshold: "PPC is 50 %, under the 80 % target", with a link to **PPC & progress**.
 
 ### Read one page
 
 To read the schedule checks of the last update, follow these steps in the app:
 
-1. In the menu at the top, click **Schedule health**. **Standard** is on
+1. In the menu on the left, click **Quality**, which opens **Schedule health**. **Standard** is on
    **P6 Check Schedule** and **Update** is on `2026-10-19 · PRJ-ALPHA_2026-10-19.xer`. The cards
    read **P6 Check Schedule score** `29 %`, **Checks passed** `6 / 18` and **Checks failed**
    `12`. The **Results** table has one row per check.
@@ -650,7 +656,9 @@ progress** page:
 ### Build a weekly or monthly report
 
 Use this guide to send the figures of a week or a month with your comments. The page needs at least two
-updates; a month needs one update a week to split the slip correctly. On the **Report** page:
+updates; a month needs one update a week to split the slip correctly. The page is set aside for now: it is in no menu,
+and opens at the address of the app followed by `/report`. The command `xerscope report` is unchanged. On the
+**Report** page:
 
 1. In **Period**, choose **Week** or **Month**, then the update or the month.
 2. Optional: in **Read the slip by**, choose the P6 activity code of the discipline or the contractor.
@@ -670,26 +678,36 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
 1. In **Update**, choose the update. In **Compare with**, choose what the thin line under each
    bar shows: **Previous update**, **Baseline (BL)**, **First snapshot**, **None** or another
    loaded update.
-2. To focus on a branch, choose it in **WBS**; the cards and the chart follow. Narrow the rows
-   with **Status**, **Float** and **Search**.
+2. To focus on a branch, open **Filters** and choose it in **WBS**; the chart and the figures follow. Narrow
+   the rows there with **Status**, **Float** and **Search**. Turn off **Logic links** to read the bars alone,
+   and **Hide LOE** to show level of effort activities.
 3. Read the bars: the full part is the work done; an amber line under a bar marks the longest
    path; a hatched bar is complete; a red frame is a negative total float. The figure after a bar
    is its finish variance against the update compared with, in working days, negative when later.
-   In **Relationships**, choose which ones are drawn over the bars: **None**, **Longest path**,
-   **Driving** or **Changed** (added, deleted, or with another type or lag since the update compared
-   with). They are solid when driving and dashed when not. Turn off **Logic links** to read the
-   bars alone. Turn off **Hide LOE** to show level of effort activities. In **Timescale**, choose **Project**, **Quarter**, **Month** or
-   **Week**; the last three scroll sideways.
+   Three lists above the chart set the view. **Rows**: how far the WBS is open. **Relationships**: which ones
+   are drawn over the bars, **None**, **Longest path**, **Driving** or **Changed** (added, deleted, or with
+   another type or lag since the update compared with); solid when driving, dashed when not. **Scale**:
+   **Project**, **Quarter**, **Month** or **Week** (the last three scroll sideways when the project is wider),
+   or **Whole project, names only**. **Changes** lists what changed in the relationships.
+   To resize a column, drag the left edge of its title, or reach the edge with `Tab` and press the arrow keys;
+   a double click gives its first width back.
 4. Click an activity in the chart. It is drawn in blue with the chain that drives it and the
-   chain it drives, and the **Trace Logic** drawer opens at the foot of the page: the activity
-   between its predecessors and successors, one box per layer. Set **Layers before** and **after**,
-   drag the top edge of the drawer to set its height, and use **Full screen**, **Close** or `Esc`.
-   Each relationship carries its type, its lag and its change; the strip on a card has one cell per
-   update, full where the activity changed. Click a card to move the Gantt to that activity: the
-   activity traced changes only with a click in the Gantt. Under the graph, read the activity from
-   update to update. Below the chart, its card gives its identity, status, dates, constraints,
-   resources and logic, and its **History across updates**.
-5. To keep the rows shown, open **Table view** and click **Download CSV**.
+   chain it drives, and its sheet opens beside the rows: its dates, all it waits for and all it drives.
+   Click one of them to go to it.
+5. For the logic around the activity, click **Open Trace Logic** in the sheet, or hold the pointer down on
+   the activity for half a second. Trace Logic takes the page: every predecessor on the left, every
+   successor on the right, one box per level, folded into several columns when there are many. Drag anywhere
+   to move, turn the wheel or press `+` and `-` to zoom, **Fit** to see it all. The two **Levels** counters, **before** and
+   **after**, follow the chain up to six levels. Click a card to trace that activity, and **Previous task** to
+   come back. Each relationship carries its type, its lag and its change; the strip on a card has one cell per
+   update, full where the activity changed. **History** reads the activity from update to update. **Back to
+   the Gantt** or `Esc` closes it.
+6. **Full screen** gives the chart the whole window; Trace Logic opens over it. `Esc` closes one layer at a
+   time.
+7. Below the chart, the tabs give the activity's identity, status, dates, constraints, resources and logic
+   (**Details**), its **History**, its **Floats and constraints**, and the **Trace Logic settings**. The
+   figures of the branch are under **Figures**.
+8. To keep the rows shown, open **Table view** and click **Download CSV**.
 
 To filter the Gantt with a sentence, follow these steps on the same page:
 
@@ -1026,30 +1044,35 @@ code of Streamlit.
 
 ### Web app
 
-The app is one browser page with a menu at the top, a sidebar and a window for the files.
+The app is one browser page with a menu on the left, in the sidebar, and a window for the files.
 
 #### Pages
+
+The menu has six entries, the same at every screen width. On a low window, such as a 4K meeting room
+screen scaled at 300 %, the margins and the headings shrink, and a long label goes on two lines. On a phone, the button at the top left opens
+it. The pages of an entry are tabs above the page.
 
 The following table lists the pages in the order of the menu. The update column says which update a
 page reads. *Shared* means the **Update** list, whose choice carries over to the other pages
 that have one; it starts on the latest update.
 
-| Group | Page | Update | Content |
+| Menu | Page | Update | Content |
 |---|---|---|---|
-| Schedule | **Overview** (opening page) | Latest | **Forecast finish**, **Shift since first update**, **Tasks complete**, **Critical tasks**; **Score by standard**, one card per available standard, computed in the background; **Forecast finish by update**; **Updates loaded**; **Limits**, drawn when the files hold something xerscope reads differently from P6. |
-| Schedule | **Gantt & WBS** | Shared | **Compare with**; **Ask the schedule**; **WBS**; cards **Focus**, **% complete**, **Forecast finish**, **Labor hours**, **Open critical**; filters **Status**, **Float**, **Search**, **Task code (P6 activity code)**; **Logic links** (off), **Hide LOE** (on), **Timescale**; the chart, grouped by WBS, with the columns **Activity / WBS**, **% complete**, **Float (wd)** and the buttons **Collapse all**, **Expand all**, **Level**; **Task**; the task card and **History across updates**; **Population, step by step**; **Table view**. |
+| Overview | **Overview** (opening page) | Latest | Its title says when the project finishes and the working days lost or gained since the first update; under it, those of this update. **Percent complete**, **SPI (labor units)**, **Tasks complete**, **Critical tasks**; **Forecast finish by update**; **To look at**, the figures under a threshold, each with the page that explains it; folded: **Score by standard**, one card per available standard, computed in the background, and **Updates loaded**. |
+| Schedule | **Gantt & WBS** | Shared | **Compare with**; **Ask the schedule**; **WBS**; **Filters**: **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)**, **Logic links** (on), **Hide LOE** (on); the chart, grouped by WBS, with the columns **Task / WBS**, **Float (wd)**, **Finish** and the lists **Rows**, **Relationships**, **Scale**; the sheet of the task picked; **Trace Logic**, over the page; the tabs **Details**, **History**, **Floats and constraints**, **Trace Logic settings**; **Figures**: **Focus**, **% complete**, **Forecast finish**, **Labor hours**, **Open critical**; **Population, step by step**; **Table view**. |
+| Schedule | **Tasks** | Shared | The WBS and its tasks, with the original and remaining durations, **% complete**, start, finish and float; under it, for the task clicked, the tabs **General**, **Status**, **Resources**, **Relationships** and **Constraints**. |
 | Schedule | **Milestone trend** | Latest | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
+| Changes | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Category**, **Change**, **Search**; **Every week, side by side**. |
+| Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
+| Progress | **Earned value** | Shared | The cards; the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
+| Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
+| Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
 | Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
 | Quality | **Audit** | Shared | **Standard**, **Check**; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**); **Calculation**; **Sets**; **Calculation sheet: population, fields, sources, worked example** (P6 standard only); **Settings: how to change this check for good**. |
 | Quality | **Messages** | All | What reading the files said: under **By message**, one row per message with its category (calendars, codes, dates, values, structure, limits), the files it comes from and the rows it counts, summed over them; under **By file**, each file's own line. **Categories** filters both. |
-| Performance | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Category**, **Change**, **Search**; **Every week, side by side**. |
-| Performance | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
-| Performance | **Earned value** | Shared | The cards; the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
-| Performance | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
-| Performance | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
-| Outputs | **Report** | **Update**, or **Month** | **Period** (Week or Month), **Read the slip by**; **1. Start from a layout**; **2. Choose the sections**; **3. Read and comment**, with a reason per change for a month; **4. Download**. |
-| Outputs | **Export for Power BI** | Latest | The four tables with their rows and columns; **Format**; the download; **Preview fact_activity**; **Anonymized XER extract**. |
-| Outputs | **Debug** | Shared | What xerscope read from the file and what it decided, in 14 numbered blocks, and **Diagnostic**. Hidden when the data is locked. |
+| None: set aside, at the address `/report` | **Report** | **Update**, or **Month** | **Period** (Week or Month), **Read the slip by**; **1. Start from a layout**; **2. Choose the sections**; **3. Read and comment**, with a reason per change for a month; **4. Download**. |
+| Reports | **Export for Power BI** | Latest | The four tables with their rows and columns; **Format**; the download; **Preview fact_activity**; **Anonymized XER extract**. |
+| Reports | **Debug** | Shared | What xerscope read from the file and what it decided, in 14 numbered blocks, and **Diagnostic**. Hidden when the data is locked. |
 
 The following elements are on every page:
 
@@ -1126,6 +1149,7 @@ The following table lists the sidebar from top to bottom. The lines from **Basel
 
 | Element | Kind | Default | Effect |
 |---|---|---|---|
+| The menu | Six links | **Overview** | Opens the first page of the entry; the entry of the page shown is in bold. |
 | **Files · none read**, then **Files · N files · K projects** | Button | Not applicable | Opens the **Files and baseline** window on its **Files** section. Its tooltip gives the projects read and the first and last data dates. |
 | **Reading the updates · n/N** | Progress | Not applicable | Shown while several files are read in the background. |
 | Load errors | Messages | Not applicable | One per file that could not be read; the other files load. |
