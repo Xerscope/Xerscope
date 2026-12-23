@@ -672,10 +672,7 @@ Procédez comme suit sur la page **Delay analysis** (Analyse des retards) :
 5. Dans la section **Slip by task code** (Glissement par code de tâche), choisissez un code
    d'activité, par exemple une discipline ou une entreprise, pour lire le glissement dû à
    l'avancement par valeur de ce code.
-6. Dans la section **Float erosion** (Érosion du Float), lisez les activités ouvertes qui ont
-   perdu du Total Float depuis la mise à jour choisie dans **Since** (Depuis), la plus forte perte
-   en premier. C'est le Float restant, non la perte, qui dit si l'activité va piloter la fin.
-7. Dans la section **Every update** (Chaque mise à jour), cliquez sur
+6. Dans la section **Every update** (Chaque mise à jour), cliquez sur
    **Compute the series on the N updates** (Calculer la série), puis lisez la série : une fin affichée qui ne
    bouge pas alors que la fin avant replanification continue de glisser est un retard absorbé par la
    replanification.
@@ -1164,7 +1161,7 @@ autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 | Quality | **Audit** | Partagée | **Standard**, **Check** ; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**) ; **Calculation** (Calcul) ; **Sets** ; **Calculation sheet: population, fields, sources, worked example** (standard P6 uniquement) ; **Settings: how to change this check for good**. |
 | Quality | **Messages** | Toutes | Ce que la lecture des fichiers a signalé : sous **By message** (Par message), une ligne par message avec sa catégorie (calendriers, codes, dates, valeurs, structure, limites), les fichiers d'où il vient et les lignes qu'il compte, additionnées ; sous **By file** (Par fichier), la ligne propre à chaque fichier. **Categories** (Catégories) filtre les deux. |
 | Performance | **Changelog** | **From (older)**, **To (newer)** | Boutons **Previous** (Précédente), **4 back** (4 en arrière), **First** (Première) ; six cartes ; **Changes by category** (Modifications par catégorie) ; **All changes** avec **Category**, **Change**, **Search** ; **Every week, side by side** (Chaque semaine, côte à côte). |
-| Performance | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path** ; **Slip by task code** (Glissement par code de tâche) ; **Float erosion** (Érosion du Float) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |
+| Performance | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path** ; **Slip by task code** (Glissement par code de tâche) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |
 | Performance | **Earned value** | Partagée | **P6 view: the file's baseline** (désactivé) ; les cartes ; les chiffres d'Earned Schedule ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the 4 weeks' figures** (Les semaines des chiffres sur 4 semaines) ; **Earned hours by task**. |
 | Performance | **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Percent plan complete by week** (PPC par semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **Commitments** ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
 | Performance | **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes d'activité de local et de lot, jamais par ressemblance. |
@@ -1231,7 +1228,6 @@ Quand **Anonymous exports** est activé, un téléchargement vient après
 | **Delay analysis** | **Download steps (CSV)** (Télécharger les étapes) | `half_step_<from date>_<to date>.csv` |
 | **Delay analysis** | **Download series (CSV)** | `half_step_series.csv` |
 | **Delay analysis** | **Download longest path (CSV)** | `longest_path_churn.csv` |
-| **Delay analysis** | **Download float erosion (CSV)** | `float_erosion_<from date>_<to date>.csv` |
 | **Earned value** | **Download CSV** | `earned_<date>.csv` |
 | **Earned value** | **Download deleted tasks (CSV)** (Télécharger les tâches supprimées) | `earned_deleted_<date>.csv` |
 | **PPC & progress** | **Download CSV** | `progress_<date>.csv` |

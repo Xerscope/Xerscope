@@ -729,47 +729,6 @@ Pinned by tests/test_delay_by_code.py: hand cases (parallel, chain, start-to-sta
 start constraint, milestone, several values, not attributed) and 60 seeded random networks whose injected delays
 must be found again, the expected values coming from a forward pass written in the test.
 
-### 5.5 Float erosion between two updates (analysis/float_erosion.py)
-
-xerscope's reading of GAO-16-89G (December 2015). Best Practice 9: "Total float should be examined and
-compared to the last period's schedule to identify trends"; Best Practice 7: "Periodic reports should
-routinely report the amount of float consumed in a period and remaining on the critical and
-near-critical paths". The guide reads float by path and by status period (Best Practice 10, Trend
-Analysis) and gives no formula for the float consumed: the list by activity, its population, the change
-and the default pair (the first update of the series, not "the last period") are xerscope's. The floats
-are P6's, as each file stores them (`TASK.total_float_hr_cnt`); nothing is recalculated and nothing says
-what consumed the float (5.1 does, for the project finish).
-
-| Quantity | Definition |
-|---|---|
-| the two updates | `first` and `last`, two updates of the series, `first` the earlier: on the page, the update picked under **Since** (the first of the series unless another is picked) and the update shown |
-| population (`erosion_funnel`) | a funnel of `analysis/populations.py` on the activities of `last`: `not complete` (GAO-16-89G Best Practice 7 checklist: "Remaining activities in the schedule are sorted by total float"), `not level of effort` (it "cannot drive any successor", Best Practice 6, written of the critical path), then two steps of xerscope's: `with a total float in both updates` (in `first` too, not complete there, `total_float_hr_cnt` filled in both), `total float went down` (`float_change_wd` < 0) |
-| `float_before_d`, `total_float_d` | P6's total float in `first` and in `last`, in working days of the activity's calendar in each (1.1) |
-| `float_change_wd` | `(total_float_hr_cnt of last − total_float_hr_cnt of first) / hours_per_day of last`, rounded to 0.01 wd; negative = float lost; a loss that rounds to 0.00 wd is not listed. The rule of the changelog's "total float changed" (`changelog.total_float_change_wd`): hours compared, as P6 stores float, so a calendar change alone is no change |
-| `updates_with_loss` | the updates after `first`, `last` included, where the same change, read against the update before, is below 0; an update where the activity has no total float on one side is not counted |
-| `is_critical`, `on_longest_path` | the Critical flag of `last` (1.2) and its longest path (5.2: P6's flag, else recalculated) |
-| order | the largest loss first, then the least float left, then the Activity ID |
-
-Worked example (`test_a_calendar_change_with_a_loss_reads_the_loss_in_days_of_the_later_calendar`): 40 h
-of total float on an 8 h calendar, then 20 h on a 10 h calendar: 5.0 wd before, 2.0 wd now, change
-(20 − 40) / 10 = −2.0 wd, not 2.0 − 5.0.
-
-Limits:
-
-- Total float is shared along a path: the losses of the activities of one chain are the same loss, not to
-  be added up.
-- The largest loss is not the nearest to driving the finish: that is the float left (`total_float_d`).
-- A float lost says nothing of its cause (progress, a duration, a link, a constraint, a Must Finish By):
-  read the changelog between the two updates and the half-step (5.1).
-- An activity added since `first`, or reopened since, has no float to compare and is left out (step 3
-  of the funnel counts them).
-
-Pinned by tests/test_float_erosion_blind.py, written from the definition above before the code and
-without reading it: one hand case per class of activity (lost, kept, gained, complete, level of effort,
-added, reopened, blank float, milestone, negative float), the rounding each side of 0.005 wd, the
-calendars, the updates counted over three and four updates, the funnel step by step, the order, the
-empty table, and seven relations that hold on any seeded series.
-
 ## 6. CPM output compared with P6 (analysis/cpm.py `compare_with_stored`, `compare_assignments`)
 
 The engine recalculates early/late dates and floats as described in the module

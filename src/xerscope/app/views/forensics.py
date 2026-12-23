@@ -7,7 +7,6 @@ import streamlit as st
 from xerscope.analysis.cpm import ScheduleError
 from xerscope.analysis.delay_by_code import delay_by_code
 from xerscope.analysis.explain import KPI_FORMULAS
-from xerscope.analysis.float_erosion import erosion_funnel, float_erosion
 from xerscope.analysis.forensics import (
     LAST_ACTIVITY,
     MANDATORY_FINISH,
@@ -256,44 +255,6 @@ def show_longest_path(old, new) -> None:
     )
 
 
-def show_float_erosion(store, new) -> None:
-    """Open tasks that lost total float since an earlier update picked on the page: steps, table, CSV."""
-    last_index = store.index_of(new)
-    ui.section(
-        "Float erosion",
-        "Open tasks whose total float went down since an earlier update, the largest loss first. How close a "
-        "task is to driving the finish is its float left, not its loss. The floats are P6's, as each file stores "
-        "them; nothing is recalculated.",
-    )
-    since = st.selectbox(
-        "Since",
-        store.labels[:last_index],
-        key="forensics_erosion_since",
-        help="The earlier update the floats are read against: the first of the series unless another is picked.",
-    )
-    earlier = store.by_label(since)
-    first_index = store.index_of(earlier)
-    show_funnel_steps(erosion_funnel(store, first_index, last_index), key="forensics_erosion_funnel")
-    key = ("forensics_erosion", since, new.label)
-    eroded_activities = memo(key, float_erosion, store, first_index, last_index, baseline=False)
-    ui.table(
-        eroded_activities,
-        key="forensics_erosion",
-        reading="forensics_erosion",
-        max_height=ui.TABLE_SHORT,
-        open_task=partial(open_in_gantt, snapshot=new),
-        empty=f"No open task lost total float between {since} and {new.label}.",
-    )
-    if eroded_activities.empty:
-        return
-    csv_download(
-        eroded_activities,
-        f"float_erosion_{ui.stamp(earlier.data_date)}_{ui.stamp(new.data_date)}.csv",
-        "Download float erosion (CSV)",
-        sources=sources_of(earlier, new),
-    )
-
-
 def show_path_series(store) -> None:
     """Longest path of every update against the one before it: table, CSV."""
     churn = memo(("forensics_path_churn",), path_churn, store, baseline=False)
@@ -374,6 +335,5 @@ show_by_code(old, new)
 show_horizon(old, new)
 show_longest_path(old, new)
 show_path_commitments(old, new)
-show_float_erosion(store, new)
 show_series(store)
 show_path_series(store)

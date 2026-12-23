@@ -51,8 +51,7 @@ def show_set(frame: pd.DataFrame, title: str, filename: str, key: str, sources: 
 def show_steps(funnel, key: str) -> None:
     """A funnel's steps as a table, each step with the text it follows.
 
-    Used by the Gantt Ask field and by the longest path and the float erosion of Delay analysis; ``key`` keeps
-    two tables apart.
+    Used by the Gantt Ask field and by the longest path of Delay analysis; ``key`` keeps two tables apart.
     """
     ui.table(pd.DataFrame(step_rows(funnel)), raw_labels=True, key=key, reading="funnel")
     st.caption(source_caption(funnel))

@@ -8,8 +8,7 @@ function per check (`analysis/p6/`, `dcma/`, `decm/`, `integrity.py`) and the TO
 each its target; your own standard picks parameterised rules from `analysis/rules.py` and sets
 their parameters, population and target.
 
-GAO-16-89G and NDIA PASEG v6.1 are out of scope as standards for now (notes at the end); GAO-16-89G is read
-for the float erosion (Forensic reading).
+GAO-16-89G and NDIA PASEG v6.1 are out of scope for now (notes at the end).
 
 ## Same check, several definitions
 
@@ -397,7 +396,7 @@ the `[[metric]]` table to paste here.
 | Standard | Current version | Note |
 |---|---|---|
 | DCMA DECM, other guidelines | v8.0 | EVMS cost data an XER does not carry |
-| GAO Schedule Assessment Guide | GAO-16-89G, Dec 2015 | ten qualitative best practices; 6, 7 and 9 are read for the float erosion ([formulas.md](formulas.md) 5.5), not a check |
+| GAO Schedule Assessment Guide | GAO-16-89G, Dec 2015 | ten qualitative best practices. Best Practice 9 ("Total float should be examined and compared to the last period's schedule to identify trends") and Best Practice 7 (the float consumed in a period) were read and are not implemented: the guide gives no formula for the float lost between two updates, and a search of peer-reviewed journals (December 2026) found none; a formula of xerscope's own would not stand before a client who challenges it |
 | GAO Cost Estimating and Assessment Guide | GAO-20-195G, Mar 2020 | the data anomalies of chapter 19 are listed on the Earned value page (docs/formulas.md §3), not a check |
 | NDIA PASEG | v6.1, 3 Sep 2026 | guidance and GASP principles. Its Total Float Consumption Index (10.4.6, pp. 180-182, the same text since v5.0: (project actual duration + critical path total float) / project actual duration, then carried over the planned duration to a predicted finish) was read and is not implemented: it sets the float against the time elapsed, where the index xerscope computes, DCMA's CPLI (DCMA-13, [formulas.md](formulas.md) 2.6), sets it against the critical path length left; neither the DCMA 14-Point nor the DECM metrics of `standards/decm.toml` hold it |
 
@@ -407,7 +406,6 @@ the `[[metric]]` table to paste here.
 |---|---|---|
 | AACE RP 29R-03, Forensic Schedule Analysis | rev. April 25, 2011 (the current revision in AACE's catalog, Nov 2026; a draft update was posted for member comment in 2023 and is not published) | MIP 3.4 "Observational / Dynamic / Contemporaneous Split", 3.4.K.4 (bifurcation, the progress-only half-step update): the reading of each week, `analysis/forensics.py`, Delay analysis page ([formulas.md](formulas.md) 5.1). 3.4.K.4.b defines the progress data, 3.4.K.4 the non-progress revisions, 3.4.K.4.f and 3.4.E.13/E.16 the sums, 3.4.K.4.g the period check. Source validation SVP 2.1 (baseline) and 2.3 (updates) are the analyst's; the checks of the other standards serve them. 3.4.E.9 and SVP 2.3.B.6: the longest path of each update and what entered or left it, `analysis/longest_path.py` ([formulas.md](formulas.md) 5.2). Not implemented: 3.4.E.5 interim milestones, 3.4.G near-critical set, 4.2 concurrency, 4.3 float ownership, 4.4 mitigation; MIP 3.7 (TIA) |
 | AACE RP 52R-06, Prospective Time Impact Analysis | May 4, 2017 | not implemented; the source for a TIA later |
-| GAO-16-89G, Schedule Assessment Guide | December 2015 | Best Practice 9 ("Total float should be examined and compared to the last period's schedule to identify trends") and Best Practice 7 (the float consumed in a period): the float lost by each open activity between two updates, `analysis/float_erosion.py`, Delay analysis page ([formulas.md](formulas.md) 5.5). Best Practice 6 (level of effort "cannot drive any successor"): level of effort left out. The guide reads float by path (Best Practices 7 and 9) and by status period (Best Practice 10, Trend Analysis) and gives no formula for the float consumed; the list by activity, its population, the change and the default pair (the first update of the series, not "the last period") are xerscope's reading |
 | Ballard and Tommelein, "2020 Current Process Benchmark for the Last Planner System of Project Planning and Control", Lean Construction Journal, 2021, pp. 53-155 | — | lookahead planning as where work is made ready: the split of a week's revisions within and beyond the lookahead ([formulas.md](formulas.md) 5.1). The split and its 6-week default are xerscope's; the benchmark's text was not read beyond its summary |
 | Hamzeh and Emdanat, "Last Planner System: the need for new metrics", IGLC | — | PPC does not account for the criticality of a task: the commitments on the longest path ([formulas.md](formulas.md) 5.2). Abstract read only; a conference paper |
 | SCL Delay and Disruption Protocol | 2nd ed., February 2017 (supersedes the 1st ed. and Rider 1) | 11.5 table of the six methods; 11.6(c) time slice windows analysis: the contemporaneous critical path and the critical delay of each time slice, read after the fact; it does not split progress from revisions, the half-step does. Core Principles 15 (mitigation) and 16 (acceleration) are why the slip and the replanning are shown apart; 8 (float) and 10 (concurrent delay, 10.3 true concurrency) are not modelled |

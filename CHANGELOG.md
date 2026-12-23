@@ -92,11 +92,6 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Added
 
-- Delay analysis, section Float erosion: the open tasks whose total float went down since an earlier update
-  picked on the page (the first of the series by default), the largest loss first, with P6's float in both
-  updates, the change in working days and in how many updates it went down; the population step by step, a
-  CSV. GAO-16-89G Best Practices 7 and 9; the change is the changelog's "total float changed", now one function
-  (`changelog.total_float_change_wd`); nothing is recalculated (`analysis/float_erosion.py`, docs/formulas.md 5.5).
 - Messages page: what reading the files said, one row per message with its category (calendars, codes, dates,
   values, structure, limits), the files it comes from and the rows it counts summed over them, filterable by
   category, each file's own line on demand. Overview says it in one line ("N messages while reading the files,

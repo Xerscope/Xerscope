@@ -287,10 +287,9 @@ identical (234 differ).
       `forensics.py` (`longest_path_float_d`), `dcma/fourteen_point.py` (CPLI), `evm.py`, and the messages of
       `cpm.py`. The shared function rounds to 6 decimals and these round to 2 or not at all: one call may move
       a value, so each is switched with its golden values compared.
-- [ ] Three pickers of an earlier update, each with its own default: Changelog (From, one update back),
-      the Gantt's logic explorer (Changes since, the previous update) and Delay analysis (Since, the first of
-      the series). One helper in `app/state.py` would hold the rule on a pick that is no longer before the
-      update shown.
+- [ ] Two pickers of an earlier update: Changelog (From, one update back) and the Gantt's logic explorer
+      (Changes since, the previous update). One helper in `app/state.py` would hold the rule on a pick that is
+      no longer before the update shown.
 - [ ] Computations still inside `app/views` (changelog, health, ppc, gantt): pure
       functions per page would be testable without AppTest. One cache policy
       (`_parse` and `memo`, both in session state).

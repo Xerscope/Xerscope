@@ -1662,27 +1662,6 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Code** : `analysis/longest_path.py`, `path_commitments`, `path_churn`.
 - **Pour approfondir** : Formules 5.2.
 
-### Érosion du Total Float entre deux mises à jour
-
-- **Identifiant** : `float_erosion` (`float_before_d`, `total_float_d`, `float_change_wd`,
-  `updates_with_loss`), `erosion_funnel`.
-- **Affichage** : page **Delay analysis**, section **Float erosion**, avec les étapes de
-  l'entonnoir ; téléchargement **Download float erosion (CSV)**.
-- **Formule** : `float_change_wd` = (Total Float de la mise à jour postérieure − Total Float de
-  la mise à jour antérieure, en heures) / heures par jour du calendrier de l'activité dans la mise
-  à jour postérieure, arrondi à 0,01 wd ; négatif quand du Float a été perdu. `updates_with_loss`
-  compte les mises à jour après l'antérieure, la postérieure comprise, où ce même écart, lu
-  contre la mise à jour précédente, est négatif. Les Floats sont ceux enregistrés dans les fichiers.
-- **Entonnoir** : activités (30) → not complete [GAO-16-89G] (23) → not level of effort
-  [GAO-16-89G] (22) → with a total float in both updates [xerscope] (22) → total float went
-  down [xerscope] (14) → population (14).
-- **Cible et statut** : aucune.
-- **Prérequis** : deux mises à jour.
-- **Source** : lecture par xerscope de GAO-16-89G, Best Practices 7 et 9 (Best Practice 6 pour le
-  Level of Effort) ; l'écart est celui du changelog.
-- **Code** : `analysis/float_erosion.py`, `float_erosion`, `erosion_funnel`.
-- **Pour approfondir** : Formules 5.5.
-
 ## Valeur acquise et Earned Schedule
 
 L'Earned Value (EV, valeur acquise) est calculée en heures de main-d'œuvre par rapport à une
