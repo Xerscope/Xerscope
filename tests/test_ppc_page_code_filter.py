@@ -118,6 +118,7 @@ def ask(at, sentence: str) -> None:
     assert not at.exception
 
 
+@pytest.mark.oracle("property")
 def test_a_sentence_gives_the_ppc_of_the_week_of_its_tasks_read_in_w1(ppc_page):
     """CIV in W-1 = A, B, T: 4 kept of 6, T with them although W gives it to MEC. Every list of the week follows,
     but the unplanned work, absent from W-1; the page says the ratio of the whole beside, 6 of 8."""
@@ -134,6 +135,7 @@ def test_a_sentence_gives_the_ppc_of_the_week_of_its_tasks_read_in_w1(ppc_page):
     }
 
 
+@pytest.mark.oracle("property")
 def test_every_list_of_the_week_follows_the_sentence(ppc_page):
     """The name "Rebar" is B's alone: due in the week, not done, moved a week later."""
     ask(ppc_page, "rebar")
@@ -145,12 +147,14 @@ def test_every_list_of_the_week_follows_the_sentence(ppc_page):
     }
 
 
+@pytest.mark.oracle("property")
 def test_a_status_said_is_the_one_the_task_had_when_the_week_was_committed(ppc_page):
     """No task was started in W-1: "not started" keeps the 8 commitments, though W shows 6 of them done."""
     ask(ppc_page, "not started")
     assert "PPC W/W−1 = 6 / 8 = " in counts_line(ppc_page)
 
 
+@pytest.mark.oracle("property")
 def test_a_sentence_and_the_task_code_filter_add_up(ppc_page):
     """The code filter keeps CIV (A, B, T), the sentence the task B: 0 kept of 2, against 4 of 6 for CIV."""
     pick(ppc_page, "civ")

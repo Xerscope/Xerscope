@@ -12,6 +12,7 @@ Five tasks under Eng (W1) > Design (W11) and Civil (W2), with the activity code 
 from datetime import date
 
 import pandas as pd
+import pytest
 from xerkit import active, done, snap, todo
 
 from xerscope.analysis.task_filters import branch_tasks, dated_within, filtered_tasks, matching_code_ids, search_mask
@@ -89,6 +90,7 @@ def test_filtered_tasks_keep_every_task_without_a_filter_and_intersect_those_giv
     assert _codes(kept) == ["B", "D"]
 
 
+@pytest.mark.oracle("property")
 def test_a_period_holds_its_first_and_last_day_whole_and_no_task_without_the_date():
     """9 to 13 March: midnight of the 9th and the last minute of the 13th are in, a minute before or after is not."""
     dates = {
