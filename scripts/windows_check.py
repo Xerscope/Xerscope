@@ -3,7 +3,8 @@
 Starts the app on the demo series (like scripts/accessibility.py) and replays the scenario of the bug
 AppTest cannot see, because it has no browser-side widget state: tick three files, Done, Esc on the
 Baseline window the app opens by itself (the page then stops with st.stop()), reopen the Baseline window
-(B), pick "Separate baseline file", go to the Files window by its link, Done. At each step the counter
+(B), pick "Separate baseline file", go to the Files window by its link, where
+Done waits for that file; pick another baseline, Done. At each step the counter
 ("3 of 8 ticked") must equal the boxes ticked in the page, and Done must not unload the series. A tick
 made in the Files window must still be there after a visit to the Baseline window and back. Clear must
 disable Done while a series is loaded. Before that, files uploaded and cancelled by Esc must leave no box
@@ -138,6 +139,12 @@ def replay(page, uploads: list[str], planted: list[str]) -> list[tuple[str, bool
     check(f"tick kept over a visit to Baseline: counter {counted}, {ticked} boxes", counted == ticked == TICKED + 1)
     page.locator(BOXES).nth(TICKED).locator("xpath=ancestor::label").click()
     settle(page)
+    check(
+        "a separate baseline without its file keeps Done waiting", page.get_by_role("button", name="Done").is_disabled()
+    )
+    page.locator("[role=dialog]").get_by_role("button", name=re.compile("›$")).click()
+    settle(page)
+    pick_baseline(page, "Planned dates in each file")
     page.get_by_role("button", name="Done").click()
     settle(page)
     check(f"Done keeps the series ({files_line(page)!r})", f"{TICKED} files" in files_line(page))
