@@ -749,7 +749,7 @@ def delta_colour(delta, colour: str) -> str:
 def kpis(items: Sequence[tuple], formulas: Mapping[str, Mapping[str, str]] | None = None) -> None:
     """A readout, one line per figure: (label, value[, delta[, help[, delta_color]]]). Past four
     figures the lines run in two columns. The lines are st.metric, drawn as rows by style.css.
-    ``formulas`` (label -> standard -> formula, analysis/explain.py KPI_FORMULAS) opens a
+    ``formulas`` (label -> standard -> formula, analysis/readings.py KPI_FORMULAS) opens a
     "Formulas" popover under the readout for the labels it knows."""
     labels = tuple(str(item[0]) for item in items)
     with st.container(key=f"kpis_{zlib.crc32('|'.join(labels).encode()):08x}"):

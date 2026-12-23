@@ -32,13 +32,14 @@ from xerscope.analysis.evm import (
     weekly_gains,
     window_weeks,
 )
-from xerscope.analysis.explain import (
+from xerscope.analysis.readings import (
     ES_MIN_MAX_CLOCK,
     ES_MIN_MAX_STARTED_BASELINE,
     KPI_FORMULAS,
     SPI_WINDOW_READING,
+    es_min_max_reading,
+    schedule_reading,
 )
-from xerscope.analysis.readings import es_min_max_reading, schedule_reading
 from xerscope.app import ui
 from xerscope.app.baselines import baseline_for, baseline_for_checks
 from xerscope.app.cache import (

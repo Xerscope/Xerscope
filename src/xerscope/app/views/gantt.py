@@ -7,9 +7,9 @@ import streamlit as st
 from xerscope.analysis import query
 from xerscope.analysis.activity_trail import linked_chain, logic_by_update
 from xerscope.analysis.changelog import changelog
-from xerscope.analysis.explain import KPI_FORMULAS
 from xerscope.analysis.logic_graph import links_with_driving, logic_graph
 from xerscope.analysis.logic_history import change_by_update, task_by_update
+from xerscope.analysis.readings import KPI_FORMULAS
 from xerscope.analysis.relationship_changes import (
     RelationshipChanges,
     relationship_changes,

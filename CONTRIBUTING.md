@@ -55,7 +55,7 @@ before touching `analysis/cpm.py` or `xer/calendar.py`, and
    and formatted once in `app/ui.py` (`COLUMNS`), never renamed in a page; a funnel is shown
    with `app/sets.py`; a P6 name comes from `xer/model.py`. On a page: the update is picked
    with `state.snapshot_picker` (one choice for the session), figures go through `ui.kpis`
-   with their formulas in `analysis/explain.py` (`KPI_FORMULAS`), tables through `ui.table`,
+   with their formulas in `analysis/readings.py` (`KPI_FORMULAS`), tables through `ui.table`,
    downloads through `downloads.csv_download` (`app/downloads.py`); a chart is built from the helpers of
    `viz/charts.py` (`_line`, `_with_house_style`, `_widen_dates`, `SERIES`, `STATUS`). A
    filter written by hand where a named step exists, or a second copy of a helper, is a
