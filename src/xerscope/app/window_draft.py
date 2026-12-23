@@ -205,11 +205,7 @@ def problems(draft: WindowDraft, store: SnapshotStore | None) -> list[str]:
     if draft.files is not None and draft.files[0] == "upload":
         reasons += [f"{count} files named {name}" for name, count in _same_names(draft.files[1]).items()]
     reasons += _refused_ticked(draft)
-    if draft.baseline_error and _is_the_series_read(draft):
-        reasons.append(draft.baseline_error)
-    if store is not None and _is_baseline_missing(draft):
-        reasons.append(TO_CHOOSE)
-    return reasons
+    return reasons if store is None else reasons + _baseline_problems(draft)
 
 
 def _is_the_series_read(draft: WindowDraft) -> bool:
@@ -217,9 +213,13 @@ def _is_the_series_read(draft: WindowDraft) -> bool:
     return draft.files is not None and draft.files == st.session_state.get("files_source")
 
 
-def _is_baseline_missing(draft: WindowDraft) -> bool:
-    """Tell whether the draft keeps the files read and chooses no baseline for them."""
-    return _is_the_series_read(draft) and draft.baseline.get("bl_choice") is None
+def _baseline_problems(draft: WindowDraft) -> list[str]:
+    """Return why the baseline drafted for the files read keeps Done waiting; nothing for other files."""
+    if not _is_the_series_read(draft):
+        return []
+    if draft.baseline.get("bl_choice") is None:
+        return [TO_CHOOSE]
+    return [draft.baseline_error] if draft.baseline_error else []
 
 
 def _apply_projects(draft: WindowDraft) -> None:

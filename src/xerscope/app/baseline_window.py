@@ -495,6 +495,14 @@ def _fallback_label() -> str:
     return BL_PLANNED if fallback == BL_PLANNED else fallback.label
 
 
+def _in_force_text(choice: Baseline | str | None) -> str:
+    """Return the baseline in force as the table's caption opens with it: picked, it is the latest update's."""
+    if choice == BL_PLANNED:
+        return f"In force: {BL_PLANNED}"
+    in_force = choice.label if isinstance(choice, Baseline) else "no baseline"
+    return f"In force for the latest update: {in_force}"
+
+
 def _per_file_caption(table: pd.DataFrame, options: list[str]) -> str:
     """Return the caption of the window's per-file table.
 
@@ -502,16 +510,12 @@ def _per_file_caption(table: pd.DataFrame, options: list[str]) -> str:
     in force (when ``options``, the choices offered, hold it); and, without an export, why most updates
     have none.
     """
-    would_give = f" and what '{BL_EACH}' would give it" if BL_EACH in options else ""
     choice = st.session_state.get("baseline")
     if choice == BL_EACH:
         caption = "Baseline of each update, as in force now (Done applies the choices above)."
-    elif isinstance(choice, Baseline) or choice == BL_PLANNED:
-        in_force = BL_PLANNED if choice == BL_PLANNED else choice.label
-        latest = "" if choice == BL_PLANNED else " for the latest update"
-        caption = f"In force{latest}: {in_force}. Below, the baseline each file names{would_give}."
     else:
-        caption = f"In force for the latest update: no baseline. Below, the baseline each file names{would_give}."
+        would_give = f" and what '{BL_EACH}' would give it" if BL_EACH in options else ""
+        caption = f"{_in_force_text(choice)}. Below, the baseline each file names{would_give}."
     without = int((table["found_by"] == NOT_FOUND).sum())
     if without and baseline_export() is None:
         caption += (
