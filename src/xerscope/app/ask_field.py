@@ -33,9 +33,9 @@ def ask_sentence(column, page: str) -> str:
         key=_field_key(page),
         icon=":material/search:",
         max_chars=query.MAX_CHARS,
-        help='A sentence in English or French ("commissioning in May", "jalons en retard"). It offers sets of '
-        "filters made from the file's own words, each with the tasks it gives: pick one. No model reads the "
-        "schedule.",
+        help='A sentence in English or French ("commissioning in May", "jalons en retard"). Each word '
+        "opens a list of the filters it may mean in this schedule, each with the tasks it gives. No model reads "
+        "the schedule.",
     )[: query.MAX_CHARS]
 
 
@@ -66,6 +66,7 @@ def asked_funnel(
         return None
     _show_unread(asked.unread)
     if not asked.slots:
+        st.markdown("No filter read in this sentence.")
         return None
     _show_slots(asked, held, population, page)
     funnel = query.funnel_of(asked, held["picks"], population)

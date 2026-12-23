@@ -22,11 +22,11 @@ from ..baseline import Baseline
 from ..populations import Funnel, as_flag
 from .filters import say_label
 from .funnel import Context, mask
-from .grammar import ANCHORS, GRAMMAR_WORDS, And, Atom, Expr, Or
+from .grammar import ANCHORS, FACETS, PHRASES_OF_SIZE, TABLE, UNKNOWN, And, Atom, Expr, Not, Or
 from .lexer import Item, clause_items
 from .names import Names, Reading
 from .parser import MAX_CHARS, parsed
-from .text import STOP, tokens
+from .text import STOP, closest, tokens
 from .vocab import Vocabulary
 
 LIKELY = 4  # readings of one word tried when looking for the choices that give a task together
@@ -74,7 +74,7 @@ class Asked:
 
     slots: tuple[Slot, ...]
     unread: tuple[str, ...]
-    items: tuple[Item, ...]  # the operators and, for each slot, its place
+    items: tuple[Item, ...]  # the operators, the place of each slot, and the unread words
 
 
 @dataclass(frozen=True)
@@ -94,18 +94,21 @@ def propose(text: str, vocab: Vocabulary, nodes: pd.DataFrame) -> Asked:
     items, used = clause_items(said, vocab)
     date_said = _date_said(said)
     slots = {at: _grammar_slot(at, value, date_said, vocab) for at, kind, value in items if kind == "x"}
-    unread = []
-    for slot in _name_slots(said, used, Names(vocab, nodes)):
-        if slot.readings:
-            slots[slot.at] = slot
-        else:
-            unread.append(slot.word)
     operators = [item for item in items if item[1] != "x"]
+    if any(_is_period(slot) for slot in slots.values()):  # "the starts of ... in May": said by the dates' list
+        used = used | {at for at, word in enumerate(said) if _names_a_date(word)}
+    unread: list[Item] = []
+    for slot in _name_slots(said, used, Names(vocab, nodes)):
+        found = slot if slot.readings else _misspelt_phrase(slot, said, operators, vocab)
+        if found is None:
+            unread.append((slot.at, "u", slot.word))
+        else:
+            slots[found.at] = found
     places: list[Item] = [(at, "x", at) for at in slots]
     return Asked(
         tuple(slots[at] for at in sorted(slots)),
-        tuple(unread),
-        tuple(sorted(operators + places, key=lambda item: item[0])),
+        tuple(str(word) for _, _, word in unread),
+        tuple(sorted(operators + places + unread, key=lambda item: item[0])),
     )
 
 
@@ -179,6 +182,27 @@ def _date_said(said: list[str]) -> str | None:
     return None
 
 
+def _names_a_date(word: str) -> bool:
+    return any(word in phrases for languages in ANCHORS.values() for phrases in languages.values())
+
+
+def _misspelt_phrase(slot: Slot, said: list[str], operators: list[Item], vocab: Vocabulary) -> Slot | None:
+    """Return what the grammar reads one letter from ``slot``: "critque", "not strated"; None when nothing is.
+
+    The NOT of "not strated" is taken out of ``operators``: it belongs to the phrase "not started".
+    """
+    negation = next((item for item in operators if item[0] == slot.at - 1 and item[1] == "not"), None)
+    tried = [f"{said[slot.at - 1]} {slot.word}"] if negation else []
+    for phrase in [*tried, slot.word]:
+        close = closest([phrase], PHRASES_OF_SIZE[len(phrase.split())], spaced=True)
+        kind, value, _ = TABLE[tuple(close[1].split())] if close else (None, None, None)
+        if kind == "x":
+            if phrase in tried and negation:
+                operators.remove(negation)
+            return Slot(slot.at, phrase, (Reading(say_label(value, vocab), value),), is_guess=True)  # type: ignore[arg-type]
+    return None
+
+
 def _name_slots(said: list[str], used: set[int], names: Names) -> list[Slot]:
     """Return a slot for each name the grammar does not read, without a reading when nothing is close to it."""
     slots = []
@@ -201,14 +225,15 @@ def _name_slot(at: int, name: str, names: Names) -> Slot:
 def _longest_name(said: list[str], at: int, used: set[int], names: Names) -> int:
     """How many words from ``at`` the file holds as one name, 1 when it holds none."""
     for size in range(min(LONGEST_NAME, len(said) - at), 1, -1):
-        free = not used & set(range(at, at + size))
-        if free and said[at] not in STOP and names.readings(" ".join(said[at : at + size])):
+        words = said[at : at + size]
+        is_free = not used & set(range(at, at + size)) and said[at] not in STOP
+        if is_free and not names.holds_an_activity_id(words) and names.readings(" ".join(words)):
             return size
     return 1
 
 
 def _says_nothing(word: str) -> bool:
-    return word in STOP or word in FILLER or word in GRAMMAR_WORDS or len(word) < 2
+    return word in STOP or word in FILLER or len(word) < 2 or not any(sign.isalnum() for sign in word)
 
 
 # --- the filters picked --------------------------------------------------------------------------
@@ -233,16 +258,14 @@ def _filters(asked: Asked, picks: Picks, masks: _Masks) -> list[tuple[str, Expr]
     chosen = {
         slot.at: reading for slot in asked.slots for reading in slot.readings if reading.label == picks.get(slot.at)
     }
-    items = [
-        (at, kind, chosen[at].expr if kind == "x" else value)
+    items: list[Item] = [
+        (at, "x", chosen[at].expr) if at in chosen else (at, "u" if kind == "x" else kind, value)
         for at, kind, value in asked.items
-        if kind != "x" or at in chosen
     ]
+    known = [expr for expr in map(_without_unread, parsed(items)) if expr is not None]
     labels = {reading.expr: reading.label for reading in chosen.values()}
     vocab = masks.population.vocab
-    return [
-        (labels.get(expr) or _label(expr, labels, vocab), expr) for expr in _branches_apart_added(parsed(items), masks)
-    ]
+    return [(labels.get(expr) or _label(expr, labels, vocab), expr) for expr in _added_when_apart(known, masks)]
 
 
 def _combinations(slots: list[Slot]) -> list[dict[int, str | None]]:
@@ -265,14 +288,36 @@ def _label(expr: Expr, labels: Mapping[Expr, str], vocab: Vocabulary) -> str:
     return say_label(expr, vocab)
 
 
-def _branches_apart_added(filters: list[Expr], masks: _Masks) -> list[Expr]:
-    """Two WBS filters with no task in common name two places: they add up; else each narrows the other."""
-    branches = [expr for expr in filters if _is_wbs(expr)]
-    if len(branches) < 2 or masks.of(And(tuple(branches))).any():
-        return filters
-    return [Or(tuple(branches)), *(expr for expr in filters if expr not in branches)]
+def _without_unread(expr: Expr) -> Expr | None:
+    """Return ``expr`` without the words that filter nothing, and without what is said of them ("not xyzzy")."""
+    if isinstance(expr, Not):
+        item = _without_unread(expr.item)
+        return None if item is None else Not(item)
+    if isinstance(expr, And | Or):
+        items = tuple(item for item in map(_without_unread, expr.items) if item is not None)
+        return type(expr)(items) if len(items) > 1 else next(iter(items), None)
+    return None if expr.kind == UNKNOWN else expr
 
 
-def _is_wbs(expr: Expr) -> bool:
+def _added_when_apart(filters: list[Expr], masks: _Masks) -> list[Expr]:
+    """Two filters on one field with no task in common add up ("in progress and complete"); else each narrows."""
+    fields: dict[object, list[Expr]] = {}
+    for expr in filters:
+        fields.setdefault(_field(expr, masks.population.vocab) or expr, []).append(expr)
+    added: list[Expr] = []
+    for together in fields.values():
+        apart = len(together) > 1 and not masks.of(And(tuple(together))).any()
+        added += [Or(tuple(together))] if apart else together
+    return added
+
+
+def _field(expr: Expr, vocab: Vocabulary) -> object:
+    """Return the field an atom, or an OR of atoms, filters (WBS, status, one activity code); None for several."""
     atoms = expr.items if isinstance(expr, Or) else (expr,)
-    return all(isinstance(atom, Atom) and atom.kind == "wbs" for atom in atoms)
+    fields = {
+        (atom.kind, vocab.codes[atom.value][0] if atom.kind == "code" else "")  # type: ignore[index]
+        if isinstance(atom, Atom) and atom.kind in FACETS
+        else None
+        for atom in atoms
+    }
+    return fields.pop() if len(fields) == 1 else None

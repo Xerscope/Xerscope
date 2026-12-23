@@ -6,7 +6,7 @@ A name is read as the file spells it, or as the other language does (``glossary`
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 import pandas as pd
@@ -15,7 +15,7 @@ from .filters import resource_name
 from .glossary import GLOSSARY
 from .grammar import And, Atom, Expr, Or
 from .text import closest, plain
-from .vocab import Vocabulary
+from .vocab import CODE_COLUMNS, NAME_COLUMN, RESOURCE_COLUMNS, WBS_COLUMNS, Vocabulary
 
 
 @dataclass(frozen=True)
@@ -38,16 +38,23 @@ class Names:
             wbs_id: label.partition(" · ") for wbs_id, label in vocab.wbs.items() if wbs_id in self.parents
         }
         self.words = {_stem(word): word for word in vocab.words or ()}
+        # the columns whose variants ("mec." for "mechanical") are read in each place
+        self.places: list[tuple[tuple[str, ...], Callable[[str], Iterator[Reading]]]] = [
+            ((), self._activity_ids),
+            (WBS_COLUMNS, self._wbs),
+            (CODE_COLUMNS, self._codes),
+            (RESOURCE_COLUMNS, self._resources),
+            ((NAME_COLUMN,), self._task_names),
+        ]
 
     def readings(self, name: str) -> list[Reading]:
         """Every meaning of ``name`` as the file spells it, or as the other language does."""
         found: dict[str, Reading] = {}
-        for spelling in self._spellings(name):
-            for reading in self._labels(spelling):
-                found.setdefault(reading.label, reading)
-        for spelling in self._spellings(name):
-            for reading in self._task_names(spelling):
-                found.setdefault(reading.label, reading)
+        for is_translated in (False, True):  # as said first, in every place; then as another word says it
+            for columns, read in self.places:
+                spellings = self._spellings(name, columns) if is_translated else [plain(name)]
+                for reading in (reading for spelling in spellings for reading in read(spelling)):
+                    found.setdefault(reading.label, reading)
         for reading in self._single_branches(name):
             found.setdefault(reading.label, reading)
         return list(found.values())
@@ -58,24 +65,25 @@ class Names:
         name = self.branches[wbs_id][2]
         return f"{above[2]} › {name}" if above else f"{name} (top level)"
 
+    def holds_an_activity_id(self, words: list[str]) -> bool:
+        """Return whether some of ``words``, not all, are an Activity ID: they are then said apart."""
+        spans = ((start, end) for start in range(len(words)) for end in range(start + 1, len(words) + 1))
+        return any(tuple(words[start:end]) in self.vocab.ids for start, end in spans if end - start < len(words))
+
     def close_to(self, name: str) -> list[str]:
         """Return the words of the file ``name`` may misspell: offered to the reader, never applied."""
         labels = [label for _, _, label in self.branches.values()]
         labels += [part for _, value, label in self.vocab.codes.values() for part in (value, label)]
-        words = {word for label in labels for word in plain(label).split()} | set(self.vocab.words or ())
+        words = {word for label in labels for word in plain(label).split()} | set(self.vocab.words or ()) | {*self.lexicon}
         found = closest([name], sorted(words))
         return [found[1]] if found else []
 
-    def _spellings(self, name: str) -> list[str]:
-        """``name`` and the words read as it, a singular and its plural once."""
-        others = self.lexicon.get(_stem(name), ())
+    def _spellings(self, name: str, columns: tuple[str, ...] = ()) -> list[str]:
+        """``name`` and the words read as it in ``columns``, a singular and its plural once."""
+        others = [*self.lexicon.get(_stem(name), ())]
+        for column in columns:
+            others += self.vocab.variants.get(column, {}).get(plain(name), ())
         return list({_stem(spelling): plain(spelling) for spelling in reversed([name, *others])}.values())[::-1]
-
-    def _labels(self, spelling: str) -> Iterator[Reading]:
-        yield from self._activity_ids(spelling)
-        yield from self._wbs(spelling)
-        yield from self._codes(spelling)
-        yield from self._resources(spelling)
 
     def _activity_ids(self, spelling: str) -> Iterator[Reading]:
         code = self.vocab.ids.get(tuple(spelling.split()))
