@@ -89,9 +89,10 @@ def pages(sample_dir):
 
 def test_the_listing_reads_every_kind_of_element_the_pages_use(pages):
     """A page that shows nothing, or an element read as its bare kind, would freeze nothing: every page
-    has a title and a metric or a table, and only two kinds have no text of their own."""
+    has a title, under the tabs of its section, and only two kinds have no text of their own."""
     for page in PAGES:
-        assert pages[page][0].startswith("title: "), page
+        first = next(line for line in pages[page] if not line.startswith("page_link: "))
+        assert first.startswith("title: "), page
     bare = {line for lines in pages.values() for line in lines if ": " not in line}
     assert bare == {"popover", "bidi_component"}  # the help window of a block; the Gantt component
 

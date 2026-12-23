@@ -280,23 +280,12 @@ def test_gantt_payload_carries_the_row_size_the_height_cap_and_an_epoch_that_fol
 
 
 @pytest.mark.oracle("property")
-def test_gantt_offers_the_four_timescales_month_by_default_and_sends_the_pick(app):
-    """Project (the whole project fits), Quarter, Month and Week, Month chosen first; the page sends the
-    name of the scale picked, in the order and the words of ``viz.gantt.TIMESCALES``; a pick cleared
-    (the control allows it) falls back to Month."""
-    from xerscope.viz.gantt import TIMESCALES
-
+def test_the_page_opens_the_gantt_on_the_month_scale(app):
+    """The scale is picked in the chart itself, so that it can be in full screen too (gantt.js: pickScale;
+    browser check: scripts/gantt_check.py): the page sends the one the chart opens on, and no control of its own."""
     app.switch_page("views/gantt.py").run()
-    group = _group(app, "gantt_timescale")
-    assert group.options == ["Project", "Quarter", "Month", "Week"] and group.value == "Month"
-    assert [name.capitalize() for name in TIMESCALES] == group.options
     assert _gantt_data(app)["timescale"] == "month"
-    for option in group.options:
-        _group(app, "gantt_timescale").set_value(option).run()
-        _ok(app)
-        assert _gantt_data(app)["timescale"] == option.lower()
-    _group(app, "gantt_timescale").set_value(None).run()
-    assert _gantt_data(app)["timescale"] == "month"
+    assert not [group for group in app.button_group if group.key == "gantt_timescale"]
 
 
 @pytest.mark.oracle("property")
@@ -318,14 +307,12 @@ def test_the_gantt_opens_without_a_cpm_pass_and_computes_the_driving_links_when_
     first = _gantt_data(app)
     assert passes == []
     assert first["isLogicPending"] and first["hasLogic"] and first["links"] == [] and not first["isDrivingKnown"]
-    assert {update["added"] for update in first["updates"]} == {None}
     app.session_state["gantt_logic_asked"] = True
     app.run()
     _ok(app)
     asked = _gantt_data(app)
     assert passes and not asked["isLogicPending"] and asked["isDrivingKnown"]
     assert asked["links"]
-    assert None not in {update["added"] for update in asked["updates"]}
     app.run()  # held by the session from then on: not pending again
     assert not _gantt_data(app)["isLogicPending"]
 
@@ -336,7 +323,7 @@ def test_a_run_stopped_while_the_gantt_computes_its_links_is_taken_up_by_the_nex
     asking again; and each drawing without links carries a new request number, so that the chart can ask again."""
     from xerscope.analysis import relationship_changes
 
-    counted = relationship_changes.changes_by_update
+    compared = relationship_changes.relationship_changes
 
     def stopped(*_arguments, **_options):
         raise RuntimeError("the run was stopped")
@@ -345,11 +332,11 @@ def test_a_run_stopped_while_the_gantt_computes_its_links_is_taken_up_by_the_nex
     first = _gantt_data(app)["logicRequest"]
     app.run()
     assert _gantt_data(app)["logicRequest"] > first > 0  # another drawing without links: another request
-    monkeypatch.setattr(relationship_changes, "changes_by_update", stopped)
+    monkeypatch.setattr(relationship_changes, "relationship_changes", stopped)
     app.session_state["gantt_logic_asked"] = True
     app.run()
     assert app.exception  # stopped before anything was held
-    monkeypatch.setattr(relationship_changes, "changes_by_update", counted)
+    monkeypatch.setattr(relationship_changes, "relationship_changes", compared)
     app.run()
     _ok(app)
     data = _gantt_data(app)
@@ -421,8 +408,6 @@ def test_gantt_wbs_choice_filters_and_options(app, store):
     app.button(key="ask_clear").click().run()  # Show all empties the field
     _ok(app)
     assert app.text_input[0].value == "" and _chips(app) == []
-    _group(app, "gantt_timescale").set_value("Week").run()
-    assert _gantt_data(app)["timescale"] == "week"
     app.selectbox(key="gantt_cmp").set_value("Baseline (BL)").run()
     # the baseline outline is the file's planned dates (target_start_date, target_end_date), start before finish
     data = _gantt_data(app)
@@ -3028,6 +3013,11 @@ def test_status_filter_keeps_only_the_rows_of_the_statuses_picked(app):
     assert len(results()) == len(before)
 
 
+def _task_list(app):
+    """The Task list under the chart: its key changes with a pick made elsewhere."""
+    return next(box for box in app.selectbox if box.label == "Task")
+
+
 def test_gantt_panel_keeps_the_picked_activity_when_the_filters_hide_it(app, store):
     app.switch_page("views/gantt.py").run()
     _ok(app)
@@ -3035,16 +3025,39 @@ def test_gantt_panel_keeps_the_picked_activity_when_the_filters_hide_it(app, sto
         {"data_date", "original_d"} <= set(d.value.columns) for d in app.dataframe
     )  # nothing picked, no panel
     app.session_state["gantt_task"] = "C3020"  # what a click on its row stores
-    app.run()
-    _ok(app)
+    _open_task_tab(app, "History")
     history = next(d.value for d in app.dataframe if {"data_date", "original_d"} <= set(d.value.columns))
     assert len(history) == (store.history["task_code"] == "C3020").sum()  # one row per update holding it
-    assert app.selectbox(key="gantt_task_pick").value == "C3020"
+    assert _task_list(app).value == "C3020"
     app.text_input[1].set_value("no task has this name").run()  # the Gantt search leaves C3020 out
     _ok(app)
     # the panel stays on C3020, opened from the chart or from a row of the panel, and says it is not drawn
     assert any({"data_date", "original_d"} <= set(d.value.columns) for d in app.dataframe)
     assert any("C3020" in caption.value and "not drawn" in caption.value for caption in app.caption)
+
+
+def _open_task_tab(app, name: str) -> None:
+    """Open one tab of the task's panel: History and Floats and constraints are written once open."""
+    app.session_state["gantt_task_tabs"] = name
+    app.run()
+    _ok(app)
+
+
+@pytest.mark.oracle("property")
+def test_a_task_picked_schedules_no_other_update_until_its_history_is_opened(app, monkeypatch):
+    """The first click took 5 s on 3,243 tasks: the logic of all eight updates, for tabs that were shut."""
+    from xerscope.analysis import activity_trail
+
+    asked = []
+    read = activity_trail.logic_by_update
+    monkeypatch.setattr(activity_trail, "logic_by_update", lambda *given: asked.append(given) or read(*given))
+    app.switch_page("views/gantt.py").run()
+    app.session_state["gantt_task"] = "C3020"
+    app.run()
+    _ok(app)
+    assert not asked
+    _open_task_tab(app, "Floats and constraints")
+    assert len(asked) == 1
 
 
 def _panel_table(app, columns: set[str]) -> pd.DataFrame:
@@ -3078,6 +3091,7 @@ def test_gantt_panel_drills_through_logic_table_by_update_constraints_and_chain(
     assert predecessors["task_code"].tolist() == ["C3010", "E1020"]
     assert successors["task_code"].tolist() == ["C3030", "C3040"]
     predecessor = predecessors["task_code"].iloc[0]
+    _open_task_tab(app, "Floats and constraints")
     trail = _trail(app, store)
     # the task opened, then its predecessors and successors (demo: C3010, E1020; C3030, C3040)
     assert list(zip(trail["role"], trail["task_code"], strict=True)) == [
@@ -3099,10 +3113,10 @@ def test_gantt_panel_drills_through_logic_table_by_update_constraints_and_chain(
     app.number_input(key="gantt_trail_levels").set_value(1).run()
     _ok(app)
     # the demo changes no constraint (tests/test_activity_trail.py covers a change): the panel says so
+    _open_task_tab(app, "History")
     assert any("No constraint added" in caption.value for caption in app.caption)
     app.session_state["gantt_task"] = predecessor  # what a Logic row's button stores
-    app.run()
-    _ok(app)
+    _open_task_tab(app, "Floats and constraints")
     after = _trail(app, store)
     assert after.loc[after["role"] == "opened", "task_code"].tolist() == ["C3020", predecessor]
     assert "C3020" in after.loc[after["role"] == "successor", "task_code"].tolist()  # the predecessor's successor
@@ -3159,11 +3173,28 @@ def test_gantt_a_click_in_the_chart_picks_an_activity_drawn_only(app):
     app.run()
     _ok(app)
     assert app.session_state["gantt_task"] == "C3020" and "gantt_clicked" not in app.session_state
-    assert app.selectbox(key="gantt_task_pick").value == "C3020"
+    assert _task_list(app).value == "C3020"
     app.session_state["gantt_clicked"] = "NOT-DRAWN"
     app.run()
     _ok(app)
     assert app.session_state["gantt_task"] == "C3020"
+
+
+@pytest.mark.oracle("property")
+def test_a_click_in_the_chart_is_kept_when_the_browser_still_sends_the_list_before_it(app):
+    """A run started before the browser has the list of the last pick carries the list's former value: it is not
+    a choice. A choice made in the list is."""
+    app.switch_page("views/gantt.py").run()
+    app.session_state["gantt_clicked"] = "C3020"
+    app.run()
+    before = app._tree.get_widget_states()
+    app.session_state["gantt_clicked"] = "C3040"
+    app.run()
+    app._run(before)
+    _ok(app)
+    assert app.session_state["gantt_task"] == "C3040" == _task_list(app).value
+    _task_list(app).set_value("C3020").run()
+    assert app.session_state["gantt_task"] == "C3020" == _task_list(app).value
 
 
 def test_a_finish_that_goes_later_reads_negative_and_red_on_every_readout(app):
@@ -3176,11 +3207,6 @@ def test_a_finish_that_goes_later_reads_negative_and_red_on_every_readout(app):
     def readout(label):
         return next(m for m in app.metric if m.label == label)
 
-    app.switch_page("views/overview.py").run()
-    _ok(app)
-    finish = readout("Forecast finish")
-    assert (finish.delta, finish.color) == ("-2.0 wd vs previous update", normal)
-    assert readout("Shift since first update").value == "-15.0 wd"
     app.switch_page("views/changelog.py").run()
     _ok(app)
     finish = readout("Forecast finish")
@@ -3193,10 +3219,9 @@ def test_a_finish_that_goes_later_reads_negative_and_red_on_every_readout(app):
     assert finish.delta.startswith("-") and finish.delta.endswith(" wd vs BL") and finish.color == normal
     app.selectbox(key="gantt_node").set_value("__project__").run()  # back to the whole project
     app.session_state["gantt_task"] = "M9999"  # the project finish milestone: it follows the forecast finish
-    app.run()
-    _ok(app)
+    _open_task_tab(app, "History")
     finishes = [metric for metric in app.metric if metric.label == "Forecast finish"]
-    finish = finishes[-1]  # the task panel, under the node's
+    finish = finishes[0]  # the task panel, above the node's figures
     assert (finish.delta, finish.color) == ("-15.0 wd since first", normal)
 
 
@@ -3379,22 +3404,66 @@ def test_a_check_opens_the_gantt_on_its_tasks_and_the_audit_on_itself(app):
 
 
 @pytest.mark.oracle("property")
-def test_the_menu_is_at_the_top_in_four_groups(app, monkeypatch):
-    """The pages in four menus of the top bar, in the order a schedule is read: the schedule itself, its
-    quality, how it performs, what leaves the app. The pages read first come first in the first menu."""
-    menus = []
-    navigation = streamlit.navigation
-    monkeypatch.setattr(
-        streamlit, "navigation", lambda pages, **options: menus.append((pages, options)) or navigation(pages, **options)
-    )
-    app.run()
+def test_every_page_is_a_tab_of_one_of_the_six_entries_of_the_menu(app):
+    """The menu in the order a schedule is read; the pages of an entry are tabs above the page, the current entry
+    and the current tab in bold and in words, which a screen reader says. Report, set aside, is in neither."""
+    menu = {
+        "Overview": [],
+        "Schedule": ["Gantt & WBS", "Tasks", "Milestone trend"],
+        "Changes": ["Changelog", "Delay analysis"],
+        "Progress": ["Earned value", "PPC & progress", "Site items"],
+        "Quality": ["Schedule health", "Audit", "Messages"],
+        "Reports": ["Export for Power BI", "Debug"],
+    }
+    first_pages = ["overview", "gantt", "changelog", "earned_value", "health", "export"]
+
+    def labels(block, count):
+        return [link.proto.label for link in block.get("page_link")][:count]
+
+    def named(names, current):
+        return [f"**{name}** *(current)*" if name == current else name for name in names]
+
+    for page, (entry, tabs) in zip(first_pages, menu.items(), strict=True):
+        app.switch_page(f"views/{page}.py").run()
+        _ok(app)
+        assert labels(app.sidebar, len(menu)) == named(menu, entry)
+        assert labels(app.main, len(tabs)) == named(tabs, tabs[0] if tabs else None)
+    app.switch_page("views/report.py").run()
+    assert labels(app.sidebar, len(menu))[-1] == "**Reports** *(current)*"
+    assert labels(app.main, None) == menu["Reports"]
+
+
+@pytest.mark.oracle("property")
+def test_overview_says_the_finish_then_what_is_under_a_threshold(app):
+    """Demo series: 15 working days lost since the first update, 2 in the last (tests/test_weekly.py). "To look at"
+    gives each figure under a threshold with its page; the P6 checks join it once computed (score 29 %, 5 of 17)."""
+    app.switch_page("views/overview.py").run()
     _ok(app)
-    pages, options = menus[-1]
-    assert options.get("position") == "top"
-    assert list(pages)[:4] == ["Schedule", "Quality", "Performance", "Outputs"]
-    assert [page.title for page in pages["Schedule"]][:3] == ["Overview", "Gantt & WBS", "Tasks"]
-    titles = [page.title for group in list(pages)[:4] for page in pages[group]]
-    assert len(titles) == len(set(titles)) >= 14  # every page in one menu only
+    assert app.title[0].value == "The project finishes on 23 Mar 2027: 15 working days lost since the first update"
+    assert any(caption.value.startswith("This update: 2 working days lost.") for caption in app.caption)
+
+    def to_look_at():
+        return [_shown(text.value).partition("  \n")[::2] for text in app.markdown if "  \n" in text.value]
+
+    performance = [
+        ("**Finish**", "The finish went later in this update: 2 working days lost."),
+        ("**Commitments**", "PPC is 50 %, under the 80 % target; 3 of the 6 periods read are below it."),
+        ("**Earned value**", "SPI is 0.68: less work earned than planned to date."),
+    ]
+    assert to_look_at() == performance
+    app.button(key="overview_scores").click().run()
+    _ok(app)
+    assert to_look_at() == [*performance, ("**Schedule quality**", "12 of the 17 P6 criteria evaluated fail.")]
+    links = [link.proto.label for link in app.main.get("page_link")]
+    assert links == ["See Delay analysis", "See PPC & progress", "See Earned value", "See Schedule health"]
+
+
+@pytest.mark.oracle("property")
+def test_overview_of_one_update_says_the_finish_alone(one_file_app):
+    """Nothing to compare with: no move in the title, nothing to look at."""
+    _ok(one_file_app)
+    assert re.fullmatch(r"The project finishes on \d{2} \w{3} \d{4}", one_file_app.title[0].value)
+    assert "No figure crossed a threshold in this update." in [caption.value for caption in one_file_app.caption]
 
 
 @pytest.mark.oracle("property")

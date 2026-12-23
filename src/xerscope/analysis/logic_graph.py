@@ -2,7 +2,7 @@
 
 The nodes are the activities linked to one activity in either update, the edges their relationships,
 so a deleted link or activity is still drawn. Every change is a row of the changelog
-(``analysis.changelog``): nothing is measured here. The Gantt's logic explorer draws the result
+(``analysis.changelog``): nothing is measured here. The Gantt's Trace Logic draws the result
 (``viz.logic_graph``).
 """
 
@@ -17,7 +17,6 @@ from ..xer.model import Snapshot
 from .activity_trail import driving_flags
 from .changelog import links_compared
 
-COLUMN_MAX = 12  # activities drawn per level: a hub with 80 successors stays readable
 CHANGED, UNCHANGED, ADDED, DELETED, EXTERNAL = "changed", "unchanged", "added", "deleted", "external"
 NOT_ON_A_TASK = ["Project", "Relationships", "Calendars", "Options"]  # changelog categories a node does not list
 LINK_COLS = ["pred_code", "succ_code", "before", "after", "change", "driving_before", "driving"]
@@ -45,13 +44,11 @@ class LogicGraph:
 
     ``nodes``: NODE_COLS, ``level`` 0 for the activity, negative for predecessors, positive for successors.
     ``links``: LINK_COLS, every link between two nodes. ``changes``: the changelog's rows of the nodes.
-    ``hidden``: level -> activities left out of it (COLUMN_MAX).
     """
 
     nodes: pd.DataFrame
     links: pd.DataFrame
     changes: pd.DataFrame
-    hidden: dict[int, int]
 
 
 def links_with_driving(old: Snapshot, new: Snapshot) -> pd.DataFrame:
@@ -93,13 +90,14 @@ def logic_graph(
 
     ``links``: ``links_with_driving(old, new)``; ``log``: ``changelog(old, new)``. ``driving_only`` keeps
     the links that drive in either update. An activity is at the level it is first reached, predecessors
-    first; past COLUMN_MAX per level, the changed ones stay, then those with the lowest total float.
+    first; within a level the changed ones come first, then those with the lowest total float. No activity
+    is left out, however many a level holds: a logic drawn in part would be read as the whole.
     """
     if driving_only:
         links = links[(links["driving"] == True) | (links["driving_before"] == True)]  # noqa: E712 (None is not True)
     log = log[~log["category"].isin(NOT_ON_A_TASK)]
     changed = set(log["task_code"]) | _ends_of(links[links["change"] != ""])
-    levels, hidden = {task_code: 0}, {}
+    levels = {task_code: 0}
     depth_after = depth if depth_after is None else depth_after
     for sign, near, far, side_depth in (
         (-1, "succ_code", "pred_code", depth),
@@ -107,14 +105,12 @@ def logic_graph(
     ):
         neighbours = links.groupby(near)[far].agg(list).to_dict()
         for level, codes in _levels(neighbours, task_code, side_depth, set(levels), changed, new):
-            levels |= dict.fromkeys(codes[:COLUMN_MAX], sign * level)
-            hidden[sign * level] = max(0, len(codes) - COLUMN_MAX)
+            levels |= dict.fromkeys(codes, sign * level)
     nodes = pd.DataFrame(
         [_node(old, new, code, level, set(log["task_code"])) for code, level in levels.items()], columns=NODE_COLS
     )
-    left_out = {level: count for level, count in hidden.items() if count}
     drawn = links["pred_code"].isin(levels.keys()) & links["succ_code"].isin(levels.keys())
-    return LogicGraph(nodes, links[drawn], log[log["task_code"].isin(levels.keys())], left_out)
+    return LogicGraph(nodes, links[drawn], log[log["task_code"].isin(levels.keys())])
 
 
 def _ends_of(links: pd.DataFrame) -> set[str]:
@@ -124,7 +120,7 @@ def _ends_of(links: pd.DataFrame) -> set[str]:
 def _levels(
     neighbours: dict[str, list[str]], task_code: str, depth: int, seen: set[str], changed: set[str], new: Snapshot
 ) -> Iterator[tuple[int, list[str]]]:
-    """Yield (level, activities first reached there, the ones to draw first); only the drawn ones are followed."""
+    """Yield (level, activities first reached there, the ones to draw first)."""
     floats = new.by_code["total_float_d"]
 
     def rank(code: str) -> tuple[bool, float, str]:
@@ -137,9 +133,8 @@ def _levels(
         if not reached:
             return
         seen |= reached
-        codes = sorted(reached, key=rank)
-        yield level, codes
-        frontier = codes[:COLUMN_MAX]
+        frontier = sorted(reached, key=rank)
+        yield level, frontier
 
 
 def _node(old: Snapshot, new: Snapshot, code: str, level: int, changed: set[str]) -> dict:
