@@ -48,6 +48,11 @@ def sentence(
     return unite(kept, vocab), list(dict.fromkeys(ignored)), confidence, clarify
 
 
+def parsed(found: list[Item]) -> list[Expr]:
+    """The expressions of the items, each name already given its meaning: joined by AND, left as they are."""
+    return [expr for _, expr in _Parser(found).top()]
+
+
 class _Parser:
     """conj = disj {[AND] disj}; disj = unary {OR unary}; unary = NOT unary | primary;
     primary = "(" conj [")"] | atom. Each method returns (position, expression) or None."""

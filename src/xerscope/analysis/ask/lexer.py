@@ -37,7 +37,7 @@ def items(
 ) -> tuple[list[Item], float, list[Choice]]:
     """Every token the grammar or the file reads, in sentence order, the weakest typo ratio, and
     the questions asked back on activity codes (``_code_items``)."""
-    found, used = _clause_items(tokens, vocab)
+    found, used = clause_items(tokens, vocab)
     _id_items(tokens, used, vocab, found)
     confidence = _typo_items(tokens, used, found, vocab)
     rest = _Rest(tokens, used)
@@ -68,7 +68,7 @@ def phrase_languages(tokens: list[str]) -> list[str]:
     return [TABLE[tuple(tokens[i : i + size])][2] for i, size, _, _ in found if TABLE[tuple(tokens[i : i + size])][2]]
 
 
-def _clause_items(tokens: list[str], vocab: Vocabulary) -> tuple[list[Item], set[int]]:
+def clause_items(tokens: list[str], vocab: Vocabulary) -> tuple[list[Item], set[int]]:
     """The grammar's phrases, with the clause parts (measures, comparisons, dates) composed."""
     found, used = _grammar_items(tokens)
     numbers = [(i, 1, *r) for i, token in enumerate(tokens) if i not in used and (r := raw(token))]
