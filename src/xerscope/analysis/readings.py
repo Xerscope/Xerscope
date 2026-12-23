@@ -1,10 +1,720 @@
 """Texts the pages show next to a figure, a chart or a table.
 
+``READINGS``: the "How to read" text of each chart and table, by the key its builder or its page sets.
 ``schedule_reading`` and ``es_min_max_reading`` put the figures of a section of the Earned value page
 into one paragraph. Nothing here computes: the texts name what the analysis modules compute.
 """
 
 from __future__ import annotations
+
+from .explain import (
+    CHECKS_BASELINE,
+    ES_MIN_MAX_CLOCK,
+    EXPORT_TABLES_READING,
+    FUNNEL_READING,
+    OWN_BASELINE,
+    PPC_COMMITMENTS_READING,
+    TASK_TABLES_READING,
+    Reading,
+)
+
+READINGS: dict[str, Reading] = {
+    "scurve": Reading(
+        how=(
+            "x = calendar dates, y = labour hours or % of BAC (toggle). PV (baseline) is a line through every day "
+            "of the plan; EV and AC are one point per update (circles, squares); the dashed line continues AC with "
+            "the remaining hours to the EAC label; the BAC label ends the PV curve. A dashed vertical line marks "
+            "the status date (`charts._mark_data_date`); at it a vertical mark joins PV and EV, "
+            "labelled SV, green when EV ≥ PV, red when behind (`charts._add_schedule_variance`)."
+        ),
+        meaning=(
+            "EV under PV at the status date is work planned and not earned; AC above EV is hours spent for less "
+            "work; the forecast end above BAC is an overrun in hours."
+        ),
+        conclude=f"SV < 0 is behind plan in hours; the gap EV–PV read along x is the time behind. {OWN_BASELINE}",
+        source=(
+            "Oracle P6 glossary definitions quoted in docs/formulas.md §3 (PV, EV, BAC, SPI); EVMS EIA-748 / PMI "
+            "Practice Standard for EVM for the names (explain.py `EVMS`)."
+        ),
+    ),
+    "index_trend": Reading(
+        how=(
+            "x = status dates, y = a ratio; one line per index (SPI labour units, SPI 4 weeks, BEI DCMA, EV / AC, "
+            "and SPI cost when costs are on); a grey line at 1.0, a red dotted line at 0.95 labelled; end labels "
+            "give the last value (three decimals for SPI, `charts.build_index_trend`)."
+        ),
+        meaning=(
+            "1.0 = on plan; SPI < 1 = less earned than planned to date; SPI (4 weeks) = the last month alone "
+            f"(`SPI_WINDOW_READING`); BEI = tasks completed / tasks due. {OWN_BASELINE} "
+            "The BEI, a check, is computed against the baseline assigned in each update."
+        ),
+        conclude=(
+            "BEI < 0.95 is flagged by DCMA 14-Point (PAM 200.1 §3.1.2.4, DCMA-14 in `dcma.toml`) and by P6 Check "
+            "Schedule (> 0.95, P6-13 in `p6.toml`); for SPI and EV / AC the 0.95 line is xerscope's alert "
+            "(`charts.INDEX_ALERT`), no standard in the repository fixes it."
+        ),
+        source=(
+            "DCMA 14-Point Assessment, item 14 (BEI); P6 Professional Check Schedule report (BEI); EVMS EIA-748 for "
+            "SPI; docs/formulas.md §3."
+        ),
+    ),
+    "mta": Reading(
+        how=(
+            "x = reporting (status) date, y = forecast date of the milestone, both axes over the same dates so the "
+            "line forecast = status date is the diagonal; below it is the past (shaded). One line per milestone "
+            "in its tag colour; a diamond where the update reports it complete, where the line meets the diagonal. "
+            "The last point is bigger and red when the date is later than at the first update, green when earlier, "
+            "grey when it did not move in the last update; "
+            "the end label gives the code, that drift and the move in the last update, in wd."
+        ),
+        meaning=(
+            "a horizontal line is a stable forecast; a rising line is a milestone slipping week after week; a line "
+            "climbing parallel to the diagonal is a milestone that moves as fast as time passes."
+        ),
+        conclude=(
+            "red up-arrows on several milestones in the same update mean the week's replanning moved the end dates; "
+            "read the Slippage table for the wd on each milestone's calendar."
+        ),
+        source=(
+            "docs/formulas.md §4 (MTA: `milestone_trend`, `milestone_slips`, `plotted_trend`); no external standard "
+            "is named in the repository for the MTA."
+        ),
+    ),
+    "activity_history": Reading(
+        how=(
+            "two plots on one status date axis. Above: the task's forecast start and finish, one line each. "
+            'Below: its total float in working days, a red dotted line at 0 labelled "critical"; a neighbour '
+            "picked in Show on the chart is drawn there too, dotted (predecessor) or dashed (successor), in the "
+            "updates whose relationships link it, faded where its link does not drive, a diamond where it carries "
+            "a constraint. Hovering a status date on either plot opens one box with both plots' values at that "
+            "date, and that update's predecessors and successors: link type, driving (recalculated by the CPM: "
+            "the XER does not export P6's Driving flag), total float and constraints."
+        ),
+        meaning=(
+            "a finish rising from update to update is the task slipping; float is the delay the task can take "
+            "without moving the project finish (or its Must Finish By), negative float = already late against "
+            "it. A predecessor whose float falls with the task's is likely what pushes it."
+        ),
+        conclude=(
+            "a slip with float falling to 0 puts the task on the critical path; ≤ 0 d is critical "
+            "(`Settings.critical_float_days`; P6 Define critical activities, read by `explain.critical_definition`)."
+        ),
+        source="xerscope (`store.history`, `activity_trail.logic_by_update`); P6 TASK and TASKPRED of each update.",
+    ),
+    "activity_dates": Reading(
+        how="x = status date, y = the task's forecast start and finish, one line each.",
+        meaning=(
+            "a finish rising from update to update is the task slipping; a flat start with a rising finish is a "
+            "duration growing."
+        ),
+        conclude=(
+            "compare with the Total float chart beside it: a slip with float falling to 0 puts the task on the "
+            "critical path."
+        ),
+        source="xerscope (`store.history`); P6 fields Start / Finish as docs/architecture.md defines them.",
+    ),
+    "activity_float": Reading(
+        how=(
+            "x = status date, y = total float in working days of the task's calendar; a red dotted line at 0 "
+            'labelled "critical". The hover of each point lists that update\'s predecessors and successors: link '
+            "type, driving (recalculated by the CPM: the XER does not export P6's Driving flag), total float and "
+            "constraints. A neighbour picked in Show on the chart is drawn too, dotted (predecessor) or dashed "
+            "(successor), in the updates whose relationships link it; a faded point: its link does not drive "
+            "there; a diamond: the activity carries a constraint."
+        ),
+        meaning=(
+            "float is the delay the task can take without moving the project finish (or its Must Finish By); "
+            "negative float = the project is already late against that date. A predecessor whose float falls "
+            "with the task's is likely what pushes it."
+        ),
+        conclude=(
+            "≤ 0 d is critical (`Settings.critical_float_days`; P6 Define critical activities, read by "
+            "`explain.critical_definition`); > 44 wd is high float for DCMA 14-Point, item 6 (DCMA-06 in "
+            "`dcma.toml`), and P6 Check Schedule Large Float (P6-06 in `p6.toml`)."
+        ),
+        source=(
+            "DCMA 14-Point Assessment, items 6 and 7; P6 Professional Check Schedule report (Large Float, Negative "
+            "Float); P6 TASKPRED of each update."
+        ),
+    ),
+    "finish_trend": Reading(
+        how=(
+            "x = status date, y = the project's forecast finish, one point per weekly XER; the hover gives the file "
+            "and the shift in wd against the previous update."
+        ),
+        meaning=(
+            "a rising line is the end date slipping; the shift is working days on the newer update's project "
+            "calendar, later = negative (`SnapshotStore.summary`, `finish_shift_wd`)."
+        ),
+        conclude=(
+            'a finish that holds while the half-step "finish before replanning" slips (Delay analysis) is a delay '
+            "absorbed by replanning."
+        ),
+        source="xerscope (`SnapshotStore.summary`, docs/formulas.md §4 Finish shift); P6 Latest Early Finish.",
+    ),
+    "ppc": Reading(
+        how=(
+            "x = week ending (status date, categorical), y = % 0–105; three lines: PPC Finish (Last Planner's PPC), "
+            "PPC Start, PPC W/W−1 (both kinds together); a red dotted line at the target with its label in the "
+            "right margin; an open marker = a week with a note (more than a week since the previous update, or Task "
+            "IDs changed); a gap = a week with nothing committed."
+        ),
+        meaning=(
+            "the share of what W−1 promised to start or finish by W's status date that W reports done "
+            "(docs/formulas.md §4, PPC); milestones and LOE are left out."
+        ),
+        conclude=(
+            "under the target line, commitments are not kept; the Commitments table names which. 80 % is xerscope's "
+            "default target (`charts.PPC_TARGET`); the repository names no PPC threshold from the Last Planner System."
+        ),
+        source="Last Planner System (PPC); docs/formulas.md §4.",
+    ),
+    "metric_trend": Reading(
+        how=(
+            "x = status date, y = the check's value in its unit (%, count, ratio); the hover gives found / checked; "
+            "a red dotted line at the target when the check has one (none for pass/fail)."
+        ),
+        meaning=f"the same check, same standard, on every loaded update. {CHECKS_BASELINE}",
+        conclude=(
+            "on the wrong side of the target line the check fails that week; the target and its direction are the "
+            "TOML's (`standards/*.toml` `target`)."
+        ),
+        source=(
+            "the check's own `source` field (P6 Professional Check Schedule help page ids; DCMA-EA PAM 200.1 §; "
+            "DECM v8.0 metric ID; Oracle P6 EPPM 26 help, Schedule Project Log), shown by `show_method`."
+        ),
+    ),
+    "half_step": Reading(
+        how=(
+            "x = the steps of the half-step reading in order (scope, dates, logic, durations, constraints, "
+            "calendars, options…), y = working days the project finish moved when that kind of change was applied "
+            "to the earlier update; red bars = lost, green = gained; the hover gives the finish once applied and "
+            "the number of changes."
+        ),
+        meaning=(
+            "the earlier update is rescheduled with this update's changes one kind at a time "
+            "(analysis/forensics.py); each bar is what that kind did to the finish."
+        ),
+        conclude=(
+            "a progress bar deeper than the period (warning `HalfStep.is_slip_beyond_period`) points to a revision "
+            "hidden in the half-step or to a non-working stretch; a residual (`HalfStep.residual_wd`) means a change "
+            "the changelog does not list moved the finish."
+        ),
+        source="AACE RP 29R-03 MIP 3.4 (observational, dynamic, contemporaneous, half-step; docs/formulas.md §5.1).",
+    ),
+    "slip_trend": Reading(
+        how=(
+            'x = status date, y = date; two lines: "Finish shown" (the recalculated finish of each update) and '
+            "\"Finish before replanning\" (where the previous update's plan lands with this update's progress alone)."
+        ),
+        meaning="the gap between them, week after week, is the delay the replanning absorbs.",
+        conclude=(
+            'a flat "Finish shown" over a rising "Finish before replanning" is a schedule being re-planned to hold '
+            "its date; read the series table for the wd of slip and replanning."
+        ),
+        source="AACE RP 29R-03 MIP 3.4; docs/formulas.md §5.1.",
+    ),
+    "gantt": Reading(
+        how=(
+            "a tree grid on the left (Task / WBS, total float, start, finish, % complete) and the timeline on the "
+            "right, one row each, in P6 Activities-view order (WBS node, its tasks, its child nodes). Each fact has "
+            "its own sign, so a bar reads without its colour: the full part of a bar = the % complete, the lighter "
+            "part = what is left; an amber line under a bar, on a faint amber ground = the task is on the longest "
+            "path; a hatched bar = complete; a red frame = negative total float; blue = the task picked with the "
+            "chain that drives it and the chain it drives. Diamonds = milestones; a thin bar = WBS summary, the "
+            "amber line under it where the longest path runs; a thin grey line under a bar = the same task in the "
+            "comparison update or baseline; the figure after a bar = its finish variance against that update, in "
+            "wd, negative when later; a dashed vertical line = status date. Relationships: the selector draws none, "
+            "the longest path, the driving ones or the changed ones (those of the task picked are always drawn); "
+            "solid = driving, dashed grey = not driving (recalculated by the CPM, the XER does not export it), amber "
+            "= longest path; green = added, violet = type or lag changed, pink dashed with a cross = deleted, since "
+            "the update compared with (the previous one when the baseline is). Δ after a name counts the "
+            'relationships changed under the row; "entered LP" and "left LP" say the task came on or off the '
+            "longest path. The strip under the chart gives, for each update, the move of the forecast finish and "
+            "the relationships added (+), deleted (✕) and changed (Δ) since the one before; Play opens them in "
+            "turn. Full screen is a state of the page: the same button, or Esc, leaves it."
+        ),
+        meaning=(
+            "slippage reads as the bar leaving the line of the update before; the amber line is the path that sets "
+            "the finish; a red frame is a task that cannot meet a constraint or the finish date as scheduled. "
+            f"The baseline line and the variance to BL: {CHECKS_BASELINE}"
+        ),
+        conclude=(
+            "tasks on the amber line not started before the status date are the week's risk; the Float filter and "
+            "the Ask field "
+            "isolate them. Thresholds: critical = total float ≤ 0 d or the project's critical path type (P6 Define "
+            "critical activities); near critical = 10 wd (xerscope setting, no standard). A finish that moves in the "
+            "week a relationship of the longest path changed is a change of logic to explain, not only a delay; the "
+            "list of changes names the DCMA 14-Point checks that look at it (leads, lags, types other than FS)."
+        ),
+        source=(
+            "Oracle P6 Professional Activities view and Define critical activities (via "
+            "`explain.critical_definition`); Oracle P6 Trace Logic (lines of the relationships); xerscope "
+            "`config.Settings`, `changelog.links_compared`, `cpm.Schedule.links`, `longest_path.longest_path`."
+        ),
+    ),
+    "overview_updates": Reading(
+        how=(
+            "One row per weekly XER: status date, file, forecast finish, finish shift (wd, later = negative), "
+            "counts of tasks by status, critical, relationships, % complete by count. A finish shift < 0 week after "
+            "week is a slipping project."
+        ),
+        source="xerscope `SnapshotStore.summary`",
+    ),
+    "messages": Reading(
+        how=(
+            "One row per message: what reading the files said, in the same words for every file, with its "
+            "category, how many files said it and which, and the rows it counts summed over them (blank when it "
+            "counts none). Categories: calendars, codes, dates, values, structure (keys, tables, projects) and "
+            "limits, what xerscope reads differently from P6. The By file table gives each file's own line."
+        ),
+        source="xerscope `SnapshotStore.messages`",
+    ),
+    "messages_by_file": Reading(
+        how="One row per file and message, in the order of the series: the message as that file said it, "
+        "with its own row count.",
+        source="xerscope `SnapshotStore.load_warnings`",
+    ),
+    "health_results": Reading(
+        how=(
+            "One row per check in the standard's order: status (pass red/green labels), id, group, check, result in "
+            "its unit, found / checked, target, items listed, and for a check that reads a baseline the one it was "
+            "measured against: name (Project ID) · kind. Only kind exact or in file is the baseline P6 measured "
+            "against; probable is a copy found by its content. Fail = result on the wrong side of the target; info "
+            f"and n/a are not scored. {CHECKS_BASELINE}"
+        ),
+        source="The standard's TOML `source` per check; `ui.SCORE_HELP` for the score",
+    ),
+    "check_parameters": Reading(
+        how="parameter, value, set by (standard or default): the effective settings of the check.",
+        source="the TOML",
+    ),
+    "check_flagged": Reading(
+        how=f"The tasks or links the check lists, culprits first; select a row to open the Gantt. {CHECKS_BASELINE}",
+        source="the check's `source`",
+    ),
+    "health_trend": Reading(
+        how=(
+            "One row per check, one column per update (value, `%.2f`). Read a row left to right as the check's "
+            f"history. {CHECKS_BASELINE}"
+        ),
+        source="the check's `source`",
+    ),
+    "health_report": Reading(
+        how=(
+            "Found / total typed from the P6 report beside xerscope's, Match ticked when equal. A mismatch names "
+            "the population to audit."
+        ),
+        source="P6 Professional Check Schedule report",
+    ),
+    "sheet_settings": Reading(
+        how="setting, now, default, accepts: the `[[metric]]` values to paste into a standard file.",
+        source="`analysis/audit.settings_table`",
+    ),
+    "check_sets": Reading(
+        how=f"The three sets behind a count; nothing is recomputed (`audit.split`). {CHECKS_BASELINE}",
+        source="the check's `source`",
+    ),
+    "funnel": FUNNEL_READING,
+    "ask_funnel": FUNNEL_READING,
+    "changelog_categories": Reading(
+        how="category, total changes, kinds seen.",
+        source="docs/formulas.md §5",
+    ),
+    "changelog_all": Reading(
+        how=(
+            "One row per change: task, category, change, field, before, after, Δ (wd for dates, later = negative; "
+            "after − before otherwise)."
+        ),
+        source="docs/formulas.md §5",
+    ),
+    "changelog_weekly": Reading(
+        how=(
+            "(category, change) rows, one column per week: counts. A kind that repeats every week is a habit of the "
+            "updating, not an event."
+        ),
+        source="`changelog.weekly_change_matrix`",
+    ),
+    "report_attention": Reading(
+        how=(
+            "One row per figure that crossed a threshold: PPC under its target, SPI under 0.95, a check that begins to "
+            "fail, negative float, actual dates rewritten. No row: nothing crossed one."
+        ),
+        source="xerscope thresholds",
+    ),
+    "report_steps": Reading(
+        how=(
+            "What each kind of change did to the finish, in working days, days lost negative. The kinds that changed "
+            "nothing are left out."
+        ),
+        source="AACE RP 29R-03 MIP 3.4",
+    ),
+    "report_code_values": Reading(
+        how=(
+            "Per value of the task code: tasks off plan by themselves, and the shift of the finish had only they left "
+            "the plan. A value says who carries the task, not who answers for the delay."
+        ),
+        source="xerscope's reading of the AACE RP 29R-03 MIP 3.4 half-step; docs/formulas.md §5.4",
+    ),
+    "report_code_tasks": Reading(
+        how=(
+            "The tasks that left the plan by themselves: how far their own start and duration moved, in working days, "
+            "days lost negative. A task only pushed by another is not listed."
+        ),
+        source="docs/formulas.md §5.4",
+    ),
+    "report_path": Reading(
+        how=("Tasks that entered or left the longest path, the chain that sets the finish, since the previous update."),
+        source="AACE RP 29R-03 3.4.E.9",
+    ),
+    "report_missed": Reading(
+        how=("Starts and finishes the previous update announced for this period that did not take place."),
+        source="Last Planner System",
+    ),
+    "report_ahead": Reading(
+        how=("Starts and finishes still open, due within 14 calendar days of the status date, overdue ones first."),
+        source="xerscope, dates of the update",
+    ),
+    "report_milestones": Reading(
+        how=(
+            "Milestones still open, by date: where they stand, how far they moved in this period and since the first "
+            "update, in working days, days lost negative."
+        ),
+        source="docs/formulas.md §5",
+    ),
+    "report_quality": Reading(
+        how=("One row per standard: criteria passed out of those evaluated, now and before, and what changed between."),
+        source="P6 Check Schedule, DCMA 14-Point, DECM; docs/formulas.md §1.6",
+    ),
+    "report_weeks": Reading(
+        how=(
+            "One row per week, then the month. Slip: the finish moved because the plan was followed late. Replanning: "
+            "it moved because the plan was changed. Days lost are negative. The weeks add up to the "
+            "month unless the project calendar changed: Needs attention then says so."
+        ),
+        source="AACE RP 29R-03 MIP 3.4",
+    ),
+    "report_code_weeks": Reading(
+        how=(
+            "One row per value of the task code, one column per week: the shift of the finish had only that value left "
+            "the plan. Not to be added up. A value says who carries the task, not who answers for the delay."
+        ),
+        source="xerscope's reading of the AACE RP 29R-03 MIP 3.4 half-step; docs/formulas.md §5.4",
+    ),
+    "report_month_milestones": Reading(
+        how=(
+            "Milestones still open, by date: in the baseline, at the start of the month and now, with the days "
+            "gained or lost in the month and against the baseline."
+        ),
+        source="docs/formulas.md §5",
+    ),
+    "report_progress": Reading(
+        how=("Per update: hours planned to date (PV), hours earned (EV), and their ratio (SPI). Under 1: late."),
+        source="EIA-748 terms; docs/formulas.md §2",
+    ),
+    "report_month_ppc": Reading(
+        how=("Commitments kept out of those made, week by week; the month counts them all."),
+        source="Last Planner System",
+    ),
+    "report_month_missed": Reading(
+        how=("Starts and finishes announced for a week of the month that did not take place, the most repeated first."),
+        source="Last Planner System",
+    ),
+    "report_late": Reading(
+        how=(
+            "Starts and finishes whose late date, in the update that opens the month, has passed while they are still "
+            "open: they had no float left."
+        ),
+        source="late dates stored by P6",
+    ),
+    "report_path_open": Reading(
+        how=("Tasks still open on the longest path, the chain that sets the finish, by start."),
+        source="AACE RP 29R-03 3.4.E.9",
+    ),
+    "report_next_float": Reading(
+        how=("The open tasks outside the longest path with the least total float: the next that could set the finish."),
+        source="total float stored by P6",
+    ),
+    "report_reasons": Reading(
+        how=(
+            "Every change made to the plan in the month: tasks, durations, links, constraints, calendars, resources, "
+            "and actual dates rewritten. Type the reason of each: the report prints it beside the change."
+        ),
+        source="docs/formulas.md §5",
+    ),
+    "report_month_ahead": Reading(
+        how=("Starts and finishes still open, due within 31 calendar days of the status date, overdue ones first."),
+        source="xerscope, dates of the update",
+    ),
+    "report_changes": Reading(
+        how=("Number of changes between the two updates, by category, with the kinds seen."),
+        source="docs/formulas.md §5",
+    ),
+    "forensics_steps": Reading(
+        how="step, finish once applied, shift (wd), changes applied: the table of the half-step bars.",
+        source="AACE RP 29R-03 MIP 3.4",
+    ),
+    "forensics_code_values": Reading(
+        how=(
+            "One row per value of the task code: tasks off plan by themselves, and the shift of the finish had only "
+            "they left the plan. A task pushed by a late predecessor is not listed: the predecessor is. Two "
+            "values in parallel each show their shift, so the rows can add up to more than the slip (see Overlap). A "
+            "value says who carries the task, not who answers for the delay."
+        ),
+        source="xerscope's reading of the AACE RP 29R-03 MIP 3.4 half-step; docs/formulas.md §5.4",
+    ),
+    "forensics_code_tasks": Reading(
+        how=(
+            "One row per task off plan by itself: how late it started beyond what its predecessors allowed, and "
+            "what it lost once started, in days of its calendar (negative = lost). A task within its float is listed "
+            "too, whether or not it moved the finish."
+        ),
+        source="docs/formulas.md §5.4",
+    ),
+    "forensics_series": Reading(
+        how=(
+            "One row per update: finish held by (last activity, Must Finish By, Mandatory Finish), finish shown, "
+            "finish before replanning, slip, replanning, residual, period (wd), recalculated vs file (wd), longest "
+            "path float (d), matched / added / deleted, note."
+        ),
+        source="AACE RP 29R-03 MIP 3.4; `forensics.CASE_TEXT` text (app/views/forensics.py)",
+    ),
+    "forensics_horizon": Reading(
+        how=(
+            "Per step after progress, then for all of them: revisions on tasks starting within the lookahead "
+            "(work under way included), revisions beyond it, and the share beyond (%). The lookahead runs from "
+            "the status date, 6 weeks unless set otherwise."
+        ),
+        source=(
+            "AACE RP 29R-03 3.4.K.4 (what counts as a revision); Last Planner (the lookahead); the split is "
+            "xerscope's reading, docs/formulas.md §5.1"
+        ),
+    ),
+    "forensics_path": Reading(
+        how=(
+            "One row per open task on the longest path of either update: its change (stayed, entered, left: "
+            "finished, left: still open, left: deleted), its total float in the earlier update, then the task as "
+            "the later update holds it."
+        ),
+        source="AACE RP 29R-03 3.4.E.9 and SVP 2.3.B.6; docs/formulas.md §5.2",
+    ),
+    "forensics_path_commitments": Reading(
+        how=(
+            "The week's commitments made on the earlier update's longest path, read as on the PPC page: each "
+            "task, what it committed and whether it was kept. A miss here moves the finish."
+        ),
+        source="Last Planner (PPC); restricted to the longest path, xerscope's reading, docs/formulas.md §5.2",
+    ),
+    "forensics_path_churn": Reading(
+        how=(
+            "Per update after the first: tasks on the longest path, stayed, entered, left finished, left still "
+            "open, left deleted, stability = stayed / (stayed + left still open), where the path was read, then "
+            "the week's PPC over every commitment and over those on the path."
+        ),
+        source="AACE RP 29R-03 SVP 2.3.B.6; docs/formulas.md §5.2",
+    ),
+    "ev_window_weeks": Reading(
+        how=(
+            "One row per week of the SPI (4 weeks) window, oldest first: the hours earned and planned that week "
+            "(ev_gain_hr, pv_gain_hr), the plan days gained and elapsed (es_gain_plan_d, at_gain_plan_d), and "
+            "whether the baseline changed at the week's end."
+        ),
+        meaning="SPI (4 weeks) is the sum of ev_gain_hr over the sum of pv_gain_hr; the pace, the same in plan days.",
+        conclude="a week with few planned hours weighs little; the week with the largest gap is the one to look at.",
+        source="xerscope (docs/formulas.md, Earned Schedule): weekly gains, each week read on the plan in force.",
+    ),
+    "bl_candidates": Reading(
+        how=(
+            "One row per baseline the update may have: its id, status date and tasks, the version of the export "
+            "holding it, and the evidence. With the comparison on: tasks of the update it holds, BAC, PV, EV, SPI."
+        ),
+        meaning=(
+            "suggested = a version of the export has the update's status date, was added after its project and "
+            "holds this baseline: a likely copy of the project, which carries the baseline then in force."
+        ),
+        conclude="close SPIs: the choice matters little; far apart: ask the planner which baseline was in force.",
+        source="xerscope, from the P6 help, Copy Project Options (Baselines); docs/architecture.md.",
+    ),
+    "ev_anomalies": Reading(
+        how=(
+            "One row per anomaly of an update: what does not add up, then the hours earned and spent since the "
+            "previous update (ev_gain_hr, ac_gain_hr); the first update is read from the start of the project."
+        ),
+        meaning=(
+            "hours that fall were corrected or lost; hours earned without any spent, or the reverse, are progress "
+            "and actuals entered in different weeks, or work outside the baseline."
+        ),
+        conclude="check the actuals of that week in P6 before reading a CPI or an EV / AC that includes it.",
+        source="docs/formulas.md §3: GAO-20-195G, chapter 19, Validate the Data; DOE EVMSIH 2.0, 16.A.3.",
+    ),
+    "ev_calculation": Reading(
+        how=(
+            "measure, P6 column, formula, value this update: each EV figure with its P6 name and the numbers behind "
+            f"it. {OWN_BASELINE}"
+        ),
+        source="Oracle P6 glossary (docs/formulas.md §3); EVMS EIA-748 names",
+    ),
+    "ev_updates": Reading(
+        how=(
+            "One row per update: PV, EV, AC, SV, SPI, SPI 4 weeks, BEI P6 / DCMA, CPI, EV / AC baselined; indices "
+            f"written as text with a dash on the first update. {OWN_BASELINE}"
+        ),
+        source="docs/formulas.md §3; DCMA 14-Point item 14 (BEI)",
+    ),
+    "ev_tasks": Reading(
+        how=(
+            "Per baseline task present in the update: EV budget, schedule %, PV, technique, performance %, EV, "
+            f"actual hours, EV finish. {OWN_BASELINE}"
+        ),
+        source="docs/formulas.md §3",
+    ),
+    "ev_es_min_max": Reading(
+        how=(
+            "Per baseline task present in the update, with a baseline start and duration: the baseline date its "
+            "% complete reaches (ES_i = SD_i + PC_i × d_i), the same with its baseline total float added, and the "
+            f"position of both from the plan start. {ES_MIN_MAX_CLOCK} ESmin is the lowest late position among "
+            "the tasks below 100 %, ESmax the highest earned position among those above 0 %."
+        ),
+        source="Ballesteros-Pérez et al., Automation in Construction 103 (2019) 279-290; docs/formulas.md §3.1",
+    ),
+    "mta_slips": Reading(
+        how=(
+            "Per milestone: first and latest forecast, slip since first (wd), last update (wd), on its own "
+            "calendar; later = negative."
+        ),
+        source="docs/formulas.md §4 MTA",
+    ),
+    "mta_trend": Reading(
+        how="The long frame of the chart: one row per milestone and update.",
+        source="docs/formulas.md §4 MTA",
+    ),
+    "ppc_weeks": Reading(
+        how="Per week: starts / finishes kept and committed, the three PPC, kept and committed together, note.",
+        source="Last Planner System (PPC); docs/formulas.md §4",
+    ),
+    "ppc_commitments": PPC_COMMITMENTS_READING,
+    "ppc_milestones": PPC_COMMITMENTS_READING,
+    "ppc_wbs": Reading(
+        how="Per WBS level 1: progress points, earned and actual hours this week, budget, tasks progressed.",
+        source="docs/formulas.md §4 Roll-up",
+    ),
+    "site_alerts": Reading(
+        how="Open Dalux items whose every candidate task is complete (DX-01), or not complete and on the longest "
+        "path, with an item older than the limit (DX-02). One line per item and task.",
+        source="docs/adr/0037",
+    ),
+    "site_not_judged": Reading(
+        how="Items with a task but no verdict; the note says what is missing. Not the same as an item without alert.",
+        source="docs/adr/0037",
+    ),
+    "site_unlinked": Reading(
+        how="Rooms and lots of the export no task carries, most items first: names to add to the column file.",
+        source="docs/adr/0036",
+    ),
+    "ppc_unplanned": Reading(
+        how="Tasks absent from W−1 with an actual start by W's status date: work done outside W−1's plan.",
+        source="docs/formulas.md §4",
+    ),
+    "ppc_lookahead": Reading(
+        how=(
+            "Per week and horizon (updates ahead): the plan read, the week's commitments, those that plan already "
+            "held for the week (TA %), what that plan held for the week and how much of it was done (TMR %)."
+        ),
+        source=(
+            "Last Planner: Hamzeh, Ballard & Tommelein 2012 (TA and TMR one and two weeks ahead; four and eight "
+            "are xerscope's reading); docs/formulas.md §4"
+        ),
+    ),
+    "ppc_progress": Reading(
+        how=(
+            "Tasks whose % complete, earned or actual hours moved: % previous, % now, Δ, earned and actual hours "
+            "this week."
+        ),
+        source="docs/formulas.md §4 Progress delta",
+    ),
+    "ppc_variances": Reading(
+        how=(
+            "Per task, wd of its calendar between its date in W−1 / W−2 and now (reference − current): negative = "
+            "later."
+        ),
+        source="xerscope (`analysis/progress.py`)",
+    ),
+    "gantt_tasks": Reading(
+        how=(
+            "The bars as rows: task, WBS, status, float category, dates, total float and remaining (wd, dash when "
+            f"complete), % complete, budget hours, constraint. {CHECKS_BASELINE}"
+        ),
+        source=(
+            "Oracle P6 Professional Activities view and Define critical activities (via "
+            "`explain.critical_definition`); xerscope `config.Settings`."
+        ),
+    ),
+    "task_resources": TASK_TABLES_READING,
+    "task_logic": TASK_TABLES_READING,
+    "tasks_table": Reading(
+        how=(
+            "P6's Activities view without its bars: the WBS tree, each node followed by its tasks, in P6's WBS "
+            "order; a WBS row folds open and closed (▸ / ▾, Collapse all, Expand all, Level), its band shaded by "
+            "its level, the top darkest. Columns: original and remaining duration in working days, % complete, "
+            "start, finish, total float in working days; a WBS row carries the roll-up of the tasks under it "
+            "(% complete weighted by hours, else duration; earliest start, latest finish, lowest total float) and "
+            "no duration. A click on a task shows its details below; Previous task and Next task step through the "
+            "tree's tasks."
+        ),
+        source="P6 TASK and PROJWBS of the update; roll-up: xerscope (`wbs.rollup`)",
+    ),
+    "logic_graph": Reading(
+        how=(
+            "opened over the page by Open Trace Logic in the task's sheet, or by a long press on a task of the "
+            "Gantt; Back to the Gantt or Esc closes it. The task stands in the middle, "
+            "one box per level of predecessors on the left and of successors on the right, every one of them, as "
+            "far as the two Levels counters ask. The graph holds the logic of both updates, so a deleted link or task "
+            "is still drawn. A card gives the task's total float, start and finish, remaining duration, % complete "
+            "and first WBS level in the update shown, an amber line when it is on the longest path, and a strip "
+            "of one cell per update of the series: full where a date, the remaining duration, the total float, "
+            "the criticality or a relationship of the task changed against the update before. A link carries its "
+            "type and lag, + when added, − when deleted, before → after when its type or lag changed; it is thick "
+            "when it drives (recalculated by the CPM, the XER does not export it). Hover a card, a link's label or "
+            "a row heading, or reach it with the Tab key, for what it means and every change. A click on a card "
+            "traces that task, Previous task comes back, and the Gantt follows. Under History, the task from "
+            "update to update: finish, finish variance against the update before (wd, negative when later), "
+            "remaining duration, total float, path, and relationships added, deleted or changed. Past 12 tasks, "
+            "a level is folded into columns, the changed ones nearest the task, then the lowest total float; "
+            "the heading counts them all."
+        ),
+        source="P6 TASK and TASKPRED of the two updates; changes: xerscope Changelog (`changelog.changelog`, "
+        "`changelog.links_compared`); by update: `logic_history`; driving: xerscope CPM (`cpm.Schedule.links`)",
+    ),
+    "task_trail": Reading(
+        how=(
+            "one row per task opened from this panel, in the order they were opened (the one shown last), then "
+            "one per predecessor and successor of the task shown, as far as Levels asks (1: its direct ones; 2: "
+            "theirs too; the Level column says how far, Driving links only keeps the chain that drives the task); "
+            "one column per update: the link (toward the task) as that update holds it (type, and driving when "
+            "it sets the successor's date: recalculated by the CPM, the XER does not export it), P6's total "
+            "float (TF) and free float (FF) in working days, then the primary / "
+            "secondary constraint with its date. A blank cell: not in that update, or not linked to the task "
+            "there. Select a row to open that task."
+        ),
+        source="P6 TASK (total_float_hr_cnt, free_float_hr_cnt, cstr_type, cstr_date, cstr_type2, cstr_date2) and "
+        "TASKPRED of each update; driving: xerscope CPM (`cpm.Schedule.links`)",
+    ),
+    "task_constraints": Reading(
+        how=(
+            "each constraint added, removed or changed on the task between two consecutive updates, dated by the "
+            "later update's status date: the Constraints rows of the changelog."
+        ),
+        source="xerscope changelog (`changelog.constraint_changes`)",
+    ),
+    "task_history": TASK_TABLES_READING,
+    "export_tables": EXPORT_TABLES_READING,
+    "export_fact_activity": EXPORT_TABLES_READING,
+    "debug": Reading(
+        how=("Raw readings for comparison with P6; no reading beyond each block's caption (`app/views/debug.py`)."),
+        source="Oracle P6 EPPM 26 help, Schedule Project Log; P6 XER data map",
+    ),
+}
+
 
 TSPI_HOLDS, TSPI_CATCH_UP = 1.00, 1.10  # Lipke: up to 1.00 the date holds; above 1.10 it is rarely caught up
 

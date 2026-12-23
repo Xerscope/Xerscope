@@ -21,7 +21,7 @@ from typing import NamedTuple
 import pandas as pd
 import streamlit as st
 
-from xerscope.analysis.explain import READINGS
+from xerscope.analysis.readings import READINGS
 from xerscope.analysis.task_filters import search_mask as _search_mask
 from xerscope.app.glossary import GLOSSARY, spelled_out
 from xerscope.app.table_filters import FILTER_HINT, FILTER_RULE, as_dates, keep_mask
