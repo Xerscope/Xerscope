@@ -446,7 +446,13 @@ def show_chain(selection: TaskSelection, prefix: str) -> None:
 
 
 origin = st.session_state.get(GANTT_ORIGIN)
-if origin and st.button(f"Back to {origin['title']}", icon=":material/arrow_back:", key="gantt_back", type="tertiary"):
+if origin and st.button(
+    f"Back to {origin['title']}",
+    icon=":material/arrow_back:",
+    key="gantt_back",
+    type="tertiary",
+    help="Returns to the page that opened the Gantt, on the same standard, check or week.",
+):
     go_to(origin["page"], **origin["picks"], **{GANTT_ORIGIN: None})
 focus = st.session_state.get(FOCUS_KEY)
 if focus:

@@ -432,9 +432,10 @@ def test_pages_that_read_no_baseline_are_not_recomputed_for_another(app, store, 
     app.switch_page(f"views/{page}.py").run()
 
     def entries():
-        # the sidebar's renumbered notice follows the baseline on every page; so does the progress of the
-        # activities, which Percent plan complete measures against it
-        return {key for key in app.session_state["_memo"] if key[-1] != "renumbered" and "ppc_progress" not in key}
+        # the sidebar's renumbered notice follows the baseline on every page; so do, on Percent plan complete, the
+        # progress of the activities, measured against it, and what it asks for in the next four weeks
+        reading_it = {"renumbered", "ppc_progress", "ppc_asked", "ppc_late"}
+        return {key for key in app.session_state["_memo"] if reading_it.isdisjoint(key)}
 
     before = entries()
     assert before
@@ -442,6 +443,21 @@ def test_pages_that_read_no_baseline_are_not_recomputed_for_another(app, store, 
     app.button(key="files_done").click().run()
     app.switch_page(f"views/{page}.py").run()
     assert not app.exception and entries() == before
+
+
+def test_what_the_baseline_asks_for_is_computed_again_for_another(app, store):
+    """The section names the baseline's dates: an entry kept from the baseline before would show the wrong ones."""
+    app.switch_page("views/ppc.py").run()
+
+    def entries():
+        return {key for key in app.session_state["_memo"] if "ppc_asked" in key}
+
+    before = entries()
+    assert len(before) == 1
+    baseline_box(app).set_value(store.labels[1])
+    app.button(key="files_done").click().run()
+    app.switch_page("views/ppc.py").run()
+    assert not app.exception and len(entries() - before) == 1
 
 
 def test_ppc_reads_the_week_once_and_again_for_the_other_reading_of_late_commitments(app, store, monkeypatch):
