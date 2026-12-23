@@ -1217,6 +1217,7 @@ variable is on for `1`, `true` or `yes` in any letter case, and off for any othe
 | `XERSCOPE_STANDARDS` | Not set | Folder of standard `.toml` files, read again at each run of a page. A file that reuses the id of a built-in standard replaces it. A folder that does not exist is ignored without a message. Set by `app --standards`. |
 | `XERSCOPE_FOLDER_ROOT` | `XERSCOPE_DATA`, else your home directory | The folder that a path entered in the **Files and baseline** window must lie under. The value `/` accepts no folder but `/`. |
 | `XERSCOPE_DATA_LOCKED` | Off | Yes or no. On: no folder field, no upload of a schedule or of a baseline, and no **Debug** page; only the files of `XERSCOPE_DATA` are offered. |
+| `XERSCOPE_SIGN_IN` | Not set | `required` on a server behind the sign-in proxy: no page without a signed-in reader. Any other value shows no page. |
 | `XERSCOPE_DEBUG_PAGE` | Off | Yes or no. On: the **Debug** page is shown even when the data is locked. The page describes the reading of every file to whoever can open the app. |
 | `XERSCOPE_LOAD_WORKERS` | `2` | Number of files read at once, never more than one per core. `1` reads in the calling thread. An invalid value is ignored. |
 | `XERSCOPE_LEXICON` | Not set | Lexicon folder of the **Ask the schedule** field, with the subfolders `curated`, `generated` and `suggested`. |
