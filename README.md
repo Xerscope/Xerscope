@@ -13,7 +13,7 @@ read in P6, each traced to a formula, a population and a source:
 - **P6-exact recalculation:** early / late dates, floats, longest path and resource
   assignments, compared with the dates stored in the file.
 - **Weekly series:** changelog between updates, delay analysis (half-stepped update
-  analysis, longest path of each update), earned value in labour hours with S-curve and
+  analysis, longest path of each update, float erosion), earned value in labour hours with S-curve and
   Earned Schedule, milestone trend, PPC (finish and start commitments), Gantt with WBS
   explorer and a sentence field that sets its filters ("Ask the schedule", no model).
 - **Export:** Power BI star schema (Parquet or CSV), anonymised XER extract.
@@ -181,7 +181,7 @@ src/xerscope/
 | 5 | Milestone trend analysis (forecast over reporting date) | Milestone trend | done |
 | 6 | PPC (W-1 finish and start commitments vs W actual) + progress delta, by WBS | PPC & progress | done |
 | 7 | Gantt & WBS explorer (roll-ups, summary bars, focus a node, task history across updates) | Gantt & WBS | done |
-| 8 | Delay analysis: half-stepped update analysis (AACE 29R-03 MIP 3.4), longest path of each update | Delay analysis | done |
+| 8 | Delay analysis: half-stepped update analysis (AACE 29R-03 MIP 3.4), longest path of each update, float erosion between two updates | Delay analysis | done |
 | 9 | "Ask the schedule": a sentence turned into the Gantt's filters, English or French, no model | Gantt & WBS · `ask-bench` · `lexicon` | done |
 | 10 | Time impact analysis (TIA) | | next |
 

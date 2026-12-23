@@ -277,6 +277,15 @@ identical (234 differ).
 - [ ] Duplications: `set_index("task_code")` in 18 places where `Snapshot.by_code` could
       serve; three changelog row builders (`_change`, `assignment_change` inside
       `_assignment_changes`, `_relationship_change`).
+- [ ] Hours turned into working days by hand where `xer/calendar.hours_to_days` exists: `changelog.py`
+      (`_duration_changes`, `total_float_change_wd`), `rules.py` (the finish variance), `delay_by_code.py`,
+      `forensics.py` (`longest_path_float_d`), `dcma/fourteen_point.py` (CPLI), `evm.py`, and the messages of
+      `cpm.py`. The shared function rounds to 6 decimals and these round to 2 or not at all: one call may move
+      a value, so each is switched with its golden values compared.
+- [ ] Three pickers of an earlier update, each with its own default: Changelog (From, one update back),
+      the Gantt's logic explorer (Changes since, the previous update) and Delay analysis (Since, the first of
+      the series). One helper in `app/state.py` would hold the rule on a pick that is no longer before the
+      update shown.
 - [ ] Computations still inside `app/views` (changelog, health, ppc, gantt): pure
       functions per page would be testable without AppTest. One cache policy
       (`_parse` and `memo`, both in session state).

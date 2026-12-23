@@ -583,7 +583,10 @@ steps on the **Delay analysis** page:
    or left it, and the week's commitments on that path.
 5. In the **Slip by task code** section, pick an activity code, such as a discipline or a
    contractor, to read the slip due to progress by value of that code.
-6. In the **Every update** section, click **Compute the series on the N updates**, then read the
+6. In the **Float erosion** section, read the open activities that lost total float since the
+   update picked in **Since**, the largest loss first. The float left, not the loss, says how
+   close an activity is to driving the finish.
+7. In the **Every update** section, click **Compute the series on the N updates**, then read the
    series: a finish shown that holds still while the
    finish before replanning keeps slipping is a delay absorbed by replanning.
 
@@ -1037,7 +1040,7 @@ that have one; it starts on the latest update.
 | Quality | **Audit** | Shared | **Standard**, **Check**; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**); **Calculation**; **Sets**; **Calculation sheet: population, fields, sources, worked example** (P6 standard only); **Settings: how to change this check for good**. |
 | Quality | **Messages** | All | What reading the files said: under **By message**, one row per message with its category (calendars, codes, dates, values, structure, limits), the files it comes from and the rows it counts, summed over them; under **By file**, each file's own line. **Categories** filters both. |
 | Performance | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Category**, **Change**, **Search**; **Every week, side by side**. |
-| Performance | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
+| Performance | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Float erosion**; **Every update**, computed on request. The baseline is not read. |
 | Performance | **Earned value** | Shared | **P6 view: the file's baseline** (off); the cards; the Earned Schedule figures; **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
 | Performance | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
 | Performance | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
@@ -1097,6 +1100,7 @@ ends with " · anonymized".
 | **Delay analysis** | **Download steps (CSV)** | `half_step_<from date>_<to date>.csv` |
 | **Delay analysis** | **Download series (CSV)** | `half_step_series.csv` |
 | **Delay analysis** | **Download longest path (CSV)** | `longest_path_churn.csv` |
+| **Delay analysis** | **Download float erosion (CSV)** | `float_erosion_<from date>_<to date>.csv` |
 | **Earned value** | **Download CSV** | `earned_<date>.csv` |
 | **Earned value** | **Download deleted tasks (CSV)** | `earned_deleted_<date>.csv` |
 | **PPC & progress** | **Download CSV** | `progress_<date>.csv` |

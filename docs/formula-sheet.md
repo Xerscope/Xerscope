@@ -1553,6 +1553,27 @@ Table 16. Steps of the half-step reading
 - **Code**: `analysis/longest_path.py`, `path_commitments`, `path_churn`.
 - **Deeper reading**: Formulas 5.2.
 
+### Float erosion between two updates
+
+- **Identifier**: `float_erosion` (`float_before_d`, `total_float_d`, `float_change_wd`,
+  `updates_with_loss`), `erosion_funnel`.
+- **Shown**: **Delay analysis** page, section **Float erosion**, with the funnel steps; download
+  **Download float erosion (CSV)**.
+- **Formula**: `float_change_wd` = (total float of the later update − total float of the earlier
+  one, in hours) / hours per day of the activity's calendar in the later update, rounded to
+  0.01 wd; negative when float was lost. `updates_with_loss` counts the updates after the earlier one,
+  the later one included, where the same change, read against the update before, is negative.
+  The floats are the stored ones.
+- **Funnel**: activities (30) → not complete [GAO-16-89G] (23) → not level of effort
+  [GAO-16-89G] (22) → with a total float in both updates [xerscope] (22) → total float went
+  down [xerscope] (14) → population (14).
+- **Target and status**: none.
+- **Needs**: two updates.
+- **Source**: xerscope's reading of GAO-16-89G, Best Practices 7 and 9 (Best Practice 6 for level
+  of effort); the change is the changelog's.
+- **Code**: `analysis/float_erosion.py`, `float_erosion`, `erosion_funnel`.
+- **Deeper reading**: Formulas 5.5.
+
 ## Earned value and Earned Schedule
 
 Earned value is computed in labour hours against a baseline, with cost figures beside it when the

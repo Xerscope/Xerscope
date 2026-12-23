@@ -538,6 +538,16 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "matched": ("Matched", "int", "Tasks found in both updates, matched by Task ID."),
     "added": ("Added", "int", "Tasks the update holds and the previous one did not."),
     "float_before_d": ("Total float before (wd)", "d1", ""),
+    "float_change_wd": (
+        "Total float change (wd)",
+        "signed",
+        "Total float gained (+) or lost (-) since the earlier update.",
+    ),
+    "updates_with_loss": (
+        "Updates with a loss",
+        "int",
+        "In how many of the updates after the earlier one, this one included, the total float went down.",
+    ),
     "path_source": ("Path read from", "text", ""),
     "on_path": ("On the path", "int", ""),
     "stayed": ("Stayed", "int", ""),

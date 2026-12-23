@@ -1010,6 +1010,20 @@ READINGS: dict[str, Reading] = {
         ),
         source="Last Planner (PPC); restricted to the longest path, xerscope's reading, docs/formulas.md §5.2",
     ),
+    "forensics_erosion": Reading(
+        how=(
+            "One row per open task whose total float went down between the update picked under Since and this "
+            "one, level of effort left out: its total float in each, the change in working days of its calendar "
+            "in this update, and in how many of the updates after the earlier one, this one included, the float "
+            "went down (an update where the task has no float on one side is not counted). The largest loss first; "
+            "the float left says how close the task is to driving the finish. "
+            "The floats are P6's; a task without a float in one of the two updates is not listed."
+        ),
+        source=(
+            "xerscope's reading of GAO-16-89G Best Practices 7 and 9 (total float compared with an earlier "
+            "period); the float change as the changelog, docs/formulas.md §5.5"
+        ),
+    ),
     "forensics_path_churn": Reading(
         how=(
             "Per update after the first: tasks on the longest path, stayed, entered, left finished, left still "
