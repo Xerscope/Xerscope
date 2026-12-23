@@ -5,6 +5,7 @@ import streamlit as st
 
 from xerscope.analysis import builtin_standards
 from xerscope.analysis.baseline import EV_BASES
+from xerscope.analysis.earned_schedule_min_max import EarnedScheduleMinMax, earned_schedule_min_max
 from xerscope.analysis.ev_anomalies import ev_anomalies
 from xerscope.analysis.ev_since_baseline import gains_since_baseline
 from xerscope.analysis.evm import (
@@ -31,7 +32,14 @@ from xerscope.analysis.evm import (
     weekly_gains,
     window_weeks,
 )
-from xerscope.analysis.explain import KPI_FORMULAS, SPI_WINDOW_READING, schedule_reading
+from xerscope.analysis.explain import (
+    ES_MIN_MAX_CLOCK,
+    ES_MIN_MAX_STARTED_BASELINE,
+    KPI_FORMULAS,
+    SPI_WINDOW_READING,
+    es_min_max_reading,
+    schedule_reading,
+)
 from xerscope.app import ui
 from xerscope.app.baselines import baseline_for, baseline_for_checks
 from xerscope.app.cache import (
@@ -603,6 +611,111 @@ def show_activity_detail(snapshot, baseline, point, earned_values: pd.DataFrame)
             )
 
 
+ES_MIN_MAX_COLUMNS = [
+    "task_code",
+    "task_name",
+    "bl_start",
+    "bl_duration_d",
+    "pct_complete",
+    "earned_date",
+    "es_wd",
+    "bl_total_float_d",
+    "late_earned_date",
+    "late_es_wd",
+]
+
+
+def show_es_min_max_reading(result: EarnedScheduleMinMax) -> None:
+    """Say what the figures were counted on, then put them in words (``es_min_max_reading``)."""
+    st.caption(
+        f"Actual time {result.actual_time_wd:.1f} wd, planned duration {result.planned_duration_wd:.1f} wd, from "
+        f"{ui.fmt_date(result.plan_start)}. {ES_MIN_MAX_CLOCK}"
+    )
+    finish_min, finish_max = result.finish_at_es_min, result.finish_at_es_max
+    st.info(
+        es_min_max_reading(
+            result.es_min_wd,
+            ui.md_text(result.es_min_task_code),
+            ui.fmt_date(finish_min, ""),
+            result.es_max_wd,
+            ui.md_text(result.es_max_task_code),
+            ui.fmt_date(finish_max, ""),
+            is_es_min_finish_earlier=finish_min is not None and finish_max is not None and finish_min < finish_max,
+        ),
+        icon=":material/schedule:",
+    )
+    if result.started_in_baseline:
+        st.warning(ES_MIN_MAX_STARTED_BASELINE.format(count=result.started_in_baseline))
+
+
+def show_earned_schedule_min_max(snapshot, baseline, cache_key: tuple) -> None:
+    """Show ESmin and ESmax, the finishes they forecast and the tasks behind them.
+
+    (analysis/earned_schedule_min_max.py)
+    """
+    ui.section(
+        "Earned Schedule min-max",
+        "The Earned Schedule read task by task: where the most delayed and the most advanced paths stand on the "
+        "baseline, and the finish each gives if what is left goes as planned.",
+    )
+    include_level_of_effort = st.toggle(
+        "Include level of effort",
+        value=False,
+        key="ev_es_min_max_loe",
+        help="Off, level of effort tasks are left out: their dates follow other tasks, and one that spans the "
+        "project can set ESmin by itself.",
+    )
+    result = memo(
+        cache_key + (include_level_of_effort,), earned_schedule_min_max, snapshot, baseline, include_level_of_effort
+    )
+    if result.note:
+        st.caption(f"Not computed: {result.note}.")
+        return
+
+    def working_days(value: float | None) -> str:
+        return "n/a" if value is None else f"{value:.1f} wd"
+
+    ui.kpis(
+        [
+            (
+                "ESmin",
+                working_days(result.es_min_wd),
+                None,
+                "The most delayed path: the lowest baseline position, float added, of the tasks below 100 %.",
+            ),
+            (
+                "ESmax",
+                working_days(result.es_max_wd),
+                None,
+                "The most advanced path: the highest baseline position of the tasks above 0 %.",
+            ),
+            (
+                "Forecast finish (ESmin)",
+                ui.fmt_date(result.finish_at_es_min, "n/a"),
+                None,
+                "When the plan ends if the most delayed path sets the finish and what is left goes as planned.",
+            ),
+            (
+                "Forecast finish (ESmax)",
+                ui.fmt_date(result.finish_at_es_max, "n/a"),
+                None,
+                "The same for the most advanced path.",
+            ),
+        ],
+        formulas=KPI_FORMULAS,
+    )
+    show_es_min_max_reading(result)
+    with st.expander("The tasks behind ESmin and ESmax"):
+        names = snapshot.by_code["task_name"].reindex(result.activities.index)
+        ui.table(
+            result.activities.assign(task_name=names).reset_index(),
+            columns=ES_MIN_MAX_COLUMNS,
+            max_height=ui.TABLE_LONG,
+            key="ev_es_min_max",
+            reading="ev_es_min_max",
+        )
+
+
 store = require_store()
 top = st.container()
 snapshot = snapshot_picker(store, "Update", key="ev_snap")
@@ -632,8 +745,8 @@ code_filter = pick_code_filter(snapshot, "ev")
 part, part_baseline = update_and_baseline_of_code(snapshot, baseline, code_filter)
 if code_filter is not None:
     st.caption(
-        f"Filtered on {ui.md_text(code_filter.type_name)}: BAC, PV, EV, AC, ETC, BEI and the curves count only "
-        "the tasks of the values picked, read in each update."
+        f"Filtered on {ui.md_text(code_filter.type_name)}: BAC, PV, EV, AC, ETC, BEI, ESmin, ESmax and the curves "
+        "count only the tasks of the values picked, read in each update."
     )
     if part_baseline.bac_hours <= 0:
         st.info("The tasks of the values picked hold no budgeted labor hours in the baseline: nothing to earn.")
@@ -700,5 +813,6 @@ show_earned_schedule(
     lag,
     window_weeks(gains, snapshot.data_date, schedule.hours_per_day),
 )
+show_earned_schedule_min_max(part, part_baseline, cache_key + ("es_min_max", *update_key))
 show_charts(series, curve, part, part_baseline, costs, code_filter)
 show_activity_detail(snapshot, baseline, point, earned_values)

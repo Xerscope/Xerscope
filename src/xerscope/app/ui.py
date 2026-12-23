@@ -180,6 +180,20 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "finish": ("Finish", "datetime", HELP_START),
     "bl_start": ("BL start", "datetime", ""),
     "bl_finish": ("BL finish", "datetime", ""),
+    "earned_date": (
+        "Earned date",
+        "datetime",
+        "BL start moved by % complete × BL duration on the task's baseline calendar.",
+    ),
+    "late_earned_date": ("Late earned date", "datetime", "Earned date moved by the task's baseline total float."),
+    "es_wd": ("Earned position (wd)", "d1", "Project calendar days from the plan start to the earned date."),
+    "late_es_wd": ("Late position (wd)", "d1", "Project calendar days from the plan start to the late earned date."),
+    "bl_duration_d": (
+        "BL duration (wd)",
+        "d1",
+        "Original duration in the baseline's file, days of the task's calendar.",
+    ),
+    "bl_total_float_d": ("BL total float (wd)", "d1", "Total float stored in the baseline's file."),
     "ev_start": ("EV start", "datetime", ""),  # the EV basis dates (analysis/baseline.py EV_BASES)
     "ev_finish": ("EV finish", "datetime", ""),
     "act_start_date": ("Actual start", "datetime", HELP_ACT_START_DATE),

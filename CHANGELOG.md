@@ -136,6 +136,11 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Added
 
+- Earned value, section Earned Schedule min-max: ESmin and ESmax of Ballesteros-Pérez et al. (Automation in
+  Construction 103, 2019), the Earned Schedule read activity by activity, and the two finishes they forecast,
+  AT + PD − ESmin and AT + PD − ESmax; the page names the task that sets each and lists every task with its
+  position on the baseline. Each activity is placed on its own baseline calendar; level of effort is left out
+  unless **Include level of effort** is on (`analysis/earned_schedule_min_max.py`, docs/formulas.md 3.1).
 - `xerscope sample --units 120`: the demo series on a large project (over 3,000 activities, areas, units and
   disciplines), with consistent dates; `scripts/gantt_check.py --units` runs the browser checks on it.
 - Messages page: what reading the files said, one row per message with its category (calendars, codes, dates,
