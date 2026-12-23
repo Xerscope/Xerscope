@@ -447,7 +447,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   the background jobs and the Ask field's lexicon (`lexicon`, `file_variants`, `session_lexicon`, `teach`).
   Two threads (`background_jobs`, off
   with `XERSCOPE_SYNC_LOAD=1`, which the tests set): on Done `LoadJob` hands every file to
-  `app/reading.py`, which reads them on up to two worker processes (`MAX_WORKERS`; `spawn`, no Streamlit imported;
+  `app/reading.py`, which reads them on worker processes, two unless set (`DEFAULT_WORKERS`; `spawn`, no Streamlit imported;
   `XERSCOPE_LOAD_WORKERS`, 1 reads in the thread; a pool that fails falls back to that). The pages
   wait and draw once on the complete series: `_poll_load`, a fragment, redraws only the progress bar
   each second and reruns the app once when the reading is done. A new choice of files then waits for

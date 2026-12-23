@@ -1216,7 +1216,7 @@ variable is on for `1`, `true` or `yes` in any letter case, and off for any othe
 | `XERSCOPE_FOLDER_ROOT` | `XERSCOPE_DATA`, else your home directory | The folder that a path entered in the **Files and baseline** window must lie under. The value `/` accepts no folder but `/`. |
 | `XERSCOPE_DATA_LOCKED` | Off | Yes or no. On: no folder field, no upload of a schedule or of a baseline, and no **Debug** page; only the files of `XERSCOPE_DATA` are offered. |
 | `XERSCOPE_DEBUG_PAGE` | Off | Yes or no. On: the **Debug** page is shown even when the data is locked. The page describes the reading of every file to whoever can open the app. |
-| `XERSCOPE_LOAD_WORKERS` | One process per core, at most 2 | Number of files read at once. `1` reads in the calling thread. An invalid value is ignored. |
+| `XERSCOPE_LOAD_WORKERS` | `2` | Number of files read at once, never more than one per core. `1` reads in the calling thread. An invalid value is ignored. |
 | `XERSCOPE_LEXICON` | Not set | Lexicon folder of the **Ask the schedule** field, with the subfolders `curated`, `generated` and `suggested`. |
 | `XERSCOPE_SYNC_LOAD` | Off | Yes or no. On: the files are read and the scores computed in the page run instead of in the background; **Overview** then has a **Compute scores** button. Meant for the automated tests. |
 | `XERSCOPE_MPXJ_CPM_JAR` | Not set | Path of the MPXJ scheduler build that `crosscheck --cpm` uses. |

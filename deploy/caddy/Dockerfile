@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 #
 # Caddy with the rate_limit handler (github.com/mholt/caddy-ratelimit), for deploy/compose.yaml.
-# The stock caddy image has no such module and a NAS cannot build, so .github/workflows/image.yml
+# The stock caddy image has no such module, so .github/workflows/image.yml
 # builds this one next to the app's: ghcr.io/xerscope/xerscope-caddy, and a Docker Hub copy
 # (<docker-hub-login>/xerscope-caddy) when that leg is configured.
 #
@@ -55,7 +55,7 @@ FROM caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfb
 RUN apk upgrade --no-cache busybox busybox-binsh ssl_client libcrypto3 libssl3 \
   && apk info -v busybox ssl_client libssl3 | sort
 COPY --from=build /usr/bin/caddy /usr/bin/caddy
-# the build fails here, not on the NAS, if the module is missing
+# the build fails here, not on the host, if the module is missing
 RUN caddy list-modules | grep -qx http.handlers.rate_limit && caddy version
 # no file capability on the binary: getcap prints nothing (a missing getcap fails the build too)
 RUN capabilities=$(getcap /usr/bin/caddy) && [ -z "$capabilities" ]
