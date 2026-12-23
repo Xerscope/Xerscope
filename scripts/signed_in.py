@@ -185,6 +185,7 @@ def ask(stack: Stack, path: str, headers: dict[str, str]) -> str:
     lines = [f"GET /{stack.prefix}/{path} HTTP/1.1", f"Host: {stack.app}"]
     lines += [f"{name}: {value}" for name, value in headers.items()]
     context = ssl.create_default_context(cafile=CERTIFICATE)
+    context.minimum_version = ssl.TLSVersion.TLSv1_3
     plain = socket.create_connection(("127.0.0.1", PORTS["app"]), timeout=20)
     with context.wrap_socket(plain, server_hostname=stack.app) as line:
         line.sendall(("\r\n".join(lines) + "\r\n\r\n").encode())
