@@ -382,6 +382,18 @@
   .st-key-gantt_page h1 { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .st-key-context_banner button { margin-top: 0; }
   .st-key-page_menu a { padding-block: 0.25rem; }
+  /* the Files and Baseline windows: thin margins, the foot on one line, and one scroll, the window's own */
+  [data-testid="stDialog"]:has(.st-key-files_sheet) { padding-block: 0; }
+  [data-testid="stDialog"]:has(.st-key-files_sheet) > div { margin-block: 0.5rem; }
+  [data-testid="stDialog"]:has(.st-key-files_sheet) h2 { font-size: 1.15rem; padding-block: 0.5rem 0; }
+  [data-testid="stDialog"]:has(.st-key-files_sheet) [role="dialog"] > button { top: 0.6rem; }
+  [data-testid="stDialog"]:has(.st-key-files_sheet) h2 + div { padding-block: 0.25rem 0; }
+  .st-key-files_sheet { gap: 0.5rem; }
+  .st-key-files_list_folder, .st-key-files_list_upload { max-height: none; }
+  [data-testid="stLayoutWrapper"]:has(> .st-key-xd_foot) { bottom: 0; }
+  .st-key-xd_foot { flex-direction: row; align-items: center; justify-content: space-between; }
+  .st-key-xd_foot > div { width: auto; }
+  .st-key-xd_foot > div:last-child { flex: none; } /* a long reason wraps, the buttons keep their width */
 }
 
 /* The button that clears a multiselect is 22.5 px in Streamlit; a pointer target is 24 px at least

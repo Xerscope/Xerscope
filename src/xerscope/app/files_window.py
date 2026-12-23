@@ -234,15 +234,16 @@ def _files_section(draft: WindowDraft, store: SnapshotStore | None) -> tuple | N
         folder, uploads = draft.folder, None
         st.caption("Server folder")
     else:
-        uploads = st.file_uploader(
+        upload_column, folder_column = st.columns(2)  # side by side: the list under them keeps the height
+        uploads = upload_column.file_uploader(
             "Upload .xer files",
             type=UPLOAD_TYPES,
             accept_multiple_files=True,
             key=ui.fresh_key(FILES_UPLOAD_SCOPE, "files"),
             help="Reads P6 exports (.xer) kept in this session's memory only; nothing is written to disk. "
-            "Use it for files on this computer; a folder path below reads from the server instead.",
+            "Use it for files on this computer; the folder beside reads from the server instead.",
         )
-        folder = st.text_input(
+        folder = folder_column.text_input(
             "…or read a folder",
             value=draft.folder,
             key=_folder_key(),

@@ -1059,7 +1059,8 @@ The app is one browser page with a menu on the left, in the sidebar, and a windo
 #### Pages
 
 The menu has six entries, the same at every screen width. On a low window, such as a 4K meeting room
-screen scaled at 300 %, the margins and the headings shrink, and a long label goes on two lines. On a phone, the button at the top left opens
+screen scaled at 300 %, the margins and the headings shrink, and a long label goes on two lines; the
+**Files** and **Baseline** windows use the full height for their content. On a phone, the button at the top left opens
 it. The pages of an entry are tabs above the page.
 
 The following table lists the pages in the order of the menu. The update column says which update a
