@@ -33,28 +33,30 @@ def main() -> None:
     # the remote stack (XERSCOPE_SIGN_IN=required): a refused run stops here, before any data is read
     signed_in = sign_in.require_reader() is not None
 
-    groups = {
-        # four menus of the top bar: the schedule, its quality, how it performs, what leaves the app
+    sections = {
+        # one entry of the menu each, in the order a schedule is read; the pages of a section are its tabs
+        "Overview": [st.Page(VIEWS / "overview.py", title="Overview", default=True)],
         "Schedule": [
-            st.Page(VIEWS / "overview.py", title="Overview", default=True),
             st.Page(VIEWS / "gantt.py", title="Gantt & WBS"),
             st.Page(VIEWS / "tasks.py", title="Tasks"),
             st.Page(VIEWS / "milestones.py", title="Milestone trend"),
+        ],
+        "Changes": [
+            st.Page(VIEWS / "changelog.py", title="Changelog"),
+            st.Page(VIEWS / "forensics.py", title="Delay analysis"),
+        ],
+        "Progress": [
+            st.Page(VIEWS / "earned_value.py", title="Earned value"),
+            st.Page(VIEWS / "ppc.py", title="PPC & progress"),
+            st.Page(VIEWS / "site_items.py", title="Site items"),
         ],
         "Quality": [
             st.Page(VIEWS / "health.py", title="Schedule health"),
             st.Page(VIEWS / "audit.py", title="Audit"),
             st.Page(VIEWS / "messages.py", title="Messages"),
         ],
-        "Performance": [
-            st.Page(VIEWS / "changelog.py", title="Changelog"),
-            st.Page(VIEWS / "forensics.py", title="Delay analysis"),
-            st.Page(VIEWS / "earned_value.py", title="Earned value"),
-            st.Page(VIEWS / "ppc.py", title="PPC & progress"),
-            st.Page(VIEWS / "site_items.py", title="Site items"),
-        ],
-        "Outputs": [
-            # set aside until its content is settled: out of the menus, still open at /report and tested
+        "Reports": [
+            # set aside until its content is settled: out of the menu, still open at /report and tested
             st.Page(VIEWS / "report.py", title="Report", visibility="hidden"),
             st.Page(VIEWS / "export.py", title="Export for Power BI"),
             # the Debug page lists what the app read and decided, file by file: not on a deployed
@@ -63,13 +65,14 @@ def main() -> None:
         ],
         **sign_in.account_section(VIEWS, signed_in),
     }
-    pages = st.navigation(groups, position="top")
-    ui.small_screen_menu(groups, pages)
+    page = st.navigation(sections, position="hidden")  # drawn by ui.page_menu and ui.section_tabs
+    ui.page_menu(sections, page)
 
     apply_style()
     sidebar_loader()
     ui.glossary()
-    pages.run()
+    ui.section_tabs(sections, page)
+    page.run()
 
 
 if __name__ == "__main__":  # a Streamlit run; "__mp_main__" in a file-reading worker

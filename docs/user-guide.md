@@ -355,15 +355,16 @@ To read the eight files in the app, follow these steps:
    ```text
    PRJ-ALPHA · status date 19 Oct 2026 · BL update 2026-08-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project
    ```
-   Four figures follow: **Forecast finish** `23 Mar 2027`, **Shift since first update**
-   `-15.0 wd`, **Tasks complete** `7 / 30` and **Critical tasks** `18`. The forecast finish is
-   15 working days later than in the first update.
+   The title reads "The project finishes on 23 Mar 2027: 15 working days lost since the first
+   update". Four figures follow: **Percent complete** `21.0 %`, **SPI (labor units)** `0.68`,
+   **Tasks complete** `7 / 30` and **Critical tasks** `18`. **To look at** then lists what is under
+   a threshold: "PPC is 50 %, under the 80 % target", with a link to **PPC & progress**.
 
 ### Read one page
 
 To read the schedule checks of the last update, follow these steps in the app:
 
-1. In the menu at the top, click **Schedule health**. **Standard** is on
+1. In the menu on the left, click **Quality**, which opens **Schedule health**. **Standard** is on
    **P6 Check Schedule** and **Update** is on `2026-10-19 · PRJ-ALPHA_2026-10-19.xer`. The cards
    read **P6 Check Schedule score** `29 %`, **Checks passed** `6 / 18` and **Checks failed**
    `12`. The **Results** table has one row per check.
@@ -1032,30 +1033,34 @@ code of Streamlit.
 
 ### Web app
 
-The app is one browser page with a menu at the top, a sidebar and a window for the files.
+The app is one browser page with a menu on the left, in the sidebar, and a window for the files.
 
 #### Pages
+
+The menu has six entries, the same at every screen width; on a phone, the button at the top left opens
+it. The pages of an entry are tabs above the page.
 
 The following table lists the pages in the order of the menu. The update column says which update a
 page reads. *Shared* means the **Update** list, whose choice carries over to the other pages
 that have one; it starts on the latest update.
 
-| Group | Page | Update | Content |
+| Menu | Page | Update | Content |
 |---|---|---|---|
-| Schedule | **Overview** (opening page) | Latest | **Forecast finish**, **Shift since first update**, **Tasks complete**, **Critical tasks**; **Score by standard**, one card per available standard, computed in the background; **Forecast finish by update**; **Updates loaded**; **Limits**, drawn when the files hold something xerscope reads differently from P6. |
+| Overview | **Overview** (opening page) | Latest | Its title says when the project finishes and the working days lost or gained since the first update; under it, those of this update. **Percent complete**, **SPI (labor units)**, **Tasks complete**, **Critical tasks**; **Forecast finish by update**; **To look at**, the figures under a threshold, each with the page that explains it; folded: **Score by standard**, one card per available standard, computed in the background, and **Updates loaded**. |
 | Schedule | **Gantt & WBS** | Shared | **Compare with**; **Ask the schedule**; **WBS**; **Filters**: **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)**, **Logic links** (on), **Hide LOE** (on); the chart, grouped by WBS, with the columns **Task / WBS**, **Float (wd)**, **Finish** and the lists **Rows**, **Relationships**, **Scale**; the sheet of the task picked; **Trace Logic**, over the page; the tabs **Details**, **History**, **Floats and constraints**, **Trace Logic settings**; **Figures**: **Focus**, **% complete**, **Forecast finish**, **Labor hours**, **Open critical**; **Population, step by step**; **Table view**. |
+| Schedule | **Tasks** | Shared | The WBS and its tasks, with the original and remaining durations, **% complete**, start, finish and float; under it, for the task clicked, the tabs **General**, **Status**, **Resources**, **Relationships** and **Constraints**. |
 | Schedule | **Milestone trend** | Latest | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
+| Changes | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Category**, **Change**, **Search**; **Every week, side by side**. |
+| Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
+| Progress | **Earned value** | Shared | **P6 view: the file's baseline** (off); the cards; the Earned Schedule figures; **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
+| Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
+| Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
 | Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
 | Quality | **Audit** | Shared | **Standard**, **Check**; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**); **Calculation**; **Sets**; **Calculation sheet: population, fields, sources, worked example** (P6 standard only); **Settings: how to change this check for good**. |
 | Quality | **Messages** | All | What reading the files said: under **By message**, one row per message with its category (calendars, codes, dates, values, structure, limits), the files it comes from and the rows it counts, summed over them; under **By file**, each file's own line. **Categories** filters both. |
-| Performance | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Category**, **Change**, **Search**; **Every week, side by side**. |
-| Performance | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
-| Performance | **Earned value** | Shared | **P6 view: the file's baseline** (off); the cards; the Earned Schedule figures; **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
-| Performance | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
-| Performance | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
 | None: set aside, at the address `/report` | **Report** | **Update**, or **Month** | **Period** (Week or Month), **Read the slip by**; **1. Start from a layout**; **2. Choose the sections**; **3. Read and comment**, with a reason per change for a month; **4. Download**. |
-| Outputs | **Export for Power BI** | Latest | The four tables with their rows and columns; **Format**; the download; **Preview fact_activity**; **Anonymized XER extract**. |
-| Outputs | **Debug** | Shared | What xerscope read from the file and what it decided, in 14 numbered blocks, and **Diagnostic**. Hidden when the data is locked. |
+| Reports | **Export for Power BI** | Latest | The four tables with their rows and columns; **Format**; the download; **Preview fact_activity**; **Anonymized XER extract**. |
+| Reports | **Debug** | Shared | What xerscope read from the file and what it decided, in 14 numbered blocks, and **Diagnostic**. Hidden when the data is locked. |
 
 The following elements are on every page:
 
@@ -1132,6 +1137,7 @@ The following table lists the sidebar from top to bottom. The lines from **Basel
 
 | Element | Kind | Default | Effect |
 |---|---|---|---|
+| The menu | Six links | **Overview** | Opens the first page of the entry; the entry of the page shown is in bold. |
 | **Files · none read**, then **Files · N files · K projects** | Button | Not applicable | Opens the **Files and baseline** window on its **Files** section. Its tooltip gives the projects read and the first and last data dates. |
 | **Reading the updates · n/N** | Progress | Not applicable | Shown while several files are read in the background. |
 | Load errors | Messages | Not applicable | One per file that could not be read; the other files load. |

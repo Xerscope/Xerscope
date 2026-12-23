@@ -809,19 +809,29 @@ def score_cards(scores: dict) -> None:
             )
 
 
-def small_screen_menu(groups: dict[str, list], current) -> None:
-    """Write the pages by group in the sidebar, for a screen too narrow for the top bar.
+def _shown_pages(section: list[st.Page]) -> list[st.Page]:
+    return [page for page in section if page.visibility == "visible"]  # Report, set aside, is hidden
 
-    There Streamlit moves its own menu into the sidebar, as a list whose group titles and pages are not list
-    items (WCAG 1.3.1, axe-core's list and listitem rules). style.css hides that one and shows this one below
-    the same width: links a keyboard reaches, under a title per group. ``current``: the page shown, which its
-    link says in words (st.page_link sets no aria-current).
-    """
-    menu = st.sidebar.container(key="menu_small")
-    for group, group_pages in groups.items():
-        menu.caption(group)
-        for page in (page for page in group_pages if page.visibility == "visible"):
-            menu.page_link(page, label=f"{page.title} · current page" if page is current else page.title)
+
+def _page_links(box, links: Mapping[str, st.Page], current: str) -> None:
+    """Write one link per page in ``box``; ``current`` in bold, as st.page_link sets no aria-current."""
+    for label, page in links.items():
+        box.page_link(page, label=f"**{label}**" if label == current else label)
+
+
+def page_menu(sections: Mapping[str, list[st.Page]], current: st.Page) -> None:
+    """Write the menu in the sidebar, the same at every width: one entry per section, which opens its first page."""
+    first_pages = {name: _shown_pages(pages)[0] for name, pages in sections.items()}
+    shown = next(name for name, pages in sections.items() if current in pages)
+    _page_links(st.sidebar.container(key="page_menu"), first_pages, shown)
+
+
+def section_tabs(sections: Mapping[str, list[st.Page]], current: st.Page) -> None:
+    """Write the pages of the section ``current`` is in, side by side above it; nothing for a page alone."""
+    section = next(pages for pages in sections.values() if current in pages)
+    tabs = {page.title: page for page in _shown_pages(section)}
+    if len(tabs) > 1:
+        _page_links(st.container(key="section_tabs", horizontal=True), tabs, current.title)
 
 
 def glossary() -> None:

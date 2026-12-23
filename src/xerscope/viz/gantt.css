@@ -30,8 +30,9 @@ button:focus-visible, .find:focus-visible, select:focus-visible, .scroll:focus-v
 .picker { display: inline-flex; align-items: center; gap: 2px; padding-left: 11px; color: var(--secondary); transition: border-color var(--motion); }
 .picker:hover { border-color: var(--muted); }
 .picker span::after { content: ":"; }
-/* the list opens in the colours of the page: the browser draws it from these two */
-.picker select { max-width: 210px; padding: 5px 8px 5px 4px; background: var(--background); color: var(--ink); border: 0; border-radius: 5px; cursor: pointer; }
+/* as wide as the choice shown, where the browser can; the list opens in the colours of the page: the browser
+   draws it from these two */
+.picker select { field-sizing: content; max-width: 210px; padding: 5px 8px 5px 4px; background: var(--background); color: var(--ink); border: 0; border-radius: 5px; cursor: pointer; }
 .toolbar button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
 .find {
   width: 200px; min-height: 34px; padding: 5px 11px; background: transparent; border: 1px solid var(--muted); border-radius: 5px;

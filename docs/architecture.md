@@ -399,9 +399,9 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 
 ## 7. `app/`: Streamlit
 
-- **`streamlit_app.py`:** declares the pages in one bar at the top (`st.navigation`): Overview, Gantt & WBS,
-  Tasks, Schedule health, Audit, Changelog, Delay analysis, Earned value, Milestone trend, PPC & progress,
-  Site items, Report, Export for Power BI, Messages, Debug. The Debug page is left out on a
+- **`streamlit_app.py`:** declares the pages in six sections (`st.navigation`, ADR-0040): Overview, Schedule,
+  Changes, Progress, Quality, Reports. `ui.page_menu` draws them in the sidebar and `ui.section_tabs` the pages
+  of the section shown, above the page. The Debug page is left out on a
   locked deployment (`XERSCOPE_DATA_LOCKED`) unless `XERSCOPE_DEBUG_PAGE=1` (`session.debug_page`). It
   keeps the app out of the file-reading worker processes (`__mp_main__`).
 - **`baselines.py`:** which baseline each update is measured against, as the session chose it:
@@ -598,6 +598,9 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `forensics` for Delay analysis, `earned_value`, `milestones`, `ppc`, `site_items`, `report`, `export`, `messages`,
   `debug`). Pages compose   analyses and figures; the Plotly figures are built in `viz/`. `messages` lists `SnapshotStore.messages`; Overview
   counts them in one line linked to it, and the sidebar (`loading.draw_sidebar`) shows the count from every page.
+  What several pages read of one update is in `cache.py`: `project_point` (Overview, Gantt), `ppc_by_week`
+  (Overview, PPC). Overview's "To look at" says the PPC and the SPI in the report's words (`report/sections.py`,
+  `performance_alerts`), and recalculates nothing: what moved the finish is left to Delay analysis.
 - **Site items:** a Dalux export and the column file, uploaded, against the latest update only: the alerts, the
   items not judged, the rooms and lots no task carries. The same functions as `xerscope dalux --xer`
   (`dalux/`, `analysis/site_alerts.py`). The two files and the limit in days stay in the session while other

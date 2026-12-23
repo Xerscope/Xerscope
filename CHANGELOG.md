@@ -140,9 +140,12 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   its task in the Gantt.
 - The look of the app, in both themes: neutral paper in the light one, anthracite in the dark one, Hanken
   Grotesk for the titles, IBM Plex Sans and IBM Plex Mono for the rest, served by the app itself. The pages
-  are in four menus at the top (Schedule, Quality, Performance, Outputs); on a narrow screen the same groups
-  are links in the sidebar. The sidebar (files, baseline) is folded once the files are read, and open when
-  one could not be.
+  are in one menu on the left, six entries at every screen width (Overview, Schedule, Changes, Progress, Quality,
+  Reports), and the pages of an entry are tabs above the page. The addresses of the pages do not change.
+- Overview: its title says when the project finishes and the working days lost since the first update; "To look at"
+  lists the finish that went later, the PPC, the SPI and the P6 checks under their thresholds, each with the page
+  that explains it. The percent
+  complete and the SPI join the figures; the scores and the updates loaded are folded. No figure changes.
 - Gantt & WBS: the chart takes the page's width, with four scales and a fit to the sequence shown. The full
   part of a bar is the work done, a hatched bar is complete, a thick frame is a negative total float, an
   amber line under a bar is the longest path; the figure after a bar is its move in working days. The

@@ -5,12 +5,16 @@ from __future__ import annotations
 import threading
 from dataclasses import dataclass, field
 
+import pandas as pd
 import streamlit as st
 
 from xerscope.analysis import AnalysisContext, Baseline, Standard
 from xerscope.analysis.checks import CheckResult, run_metric, run_standard
+from xerscope.analysis.evm import EvPoint, ev_point
+from xerscope.analysis.progress import ppc_series
 from xerscope.analysis.standards import Metric
-from xerscope.app.baselines import baseline_for_checks, data_identity, snapshot_identity
+from xerscope.analysis.task_filters import CodeFilter
+from xerscope.app.baselines import baseline_for_checks, data_identity, origin_baseline, snapshot_identity
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
@@ -41,6 +45,22 @@ def memo(key: tuple, function, *arguments, keep: bool = True, baseline: bool = T
             cache.pop(next(iter(cache)))
         cache[full_key] = value
     return value
+
+
+def project_point(snapshot: Snapshot, store: SnapshotStore) -> EvPoint | None:
+    """Return the earned value of the whole project as Earned value reads it, None without baseline hours."""
+    origin = origin_baseline(store, snapshot)
+    if origin is None or origin.bac_hours <= 0:
+        return None
+    return memo(("project_point", snapshot.source, str(snapshot.data_date)), ev_point, snapshot, origin)
+
+
+def ppc_by_week(
+    store: SnapshotStore, include_overdue: bool = True, code_filter: CodeFilter | None = None
+) -> pd.DataFrame:
+    """Return the PPC of every week, once per session (``ppc_series``)."""
+    key = ("ppc", include_overdue, code_filter)
+    return memo(key, ppc_series, store, include_overdue, code_filter, baseline=False)
 
 
 def metric_result(metric: Metric, snapshot: Snapshot, store: SnapshotStore, keep: bool = True) -> CheckResult:

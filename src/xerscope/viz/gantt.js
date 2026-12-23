@@ -691,7 +691,9 @@ export default function (component) {
     root.style.height = Math.min(payload.maxHeight, aroundRowsPx + Math.max(rowsPx + scrollbarPx, sideShown() ? SIDE_MIN_PX : 0)) + "px";
   };
 
-  let drawnWidthPx = 0;
+  // what the drawing was fitted to: the scroller's width, and the bar's height, which grows when it wraps
+  const roomPx = () => `${scroll.clientWidth} ${viewBar.offsetHeight}`;
+  let drawnRoomPx = "";
   function render() {
     shown = visibleRows();
     const idsBefore = indexById;
@@ -709,7 +711,7 @@ export default function (component) {
       applyView();
     }
     fitHeight(height);
-    drawnWidthPx = scroll.clientWidth;
+    drawnRoomPx = roomPx();
     linksDrawn.setRoutes(routedLinks(), timelinePx, height); // on the scale just applied
     showLineLegend();
     const marks = ticksOf(headerScale(), windowStartMs, windowEndMs, pixelX);
@@ -865,13 +867,15 @@ export default function (component) {
     pending = true;
     requestAnimationFrame(() => { pending = false; drawWindow(false); });
   });
-  // The page's width, and the vertical scrollbar, which the browser removes after the height is set:
-  // either one moves the middle of the view, so the view is drawn again.
+  // The page's width, and the vertical scrollbar, which the browser removes after the height is set: either one
+  // moves the middle of the view. The bar that wraps, once the fonts are there, takes its line from the rows. The
+  // view is then drawn again.
   // A scroller replaced by a newer drawing is out of the page: it must not draw over it.
-  const widthObserver = new ResizeObserver(() => {
-    if (scroll.isConnected && scroll.clientWidth !== drawnWidthPx) render();
+  const roomObserver = new ResizeObserver(() => {
+    if (scroll.isConnected && roomPx() !== drawnRoomPx) render();
   });
-  widthObserver.observe(scroll);
+  roomObserver.observe(scroll);
+  roomObserver.observe(viewBar);
 
   // the row picked, brought among the rows in sight when it is not, one row from their top
   function showSelected() {
@@ -891,7 +895,7 @@ export default function (component) {
   showSelected();
   drawWindow(false);
   return () => {
-    widthObserver.disconnect();
+    roomObserver.disconnect();
     window.removeEventListener("scroll", tip.hide);
   };
 }

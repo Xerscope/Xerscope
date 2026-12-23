@@ -28,7 +28,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from accessibility import THEMES, WIDTHS, demo_app, open_from_menu, settle
+from accessibility import THEMES, WIDTHS, demo_app, open_by_address, settle
 
 SCALES = ["Project", "Quarter", "Month", "Week"]
 # whether each scale scrolls on the demo series (a window of 218 days) on a desktop (a timeline about 940 px
@@ -170,7 +170,7 @@ def load_series(page) -> None:
 
 
 def open_page(page, name: str) -> None:
-    open_from_menu(page, name)
+    open_by_address(page, name)
     page.wait_for_selector("#gantt")
     # the chart is drawn first, its links by the run it then asks for: the checks read the complete chart
     page.wait_for_selector("#gantt .relations .pending", state="detached", timeout=120_000)
@@ -531,35 +531,36 @@ def trace_logic(gantt, check) -> None:
     check("Esc again gives the page back", root.get_by_role("button", name="Full screen", exact=True).count() == 1)
 
 
-# which menus the page offers: the top bar's, the app's own links for a narrow screen (app/ui.py:
-# small_screen_menu), and the list Streamlit puts in the sidebar there, which style.css hides
-MENUS = """() => {
-  const drawn = node => Boolean(node) && node.getClientRects().length > 0;
-  const small = document.querySelector('.st-key-menu_small');
-  return {
-    top: [...document.querySelectorAll('[data-testid=stTopNavSection]')].some(drawn),
-    small: Boolean(small) && getComputedStyle(small).display !== 'none',
-    streamlit: drawn(document.querySelector('[data-testid=stSidebarNav]')),
-  };
-}"""
-MENU_SWITCH_PX = 768  # from this width up, Streamlit keeps the menus in the top bar (style.css: 767.98px)
-
-
-def menu_switch(gantt, check) -> None:
-    """One menu at each width, and only one: the top bar from 768 px, the app's own links under it. A version
-    of Streamlit that moves its threshold fails here."""
-    page = gantt.page
-    size = page.viewport_size
-    for width, wanted in [(MENU_SWITCH_PX, "top"), (MENU_SWITCH_PX - 1, "small")]:
-        page.set_viewport_size({"width": width, "height": size["height"]})
-        page.wait_for_timeout(700)
-        menus = page.evaluate(MENUS)
-        shown = sorted(name for name, is_shown in menus.items() if is_shown)
-        check(
-            f"at {width} px the menu is the {wanted} one alone (shown: {', '.join(shown) or 'none'})", shown == [wanted]
-        )
+def bar_on_two_lines(gantt, check) -> None:
+    """The bar that wraps on a narrower page takes its second line from the page, not from the rows."""
+    page, size = gantt.page, gantt.page.viewport_size
+    page.set_viewport_size({"width": 1200, "height": size["height"]})
+    open_by_address(page, "tasks")
+    open_page(page, "gantt")
+    hidden_px = gantt.root.locator(".scroll").evaluate("node => node.scrollHeight - node.clientHeight")
+    check(f"every row in sight under a bar on two lines ({hidden_px} px hidden)", hidden_px <= 0)
     page.set_viewport_size(size)
+
+
+def menu_and_tabs(gantt, check) -> None:
+    """One menu at every width: beside the page on a desktop, behind its button on a phone. The current entry
+    and the current tab are in bold, and a tab opens its page."""
+    page = gantt.page
+    size, menu, tabs = page.viewport_size, page.locator(".st-key-page_menu"), page.locator(".st-key-section_tabs")
+    page.set_viewport_size({"width": 390, "height": size["height"]})
     page.wait_for_timeout(700)
+    right_px = menu.evaluate("node => node.getBoundingClientRect().right")
+    check(f"on a phone the menu leaves the page free (it ends at {right_px:.0f} px)", right_px <= 0)
+    page.set_viewport_size({"width": 1440, "height": size["height"]})
+    page.wait_for_timeout(700)
+    sections = menu.locator("a").all_inner_texts()
+    check(f"the menu has six entries ({', '.join(sections)})", len(sections) == 6)
+    tabs.get_by_role("link", name="Tasks").click()
+    settle(page)
+    current = [box.locator("strong").all_inner_texts() for box in (menu, tabs)]
+    check(f"the tab Tasks opens its page, still in Schedule ({current})", current == [["Schedule"], ["Tasks"]])
+    page.set_viewport_size(size)
+    open_page(page, "gantt")
 
 
 # Run at the start of every Python process of the slowed app (a sitecustomize module on its path): reading
@@ -596,7 +597,7 @@ def links_after_a_click(browser, check) -> None:
         page.wait_for_selector("[data-testid=stSidebar]", timeout=60_000)
         settle(page)
         load_series(page)
-        open_from_menu(page, "gantt", wait=False)
+        open_by_address(page, "gantt", wait=False)
         waiting = page.locator("#gantt .relations .pending")
         waiting.wait_for(timeout=60_000)
         page.wait_for_timeout(700)  # the run the chart asked for is computing
@@ -834,7 +835,8 @@ def run_suite(browser, address, theme, size, shots, check, only=None) -> list[st
         (leaves_nothing_behind, (gantt, check)),
         (full_screen, (gantt, check)),
         (trace_logic, (gantt, check)),
-        (menu_switch, (gantt, check)),
+        (bar_on_two_lines, (gantt, check)),
+        (menu_and_tabs, (gantt, check)),
         (tasks_page, (page, check)),
     ]
     for group, arguments in groups:

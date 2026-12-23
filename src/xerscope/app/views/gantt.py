@@ -6,7 +6,6 @@ import streamlit as st
 from xerscope.analysis import query
 from xerscope.analysis.activity_trail import linked_chain, logic_by_update
 from xerscope.analysis.changelog import changelog
-from xerscope.analysis.evm import ev_point
 from xerscope.analysis.explain import KPI_FORMULAS
 from xerscope.analysis.logic_graph import links_with_driving, logic_graph
 from xerscope.analysis.logic_history import change_by_update, task_by_update
@@ -20,13 +19,11 @@ from xerscope.analysis.task_filters import branch_tasks, filtered_tasks
 from xerscope.analysis.wbs import ROOT, path_to, rollup, subtree_ids
 from xerscope.app import sign_in, ui
 from xerscope.app.activity_details import logic, recalculated_links, show_card
-from xerscope.app.baselines import (
-    baseline_for_checks,
-    origin_baseline,
-)
+from xerscope.app.baselines import baseline_for_checks
 from xerscope.app.cache import (
     memo,
     metric_result,
+    project_point,
 )
 from xerscope.app.code_picker import pick_activity_code
 from xerscope.app.downloads import (
@@ -300,15 +297,17 @@ def index_figure(label: str, value: float | None, help_text: str) -> tuple:
 
 def project_indices() -> list[tuple]:
     """SPI, BEI and CPLI of the whole project, as Earned value and Schedule health compute them."""
-    origin = origin_baseline(store, snapshot)
-    spi = None
-    if origin is not None and origin.bac_hours > 0:
-        spi = memo(("gantt_ev_point", snapshot.source, str(snapshot.data_date)), ev_point, snapshot, origin).spi
+    point = project_point(snapshot, store)
     checks = builtin_standards()["DCMA"]
     whole = "Whole project, whatever the focus."
     bei, cpli = (metric_result(checks[metric_id], snapshot, store).value for metric_id in ("DCMA-14", "DCMA-13"))
     return [
-        ("SPI (labor units)", ui.fmt_number(spi, "{:.2f}"), None, f"{whole} The figure of the Earned value page."),
+        (
+            "SPI (labor units)",
+            ui.fmt_number(point and point.spi, "{:.2f}"),
+            None,
+            f"{whole} The figure of the Earned value page.",
+        ),
         index_figure("BEI", bei, f"{whole} Check DCMA-14 of Schedule health."),
         index_figure("CPLI", cpli, f"{whole} Check DCMA-13 of Schedule health."),
     ]

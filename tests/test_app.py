@@ -3149,11 +3149,6 @@ def test_a_finish_that_goes_later_reads_negative_and_red_on_every_readout(app):
     def readout(label):
         return next(m for m in app.metric if m.label == label)
 
-    app.switch_page("views/overview.py").run()
-    _ok(app)
-    finish = readout("Forecast finish")
-    assert (finish.delta, finish.color) == ("-2.0 wd vs previous update", normal)
-    assert readout("Shift since first update").value == "-15.0 wd"
     app.switch_page("views/changelog.py").run()
     _ok(app)
     finish = readout("Forecast finish")
@@ -3352,22 +3347,63 @@ def test_a_check_opens_the_gantt_on_its_tasks_and_the_audit_on_itself(app):
 
 
 @pytest.mark.oracle("property")
-def test_the_menu_is_at_the_top_in_four_groups(app, monkeypatch):
-    """The pages in four menus of the top bar, in the order a schedule is read: the schedule itself, its
-    quality, how it performs, what leaves the app. The pages read first come first in the first menu."""
-    menus = []
-    navigation = streamlit.navigation
-    monkeypatch.setattr(
-        streamlit, "navigation", lambda pages, **options: menus.append((pages, options)) or navigation(pages, **options)
-    )
-    app.run()
+def test_every_page_is_a_tab_of_one_of_the_six_entries_of_the_menu(app):
+    """The menu in the order a schedule is read; the pages of an entry are tabs above the page, the current entry
+    and the current tab in bold. Report, set aside, is in neither."""
+    menu = {
+        "Overview": [],
+        "Schedule": ["Gantt & WBS", "Tasks", "Milestone trend"],
+        "Changes": ["Changelog", "Delay analysis"],
+        "Progress": ["Earned value", "PPC & progress", "Site items"],
+        "Quality": ["Schedule health", "Audit", "Messages"],
+        "Reports": ["Export for Power BI", "Debug"],
+    }
+    first_pages = ["overview", "gantt", "changelog", "earned_value", "health", "export"]
+
+    def labels(block, count):
+        return [link.proto.label for link in block.get("page_link")][:count]
+
+    for page, (entry, tabs) in zip(first_pages, menu.items(), strict=True):
+        app.switch_page(f"views/{page}.py").run()
+        _ok(app)
+        assert labels(app.sidebar, len(menu)) == [f"**{name}**" if name == entry else name for name in menu]
+        assert labels(app.main, len(tabs)) == [f"**{tab}**" if tab == tabs[0] else tab for tab in tabs]
+    app.switch_page("views/report.py").run()
+    assert labels(app.sidebar, len(menu))[-1] == "**Reports**"
+    assert labels(app.main, None) == menu["Reports"]
+
+
+@pytest.mark.oracle("property")
+def test_overview_says_the_finish_then_what_is_under_a_threshold(app):
+    """Demo series: 15 working days lost since the first update, 2 in the last (tests/test_weekly.py). "To look at"
+    gives each figure under a threshold with its page; the P6 checks join it once computed (score 29 %: 5 of 17 pass)."""
+    app.switch_page("views/overview.py").run()
     _ok(app)
-    pages, options = menus[-1]
-    assert options.get("position") == "top"
-    assert list(pages)[:4] == ["Schedule", "Quality", "Performance", "Outputs"]
-    assert [page.title for page in pages["Schedule"]][:3] == ["Overview", "Gantt & WBS", "Tasks"]
-    titles = [page.title for group in list(pages)[:4] for page in pages[group]]
-    assert len(titles) == len(set(titles)) >= 14  # every page in one menu only
+    assert app.title[0].value == "The project finishes on 23 Mar 2027: 15 working days lost since the first update"
+    assert any(caption.value.startswith("This update: 2 working days lost.") for caption in app.caption)
+
+    def to_look_at():
+        return [_shown(text.value).partition("  \n")[::2] for text in app.markdown if "  \n" in text.value]
+
+    performance = [
+        ("**Finish**", "The finish went later in this update: 2 working days lost."),
+        ("**Commitments**", "PPC is 50 %, under the 80 % target; 3 of the 6 periods read are below it."),
+        ("**Earned value**", "SPI is 0.68: less work earned than planned to date."),
+    ]
+    assert to_look_at() == performance
+    app.button(key="overview_scores").click().run()
+    _ok(app)
+    assert to_look_at() == [*performance, ("**Schedule quality**", "12 of the 17 P6 criteria evaluated fail.")]
+    links = [link.proto.label for link in app.main.get("page_link")]
+    assert links == ["See Delay analysis", "See PPC & progress", "See Earned value", "See Schedule health"]
+
+
+@pytest.mark.oracle("property")
+def test_overview_of_one_update_says_the_finish_alone(one_file_app):
+    """Nothing to compare with: no move in the title, nothing to look at."""
+    _ok(one_file_app)
+    assert re.fullmatch(r"The project finishes on \d{2} \w{3} \d{4}", one_file_app.title[0].value)
+    assert "No figure crossed a threshold in this update." in [caption.value for caption in one_file_app.caption]
 
 
 @pytest.mark.oracle("property")

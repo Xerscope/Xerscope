@@ -70,6 +70,7 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0029](0029-typed-folder-read-under-one-root.md) | A folder typed in the Files window is read only under one root | Accepted | 2026-11-20 |
 | [ADR-0030](0030-accessible-self-contained-ui.md) | Accessible, self-contained UI: WCAG 2.2 AA checked in a browser, self-hosted fonts, status colours reserved | Accepted | 2026-11-03 |
 | [ADR-0038](0038-full-page-as-a-native-dialog-shared-script-parts.md) | The full page is a native modal dialog; the Gantt and Trace Logic share their script parts | Proposed | 2026-12-22 |
+| [ADR-0040](0040-one-menu-of-six-sections-in-the-sidebar.md) | One menu of six sections in the sidebar, their pages as tabs; Overview says the finish and what to look at | Proposed | 2026-12-23 |
 | [ADR-0031](0031-per-reader-passkeys-pocket-id-oauth2-proxy.md) | Per-reader passkeys through Pocket ID and oauth2-proxy, replacing the shared basic_auth login | Proposed | 2026-11-30 |
 | [ADR-0035](0035-dalux-exports-read-from-files-with-calamine.md) | Dalux exports read from files on disk, columns by title, with python-calamine | Proposed | 2026-12-21 |
 | [ADR-0036](0036-dalux-items-linked-by-room-and-lot-codes.md) | Dalux items linked to activities by the room and lot activity codes, never by likeness | Proposed | 2026-12-21 |
