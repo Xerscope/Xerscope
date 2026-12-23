@@ -488,10 +488,16 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "signed",
         "Move of the milestone in the month, in working days of its calendar; days lost negative.",
     ),
+    "bl_date": ("BL date", "datetime", "Its date in the baseline: the start of a start milestone, else the finish."),
     "baseline_wd": (
         "Against baseline (wd)",
         "signed",
         "Its date now against the baseline's, in working days of its calendar; days lost negative.",
+    ),
+    "plan_before_wd": (
+        "Against the plan before (wd)",
+        "signed",
+        "Its date now against the baseline in force before, in working days of its calendar; days lost negative.",
     ),
     "times_missed": ("Times missed", "int", "Weeks of the month it was announced and did not take place."),
     "first_planned": ("First announced for", "datetime", "The date the month's first plan to announce it gave."),
@@ -511,6 +517,15 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "left": ("Left", "int", "Rows left after the step; the last step's left is the denominator."),
     "shift_wd": ("Shift (wd)", "signed", ""),
     "changes": ("Changes applied", "int", ""),
+    # who carries the variance (analysis/variance_by_group.py)
+    "work_part": ("Part of the work", "text", "WBS level 1, or value of the task code picked above the table."),
+    "furthest_behind": ("Furthest behind", "text", "The task with the most hours missing."),
+    "lowest_float_d": (
+        "Lowest float (wd)",
+        "d1",
+        "Lowest total float among the tasks behind: at zero or below, the hours missing threaten the finish.",
+    ),
+    "tasks_behind": ("Tasks behind", "int", "Those that earned fewer hours than planned at the status date."),
     # Delay analysis by activity code (analysis/delay_by_code.py)
     "code_value": ("Code value", "text", "Value of the task code picked, as the earlier update assigns it."),
     "delayed_tasks": ("Tasks off plan", "int", "Tasks of this value that lost or gained time by themselves."),

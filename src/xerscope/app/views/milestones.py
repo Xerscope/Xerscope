@@ -2,8 +2,16 @@ from functools import partial
 
 import streamlit as st
 
-from xerscope.analysis.progress import milestone_codes, milestone_slips, milestone_trend, plotted_trend
+from xerscope.analysis.evm import plan_before
+from xerscope.analysis.progress import (
+    milestone_codes,
+    milestone_slips,
+    milestone_trend,
+    milestones_against_baseline,
+    plotted_trend,
+)
 from xerscope.app import ui
+from xerscope.app.baselines import baseline_for
 from xerscope.app.cache import memo
 from xerscope.app.state import open_in_gantt, page_header, require_store
 from xerscope.viz.charts import SERIES, build_mta
@@ -100,13 +108,19 @@ if plotted["forecast"].notna().any():
     )
 
 ui.section("Slippage", "Working days on each milestone's own calendar.")
+baseline = baseline_for(store.latest)
+before = memo(("plan_before",), plan_before, store, baseline_for)
 ui.table(
-    slips,
+    milestones_against_baseline(slips, store.latest, baseline, before),
     key="mta_slips",
     reading="mta_slips",
     open_task=partial(open_in_gantt, snapshot=store.latest),
     # in COLUMNS slip_wd is the slip of a finish due to progress (Delay analysis); here it runs since the first update
     overrides=ui.number_columns("signed", slip_wd="Slip since first (wd)"),
 )
+if baseline is not None:
+    st.caption(f"Baseline: {ui.md_text(baseline.source or baseline.label)}.")
+if before is not None:
+    st.caption(f"The plan before: {ui.md_text(before.source or before.label)}.")
 with st.expander("Data"):
     ui.table(trend, max_height=ui.TABLE_LONG, key="mta_trend", reading="mta_trend")

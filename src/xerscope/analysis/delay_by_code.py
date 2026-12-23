@@ -235,7 +235,7 @@ class DelayByCode:
         return round(self.slip_wd - self.together_wd, 2)
 
 
-def _value_of_tasks(snapshot: Snapshot, code_type: str) -> dict[str, str]:
+def value_of_tasks(snapshot: Snapshot, code_type: str) -> dict[str, str]:
     """Value of ``code_type`` per Activity ID; several values are all named ("CIV + ELEC"), none is chosen."""
     assigned = snapshot.task_codes[snapshot.task_codes["code_type"] == code_type]
     values = assigned["code_id"].map(snapshot.code_paths(code_type))
@@ -261,7 +261,7 @@ def delay_by_code(old: Snapshot, new: Snapshot, code_type: str) -> DelayByCode:
     half = progressed(old, new)
     delays = own_delays(old, half)
     planned_finish = schedule(old).finish
-    tasks = _delayed_tasks(old, delays, _value_of_tasks(old, code_type))
+    tasks = _delayed_tasks(old, delays, value_of_tasks(old, code_type))
     rows = []
     for value, delayed in tasks.groupby("code_value"):
         alone = _replayed(old, delays.of(set(delayed["task_code"])))
