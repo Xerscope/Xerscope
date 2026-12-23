@@ -349,7 +349,7 @@ def _uploaded_counts(upload, got: pd.DataFrame) -> pd.DataFrame | None:
     Shows the error and returns None when the file is unreadable or lacks one of the three columns.
     """
     try:
-        typed = pd.read_csv(upload, dtype=str, keep_default_na=False).rename(columns=str.strip)
+        typed = pd.read_csv(upload, dtype=str).rename(columns=str.strip)
     except (ValueError, UnicodeDecodeError) as exc:
         st.error(f"Unreadable CSV: {ui.md_text(exc)}")
         return None

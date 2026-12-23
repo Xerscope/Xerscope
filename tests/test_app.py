@@ -488,6 +488,10 @@ def test_health_compares_counts_typed_from_a_p6_report(app):
     report().set_value(("report.csv", text, "text/csv")).run()
     _ok(app)
     assert not app.error and [s.value for s in app.success] == ["All 1 checks match the report"]
+    # a count the report writes "n/a" is a blank one: not compared, and the other lines still are
+    report().set_value(("report.csv", text + b"P6-02,n/a,NA\n", "text/csv")).run()
+    _ok(app)
+    assert not app.error and [s.value for s in app.success] == ["All 1 checks match the report"]
 
 
 def test_earned_value_needs_hours_and_baseline(app):
