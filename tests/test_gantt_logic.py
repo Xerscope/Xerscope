@@ -19,7 +19,7 @@ from xerscope.analysis.relationship_changes import (
 )
 from xerscope.analysis.wbs import rollup
 from xerscope.viz import categorise, gantt_assets, gantt_data, gantt_rows
-from xerscope.viz.gantt_logic import DRIVING, ON_PATH, dcma_notes
+from xerscope.viz.gantt_logic import DRIVING, ON_PATH, P6_DRIVING, dcma_notes
 
 FIRST, SECOND = "2026-03-02 08:00", "2026-03-09 08:00"
 
@@ -47,8 +47,8 @@ def test_each_link_says_what_changed_and_whether_it_drives(two_updates):
     """D (8 h) does not drive B, which waits for A (40 h). E -> C is on the longest path; the deleted link
     never is. A deleted link breaks no check any more: it carries no note."""
     links = {(link[0][2:], link[1][2:]): link[2:] for link in _data(*two_updates)["links"]}
-    assert links["A", "B"] == ["FS", "FS", "", DRIVING, []]
-    assert links["E", "C"] == ["FS", "FS", "added", DRIVING | ON_PATH, []]
+    assert links["A", "B"] == ["FS", "FS", "", DRIVING | P6_DRIVING, []]
+    assert links["E", "C"] == ["FS", "FS", "added", DRIVING | ON_PATH | P6_DRIVING, []]
     assert links["D", "B"] == ["FS", "FS", "deleted", 0, []]
     link_type, label, change, _, notes = links["B", "C"]
     assert (link_type, label, change) == ("FF", "FS → FF+2d", "changed")
@@ -105,6 +105,10 @@ const at = (x, y) => ({ x, y, half: 6 });
 console.log(JSON.stringify({
   path: [...drivingPathOf("C", [link("A", "B", 1), link("B", "C", 3), link("C", "A", 1), link("D", "C", 0),
                                 link("E", "C", 1, "deleted")])].sort(),
+  basis: [[1, true], [4, true], [5, true], [1, false], [4, false]].map(([flags, hasP6Driving]) => {
+    const read = readLink(["A", "B", "FS", "FS", "", flags, []], hasP6Driving);
+    return [read.isDriving, read.isRecalculatedDriving];
+  }),
   family: [link("A", "B", 3, "added"), link("A", "B", 3), link("A", "B", 1), link("A", "B", 0)].map(linkFamily),
   down: linkCorners("FS", at(10, 13), at(50, 65), 0, 26),
   back: linkCorners("FS", at(50, 13), at(10, 65), 0, 26),
@@ -120,7 +124,8 @@ def test_the_helpers_of_the_browser():
     """Run by node, by hand: C is driven by B, itself by A (a loop ends); D does not drive, E's link is gone.
     A change colours before the path, the path before driving. FS into a later bar comes down on its top edge
     (65 - 6), into an earlier one along the row's edge (65 - 13); FF goes round both finishes, one lane out
-    (80 + 9 + 5). Spans 2 apart are one."""
+    (80 + 9 + 5). Spans 2 apart are one. What drives is read on P6's dates (flag 4) when the update has them,
+    on the recalculation (flag 1) when it has none."""
     helpers = gantt_assets()["js"].split("export default", 1)[0]
     read_by_node = helpers + HELPERS  # on its standard input: a Windows command line stops at 32,767 characters
     printed = subprocess.run(
@@ -128,6 +133,7 @@ def test_the_helpers_of_the_browser():
     ).stdout
     assert json.loads(printed) == {
         "path": ["A", "B", "C"],
+        "basis": [[False, True], [True, False], [True, True], [True, True], [False, False]],
         "family": ["added", "path", "driving", "other"],
         "down": [[10, 13], [54, 13], [54, 59]],
         "back": [[50, 13], [59, 13], [59, 52], [1, 52], [1, 65], [10, 65]],
@@ -145,4 +151,5 @@ def test_a_first_drawing_has_the_link_bar_and_no_link(two_updates):
     data = gantt_data(rows, links=awaited.links, path=awaited.path, logic_request=3)
     assert data["links"] == [] and awaited.path == {}
     assert data["isLogicPending"] and data["logicRequest"] == 3 and data["hasLogic"] and not data["isDrivingKnown"]
+    assert not data["hasP6Driving"]
     assert not gantt_data(rows)["isLogicPending"]

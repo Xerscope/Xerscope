@@ -14,12 +14,12 @@ from dataclasses import dataclass
 import pandas as pd
 
 from ..xer.model import Snapshot
-from .activity_trail import driving_flags
+from .activity_trail import driving_flags, driving_flags_on_p6_dates
 from .changelog import links_compared
 
 CHANGED, UNCHANGED, ADDED, DELETED, EXTERNAL = "changed", "unchanged", "added", "deleted", "external"
 NOT_ON_A_TASK = ["Project", "Relationships", "Calendars", "Options"]  # changelog categories a node does not list
-LINK_COLS = ["pred_code", "succ_code", "before", "after", "change", "driving_before", "driving"]
+LINK_COLS = ["pred_code", "succ_code", "before", "after", "change", "driving_before", "driving", "driving_on_p6_dates"]
 NODE_COLS = [
     "task_code",
     "level",
@@ -54,21 +54,26 @@ class LogicGraph:
 def links_with_driving(old: Snapshot, new: Snapshot) -> pd.DataFrame:
     """Return the links of both updates compared (LINK_COLS), with whether each drives in each update.
 
-    Driving is recalculated (P6 does not export it): None where the update has no such link or cannot
-    be scheduled.
+    ``driving`` and ``driving_before`` are recalculated (P6 does not export its flag); ``driving_on_p6_dates``
+    is the same rule on the dates P6 stored in ``new``. None where the update has no such link, cannot be
+    scheduled, or holds no such date.
     """
     links = links_compared(old, new)
     pairs = list(zip(links["pred_code"], links["succ_code"], strict=True))
-    for column, snapshot in (("driving_before", old), ("driving", new)):
-        flags = _driving_by_pair(snapshot)
+    for column, by_link in (
+        ("driving_before", driving_flags(old)),
+        ("driving", driving_flags(new)),
+        ("driving_on_p6_dates", driving_flags_on_p6_dates(new)),
+    ):
+        flags = _driving_by_pair(by_link)
         links[column] = pd.Series([flags.get(pair) for pair in pairs], index=links.index, dtype=object)
     return links
 
 
-def _driving_by_pair(snapshot: Snapshot) -> dict[tuple[str, str], bool]:
+def _driving_by_pair(by_link: dict[tuple[str, str, str], bool]) -> dict[tuple[str, str], bool]:
     """Return whether any link of each (predecessor, successor) pair drives: two activities may be tied twice."""
     by_pair: dict[tuple[str, str], bool] = {}
-    for (predecessor, successor, _), drives in driving_flags(snapshot).items():
+    for (predecessor, successor, _), drives in by_link.items():
         pair = (predecessor, successor)
         by_pair[pair] = by_pair.get(pair, False) or bool(drives)
     return by_pair

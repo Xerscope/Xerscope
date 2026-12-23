@@ -186,13 +186,21 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   part of a bar is the work done, a hatched bar is complete, a thick frame is a negative total float, an
   amber line under a bar is the longest path; the figure after a bar is its move in working days. The
   relationships are drawn over the bars as P6's Trace Logic draws them (solid = driving, dashed = not),
-  chosen among None, Longest path, Driving and Changed, with what changed since the update compared with:
+  chosen among None, Longest path, Driving (P6 dates), Driving (recalculated) and Changed, with what changed since the update compared with:
   green = added, violet = type or lag changed, pink dashed with a cross = deleted. The chart is drawn first and its
   relationships a moment later, so that the page opens as fast as before on a large schedule. The readout adds negative float,
   SPI, BEI and CPLI (as Earned value and Schedule health compute them); the WBS branch, the filters and the two switches are in one
   popover, the figures under the chart; rows, relationships and scale are three lists of the chart, there in full
   screen too. The full screen covers the page and is left by its button or by Esc. The column titles, the relationships and
   the figures say in a tooltip what they are in P6, DCMA 14-Point or EVMS terms.
+- Gantt & WBS: the filter "Driving tasks only" keeps the open tasks on the longest path, as P6 flagged them ("P6
+  only") or, when P6 flagged none, as recalculated. In Ask, "driving" and "longest path" no longer keep finished
+  tasks.
+- Gantt & WBS: "Driving (P6 dates)" says which relationships drive on the dates P6 stored, without recalculating
+  them; it is what the chart draws solid. "Driving (recalculated)" keeps the former reading.
+- Ask the schedule proposes filters instead of choosing one: each word opens a list of what it may mean in the
+  schedule (a WBS branch, a task code, words of the task names, start or finish in a period), each with the tasks
+  it gives, and nothing is applied before a click (ADR-0042). A word found nowhere is named and left out.
 - Gantt & WBS: a task picked opens its sheet beside the rows: its dates, all it waits for and all it drives.
 - Gantt & WBS and Tasks: the columns are resized by the edge of their title, with the pointer or the arrow keys.
 - Gantt & WBS answers at once on a large schedule: a click is marked before the page has computed the rest, the

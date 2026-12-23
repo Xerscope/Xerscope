@@ -34,7 +34,6 @@ LAYERS = {  # layer -> exactly what it imports from the other layers
         "sample",
         "verify",
         "crosscheck",
-        "anonymize",
         "dalux",
         "app.diagnostic",
         "config",
@@ -102,6 +101,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
     "baseline_export": {"baseline_file", "session", "xml_baselines"},
     "baselines": {"baseline_export", "baseline_file", "session", "ui"},
     "cache": {"baselines"},
+    "ask_field": {"cache", "loading", "ui"},
     "window_draft": {"baseline_file", "session", "ui"},
     "baseline_window": {
         "baseline_export",

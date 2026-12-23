@@ -316,6 +316,7 @@ def gantt_data(
         **_rows_and_links(rows, links, is_held),
         "hasLogic": links is not None,
         "isDrivingKnown": links is not None and bool(links["driving"].notna().any()),
+        "hasP6Driving": links is not None and bool(links["driving_on_p6_dates"].notna().any()),
         "linkColours": LINK_COLOURS,
         "logicSince": logic_since,
         "isLogicPending": bool(logic_request),
