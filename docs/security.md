@@ -12,7 +12,7 @@ There are no roles inside the app: every reader sees every export of the folder.
 | Who | May | Set by |
 |---|---|---|
 | A visitor without a passkey sign-in | see the sign-in page; everything else answers 404 or goes to it | Caddy, oauth2-proxy |
-| A reader (a line in `readers/emails.txt`, a passkey in Pocket ID) | read every export, compute, download; upload a standard, report counts, a report layout and a Dalux export for their own session; list and end their own sign-ins; add words to `lexicon/suggested/` | oauth2-proxy and the app, both on the readers file |
+| A reader (a line in `readers/emails.txt`, a passkey in Pocket ID) | read every export, compute, download; upload a standard, report counts, a report layout and a Dalux export for their own session; list and end their own sign-ins | oauth2-proxy and the app, both on the readers file |
 | The administrator (the host's account, Pocket ID's admin) | add and remove readers, put exports, read the logs, change the stack | the host's file permissions, Pocket ID |
 
 - A reader cannot choose a folder, upload an `.xer`, see another reader's session, or change their own email.

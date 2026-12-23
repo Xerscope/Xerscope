@@ -66,7 +66,7 @@ jobs:
           docker build -t "$XERSCOPE_POCKET_ID_IMAGE" pocket-id
       - name: Keys, one listed reader, three weeks of the demo series
         run: |
-          mkdir -p secrets readers pocket-id-data lexicon/curated lexicon/generated lexicon/suggested
+          mkdir -p secrets readers pocket-id-data lexicon/curated lexicon/generated
           sudo sh pki.sh 65532
           openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 -subj "/CN=ci edge" \
             -addext "subjectAltName=DNS:$XERSCOPE_HOST,DNS:$XERSCOPE_AUTH_HOST" -keyout ci/edge.key -out ci/edge.crt
@@ -75,7 +75,7 @@ jobs:
           openssl rand -hex 24 | tr -d '\n' | tee "$RUNNER_TEMP/client_secret" > secrets/oidc_client_secret
           echo "ci-reader@example.com" > readers/emails.txt
           uv run xerscope sample --weeks 3 --out "$XERSCOPE_EXPORTS"
-          sudo chown 65532 secrets/* ci/edge.key pocket-id-data lexicon/suggested
+          sudo chown 65532 secrets/* ci/edge.key pocket-id-data
           sudo chmod 600 secrets/* && sudo chmod 700 pocket-id-data
       - run: docker compose up -d --wait --wait-timeout 180
       - name: A passkey sign-in, who may read, Sign out, and the app out of reach without oauth2-proxy

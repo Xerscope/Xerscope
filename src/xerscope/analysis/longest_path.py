@@ -89,6 +89,19 @@ def longest_path(snapshot: Snapshot) -> tuple[list[str], str]:
     return sorted(set(funnel.rows["task_code"])), source
 
 
+def driving_tasks(snapshot: Snapshot, is_p6_only: bool) -> tuple[list[str], str]:
+    """Open activities that drive the project finish, by Activity ID, and where they were read.
+
+    "Longest path defines the sequence of driving activities that determine the project end date" (Oracle, P6
+    help, About Critical Path Activities); "the longest path is also referred to as the driving path"
+    (GAO-16-89G, p. 78). ``is_p6_only``: those P6 flagged and no other, none (``UNKNOWN``) when it flagged
+    none; otherwise ``longest_path``.
+    """
+    if is_p6_only and not snapshot.by_code["on_longest_path"].any():
+        return [], UNKNOWN
+    return longest_path(snapshot)
+
+
 def is_on_longest_path(snapshot: Snapshot, task_codes: pd.Series) -> pd.Series:
     """Return, for each Activity ID of ``task_codes``, whether it is open and on the longest path of ``snapshot``."""
     return task_codes.isin(longest_path(snapshot)[0])

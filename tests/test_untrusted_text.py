@@ -11,6 +11,7 @@ import threading
 import time
 import tomllib
 from pathlib import Path
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -19,7 +20,7 @@ from streamlit.testing.v1 import AppTest
 
 import xerscope
 from xerscope.analysis.standards import MAX_CHECKS, MAX_LONG_TEXT, MAX_SHORT_TEXT, builtin_standards, loads_standard
-from xerscope.app import loading, sign_in
+from xerscope.app import ask_field, loading, sign_in
 from xerscope.viz.charts import build_activity_float, build_finish_trend
 
 SOURCE = Path(xerscope.__file__).parent
@@ -227,3 +228,16 @@ def test_every_text_field_of_the_app_is_bounded():
             if is_field and "max_chars" not in {keyword.arg for keyword in node.keywords}:
                 unbounded.append(path.name)
     assert unbounded == ["files_window.py"]
+
+
+@pytest.mark.oracle("property")
+def test_a_word_of_the_ask_field_heads_its_list_as_written(monkeypatch):
+    """A list's label reads Markdown: a word of the sentence is not to draw a link or an image there."""
+    labels = []
+    column = SimpleNamespace(selectbox=lambda label, *_, **__: labels.append(label))
+    monkeypatch.setattr(ask_field.query, "counts", lambda *_: {None: 0})
+    monkeypatch.setattr(ask_field.st, "session_state", {})
+    for is_guess in (False, True):
+        slot = SimpleNamespace(at=0, word=LINK, readings=(), is_guess=is_guess)
+        ask_field._show_slot(column, None, slot, {0: None}, None, "gantt")
+    assert len(labels) == 2 and not [label for label in labels if LINK in label]

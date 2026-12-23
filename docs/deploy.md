@@ -213,7 +213,7 @@ The project folder (`/opt/xerscope`) is a copy of the `deploy/` folder of the re
 | `.env.example` | nothing: the template of `.env` (§6) |
 | `tailscale/` | not used on the host: the Tailscale image is pulled (`xerscope-tailscale`), never built there |
 | `oauth2-proxy/`, `pocket-id/` | not used on the host: their images are pulled (`xerscope-oauth2-proxy`, `xerscope-pocket-id`), never built there |
-| `lexicon/` | create it with `generated/`, `curated/` and `suggested/` in it, owned by the app's account (§10) |
+| `lexicon/` | create it with `generated/` and `curated/` in it, owned by the app's account (§10) |
 
 Add a `.env` from `.env.example` (§6). A required variable left out stops the start with
 `required variable XERSCOPE_PATH is missing a value: secret URL prefix` (the same, each with its
@@ -445,7 +445,7 @@ pin a digest (§7).
 - [ ] Tailnet policy: tagged nodes reach nothing (`grants` source `autogroup:member`, §3).
 - [ ] App and Caddy images pinned by digest (`:1.0.0-rc.1@sha256:…`, §7), not by `latest`; the build verified with `gh attestation verify`; the Dockerfiles' base images are pinned the same way (`Dockerfile`, `deploy/caddy/Dockerfile`).
 - [ ] Memory and PID caps on the eight containers, bounded tmpfs, read-only root filesystems; `docker compose up` prints no `does not support memory limit` (§7).
-- [ ] `lexicon/` (§10): owned by the app's account, mode 700; `curated/` read-only in both containers, `generated/` written by `lexicon-init` only, `suggested/` by the app only (purged by `lexicon-init` and by the app). `lexicon-init` is not started by `up` (profile `lexicon`, §10).
+- [ ] `lexicon/` (§10): owned by the app's account, mode 700; read-only in the app; `generated/` written by `lexicon-init` only. `lexicon-init` is not started by `up` (profile `lexicon`, §10).
 - [ ] The visitor cannot type a folder path nor upload an XER (`XERSCOPE_DATA_LOCKED`), sees no traceback (§5) and no Debug page (`XERSCOPE_DEBUG_PAGE` unset). `XERSCOPE_DEBUG_PAGE=1`
   in `.env`, stack recreated, puts the page back for a diagnosis: it shows whoever holds the URL how the app
   read every loaded file (block 12, the server's runtime, stays hidden on this stack); remove the line
@@ -464,21 +464,17 @@ pin a digest (§7).
 
 ## 10. The Gantt "Ask" field
 
-The Gantt & WBS page takes a sentence ("critical not started in civil works", "jalons en retard")
-and turns it into its own filters, a one-sentence answer and a population funnel
-(`analysis/query.py`, the grammar in `analysis/ask/`): a keyword grammar over the file's lexicon (WBS, activity codes,
-resources, activity-name words), the company's trade words and the files' variants, typos
-read at a lower confidence. Nothing else runs: no model, no container, no network access.
-Measured on the demo with the tests' generic lexicon (`tests/asklex.py`): 100 % of
-`tests/ask/dev.toml`, 100 % of the held-out sentences, 100 % of the demo's own lexicon
-(`ask-bench --self`); on a company's file, `xerscope ask-bench <folder> --self --lexicon
-<folder>/curated --anonymize` counts the labels its lexicon misses, by kind, without naming anything;
-without `--anonymize`, on the PC that holds the file, it names them.
+The Gantt & WBS page takes a sentence ("critical not started in civil works", "jalons en retard") and
+offers, for each word, the filters it may mean in the schedule, each with the number of tasks it gives
+(`analysis/query.py`, the grammar in `analysis/ask/`). The reader picks; the page then applies the
+combination, one named step per filter. The words come from the file (WBS, activity codes, resources, task
+names), from the company's trade words and from the files' variants. Nothing else runs: no model, no
+container, no network access.
 
 **The lexicon folder lives on the host only.** No lexicon file is in the repository or the
 image (`tests/test_docker.py` checks every `.toml` packaged), none can be uploaded (the
 standard upload refuses one, §5) and none can be downloaded from the app.
-`XERSCOPE_LEXICON_DIR` (default `./lexicon`, in the project folder) holds three folders, created by hand,
+`XERSCOPE_LEXICON_DIR` (default `./lexicon`, in the project folder) holds two folders, created by hand,
 owned by the `XERSCOPE_UID` account and readable by it only (Docker would create a missing
 one owned by root, and the containers could not write it). Compose mounts it at `/lexicon` in both
 containers, and the app and the CLI read it from `XERSCOPE_LEXICON` (`/lexicon` in the `xerscope`
@@ -488,7 +484,6 @@ service; unset, the Ask field reads no lexicon folder):
 |---|---|---|---|
 | `generated/` | `lexicon-init` only, when you run it | `variants.toml` only, less the refusals | `variants.toml`: the exports' variants per source column, plurals and abbreviations (`analysis/ask/generated.py`); `report.txt`: groups per column, those new since the last run, and the section "to review (one letter apart, not used)": one pair per line with its column, never read by the Ask field |
 | `curated/` | you, by hand; read-only in both containers | yes | `*.toml`: trade words (`[[group]] words = ["CVC", "HVAC"]`) and refusals of generated groups (`[[refuse]] column = "PROJWBS.wbs_name"`, `words = ["fondation", "fondations"]`: the generated group holding all those words is dropped; a refusal wins over `generated/`) |
-| `suggested/` | the app only, appending | no | `suggestions.toml`: one `[[suggestion]]` per click on a "Did you mean" label: the unknown word, the label, its source column, the filter (facet, value) and the date, never the sentence asked |
 
 Two words one letter apart are never read as one: on public XER files that rule joined
 different words ("screed" / "screen", "coarse" / "course", "lighting" / "lightning") and
@@ -496,17 +491,15 @@ nothing in the files tells them from a typo ("gybsum" / "gypsum"). Read the "to 
 section of `report.txt` after a run and copy each true typo into a `curated/` file
 (`[[group]] words = ["gybsum", "gypsum"]`).
 
-A word taught by a click holds for the visitor's session at once; for every session, copy
-it into a `curated/` file, then `docker compose restart xerscope` (the app reads `curated/` once per process, like `generated/`). A suggestion older than 90 days whose word `curated/` does not
-hold is purged by `lexicon-init` and by the app at its next click, under the same lock: a
-stack where `lexicon-init` is not run for months still keeps none past 90 days. `xerscope lexicon /lexicon/curated` checks the curated files (a bad
+After a change in `curated/`, run `docker compose restart xerscope`: the app reads it once per process, like
+`generated/`. `xerscope lexicon /lexicon/curated` checks the curated files (a bad
 file is named and the exit code is 1, never fatal to the app; Debug block 14, wherever the Debug page is on, lists the load errors,
 each as its file and where it fails: line and column, byte (a file not saved as UTF-8), group or refusal number; never the words it holds).
 
 `lexicon-init` (`deploy/compose.yaml`) runs `xerscope lexicon build /data --out /lexicon`
 with the app's image and account, no network (`network_mode: none`), a read-only root
 filesystem, no capability, `no-new-privileges`, the exports read-only and the lexicon
-read-only but for `generated/` and `suggested/`. Both must exist: a missing one stops it
+read-only but for `generated/`, which must exist: without it the run stops
 with `error: create <folder> owned by the app account, see docs/deploy.md §10` and exit
 code 1 (it never creates one: Docker would make it root's). Files are replaced through a temporary file
 and a rename, created 0600 (`mkstemp`); its log holds counts only.
@@ -521,8 +514,7 @@ largest export's, whatever their number. `report.txt` ends with a section `skipp
 line; the log says `<n> file(s) skipped, named in generated/report.txt` and never names an
 export (their names are often the project's), nor quotes one. When no export passes (or the
 folder holds none), `generated/` is left as it is, the log says `error: no valid XER file in
-the source folder (<n> skipped), generated/ left as it is` and the exit code is 1; the
-suggestions are then not purged either (the app still purges them at its next click).
+the source folder (<n> skipped), generated/ left as it is` and the exit code is 1.
 
 **When to run it.** `lexicon-init` is in the compose profile `lexicon`: `docker compose up`
 leaves it out, and the app never waits for it. The app starts
@@ -539,27 +531,11 @@ docker compose run --rm lexicon-init
 Compose enables the profile of a service named on the command line by itself (Docker docs,
 "Using profiles with Compose"). The output is one line per column
 (`<column>: <n> group(s), <k> new`), a total (`<n> group(s) from <k> file(s) written, <m> new`),
-the skipped line if any, then `suggestions: <kept> kept, <purged> purged`, exit code 0
-(1 when `suggestions.toml` was edited by hand into something that is not TOML: it is left as it is). The app reads `generated/` and `curated/` (trade words and refusals) once per process:
+the skipped line if any, exit code 0. The app reads `generated/` and `curated/` (trade words and refusals) once per process:
 `docker compose restart xerscope` to use the new files.
 
-Threat model of the folder, written from a web page. *Who writes:* any reader signed in
-reaches the teach buttons. *What they control:* the unknown word (any text typed
-in the Ask field) and the choice among the labels offered (the file's own labels). *What
-stops them:* the file name is fixed (`suggestions.toml`, no path from the input); word and
-label are NFKC-normalised, at most 64 and 160 characters, letters, digits and
-`` .-_'&/()·,:+#`` only (no control character, newline, bracket, quote, backslash, `=` or
-invisible Hangul filler),
-written through `json_quote`, so no TOML table can be injected; one exclusive `flock`
-serialises the size check and the append; the file stops at 256 KB (a refusal shows a
-neutral line that does not repeat the word); it is opened with `O_NOFOLLOW` (a symlink put
-in its place is not followed) and created 0600; nothing is printed or logged. *What it cannot
-reach:* the Ask field of any session, since `suggested/` is read by nothing until you copy a
-word into `curated/`; `curated/` and `generated/`, read-only in the app. *What is left:* a
-visitor can fill `suggestions.toml` up to its cap with distinct words (one correction, word,
-label and column, is kept once; past the cap the corrections stop being recorded, the app
-keeps working), and the words typed land on the host for up to 90 days.
-`tests/test_ask_suggested.py` has one test per guard.
+The web page writes nothing in this folder: the app's mount is read-only, and no word a visitor types is
+kept past the session ([ADR-0042](adr/0042-ask-proposes-filters-the-reader-picks.md)).
 
 A language model was measured against this and not kept (its measurement client has since
 been removed): understanding the sentence,

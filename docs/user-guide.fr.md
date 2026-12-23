@@ -57,7 +57,7 @@ Le guide applique les conventions suivantes :
 - L'application écrit *labor* et *anonymized*. Le guide cite les libellés tels quels et écrit
   ailleurs « main-d'œuvre » et « anonymisé ».
 - Les dates et les heures sont écrites comme l'outil les affiche : `2026-10-19` ou `19 Oct 2026`, ou
-  `20/12/2026` dans le bandeau du champ **Ask the schedule**, et l'heure au format 24 heures
+  `20/12/2026` dans les listes du champ **Ask the schedule**, et l'heure au format 24 heures
   (`08:00`).
 - Tous les exemples utilisent la série de démonstration, un projet synthétique nommé `PRJ-ALPHA`.
 
@@ -322,9 +322,7 @@ xerscope est conçu pour des plannings qui ne doivent pas quitter votre machine�
   jamais sur le disque. Pendant l'arrivée d'un fichier de plus de 1 Mo, le gestionnaire de
   téléversement de Streamlit le fait passer par un fichier temporaire du répertoire temporaire du
   système, supprimé une fois lu. Pour éviter cette copie temporaire, lisez le fichier depuis un
-  dossier. L'application elle-même n'écrit rien sur le disque, à une exception près : une correction
-  enseignée dans le champ **Ask the schedule** est enregistrée quand un dossier de lexique est
-  configuré, ce qui n'est pas le cas par défaut.
+  dossier. L'application elle-même n'écrit rien sur le disque.
 - La ligne de commande n'écrit que là où vous le lui demandez, et les téléchargements sont
   anonymisés par défaut.
 
@@ -804,9 +802,9 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    Le chiffre après une barre est l'écart de fin par rapport à la mise à jour comparée, en jours
    ouvrés, négatif quand la fin recule. Trois listes au-dessus du graphique règlent la vue. **Rows**
    (Lignes) : jusqu'où le WBS est déplié. **Relationships** (Relations) : celles qui sont tracées sur les
-   barres, **None** (Aucune), **Longest path**, **Driving** (Directrices) ou **Changed** (Modifiées :
+   barres, **None** (Aucune), **Longest path**, **Driving (P6 dates)** (Directrices, dates P6), **Driving (recalculated)** (Directrices, recalculées) ou **Changed** (Modifiées :
    ajoutées, supprimées, ou dont le type ou le lag a changé depuis la mise à jour comparée) ; en trait plein
-   si elles sont directrices, en tireté sinon. **Scale** (Échelle) : **Project** (Projet), **Quarter**
+   si elles sont directrices, en tireté sinon (voir [Liens directeurs](#liens-directeurs-driving)). **Scale** (Échelle) : **Project** (Projet), **Quarter**
    (Trimestre), **Month** (Mois) ou **Week** (Semaine), les trois dernières défilant latéralement quand le
    projet est plus large, ou **Whole project, names only** (Projet entier, noms seuls). **Changes**
    (Modifications) liste ce qui a changé dans les relations. Pour redimensionner une colonne, faites glisser le
@@ -837,20 +835,59 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
 
 Pour filtrer le Gantt par une phrase, procédez comme suit sur la même page :
 
-1. Dans **Ask the schedule**, saisissez une phrase, par exemple
-   `critical not started in civil works`, puis appuyez sur `Enter` (touche Entrée). Un bandeau sous
-   le champ indique ce qui a été compris. Sur la dernière mise à jour de la démonstration, il
-   indique « 2 activities critical not started in CIV · Civil works; worst float -9 wd (C3050),
-   latest finish 20/12/2026. »
-2. Pour retirer un filtre, cliquez sur sa pastille, qui se termine par **×**. Pour effacer la
-   phrase, cliquez sur **Show all** (Tout afficher).
-3. Si le bandeau nomme un mot qu'il ne connaît pas, cliquez sur l'un des libellés sous
-   **Did you mean** (Vouliez-vous dire), ou reformulez avec les mots du fichier.
+1. Dans **Ask the schedule**, saisissez une phrase, par exemple `critical not started in civil works`, puis
+   appuyez sur `Enter` (touche Entrée). Chaque mot ouvre une liste des filtres qu'il peut désigner dans ce
+   planning, chacun avec le nombre de tâches qu'il donne. Sur la dernière mise à jour de la démonstration,
+   `civil works` propose d'abord la branche WBS **Civil works**, puis les tâches et les branches dont le nom
+   contient ces mots.
+2. Choisissez une autre lecture si la première n'est pas la bonne, ou **(left out)** (Ignoré) pour ignorer le
+   mot. Tapez dans une liste pour y chercher. La ligne sous les listes suit vos choix : « 30 → Critical 18 → Not
+   started 14 → WBS: Civil works 2 ».
+3. Cliquez sur **Show 2 tasks** (Afficher 2 tâches) pour appliquer les filtres à la page. Les listes restent
+   ouvertes, et un changement s'applique alors aussitôt. Pour effacer la phrase, cliquez sur **Show all** (Tout
+   afficher).
+
+Un mot que le fichier ne contient pas est nommé et ignoré ; quand un mot proche existe, une liste le propose. Un
+mois sans année, comme `en mai`, est le plus proche de la date d'avancement, et sa liste propose les tâches qui
+y commencent, celles qui y sont actives et celles qui y finissent.
 
 Le champ lit l'anglais et le français. Il combine les mots avec `and`, `or`, `not` et des
 parenthèses, compare des mesures (`float < 10 d`) et lit des dates (`starting next week`). Les mots
 qui nomment un nœud WBS, un code ou une ressource doivent être ceux du fichier. Le champ utilise une
 grammaire de mots-clés. Aucun modèle n'intervient.
+
+### Tâches directrices (Driving)
+
+Une tâche est directrice quand elle n'est pas terminée et se trouve sur le Longest Path : la suite de tâches qui
+fixe la fin du projet. Par exemple, A puis B puis C fixent la fin et D, liée à C, a 5 jours de Float : A, B et C
+sont directrices, pas D, même quand une contrainte amène son Float à 0. Directrice ne veut donc pas dire critique.
+
+Sous **Filters**, **Driving tasks only** (Tâches directrices seulement) les garde, et **Read from** (Lues dans) dit
+où elles sont lues :
+
+- **P6 only** (P6 seulement, par défaut) : les tâches que P6 a marquées dans sa colonne Longest Path, et aucune
+  autre. Quand P6 n'en a marqué aucune, la page le dit et ne dessine aucune tâche.
+- **P6, else recalculated** (P6, sinon recalculé) : les mêmes, ou le Longest Path que xerscope recalcule quand P6
+  n'en a marqué aucune.
+
+Une ligne donne le nombre de tâches directrices du projet, où elles ont été lues, et combien sont des Level of
+Effort (P6 peut en marquer ; **Hide LOE** les retire du graphique). Dans **Ask the schedule**, `driving tasks` ou
+`chemin directeur` lit la marque de P6.
+
+### Liens directeurs (Driving)
+
+Un lien est directeur quand la date qu'il autorise atteint celle de son successeur, et le tient donc en place :
+le début pour FS et SS, la fin pour FF et SF, en temps ouvré du calendrier du successeur. Par exemple, A finit
+vendredi à 17:00 et B, lié en FS, commence lundi à 08:00 : A dirige B. Si B commence mercredi, A ne le dirige
+pas.
+
+- Plusieurs liens peuvent diriger une même tâche, et un lien directeur n'est pas toujours critique. La chaîne de
+  liens directeurs qui fixe la fin du projet est le Longest Path.
+- Un travail terminé ne dirige rien. Une contrainte Mandatory qui l'emporte sur un lien l'empêche de diriger.
+- P6 n'écrit pas son propre indicateur Driving dans un XER. **Driving (P6 dates)** (Directeurs, dates P6)
+  applique la règle aux dates enregistrées par P6, sans aucun recalcul. **Driving (recalculated)** (Directeurs,
+  recalculés) l'applique aux dates que xerscope recalcule ; les deux ne diffèrent que là où le recalcul
+  diffère de P6. Trace Logic et la fiche d'une tâche utilisent les dates recalculées.
 
 ### Exporter pour Power BI et télécharger des données anonymisées
 
@@ -1020,7 +1057,6 @@ d'une commande. Certaines options y figurent sans description.
 | `pv-compare` | Comparer PV et EV avec un export Activities de P6 | `path` : un fichier, la mise à jour |
 | `dalux` | Lire un export de liste Dalux et compter ses points ; avec `--xer`, les relier aux tâches | `file` : l'export XLSX ; inutile avec `--template` |
 | `sample` | Générer la série de démonstration | Aucun |
-| `ask-bench` | Noter la lecture du champ **Ask the schedule** | `path` : un fichier ou un dossier ; la dernière mise à jour est lue |
 | `lexicon` | Lister ou construire les mots que le champ **Ask the schedule** lit comme un seul | `folder` : un dossier facultatif de groupes `*.toml` ; ou `build`, puis `source`, un dossier de fichiers `.xer` |
 
 Les règles suivantes s'appliquent aux commandes qui lisent des fichiers :
@@ -1029,10 +1065,10 @@ Les règles suivantes s'appliquent aux commandes qui lisent des fichiers :
   Les sous-dossiers et les autres fichiers ne sont pas lus.
 - Un fichier nommé explicitement est lu quelle que soit son extension. Un export P6 XML nommé comme
   mise à jour est lu pour l'une de ses Baselines, sans avertissement.
-- `~` est développé dans les chemins de `info`, `check`, `recalc`, `crosscheck` et `ask-bench`, et
+- `~` est développé dans les chemins de `info`, `check`, `recalc` et `crosscheck`, et
   dans les trois options de chemin de `app`.
 - `info`, `check` et `export` lisent les fichiers dans l'ordre des Data Dates, puis par nom de
-  fichier. `recalc` les lit dans l'ordre donné. `info`, `check`, `export` et `ask-bench` refusent
+  fichier. `recalc` les lit dans l'ordre donné. `info`, `check` et `export` refusent
   deux fichiers de même Data Date.
 - Dans un dossier, un seul fichier `.xer` illisible arrête la commande, sauf pour `lexicon build`.
 - Les fichiers de sortie existants sont écrasés sans confirmation. Rien n'est écrit en dehors de ce
@@ -1089,13 +1125,8 @@ ne prend pas de valeur.
 | `dalux` | `--out OUT` | Aucune | Avec `--xer`, écrit chaque point et chaque tâche dans ce CSV, sans objet ni description. |
 | `sample` | `--out OUT` | `data/sample` | Dossier de destination, créé avec ses parents. |
 | `sample` | `--weeks WEEKS` | `8` | Nombre de fichiers hebdomadaires. Avec 0 ou moins, aucun fichier n'est écrit et le dossier est tout de même créé. |
-| `ask-bench` | `--cases CASES` | Aucune | Fichier TOML de phrases `[[case]]` dont les filtres sont connus. Répétable. La commande a besoin de `--cases`, de `--self` ou des deux. |
-| `ask-bench` | `--self` | Désactivée | Note les libellés du fichier lui-même, dits de toutes les façons que lit la grammaire. |
-| `ask-bench` | `--anonymize` | Désactivée | Note `--cases` sur la copie anonymisée du fichier. |
-| `ask-bench` | `--lexicon LEXICON` | Aucune | Dossier de groupes de synonymes `*.toml` à ajouter. |
-| `ask-bench` | `--show SHOW` | `20` | Phrases manquées à afficher par jeu. |
 | `lexicon` | `--word WORD` | Aucune | Affiche les mots lus comme celui-ci. |
-| `lexicon` | `--out OUT` | Aucune | Avec `build` : le dossier du lexique. Ses sous-dossiers `generated` et `suggested` doivent exister. |
+| `lexicon` | `--out OUT` | Aucune | Avec `build` : le dossier du lexique. Son sous-dossier `generated` doit exister. |
 | `info`, `check`, `recalc`, `changelog`, `report`, `export`, `pv-compare` | `--project PROJECT` | Choisi par règle | Nom court du projet (`PROJECT.proj_short_name`), exact et sensible à la casse, pour les fichiers qui contiennent plusieurs projets. `changelog` l'applique aux deux fichiers, `pv-compare` à la mise à jour. |
 
 Quand plusieurs options de Baseline de `check` sont données, la première qui existe l'emporte pour
@@ -1122,7 +1153,6 @@ Le tableau suivant indique ce que chaque commande affiche sur la sortie standard
 | `crosscheck` | `agree` et `checks` par fichier, puis `<n> disagreement(s) out of <m> checks`. | Avec `--out` : un CSV de chaque comparaison. |
 | `pv-compare` | `<update> at <data date> against <csv> (tolerance 0.01 h)` ; un tableau de totaux par groupe (`all`, `matched`, `only P6`, `only xerscope`, `in update, not in baseline`, `in baseline, not in update`) ; `<n> activities in gap; tables written to <folder>/`. | `10_pv_p6_totals.csv`, `10_pv_p6_by_schedule_pct.csv`, `10_pv_p6_gap_causes.csv`, `10_pv_p6_by_calendar.csv` et `10_pv_p6_activities_in_gap.csv`. Seul le dernier contient des codes et des noms d'activités. |
 | `sample` | Les chemins écrits. | Un fichier par semaine à partir du 2026-08-31, nommé `PRJ-ALPHA_<data date>.xer`. Le contenu est identique à chaque exécution. |
-| `ask-bench` | Les scores. | Rien. |
 | `lexicon` | Les groupes des fichiers `*.toml` du dossier, un par ligne, puis `<n> group(s), <m> word(s) in <FOLDER>` ; une ligne `error: <file>: <reason>` pour un fichier qui ne se charge pas. Sans dossier : `0 group(s), 0 word(s)`, car aucun lexique n'est livré avec xerscope. | `lexicon build FOLDER --out LEXICON_FOLDER` lit les fichiers `.xer` de `FOLDER` (64 Mo chacun au plus) et écrit `generated/variants.toml` et `generated/report.txt` sous le dossier du lexique. |
 
 La commande `app` n'ouvre aucun navigateur et reste au premier plan. Elle ne vérifie pas que ses
@@ -1179,9 +1209,9 @@ de sortie de Streamlit.
 
 | Code | Signification | Cas |
 |---|---|---|
-| 0 | Terminé | Toute commande qui se termine normalement, y compris `recalc` avec des différences et `ask-bench` avec des scores faibles. |
+| 0 | Terminé | Toute commande qui se termine normalement, y compris `recalc` avec des différences. |
 | 1 | Un constat | `check --fail-on` (stderr : `<n> result(s) with status error/fail`) ; `check --expect` (stderr : `<n> difference(s)`) ; une différence de `crosscheck` ; un fichier de `lexicon` qui ne se charge pas. |
-| 1 | Une commande qui ne peut pas faire son travail | `ask-bench` sans `--cases` ni `--self` (stderr) ; `lexicon build` quand `generated/` ou `suggested/` manque, quand aucun fichier ne passe son contrôle ou quand le fichier de suggestions n'est pas du TOML (stdout) ; `crosscheck` sans son extra (une trace d'appels Python). |
+| 1 | Une commande qui ne peut pas faire son travail | `lexicon build` quand `generated/` manque ou quand aucun fichier ne passe son contrôle (stdout) ; `crosscheck` sans son extra (une trace d'appels Python). |
 | 2 | Une entrée inutilisable | Un chemin manquant, un fichier tronqué ou endommagé, un standard inconnu : une ligne `xerscope: <reason>` sur stderr. Une erreur dans la commande elle-même : l'usage, puis une ligne `xerscope: error: ...` ou `xerscope <command>: error: ...`. `lexicon build` sans `FOLDER` ou `--out` : son usage sur stdout. |
 
 ### Application web
@@ -1202,7 +1232,7 @@ autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 | Menu | Page | Mise à jour | Contenu |
 |---|---|---|---|
 | Overview | **Overview** (page d'ouverture) | La dernière | Son titre dit quand le projet finit et les jours ouvrés perdus ou gagnés depuis la première mise à jour ; dessous, ceux de cette mise à jour. **Percent complete** (% d'avancement), **SPI (labor units)**, **Tasks complete**, **Critical tasks** ; **Forecast finish by update** (Fin prévisionnelle par mise à jour) ; **To look at** (À regarder), les chiffres sous un seuil, chacun avec la page qui l'explique ; repliés : **Score by standard** (Score par standard), une carte par standard disponible, calculée en arrière-plan, et **Updates loaded** (Mises à jour chargées). |
-| Schedule | **Gantt & WBS** | Partagée | **Compare with** ; **Ask the schedule** ; **WBS** ; **Filters** : **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)** (Code de tâche, le code d'activité de P6), **Logic links** (activé), **Hide LOE** (activé) ; le graphique, regroupé par WBS, avec les colonnes **Task / WBS**, **Float (wd)**, **Finish** et les listes **Rows**, **Relationships**, **Scale** ; la fiche de l'activité choisie ; **Trace Logic**, sur toute la page ; les onglets **Details**, **History**, **Floats and constraints**, **Trace Logic settings** ; **Figures** : **Focus**, **% complete** (% d'avancement), **Forecast finish**, **Labor hours** (Heures de main-d'œuvre), **Open critical** (Critiques ouvertes) ; **Population, step by step** ; **Table view**. |
+| Schedule | **Gantt & WBS** | Partagée | **Compare with** ; **Ask the schedule** ; **WBS** ; **Filters** : **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)** (Code de tâche, le code d'activité de P6), **Driving tasks only** (désactivé), **Logic links** (activé), **Hide LOE** (activé) ; le graphique, regroupé par WBS, avec les colonnes **Task / WBS**, **Float (wd)**, **Finish** et les listes **Rows**, **Relationships**, **Scale** ; la fiche de l'activité choisie ; **Trace Logic**, sur toute la page ; les onglets **Details**, **History**, **Floats and constraints**, **Trace Logic settings** ; **Figures** : **Focus**, **% complete** (% d'avancement), **Forecast finish**, **Labor hours** (Heures de main-d'œuvre), **Open critical** (Critiques ouvertes) ; **Population, step by step** ; **Table view**. |
 | Schedule | **Tasks** (Activités) | Partagée | Le WBS et ses activités, avec les durées d'origine et restante, le **% complete**, le début, la fin et la marge ; dessous, pour l'activité cliquée, les onglets **General**, **Status**, **Resources**, **Relationships** et **Constraints**. |
 | Schedule | **Milestone trend** | La dernière | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear** ; le graphique ; **Slippage** ; **Data** (Données). |
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Boutons **Previous** (Précédente), **4 back** (4 en arrière), **First** (Première) ; six cartes ; **Changes by category** (Modifications par catégorie) ; **All changes** avec **Category**, **Change**, **Search** ; **Every week, side by side** (Chaque semaine, côte à côte). |
@@ -1376,7 +1406,7 @@ désactivée pour toute autre valeur.
 | `XERSCOPE_SIGN_IN` | Non définie | `required` sur un serveur derrière le proxy de connexion : aucune page sans lecteur connecté. Toute autre valeur n'affiche aucune page. |
 | `XERSCOPE_DEBUG_PAGE` | Désactivée | Oui ou non. Activée : la page **Debug** est affichée même quand les données sont verrouillées. La page décrit la lecture de chaque fichier à quiconque peut ouvrir l'application. |
 | `XERSCOPE_LOAD_WORKERS` | `2` | Nombre de fichiers lus en même temps, jamais plus d'un par cœur. `1` lit dans le fil d'exécution appelant. Une valeur invalide est ignorée. |
-| `XERSCOPE_LEXICON` | Non définie | Dossier du lexique du champ **Ask the schedule**, avec les sous-dossiers `curated`, `generated` et `suggested`. |
+| `XERSCOPE_LEXICON` | Non définie | Dossier du lexique du champ **Ask the schedule**, avec les sous-dossiers `curated` et `generated`. |
 | `XERSCOPE_SYNC_LOAD` | Désactivée | Oui ou non. Activée : les fichiers sont lus et les scores calculés pendant l'exécution de la page et non en arrière-plan. **Overview** a alors un bouton **Compute scores** (Calculer les scores). Destinée aux tests automatisés. |
 | `XERSCOPE_MPXJ_CPM_JAR` | Non définie | Chemin de la version du moteur de calcul de MPXJ qu'utilise `crosscheck --cpm`. |
 
@@ -1504,7 +1534,7 @@ cités tels que l'outil les affiche. Une partie entre chevrons représente un no
 | Trois contrôles DECM affichent `n/a` avec la note `needs an update 28 days older` | 06A504a, 06A504b et 06A506c ont besoin d'une mise à jour datée d'au moins 28 jours avant celle qui est contrôlée. | Chargez les mises à jour antérieures. Sur une série hebdomadaire, les contrôles sont calculés à partir de la cinquième mise à jour. |
 | Une page indique « Load at least two XER files to compare them. » ou une phrase semblable | **Changelog**, **Delay analysis**, **PPC & progress** et **Milestone trend** comparent des mises à jour. | Chargez au moins deux mises à jour. |
 | `N task(s) renumbered since the baseline: turn on Link by GUID in the Baseline window. ...` | Des Activity ID ont changé depuis la Baseline. | Dans la section **Baseline** de la fenêtre **Files and baseline**, cochez **Link renumbered tasks by GUID**. |
-| « The word « x » is in neither this file nor the lexicon. » | Le champ **Ask the schedule** ne connaît pas le mot. | Utilisez les mots du fichier, ou cliquez sur un libellé sous **Did you mean**. |
+| « Not found in this schedule, left out: x. » | Le champ **Ask the schedule** ne trouve le mot nulle part dans le fichier. | Utilisez les mots du fichier. Un mot proche du fichier est proposé dans une liste, **Did you mean** (Vouliez-vous dire). |
 | Un bouton de téléchargement est remplacé par une erreur `<what> not written: it still holds values of ...` | L'outil d'anonymisation a trouvé des valeurs d'origine restées dans la sortie et a refusé de l'écrire. | Rien n'est écrit. Pour télécharger les données avec leurs propres noms, désactivez **Anonymous exports**. |
 | La page garde une apparence plus ancienne après une mise à jour de xerscope (autres polices) | Selon le texte de l'application elle-même : une ancienne copie encore en cours d'exécution, ou une page qui n'a pas chargé le thème. | Arrêtez l'application et redémarrez-la avec `uv run xerscope app` : elle exécute le code du dossier source tel qu'il est. Puis rechargez la page en contournant le cache (`Ctrl+Shift+R`, soit Ctrl+Maj+R). Pour l'image locale, exécutez `docker compose up -d --build`. Sur la page **Debug**, le bloc 12 montre ce que l'application en cours d'exécution a lu : `Config read` doit indiquer `yes`. |
 | `check --expect` s'arrête avec `<csv>: columns total missing` ou `<csv>: add a 'file' column, N files were checked` | Il manque une colonne au CSV. | Fournissez les colonnes `id`, `found` et `total`, ainsi que `file` quand plusieurs fichiers sont contrôlés. |
