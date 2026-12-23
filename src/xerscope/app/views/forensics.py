@@ -74,12 +74,12 @@ def show_engine_gap(read, old, new) -> None:
         )
         if gap_wd != 0.0
     ]
-    ui.caveat(
-        "xerscope does not recalculate the finish P6 stored in the file (" + "; ".join(gaps) + "). The shifts "
-        "below may come from the recalculation and not from the schedule: read them as indications only. "
-        "The Schedule health page, Integrity standard, lists the dates that differ; the Debug page, block 3, "
-        "the tasks where the difference starts and their form."
+    why = (
+        "; ".join(gaps) + ". The shifts below may come from the recalculation and not from the schedule. The Schedule "
+        "health page, Integrity standard, lists the dates that differ; the Debug page, block 3, the tasks where the "
+        "difference starts and their form."
     )
+    ui.notices([ui.Notice("The recalculated finish is not P6's: read the shifts as indications only.", why)])
 
 
 def show_kpis(read, new) -> None:
@@ -114,16 +114,15 @@ def show_steps(read, old, new) -> None:
     ui.chart(build_half_step(read.steps))
     ui.table(read.steps, key="forensics_steps", reading="forensics_steps")
     if read.is_slip_beyond_period:
-        ui.caveat(
-            f"The progress step lost {abs(read.slip_wd):.1f} wd in a period of {read.period_wd:.1f} wd. "
-            "AACE 29R-03 3.4.K.4.g: a revision may sit in the half-step, or the lack of progress pushed work "
-            "into a non-working stretch of a calendar."
+        sentence = f"Progress lost {abs(read.slip_wd):.1f} wd in a period of {read.period_wd:.1f} wd: check it."
+        why = (
+            "AACE 29R-03 3.4.K.4.g: a revision may sit in the half-step, or the lack of progress pushed work into a "
+            "non-working stretch of a calendar."
         )
+        ui.notices([ui.Notice(sentence, why)])
     if abs(read.residual_wd) > 0.005:
-        ui.caveat(
-            f"Residual {read.residual_wd:+.1f} wd: the steps do not account for every change between the two "
-            "files. A change the changelog does not list moved the finish."
-        )
+        sentence = f"{read.residual_wd:+.1f} wd of the shift are explained by no step."
+        ui.notices([ui.Notice(sentence, "A change the changelog does not list moved the finish.")])
     csv_download(
         read.steps,
         f"half_step_{ui.stamp(old.data_date)}_{ui.stamp(new.data_date)}.csv",
@@ -163,7 +162,7 @@ def show_code_values(old, new, code_type: str) -> None:
             ("forensics_by_code", old.label, new.label, code_type), delay_by_code, old, new, code_type, baseline=False
         )
     except ScheduleError as error:
-        ui.caveat(f"The slip cannot be read by task code: {ui.without_addresses(str(error))}")
+        ui.notices([ui.Notice("The slip cannot be read by task code.", ui.without_addresses(str(error)))])
         return
     ui.kpis(
         [
@@ -174,11 +173,12 @@ def show_code_values(old, new, code_type: str) -> None:
         formulas=KPI_FORMULAS,
     )
     if abs(by_code.unattributed_wd) > 0.005:
-        ui.caveat(
-            f"{by_code.unattributed_wd:+.1f} wd of the slip are explained by no task: do not share them out. Look for "
-            "actual dates rewritten since the previous update, started tasks set back to not started, a status date "
-            "that went back, or a project already complete at the status date."
+        sentence = f"{by_code.unattributed_wd:+.1f} wd of the slip are explained by no task: do not share them out."
+        why = (
+            "Look for actual dates rewritten since the previous update, started tasks set back to not started, a "
+            "status date that went back, or a project already complete at the status date."
         )
+        ui.notices([ui.Notice(sentence, why)])
     ui.table(
         by_code.values,
         key="forensics_code_values",
@@ -302,13 +302,13 @@ top = st.container()
 if len(store) < 2:
     with top:
         page_header("Delay analysis", store)
-    st.info("The half-step reading compares consecutive updates: load at least two.")
+    ui.notices([ui.Notice("Load at least two updates.", "This page compares each update with the one before.", "info")])
     st.stop()
 
 new = snapshot_picker(store, "Update", key="forensics_snap")
 new_index = store.labels.index(new.label)
 if new_index == 0:
-    st.info("Pick an update after the first: the reading needs the one before it.")
+    ui.notices([ui.Notice("Pick an update after the first.", "It is compared with the one before it.", "info")])
     st.stop()
 old = store[new_index - 1]
 with top:
@@ -325,7 +325,7 @@ with top:
 try:
     read = reading_of(old, new)
 except ScheduleError as error:
-    st.error(f"These two updates cannot be read: {ui.without_addresses(str(error))}", icon=":material/block:")
+    ui.notices([ui.Notice("These two updates cannot be compared.", ui.without_addresses(str(error)), "error")])
     st.stop()
 show_case(new)
 show_engine_gap(read, old, new)

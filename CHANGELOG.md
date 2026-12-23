@@ -37,8 +37,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Changed
 
-- The messages on the baseline are one short sentence each, with what to do; a **Why** button gives the cause, the
-  files and the figures concerned.
+- The messages of the sidebar and of the pages are one short sentence each, with what to do; a **Why** button gives the
+  cause, the files and the figures concerned.
 - Earned value: SPI (4 weeks) follows a renumbered task when **Link renumbered tasks by GUID** is on.
 - Earned value: SPI (4 weeks) reads no baseline. Each update is true until the next one: a week is asked the work its
   opening update had left, at that update's own P6 dates, and earned what the next one reports. The figure is there

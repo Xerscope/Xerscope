@@ -37,7 +37,7 @@ executor).
 | P16a `gantt.js` names, small modules | Done | whole-word names in `viz/gantt.js`; `sets.show_steps(funnel, key)`; `tests/test_viz.py` `test_gantt_script_never_parses_text_as_html_nor_calls_out` (with `DOMParser`) and `test_gantt_script_writes_every_text_through_one_function` (SE-02 option 2) |
 | P16b `gantt.js` per event | Open | `drawLinks` still walks every link per row window; `resize` still calls `render()` unthrottled |
 | P17 baseline each page reads | Done | `baselines.baseline_for_checks`, `baselines.origin_baseline`; the `ev_p6_view` toggle on Earned value; `tests/test_baseline_per_page.py` |
-| P18 one message, one sentence | Partly | the baseline messages of the sidebar and of the page headers: `ui.notices`, `tests/test_messages.py`; the other pages, the banner and the rule in `CONTRIBUTING.md` are open |
+| P18 one message, one sentence | Partly | the messages of the sidebar and of the pages: `ui.notices`, `tests/test_messages.py`; the banner and the rule in `CONTRIBUTING.md` are open |
 | 2bis SE-05a lexicon click | Done | the "Did you mean" help on the Gantt says "a pick is kept for review in the lexicon folder of the server" (`views/gantt.py`); `docs/deploy.md` §10 documents `suggested/` |
 | 2bis folder typed under one root | Done | `session.folder_root` (`XERSCOPE_FOLDER_ROOT`, else `XERSCOPE_DATA`, else home); `tests/test_folder_root.py` |
 | §6 B12 Gantt height | Done | `openEpoch`, `maxHeight` in `gantt_data`; `gantt.js` drops `host.xsOpen` on a new epoch and sets the height after `visibleRows()` |

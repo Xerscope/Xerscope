@@ -591,8 +591,7 @@ steps on the **Delay analysis** page:
    series: a finish shown that holds still while the
    finish before replanning keeps slipping is a delay absorbed by replanning.
 
-If the page warns that xerscope does not recalculate the finish P6 stored in the file, read the
-shifts as indications only.
+If the page says that the recalculated finish is not P6's, read the shifts as indications only.
 
 ### Follow earned value
 
@@ -1316,7 +1315,7 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | `Port 8501 is not available`; exit code 1 | Another program, or another xerscope, uses the port. | Stop it, or start the app with `--port` and another number. |
 | After `Ctrl+C`, a Python `KeyboardInterrupt` traceback follows `Stopping...` | The `app` command does not catch the interrupt. | Nothing: the app has stopped. |
 | The **Files and baseline** window shows **Folder not found** | The folder does not exist, or you entered a relative path. A relative path is read from the app's own folder, so the path `data/sample` that the opening message suggests is not found. | Enter an absolute path or a path that starts with `~`. |
-| `Folder outside <root>: set XERSCOPE_FOLDER_ROOT to read another tree` | The folder is not under the folder root: the `--data` folder when given, else your home directory. | Start the app with `--data` on that folder, or set `XERSCOPE_FOLDER_ROOT`. Do not set it to `/`. |
+| `This folder is outside the one xerscope may read.` | The folder is not under the folder root: the `--data` folder when given, else your home directory. | Start the app with `--data` on that folder, or set `XERSCOPE_FOLDER_ROOT`. Do not set it to `/`. |
 | The **Files and baseline** window shows **No .xer file in that folder** | The folder holds no `.xer` file directly in it. | Enter the folder that holds the exports. |
 | A file reads `<file> — unreadable` in the **Files and baseline** window | The file cannot be read as an XER. Its tooltip gives the reason. | Export the file again. **Select all** skips it. |
 | `<file>: no status date (PROJECT.last_recalc_date); the file is skipped` | The file carries no data date. | Export the project again once it has a data date. |

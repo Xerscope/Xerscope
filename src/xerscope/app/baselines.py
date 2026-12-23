@@ -78,7 +78,9 @@ def _baseline_from_choice(sidebar, store: SnapshotStore, choice: str, basis: str
         pointer = file_project(source) or _xml_baseline_id(source, store.latest.file_baseline.proj_id)
         snapshot = _parse(*source, project_id=pointer)
     except XerError as exc:
-        sidebar.error(f"Baseline not read: {ui.md_text(exc)}")
+        ui.notices(
+            [ui.Notice("The baseline file cannot be read: no figure against it.", ui.md_text(exc), "error")], sidebar
+        )
         return None
     if is_pmxml(source[1]):
         sidebar.caption(f"P6 XML baseline {ui.md_text(snapshot.project_code)}")

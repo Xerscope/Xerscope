@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from conftest import baseline_box, read_folder
+from conftest import baseline_box, notices, read_folder
 from streamlit.testing.v1 import AppTest
 from xerkit import done, hours, snap, todo, xer_text
 
@@ -184,7 +184,9 @@ def test_ppc_page_late_commitments_option_renumbering_and_unplanned_work(tmp_pat
     _run(at)
     shown = _metrics(at)
     assert (shown["Starts kept"], shown["Finishes kept"]) == ("1 / 2", "1 / 1")
-    assert any(f"A → {md_text('A-NEW')}" in w.value for w in at.warning), [w.value for w in at.warning]
+    said = notices(at.main, "warning")
+    assert any(text.startswith("1 Task ID changed") and "A → A-NEW" in text for text in said), said
+    assert any(f"A → {md_text('A-NEW')}" in text.value for text in at.markdown)  # shown literally
     headers = [h.value for h in at.subheader]
     assert "Milestones committed" in headers and "Unplanned work" in headers
     unplanned = next(

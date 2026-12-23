@@ -160,7 +160,7 @@ def test_a_repeated_activity_id_shows_the_warning_and_no_card(store, monkeypatch
     doubled = pd.concat([snapshot.tasks, snapshot.tasks[snapshot.tasks["task_code"] == code]])
     copy = dataclasses.replace(snapshot, tasks=doubled)
     warnings, cards, sections = [], [], []
-    monkeypatch.setattr(activity_details.st, "warning", lambda text, **_: warnings.append(text))
+    monkeypatch.setattr(activity_details.ui, "notices", lambda said: warnings.extend(text.sentence for text in said))
     monkeypatch.setattr(activity_details.st, "html", lambda markup, **_: cards.append(markup))
     monkeypatch.setattr(activity_details.ui, "section", lambda title, **_: sections.append(title))
     activity_details.show_card(copy, code)
