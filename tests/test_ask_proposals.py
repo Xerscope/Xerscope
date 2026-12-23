@@ -1,4 +1,4 @@
-"""Ask offers sets of filters, never one reading forced (analysis/ask/proposals.py).
+"""Ask gives each word its readings and lets the reader pick (analysis/ask/proposals.py, names.py).
 
 The project, in English as most schedules are, has two data halls that repeat the same branches, so a
 name said ("commissioning") is several WBS nodes, an activity code value and a word of a task name:
@@ -70,139 +70,133 @@ def update():
     return snap(TASKS, wbs=NODES, codes=CODES, data_date="2026-04-01 08:00")
 
 
-def _ask(update, sentence, answers=None):
+def _ask(update, sentence):
+    """The sentence read, and the population it filters."""
     nodes = tree(update)
     vocabulary = query.vocabulary(update, nodes)
-    return query.propose(sentence, vocabulary, update.activities, update, nodes, answers=answers or {})
+    population = query.Population(update.activities, update, nodes, None, vocabulary)
+    return query.propose(sentence, vocabulary, nodes), population
 
 
-def _sets(asked):
-    """{the filters' labels: the tasks they give}, in the order offered."""
-    return {offer.labels: "".join(sorted(offer.funnel.rows["task_code"])) for offer in asked.offers}
+def _readings(asked, word):
+    slot = next(slot for slot in asked.slots if slot.word == word)
+    return [reading.label for reading in slot.readings]
 
 
-COMMISSIONING_IN_MAY = {
-    ("WBS: Commissioning (2 branches)", "Start 01/05/2026–31/05/2026"): "A1A2",
-    ("Phase: Commissioning", "Start 01/05/2026–31/05/2026"): "A1A2",
-    ('Name contains "commissioning"', "Start 01/05/2026–31/05/2026"): "C2",
-    ("WBS: Commissioning (2 branches)", "Active 01/05/2026–31/05/2026"): "A1A2A3",
-}
+def _tasks(asked, population, **picked):
+    """The tasks of the likeliest picks, ``picked``: {word: label} instead of its own."""
+    picks = query.likeliest(asked, population)
+    picks |= {slot.at: picked[slot.word] for slot in asked.slots if slot.word in picked}
+    return "".join(sorted(query.funnel_of(asked, picks, population).rows["task_code"]))
 
 
-def test_a_name_and_a_month_offer_each_set_of_filters_they_may_mean(update):
-    offered = _sets(_ask(update, "je veux voir tout le commissioning du mois de mai"))
-    assert next(iter(offered)) == ("WBS: Commissioning (2 branches)", "Start 01/05/2026–31/05/2026")
-    assert COMMISSIONING_IN_MAY.items() <= offered.items()
+IN_MAY = "01/05/2026–31/05/2026"
+
+
+def test_a_name_is_read_in_every_place_that_holds_it_and_each_branch_alone(update):
+    asked, _ = _ask(update, "je veux voir tout le commissioning du mois de mai")
+    assert _readings(asked, "commissioning") == [
+        "WBS: Commissioning (2 branches)",
+        "Phase: Commissioning",
+        'Name contains "commissioning"',
+        "WBS: Data Hall 1 › Commissioning",
+        "WBS: Data Hall 2 › Commissioning",
+    ]
+    assert _readings(asked, "Dates") == [f"Start {IN_MAY}", f"Active {IN_MAY}", f"Finish {IN_MAY}"]
+
+
+@pytest.mark.parametrize(
+    ("picked", "tasks"),
+    [
+        ({}, "A1A2"),  # every branch of that name, started in May
+        ({"Dates": f"Active {IN_MAY}"}, "A1A2A3"),
+        ({"commissioning": "Phase: Commissioning"}, "A1A2"),
+        ({"commissioning": 'Name contains "commissioning"'}, "C2"),
+        ({"commissioning": "WBS: Data Hall 2 › Commissioning"}, "A2"),
+        ({"Dates": None}, "A1A2A3"),  # the period left out
+        ({"commissioning": None}, "A1A2B1C1C2"),
+    ],
+)
+def test_the_picks_give_the_tasks_read_by_hand(update, picked, tasks):
+    assert _tasks(*_ask(update, "commissioning en mai"), **picked) == tasks
+
+
+@pytest.mark.parametrize("sentence", ["commissioning en mai", "electrical or civil works", "not civil works in May"])
+def test_the_count_beside_each_reading_is_the_funnel_it_gives(update, sentence):
+    asked, population = _ask(update, sentence)
+    picks = query.likeliest(asked, population)
+    for slot in asked.slots:
+        for label, count in query.counts(asked, slot, picks, population).items():
+            assert count == len(query.funnel_of(asked, {**picks, slot.at: label}, population).rows), (slot.word, label)
 
 
 def test_french_and_english_ask_the_same_filters_of_an_english_schedule(update):
-    french = _sets(_ask(update, "je veux voir la mise en service du mois de mai"))
-    english = _sets(_ask(update, "show me all the commissioning in May"))
-    assert french == english
-    assert COMMISSIONING_IN_MAY.items() <= english.items()
+    french = _ask(update, "je veux voir la mise en service du mois de mai")
+    english = _ask(update, "show me all the commissioning in May")
+    assert _readings(french[0], "mise en service") == _readings(english[0], "commissioning")
+    assert _tasks(*french) == _tasks(*english) == "A1A2"
 
 
 def test_a_french_plural_finds_the_english_branch(update):
-    offered = _sets(_ask(update, "les travaux électriques qui commencent en juin"))
-    assert next(iter(offered.items())) == (
-        ('WBS name contains "electrical" (2 branches)', "Start 01/06/2026–30/06/2026"),
-        "B2",
-    )
+    assert _tasks(*_ask(update, "les travaux électriques qui commencent en juin")) == "B2"
 
 
 @pytest.mark.parametrize("sentence", ["les starts du commissioning en mai", "commissioning starts in May"])
 def test_the_date_said_is_the_only_one_offered(update, sentence):
-    offered = _sets(_ask(update, sentence))
-    assert {labels[-1].split()[0] for labels in offered} == {"Start"}
+    assert _readings(_ask(update, sentence)[0], "Dates") == [f"Start {IN_MAY}"]
 
 
 def test_two_names_narrow_each_other_instead_of_adding_up(update):
     # the electrical work OF data hall 2, not data hall 2 or any electrical work
-    offered = _sets(_ask(update, "électricité data hall 2"))
-    assert next(iter(offered.values())) == "B2"
+    assert _tasks(*_ask(update, "électricité data hall 2")) == "B2"
 
 
 def test_two_branches_joined_by_and_add_up(update):
-    offered = _sets(_ask(update, "civil works and commissioning"))
-    assert next(iter(offered.values())) == "A1A2A3C1C2"
+    assert _tasks(*_ask(update, "civil works and commissioning")) == "A1A2A3C1C2"
 
 
-def test_a_name_close_to_a_word_is_asked_never_applied(update):
-    asked = _ask(update, "commisionning en mai")
-    assert asked.offers == ()
-    assert asked.question.word == "commisionning"
-    assert "commissioning" in asked.question.options
-    offered = _sets(_ask(update, "commisionning en mai", {"commisionning": "commissioning"}))
-    assert COMMISSIONING_IN_MAY.items() <= offered.items()
+def test_an_activity_id_is_read_as_that_task(update):
+    assert _tasks(*_ask(update, "B1")) == "B1"
 
 
-def test_a_name_held_by_several_branches_asks_which_one(update):
-    asked = _ask(update, "commissioning en mai")
-    assert asked.question.word == "commissioning"
-    assert {"Data Hall 1 › Commissioning", "Data Hall 2 › Commissioning"} <= set(asked.question.options)
-    answered = _ask(update, "commissioning en mai", {"commissioning": "Data Hall 2 › Commissioning"})
-    assert answered.question is None
-    offered = _sets(answered)
-    assert next(iter(offered.items())) == (
-        ("WBS: Data Hall 2 › Commissioning", "Start 01/05/2026–31/05/2026"),
-        "A2",
-    )
+def test_a_name_close_to_a_word_is_offered_never_picked(update):
+    asked, population = _ask(update, "commisionning en mai")
+    slot = asked.slots[0]
+    assert slot.is_guess
+    assert query.likeliest(asked, population)[slot.at] is None
+    assert "WBS: Commissioning (2 branches)" in _readings(asked, "commisionning")
 
 
-def test_a_word_nothing_holds_is_named_and_no_task_set_is_passed_for_it(update):
-    asked = _ask(update, "ascenseurs en mai")
+def test_a_word_nothing_holds_is_named_and_the_others_still_filter(update):
+    asked, population = _ask(update, "ascenseurs en mai")
     assert asked.unread == ("ascenseurs",)
-    assert asked.offers == ()
+    assert _tasks(asked, population) == "A1A2B1C1C2"
 
 
-def test_a_set_of_filters_that_gives_no_task_is_not_offered(update):
-    # in April, A3 alone starts, then is under way: no task coded Commissioning, none of that name
-    assert set(_sets(_ask(update, "commissioning in April")).values()) == {"A3"}
-
-
-def test_a_period_without_any_task_offers_the_names_whenever_they_run(update):
-    offered = _sets(_ask(update, "commissioning in September"))
-    assert next(iter(offered.items())) == (("WBS: Commissioning (2 branches)",), "A1A2A3")
-    assert all(len(labels) == 1 for labels in offered)
+def test_the_first_picks_give_a_task_when_any_do(update):
+    # no task named commissioning, nor of a branch of that name, starts in June; in September nothing runs
+    assert _tasks(*_ask(update, "commissioning in September")) == "A1A2A3"  # the period let go
+    assert _tasks(*_ask(update, "electrical in April")) != ""
 
 
 def test_each_filter_is_a_step_of_the_funnel(update):
-    offer = _ask(update, "commissioning en mai").offers[0]
-    assert tuple(step.label for step in offer.funnel.steps) == offer.labels
-    assert [step.left for step in offer.funnel.steps] == [3, 2]
-    assert offer.funnel.start == len(TASKS)
-
-
-def test_what_the_grammar_says_stays_in_every_set(update):
-    offered = _sets(_ask(update, "not started commissioning in May"))
-    assert offered
-    assert all("Not started" in labels for labels in offered)
+    asked, population = _ask(update, "commissioning en mai")
+    funnel = query.funnel_of(asked, query.likeliest(asked, population), population)
+    assert [(step.label, step.left) for step in funnel.steps] == [
+        ("WBS: Commissioning (2 branches)", 3),
+        (f"Start {IN_MAY}", 2),
+    ]
+    assert funnel.start == len(TASKS)
 
 
 def test_a_question_in_plain_words_leaves_nothing_unread(update):
-    asked = _ask(update, "what starts in data hall 2 next month")
+    asked, population = _ask(update, "what starts in data hall 2 next month")
     assert asked.unread == ()
-    assert next(iter(_sets(asked).items())) == (("WBS: Data Hall 2", "Start 01/05/2026–31/05/2026"), "A2")
+    assert _tasks(asked, population) == "A2"
 
 
-def test_a_singular_and_its_plural_are_one_filter(update):
-    assert len(_ask(update, "essais du data hall 1").offers) == 1
-
-
-@pytest.mark.parametrize(("halls", "asked"), [(6, True), (7, False)])
-def test_which_branch_is_asked_only_when_every_one_can_be_listed(halls, asked):
-    nodes = [_node(f"H{n}", "10", f"DH{n}", f"Data Hall {n}") for n in range(1, halls + 1)]
-    nodes += [_node(f"C{n}", f"H{n}", "COM", "Commissioning") for n in range(1, halls + 1)]
-    task = _task("A1", "Test", "C1", "2026-05-04", "2026-05-08")
-    question = _ask(snap([task], wbs=[*ROOT_WBS, *nodes], data_date="2026-04-01 08:00"), "commissioning").question
-    assert (question is not None and len(question.options) == halls) is asked
-
-
-def test_a_filter_taken_off_leaves_the_others_applied(update):
-    offer = _ask(update, "commissioning en mai").offers[0]
-    left = query.kept(offer, {"Start 01/05/2026–31/05/2026"}, update.activities, update, tree(update))
-    assert [step.label for step in left.steps] == ["WBS: Commissioning (2 branches)"]
-    assert "".join(sorted(left.rows["task_code"])) == "A1A2A3"
+def test_a_singular_and_its_plural_are_one_reading(update):
+    assert _readings(_ask(update, "essais")[0], "essais") == ['Name contains "tests"']
 
 
 @pytest.mark.parametrize(("sentence", "named"), [("LOE en mai", True), ("commissioning en mai", False)])

@@ -1,10 +1,10 @@
-"""The Ask field of a page: a sentence, the sets of filters it may mean, and the one the reader picks.
+"""The Ask field of a page: a sentence, a list per word of what it may mean, and the tasks they give together.
 
-    sentence = ask_sentence(column, "gantt")                      # the field, among the page's controls
+    sentence = ask_sentence(column, "gantt")                                   # among the page's controls
     funnel = asked_funnel(sentence, "gantt", tasks, snapshot, nodes, baseline)  # once the page's tasks are known
 
-Nothing is filtered before a pick: the field offers sets of filters, each with the tasks it gives
-(``analysis.ask.proposals``; the grammar, the file's own words, no model).
+Nothing is filtered before the reader shows the tasks: the lists open on the likeliest readings, each reading
+with the number of tasks it gives (``analysis.ask.proposals``; the grammar, the file's own words, no model).
 """
 
 from __future__ import annotations
@@ -15,12 +15,14 @@ import streamlit as st
 from xerscope.analysis import query
 from xerscope.analysis.ask.vocab import Vocabulary
 from xerscope.analysis.baseline import Baseline
+from xerscope.analysis.populations import Funnel
 from xerscope.app import ui
 from xerscope.app.cache import memo
 from xerscope.app.loading import file_variants, lexicon
 from xerscope.xer import Snapshot
 
-SPELLING_HELP = "Reads the word you typed as this one, for this sentence."
+PER_ROW = 3  # lists side by side
+LEFT_OUT = "(left out)"  # the option of a word that filters nothing
 
 
 def ask_sentence(column, page: str) -> str:
@@ -49,38 +51,38 @@ def asked_funnel(
     snapshot: Snapshot,
     nodes: pd.DataFrame,
     baseline: Baseline | None,
-) -> query.Funnel | None:
-    """Draw what the sentence may mean and return the funnel of the set picked, None before a pick."""
+) -> Funnel | None:
+    """Draw what the sentence may mean and return the funnel of the readings picked, None until it is applied."""
     if not sentence:
         return None
-    held = _held(page, sentence)
-    vocabulary = _vocabulary(snapshot, nodes)
+    population = query.Population(tasks, snapshot, nodes, baseline, _vocabulary(snapshot, nodes))
     try:
-        asked = query.propose(sentence, vocabulary, tasks, snapshot, nodes, baseline, held["answers"])
+        asked = query.propose(sentence, population.vocab, nodes)
     except RecursionError:  # parentheses nested past the recursive parser: said, never echoed
         st.warning("This sentence nests too many parentheses to be read.")
         return None
-    picked = next((offer for offer in asked.offers if offer.labels == held["picked"]), None)
-    if picked is None:
-        _show_unread(asked.unread, asked.question)
-        _show_question(asked.question, held)
-        if not asked.unread:
-            _show_offers(asked.offers, held)
+    held = _held(page, sentence, snapshot)
+    if held["picks"] is None:
+        held["picks"] = query.likeliest(asked, population)
+    _show_unread(asked.unread)
+    if not asked.slots:
         return None
-    funnel = query.kept(picked, held["dropped"], tasks, snapshot, nodes, baseline)
-    _show_picked(funnel, held, page)
-    return funnel
+    _show_slots(asked, held, population, page)
+    funnel = query.funnel_of(asked, held["picks"], population)
+    _show_outcome(funnel, held, page)
+    return funnel if held["applied"] and funnel.steps else None
 
 
 def _field_key(page: str) -> str:
     return f"{page}_ask"
 
 
-def _held(page: str, sentence: str) -> dict:
-    """Return what the reader chose for this sentence; another sentence starts afresh."""
+def _held(page: str, sentence: str, snapshot: Snapshot) -> dict:
+    """Return the reader's picks for this sentence on this update; another one starts afresh."""
     key = f"{page}_ask_held"
-    if st.session_state.get(key, {}).get("sentence") != sentence:
-        st.session_state[key] = {"sentence": sentence, "answers": {}, "picked": None, "dropped": set()}
+    about = (sentence, snapshot.source)
+    if st.session_state.get(key, {}).get("about") != about:
+        st.session_state[key] = {"about": about, "picks": None, "applied": False}
     return st.session_state[key]
 
 
@@ -101,79 +103,64 @@ def _vocabulary(snapshot: Snapshot, nodes: pd.DataFrame) -> Vocabulary:
 # --- what is drawn ------------------------------------------------------------------------------
 
 
-def _show_unread(unread: tuple[str, ...], question: query.Question | None) -> None:
-    """Name the words the file does not hold, but the one the question is about."""
-    words = [word for word in unread if question is None or word != question.word]
-    if words:
-        named = ", ".join(f"**{ui.md_text(word)}**" for word in words)
-        st.markdown(f"Not found in this schedule: {named}. Nothing is filtered: try another word.")
+def _show_unread(unread: tuple[str, ...]) -> None:
+    if unread:
+        named = ", ".join(f"**{ui.md_text(word)}**" for word in unread)
+        st.markdown(f"Not found in this schedule, left out: {named}.")
 
 
-def _show_question(question: query.Question | None, held: dict) -> None:
-    """Ask which of its options a word meant, a button each."""
-    if question is None:
-        return
-    with st.container(horizontal=True, gap="small", vertical_alignment="center", key="ask_question"):
-        st.markdown(f"Which **{ui.md_text(question.word)}**?")
-        for option in question.options:
+def _show_slots(asked: query.Asked, held: dict, population: query.Population, page: str) -> None:
+    """Draw a list per word of the sentence, ``PER_ROW`` side by side."""
+    for start in range(0, len(asked.slots), PER_ROW):
+        columns = st.columns(PER_ROW)
+        for column, slot in zip(columns, asked.slots[start : start + PER_ROW], strict=False):
+            _show_slot(column, asked, slot, held["picks"], population, page)
+
+
+def _show_slot(
+    column, asked: query.Asked, slot: query.Slot, picks: dict, population: query.Population, page: str
+) -> None:
+    """Draw the readings of one word, each with the tasks it gives, those that give none last."""
+    counts = query.counts(asked, slot, picks, population)
+    readings = sorted((reading.label for reading in slot.readings), key=lambda label: counts[label] == 0)
+    options = [*readings, None]
+    key = f"{page}_ask_slot:{slot.at}"
+
+    def keep_pick() -> None:
+        picks[slot.at] = st.session_state[key]
+
+    st.session_state[key] = picks[slot.at]
+    column.selectbox(
+        f"Not found: “{slot.word}”. Did you mean" if slot.is_guess else slot.word,
+        options,
+        key=key,
+        format_func=lambda label: f"{label or LEFT_OUT} · {counts[label]:,}",
+        on_change=keep_pick,
+        help="What this word may mean in this schedule, with the tasks shown if you pick it. Type to search the list.",
+    )
+
+
+def _show_outcome(funnel: Funnel, held: dict, page: str) -> None:
+    """Draw the funnel of the picks, and the button that applies them or takes them off."""
+    count = len(funnel.rows)
+    with st.container(horizontal=True, gap="small", vertical_alignment="center", key=f"{page}_ask_outcome"):
+        if not held["applied"]:
             st.button(
-                ui.md_text(option),
-                key=f"ask_answer:{option}",
-                type="tertiary",
-                help=SPELLING_HELP,
-                on_click=held["answers"].__setitem__,
-                args=(question.word, option),
-            )
-
-
-def _show_offers(offers: tuple[query.Offer, ...], held: dict) -> None:
-    """List the sets of filters, a button each, with the number of tasks each gives."""
-    if not offers:
-        st.caption("No task matches: nothing is filtered.")
-        return
-    st.caption("Pick a set of filters. Nothing is filtered yet.")
-    with st.container(horizontal=True, gap="small", key="ask_offers"):
-        for offer in offers:
-            count = len(offer.funnel.rows)
-            st.button(
-                f"{' + '.join(ui.md_text(label) for label in offer.labels)} — {count} {_tasks(count)}",
-                key=f"ask_pick:{' + '.join(offer.labels)}",
-                help="Applies these filters. Each can be taken off afterwards.",
+                f"Show {count:,} {'task' if count == 1 else 'tasks'}",
+                key=f"{page}_ask_apply",
+                type="primary",
+                disabled=not count or not funnel.steps,
+                help="Applies these filters to the page. The lists stay open: a change then applies at once.",
                 on_click=held.update,
-                kwargs={"picked": offer.labels, "dropped": set()},
+                kwargs={"applied": True},
             )
-
-
-def _show_picked(funnel: query.Funnel, held: dict, page: str) -> None:
-    """Draw the filters applied, a × each, their funnel, and the ways back."""
-    with st.container(horizontal=True, gap="small", vertical_alignment="center", key="ask_filters"):
-        for step in funnel.steps:
+        else:
             st.button(
-                f"{ui.md_text(step.label)} ×",
-                key=f"ask_drop:{step.label}",
-                help="Takes this filter off and keeps the others.",
-                on_click=held["dropped"].add,
-                args=(step.label,),
+                "Show all",
+                key=f"{page}_ask_clear",
+                icon=":material/close:",
+                help="Empties the Ask field and its filters.",
+                on_click=st.session_state.__setitem__,
+                args=(_field_key(page), ""),
             )
-        st.button(
-            "Other filters",
-            key="ask_back",
-            type="tertiary",
-            help="Goes back to the sets of filters offered for this sentence.",
-            on_click=held.update,
-            kwargs={"picked": None},
-        )
-        st.button(
-            "Show all",
-            key="ask_clear",
-            type="tertiary",
-            icon=":material/close:",
-            help="Empties the Ask field and its filters.",
-            on_click=st.session_state.__setitem__,
-            args=(_field_key(page), ""),
-        )
-    st.caption(ui.md_text(query.funnel_line(funnel)) if funnel.steps else "No filter left: every task is shown.")
-
-
-def _tasks(count: int) -> str:
-    return "task" if count == 1 else "tasks"
+        st.caption(ui.md_text(query.funnel_line(funnel)) if funnel.steps else "No filter picked: nothing to apply.")
