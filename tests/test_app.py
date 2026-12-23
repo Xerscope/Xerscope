@@ -3001,6 +3001,11 @@ def test_status_filter_keeps_only_the_rows_of_the_statuses_picked(app):
     assert len(results()) == len(before)
 
 
+def _task_list(app):
+    """The Task list under the chart: its key changes with a pick made elsewhere."""
+    return next(box for box in app.selectbox if box.label == "Task")
+
+
 def test_gantt_panel_keeps_the_picked_activity_when_the_filters_hide_it(app, store):
     app.switch_page("views/gantt.py").run()
     _ok(app)
@@ -3012,7 +3017,7 @@ def test_gantt_panel_keeps_the_picked_activity_when_the_filters_hide_it(app, sto
     _ok(app)
     history = next(d.value for d in app.dataframe if {"data_date", "original_d"} <= set(d.value.columns))
     assert len(history) == (store.history["task_code"] == "C3020").sum()  # one row per update holding it
-    assert app.selectbox(key="gantt_task_pick").value == "C3020"
+    assert _task_list(app).value == "C3020"
     app.text_input[1].set_value("no task has this name").run()  # the Gantt search leaves C3020 out
     _ok(app)
     # the panel stays on C3020, opened from the chart or from a row of the panel, and says it is not drawn
@@ -3132,11 +3137,28 @@ def test_gantt_a_click_in_the_chart_picks_an_activity_drawn_only(app):
     app.run()
     _ok(app)
     assert app.session_state["gantt_task"] == "C3020" and "gantt_clicked" not in app.session_state
-    assert app.selectbox(key="gantt_task_pick").value == "C3020"
+    assert _task_list(app).value == "C3020"
     app.session_state["gantt_clicked"] = "NOT-DRAWN"
     app.run()
     _ok(app)
     assert app.session_state["gantt_task"] == "C3020"
+
+
+@pytest.mark.oracle("property")
+def test_a_click_in_the_chart_is_kept_when_the_browser_still_sends_the_list_before_it(app):
+    """A run started before the browser has the list of the last pick carries the list's former value: it is not
+    a choice. A choice made in the list is."""
+    app.switch_page("views/gantt.py").run()
+    app.session_state["gantt_clicked"] = "C3020"
+    app.run()
+    before = app._tree.get_widget_states()
+    app.session_state["gantt_clicked"] = "C3040"
+    app.run()
+    app._run(before)
+    _ok(app)
+    assert app.session_state["gantt_task"] == "C3040" == _task_list(app).value
+    _task_list(app).set_value("C3020").run()
+    assert app.session_state["gantt_task"] == "C3020" == _task_list(app).value
 
 
 def test_a_finish_that_goes_later_reads_negative_and_red_on_every_readout(app):

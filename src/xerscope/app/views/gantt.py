@@ -61,7 +61,8 @@ CHART_KEY = "gantt_chart"
 OPEN_STATE_KEY = "gantt_open_state"  # (filtering, Ask text) of the last run: what the open branches were computed on
 OPEN_EPOCH_KEY = "gantt_open_epoch"  # counted up when that state changes; the chart drops the branches it kept
 CLICK_KEY = "gantt_clicked"  # the Activity ID of a click in the chart, until the run it causes
-PICK_KEY = "gantt_task_pick"  # that list
+PICK_KEY = "gantt_task_pick"  # that list, with the number of picks made elsewhere (_list_key)
+ELSEWHERE_KEY = "gantt_picked_elsewhere"  # that number
 ASK_KEY = "gantt_ask"  # a sentence turned into filters (analysis/query.py), added to the widgets above
 DROPPED_KEY = "gantt_ask_dropped"  # (sentence, [labels taken off with their × button])
 CHOSEN_KEY = "gantt_ask_chosen"  # {"text": sentence, "chosen": {word: value}}: answers to Filter.clarify
@@ -436,8 +437,12 @@ def _clicked() -> None:
     st.session_state[CLICK_KEY] = task_from_row_id(st.session_state[CHART_KEY].get("picked"))
 
 
+def _list_key() -> str:
+    return f"{PICK_KEY}_{st.session_state.get(ELSEWHERE_KEY, 0)}"
+
+
 def _pick_from_list() -> None:
-    st.session_state[TASK_KEY] = st.session_state[PICK_KEY]
+    st.session_state[TASK_KEY] = st.session_state[_list_key()]
 
 
 def picked_task() -> str | None:
@@ -559,15 +564,21 @@ def show_chart(picked: str | None, shown: str | None) -> None:
 
 
 def show_task_picker(picked: str | None) -> None:
-    """The Task list under the chart, on the picked activity."""
+    """The Task list under the chart, on the picked activity.
+
+    A pick made elsewhere starts another list: a run started before the browser has it carries the former
+    value, which the same list would take for a choice.
+    """
     names = tasks.set_index("task_code")["task_name"]  # the names of the update shown, not the latest ones
-    st.session_state[PICK_KEY] = picked
+    if st.session_state.get(_list_key()) != picked:
+        st.session_state[ELSEWHERE_KEY] = st.session_state.get(ELSEWHERE_KEY, 0) + 1
+        st.session_state[_list_key()] = picked
     st.selectbox(
         "Task",
         tasks["task_code"].tolist(),
         format_func=partial(ui.code_label, names),
         placeholder="Click a task in the chart, or pick one here",
-        key=PICK_KEY,
+        key=_list_key(),
         on_change=_pick_from_list,
         help="The task whose card (P6 properties, assignments, logic) and history are shown under the chart. "
         "Click a bar or a row in the chart, or pick a Task ID here.",
