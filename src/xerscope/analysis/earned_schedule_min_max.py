@@ -16,7 +16,7 @@ from dataclasses import dataclass, field, replace
 import pandas as pd
 
 from ..xer import Snapshot
-from ..xer.calendar import TimeAxis
+from ..xer.calendar import TimeAxis, hours_to_days
 from .baseline import Baseline
 from .evm import BEFORE_THE_PLAN, NO_STATUS_DATE, PLANNED_DATES_BASELINE, date_after
 
@@ -119,10 +119,10 @@ def _placed(snapshot: Snapshot, baseline: Baseline, rows: pd.DataFrame) -> pd.Da
     return pd.DataFrame(
         {
             "bl_start": rows["bl_start"],
-            "bl_duration_d": rows["bl_duration_hr"] / hours_per_day,
+            "bl_duration_d": hours_to_days(rows["bl_duration_hr"], hours_per_day),
             "pct_complete": pct_complete,
             "earned_date": pd.Series(earned_dates, index=rows.index, dtype="datetime64[ns]"),
-            "bl_total_float_d": float_hr / hours_per_day,
+            "bl_total_float_d": hours_to_days(float_hr, hours_per_day),
             "late_earned_date": pd.Series(late_dates, index=rows.index, dtype="datetime64[ns]"),
         }
     )
@@ -157,19 +157,19 @@ def earned_schedule_min_max(
 
     def working_days(dates: pd.Series) -> pd.Series:
         minutes = pd.Series(axis.work_many(dates) - from_plan_start, index=dates.index, dtype=float)
-        return (minutes / 60 / hours_per_day).where(dates.notna())
+        return hours_to_days(minutes / 60, hours_per_day).where(dates.notna())
 
     activities = _placed(snapshot, baseline, rows)
     activities["es_wd"] = working_days(activities["earned_date"])
     activities["late_es_wd"] = working_days(activities["late_earned_date"])
     activities = activities[COLUMNS].sort_index().sort_values("late_es_wd", kind="stable", na_position="last")
-    planned_duration_wd = (axis.work(plan_finish) - from_plan_start) / 60 / hours_per_day
+    planned_duration_wd = float(hours_to_days((axis.work(plan_finish) - from_plan_start) / 60, hours_per_day))
     result = EarnedScheduleMinMax(
         activities=activities,
         plan_start=plan_start,
         plan_finish=plan_finish,
         planned_duration_wd=planned_duration_wd,
-        actual_time_wd=(axis.work(snapshot.data_date) - from_plan_start) / 60 / hours_per_day,
+        actual_time_wd=float(hours_to_days((axis.work(snapshot.data_date) - from_plan_start) / 60, hours_per_day)),
         started_in_baseline=int(baseline.snapshot.by_code["act_start_date"].reindex(rows.index).notna().sum()),
     )
 

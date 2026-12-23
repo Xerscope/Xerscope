@@ -209,8 +209,8 @@ def test_pages_comparing_updates_ask_for_two_and_show_nothing_else(one_file_app,
 
 def test_earned_value_renders_with_a_single_update(one_file_app):
     """Earned value measures one update against its baseline: one file is enough, the page shows its
-    six indicators, the eleven of the Earned Schedule and its two charts, and does not ask for a second
-    update."""
+    six indicators, the eleven of the Earned Schedule, the four of the Earned Schedule min-max and its two
+    charts, and does not ask for a second update."""
     one_file_app.switch_page("views/earned_value.py").run()
     _ok(one_file_app)
     assert [m.label for m in one_file_app.metric] == [
@@ -231,6 +231,10 @@ def test_earned_value_renders_with_a_single_update(one_file_app):
         "Forecast finish (all updates)",
         "Forecast finish (plan's pace)",
         "TSPI (planned finish)",
+        "ESmin",
+        "ESmax",
+        "Forecast finish (ESmin)",
+        "Forecast finish (ESmax)",
     ]
     assert len(one_file_app.get("plotly_chart")) == 2
     assert not any("at least two" in i.value for i in one_file_app.info)
@@ -2778,13 +2782,13 @@ def test_changelog_tables_keep_their_filters_under_their_own_names(app):
 def test_earned_value_tables_keep_their_filters_under_their_own_names(app):
     """Each table of the Earned value page is drawn with a key: its column filters are kept in the
     session under that name, not under the file and line of the call. On the demo, with costs off,
-    the calculation table (11 rows) and the tasks table (29) are long enough to carry filters; the
-    table of updates (8 rows) is not."""
+    the calculation table (11 rows), the tasks table (29) and the table of the Earned Schedule min-max
+    (28) are long enough to carry filters; the table of updates (8 rows) is not."""
     app.switch_page("views/earned_value.py").run()
     _ok(app)
     inputs = [*app.text_input, *app.multiselect]
     filter_keys = [widget.key for widget in inputs if (widget.key or "").startswith("filter:")]
-    assert {key.split(":")[1] for key in filter_keys} == {"ev_calculation", "ev_tasks"}
+    assert {key.split(":")[1] for key in filter_keys} == {"ev_calculation", "ev_es_min_max", "ev_tasks"}
     assert len(filter_keys) == len(set(filter_keys))
 
 
