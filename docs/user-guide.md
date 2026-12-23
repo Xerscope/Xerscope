@@ -117,9 +117,10 @@ result says which baseline it used. The choice has five kinds:
 Nothing is chosen for you: the pages wait until you choose. A baseline is reworked until it is
 frozen, and can be made again later, so each update is read against its own baseline, the one in
 force at its status date. The baseline you pick applies to the latest update only. The earlier
-updates keep the baseline their file names, whatever you pick, when it is at hand, and are left
-blank otherwise. For example, with eight updates that hold no baseline and a separate baseline
-`.xer`, the latest update is measured and the seven before it are not. When a new update arrives, the
+updates keep the one you picked for them when they were the latest, with its file, else the baseline their
+file names when it is at hand, and are left blank otherwise. For example, you pick `plan-A.xer` for the update of
+12 October, then read the one of 19 October and pick `plan-B.xer`: 12 October stays on plan A. This lasts for the
+session: eight updates read at once show only the latest measured. When a new update arrives, the
 window asks again and reminds you of your last choice: **Use it again** fills it in. Updates measured against
 different plans do not show one trend, and the sidebar says so when it happens. xerscope records how each update's
 baseline was found, in one of eight words: *in file*, *exact*, *probable*, *chosen*, *fallback*,

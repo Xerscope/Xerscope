@@ -96,12 +96,13 @@ APP_EDGES = {  # module -> exactly the app modules it imports
     "xml_baselines": {"ui"},
     "session": {"ui"},
     "file_headers": {"ui"},
-    "baseline_file": {"file_headers", "session"},
+    "kept_baselines": {"session"},
+    "baseline_file": {"file_headers", "kept_baselines", "session"},
     "baseline_export": {"baseline_file", "session", "xml_baselines"},
-    "baselines": {"baseline_export", "baseline_file", "session", "ui"},
+    "baselines": {"baseline_export", "baseline_file", "kept_baselines", "session", "ui"},
     "cache": {"baselines"},
-    "window_draft": {"baseline_file", "session", "ui"},
-    "baseline_comparison": {"baseline_file", "baselines", "session", "ui", "window_draft"},
+    "window_draft": {"baseline_file", "kept_baselines", "session", "ui"},
+    "baseline_comparison": {"baseline_file", "baselines", "kept_baselines", "session", "ui", "window_draft"},
     "baseline_window": {
         "baseline_comparison",
         "baseline_export",
@@ -119,6 +120,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "baseline_window",
         "baselines",
         "cache",
+        "kept_baselines",
         "session",
         "ui",
         "window_draft",
@@ -144,6 +146,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
     "streamlit_app": {"loading", "session", "sign_in", "theme", "ui"},
 }
 BASELINE_DOMAIN = {
+    "kept_baselines",
     "baseline_file",
     "baseline_export",
     "baselines",

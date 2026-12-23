@@ -39,6 +39,7 @@ from xerscope.app.baseline_export import (
     is_undecided,
 )
 from xerscope.app.baseline_file import BASELINE_FILES, _baseline_file_source
+from xerscope.app.kept_baselines import kept_baseline, kept_in_use
 from xerscope.app.session import (
     BL_EACH,
     BL_FILE,
@@ -264,7 +265,8 @@ def baseline_for(snapshot: Snapshot, link: bool | None = None) -> Baseline | Non
 
     An update is true at its status date, and a baseline is made again in the life of a project: the one
     picked in the window (a separate file, a loaded update, none) applies to the latest update alone. The
-    earlier ones keep the baseline their file names, when it is held, and have none otherwise.
+    earlier ones keep the one picked when they were the latest (``kept_baselines``), else the baseline their file
+    names, when it is held, and have none otherwise.
 
     ``link`` (default: the window's option "Link renumbered tasks by GUID"): with the tasks ``snapshot``
     renumbered under their new IDs. Built once per data set: the banner, the page and each check ask
@@ -288,8 +290,15 @@ def _built_baseline(snapshot: Snapshot, link: bool) -> Baseline | None:
     elif _is_latest_update(snapshot):
         baseline = choice  # the one picked, or None
     else:
-        baseline = _named_baseline(snapshot)
+        kept = _kept_baseline(snapshot)
+        is_picked = kept is not None and kept.kind == KIND_PICKED
+        baseline = kept if is_picked else _named_baseline(snapshot)
     return relinked(baseline, snapshot) if link and baseline is not None else baseline
+
+
+def _kept_baseline(snapshot: Snapshot) -> Baseline | None:
+    """Return the baseline kept for ``snapshot`` (``kept_baselines``), on the EV basis in force."""
+    return kept_baseline(snapshot, st.session_state.get("ev_basis", DEFAULT_EV_BASIS))
 
 
 def baseline_for_checks(snapshot: Snapshot, link: bool | None = None) -> Baseline | None:
@@ -324,16 +333,32 @@ def _linked_file_baseline(baseline: Baseline, snapshot: Snapshot, link: bool | N
 
 
 def _named_baseline(snapshot: Snapshot) -> Baseline | None:
-    """Return the baseline the file of ``snapshot`` names: held by the file, else found in the export."""
-    return _file_baseline(snapshot) or _resolved_baseline(snapshot)
+    """Return the baseline the file of ``snapshot`` names: held by the file, else found in the export.
+
+    For an earlier update, the one found when it was chosen comes before the one the export holds now, which may
+    have been exported again since; a probable one gives way to the exact one an export brings later.
+    """
+    in_file = _file_baseline(snapshot)
+    if in_file is not None:
+        return in_file
+    kept = None if _is_latest_update(snapshot) else _kept_baseline(snapshot)
+    if kept is None or kept.kind == KIND_PICKED:
+        return _resolved_baseline(snapshot)
+    if kept.kind != KIND_PROBABLE:
+        return kept
+    found = _resolved_baseline(snapshot)
+    return found if found is not None and found.kind == KIND_EXACT else kept
 
 
 def _per_file_baseline(snapshot: Snapshot) -> Baseline | None:
-    """Return the baseline of ``snapshot`` in the per-file mode: its file's, else the one found, else the fallback.
+    """Return the baseline of ``snapshot`` in the per-file mode: its file's, the one found, the one kept, the fallback.
 
-    An undecided update takes no fallback: it is measured once its baseline is chosen in the window.
+    An undecided update takes no fallback: it is measured once its baseline is chosen in the window. The one kept is
+    an earlier update's, picked when it was the latest.
     """
     baseline = _named_baseline(snapshot)
+    if baseline is None and not _is_latest_update(snapshot):
+        baseline = _kept_baseline(snapshot)
     if baseline is not None or is_undecided(snapshot):
         return baseline
     return _fallback_baseline(snapshot)
@@ -345,7 +370,7 @@ def _baseline_identity() -> tuple:
     The choice; the EV basis with the GUID link option (always: ``baseline_for`` relinks the baseline whatever
     the analysis reads); the separate file's bytes and the project read from it. Then what gives the updates
     their own, whatever is picked for the latest: the project each file names, the fallback, the choice of the
-    undecided ones and the export they are looked for in. Planned dates need none of these.
+    undecided ones, the export they are looked for in and the baselines kept for them. Planned dates need none of these.
     """
     baseline = st.session_state.get("baseline")
     project = st.session_state.get("bl_file_project")
@@ -361,7 +386,8 @@ def _baseline_identity() -> tuple:
     fallback = st.session_state.get("bl_fallback")
     undecided = tuple(sorted(st.session_state.get("bl_undecided", {}).items()))
     export = st.session_state.get(BASELINE_FILES, ())
-    return picked, basis, pointers, separate_file, fallback, undecided, export
+    kept = tuple(held.tag() for held in kept_in_use(st.session_state))
+    return picked, basis, pointers, separate_file, fallback, undecided, export, kept
 
 
 def data_identity(baseline: bool = True) -> tuple:

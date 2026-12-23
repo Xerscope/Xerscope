@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from functools import partial
 
 import streamlit as st
 
@@ -26,10 +27,17 @@ from xerscope.analysis.baseline import (
 )
 from xerscope.app import ui
 from xerscope.app.baseline_export import _export_in_use, is_undecided
-from xerscope.app.baseline_file import BASELINE_FILES, _folder_baseline_names, baseline_files_tag, is_xml_name
+from xerscope.app.baseline_file import (
+    BASELINE_FILES,
+    _folder_baseline_names,
+    baseline_files_tag,
+    is_xml_name,
+    separate_items,
+)
 from xerscope.app.baseline_window import _baseline_options, _baseline_short, _fallback_options
 from xerscope.app.baselines import _baseline_from_choice, _fallback_picker, baseline_for, kind_of
 from xerscope.app.cache import memo
+from xerscope.app.kept_baselines import keep_baselines
 from xerscope.app.session import BASELINE_ASKED, BASELINE_SET, BL_EACH, BL_FILE, BL_NONE, BL_PLANNED, counted
 from xerscope.app.window_draft import _open_window
 from xerscope.store import SnapshotStore
@@ -58,7 +66,7 @@ KIND_TEXT = {  # how the sidebar names each kind of baseline (``analysis.baselin
     KIND_CHOSEN: "a baseline chosen in the window",
     KIND_FALLBACK: "the fallback",
     KIND_PLANNED: "its planned dates",
-    KIND_PICKED: "the baseline picked in the window",
+    KIND_PICKED: "the baseline picked for it",
     KIND_NONE: "no baseline",
 }
 
@@ -354,6 +362,8 @@ def _baseline_picker(store: SnapshotStore) -> None:
     st.session_state["baseline"] = baseline
     if baseline == BL_EACH:
         _fallback_picker(sidebar, store, basis, exports)
+    files = [*separate_items(st.session_state), *(st.session_state.get("items") or [])]
+    keep_baselines(store, partial(baseline_for, link=False), files)
     messages = _export_errors(store, choice)
     if isinstance(baseline, Baseline):
         messages += _describe_baseline(sidebar, store, baseline)

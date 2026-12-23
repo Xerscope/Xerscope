@@ -31,6 +31,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   would have if the tasks added, deleted or given another budget were counted otherwise, and the list of these tasks.
   The SPI stays P6's.
 
+- The baseline of an update, picked or found in the export, stays its own when the next update is read, with its
+  contents: an export written again under the same name, or deleted, changes no closed week. An update exported again
+  keeps its baseline. Kept for the session.
+
 ### Changed
 
 - The messages on the baseline are one short sentence each, with what to do; a **Why** button gives the cause, the

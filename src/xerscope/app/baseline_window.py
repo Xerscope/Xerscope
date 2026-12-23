@@ -84,6 +84,8 @@ def banner_kind(baseline: Baseline | None) -> str:
         return KIND_NONE
     if baseline.kind == KIND_IN_FILE:  # the checks read the file's own baseline whatever the window chose
         return baseline.kind
+    if baseline.kind == KIND_PICKED and baseline.found_by == BL_FILE:
+        return baseline.snapshot.source  # the file it was read from: an earlier update keeps its own
     if baseline.kind in (KIND_PICKED, KIND_PLANNED):
         return _baseline_short(baseline.found_by)
     if baseline.kind == KIND_FALLBACK:
@@ -364,7 +366,8 @@ def _last_choice_field(draft: WindowDraft, options: list[str]) -> None:
         return
     if last.baseline == BL_FILE and (not last.file or last.file != separate_file_tag()):
         return  # another file under that choice now, or none: not what was chosen
-    st.caption(f"For {ui.fmt_date(last.data_date)} you chose {ui.md_text(_last_choice_text(last))}.")
+    chosen = ui.md_text(_last_choice_text(last))
+    st.caption(f"For {ui.fmt_date(last.data_date)} you chose {chosen}: that update keeps it.")
     st.button(
         "Use it again",
         key="bl_use_again",

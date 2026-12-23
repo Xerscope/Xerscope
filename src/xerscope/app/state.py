@@ -151,7 +151,7 @@ def _why_no_baseline(snapshot: Snapshot, name: str) -> list[ui.Notice]:
         sentence = "This update's own baseline is missing: add the P6 XML export of the baselines."
     why = (
         f"{name}: the baseline picked in the window applies to the latest update only. An earlier one is read "
-        "against the baseline it had."
+        "against the baseline picked when it was the latest, else the one its file names."
     )
     return [ui.Notice(sentence, why, "info")]
 

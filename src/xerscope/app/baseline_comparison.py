@@ -13,6 +13,7 @@ from xerscope.analysis.ev_since_baseline import compared_baselines, comparison_r
 from xerscope.app import ui
 from xerscope.app.baseline_file import drafted_baseline_file
 from xerscope.app.baselines import _file_baseline, data_identity
+from xerscope.app.kept_baselines import kept_by_update
 from xerscope.app.session import BASELINE_SCOPE, _cache_for, _digest, _parse, _pmxml_index
 from xerscope.app.window_draft import WindowDraft
 from xerscope.store import SnapshotStore
@@ -56,7 +57,8 @@ def _baselines_at_hand(draft: WindowDraft, store: SnapshotStore, folder_files: l
     basis = draft.baseline["ev_basis"]
     cache = _cache_for("_compared_baselines", (*data_identity(baseline=False), basis))
     baselines = {}
-    for name, key, read in (*_plans_loaded(store), *_plans_of_the_file(draft, folder_files)):
+    at_hand = [*_plans_loaded(store), *_plans_of_the_file(draft, folder_files)]
+    for name, key, read in (*_plans_kept({key for _, key, _ in at_hand}), *at_hand):
         baseline = cache.get(key) or _baseline_read(name, read, basis)
         if baseline is not None:
             baselines[name] = cache[key] = baseline
@@ -80,6 +82,25 @@ def _plans_loaded(store: SnapshotStore) -> PlansRead:
     if held is not None:
         plan = held.snapshot
         yield f"{plan.project_code} ({plan.project_id}) · in the latest file", ("in file",), lambda: plan
+
+
+def _plans_kept(known: set[tuple]) -> PlansRead:
+    """Give the baselines the earlier updates keep, the likeliest for the next one, but those ``known`` holds.
+
+    Under the file and the status date of the last update measured on it.
+    """
+    last_used = {held.tag()[:3]: (update, held) for update, held in kept_by_update(st.session_state)}
+    updates = {update.source for update in st.session_state["store"]}
+    for (file, content, project_id), (update, held) in last_used.items():
+        is_known = (file, content, project_id) in known or (file, content, None) in known or file in updates
+        if not is_known:
+            plan = held.baseline.snapshot
+            name = f"{plan.project_code} ({project_id}) · used for {ui.fmt_date(update.data_date)}"
+            yield name, ("kept", file, content, project_id), partial(_same, plan)
+
+
+def _same(plan: Snapshot) -> Snapshot:
+    return plan
 
 
 def _plans_of_the_file(draft: WindowDraft, folder_files: list[str]) -> PlansRead:
