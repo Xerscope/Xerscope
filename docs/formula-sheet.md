@@ -1895,8 +1895,9 @@ flowchart TD
 - **Identifier**: `earned_schedule_min_max` (`es_min_wd`, `es_max_wd`, `finish_at_es_min`,
   `finish_at_es_max`, `activities`); cards **ESmin**, **ESmax**, **Forecast finish
   (ESmin)** and **Forecast finish (ESmax)**.
-- **Shown**: **Earned value** page, section **Earned Schedule min-max**, with the table **The tasks
-  behind ESmin and ESmax**.
+- **Shown**: **Earned value** page, section **Earned Schedule min-max**, with a paragraph that puts
+  the figures in words (`explain.es_min_max_reading`) and the table **The tasks behind ESmin and
+  ESmax**.
 - **Formula**: per activity, ES_i = baseline start + % complete × baseline duration, on the
   activity's own baseline calendar. ESmin = lowest (ES_i + baseline total float) of the activities
   below 100 %; ESmax = highest ES_i of the activities above 0 %. Forecast finish = data date +

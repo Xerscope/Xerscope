@@ -32,7 +32,14 @@ from xerscope.analysis.evm import (
     weekly_gains,
     window_weeks,
 )
-from xerscope.analysis.explain import KPI_FORMULAS, SPI_WINDOW_READING, schedule_reading
+from xerscope.analysis.explain import (
+    ES_MIN_MAX_CLOCK,
+    ES_MIN_MAX_STARTED_BASELINE,
+    KPI_FORMULAS,
+    SPI_WINDOW_READING,
+    es_min_max_reading,
+    schedule_reading,
+)
 from xerscope.app import ui
 from xerscope.app.baselines import baseline_for, baseline_for_checks
 from xerscope.app.cache import (
@@ -618,41 +625,27 @@ ES_MIN_MAX_COLUMNS = [
 ]
 
 
-def es_min_max_gaps(result: EarnedScheduleMinMax) -> list[str]:
-    """Return why ESmin, ESmax or one of their finishes is not given, one phrase each."""
-    gaps = []
-    if result.es_min_wd is None:
-        gaps.append("no ESmin: no task below 100 % holds a baseline total float")
-    elif result.finish_at_es_min is None:
-        gaps.append("no finish from ESmin: its path has reached the plan finish")
-    if result.es_max_wd is None:
-        gaps.append("no ESmax: no task is above 0 %")
-    elif result.finish_at_es_max is None:
-        gaps.append("no finish from ESmax: its path has reached the plan finish")
-    return gaps
-
-
-def show_es_min_max_notes(result: EarnedScheduleMinMax) -> None:
-    """Say what the figures were counted on, which task sets each, what is missing and why."""
-    set_by = [
-        f"{name} by {ui.md_text(task_code)}"
-        for name, task_code in (("ESmin", result.es_min_task_code), ("ESmax", result.es_max_task_code))
-        if task_code
-    ]
+def show_es_min_max_reading(result: EarnedScheduleMinMax) -> None:
+    """Say what the figures were counted on, then put them in words (``es_min_max_reading``)."""
     st.caption(
         f"Actual time {result.actual_time_wd:.1f} wd, planned duration {result.planned_duration_wd:.1f} wd, from "
-        f"{ui.fmt_date(result.plan_start)}. Set: {', '.join(set_by) or 'by no task'}. Each task is placed on its own "
-        "baseline calendar; the figures are counted in working days of the project calendar."
+        f"{ui.fmt_date(result.plan_start)}. {ES_MIN_MAX_CLOCK}"
     )
-    gaps = es_min_max_gaps(result)
-    if gaps:
-        st.caption(f"{'; '.join(gaps).capitalize()}.")
+    finish_min, finish_max = result.finish_at_es_min, result.finish_at_es_max
+    st.info(
+        es_min_max_reading(
+            result.es_min_wd,
+            ui.md_text(result.es_min_task_code),
+            ui.fmt_date(finish_min, ""),
+            result.es_max_wd,
+            ui.md_text(result.es_max_task_code),
+            ui.fmt_date(finish_max, ""),
+            is_es_min_finish_earlier=finish_min is not None and finish_max is not None and finish_min < finish_max,
+        ),
+        icon=":material/schedule:",
+    )
     if result.started_in_baseline:
-        st.warning(
-            f"{result.started_in_baseline} of the tasks measured had already started in the baseline's file: their "
-            "baseline float is that of their remaining work, not the slack of a plan made before the start, which "
-            "the method reads. ESmin can then pass ESmax."
-        )
+        st.warning(ES_MIN_MAX_STARTED_BASELINE.format(count=result.started_in_baseline))
 
 
 def show_earned_schedule_min_max(snapshot, baseline, cache_key: tuple) -> None:
@@ -663,8 +656,7 @@ def show_earned_schedule_min_max(snapshot, baseline, cache_key: tuple) -> None:
     ui.section(
         "Earned Schedule min-max",
         "The Earned Schedule read task by task: where the most delayed and the most advanced paths stand on the "
-        "baseline, and the finish each gives if what is left goes as planned. In the article the first is on "
-        "average an upper bound of the duration, the second a lower bound.",
+        "baseline, and the finish each gives if what is left goes as planned.",
     )
     include_level_of_effort = st.toggle(
         "Include level of effort",
@@ -712,7 +704,7 @@ def show_earned_schedule_min_max(snapshot, baseline, cache_key: tuple) -> None:
         ],
         formulas=KPI_FORMULAS,
     )
-    show_es_min_max_notes(result)
+    show_es_min_max_reading(result)
     with st.expander("The tasks behind ESmin and ESmax"):
         names = snapshot.by_code["task_name"].reindex(result.activities.index)
         ui.table(

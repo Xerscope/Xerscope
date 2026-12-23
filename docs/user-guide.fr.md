@@ -709,10 +709,20 @@ de ce guide. Procédez comme suit sur la page **Earned value** :
    chiffres d'Earned Schedule (méthode du délai acquis).
 3. Dans la section **Earned Schedule min-max**, lisez **Forecast finish (ESmin)** (Fin prévisionnelle
    selon ESmin) et **Forecast finish (ESmax)** (Fin prévisionnelle selon ESmax) : la fin donnée par
-   le chemin le plus en retard et par le plus en avance. La légende nomme la tâche qui fixe chacune ;
-   **The tasks behind ESmin and ESmax** (Les tâches derrière ESmin et ESmax) liste chaque tâche avec
-   sa position sur la Baseline. **Include level of effort** (Inclure les Level of Effort) ajoute les
-   tâches Level of Effort.
+   le chemin le plus en retard et par le plus en avance, si le reste se déroule comme prévu. Sous les
+   cartes :
+   - Le paragraphe nomme la tâche qui fixe chacune et sa position sur la Baseline. Dans l'article,
+     la première fin est en moyenne une borne haute de la durée du projet et la seconde une borne
+     basse ; le paragraphe le dit quand la première est la plus proche des deux.
+   - `n/a` sur une fin signifie que son chemin a atteint la fin du plan ; `n/a` sur **ESmin**
+     signifie qu'aucune tâche non terminée ne porte de Total Float de Baseline.
+   - Les chiffres sont en jours ouvrés du calendrier du projet : une équipe qui travaille pendant
+     qu'il est fermé ne gagne aucune position avant sa réouverture.
+   - Un avertissement signale les tâches déjà commencées dans le fichier de la Baseline : leur
+     marge n'est pas celle que lit la méthode.
+   - **The tasks behind ESmin and ESmax** (Les tâches derrière ESmin et ESmax) liste chaque tâche
+     avec sa position ; **How to read** (Comment lire) donne la règle. **Include level of effort**
+     (Inclure les Level of Effort) ajoute les tâches Level of Effort.
 4. Dans la section **S-curve** (Courbe en S), lisez PV, EV et AC dans le temps. **Show as % of BAC**
    (Afficher en % du BAC) donne des pourcentages.
    Le point de chaque mise à jour est lu par rapport à sa propre Baseline ; une mise à jour sans

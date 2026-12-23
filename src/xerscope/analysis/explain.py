@@ -319,6 +319,18 @@ XS = "xerscope"
 AACE = "AACE RP 29R-03 MIP 3.4"
 ES_MIN_MAX = "Ballesteros-Pérez et al. 2019"
 
+# The Earned Schedule min-max of the Earned value page: the clock its figures are counted on, and the
+# warning of a baseline exported under way (docs/formulas.md 3.1).
+ES_MIN_MAX_CLOCK = (
+    "Each task is placed on its own baseline calendar; the figures are counted in working days of the project "
+    "calendar, so work done while that calendar is closed counts when it reopens."
+)
+ES_MIN_MAX_STARTED_BASELINE = (
+    "{count} of the tasks measured had already started in the baseline's file: their baseline float is that of "
+    "their remaining work, not the slack of a plan made before the start, which the method reads. ESmin can then "
+    "pass ESmax."
+)
+
 
 # The help of the "SPI (4 weeks)" figure: what it says, how it is calculated, why this way, and the
 # settings of the Baseline window it is meant for (their labels are those of app/state.py).
@@ -1096,10 +1108,9 @@ READINGS: dict[str, Reading] = {
     "ev_es_min_max": Reading(
         how=(
             "Per baseline task present in the update, with a baseline start and duration: the baseline date its "
-            "% complete reaches on its own baseline calendar (ES_i = SD_i + PC_i × d_i), the same with its "
-            "baseline total float added, and both in working days of the project calendar from the plan start. "
-            "ESmin is the lowest late "
-            "value among the tasks below 100 %, ESmax the highest earned value among those above 0 %."
+            "% complete reaches (ES_i = SD_i + PC_i × d_i), the same with its baseline total float added, and the "
+            f"position of both from the plan start. {ES_MIN_MAX_CLOCK} ESmin is the lowest late position among "
+            "the tasks below 100 %, ESmax the highest earned position among those above 0 %."
         ),
         source="Ballesteros-Pérez et al., Automation in Construction 103 (2019) 279-290; docs/formulas.md §3.1",
     ),
@@ -1307,3 +1318,45 @@ def _tspi(tspi: float | None, plan_finish: str) -> str:
     else:
         verdict = "it is rarely caught up (Lipke)"
     return f"Ending on the planned finish ({plan_finish}) needs a pace of {tspi:.2f}: {verdict}."
+
+
+NO_ES_MIN = "No ESmin: no task below 100 % holds a baseline total float."
+NO_ES_MAX = "No ESmax: no task is above 0 %."
+
+
+def es_min_max_reading(
+    es_min_wd: float | None,
+    es_min_task: str,
+    finish_at_es_min: str,
+    es_max_wd: float | None,
+    es_max_task: str,
+    finish_at_es_max: str,
+    is_es_min_finish_earlier: bool = False,
+) -> str:
+    """Put ESmin, ESmax and their finishes into one paragraph: the most delayed path, then the most advanced.
+
+    Dates and task names come formatted; a finish not forecast comes empty, a figure not computed None.
+    The bounds are the article's words (Ballesteros-Pérez et al. 2019), given only with both finishes.
+    """
+    sentences = [
+        _path("most delayed", es_min_wd, es_min_task, finish_at_es_min, NO_ES_MIN),
+        _path("most advanced", es_max_wd, es_max_task, finish_at_es_max, NO_ES_MAX),
+    ]
+    if finish_at_es_min and finish_at_es_max:
+        sentences.append(
+            "In the article the first finish is on average an upper bound of the project duration, the second a "
+            "lower bound."
+        )
+        if is_es_min_finish_earlier:
+            sentences.append("Here the first is the earlier of the two.")
+    return " ".join(sentences)
+
+
+def _path(name: str, position_wd: float | None, task: str, finish: str, missing: str) -> str:
+    """Where one path stands on the baseline and the finish it forecasts; ``missing`` without a position."""
+    if position_wd is None:
+        return missing
+    standing = f"The {name} path, set by {task}, stands at {position_wd:.1f} wd on the baseline"
+    if not finish:
+        return f"{standing}, at or past the plan finish: it forecasts no finish."
+    return f"{standing}: if what is left goes as planned, the plan ends on {finish}."

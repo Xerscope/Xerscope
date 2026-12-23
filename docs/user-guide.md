@@ -611,9 +611,19 @@ this guide. Follow these steps on the **Earned value** page:
 2. In the **Where the project stands**, **At what pace** and
    **Does it end on the planned finish** sections, read the Earned Schedule figures.
 3. In the **Earned Schedule min-max** section, read **Forecast finish (ESmin)** and **Forecast finish
-   (ESmax)**: the finish given by the most delayed path and by the most advanced one. The caption
-   names the task that sets each; **The tasks behind ESmin and ESmax** lists every task with its
-   position on the baseline. **Include level of effort** adds the level of effort tasks.
+   (ESmax)**: the finish given by the most delayed path and by the most advanced one, if what is
+   left goes as planned. Under the cards:
+   - The paragraph names the task that sets each and where it stands on the baseline. In the
+     article, the first finish is on average an upper bound of the project duration and the second
+     a lower bound; the paragraph says so when the first is the earlier of the two.
+   - `n/a` on a finish means its path has reached the plan finish; `n/a` on **ESmin** means no
+     unfinished task holds a baseline total float.
+   - The figures are in working days of the project calendar: a crew that works while it is closed
+     gains no position until it reopens.
+   - A warning says when tasks had already started in the baseline's file: their float is not the
+     slack the method reads.
+   - **The tasks behind ESmin and ESmax** lists every task with its position; **How to read**
+     gives the rule. **Include level of effort** adds the level of effort tasks.
 4. In the **S-curve** section, read PV, EV and AC over time. **Show as % of BAC** gives
    percentages.
    Each update's point is read against its own baseline; an update without one is left blank.
