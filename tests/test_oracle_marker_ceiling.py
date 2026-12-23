@@ -15,7 +15,7 @@ import pytest
 TESTS = Path(__file__).parent
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 # Test functions without a marker on main at 43d5c06. Lowered when tests are marked, never raised.
-MAX_UNMARKED = 1495
+MAX_UNMARKED = 1494
 
 
 def has_oracle_mark(expressions: list[ast.expr]) -> bool:

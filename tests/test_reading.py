@@ -19,16 +19,28 @@ def items(sample_dir):
 
 
 def test_worker_count_follows_the_variable_and_never_exceeds_the_files(monkeypatch):
+    monkeypatch.setattr("os.cpu_count", lambda: 8)
     monkeypatch.setenv("XERSCOPE_LOAD_WORKERS", "2")
     assert worker_count(10) == 2 and worker_count(1) == 1
     monkeypatch.setenv("XERSCOPE_LOAD_WORKERS", "1")
     assert worker_count(10) == 1
 
 
-@pytest.mark.parametrize("asked", ["3", "4", "16"])
-def test_worker_count_never_exceeds_two(monkeypatch, asked):
-    # two processes is the most the NAS deployment stays stable with (docs/deploy.md section 7)
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("asked", "expected"), [("3", 3), ("4", 4), ("5", 4), ("16", 4)])
+def test_a_value_above_two_is_followed_up_to_one_process_per_core(monkeypatch, asked, expected):
+    # the host's owner raises it with the memory cap (docs/deploy.md section 7); past the cores it only costs memory
     monkeypatch.setenv("XERSCOPE_LOAD_WORKERS", asked)
+    monkeypatch.setattr("os.cpu_count", lambda: 4)
+    assert worker_count(10) == expected
+    assert worker_count(2) == 2
+
+
+@pytest.mark.oracle("property")
+def test_without_the_variable_two_files_at_most_are_read_at_once(monkeypatch):
+    # each process holds the file it reads, about 1.1 GB for a 40 MB export: a small PC is not filled by default
+    monkeypatch.delenv("XERSCOPE_LOAD_WORKERS", raising=False)
+    monkeypatch.setattr("os.cpu_count", lambda: 32)
     assert worker_count(10) == 2
 
 
