@@ -5,22 +5,31 @@
 # .github/workflows/image.yml builds this one next to the app's: ghcr.io/xerscope/xerscope-pocket-id,
 # and a Docker Hub copy when that leg is configured. No scan exception is kept (ADR-0028).
 #
-# v2.19.3 is the latest release (2026-12-22) and holds Go 1.27.4 and x/net v0.62.0:
+# v2.19.3 is the last release of the v2 line (v3 is out since 2026-12-10: another major version, its
+# migration is docs/backlog.md's) and holds Go 1.27.4 and x/net v0.62.0:
 #   stdlib: CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050, CVE-2026-97053 (fixed in 1.27.5)
 #   golang.org/x/net: CVE-2026-97044 (fixed in 0.64.0)
-# Once a release carries both, go back to its published image and delete this file.
+#   axios 1.20.0, in the pages: CVE-2026-139876 (fixed in 1.21.0)
+# Once a release carries them all, go back to its published image and delete this file.
 #
 # The source is the commit the release's image names (org.opencontainers.image.revision), built as its
 # .goreleaser.yaml does: the pages first (they are embedded in the binary; npm packages from the
-# release's lock file), then the server. The build fails unless the binary records the expected versions.
+# release's lock file, where axios alone is raised, its archive checked against the sha512 written here),
+# then the server. The list of the pages' packages (SBOM) the image shows is this build's. The build fails
+# unless the binary and that list record the expected versions.
 # The release is named in the commit, the version and the runtime image: bump them together.
 
 FROM ghcr.io/voidzero-dev/vite-plus:1.11.1@sha256:cea1da65890c421763de4bda5c91ee91ba874c8a31961ca775bf4fae4b3a0199 AS pages
 ENV CI=true
 WORKDIR /app
 ADD --chown=vp:vp https://github.com/pocket-id/pocket-id.git#c0abd9322d0a67e200434baacc662e9c7cde1389 .
+# axios 1.20.0 -> 1.21.0 (the same dependencies): both sha512 are those of registry.npmjs.org
+RUN sed -i -e 's|axios@1\.20\.0|axios@1.21.0|' -e 's|version: 1\.20\.0(debug@|version: 1.21.0(debug@|' \
+    -e 's|sha512-r8aOh8j9cGKpgQAqpzrUHnSIc6a59Y3Xf/cv8sy1DrHCkZHzQGEuoq1tARk6qSyDdtQGSDgpb9kFlruzPvrgwg==|sha512-YCzXMB53Q9PZBsh7yN7wtapit4WepwcHS2fP8QhGsBxSz5YtgYobV7GGlWlAJi+RxfU77GQTQi2DSLUma42EYA==|' \
+    pnpm-lock.yaml
 RUN vp -C frontend install --frozen-lockfile && BUILD_OUTPUT_PATH=dist vp -C frontend run build \
-  && rm -r frontend/dist/cyclonedx   # the pages' SBOM: the runtime image holds it already
+  && mv frontend/dist/cyclonedx/frontend.cdx.json frontend.cdx.json && rm -r frontend/dist/cyclonedx \
+  && grep -q 'pkg:npm/axios@1\.21\.0' frontend.cdx.json && ! grep -q 'pkg:npm/axios@1\.20\.0' frontend.cdx.json
 
 FROM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /src
@@ -35,5 +44,6 @@ RUN CGO_ENABLED=0 go build -trimpath -o /pocket-id \
 
 FROM ghcr.io/pocket-id/pocket-id:v2.19.3-distroless@sha256:6a0045a89b80fa6624c091786e7be132a4dde880ca64727a6b019c056b091982
 COPY --from=build /pocket-id /app/pocket-id
+COPY --from=pages /app/frontend.cdx.json /usr/share/doc/pocket-id/frontend.cdx.json
 # the release's image has no shell: the binary itself shows that it starts, as the release's user (65532)
 RUN ["/app/pocket-id", "version"]

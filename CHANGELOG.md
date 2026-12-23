@@ -25,6 +25,8 @@ documentation go in, and the audit decides whether it becomes 1.0.0.
   every session with it. An `.xer` whose short rows would be padded to more than 20 million cells is refused
   (400 kB asked for 7.5 GB). A Dalux column file has 20 date formats at most (2 000 took 30 s for 100 dates),
   and one nested too deep is refused with a message.
+- Pocket ID image: axios 1.21.0 in its pages (CVE-2026-139876), 1.20.0 in the release. The list of packages the
+  image shows is the one of the pages built here.
 - Pillow is no longer installed: its latest release, 13.0.0, has a vulnerability without a fix (CVE-2026-137940).
   Streamlit requires it and imports it only to show a picture, which no page does.
 
