@@ -765,6 +765,14 @@ export default function (component) {
     if (startPx >= 0 && startPx < timelineViewPx()) return;
     host.xsCentreMs = row.startMs;
   };
+  // a task picked whose bar is wholly out of view: the timeline moves to it; a bar in view, even in part, stays put
+  const showBar = (row) => {
+    if (!payload.timeline || !isDated(row)) return;
+    const [left, right] = [row.startMs, row.finishMs].map((timeMs) => pixelX(timeMs) - scroll.scrollLeft);
+    if (right > 0 && left < timelineViewPx()) return;
+    centreOnStart(row);
+    render();
+  };
   const goToRow = (id) => {
     const top = Math.max(0, (indexById.get(id) + 1) * payload.rowPx - scroll.clientHeight / 2);
     scroll.scrollTo({ top, behavior: isCalm() ? "auto" : "smooth" });
@@ -778,7 +786,8 @@ export default function (component) {
     goToRow(row.id);
   };
   // --- beside the chart: the task picked, or the changes (gantt_side.js) -------------------------
-  if (payload.task && host.xsSideFor !== payload.task.code) host.xsSide = "task"; // a task just picked shows itself
+  const isPickNew = Boolean(payload.task) && host.xsSideFor !== payload.task.code;
+  if (isPickNew) host.xsSide = "task"; // a task just picked shows itself
   host.xsSideFor = payload.task ? payload.task.code : null;
   function sideShown() {
     if (host.xsSide === "task" && payload.task) return "task";
@@ -817,9 +826,11 @@ export default function (component) {
     for (const node of body.querySelectorAll(".sel")) node.classList.remove("sel");
     for (const node of body.querySelectorAll(`[data-i="${indexById.get(row.id)}"]`)) node.classList.add("sel");
     host.xsSide = "task";
+    host.xsSideFor = row.code; // shown here: the page's answer must not move a view changed since
     main.classList.add("with-side");
     panel.style.display = "";
     panel.replaceChildren(...pendingSheet(row));
+    showBar(row);
   };
 
   const empty = element("div", "empty", "No task matches the filters.");
@@ -911,6 +922,7 @@ export default function (component) {
   // the rows stay where the viewer left them; the row picked is brought into view when it is not
   scroll.scrollTop = scrollBefore;
   showSelected();
+  if (isPickNew && byId.get(pickedId)?.kind === "task") showBar(byId.get(pickedId)); // picked in the Task list or in Trace Logic
   drawWindow(false);
   return () => {
     roomObserver.disconnect();

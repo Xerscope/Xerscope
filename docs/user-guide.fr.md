@@ -796,7 +796,8 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    sa première largeur.
 4. Cliquez sur une activité dans le graphique. Elle est tracée en bleu avec la chaîne qui la pilote
    et celle qu'elle pilote, et sa fiche s'ouvre à côté des lignes : ses dates, tout ce qu'elle attend et
-   tout ce qu'elle pilote. Cliquez sur l'une de ces activités pour y aller.
+   tout ce qu'elle pilote. Cliquez sur l'une de ces activités pour y aller. Quand sa barre est
+   hors de vue, l'échelle de temps se déplace jusqu'à elle.
 5. Pour la logique autour de l'activité, cliquez sur **Open Trace Logic** (Ouvrir Trace Logic) dans la fiche,
    ou maintenez le pointeur appuyé une demi-seconde sur l'activité. Trace Logic prend la page : tous les
    prédécesseurs à gauche, tous les successeurs à droite, une boîte par niveau, repliée en plusieurs colonnes
