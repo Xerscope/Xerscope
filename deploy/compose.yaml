@@ -25,7 +25,8 @@
 #   pki/ (pki.sh), readers/emails.txt (one reader's email per line: who may sign in).
 # Limits keep the stack from starving the host: a memory and a PID cap per container (on a
 # kernel without those cgroups Docker drops the limit with a warning, the stack still starts)
-# and bounded tmpfs.
+# and bounded tmpfs. memswap_limit equals the memory cap, so no swap. cpu_shares: a weight when the CPU is short, the
+# app's below the sign-in's, not a quota, which a NAS kernel can refuse (ADR-0025).
 # The app answers at https://xerscope.<tailnet>.ts.net/<XERSCOPE_PATH>/ only: Caddy strips
 # the prefix and returns 404 for every other path before authentication (scanners find every
 # *.ts.net name within seconds from the public certificate logs). Streamlit serves "/".
@@ -63,12 +64,14 @@ services:
         ipv4_address: 172.30.31.10                  # Caddy's source address, the one oauth2-proxy trusts
     read_only: true                                 # in userspace mode containerboot writes only:
     tmpfs:
-      - /tmp:size=16m                               # the LocalAPI socket (TS_SOCKET default /tmp/tailscaled.sock)
-      - /var/run/tailscale:size=1m                  # its symlink at the CLI's default path (tailscale status)
+      - /tmp:mode=1777,size=16m                     # the LocalAPI socket (TS_SOCKET default /tmp/tailscaled.sock)
+      - /var/run/tailscale:mode=755,size=1m         # its symlink at the CLI's default path (tailscale status)
     cap_drop: [ALL]                                 # userspace networking needs no capability
     security_opt: ["no-new-privileges:true"]
     mem_limit: 256m
+    memswap_limit: 256m
     pids_limit: 128
+    cpu_shares: 1024
     restart: unless-stopped
 
   caddy:
@@ -98,7 +101,9 @@ services:
                                                     # capability (caddy/Dockerfile): nothing is added back
     security_opt: ["no-new-privileges:true"]
     mem_limit: 256m
+    memswap_limit: 256m
     pids_limit: 128
+    cpu_shares: 1024
     restart: unless-stopped
 
   lexicon-init:                                     # on demand only: docker compose run --rm lexicon-init
@@ -121,7 +126,9 @@ services:
     healthcheck:
       disable: true                                 # the image's healthcheck polls the app's port
     mem_limit: ${XERSCOPE_MEM_LIMIT:-2g}            # reads every export, one at a time
+    memswap_limit: ${XERSCOPE_MEM_LIMIT:-2g}
     pids_limit: 64
+    cpu_shares: 256
     restart: "no"                                   # runs once per `run`
 
   xerscope:
@@ -173,7 +180,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     mem_limit: ${XERSCOPE_MEM_LIMIT:-2g}            # one 40 MB export needs about 1 GB parsed (docs/deploy.md §7);
                                                     # past the cap the kernel kills the app alone and Docker restarts it
+    memswap_limit: ${XERSCOPE_MEM_LIMIT:-2g}
     pids_limit: 256
+    cpu_shares: 512
     restart: unless-stopped
 
   oauth2-proxy:                                     # the session of each reader (ADR-0031): Caddy's forward_auth
@@ -236,7 +245,9 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 128m
+    memswap_limit: 128m
     pids_limit: 64
+    cpu_shares: 1024
     restart: unless-stopped
 
   pocket-id:                                        # the identity provider: passkeys only, one account per reader
@@ -244,7 +255,7 @@ services:
     environment:
       APP_URL: https://${XERSCOPE_AUTH_HOST}        # passkeys are bound to this name
       ENCRYPTION_KEY_FILE: /run/secrets/idp_encryption_key
-      TRUST_PROXY: 172.30.32.11/32                  # caddy-auth only (tailscale-auth's address): the visitor's IP in its log
+      TRUST_PROXY: 172.30.32.11/32                  # caddy-auth only (tailscale-auth's address), which sends the visitor's IP alone
       TLS_CERT_FILE: /pki/idp.crt
       TLS_KEY_FILE: /pki/idp.key
       UI_CONFIG_DISABLED: "true"                    # the settings below, not the admin pages, decide
@@ -255,6 +266,7 @@ services:
       ALLOW_OWN_ACCOUNT_EDIT: "false"
       SESSION_DURATION: "15"                        # minutes of Pocket ID's own session
       ALLOW_INSECURE_CALLBACK_URLS: "false"
+      AUDIT_LOG_RETENTION_DAYS: "90"                # the sign-ins, with the visitor's address (ADR-0031, "Logs")
       ANALYTICS_DISABLED: "true"                    # no request out (the network has no route anyway)
       VERSION_CHECK_DISABLED: "true"
       ICON_LIBRARY_URL: disabled                    # no icon library from jsDelivr in the admin's page (env_config.go:48)
@@ -277,7 +289,9 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 256m
+    memswap_limit: 256m
     pids_limit: 128
+    cpu_shares: 1024
     restart: unless-stopped
 
   tailscale-auth:                                   # the identity node: https://xerscope-auth.<tailnet>.ts.net
@@ -300,12 +314,14 @@ services:
         ipv4_address: 172.30.32.11                  # caddy-auth's source address, the one Pocket ID trusts
     read_only: true
     tmpfs:
-      - /tmp:size=16m
-      - /var/run/tailscale:size=1m
+      - /tmp:mode=1777,size=16m
+      - /var/run/tailscale:mode=755,size=1m
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 256m
+    memswap_limit: 256m
     pids_limit: 128
+    cpu_shares: 1024
     restart: unless-stopped
 
   caddy-auth:                                       # in front of Pocket ID: rate limit, route filter, PKCE S256 only
@@ -328,7 +344,9 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 256m
+    memswap_limit: 256m
     pids_limit: 128
+    cpu_shares: 1024
     restart: unless-stopped
 
 volumes:

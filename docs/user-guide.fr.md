@@ -1357,6 +1357,7 @@ désactivée pour toute autre valeur.
 | `XERSCOPE_STANDARDS` | Non définie | Dossier de fichiers `.toml` de standards, relu à chaque exécution d'une page. Un fichier qui réutilise l'identifiant d'un standard intégré le remplace. Un dossier qui n'existe pas est ignoré sans message. Définie par `app --standards`. |
 | `XERSCOPE_FOLDER_ROOT` | `XERSCOPE_DATA`, sinon votre répertoire personnel | Le dossier sous lequel doit se trouver un chemin saisi dans la fenêtre **Files and baseline**. La valeur `/` n'accepte aucun dossier autre que `/`. |
 | `XERSCOPE_DATA_LOCKED` | Désactivée | Oui ou non. Activée : pas de champ de dossier, pas de téléversement de planning ni de Baseline, et pas de page **Debug**. Seuls les fichiers de `XERSCOPE_DATA` sont proposés. |
+| `XERSCOPE_SIGN_IN` | Non définie | `required` sur un serveur derrière le proxy de connexion : aucune page sans lecteur connecté. Toute autre valeur n'affiche aucune page. |
 | `XERSCOPE_DEBUG_PAGE` | Désactivée | Oui ou non. Activée : la page **Debug** est affichée même quand les données sont verrouillées. La page décrit la lecture de chaque fichier à quiconque peut ouvrir l'application. |
 | `XERSCOPE_LOAD_WORKERS` | `2` | Nombre de fichiers lus en même temps, jamais plus d'un par cœur. `1` lit dans le fil d'exécution appelant. Une valeur invalide est ignorée. |
 | `XERSCOPE_LEXICON` | Non définie | Dossier du lexique du champ **Ask the schedule**, avec les sous-dossiers `curated`, `generated` et `suggested`. |

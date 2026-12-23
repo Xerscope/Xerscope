@@ -168,6 +168,11 @@ A script calls the API with the cookie itself (`-H "Cookie: __Host-xerscope-pass
 **Remove a reader**: delete their line in `readers/emails.txt` (effective at once), then disable
 the account in Pocket ID.
 
+**End a reader's sessions, not their access**: delete their line, wait for `sessions ended, reader
+removed from the readers file` in the app's log (it comes at the next click of any reader), then put
+the line back: they sign in again with their passkey. Another reader must stay in the file, since a
+file without any ends nothing for good; alone, restart the app instead.
+
 Secret URL prefix — `openssl rand -hex 12` → `<random>` (24 hex chars, 96 bits). Internet
 scanners find every new `*.ts.net` name within seconds (the certificate is in the public CT
 logs); Caddy answers 404 to every path outside `/<random>/` before the sign-in, and
@@ -399,8 +404,8 @@ cached copy included; a DCMA check on it, 0.9 GB on its own; each further file o
 held in the session adds about 0.75 GB. A real export carries wider rows, so fewer
 activities per MB: after loading the usual weeks, read the app's memory with `docker stats`
 and keep the cap above it, within what the host can spare. If `docker compose up` says
-`Your kernel does not support memory limit capabilities`, Docker dropped the cap. No CPU quota
-is set.
+`Your kernel does not support memory limit capabilities`, Docker dropped the cap. No container swaps, and
+each has a CPU weight (`cpu_shares`), the app's below the sign-in's. No CPU quota is set.
 
 **Files read at once.** On Done the app reads the chosen files on `XERSCOPE_LOAD_WORKERS`
 processes (default `1` here). Each holds the export it reads, about 1 GB at the peak for 40 MB,
