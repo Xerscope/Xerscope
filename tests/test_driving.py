@@ -210,6 +210,20 @@ def test_the_p6_dates_drive_nothing_out_of_finished_work_nor_past_a_mandatory_da
 
 
 @pytest.mark.oracle("property")
+def test_the_remaining_dates_p6_stored_are_read_before_the_early_ones():
+    """The remaining work of A ends Fri 17:00 and that of B starts Mon 08:00: A drives B. On the early dates (A to
+    Wed, B from Wed 11 Mar) it would not, on either side alone neither. P6's exports carry both, equal but for 2 of
+    4,360 open activities."""
+    remaining_a = {"restart_date": MONDAY_TO_FRIDAY[0], "reend_date": MONDAY_TO_FRIDAY[1]}
+    remaining_b = {"restart_date": "2026-03-09 08:00", "reend_date": "2026-03-09 17:00"}
+    tasks = [
+        _dated("A", "2026-03-02 08:00", "2026-03-04 17:00", **remaining_a, **hours(40)),
+        _dated("B", "2026-03-11 08:00", "2026-03-11 17:00", **remaining_b, **hours(8)),
+    ]
+    assert p6_driving(tasks, [("A", "B", "FS", 0)]) == {("A", "B"): True}
+
+
+@pytest.mark.oracle("property")
 def test_a_link_p6_never_dated_is_left_out():
     """B carries no early date: nothing tells whether A drives it, and no flag is made up."""
     tasks = [_dated("A", *MONDAY_TO_FRIDAY, **hours(40)), todo("B", early_start_date="", early_end_date="", **hours(8))]
