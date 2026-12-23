@@ -417,6 +417,10 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- `check`, `report` and `pv-compare` with `--baseline export.xml` read the baseline the update names
+  (`sum_base_proj_id`), as the app does, when a P6 XML export holds several. They read the export's own Project
+  Baseline: P6-12, for one, could count a task late against a baseline that was not the update's.
+
 - On Windows, a CSV export ends its lines as it does on the NAS (line feed), and the files of a folder are listed
   in the same order.
 

@@ -59,8 +59,8 @@ internal error of pytest), survived (0), no tests (5, 33) and unchecked (no exit
 
 A higher score, and a module absent from the baseline, are listed, not failed, so the baseline
 can be raised and the gain kept. The baseline holds, per module, mutants / killed / survived /
-no tests: `analysis/progress.py` 979 / 848 / 131 / 0, `analysis/standards.py` 404 / 256 / 131
-/ 17, `xer/calendar.py` 995 / 745 / 225 / 24. mutmut is pinned to `==3.10.0` in the dev group
+no tests: `analysis/progress.py` 1382 / 1200 / 182 / 0, `analysis/standards.py` 406 / 262 / 144
+/ 0, `xer/calendar.py` 1055 / 856 / 171 / 27. mutmut is pinned to `==3.10.0` in the dev group
 because the baseline holds its counts and the exit-code mapping is its own.
 
 **The workflow.** `.github/workflows/mutation.yml` runs on `workflow_dispatch` and on
@@ -88,7 +88,7 @@ Negative:
 - A drop is found up to a week after the pull request that caused it, and is not tied to it by
   CI.
 - Three modules only; the `@rule` checks, the CPM engine and the app are not mutated.
-- Survivors (131 + 131 + 225 in the baseline) are counted, not listed in the repository; a
+- Survivors (182 + 144 + 171 in the baseline) are counted, not listed in the repository; a
   mutant only a slow test kills counts as survived.
 
 Follow-ups: none recorded in [docs/backlog.md](../backlog.md).
