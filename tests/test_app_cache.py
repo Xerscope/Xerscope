@@ -445,6 +445,7 @@ def test_pages_that_read_no_baseline_are_not_recomputed_for_another(app, store, 
     assert not app.exception and entries() == before
 
 
+@pytest.mark.oracle("property")
 def test_what_the_baseline_asks_for_is_computed_again_for_another(app, store):
     """The section names the baseline's dates: an entry kept from the baseline before would show the wrong ones."""
     app.switch_page("views/ppc.py").run()
