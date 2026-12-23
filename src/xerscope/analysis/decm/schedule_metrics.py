@@ -4,8 +4,8 @@ Each docstring quotes the specification sheet. Threshold and pass/fail come from
 ``standards/decm.toml``; the function only decides what is flagged.
 
 DECM vocabulary -> P6: status date = status date; incomplete = no actual finish; summary task
-= WBS summary task. "On or before the status date" (the end of the reported period) is
-"before the status date" in P6, whose status date is the first instant of remaining work.
+= WBS summary task. Each sheet's comparator is applied to the status date as written: "on or before"
+(06A506b) counts a forecast on the status date itself, which P6's own check does not (P6-10a).
 """
 
 from __future__ import annotations
@@ -279,7 +279,7 @@ def decm_06a401a_critical_path_test(context, slip_days: float = SLIP_DAYS) -> Ru
     """Add the slip (working days) to the first open critical task; the slip must reach the finish.
 
     06A401a asks whether the critical path is the longest path; its sheet (v8.0) tests that with a
-    constraint six months before the baseline finish and compares the critical sets. This rule runs the
+    hard constraint earlier than the baseline date of the end point and compares the critical sets. This rule runs the
     slip test of DCMA-12 instead, read as DCMA-12 reads it: an approximation of 06A401a, not its method
     """
     return critical_path_output(context, slip_days)
@@ -304,7 +304,7 @@ def decm_06a501a_missing_baseline(context) -> RuleOutput:
 
 
 def _actual_date_changed(context, column: str, status_period_days: float) -> RuleOutput:
-    """Tasks whose actual date differs from the one the update a status period older reported.
+    """Tasks whose actual date differs, by calendar day, from the one the update a status period older reported.
 
     X = tasks whose date differs from (or was removed since) the earlier one; Y = tasks with
     that date in either update, so a removed date counts on both sides and the share never exceeds 100 %.
@@ -315,7 +315,8 @@ def _actual_date_changed(context, column: str, status_period_days: float) -> Rul
     now = context.snapshot.by_code
     before = previous.by_code[column].dropna()
     common = before.index.intersection(now.index)
-    changed = [code for code in common if now.at[code, column] != before[code]]
+    has_changed = now.loc[common, column].dt.normalize() != before[common].dt.normalize()  # True for a removed date
+    changed = list(common[has_changed])
     flagged = now.loc[changed].reset_index()
     shown = flagged_activities(flagged, previous=[before[code] for code in changed], now=flagged.get(column))
     dated = set(now.index[now[column].notna()]) | set(common)

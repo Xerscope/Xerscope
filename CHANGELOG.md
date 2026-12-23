@@ -431,6 +431,10 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- DECM 06A504a and 06A504b compare the actual dates by calendar day: an actual start moved from 08:00 to 09:00
+  the same day was counted as changed.
+- The DECM texts no longer say that DCMA applies v8.0 "from FY2026", nor that the 06A401a constraint is "six months"
+  before the baseline finish: the specification sheets say neither.
 - `check`, `report` and `pv-compare` with `--baseline export.xml` read the baseline the update names
   (`sum_base_proj_id`), as the app does, when a P6 XML export holds several. They read the export's own Project
   Baseline: P6-12, for one, could count a task late against a baseline that was not the update's.
