@@ -500,7 +500,8 @@ class Reading:
     """Hold the text of a "How to read" popover: how a chart or table is drawn, what it means, what to conclude.
 
     ``source`` names a standard or a document, never a web address (docs/standards.md, Sources, holds them).
-    A table's text is one paragraph, kept in ``how``."""
+    A table's text is one paragraph, kept in ``how``.
+    """
 
     how: str
     meaning: str = ""
@@ -1266,9 +1267,10 @@ def schedule_reading(
     plan_finish: str,
     tspi: float | None,
 ) -> str:
-    """The Earned Schedule figures of an update put into one paragraph, in the order a reader asks: where the
-    project stands, at what pace, whether it ends on the planned finish. Dates come formatted; a figure
-    missing leaves its sentence out. The only judgement is Lipke's TSPI band, which the TSPI help cites.
+    """Put the Earned Schedule figures of an update into one paragraph, in the order a reader asks.
+
+    Where the project stands, at what pace, whether it ends on the planned finish. Dates come formatted; a
+    figure missing leaves its sentence out. The only judgement is Lipke's TSPI band, which the TSPI help cites.
     """
     sentences = [
         _standing(gap_d, plan_reached),
@@ -1290,7 +1292,7 @@ def _standing(gap_d: float | None, plan_reached: str) -> str:
 
 
 def _pace(pace_4w: float | None, pace_all: float | None) -> str:
-    """The pace of the last four weeks against the pace since the first update; empty without both."""
+    """Compare the pace of the last four weeks with the pace since the first update; empty without both."""
     if pace_4w is None or pace_all is None:
         return ""
     trend = "slower than" if pace_4w < pace_all else "faster than" if pace_4w > pace_all else "the same as"
@@ -1308,7 +1310,7 @@ def _forecasts(finish_4w: str, finish_all: str) -> str:
 
 
 def _tspi(tspi: float | None, plan_finish: str) -> str:
-    """The pace the planned finish needs, read on Lipke's band; empty once the planned finish is passed."""
+    """Read the pace the planned finish needs on Lipke's band; empty once the planned finish is passed."""
     if tspi is None:
         return ""
     if tspi <= TSPI_HOLDS:
