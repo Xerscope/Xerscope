@@ -705,13 +705,29 @@ de ce guide. Procédez comme suit sur la page **Earned value** :
 2. Dans les sections **Where the project stands** (Où en est le projet), **At what pace** (À quel
    rythme) et **Does it end on the planned finish** (Se termine-t-il à la fin planifiée), lisez les
    chiffres d'Earned Schedule (méthode du délai acquis).
-3. Dans la section **S-curve** (Courbe en S), lisez PV, EV et AC dans le temps. **Show as % of BAC**
+3. Dans la section **Earned Schedule min-max**, lisez **Forecast finish (ESmin)** (Fin prévisionnelle
+   selon ESmin) et **Forecast finish (ESmax)** (Fin prévisionnelle selon ESmax) : la fin donnée par
+   le chemin le plus en retard et par le plus en avance, si le reste se déroule comme prévu. Sous les
+   cartes :
+   - Le paragraphe nomme la tâche qui fixe chacune et sa position sur la Baseline. Dans l'article,
+     la première fin est en moyenne une borne haute de la durée du projet et la seconde une borne
+     basse ; le paragraphe le dit quand la première est la plus proche des deux.
+   - `n/a` sur une fin signifie que son chemin a atteint la fin du plan ; `n/a` sur **ESmin**
+     signifie qu'aucune tâche non terminée ne porte de Total Float de Baseline.
+   - Les chiffres sont en jours ouvrés du calendrier du projet : une équipe qui travaille pendant
+     qu'il est fermé ne gagne aucune position avant sa réouverture.
+   - Un avertissement signale les tâches déjà commencées dans le fichier de la Baseline : leur
+     marge n'est pas celle que lit la méthode.
+   - **The tasks behind ESmin and ESmax** (Les tâches derrière ESmin et ESmax) liste chaque tâche
+     avec sa position ; **How to read** (Comment lire) donne la règle. **Include level of effort**
+     (Inclure les Level of Effort) ajoute les tâches Level of Effort.
+4. Dans la section **S-curve** (Courbe en S), lisez PV, EV et AC dans le temps. **Show as % of BAC**
    (Afficher en % du BAC) donne des pourcentages.
    Le point de chaque mise à jour est lu par rapport à sa propre Baseline ; une mise à jour sans
    Baseline reste vide.
-4. Pour voir les chiffres de coût, cochez **Costs** dans la barre latérale. La page ajoute la carte
+5. Pour voir les chiffres de coût, cochez **Costs** dans la barre latérale. La page ajoute la carte
    **SPI** ainsi que les lignes et les colonnes de coût.
-5. Ouvrez **Earned hours by task** (Heures acquises par tâche) pour lire le Schedule %, le
+6. Ouvrez **Earned hours by task** (Heures acquises par tâche) pour lire le Schedule %, le
    Performance % et la technique EV de chaque activité. Sous le tableau, la page liste les activités
    qui ne sont pas dans la Baseline et celles dont la technique EV n'est pas modélisée.
 
@@ -1221,7 +1237,7 @@ autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 | Schedule | **Milestone trend** | La dernière | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear** ; le graphique ; **Slippage** ; **Data** (Données). |
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Boutons **Previous** (Précédente), **4 back** (4 en arrière), **First** (Première) ; six cartes ; **Changes by category** (Modifications par catégorie) ; **All changes** avec **Category**, **Change**, **Search** ; **Every week, side by side** (Chaque semaine, côte à côte). |
 | Changes | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path** ; **Slip by task code** (Glissement par code de tâche) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |
-| Progress | **Earned value** | Partagée | Les cartes ; les chiffres d'Earned Schedule ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the 4 weeks' figures** (Les semaines des chiffres sur 4 semaines) ; **Earned hours by task**. |
+| Progress | **Earned value** | Partagée | Les cartes ; les chiffres d'Earned Schedule ; **Earned Schedule min-max** avec **Include level of effort** (désactivé) ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the 4 weeks' figures** (Les semaines des chiffres sur 4 semaines) ; **Earned hours by task**. |
 | Progress | **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Percent plan complete by week** (PPC par semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **Commitments** ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
 | Progress | **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes d'activité de local et de lot, jamais par ressemblance. |
 | Quality | **Schedule health** | Partagée | **Standard** (démarre sur P6 Check Schedule), **Failed checks only** (Contrôles en échec uniquement) ; cartes de score et de décompte ; **Results** ; **Show the sets of** (Afficher les ensembles de) ; **Detail by check** avec **Expand all** ; **Trend across updates** ; **Compare with a P6 Check Schedule report** ; **Use your own standard**. |

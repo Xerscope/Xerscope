@@ -102,6 +102,11 @@ def driving_tasks(snapshot: Snapshot, is_p6_only: bool) -> tuple[list[str], str]
     return longest_path(snapshot)
 
 
+def is_on_longest_path(snapshot: Snapshot, task_codes: pd.Series) -> pd.Series:
+    """Return, for each Activity ID of ``task_codes``, whether it is open and on the longest path of ``snapshot``."""
+    return task_codes.isin(longest_path(snapshot)[0])
+
+
 def due_soon(snapshot: Snapshot, days: int) -> pd.DataFrame:
     """Return starts and finishes forecast within ``days`` calendar days of the status date, overdue ones included.
 
@@ -121,7 +126,7 @@ def due_soon(snapshot: Snapshot, days: int) -> pd.DataFrame:
             finishes.assign(due="Finish", due_date=finishes["finish"]),
         ]
     )
-    due["on_longest_path"] = due["task_code"].isin(longest_path(snapshot)[0])
+    due["on_longest_path"] = is_on_longest_path(snapshot, due["task_code"])
     return due.sort_values(["due_date", "task_code"], kind="stable")[columns].reset_index(drop=True)
 
 
@@ -131,7 +136,7 @@ OPEN_TASK_COLUMNS = ["task_code", "task_name", "status", "start", "finish", "tot
 def open_path(snapshot: Snapshot) -> pd.DataFrame:
     """Return the open tasks of the longest path, by start."""
     work = snapshot.activities
-    is_open = work["task_code"].isin(longest_path(snapshot)[0]) & ~work["is_complete"].astype(bool)
+    is_open = is_on_longest_path(snapshot, work["task_code"]) & ~work["is_complete"].astype(bool)
     return work[is_open].sort_values(["start", "finish", "task_code"], ignore_index=True)[OPEN_TASK_COLUMNS]
 
 
@@ -141,7 +146,7 @@ def next_lowest_float(snapshot: Snapshot, count: int) -> pd.DataFrame:
     The next to drive the finish. Level of effort is left out, and a task without a float.
     """
     work = snapshot.activities
-    is_out = ~work["task_code"].isin(longest_path(snapshot)[0]) & ~work["is_loe"].astype(bool)
+    is_out = ~is_on_longest_path(snapshot, work["task_code"]) & ~work["is_loe"].astype(bool)
     rows = work[is_out & ~work["is_complete"].astype(bool) & work["total_float_d"].notna()]
     return rows.sort_values(["total_float_d", "start", "task_code"], ignore_index=True)[OPEN_TASK_COLUMNS].head(count)
 
@@ -203,7 +208,7 @@ def path_commitments(old: Snapshot, new: Snapshot) -> pd.DataFrame:
     xerscope's reading, not a published metric.
     """
     commitments = committed(old, new)
-    on_path = commitments["task_code"].isin(longest_path(old)[0])
+    on_path = is_on_longest_path(old, commitments["task_code"])
     return commitments[on_path & commitments["in_update"]].reset_index(drop=True)
 
 

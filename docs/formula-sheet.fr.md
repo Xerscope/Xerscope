@@ -2030,6 +2030,34 @@ flowchart TD
 - **Code** : `analysis/evm.py`, `EarnedSchedule.finish_at`.
 - **Pour approfondir** : Formules 3.
 
+### Earned Schedule min et max
+
+- **Identifiant** : `earned_schedule_min_max` (`es_min_wd`, `es_max_wd`, `finish_at_es_min`,
+  `finish_at_es_max`, `activities`) ; cartes **ESmin**, **ESmax**, **Forecast finish
+  (ESmin)** (Fin prévisionnelle selon ESmin) et **Forecast finish (ESmax)** (Fin prévisionnelle selon
+  ESmax).
+- **Affichage** : page **Earned value**, section **Earned Schedule min-max**, avec un paragraphe qui
+  met les chiffres en mots (`explain.es_min_max_reading`) et le tableau **The tasks behind ESmin and
+  ESmax** (Les tâches derrière ESmin et ESmax).
+- **Formule** : par activité, ES_i = début de Baseline + % d'avancement × durée de Baseline, sur le
+  calendrier de Baseline de l'activité. ESmin = plus petit (ES_i + Total Float de Baseline) des
+  activités sous 100 % ; ESmax = plus grand ES_i des activités au-dessus de 0 %. Fin prévisionnelle =
+  Data Date + (PD − ESmin), et Data Date + (PD − ESmax), en jours ouvrés du calendrier du projet.
+- **Entonnoir** : les activités de la Baseline présentes dans la mise à jour, avec un début et une
+  durée de Baseline, les Level of Effort écartées sauf si **Include level of effort** (Inclure les
+  Level of Effort) est activé (28 dans la démonstration). La démonstration donne AT 49.0, PD 190.0,
+  ESmin 35.0 et ESmax 38.8 wd : fins le 2027-03-22 et le 2027-03-19.
+- **Cible et statut** : aucune ; `n/a` pour ESmin dès qu'aucune activité mesurée n'est sous 100 % avec
+  un Total Float de Baseline, pour ESmax tant qu'aucune n'est au-dessus de 0 %, pour une fin dès que son chemin a atteint la fin
+  du plan.
+- **Prérequis** : une Baseline portant des heures de main-d'œuvre, comme toute la page, et ses Total
+  Float ; une Data Date. Une Baseline faite avant le début des travaux : la page avertit sinon.
+- **Source** : Ballesteros-Pérez et al., Automation in Construction 103 (2019) 279-290, équations
+  (1) à (5). Ce que l'article ne fixe pas (% d'avancement, début, Total Float, calendriers, population, Level
+  of Effort, jalons, bornes, égalités) est listé dans Formules 3.1 et ADR-0041.
+- **Code** : `analysis/earned_schedule_min_max.py`, `earned_schedule_min_max`.
+- **Pour approfondir** : Formules 3.1.
+
 ### Changements de Baseline, retard copié et écart par statut
 
 - **Identifiant** : `baseline_changes` (`gap_old_d`, `gap_new_d`, `absorbed_d`, `bac_old_hr`,
