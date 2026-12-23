@@ -7,6 +7,7 @@ So the XML parts are read here first, as a stream, and only the parts counted ar
 
 from __future__ import annotations
 
+import lzma
 import re
 import zipfile
 import zlib
@@ -17,6 +18,17 @@ from xml.parsers import expat  # nosec B407 - a DOCTYPE is refused (_refuse_doct
 
 from .columns import DaluxError
 
+# what a damaged archive raises, by its compression, and what expat raises on an encoding it does not read
+UNREADABLE = (
+    zipfile.BadZipFile,
+    zlib.error,
+    lzma.LZMAError,
+    OSError,
+    EOFError,
+    RuntimeError,  # an encrypted part; NotImplementedError, a compression zipfile does not have, is one too
+    LookupError,
+    ValueError,
+)
 MAX_UNPACKED_BYTES = 500_000_000  # an XLSX is a zip: what it unpacks to is bounded before it is read
 MAX_CELLS = 5_000_000  # every sheet together: 100,000 items of 50 columns
 MAX_TEXT_CHARS = 200_000_000  # the shared texts, each counted once per cell that shows it
@@ -160,5 +172,7 @@ def checked_workbook(file: Path | BytesIO) -> BytesIO:
         with zipfile.ZipFile(file) as archive:
             _check_entries(archive)
             return _checked_copy(archive)
-    except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError) as error:
+    except DaluxError:  # a ValueError too, whose message already says why
+        raise
+    except UNREADABLE as error:
         raise DaluxError(f"not a readable XLSX file ({error})") from None

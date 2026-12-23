@@ -754,12 +754,15 @@ def _crosscheck_cpm_file(path: Path, show: int):
 def _args_sample(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--out", default="data/sample")
     parser.add_argument("--weeks", type=int, default=8)
+    parser.add_argument(
+        "--units", type=int, default=1, help="process units of the project: 120 make over 3,000 activities"
+    )
 
 
 def _cmd_sample(args: argparse.Namespace) -> int:
     from .sample import generate
 
-    for sample_path in generate(args.out, weeks=args.weeks):
+    for sample_path in generate(args.out, weeks=args.weeks, units=args.units):
         print(sample_path)
     return 0
 

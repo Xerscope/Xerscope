@@ -1,4 +1,4 @@
-"""The relationships of the Gantt: the links ``gantt_logic.js`` draws over the bars, and the update strip.
+"""The relationships of the Gantt: the links ``gantt_logic.js`` draws over the bars.
 
 Encoding, P6's where P6 has one (Trace Logic: solid = driving, dashed = not driving):
 - Amber: a link of the longest path. Grey: any other.
@@ -74,26 +74,3 @@ def mark_path(rows: list[dict], path: dict[str, str]) -> None:
         place = path.get(row["code"], "")
         row["path"] = place in ("stayed", "entered")
         row["path_change"] = place if place in ("entered", "left") else ""
-
-
-def _tally(count) -> int | None:
-    """Return a tally of the strip, None while it is not counted (``relationship_changes.updates_listed``)."""
-    return None if pd.isna(count) else int(count)
-
-
-def update_strip(updates: pd.DataFrame, shown: str) -> list[dict]:
-    """Return the update strip: one entry per row of ``relationship_changes.changes_by_update``.
-
-    Or of ``updates_listed``: the tallies are then None.
-    """
-    return [
-        {
-            "date": f"{update.data_date:%d %b %Y}",
-            "shift": None if pd.isna(update.finish_shift_wd) else round(float(update.finish_shift_wd), 1),
-            "added": _tally(update.added),
-            "deleted": _tally(update.deleted),
-            "changed": _tally(update.changed),
-            "shown": update.label == shown,
-        }
-        for update in updates.itertuples()
-    ]

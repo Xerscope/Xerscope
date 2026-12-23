@@ -131,6 +131,15 @@ def test_earned_value_reads_each_update_on_its_own_baseline(two_baselines, tmp_p
     assert updates["pv_hr"].tolist() == pytest.approx([0, 40 * 5 / 15])
 
 
+def test_the_overview_plans_the_latest_update_on_its_own_baseline(two_baselines, tmp_path):
+    # against the first update's baseline the task would be past its finish: 100 % planned
+    at = two_baselines.switch_page("views/overview.py").run()
+    assert not at.exception, [error.value for error in at.exception]
+    percent = next(metric for metric in at.metric if metric.label == "Percent complete")
+    planned = _pv_pct_against(tmp_path, "b.xer", "b.xer")
+    assert percent.delta == f"{planned} planned" == "33.3 % planned"
+
+
 def test_a_picked_baseline_applies_to_the_latest_update_alone(tmp_path, monkeypatch):
     """Neither file holds its baseline; the first update is picked for the latest. The first one is not
     measured: the page says why, and the latest's table leaves its row blank."""
