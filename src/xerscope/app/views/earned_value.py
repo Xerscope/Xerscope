@@ -39,6 +39,7 @@ from xerscope.analysis.explain import (
     p6_finish_reading,
     schedule_reading,
 )
+from xerscope.analysis.variance_by_group import WBS_LEVEL_1, group_of_tasks, variance_by_group, variance_reading
 from xerscope.app import ui
 from xerscope.app.baselines import baseline_for, baseline_for_checks
 from xerscope.app.cache import (
@@ -376,6 +377,35 @@ def show_earned_schedule(
     if not weeks.empty:
         with st.expander("The weeks of the 4 weeks' figures", icon=":material/table_rows:"):
             ui.table(weeks, key="ev_window_weeks", reading="ev_window_weeks")
+
+
+def show_variance_by_group(snapshot, earned_values: pd.DataFrame) -> None:
+    """Who carries the variance: the SV of the page by WBS level 1 or by the values of a task code, and in words."""
+    ui.section(
+        "Who carries the variance",
+        "The SV above, shared out: which part of the WBS, discipline or contractor is behind plan, and by how much.",
+    )
+    group = st.selectbox(
+        "Share the variance by",
+        [WBS_LEVEL_1, *dict.fromkeys(snapshot.code_values["code_type"])],
+        help="WBS level 1, or a P6 activity code type of the update (ACTVTYPE). Pick the one that says who does the "
+        "work: the first row is then who to call.",
+        key="ev_variance_group",
+    )
+    groups = variance_by_group(earned_values, group_of_tasks(snapshot, group))
+    st.info(ui.md_text(variance_reading(groups)), icon=":material/groups:")
+    ui.table(
+        groups,
+        key="ev_variance",
+        reading="ev_variance",
+        overrides={
+            "code_value": st.column_config.TextColumn(group),
+            "task_code": st.column_config.TextColumn("Furthest behind", help="The task with the most hours missing."),
+        },
+    )
+    csv_download(
+        groups, f"variance_{ui.stamp(snapshot.data_date)}.csv", key="ev_variance_csv", sources=[snapshot.source]
+    )
 
 
 def show_costs_ignored(snapshot) -> None:
@@ -722,6 +752,7 @@ if not costs:
     show_costs_ignored(snapshot)
 show_calculation(row, baseline, snapshot, point, costs)
 show_anomalies(ev_anomalies(series[series["data_date"] <= snapshot.data_date]))
+show_variance_by_group(part, earned_values)
 since_baseline = memo(cache_key + ("since", *update_key), gains_since_baseline, part, part_baseline)
 show_since_baseline(since_baseline)
 lag = memo(cache_key + ("copied_lag", *update_key), copied_lag, part, part_baseline)

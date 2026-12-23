@@ -1035,6 +1035,19 @@ READINGS: dict[str, Reading] = {
         conclude="a week with few planned hours weighs little; the week with the largest gap is the one to look at.",
         source="xerscope (docs/formulas.md, Earned Schedule): weekly gains, each week read on the plan in force.",
     ),
+    "ev_variance": Reading(
+        how=(
+            "One row per value of the group picked, the furthest behind first: the baseline tasks it holds, those that "
+            "earned less than planned, BAC, PV, EV, SV, SPI, and the task with the most hours missing. The SV of the "
+            "rows adds up to the page's."
+        ),
+        meaning="A total SV says how many hours are missing, not where: a group ahead hides another behind.",
+        conclude=(
+            "call the first row's owner first, starting with the task named. A low SPI on few hours weighs less than "
+            "a better one on many."
+        ),
+        source="docs/formulas.md §3 (EV, PV); the split is xerscope's.",
+    ),
     "bl_candidates": Reading(
         how=(
             "One row per baseline the update may have: its id, status date and tasks, the version of the export "

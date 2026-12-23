@@ -503,6 +503,8 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "left": ("Left", "int", "Rows left after the step; the last step's left is the denominator."),
     "shift_wd": ("Shift (wd)", "signed", ""),
     "changes": ("Changes applied", "int", ""),
+    # who carries the variance (analysis/variance_by_group.py)
+    "tasks_behind": ("Tasks behind", "int", "Those that earned fewer hours than planned at the status date."),
     # Delay analysis by activity code (analysis/delay_by_code.py)
     "code_value": ("Code value", "text", "Value of the task code picked, as the earlier update assigns it."),
     "delayed_tasks": ("Tasks off plan", "int", "Tasks of this value that lost or gained time by themselves."),

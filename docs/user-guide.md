@@ -602,6 +602,8 @@ this guide. Follow these steps on the **Earned value** page:
 
 1. In **Update**, choose the update, and read the first cards: **Percent complete**, **Percent
    scheduled**, **SPI (labor units)**, **SV**, **BEI (P6 / DCMA)** and **EAC**.
+   Under them, **Who carries the variance** shares the SV out by WBS level 1 or by the values of a task
+   code, the furthest behind first. On the demo, 792 h behind: civil works carry 616 h of them.
 2. In the **Where the project stands**, **At what pace** and
    **Does it end on the planned finish** sections, read the Earned Schedule figures. **Forecast finish
    (P6)** is the date of the schedule; **Forecast finish (pace so far)** is the date the plan ends if the
