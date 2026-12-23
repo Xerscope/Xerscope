@@ -84,6 +84,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
     "__init__": set(),
     "code_picker": set(),
     "expected_finish_forms": set(),
+    "gantt_drawing": set(),
     "glossary": set(),
     "reading": set(),
     "recalculation_departures": set(),

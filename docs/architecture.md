@@ -375,7 +375,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   run by node in `tests/test_gantt_logic.py`. The page draws the chart without its links first
   (`relationships_awaited`: no CPM pass); once on screen the
   chart sends the trigger `logic` and the run it causes computes them (`views/gantt.py: logic_options`). The rows
-  and the links are sent once per drawing: a pick sends the sheet and the row picked alone (`drawing_options`), and a
+  and the links are sent once per drawing: a pick sends the sheet and the row picked alone (`app/gantt_drawing.py`, for the Gantt and Tasks pages), and a
   browser that has not got the drawing asks for it (trigger `missing`). What the viewer picks (rows shown, families hidden, list of
   changes, scale) stays in the browser; only a row id or a WBS id comes back.
   The animations are the browser's own (Web Animations API), none under `prefers-reduced-motion`.
@@ -488,6 +488,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   component (`GANTT`).
 - **`theme.py`:** `apply_style`, which sends `style.css` with the chart and status colours of
   `viz/charts.py` as CSS variables, and the font fallback.
+- **`gantt_drawing.py`:** what the browser holds of a Gantt, so that its rows and links are sent once per drawing.
 - **`glossary.py`:** the acronyms shown on the pages (full name, definition, source): the help of each
   column or card whose label holds one, and the Glossary expander under each page.
 - **`table_filters.py`:** reads the text typed in a column filter, for a text, a number or a date
@@ -504,7 +505,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   for block 15, every field of one file held in the session read by the parser alone (`file_fields_of`).
 - **Import edges** (`APP_EDGES` in `tests/test_architecture.py`: one entry per module of `app/`, its edges
   compared exactly, every import form read). Each module reads exactly these modules of `app/`:
-  `__init__`, `code_picker`, `expected_finish_forms`, `glossary`, `reading`, `recalculation_departures`,
+  `__init__`, `code_picker`, `expected_finish_forms`, `gantt_drawing`, `glossary`, `reading`, `recalculation_departures`,
   `sign_in`, `table_filters` and `theme` read no app module;
   `ui` reads `glossary`, `table_filters` and `theme`;
   `explanation_panel`, `task_panel`, `activity_details`, `xml_baselines`, `session` and `file_headers` read `ui`;
@@ -616,7 +617,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`views/tasks.py`:** P6's Activities view: the WBS tree and its tasks in P6 order, drawn by the
   Gantt's component without its timeline (`viz.gantt_data`: `ACTIVITIES_COLUMNS`, level bands); a
   click on a task details it below with `activity_details`, and buttons step to the task before and
-  after it in the tree.
+  after it in the tree. A pick runs the tree and the details alone (a fragment), and sends no row again.
 - **`task_panel.py`:** the Gantt's panel around one task (its card from `activity_details`) and its
   history across updates. Opened under the Gantt for the activity picked there
   (`task_from_row_id` accepts an `a:` row id only, and the page only an activity the chart

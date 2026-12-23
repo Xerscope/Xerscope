@@ -32,6 +32,7 @@ from xerscope.app.downloads import (
     csv_download,
     sources_of,
 )
+from xerscope.app.gantt_drawing import drawing_to_send, send_again
 from xerscope.app.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV
 from xerscope.app.sets import show_steps
 from xerscope.app.state import (
@@ -418,14 +419,7 @@ def drawing_options() -> dict:
     schedule, sent once per run of the page and once more with the relationships."""
     options = logic_options()
     drawing = f"{page_run} {'awaited' if 'logic_request' in options else 'complete'}"
-    is_held = st.session_state.get(SENT_KEY) == drawing
-    st.session_state[SENT_KEY] = drawing
-    return options | {"drawing": drawing, "is_held": is_held}
-
-
-def _send_again() -> None:
-    """The browser was sent a drawing it did not get, replaced by the next one before it was shown."""
-    st.session_state.pop(SENT_KEY, None)
+    return options | drawing_to_send(SENT_KEY, drawing)
 
 
 def show_chart(picked: str | None, shown: str | None) -> None:
@@ -450,7 +444,7 @@ def show_chart(picked: str | None, shown: str | None) -> None:
         on_picked_change=_clicked,  # a click on an activity row sends "a:<Activity ID>"
         on_focus_change=lambda: None,  # a double click on a WBS row sends "w:<wbs_id>"
         on_opened_change=partial(_open_sent, CHART_KEY, "opened"),  # a card of the sheet sends a Task ID
-        on_missing_change=_send_again,
+        on_missing_change=partial(send_again, SENT_KEY),
         on_logic_change=_ask_logic,  # the chart, once drawn without the driving flags, asks for them
     )
     focused = chart.get("focus")
