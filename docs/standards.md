@@ -1,7 +1,7 @@
 # Standards in xerscope
 
-Built in: **P6 Check Schedule** (P6 Professional 24), **DCMA DECM v8.0** (the schedule
-metrics DCMA applies from FY2026), **DCMA 14-Point** (legacy, still the common screen),
+Built in: **P6 Check Schedule** (P6 Professional 24), **DCMA DECM v8.0** (its schedule
+metrics, 21 Aug 2025), **DCMA 14-Point** (legacy, still the common screen),
 **Integrity** (does the file match a P6-exact recalculation) and **your own standard**.
 All are TOML files (`src/xerscope/standards/`). The four built-in ones name one explicit
 function per check (`analysis/p6/`, `dcma/`, `decm/`, `integrity.py`) and the TOML only gives
@@ -221,7 +221,7 @@ answer; DECM's status date is P6's data date.
 | 06A212a | Out of sequence | FS (S.AS\|S.FS) < P.FF, SS (S.AS\|S.FS) < P.FS, FF (S.AF\|S.FF) < P.FF, SF (S.AF\|S.FF) < P.FS | X = 0 |
 | 06A401a | Critical path test | longest path, +600 wd moves the finish | pass |
 | 06A501a | Missing baseline dates | without baseline start or finish / all (summaries excluded) | ≤ 5 % |
-| 06A504a / b | Actual start / finish changed | differs from the latest update at least 28 days older (`status_period_days`) / with that actual | ≤ 10 % |
+| 06A504a / b | Actual start / finish changed | differs, by calendar day, from the latest update at least 28 days older (`status_period_days`) / with that actual | ≤ 10 % |
 | 06A505a | In progress without actual start | % complete > 0 or status in progress, no actual start / with that progress | ≤ 5 % |
 | 06A505b | Complete without actual finish | 100 % or status complete, no actual finish / with that completion | ≤ 5 % |
 | 06A506a | Actual dates after the status date | actual start or finish after the data date / with an actual start | ≤ 5 % |
@@ -241,11 +241,11 @@ date is valid); 06A506b flags a forecast "on or before the status date" (<= data
 remaining start is the data date, as P6 schedules it, is flagged. P6's own check keeps "earlier
 than the data date" (101248); the `invalid_dates` rule of your own standard exposes the choice as
 `include_data_date`.
-`UNRESOLVED`: in v8.0, 06A506b block 10 step 3 still reads "forecast finish dates before the status
-date" and 06A506c (no change in v8.0) treats invalid forecasts as "(i.e., < Status Date)", as do PAM
-200.1 §4.9 ("the forecast date should be on or after 8/1/09") and the IPMR DID ("shall not be earlier
-than the status date"). Block 6 is applied; a DCMA text (the DECM v8.0 workbook or the 08/21/2025
-change note) would settle it.
+`UNRESOLVED`: in v8.0, 06A506b block 10 step 2 reads "on or before" for the start and step 3 still
+reads "forecast finish dates before the status date" and 06A506c (no change in v8.0) treats invalid
+forecasts as "(i.e., < Status Date)", as do PAM 200.1 §4.9 ("the forecast date should be on or
+after 8/1/09") and the IPMR DID ("shall not be earlier than the status date"). Block 6 is applied;
+a DCMA text (the DECM v8.0 workbook or the 08/21/2025 change note) would settle it.
 
 ## DCMA 14-Point (legacy)
 
