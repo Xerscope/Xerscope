@@ -56,14 +56,14 @@ def asked_funnel(
     if not sentence:
         return None
     population = query.Population(tasks, snapshot, nodes, baseline, _vocabulary(snapshot, nodes))
+    held = _held(page, sentence, snapshot)
     try:
         asked = query.propose(sentence, population.vocab, nodes)
+        if held["picks"] is None:
+            held["picks"] = query.likeliest(asked, population)
     except RecursionError:  # parentheses nested past the recursive parser: said, never echoed
         st.warning("This sentence nests too many parentheses to be read.")
         return None
-    held = _held(page, sentence, snapshot)
-    if held["picks"] is None:
-        held["picks"] = query.likeliest(asked, population)
     _show_unread(asked.unread)
     if not asked.slots:
         return None
@@ -123,18 +123,19 @@ def _show_slot(
     """Draw the readings of one word, each with the tasks it gives, those that give none last."""
     counts = query.counts(asked, slot, picks, population)
     readings = sorted((reading.label for reading in slot.readings), key=lambda label: counts[label] == 0)
-    options = [*readings, None]
+    options = [*readings, LEFT_OUT]
     key = f"{page}_ask_slot:{slot.at}"
 
     def keep_pick() -> None:
-        picks[slot.at] = st.session_state[key]
+        chosen = st.session_state[key]
+        picks[slot.at] = None if chosen == LEFT_OUT else chosen
 
-    st.session_state[key] = picks[slot.at]
+    st.session_state[key] = picks[slot.at] or LEFT_OUT
     column.selectbox(
         f"Not found: “{slot.word}”. Did you mean" if slot.is_guess else slot.word,
         options,
         key=key,
-        format_func=lambda label: f"{label or LEFT_OUT} · {counts[label]:,}",
+        format_func=lambda label: f"{label} · {counts[None if label == LEFT_OUT else label]:,}",
         on_change=keep_pick,
         help="What this word may mean in this schedule, with the tasks shown if you pick it. Type to search the list.",
     )
