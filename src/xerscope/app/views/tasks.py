@@ -8,13 +8,17 @@ General, Status, Resources, Relationships (predecessors on the left, successors 
 flag recalculated by the CPM), Constraints. Every value is read from the update picked.
 """
 
+from functools import partial
+from uuid import uuid4
+
 import pandas as pd
 import streamlit as st
 
 from xerscope.analysis.wbs import ROOT, rollup
-from xerscope.app import ui
+from xerscope.app import sign_in, ui
 from xerscope.app.activity_details import show_activity_details
 from xerscope.app.cache import memo
+from xerscope.app.gantt_drawing import drawing_to_send, send_again
 from xerscope.app.state import page_header, require_store, snapshot_picker
 from xerscope.app.task_panel import task_from_row_id
 from xerscope.viz import categorise, gantt_rows
@@ -22,6 +26,7 @@ from xerscope.viz.gantt import ACTIVITIES_COLUMNS, gantt_data, open_row_ids
 
 PICKED_KEY = "tasks_picked"  # the Activity ID whose details are shown, kept across reruns
 TREE_KEY = "tasks_tree"  # the component's state: the row id of the last click
+SENT_KEY = "tasks_sent"  # the drawing whose rows the browser was sent
 TREE_HEIGHT = 560  # px at most; the tree scrolls inside
 
 store = require_store()
@@ -58,13 +63,14 @@ def tree_rows(snapshot) -> tuple[list[dict], pd.DataFrame]:
     return gantt_rows(tasks.assign(category=categorise(tasks)), nodes), nodes
 
 
-def show_tree(rows: list[dict], nodes: pd.DataFrame, picked: str | None) -> None:
+def show_tree(picked: str | None) -> None:
     """Show the WBS tree, the top level open and, with an activity selected, the branch that holds it."""
     tasks = snapshot.activities
     picked_wbs_id = tasks.loc[tasks["task_code"] == picked, "wbs_id"].iloc[0] if picked else None
     ui.GANTT(
         data=gantt_data(
             rows,
+            **drawing_to_send(SENT_KEY, page_run),
             open_ids=open_row_ids(rows, nodes, set(nodes["wbs_id"]), ROOT, picked_wbs_id),
             selected=f"a:{picked}" if picked else None,
             height=TREE_HEIGHT,
@@ -75,14 +81,12 @@ def show_tree(rows: list[dict], nodes: pd.DataFrame, picked: str | None) -> None
         key=TREE_KEY,
         on_picked_change=_clicked,
         on_focus_change=lambda: None,  # a double click on a WBS row: the Gantt page's focus, not used here
+        on_missing_change=partial(send_again, SENT_KEY),
     )
 
 
-def show_details_header(task_codes: list[str], picked: str) -> None:
-    """Show P6's details header: the task, by Task ID and name, and buttons to the tasks before and after it.
-
-    ``task_codes``: the tree's tasks, in its order.
-    """
+def show_details_header(picked: str) -> None:
+    """Show P6's details header: the task, by Task ID and name, and buttons to the tasks before and after it."""
     position = task_codes.index(picked)
     previous_code = task_codes[max(position - 1, 0)]
     next_code = task_codes[min(position + 1, len(task_codes) - 1)]
@@ -111,17 +115,33 @@ def show_details_header(task_codes: list[str], picked: str) -> None:
         st.markdown(f"**{ui.md_text(picked)}** · {ui.md_text(name)}")
 
 
-rows, nodes = memo(("tasks", snapshot.source), tree_rows, snapshot)
-ui.reading_popover("tasks_table")
-picked = st.session_state.get(PICKED_KEY)
-task_codes = [row["code"] for row in rows if row["kind"] == "task"]  # the tree's activities, in its order
-if picked not in task_codes:
-    picked = None
-show_tree(rows, nodes, picked)
-if picked:
-    show_details_header(task_codes, picked)
+def picked_task() -> str | None:
+    """Return the task picked, None when there is none or the update shown does not have it."""
+    held = st.session_state.get(PICKED_KEY)
+    return held if held in task_codes else None
+
+
+@st.fragment
+@sign_in.checked
+def tree_and_details() -> None:
+    """Show the tree and the details of the task picked.
+
+    Picking a task runs this part alone: the rows, unchanged, are not sent to the browser again.
+    """
+    picked = picked_task()
+    show_tree(picked)
+    if picked is None:
+        st.caption(nothing_picked)
+        return
+    show_details_header(picked)
     show_activity_details(snapshot, picked, pick_task=pick)
-elif task_codes:
-    st.caption("Select a task in the tree for its details.")
-else:
-    st.caption(f"{ui.md_text(snapshot.label)} holds no task.")
+
+
+rows, nodes = memo(("tasks", snapshot.source), tree_rows, snapshot)
+task_codes = [row["code"] for row in rows if row["kind"] == "task"]  # the tree's activities, in its order
+nothing_picked = (
+    "Select a task in the tree for its details." if task_codes else f"{ui.md_text(snapshot.label)} holds no task."
+)
+page_run = uuid4().hex  # the drawing: the rows change with a run of the whole page only
+ui.reading_popover("tasks_table")
+tree_and_details()
