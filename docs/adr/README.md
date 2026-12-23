@@ -52,6 +52,7 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0018](0018-baseline-read-per-page-with-kind-and-source.md) | The baseline is read per page, and every baseline carries its kind, how it was found and its source | Accepted, superseded in part by ADR-0039 | 2026-11-21 |
 | [ADR-0039](0039-each-update-on-its-own-baseline.md) | Each update is read against its own baseline, and the user chooses the latest update's | Accepted | 2026-12-22 |
 | [ADR-0041](0041-one-task-selection-between-the-pages.md) | One task selection travels between the pages | Proposed | 2026-12-23 |
+| [ADR-0042](0042-analysis-foldered-by-what-is-compared.md) | The modules of analysis are foldered by what they compare | Accepted | 2026-12-23 |
 | [ADR-0019](0019-p6-xml-export-for-baselines.md) | P6 XML (PMXML) export read for baselines, streamed and converted to the XER tables | Accepted | 2026-11-06 |
 | [ADR-0020](0020-ask-field-deterministic-grammar-no-llm.md) | The Gantt 'Ask' field is a deterministic bilingual grammar over the file's own lexicon; no language model is deployed | Accepted | 2026-11-06 |
 | [ADR-0021](0021-ask-lexicon-as-data-outside-repository-and-image.md) | Ask lexicon as data outside the repository and the image: curated, generated and suggested folders | Accepted | 2026-11-09 |

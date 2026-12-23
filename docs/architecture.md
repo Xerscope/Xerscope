@@ -272,6 +272,8 @@ sets units, exclusions and targets as data.
 Layer rules (imports, as the code has them; `tests/test_architecture.py` holds the same list in `LAYERS`
 and checks the code against it, both ways, so a change here must be made there too):
 
+- `analysis/` is to be foldered by what a calculation compares (ADR-0042): `schedule`, `updates`, `quality`,
+  `against_baseline`, `site`, `ask`, each importing only those before it. A new module goes in its folder.
 - `xer/` imports only `config.py`; it knows nothing of the layers above.
 - `dalux/` imports nothing of xerscope: it reads a file format of its own and no schedule.
 - `store.py` imports `xer/` and `config.py`; `export.py` imports `store.py`, `config.py` and

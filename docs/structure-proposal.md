@@ -1,6 +1,6 @@
 # Package tree restructuring proposal
 
-Status: proposed, not applied. Decision pending with the maintainer; once agreed, the decision is recorded as an ADR in docs/adr/.
+Status: proposed, not applied; ADR-0042 replaces its tree of `analysis/` and `app/`. Decision pending with the maintainer; once agreed, the decision is recorded as an ADR in docs/adr/.
 
 Checked against `dd6c71b`. Scope: the tree of `src/xerscope` and `tests/`; moves and splits with no change of behaviour, no new dependency, no plugin, no dependency injection and no generic engine.
 

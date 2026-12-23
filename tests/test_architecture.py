@@ -76,6 +76,77 @@ def test_layer_imports_match_the_architecture_doc():
     assert {source for source, target in cross if target.split(".")[0] == "app"} == {"cli"}
 
 
+# The folders of analysis/ (ADR-0042), named after what a calculation compares. Each imports only the ones before it.
+ANALYSIS_FOLDERS = ["schedule", "updates", "quality", "against_baseline", "site", "ask"]
+STILL_FLAT = {  # module not moved yet -> the folder that waits for it; an entry leaves with its module, none is added
+    "schedule": "baseline baseline_resolution cpm populations resource_placement task_filters wbs",
+    "updates": "activity_trail changelog forensics logic_graph logic_history longest_path progress "
+    "relationship_changes",
+    "quality": "audit checks dcma decm explain integrity p6 rules standards task_selection",
+    "against_baseline": "baseline_lookahead confidence delay_by_code ev_anomalies ev_since_baseline evm "
+    "variance_by_group week_by_week",
+    "site": "site_alerts site_links",
+    "ask": "query",
+}
+FOLDER_OF = {module: folder for folder, modules in STILL_FLAT.items() for module in modules.split()}
+IMPORTS_BACK = {
+    ("progress", "against_baseline"),
+    ("task_filters", "ask"),
+}  # (module, the later folder it reads), to correct before the modules move
+FOLDER_LIMIT = 10  # modules in one folder
+CROWDED = {
+    "analysis": 33,
+    "analysis/ask": 13,
+    "app": 32,
+    "app/views": 16,
+}  # folder over the limit -> its modules today: it only shrinks
+
+
+def analysis_folder(parts):
+    """The folder of a module of analysis/ from its path below it: where it is, else where it is to go."""
+    return parts[0] if parts[0] in ANALYSIS_FOLDERS else FOLDER_OF.get(parts[0])
+
+
+def analysis_imports_back():
+    """(module, folder) for each import of analysis/ that reads a folder placed after the module's own."""
+    root = SRC / "analysis"
+    found = set()
+    for path in root.rglob("*.py"):
+        parts = path.relative_to(root).with_suffix("").parts
+        if parts == ("__init__",):  # the facade reads every folder
+            continue
+        own = ANALYSIS_FOLDERS.index(analysis_folder(parts))
+        for name in imports(path):
+            if name.startswith("xerscope.analysis."):
+                folder = analysis_folder(name.split(".")[2:])
+                assert folder, f"{path.name}: {name} is in no folder"
+                if ANALYSIS_FOLDERS.index(folder) > own:
+                    found.add((parts[-1], folder))
+    return found
+
+
+@pytest.mark.oracle("property")
+def test_a_module_of_analysis_goes_in_a_folder():
+    root = SRC / "analysis"
+    flat = {path.stem for path in root.iterdir() if path.suffix == ".py" or (path / "__init__.py").exists()}
+    assert flat - {"__init__", *ANALYSIS_FOLDERS} == set(FOLDER_OF)
+
+
+@pytest.mark.oracle("property")
+def test_the_folders_of_analysis_import_one_way():
+    assert analysis_imports_back() == IMPORTS_BACK
+
+
+@pytest.mark.oracle("property")
+def test_a_folder_holds_at_most_ten_modules():
+    folders = {path.parent for path in SRC.rglob("*.py")}
+    counts = {
+        str(folder.relative_to(SRC)): len([path for path in folder.glob("*.py") if path.stem != "__init__"])
+        for folder in folders
+    }
+    assert {folder: count for folder, count in counts.items() if count > FOLDER_LIMIT} == CROWDED
+
+
 # The app's own modules, as docs/architecture.md §7 lays them out (Import edges). Every module of app/
 # has an entry and its edges are compared exactly: a new module, a new edge or an edge no longer used
 # fails here, and is written in the doc in the same change.
