@@ -118,7 +118,7 @@ Negative:
   `Funnel.keep`, `Funnel.exclude`, `activity_funnel`, `without`.
 - `src/xerscope/analysis/rules.py`: `RuleOutput.funnel`, `RuleOutput.checked`, `ALLOWED`.
 - `src/xerscope/analysis/explain.py`: `explain`, `Explanation`.
-- `src/xerscope/analysis/readings.py`: `KPI_FORMULAS`, `READINGS` (in `explain.py` until ADR-0042).
+- `src/xerscope/analysis/readings.py`: `KPI_FORMULAS`, `READINGS` (in `explain.py` until ADR-0043).
 - `src/xerscope/analysis/audit.py`: `split`, `sets_long`, `funnel_table`, `with_settings`,
   `toml_block`, `sheet`.
 - `src/xerscope/analysis/ask/funnel.py:apply`.

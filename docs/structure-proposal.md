@@ -1,6 +1,6 @@
 # Package tree restructuring proposal
 
-Status: proposed. Applied: `analysis/readings.py` (phase 3, pull requests 11a to 13), recorded as ADR-0042. For the rest, decision pending with the maintainer; once agreed, the decision is recorded as an ADR in docs/adr/.
+Status: proposed. Applied: `analysis/readings.py` (phase 3, pull requests 11a to 13), recorded as ADR-0043. For the rest, decision pending with the maintainer; once agreed, the decision is recorded as an ADR in docs/adr/.
 
 Checked against `dd6c71b`. Scope: the tree of `src/xerscope` and `tests/`; moves and splits with no change of behaviour, no new dependency, no plugin, no dependency injection and no generic engine.
 

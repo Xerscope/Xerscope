@@ -1,4 +1,4 @@
-# ADR-0042: The texts of the pages live in `analysis/readings.py`, apart from the account of a check
+# ADR-0043: The texts of the pages live in `analysis/readings.py`, apart from the account of a check
 
 | | |
 |---|---|
