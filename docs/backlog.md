@@ -152,6 +152,11 @@ identical (234 differ).
 - [ ] **Project complete before the status date**: the recalculated finish is the status date, not the last
       actual finish, so the half-step's slip holds the days between the two
       (`tests/test_delay_by_code.py`). What P6 shows is to be read before changing it.
+- [ ] **Longest path float under a Mandatory Finish** (`forensics.longest_path_float_d`): the card reads 0.0
+      while the activity before the pinned one is late, when its finish does not fall on the pinned date (a 40 h
+      end activity pinned two days before its logic: the predecessor holds −16 h and is off the recalculated
+      longest path). Whether P6 keeps that predecessor on its longest path is to be read in P6 before changing
+      the number.
 - [ ] Not implemented: discipline to contract mapping, time impact analysis (MIP 3.7).
 ## Dalux exports
 

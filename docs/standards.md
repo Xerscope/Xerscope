@@ -8,7 +8,7 @@ function per check (`analysis/p6/`, `dcma/`, `decm/`, `integrity.py`) and the TO
 each its target; your own standard picks parameterised rules from `analysis/rules.py` and sets
 their parameters, population and target.
 
-GAO-16-89G and NDIA PASEG v6.0 are out of scope as standards for now (notes at the end); GAO-16-89G is read
+GAO-16-89G and NDIA PASEG v6.1 are out of scope as standards for now (notes at the end); GAO-16-89G is read
 for the float erosion (Forensic reading).
 
 ## Same check, several definitions
@@ -399,7 +399,7 @@ the `[[metric]]` table to paste here.
 | DCMA DECM, other guidelines | v8.0 | EVMS cost data an XER does not carry |
 | GAO Schedule Assessment Guide | GAO-16-89G, Dec 2015 | ten qualitative best practices; 6, 7 and 9 are read for the float erosion ([formulas.md](formulas.md) 5.5), not a check |
 | GAO Cost Estimating and Assessment Guide | GAO-20-195G, Mar 2020 | the data anomalies of chapter 19 are listed on the Earned value page (docs/formulas.md §3), not a check |
-| NDIA PASEG | v6.0, 30 Sep 2025 | guidance and GASP principles |
+| NDIA PASEG | v6.1, 3 Sep 2026 | guidance and GASP principles. Its Total Float Consumption Index (10.4.6, pp. 180-182, the same text since v5.0: (project actual duration + critical path total float) / project actual duration, then carried over the planned duration to a predicted finish) was read and is not implemented: it sets the float against the time elapsed, where the index xerscope computes, DCMA's CPLI (DCMA-13, [formulas.md](formulas.md) 2.6), sets it against the critical path length left; neither the DCMA 14-Point nor the DECM metrics of `standards/decm.toml` hold it |
 
 ## Forensic reading (not a check)
 
@@ -442,7 +442,7 @@ the `[[metric]]` table to paste here.
 - [Ten Six: using the P6 Check Schedule tool](https://tensix.com/using-the-p6-check-schedule-tool/)
 - [Deltek Acumen: DCMA 14-Point Assessment metric descriptions](https://help.deltek.com/Product/Acumen/8.11/GA/DCMA%2014%20Point%20Assessment%20Metric%20Descriptions.html)
 - [GAO-16-89G Schedule Assessment Guide](https://www.gao.gov/products/gao-16-89g)
-- [NDIA PASEG v6.0](https://www.humphreys-assoc.com/?p=13023)
+- [NDIA PASEG v6.1](https://www.humphreys-assoc.com/?p=13023)
 - [xerlock (reference results)](https://github.com/joaompfp/xerlock)
 - **R1**: a P6 Professional Check Schedule report on a real schedule, with the matching XER.
   Confidential: kept by the maintainer outside the repository; the repository cites it by
