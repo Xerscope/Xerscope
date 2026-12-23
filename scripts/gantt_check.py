@@ -1,14 +1,14 @@
 """The Gantt's scales and sideways scroll in a browser: what gantt.js lays out is what the page shows.
 
-Starts the app on the demo series (scripts/accessibility.py: demo_app), reads it, opens the Gantt page and,
-on a desktop and a phone, in the light and the dark theme, checks: the four scales (Project fits with no
-scroll, the others scroll, no two ticks overlap); the upper tier names the year or month wherever the
-timeline is scrolled to; the header, the bars and the data-date line move together while the grid stays; the
-data-date line is centred on opening and the date under the centre is kept when the scale changes; the
-tooltip and the links stay aligned after a scroll, a click opens the task and keeps the scroll; Whole
-project and the scale after it give back the scroll, the branches and the width; the separator
-and Fit names; the width of a column; a click answered at once; the arrow keys and a touch scroll; the
-Tasks page, which has no timeline; the pages on a screen scaled at 300 %; no console error.
+Starts the app on the demo series (scripts/accessibility.py: demo_app), reads it, opens the Gantt page and, on
+a desktop and a phone, in the light and the dark theme, checks: the four scales (Project fits with no scroll,
+the others scroll, no two ticks overlap); the upper tier names the year or month wherever the timeline is
+scrolled to; the header, the bars and the data-date line move together while the grid stays; the data-date
+line is centred on opening and the date under the centre is kept when the scale changes; the tooltip and the
+links stay aligned after a scroll, a click opens the task and keeps the scroll, unless its bar is out of view;
+Whole project and the scale after it give back the scroll, the branches and the width; the separator and Fit
+names; the width of a column; a click answered at once; the arrow keys and a touch scroll; the Tasks page,
+which has no timeline; the pages on a screen scaled at 300 %; no console error.
 
     uv sync --locked --group accessibility
     uv run playwright install chromium
@@ -418,6 +418,29 @@ def picked_stays_in_sight(gantt, check) -> None:
     page.wait_for_timeout(800)
     code = gantt.root.locator(".row.sel .code").first.inner_text() if gantt.root.locator(".row.sel").count() else "?"
     check(f"the task picked ({code}) stays in sight beside its sheet", gantt.root.evaluate(PICKED_IN_SIGHT))
+
+
+# whether some of the bar of the row picked is drawn between the grid and the right edge of the rows
+BAR_IN_SIGHT = """root => {
+  const index = root.querySelector('.gcol .row.sel').dataset.i;
+  const bar = root.querySelector(`.trow[data-i="${index}"] .bar`)?.getBoundingClientRect();
+  const view = root.querySelector('.scroll').getBoundingClientRect();
+  return Boolean(bar) && bar.right > root.querySelector('.gcol').getBoundingClientRect().right && bar.left < view.right;
+}"""
+
+
+def bar_brought_in_sight(gantt, check) -> None:
+    """A click on the row of a task whose bar is months away brings the timeline to it, at once and for good."""
+    gantt.pick("Week")
+    gantt.press("Expand all")
+    gantt.scroll_to(0)
+    gantt.scroller.evaluate("(scroller, rowPx) => { scroller.scrollTop = 30 * rowPx; }", ROW_PX)
+    gantt.page.wait_for_timeout(300)
+    gantt.root.locator(".gcol .row.task", has_text="Performance test").first.dispatch_event("click")
+    gantt.page.wait_for_timeout(150)
+    check("the bar of a task picked out of sight is brought in sight", gantt.root.evaluate(BAR_IN_SIGHT))
+    settle(gantt.page)
+    check("it stays in sight once the page has answered", gantt.root.evaluate(BAR_IN_SIGHT))
 
 
 # the points of the window (a grid of 12 by 8) where something else than the chart, or nothing, takes the click
@@ -927,6 +950,7 @@ def run_suite(browser, address, theme, size, shots, check, only=None, units=1) -
         (keeps_the_centre, (gantt, check, phone)),
         (keyboard_and_touch, (gantt, check, phone)),
         (picked_stays_in_sight, (gantt, check)),
+        (bar_brought_in_sight, (gantt, check)),
         (stays_aligned, (gantt, check)),
         (whole_project, (gantt, check)),
         (splitter_and_fit, (gantt, check)),
