@@ -694,13 +694,19 @@ de ce guide. Procédez comme suit sur la page **Earned value** :
 2. Dans les sections **Where the project stands** (Où en est le projet), **At what pace** (À quel
    rythme) et **Does it end on the planned finish** (Se termine-t-il à la fin planifiée), lisez les
    chiffres d'Earned Schedule (méthode du délai acquis).
-3. Dans la section **S-curve** (Courbe en S), lisez PV, EV et AC dans le temps. **Show as % of BAC**
+3. Dans la section **Earned Schedule min-max**, lisez **Forecast finish (ESmin)** (Fin prévisionnelle
+   selon ESmin) et **Forecast finish (ESmax)** (Fin prévisionnelle selon ESmax) : la fin donnée par
+   le chemin le plus en retard et par le plus en avance. La légende nomme la tâche qui fixe chacune ;
+   **The tasks behind ESmin and ESmax** (Les tâches derrière ESmin et ESmax) liste chaque tâche avec
+   sa position sur la Baseline. **Include level of effort** (Inclure les Level of Effort) ajoute les
+   tâches Level of Effort.
+4. Dans la section **S-curve** (Courbe en S), lisez PV, EV et AC dans le temps. **Show as % of BAC**
    (Afficher en % du BAC) donne des pourcentages.
-4. Pour mesurer la mise à jour par rapport à sa propre Baseline, comme P6 calcule sa valeur
+5. Pour mesurer la mise à jour par rapport à sa propre Baseline, comme P6 calcule sa valeur
    planifiée, activez **P6 view: the file's baseline** (Vue P6 : la Baseline du fichier).
-5. Pour voir les chiffres de coût, cochez **Costs** dans la barre latérale. La page ajoute la carte
+6. Pour voir les chiffres de coût, cochez **Costs** dans la barre latérale. La page ajoute la carte
    **SPI** ainsi que les lignes et les colonnes de coût.
-6. Ouvrez **Earned hours by task** (Heures acquises par tâche) pour lire le Schedule %, le
+7. Ouvrez **Earned hours by task** (Heures acquises par tâche) pour lire le Schedule %, le
    Performance % et la technique EV de chaque activité. Sous le tableau, la page liste les activités
    qui ne sont pas dans la Baseline et celles dont la technique EV n'est pas modélisée.
 
@@ -1162,7 +1168,7 @@ autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 | Quality | **Messages** | Toutes | Ce que la lecture des fichiers a signalé : sous **By message** (Par message), une ligne par message avec sa catégorie (calendriers, codes, dates, valeurs, structure, limites), les fichiers d'où il vient et les lignes qu'il compte, additionnées ; sous **By file** (Par fichier), la ligne propre à chaque fichier. **Categories** (Catégories) filtre les deux. |
 | Performance | **Changelog** | **From (older)**, **To (newer)** | Boutons **Previous** (Précédente), **4 back** (4 en arrière), **First** (Première) ; six cartes ; **Changes by category** (Modifications par catégorie) ; **All changes** avec **Category**, **Change**, **Search** ; **Every week, side by side** (Chaque semaine, côte à côte). |
 | Performance | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path** ; **Slip by task code** (Glissement par code de tâche) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |
-| Performance | **Earned value** | Partagée | **P6 view: the file's baseline** (désactivé) ; les cartes ; les chiffres d'Earned Schedule ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the 4 weeks' figures** (Les semaines des chiffres sur 4 semaines) ; **Earned hours by task**. |
+| Performance | **Earned value** | Partagée | **P6 view: the file's baseline** (désactivé) ; les cartes ; les chiffres d'Earned Schedule ; **Earned Schedule min-max** avec **Include level of effort** (désactivé) ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the 4 weeks' figures** (Les semaines des chiffres sur 4 semaines) ; **Earned hours by task**. |
 | Performance | **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Percent plan complete by week** (PPC par semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **Commitments** ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
 | Performance | **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes d'activité de local et de lot, jamais par ressemblance. |
 | Outputs | **Report** | **Update**, ou **Month** | **Period** (Week ou Month), **Read the slip by** (Lire le glissement par) ; **1. Start from a layout** ; **2. Choose the sections** ; **3. Read and comment**, avec une raison par modification pour un mois ; **4. Download**. |

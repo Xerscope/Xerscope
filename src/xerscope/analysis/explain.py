@@ -317,6 +317,7 @@ LPS = "Last Planner (PPC)"
 LIPKE = "Earned Schedule (Lipke)"
 XS = "xerscope"
 AACE = "AACE RP 29R-03 MIP 3.4"
+ES_MIN_MAX = "Ballesteros-Pérez et al. 2019"
 
 
 # The help of the "SPI (4 weeks)" figure: what it says, how it is calculated, why this way, and the
@@ -442,6 +443,19 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
     "Pace (4 weeks)": {XS: "PF(t) = Σ ΔES / Σ ΔAT over the weeks of the SPI (4 weeks) window"},
     "Pace (all updates)": {XS: "PF(t) = Σ ΔES / Σ ΔAT over every week read since the first update loaded"},
     "TSPI (planned finish)": {LIPKE: "TSPI = (PD − ES) / (TD − AT), the total duration wanted TD = PD"},
+    "ESmin": {
+        ES_MIN_MAX: "MIN(ES_i + s_i) over the activities with PC_i in [0, 1), ES_i = SD_i + PC_i × d_i (3, 4): "
+        "planned start, percentage of completion, planned duration and baseline slack of each activity",
+        XS: "SD_i and d_i = P6's BL start and baseline duration, PC_i = Activity % Complete, s_i = the Total "
+        "Float the baseline's file stores; each activity on its own baseline calendar, the result in plan "
+        "days from the plan start (ADR-0038)",
+    },
+    "ESmax": {
+        ES_MIN_MAX: "MAX(ES_i) over the activities with PC_i in (0, 1] (5)",
+        XS: "as ESmin, without the float (ADR-0038)",
+    },
+    "Forecast finish (ESmin)": {ES_MIN_MAX: "EAC(t) = AT + PD − ESmin (1), from the plan's start"},
+    "Forecast finish (ESmax)": {ES_MIN_MAX: "EAC(t) = AT + PD − ESmax (2), from the plan's start"},
     "PPC Start": {
         XS: "Starts kept / starts committed: not started at W−1 with a W−1 start on or before W's status date; "
         "kept = actual start in W on or before that date (milestones and LOE left out)"
@@ -1072,6 +1086,15 @@ READINGS: dict[str, Reading] = {
             f"actual hours, EV finish. {ORIGIN_BASELINE}"
         ),
         source="docs/formulas.md §3",
+    ),
+    "ev_es_min_max": Reading(
+        how=(
+            "Per baseline task present in the update, with a baseline start and duration: the baseline date its "
+            "% complete reaches on its own baseline calendar (ES_i = SD_i + PC_i × d_i), the same with its "
+            "baseline total float added, and both in plan days from the plan start. ESmin is the lowest late "
+            "value among the tasks below 100 %, ESmax the highest earned value among those above 0 %."
+        ),
+        source="Ballesteros-Pérez et al., Automation in Construction 103 (2019) 279-290; docs/formulas.md §3.1",
     ),
     "mta_slips": Reading(
         how=(

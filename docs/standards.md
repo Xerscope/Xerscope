@@ -440,6 +440,8 @@ the `[[metric]]` table to paste here.
 - [Ten Six: using the P6 Check Schedule tool](https://tensix.com/using-the-p6-check-schedule-tool/)
 - [Deltek Acumen: DCMA 14-Point Assessment metric descriptions](https://help.deltek.com/Product/Acumen/8.11/GA/DCMA%2014%20Point%20Assessment%20Metric%20Descriptions.html)
 - [GAO-16-89G Schedule Assessment Guide](https://www.gao.gov/products/gao-16-89g)
+- [Ballesteros-Pérez et al., "Earned Schedule min-max: Two new EVM metrics for monitoring and controlling projects", Automation in Construction 103 (2019) 279-290](https://doi.org/10.1016/j.autcon.2019.03.016)
+  (the Earned Schedule min and max of the Earned value page, [formulas.md](formulas.md) 3.1; not a check)
 - [NDIA PASEG v6.1](https://www.humphreys-assoc.com/?p=13023)
 - [xerlock (reference results)](https://github.com/joaompfp/xerlock)
 - **R1**: a P6 Professional Check Schedule report on a real schedule, with the matching XER.

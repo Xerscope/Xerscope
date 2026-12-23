@@ -834,10 +834,7 @@ class EarnedSchedule:
             return None
         if pace is None or not pace > 0:
             return None
-        try:
-            return self.plan_time.axis().add(self.status_date, (self.pd_min - self.es_min) / pace)
-        except ValueError:  # a pace so low that the date is beyond what a calendar can hold
-            return None
+        return date_after(self.plan_time, self.status_date, (self.pd_min - self.es_min) / pace)
 
     def as_row(self) -> dict:
         return {
@@ -881,7 +878,21 @@ def _es_minutes(spread: _Spread, ev: float, first: int, last: int) -> tuple[int,
     return reached, passed - 1
 
 
-def _plan_time(baseline_snapshot: Snapshot, frame: pd.DataFrame, hours_per_day: float) -> WorkCalendar:
+# why an Earned Schedule figure is not computed (``EarnedSchedule.note``, ``EarnedScheduleMinMax.note``)
+NO_STATUS_DATE = "no status date"
+PLANNED_DATES_BASELINE = "baseline = the planned dates of the update: a late start does not show in them"
+BEFORE_THE_PLAN = "status date before the plan starts"
+
+
+def date_after(plan_time: WorkCalendar, date: pd.Timestamp, minutes: float) -> pd.Timestamp | None:
+    """Return ``date`` moved by ``minutes`` of ``plan_time``; None beyond what a calendar can hold."""
+    try:
+        return plan_time.axis().add(date, minutes)
+    except ValueError:
+        return None
+
+
+def plan_time_of(baseline_snapshot: Snapshot, frame: pd.DataFrame, hours_per_day: float) -> WorkCalendar:
     """The working time of at least one of the calendars the rows of ``frame`` are spread on, as
     ``_Spread`` reads them (a blank id: the baseline's project calendar)."""
     calendar_ids = frame["bl_clndr_id"].fillna("").unique()
@@ -912,15 +923,15 @@ def earned_schedule(snapshot: Snapshot, baseline: Baseline) -> EarnedSchedule:
         status_date=snapshot.data_date,
     )  # fmt: skip
     if snapshot.data_date is None:
-        return replace(result, note="no status date")
+        return replace(result, note=NO_STATUS_DATE)
     if baseline.is_planned:
-        return replace(result, note="baseline = the planned dates of the update: a late start does not show in them")
+        return replace(result, note=PLANNED_DATES_BASELINE)
     if measured.empty:
         return replace(result, note="no baseline activity of the update with hours and both EV dates")
     dates = pd.concat([measured["bl_start"], measured["bl_finish"]])  # a finish before its start: _Spread
     plan_start, plan_finish = dates.min(), dates.max()
     frame = baseline.frame.loc[measured.index]
-    plan_time = _plan_time(baseline.snapshot, frame, result.hours_per_day)
+    plan_time = plan_time_of(baseline.snapshot, frame, result.hours_per_day)
     axis = plan_time.axis()
     pd_min = axis.work(plan_finish) - axis.work(plan_start)
     at_min = axis.work(snapshot.data_date) - axis.work(plan_start)
@@ -928,7 +939,7 @@ def earned_schedule(snapshot: Snapshot, baseline: Baseline) -> EarnedSchedule:
         result, plan_start=plan_start, plan_finish=plan_finish, pd_min=pd_min, at_min=at_min, plan_time=plan_time
     )
     if snapshot.data_date < plan_start:
-        return replace(result, note="status date before the plan starts")
+        return replace(result, note=BEFORE_THE_PLAN)
     spread = _Spread.build(baseline.snapshot, frame, "ev_labor_hr", "ev_start", "ev_finish", "bl_clndr_id")
     minutes = _es_minutes(spread, result.ev_hr, plan_start.value // MINUTE_NS, plan_finish.value // MINUTE_NS)
     reached, last_held = sorted(pd.Timestamp(minute * MINUTE_NS) for minute in minutes)

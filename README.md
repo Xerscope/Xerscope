@@ -13,8 +13,9 @@ read in P6, each traced to a formula, a population and a source:
 - **P6-exact recalculation:** early / late dates, floats, longest path and resource
   assignments, compared with the dates stored in the file.
 - **Weekly series:** changelog between updates, delay analysis (half-stepped update
-  analysis, longest path of each update), earned value in labour hours with S-curve and
-  Earned Schedule, milestone trend, PPC (finish and start commitments), Gantt with WBS
+  analysis, longest path of each update), earned value in labour hours with S-curve,
+  Earned Schedule and its min-max reading by activity, milestone trend, PPC (finish and
+  start commitments), Gantt with WBS
   explorer and a sentence field that sets its filters ("Ask the schedule", no model).
 - **Export:** Power BI star schema (Parquet or CSV), anonymised XER extract.
 
@@ -177,7 +178,7 @@ src/xerscope/
 | 1 | Sanity check: P6 Check Schedule (Pro 24), DCMA DECM v8.0, DCMA 14-Point, Integrity (P6-exact recalculation), your own standard (TOML) | Schedule health · `check` · `recalc` | done |
 | 2 | Compare two XER: activities, durations, relationships, progress, dates, float, constraints, budgets, resource assignments | Changelog · `changelog` | done |
 | 3 | Baseline: PV (BL labour units × Schedule % Complete, working time of each calendar) | Earned value | done |
-| 4 | Snapshot vs baseline: EV, EV %, SPI, BEI (P6 and DCMA), S-curve, EAC, Earned Schedule | Earned value | done |
+| 4 | Snapshot vs baseline: EV, EV %, SPI, BEI (P6 and DCMA), S-curve, EAC, Earned Schedule, Earned Schedule min-max | Earned value | done |
 | 5 | Milestone trend analysis (forecast over reporting date) | Milestone trend | done |
 | 6 | PPC (W-1 finish and start commitments vs W actual) + progress delta, by WBS | PPC & progress | done |
 | 7 | Gantt & WBS explorer (roll-ups, summary bars, focus a node, task history across updates) | Gantt & WBS | done |

@@ -92,6 +92,9 @@ identical (234 differ).
 
 ## Checks and earned value
 
+- [ ] **Total float of a P6 XML baseline** (`xer/pmxml.py`, `_task_row`): not read, so the Earned Schedule
+      min-max gives no ESmin against a baseline read from a P6 XML export (docs/formulas.md 3.1). The field
+      of the export is to be read in a real file before mapping it.
 - [ ] **P6 Check Schedule readings a real report has not settled** (evidence so far: the
       P6 Professional 24 help 101248, report R1 and the P6 Professional 26.8 report of
       `tests/test_p6_checksched.py` (docs/standards.md, Sources), and one P6 Professional

@@ -601,13 +601,17 @@ this guide. Follow these steps on the **Earned value** page:
    scheduled**, **SPI (labor units)**, **SV**, **BEI (P6 / DCMA)** and **EAC**.
 2. In the **Where the project stands**, **At what pace** and
    **Does it end on the planned finish** sections, read the Earned Schedule figures.
-3. In the **S-curve** section, read PV, EV and AC over time. **Show as % of BAC** gives
+3. In the **Earned Schedule min-max** section, read **Forecast finish (ESmin)** and **Forecast finish
+   (ESmax)**: the finish given by the most delayed path and by the most advanced one. The caption
+   names the task that sets each; **The tasks behind ESmin and ESmax** lists every task with its
+   position on the baseline. **Include level of effort** adds the level of effort tasks.
+4. In the **S-curve** section, read PV, EV and AC over time. **Show as % of BAC** gives
    percentages.
-4. To measure the update against its own baseline, as P6 computes its planned value, turn on
+5. To measure the update against its own baseline, as P6 computes its planned value, turn on
    **P6 view: the file's baseline**.
-5. To see cost figures, select **Costs** in the sidebar. The page adds the **SPI** card and the
+6. To see cost figures, select **Costs** in the sidebar. The page adds the **SPI** card and the
    cost rows and columns.
-6. Open **Earned hours by task** to read Schedule %, Performance % and the EV technique of each
+7. Open **Earned hours by task** to read Schedule %, Performance % and the EV technique of each
    activity. Under the table, the page lists the activities that are not in the baseline and
    those whose EV technique is not modelled.
 
@@ -1038,7 +1042,7 @@ that have one; it starts on the latest update.
 | Quality | **Messages** | All | What reading the files said: under **By message**, one row per message with its category (calendars, codes, dates, values, structure, limits), the files it comes from and the rows it counts, summed over them; under **By file**, each file's own line. **Categories** filters both. |
 | Performance | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Category**, **Change**, **Search**; **Every week, side by side**. |
 | Performance | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
-| Performance | **Earned value** | Shared | **P6 view: the file's baseline** (off); the cards; the Earned Schedule figures; **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
+| Performance | **Earned value** | Shared | **P6 view: the file's baseline** (off); the cards; the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
 | Performance | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
 | Performance | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
 | Outputs | **Report** | **Update**, or **Month** | **Period** (Week or Month), **Read the slip by**; **1. Start from a layout**; **2. Choose the sections**; **3. Read and comment**, with a reason per change for a month; **4. Download**. |
