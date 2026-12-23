@@ -222,6 +222,8 @@ identical (234 differ).
       and x/net v0.64.0 (CVE-2026-97044, -97048, -97049, -97050, -97053). Once a release carries both, go
       back to its own binary: delete `deploy/oauth2-proxy/` and `deploy/pocket-id/`, or the build
       stage of `deploy/tailscale/Dockerfile`. The same holds for the CI's Trivy (`.github/trivy/Dockerfile`).
+- [ ] Pocket ID image: `deploy/pocket-id/Dockerfile` raises axios to 1.21.0 in the release's lock file
+      (CVE-2026-139876; v2.19.3 locks 1.20.0). Drop the `sed` and its check once a release locks 1.21.0 or later.
 - [ ] Verify on the NAS: the packages `xerscope-oauth2-proxy` and `xerscope-pocket-id` are public, and
       the readers' accounts and passkeys work on `xerscope-pocket-id` (the same v2.19.3).
 - [ ] Caddy image: `deploy/caddy/Dockerfile` upgrades busybox, ssl_client, libcrypto3 and libssl3 over the
