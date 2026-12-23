@@ -5,6 +5,8 @@ this session: Schedule health keeps reporting the loaded standards. The block un
 "Calculation sheet" is how a change becomes permanent, in a standard file.
 """
 
+from functools import partial
+
 import streamlit as st
 
 from xerscope.analysis.audit import (
@@ -37,8 +39,10 @@ from xerscope.app.sets import show_funnel, show_sets
 from xerscope.app.state import (
     baseline_warnings,
     checks_rule,
+    keep_picks,
     page_header,
     require_store,
+    show_in_gantt,
     snapshot_picker,
     standards,
 )
@@ -214,6 +218,7 @@ standard_id = st.segmented_control(
     help="The standard whose checks can be audited: P6 Check Schedule, DCMA 14-Point, DCMA DECM v8.0, "
     "Integrity, or an uploaded one. Pick the one your report follows; P6 is the default.",
 )
+keep_picks("audit_std", f"audit_check:{standard_id}")
 snapshot_column, check_column = st.columns(2, vertical_alignment="bottom")
 with snapshot_column:
     snapshot = snapshot_picker(store, "Update", key="audit_snap")
@@ -277,6 +282,6 @@ if written is not None:
 ui.section("Calculation", "With the settings of this page.")
 metric_panel(audit_result, explain(audit_result))
 ui.section("Sets", "Every item the check looked at, so the count can be redone by hand.")
-show_funnel(audit_result, snapshot, SOURCES)
+show_funnel(audit_result, snapshot, SOURCES, open_tasks=partial(show_in_gantt, snapshot=snapshot))
 show_sets(audit_result, snapshot, SOURCES)
 show_sheet(standard, audited)

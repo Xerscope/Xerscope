@@ -9,6 +9,7 @@ import streamlit as st
 
 from xerscope.analysis import Baseline, Standard, discover_standards
 from xerscope.analysis.baseline import DEFAULT_EV_BASIS, KIND_CHOSEN, KIND_IN_FILE, KIND_PROBABLE, last_updated
+from xerscope.analysis.task_selection import TaskSelection
 from xerscope.analysis.wbs import ROOT
 from xerscope.app import ui
 from xerscope.app.baseline_export import is_undecided
@@ -31,6 +32,8 @@ from xerscope.app.session import (
     COMPARE_NONE,
     COMPARE_PREV,
     EV_BASIS_LABEL,
+    GANTT_ORIGIN,
+    PAGE_SHOWN,
     SNAP_CHOICE,
 )
 from xerscope.app.window_draft import _open_window
@@ -296,16 +299,34 @@ def go_to(page: str, **state) -> None:
     st.switch_page(f"views/{page}.py")
 
 
-def open_in_gantt(task_code: str, snapshot: Snapshot | None = None) -> None:
-    """Open the Gantt on ``task_code`` (its card and history under the chart).
+def keep_picks(*keys: str) -> None:
+    """Name the widgets of the page shown to set again when the Gantt leads back to it.
 
-    On ``snapshot``'s update when given, the whole project in view and no filter. Passed to
-    ``ui.table(open_task=...)``.
+    Streamlit forgets the widgets of a page left.
     """
-    state = {"gantt_task": task_code, "gantt_node": ROOT, "gantt_focus": None}
+    st.session_state[PAGE_SHOWN]["keys"] = keys
+
+
+def _leave_for_gantt(snapshot: Snapshot | None, **state) -> None:
+    """Open the Gantt, on ``snapshot``'s update when given, with the page left and its picks to come back to."""
     if snapshot is not None:
         state[SNAP_CHOICE] = snapshot.label
-    go_to("gantt", **state)
+    left = st.session_state[PAGE_SHOWN]
+    picks = {key: st.session_state[key] for key in left["keys"] if key in st.session_state}
+    go_to("gantt", **state, **{GANTT_ORIGIN: {"page": left["page"], "title": left["title"], "picks": picks}})
+
+
+def open_in_gantt(task_code: str, snapshot: Snapshot | None = None) -> None:
+    """Open the Gantt on ``task_code`` (its card and history under the chart), the whole project in view, no filter.
+
+    Passed to ``ui.table(open_task=...)``.
+    """
+    _leave_for_gantt(snapshot, gantt_task=task_code, gantt_node=ROOT, gantt_focus=None)
+
+
+def show_in_gantt(selection: TaskSelection, snapshot: Snapshot | None = None) -> None:
+    """Open the Gantt on the tasks of ``selection`` alone, its sequence highlighted."""
+    _leave_for_gantt(snapshot, gantt_task=None, gantt_node=ROOT, gantt_focus=selection)
 
 
 def compare_picker(store: SnapshotStore, current: Snapshot, key: str = "cmp") -> tuple[pd.DataFrame | None, str]:

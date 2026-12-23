@@ -554,7 +554,9 @@ l'application, procédez comme suit sur la page **Schedule health** :
 2. Dans la section **Detail by check**, cliquez sur un contrôle. Son panneau donne ce que mesure le
    contrôle, son calcul, sa population, sa source et les éléments qu'il a trouvés.
    **Show the N tasks in the Gantt** (Afficher les N tâches dans le Gantt) ouvre ces activités dans
-   le planning.
+   le planning. Dans Audit et PPC & progress, choisissez une étape de
+   **Population, step by step** pour ouvrir les tâches qu'elle a gardées. Dans le Gantt, **Add their sequence** surligne
+   les tâches qui leur sont liées, et **Back to …** ramène à la page quittée.
 3. Pour voir un contrôle dans le temps, allez à **Trend across updates** (Tendance au fil des mises
    à jour), cliquez sur **Compute the trend on the N updates** (Calculer la tendance sur les N mises
    à jour), puis choisissez le contrôle dans **Check** (Contrôle).

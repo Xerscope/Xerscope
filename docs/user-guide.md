@@ -481,7 +481,9 @@ the activities that each check found. To read the checks in the app, follow thes
    has one row per check.
 2. In the **Detail by check** section, click a check. Its panel gives what the check measures,
    its calculation, its population, its source and the items it found.
-   **Show the N tasks in the Gantt** opens those activities in the schedule.
+   **Show the N tasks in the Gantt** opens those activities in the schedule. On Audit and PPC & progress, pick a step of
+   **Population, step by step** to open the tasks it left. In the Gantt, **Add their sequence** highlights the tasks
+   linked to them, and **Back to …** returns to the page you left.
 3. To see a check over time, go to **Trend across updates**, click **Compute the trend on the N
    updates**, then choose the check in **Check**.
 4. To keep the results, click **Summary (CSV)** or **All flagged items (CSV)**.

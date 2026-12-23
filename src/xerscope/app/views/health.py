@@ -14,7 +14,6 @@ from xerscope.analysis import (
 )
 from xerscope.analysis.audit import by_check, sets_long
 from xerscope.analysis.checks import (
-    flagged_codes,
     flagged_trail,
     health_wide,
     mismatch_count,
@@ -26,6 +25,7 @@ from xerscope.analysis.checks import (
 )
 from xerscope.analysis.explain import explain, noun
 from xerscope.analysis.rules import ACTIVITY_COLS, LINK_COLS
+from xerscope.analysis.task_selection import selection_of
 from xerscope.app import sign_in, ui
 from xerscope.app.baselines import (
     baseline_for_checks,
@@ -54,9 +54,11 @@ from xerscope.app.state import (
     baseline_warnings,
     checks_rule,
     go_to,
+    keep_picks,
     open_in_gantt,
     page_header,
     require_store,
+    show_in_gantt,
     snapshot_picker,
     standards,
 )
@@ -201,21 +203,15 @@ def show_check_sets(results, standard, snapshot, sources: list[str]) -> None:
 def show_links(result, snapshot, standard) -> None:
     """Where to go next with this check: the Gantt on the tasks it lists, the Audit on its sets."""
     metric = result.metric
-    codes = flagged_codes(result.flagged)
+    listed = selection_of(f"{metric.id} · {metric.name}", result.flagged)
     with st.container(horizontal=True, gap="small"):
-        if codes and st.button(
-            f"Show the {len(codes)} tasks in the Gantt",
+        if listed.tasks and st.button(
+            f"Show the {len(listed.tasks)} tasks in the Gantt",
             icon=":material/view_timeline:",
             key=f"gantt_{metric.id}",
             help="The Gantt filtered on the tasks this check lists, on this update",
         ):
-            go_to(
-                "gantt",
-                gantt_focus={"codes": codes, "label": f"{metric.id} · {metric.name}"},
-                gantt_node=None,
-                gantt_task=None,
-                **{SNAP_CHOICE: snapshot.label},
-            )
+            show_in_gantt(listed, snapshot)
         if st.button(
             "Audit this check",
             icon=":material/manage_search:",
@@ -486,10 +482,12 @@ def standard_name(standard_id: str) -> str:
 top = st.container()  # title and context, filled once the update is picked
 
 # the standards on a row of their own: beside the update picker their names did not fit
+# set before the widget, not as its default: the way back from the Gantt sets the same key
+st.session_state.setdefault("health_std", "P6" if "P6" in available else None)
+keep_picks("health_std", "health_failed", "health_expand")
 standard_id = st.segmented_control(
     "Standard",
     list(available),
-    default="P6" if "P6" in available else None,
     format_func=standard_name,
     key="health_std",
     help="The checklist run on the update: P6 Check Schedule (the P6 Professional dialog's checks), DCMA "

@@ -214,6 +214,8 @@ def counted(number: int, word: str, plural: str | None = None) -> str:
     return f"{number} {plural}"
 
 
+PAGE_SHOWN = "page_shown"  # {"page", "title", "keys"}: the page drawn, the widgets state.keep_picks names
+GANTT_ORIGIN = "gantt_origin"  # {"page", "title", "picks"}: the page that opened the Gantt, set as it was; or None
 SNAP_CHOICE = "snap_choice"  # the update picked on any page: every page's picker follows it
 
 
@@ -233,6 +235,15 @@ ANONYMISED = " · anonymized"  # suffix of an anonymized download's label
 
 
 PREPARE_LABEL = "Prepare anonymized downloads"
+
+
+def set_page_shown(page: str, title: str) -> None:
+    """Record the page drawn in this run, before it is; its picks are named again by ``state.keep_picks``."""
+    st.session_state[PAGE_SHOWN] = {
+        "page": page or "overview",
+        "title": title,
+        "keys": (),
+    }  # the default page has no path
 
 
 def _cache_for(slot: str, identity: tuple) -> dict:

@@ -3103,7 +3103,7 @@ def test_gantt_panel_drills_through_logic_table_by_update_constraints_and_chain(
     app.button(key="task_chain_show").click().run()
     _ok(app)
     focus = app.session_state["gantt_focus"]
-    assert focus["codes"][0] == "C3020" and predecessor in focus["codes"]
+    assert focus.tasks == ("C3020",) and predecessor in focus.linked
 
 
 def _logic_graph(app) -> dict:
@@ -3353,12 +3353,12 @@ def test_a_check_opens_the_gantt_on_its_tasks_and_the_audit_on_itself(app):
     opener.click().run()
     _ok(app)
     focus = app.session_state["gantt_focus"]
-    assert focus["label"].startswith(metric_id) and focus["codes"]
+    assert focus.label.startswith(metric_id) and focus.tasks
     assert app.session_state["snap_choice"] == app.session_state["health_snap"]
     app.switch_page("views/gantt.py").run()
     _ok(app)
     drawn = {r["id"] for r in _gantt_data(app)["rows"] if r["kind"] == "task"}
-    assert drawn == {f"a:{code}" for code in focus["codes"]}
+    assert drawn == {f"a:{code}" for code in focus.tasks}
     app.button(key="gantt_focus_clear").click().run()
     _ok(app)
     assert app.session_state["gantt_focus"] is None
