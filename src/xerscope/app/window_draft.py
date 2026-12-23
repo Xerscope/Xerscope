@@ -24,9 +24,11 @@ from typing import Any
 import streamlit as st
 
 from xerscope.app import ui
+from xerscope.app.baseline_file import separate_file_tag
 from xerscope.app.session import (
     BASELINE_ASKED,
     BASELINE_SET,
+    BL_FILE,
     DRAFT_KEY,
     WINDOW_FILES,
     WINDOW_SCOPES,
@@ -52,6 +54,7 @@ DRAFTS = ("bl_choice", "ev_basis", "bl_fallback", "bl_folder_file", "bl_file_pro
 
 
 LAST_CHOICE = "bl_last_choice"  # the LastChoice of the series read before this one
+CHOSEN_FILE = "bl_chosen_file"  # the tag of the separate file when it was chosen: the folder's can change after
 
 
 @dataclass(frozen=True)
@@ -59,11 +62,13 @@ class LastChoice:
     """The baseline chosen for the files read before these.
 
     ``baseline``: the choice of the window; ``file_project``: the project or baseline read from the separate
-    file, None for its default; ``data_date``: the status date of the update it was chosen for.
+    file, None for its default; ``file``: the name and digest of that file, empty for another choice;
+    ``data_date``: the status date of the update it was chosen for.
     """
 
     baseline: str
     file_project: str | None
+    file: tuple[tuple[str, str], ...]
     data_date: datetime | None
 
 
@@ -200,17 +205,21 @@ def problems(draft: WindowDraft, store: SnapshotStore | None) -> list[str]:
     if draft.files is not None and draft.files[0] == "upload":
         reasons += [f"{count} files named {name}" for name, count in _same_names(draft.files[1]).items()]
     reasons += _refused_ticked(draft)
-    if draft.baseline_error:
+    if draft.baseline_error and _is_the_series_read(draft):
         reasons.append(draft.baseline_error)
     if store is not None and _is_baseline_missing(draft):
         reasons.append(TO_CHOOSE)
     return reasons
 
 
+def _is_the_series_read(draft: WindowDraft) -> bool:
+    """Tell whether the draft keeps the files read; the baseline of other files is asked once they are."""
+    return draft.files is not None and draft.files == st.session_state.get("files_source")
+
+
 def _is_baseline_missing(draft: WindowDraft) -> bool:
     """Tell whether the draft keeps the files read and chooses no baseline for them."""
-    is_the_series_read = draft.files is not None and draft.files == st.session_state.get("files_source")
-    return is_the_series_read and draft.baseline.get("bl_choice") is None
+    return _is_the_series_read(draft) and draft.baseline.get("bl_choice") is None
 
 
 def _apply_projects(draft: WindowDraft) -> None:
@@ -229,13 +238,20 @@ def _hold_upload(draft: WindowDraft) -> None:
     st.session_state["bl_file_digest"] = (contents, hashlib.sha256(contents).hexdigest())
 
 
+def _is_baseline_changed(draft: WindowDraft) -> bool:
+    """Tell whether the draft holds another choice of baseline than the one in force."""
+    kept = {key: st.session_state.get(key) for key in draft.baseline}
+    return draft.upload is not None or kept != draft.baseline
+
+
 def _keep_last_choice() -> None:
     """Keep the baseline chosen for the series read, for the window to propose it on the next one."""
     state = st.session_state
-    if state.get("store") is not None and state.get("bl_choice") is not None:
-        state[LAST_CHOICE] = LastChoice(
-            state["bl_choice"], state.get("bl_file_project"), state["store"].latest.data_date
-        )
+    choice = state.get("bl_choice")
+    if state.get("store") is None or choice is None:
+        return
+    file = state.get(CHOSEN_FILE, ())
+    state[LAST_CHOICE] = LastChoice(choice, state.get("bl_file_project"), file, state["store"].latest.data_date)
 
 
 def apply(draft: WindowDraft) -> None:
@@ -248,10 +264,13 @@ def apply(draft: WindowDraft) -> None:
     The same files in a window that held a series: the baseline just chosen is set.
     """
     state = st.session_state
+    is_chosen_now = _is_the_series_read(draft) or _is_baseline_changed(draft)
     state.update(draft.baseline)
     state["bl_undecided"] = dict(draft.undecided)
     _apply_projects(draft)
     _hold_upload(draft)
+    if is_chosen_now:
+        state[CHOSEN_FILE] = separate_file_tag() if state.get("bl_choice") == BL_FILE else ()
     if draft.files != state.get("files_source"):
         _keep_last_choice()
         state.update({BASELINE_ASKED: False, BASELINE_SET: False, "bl_choice": None})

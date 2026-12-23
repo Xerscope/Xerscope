@@ -261,6 +261,7 @@ class BaselineBox:
         self.element.set_value(value)
         self.at.run()
         if self.at.button(key="files_done").disabled:
+            assert any("Upload or pick the baseline file" in caption.value for caption in self.at.caption)
             return self
         self.at.button(key="files_done").click()
         self.at.run()

@@ -25,7 +25,7 @@ from conftest import (
 from streamlit.testing.v1 import AppTest
 
 import xerscope
-from xerscope.app import baseline_window, ui
+from xerscope.app import baseline_window, ui, window_draft
 from xerscope.app.session import BL_EACH, BL_FILE, BL_PLANNED
 from xerscope.app.window_draft import WindowDraft, problems
 
@@ -198,15 +198,21 @@ def test_the_empty_page_shows_the_errors_of_the_read(folder):
             ),
             ["a.xer: same date as z.xer"],
         ),
-        (
-            WindowDraft(True, files=("folder", "/x", ("a.xer",)), baseline_error="Baseline file g.xer cannot be read"),
-            ["Baseline file g.xer cannot be read"],
-        ),  # fmt: skip
     ],
-    ids=["refused-not-ticked", "folder-refused", "upload-refused", "baseline-unreadable"],
+    ids=["refused-not-ticked", "folder-refused", "upload-refused"],
 )
-def test_done_is_blocked_by_a_refused_file_ticked_and_by_an_unreadable_baseline(draft, expected):
+def test_done_is_blocked_by_a_refused_file_ticked(draft, expected):
     assert problems(draft, object()) == expected
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(("read", "expected"), [("a.xer", ["Baseline file g.xer cannot be read"]), ("b.xer", [])])
+def test_done_is_blocked_by_an_unreadable_baseline_for_the_files_read(monkeypatch, read, expected):
+    """For other files the baseline is asked again once they are read: the one drafted is dropped."""
+    monkeypatch.setattr(window_draft.st, "session_state", {"files_source": ("folder", "/x", (read,))})
+    error = "Baseline file g.xer cannot be read"
+    files, choice = ("folder", "/x", ("a.xer",)), {"bl_choice": BL_FILE}
+    assert problems(WindowDraft(True, files=files, baseline=choice, baseline_error=error), object()) == expected
 
 
 # ---- texts ---------------------------------------------------------------------------------------------
@@ -221,7 +227,7 @@ def test_the_per_file_legend_cites_the_option_only_when_it_is_offered(monkeypatc
     offered = baseline_window._per_file_caption(table, [BL_EACH, BL_PLANNED])
     absent = baseline_window._per_file_caption(table, [BL_PLANNED])
     assert BL_EACH in offered
-    assert absent == "In force: no baseline. Below, the baseline each file names."
+    assert absent == "In force for the latest update: no baseline. Below, the baseline each file names."
     assert BL_EACH not in absent
 
 

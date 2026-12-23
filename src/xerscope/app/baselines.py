@@ -38,7 +38,7 @@ from xerscope.app.baseline_export import (
     candidates,
     is_undecided,
 )
-from xerscope.app.baseline_file import _baseline_file_source, baseline_files_tag
+from xerscope.app.baseline_file import BASELINE_FILES, _baseline_file_source
 from xerscope.app.session import (
     BL_EACH,
     BL_FILE,
@@ -360,7 +360,7 @@ def _baseline_identity() -> tuple:
     )
     fallback = st.session_state.get("bl_fallback")
     undecided = tuple(sorted(st.session_state.get("bl_undecided", {}).items()))
-    export = baseline_files_tag(st.session_state)
+    export = st.session_state.get(BASELINE_FILES, ())
     return picked, basis, pointers, separate_file, fallback, undecided, export
 
 

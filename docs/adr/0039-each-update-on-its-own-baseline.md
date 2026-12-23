@@ -54,6 +54,8 @@ a draft. Two behaviours did not fit:
 - With a baseline picked for the latest update only, the figures of the last four weeks are empty: they need
   the baselines of the updates that open these weeks (the P6 XML export). SPI since the baseline
   (`gains_since_baseline`) needs the latest update alone.
+- One separate file is held at a time: an XER picked as the baseline takes the place of the export the earlier
+  updates are looked for in, and they are blank.
 - The choice lives in the session. `xerscope report --baseline` still reads every update against the file named.
 
 ## Verification

@@ -18,6 +18,9 @@ from xerscope.app.session import BL_FILE, BL_PLANNED, _data_locked, _digest
 from xerscope.xer import is_pmxml, pmxml_files, xer_files
 from xerscope.xer.pmxml import DiskFile
 
+# Session key: the ``baseline_files_tag`` of the run, taken once by the sidebar (``baseline_warnings``): every figure
+# kept asks for it, and taking it lists the folder and reads an XER baseline whole.
+BASELINE_FILES = "baseline_files"
 BASELINES_FOLDER = "baselines"  # the subfolder of the updates' folder that holds baseline files only
 
 
@@ -135,6 +138,12 @@ def baseline_files_tag(session: MutableMapping) -> tuple[tuple[str, str], ...]:
     With the signature, which files an anonymizer or an extract was built from.
     """
     return tuple((name, _digest(data)) for name, data in baseline_items(session))
+
+
+def separate_file_tag() -> tuple[tuple[str, str], ...]:
+    """Return ``baseline_files_tag`` as if the separate file were the choice: the file it would be read from now."""
+    asked = ("bl_file", "bl_folder_file", "files_source")
+    return baseline_files_tag({**{key: st.session_state.get(key) for key in asked}, "bl_choice": BL_FILE})
 
 
 def drafted_baseline_file(folder_file: str, upload, exports: list[str]) -> tuple[str, bytes | DiskFile] | None:

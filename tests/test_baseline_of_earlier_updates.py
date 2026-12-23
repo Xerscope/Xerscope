@@ -12,7 +12,7 @@ import pytest
 from conftest import open_baseline, widget_named
 from file_projects import two_projects
 from test_baseline_choice import DATES, _done, _is_waiting, _read, _started
-from test_file_baseline import _series_and_export
+from test_file_baseline import _export_of_versions, _series_and_export
 
 from xerscope.app.session import BL_EACH, BL_FILE, BL_NONE
 
@@ -177,3 +177,63 @@ def test_a_last_choice_no_longer_offered_is_not_proposed(tmp_path, monkeypatch):
     _done(at)
     assert _is_waiting(at)
     assert not any(button.key == "bl_use_again" for button in at.button)
+
+
+def _picked_from_the_export(tmp_path, monkeypatch, other_export: bytes):
+    """Baseline 101 of export.xml chosen for the third update; then the export replaced and the fourth file read."""
+    at = _read(_started(tmp_path, monkeypatch), 3)
+    at = _choose(at, bl_choice=BL_FILE, bl_file_project="101")
+    (tmp_path / "export.xml").write_bytes(other_export)
+    return _read(at, 4)
+
+
+def test_the_last_choice_names_the_baseline_read_in_the_export(tmp_path, monkeypatch):
+    _series_and_export(tmp_path)
+    at = _picked_from_the_export(tmp_path, monkeypatch, (tmp_path / "export.xml").read_bytes())
+    assert any("you chose baseline 101 of export.xml" in caption.value.replace("\\", "") for caption in at.caption)
+    at.button(key="bl_use_again").click().run()
+    assert widget_named(at, "bl_file_project").value == "101"
+
+
+def test_a_last_choice_whose_file_changed_is_not_proposed(tmp_path, monkeypatch):
+    """The export under the same name holds another plan under the same id: not what was chosen."""
+    _series_and_export(tmp_path)
+    at = _picked_from_the_export(tmp_path, monkeypatch, _export_of_versions({"100": ("101", 99)}, ()))
+    assert _is_waiting(at)
+    assert not any(button.key == "bl_use_again" for button in at.button)
+
+
+@pytest.mark.parametrize("choice", [BL_NONE, "a.xer"])
+def test_an_export_that_cannot_be_read_is_said_whatever_is_picked(tmp_path, monkeypatch, choice):
+    _series_and_export(tmp_path)
+    export = tmp_path / "export.xml"
+    export.write_bytes(export.read_bytes()[:-200])
+    at = _read(_started(tmp_path, monkeypatch), 4)
+    picked = next(option for option in widget_named(at, "bl_choice").options if choice in option)
+    at = _choose(at, bl_choice=picked)
+    assert any("Baselines export not read" in error.value for error in at.sidebar.error)
+
+
+def test_a_separate_file_missing_does_not_keep_other_files_from_being_read(tmp_path, monkeypatch):
+    """The choice is asked again for the new files: a draft that Done would drop does not block it."""
+    from conftest import file_boxes
+
+    at = _start_of_three(tmp_path, monkeypatch)
+    open_baseline(at)
+    widget_named(at, "bl_choice").set_value(BL_FILE).run()
+    at.button(key="window_link").click().run()
+    file_boxes(at)[2].check()
+    at.run()
+    assert not at.button(key="files_done").disabled
+    assert _is_waiting(_done(at))
+
+
+def test_the_folder_is_listed_no_more_for_another_figure(series, monkeypatch):
+    """What the figures are kept for is read once a run: Overview keeps some sixty of them."""
+    from xerscope.app import baseline_file
+
+    at = _choose(series, bl_choice=BL_NONE).switch_page("views/overview.py").run()
+    listings, listed = [], baseline_file._folder_baseline_names
+    monkeypatch.setattr(baseline_file, "_folder_baseline_names", lambda *held: listings.append(1) or listed(*held))
+    at.run()
+    assert not at.exception and len(listings) <= 5

@@ -491,6 +491,13 @@ def show_calculation(row: pd.Series, baseline, snapshot, point, costs: bool) -> 
         )
 
 
+def _what_measures(snapshot, store) -> str:
+    """Return what gives the update shown a baseline: the choice of the window serves the latest one alone."""
+    if snapshot.source == store.latest.source:
+        return "Choose a baseline from the sidebar's Baseline line"
+    return "An update before the latest is read on the one its file names: put the P6 XML export next to the files"
+
+
 def own_baselines_text(series: pd.DataFrame, is_planned: bool) -> str:
     """Which baseline the points of the series are read against, and how many updates are left blank."""
     against = "its own planned dates (`target_*`)" if is_planned else "its own baseline"
@@ -612,7 +619,7 @@ with top:
     )
     baseline_warnings(snapshot, baseline)
 if baseline is None:
-    ui.need("No baseline for this update. Choose a baseline from the sidebar's Baseline line, or show another update.")
+    ui.need(f"No baseline for this update. {_what_measures(snapshot, store)}, or show another update.")
     st.stop()
 if baseline.bac_hours <= 0:
     st.warning(

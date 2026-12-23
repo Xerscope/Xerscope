@@ -31,6 +31,7 @@ from xerscope.app.baseline_file import (
     _picked_folder_baseline,
     drafted_baseline_file,
     is_xml_name,
+    separate_file_tag,
 )
 from xerscope.app.baselines import UNDECIDED_FALLBACK, UNDECIDED_NONE
 from xerscope.app.session import (
@@ -359,7 +360,9 @@ def _last_choice_field(draft: WindowDraft, options: list[str]) -> None:
     last = st.session_state.get(LAST_CHOICE)
     if last is None or last.baseline not in options:
         return
-    st.caption(f"For {ui.fmt_date(last.data_date)} you chose {ui.md_text(_baseline_short(last.baseline))}.")
+    if last.baseline == BL_FILE and (not last.file or last.file != separate_file_tag()):
+        return  # another file under that choice now, or none: not what was chosen
+    st.caption(f"For {ui.fmt_date(last.data_date)} you chose {ui.md_text(_last_choice_text(last))}.")
     st.button(
         "Use it again",
         key="bl_use_again",
@@ -367,6 +370,14 @@ def _last_choice_field(draft: WindowDraft, options: list[str]) -> None:
         args=(draft, last),
         help="Fills in the choice above; Done applies it. Check that this baseline is still the one in force.",
     )
+
+
+def _last_choice_text(last: LastChoice) -> str:
+    """Return the last choice as a sentence names it, with the baseline read when the file holds several."""
+    name = _baseline_short(last.baseline)
+    if last.baseline == BL_FILE and last.file_project:
+        return f"baseline {last.file_project} of {name}"
+    return name
 
 
 def _take_last_choice(draft: WindowDraft, last: LastChoice) -> None:
@@ -497,9 +508,10 @@ def _per_file_caption(table: pd.DataFrame, options: list[str]) -> str:
         caption = "Baseline of each update, as in force now (Done applies the choices above)."
     elif isinstance(choice, Baseline) or choice == BL_PLANNED:
         in_force = BL_PLANNED if choice == BL_PLANNED else choice.label
-        caption = f"In force: {in_force}. Below, the baseline each file names{would_give}."
+        latest = "" if choice == BL_PLANNED else " for the latest update"
+        caption = f"In force{latest}: {in_force}. Below, the baseline each file names{would_give}."
     else:
-        caption = f"In force: no baseline. Below, the baseline each file names{would_give}."
+        caption = f"In force for the latest update: no baseline. Below, the baseline each file names{would_give}."
     without = int((table["found_by"] == NOT_FOUND).sum())
     if without and baseline_export() is None:
         caption += (

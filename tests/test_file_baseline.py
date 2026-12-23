@@ -477,7 +477,10 @@ def test_the_window_caption_tells_only_without_an_export_that_p6_writes_no_basel
     from xerscope.app.session import BL_EACH
 
     table = pd.DataFrame({"found_by": ["not found"] * 4})
-    in_force = f"In force: no baseline. Below, the baseline each file names and what '{BL_EACH}' would give it."
+    in_force = (
+        "In force for the latest update: no baseline. Below, the baseline each file names "
+        f"and what '{BL_EACH}' would give it."
+    )
     offered = [BL_EACH]
     monkeypatch.setattr(baseline_window, "baseline_export", lambda: None)
     assert baseline_window._per_file_caption(table, offered) == (

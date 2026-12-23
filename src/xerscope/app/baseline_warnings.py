@@ -26,7 +26,7 @@ from xerscope.analysis.baseline import (
 )
 from xerscope.app import ui
 from xerscope.app.baseline_export import _export_in_use, is_undecided
-from xerscope.app.baseline_file import _folder_baseline_names, is_xml_name
+from xerscope.app.baseline_file import BASELINE_FILES, _folder_baseline_names, baseline_files_tag, is_xml_name
 from xerscope.app.baseline_window import _baseline_options, _baseline_short, _fallback_options
 from xerscope.app.baselines import _baseline_from_choice, _fallback_picker, baseline_for, kind_of
 from xerscope.app.cache import memo
@@ -99,17 +99,24 @@ def _files_name(snapshots: list[Snapshot]) -> str:
     return "its file names" if len(snapshots) == 1 else "their files name"
 
 
-def _resolution_warnings(sidebar, store: SnapshotStore, kinds: dict[str, str]) -> list[Snapshot]:
-    """Show, in the per-file mode, the export that cannot be read.
+def _export_errors(sidebar, store: SnapshotStore, choice: str) -> None:
+    """Show why the export the updates are looked for in, or one of its baselines, cannot be read.
 
-    The updates measured against a probable baseline, those left undecided (``instead``: what applies to
-    them). Returns the updates no baseline was found for.
+    The separate file says it itself when it is the choice (``_baseline_from_choice``).
     """
-    export_error = _export_in_use()[1]
+    _kinds(store)  # reads the baseline of each update: what cannot be is recorded
+    export_error = "" if choice == BL_FILE else _export_in_use()[1]
     if export_error:
         sidebar.error(f"Baselines export not read: {ui.md_text(export_error)}")
     for baseline_id, error in sorted(st.session_state.get("_export_read_errors", {}).items()):
         sidebar.error(f"Baseline {baseline_id} of the export not read: {ui.md_text(error)}")
+
+
+def _resolution_warnings(sidebar, store: SnapshotStore, kinds: dict[str, str]) -> list[Snapshot]:
+    """Show, in the per-file mode, the updates measured against a probable baseline and those left undecided.
+
+    Returns the updates no baseline was found for.
+    """
     probable = [snapshot for snapshot in store if kinds[snapshot.source] in (KIND_PROBABLE, KIND_CHOSEN)]
     if probable:
         sidebar.warning(
@@ -310,6 +317,7 @@ def _baseline_picker(store: SnapshotStore) -> None:
     choice, basis = st.session_state["bl_choice"], st.session_state["ev_basis"]
     st.session_state["baseline_digest"] = None  # set again when the choice is a baseline file
     st.session_state["fallback"] = None
+    st.session_state[BASELINE_FILES] = baseline_files_tag(st.session_state)
     _baseline_line(line, choice, options)
     if not st.session_state.get(BASELINE_SET):
         st.session_state["baseline"] = None  # no file read for it, no warning: the pages wait (require_store)
@@ -318,6 +326,7 @@ def _baseline_picker(store: SnapshotStore) -> None:
     st.session_state["baseline"] = baseline
     if baseline == BL_EACH:
         _fallback_picker(sidebar, store, basis, exports)
+    _export_errors(sidebar, store, choice)
     if isinstance(baseline, Baseline):
         _describe_baseline(sidebar, store, baseline)
     if baseline == BL_EACH:
