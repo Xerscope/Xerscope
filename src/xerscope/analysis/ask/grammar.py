@@ -1,7 +1,7 @@
 """The grammar's words and the expression a sentence becomes.
 
-Each phrase is folded (lower case, no accent) and tagged with its language ("en", "fr", or ""
-for both), which ``answer.language`` counts. A phrase that holds a negation ("not started",
+Each phrase is folded (lower case, no accent), in English and in French ("" when both write it the
+same). A phrase that holds a negation ("not started",
 "non démarré") is a phrase, matched before the NOT operator (longest first).
 
     query   = conj ;
@@ -273,7 +273,7 @@ LONG_DURATIONS = {
 }
 LARGE_HOURS = 352.0
 
-Entry = tuple[str, object, str]  # (kind: not/or/and/lp/rp/x or a clause part, its value, language)
+Entry = tuple[str, object]  # (kind: not/or/and/lp/rp/x or a clause part, its value)
 
 
 def _entries() -> list[tuple[str, object, Mapping[str, list[str]]]]:
@@ -318,12 +318,12 @@ def _anchors(entries) -> list:
 
 
 def _table() -> dict[tuple[str, ...], Entry]:
-    """phrase tokens -> (kind, expression, language): the grammar's whole vocabulary, one dict."""
+    """phrase tokens -> (kind, expression): the grammar's whole vocabulary, one dict."""
     table: dict[tuple[str, ...], Entry] = {}
     for kind, expr, phrases in _entries():
-        for lang, said in phrases.items():
+        for said in phrases.values():
             for phrase in said:
-                table[tuple(tokens(phrase))] = (kind, expr, lang)
+                table[tuple(tokens(phrase))] = (kind, expr)
     return table
 
 

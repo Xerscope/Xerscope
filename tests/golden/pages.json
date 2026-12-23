@@ -65,6 +65,7 @@
   "multiselect: Status = []",
   "multiselect: Float = []",
   "text_input: Search = ",
+  "toggle: Driving tasks only = False",
   "toggle: Logic links = True",
   "toggle: Hide LOE = True",
   "bidi_component",

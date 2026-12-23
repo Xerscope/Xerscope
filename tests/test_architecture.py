@@ -34,7 +34,6 @@ LAYERS = {  # layer -> exactly what it imports from the other layers
         "sample",
         "verify",
         "crosscheck",
-        "anonymize",
         "dalux",
         "app.diagnostic",
         "config",

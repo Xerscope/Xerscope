@@ -36,15 +36,11 @@ class Names:
         self.vocab = vocab
         self.lexicon = {_stem(word): others for word, others in {**GLOSSARY, **vocab.lexicon}.items()}
         self.parents = dict(zip(nodes["wbs_id"], nodes["parent"], strict=True))
-        self.branches = {
-            wbs_id: label.partition(" · ") for wbs_id, label in vocab.wbs.items() if wbs_id in self.parents
-        }
+        self.branches = {wbs_id: _code_and_name(label) for wbs_id, label in vocab.wbs.items() if wbs_id in self.parents}
         self.words = {_stem(word): word for word in vocab.words}
         # stem -> what it names, drawn once: a sentence looks its words up, it never reads every label
-        self.nodes_called = _index(
-            (i, called) for i, (code, _, name) in self.branches.items() for called in (code, name)
-        )
-        self.nodes_holding = _index((i, word) for i, (_, _, name) in self.branches.items() for word in _words(name))
+        self.nodes_called = _index((i, called) for i, (code, name) in self.branches.items() for called in (code, name))
+        self.nodes_holding = _index((i, word) for i, (_, name) in self.branches.items() for word in _words(name))
         self.codes_called = _index(
             (code_id, called)
             for code_id, (code_type, value, name) in vocab.codes.items()
@@ -79,8 +75,8 @@ class Names:
     def path(self, wbs_id: str) -> str:
         """Return the name of a node after the one above it: "Data Hall 2 › Commissioning"."""
         above = self.branches.get(self.parents[wbs_id])
-        name = self.branches[wbs_id][2]
-        return f"{above[2]} › {name}" if above else f"{name} (top level)"
+        name = self.branches[wbs_id][1]
+        return f"{above[1]} › {name}" if above else f"{name} (top level)"
 
     def holds_an_activity_id(self, words: list[str]) -> bool:
         """Return whether some of ``words``, not all, are an Activity ID: they are then said apart."""
@@ -90,8 +86,9 @@ class Names:
     def close_to(self, name: str) -> str | None:
         """Return the word of the file ``name`` may misspell: offered to the reader, never applied."""
         if self.spelt is None:  # drawn at the first word left out only
-            labels = [label for _, _, label in self.branches.values()]
+            labels = [part for code, label in self.branches.values() for part in (code, label)]
             labels += [part for _, value, label in self.vocab.codes.values() for part in (value, label)]
+            labels += [called for names in self.vocab.resources.values() for called in names]
             words = {word for label in labels for word in plain(label).split()}
             self.spelt = sorted(words | self.vocab.words | {*self.lexicon})
         return closest(name, self.spelt)
@@ -112,7 +109,7 @@ class Names:
         """Return each of the WBS nodes called ``name`` alone, when several are."""
         spellings = {_stem(spelling) for spelling in self._spellings(name)}
         called = {wbs_id for spelling in spellings for wbs_id in self.nodes_called.get(spelling, ())}
-        named = [i for i, (_, _, label) in self.branches.items() if i in called and _stem(label) in spellings]
+        named = [i for i, (_, label) in self.branches.items() if i in called and _stem(label) in spellings]
         if len(named) > 1:
             for wbs_id in named:
                 yield Reading(f"WBS: {self.path(wbs_id)}", Atom("wbs", wbs_id))
@@ -122,10 +119,10 @@ class Names:
         wanted = _stem(spelling)
         named = self.nodes_called.get(wanted, [])
         if named:
-            yield Reading(f"WBS: {self.branches[named[0]][2]}{_how_many(named)}", _any("wbs", named))
+            yield Reading(f"WBS: {self.branches[named[0]][1]}{_how_many(named)}", _any("wbs", named))
             return
         near = self.nodes_holding.get(wanted.split(" ")[0], []) if len(wanted) > 2 else []
-        holding = [i for i in near if f" {wanted} " in f" {_stem(self.branches[i][2])} "]
+        holding = [i for i in near if f" {wanted} " in f" {_stem(self.branches[i][1])} "]
         if holding:
             yield Reading(f'WBS name contains "{spelling}"{_how_many(holding)}', _any("wbs", holding))
 
@@ -146,6 +143,12 @@ class Names:
         if words and all(words):
             atoms = tuple(Atom("word", word) for word in words)
             yield Reading(f'Name contains "{spelling}"', atoms[0] if len(atoms) == 1 else And(atoms))
+
+
+def _code_and_name(label: str) -> tuple[str, str]:
+    """Return the code and the name of a WBS label ("CIV · Civil works"); without a name, its code is its name."""
+    code, _, name = label.partition(" · ")
+    return code, name or code
 
 
 def _stem(name: str) -> str:

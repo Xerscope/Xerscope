@@ -21,7 +21,7 @@ def _grammar_items(tokens: list[str]) -> tuple[list[tuple[int, int, str, object]
     while i < len(tokens):
         size = next((n for n in range(min(LONGEST, len(tokens) - i), 0, -1) if tuple(tokens[i : i + n]) in TABLE), 0)
         if size:
-            kind, value, _ = TABLE[tuple(tokens[i : i + size])]
+            kind, value = TABLE[tuple(tokens[i : i + size])]
             found.append((i, size, kind, value))
             used.update(range(i, i + size))
         i += max(size, 1)
@@ -34,9 +34,3 @@ def clause_items(tokens: list[str], vocab: Vocabulary) -> tuple[list[Item], set[
     numbers = [(i, 1, *r) for i, token in enumerate(tokens) if i not in used and (r := raw(token))]
     composed, taken, freed = Composer(tokens, sorted(found + numbers), vocab.data_date).run()
     return composed, (used | taken) - freed
-
-
-# --- WBS nodes ------------------------------------------------------------------------------
-
-
-# --- activity codes, resources, words -------------------------------------------------------

@@ -283,7 +283,7 @@ and checks the code against it, both ways, so a change here must be made there t
   compose analyses and figures (some computation still sits in the views: see
   [backlog.md](backlog.md), Structure).
 - `cli.py` is the entry point: it imports `xer/`, `store.py`, `analysis/`, `export.py`, `report/`, `sample.py`,
-  `verify/` (`recalc --report`), `crosscheck.py`, `anonymize.py`, `dalux/`, `config.py`
+  `verify/` (`recalc --report`), `crosscheck.py`, `dalux/`, `config.py`
   and, of `app/`, `app/diagnostic.py` only (`pv-compare` reads the same frames as the Debug page). It
   does not import `viz/`.
 

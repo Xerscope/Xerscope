@@ -190,7 +190,7 @@ def _misspelt_phrase(slot: Slot, said: list[str], operators: list[Item], vocab: 
     tried = [f"{said[slot.at - 1]} {slot.word}"] if negation else []
     for phrase in [*tried, slot.word]:
         close = closest(phrase, PHRASES_OF_SIZE[len(phrase.split())])
-        kind, value, _ = TABLE[tuple(close.split())] if close else (None, None, None)
+        kind, value = TABLE[tuple(close.split())] if close else (None, None)
         if kind == "x":
             if phrase in tried and negation:
                 operators.remove(negation)

@@ -21,9 +21,7 @@ SENTENCES = json.loads((Path(__file__).parent / "golden" / "ask.json").read_text
 
 @pytest.mark.oracle("property")
 def test_the_grammar_names_the_values_the_page_filters_on():
-    statuses = {
-        value.value for kind, value, _ in TABLE.values() if kind == "x" and getattr(value, "kind", "") == "status"
-    }
+    statuses = {value.value for kind, value in TABLE.values() if kind == "x" and getattr(value, "kind", "") == "status"}
     assert statuses == set(STATUS.values())
     assert CATEGORIES == CATEGORY_ORDER
 

@@ -84,10 +84,18 @@ def typo_word(word: str) -> bool:
 
 
 def closest(word: str, phrases: Iterable[str]) -> str | None:
-    """The phrase ``word`` may misspell (5+ letters, same first letter, length within 2, at a ratio of FUZZY or
-    more): "critque" finds "critique". None when nothing is as close."""
+    """The phrase ``word`` may misspell: "critque" finds "critique", "crnae" finds "crane"; None: nothing is close.
+
+    Both of 5+ letters, with the same first letter and a length within 2, at a ratio of FUZZY or more; else the
+    same letters in another order.
+    """
     if not typo_word(word.split()[-1]):  # the typo is in the last word
         return None
-    near = [p for p in phrases if len(p) >= 5 and p[:1] == word[:1] and abs(len(p) - len(word)) <= 2]
+    near = [
+        phrase
+        for phrase in phrases
+        if len(phrase) >= 5 and phrase[:1] == word[:1] and abs(len(phrase) - len(word)) <= 2
+    ]
     found = difflib.get_close_matches(word, near, n=1, cutoff=FUZZY)
-    return found[0] if found else None
+    swapped = [phrase for phrase in near if sorted(phrase) == sorted(word)]
+    return next(iter(found + swapped), None)
