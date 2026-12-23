@@ -182,7 +182,8 @@ export default function (component) {
   };
   const shownColumnsPx = () => (areColumnsShown() ? columnSet.totalPx() : 0);
   const minGridPx = () => (areColumnsShown() ? Math.max(MIN_GRID_PX, columnSet.totalPx() + LEAST_NAME_PX) : MIN_NAMES_PX);
-  const maxGridPx = () => Math.max(minGridPx(), root.clientWidth - MIN_TIMELINE_PX);
+  // of the scroller, not of the whole chart: a task's sheet beside it takes its width
+  const maxGridPx = () => Math.max(minGridPx(), scroll.clientWidth - MIN_TIMELINE_PX);
   const clampGridPx = (px) => Math.round(Math.min(maxGridPx(), Math.max(minGridPx(), px)));
   // the width that shows every name (WBS and activity) of the view as it is now
   const namesFitPx = () => labelsWidthPx(["wbs", "task"]) + shownColumnsPx();
@@ -689,12 +690,15 @@ export default function (component) {
   // bar wraps on a narrow page: what stands around the rows is measured too. The column beside the rows
   // asks for SIDE_MIN_PX. In full screen the chart has the window's height (gantt.css).
   const SIDE_MIN_PX = 420;
+  const LEAST_CHART_PX = 320;
+  const PAGE_BAR_PX = 60; // the page's own bar: a chart taller than what it leaves would never be seen whole
+  const mostPx = () => Math.min(payload.maxHeight, Math.max(LEAST_CHART_PX, window.innerHeight - PAGE_BAR_PX));
   const fitHeight = (rowsPx) => {
     // with no row the first-paint height stays: it leaves the room the "no activity" notice needs
     if (!shown.length) return;
     const scrollbarPx = scroll.offsetHeight - scroll.clientHeight - 2 * scroll.clientTop;
     const aroundRowsPx = root.offsetHeight - scroll.offsetHeight + header.offsetHeight + 2 * scroll.clientTop;
-    root.style.height = Math.min(payload.maxHeight, aroundRowsPx + Math.max(rowsPx + scrollbarPx, sideShown() ? SIDE_MIN_PX : 0)) + "px";
+    root.style.height = Math.min(mostPx(), aroundRowsPx + Math.max(rowsPx + scrollbarPx, sideShown() ? SIDE_MIN_PX : 0)) + "px";
   };
 
   // what the drawing was fitted to: the scroller's width, and the bar's height, which grows when it wraps

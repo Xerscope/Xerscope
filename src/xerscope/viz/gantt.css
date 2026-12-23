@@ -264,6 +264,17 @@ svg.links { transition: opacity var(--motion); }
 
 /* full screen: the chart fills the dialog that covers the page (page_cover.js) */
 #gantt.full { height: 100% !important; padding: 14px 18px; }
+/* a chart too narrow for the grid's columns, the timeline and a task's sheet side by side: the grid keeps its names */
+#gantt { container-type: inline-size; }
+@container (max-width: 1060px) {
+  .with-side :is(.ghead > div + div, .row .num) { display: none; }
+  .with-side .cols { grid-template-columns: 1fr; }
+}
+@container (max-width: 640px) {
+  .panel { width: 220px; }
+  .overview { display: none; }
+  .find { width: 150px; }
+}
 @media (max-width: 640px) {
   .cols { grid-template-columns: 1fr; }
   .ghead > div + div, .row .num { display: none; } /* the columns after the name */

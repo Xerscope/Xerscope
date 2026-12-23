@@ -326,6 +326,11 @@ To install xerscope and create the demo files, follow these steps:
    ...
    data/sample/PRJ-ALPHA_2026-10-19.xer
    ```
+   To try the app on a large project, repeat the process unit of the demo: `--units 120` makes over
+   3,000 activities in 12 areas.
+   ```bash
+   uv run xerscope sample --units 120 --out data/large
+   ```
 
 ### Start the app and read the files
 
@@ -1037,7 +1042,8 @@ The app is one browser page with a menu on the left, in the sidebar, and a windo
 
 #### Pages
 
-The menu has six entries, the same at every screen width; on a phone, the button at the top left opens
+The menu has six entries, the same at every screen width. On a low window, such as a 4K meeting room
+screen scaled at 300 %, the margins and the headings shrink, and a long label goes on two lines. On a phone, the button at the top left opens
 it. The pages of an entry are tabs above the page.
 
 The following table lists the pages in the order of the menu. The update column says which update a

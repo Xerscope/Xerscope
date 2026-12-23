@@ -74,6 +74,7 @@ TRAIL_LEVELS_KEY = "gantt_trail_levels"  # links followed from the task shown: 1
 TRAIL_DRIVING_KEY = "gantt_trail_driving"  # follow only the driving links
 TRAIL_AFTER_KEY = "gantt_trail_after"  # links followed towards the successors
 TRAIL_MAX_LEVELS = 6
+TABS_KEY = "gantt_task_tabs"
 GRAPH_KEY = "gantt_logic_graph"
 GRAPH_SINCE_KEY = "gantt_logic_since"  # the label of the update the explorer compares with
 FOCUS_KEY = "gantt_focus"  # {"codes": [...], "label": "P6-01 · Logic"} set by Schedule health; None otherwise
@@ -733,21 +734,29 @@ def show_chain(task_code: str) -> None:
 
 def show_details(task_code: str) -> None:
     """The task shown under the chart: its card and logic, its history, its neighbours' floats and
-    constraints, one tab each."""
-    card, history, floats, trace = st.tabs(["Details", "History", "Floats and constraints", "Trace Logic settings"])
+    constraints, one tab each. The two tabs that read the logic of every update are written once open: each
+    update is scheduled for them, seconds on a large project."""
+    card, history, floats, trace = st.tabs(
+        ["Details", "History", "Floats and constraints", "Trace Logic settings"], key=TABS_KEY, on_change="rerun"
+    )
     with trace:
         settings = st.container()
     show_explorer(task_code, settings)
-    # its neighbours in each update, as far as Trace Logic follows them: table and float chart
-    depth = int(st.session_state.get(TRAIL_LEVELS_KEY, 1))
-    logic_series = logic_by_update(store, task_code, depth, bool(st.session_state.get(TRAIL_DRIVING_KEY, False)))
     with card:
         show_card(snapshot, task_code, open_task=open_from_panel)
         show_chain(task_code)
-    with history:
-        show_history(store, task_code, logic_series)
-    with floats:
-        show_trail(store, st.session_state[TRAIL_KEY], logic_series, open_task=open_from_panel)
+    if history.open:
+        with history:
+            show_history(store, task_code, neighbours_by_update(task_code))
+    if floats.open:
+        with floats:
+            show_trail(store, st.session_state[TRAIL_KEY], neighbours_by_update(task_code), open_task=open_from_panel)
+
+
+def neighbours_by_update(task_code: str) -> pd.DataFrame:
+    """The neighbours of the task in each update, as far as Trace Logic follows them."""
+    depth = int(st.session_state.get(TRAIL_LEVELS_KEY, 1))
+    return logic_by_update(store, task_code, depth, bool(st.session_state.get(TRAIL_DRIVING_KEY, False)))
 
 
 @st.fragment

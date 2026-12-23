@@ -279,7 +279,7 @@ and checks the code against it, both ways, so a change here must be made there t
   no schedule result ([report.md](report.md)).
 - `verify/` imports `xer/`, `analysis/cpm.py` and `config.py`; `crosscheck.py` imports `verify/` only
   and re-exports its MPXJ and P6-corpus entry points. Nothing in the app depends on it.
-- `sample.py` imports `xer/`, `analysis/cpm.py` and `config.py`.
+- `sample.py` imports `xer/`, `analysis/cpm.py`, `config.py` and `sample_units.py`, which imports nothing.
 - `app/` imports `xer/`, `store.py`, `analysis/`, `viz/`, `export.py`, `anonymize.py`, `report/`, `dalux/` and `config.py`, and is imported
   by nothing but Streamlit and `cli.py`. Pages
   compose analyses and figures (some computation still sits in the views: see
@@ -308,7 +308,8 @@ Outside `analysis/`:
   formats; a wrong key is refused by name (`DaluxError`). `reader.py`: `read_dalux_export` finds the header
   row by its titles, keeps the mapped columns only, and says in `DaluxExport.warnings` what it left out or
   could not read. `analysis/site_links.py` ties the items to activities; the `dalux` command prints counts.
-- `sample.py`: the demo series generator (`generate`), with the findings it plants week by week.
+- `sample.py`: the demo series generator (`generate`), with the findings it plants week by week;
+  `sample_units.py` repeats the project by process unit (`--units 120`: over 3,000 activities).
 - `anonymize.py`: anonymised copies of the loaded XER files and of every table the app hands
   out while the sidebar switch "Anonymous exports" is on (the default, per session): page CSVs,
   Schedule health lists, the Power BI zip (`Anonymizer.frame` on each table, no project code in
@@ -742,7 +743,7 @@ in [deploy.md](deploy.md) §10.
 | `crosscheck` | compares the reading with MPXJ (Java); `--cpm` the recalculation with MPXJ's scheduler and the stored dates; `--p6` with P6's held-out corpus (`--out`, `--show`) |
 | `pv-compare` | PV and EV labour units of one update against a P6 Activities view saved as CSV (`--p6 CSV`, `--baseline` or `--planned-baseline`, `--column FIELD=HEADER`, `--tolerance`, `--p6-total`, `--project`, `--out` folder); the frames of Debug block 10 |
 | `dalux` | reads a Dalux list export (XLSX) and prints its counts by status and by lot, never an item's text (`--columns TOML`; `--template FILE` writes the column file to edit); `--xer PATH` sets the items against one update (of a folder, the latest): links and alerts; `--max-open-days N`; `--out CSV` writes one row per item and candidate task |
-| `sample` | generates the demo series (`--out`, `--weeks`) |
+| `sample` | generates the demo series (`--out`, `--weeks`, `--units`) |
 | `ask-bench` | scores the Ask field's grammar on sentences with known filters (`--cases TOML`, `--self`, `--anonymize`, `--lexicon FOLDER`, `--show`) |
 | `lexicon` | checks a lexicon folder (`--word` prints the words read as one); `lexicon build SOURCE --out LEXICON_FOLDER` writes the files' variants to `generated/` and purges `suggested/` |
 

@@ -627,7 +627,7 @@ def test_gantt_separator_resizes_the_grid_by_pointer_and_keyboard_and_keeps_the_
     for key in ("ArrowLeft", "ArrowRight", '"Home"', '"End"'):
         assert key in script
     assert 'addEventListener("dblclick", part.reset)' in script and "reset: fitNames" in script
-    assert "root.clientWidth - MIN_TIMELINE_PX" in script and "host.xsGridPx = clampGridPx(px)" in script
+    assert "scroll.clientWidth - MIN_TIMELINE_PX" in script and "host.xsGridPx = clampGridPx(px)" in script
     assert "if (payload.timeline) root.append(splitter.node)" in script  # no separator on the grid alone (Tasks)
     style = (Path(gantt_module.__file__).parent / "gantt.css").read_text(encoding="utf-8")
     assert "cursor: col-resize" in style and "touch-action: none" in style

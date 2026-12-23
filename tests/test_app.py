@@ -3013,8 +3013,7 @@ def test_gantt_panel_keeps_the_picked_activity_when_the_filters_hide_it(app, sto
         {"data_date", "original_d"} <= set(d.value.columns) for d in app.dataframe
     )  # nothing picked, no panel
     app.session_state["gantt_task"] = "C3020"  # what a click on its row stores
-    app.run()
-    _ok(app)
+    _open_task_tab(app, "History")
     history = next(d.value for d in app.dataframe if {"data_date", "original_d"} <= set(d.value.columns))
     assert len(history) == (store.history["task_code"] == "C3020").sum()  # one row per update holding it
     assert _task_list(app).value == "C3020"
@@ -3023,6 +3022,30 @@ def test_gantt_panel_keeps_the_picked_activity_when_the_filters_hide_it(app, sto
     # the panel stays on C3020, opened from the chart or from a row of the panel, and says it is not drawn
     assert any({"data_date", "original_d"} <= set(d.value.columns) for d in app.dataframe)
     assert any("C3020" in caption.value and "not drawn" in caption.value for caption in app.caption)
+
+
+def _open_task_tab(app, name: str) -> None:
+    """Open one tab of the task's panel: History and Floats and constraints are written once open."""
+    app.session_state["gantt_task_tabs"] = name
+    app.run()
+    _ok(app)
+
+
+@pytest.mark.oracle("property")
+def test_a_task_picked_schedules_no_other_update_until_its_history_is_opened(app, monkeypatch):
+    """The first click took 5 s on 3,243 tasks: the logic of all eight updates, for tabs that were shut."""
+    from xerscope.analysis import activity_trail
+
+    asked = []
+    read = activity_trail.logic_by_update
+    monkeypatch.setattr(activity_trail, "logic_by_update", lambda *given: asked.append(given) or read(*given))
+    app.switch_page("views/gantt.py").run()
+    app.session_state["gantt_task"] = "C3020"
+    app.run()
+    _ok(app)
+    assert not asked
+    _open_task_tab(app, "Floats and constraints")
+    assert len(asked) == 1
 
 
 def _panel_table(app, columns: set[str]) -> pd.DataFrame:
@@ -3056,6 +3079,7 @@ def test_gantt_panel_drills_through_logic_table_by_update_constraints_and_chain(
     assert predecessors["task_code"].tolist() == ["C3010", "E1020"]
     assert successors["task_code"].tolist() == ["C3030", "C3040"]
     predecessor = predecessors["task_code"].iloc[0]
+    _open_task_tab(app, "Floats and constraints")
     trail = _trail(app, store)
     # the task opened, then its predecessors and successors (demo: C3010, E1020; C3030, C3040)
     assert list(zip(trail["role"], trail["task_code"], strict=True)) == [
@@ -3077,10 +3101,10 @@ def test_gantt_panel_drills_through_logic_table_by_update_constraints_and_chain(
     app.number_input(key="gantt_trail_levels").set_value(1).run()
     _ok(app)
     # the demo changes no constraint (tests/test_activity_trail.py covers a change): the panel says so
+    _open_task_tab(app, "History")
     assert any("No constraint added" in caption.value for caption in app.caption)
     app.session_state["gantt_task"] = predecessor  # what a Logic row's button stores
-    app.run()
-    _ok(app)
+    _open_task_tab(app, "Floats and constraints")
     after = _trail(app, store)
     assert after.loc[after["role"] == "opened", "task_code"].tolist() == ["C3020", predecessor]
     assert "C3020" in after.loc[after["role"] == "successor", "task_code"].tolist()  # the predecessor's successor

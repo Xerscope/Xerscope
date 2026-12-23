@@ -96,6 +96,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Added
 
+- `xerscope sample --units 120`: the demo series on a large project (over 3,000 activities, areas, units and
+  disciplines), with consistent dates; `scripts/gantt_check.py --units` runs the browser checks on it.
 - Messages page: what reading the files said, one row per message with its category (calendars, codes, dates,
   values, structure, limits), the files it comes from and the rows it counts summed over them, filterable by
   category, each file's own line on demand. Overview says it in one line ("N messages while reading the files,
@@ -433,6 +435,11 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- Large screens scaled at 300 % (a 4K meeting room screen leaves 1280 x 600 px to the page): the title no longer
+  covers the context line, no label is cut, the rows of the Gantt start higher, and the timeline keeps at least
+  40 % of the width beside a task's sheet. Without scaling, the text pages stop at 1,800 px of width.
+- Gantt & WBS: the first click on a task scheduled every update for tabs that were shut. History and Floats and
+  constraints are now read once open: 5.2 s → 0.9 s on 3,243 synthetic activities and 8 updates.
 - Gantt & WBS: a click on a task could be undone a moment later, when the page ran again before the browser had
   shown the pick (the logic asked for, another control used): the Task list under the chart sent its former value.
 - The option selected in a row of choices keeps a 4.5:1 contrast under the pointer (4.31:1 before; WCAG 1.4.3).

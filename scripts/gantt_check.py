@@ -8,15 +8,16 @@ data-date line is centred on opening and the date under the centre is kept when 
 tooltip and the links stay aligned after a scroll, a click opens the task and keeps the scroll; Whole
 project and the scale after it give back the scroll, the branches and the width; the separator
 and Fit names; the width of a column; a click answered at once; the arrow keys and a touch scroll; the
-Tasks page, which has no timeline; no console error.
+Tasks page, which has no timeline; the pages on a screen scaled at 300 %; no console error.
 
     uv sync --locked --group accessibility
     uv run playwright install chromium
     uv run python scripts/gantt_check.py [--address URL] [--shots DIR] [--only GROUP]
-        [--theme THEME] [--size SIZE]
+        [--theme THEME] [--size SIZE] [--units UNITS]
 
-``--address`` checks an app already running on the demo series; ``--shots`` saves a picture of each scale;
-``--only``, ``--theme`` and ``--size`` run a part of the checks.
+``--units 120`` runs them on a project of over 3,000 activities (sample_units.py). ``--address`` checks an app
+already running on that series; ``--shots`` saves a picture of each scale; ``--only``, ``--theme`` and ``--size``
+run a part of the checks.
 Exit status 0 when every check holds, 1 otherwise; each check prints one line.
 """
 
@@ -28,12 +29,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-from accessibility import THEMES, WIDTHS, demo_app, open_by_address, settle
+from accessibility import PAGES, THEMES, WIDTHS, demo_app, open_by_address, settle
 
 SCALES = ["Project", "Quarter", "Month", "Week"]
 # whether each scale scrolls on the demo series (a window of 218 days) on a desktop (a timeline about 660 px
-# wide, beside the menu and the grid's two columns) and on a phone (about 160 px): Quarter is
-# 1.3 px a day, Month 4, Week 12
+# wide, beside the menu and the grid's two columns) and on a phone (about 160 px), or on a desktop with a project
+# of several units, longer: Quarter is 1.3 px a day, Month 4, Week 12
 SCROLLS = {"Project": (False, False), "Quarter": (False, True), "Month": (True, True), "Week": (True, True)}
 ROW_PX = 26
 STATE = """root => {
@@ -205,11 +206,11 @@ def centred_on_opening(gantt, check) -> None:
             check(f"Week: the scroll is not at an end ({where})", 0 < state["scroll"] < state["overflow"])
 
 
-def scales(gantt, check, shots, tag, phone) -> None:
+def scales(gantt, check, shots, tag, scrolls_more) -> None:
     """Each scale scrolls or fits as expected, its ticks stand side by side, and a picture is kept."""
     for scale in SCALES:
         gantt.pick(scale)
-        wanted = SCROLLS[scale][phone]
+        wanted = SCROLLS[scale][scrolls_more]
         overflow = gantt.state()["overflow"]
         check(f"{scale}: {'scrolls' if wanted else 'fits'} (overflow {overflow:.0f} px)", (overflow > 0) == wanted)
         ticks = gantt.root.evaluate(TICKS)
@@ -543,6 +544,70 @@ def bar_on_two_lines(gantt, check) -> None:
     page.set_viewport_size(size)
 
 
+# what a 4K and a 1440p screen scaled at 300 % leave to the page, as on a meeting room's screen, and where the
+# rows of the Gantt start at most
+BANNER = ".st-key-context_banner button:visible"
+SCALED = {"4K at 300 %": (1280, 600, 320), "1440p at 300 %": (853, 400, 392)}
+# the texts of the page cut with an ellipsis, a field's own value aside, or running out of their button or of the page
+CUT_TEXTS = """() => {
+  const rightOf = (node) => node.getBoundingClientRect().right;
+  const edge = rightOf(document.querySelector('[data-testid=stMainBlockContainer] > [data-testid=stVerticalBlock]'));
+  const isCut = (node) => node.tagName !== 'INPUT' && node.clientWidth && node.scrollWidth > node.clientWidth + 1
+    && getComputedStyle(node).textOverflow === 'ellipsis';
+  const isOut = (node) => node.matches('button p')
+    && (rightOf(node) > rightOf(node.closest('button')) || rightOf(node.closest('button')) > edge + 1);
+  return [...document.querySelectorAll('[data-testid=stMain] *')].filter((node) => isCut(node) || isOut(node))
+    .map((node) => node.textContent);
+}"""
+
+
+def is_title_clear(page) -> bool:
+    """Whether the title and the context line stand apart; a title said to a screen reader alone covers nothing."""
+    title, banner = (page.locator(part).first.bounding_box() for part in ("[data-testid=stMain] h1", BANNER))
+    return (
+        title["width"] <= 1
+        or title["x"] + title["width"] <= banner["x"]
+        or title["y"] + title["height"] <= banner["y"] + 1
+    )
+
+
+def scaled_pages(gantt, check) -> None:
+    """On a screen scaled at 300 % no page cuts or covers a text."""
+    page, size = gantt.page, gantt.page.viewport_size
+    for path in PAGES:
+        open_by_address(page, path)
+        for name, (width, height, _) in SCALED.items():
+            page.set_viewport_size({"width": width, "height": height})
+            page.wait_for_timeout(500)
+            cut = page.evaluate(CUT_TEXTS)
+            check(f"{name}: no text cut on {path or 'overview'} ({cut[:3]})", not cut)
+            check(f"{name}: the title stands clear of the context line on {path or 'overview'}", is_title_clear(page))
+    page.set_viewport_size(size)
+    open_page(page, "gantt")
+
+
+def scaled_gantt(gantt, check) -> None:
+    """On a screen scaled at 300 % the chart keeps most of the page, beside a task's sheet too."""
+    page, size = gantt.page, gantt.page.viewport_size
+    for name, (width, height, most_px) in SCALED.items():
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(700)
+        open_by_address(page, "tasks")
+        open_page(page, "gantt")
+        top = gantt.root.locator(".gcol .row").first.bounding_box()["y"]
+        check(f"{name}: the rows start at {top:.0f} px of {height}", top <= most_px)
+        gantt.press("Expand all")
+        gantt.root.locator(".gcol .row.task:not(.sel)").first.click()
+        settle(page)
+        chart_px = gantt.root.bounding_box()["height"]
+        check(f"{name}: the whole chart fits the window ({chart_px:.0f} of {height} px)", chart_px <= height)
+        scroller, grid = (gantt.root.locator(part).bounding_box()["width"] for part in (".scroll", ".gcol"))
+        share = (scroller - grid) / scroller
+        check(f"{name}: the timeline keeps its share beside a task's sheet ({share:.0%})", share >= 0.4)
+    page.set_viewport_size(size)
+    open_page(page, "gantt")
+
+
 def menu_and_tabs(gantt, check) -> None:
     """One menu at every width: beside the page on a desktop, behind its button on a phone. The current entry
     and the current tab are in bold, their link says so in words, and a tab opens its page."""
@@ -833,7 +898,7 @@ def tasks_page(page, check) -> None:
     )
 
 
-def run_suite(browser, address, theme, size, shots, check, only=None) -> list[str]:
+def run_suite(browser, address, theme, size, shots, check, only=None, units=1) -> list[str]:
     """Every check on a freshly opened Gantt page, in one theme at one size; returns the console errors."""
     width, height = WIDTHS[size]
     errors = []
@@ -853,7 +918,7 @@ def run_suite(browser, address, theme, size, shots, check, only=None) -> list[st
     gantt = Gantt(page)
     groups = [
         (centred_on_opening, (gantt, check)),
-        (scales, (gantt, check, shots, f"{theme}-{size}", phone)),
+        (scales, (gantt, check, shots, f"{theme}-{size}", phone or units > 1)),
         (upper_labels, (gantt, check)),
         (tick_labels, (gantt, check)),
         (scrollbar_room, (gantt, check)),
@@ -872,6 +937,7 @@ def run_suite(browser, address, theme, size, shots, check, only=None) -> list[st
         (trace_logic, (gantt, check)),
         (bar_on_two_lines, (gantt, check)),
         (menu_and_tabs, (gantt, check)),
+        *([] if phone else [(scaled_pages, (gantt, check)), (scaled_gantt, (gantt, check))]),
         (tasks_page, (page, check)),
     ]
     for group, arguments in groups:
@@ -895,6 +961,7 @@ def main(argv=None) -> int:
     parser.add_argument("--only", help="the name of one group of checks, for work on it")
     parser.add_argument("--theme", choices=THEMES, help="one theme alone, to run the suites side by side")
     parser.add_argument("--size", choices=list(WIDTHS), help="one size alone, likewise")
+    parser.add_argument("--units", type=int, default=1, help="process units of the demo project (xerscope sample)")
     parser.add_argument("--chromium", help="path of a Chromium executable, when Playwright's own is not installed")
     args = parser.parse_args(argv)
     results = []
@@ -906,7 +973,7 @@ def main(argv=None) -> int:
     if args.shots:
         args.shots.mkdir(parents=True, exist_ok=True)
     with contextlib.ExitStack() as stack:
-        address = args.address or stack.enter_context(demo_app())
+        address = args.address or stack.enter_context(demo_app(units=args.units))
         playwright = stack.enter_context(sync_playwright())
         # classic scrollbars, as on a desktop: the sideways one takes room from the rows
         browser = playwright.chromium.launch(
@@ -916,7 +983,7 @@ def main(argv=None) -> int:
             error
             for theme in ([args.theme] if args.theme else THEMES)
             for size in ([args.size] if args.size else WIDTHS)
-            for error in run_suite(browser, address, theme, size, args.shots, check, args.only)
+            for error in run_suite(browser, address, theme, size, args.shots, check, args.only, args.units)
         ]
         if not args.only:  # its own app, slowed: not in a part of the checks
             print("-- a click while the relationships are computed", flush=True)

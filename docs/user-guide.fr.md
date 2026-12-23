@@ -377,6 +377,11 @@ Pour installer xerscope et créer les fichiers de démonstration, procédez comm
    ...
    data/sample/PRJ-ALPHA_2026-10-19.xer
    ```
+   Pour essayer l'application sur un grand projet, répétez l'unité de procédé de la démonstration :
+   `--units 120` produit plus de 3 000 activités réparties en 12 zones.
+   ```bash
+   uv run xerscope sample --units 120 --out data/large
+   ```
 
 ### Démarrer l'application et lire les fichiers
 
@@ -1163,8 +1168,9 @@ pour les fichiers.
 
 #### Pages
 
-Le menu a six entrées, les mêmes à toutes les largeurs d'écran ; sur un téléphone, le bouton en haut à
-gauche l'ouvre. Les pages d'une entrée sont des onglets au-dessus de la page.
+Le menu a six entrées, les mêmes à toutes les largeurs d'écran. Dans une fenêtre basse, comme un
+écran 4K de salle de réunion à l'échelle 300 %, les marges et les titres se resserrent et un libellé long
+passe sur deux lignes. Sur un téléphone, le bouton en haut à gauche l'ouvre. Les pages d'une entrée sont des onglets au-dessus de la page.
 
 Le tableau suivant liste les pages dans l'ordre du menu. La colonne Mise à jour indique quelle
 mise à jour lit une page. *Partagée* désigne la liste **Update**, dont le choix se reporte sur les
