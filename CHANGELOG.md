@@ -433,6 +433,7 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- The option selected in a row of choices keeps a 4.5:1 contrast under the pointer (4.31:1 before; WCAG 1.4.3).
 - On Windows, a CSV export ends its lines as it does on the NAS (line feed), and the files of a folder are listed
   in the same order.
 

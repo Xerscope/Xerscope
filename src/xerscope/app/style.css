@@ -87,6 +87,8 @@
    is deep enough for white text on it, too dark for text on the page */
 [data-testid="stButtonGroup"] button[aria-checked="true"],
 [data-testid="stButtonGroup"] button[aria-checked="true"] * { color: var(--accent) !important; }
+/* under the pointer Streamlit doubles its tint, which takes the text to 4.31:1 (WCAG 1.4.3: 4.5:1) */
+[data-testid="stButtonGroup"] button[aria-checked="true"]:hover { background: color-mix(in srgb, var(--accent) 10%, transparent) !important; }
 
 /* Plotly charts: the theme's grid colour, faded; Plotly writes stroke inline, hence !important */
 .js-plotly-plot .gridlayer path,
