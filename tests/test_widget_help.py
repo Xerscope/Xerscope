@@ -102,7 +102,7 @@ def widget_calls_without_help_in(source: str, file_name: str) -> list[str]:
 
 def widget_calls_without_help(path: Path) -> list[str]:
     """The place of each widget call in one file that passes no help."""
-    return widget_calls_without_help_in(path.read_text(), str(path.relative_to(APP_FOLDER)))
+    return widget_calls_without_help_in(path.read_text(encoding="utf-8"), path.relative_to(APP_FOLDER).as_posix())
 
 
 @pytest.mark.parametrize(
