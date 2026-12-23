@@ -426,6 +426,89 @@ earned hours without actual hours; actual hours without earned hours; earned hou
 update it begins at). A move under 0.01 h is rounding. GAO's "unusually large performance swings" are not flagged: it
 gives no threshold. Pinned by `tests/test_ev_anomalies.py`.
 
+### 3.1 Earned Schedule min and max (analysis/earned_schedule_min_max.py)
+
+One source, applied alone: Ballesteros-Pérez, Sanz-Ablanedo, Mora-Melià, González-Cruz, Fuentes-Bargues and
+Pellicer, "Earned Schedule min-max: Two new EVM metrics for monitoring and controlling projects",
+Automation in Construction 103 (2019) 279-290 (author manuscript read, section 3.3). The Earned Schedule of
+each activity is ES_i = SD_i + PC_i × d_i (3), "SD_i is activity i's (earliest) planned start date; PC_i is
+activity i's percentage of completion at (current) tracking period AT; and d_i corresponds to activity i's
+planned duration", both "expressed in working days, not in calendar days". ESmin = MIN(ES_i + s_i) over the
+activities with PC_i in [0, 1) (4), s_i the activity's baseline slack; ESmax = MAX(ES_i) over those with
+PC_i in (0, 1] (5). The two forecasts are EAC(t) = AT + PD − ESmin (1) and AT + PD − ESmax (2): the
+performance factor is 1.
+
+| Quantity | Definition |
+|---|---|
+| activities measured | the baseline activities the update holds (same Activity ID), with a baseline start and a baseline duration, milestones included; WBS summaries are no activities (1.1); level of effort, in the update or in the baseline, only on request |
+| SD_i, d_i | `bl_start` and `bl_duration_hr` of the baseline: P6's BL Project Start (§3: the planned dates on the default earned value basis, the baseline's current dates on the two others) and its original duration |
+| PC_i | the update's Activity % Complete (1.3) / 100; 1 for a complete activity, whatever percentage its type shows |
+| s_i | the Total Float the baseline's file stores for the activity (`TASK.total_float_hr_cnt`); blank: the activity has no late value |
+| `earned_date` (ES_i) | `bl_start` moved forward by PC_i × d_i working hours on the activity's own baseline calendar, its holidays and non-working days skipped |
+| `late_earned_date` (ES_i + s_i) | `earned_date` moved by s_i working hours on the same calendar; a negative float moves it earlier |
+| plan start, plan finish, PD, AT | the earliest baseline start and the latest baseline finish of the activities measured; working days of the update's project calendar (1.4) from the plan start to the plan finish (PD) and to the status date (AT) |
+| `es_wd`, `late_es_wd` | working days of the project calendar from the plan start to `earned_date` and to `late_earned_date`; a date outside the project calendar's working time counts the working time before it |
+| ESmin, ESmax | the lowest `late_es_wd` of the activities below 100 %; the highest `es_wd` of those above 0 %; a tie goes to the first Activity ID in text order, which the page names |
+| forecast finishes | the status date moved by PD − ESmin, and by PD − ESmax, working days of the project calendar, rounded to the minute; none once ES is at or past PD: nothing of the plan is left on that path |
+| `started_in_baseline` | the activities measured that the baseline's file had already started; the page warns when there are any |
+
+What the article does not settle, and what is done here ([ADR-0041](adr/0041-earned-schedule-min-max-on-p6-data.md)):
+
+- **Percentage of completion**: P6's Activity % Complete, by the activity's own type (duration, physical,
+  units), and 100 % once the activity is complete. The earned value of this page reads the Performance %
+  instead, which differs under an earned value technique other than the activity's percentage.
+- **Start and duration**: P6's BL Project Start and the baseline's original duration. The article wants the
+  earliest planned start; on a "current dates" basis a started baseline activity gives its actual start.
+- **Slack**: P6's stored Total Float. The article's slack is that of the plan before the work starts, late
+  start − early start. P6's float also follows the constraints and the Must Finish By, and for an activity
+  under way it is the float of the remaining work: with a baseline exported under way ESmin can pass ESmax.
+  A float counted to a date later than the plan finish puts a late position past PD: no finish is then
+  forecast from it. A baseline read from a P6 XML export holds no float here: no ESmin.
+- **Several calendars**: the article counts on one axis of working days. Each activity is placed on its own
+  baseline calendar, so a weather calendar or a shutdown moves its position as it moved its plan; the
+  project figures are then counted on one axis, the project calendar. A crew that works when the project
+  calendar does not (a weekend) gains no position until the project calendar opens again, so two
+  percentages can read the same position, and ES_i is SD_i + PC_i × d_i only for an activity on the project
+  calendar. A forecast finish is a working instant of the project calendar, not of a crew's. The Earned
+  Schedule above counts on another clock, plan time, so its AT and PD can differ from these.
+- **Actual time**: counted from the plan start, the earliest baseline start; the article counts it from the
+  start of the project. The finishes do not depend on it.
+- **Population**: the article takes "the set of all activities in the project". Here, the baseline
+  activities the update still holds, by Activity ID; on the tasks of an activity code when the page is
+  filtered on one, with the floats of the whole network.
+- **Level of effort**: left out unless **Include level of effort** is on. Its dates follow other
+  activities, and one that spans the project sets ESmin by itself.
+- **Milestones**: measured, as activities of no duration: a milestone reached early can set ESmax, one
+  not reached can set ESmin.
+- **A boundary**: a position that falls between two working periods is the end of the earlier one; the late
+  position of an activity with no progress is a late start, the beginning of the later one. On a project
+  calendar that works the weekend, the two readings differ by that weekend.
+- **A tie**: the first Activity ID in text order is named.
+
+Worked example, the article's Figure 1 (PD = 10 days, AT = 6): ES_i = 3, 6, 5, 7, 8 for slacks 0, 2, 0, 1, 0
+and percentages 100, 100, 40, 100, 0; ESmin = 5 + 0 (the third activity), ESmax = 7 (the fourth); by (1) and
+(2) the forecasts are 6 + 10 − 5 = 11 and 6 + 10 − 7 = 9 days. The demo's last update: AT 49.0, PD 190.0,
+ESmin 35.0 (P2030), ESmax 38.8 (C3020): finishes 22 and 19 March 2027.
+
+Not computed, with the reason on the page: no status date, a baseline that is the planned dates of the
+update, no activity measured, a status date before the plan starts. ESmin alone is missing once no measured
+activity is below 100 % with a baseline float, ESmax while none is above 0 %; a finish is missing once its
+path has reached the plan finish, as the Earned Schedule's once every hour is earned.
+
+Limits:
+
+- The article's own measure, the mean absolute percentage error of the forecast over all tracking periods.
+  On its 23 real projects: 0.100 with ESmin and 0.094 with ESmax, against 0.107 for the Earned Schedule with
+  a performance factor of 1; the best method is so "despite not by a wide margin and not dominating the
+  other methods in all projects". On its 4,100 simulated projects: 0.032 with ESmin, 0.036 with ESmax,
+  0.035 for the Earned Schedule: ESmax does not beat it there.
+- The article reads ESmin as "an average upper-bound of the project duration" and ESmax as "an average
+  lower-bound": the finish "is likely to remain between these two boundaries most of the time", not always.
+- Its combined ESmin-max forecast is not computed: it needs a weight δ for which the article gives one value
+  per project and asks for "more research".
+
+Pinned by `tests/test_earned_schedule_min_max_blind.py` and `tests/test_earned_schedule_min_max.py`.
+
 ## 4. Progress (analysis/progress.py, store.py)
 
 **PPC** (`committed`, `ppc_series`), for each consecutive pair W-1 → W of the series
