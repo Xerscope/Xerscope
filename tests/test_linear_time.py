@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 import pytest
+from askkit import read
 
 from xerscope.analysis import query
 from xerscope.analysis.standards import loads_standard, parse_target
@@ -156,4 +157,4 @@ def test_a_sentence_naming_no_node_is_read_in_bounded_time_with_a_large_lexicon(
         wbs={f"w{i}": f"Z{i:04d} · {word(7)} {word(6)} {word(8)}" for i in range(1000)},
         lexicon=lexicon,
     )
-    assert seconds(query.parse_keywords, "qqqqqqqq", vocabulary) < 1.0
+    assert seconds(read, "qqqqqqqq", vocabulary) < 1.0

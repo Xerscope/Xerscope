@@ -8,7 +8,6 @@ import hashlib
 import json
 import platform
 import re
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -253,9 +252,23 @@ def _group(at, key: str):
     return next(group for group in at.get("button_group") if group.key == key)
 
 
-def _chips(at) -> list[str]:
-    """The Ask filters understood, as their × buttons name them."""
-    return [b.key.removeprefix("ask_drop:") for b in at.button if b.key and b.key.startswith("ask_drop:")]
+def _ask(at, sentence: str) -> dict[str, list[str]]:
+    """Type a sentence in the Gantt's Ask field; the readings its lists offer, {word: labels}."""
+    at.text_input(key="gantt_ask").set_value(sentence).run()
+    _ok(at)
+    lists = [box for box in at.selectbox if str(box.key).startswith("gantt_ask_slot:")]
+    return {box.label: [option.rsplit(" · ", 1)[0] for option in box.options] for box in lists}
+
+
+def _show_asked(at) -> set[str]:
+    """Apply the readings picked; the Activity IDs then drawn."""
+    at.button(key="gantt_ask_apply").click().run()
+    _ok(at)
+    return _drawn(at)
+
+
+def _drawn(at) -> set[str]:
+    return {row["code"] for row in _gantt_data(at)["rows"] if row["kind"] == "task"}
 
 
 def _toggle(at, label: str, value: bool) -> None:
@@ -292,6 +305,35 @@ def test_the_page_opens_the_gantt_on_the_month_scale(app):
     app.switch_page("views/gantt.py").run()
     assert _gantt_data(app)["timescale"] == "month"
     assert not [group for group in app.button_group if group.key == "gantt_timescale"]
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("flagged", "p6_only", "else_recalculated"),
+    [
+        ({"C": "Y"}, {"C"}, {"C"}),  # P6's own path is read, whatever xerscope would recalculate
+        ({}, set(), {"A", "B"}),  # none flagged: A (80 h) then B (80 h) sets the finish, C (8 h) has float
+    ],
+)
+def test_the_gantt_keeps_the_driving_tasks_alone(tmp_path, monkeypatch, flagged, p6_only, else_recalculated):
+    """Driving: on the longest path, "the sequence of driving activities that determine the project end date"
+    (Oracle, About Critical Path Activities). P6's flags alone by default, and the page says when there are none."""
+    tasks = [
+        todo(code, **hours(length), driving_path_flag=flagged.get(code, "N"))
+        for code, length in [("A", 80), ("B", 80), ("C", 8)]
+    ]
+    (tmp_path / "path.xer").write_text(xer_text(tasks, [("A", "B", "FS", 0)]), encoding="utf-8")
+    at = _run(tmp_path, monkeypatch)
+    at.switch_page("views/gantt.py").run()
+    assert _drawn(at) == {"A", "B", "C"}
+    _toggle(at, "Driving tasks only", True)
+    assert _drawn(at) == p6_only
+    assert any("P6 flagged no driving task" in info.value for info in at.info) == (not p6_only)
+    at.radio(key="gantt_driving_source").set_value("P6, else recalculated").run()
+    _ok(at)
+    assert _drawn(at) == else_recalculated
+    read = "flagged by P6" if flagged else "recalculated: P6 flagged none"
+    assert any(f"driving tasks in the project ({read})" in caption.value for caption in at.caption)
 
 
 @pytest.mark.oracle("property")
@@ -376,44 +418,7 @@ def test_gantt_wbs_choice_filters_and_options(app, store):
     assert [r["code"] for r in data["rows"] if r["kind"] == "task"] == ["C3020"]
     assert set(data["open"]) == {r["id"] for r in data["rows"] if r["kind"] == "wbs"}
     app.text_input[1].set_value("").run()
-    # the Ask field, the page's first control: a sentence becomes filters, an answer and chips
-    app.text_input[0].set_value("critical not started in civil works").run()
-    _ok(app)
-    data = _gantt_data(app)
-    drawn = [r for r in data["rows"] if r["kind"] == "task"]
-    assert drawn and all(r["code"][0] in "CM" and r["category"] == "Critical" for r in drawn)
-    assert any(m.value.startswith(f"{len(drawn)} activities critical not started in CIV") for m in app.markdown)
-    # the page is on CIV already: the funnel starts from its 8 tasks and names each step
-    assert any(c.value.startswith("8 → WBS CIV · Civil works 8 → status Not started ") for c in app.caption)
-    assert _chips(app) == ["Float: Critical", "Status: Not started", "WBS: CIV · Civil works"]
-    critical = app.button(key="ask_drop:Float: Critical")
-    assert critical.label == "Float: Critical ×"
-    critical.click().run()  # its × takes the filter off (query.without)
-    _ok(app)
-    assert _chips(app) == ["Status: Not started", "WBS: CIV · Civil works"]
-    rows = [r for r in _gantt_data(app)["rows"] if r["kind"] == "task"]
-    assert len(rows) > len(drawn) and any(r["category"] != "Critical" for r in rows)
-    line = next(c.value for c in app.caption if c.value.startswith("8 → WBS CIV · Civil works 8 → status Not started "))
-    assert "float Critical" not in line  # the funnel lost that step
-    app.text_input[0].set_value("jalons xyzzy civil").run()  # a word the file does not hold is dropped
-    data = _gantt_data(app)
-    assert all(r["milestone"] for r in data["rows"] if r["kind"] == "task") and data["rows"][0]["id"] == "w:7003"
-    assert any("« xyzzy » n'est ni dans ce fichier" in m.value for m in app.markdown)  # the answer in French
-    app.text_input[0].set_value("xyzzy").run()  # nothing understood: no activity, never every activity
-    _ok(app)
-    assert not [r for r in _gantt_data(app)["rows"] if r["kind"] == "task"]
-    assert any("no activity shown" in m.value and "xyzzy" in m.value for m in app.markdown)
-    app.text_input[0].set_value("commiss").run()  # a word nothing holds, close to Commissioning
-    _ok(app)
-    app.button(key="teach_commiss_wbs_COM · Commissioning").click().run()  # taught for the session
-    _ok(app)
-    assert _chips(app) == ["WBS: COM · Commissioning"]
-    assert app.session_state["taught"] == [("commiss", "COM · Commissioning")]
-    # the words taught stay in the session: no lexicon file leaves the app (the lexicon lives on the host)
-    assert not [b for b in app.get("download_button") if "taught" in b.label]
-    app.button(key="ask_clear").click().run()  # Show all empties the field
-    _ok(app)
-    assert app.text_input[0].value == "" and _chips(app) == []
+    app.selectbox(key="gantt_node").set_value("__project__").run()
     app.selectbox(key="gantt_cmp").set_value("Baseline (BL)").run()
     # the baseline outline is the file's planned dates (target_start_date, target_end_date), start before finish
     data = _gantt_data(app)
@@ -437,6 +442,40 @@ def test_gantt_wbs_choice_filters_and_options(app, store):
     first = app.selectbox(key="gantt_snap").options[0]
     app.selectbox(key="gantt_snap").set_value(first).run()
     _ok(app)
+
+
+@pytest.mark.oracle("property")
+def test_the_gantt_filters_on_the_ask_readings_once_the_reader_shows_them(app):
+    """Nothing is filtered by a sentence alone; shown, a change in a list applies at once; Show all lets go."""
+    app.switch_page("views/gantt.py").run()
+    everything = _drawn(app)
+    readings = _ask(app, "not started in civil works")
+    assert list(readings) == ["Condition", "civil works"]
+    assert readings["civil works"][0] == "WBS: Civil works" and readings["civil works"][-1] == "(left out)"
+    assert _drawn(app) == everything
+    shown = _show_asked(app)
+    assert shown and shown < everything and {code[0] for code in shown} <= {"C", "M"}
+    funnel = next(line.value for line in app.caption if "Not started" in line.value and "→" in line.value)
+    assert funnel.endswith(f" {len(shown)}")
+    condition = next(box for box in app.selectbox if box.label == "Condition")
+    condition.set_value("(left out)").run()  # left out: every task of the branch, without another click
+    _ok(app)
+    assert shown < _drawn(app)
+    app.button(key="gantt_ask_clear").click().run()
+    _ok(app)
+    assert app.text_input(key="gantt_ask").value == "" and _drawn(app) == everything
+
+
+@pytest.mark.oracle("property")
+def test_the_ask_field_names_the_words_it_leaves_out_and_never_picks_a_close_one(app):
+    app.switch_page("views/gantt.py").run()
+    everything = _drawn(app)
+    assert _ask(app, "xyzzy") == {}
+    assert any("Not found in this schedule, left out: **xyzzy**" in m.value for m in app.markdown)
+    readings = _ask(app, "commisionning")
+    assert "WBS: Commissioning" in readings["Not found: “commisionning”. Did you mean"]
+    assert app.selectbox(key="gantt_ask_slot:0").value == "(left out)"
+    assert app.button(key="gantt_ask_apply").disabled and _drawn(app) == everything
 
 
 @pytest.mark.parametrize("std", ["P6", "DCMA", "INTEGRITY"])
@@ -1025,24 +1064,19 @@ def test_debug_reads_the_earned_schedule_on_a_task_code(tmp_path, monkeypatch):
     assert table_with("behind_hr")["tasks"].sum() == 2
 
 
-def test_gantt_ask_asks_which_code_value_then_filters_on_the_one_clicked(tmp_path, monkeypatch):
-    """ "P1" under two "Phase" types: buttons ask which one, nothing is filtered before the
-    click; the click keeps the choice for the sentence and filters on that value alone."""
-    from test_code_types_blind import GLOBAL_P1, PROJECT_P1, _code_text
+def test_gantt_ask_lists_each_code_value_of_a_name_and_filters_on_the_one_picked(tmp_path, monkeypatch):
+    """ "P1" under two "Phase" types: the list names each type, and nothing is filtered before the reader
+    shows the tasks."""
+    from test_code_types_blind import _code_text
 
     (tmp_path / "phases.xer").write_text(_code_text(), encoding="utf-8")
     at = _run(tmp_path, monkeypatch)
     at.switch_page("views/gantt.py").run()
-    at.text_input[0].set_value("P1").run()
-    _ok(at)
-    shown = {row["code"] for row in _gantt_data(at)["rows"] if row["kind"] == "task"}
-    assert shown == {"A", "B", "C"}
-    assert at.button(key=f"clarify_P1_{GLOBAL_P1}").label == ui.md_text("P1 — Phase (global)")  # escaped markdown
-    at.button(key=f"clarify_P1_{PROJECT_P1}").click().run()
-    _ok(at)
-    assert {row["code"] for row in _gantt_data(at)["rows"] if row["kind"] == "task"} == {"B"}
-    assert _chips(at) == ["Phase (project): P1"]
-    assert at.session_state["gantt_ask_chosen"] == {"text": "P1", "chosen": {"P1": PROJECT_P1}}
+    readings = _ask(at, "P1")["p1"]
+    assert {"Phase (global): P1", "Phase (project): P1"} <= set(readings)
+    assert _drawn(at) == {"A", "B", "C"}
+    at.selectbox(key="gantt_ask_slot:0").set_value("Phase (project): P1").run()
+    assert _show_asked(at) == {"B"}
 
 
 def test_gantt_code_search_scales_to_a_thousand_values(tmp_path, monkeypatch):
@@ -2373,7 +2407,7 @@ def lexicon_root(tmp_path, monkeypatch):
     """XERSCOPE_LEXICON with its three folders; the app's cached reads start and end empty."""
     from xerscope.app import loading
 
-    for folder in ("generated", "curated", "suggested"):
+    for folder in ("generated", "curated"):
         (tmp_path / folder).mkdir()
     monkeypatch.setenv("XERSCOPE_LEXICON", str(tmp_path))
     for read in (loading.lexicon_and_errors, loading.refusals, loading.file_variants):
@@ -2384,105 +2418,35 @@ def lexicon_root(tmp_path, monkeypatch):
 
 
 def test_the_ask_field_reads_curated_words_only(app, lexicon_root):
-    """Trade words come from curated/ only: a group in suggested/ or at the root is not read."""
-    for where, word in (("curated", "qwfp"), ("suggested", "zxcv"), (".", "vbnm")):
+    """Trade words come from curated/ only: a group at the root is not read."""
+    for where, word in (("curated", "qwfp"), (".", "vbnm")):
         group = f'[[group]]\nwords = ["{word}", "CIV", "Civil works"]\n'
         (lexicon_root / where / "words.toml").write_text(group, encoding="utf-8")
     app.switch_page("views/gantt.py").run()
-    for word, chips in (("qwfp", ["WBS: CIV · Civil works"]), ("zxcv", []), ("vbnm", [])):
-        app.text_input[0].set_value(word).run()
-        _ok(app)
-        assert _chips(app) == chips, word
-
-
-def test_a_correction_lands_in_suggested_without_the_sentence_and_is_not_read_back(app, lexicon_root):
-    """A click on a suggestion records the unknown word, the label, its column, the filter and
-    the date in suggested/, never the sentence asked; the word holds for the session only."""
-    import tomllib
-
-    sentence = "jalons commiss en retard"
-    app.switch_page("views/gantt.py").run()
-    app.text_input[0].set_value(sentence).run()
-    app.button(key="teach_commiss_wbs_COM · Commissioning").click().run()
-    _ok(app)
-    assert "WBS: COM · Commissioning" in _chips(app)
-    if sys.platform == "win32":  # no flock: nothing is recorded, the word holds for the session as above
-        assert not [p for p in lexicon_root.rglob("*") if p.is_file()]
-        return
-    written = (lexicon_root / "suggested" / "suggestions.toml").read_text(encoding="utf-8")
-    assert sentence not in written and "jalons" not in written and "retard" not in written
-    (entry,) = tomllib.loads(written)["suggestion"]
-    assert {k: v for k, v in entry.items() if k != "at"} == {
-        "word": "commiss", "label": "COM · Commissioning", "column": "PROJWBS.wbs_name", "facet": "wbs",
-        "value": "COM",
-    }  # fmt: skip
-    assert [p.name for p in lexicon_root.rglob("*") if p.is_file()] == ["suggestions.toml"]
-    fresh = read_folder(AppTest.from_file(APP, default_timeout=120).run())  # a new session
-    fresh.switch_page("views/gantt.py").run()
-    fresh.text_input[0].set_value("commiss").run()
-    assert _chips(fresh) == []  # not read until copied into curated/
-
-
-def test_a_correction_refused_by_a_guard_says_so_without_the_word(app, lexicon_root):
-    from xerscope.analysis.ask import suggested
-
-    full = lexicon_root / "suggested" / suggested.FILE
-    full.write_bytes(b"#" * suggested.MAX_BYTES)
-    app.switch_page("views/gantt.py").run()
-    app.text_input[0].set_value("commiss").run()
-    app.button(key="teach_commiss_wbs_COM · Commissioning").click().run()
-    _ok(app)
-    assert _chips(app) == ["WBS: COM · Commissioning"]  # taught for the session all the same
-    note = [c.value for c in app.caption if "not kept as a suggestion" in c.value]
-    assert note == ["Taught for this session; not kept as a suggestion."]
-    assert full.read_bytes() == b"#" * suggested.MAX_BYTES
+    assert _ask(app, "qwfp")["qwfp"][0] == "WBS: Civil works"
+    assert "vbnm" not in _ask(app, "vbnm")
 
 
 def test_the_gantt_ask_field_keeps_max_chars_of_a_huge_sentence(app):
-    """A sentence sent past the browser's max_chars (a crafted websocket message) is cut on the
-    server before anything reads it: the session's memo keys and the × state hold MAX_CHARS + 1
-    characters at most (the extra one names the cut, "…")."""
+    """A sentence sent past the browser's max_chars (a crafted websocket message) is cut on the server
+    before anything reads it: what the session keeps of it holds MAX_CHARS characters at most."""
     from xerscope.analysis.query import MAX_CHARS
 
     app.switch_page("views/gantt.py").run()
-    app.text_input(key="gantt_ask").set_value("critical " + "x" * 1_000_000).run()
-    _ok(app)
-    assert _chips(app) == ["Float: Critical"]
-    app.button(key="ask_drop:Float: Critical").click().run()
-    _ok(app)
-    held = [s for key in app.session_state["_memo"] for s in key if isinstance(s, str)]
-    held = [s for s in held if "xxx" in s]  # the keys made from the sentence, not those of a check's definition
-    held.append(app.session_state["gantt_ask_dropped"][0])
-    assert max(map(len, held)) <= MAX_CHARS + 1
+    assert "Condition" in _ask(app, "critical " + "x" * 1_000_000)
+    assert len(app.session_state["gantt_ask_held"]["about"][0]) == MAX_CHARS
+    assert not [part for key in app.session_state["_memo"] for part in key if isinstance(part, str) and "xxx" in part]
     assert app.text_input(key="gantt_ask").max_chars == MAX_CHARS  # the browser cuts first
-
-
-def test_the_gantt_offers_labels_for_a_few_unknown_words_once_per_sentence(app, monkeypatch):
-    """Labels are searched for the first MAX_FUZZY words left out only, once per sentence: a rerun
-    (any click on the page) reads them from the session's memo."""
-    from xerscope.analysis import query
-    from xerscope.analysis.ask.text import MAX_FUZZY
-
-    searched = []
-    real = query.suggestions
-    monkeypatch.setattr(query, "suggestions", lambda word, vocab: searched.append(word) or real(word, vocab))
-    app.switch_page("views/gantt.py").run()
-    app.text_input(key="gantt_ask").set_value(" ".join(f"qq{i}x" for i in range(20))).run()
-    _ok(app)
-    assert 0 < len(searched) <= MAX_FUZZY
-    searched.clear()
-    _toggle(app, "Logic links", True)
-    assert searched == []
 
 
 def test_the_gantt_ask_field_says_a_sentence_nests_too_deep_without_failing(app):
     """Parentheses nested past the parser's recursion: a neutral line, the page draws, the
     sentence is not repeated."""
     app.switch_page("views/gantt.py").run()
-    app.text_input(key="gantt_ask").set_value("(" * 299 + "x").run()
-    _ok(app)
+    everything = _drawn(app)
+    assert _ask(app, "(" * 290 + "critical") == {}
     assert [w.value for w in app.warning] == ["This sentence nests too many parentheses to be read."]
-    assert not _chips(app)
+    assert _drawn(app) == everything
 
 
 def test_a_standard_nested_too_deep_is_refused_without_failing(app):
@@ -2507,7 +2471,7 @@ def test_the_gantt_funnel_line_shows_a_wbs_name_literally(tmp_path, monkeypatch)
     at.switch_page("views/gantt.py").run()
     at.text_input(key="gantt_ask").set_value("LNK").run()
     _ok(at)
-    funnel = [c.value for c in at.caption if "LNK" in c.value]
+    funnel = [c.value for c in at.caption if "WBS: " in c.value]
     literal = "\\[a\\]\\(http" + ui.NO_LINK + "://x\\)"  # escaped, and the address kept from linking by itself
     assert funnel and all(literal in line for line in funnel), funnel
 
@@ -2564,9 +2528,6 @@ def test_generated_variants_are_read_less_the_curated_refusals(lexicon_root):
         '[[group]]\ncolumn = "TASK.task_name"\nwords = ["coffrage", "coffrages"]\n',
         encoding="utf-8",
     )
-    (lexicon_root / "suggested" / "suggestions.toml").write_text(
-        '[[group]]\ncolumn = "TASK.task_name"\nwords = ["pose", "poses"]\n', encoding="utf-8"
-    )
     assert loading.file_variants() == {
         "PROJWBS.wbs_name": [["beton", "betons"]],
         "TASK.task_name": [["coffrage", "coffrages"]],
@@ -2590,9 +2551,7 @@ def test_a_lexicon_uploaded_as_a_standard_never_reaches_the_ask_field(app):
     _ok(app)
     assert "MIXED" in app.session_state["uploaded_standards"]
     app.switch_page("views/gantt.py").run()
-    app.text_input[0].set_value("qwfp").run()
-    _ok(app)
-    assert _chips(app) == []  # "qwfp" names no node: the uploaded groups were not read
+    assert _ask(app, "qwfp") == {}  # "qwfp" names no node: the uploaded groups were not read
 
 
 # --- Schedule health: the sets of a check on demand, and all sets as a file ---------------------
@@ -2828,8 +2787,8 @@ def test_step_sources_read_the_same_under_the_ask_field_and_on_the_audit_page(ap
     from xerscope.analysis.populations import STEP_SOURCES
 
     app.switch_page("views/gantt.py").run()
-    app.text_input(key="gantt_ask").set_value("critical").run()
-    _ok(app)
+    _ask(app, "critical")
+    _show_asked(app)
     assert f"ask: {STEP_SOURCES['ask']}" in [caption.value for caption in app.caption]
     app.switch_page("views/audit.py").run()
     app.get("button_group")[0].set_value("P6").run()

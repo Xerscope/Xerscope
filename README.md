@@ -183,7 +183,7 @@ src/xerscope/
 | 6 | PPC (W-1 finish and start commitments vs W actual) + progress delta, by WBS | PPC & progress | done |
 | 7 | Gantt & WBS explorer (roll-ups, summary bars, focus a node, task history across updates) | Gantt & WBS | done |
 | 8 | Delay analysis: half-stepped update analysis (AACE 29R-03 MIP 3.4), longest path of each update | Delay analysis | done |
-| 9 | "Ask the schedule": a sentence turned into the Gantt's filters, English or French, no model | Gantt & WBS · `ask-bench` · `lexicon` | done |
+| 9 | "Ask the schedule": a sentence turned into filters to pick from, English or French, no model | Gantt & WBS · `lexicon` | done |
 | 10 | Time impact analysis (TIA) | | next |
 
 Known gaps and open questions of the features above are tracked in

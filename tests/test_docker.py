@@ -1030,20 +1030,20 @@ def _service(compose: str, name: str) -> str:
 LEXICON = "${XERSCOPE_LEXICON_DIR:-./lexicon}"
 
 
-def test_the_app_reads_the_host_lexicon_and_writes_suggested_only():
-    """The lexicon folder lives on the host: read-only in the app, but for suggested/, where the
-    Ask corrections are appended; the app starts on its own, with the last generated/ (or none)."""
+def test_the_app_reads_the_host_lexicon_and_writes_nothing_in_it():
+    """The lexicon folder lives on the host, read-only in the app; the app starts on its own, with
+    the last generated/ (or none)."""
     app = _service((ROOT / "deploy" / "compose.yaml").read_text(), "xerscope")
     assert re.search(r"^\s+XERSCOPE_LEXICON: /lexicon\s", app, re.M)
     mounts = re.findall(r"^\s+- (\$\{XERSCOPE_LEXICON_DIR[^\s#]+)", app, re.M)
-    assert mounts == [f"{LEXICON}:/lexicon:ro", f"{LEXICON}/suggested:/lexicon/suggested"]
+    assert mounts == [f"{LEXICON}:/lexicon:ro"]
     assert "depends_on" not in app and "lexicon-init" not in app
 
 
 def test_the_lexicon_init_service_is_sealed():
     """lexicon-init runs `xerscope lexicon build` on demand only (a profile: `up` leaves it out,
     `docker compose run --rm lexicon-init` runs it, docs/deploy.md §10): the exports read-only,
-    the lexicon read-only but for generated/ (rewritten) and suggested/ (purged), no network, no
+    the lexicon read-only but for generated/ (rewritten), no network, no
     capability, read-only root, the app's user, no restart."""
     remote = (ROOT / "deploy" / "compose.yaml").read_text()
     init = _service(remote, "lexicon-init")
@@ -1062,10 +1062,9 @@ def test_the_lexicon_init_service_is_sealed():
         "${XERSCOPE_EXPORTS:-../exports}:/data:ro",
         f"{LEXICON}:/lexicon:ro",
         f"{LEXICON}/generated:/lexicon/generated",
-        f"{LEXICON}/suggested:/lexicon/suggested",
     ]
     writable = [m for m in mounts if not m.endswith(":ro")]
-    assert all(m.split(":")[-1] in ("/lexicon/generated", "/lexicon/suggested") for m in writable)
+    assert writable == [f"{LEXICON}/generated:/lexicon/generated"]
 
 
 def test_the_compose_file_is_valid_for_docker_compose(tmp_path):
@@ -1102,8 +1101,8 @@ def test_the_compose_file_is_valid_for_docker_compose(tmp_path):
     init, app = services["lexicon-init"], services["xerscope"]
     assert init["network_mode"] == "none" and init["read_only"] and init["cap_drop"] == ["ALL"]
     writable = sorted(v["target"] for v in init["volumes"] if not v.get("read_only"))
-    assert writable == ["/lexicon/generated", "/lexicon/suggested"]
-    assert sorted(v["target"] for v in app["volumes"] if not v.get("read_only")) == ["/lexicon/suggested"]
+    assert writable == ["/lexicon/generated"]
+    assert all(v.get("read_only") for v in app["volumes"])
     assert init["profiles"] == ["lexicon"] and "lexicon-init" not in app.get("depends_on", {})
 
 

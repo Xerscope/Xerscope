@@ -1,7 +1,7 @@
 // The relationships drawn over the Gantt's timeline: the line of each, its arrow, its label. gantt.js says which
 // ones and where they run. Put before gantt.js in the same module.
 
-// `look`: { isDrivingKnown, familyOf, isFocus, isLabelled }, what a link is drawn as
+// `look`: { isSolid, familyOf, isFocus, isLabelled }, what a link is drawn as
 function linkLayer(look) {
   const svg = svgElement("svg", "links");
   const labels = element("div", "layer labels");
@@ -50,7 +50,7 @@ function linkLayer(look) {
       route.nodes = [];
       if (rowsCrossed[1] < firstIndex || rowsCrossed[0] > lastIndex) continue;
       const middle = middleOf(corners);
-      const isDashed = !link.isDriving && link.change !== "deleted" && look.isDrivingKnown;
+      const isDashed = !look.isSolid(link);
       route.nodes = linkNodes(route, middle, isDashed);
       lines.push(...route.nodes);
       if (link.label && look.isLabelled(link)) texts.push(placedLabel(link, middle, placed));

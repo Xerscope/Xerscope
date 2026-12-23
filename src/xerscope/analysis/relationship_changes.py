@@ -48,7 +48,16 @@ def relationships_awaited() -> RelationshipChanges:
     Comparing two updates' links and reading their driving flags takes a CPM pass per update; a page that
     must open at once draws this first.
     """
-    columns = ["pred_code", "succ_code", "change", "kind", "driving_before", "driving", "on_path"]
+    columns = [
+        "pred_code",
+        "succ_code",
+        "change",
+        "kind",
+        "driving_before",
+        "driving",
+        "driving_on_p6_dates",
+        "on_path",
+    ]
     return RelationshipChanges(pd.DataFrame(columns=columns), {})
 
 

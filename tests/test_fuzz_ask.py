@@ -1,16 +1,11 @@
-"""Fuzzing the Ask field of the Gantt: any sentence gives a filter and an answer, never a crash.
+"""Fuzzing the Ask field: any sentence gives filters and their tasks, never a crash.
 
-The sentence is what a user types. It is read (``parse_keywords``), applied to the rows
-(``apply``) and answered (``answer``), as the Gantt page does; the page shows a message for one
-failure only, a sentence nested past the recursive parser (RecursionError). The property, over
-sentences made of the grammar's own phrases, words and Task IDs of the demo series, numbers, dates
-(possible or not), operators, parentheses and arbitrary text: the three calls return, or the first
-raises RecursionError.
-
-Measured on 1000 sentences: 62 % have a part understood, 43 % give a clause, 81 % narrow the rows.
-None makes Ask ask a question back (the demo file has no ambiguous code): the answers to such a
-question are held by tests/test_ask_ambiguous_codes_blind.py and
-tests/test_ask_value_two_types_blind.py, not here.
+The sentence is what a user types. It is read (``propose``), its likeliest readings are picked
+(``likeliest``), applied (``funnel_of``) and counted (``counts``), as a page does; the page shows a
+message for one failure only, a sentence nested past the recursive parser (RecursionError). The
+property, over sentences made of the grammar's own phrases, words and Task IDs of the demo series,
+numbers, dates (possible or not), operators, parentheses and arbitrary text: the calls return, or
+one of the first two raises RecursionError.
 
 ``HYPOTHESIS_PROFILE=ci`` runs 1000 examples instead of 200 (tests/conftest.py).
 """
@@ -21,7 +16,6 @@ from hypothesis import strategies as st
 
 from xerscope.analysis import query
 from xerscope.analysis import wbs as wbs_tree
-from xerscope.analysis.ask.filters import Filter
 from xerscope.analysis.ask.grammar import TABLE
 from xerscope.viz import categorise
 
@@ -56,33 +50,36 @@ def sentences(file_words: list[str]):
     return st.one_of(st.lists(token, max_size=9).map(" ".join), st.text(max_size=60))
 
 
-def read_and_answer(sentence: str, page) -> Filter | None:
-    """The three calls of the Gantt page, in its order. Returns the filter read, or None when the
-    sentence nests too deep to be read (the one failure the page shows a message for)."""
+def read_and_filter(sentence: str, page) -> query.Asked | None:
+    """What the Ask field of a page calls, in its order. Returns the sentence read, or None when it
+    nests too deep to be read (the one failure the page shows a message for)."""
     snapshot, nodes, tasks, vocabulary = page
+    population = query.Population(tasks, snapshot, nodes, None, vocabulary)
     try:
-        ask = query.parse_keywords(sentence, vocabulary)
+        asked = query.propose(sentence, vocabulary, nodes)
+        picks = query.likeliest(asked, population)
     except RecursionError:
         return None
-    assert isinstance(ask, Filter)
-    funnel = query.apply(ask, tasks, snapshot, nodes, None)
+    funnel = query.funnel_of(asked, picks, population)
     assert len(funnel.rows) <= len(tasks)  # a filter never adds a row
-    assert isinstance(query.answer(ask, funnel, vocabulary, query.language(sentence)), str)
-    return ask
+    assert isinstance(query.funnel_line(funnel), str)
+    for slot in asked.slots[:2]:
+        assert query.counts(asked, slot, picks, population)[picks[slot.at]] == len(funnel.rows)
+    return asked
 
 
 @pytest.mark.oracle("property")
 @given(data=st.data())
-def test_any_sentence_is_read_applied_and_answered(data, page, file_words):
+def test_any_sentence_is_read_and_filtered(data, page, file_words):
     # the sentence is drawn here, not in @given: its words come from the demo file, a fixture
-    read_and_answer(data.draw(sentences(file_words)), page)
+    read_and_filter(data.draw(sentences(file_words)), page)
 
 
-def test_every_phrase_of_the_grammar_alone_is_read_applied_and_answered(page):
+def test_every_phrase_of_the_grammar_alone_is_read_and_filtered(page):
     """Each phrase once, on its own: no kind of filter is left to the luck of the draw above (a
     filter that few phrases give, level of effort for one, comes up in 2 % of the random sentences)."""
     for phrase in PHRASES:
-        assert read_and_answer(phrase, page) is not None, phrase
+        assert read_and_filter(phrase, page) is not None, phrase
 
 
 def test_the_sentences_use_the_grammar_of_both_languages():
