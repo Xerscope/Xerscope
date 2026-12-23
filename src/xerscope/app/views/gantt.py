@@ -572,7 +572,7 @@ def show_task_picker(picked: str | None) -> None:
     names = tasks.set_index("task_code")["task_name"]  # the names of the update shown, not the latest ones
     if st.session_state.get(_list_key()) != picked:
         st.session_state[ELSEWHERE_KEY] = st.session_state.get(ELSEWHERE_KEY, 0) + 1
-        st.session_state[_list_key()] = picked
+    st.session_state[_list_key()] = picked  # also None: the list would open on its first task
     st.selectbox(
         "Task",
         tasks["task_code"].tolist(),
