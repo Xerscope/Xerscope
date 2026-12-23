@@ -392,11 +392,11 @@ with st.expander("9 · XER tables and planned value labor units", key="debug_pv_
             "status.",
         )
         st.caption(
-            "The weeks of the four weeks' window of the Earned value page, one by one: hours earned and "
+            "The weeks of the pace (4 weeks) of the Earned value page, one by one: hours earned and "
             "planned, plan days gained and elapsed, each week read on the baseline of the update that opens "
             "it. baseline_changed: the update that closes the week names another plan than the one it is "
-            "read on. The window's SPI and pace are the ratios of these columns summed. Empty without an "
-            "update dated at least 28 days before this one."
+            "read on. The pace is the ratio of the plan days summed; the page's SPI (4 weeks) reads no baseline. "
+            "Empty without an update dated at least 28 days before this one."
         )
         gains = memo(("evm_weekly", code_filter), weekly_gains, store, partial(baseline_for, link=False),
                      st.session_state.get("guid_link", False), code_filter)  # fmt: skip

@@ -321,24 +321,25 @@ XS = "xerscope"
 AACE = "AACE RP 29R-03 MIP 3.4"
 
 
-# The help of the "SPI (4 weeks)" figure: what it says, how it is calculated, why this way, and the
-# settings of the Baseline window it is meant for (their labels are those of app/state.py).
+# The help of the "SPI (4 weeks)" figure: what it says, how it is calculated, what it does not say.
 SPI_WINDOW_READING = (
-    "**What it says.** Hours earned / hours planned over the last four weeks: 0.80 means 80 % of what the "
-    "plan asked for was earned. It describes the month that ended; it does not forecast the next one.\n\n"
+    "**What it says.** Hours earned / hours asked over the last four weeks: 0.80 means that 80 % of what each "
+    "week's own schedule asked for was done.\n\n"
     "**How it is calculated.**\n"
-    "1. The window runs from the last update dated at least 28 days before this one, to this one; the line "
-    "under these figures gives its start.\n"
-    "2. Each week, from one update to the next, is read on the baseline of the update that opens it: the "
-    "hours earned in the week (ΔEV) and the hours the plan asked for in the week (ΔPV).\n"
-    "3. SPI = Σ ΔEV / Σ ΔPV over these weeks.\n\n"
-    "**Why each week on its own baseline.** A baseline made again takes in the delay to date: read on it "
-    "alone, the weeks before it look better than they were on the plan of the time; read on an old "
-    "baseline, the work planned again since is missed. Week by week, each one is judged on the plan in "
-    "force when it started, and a new baseline adds no jump.\n\n"
-    "**Why a ratio of sums, not the mean of the weekly SPI.** A week weighs what the plan asked of it. "
-    "Weeks planned 500, 500, 500 and 20 h and earned 400, 400, 400 and 60 h have SPI of 0.80, 0.80, 0.80 "
-    "and 3.00, mean 1.35; yet 1,260 h were earned for 1,520 planned: 0.83.\n\n"
+    "1. The window runs from the last update dated at least 28 days before this one, to this one.\n"
+    "2. Each week is read on the update that opens it, true until the next status date: the budgeted hours it had "
+    "left (budgeted labor units x (1 - Performance %)), spread in working time from its remaining start to its "
+    "finish, that fall before the next status date (ΔPV).\n"
+    "3. The next update says what was done: the rise of Performance % x the budgeted hours (ΔEV).\n"
+    "4. SPI = Σ ΔEV / Σ ΔPV over these weeks.\n\n"
+    "**Only fields of P6, no baseline.** P6 has no such figure: it is xerscope's sum of P6's hours, dates and "
+    "% complete. The baseline picked changes nothing in it.\n\n"
+    "**What it does not say.** How late the project is on its contract plan. A delay put into each new schedule is "
+    "not asked again: the figure can stay near 1.00 while the finish moves out. Read it with SPI (labor units), "
+    "which is read on the baseline.\n\n"
+    "**Why a ratio of sums, not the mean of the weekly SPI.** A week weighs what was asked of it. Weeks asked 500, "
+    "500, 500 and 20 h and earned 400, 400, 400 and 60 h have SPI of 0.80, 0.80, 0.80 and 3.00, mean 1.35; yet "
+    "1,260 h were earned for 1,520 planned: 0.83.\n\n"
     "**Why the last weeks do not weigh more.** Weighing the recent weeks more (weights 1-2-3-4, or an "
     "exponential smoothing) is a known way to make such a figure react faster. It is not done here, for "
     "three reasons. One week's figure follows the way progress was reported that week more than the pace "
@@ -348,19 +349,9 @@ SPI_WINDOW_READING = (
     "each and earned 120, 260, 228 and 560 h give 0.73 here and 0.89 with the weights 1-2-3-4; one more "
     "week, at 168 h, gives 0.76 here and 0.77 with the weights: the figure moves by 0.03 here, by 0.12 "
     "with the weights, for the same work.\n\n"
-    "**Settings it is meant for** (sidebar, Baseline).\n"
-    "- Baseline of the latest update: *Baseline in each file (P6 Project Baseline)*, so that each update is "
-    "measured against the baseline its file names. A baseline picked for the latest update alone leaves the "
-    "figure empty: the weeks before it open on updates without one.\n"
-    "- Earned value basis: the one set in P6, *Budgeted · planned dates* unless it was changed there. The "
-    "current-dates bases move the planned value with the schedule, and a delay partly disappears.\n"
-    "- When a file has no baseline: *None*. A week without a baseline then leaves the figure empty; with "
-    "the planned dates as fallback it is read on the update's own dates, where a late start does not show.\n"
-    "- Link renumbered tasks by GUID: on. A task renumbered during a week otherwise leaves the count with "
-    "its hours.\n"
-    "- Every update loaded: a missing one makes a week longer and hides what happened in it.\n\n"
-    "**Empty.** No update dated at least 28 days before this one, a week without a baseline, or no hours "
-    "planned over the window."
+    "**To know.** Work late at the end of a week is asked again by the next schedule. A task added or deleted "
+    "during a week is left out of that week. A missing update makes a week longer.\n\n"
+    "**Empty.** No update dated at least 28 days before this one, or no hours asked over the window."
 )
 
 
@@ -421,7 +412,7 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
     "SPI(t)": {LIPKE: "SPI(t) = ES / AT, both from the plan's start, in the tasks' working time"},
     "SPI (4 weeks)": {
         XS: "Σ ΔEV / Σ ΔPV over the weeks since the last update dated 28 days before or more, each week read "
-        "on the baseline of the update that opens it: the weekly SPI weighted by the planned hours"
+        "on the update that opens it: its remaining work due by the next status date, and what the next one reports"
     },
     "Planned finish": {LIPKE: "Plan start + PD: the last planned finish of the baseline tasks measured"},
     "Forecast finish (4 weeks)": {
@@ -446,7 +437,7 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
     "SPI(t) since the baseline": {
         XS: "(ES − ES at the baseline) / (AT − AT at the baseline): the same differences read in plan time"
     },
-    "Pace (4 weeks)": {XS: "PF(t) = Σ ΔES / Σ ΔAT over the weeks of the SPI (4 weeks) window"},
+    "Pace (4 weeks)": {XS: "PF(t) = Σ ΔES / Σ ΔAT over the weeks since the last update dated 28 days before or more"},
     "Pace (all updates)": {XS: "PF(t) = Σ ΔES / Σ ΔAT over every week read since the first update loaded"},
     "TSPI (planned finish)": {LIPKE: "TSPI = (PD − ES) / (TD − AT), the total duration wanted TD = PD"},
     "PPC Start": {
@@ -1025,14 +1016,22 @@ READINGS: dict[str, Reading] = {
         ),
         source="AACE RP 29R-03 SVP 2.3.B.6; docs/formulas.md §5.2",
     ),
+    "ev_last_weeks": Reading(
+        how=(
+            "One row per week, oldest first, from the status date that opens it to the next: the hours its opening "
+            "update had left to do in the week, those the next update reports done, and their ratio."
+        ),
+        meaning="Each update is true until the next one: a week is judged on its own schedule, not on a baseline.",
+        conclude="the week with the largest gap in hours is the one to look at; one asked few hours weighs little.",
+        source="xerscope, on P6's budgeted labor units, dates and Performance % (docs/formulas.md §3).",
+    ),
     "ev_window_weeks": Reading(
         how=(
-            "One row per week of the SPI (4 weeks) window, oldest first: the hours earned and planned that week "
-            "(ev_gain_hr, pv_gain_hr), the plan days gained and elapsed (es_gain_plan_d, at_gain_plan_d), and "
-            "whether the baseline changed at the week's end."
+            "One row per week of the pace (4 weeks), oldest first: the plan days gained and elapsed (es_gain_plan_d, "
+            "at_gain_plan_d), and whether the baseline changed at the week's end."
         ),
-        meaning="SPI (4 weeks) is the sum of ev_gain_hr over the sum of pv_gain_hr; the pace, the same in plan days.",
-        conclude="a week with few planned hours weighs little; the week with the largest gap is the one to look at.",
+        meaning="The pace is the sum of es_gain_plan_d over the sum of at_gain_plan_d.",
+        conclude="the week with the largest gap is the one to look at.",
         source="xerscope (docs/formulas.md, Earned Schedule): weekly gains, each week read on the plan in force.",
     ),
     "ev_variance": Reading(

@@ -26,6 +26,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Changed
 
+- Earned value: SPI (4 weeks) reads no baseline. Each update is true until the next one: a week is asked the work its
+  opening update had left, at that update's own P6 dates, and earned what the next one reports. The figure is there
+  whatever baseline is picked, in a section of its own with its weeks. On the demo it reads 0.70, 0.55 before.
 - The Baseline window asks for the baseline instead of proposing one: nothing is chosen beforehand, and Done waits
   for the choice, and for the separate baseline file when that is the choice. It is asked again when other files
   are read, since the latest update is then another; the last choice is proposed, not ticked. The window

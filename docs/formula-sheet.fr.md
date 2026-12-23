@@ -1987,31 +1987,44 @@ flowchart TD
 - **Code** : `analysis/evm.py`, `EarnedSchedule.sv_min`, `spi_t`, `gap_calendar_d`, `tspi`.
 - **Pour approfondir** : Formules 3.
 
-### Gains hebdomadaires, indice sur quatre semaines et rythme
+### SPI sur quatre semaines
+
+- **Identifiant** : `weeks_on_their_schedule` (`pv_gain_hr`, `ev_gain_hr`) ; `spi_4w` ; carte **SPI (4 weeks)**
+  (SPI sur 4 semaines).
+- **Affichage** : page **Earned value**, section **The last 4 weeks** (Les 4 dernières semaines), et
+  **Performance indices by update**.
+- **Formule** : sans Baseline. Demandé = heures budgétées × (1 − Performance %) de la mise à jour qui ouvre la
+  semaine, pour la part due à la Data Date suivante selon ses propres dates. Fait = heures budgétées × la hausse
+  de Performance % dans la mise à jour suivante. SPI (4 weeks) = Σ fait / Σ demandé.
+- **Entonnoir** : mises à jour (8) → semaines (7) → à partir de la mise à jour du 2026-09-21 : fenêtre (4). La
+  démonstration donne 872.8 h / 1,255.1 h = 0.70.
+- **Cible et statut** : aucune ; vide sans mise à jour datée de 28 jours avant, ou quand rien n'était demandé.
+- **Prérequis** : la série.
+- **Source** : xerscope, sur les heures budgétées, les dates et le Performance % de P6.
+- **Code** : `analysis/week_by_week.py` ; `analysis/evm.py`, `weeks_in_window`, `spi_by_window`.
+- **Pour approfondir** : Formules 3.
+
+### Gains hebdomadaires et rythme
 
 - **Identifiant** : `weekly_gains` (`ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min`,
-  `baseline_changed`) ; `moving_window` ; `gain_ratio` ; `spi_4w` ; cartes **SPI (4 weeks)** (SPI
-  sur 4 semaines), **Pace (4 weeks)** (Rythme sur 4 semaines) et **Pace (all updates)** (Rythme sur
+  `baseline_changed`) ; `moving_window` ; `gain_ratio` ; cartes **Pace (4 weeks)** (Rythme sur 4 semaines) et **Pace (all updates)** (Rythme sur
   toutes les mises à jour).
 - **Affichage** : page **Earned value**, section **Earned Schedule**, volet dépliable
-  **The weeks of the 4 weeks' figures** (Les semaines des chiffres sur 4 semaines), et
-  **Performance indices by update**.
+  **The weeks of the pace (4 weeks)** (Les semaines du rythme sur 4 semaines).
 - **Formule** : une semaine est une paire de mises à jour consécutives. Ses gains sont l'EV, la PV,
   l'ES et l'AT de la mise à jour de clôture moins ceux de la mise à jour d'ouverture, tous lus sur
   la Baseline de la mise à jour d'ouverture. La fenêtre contient les semaines à partir de la mise à
-  jour la plus récente datée d'au moins 28 jours avant la Data Date. SPI (4 weeks) = Σ EV gagnée / Σ
-  PV gagnée sur la fenêtre. Pace (4 weeks) = Σ ES gagné / Σ AT gagné sur la fenêtre. Pace (all
+  jour la plus récente datée d'au moins 28 jours avant la Data Date. Pace (4 weeks) = Σ ES gagné / Σ AT gagné sur la fenêtre. Pace (all
   updates) est le même ratio sur toutes les semaines qui contiennent les quatre gains.
 - **Entonnoir** : mises à jour (8) → paires consécutives : semaines (7) → à partir de la mise à jour
-  du 2026-09-21 : fenêtre (4). La démonstration donne 872.8 h / 1,584 h = 0.55, un rythme de 0.66
+  du 2026-09-21 : fenêtre (4). La démonstration donne un rythme de 0.66
   sur la fenêtre et de 0.78 sur toutes les mises à jour.
 - **Cible et statut** : aucune ; vide sans mise à jour datée de 28 jours avant, avec une semaine
   sans Baseline, ou quand rien n'était planifié sur la fenêtre.
 - **Prérequis** : la série, et la Baseline de chaque mise à jour d'ouverture.
 - **Source** : xerscope pour la fenêtre et le ratio des sommes ; le rythme est le facteur de
   performance de Lipke, ES gagné sur temps écoulé.
-- **Code** : `analysis/evm.py`, `weekly_gains`, `moving_window`, `gain_ratio`, `gains_since_first`,
-  `spi_by_window`.
+- **Code** : `analysis/evm.py`, `weekly_gains`, `moving_window`, `gain_ratio`, `gains_since_first`.
 - **Pour approfondir** : Formules 3.
 
 ### Fins prévisionnelles de l'Earned Schedule
