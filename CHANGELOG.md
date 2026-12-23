@@ -31,6 +31,15 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- Text the app did not write is shown as written: a standard's names and descriptions, the browser's name in "My
+  sessions", and file names, relationship types and Activity IDs in the charts could draw a link or an image, and an
+  Activity ID holding `%{y}` changed the float chart's hover.
+- An uploaded standard holds 64 checks at most, with bounded texts, and one is kept at a time. A report count that is
+  not a whole number of zero or more is refused, naming the check: it stopped the page, or was compared as valid.
+- One series is read at a time in the whole app: two readers' loads side by side could pass its memory cap and end
+  every session.
+- `docs/security.md` says who may do what, what the data is, which keys exist and what to do when one leaks, what is
+  logged, and the limits; `SECURITY.md` gives the time to fix a flaw.
 - "Sign out" ends the sign-in in every open tab. The tabs kept working until 30 idle minutes or 8 hours.
 - "End all other sessions" also ends those the page cannot list, and a reader removed from the readers file then
   put back does not get the earlier sessions back.

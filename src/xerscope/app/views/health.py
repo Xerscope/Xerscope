@@ -14,6 +14,7 @@ from xerscope.analysis import (
 )
 from xerscope.analysis.audit import by_check, sets_long
 from xerscope.analysis.checks import (
+    checked_counts,
     flagged_codes,
     flagged_trail,
     health_wide,
@@ -236,7 +237,7 @@ def check_title(result) -> str:
     counts = f" ({row['count']})" if result.numerator is not None and result.denominator else ""
     value = result.status if result.status in ("n/a", "error") else row["result"]
     return (
-        f"{ui.STATUS_STYLE[result.status].mark}  {metric.id} · **{metric.name}** — {value}{counts}"
+        f"{ui.STATUS_STYLE[result.status].mark}  {metric.id} · **{ui.md_text(metric.name)}** — {value}{counts}"
         f" · target {typeset(row['target'])}"
     )
 
@@ -289,7 +290,7 @@ def show_details(results, snapshot, only_failed: bool, sources: list[str], stand
     )
     for group, shown in shown_by_group(results, only_failed).items():
         if group:
-            st.markdown(f"#### {group}")
+            st.markdown(f"#### {ui.md_text(group)}")
         for result in shown:
             show_check(result, explain(result), snapshot, expand_all, sources, standard)
 
@@ -348,7 +349,7 @@ def _uploaded_counts(upload, got: pd.DataFrame) -> pd.DataFrame | None:
     Shows the error and returns None when the file is unreadable or lacks one of the three columns.
     """
     try:
-        typed = pd.read_csv(upload, dtype={"id": str}).rename(columns=str.strip)
+        typed = pd.read_csv(upload, dtype=str, keep_default_na=False).rename(columns=str.strip)
     except (ValueError, UnicodeDecodeError) as exc:
         st.error(f"Unreadable CSV: {ui.md_text(exc)}")
         return None
@@ -356,7 +357,11 @@ def _uploaded_counts(upload, got: pd.DataFrame) -> pd.DataFrame | None:
     if missing:
         st.error(f"Columns missing: {ui.md_text(', '.join(sorted(missing)))}")
         return None
-    return report_counts(got, typed)
+    try:
+        return report_counts(got, checked_counts(typed))
+    except ValueError as exc:
+        st.error(ui.md_text(exc))
+        return None
 
 
 def show_report_comparison(results, standard) -> None:
@@ -429,7 +434,7 @@ def load_uploaded_standard(upload) -> str:
     custom = loads_standard(upload.getvalue(), upload.name)
     if custom.id in builtin_standards():
         raise ValueError(f"{upload.name}: id {custom.id!r} is a built-in standard's; give yours another id")
-    st.session_state.setdefault("uploaded_standards", {})[custom.id] = custom
+    st.session_state["uploaded_standards"] = {custom.id: custom}  # one at a time: each adds to what is computed
     return f"Loaded {ui.md_text(custom.name)} ({len(custom.metrics)} checks): pick it above."
 
 
@@ -480,7 +485,7 @@ available = standards()
 
 
 def standard_name(standard_id: str) -> str:
-    return available[standard_id].name
+    return ui.label_text(available[standard_id].name)
 
 
 top = st.container()  # title and context, filled once the update is picked
@@ -512,7 +517,7 @@ baseline = baseline_for_checks(snapshot)
 with top:
     page_header("Schedule health", store, snapshot, baseline=baseline, rule=checks_rule(baseline))
     baseline_warnings(snapshot, baseline)
-st.caption(standard.description or standard.name)
+st.caption(ui.md_text(standard.description or standard.name))
 if baseline is None:
     ui.need(
         "No baseline selected: checks against the baseline (late tasks, BEI, missed tasks) "

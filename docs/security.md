@@ -1,0 +1,91 @@
+# Security reference: who, what data, which keys, which logs, which limits
+
+For the person who runs or reviews the remote stack (`deploy/`). How to install it is in [deploy.md](deploy.md), why it is built
+this way in [ADR-0031](adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md), how to report a flaw in
+[SECURITY.md](../SECURITY.md). The numbers below are read against the files that set them by
+`tests/test_security_reference.py`. The requirement numbers are OWASP ASVS 5.0.0's.
+
+## Who may do what (8.1.1, 8.1.2)
+
+There are no roles inside the app: every reader sees every export of the folder.
+
+| Who | May | Set by |
+|---|---|---|
+| A visitor without a passkey sign-in | see the sign-in page; everything else answers 404 or goes to it | Caddy, oauth2-proxy |
+| A reader (a line in `readers/emails.txt`, a passkey in Pocket ID) | read every export, compute, download; upload a standard, report counts, a report layout and a Dalux export for their own session; list and end their own sign-ins; add words to `lexicon/suggested/` | oauth2-proxy and the app, both on the readers file |
+| The administrator (the host's account, Pocket ID's admin) | add and remove readers, put exports, read the logs, change the stack | the host's file permissions, Pocket ID |
+
+- A reader cannot choose a folder, upload an `.xer`, see another reader's session, or change their own email.
+- Downloads are anonymised by default. Any reader may switch that off: they already read the names on the pages.
+- To give two groups different schedules, run two stacks with two exports folders.
+
+## What the data is (14.1.1, 14.1.2)
+
+| Level | Data | Where it is | Rule |
+|---|---|---|---|
+| Secret | the keys and tokens of the next table | `deploy/.env`, `secrets/`, `pki/*.key`, `pocket-id-data/` | never in a log, an image, the repository or an environment variable (but the Tailscale key, for the first start) |
+| Confidential | the exports, and the words taken from them (`lexicon/`) | the exports folder, the app's memory, the reader's downloads | read-only for the app, never written by it, `no-store` in the browser; kept as long as the administrator keeps the files |
+| Personal | the readers' emails, IP addresses, browser names, sign-in times | `readers/emails.txt`, Pocket ID, the logs, the app's memory | the administrator alone; a reader sees their own; deleted with the account, and with the logs |
+| Public | the code, the images, the documents | GitHub, the registry | no real schedule, ever (ADR-0014) |
+
+## Keys and secrets (11.1.1, 11.1.2, 13.3.4)
+
+| Key | Protects | Kind | Renewed | If it leaks |
+|---|---|---|---|---|
+| Readers' passkeys | the sign-in | a key pair per device; Pocket ID holds the public half | when a device changes | delete the passkey in Pocket ID, end the sessions, enrol again |
+| Pocket ID's signing key | the ID tokens | made and held by Pocket ID | on a leak | `pocket-id key-rotate`, then recreate the stack |
+| `secrets/idp_encryption_key` | Pocket ID's private keys at rest | 32 random bytes | on a leak | re-encrypt with Pocket ID's command, keep the old key until it worked |
+| `secrets/oidc_client_secret` | oauth2-proxy to Pocket ID | made by Pocket ID | once a year, and on a leak | a new secret in the client's page, the file, recreate the stack |
+| `secrets/cookie_secret` | the session cookie (AES) | 32 random bytes | on a leak | a new file, recreate the stack: everybody signs in again |
+| `pki/*.key` | TLS between the containers | ECDSA P-256, SHA-256, 397 days; the CA key is deleted once it has signed | once a year | `sh pki.sh <app-uid>`, recreate the stack |
+| `TS_AUTHKEY` | joining the tailnet | single use | not reused | revoke it in Tailscale's console |
+| The node keys (Tailscale volumes) | the public names and their certificates | made by tailscaled | by Tailscale | delete the machine in the console, start with a new key |
+
+The two URL prefixes (`XERSCOPE_PATH`, `XERSCOPE_AUTH_PATH`) keep scanners away. They are masked in the logs, but they are not a
+factor: nothing opens with a prefix alone. The app's code uses SHA-256 only: to recognise a file by its
+content, and with a random key (HMAC) to make the anonymised names.
+
+## What is logged (16.1.1, 16.2.3)
+
+| Component | Events | Holds | Never holds |
+|---|---|---|---|
+| Caddy, both | each request: time, path, status, visitor's address; the refusals (403, 404, 429) | address, browser | prefixes, codes, tokens, cookies, download names |
+| Pocket ID, audit log (90 days) | each successful sign-in, each passkey added or removed | email, address, browser | keys |
+| The app | a sign-in first seen, a refusal and its reason, sessions ended and how; errors with their traceback | email, sign-in time | tokens, schedule content on purpose |
+| oauth2-proxy, tailscaled | their own errors | | requests (`--request-logging=false`) |
+
+A failed passkey is a 400 on `/api/webauthn/login/finish` in caddy-auth's log: Pocket ID's audit log holds the successes only. The
+containers write to Docker, which keeps the logs outside them, as long as the host's Docker service is set to. Sending them to
+another machine (16.4.3) is still to do.
+
+## Limits (2.1.3, 6.1.1, 15.1.3)
+
+| Limit | Value | Past it |
+|---|---|---|
+| Requests per visitor | 300 a minute, on each node | 429 |
+| Uploads per visitor | 30 in 10 minutes | 429 |
+| An upload | 1 MB | refused |
+| A standard | 64 checks; 200 characters a name, 4000 a description; one uploaded at a time | refused, with the reason |
+| A report count | a whole number of zero or more | refused, naming the check |
+| Failed passkeys, per visitor | 10 in a row, then 1 every 5 seconds | 429; the other readers are not slowed |
+| A session | 8 hours, or 30 minutes without an action | sign in again |
+| Series read at once | 1 for the whole app | the next one waits |
+| Memory of the app | 2 GB (`XERSCOPE_MEM_LIMIT`) | the app restarts; everybody signs in again |
+
+- No account is ever locked: a stranger could lock a reader out. The limits are per address, so readers behind one company proxy share
+  one (an IPv6 /64 counts as one address).
+- What costs: reading an export (about 1 GB for 40 MB while it is parsed) and the first computation of a page. The default 2 GB holds
+  one 40 MB export read and one kept, so raise it before adding readers (deploy.md §7).
+- Not bounded, by choice: the number of sign-ins and open pages of one reader. A reader could fill the memory; readers are known and named.
+
+## Connections (12.3.3, 13.1.1)
+
+| From | To | How |
+|---|---|---|
+| The browser | tailscaled, on both public names | HTTPS, TLS 1.2 or 1.3, a Let's Encrypt certificate |
+| tailscaled | its Caddy, `127.0.0.1:8080` | **plain HTTP**: the one hop without TLS. It never leaves the network namespace the two containers share, and Tailscale Serve cannot check an internal CA |
+| Caddy | oauth2-proxy, the app | TLS, the internal CA only |
+| caddy-auth, oauth2-proxy | Pocket ID | TLS, the internal CA only |
+| tailscaled | Tailscale's servers | the only way out of the stack |
+
+The app, oauth2-proxy and Pocket ID have no route to the internet. The app calls no other service.

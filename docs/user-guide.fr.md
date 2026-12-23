@@ -1450,6 +1450,8 @@ Le tableau suivant liste des valeurs fixées dans le code. Aucune option, aucune
 | Taille d'un fichier téléversé | 200 Mo au plus | Les champs de téléversement |
 | Processus qui lisent des fichiers | 2 au plus | L'application |
 | Longueur d'une phrase | 300 caractères au plus | Champ **Ask the schedule** |
+| Longueur d'un texte saisi dans un rapport | 20 000 caractères au plus | Page **Report** |
+| Taille d'un standard | 64 contrôles ; 200 caractères pour un nom, 4000 pour une description ou une source | Tout fichier de standard ; un seul téléversé à la fois |
 | Jalons ou activités sélectionnés | 6 au plus | Page **Milestone trend** |
 
 ## Dépannage

@@ -149,6 +149,11 @@ def teach(word: str, label: str, kind: str) -> bool:
     return not folders or suggested.record(folders[0], word, label, kind, datetime.now(UTC), lexicon())
 
 
+# One series read at a time in the whole process: an export takes about a gigabyte while it is parsed, and two
+# readers' loads side by side would pass the memory cap, which ends every session (docs/deploy.md §7).
+_ONE_LOAD = threading.Lock()
+
+
 @dataclass
 class LoadJob:
     """Hold the files being read in a thread, which hands them to worker processes (``reading``).
@@ -167,14 +172,21 @@ class LoadJob:
     thread: threading.Thread | None = None
 
     def run(self) -> None:
-        """Read each file not yet in ``results`` in turn into it, then set ``done``."""
+        """Read each file not yet in ``results`` in turn into it, once no other load runs, then set ``done``."""
         waiting = [(name, data) for name, data in self.items if name not in self.results]
         try:
-            for name, result, cache in read_updates(waiting, self.choices, lambda: self.cancelled):
-                self.cache.update(cache)
-                self.results[name] = result
+            with _ONE_LOAD:
+                self._read(waiting)
         finally:
             self.done = True
+
+    def _read(self, waiting: list[tuple[str, bytes]]) -> None:
+        """Read the ``waiting`` files; none when the job was replaced while it waited for its turn."""
+        if self.cancelled:
+            return
+        for name, result, cache in read_updates(waiting, self.choices, lambda: self.cancelled):
+            self.cache.update(cache)
+            self.results[name] = result
 
 
 def _parsed_snapshots(items: list[tuple[str, bytes]], choices: dict[str, str]) -> dict[str, Snapshot]:

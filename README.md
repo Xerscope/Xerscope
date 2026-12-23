@@ -88,7 +88,7 @@ schedules, and any gap names a rule to fix.
   in with their own passkey: Pocket ID holds the accounts on a second Funnel node, oauth2-proxy
   the sessions (8 h at most, 30 min idle), and Caddy asks it on every request after limiting
   each visitor to 300 requests a minute (`deploy/caddy/Dockerfile`: Caddy with the
-  `caddy-ratelimit` module); every hop inside the stack is TLS (ADR-0031). tailscaled runs in
+  `caddy-ratelimit` module); every hop between containers is TLS, tailscaled to Caddy excepted (docs/security.md). tailscaled runs in
   userspace (no TUN device, route or DNS change), no port is published, and the app's
   container has no route to the internet. Seven settings are required, as environment
   variables in `deploy/.env` (template: `deploy/.env.example`, which also lists the optional
@@ -138,7 +138,8 @@ Step by step on a Linux host with Docker Compose, checks and troubleshooting:
 | [docs/refactor-front/](docs/refactor-front/executor-brief.md) | its working files: the brief of an executor or reviewer, the review findings, the redesign and security notes |
 
 Also: [CONTRIBUTING.md](CONTRIBUTING.md) (setup, verification gate, conventions),
-[CHANGELOG.md](CHANGELOG.md) (what each release carries), [SECURITY.md](SECURITY.md).
+[CHANGELOG.md](CHANGELOG.md) (what each release carries), [SECURITY.md](SECURITY.md), [docs/security.md](docs/security.md)
+(who may do what, the keys, the logs and the limits of the remote stack).
 
 Source layout:
 

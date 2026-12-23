@@ -71,7 +71,7 @@ asks oauth2-proxy on every request (ADR-0031).
 sh pki.sh <app-uid>     # XERSCOPE_UID, 65532 by default: writes pki/, the CA key deleted at the end
 ```
 
-Every hop inside the stack is TLS and trusts this CA only. `openssl x509 -enddate -noout -in
+Every hop between containers is TLS and trusts this CA only (tailscaled to Caddy, on their shared loopback, stays plain: [security.md](security.md)). `openssl x509 -enddate -noout -in
 pki/app.crt` gives the expiry; before it, run the script again and recreate the stack.
 
 **Three random values**, files in `secrets/` (never in `.env`: `docker inspect` prints variables):
@@ -459,7 +459,7 @@ pin a digest (§7).
 - [ ] One account per reader, passkeys only (Pocket ID: user verification required, sign-ups off, no email code); `readers/emails.txt` lists exactly the readers of the day; sessions last 8 h at most and end after 30 min without action (ADR-0031).
 - [ ] caddy-auth answers 404 to any request without its entry (`XERSCOPE_AUTH_PATH`) or the pass cookie the entry sets; the entry is masked in both Caddys' logs.
 - [ ] caddy-auth answers 404 on the device flow, PAR, introspection and the email code, 405 on a POST to `/authorize`, 400 on an authorization request without PKCE S256 (the CI job `deploy` checks them).
-- [ ] Every hop inside the stack is TLS with the CA of `pki.sh`, valid for another month at least (`openssl x509 -enddate`).
+- [ ] Every hop inside the stack but tailscaled to Caddy (loopback, docs/security.md) is TLS with the CA of `pki.sh`, valid for another month at least (`openssl x509 -enddate`).
 - [ ] Review the logs now and then: Caddy's (one IP per reader, the paths you expect) and Pocket ID's audit log (Settings → Audit log: sign-ins, by reader, with IP and browser).
 
 ## 10. The Gantt "Ask" field

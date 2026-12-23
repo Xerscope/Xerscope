@@ -386,6 +386,8 @@ A standard read from the `--standards` folder (`XERSCOPE_STANDARDS`) or uploaded
 health page is listed on the Schedule health and Audit pages and gets its score card on the Overview,
 like the built-in ones. An upload whose `id` is a built-in one (`P6`, `DCMA`, `DECM`, `INTEGRITY`) is
 refused; a file of the folder with such an `id` replaces the built-in standard, and the page says so.
+A standard holds 64 checks at most, 200 characters a name and 4000 a description or a source; one uploaded
+standard is kept at a time, the next one takes its place.
 
 To try a target or a threshold before writing it down, open the check on the Audit page:
 it re-runs the check with the values set there, shows the sets behind the count, and gives
