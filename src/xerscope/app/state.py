@@ -95,7 +95,14 @@ def context_banner(store: SnapshotStore, snapshot: Snapshot, baseline: Baseline 
         args=("files",),
     )
     if baseline is not None and baseline.kind in (KIND_PROBABLE, KIND_CHOSEN):
-        st.warning(f"Baseline of this update: {used}.", icon=":material/warning:")
+        ui.notices([_uncertain_baseline(baseline.kind, used)])
+
+
+def _uncertain_baseline(kind: str, used: str) -> ui.Notice:
+    """Say that an update is measured against a baseline its file does not name; ``used``: which one, and why."""
+    if kind == KIND_CHOSEN:
+        return ui.Notice("Baseline chosen by hand: not the one this update names.", f"Baseline used: {used}.", "info")
+    return ui.Notice("Uncertain baseline: check it in the Baseline window.", f"Baseline used: {used}.")
 
 
 def page_header(
@@ -123,59 +130,79 @@ def page_header(
 def _what_to_do(snapshot: Snapshot) -> str:
     """Return what measures an update of the per-file mode that has no baseline, for the page's note."""
     if is_undecided(snapshot):
-        return "choose one of its candidate baselines, or the fallback, in the Baseline window"
+        return "pick one of its candidates in the Baseline window"
     if st.session_state.get("bl_fallback") == BL_FILE:
-        return (
-            "put the P6 XML export of the baselines next to the files, or upload it, "
-            "under 'When a file has no baseline'"
-        )
-    return "pick what applies instead under 'When a file has no baseline' (the sidebar's Baseline line)"
+        return "add the P6 XML export of the baselines"
+    return "pick what replaces it in the Baseline window"
+
+
+def _why_no_baseline(snapshot: Snapshot, name: str) -> list[ui.Notice]:
+    """Return why an update has no baseline, and what gives it one; nothing when "None" is the choice for all."""
+    choice = st.session_state.get("baseline")
+    if choice == BL_EACH:
+        why = f"{name}: {ui.md_text(snapshot.file_baseline.text)}."
+        if not is_undecided(snapshot):
+            why += " The window asks: 'When a file has no baseline'."
+        return [ui.Notice(f"This update has no baseline: {_what_to_do(snapshot)}.", why, "info")]
+    if not isinstance(choice, Baseline):
+        return []
+    sentence = "This update names no baseline in P6, and none was picked for it."
+    if snapshot.file_baseline.proj_id:
+        sentence = "This update's own baseline is missing: add the P6 XML export of the baselines."
+    why = (
+        f"{name}: the baseline picked in the window applies to the latest update only. An earlier one is read "
+        "against the baseline it had."
+    )
+    return [ui.Notice(sentence, why, "info")]
 
 
 def baseline_warnings(snapshot: Snapshot, baseline: Baseline | None) -> None:
     """Show, under a page header, what is wrong with the baseline an update is measured against."""
     name = ui.md_text(snapshot.source)
     if baseline is None:
-        if st.session_state.get("baseline") == BL_EACH:
-            st.info(
-                f"{name}: {ui.md_text(snapshot.file_baseline.text)}. To measure this update, {_what_to_do(snapshot)}."
-            )
-        elif isinstance(st.session_state.get("baseline"), Baseline):
-            st.info(
-                f"{name}: its own baseline is not at hand. The one picked in the Baseline window applies to the latest "
-                "update only: an update is read against the baseline it had."
-            )
+        ui.notices(_why_no_baseline(snapshot, name))
         return
-    _date_warnings(name, snapshot, baseline)
+    messages = _date_warnings(name, snapshot, baseline)
     codes = set(snapshot.activities["task_code"])
     matched = len(codes) - len(baseline.unbaselined(snapshot))
     if codes and matched / len(codes) < MATCH_WARN_BELOW:
-        st.warning(
-            f"{name}: the baseline finds {matched} of {len(codes)} tasks of the update "
-            f"({100 * matched / len(codes):.0f} %, below {MATCH_WARN_BELOW:.0%}). Late tasks, BEI and "
-            "earned value count the others as not baselined.",
-            icon=":material/warning:",
+        share = f"{100 * matched / len(codes):.0f} %"
+        messages.append(
+            ui.Notice(
+                f"Only {share} of tasks are in the baseline: late tasks, BEI and EV are partial.",
+                f"{name}: the baseline finds {matched} of {len(codes)} tasks of the update. The others "
+                f"count as not baselined. Said below "
+                f"{MATCH_WARN_BELOW:.0%}.",
+            )
         )
+    ui.notices(messages)
 
 
-def _date_warnings(name: str, snapshot: Snapshot, baseline: Baseline) -> None:
-    """Warn when the baseline is dated after the update: its status date, or P6's last Update Baseline."""
+def _date_warnings(name: str, snapshot: Snapshot, baseline: Baseline) -> list[ui.Notice]:
+    """Say when the baseline is dated after the update: its status date, or P6's last Update Baseline."""
     if snapshot.data_date is None:
-        return
+        return []
+    found = []
+    update_date = ui.fmt_date(snapshot.data_date)
     baseline_date = baseline.snapshot.data_date
     if baseline_date is not None and baseline_date > snapshot.data_date:
-        st.warning(
-            f"{name}: the baseline's status date ({ui.fmt_date(baseline_date)}) is after the update's "
-            f"({ui.fmt_date(snapshot.data_date)}): it compares against a plan that did not exist yet.",
-            icon=":material/warning:",
+        found.append(
+            ui.Notice(
+                "Baseline dated after this update: figures not comparable.",
+                f"{name}: the baseline's status date ({ui.fmt_date(baseline_date)}) is after the update's "
+                f"({update_date}): that plan did not exist yet.",
+            )
         )
     updated = last_updated(baseline)
     if updated is not None and updated > snapshot.data_date:
-        st.warning(
-            f"{name}: the baseline was updated in P6 on {ui.fmt_date(updated)}, after the update's status date "
-            f"({ui.fmt_date(snapshot.data_date)}): it may not be the plan this update was measured against.",
-            icon=":material/warning:",
+        found.append(
+            ui.Notice(
+                "Baseline modified in P6 after this update: its figures may have moved.",
+                f"{name}: the baseline was updated in P6 on {ui.fmt_date(updated)}, after the update's status date "
+                f"({update_date}). It may not be the plan this update was measured against.",
+            )
         )
+    return found
 
 
 def standards() -> dict[str, Standard]:

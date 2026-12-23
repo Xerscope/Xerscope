@@ -26,6 +26,7 @@ from conftest import (
     files_upload,
     folder_input,
     missing,
+    notices,
     open_files,
     pick_project,
     project_box,
@@ -1379,7 +1380,7 @@ def test_an_export_that_cannot_be_read_is_said_in_the_sidebar_when_an_update_nam
 
     baseline_box(at).set_value(BL_EACH)
     _ok(at)
-    assert any(error.value.startswith("Baselines export not read: export") for error in at.sidebar.error)
+    assert any(said.startswith("Baselines export not read. export") for said in notices(at.sidebar, "error"))
     damaged = hashlib.sha256((tmp_path / "export.xml").read_bytes()).hexdigest()
     assert not [key for key in at.session_state.get("_xml_baselines", {}) if key[1] == damaged]
 
