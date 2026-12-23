@@ -263,7 +263,7 @@ jobs:
         run: .github/trivy/scan.sh xerscope:ci   # the Trivy pinned in .github/trivy/Dockerfile
 
   deploy:
-    # deploy/ as the NAS runs it, without the app and without a tailnet login (ADR-0025, ADR-0031): the
+    # deploy/ as the host runs it, without the app and without a tailnet login (ADR-0025, ADR-0031): the
     # compose file is valid, tailscaled starts on its read-only root and the CLI reaches it; on the app
     # node Caddy answers 404 outside the prefix and sends a visitor without a session to oauth2-proxy
     # over TLS (internal CA), which sends them to Pocket ID with PKCE S256, a nonce and prompt=login;
@@ -291,7 +291,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: The compose file is valid with the NAS's variables
+      - name: The compose file is valid with the host's variables
         id: compose
         run: |
           mkdir -p "$XERSCOPE_EXPORTS" secrets readers pocket-id-data

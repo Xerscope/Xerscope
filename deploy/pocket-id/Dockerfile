@@ -1,11 +1,12 @@
 # syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 #
 # Pocket ID for deploy/compose.yaml: the pinned release, its binary compiled again with a Go and a
-# golang.org/x/net that carry the fixes its image lacks. A NAS cannot build, so
+# golang.org/x/net that carry the fixes its image lacks. The host pulls and never builds:
 # .github/workflows/image.yml builds this one next to the app's: ghcr.io/xerscope/xerscope-pocket-id,
 # and a Docker Hub copy when that leg is configured. No scan exception is kept (ADR-0028).
 #
-# v2.19.3 is the latest release (2026-12-22) and holds Go 1.27.4 and x/net v0.62.0:
+# v2.19.3 is the last release of the v2 line (v3 is out since 2026-12-10: another major version, its
+# migration is docs/backlog.md's) and holds Go 1.27.4 and x/net v0.62.0:
 #   stdlib: CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050, CVE-2026-97053 (fixed in 1.27.5)
 #   golang.org/x/net: CVE-2026-97044 (fixed in 0.64.0)
 #   axios 1.20.0, in the pages: CVE-2026-139876 (fixed in 1.21.0)

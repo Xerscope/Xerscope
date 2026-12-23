@@ -12,7 +12,7 @@ import pytest
 
 from xerscope.analysis.ask import suggested
 
-pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="flock: the NAS layout runs on Linux")
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="flock: the remote stack runs on Linux")
 NOW = datetime(2026, 11, 8, 10, 0, tzinfo=UTC)
 
 

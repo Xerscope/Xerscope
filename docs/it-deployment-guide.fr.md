@@ -168,8 +168,8 @@ Ces pages ne disent pas si le fournisseur est un « sous-traitant » au sens d
 dépend du fait que le fournisseur traite ou non des données pour votre compte, et rien dans les
 fichiers livrés ne donne au fournisseur un accès à vos données.
 
-Les fichiers livrés visent un poste de travail (options A et B) et, pour l'option C, selon les
-termes de l'en-tête de `deploy/compose.yaml`, « a PC and for a NAS » (un PC et un NAS). Si vous
+Les fichiers livrés visent un poste de travail (options A et B) et, pour l'option C, un hôte
+Linux avec Docker Compose (`deploy/compose.yaml`). Si vous
 choisissez plutôt une offre cloud, les questions que SecNumCloud soulève pour les systèmes sensibles
 vous reviennent. Le guide de l'ANSSI sur l'hébergement dans le cloud note que la qualification « ne
 préjuge en revanche pas du niveau de sécurité des services numériques des clients qui seront portés
@@ -287,9 +287,9 @@ s'appelle `deploy`, les réseaux `deploy_egress` et `deploy_internal`, et le vol
 | `deploy/compose.yaml` | `tailscale` | `./tailscale-serve.json:/config/serve.json` | Lecture seule |
 | `deploy/compose.yaml` | `caddy` | `./Caddyfile:/etc/caddy/Caddyfile` | Lecture seule |
 | `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_EXPORTS:-../exports}:/data` | Lecture seule |
-| `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}:/lexicon` | Lecture seule |
-| `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}/suggested:/lexicon/suggested` | Lecture et écriture |
-| `deploy/compose.yaml` | `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}/generated:/lexicon/generated` | Lecture et écriture |
+| `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}:/lexicon` | Lecture seule |
+| `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}/suggested:/lexicon/suggested` | Lecture et écriture |
+| `deploy/compose.yaml` | `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}/generated:/lexicon/generated` | Lecture et écriture |
 
 ### Option A : un poste de travail avec uv
 
@@ -332,8 +332,8 @@ puis répond 404 sur `/_stcore/metrics` et `/_stcore/agent/*`, puis relaie vers 
 préfixe existe parce que, comme le dit le commentaire du fichier, les outils de balayage trouvent
 chaque nom `*.ts.net` dans les journaux publics de certificats. Le service de l'application est
 verrouillé (`XERSCOPE_DATA_LOCKED: "true"`) : pas de champ de dossier, pas de téléversement de
-`.xer`, pas de page Debug sauf si vous la demandez. Pour le pas-à-pas sur un NAS Synology, consultez
-le [guide de déploiement sur Synology](deploy.md) (en anglais).
+`.xer`, pas de page Debug sauf si vous la demandez. Pour le pas-à-pas sur un hôte Linux, consultez
+le [guide de déploiement distant](deploy.md) (en anglais).
 
 Un organisme sensible doit peser cette option au regard de ses propres règles. Aucun texte de
 l'ANSSI ou de la CNIL cité dans ce guide ne traite nommément des services tiers de tunnel ou de
@@ -457,7 +457,7 @@ Le tableau 12 liste les flux de la pile distante.
 | Installation | Navigateur de l'administrateur | La console d'administration de Tailscale | 443, HTTPS | Administrateur | Politique du tailnet et clé d'authentification. Service tiers, non décrit par les fichiers |
 
 Rien n'écoute sur l'hôte dans l'option C : le fichier n'a ni clé `ports:` ni réseau d'hôte. Le
-certificat du nom public est obtenu par Tailscale. Le guide de déploiement sur Synology indique que
+certificat du nom public est obtenu par Tailscale. Le guide de déploiement distant indique que
 Tailscale le demande à Let's Encrypt à la première requête : non établi.
 
 ### Flux de l'option D
@@ -580,7 +580,7 @@ Le tableau 16 liste les variables d'environnement que lit le code de l'applicati
 | `XERSCOPE_FOLDER_ROOT` | Non définie | Racine sous laquelle un dossier saisi est lu ; sinon `XERSCOPE_DATA`, sinon le répertoire personnel |
 | `XERSCOPE_DATA_LOCKED` | Non définie ; `"true"` dans l'option C | Avec `1`, `true` ou `yes` (quelle que soit la casse) : pas de champ de dossier, pas de téléversement de `.xer` ni de Baseline, pas de page Debug |
 | `XERSCOPE_DEBUG_PAGE` | Non définie | Avec `1`, `true` ou `yes` : la page Debug sur une instance verrouillée, « to whoever holds the URL » (pour quiconque détient l'URL). Son bloc sur l'environnement d'exécution reste masqué |
-| `XERSCOPE_LOAD_WORKERS` | Un processus par cœur, au plus 2 ; `1` dans l'option C | Nombre de processus de lecture. Une valeur supérieure à 2 est lue comme 2 |
+| `XERSCOPE_LOAD_WORKERS` | `2` ; `1` dans l'option C | Nombre de processus de lecture, jamais plus d'un par cœur |
 | `XERSCOPE_LEXICON` | Non définie ; `/lexicon` dans l'option C | Dossier du lexique du champ **Ask the schedule**. Non définie : l'application n'écrit aucun fichier |
 | `XERSCOPE_SYNC_LOAD`, `XERSCOPE_STRICT_READINGS` | Non définies | Utilisées par les tests uniquement |
 
@@ -606,7 +606,7 @@ Le tableau 17 liste les 13 variables que `deploy/compose.yaml` lit dans `deploy/
 | `XERSCOPE_CADDY_IMAGE` | `ghcr.io/xerscope/xerscope-caddy:latest` | Image de `caddy` |
 | `XERSCOPE_MEM_LIMIT` | `2g` | Limite de mémoire de `xerscope` et de `lexicon-init` |
 | `XERSCOPE_LOAD_WORKERS` | `1` | Voir le tableau 16 |
-| `XERSCOPE_LEXICON_DIR` | `/docker/xerscope/lexicon` | Dossier de l'hôte monté sur `/lexicon`. Les montages sont inconditionnels, bien que `.env.example` qualifie la ligne de facultative |
+| `XERSCOPE_LEXICON_DIR` | `./lexicon` | Dossier de l'hôte monté sur `/lexicon`. Les montages sont inconditionnels, bien que `.env.example` qualifie la ligne de facultative |
 | `XERSCOPE_DEBUG_PAGE` | Vide | Voir le tableau 16 |
 
 Trois réglages ne sont pas accessibles depuis `.env` : un fichier de Baseline désigné par
@@ -646,7 +646,7 @@ Le tableau 18 donne la position de chaque fichier. Les titres sont ceux du docum
 | R8- « Limiter l'utilisation des capabilities » | Sans objet | Utilisée par `caddy` : `cap_drop: [ALL]` et `cap_add: [NET_BIND_SERVICE]`. La raison donnée par le fichier : le binaire porte cette capability de fichier et le noyau refuse de l'exécuter avec un ensemble limite (bounding set) vide. Caddy écoute sur 8080. La liste des 19 capabilities « sensibles » du document ne contient pas `CAP_NET_BIND_SERVICE`. De cette capability, il dit que l'application « doit être configurée sur des ports non priviligiés », ce qui est le cas de Caddy (8080) |
 | R9 « Dédier les Control groups pour chaque conteneur » | Appliquée : pas de clé `cgroup_parent:` | Appliquée : pas de clé `cgroup_parent:` |
 | R10 « Limiter l'utilisation de la mémoire de l'hôte pour chaque conteneur » | Non appliquée : pas de `mem_limit` | Partiellement appliquée : `mem_limit` sur les quatre services (`256m`, `256m`, `${XERSCOPE_MEM_LIMIT:-2g}` deux fois). Pas de limite de swap (`memswap_limit`) |
-| R11 « Limiter l'utilisation du CPU de l'hôte pour chaque conteneur » | Non appliquée : pas de limite de CPU | Non appliquée : pas de limite de CPU. La raison donnée par le fichier : Docker refuse de créer un conteneur avec un quota sur un noyau sans contrôle de bande passante CFS |
+| R11 « Limiter l'utilisation du CPU de l'hôte pour chaque conteneur » | Non appliquée : pas de limite de CPU | Non appliquée : pas de limite de CPU |
 | R12 « Restreindre en lecture le système de fichiers racine de chaque conteneur » | Appliquée : `read_only: true` | Appliquée : `read_only: true` sur les quatre services |
 | R12- « Limiter l'écriture de l'espace de stockage de chaque conteneur » | Sans objet : R12 est appliquée | Sans objet |
 | R12- - « Limiter l'écriture de l'espace de stockage de l'ensemble des conteneurs » | Sans objet | Sans objet |
@@ -751,8 +751,8 @@ L'étape de construction définit `provenance: mode=max` et `sbom: true`. Une se
 `subject-name: ghcr.io/xerscope/<image>` et `push-to-registry: true`. Les images ne portent pas de
 signature cosign : aucun workflow n'a d'étape cosign. Ce que liste le SBOM n'est pas établi.
 
-Les commandes de vérification sont consignées dans le workflow et dans le guide de déploiement sur
-Synology. Aucune tâche du projet ne les exécute. La première vérifie l'attestation. Les deux autres
+Les commandes de vérification sont consignées dans le workflow et dans le guide de déploiement
+distant. Aucune tâche du projet ne les exécute. La première vérifie l'attestation. Les deux autres
 affichent la provenance et le SBOM :
 
 ```bash
@@ -874,7 +874,7 @@ accès à Internet pour la construction.
 Pour exécuter la pile distante, vous avez besoin de Docker avec Compose, d'un tailnet dont la
 politique accorde Funnel à `tag:xerscope`, d'une clé d'authentification portant cette étiquette et
 d'un accès aux trois images. La politique et la clé se créent dans la console d'administration de
-Tailscale : le guide de déploiement sur Synology les décrit.
+Tailscale : le guide de déploiement distant les décrit.
 
 1. Dans le dossier `deploy`, créez le fichier de réglages :
 

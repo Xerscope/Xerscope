@@ -33,7 +33,7 @@ documentation go in, and the audit decides whether it becomes 1.0.0.
 - Remote stack, rules at the edge (OWASP ASVS 5.0.0): the sign-in redirect escapes the path asked (1.2.2); a
   sign-out another site starts is refused (3.5.3), the app's own clears cookies, storage and cache in the browser
   (14.3.1); the page's WebSocket opens from the page only (4.4.2); an upload is held to 2 MB and 30 in ten
-  minutes, and Pocket ID takes no picture or logo (5.2.1). On the NAS: copy `deploy/Caddyfile` and
+  minutes, and Pocket ID takes no picture or logo (5.2.1). On the host: copy `deploy/Caddyfile` and
   `deploy/Caddyfile.auth`, then restart the two Caddys.
 
 - Remote stack: Caddy, Tailscale, oauth2-proxy and Pocket ID run on Go 1.27.5 and golang.org/x/net
@@ -41,8 +41,8 @@ documentation go in, and the audit decides whether it becomes 1.0.0.
   klauspost/compress 1.20.2 (CVE-2026-116591). No release of the last three carries the fixes yet: their
   binaries are compiled here from the pinned release. Tailscale moves from v1.106.4 to v1.106.6;
   oauth2-proxy (v7.15.6) and Pocket ID (v2.19.3) keep their version and become two new packages,
-  `ghcr.io/xerscope/xerscope-oauth2-proxy` and `ghcr.io/xerscope/xerscope-pocket-id`: on the NAS, make
-  them public first (docs/deploy.md §2), then copy `deploy/compose.yaml`, Build.
+  `ghcr.io/xerscope/xerscope-oauth2-proxy` and `ghcr.io/xerscope/xerscope-pocket-id`: on the host, make
+  them public first (docs/deploy.md §2), then copy `deploy/compose.yaml` and recreate the stack (§7).
   The CI's Trivy is compiled the same way.
 
 - App image: the distroless base moves to `cc-debian13:nonroot@sha256:14722696…`, which ships
@@ -61,8 +61,8 @@ documentation go in, and the audit decides whether it becomes 1.0.0.
   image lays OpenSSL 3.5.10 over its distroless base (CVE-2026-107494, CVE-2026-124709). Tailscale
   moves from v1.104.7 to v1.106.4 (golang.org/x/net fixed, CVE-2026-78661) and is now built by
   `deploy/tailscale/Dockerfile` with the Alpine fixes the release does not carry, published as
-  `ghcr.io/xerscope/xerscope-tailscale`: on the NAS, pull the new image (the package is private
-  until made public, docs/deploy.md §2), copy `deploy/compose.yaml`, Build. The CI's Trivy moves to
+  `ghcr.io/xerscope/xerscope-tailscale`: on the host, pull the new image (the package is private
+  until made public, docs/deploy.md §2), copy `deploy/compose.yaml`, recreate the stack. The CI's Trivy moves to
   0.77.0, built with its OpenSSL fix. `deploy/tailscale.trivyignore.yaml` and
   `.github/trivy/self.trivyignore.yaml` are deleted.
 - Caddy image: `deploy/caddy/Dockerfile` raises github.com/klauspost/compress from v1.20.1 (required
@@ -274,6 +274,12 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Changed
 
+- Remote stack: the host is a Linux machine with Docker Compose, no longer a Synology NAS. docs/deploy.md is
+  rewritten for it. The lexicon folder defaults to `deploy/lexicon` instead of `/docker/xerscope/lexicon`: a stack
+  that relied on the old default sets `XERSCOPE_LEXICON_DIR`.
+- `XERSCOPE_LOAD_WORKERS` is followed above 2, up to one process per core; unset, the app still reads two files at
+  once at most.
+
 - Every dependency at its latest release: urllib3 2.8.1 (CVE-2026-141412 to -141415), PyYAML 6.0.5
   (CVE-2026-142207), Streamlit 1.69, uv 0.14 and, to build Pocket ID's pages, vite-plus 1.11.1 (three
   advisories). Held back by another package: numpy (Python 3.11), pyarrow and mando.
@@ -408,7 +414,7 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - Licence: from this change on the project is proprietary, all rights reserved (`LICENSE`,
   `NOTICE`, `pyproject.toml`); the revisions published before it were under Apache-2.0.
 - `deploy/compose.yaml`: `:latest` stays the default for a first start, the documented
-  setting for a NAS is a release tag with its digest (AUDIT-DEP-01).
+  setting for a host is a release tag with its digest (AUDIT-DEP-01).
 - `deploy/caddy/Dockerfile`: the two caddy base images are pinned by digest, as the app's
   `Dockerfile` already pins its bases (AUDIT-DEP-01).
 - `.github/workflows/image.yml`: the job declares its own permissions (`packages`,
@@ -427,7 +433,7 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   (`sum_base_proj_id`), as the app does, when a P6 XML export holds several. They read the export's own Project
   Baseline: P6-12, for one, could count a task late against a baseline that was not the update's.
 
-- On Windows, a CSV export ends its lines as it does on the NAS (line feed), and the files of a folder are listed
+- On Windows, a CSV export ends its lines as it does on Linux (line feed), and the files of a folder are listed
   in the same order.
 
 - The menu shows every page: with the Messages page added, Streamlit folded it and Export was behind "View more".

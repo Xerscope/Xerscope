@@ -1,38 +1,31 @@
 # Remote access through Tailscale Funnel + Caddy, for people who cannot install Tailscale
 # (a corporate laptop on its own VPN): https://xerscope.<tailnet>.ts.net/<random>/ from any
-# browser, each reader signing in with their own passkey (ADR-0031). One stack for a PC and
-# for a NAS.
+# browser, each reader signing in with their own passkey (ADR-0031). For a Linux host with
+# Docker Compose (docs/deploy.md).
 #
-# PC:   cp .env.example .env, fill it in, then from this folder:
-#         sh pki.sh <app-uid>          (once a year: the internal CA, docs/deploy.md §3)
-#         docker compose up -d
-#         docker compose exec tailscale tailscale funnel status
-#       docker compose run --rm lexicon-init   (on demand: the Ask variants, docs/deploy.md §10)
-# NAS:  Container Manager > Project > Create from a copy of this folder; the variables go in a
-#       .env file next to this one (Container Manager's Environment fields do not feed the
-#       ${...} interpolation below; Compose reads .env by itself).
+# cp .env.example .env, fill it in, then from this folder:
+#   sh pki.sh <app-uid>          (once a year: the internal CA, docs/deploy.md §3)
+#   docker compose up -d
+#   docker compose exec tailscale tailscale funnel status
+# docker compose run --rm lexicon-init   (on demand: the Ask variants, docs/deploy.md §10)
 #
 # Variables: TS_AUTHKEY and TS_AUTHKEY_AUTH (tagged keys, one per node, first start only),
 #   XERSCOPE_HOST and XERSCOPE_AUTH_HOST (the two public names, xerscope.<tailnet>.ts.net and
 #   xerscope-auth.<tailnet>.ts.net), XERSCOPE_PATH (the secret URL prefix, openssl rand -hex 12,
 #   no slashes), XERSCOPE_AUTH_PATH (the identity node's secret entry, the same way, another value),
 #   XERSCOPE_OIDC_CLIENT_ID (the client created in Pocket ID, docs/deploy.md §3),
-#   XERSCOPE_EXPORTS (the folder of the .xer files, e.g. /volume1/<shared-folder>); optional
+#   XERSCOPE_EXPORTS (the folder of the .xer files, e.g. /srv/xerscope/exports); optional
 #   XERSCOPE_MEM_LIMIT (the app's memory cap, default 2g), XERSCOPE_UID and XERSCOPE_GID (the
 #   account the app runs as, default 65532), XERSCOPE_IMAGE, XERSCOPE_CADDY_IMAGE,
 #   XERSCOPE_TAILSCALE_IMAGE, XERSCOPE_OAUTH2_PROXY_IMAGE and XERSCOPE_POCKET_ID_IMAGE (the builds
 #   to run: a release tag or a digest, docs/deploy.md §7; the :latest defaults move with main),
-#   XERSCOPE_LEXICON_DIR (the Ask lexicon folder, default /docker/xerscope/lexicon, docs/deploy.md
+#   XERSCOPE_LEXICON_DIR (the Ask lexicon folder, default ./lexicon, docs/deploy.md
 #   §10), XERSCOPE_IDP_DATA (Pocket ID's database folder, default ./pocket-id-data, owned by
 #   65532). Files next to this one, never in the repository: secrets/ (three random values),
 #   pki/ (pki.sh), readers/emails.txt (one reader's email per line: who may sign in).
-# No logging: block: Container Manager's Log tab shows only the Docker daemon's default
-# driver (Synology sets its own), and an explicit driver, json-file or local, leaves the tab
-# empty for that container. The log stays on the NAS either way.
-# Limits keep the stack from starving the NAS it shares: a memory and a PID cap per
-# container (on a kernel without those cgroups Docker drops the limit with a warning, the
-# stack still starts) and bounded tmpfs. No CPU quota: Docker refuses to create a
-# container with one on a kernel without CFS bandwidth control.
+# Limits keep the stack from starving the host: a memory and a PID cap per container (on a
+# kernel without those cgroups Docker drops the limit with a warning, the stack still starts)
+# and bounded tmpfs.
 # The app answers at https://xerscope.<tailnet>.ts.net/<XERSCOPE_PATH>/ only: Caddy strips
 # the prefix and returns 404 for every other path before authentication (scanners find every
 # *.ts.net name within seconds from the public certificate logs). Streamlit serves "/".
@@ -97,8 +90,8 @@ services:
     user: "65532:65532"                             # the image's user (caddy/Dockerfile); the mounted Caddyfile
                                                     # and pki/ca.crt must be readable by it (mode 644)
     read_only: true
-    tmpfs:                                          # owned by that user: some Docker builds (Synology's) mount a
-      - /tmp:uid=65532,gid=65532,mode=700,size=16m  # bare tmpfs root-only
+    tmpfs:                                          # owned by that user, closed to any other
+      - /tmp:uid=65532,gid=65532,mode=700,size=16m
       - /data:uid=65532,gid=65532,mode=700,size=16m     # Caddy's storage (unused: auto_https off)
       - /config:uid=65532,gid=65532,mode=700,size=16m   # the adapted config Caddy saves at start
     cap_drop: [ALL]                                 # port 8080 needs none and the binary carries no file
@@ -118,9 +111,9 @@ services:
     command: ["lexicon", "build", "/data", "--out", "/lexicon"]
     volumes:                                        # Docker mounts the parent first, then the two writable folders
       - ${XERSCOPE_EXPORTS:-../exports}:/data:ro
-      - ${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}:/lexicon:ro      # curated/ stays read-only
-      - ${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}/generated:/lexicon/generated
-      - ${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}/suggested:/lexicon/suggested
+      - ${XERSCOPE_LEXICON_DIR:-./lexicon}:/lexicon:ro      # curated/ stays read-only
+      - ${XERSCOPE_LEXICON_DIR:-./lexicon}/generated:/lexicon/generated
+      - ${XERSCOPE_LEXICON_DIR:-./lexicon}/suggested:/lexicon/suggested
     network_mode: none                              # reads files, writes files: no network at all
     read_only: true                                 # writes only the two folders above, files 0600 (mkstemp)
     cap_drop: [ALL]
@@ -137,7 +130,7 @@ services:
                                                     # (XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:1.0.0-rc.1, or ...@sha256:<digest>,
                                                     # read from the image run or ghcr; docs/deploy.md §7). A private
                                                     # copy on Docker Hub: XERSCOPE_IMAGE=<docker-hub-login>/xerscope:<tag>
-    user: "${XERSCOPE_UID:-65532}:${XERSCOPE_GID:-65532}"   # NAS: a dedicated DSM account, the only one allowed to
+    user: "${XERSCOPE_UID:-65532}:${XERSCOPE_GID:-65532}"   # a dedicated account, the only one allowed to
                                                     # read the exports folder; default: the image's nonroot user
     environment:
       XERSCOPE_DATA: /data
@@ -159,9 +152,9 @@ services:
       XERSCOPE_STANDARDS: /data                     # your own standards (.toml) beside the exports (docs/deploy.md §5)
       XERSCOPE_LEXICON: /lexicon                    # the Ask field reads curated/ and generated/ (docs/deploy.md §10)
     volumes:
-      - ${XERSCOPE_EXPORTS:-../exports}:/data:ro    # NAS: readable by the XERSCOPE_UID account only
-      - ${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}:/lexicon:ro
-      - ${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}/suggested:/lexicon/suggested   # Ask corrections, appended
+      - ${XERSCOPE_EXPORTS:-../exports}:/data:ro    # readable by the XERSCOPE_UID account only
+      - ${XERSCOPE_LEXICON_DIR:-./lexicon}:/lexicon:ro
+      - ${XERSCOPE_LEXICON_DIR:-./lexicon}/suggested:/lexicon/suggested   # Ask corrections, appended
       - ./pki/app.crt:/pki/app.crt:ro
       - ./pki/app.key:/pki/app.key:ro               # pki.sh gives it to XERSCOPE_UID, mode 600
       - ./readers:/readers:ro                       # the folder, not the file: an edited file gets a new inode
@@ -172,9 +165,8 @@ services:
         aliases: [app]                              # Caddy's upstream: in the tailscale namespace Caddy shares,
                                                     # /etc/hosts maps "xerscope" (tailscale's hostname) to tailscale
     read_only: true
-    tmpfs:                                          # owned by the app's user: some Docker builds (Synology's)
-                                                    # mount a bare tmpfs root-only, and Streamlit then fails
-                                                    # reading ~/.streamlit/secrets.toml
+    tmpfs:                                          # owned by the app's user: a home it cannot read makes
+                                                    # Streamlit fail on ~/.streamlit/secrets.toml
       - /tmp:uid=${XERSCOPE_UID:-65532},gid=${XERSCOPE_GID:-65532},mode=1777,size=256m
       - /home/nonroot:uid=${XERSCOPE_UID:-65532},gid=${XERSCOPE_GID:-65532},mode=700,size=16m
     cap_drop: [ALL]
@@ -268,7 +260,7 @@ services:
       ICON_LIBRARY_URL: disabled                    # no icon library from jsDelivr in the admin's page (env_config.go:48)
       EMAILS_VERIFIED: "true"                       # the admin enters each email: oauth2-proxy refuses email_verified=false
       REQUIRE_USER_EMAIL: "true"                    # its default, pinned: without an email the ID token has none and
-                                                    # oauth2-proxy fails the callback (seen on the NAS, 2026-12-02)
+                                                    # oauth2-proxy fails the callback (seen on the first deployment, 2026-12-02)
       LOG_LEVEL: warn                               # no request lines (their query holds state and nonce); the sign-ins
                                                     # stay in Pocket ID's audit log
     secrets: [idp_encryption_key]
