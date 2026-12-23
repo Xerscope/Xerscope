@@ -125,6 +125,7 @@ pytest_add_cli_args_test_selection = [
     "tests/test_ppc_code_filter.py",
     "tests/test_calendar_blob_error_blind.py",
     "tests/test_audit_edges_xer.py",
+    "tests/test_report_month.py",
 ]
 
 [tool.ruff]
