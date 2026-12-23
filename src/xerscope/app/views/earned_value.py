@@ -51,7 +51,7 @@ from xerscope.analysis.explain import (
 from xerscope.analysis.variance_by_group import WBS_LEVEL_1, group_of_tasks, variance_by_group, variance_reading
 from xerscope.analysis.week_by_week import tasks_of_the_weeks, weeks_on_their_schedule
 from xerscope.app import ui
-from xerscope.app.baselines import baseline_for, baseline_for_checks
+from xerscope.app.baselines import baseline_for, baseline_for_checks, what_gives_a_baseline
 from xerscope.app.cache import (
     memo,
     metric_result,
@@ -618,13 +618,6 @@ def show_calculation(row: pd.Series, baseline, snapshot, point, costs: bool) -> 
         )
 
 
-def _what_measures(snapshot, store) -> str:
-    """Return what gives the update shown a baseline: the choice of the window serves the latest one alone."""
-    if snapshot.source == store.latest.source:
-        return "Choose a baseline from the sidebar's Baseline line"
-    return "An update before the latest is read on the one its file names: put the P6 XML export next to the files"
-
-
 def own_baselines_text(series: pd.DataFrame, is_planned: bool) -> str:
     """Which baseline the points of the series are read against, and how many updates are left blank."""
     against = "its own planned dates (`target_*`)" if is_planned else "its own baseline"
@@ -762,7 +755,7 @@ changed_weeks = memo(
 if baseline is None:
     if not last_weeks.empty:
         show_last_four_weeks(last_weeks, changed_weeks)
-    ui.need(f"No baseline for this update. {_what_measures(snapshot, store)}, or show another update.")
+    ui.need(f"No baseline for this update. {what_gives_a_baseline(snapshot, store)}, or show another update.")
     st.stop()
 if baseline.bac_hours <= 0:
     ui.notices(

@@ -1,6 +1,14 @@
 import pandas as pd
 import streamlit as st
 
+from xerscope.analysis.baseline_lookahead import (
+    ASKED_COLUMNS,
+    LOOKAHEAD_DAYS,
+    asked_funnel,
+    given_count,
+    late_funnel,
+    lookahead_reading,
+)
 from xerscope.analysis.explain import KPI_FORMULAS
 from xerscope.analysis.progress import (
     LOOKAHEAD_HORIZONS,
@@ -23,11 +31,12 @@ from xerscope.analysis.progress import (
     unplanned_work,
 )
 from xerscope.app import ui
-from xerscope.app.baselines import baseline_for
+from xerscope.app.baselines import baseline_for, what_gives_a_baseline
 from xerscope.app.cache import memo
 from xerscope.app.code_picker import pick_code_filter
 from xerscope.app.downloads import csv_download, sources_of
 from xerscope.app.session import counted
+from xerscope.app.sets import show_steps
 from xerscope.app.state import page_header, require_store
 from xerscope.viz.charts import PPC_TARGET, build_ppc
 
@@ -264,6 +273,59 @@ def show_renumbered(pairs: pd.DataFrame) -> None:
     )
 
 
+def show_asked_by_baseline(store, snapshot, code_filter) -> None:
+    """Show what the baseline asks for in the four weeks after ``snapshot``, or why it cannot be read."""
+    ui.section(
+        "What the baseline asks for in the next four weeks",
+        "The starts and finishes the baseline dates in the 28 days after this status date, and those it dates "
+        "before that are still open, beside P6's dates in this update. Milestones and LOE left out.",
+    )
+    baseline = baseline_for(snapshot)
+    if baseline is None:
+        ui.need(f"No baseline for this update. {what_gives_a_baseline(snapshot, store)}.")
+        return
+    if snapshot.data_date is None:
+        st.caption("This update has no status date: the four weeks cannot be placed.")
+        return
+    asked = memo(("ppc_asked", snapshot.source, code_filter), asked_funnel, snapshot, baseline, code_filter)
+    late = memo(("ppc_late", snapshot.source, code_filter), late_funnel, snapshot, baseline, code_filter)
+    _show_asked(asked.rows[ASKED_COLUMNS], late, snapshot, baseline)
+
+
+def _show_asked(asked: pd.DataFrame, late, snapshot, baseline) -> None:
+    until = snapshot.data_date + pd.Timedelta(days=LOOKAHEAD_DAYS)
+    st.info(ui.md_text(lookahead_reading(asked, until)), icon=":material/event_upcoming:")
+    ui.kpis(_asked_cards(asked))
+    ui.table(
+        late.rows,
+        columns=ASKED_COLUMNS,
+        max_height=ui.TABLE_LONG,
+        key="ppc_asked",
+        reading="ppc_asked",
+        overrides={"bl_date": st.column_config.DatetimeColumn("BL date", format="YYYY-MM-DD")},
+        empty="Every start and finish the baseline asks for is done or on its date.",
+    )
+    with st.expander("Population, step by step"):
+        show_steps(late, key="ppc_asked_funnel")
+    csv_download(
+        asked,
+        f"asked_by_baseline_{ui.stamp(snapshot.data_date)}.csv",
+        "Download what the baseline asks for (CSV)",
+        key="ppc_asked_csv",
+        sources=sources_of(snapshot, baseline=baseline),
+    )
+
+
+def _asked_cards(asked: pd.DataFrame) -> list[tuple]:
+    starts, finishes = given_count(asked, "Start"), given_count(asked, "Finish")
+    given = "In the current schedule by the end of the four weeks, on time or late / asked for by the baseline"
+    return [
+        ("Finishes within 4 weeks", f"{finishes[0]} / {finishes[1]}", None, given),
+        ("Starts within 4 weeks", f"{starts[0]} / {starts[1]}", None, given),
+        ("Already overdue", int(asked["overdue"].sum()), None, "Starts and finishes the baseline dated before, open"),
+    ]
+
+
 def show_progress_by_activity(progress: pd.DataFrame, previous, current) -> None:
     ui.section("Progress by task", "Tasks whose % complete, earned or actual hours moved this week.")
     moved = progressed_tasks(progress).sort_values("earned_hr_week", ascending=False)
@@ -394,6 +456,7 @@ lookahead = memo(
     baseline=False,
 )
 show_lookahead(lookahead_of_week(lookahead, week_index), lookahead)
+show_asked_by_baseline(store, current, code_filter)
 show_renumbered(renumbered_tasks)
 show_commitments_and_wbs(commitments, wbs_progress, week_ppc)
 show_milestones_and_unplanned(milestones, unplanned)

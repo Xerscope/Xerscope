@@ -651,6 +651,9 @@ progress** page:
    **Milestones committed** and **Unplanned work** are listed apart, outside the counts. In the
    **Start and finish variance** section, read how each activity's dates moved against W−1 and
    W−2.
+6. In **What the baseline asks for in the next four weeks**, read the starts and finishes the plan
+   counts on and the schedule already gives late. Begin with the task named: it is the late finish
+   with the least float. A baseline is needed.
 
 ### Build a weekly or monthly report
 
@@ -1050,7 +1053,7 @@ that have one; it starts on the latest update.
 | Performance | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Category**, **Change**, **Search**; **Every week, side by side**. |
 | Performance | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
 | Performance | **Earned value** | Shared | The cards; the **confidence in the SPI** (the share of the hours on tasks that did not change, and the range of the SPI otherwise); **The last 4 weeks** (each week on its own schedule, no baseline); the Earned Schedule figures; **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the pace (4 weeks)**; **Earned hours by task**. |
-| Performance | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
+| Performance | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Percent plan complete by week**; **Lookahead reliability**; **What the baseline asks for in the next four weeks**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
 | Performance | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
 | Outputs | **Report** | **Update**, or **Month** | **Period** (Week or Month), **Read the slip by**; **1. Start from a layout**; **2. Choose the sections**; **3. Read and comment**, with a reason per change for a month; **4. Download**. |
 | Outputs | **Export for Power BI** | Latest | The four tables with their rows and columns; **Format**; the download; **Preview fact_activity**; **Anonymized XER extract**. |
@@ -1111,6 +1114,7 @@ ends with " · anonymized".
 | **Earned value** | **Download CSV** | `earned_<date>.csv` |
 | **Earned value** | **Download deleted tasks (CSV)** | `earned_deleted_<date>.csv` |
 | **PPC & progress** | **Download CSV** | `progress_<date>.csv` |
+| **PPC & progress** | **Download what the baseline asks for (CSV)** | `asked_by_baseline_<date>.csv` |
 | **PPC & progress** | **Download variances (CSV)** | `variances_<date>.csv` |
 | **Report** | **Download the report (HTML)** | `schedule_report_<week or month>_<date>.html` |
 | **Report** | **Save my draft (.toml)**, **Save the layout (.toml)** | The sections with your texts, or the sections alone |

@@ -1172,6 +1172,20 @@ READINGS: dict[str, Reading] = {
             "are xerscope's reading); docs/formulas.md §4"
         ),
     ),
+    "ppc_asked": Reading(
+        how=(
+            "One row per start or finish the baseline dates by the end of the four weeks that the schedule gives late, "
+            "does not date or no longer holds, or that is overdue: the baseline's date, P6's in this update, the "
+            "working days between them (late negative), what the schedule gives and the total float. "
+            "The CSV also has those done and on time."
+        ),
+        meaning="The delay to come: what the plan still counts on and the schedule has already moved.",
+        conclude=(
+            "act first on the rows with no float left; a row with float left does not move the finish yet. A task "
+            '"Not in the update" was deleted: ask why, the baseline still counts its hours.'
+        ),
+        source="docs/formulas.md §4; the dates are P6's, the list is xerscope's.",
+    ),
     "ppc_progress": Reading(
         how=(
             "Tasks whose % complete, earned or actual hours moved: % previous, % now, Δ, earned and actual hours "

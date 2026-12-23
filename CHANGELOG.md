@@ -35,6 +35,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   contents: an export written again under the same name, or deleted, changes no closed week. An update exported again
   keeps its baseline. Kept for the session.
 
+- PPC & progress: what the baseline asks for in the next four weeks. The starts and finishes it dates in the 28 days
+  after the status date, and those overdue, beside P6's dates in the update: how many the schedule gives, which come
+  late, and the late finish with the least float to act on first.
+
 ### Changed
 
 - The messages of the sidebar and of the pages are one short sentence each, with what to do; a **Why** button gives the

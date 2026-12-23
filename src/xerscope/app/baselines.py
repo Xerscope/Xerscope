@@ -282,6 +282,13 @@ def baseline_for(snapshot: Snapshot, link: bool | None = None) -> Baseline | Non
     return cache[key]
 
 
+def what_gives_a_baseline(snapshot: Snapshot, store: SnapshotStore) -> str:
+    """Return what gives the update shown a baseline: the choice of the window serves the latest one alone."""
+    if snapshot.source == store.latest.source:
+        return "Choose a baseline from the sidebar's Baseline line"
+    return "An update before the latest is read on the one its file names: put the P6 XML export next to the files"
+
+
 def _built_baseline(snapshot: Snapshot, link: bool) -> Baseline | None:
     """Return the baseline of ``snapshot`` (``baseline_for``), with its renumbered tasks relinked when ``link``."""
     choice = st.session_state.get("baseline")
