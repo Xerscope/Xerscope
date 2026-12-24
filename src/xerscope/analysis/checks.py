@@ -10,6 +10,7 @@ exception text as note.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal
@@ -286,6 +287,25 @@ def shown_by_group(results: list[CheckResult], only_failed: bool = False) -> dic
         if not only_failed or result.status == "fail":
             groups.setdefault(result.metric.group, []).append(result)
     return groups
+
+
+_COUNT = re.compile(r"\d{1,9}(\.0+)?")
+
+
+def checked_counts(typed: pd.DataFrame) -> pd.DataFrame:
+    """Return a report's ``id``, ``found``, ``total``, read as text, with whole numbers; a blank cell stays blank.
+
+    Raises ValueError naming the check and the column of the first cell that is not a count.
+    """
+    counts = typed[["id", "found", "total"]].fillna("").apply(lambda cells: cells.str.strip())
+    for column in ("found", "total"):
+        cells = counts[column]
+        wrong = counts[(cells != "") & ~cells.str.fullmatch(_COUNT)]
+        if len(wrong):
+            check, cell = wrong.iloc[0][["id", column]]
+            raise ValueError(f"{check}, {column}: {cell[:40]!r} is not a whole number of zero or more")
+        counts[column] = pd.to_numeric(cells.where(cells != "")).astype("Int64")
+    return counts
 
 
 def report_counts(got: pd.DataFrame, typed: pd.DataFrame | None = None) -> pd.DataFrame:

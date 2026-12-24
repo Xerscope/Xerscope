@@ -2,10 +2,12 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Accepted, superseded in part by ADR-0042 |
 | Date | 2026-11-06 (`71377b4`, #141: the Ask field, a keyword grammar with an optional model backend); the grammar in `analysis/ask/` from 2026-11-09 (`989308e`, #166); the language-model path removed on 2026-11-09 (`100f201`, #172) |
 | Scope | `src/xerscope/analysis/query.py` (entry point), `src/xerscope/analysis/ask/` (`answer.py`, `bench.py`, `clauses.py`, `filters.py`, `funnel.py`, `generated.py`, `grammar.py`, `lexer.py`, `lexicon.py`, `parser.py`, `suggested.py`, `text.py`, `vocab.py`), `src/xerscope/app/views/gantt.py`, `app/loading.py` (`lexicon`, `session_lexicon`, `teach`), `src/xerscope/cli.py` (`ask-bench`); `tests/ask/` |
 | Sources | `71377b4` "Gantt: an "Ask" field reads a sentence into the page's filters, a funnel and an answer (#141)"; `989308e` "Ask (1/4): grammar, comparisons, dates, constraints, logic, longest path (#166)"; `100f201` "Ask (5/5): remove the unused language-model path (#172)"; [docs/deploy.md §10](../deploy.md) (the measurement of the model); [docs/architecture.md §7](../architecture.md) "The Gantt "Ask" field: talking to the schedule without a model reading it"; [CONTRIBUTING.md](../../CONTRIBUTING.md) "Where a change goes"; Oracle P6 help 101248 (P6 Check Schedule: Late Activities, hard constraints) and 46278 (finish variance in working time), which "late" follows |
+
+Superseded in part by [ADR-0042](0042-ask-proposes-filters-the-reader-picks.md): the answer sentence, the confidence and the measurement command (`ask-bench`). The rest stays.
 
 ## Context
 

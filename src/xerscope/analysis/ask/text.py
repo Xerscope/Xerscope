@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import difflib
-import functools
 import re
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Iterable
 
 import pandas as pd
 
@@ -17,8 +16,6 @@ import pandas as pd
 # unknown words x the file's words.
 FUZZY = 0.85
 MAX_FUZZY = 5
-MARGIN = 0.05  # a fuzzy WBS pick whose runner-up node scores within this is unsure (two clusters as close)
-SURE = 0.9  # confidence at or above which the page shows no "unsure" mark
 
 # words that carry no filter, dropped before the leftover becomes a text search. "tâche",
 # "task", "activité" do not filter the activity type: milestones stay in "tâches critiques".
@@ -71,22 +68,6 @@ def tokens(text: str) -> list[str]:
     return found
 
 
-def phrase_pattern(phrases: list[str]) -> re.Pattern:
-    alternatives = sorted({fold(p) for p in phrases}, key=len, reverse=True)
-    return re.compile(r"(?<![a-z0-9])(?:" + "|".join(map(re.escape, alternatives)) + r")(?![a-z0-9])")
-
-
-def take(text: str, phrases: list[str]) -> tuple[str, list[int]]:
-    """Blank every occurrence of the phrases in ``text``; where each was found, in order."""
-    found: list[int] = []
-
-    def blank(match: re.Match) -> str:
-        found.append(match.start())
-        return " " * len(match.group(0))
-
-    return phrase_pattern(phrases).sub(blank, text), found
-
-
 # common words a typo pass never reads as a label ("long" is not "Long-lead", "next" not "nest")
 _COMMON_WORDS = """
     next this last long short week weeks month start starting end ending time first early high low big small
@@ -102,49 +83,19 @@ def typo_word(word: str) -> bool:
     return len(word) >= 5 and not any(c.isdigit() for c in word) and word not in STOP and word not in COMMON
 
 
-def closest(words: list[str], phrases: list[str] | Index, spaced: bool = False) -> tuple[str, str, float] | None:
-    """The word closest to one of the phrases (5+ letters, same first letter, length within 2;
-    single words unless ``spaced``), with the ratio, when at least FUZZY: a typo ("critque",
-    "fondation") still finds its phrase, at a lower confidence. The first MAX_FUZZY words only."""
-    best = None
-    for word in [w for w in words if typo_word(w.split()[-1])][:MAX_FUZZY]:  # the typo is in the last word
-        candidates = [p for p in _near(phrases, word) if spaced or " " not in p]
-        for phrase in difflib.get_close_matches(word, candidates, n=1, cutoff=FUZZY):
-            ratio = difflib.SequenceMatcher(None, word, phrase).ratio()
-            if best is None or ratio > best[2]:
-                best = (word, phrase, ratio)
-    return best
+def closest(word: str, phrases: Iterable[str]) -> str | None:
+    """The phrase ``word`` may misspell: "critque" finds "critique", "crnae" finds "crane"; None: nothing is close.
 
-
-def _near(phrases: list[str] | Index, word: str) -> list[str]:
-    """The phrases a typo on ``word`` may stand for: same first letter, length within 2, 5+ letters."""
-    if isinstance(phrases, Index):
-        return phrases.near(word)
-    return [p for p in phrases if len(p) >= 5 and p[:1] == word[:1] and abs(len(p) - len(word)) <= 2]
-
-
-@functools.lru_cache(maxsize=4)
-def index(words: frozenset[str]) -> Index:
-    """The ``Index`` of a vocabulary's words, built once per vocabulary."""
-    return Index(words)
-
-
-class Index:
-    """A file's words by first letter and length, built once: a typo looks at a handful of them."""
-
-    def __init__(self, words) -> None:
-        self.buckets: dict[tuple[str, int], list[str]] = {}
-        for word in sorted(words):
-            if len(word) >= 5:
-                self.buckets.setdefault((word[0], len(word)), []).append(word)
-
-    def near(self, word: str) -> list[str]:
-        return [w for n in range(len(word) - 2, len(word) + 3) for w in self.buckets.get((word[:1], n), [])]
-
-
-def with_synonyms(words: list[str], lexicon: Mapping[str, tuple[str, ...]]) -> list[str]:
-    """``words`` and, for each, the words of its group: what a sentence may say for it."""
-    seen = dict.fromkeys(words)
-    for word in words:
-        seen.update(dict.fromkeys(lexicon.get(word, ())))
-    return list(seen)
+    Both of 5+ letters, with the same first letter and a length within 2, at a ratio of FUZZY or more; else the
+    same letters in another order.
+    """
+    if not typo_word(word.split()[-1]):  # the typo is in the last word
+        return None
+    near = [
+        phrase
+        for phrase in phrases
+        if len(phrase) >= 5 and phrase[:1] == word[:1] and abs(len(phrase) - len(word)) <= 2
+    ]
+    found = difflib.get_close_matches(word, near, n=1, cutoff=FUZZY)
+    swapped = [phrase for phrase in near if sorted(phrase) == sorted(word)]
+    return next(iter(found + swapped), None)

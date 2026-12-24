@@ -1,0 +1,11 @@
+# In CI only: the TLS end of each public name, in Tailscale's place (deploy/tailscale-serve.json): 443 to
+# 127.0.0.1:8080 of the namespace shared with the node's Caddy, the visitor's address in X-Forwarded-For.
+{
+	admin off
+	auto_https off
+}
+
+:8443 {
+	tls /edge/edge.crt /edge/edge.key
+	reverse_proxy 127.0.0.1:8080
+}

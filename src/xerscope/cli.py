@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 import subprocess
 import sys
 import time
-from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 
@@ -754,180 +752,17 @@ def _crosscheck_cpm_file(path: Path, show: int):
 def _args_sample(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--out", default="data/sample")
     parser.add_argument("--weeks", type=int, default=8)
+    parser.add_argument(
+        "--units", type=int, default=1, help="process units of the project: 120 make over 3,000 activities"
+    )
 
 
 def _cmd_sample(args: argparse.Namespace) -> int:
     from .sample import generate
 
-    for sample_path in generate(args.out, weeks=args.weeks):
+    for sample_path in generate(args.out, weeks=args.weeks, units=args.units):
         print(sample_path)
     return 0
-
-
-def _args_ask_bench(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("path", help="an XER file or a folder of them (the latest update is read)")
-    parser.add_argument("--cases", action="append", default=[], help="TOML of [[case]] sentences; repeatable")
-    parser.add_argument(
-        "--self",
-        action="store_true",
-        help="score the file's own lexicon: every WBS node, resource, status and float, said every way the "
-        "grammar should read; prints the labels it cannot name (what a lexicon file should add)",
-    )
-    parser.add_argument(
-        "--anonymize",
-        action="store_true",
-        help="score on the anonymised copy of the file: the output and the sentences carry "
-        "the new codes only; a sentence still holding an original value is refused (real schedules)",
-    )
-    parser.add_argument(
-        "--lexicon", default="", help="a folder of *.toml synonym groups to add (XERSCOPE_LEXICON/curated)"
-    )
-    parser.add_argument("--show", type=int, default=20, help="sentences missed to print per set")
-
-
-def _anonymised_bench(path: Path, cases: list[dict]):
-    """The anonymised file's snapshot and the cases rewritten for it: a WBS code, a resource, a
-    code value or a name in a sentence or an expectation becomes its new code; a case that
-    searches activity names is set aside (their words are rebuilt labels, not words); a
-    sentence that still holds an original text value is refused. Returns (snapshot, cases,
-    set aside, refused)."""
-    from .analysis import query
-    from .anonymize import Anonymizer
-    from .xer import build_snapshot, parse_bytes, read_xer
-
-    raw = read_xer(path)
-    real = build_snapshot(raw)
-    anonymous = Anonymizer.from_raws([raw])
-    copy = parse_bytes(anonymous.xer(raw), source=anonymous.xer_name(raw, real.data_date))
-    snapshot = build_snapshot(copy)
-    names = []  # (original text, new code) longest first: what a sentence may say, and what it becomes
-    for label in query.vocabulary(real).wbs.values():
-        code, _, name = label.partition(" · ")
-        names += [(code, anonymous.code("W", code)), (name, anonymous.code("W", code))]
-    for short, name in query.vocabulary(real).resources.values():
-        names += [(short, anonymous.code("R", short)), (name, anonymous.code("R", short))]
-    names = [(text, new) for text, new in names if text and new]
-    names.sort(key=lambda pair: -len(pair[0]))
-
-    rewritten, refused = [], 0
-    aside: dict[str, int] = {}  # reason a case is set aside -> how many
-    for case in cases:
-        outcome = _anonymised_case(case, names, anonymous)
-        if isinstance(outcome, dict):
-            rewritten.append(outcome)
-        elif outcome == REFUSED:
-            refused += 1  # counted, never printed: it holds an original value
-        else:
-            aside[outcome] = aside.get(outcome, 0) + 1
-    return snapshot, rewritten, aside, refused
-
-
-SEARCHES_NAMES = "searching activity names or code values"
-NAMES_BY_SYNONYM = "naming a node or a resource by a synonym or a part of its name"
-REFUSED = "refused"
-
-
-def _anonymised_case(case: dict, names: list[tuple[str, str]], anonymous) -> dict | str:
-    """One case rewritten for the anonymised file, or why it is not scored: ``SEARCHES_NAMES``,
-    ``NAMES_BY_SYNONYM`` (set aside) or ``REFUSED`` (it still holds an original value)."""
-    if case.get("search") or case.get("codes"):
-        return SEARCHES_NAMES
-    text = case["text"]
-    for original, new in names:
-        text = re.sub(rf"(?<![\w])(?:{re.escape(original)})(?![\w])", new, text, flags=re.IGNORECASE)
-    if anonymous.leaks([text]):
-        return REFUSED
-    new_case = {**case, "text": text}
-    if case.get("wbs"):
-        new_case["wbs"] = anonymous.code("W", case["wbs"])
-    if case.get("resources"):
-        new_case["resources"] = [anonymous.code("R", name) for name in case["resources"]]
-    wanted = [new_case.get("wbs") or "", *new_case.get("resources", [])]
-    if any(code and code not in text for code in wanted):  # "mécanique", "achats": a synonym or a part of a name
-        return NAMES_BY_SYNONYM
-    return new_case
-
-
-def _cmd_ask_bench(args: argparse.Namespace) -> int:
-    """Share of sentences the Gantt Ask field turns into the right filters, per set and per field:
-    the keyword grammar. The exit code is 0 whatever the
-    ratios: tests/test_ask_bench.py holds the floors."""
-    from .store import SnapshotStore
-
-    files = _expand([args.path])
-    real = SnapshotStore.from_paths(files).latest
-    latest = next(file for file in files if file.name == real.source or str(file).endswith(real.source))
-    if not args.cases and not args.self:
-        raise SystemExit("xerscope ask-bench: give --cases FILE and/or --self")
-    if args.self:
-        _print_own_coverage(real, args.lexicon, args.show, names_shown=not args.anonymize)
-    for cases_path in args.cases:
-        _print_scores(cases_path, real, latest if args.anonymize else None, args.lexicon, args.show)
-    return 0
-
-
-def _bench_lexicon(folder: str):
-    """The lexicon of ``folder`` (none when ""), its load errors printed."""
-    from .analysis import query
-
-    lexicon, errors = query.load_lexicon(*([folder] if folder else []))
-    for error in errors:
-        print(f"  lexicon error: {error}")
-    return lexicon
-
-
-def _print_own_coverage(real, lexicon_folder: str, show: int, names_shown: bool) -> None:
-    """``--self``: how many labels of the file the grammar reaches, and the phrases that miss the others.
-
-    ``names_shown`` False (``--anonymize``): the labels missed are counted by kind, and neither they nor
-    the file is named.
-    """
-    from .analysis import query
-
-    vocab = query.vocabulary(real, lexicon=_bench_lexicon(lexicon_folder))
-    scored, missed = query.coverage(vocab)
-    labels = scored["label"].nunique()
-    print(f"\n{real.source if names_shown else 'the file'}: {len(scored)} phrases for {labels} labels of the file")
-    print(f"  labels covered: {labels - len(missed)}/{labels} = {(labels - len(missed)) / labels:.0%}")
-    if not names_shown:
-        kinds = Counter(label.split(" ", 1)[0] for label in missed)
-        print("  not reached: " + (", ".join(f"{count} {kind}" for kind, count in sorted(kinds.items())) or "none"))
-        return
-    for label in missed:
-        phrases = scored.loc[(scored["label"] == label) & ~scored["exact"], "text"].tolist()
-        print(f"  not reached: {label}: {', '.join(repr(phrase) for phrase in phrases[:show])}")
-
-
-def _print_scores(cases_path: str, real, file_to_anonymise: Path | None, lexicon_folder: str, show: int) -> None:
-    """One set of sentences scored on the file, or on its anonymised copy: the share right per
-    field and per confidence, then the first sentences missed."""
-    from .analysis import query
-
-    cases = query.load_cases(cases_path)
-    snapshot = real
-    if file_to_anonymise is not None:
-        snapshot, cases, aside, refused = _anonymised_bench(file_to_anonymise, cases)
-        print(f"\n{cases_path}: anonymised copy {snapshot.source}; {len(cases)} sentences scored")
-        for reason, count in aside.items():
-            print(f"  set aside: {count} {reason} (not expressible with the new codes)")
-        if refused:
-            print(f"  refused: {refused} still holding an original value after rewriting")
-    else:
-        print(f"\n{cases_path}: {len(cases)} sentences on {snapshot.source}")
-    vocab = query.vocabulary(snapshot, lexicon=_bench_lexicon(lexicon_folder))
-    scored = query.score(cases, vocab)
-    shares = "  ".join(f"{field} {share:.0%}" for field, share in query.ratios(scored).items())
-    print(f"  keywords  {shares}")
-    by_confidence = [
-        f"{name}: {int(row['sentences'])} sentences, {row['exact']:.0%} right"
-        for name, row in query.by_confidence(scored).iterrows()
-        if row["sentences"]
-    ]
-    print("            " + "  ".join(by_confidence))
-    missed = scored[~scored["exact"]]
-    for _, row in missed.head(show).iterrows():
-        wrong = ", ".join(field for field in query.FIELDS if not row[field])
-        print(f"    missed: {row['text']!r} ({wrong}; confidence {row['confidence']:.2f})")
 
 
 def _args_lexicon(parser: argparse.ArgumentParser) -> None:
@@ -942,7 +777,7 @@ def _args_lexicon(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--out",
         default="",
-        help="with build: the lexicon folder (XERSCOPE_LEXICON): rewrites generated/, purges suggested/",
+        help="with build: the lexicon folder (XERSCOPE_LEXICON): rewrites generated/",
     )
 
 
@@ -1017,9 +852,8 @@ def _build_lexicon(source: str, out: str) -> int:
     """ROOT/generated/variants.toml: the variants of each source column of SOURCE's XER files,
     replaced whole (temporary file, rename, 0600); ROOT/generated/report.txt: the groups per
     column, those new since the last run and the pairs one letter apart, to review, never read
-    by Ask, and the exports skipped (``_lexicon_export``) with their reason; ROOT/suggested/: the
-    suggestions not copied into ROOT/curated/ after the retention purged. Only generated/ and
-    suggested/ are written; a missing one is named (exit 1), never created (owned by root under
+    by Ask, and the exports skipped (``_lexicon_export``) with their reason.
+    Only generated/ is written; missing, it is named (exit 1), never created (owned by root under
     Docker, the app could not write it). No export passes the check: generated/ is left as it
     is (exit 1). The output names no export: their names are often the project's."""
     from datetime import UTC, datetime
@@ -1031,12 +865,10 @@ def _build_lexicon(source: str, out: str) -> int:
     if not source or not out:
         print("usage: xerscope lexicon build FOLDER --out LEXICON_FOLDER")
         return 2
-    root, now = Path(out), datetime.now(UTC)
-    generated = root / query.GENERATED
-    for folder in (generated, root / query.SUGGESTED):
-        if not folder.is_dir():
-            print(f"error: create {folder} owned by the app account, see docs/deploy.md §10")
-            return 1
+    generated, now = Path(out) / query.GENERATED, datetime.now(UTC)
+    if not generated.is_dir():
+        print(f"error: create {generated} owned by the app account, see docs/deploy.md §10")
+        return 1
     found, read, skipped = _terms_of_exports(source)
     if not read:
         print(f"error: no valid XER file in the source folder ({len(skipped)} skipped), generated/ left as it is")
@@ -1052,7 +884,7 @@ def _build_lexicon(source: str, out: str) -> int:
     print(f"{total} group(s) from {read} file(s) written, {added} new")
     if skipped:
         print(f"{len(skipped)} file(s) skipped, named in generated/report.txt")
-    return _purge_suggestions(root, now)
+    return 0
 
 
 def _groups_not_in(groups: dict, earlier_groups: dict) -> dict:
@@ -1097,21 +929,6 @@ def _lexicon_report(now, read: int, skipped: list[str], groups: dict, new: dict,
     if skipped:
         lines += ["", "skipped (not read):", *skipped]
     return "\n".join(lines) + "\n"
-
-
-def _purge_suggestions(root: Path, now) -> int:
-    """The suggestions past their retention and not copied into curated/ purged; 1 when their file is not TOML."""
-    from .analysis import query
-    from .analysis.ask import suggested
-
-    curated, _ = query.load_lexicon(root / query.CURATED)
-    try:
-        kept, purged = suggested.purge(root / query.SUGGESTED, curated, now)
-    except ValueError:  # tomllib.TOMLDecodeError: the file was edited by hand
-        print(f"suggestions: {suggested.FILE} is not TOML, left as it is")
-        return 1
-    print(f"suggestions: {kept} kept, {purged} purged")
-    return 0
 
 
 def _args_dalux(parser: argparse.ArgumentParser) -> None:
@@ -1217,11 +1034,6 @@ COMMANDS = {
     "pv-compare": ("PV and EV labour units against a P6 Activities export (CSV)", _args_pv_compare, _cmd_pv_compare),
     "dalux": ("read a Dalux list export (XLSX) and count its items", _args_dalux, _cmd_dalux),
     "sample": ("generate demo weekly XER files", _args_sample, _cmd_sample),
-    "ask-bench": (
-        "score the Gantt Ask field's parsers on sentences with known filters",
-        _args_ask_bench,
-        _cmd_ask_bench,
-    ),
     "lexicon": (
         "list or check the trade words the Ask field reads as one; `build` writes the files' own variants",
         _args_lexicon,

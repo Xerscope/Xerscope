@@ -7,6 +7,7 @@ Measured on public XER files, the one-letter rule joined different words ("scree
 
 from __future__ import annotations
 
+from askkit import kept, read
 from xerkit import ROOT_WBS, snap, todo, xer_text
 
 from xerscope import cli
@@ -51,13 +52,12 @@ def test_ask_reads_screen_without_screed():
     unknown there and must not be read as "screed" through a variant group."""
     shown = snap([todo("B1", task_name="Screed floor L1"), todo("B2", task_name="Slab pour")])
     vocab = query.vocabulary(shown, variants=query.lexicons(query.variants([_file()])))
-    got = query.parse_keywords("screen", vocab)
-    assert query.apply(got, shown.activities, shown).rows.empty and got.ignored == ("screen",)
-    slabs = query.apply(query.parse_keywords("slabs", vocab), shown.activities, shown).rows
-    assert list(slabs["task_name"]) == ["Slab pour"]  # a plural is still read through its group
+    asked = read("screen", vocab)
+    assert asked.clauses == () and "screen" in (*asked.unread, *asked.guessed)  # at most offered, never applied
+    assert kept("slabs", shown, vocab=vocab) == {"B2"}
 
 
-def _build(tmp_path, capsys, folders=("generated", "curated", "suggested")) -> tuple[int, str]:
+def _build(tmp_path, capsys, folders=("generated", "curated")) -> tuple[int, str]:
     source = tmp_path / "xer"
     source.mkdir()
     (source / "a.xer").write_text(
@@ -81,12 +81,8 @@ def test_lexicon_build_writes_safe_groups_and_lists_the_pairs_to_review(tmp_path
 
 
 def test_lexicon_build_names_a_missing_folder(tmp_path, capsys):
-    for missing in ("generated", "suggested"):
-        root = tmp_path / missing
-        root.mkdir()
-        folders = [f for f in ("generated", "curated", "suggested") if f != missing]
-        code, out = _build(root, capsys, folders)
-        assert code != 0
-        expected = f"create {root / 'lexicon' / missing} owned by the app account, see docs/deploy.md §10"
-        assert expected in out and "Traceback" not in out
-        assert not (root / "lexicon" / missing).exists()  # never created by the build
+    code, out = _build(tmp_path, capsys, ("curated",))
+    assert code != 0
+    missing = tmp_path / "lexicon" / "generated"
+    assert f"create {missing} owned by the app account, see docs/deploy.md §10" in out and "Traceback" not in out
+    assert not missing.exists()  # never created by the build

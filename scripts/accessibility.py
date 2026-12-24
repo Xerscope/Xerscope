@@ -83,15 +83,16 @@ def markdown(states: int, findings: list[dict], new: list[dict], gone: list[tupl
 
 
 @contextlib.contextmanager
-def demo_app(more_environment: dict[str, str] | None = None):
+def demo_app(more_environment: dict[str, str] | None = None, units: int = 1):
     """The app on a fresh demo series, on a free local port; yields its address.
 
     ``more_environment``: variables added to the app's own (scripts/gantt_check.py slows an analysis with one).
+    ``units``: the process units of the project (sample.generate); 120 make over 3,000 activities.
     """
     from xerscope.sample import generate
 
     with tempfile.TemporaryDirectory() as folder, socket.socket() as probe:
-        generate(folder, weeks=8)
+        generate(folder, weeks=8, units=units)
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
         probe.close()
@@ -150,21 +151,14 @@ def _findings(axe: str, page, state: str) -> list[dict]:
     return found
 
 
-def open_from_menu(page, name: str, wait: bool = True) -> None:
-    """Open a page from the top bar: its link is in the menu of its group, opened here when it is not in sight.
+def open_by_address(page, name: str, wait: bool = True) -> None:
+    """Open a page by its address, within the session: also Report, set aside and in no menu.
 
-    ``wait`` False returns at the click, for a check of what the page shows while its script still runs.
+    ``wait`` False returns at once, for a check of what the page shows while its script still runs.
     """
-    link = page.locator(f"a[href$='/{name}']:not([inert] *)")
-    for menu in page.locator("[data-testid=stTopNavSection]").all():
-        if link.count() and link.first.is_visible():
-            break
-        menu.click()
-        page.wait_for_timeout(300)
-        if link.count() and link.first.is_visible():
-            break
-        page.keyboard.press("Escape")
-    link.first.click()
+    page.evaluate(
+        "name => { history.pushState({}, '', '/' + name); dispatchEvent(new PopStateEvent('popstate')); }", name
+    )
     if wait:
         settle(page)
 
@@ -204,17 +198,12 @@ def measure(address: str, axe: str) -> tuple[int, list[dict], bool]:
             page.get_by_role("button", name="Done").click()
             page.locator("[role=dialog]").wait_for(state="detached")
             settle(page)
-            page.get_by_test_id("stExpandSidebarButton").click()  # the app shuts the sidebar once files are read
-            page.wait_for_timeout(500)
             files_line.hover()
             page.wait_for_timeout(600)
             findings += _findings(axe, page, f"Files line under the pointer, {theme}")
-            page.get_by_test_id("stSidebarHeader").hover()
-            page.get_by_test_id("stSidebarCollapseButton").locator("button").click()
-            page.wait_for_timeout(500)
             states += 3
             for name in PAGES:
-                open_from_menu(page, name)
+                open_by_address(page, name)
                 for width, (pixels, height) in WIDTHS.items():
                     page.set_viewport_size({"width": pixels, "height": height})
                     page.wait_for_timeout(700)

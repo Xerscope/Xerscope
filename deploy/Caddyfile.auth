@@ -56,10 +56,14 @@
                 key {client_ip}
                 ipv6_prefix 64
                 events 300               # a first visit loads ~135 files of Pocket ID's pages within seconds
-                                         # (measured on the NAS: 120 answered 429 to its JS chunks)
+                                         # (measured on the first deployment: 120 answered 429 to its JS chunks)
                 window 1m
             }
         }
+        # behind here, the visitor's address as this Caddy read it (trusted_proxies), never the
+        # client's own copy of these two headers (ASVS 15.3.4)
+        request_header X-Real-IP {client_ip}
+        request_header -X-Request-Id
         # the secret entry: the pass cookie, and a redirect to the same address without the prefix. A redirect,
         # not a rewrite: Pocket ID's pages route on the browser's own address, and /<prefix>/setup left in the
         # address bar is a page they do not know (they send it to /login?redirect=/<prefix>/...)
@@ -108,13 +112,17 @@
         header @pkce_refused X-Refused-By pkce-s256   # tells this refusal from Pocket ID's own 400 in the log
         respond @pkce_refused 400
         reverse_proxy https://idp:1411 {
+            # one address, the visitor's. Left alone, Caddy appends its own peer (tailscaled, 127.0.0.1) and
+            # Pocket ID reads the list from the right: 127.0.0.1 for everybody, so one visitor's failed
+            # passkeys throttled every reader, and its audit log told no one apart
+            header_up X-Forwarded-For {client_ip}
             transport http {
                 tls_trust_pool file /pki/ca.crt
             }
         }
     }
     # an error (the rate limit's 429, a proxy's 502) skips deferred header ops, so `header -Server` above
-    # does not reach it: the error route removes the names itself (the log of the NAS showed "Server: Caddy"
+    # does not reach it: the error route removes the names itself (the log of the first deployment showed "Server: Caddy"
     # on each 429). Caddy also adds "Via: 2.0 Caddy" to every proxied response; neither names a version,
     # neither has to tell a visitor what answers
     handle_errors {

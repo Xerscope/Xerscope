@@ -17,7 +17,7 @@ from rulekit import STANDARDS, codes, run_on_store
 import xerscope
 from xerscope.analysis import Baseline, health_history
 from xerscope.analysis.activity_trail import logic_by_update
-from xerscope.analysis.explain import READINGS
+from xerscope.analysis.readings import READINGS
 from xerscope.analysis.relationship_changes import relationship_changes
 from xerscope.analysis.wbs import rollup
 from xerscope.app import theme as app_theme
@@ -96,7 +96,7 @@ def test_gantt_rows_on_the_demo_series(store):
 def test_gantt_task_rows_carry_p6_durations_and_the_grid_options(store):
     """An activity row carries P6's original and remaining duration in working days (TASK
     target_drtn_hr_cnt, remain_drtn_hr_cnt over the calendar's hours per day: xer.model), to one
-    decimal; a WBS row has none. The defaults draw the Gantt page's grid: % complete and float, the
+    decimal; a WBS row has none. The defaults draw the Gantt page's grid: float and finish, the
     timeline, no level bands."""
     s = store.latest
     tasks = s.activities.assign(category=categorise(s.activities))
@@ -107,7 +107,7 @@ def test_gantt_task_rows_carry_p6_durations_and_the_grid_options(store):
         assert row["remaining_d"] == round(float(by_code.loc[row["code"], "remaining_d"]), 1)
     assert all("original_d" not in r for r in rows if r["kind"] == "wbs")
     data = gantt_data(rows)
-    assert [column["key"] for column in data["columns"]] == ["float_d", "start", "finish", "pct"]
+    assert [column["key"] for column in data["columns"]] == ["float_d", "finish"]
     assert (data["timeline"], data["levelBands"]) == (True, False)
     tasks_page = gantt_data(rows, columns=ACTIVITIES_COLUMNS, timeline=False, level_bands=True)
     assert [column["label"] for column in tasks_page["columns"]][:2] == ["Original (wd)", "Remaining (wd)"]

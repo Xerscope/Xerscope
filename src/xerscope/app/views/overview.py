@@ -1,82 +1,100 @@
-import pandas as pd
+"""Overview page: where the project finishes, how it performs, and what to look at first."""
+
 import streamlit as st
 
 from xerscope.analysis import standard_score
-from xerscope.analysis.explain import KPI_FORMULAS, critical_definition
+from xerscope.analysis.explain import critical_definition
 from xerscope.analysis.progress import finish_shift_since_first
+from xerscope.analysis.readings import KPI_FORMULAS
 from xerscope.app import sign_in, ui
 from xerscope.app.cache import (
+    ppc_by_week,
+    project_point,
     score_errors,
     score_job,
     standard_results,
     standard_results_held,
 )
-from xerscope.app.loading import (
-    background_jobs,
-)
+from xerscope.app.loading import background_jobs
 from xerscope.app.session import counted
-from xerscope.app.state import (
-    page_header,
-    require_store,
-    standards,
-)
+from xerscope.app.state import page_header, require_store, standards
 from xerscope.config import DEFAULT_SETTINGS
+from xerscope.report.sections import in_words, performance_alerts
 from xerscope.viz import build_finish_trend
 from xerscope.xer.load_warnings import LIMITS
+
+# the page that explains each subject of the "To look at" list
+PAGE_OF_SUBJECT = {
+    "Finish": ("forensics", "Delay analysis"),
+    "Commitments": ("ppc", "PPC & progress"),
+    "Earned value": ("earned_value", "Earned value"),
+    "Schedule quality": ("health", "Schedule health"),
+}
 
 store = require_store()
 latest = store.latest
 summary = store.summary
 last = summary.iloc[-1]
 before = summary.iloc[-2] if len(summary) > 1 else None
+point = project_point(latest)
+spi = None if point is None else point.spi
 
-page_header(
-    "Overview",
-    store,
-    latest,
-    lead=f"{len(store)} weekly update(s) loaded, "
-    f"{ui.fmt_date(store.first.data_date)} → {ui.fmt_date(latest.data_date)}.",
-)
 
-shift = last["finish_shift_wd"]
-total = finish_shift_since_first(store)
-ui.kpis(
-    [
-        (
-            "Forecast finish",
-            ui.fmt_date(latest.finish_date),
-            None if pd.isna(shift) else f"{ui.SHIFT_WD_FORMAT.format(shift)} vs previous update",
-            "Latest early finish of the project, against the previous update, on the project calendar. "
-            f"{ui.SHIFT_WD_SENTENCE}",
-        ),
-        (
-            "Shift since first update",
-            ui.fmt_number(total, ui.SHIFT_WD_FORMAT),
-            None,
-            f"Forecast finish against the first loaded update, on the project calendar. {ui.SHIFT_WD_SENTENCE}",
-        ),
-        (
-            "Tasks complete",
-            f"{int(last['complete'])} / {int(last['activities'])}",
-            None if before is None else f"{int(last['complete'] - before['complete']):+d} this week",
-        ),
-        (
-            "Critical tasks",
-            int(last["critical"]),
-            None if before is None else f"{int(last['critical'] - before['critical']):+d} this week",
-            critical_definition(latest, DEFAULT_SETTINGS.critical_float_days),
-            "inverse",
-        ),
-    ],
-    formulas=KPI_FORMULAS,
-)
+def headline() -> str:
+    """The forecast finish and what it moved by since the first update, in one sentence."""
+    if latest.finish_date is None:
+        return "The latest update has no forecast finish"
+    sentence = f"The project finishes on {ui.fmt_date(latest.finish_date)}"
+    if before is None:
+        return sentence
+    return f"{sentence}: {in_words(finish_shift_since_first(store))} since the first update"
 
-ui.section(
-    "Score by standard",
-    "Criteria in pass over criteria evaluated, on the latest update and the baseline picked in the sidebar. "
-    "Shown once Schedule health or the button has computed them: the standards take several seconds "
-    "on a large file.",
-)
+
+def lead() -> str:
+    """The move of the last update, then what was read."""
+    read = (
+        f"{counted(len(store), 'update')} read, {ui.fmt_date(store.first.data_date)} → {ui.fmt_date(latest.data_date)}."
+    )
+    return read if before is None else f"This update: {in_words(last['finish_shift_wd'])}. {read}"
+
+
+def change_this_week(column: str) -> str | None:
+    """The count of ``column`` against the previous update's, None with one update."""
+    return None if before is None else f"{int(last[column] - before[column]):+d} this week"
+
+
+def show_figures() -> None:
+    """How much is done, against the plan, and how much is critical."""
+    percents = {} if point is None else point.as_row()
+    ui.kpis(
+        [
+            (
+                "Percent complete",
+                ui.fmt_number(percents.get("ev_pct"), "{:.1f} %"),
+                None if point is None else f"{ui.fmt_number(percents['pv_pct'], '{:.1f} %')} planned",
+                "Whole project, in labor units. The figure of the Earned value page.",
+                "off",
+            ),
+            (
+                "SPI (labor units)",
+                ui.fmt_number(spi, "{:.2f}"),
+                None,
+                "Whole project; below 1, less work earned than planned. The figure of the Earned value page.",
+            ),
+            ("Tasks complete", f"{int(last['complete'])} / {int(last['activities'])}", change_this_week("complete")),
+            (
+                "Critical tasks",
+                int(last["critical"]),
+                change_this_week("critical"),
+                critical_definition(latest, DEFAULT_SETTINGS.critical_float_days),
+                "inverse",
+            ),
+        ]
+    )
+    figures = ("Forecast finish", "Shift since first update", "Percent complete", "SPI (labor units)")
+    ui.formulas_popover((*figures, "Tasks complete", "Critical tasks"), KPI_FORMULAS)
+
+
 available = standards()  # the built-in ones, the XERSCOPE_STANDARDS folder and this session's uploads
 loading = st.session_state.get("_load_job") is not None  # the series is still being read
 
@@ -133,27 +151,70 @@ def poll_scores() -> None:
     score_section(polling=True)
 
 
-if background_jobs() and not loading and is_a_score_missing():
-    st.fragment(sign_in.polled(poll_scores), run_every=1.0)()
-else:
-    score_section(polling=False)
+def failing_checks() -> list[tuple[str, str]]:
+    """The P6 checks that fail, once Schedule health or the scores have computed them."""
+    results = standard_results_held(available["P6"], latest)
+    if results is None:
+        return []
+    score = standard_score(results)
+    failed = len(score.failed_ids)
+    return [("Schedule quality", f"{failed} of the {score.evaluated} P6 criteria evaluated fail.")] if failed else []
 
-ui.section(
-    "Forecast finish by update",
-    "Each point is one weekly XER: where its schedule puts the project finish. "
-    "A rising line means the end date is slipping.",
-)
-ui.chart(build_finish_trend(summary))
 
-ui.section("Updates loaded")
-ui.table(summary.drop(columns=["snapshot_idx", "project"]), key="overview_updates", reading="overview_updates")
+def week_alerts() -> list[tuple[str, str]]:
+    """What the last week says to look at, the PPC and SPI in the words of the report; nothing with one update.
 
-if store.messages:
-    to_check = sum(message.category == LIMITS for message in store.messages)
-    st.page_link(
-        "views/messages.py",
-        label=f"{counted(len(store.messages), 'message')} while reading the files, {to_check} to check → Messages",
-        icon=":material/info:",
-        help="What reading the files said, one row per message with the files it comes from. To check: the limits, "
-        "what these files hold that xerscope reads differently from P6.",
+    The finish only as the files give it: what moved it takes a recalculation, left to Delay analysis.
+    """
+    if before is None:
+        return []
+    lost = in_words(last["finish_shift_wd"])
+    moved = [("Finish", f"The finish went later in this update: {lost}.")] if lost.endswith("lost") else []
+    return moved + performance_alerts(ppc_by_week(store)["ppc_week"], spi)
+
+
+def show_to_look_at() -> None:
+    """One line per thing to look at, with the page that explains it, then the messages of the reading."""
+    ui.section("To look at")
+    alerts = week_alerts() + failing_checks()
+    for subject, sentence in alerts:
+        page, title = PAGE_OF_SUBJECT[subject]
+        st.markdown(f"**{subject}**  \n{ui.md_text(sentence)}")
+        st.page_link(f"views/{page}.py", label=f"See {title}")
+    if not alerts:
+        st.caption("No figure crossed a threshold in this update.")
+    if store.messages:
+        to_check = sum(message.category == LIMITS for message in store.messages)
+        st.page_link(
+            "views/messages.py",
+            label=f"{counted(len(store.messages), 'message')} while reading the files, {to_check} to check → Messages",
+            icon=":material/info:",
+            help="What reading the files said, one row per message with the files it comes from. To check: the limits, "
+            "what these files hold that xerscope reads differently from P6.",
+        )
+
+
+page_header(headline(), store, latest, lead=lead())
+show_figures()
+trend, to_look_at = st.columns([3, 2], gap="large")
+with trend:
+    ui.section(
+        "Forecast finish by update",
+        "Each point is one weekly XER: where its schedule puts the project finish. "
+        "A rising line means the end date is slipping.",
     )
+    ui.chart(build_finish_trend(summary))
+with st.expander("Score by standard"):
+    st.caption(
+        "Criteria in pass over criteria evaluated, on the latest update and the baseline picked in the sidebar. "
+        "Shown once Schedule health or the button has computed them: the standards take several seconds "
+        "on a large file."
+    )
+    if background_jobs() and not loading and is_a_score_missing():
+        st.fragment(sign_in.polled(poll_scores), run_every=1.0)()
+    else:
+        score_section(polling=False)
+with st.expander("Updates loaded"):
+    ui.table(summary.drop(columns=["snapshot_idx", "project"]), key="overview_updates", reading="overview_updates")
+with to_look_at.container(key="to_look_at"):
+    show_to_look_at()

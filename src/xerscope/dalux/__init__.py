@@ -1,4 +1,4 @@
-"""Dalux list exports: an XLSX file on disk in, one row per item out (docs/adr/0032).
+"""Dalux list exports: an XLSX file on disk in, one row per item out (docs/adr/0035).
 
 ``columns.py`` says which title holds which field, which statuses are open and what the names are in P6;
 ``reader.py`` reads the file with it. Nothing here reads a schedule, and nothing goes over the network.

@@ -6,7 +6,7 @@ chain) and SVP 2.3.B.6 (the changes that change the longest path, update by upda
 
 import pandas as pd
 import pytest
-from xerkit import active, done, snap, todo
+from xerkit import active, done, hours, snap, todo
 
 from xerscope.analysis.longest_path import (
     DELETED,
@@ -18,6 +18,7 @@ from xerscope.analysis.longest_path import (
     SWITCHED,
     UNKNOWN,
     change_counts,
+    driving_tasks,
     longest_path,
     longest_path_funnel,
     path_changes,
@@ -36,6 +37,18 @@ def test_the_longest_path_is_the_one_p6_flagged_open_work_only():
     longer drives anything, so the path of the update is A and B."""
     snapshot = snap([todo("A", **ON_PATH), todo("B", **ON_PATH), todo("C"), done("D", **ON_PATH)])
     assert longest_path(snapshot) == (["A", "B"], P6_FLAG)
+
+
+@pytest.mark.oracle("standard")
+def test_the_driving_tasks_are_p6s_alone_when_asked():
+    """Flagged: A and the finished D, so A drives. None flagged: P6 alone names none, else the recalculated path
+    (A 80 h then B 80 h; C, 80 h alone, has float)."""
+    flagged = snap([todo("A", driving_path_flag="Y"), todo("B"), done("D", driving_path_flag="Y")])
+    assert driving_tasks(flagged, is_p6_only=True) == driving_tasks(flagged, is_p6_only=False) == (["A"], P6_FLAG)
+    tasks = [todo("A", **hours(80)), todo("B", **hours(80)), todo("C", **hours(80))]
+    unflagged = snap(tasks, [("A", "B", "FS", 0)])
+    assert driving_tasks(unflagged, is_p6_only=True) == ([], UNKNOWN)
+    assert driving_tasks(unflagged, is_p6_only=False) == (["A", "B"], RECALCULATED)
 
 
 @pytest.mark.oracle("standard")

@@ -8,7 +8,6 @@ import hashlib
 import json
 import platform
 import re
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -210,8 +209,8 @@ def test_pages_comparing_updates_ask_for_two_and_show_nothing_else(one_file_app,
 
 def test_earned_value_renders_with_a_single_update(one_file_app):
     """Earned value measures one update against its baseline: one file is enough, the page shows its
-    six indicators, the ten of the Earned Schedule and its two charts, and does not ask for a second
-    update."""
+    six indicators, the ten of the Earned Schedule, the four of the Earned Schedule min-max and its two
+    charts, and does not ask for a second update."""
     one_file_app.switch_page("views/earned_value.py").run()
     _ok(one_file_app)
     assert [m.label for m in one_file_app.metric] == [
@@ -233,6 +232,10 @@ def test_earned_value_renders_with_a_single_update(one_file_app):
         "Forecast finish (all updates)",
         "Forecast finish (plan's pace)",
         "TSPI (planned finish)",
+        "ESmin",
+        "ESmax",
+        "Forecast finish (ESmin)",
+        "Forecast finish (ESmax)",
     ]
     assert len(one_file_app.get("plotly_chart")) == 2
     assert not any("at least two" in i.value for i in one_file_app.info)
@@ -249,9 +252,23 @@ def _group(at, key: str):
     return next(group for group in at.get("button_group") if group.key == key)
 
 
-def _chips(at) -> list[str]:
-    """The Ask filters understood, as their × buttons name them."""
-    return [b.key.removeprefix("ask_drop:") for b in at.button if b.key and b.key.startswith("ask_drop:")]
+def _ask(at, sentence: str) -> dict[str, list[str]]:
+    """Type a sentence in the Gantt's Ask field; the readings its lists offer, {word: labels}."""
+    at.text_input(key="gantt_ask").set_value(sentence).run()
+    _ok(at)
+    lists = [box for box in at.selectbox if str(box.key).startswith("gantt_ask_slot:")]
+    return {box.label: [option.rsplit(" · ", 1)[0] for option in box.options] for box in lists}
+
+
+def _show_asked(at) -> set[str]:
+    """Apply the readings picked; the Activity IDs then drawn."""
+    at.button(key="gantt_ask_apply").click().run()
+    _ok(at)
+    return _drawn(at)
+
+
+def _drawn(at) -> set[str]:
+    return {row["code"] for row in _gantt_data(at)["rows"] if row["kind"] == "task"}
 
 
 def _toggle(at, label: str, value: bool) -> None:
@@ -282,23 +299,41 @@ def test_gantt_payload_carries_the_row_size_the_height_cap_and_an_epoch_that_fol
 
 
 @pytest.mark.oracle("property")
-def test_gantt_offers_the_four_timescales_month_by_default_and_sends_the_pick(app):
-    """Project (the whole project fits), Quarter, Month and Week, Month chosen first; the page sends the
-    name of the scale picked, in the order and the words of ``viz.gantt.TIMESCALES``; a pick cleared
-    (the control allows it) falls back to Month."""
-    from xerscope.viz.gantt import TIMESCALES
-
+def test_the_page_opens_the_gantt_on_the_month_scale(app):
+    """The scale is picked in the chart itself, so that it can be in full screen too (gantt.js: pickScale;
+    browser check: scripts/gantt_check.py): the page sends the one the chart opens on, and no control of its own."""
     app.switch_page("views/gantt.py").run()
-    group = _group(app, "gantt_timescale")
-    assert group.options == ["Project", "Quarter", "Month", "Week"] and group.value == "Month"
-    assert [name.capitalize() for name in TIMESCALES] == group.options
     assert _gantt_data(app)["timescale"] == "month"
-    for option in group.options:
-        _group(app, "gantt_timescale").set_value(option).run()
-        _ok(app)
-        assert _gantt_data(app)["timescale"] == option.lower()
-    _group(app, "gantt_timescale").set_value(None).run()
-    assert _gantt_data(app)["timescale"] == "month"
+    assert not [group for group in app.button_group if group.key == "gantt_timescale"]
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("flagged", "p6_only", "else_recalculated"),
+    [
+        ({"C": "Y"}, {"C"}, {"C"}),  # P6's own path is read, whatever xerscope would recalculate
+        ({}, set(), {"A", "B"}),  # none flagged: A (80 h) then B (80 h) sets the finish, C (8 h) has float
+    ],
+)
+def test_the_gantt_keeps_the_driving_tasks_alone(tmp_path, monkeypatch, flagged, p6_only, else_recalculated):
+    """Driving: on the longest path, "the sequence of driving activities that determine the project end date"
+    (Oracle, About Critical Path Activities). P6's flags alone by default, and the page says when there are none."""
+    tasks = [
+        todo(code, **hours(length), driving_path_flag=flagged.get(code, "N"))
+        for code, length in [("A", 80), ("B", 80), ("C", 8)]
+    ]
+    (tmp_path / "path.xer").write_text(xer_text(tasks, [("A", "B", "FS", 0)]), encoding="utf-8")
+    at = _run(tmp_path, monkeypatch)
+    at.switch_page("views/gantt.py").run()
+    assert _drawn(at) == {"A", "B", "C"}
+    _toggle(at, "Driving tasks only", True)
+    assert _drawn(at) == p6_only
+    assert any("P6 flagged no driving task" in info.value for info in at.info) == (not p6_only)
+    at.radio(key="gantt_driving_source").set_value("P6, else recalculated").run()
+    _ok(at)
+    assert _drawn(at) == else_recalculated
+    read = "flagged by P6" if flagged else "recalculated: P6 flagged none"
+    assert any(f"driving tasks in the project ({read})" in caption.value for caption in at.caption)
 
 
 @pytest.mark.oracle("property")
@@ -320,14 +355,12 @@ def test_the_gantt_opens_without_a_cpm_pass_and_computes_the_driving_links_when_
     first = _gantt_data(app)
     assert passes == []
     assert first["isLogicPending"] and first["hasLogic"] and first["links"] == [] and not first["isDrivingKnown"]
-    assert {update["added"] for update in first["updates"]} == {None}
     app.session_state["gantt_logic_asked"] = True
     app.run()
     _ok(app)
     asked = _gantt_data(app)
     assert passes and not asked["isLogicPending"] and asked["isDrivingKnown"]
     assert asked["links"]
-    assert None not in {update["added"] for update in asked["updates"]}
     app.run()  # held by the session from then on: not pending again
     assert not _gantt_data(app)["isLogicPending"]
 
@@ -338,7 +371,7 @@ def test_a_run_stopped_while_the_gantt_computes_its_links_is_taken_up_by_the_nex
     asking again; and each drawing without links carries a new request number, so that the chart can ask again."""
     from xerscope.analysis import relationship_changes
 
-    counted = relationship_changes.changes_by_update
+    compared = relationship_changes.relationship_changes
 
     def stopped(*_arguments, **_options):
         raise RuntimeError("the run was stopped")
@@ -347,11 +380,11 @@ def test_a_run_stopped_while_the_gantt_computes_its_links_is_taken_up_by_the_nex
     first = _gantt_data(app)["logicRequest"]
     app.run()
     assert _gantt_data(app)["logicRequest"] > first > 0  # another drawing without links: another request
-    monkeypatch.setattr(relationship_changes, "changes_by_update", stopped)
+    monkeypatch.setattr(relationship_changes, "relationship_changes", stopped)
     app.session_state["gantt_logic_asked"] = True
     app.run()
     assert app.exception  # stopped before anything was held
-    monkeypatch.setattr(relationship_changes, "changes_by_update", counted)
+    monkeypatch.setattr(relationship_changes, "relationship_changes", compared)
     app.run()
     _ok(app)
     data = _gantt_data(app)
@@ -385,46 +418,7 @@ def test_gantt_wbs_choice_filters_and_options(app, store):
     assert [r["code"] for r in data["rows"] if r["kind"] == "task"] == ["C3020"]
     assert set(data["open"]) == {r["id"] for r in data["rows"] if r["kind"] == "wbs"}
     app.text_input[1].set_value("").run()
-    # the Ask field, the page's first control: a sentence becomes filters, an answer and chips
-    app.text_input[0].set_value("critical not started in civil works").run()
-    _ok(app)
-    data = _gantt_data(app)
-    drawn = [r for r in data["rows"] if r["kind"] == "task"]
-    assert drawn and all(r["code"][0] in "CM" and r["category"] == "Critical" for r in drawn)
-    assert any(m.value.startswith(f"{len(drawn)} activities critical not started in CIV") for m in app.markdown)
-    # the page is on CIV already: the funnel starts from its 8 tasks and names each step
-    assert any(c.value.startswith("8 → WBS CIV · Civil works 8 → status Not started ") for c in app.caption)
-    assert _chips(app) == ["Float: Critical", "Status: Not started", "WBS: CIV · Civil works"]
-    critical = app.button(key="ask_drop:Float: Critical")
-    assert critical.label == "Float: Critical ×"
-    critical.click().run()  # its × takes the filter off (query.without)
-    _ok(app)
-    assert _chips(app) == ["Status: Not started", "WBS: CIV · Civil works"]
-    rows = [r for r in _gantt_data(app)["rows"] if r["kind"] == "task"]
-    assert len(rows) > len(drawn) and any(r["category"] != "Critical" for r in rows)
-    line = next(c.value for c in app.caption if c.value.startswith("8 → WBS CIV · Civil works 8 → status Not started "))
-    assert "float Critical" not in line  # the funnel lost that step
-    app.text_input[0].set_value("jalons xyzzy civil").run()  # a word the file does not hold is dropped
-    data = _gantt_data(app)
-    assert all(r["milestone"] for r in data["rows"] if r["kind"] == "task") and data["rows"][0]["id"] == "w:7003"
-    assert any("« xyzzy » n'est ni dans ce fichier" in m.value for m in app.markdown)  # the answer in French
-    app.text_input[0].set_value("xyzzy").run()  # nothing understood: no activity, never every activity
-    _ok(app)
-    assert not [r for r in _gantt_data(app)["rows"] if r["kind"] == "task"]
-    assert any("no activity shown" in m.value and "xyzzy" in m.value for m in app.markdown)
-    app.text_input[0].set_value("commiss").run()  # a word nothing holds, close to Commissioning
-    _ok(app)
-    app.button(key="teach_commiss_wbs_COM · Commissioning").click().run()  # taught for the session
-    _ok(app)
-    assert _chips(app) == ["WBS: COM · Commissioning"]
-    assert app.session_state["taught"] == [("commiss", "COM · Commissioning")]
-    # the words taught stay in the session: no lexicon file leaves the app (the lexicon lives on the NAS)
-    assert not [b for b in app.get("download_button") if "taught" in b.label]
-    app.button(key="ask_clear").click().run()  # Show all empties the field
-    _ok(app)
-    assert app.text_input[0].value == "" and _chips(app) == []
-    _group(app, "gantt_timescale").set_value("Week").run()
-    assert _gantt_data(app)["timescale"] == "week"
+    app.selectbox(key="gantt_node").set_value("__project__").run()
     app.selectbox(key="gantt_cmp").set_value("Baseline (BL)").run()
     # the baseline outline is the file's planned dates (target_start_date, target_end_date), start before finish
     data = _gantt_data(app)
@@ -450,6 +444,40 @@ def test_gantt_wbs_choice_filters_and_options(app, store):
     _ok(app)
 
 
+@pytest.mark.oracle("property")
+def test_the_gantt_filters_on_the_ask_readings_once_the_reader_shows_them(app):
+    """Nothing is filtered by a sentence alone; shown, a change in a list applies at once; Show all lets go."""
+    app.switch_page("views/gantt.py").run()
+    everything = _drawn(app)
+    readings = _ask(app, "not started in civil works")
+    assert list(readings) == ["Condition", "civil works"]
+    assert readings["civil works"][0] == "WBS: Civil works" and readings["civil works"][-1] == "(left out)"
+    assert _drawn(app) == everything
+    shown = _show_asked(app)
+    assert shown and shown < everything and {code[0] for code in shown} <= {"C", "M"}
+    funnel = next(line.value for line in app.caption if "Not started" in line.value and "→" in line.value)
+    assert funnel.endswith(f" {len(shown)}")
+    condition = next(box for box in app.selectbox if box.label == "Condition")
+    condition.set_value("(left out)").run()  # left out: every task of the branch, without another click
+    _ok(app)
+    assert shown < _drawn(app)
+    app.button(key="gantt_ask_clear").click().run()
+    _ok(app)
+    assert app.text_input(key="gantt_ask").value == "" and _drawn(app) == everything
+
+
+@pytest.mark.oracle("property")
+def test_the_ask_field_names_the_words_it_leaves_out_and_never_picks_a_close_one(app):
+    app.switch_page("views/gantt.py").run()
+    everything = _drawn(app)
+    assert _ask(app, "xyzzy") == {}
+    assert any("Not found in this schedule, left out: **xyzzy**" in m.value for m in app.markdown)
+    readings = _ask(app, "commisionning")
+    assert "WBS: Commissioning" in readings["Not found: “commisionning”. Did you mean"]
+    assert app.selectbox(key="gantt_ask_slot:0").value == "(left out)"
+    assert app.button(key="gantt_ask_apply").disabled and _drawn(app) == everything
+
+
 @pytest.mark.parametrize("std", ["P6", "DCMA", "INTEGRITY"])
 @pytest.mark.parametrize("baseline", ["Planned dates in each file (target_*)", "None"])
 def test_health_standards_and_baselines(app, std, baseline):
@@ -466,7 +494,7 @@ def test_integrity_page_states_its_purpose(app):
     assert not any("Integrity answers one question" in c.value for c in app.caption)
     app.get("button_group")[0].set_value("INTEGRITY").run()
     _ok(app)
-    purpose = [c.value for c in app.caption if "Integrity answers one question" in c.value]
+    purpose = [_shown(c.value) for c in app.caption if "Integrity answers one question" in c.value]
     assert purpose and "Schedule Project Log" in purpose[0] and "reschedule in P6 (F9)" in purpose[0]
     summary = app.dataframe[0].value
     assert list(summary["id"]) == [f"INT-0{n}" for n in range(1, 9)]
@@ -499,6 +527,10 @@ def test_health_compares_counts_typed_from_a_p6_report(app):
     row = compared.iloc[0]  # xerscope's own counts, typed back as the report
     text = f"id,found,total\nP6-01,{row['found']},{row['total']}\n".encode()
     report().set_value(("report.csv", text, "text/csv")).run()
+    _ok(app)
+    assert not app.error and [s.value for s in app.success] == ["All 1 checks match the report"]
+    # a count the report writes "n/a" is a blank one: not compared, and the other lines still are
+    report().set_value(("report.csv", text + b"P6-02,n/a,NA\n", "text/csv")).run()
     _ok(app)
     assert not app.error and [s.value for s in app.success] == ["All 1 checks match the report"]
 
@@ -1024,24 +1056,19 @@ def test_debug_reads_the_earned_schedule_on_a_task_code(tmp_path, monkeypatch):
     assert table_with("behind_hr")["tasks"].sum() == 2
 
 
-def test_gantt_ask_asks_which_code_value_then_filters_on_the_one_clicked(tmp_path, monkeypatch):
-    """ "P1" under two "Phase" types: buttons ask which one, nothing is filtered before the
-    click; the click keeps the choice for the sentence and filters on that value alone."""
-    from test_code_types_blind import GLOBAL_P1, PROJECT_P1, _code_text
+def test_gantt_ask_lists_each_code_value_of_a_name_and_filters_on_the_one_picked(tmp_path, monkeypatch):
+    """ "P1" under two "Phase" types: the list names each type, and nothing is filtered before the reader
+    shows the tasks."""
+    from test_code_types_blind import _code_text
 
     (tmp_path / "phases.xer").write_text(_code_text(), encoding="utf-8")
     at = _run(tmp_path, monkeypatch)
     at.switch_page("views/gantt.py").run()
-    at.text_input[0].set_value("P1").run()
-    _ok(at)
-    shown = {row["code"] for row in _gantt_data(at)["rows"] if row["kind"] == "task"}
-    assert shown == {"A", "B", "C"}
-    assert at.button(key=f"clarify_P1_{GLOBAL_P1}").label == ui.md_text("P1 — Phase (global)")  # escaped markdown
-    at.button(key=f"clarify_P1_{PROJECT_P1}").click().run()
-    _ok(at)
-    assert {row["code"] for row in _gantt_data(at)["rows"] if row["kind"] == "task"} == {"B"}
-    assert _chips(at) == ["Phase (project): P1"]
-    assert at.session_state["gantt_ask_chosen"] == {"text": "P1", "chosen": {"P1": PROJECT_P1}}
+    readings = _ask(at, "P1")["p1"]
+    assert {"Phase (global): P1", "Phase (project): P1"} <= set(readings)
+    assert _drawn(at) == {"A", "B", "C"}
+    at.selectbox(key="gantt_ask_slot:0").set_value("Phase (project): P1").run()
+    assert _show_asked(at) == {"B"}
 
 
 def test_gantt_code_search_scales_to_a_thousand_values(tmp_path, monkeypatch):
@@ -2372,7 +2399,7 @@ def lexicon_root(tmp_path, monkeypatch):
     """XERSCOPE_LEXICON with its three folders; the app's cached reads start and end empty."""
     from xerscope.app import loading
 
-    for folder in ("generated", "curated", "suggested"):
+    for folder in ("generated", "curated"):
         (tmp_path / folder).mkdir()
     monkeypatch.setenv("XERSCOPE_LEXICON", str(tmp_path))
     for read in (loading.lexicon_and_errors, loading.refusals, loading.file_variants):
@@ -2383,105 +2410,35 @@ def lexicon_root(tmp_path, monkeypatch):
 
 
 def test_the_ask_field_reads_curated_words_only(app, lexicon_root):
-    """Trade words come from curated/ only: a group in suggested/ or at the root is not read."""
-    for where, word in (("curated", "qwfp"), ("suggested", "zxcv"), (".", "vbnm")):
+    """Trade words come from curated/ only: a group at the root is not read."""
+    for where, word in (("curated", "qwfp"), (".", "vbnm")):
         group = f'[[group]]\nwords = ["{word}", "CIV", "Civil works"]\n'
         (lexicon_root / where / "words.toml").write_text(group, encoding="utf-8")
     app.switch_page("views/gantt.py").run()
-    for word, chips in (("qwfp", ["WBS: CIV · Civil works"]), ("zxcv", []), ("vbnm", [])):
-        app.text_input[0].set_value(word).run()
-        _ok(app)
-        assert _chips(app) == chips, word
-
-
-def test_a_correction_lands_in_suggested_without_the_sentence_and_is_not_read_back(app, lexicon_root):
-    """A click on a suggestion records the unknown word, the label, its column, the filter and
-    the date in suggested/, never the sentence asked; the word holds for the session only."""
-    import tomllib
-
-    sentence = "jalons commiss en retard"
-    app.switch_page("views/gantt.py").run()
-    app.text_input[0].set_value(sentence).run()
-    app.button(key="teach_commiss_wbs_COM · Commissioning").click().run()
-    _ok(app)
-    assert "WBS: COM · Commissioning" in _chips(app)
-    if sys.platform == "win32":  # no flock: nothing is recorded, the word holds for the session as above
-        assert not [p for p in lexicon_root.rglob("*") if p.is_file()]
-        return
-    written = (lexicon_root / "suggested" / "suggestions.toml").read_text(encoding="utf-8")
-    assert sentence not in written and "jalons" not in written and "retard" not in written
-    (entry,) = tomllib.loads(written)["suggestion"]
-    assert {k: v for k, v in entry.items() if k != "at"} == {
-        "word": "commiss", "label": "COM · Commissioning", "column": "PROJWBS.wbs_name", "facet": "wbs",
-        "value": "COM",
-    }  # fmt: skip
-    assert [p.name for p in lexicon_root.rglob("*") if p.is_file()] == ["suggestions.toml"]
-    fresh = read_folder(AppTest.from_file(APP, default_timeout=120).run())  # a new session
-    fresh.switch_page("views/gantt.py").run()
-    fresh.text_input[0].set_value("commiss").run()
-    assert _chips(fresh) == []  # not read until copied into curated/
-
-
-def test_a_correction_refused_by_a_guard_says_so_without_the_word(app, lexicon_root):
-    from xerscope.analysis.ask import suggested
-
-    full = lexicon_root / "suggested" / suggested.FILE
-    full.write_bytes(b"#" * suggested.MAX_BYTES)
-    app.switch_page("views/gantt.py").run()
-    app.text_input[0].set_value("commiss").run()
-    app.button(key="teach_commiss_wbs_COM · Commissioning").click().run()
-    _ok(app)
-    assert _chips(app) == ["WBS: COM · Commissioning"]  # taught for the session all the same
-    note = [c.value for c in app.caption if "not kept as a suggestion" in c.value]
-    assert note == ["Taught for this session; not kept as a suggestion."]
-    assert full.read_bytes() == b"#" * suggested.MAX_BYTES
+    assert _ask(app, "qwfp")["qwfp"][0] == "WBS: Civil works"
+    assert "vbnm" not in _ask(app, "vbnm")
 
 
 def test_the_gantt_ask_field_keeps_max_chars_of_a_huge_sentence(app):
-    """A sentence sent past the browser's max_chars (a crafted websocket message) is cut on the
-    server before anything reads it: the session's memo keys and the × state hold MAX_CHARS + 1
-    characters at most (the extra one names the cut, "…")."""
+    """A sentence sent past the browser's max_chars (a crafted websocket message) is cut on the server
+    before anything reads it: what the session keeps of it holds MAX_CHARS characters at most."""
     from xerscope.analysis.query import MAX_CHARS
 
     app.switch_page("views/gantt.py").run()
-    app.text_input(key="gantt_ask").set_value("critical " + "x" * 1_000_000).run()
-    _ok(app)
-    assert _chips(app) == ["Float: Critical"]
-    app.button(key="ask_drop:Float: Critical").click().run()
-    _ok(app)
-    held = [s for key in app.session_state["_memo"] for s in key if isinstance(s, str)]
-    held = [s for s in held if "xxx" in s]  # the keys made from the sentence, not those of a check's definition
-    held.append(app.session_state["gantt_ask_dropped"][0])
-    assert max(map(len, held)) <= MAX_CHARS + 1
+    assert "Condition" in _ask(app, "critical " + "x" * 1_000_000)
+    assert len(app.session_state["gantt_ask_held"]["about"][0]) == MAX_CHARS
+    assert not [part for key in app.session_state["_memo"] for part in key if isinstance(part, str) and "xxx" in part]
     assert app.text_input(key="gantt_ask").max_chars == MAX_CHARS  # the browser cuts first
-
-
-def test_the_gantt_offers_labels_for_a_few_unknown_words_once_per_sentence(app, monkeypatch):
-    """Labels are searched for the first MAX_FUZZY words left out only, once per sentence: a rerun
-    (any click on the page) reads them from the session's memo."""
-    from xerscope.analysis import query
-    from xerscope.analysis.ask.text import MAX_FUZZY
-
-    searched = []
-    real = query.suggestions
-    monkeypatch.setattr(query, "suggestions", lambda word, vocab: searched.append(word) or real(word, vocab))
-    app.switch_page("views/gantt.py").run()
-    app.text_input(key="gantt_ask").set_value(" ".join(f"qq{i}x" for i in range(20))).run()
-    _ok(app)
-    assert 0 < len(searched) <= MAX_FUZZY
-    searched.clear()
-    _toggle(app, "Logic links", True)
-    assert searched == []
 
 
 def test_the_gantt_ask_field_says_a_sentence_nests_too_deep_without_failing(app):
     """Parentheses nested past the parser's recursion: a neutral line, the page draws, the
     sentence is not repeated."""
     app.switch_page("views/gantt.py").run()
-    app.text_input(key="gantt_ask").set_value("(" * 299 + "x").run()
-    _ok(app)
+    everything = _drawn(app)
+    assert _ask(app, "(" * 290 + "critical") == {}
     assert [w.value for w in app.warning] == ["This sentence nests too many parentheses to be read."]
-    assert not _chips(app)
+    assert _drawn(app) == everything
 
 
 def test_a_standard_nested_too_deep_is_refused_without_failing(app):
@@ -2506,7 +2463,7 @@ def test_the_gantt_funnel_line_shows_a_wbs_name_literally(tmp_path, monkeypatch)
     at.switch_page("views/gantt.py").run()
     at.text_input(key="gantt_ask").set_value("LNK").run()
     _ok(at)
-    funnel = [c.value for c in at.caption if "LNK" in c.value]
+    funnel = [c.value for c in at.caption if "WBS: " in c.value]
     literal = "\\[a\\]\\(http" + ui.NO_LINK + "://x\\)"  # escaped, and the address kept from linking by itself
     assert funnel and all(literal in line for line in funnel), funnel
 
@@ -2563,9 +2520,6 @@ def test_generated_variants_are_read_less_the_curated_refusals(lexicon_root):
         '[[group]]\ncolumn = "TASK.task_name"\nwords = ["coffrage", "coffrages"]\n',
         encoding="utf-8",
     )
-    (lexicon_root / "suggested" / "suggestions.toml").write_text(
-        '[[group]]\ncolumn = "TASK.task_name"\nwords = ["pose", "poses"]\n', encoding="utf-8"
-    )
     assert loading.file_variants() == {
         "PROJWBS.wbs_name": [["beton", "betons"]],
         "TASK.task_name": [["coffrage", "coffrages"]],
@@ -2589,9 +2543,7 @@ def test_a_lexicon_uploaded_as_a_standard_never_reaches_the_ask_field(app):
     _ok(app)
     assert "MIXED" in app.session_state["uploaded_standards"]
     app.switch_page("views/gantt.py").run()
-    app.text_input[0].set_value("qwfp").run()
-    _ok(app)
-    assert _chips(app) == []  # "qwfp" names no node: the uploaded groups were not read
+    assert _ask(app, "qwfp") == {}  # "qwfp" names no node: the uploaded groups were not read
 
 
 # --- Schedule health: the sets of a check on demand, and all sets as a file ---------------------
@@ -2768,13 +2720,13 @@ def test_changelog_tables_keep_their_filters_under_their_own_names(app):
 def test_earned_value_tables_keep_their_filters_under_their_own_names(app):
     """Each table of the Earned value page is drawn with a key: its column filters are kept in the
     session under that name, not under the file and line of the call. On the demo, with costs off,
-    the calculation table (11 rows) and the tasks table (29) are long enough to carry filters; the
-    table of updates (8 rows) is not."""
+    the calculation table (11 rows), the tasks table (29) and the table of the Earned Schedule min-max
+    (28) are long enough to carry filters; the table of updates (8 rows) is not."""
     app.switch_page("views/earned_value.py").run()
     _ok(app)
     inputs = [*app.text_input, *app.multiselect]
     filter_keys = [widget.key for widget in inputs if (widget.key or "").startswith("filter:")]
-    assert {key.split(":")[1] for key in filter_keys} == {"ev_calculation", "ev_tasks"}
+    assert {key.split(":")[1] for key in filter_keys} == {"ev_calculation", "ev_es_min_max", "ev_tasks"}
     assert len(filter_keys) == len(set(filter_keys))
 
 
@@ -2827,8 +2779,8 @@ def test_step_sources_read_the_same_under_the_ask_field_and_on_the_audit_page(ap
     from xerscope.analysis.populations import STEP_SOURCES
 
     app.switch_page("views/gantt.py").run()
-    app.text_input(key="gantt_ask").set_value("critical").run()
-    _ok(app)
+    _ask(app, "critical")
+    _show_asked(app)
     assert f"ask: {STEP_SOURCES['ask']}" in [caption.value for caption in app.caption]
     app.switch_page("views/audit.py").run()
     app.get("button_group")[0].set_value("P6").run()
@@ -3018,6 +2970,11 @@ def test_status_filter_keeps_only_the_rows_of_the_statuses_picked(app):
     assert len(results()) == len(before)
 
 
+def _task_list(app):
+    """The Task list under the chart: its key changes with a pick made elsewhere."""
+    return next(box for box in app.selectbox if box.label == "Task")
+
+
 def test_gantt_panel_keeps_the_picked_activity_when_the_filters_hide_it(app, store):
     app.switch_page("views/gantt.py").run()
     _ok(app)
@@ -3025,16 +2982,39 @@ def test_gantt_panel_keeps_the_picked_activity_when_the_filters_hide_it(app, sto
         {"data_date", "original_d"} <= set(d.value.columns) for d in app.dataframe
     )  # nothing picked, no panel
     app.session_state["gantt_task"] = "C3020"  # what a click on its row stores
-    app.run()
-    _ok(app)
+    _open_task_tab(app, "History")
     history = next(d.value for d in app.dataframe if {"data_date", "original_d"} <= set(d.value.columns))
     assert len(history) == (store.history["task_code"] == "C3020").sum()  # one row per update holding it
-    assert app.selectbox(key="gantt_task_pick").value == "C3020"
+    assert _task_list(app).value == "C3020"
     app.text_input[1].set_value("no task has this name").run()  # the Gantt search leaves C3020 out
     _ok(app)
     # the panel stays on C3020, opened from the chart or from a row of the panel, and says it is not drawn
     assert any({"data_date", "original_d"} <= set(d.value.columns) for d in app.dataframe)
     assert any("C3020" in caption.value and "not drawn" in caption.value for caption in app.caption)
+
+
+def _open_task_tab(app, name: str) -> None:
+    """Open one tab of the task's panel: History and Floats and constraints are written once open."""
+    app.session_state["gantt_task_tabs"] = name
+    app.run()
+    _ok(app)
+
+
+@pytest.mark.oracle("property")
+def test_a_task_picked_schedules_no_other_update_until_its_history_is_opened(app, monkeypatch):
+    """The first click took 5 s on 3,243 tasks: the logic of all eight updates, for tabs that were shut."""
+    from xerscope.analysis import activity_trail
+
+    asked = []
+    read = activity_trail.logic_by_update
+    monkeypatch.setattr(activity_trail, "logic_by_update", lambda *given: asked.append(given) or read(*given))
+    app.switch_page("views/gantt.py").run()
+    app.session_state["gantt_task"] = "C3020"
+    app.run()
+    _ok(app)
+    assert not asked
+    _open_task_tab(app, "Floats and constraints")
+    assert len(asked) == 1
 
 
 def _panel_table(app, columns: set[str]) -> pd.DataFrame:
@@ -3068,6 +3048,7 @@ def test_gantt_panel_drills_through_logic_table_by_update_constraints_and_chain(
     assert predecessors["task_code"].tolist() == ["C3010", "E1020"]
     assert successors["task_code"].tolist() == ["C3030", "C3040"]
     predecessor = predecessors["task_code"].iloc[0]
+    _open_task_tab(app, "Floats and constraints")
     trail = _trail(app, store)
     # the task opened, then its predecessors and successors (demo: C3010, E1020; C3030, C3040)
     assert list(zip(trail["role"], trail["task_code"], strict=True)) == [
@@ -3089,10 +3070,10 @@ def test_gantt_panel_drills_through_logic_table_by_update_constraints_and_chain(
     app.number_input(key="gantt_trail_levels").set_value(1).run()
     _ok(app)
     # the demo changes no constraint (tests/test_activity_trail.py covers a change): the panel says so
+    _open_task_tab(app, "History")
     assert any("No constraint added" in caption.value for caption in app.caption)
     app.session_state["gantt_task"] = predecessor  # what a Logic row's button stores
-    app.run()
-    _ok(app)
+    _open_task_tab(app, "Floats and constraints")
     after = _trail(app, store)
     assert after.loc[after["role"] == "opened", "task_code"].tolist() == ["C3020", predecessor]
     assert "C3020" in after.loc[after["role"] == "successor", "task_code"].tolist()  # the predecessor's successor
@@ -3149,11 +3130,28 @@ def test_gantt_a_click_in_the_chart_picks_an_activity_drawn_only(app):
     app.run()
     _ok(app)
     assert app.session_state["gantt_task"] == "C3020" and "gantt_clicked" not in app.session_state
-    assert app.selectbox(key="gantt_task_pick").value == "C3020"
+    assert _task_list(app).value == "C3020"
     app.session_state["gantt_clicked"] = "NOT-DRAWN"
     app.run()
     _ok(app)
     assert app.session_state["gantt_task"] == "C3020"
+
+
+@pytest.mark.oracle("property")
+def test_a_click_in_the_chart_is_kept_when_the_browser_still_sends_the_list_before_it(app):
+    """A run started before the browser has the list of the last pick carries the list's former value: it is not
+    a choice. A choice made in the list is."""
+    app.switch_page("views/gantt.py").run()
+    app.session_state["gantt_clicked"] = "C3020"
+    app.run()
+    before = app._tree.get_widget_states()
+    app.session_state["gantt_clicked"] = "C3040"
+    app.run()
+    app._run(before)
+    _ok(app)
+    assert app.session_state["gantt_task"] == "C3040" == _task_list(app).value
+    _task_list(app).set_value("C3020").run()
+    assert app.session_state["gantt_task"] == "C3020" == _task_list(app).value
 
 
 def test_a_finish_that_goes_later_reads_negative_and_red_on_every_readout(app):
@@ -3166,11 +3164,6 @@ def test_a_finish_that_goes_later_reads_negative_and_red_on_every_readout(app):
     def readout(label):
         return next(m for m in app.metric if m.label == label)
 
-    app.switch_page("views/overview.py").run()
-    _ok(app)
-    finish = readout("Forecast finish")
-    assert (finish.delta, finish.color) == ("-2.0 wd vs previous update", normal)
-    assert readout("Shift since first update").value == "-15.0 wd"
     app.switch_page("views/changelog.py").run()
     _ok(app)
     finish = readout("Forecast finish")
@@ -3183,10 +3176,9 @@ def test_a_finish_that_goes_later_reads_negative_and_red_on_every_readout(app):
     assert finish.delta.startswith("-") and finish.delta.endswith(" wd vs BL") and finish.color == normal
     app.selectbox(key="gantt_node").set_value("__project__").run()  # back to the whole project
     app.session_state["gantt_task"] = "M9999"  # the project finish milestone: it follows the forecast finish
-    app.run()
-    _ok(app)
+    _open_task_tab(app, "History")
     finishes = [metric for metric in app.metric if metric.label == "Forecast finish"]
-    finish = finishes[-1]  # the task panel, under the node's
+    finish = finishes[0]  # the task panel, above the node's figures
     assert (finish.delta, finish.color) == ("-15.0 wd since first", normal)
 
 
@@ -3369,22 +3361,66 @@ def test_a_check_opens_the_gantt_on_its_tasks_and_the_audit_on_itself(app):
 
 
 @pytest.mark.oracle("property")
-def test_the_menu_is_at_the_top_in_four_groups(app, monkeypatch):
-    """The pages in four menus of the top bar, in the order a schedule is read: the schedule itself, its
-    quality, how it performs, what leaves the app. The pages read first come first in the first menu."""
-    menus = []
-    navigation = streamlit.navigation
-    monkeypatch.setattr(
-        streamlit, "navigation", lambda pages, **options: menus.append((pages, options)) or navigation(pages, **options)
-    )
-    app.run()
+def test_every_page_is_a_tab_of_one_of_the_six_entries_of_the_menu(app):
+    """The menu in the order a schedule is read; the pages of an entry are tabs above the page, the current entry
+    and the current tab in bold and in words, which a screen reader says. Report, set aside, is in neither."""
+    menu = {
+        "Overview": [],
+        "Schedule": ["Gantt & WBS", "Tasks", "Milestone trend"],
+        "Changes": ["Changelog", "Delay analysis"],
+        "Progress": ["Earned value", "PPC & progress", "Site items"],
+        "Quality": ["Schedule health", "Audit", "Messages"],
+        "Reports": ["Export for Power BI", "Debug"],
+    }
+    first_pages = ["overview", "gantt", "changelog", "earned_value", "health", "export"]
+
+    def labels(block, count):
+        return [link.proto.label for link in block.get("page_link")][:count]
+
+    def named(names, current):
+        return [f"**{name}** *(current)*" if name == current else name for name in names]
+
+    for page, (entry, tabs) in zip(first_pages, menu.items(), strict=True):
+        app.switch_page(f"views/{page}.py").run()
+        _ok(app)
+        assert labels(app.sidebar, len(menu)) == named(menu, entry)
+        assert labels(app.main, len(tabs)) == named(tabs, tabs[0] if tabs else None)
+    app.switch_page("views/report.py").run()
+    assert labels(app.sidebar, len(menu))[-1] == "**Reports** *(current)*"
+    assert labels(app.main, None) == menu["Reports"]
+
+
+@pytest.mark.oracle("property")
+def test_overview_says_the_finish_then_what_is_under_a_threshold(app):
+    """Demo series: 15 working days lost since the first update, 2 in the last (tests/test_weekly.py). "To look at"
+    gives each figure under a threshold with its page; the P6 checks join it once computed (score 29 %, 5 of 17)."""
+    app.switch_page("views/overview.py").run()
     _ok(app)
-    pages, options = menus[-1]
-    assert options.get("position") == "top"
-    assert list(pages)[:4] == ["Schedule", "Quality", "Performance", "Outputs"]
-    assert [page.title for page in pages["Schedule"]][:3] == ["Overview", "Gantt & WBS", "Tasks"]
-    titles = [page.title for group in list(pages)[:4] for page in pages[group]]
-    assert len(titles) == len(set(titles)) >= 14  # every page in one menu only
+    assert app.title[0].value == "The project finishes on 23 Mar 2027: 15 working days lost since the first update"
+    assert any(caption.value.startswith("This update: 2 working days lost.") for caption in app.caption)
+
+    def to_look_at():
+        return [_shown(text.value).partition("  \n")[::2] for text in app.markdown if "  \n" in text.value]
+
+    performance = [
+        ("**Finish**", "The finish went later in this update: 2 working days lost."),
+        ("**Commitments**", "PPC is 50 %, under the 80 % target; 3 of the 6 periods read are below it."),
+        ("**Earned value**", "SPI is 0.68: less work earned than planned to date."),
+    ]
+    assert to_look_at() == performance
+    app.button(key="overview_scores").click().run()
+    _ok(app)
+    assert to_look_at() == [*performance, ("**Schedule quality**", "12 of the 17 P6 criteria evaluated fail.")]
+    links = [link.proto.label for link in app.main.get("page_link")]
+    assert links == ["See Delay analysis", "See PPC & progress", "See Earned value", "See Schedule health"]
+
+
+@pytest.mark.oracle("property")
+def test_overview_of_one_update_says_the_finish_alone(one_file_app):
+    """Nothing to compare with: no move in the title, nothing to look at."""
+    _ok(one_file_app)
+    assert re.fullmatch(r"The project finishes on \d{2} \w{3} \d{4}", one_file_app.title[0].value)
+    assert "No figure crossed a threshold in this update." in [caption.value for caption in one_file_app.caption]
 
 
 @pytest.mark.oracle("property")
@@ -3529,7 +3565,7 @@ FLOAT = "audit:CUSTOM:CUS-06"
 def _settings_in_words(at) -> list[str]:
     """The sentences under the settings form (the only st.info of the Audit page once a check is picked)."""
     (said,) = at.info
-    return said.value.split("  \n")
+    return _shown(said.value).split("  \n")
 
 
 def _toml(at) -> str:
@@ -3568,7 +3604,7 @@ def test_the_audit_form_asks_for_the_end_of_a_band_only_under_a_band(float_audit
     assert [n.label for n in at.number_input] == ["value"]
     at.selectbox(key=f"{FLOAT}:op").set_value("between").run()
     assert [n.label for n in at.number_input] == ["value", "value_max"]
-    assert "needs value_max (0) >= value (30.0)" in at.error[0].value  # the rule's own refusal, as before
+    assert "needs value_max (0) >= value (30.0)" in _shown(at.error[0].value)  # the rule's own refusal, as before
     at.number_input(key=f"{FLOAT}:value_max").set_value(60.0).run()
     _ok(at)
     assert not at.error and "Flagged when total float is from 30 to 60 days (both included)." in _settings_in_words(at)
@@ -3728,7 +3764,7 @@ def test_funnel_caption_names_the_standard_source_behind_an_exclusion_of_your_ow
     from xerscope.app.sets import source_caption
 
     funnel = Funnel(pd.DataFrame(), steps=[Step("not complete", "xerscope", pd.DataFrame(), 0)])
-    assert source_caption(funnel, "Internal procedure XYZ rev. A") == "xerscope: Internal procedure XYZ rev. A"
+    assert _shown(source_caption(funnel, "Internal procedure XYZ rev. A")) == "xerscope: Internal procedure XYZ rev. A"
     assert source_caption(funnel).startswith("xerscope: docs/standards.md")
     oracle = Funnel(pd.DataFrame(), steps=[Step("not complete", "101248", pd.DataFrame(), 0)])
     assert source_caption(oracle, "Internal procedure XYZ rev. A") == "101248"
@@ -3744,6 +3780,30 @@ def test_uploaded_standard_is_in_the_picker_on_the_run_that_loads_it(app):
     _ok(app)
     assert any(s.value.startswith("Loaded") for s in app.success)
     assert "My standard" in app.segmented_control(key="health_std").options
+
+
+@pytest.mark.oracle("property")
+def test_the_tasks_page_keeps_the_tasks_of_a_sentence_once_the_reader_shows_them(app, store):
+    """The page keeps what the Gantt keeps: the tasks of the filters picked, with the branches that hold them, open.
+    A task picked before and hidden by the filters is no longer detailed; "Show all" brings the tree back."""
+    tasks = store.latest.activities
+    wanted = set(tasks.loc[(tasks["status"] == "Not started") & tasks["is_milestone"], "task_code"])
+    assert wanted and "C3010" not in wanted
+    app.switch_page("views/tasks.py").run()
+    app.session_state["tasks_picked"] = "C3010"
+    app.text_input(key="tasks_ask").set_value("milestones not started").run()
+    _ok(app)
+    assert _drawn(app) == set(tasks["task_code"])  # nothing is filtered before the button
+    app.button(key="tasks_ask_apply").click().run()
+    _ok(app)
+    data = _gantt_data(app)
+    branches = {row["id"] for row in data["rows"] if row["kind"] == "wbs"}
+    assert _drawn(app) == wanted and set(data["open"]) == branches
+    assert branches < {f"w:{wbs_id}" for wbs_id in store.latest.wbs["wbs_id"]} | {data["rows"][0]["id"]}
+    assert data["selected"] is None and not app.tabs
+    app.button(key="tasks_ask_clear").click().run()
+    _ok(app)
+    assert _drawn(app) == set(tasks["task_code"])
 
 
 def test_tasks_lists_the_wbs_and_its_tasks_and_details_the_one_picked(app):
