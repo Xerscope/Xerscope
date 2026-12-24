@@ -57,6 +57,21 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- Remote stack: our build of Pocket ID refuses PKCE `plain` and an authorization request without a challenge, and
+  accepts no refresh token (ASVS 10.4.6, 10.4.8; ADR-0031); the public identity node answers 404 on
+  `/api/oidc/token`. A client you added yourself to this Pocket ID must use PKCE S256 and cannot refresh.
+  On the host: this and the next three entries are one update, in the order of docs/deploy.md §7, "Moving to TLS between
+  tailscaled and Caddy" (if `XERSCOPE_POCKET_ID_IMAGE` pins a digest, change it to the new one first).
+- Remote stack: tailscaled reaches each Caddy over TLS, checking a certificate of the internal CA; it was plain HTTP on
+  their shared loopback. **To update, copy the `deploy/` files and run `pki.sh` again** (docs/deploy.md §7, "Moving to
+  TLS between tailscaled and Caddy"). Caddy now speaks HTTP/1.1 only.
+- Remote stack: a reader is named by the account's `sub`, never reassigned, not by their email (ASVS 10.5.2).
+  **To update, add each reader's `sub` to `readers/emails.txt` before you replace `compose.yaml` and the images**,
+  then delete the emails: the order is in `docs/deploy.md` §3. With emails only, nobody gets in.
+- Remote stack: once a session has ended, the app refuses its HTTP requests too: static files, downloads
+  (`/media/`) and uploads answered a copy of the sign-in cookie for up to 8 hours (ASVS 7.4.1).
+  With a sign-in, `xerscope app` serves the app as a Streamlit `st.App`; without one, nothing changes. `starlette`,
+  which Streamlit already installs, is now listed as a dependency.
 - The app verifies the ID token of each request with Pocket ID's public keys: signature, issuer, application, and that the
   passkey was asked for at this sign-in. It trusted the headers of the proxy in front. **To update, copy `compose.yaml` and
   `issuer_keys.py` with the new image**: with the older one, every sign-in is refused. The new service `issuer-keys` stops by itself after each
@@ -540,7 +555,10 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   covers the context line, no label is cut, the rows of the Gantt start higher, and the timeline keeps at least
   40 % of the width beside a task's sheet. Without scaling, the text pages stop at 1,800 px of width.
 - Milestone trend and the indices of Earned value: the labels at the end of the lines no longer print on each other
-  when several lines end close together.
+  when several lines end close together. Two milestones that finish on the same day have a label each, one above the
+  other: the one they shared was cut on the right of a phone. So were, in Earned value, the label of the BAC, now on
+  two lines, and that of EV / AC, whose "(baselined work)" is left to the legend. The curves of these two charts take
+  the width that the labels took inside the plot.
 - The Files window on such a screen lists its files at once: at 853 x 400 px (1440p at 300 %), five or six in sight instead
   of none. The upload and the folder stand side by side, and the window has one scroll. The Baseline window shows
   whole, Done included.

@@ -50,11 +50,13 @@ def test_every_secret_of_the_stack_is_in_the_key_table():
 
 
 @pytest.mark.oracle("standard")
-def test_no_document_says_every_hop_is_tls_without_its_exception():
-    """ASVS 12.3.3: tailscaled hands each request to Caddy in plain HTTP on their shared loopback."""
-    assert "http://127.0.0.1:8080" in _read("deploy/tailscale-serve.json")
-    assert "**plain HTTP**" in _read("docs/security.md")
-    for name in ("README.md", "SECURITY.md", "docs/deploy.md", "deploy/pki.sh"):
-        for claim in re.finditer(r"(?i)every\s+hop[^.]*?TLS|TLS[^.]*?every\s+hop", _read(name)):
-            around = _read(name)[claim.start() : claim.end() + 250]
-            assert "tailscaled" in around, (name, claim.group())
+def test_no_document_says_tailscaled_trusts_the_internal_ca_only():
+    """ASVS 12.3.4: every other client trusts the internal CA only; tailscaled adds it to the public roots."""
+    assert "https://localhost:8080" in _read("deploy/tailscale-serve.json")
+    (row,) = [line for line in _read("docs/security.md").splitlines() if line.startswith("| tailscaled | its Caddy")]
+    hop = row.lower()
+    assert "tls" in hop and "public roots" in hop and "**plain http**" not in _read("docs/security.md").lower()
+    for name in ("README.md", "SECURITY.md", "docs/deploy.md", "deploy/pki.sh", "deploy/compose.yaml"):
+        text = " ".join(_read(name).replace("#", " ").split())
+        for claim in re.finditer(r"(?i)every\s+hop[^.]*?CA[^.]*?only", text):
+            assert "tailscaled" in text[claim.start() : claim.end() + 100], (name, claim.group())

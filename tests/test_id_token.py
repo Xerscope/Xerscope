@@ -153,7 +153,8 @@ def test_only_the_token_names_the_reader(issuer, monkeypatch, caplog):
         "User-Agent": "Firefox",
         "Sec-Websocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
     }
-    expected = sign_in.Reader("ann@example.com", NOW, "Firefox", NOW + 60 * MINUTE, "dGhlIHNhbXBsZSBub25jZQ==")
+    sub = "7f3c1a52-0000-4000-8000-000000000001"  # idtoken.claims' reader: the sub names, the email is a label
+    expected = sign_in.Reader(sub, NOW, "Firefox", NOW + 60 * MINUTE, "dGhlIHNhbXBsZSBub25jZQ==", "Ann@Example.com")
     assert sign_in.reader_from_headers(headers) == expected
     assert sign_in.reader_from_headers({"X-Auth-Request-Email": "bob@example.com"}) is None
     forged = FORGED["another key under the issuer's name"]()

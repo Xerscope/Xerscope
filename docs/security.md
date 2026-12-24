@@ -12,7 +12,7 @@ There are no roles inside the app: every reader sees every export of the folder.
 | Who | May | Set by |
 |---|---|---|
 | A visitor without a passkey sign-in | see the sign-in page; everything else answers 404 or goes to it | Caddy, oauth2-proxy |
-| A reader (a line in `readers/emails.txt`, a passkey in Pocket ID) | read every export, compute, download; upload a standard, report counts, a report layout and a Dalux export for their own session; list and end their own sign-ins | oauth2-proxy and the app, both on the readers file |
+| A reader (their `sub` in `readers/emails.txt`, a passkey in Pocket ID) | read every export, compute, download; upload a standard, report counts, a report layout and a Dalux export for their own session; list and end their own sign-ins | oauth2-proxy and the app, both on the readers file |
 | The administrator (the host's account, Pocket ID's admin) | add and remove readers, put exports, read the logs, change the stack | the host's file permissions, Pocket ID |
 
 - A reader cannot choose a folder, upload an `.xer`, see another reader's session, or change their own email.
@@ -25,7 +25,7 @@ There are no roles inside the app: every reader sees every export of the folder.
 |---|---|---|---|
 | Secret | the keys and tokens of the next table | `deploy/.env`, `secrets/`, `pki/*.key`, `pocket-id-data/` | never in a log, an image, the repository or an environment variable (but the Tailscale key, for the first start) |
 | Confidential | the exports, and the words taken from them (`lexicon/`) | the exports folder, the app's memory, the reader's downloads | read-only for the app, never written by it, `no-store` in the browser; kept as long as the administrator keeps the files |
-| Personal | the readers' emails, IP addresses, browser names, sign-in times | `readers/emails.txt`, Pocket ID, the logs, the app's memory | the administrator alone; a reader sees their own; deleted with the account, and with the logs |
+| Personal | the readers' emails and account identifiers (`sub`), IP addresses, browser names, sign-in times | `readers/emails.txt`, Pocket ID, the logs, the app's memory | the administrator alone; a reader sees their own; deleted with the account, and with the logs |
 | Public | the code, the images, the documents | GitHub, the registry | no real schedule, ever (ADR-0014) |
 
 ## Keys and secrets (11.1.1, 11.1.2, 13.3.4)
@@ -51,8 +51,9 @@ key (HMAC), to make the anonymised names; it checks the ID token's signature (RS
 |---|---|---|---|
 | Caddy, both | each request: time, path, status, visitor's address; the refusals (403, 404, 429) | address, browser | prefixes, codes, tokens, cookies, download names |
 | Pocket ID, audit log (90 days) | each successful sign-in, each passkey added or removed | email, address, browser | keys |
-| The app | a sign-in first seen, a refusal and its reason, sessions ended and how; errors with their traceback | email, sign-in time | tokens, schedule content on purpose |
-| oauth2-proxy, tailscaled | their own errors | | requests (`--request-logging=false`) |
+| The app | a sign-in first seen, a refusal and its reason, sessions ended and how; wrong lines of the readers file by number; errors with their traceback | `sub`, sign-in time | tokens, schedule content on purpose |
+| oauth2-proxy | each sign-in, accepted or refused; its own errors | `sub`, Pocket ID user name, address | requests (`--request-logging=false`), tokens |
+| tailscaled | its own errors | | requests |
 
 A failed passkey is a 400 on `/api/webauthn/login/finish` in caddy-auth's log: Pocket ID's audit log holds the successes only. The
 containers write to the journal of their machine, which, once deploy.md §12 is done, sends every line to a second one, over TLS, within seconds: that one keeps
@@ -69,7 +70,8 @@ them 90 days, the app's machine can neither read nor change them there, and five
 | A standard | 64 checks; 200 characters a name, 4000 a description; one uploaded at a time | refused, with the reason |
 | A report count | a whole number of zero or more | refused, naming the check |
 | Failed passkeys, per visitor | 10 in a row, then 1 every 5 seconds | 429; the other readers are not slowed |
-| A session | 8 hours, or 30 minutes without an action | sign in again |
+| A session | 8 hours, or 30 minutes without an action | sign in again; the page, static files, `/media/` and uploads are refused (403). oauth2-proxy's own pages still answer its cookie up to the 8 hours |
+| A refresh token at Pocket ID | none accepted (10.4.8; our build, deploy/pocket-id/Dockerfile) | refused: a new sign-in |
 | The ID token | 1 hour, set by Pocket ID | an open page goes on; a new tab, a reload or a reconnection asks for the passkey |
 | Series read at once | 1 for the whole app | the next one waits |
 | Memory of the app | 2 GB (`XERSCOPE_MEM_LIMIT`) | the app restarts; everybody signs in again |
@@ -85,9 +87,14 @@ them 90 days, the app's machine can neither read nor change them there, and five
 | From | To | How |
 |---|---|---|
 | The browser | tailscaled, on both public names | HTTPS, TLS 1.2 or 1.3, a Let's Encrypt certificate |
-| tailscaled | its Caddy, `127.0.0.1:8080` | **plain HTTP**: the one hop without TLS. It never leaves the network namespace the two containers share, and Tailscale Serve cannot check an internal CA |
+| tailscaled | its Caddy, `localhost:8080` | TLS, HTTP/1.1, Caddy's certificate checked against the internal CA added to tailscaled's public roots (`SSL_CERT_DIR`); it never leaves the network namespace the two containers share |
 | Caddy | oauth2-proxy, the app | TLS, the internal CA only |
 | caddy-auth, oauth2-proxy, issuer-keys (once at each start) | Pocket ID | TLS, the internal CA only |
 | tailscaled | Tailscale's servers | the only way out of the stack |
+
+tailscaled is the one client that does not trust the internal CA alone: it would also accept a certificate for `localhost`
+signed by a public root of its image. `SSL_CERT_FILE` would remove those roots, but its ACME client renews the `ts.net`
+certificates with them (Tailscale v1.106.6, `feature/acme/certstore.go`), so the renewals would fail. It also accepts the
+internal CA on its other connections; the CA's key is deleted once it has signed.
 
 The app, oauth2-proxy and Pocket ID have no route to the internet. The app calls no other service.

@@ -14,7 +14,16 @@ from xerscope.analysis.relationship_changes import relationship_changes
 from xerscope.analysis.wbs import rollup
 from xerscope.viz import build_finish_trend, categorise, gantt_assets, gantt_data, gantt_rows
 from xerscope.viz import gantt as gantt_module
-from xerscope.viz.charts import NEUTRAL, SERIES, STATUS, build_activity_dates, build_mta, build_ppc, build_scurve
+from xerscope.viz.charts import (
+    NEUTRAL,
+    SERIES,
+    STATUS,
+    build_activity_dates,
+    build_index_trend,
+    build_mta,
+    build_ppc,
+    build_scurve,
+)
 
 
 def _mta_frame(lines: dict[str, list[str]]) -> pd.DataFrame:
@@ -28,11 +37,13 @@ def _mta_frame(lines: dict[str, list[str]]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def test_mta_identical_lines_share_one_end_label():
+def test_mta_identical_lines_have_an_end_label_each_one_above_the_other():
+    """One label for both, "M1 · K2", with the drift of each, was wider than a phone: cut on the right."""
     same = ["2026-06-01", "2026-06-05", "2026-06-10"]
     fig = build_mta(_mta_frame({"M1": same, "K2": same}), {})
-    labels = [a.text for a in fig.layout.annotations]
-    assert labels == ["M1 · K2"]  # two labels on one point would print on top of each other
+    shift = {a.text: a.yshift for a in fig.layout.annotations}
+    assert set(shift) == {"M1", "K2"}
+    assert abs(shift["M1"] - shift["K2"]) == 16  # the height of a label: they do not print on each other
     assert fig.layout.hovermode == "x unified"  # hover lists both hidden lines
 
 
@@ -519,6 +530,40 @@ def test_scurve_marks_the_schedule_variance_at_the_data_date():
     mark = next(t for t in behind.data if t.name == "SV (EV − PV)")
     assert mark.line.color == STATUS["critical"] and list(mark.y) == [20.0, 15.0]  # % of BAC
     assert any(a.text == "SV -5.0 % of BAC" for a in behind.layout.annotations)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("remaining_hr", [130.0, 139.0, 145.0])  # the EAC under the BAC of 290 h, 1 h under it, over it
+def test_scurve_end_labels_stand_one_above_the_other(remaining_hr):
+    """The BAC and its tasks, on one line, were wider than a phone: cut on the right. They take a line each, 16 px
+    high, and the EAC, whose line ends close by, stays clear of both. The plot is 300 px high at least, and Plotly
+    leaves 6 % of it free above the highest point and under 0."""
+    curve = pd.DataFrame({"date": pd.date_range("2026-03-01", periods=30), "pv_cum_hr": range(0, 300, 10)})
+    forecast = pd.DataFrame(
+        {"date": pd.date_range("2026-03-10", periods=2), "fc_cum_hr": [150.0, 150.0 + remaining_hr]}
+    )
+    labels = build_scurve(curve, _ev_series(pv=200.0, ev=231.0), forecast).layout.annotations
+    highest = max(290.0, 150.0 + remaining_hr)
+    placed = [label for label in labels if label.yshift is not None]
+    places = {label.text: label.y / (1.12 * highest) * 300 + label.yshift for label in placed}
+    assert set(places) == {"BAC 290", "baseline tasks of this update", f"EAC {150 + remaining_hr:.0f}"}
+    assert places["BAC 290"] > places["baseline tasks of this update"]  # read in this order
+    assert all(round(upper - lower, 6) >= 16 for lower, upper in itertools.pairwise(sorted(places.values()))), places
+
+
+@pytest.mark.oracle("property")
+def test_index_labels_leave_to_the_legend_what_is_in_brackets_unless_two_names_would_read_the_same():
+    """ "EV / AC (baselined work) 0.76" was wider than a phone: cut on the right."""
+    table = pd.DataFrame(
+        {"data_date": pd.to_datetime(["2026-03-02"]), "spi": 0.681, "spi_4w": 0.7, "productivity": 0.76}
+    )
+    names = {"spi": "SPI (labor units)", "spi_4w": "SPI (4 weeks)", "productivity": "EV / AC (baselined work)"}
+    figure = build_index_trend(table, names)
+    texts = {label.text for label in figure.layout.annotations}
+    assert {"SPI (labor units) 0.681", "SPI (4 weeks) 0.70", "EV / AC 0.76"} < texts
+    assert [trace.name for trace in figure.data] == list(names.values())  # the legend: the whole names
+    # the labels are in the margin: the axis ends a day after the last point, no further
+    assert pd.Timestamp(figure.layout.xaxis.range[1]) == pd.Timestamp("2026-03-03")
 
 
 @pytest.mark.oracle("property")

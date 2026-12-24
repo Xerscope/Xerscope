@@ -17,6 +17,7 @@ dependencies = [
     "pyjwt[crypto]>=2.15.1",  # the reader's ID token (app/id_token.py): RS256 needs cryptography
     "pyarrow>=26.0.0",
     "python-calamine>=0.11.0",
+    "starlette>=1.11.2",  # imported by the check of each HTTP request (app/sign_in.py ReaderOnly), as st.App takes it
     "streamlit>=1.66.1",
 ]
 

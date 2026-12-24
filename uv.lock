@@ -3024,6 +3024,7 @@ dependencies = [
     { name = "pyarrow" },
     { name = "pyjwt", extra = ["crypto"] },
     { name = "python-calamine" },
+    { name = "starlette" },
     { name = "streamlit" },
 ]
 
@@ -3059,6 +3060,7 @@ requires-dist = [
     { name = "pyarrow", specifier = ">=26.0.0" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1" },
     { name = "python-calamine", specifier = ">=0.11.0" },
+    { name = "starlette", specifier = ">=1.11.2" },
     { name = "streamlit", specifier = ">=1.66.1" },
 ]
 provides-extras = ["crosscheck"]

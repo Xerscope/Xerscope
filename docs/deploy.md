@@ -9,7 +9,7 @@ GitHub Actions ──push──▶ ghcr.io/xerscope/xerscope:<tag>, xerscope-cad
                                    │ docker compose pull
       ┌──────────────────── project "xerscope" on the host ───────────────────────┐
       │ tailscale (Funnel) ◀── https ── reader's browser ── https ──▶ tailscale-auth │
-      │   └─ caddy 127.0.0.1:8080 (rate_limit, forward_auth)     caddy-auth ─┘      │
+      │   └─ TLS ─▶ caddy :8080 (rate_limit, forward_auth)       caddy-auth ─┘      │
       │        ├─ TLS ─▶ oauth2-proxy (session, readers file) ─ TLS ─▶ pocket-id    │
       │        └─ TLS ─▶ xerscope ─ <exports folder>:ro              (passkeys)     │
       └───────────────────────────────────────────────────────────────────────────┘
@@ -72,8 +72,9 @@ asks oauth2-proxy on every request (ADR-0031).
 sh pki.sh <app-uid>     # XERSCOPE_UID, 65532 by default: writes pki/, the CA key deleted at the end
 ```
 
-Every hop between containers is TLS and trusts this CA only (tailscaled to Caddy, on their shared loopback, stays plain: [security.md](security.md)). `openssl x509 -enddate -noout -in
-pki/app.crt` gives the expiry; before it, run the script again and recreate the stack.
+Every hop between containers is TLS, each client trusting this CA only, except tailscaled: to renew the `ts.net` certificates it
+keeps the public roots and adds this CA to them ([security.md](security.md)). `openssl x509 -enddate -noout -in pki/app.crt` gives
+the expiry of all the certificates; before it, run the script again and recreate the stack.
 
 **Three random values**, files in `secrets/` (never in `.env`: `docker inspect` prints variables):
 
@@ -85,9 +86,51 @@ touch oidc_client_secret                                      # filled at step 3
 chown 65532 * && chmod 600 *
 ```
 
-**Readers**: `readers/emails.txt`, one email per line. oauth2-proxy rereads it when it changes and
-checks it on every request; the app checks it at every click. Removing a line locks that reader
-out at once, open pages included (ASVS 7.4.2).
+**Readers**: `readers/emails.txt`, one reader's `sub` per line: the identifier Pocket ID gave
+their account, never given to another one (ASVS 10.5.2). The file keeps its old name; it holds no
+email any more. A comment goes on its own line, `#` in the first column. oauth2-proxy rereads the
+file when it changes and checks it on every request; the app checks it at every click and every
+HTTP request. Removing a line locks that reader out at once, open pages included (ASVS 7.4.2).
+
+```text
+# Ann
+3f0c1d2e-0000-4000-8000-000000000001
+```
+
+A line that is not one `sub` (a comma, a comment after the `sub`, an email) lets nobody in, and the
+app's log gives its number (`readers file: line(s) [2] ignored`), never its content. Do not leave a
+comma: it can stop oauth2-proxy from reading the whole file. A running oauth2-proxy then keeps the
+list it had before the edit, so a reader you added cannot sign in. One that starts or restarts with
+such a file (host reboot, stack recreated) loads no reader: **nobody** gets in, the administrator
+included, until the line is fixed, while the app's log only says that this line is ignored. Fix
+every line the app's log names before you recreate the stack. A quote outside a comment locks
+**everybody** out of the app until it is removed, since it can join lines for oauth2-proxy. Save the
+file as UTF-8 without a byte order mark.
+
+**A reader's `sub`** is the account's identifier in Pocket ID: the last part of the address of the
+account's page (Users → the account: `.../settings/admin/users/<sub>`), or the `id` field of the
+API:
+
+```bash
+curl -s -H "X-API-Key: <api-key>" -H "Cookie: __Host-xerscope-pass=<random-2>" \
+  https://xerscope-auth.<tailnet>.ts.net/api/users
+```
+
+A new Pocket ID database (a restore from nothing) gives new accounts and new `sub` values.
+
+**Moving a readers file from emails to subs** (a stack set up before the `sub`). The order matters:
+done this way, every reader listed today keeps their access and nobody else gets it.
+
+1. **Before the update**, under each email add a line with that reader's `sub`. Keep the emails.
+   The running stack compares emails and matches no `sub` line. Comments stay on their own lines.
+2. **Update** `compose.yaml` and the images together (§7), then `docker compose up -d`. Everybody
+   signs in once more, as after any restart.
+3. **Check**: `docker compose config | grep oidc-email-claim=sub` prints the flag; each reader
+   signs in; the app's log names the email lines as ignored. That shows both oauth2-proxy and the
+   app now read the `sub`. Until both do, a reader needs both lines, and removing a reader means
+   removing both.
+4. **Delete the email lines.** Do not do this before step 3: a service still on the old version
+   would then let nobody in.
 
 **Pocket ID's data**: `mkdir pocket-id-data && chown 65532 pocket-id-data && chmod 700
 pocket-id-data`. It holds the accounts and passkeys: back it up, encrypted; lost,
@@ -114,20 +157,18 @@ the cookie: `/<random-2>/settings` lands on `/settings`. Readers never type it (
 them through it); you use it for the admin pages: `https://xerscope-auth.<tailnet>.ts.net/<random-2>/settings`.
 A script calls the API with the cookie itself (`-H "Cookie: __Host-xerscope-pass=<random-2>"`).
 
-1. Start the stack (§6) with `readers/emails.txt` holding your own email and
-   `XERSCOPE_OIDC_CLIENT_ID=pending` (the client exists only after step 3; oauth2-proxy starts
+1. Start the stack (§6) with `readers/emails.txt` holding one comment line (your `sub` exists only
+   once your account does) and `XERSCOPE_OIDC_CLIENT_ID=pending` (the client exists only after step 3; oauth2-proxy starts
    with the placeholder). Open `https://xerscope-auth.<tailnet>.ts.net/<random-2>/setup` at once,
    on your phone, and register your admin passkey (the first account is the admin; do it before
    anyone else could). `/setup` exists only while there is no account: an account created without
    its passkey is started again by `docker compose down`, emptying `pocket-id-data/` and starting the stack again.
-   `/setup` leaves the admin's email **unverified**: Users → your account → "Mark as verified"
-   (the button must then read "Mark as unverified"), or oauth2-proxy answers 403 after the
-   passkey ("email … isn't verified" in its log).
+   Then add your own `sub` to `readers/emails.txt` if you read the app yourself.
 2. Pocket ID → Settings → API keys → create one, expiring in a day, for the steps below.
 3. OIDC clients → Add: name `xerscope`; callback URL exactly
    `https://xerscope.<tailnet>.ts.net/<random>/oauth2/callback`; **PKCE on**; public client off;
    "Requires reauthentication" on; refresh token lifetime **1 minute**, access token lifetime
-   **15 minutes** (oauth2-proxy never refreshes: the 8 h session is its own cookie). Under
+   **15 minutes** (oauth2-proxy never refreshes: the 8 h session is its own cookie, and this stack's Pocket ID accepts no refresh token from any client). Under
    "Allowed user groups", a group `xerscope-readers` you are a member of (User Groups → Add):
    Pocket ID then refuses anyone outside it ("You are not allowed to access this service"), a
    second list beside `readers/emails.txt`. Copy the
@@ -141,11 +182,9 @@ A script calls the API with the cookie itself (`-H "Cookie: __Host-xerscope-pass
 
 **Enrol a reader** (no email anywhere: ASVS 6.3.6):
 
-1. Pocket ID → Users → Add (their email, the one of `readers/emails.txt`, **required** although
-   Pocket ID v2 makes it optional: without it the ID token has no email and oauth2-proxy fails the
-   callback, "neither the id_token nor the profileURL set an email"; left **verified**: the
-   button must read "Mark as unverified"; oauth2-proxy refuses an unverified email), then add them to the group
-   `xerscope-readers`; add the email to `readers/emails.txt`.
+1. Pocket ID → Users → Add (their email, **required** although Pocket ID v2 makes it optional:
+   the app refuses an ID token without one and shows it on "My sessions"; it identifies nobody),
+   then add them to the group `xerscope-readers`; add the account's `sub` to `readers/emails.txt`.
 2. Call the reader to confirm it is them, then create a one-time login code of **20 minutes**
    (the admin page's shortest choice is one hour; the API takes any duration). Not 15 minutes or
    less: Pocket ID v2.19.3 then makes a 6-character code (`onetimeaccess/service.go`), and with
@@ -346,9 +385,27 @@ Nothing auto-updates: an update is a decision.
 | new `deploy/` files (a merged PR changed `Caddyfile`, `compose.yaml`, `issuer_keys.py` or `tailscale-serve.json`) | copy the changed files over the ones in the project folder, keep `.env`, add any new variable from `.env.example`, recreate the stack |
 | Pocket ID's signing key rotated | recreate the stack: `issuer-keys` copies the new public key, everybody signs in again |
 | certificates near expiry | `sh pki.sh <app-uid>` (§3), recreate the stack |
+| from a stack whose `tailscale-serve.json` says `http://127.0.0.1:8080` | TLS from tailscaled to Caddy: "Moving to TLS between tailscaled and Caddy", below |
 | new prefix | `.env` → `XERSCOPE_PATH`, recreate the stack; the old URL goes 404 at once |
 | new entry for Pocket ID | `.env` → `XERSCOPE_AUTH_PATH`, recreate the stack; old pass cookies and links stop working, readers see nothing (oauth2-proxy takes the new one) |
 | new Tailscale key | only for a new node: `docker compose down`, `docker volume rm xerscope_tailscale-state`, new key in `.env`, `docker compose up -d`; delete the old machine in the admin console |
+
+### Moving to TLS between tailscaled and Caddy
+
+A `pki/` written before this change holds no certificate for the two Caddy, and `compose.yaml` mounts them. In the project
+folder, as root:
+
+1. If `readers/emails.txt` still lists emails, add each reader's `sub` first (§3, "Moving a readers file from emails to
+   subs", step 1): the new `compose.yaml` and app read the `sub`, and with emails only nobody gets in. Then copy
+   `compose.yaml`, `Caddyfile`, `Caddyfile.auth`, `tailscale-serve.json` and `pki.sh` from `deploy/` over the old ones,
+   keeping `.env`; then `chmod 644 Caddyfile Caddyfile.auth`.
+2. `sh pki.sh <app-uid>` (the same uid as before): a new CA and all the certificates.
+3. `docker compose pull && docker compose up -d --force-recreate`. The node state is kept: same names, same URL, no new key.
+4. Open the app and sign in. If step 2 was missed, the two Caddy containers restart again and again, and
+   `docker compose logs caddy caddy-auth` shows `loading certificates: ... is a directory` (Docker creates a folder where
+   a mounted file is absent): run step 2, then step 3. If step 3 was missed, run it.
+
+To go back, restore the old files and recreate the stack: the older `compose.yaml` ignores the two new certificates.
 
 ### Pinning and upgrading the image
 
@@ -461,10 +518,10 @@ pin a digest (§7).
 - [ ] Caddy: `admin off`, `default_bind 127.0.0.1`; the log keeps the visitor's IP (`trusted_proxies`, loopback only) and the path, with the prefix replaced by `<prefix>` in the request line, Referer and redirect in the access log, and in the request line and Referer in the error log (global `log` block); it drops Streamlit's XSRF token and session id (WebSocket subprotocol) and the downloaded file's name (the tables export carries the project code).
 - [ ] Caddy answers 403 to a sign-out started by another site and to a WebSocket whose Origin is not `https://<XERSCOPE_HOST>`; signing out clears the site's cookies and storage; more than 30 uploads in ten minutes get 429, a body over 2 MB gets 413.
 - [ ] Caddy refuses with 429, before any sign-in work, a visitor over 300 requests a minute (on each node; per IPv4 address, per IPv6 /64; the CI job `deploy` checks both); the two Caddy containers run the `xerscope-caddy` image (§2 step 3: `list-modules` shows `rate_limit`).
-- [ ] One account per reader, passkeys only (Pocket ID: user verification required, sign-ups off, no email code); `readers/emails.txt` lists exactly the readers of the day; sessions last 8 h at most and end after 30 min without action (ADR-0031).
+- [ ] One account per reader, passkeys only (Pocket ID: user verification required, sign-ups off, no email code); `readers/emails.txt` lists exactly the `sub` of the readers of the day; sessions last 8 h at most and end after 30 min without action (ADR-0031).
 - [ ] caddy-auth answers 404 to any request without its entry (`XERSCOPE_AUTH_PATH`) or the pass cookie the entry sets; the entry is masked in both Caddys' logs.
-- [ ] caddy-auth answers 404 on the device flow, PAR, introspection and the email code, 405 on a POST to `/authorize`, 400 on an authorization request without PKCE S256 (the CI job `deploy` checks them).
-- [ ] Every hop inside the stack but tailscaled to Caddy (loopback, docs/security.md) is TLS with the CA of `pki.sh`, valid for another month at least (`openssl x509 -enddate`).
+- [ ] caddy-auth answers 404 on the device flow, PAR, introspection and the email code, 405 on a POST to `/authorize`, 400 on an authorization request without PKCE S256, 404 on the token endpoint; Pocket ID itself refuses PKCE `plain` or none and any refresh token (the CI job `deploy` checks them).
+- [ ] Every hop inside the stack is TLS with the CA of `pki.sh`, valid for another month at least (`openssl x509 -enddate`).
 - [ ] The logs reach the second machine, and the app's machine cannot open a session there (§12, its four checks).
 - [ ] Review the logs now and then: Caddy's (one IP per reader, the paths you expect) and Pocket ID's audit log (Settings → Audit log: sign-ins, by reader, with IP and browser).
 
@@ -567,8 +624,9 @@ misused a value when read. The backlog says what would change that measurement.
 | "Sign in again: No reader is signed in" after a good passkey, app log `ID token not accepted: no usable key of the issuer` | `issuer-keys` did not copy Pocket ID's public keys | `docker compose logs issuer-keys` gives the reason; then `docker compose up -d issuer-keys` |
 | the same, app log `signed with a key the issuer's file does not hold` | Pocket ID's key was rotated since the last start | `docker compose up -d issuer-keys`, then sign in again |
 | the same, app log `XERSCOPE_ISSUER or XERSCOPE_OIDC_CLIENT_ID is not set` | a new image with an older `compose.yaml` | copy `compose.yaml` and `issuer_keys.py` from `deploy/` again (§7), recreate the stack |
-| sign-in loops back to Pocket ID | the reader is not in `readers/emails.txt`, or their Pocket ID email differs | the same email in both (case does not matter) |
-| 502 on every page, caddy log `x509: certificate signed by unknown authority` or `certificate has expired` | `pki/` from another run of `pki.sh`, or expired | `sh pki.sh <app-uid>`, recreate the stack (§3) |
+| a plain "Sign in again" page (403) on a reload | the app ended this sign-in (idle, 8 h, "My sessions", restart) while oauth2-proxy's cookie was still good | its "Sign in" link |
+| 403 from oauth2-proxy after the passkey, or sign-in loops back to Pocket ID | the reader's `sub` is not in `readers/emails.txt` (an email there counts for nothing), or a comma somewhere in the file stopped oauth2-proxy from reloading it | add the account's `sub` (§3); the app's log names the wrong lines |
+| 502 on every page, caddy log `x509: certificate signed by unknown authority` or `certificate has expired`, or tailscale log `tls: failed to verify certificate` | `pki/` from another run of `pki.sh`, or expired | `sh pki.sh <app-uid>`, recreate the stack (§3) |
 | Pocket ID: `invalid redirect URI` | the client's callback URL differs from `https://<XERSCOPE_HOST>/<XERSCOPE_PATH>/oauth2/callback` | correct it in Pocket ID → OIDC clients |
 | the page stays blank, Caddy log `_stcore/stream` with `"status": 403` | `XERSCOPE_HOST` is not the name in the address bar: the WebSocket's Origin is compared with it | the node's name without `https://` or a slash, in lower case, in `.env`; recreate the stack |
 | 429, Caddy log `"status": 429` | over 300 requests a minute from one address (a crawler, a retry loop, or many people behind one company proxy; one first visit is ~125) | wait a minute; if it is real use, raise `events` in `deploy/Caddyfile`, recreate the stack |
