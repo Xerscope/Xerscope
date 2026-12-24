@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import itertools
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import pandas as pd
 
@@ -66,6 +66,7 @@ class Slot:
     word: str
     readings: tuple[Reading, ...]
     is_guess: bool = False  # the file holds no such word: the readings are those of a close one
+    is_negated: bool = False  # the sentence says NOT of the word: its filter is the complement of the reading
 
 
 @dataclass(frozen=True)
@@ -100,11 +101,18 @@ def propose(text: str, vocab: Vocabulary, nodes: pd.DataFrame) -> Asked:
     named, unread = _names_read(said, used, operators, Names(vocab, nodes))
     slots |= {slot.at: slot for slot in named}
     places: list[Item] = [(at, "x", at) for at in slots] + [(slot.at, "u", slot.word) for slot in unread]
-    return Asked(
-        tuple(slots[at] for at in sorted(slots)),
-        tuple(slot.word for slot in unread),
-        tuple(sorted(operators + places, key=lambda item: item[0])),
-    )
+    joined = tuple(sorted(operators + places, key=lambda item: item[0]))
+    for at in _negated(joined):
+        slots[at] = replace(slots[at], is_negated=True)
+    return Asked(tuple(slots[at] for at in sorted(slots)), tuple(slot.word for slot in unread), joined)
+
+
+def said_in_list(slot: Slot, label: str, vocab: Vocabulary) -> str:
+    """Return the reading ``label`` of ``slot`` as its list writes it: what picking it filters."""
+    if not slot.is_negated:
+        return label
+    expr = next(reading.expr for reading in slot.readings if reading.label == label)
+    return say_label(Not(expr), vocab) if label == say_label(expr, vocab) else f"Not: {label}"
 
 
 def likeliest(asked: Asked, population: Population) -> dict[int, str | None]:
@@ -175,6 +183,22 @@ def _date_said(said: list[str]) -> str | None:
         if any(word in phrases for phrases in languages.values() for word in said):
             return column
     return None
+
+
+def _negated(items: tuple[Item, ...]) -> set[int]:
+    """Return the places of the slots the parsed sentence puts under an odd number of NOTs."""
+    marked = [(at, kind, Atom("slot", at) if kind == "x" else value) for at, kind, value in items]
+    found: set[int] = set()
+    todo = [(expr, False) for expr in parsed(marked)]
+    while todo:
+        expr, is_negated = todo.pop()
+        if isinstance(expr, Not):
+            todo.append((expr.item, not is_negated))
+        elif isinstance(expr, And | Or):
+            todo += [(item, is_negated) for item in expr.items]
+        elif is_negated and expr.kind == "slot":
+            found.add(expr.value)  # type: ignore[arg-type]
+    return found
 
 
 def _names_a_date(word: str) -> bool:

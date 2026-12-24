@@ -244,7 +244,7 @@ Tests: the `tests/test_*.py` files that import the module or a name from it, or 
 | `app/views/report.py` | `app` | Report page, weekly or monthly: choose the sections, read them, comment on them, download it (report/). | `analysis`, `anonymize`, `app.baselines`, `app.cache`, `app.downloads`, `app.state`, `app.ui`, `report.figures`, `report.html`, `report.layout`, `report.month`, `report.periods`, `report.sections`, `store`, `xer` |  | `test_app.py`, `test_cache_invariant.py`, `test_glossary.py`, `test_report.py`, `test_report_month.py` |
 | `app/views/sessions.py` | `app` | My sessions: the reader's sign-ins on this app, each browser on its line, and a way to end the others. | `app.sign_in`, `app.ui` |  | `test_untrusted_text.py` |
 | `app/views/site_items.py` | `app` | Site items: a Dalux list export against the latest update, its alerts first (ADR-0035 to 0037). | `analysis.site_alerts`, `analysis.site_links`, `app.cache`, `app.downloads`, `app.session`, `app.state`, `app.ui`, `config`, `dalux` |  | `test_app.py`, `test_cache_invariant.py`, `test_glossary.py`, `test_lexicon.py`, `test_site_items_page.py`, `test_widget_help.py` |
-| `app/views/tasks.py` | `app` | Tasks: P6's Activities view. | `analysis.wbs`, `app.activity_details`, `app.ask_field`, `app.baselines`, `app.cache`, `app.gantt_drawing`, `app.sign_in`, `app.state`, `app.task_panel`, `app.ui`, `viz`, `viz.gantt` |  | `test_app.py`, `test_lexicon.py` |
+| `app/views/tasks.py` | `app` | Tasks: P6's Activities view. | `analysis.wbs`, `app.activity_details`, `app.ask_field`, `app.baselines`, `app.cache`, `app.gantt_drawing`, `app.sign_in`, `app.state`, `app.task_panel`, `app.ui`, `viz`, `viz.gantt` |  | `test_app.py`, `test_ask_on_lists.py`, `test_lexicon.py` |
 
 ### `dalux/`
 

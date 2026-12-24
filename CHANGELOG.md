@@ -64,6 +64,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - `compose.yaml` caps the app at 2 GB of memory, without swap, 256 processes and 272 MB of temporary files.
   `XERSCOPE_MEM_LIMIT` raises the memory for a long series of large exports.
 
+### Fixed
+
+- Ask the schedule: the list of a negated word says what it filters ("Without successor", not "With a successor").
+
 ### Security
 
 - Remote stack: our build of Pocket ID refuses PKCE `plain` and an authorization request without a challenge, and

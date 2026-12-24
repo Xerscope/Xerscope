@@ -146,7 +146,11 @@ def _show_slot(
         f"Not found: “{word}”. Did you mean" if slot.is_guess else word,
         options,
         key=key,
-        format_func=lambda label: f"{label} · {counts[None if label == LEFT_OUT else label]:,}",
+        format_func=lambda label: (
+            f"{label} · {counts[None]:,}"
+            if label == LEFT_OUT
+            else f"{query.said_in_list(slot, label, population.vocab)} · {counts[label]:,}"
+        ),
         on_change=keep_pick,
         help="What this word may mean in this schedule, with the tasks shown if you pick it. Type to search the list.",
     )

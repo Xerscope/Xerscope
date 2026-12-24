@@ -117,6 +117,26 @@ def test_critical_reads_the_same_tasks_on_every_page(app, page, field):
     assert app.button(key=f"{field}_ask_apply").label == "Show 1 task"
 
 
+@pytest.mark.parametrize(
+    ("sentence", "shown"),
+    [
+        ("without successor", "Without successor · 4"),  # A, C, M1, M2: B to C is the only link
+        ("no predecessor", "Without predecessor · 4"),
+        ("not critical", "Not critical · 4"),  # B alone has a negative total float
+        ("sans successeur", "Without successor · 4"),
+        ("non critique", "Not critical · 4"),
+        ("sauf rebar", 'Not: Name contains "rebar" · 4'),
+        ("not (critical or milestones)", "Not critical · 2"),  # A and C
+    ],
+)
+def test_the_list_of_a_negated_word_says_what_it_filters(app, sentence, shown):
+    app.switch_page("views/tasks.py").run()
+    app.text_input(key="tasks_ask").set_value(sentence).run()
+    assert not app.exception, [error.value for error in app.exception]
+    lists = [box for box in app.selectbox if box.key.startswith("tasks_ask_slot:")]
+    assert lists[0].options[0] == shown
+
+
 def test_the_lists_of_the_checks_follow_the_sentence_and_their_results_do_not(app):
     app.switch_page("views/health.py").run()
     titles = [expander.label for expander in app.expander]

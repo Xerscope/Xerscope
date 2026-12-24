@@ -13,7 +13,17 @@ from .ask.generated import lexicons, load_refusals, load_variants, near_spelling
 from .ask.generated import to_toml as variants_toml
 from .ask.lexicon import CURATED, GENERATED, Lexicon, load_lexicon
 from .ask.parser import MAX_CHARS
-from .ask.proposals import Asked, Population, Slot, counts, funnel_of, likeliest, names_level_of_effort, propose
+from .ask.proposals import (
+    Asked,
+    Population,
+    Slot,
+    counts,
+    funnel_of,
+    likeliest,
+    names_level_of_effort,
+    propose,
+    said_in_list,
+)
 from .ask.text import fold
 from .ask.vocab import Vocabulary, vocabulary
 
@@ -38,6 +48,7 @@ __all__ = [
     "names_level_of_effort",
     "near_spellings_from",
     "propose",
+    "said_in_list",
     "refuse",
     "terms",
     "variant_counts",
