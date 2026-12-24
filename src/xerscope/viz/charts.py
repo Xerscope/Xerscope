@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import html
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 import numpy as np
 import pandas as pd
@@ -49,11 +49,11 @@ LINE = 1.5  # data line width, px
 FONT_FAMILY = "IBM Plex Sans, sans-serif"
 FONT = dict(size=13)
 TICK = dict(size=12)
-END_LABEL_MARGIN_PX = 110  # right margin of a chart with labels at the end of its lines
 PLAIN_MARGIN_PX = 20
+INDEX_LABELS_PX, SCURVE_LABELS_PX, MTA_LABELS_PX = 130, 160, 110  # right margins holding labels at the end of lines
 END_LABEL_PX = 16  # height of one of those labels
-INDEX_TREND_PX, MTA_PX = 380, 640  # heights of the charts with several of them
-LEAST_PLOT_SHARE = 0.6  # of a chart's height left to its plot, its legend on several lines
+INDEX_TREND_PX, SCURVE_PX, MTA_PX = 380, 500, 640  # heights of the charts with several of them
+INDEX_PLOT_PX, SCURVE_PLOT_PX, MTA_PLOT_PX = 160, 300, 384  # the least their plots can be: on a phone, the legend above
 INDEX_ALERT = 0.95  # performance index below this is flagged (SPI, BEI, EV / AC)
 PPC_TARGET = 80  # default PPC target, in percent
 # Weekly updates are read to the day: no time in hovers, and zooming below one day keeps
@@ -68,19 +68,18 @@ def _with_house_style(
     y_title: str = "",
     *,
     x_title: str = "Status date",
-    end_labels: bool = False,
+    right_margin_px: int = PLAIN_MARGIN_PX,
     legend: bool | None = None,
 ) -> go.Figure:
     """House style: 13 px text, legend on top, titled axes. Text, grid and axis colours come from the
     theme (st.plotly_chart's default theme="streamlit").
 
-    ``end_labels``: the chart writes labels right of its lines, which need END_LABEL_MARGIN_PX on the
-    right. ``legend``: shown when the figure has more than one trace, unless given. ``x_title``: the
-    x axis' title, "Status date" for a trend over the updates.
+    ``right_margin_px``: wider for a chart that writes labels right of its lines. ``legend``: shown when the
+    figure has more than one trace, unless given. ``x_title``: the x axis' title, "Status date" for a trend
+    over the updates.
 
     ``reading`` is the key of the figure's "How to read" text (analysis/readings.py READINGS), kept in the
     figure's layout for ``ui.chart``: viz imports nothing from analysis."""
-    right_margin_px = END_LABEL_MARGIN_PX if end_labels else PLAIN_MARGIN_PX
     if legend is None:
         legend = len(figure.data) > 1
     figure.update_layout(
@@ -122,12 +121,6 @@ def _mark_data_date(figure: go.Figure, data_date) -> None:
         )
 
 
-def _add_end_label(figure: go.Figure, x, y, text: str) -> None:
-    """A label right of the point (x, y), where a line ends. Text in the theme's colour (none
-    given), so it follows a theme switch."""
-    figure.add_annotation(x=x, y=y, text=text, showarrow=False, xanchor="left", xshift=6, font=dict(size=12))
-
-
 def _as_number(value) -> float:
     """A number or a date as a number, to order and space labels along the y axis."""
     return float(pd.Timestamp(value).value) if isinstance(value, pd.Timestamp) else float(value)
@@ -150,16 +143,15 @@ def _stacked(places_px: list[float], top_px: float) -> list[float]:
     return stacked
 
 
-def _add_end_labels(figure: go.Figure, ends: list[tuple], lowest, highest, height_px: int) -> None:
+def _add_end_labels(figure: go.Figure, ends: list[tuple], lowest, highest, plot_px: int) -> None:
     """End labels for several lines, ``ends`` = (x, y, text) with y numeric or Timestamp.
 
     Plotly does not move colliding annotations: they are stacked (``_stacked``), those of lines ending on
     the same point too. ``lowest``, ``highest``: the y axis' ends, in y's unit;
-    ``height_px``: the chart's height. The plot's own is known in the browser only: the least it can be is
-    used, as a taller plot sets the labels further apart.
+    ``plot_px``: the least the plot's height can be, which the browser alone knows; a taller plot sets the
+    labels further apart. No colour is given: the text follows the theme's.
     """
     ends = sorted(ends, key=lambda end: _as_number(end[1]))
-    plot_px = LEAST_PLOT_SHARE * height_px
     bottom, span = _as_number(lowest), _as_number(highest) - _as_number(lowest)
     places_px = [(_as_number(end[1]) - bottom) / span * plot_px for end in ends]
     for (*point, text), place_px, stacked_px in zip(ends, places_px, _stacked(places_px, plot_px), strict=True):
@@ -173,6 +165,22 @@ def _add_end_labels(figure: go.Figure, ends: list[tuple], lowest, highest, heigh
             yshift=stacked_px - place_px,
             font=dict(size=12),
         )
+
+
+def _axis_ends(shown: list, least_edge) -> list:
+    """The ends of an axis that shows all of ``shown`` (numbers or dates), with the room Plotly leaves at each."""
+    edge = max(0.06 * (max(shown) - min(shown)), least_edge)
+    return [min(shown) - edge, max(shown) + edge]
+
+
+def _fit_dates(figure: go.Figure) -> None:
+    """End the x axis just after the last point: Plotly would otherwise bring the end labels inside the plot, and
+    leave the lines what remains, 30 px on a phone."""
+    dates = []
+    for trace in figure.data:
+        dates.extend(pd.to_datetime(trace.x))
+    if dates:
+        figure.update_xaxes(range=_axis_ends(dates, pd.Timedelta(days=1)))
 
 
 # --- earned value -------------------------------------------------------------------------------
@@ -238,19 +246,29 @@ def build_scurve(
                 line=dict(color=SERIES[2], width=LINE, dash="dash"),
             )
         )
-        estimate_at_completion = forecast["fc_cum_hr"].iloc[-1] * curve_scale
-        _add_end_label(figure, forecast["date"].iloc[-1], estimate_at_completion, f"EAC {estimate_at_completion:,.0f}")
-    if len(curve):
-        budget_at_completion = curve["pv_cum_hr"].iloc[-1] * curve_scale
-        label = f"BAC {budget_at_completion:,.0f} · baseline tasks of this update"
-        _add_end_label(figure, curve["date"].iloc[-1], budget_at_completion, label)
+    _add_scurve_labels(figure, curve, forecast, curve_scale)
+    _fit_dates(figure)
     if len(at_data_date):
         # drawn last, over the AC marker and the data-date line it shares x with
         _add_schedule_variance(figure, at_data_date, curve_scale, data_date, percent)
     _mark_data_date(figure, data_date)
     # a hovertemplate would bring back the hover the SV mark turns off (Plotly gives it precedence)
     figure.update_traces(hovertemplate="%{y:,.1f}", selector=_has_plain_hover)
-    return _with_house_style(figure, "scurve", 500, unit, end_labels=True)
+    return _with_house_style(figure, "scurve", SCURVE_PX, unit, right_margin_px=SCURVE_LABELS_PX)
+
+
+def _add_scurve_labels(figure: go.Figure, curve: pd.DataFrame, forecast: pd.DataFrame | None, scale: float) -> None:
+    """Write what the forecast and the PV curve end on: the EAC, and the BAC over the words that say its tasks
+    (on one line they are wider than a phone)."""
+    ends = []
+    if forecast is not None and len(forecast) > 1:
+        estimate_at_completion = forecast["fc_cum_hr"].iloc[-1] * scale
+        ends.append((forecast["date"].iloc[-1], estimate_at_completion, f"EAC {estimate_at_completion:,.0f}"))
+    if len(curve):
+        budget_at_completion = curve["pv_cum_hr"].iloc[-1] * scale
+        for label in ("baseline tasks of this update", f"BAC {budget_at_completion:,.0f}"):
+            ends.append((curve["date"].iloc[-1], budget_at_completion, label))
+    _add_end_labels(figure, ends, *_axis_ends([0.0, *(end[1] for end in ends)], 1.0), SCURVE_PLOT_PX)
 
 
 def _has_plain_hover(trace) -> bool:
@@ -295,6 +313,14 @@ def _add_schedule_variance(
     )
 
 
+def _short_name(name: str, names: Iterable[str]) -> str:
+    """``name`` without what it says in brackets, which the legend says; whole when another of ``names`` would
+    then read the same."""
+    short_names = [other.split(" (")[0] for other in names]
+    short_name = name.split(" (")[0]
+    return short_name if short_names.count(short_name) == 1 else name
+
+
 def build_index_trend(
     series: pd.DataFrame, columns: dict[str, str], new_baselines: Sequence[pd.Timestamp] = ()
 ) -> go.Figure:
@@ -321,11 +347,14 @@ def build_index_trend(
         )
         if len(updates):
             last_index = float(updates[column].iloc[-1])
-            ends.append((updates["data_date"].iloc[-1], last_index, f"{name} {last_index:.{digits}f}"))
+            label = f"{_short_name(name, columns.values())} {last_index:.{digits}f}"
+            ends.append((updates["data_date"].iloc[-1], last_index, label))
     drawn = [column for column in columns if series[column].notna().any()]
     highest = max((float(series[column].max()) for column in drawn), default=1.0)
     lowest = min((float(series[column].min()) for column in drawn), default=0.0)
-    _add_end_labels(figure, ends, lowest, max(highest, lowest + 0.1), INDEX_TREND_PX)
+    # the two marks are always in sight
+    _add_end_labels(figure, ends, *_axis_ends([lowest, highest, INDEX_ALERT, 1.0], 0.0), INDEX_PLOT_PX)
+    _fit_dates(figure)
     figure.add_hline(y=1.0, line=dict(color=NEUTRAL, width=1))
     figure.add_hline(
         y=INDEX_ALERT,
@@ -336,7 +365,7 @@ def build_index_trend(
     for date in new_baselines:
         figure.add_vline(x=date, line=dict(color=NEUTRAL, width=1, dash="dash"))
         figure.add_annotation(x=date, y=1, yref="paper", text="New baseline", showarrow=False, xanchor="left", xshift=4)
-    return _with_house_style(figure, "index_trend", INDEX_TREND_PX, "index", end_labels=True)
+    return _with_house_style(figure, "index_trend", INDEX_TREND_PX, "index", right_margin_px=INDEX_LABELS_PX)
 
 
 # --- milestones ---------------------------------------------------------------------------------
@@ -405,9 +434,9 @@ def build_mta(
         figure.add_trace(_mta_trace(code, drawn, line_colour, move_colour))
         label = _mta_end_label(_plotly_text(code), drift_wd, last_wd, move_colour)
         ends.append((drawn["data_date"].iloc[-1], drawn["forecast"].iloc[-1], label))
-    _add_end_labels(figure, ends, first_date, last_date, MTA_PX)
+    _add_end_labels(figure, ends, first_date, last_date, MTA_PLOT_PX)
     figure = _with_house_style(
-        figure, "mta", MTA_PX, "Forecast date", x_title="Reporting date (status date)", end_labels=True
+        figure, "mta", MTA_PX, "Forecast date", x_title="Reporting date (status date)", right_margin_px=MTA_LABELS_PX
     )
     # same range on both axes: the reporting line joins the corners; no 1:1 scale, the plot
     # takes the page's width instead of a square in a third of it
