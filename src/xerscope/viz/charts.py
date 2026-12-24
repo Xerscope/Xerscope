@@ -8,6 +8,7 @@ markers, recessive grid, legend + direct end labels for a few series.
 from __future__ import annotations
 
 import html
+import math
 from collections.abc import Sequence
 
 import numpy as np
@@ -50,6 +51,9 @@ FONT = dict(size=13)
 TICK = dict(size=12)
 END_LABEL_MARGIN_PX = 110  # right margin of a chart with labels at the end of its lines
 PLAIN_MARGIN_PX = 20
+END_LABEL_PX = 16  # height of one of those labels
+INDEX_TREND_PX, MTA_PX = 380, 640  # heights of the charts with several of them
+LEAST_PLOT_SHARE = 0.6  # of a chart's height left to its plot, its legend on several lines
 INDEX_ALERT = 0.95  # performance index below this is flagged (SPI, BEI, EV / AC)
 PPC_TARGET = 80  # default PPC target, in percent
 # Weekly updates are read to the day: no time in hovers, and zooming below one day keeps
@@ -129,32 +133,48 @@ def _as_number(value) -> float:
     return float(pd.Timestamp(value).value) if isinstance(value, pd.Timestamp) else float(value)
 
 
-def _add_end_labels(figure: go.Figure, ends: list[tuple], span: float) -> None:
+def _stacked(places_px: list[float], top_px: float) -> list[float]:
+    """Where to write labels so that none covers another nor passes ``top_px``.
+
+    ``places_px``: where their lines end, in px up from the bottom of the plot, the lowest first.
+    """
+    stacked = []
+    floor_px = -math.inf
+    for place_px in places_px:
+        stacked.append(max(place_px, floor_px))
+        floor_px = stacked[-1] + END_LABEL_PX
+    ceiling_px = top_px
+    for index in reversed(range(len(stacked))):
+        stacked[index] = min(stacked[index], ceiling_px)
+        ceiling_px = stacked[index] - END_LABEL_PX
+    return stacked
+
+
+def _add_end_labels(figure: go.Figure, ends: list[tuple], lowest, highest, height_px: int) -> None:
     """End labels for several lines, ``ends`` = (x, y, text) with y numeric or Timestamp.
 
-    Plotly does not move colliding annotations: labels of lines ending on the same point
-    are merged into one, labels closer than 4 % of ``span`` (the y-axis span, same unit as
-    y) are stacked 16 px apart upwards.
+    Plotly does not move colliding annotations: labels of lines ending on the same point are merged into
+    one, the others are stacked (``_stacked``). ``lowest``, ``highest``: the y axis' ends, in y's unit;
+    ``height_px``: the chart's height. The plot's own is known in the browser only: the least it can be is
+    used, as a taller plot sets the labels further apart.
     """
     merged: dict[tuple, list[str]] = {}
-    for x, y, text in ends:
-        merged.setdefault((x, y), []).append(text)
-    previous_value, shift_px = None, 0
-    for (x, y), texts in sorted(merged.items(), key=lambda item: _as_number(item[0][1])):
-        value = _as_number(y)
-        too_close = previous_value is not None and value - previous_value < 0.04 * span
-        shift_px = shift_px + 16 if too_close else 0
+    for *point, text in sorted(ends, key=lambda end: _as_number(end[1])):
+        merged.setdefault(tuple(point), []).append(text)
+    plot_px = LEAST_PLOT_SHARE * height_px
+    bottom, span = _as_number(lowest), _as_number(highest) - _as_number(lowest)
+    places_px = [(_as_number(point[1]) - bottom) / span * plot_px for point in merged]
+    for point, place_px, stacked_px in zip(merged, places_px, _stacked(places_px, plot_px), strict=True):
         figure.add_annotation(
-            x=x,
-            y=y,
-            text=" · ".join(texts),
+            x=point[0],
+            y=point[1],
+            text=" · ".join(merged[point]),
             showarrow=False,
             xanchor="left",
             xshift=6,
-            yshift=shift_px,
+            yshift=stacked_px - place_px,
             font=dict(size=12),
         )
-        previous_value = value
 
 
 # --- earned value -------------------------------------------------------------------------------
@@ -307,7 +327,7 @@ def build_index_trend(
     drawn = [column for column in columns if series[column].notna().any()]
     highest = max((float(series[column].max()) for column in drawn), default=1.0)
     lowest = min((float(series[column].min()) for column in drawn), default=0.0)
-    _add_end_labels(figure, ends, max(highest - lowest, 0.1))
+    _add_end_labels(figure, ends, lowest, max(highest, lowest + 0.1), INDEX_TREND_PX)
     figure.add_hline(y=1.0, line=dict(color=NEUTRAL, width=1))
     figure.add_hline(
         y=INDEX_ALERT,
@@ -318,7 +338,7 @@ def build_index_trend(
     for date in new_baselines:
         figure.add_vline(x=date, line=dict(color=NEUTRAL, width=1, dash="dash"))
         figure.add_annotation(x=date, y=1, yref="paper", text="New baseline", showarrow=False, xanchor="left", xshift=4)
-    return _with_house_style(figure, "index_trend", 380, "index", end_labels=True)
+    return _with_house_style(figure, "index_trend", INDEX_TREND_PX, "index", end_labels=True)
 
 
 # --- milestones ---------------------------------------------------------------------------------
@@ -356,6 +376,7 @@ def build_mta(
         go.Scatter(
             x=[first_date, last_date, last_date],
             y=[first_date, last_date, first_date],
+            mode="lines",  # Plotly draws a marker at each corner otherwise
             fill="toself",
             fillcolor="rgba(123, 135, 148, 0.12)",  # NEUTRAL, faint: the past, below the reporting line
             line=dict(width=0),
@@ -386,9 +407,9 @@ def build_mta(
         figure.add_trace(_mta_trace(code, drawn, line_colour, move_colour))
         label = _mta_end_label(_plotly_text(code), drift_wd, last_wd, move_colour)
         ends.append((drawn["data_date"].iloc[-1], drawn["forecast"].iloc[-1], label))
-    _add_end_labels(figure, ends, (last_date - first_date).value)
+    _add_end_labels(figure, ends, first_date, last_date, MTA_PX)
     figure = _with_house_style(
-        figure, "mta", 640, "Forecast date", x_title="Reporting date (status date)", end_labels=True
+        figure, "mta", MTA_PX, "Forecast date", x_title="Reporting date (status date)", end_labels=True
     )
     # same range on both axes: the reporting line joins the corners; no 1:1 scale, the plot
     # takes the page's width instead of a square in a third of it
