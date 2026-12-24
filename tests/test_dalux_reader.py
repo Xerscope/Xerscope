@@ -1,6 +1,6 @@
 """Reading a Dalux list export (dalux/): the columns by title, the statuses, the dates, the refusals.
 
-Expected values are read off the rows each test writes. The rules are those of docs/adr/0032: a column
+Expected values are read off the rows each test writes. The rules are those of docs/adr/0035: a column
 is found by its title, nothing unknown is guessed, and what is left out is said.
 """
 
