@@ -10,7 +10,8 @@ made in the Files window must still be there after a visit to the Baseline windo
 disable Done while a series is loaded. Before that, files uploaded and cancelled by Esc must leave no box
 in the reopened window and not be read. A truncated file and the double of a status date, uploaded, have
 their box disabled; a box focused with the keyboard shows a ring; Done's Ctrl+Enter badge shows on a desktop
-and is hidden on a phone.
+and is hidden on a phone. On a screen scaled at 300 % the Files window lists several files at once, and the
+Baseline window shows its fields and Done without a scroll.
 
     uv sync --locked --group accessibility
     uv run playwright install chromium
@@ -26,12 +27,23 @@ import tempfile
 from pathlib import Path
 
 from accessibility import demo_app, pick_baseline, settle
+from gantt_check import SCALED
 
 TICKED = 3
 UPLOAD_BOXES = "[role=dialog] .st-key-files_list_upload [data-testid=stCheckbox] input"
 BOXES = "[role=dialog] .st-key-files_list_folder [data-testid=stCheckbox] input"
 DONE_BADGE = "[role=dialog] .st-key-files_done button kbd"
 RING = "input => getComputedStyle(input.closest('label').querySelector('span + div')).outlineStyle"
+OTHER_WINDOW = re.compile("›$")  # the link of each window's foot to the other
+FILES_AT_ONCE = 5  # rows of the file list in sight on opening, on a screen scaled at 300 %
+# how many boxes of the open window stand whole between the top of the screen and the foot (Done), and where Done ends
+IN_SIGHT = """() => {
+  const foot = document.querySelector('.st-key-xd_foot').getBoundingClientRect();
+  const boxes = [...document.querySelectorAll('[role=dialog] [data-testid=stCheckbox]')];
+  const places = boxes.map(box => box.getBoundingClientRect());
+  const shown = places.filter(box => box.top >= 0 && box.bottom <= foot.top).length;
+  return {shown, of: boxes.length, floor: foot.bottom};
+}"""
 COUNTER = re.compile(r"(\d+) of (\d+) ticked")
 
 
@@ -96,6 +108,25 @@ def planted_uploads(page, planted: list[str], check) -> None:
     settle(page)
 
 
+def scaled_windows(page, check) -> None:
+    """The two windows on a screen scaled at 300 %, the Files one open; it is open again at the end."""
+    size = page.viewport_size
+    for name, (width, height, _) in SCALED.items():
+        page.set_viewport_size({"width": width, "height": height})
+        settle(page)
+        files = page.evaluate(IN_SIGHT)
+        check(f"{name}: {files['shown']} of {files['of']} files in sight", files["shown"] >= FILES_AT_ONCE)
+        page.locator("[role=dialog]").get_by_role("button", name=OTHER_WINDOW).click()
+        settle(page)
+        baseline = page.evaluate(IN_SIGHT)  # its one box is under the other fields
+        is_whole = baseline["shown"] == baseline["of"] == 1 and baseline["floor"] <= height
+        check(f"{name}: the Baseline window whole (Done ends at {baseline['floor']:.0f} px of {height})", is_whole)
+        page.locator("[role=dialog]").get_by_role("button", name=OTHER_WINDOW).click()
+        settle(page)
+    page.set_viewport_size(size)
+    settle(page)
+
+
 def replay(page, uploads: list[str], planted: list[str]) -> list[tuple[str, bool]]:
     """Run the scenarios; return (what was checked, whether it held)."""
     results = []
@@ -121,7 +152,7 @@ def replay(page, uploads: list[str], planted: list[str]) -> list[tuple[str, bool
     check("the Baseline line opens the Baseline window alone", page.locator(BOXES).count() == 0)
     check("no baseline is chosen, Done waits for one", page.get_by_role("button", name="Done").is_disabled())
     pick_baseline(page, "Separate baseline file")
-    page.locator("[role=dialog]").get_by_role("button", name=re.compile("›$")).click()
+    page.locator("[role=dialog]").get_by_role("button", name=OTHER_WINDOW).click()
     settle(page)
     counted, ticked = counted_and_ticked(page)
     check(
@@ -129,9 +160,9 @@ def replay(page, uploads: list[str], planted: list[str]) -> list[tuple[str, bool
     )
     page.locator(BOXES).nth(TICKED).locator("xpath=ancestor::label").click()
     settle(page)
-    page.locator("[role=dialog]").get_by_role("button", name=re.compile("›$")).click()
+    page.locator("[role=dialog]").get_by_role("button", name=OTHER_WINDOW).click()
     settle(page)
-    page.locator("[role=dialog]").get_by_role("button", name=re.compile("›$")).click()
+    page.locator("[role=dialog]").get_by_role("button", name=OTHER_WINDOW).click()
     settle(page)
     counted, ticked = counted_and_ticked(page)
     check(f"tick kept over a visit to Baseline: counter {counted}, {ticked} boxes", counted == ticked == TICKED + 1)
@@ -140,7 +171,7 @@ def replay(page, uploads: list[str], planted: list[str]) -> list[tuple[str, bool
     check(
         "a separate baseline without its file keeps Done waiting", page.get_by_role("button", name="Done").is_disabled()
     )
-    page.locator("[role=dialog]").get_by_role("button", name=re.compile("›$")).click()
+    page.locator("[role=dialog]").get_by_role("button", name=OTHER_WINDOW).click()
     settle(page)
     pick_baseline(page, "Planned dates in each file")
     page.get_by_role("button", name="Done").click()
@@ -148,6 +179,7 @@ def replay(page, uploads: list[str], planted: list[str]) -> list[tuple[str, bool
     check(f"Done keeps the series ({files_line(page)!r})", f"{TICKED} files" in files_line(page))
     page.keyboard.press("f")
     settle(page)
+    scaled_windows(page, check)
     page.get_by_role("button", name="Clear").click()
     settle(page)
     check("Clear then Done is disabled while a series is loaded", page.get_by_role("button", name="Done").is_disabled())
