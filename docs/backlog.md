@@ -199,6 +199,11 @@ identical (234 differ).
 
 ## Deployment and CI
 
+- [ ] **A certificate someone else had issued for a public name.** Tailscale runs the DNS of `ts.net`, and whoever holds
+      a node key takes the name: either could get a certificate. Once a week, compare the serials a Certificate
+      Transparency search gives for both names with those in `caddy-data/`, and mail on an unknown one (ADR-0046).
+- [ ] **A renewal that keeps failing tells nobody**: a line in Caddy's log (`could not get certificate`). The logs
+      machine could mail on it (ADR-0046, `deploy/logs/`).
 - [ ] Verify on the new host, at the first start: `TS_AUTH_ONCE` across a restart; the Docker
       Hub login step now conditioned on a job-level secret; the tailscale state in its
       named volume (`tailscale-state`) kept when the stack is recreated; the hardened sidecars
