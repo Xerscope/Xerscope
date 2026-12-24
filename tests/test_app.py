@@ -333,7 +333,8 @@ def test_the_gantt_keeps_the_driving_tasks_alone(tmp_path, monkeypatch, flagged,
     _ok(at)
     assert _drawn(at) == else_recalculated
     read = "flagged by P6" if flagged else "recalculated: P6 flagged none"
-    assert any(f"driving tasks in the project ({read})" in caption.value for caption in at.caption)
+    counted = "1 driving task" if len(else_recalculated) == 1 else f"{len(else_recalculated)} driving tasks"
+    assert any(caption.value.startswith(f"{counted} in the project ({read})") for caption in at.caption)
 
 
 @pytest.mark.oracle("property")

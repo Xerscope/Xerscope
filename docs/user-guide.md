@@ -1390,7 +1390,7 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 
 | Symptom | Cause | What to do |
 |---|---|---|
-| `xerscope: <path>: no such file or folder` (`no such folder` from `lexicon`, `no such file` from `dalux`), or `xerscope: [Errno 2] No such file or directory: '<path>'`; exit code 2 | A path given to a command does not exist. The `app` command does not check its paths and starts anyway. | Correct the path. |
+| `xerscope: <path>: no such file or folder` (`no such folder` from `lexicon`, `no such file` from `dalux` and from `report --layout` with a `.toml` path), or `xerscope: [Errno 2] No such file or directory: '<path>'`; exit code 2 | A path given to a command does not exist. The `app` command does not check its paths and starts anyway. | Correct the path. |
 | `xerscope: no .xer file in <folder>`; exit code 2 | The folder holds no file ending in `.xer`. Subfolders are not read. | Name the folder that holds the exports. |
 | `<file>: incomplete file, no %E end line (still being copied, or cut short)` | The export is not complete. | Wait for the copy to end, or export the file again. |
 | `<file>: not an XER file (no ERMHDR header, no tables)` | The file is not a P6 XER export. | Give a `.xer` file exported by P6. |

@@ -1540,7 +1540,7 @@ cités tels que l'outil les affiche. Une partie entre chevrons représente un no
 
 | Symptôme | Cause | Que faire |
 |---|---|---|
-| `xerscope: <path>: no such file or folder` (`no such folder` pour `lexicon`, `no such file` pour `dalux`), ou `xerscope: [Errno 2] No such file or directory: '<path>'` ; code de sortie 2 | Un chemin donné à une commande n'existe pas. La commande `app` ne vérifie pas ses chemins et démarre quand même. | Corrigez le chemin. |
+| `xerscope: <path>: no such file or folder` (`no such folder` pour `lexicon`, `no such file` pour `dalux` et pour `report --layout` avec un chemin `.toml`), ou `xerscope: [Errno 2] No such file or directory: '<path>'` ; code de sortie 2 | Un chemin donné à une commande n'existe pas. La commande `app` ne vérifie pas ses chemins et démarre quand même. | Corrigez le chemin. |
 | `xerscope: no .xer file in <folder>` ; code de sortie 2 | Le dossier ne contient aucun fichier dont le nom se termine par `.xer`. Les sous-dossiers ne sont pas lus. | Indiquez le dossier qui contient les exports. |
 | `<file>: incomplete file, no %E end line (still being copied, or cut short)` | L'export n'est pas complet. | Attendez la fin de la copie, ou exportez de nouveau le fichier. |
 | `<file>: not an XER file (no ERMHDR header, no tables)` | Le fichier n'est pas un export XER de P6. | Fournissez un fichier `.xer` exporté par P6. |

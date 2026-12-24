@@ -310,7 +310,7 @@ def driving_codes() -> list[str]:
     level_of_effort = int(snapshot.by_code["is_loe"].reindex(codes).sum())
     read = "flagged by P6" if source == P6_FLAG else "recalculated: P6 flagged none"
     said = f", {level_of_effort} of them level of effort" if level_of_effort else ""
-    st.caption(f"{len(codes)} driving tasks in the project ({read}){said}.")
+    st.caption(f"{counted(len(codes), 'driving task')} in the project ({read}){said}.")
     return codes
 
 
