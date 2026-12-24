@@ -9,8 +9,7 @@ name a reader or a sign-in time (OWASP ASVS 5.0.0 9.1.1). Refused, whatever its 
 - a token of another issuer or for another application (9.2.3), or that is not an ID token (9.2.2);
 - a sign-in during which the passkey was not asked for (6.8.4).
 
-The token's own expiry, one hour, is not enforced: oauth2-proxy keeps the same token for the whole session, and
-``sign_in`` ends that session 8 hours after the token was issued.
+The token's expiry, one hour at Pocket ID, is judged in ``sign_in``: it depends on when the page's connection opened.
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ from pathlib import Path
 import jwt
 
 ALGORITHM = "RS256"  # Pocket ID's default, the only one oauth2-proxy accepts here too
-REQUIRED = ["iss", "aud", "sub", "iat", "email", "rat", "auth_time"]
+REQUIRED = ["iss", "aud", "sub", "iat", "email", "rat", "auth_time", "exp"]
 # A passkey answer is good for 3 minutes at Pocket ID (v2.19.3 webauthn/service.go), so a sign-in that asked for
 # one was authenticated at most that long before the authorization request (``rat``). Earlier: an open Pocket ID
 # session was used again, without the passkey.
@@ -69,7 +68,7 @@ def verified_claims(authorization: str, issuer: Issuer) -> dict:
             options={
                 "require": REQUIRED,
                 "enforce_minimum_key_length": True,
-                "verify_exp": False,  # the module's docstring
+                "verify_exp": False,  # sign_in.expiry_refusal compares it with the clock
                 "verify_iat": False,  # sign_in.refusal compares it with the clock
             },
         )
@@ -100,7 +99,7 @@ def _check_kind(header: dict, claims: dict) -> None:
 
 def _check_passkey_was_asked(claims: dict) -> None:
     """Refuse a sign-in Pocket ID gave from a session already open, without asking for the passkey."""
-    moments = [claims[name] for name in ("iat", "rat", "auth_time")]
+    moments = [claims[name] for name in ("iat", "exp", "rat", "auth_time")]
     if any(isinstance(moment, bool) or not isinstance(moment, int) for moment in moments):
         raise Refused("a time of the ID token is not a whole number")
     if claims["auth_time"] < claims["rat"] - PASSKEY_ANSWER_SECONDS:

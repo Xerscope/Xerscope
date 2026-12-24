@@ -69,6 +69,7 @@ another machine (16.4.3) is still to do.
 | A report count | a whole number of zero or more | refused, naming the check |
 | Failed passkeys, per visitor | 10 in a row, then 1 every 5 seconds | 429; the other readers are not slowed |
 | A session | 8 hours, or 30 minutes without an action | sign in again |
+| The ID token | 1 hour, set by Pocket ID | an open page goes on; a new tab, a reload or a reconnection asks for the passkey |
 | Series read at once | 1 for the whole app | the next one waits |
 | Memory of the app | 2 GB (`XERSCOPE_MEM_LIMIT`) | the app restarts; everybody signs in again |
 

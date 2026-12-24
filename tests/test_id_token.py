@@ -97,6 +97,8 @@ def test_a_token_the_issuer_did_not_sign_is_refused(issuer, case):
         ("no sign-in time", {"iat": None}, {}),
         ("a sign-in time that is a text", {"iat": str(NOW)}, {}),
         ("a sign-in time that is true", {"iat": True}, {}),
+        ("no expiry", {"exp": None}, {}),
+        ("an expiry that is a text", {"exp": str(NOW + 3600)}, {}),
         ("no time of the passkey", {"auth_time": None}, {}),
         ("no time of the request", {"rat": None}, {}),
         # a passkey answer lives 3 minutes at Pocket ID, and it is used after the request came in
@@ -115,7 +117,6 @@ def test_a_signed_token_that_is_not_this_sign_in_is_refused(issuer, case, change
         {"rat": NOW, "auth_time": NOW - 3 * MINUTE},  # the limit itself
         {"rat": NOW - 50 * MINUTE, "auth_time": NOW - 49 * MINUTE},  # the consent page left open
         {"amr": ["otp"]},  # enrolled a moment ago with a login code: the passkey was asked all the same
-        {"exp": NOW - 1},  # the session's 8 h replace the token's hour
     ],
 )
 def test_a_real_sign_in_out_of_the_ordinary_is_accepted(issuer, changes):
@@ -150,8 +151,10 @@ def test_only_the_token_names_the_reader(issuer, monkeypatch, caplog):
         "X-Auth-Request-Email": "bob@example.com",
         "authorization": idtoken.bearer(idtoken.claims(NOW, email=" Ann@Example.com ")),
         "User-Agent": "Firefox",
+        "Sec-Websocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
     }
-    assert sign_in.reader_from_headers(headers) == sign_in.Reader("ann@example.com", NOW, "Firefox")
+    expected = sign_in.Reader("ann@example.com", NOW, "Firefox", NOW + 60 * MINUTE, "dGhlIHNhbXBsZSBub25jZQ==")
+    assert sign_in.reader_from_headers(headers) == expected
     assert sign_in.reader_from_headers({"X-Auth-Request-Email": "bob@example.com"}) is None
     forged = FORGED["another key under the issuer's name"]()
     with caplog.at_level("WARNING", logger="xerscope.sign_in"):

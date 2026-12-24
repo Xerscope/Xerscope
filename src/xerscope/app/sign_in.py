@@ -14,6 +14,9 @@ a sign-in older than ``sign_in_max_hours`` (7.3.2); a sign-in idle for more than
 (7.3.1); a sign-in ended (7.4.1, 7.4.3, 7.4.5, 7.5.2): by "Sign out", from "My sessions", or because the
 reader's line left the readers file, even if it is back since.
 
+Refused too: a connection opened with an expired token (``expiry_refusal``; 9.2.1). The token is good for one hour and
+opens the page; the limits above then hold for that page. A new tab, a reload or a reconnection is a new opening.
+
 Off when XERSCOPE_SIGN_IN is unset: on a workstation nobody signs in. ``required`` turns it on
 (deploy/compose.yaml); any other value, or a reader named while it is unset, shows no page
 (``setting_refusal``): a mistyped or deleted line must not drop the checks in silence.
@@ -26,7 +29,7 @@ import logging
 import os
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, MutableMapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ParamSpec, TypeVar
@@ -45,6 +48,8 @@ APP_STARTED = int(os.environ.get("XERSCOPE_STARTED", time.time()))
 # (pkg/encryption/utils.go), for two machines whose clocks differ.
 AHEAD_OF_CLOCK_SECONDS = 5 * 60
 
+OPENED_WITH = "sign_in_opened_with"  # session state: the sign-in and the connection a valid token opened
+
 # The security events of the sign-in (OWASP ASVS 5.0.0 16.3.1 to 16.3.3): a sign-in first seen, each
 # refusal with its reason, each session ended and how. To the container's log, beside
 # Caddy's and Pocket ID's; the email is written with repr() so a crafted value cannot forge a line
@@ -59,11 +64,16 @@ if not LOG.handlers:
 
 @dataclass(frozen=True)
 class Reader:
-    """Who the ID token names, and the sign-in it belongs to (its ``iat``)."""
+    """Who the ID token names, the sign-in it belongs to (its ``iat``), when it expires, and the page's connection.
+
+    ``connection`` is the handshake's ``Sec-WebSocket-Key``, random for each one (RFC 6455 §4.1).
+    """
 
     email: str
     signed_in: int
     device: str
+    expires: int
+    connection: str
 
 
 @dataclass
@@ -137,6 +147,8 @@ def reader_from_headers(headers: dict[str, str]) -> Reader | None:
         email=str(claims["email"]).strip().lower(),
         signed_in=claims["iat"],
         device=lowered.get("user-agent", "")[:160],
+        expires=claims["exp"],
+        connection=lowered.get("sec-websocket-key", ""),
     )
 
 
@@ -171,6 +183,21 @@ def refusal(reader: Reader | None, now: float, allowed: set[str], registry: Regi
         if registry.is_ended(reader.email, reader.signed_in):
             return "This session was ended."
     return None
+
+
+def expiry_refusal(reader: Reader, now: float, session: MutableMapping) -> str | None:
+    """Return why an expired token may not open this page, None while it is valid or when it was at the opening.
+
+    ``session`` is the page's own state. Streamlit gives it back to a page that reconnects, so it remembers the
+    connection the token opened, not only the token.
+    """
+    opening = (reader.signed_in, reader.connection)
+    if now < reader.expires:  # refused "on or after" it, RFC 7519 §4.1.4
+        session[OPENED_WITH] = opening
+        return None
+    if reader.connection and session.get(OPENED_WITH) == opening:
+        return None
+    return "A page opened over an hour after you signed in needs your passkey again. Your other tabs will sign out too."
 
 
 def record(email: str, signed_in: int, device: str, now: float, registry: Registry) -> None:
@@ -259,7 +286,10 @@ def _refusal_now() -> tuple[Reader | None, float, str | None]:
     now = time.time()
     allowed = readers_allowed(Path(os.environ.get("XERSCOPE_READERS", "")))
     end_sign_ins_of_removed_readers(allowed, now, REGISTRY)
-    return reader, now, refusal(reader, now, allowed, REGISTRY)
+    reason = refusal(reader, now, allowed, REGISTRY)
+    if reason is None and reader is not None:  # refusal() covers the second
+        reason = expiry_refusal(reader, now, st.session_state)
+    return reader, now, reason
 
 
 def _checked_reader() -> tuple[Reader | None, str | None]:

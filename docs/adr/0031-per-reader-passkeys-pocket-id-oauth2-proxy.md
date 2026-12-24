@@ -247,6 +247,10 @@ open a connection to `app:8501` could be any reader. Three ways out were compare
 - `amr` is not checked. Pocket ID v2.19.3 writes there how its own session was opened, `otp` for 15 minutes after the login code of an
   enrolment, even when the passkey was asked since (`oidc/authorization_handler.go:75`): each new reader would be refused.
 - The reader is still the email (10.5.2), now from the verified token.
+- `exp`, one hour at Pocket ID, is checked at each opening of the page's WebSocket. The page then lives by the session's limits, 30
+  minutes idle and 8 hours. After that hour, a new tab, a reload or a connection cut and made again asks for the passkey, and signing in
+  again ends the other tabs. Checking it once for each sign-in would have spared the reader this, and accepted an expired token for up to 7
+  hours. The app tells one opening from another by `Sec-WebSocket-Key`, new at each handshake.
 
 ## Gaps after this record (ASVS 5.0.0, Level 2)
 
@@ -267,7 +271,7 @@ open a connection to `app:8501` could be any reader. Three ways out were compare
 | End-to-end sign-in in CI | closed: the signed-in workflow (Verification) |
 | 9.1.1, 9.1.2, 9.1.3, 9.2.2, 9.2.3, 4.1.3, 6.8.2 (the app) | closed: "The app verifies the ID token" below |
 | 6.8.4 (how the reader was authenticated) | closed: the app refuses a sign-in whose passkey was not asked for (`auth_time` against `rat`) |
-| 9.2.1 (the token's own expiry) | deviation: `exp` (one hour) is not enforced. oauth2-proxy keeps the same token for the whole session, and the app's 8 h from `iat` replace it; a token more than 5 minutes ahead of the clock is refused |
+| 9.2.1 (the token's own expiry) | closed: an expired token (one hour) opens no page. The page a valid token opened lives by the session's limits (7.3.1, 7.3.2) |
 | 13.3.1 (a secrets vault) | accepted: files 600 in the admin-only `docker` folder, never in the environment or a log |
 
 ## References
