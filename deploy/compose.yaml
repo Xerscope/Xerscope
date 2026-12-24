@@ -297,9 +297,9 @@ services:
       ANALYTICS_DISABLED: "true"                    # no request out (the network has no route anyway)
       VERSION_CHECK_DISABLED: "true"
       ICON_LIBRARY_URL: disabled                    # no icon library from jsDelivr in the admin's page (env_config.go:48)
-      EMAILS_VERIFIED: "true"                       # the admin enters each email: oauth2-proxy refuses email_verified=false
-      REQUIRE_USER_EMAIL: "true"                    # its default, pinned: without an email the ID token has none and
-                                                    # oauth2-proxy fails the callback (seen on the first deployment, 2026-12-02)
+      EMAILS_VERIFIED: "true"                       # the admin enters each email; oauth2-proxy does not check it (claim: sub)
+      REQUIRE_USER_EMAIL: "true"                    # its default, pinned: the app refuses an ID token without an
+                                                    # email (app/id_token.py) and shows it on "My sessions"
       LOG_LEVEL: warn                               # no request lines (their query holds state and nonce); the sign-ins
                                                     # stay in Pocket ID's audit log
     secrets: [idp_encryption_key]

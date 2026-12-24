@@ -98,9 +98,13 @@ HTTP request. Removing a line locks that reader out at once, open pages included
 
 A line that is not one `sub` (a comma, a comment after the `sub`, an email) lets nobody in, and the
 app's log gives its number (`readers file: line(s) [2] ignored`), never its content. Do not leave a
-comma: oauth2-proxy then keeps the list it had before the edit, so a reader you added cannot sign
-in. A quote outside a comment locks **everybody** out of the app until it is removed, since it can
-join lines for oauth2-proxy. Save the file as UTF-8 without a byte order mark.
+comma: it can stop oauth2-proxy from reading the whole file. A running oauth2-proxy then keeps the
+list it had before the edit, so a reader you added cannot sign in. One that starts or restarts with
+such a file (host reboot, stack recreated) loads no reader: **nobody** gets in, the administrator
+included, until the line is fixed, while the app's log only says that this line is ignored. Fix
+every line the app's log names before you recreate the stack. A quote outside a comment locks
+**everybody** out of the app until it is removed, since it can join lines for oauth2-proxy. Save the
+file as UTF-8 without a byte order mark.
 
 **A reader's `sub`** is the account's identifier in Pocket ID: the last part of the address of the
 account's page (Users → the account: `.../settings/admin/users/<sub>`), or the `id` field of the
