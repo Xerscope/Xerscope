@@ -68,7 +68,7 @@ picked = st.multiselect(
 shown = [message for message in store.messages if not picked or message.category in picked]
 lines = [line for line in store.load_warnings if not picked or line.category in picked]  # in the order of the series
 
-ui.section("By message", "The same words from several files are one row; Rows sums what each file counts.")
+ui.section("By message")
 ui.table(
     message_rows(shown),
     key="messages",

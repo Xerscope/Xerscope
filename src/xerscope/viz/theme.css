@@ -1,0 +1,19 @@
+/* What the components of the page share (viz/gantt.py: component_assets puts it before their stylesheets): the
+   colours of the theme Streamlit is in, one sign per fact in all of them. */
+* { box-sizing: border-box; }
+:host {
+  --ink: var(--st-text-color);
+  --background: var(--st-background-color);
+  --band: var(--st-secondary-background-color);
+  --axis: var(--st-border-color);
+  --accent: var(--st-link-color); /* what the viewer picked */
+  --added: var(--st-green-color);
+  --path: var(--st-orange-color); /* the longest path: amber, on the bars' line and on its links */
+  --late-text: var(--st-red-text-color, var(--st-red-color)); /* 4.5:1 on a WBS band too */
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.label { color: var(--secondary); font: 11px var(--st-code-font); letter-spacing: 0.09em; text-transform: uppercase; }
+.gap { flex: 1; }
+.loss { color: var(--late-text); }
+.gain { color: var(--st-green-text-color, var(--st-green-color)); }

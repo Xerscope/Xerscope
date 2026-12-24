@@ -13,8 +13,9 @@ read in P6, each traced to a formula, a population and a source:
 - **P6-exact recalculation:** early / late dates, floats, longest path and resource
   assignments, compared with the dates stored in the file.
 - **Weekly series:** changelog between updates, delay analysis (half-stepped update
-  analysis, longest path of each update), earned value in labour hours with S-curve and
-  Earned Schedule, milestone trend, PPC (finish and start commitments), Gantt with WBS
+  analysis, longest path of each update), earned value in labour hours with S-curve,
+  Earned Schedule and its min-max reading by activity, milestone trend, PPC (finish and
+  start commitments), Gantt with WBS
   explorer and a sentence field that sets its filters ("Ask the schedule", no model).
 - **Export:** Power BI star schema (Parquet or CSV), anonymised XER extract.
 
@@ -55,7 +56,7 @@ With Docker, `docker compose up -d --build` serves the app on `http://localhost:
 | [User guide](docs/user-guide.md) ([français](docs/user-guide.fr.md)) | concepts (updates, baselines, standards, units), a first run on the demo series, one how-to per goal in the app and on the command line, the reference of every command, option, page and environment variable, troubleshooting, limits, glossary |
 | [IT deployment guide](docs/it-deployment-guide.md) ([français](docs/it-deployment-guide.fr.md)) | hosting on an internal server: data handled, architecture, flow matrix, accounts and secrets, container hardening against ANSSI-FT-082, origin and integrity of the images, procedures, logging, known gaps |
 | [Formula sheet](docs/formula-sheet.md) ([français](docs/formula-sheet.fr.md)) | every calculation in one entry: formula, unit and calendar, the funnel that cuts its population (start set, each step and its source, what is counted), target, source; funnel diagrams per standard |
-| [docs/deploy.md](docs/deploy.md) | the shipped remote stack (Tailscale Funnel, Caddy) step by step on a Synology NAS |
+| [docs/deploy.md](docs/deploy.md) | the shipped remote stack (Tailscale Funnel, Caddy) step by step on a Linux host |
 
 ## Validation
 
@@ -88,7 +89,7 @@ schedules, and any gap names a rule to fix.
   in with their own passkey: Pocket ID holds the accounts on a second Funnel node, oauth2-proxy
   the sessions (8 h at most, 30 min idle), and Caddy asks it on every request after limiting
   each visitor to 300 requests a minute (`deploy/caddy/Dockerfile`: Caddy with the
-  `caddy-ratelimit` module); every hop inside the stack is TLS (ADR-0031). tailscaled runs in
+  `caddy-ratelimit` module); every hop between containers is TLS (tailscaled, which dials Caddy, also trusts the public roots: docs/security.md). tailscaled runs in
   userspace (no TUN device, route or DNS change), no port is published, and the app's
   container has no route to the internet. Seven settings are required, as environment
   variables in `deploy/.env` (template: `deploy/.env.example`, which also lists the optional
@@ -117,7 +118,7 @@ Allow Funnel for the tag in the tailnet ACL
 (`"nodeAttrs": [{"target": ["tag:xerscope"], "attr": ["funnel"]}]`). No email server is
 needed: the admin enrols each reader with a one-time code sent by hand (docs/deploy.md §3).
 
-Step by step on a Synology NAS (DSM 7.4, Container Manager), checks and troubleshooting:
+Step by step on a Linux host with Docker Compose, checks and troubleshooting:
 [docs/deploy.md](docs/deploy.md).
 
 ## Documentation
@@ -129,16 +130,17 @@ Step by step on a Synology NAS (DSM 7.4, Container Manager), checks and troubles
 | [docs/standards.md](docs/standards.md) | the built-in standards, their sources, and where P6, DCMA and DECM count differently |
 | [docs/report.md](docs/report.md) | the report: its parts, its layout file, how to add a section |
 | [docs/formulas.md](docs/formulas.md) | the formula, population and pinning test of every number |
-| [docs/deploy.md](docs/deploy.md) | the remote deployment on a NAS, the Gantt "Ask" field's lexicon |
+| [docs/deploy.md](docs/deploy.md) | the remote deployment on a Linux host, the Gantt "Ask" field's lexicon |
 | [docs/backlog.md](docs/backlog.md) | what is known to be wrong, unproven or missing |
 | [docs/adr/](docs/adr/README.md) | architecture decision records |
-| [docs/structure-proposal.md](docs/structure-proposal.md) | proposed, not applied: sub-packages and file splits of `src/xerscope` and `tests/`, with the pull request plan |
+| [docs/structure-proposal.md](docs/structure-proposal.md) | proposed: sub-packages and file splits of `src/xerscope` and `tests/`, with the pull request plan; only `analysis/readings.py` is applied (ADR-0043) |
 | [docs/quality-plan.md](docs/quality-plan.md) | the global audit's findings and the work items it set, one pull request each |
 | [docs/refactor-front-plan.md](docs/refactor-front-plan.md) | the plan of the front refactoring (`app/`, `viz/`), package by package |
 | [docs/refactor-front/](docs/refactor-front/executor-brief.md) | its working files: the brief of an executor or reviewer, the review findings, the redesign and security notes |
 
 Also: [CONTRIBUTING.md](CONTRIBUTING.md) (setup, verification gate, conventions),
-[CHANGELOG.md](CHANGELOG.md) (what each release carries), [SECURITY.md](SECURITY.md).
+[CHANGELOG.md](CHANGELOG.md) (what each release carries), [SECURITY.md](SECURITY.md), [docs/security.md](docs/security.md)
+(who may do what, the keys, the logs and the limits of the remote stack).
 
 Source layout:
 
@@ -177,12 +179,12 @@ src/xerscope/
 | 1 | Sanity check: P6 Check Schedule (Pro 24), DCMA DECM v8.0, DCMA 14-Point, Integrity (P6-exact recalculation), your own standard (TOML) | Schedule health · `check` · `recalc` | done |
 | 2 | Compare two XER: activities, durations, relationships, progress, dates, float, constraints, budgets, resource assignments | Changelog · `changelog` | done |
 | 3 | Baseline: PV (BL labour units × Schedule % Complete, working time of each calendar) | Earned value | done |
-| 4 | Snapshot vs baseline: EV, EV %, SPI, BEI (P6 and DCMA), S-curve, EAC, Earned Schedule | Earned value | done |
+| 4 | Snapshot vs baseline: EV, EV %, SPI, BEI (P6 and DCMA), S-curve, EAC, Earned Schedule, Earned Schedule min-max | Earned value | done |
 | 5 | Milestone trend analysis (forecast over reporting date) | Milestone trend | done |
 | 6 | PPC (W-1 finish and start commitments vs W actual) + progress delta, by WBS | PPC & progress | done |
 | 7 | Gantt & WBS explorer (roll-ups, summary bars, focus a node, task history across updates) | Gantt & WBS | done |
 | 8 | Delay analysis: half-stepped update analysis (AACE 29R-03 MIP 3.4), longest path of each update | Delay analysis | done |
-| 9 | "Ask the schedule": a sentence turned into the Gantt's filters, English or French, no model | Gantt & WBS · `ask-bench` · `lexicon` | done |
+| 9 | "Ask the schedule": a sentence turned into filters to pick from, English or French, no model | Gantt & WBS · `lexicon` | done |
 | 10 | Time impact analysis (TIA) | | next |
 
 Known gaps and open questions of the features above are tracked in

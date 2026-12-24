@@ -31,34 +31,34 @@ from xerscope.analysis.baseline_resolution import (
 )
 from xerscope.app import ui
 from xerscope.app.baseline_export import (
-    _read_export_baseline,
-    _resolution,
-    _xml_baseline_id,
     baseline_export,
     candidates,
+    export_baseline_or_none,
+    held_baseline_id,
     is_undecided,
+    resolution_of,
 )
-from xerscope.app.baseline_file import BASELINE_FILES, _baseline_file_source
+from xerscope.app.baseline_file import BASELINE_FILES, separate_baseline_file
 from xerscope.app.kept_baselines import kept_baseline, kept_in_use
 from xerscope.app.session import (
     BL_EACH,
     BL_FILE,
     BL_NONE,
     BL_PLANNED,
-    _cache_for,
-    _data_locked,
-    _digest,
-    _parse,
+    content_sha256,
+    data_locked,
+    parsed_snapshot,
+    session_cache,
 )
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot, XerError, is_pmxml
 from xerscope.xer.pmxml import DiskFile
 
 
-def _baseline_from_choice(sidebar, store: SnapshotStore, choice: str, basis: str, env_path: str, exports: list[str]):
+def baseline_from_choice(sidebar, store: SnapshotStore, choice: str, basis: str, env_path: str, exports: list[str]):
     """Return the Baseline (or marker) the window's choice stands for; None when nothing usable.
 
-    ``exports``: the names of the folder's P6 XML exports (``_folder_baseline_names``), listed once per run.
+    ``exports``: the names of the folder's P6 XML exports (``folder_baseline_names``), listed once per run.
     """
     if choice in (BL_PLANNED, BL_EACH):
         return choice  # resolved per snapshot
@@ -66,17 +66,17 @@ def _baseline_from_choice(sidebar, store: SnapshotStore, choice: str, basis: str
         return None
     if choice != BL_FILE:
         return _picked(_update_baseline(store, choice, basis), choice)
-    source = _baseline_file_source(env_path, exports)
+    source = separate_baseline_file(env_path, exports)
     if source is not None:
-        st.session_state["baseline_digest"] = _digest(source[1])
+        st.session_state["baseline_digest"] = content_sha256(source[1])
     if source is None:
-        how = "Pick a P6 XML file of the folder" if _data_locked() else "Upload the baseline XER (or P6 XML)"
+        how = "Pick a P6 XML file of the folder" if data_locked() else "Upload the baseline XER (or P6 XML)"
         sidebar.caption(f"{how}, or pick one of the loaded snapshots.")
         return None
     try:
         # what the window picked in the file; else, in a P6 XML export, the baseline the latest update names
-        pointer = file_project(source) or _xml_baseline_id(source, store.latest.file_baseline.proj_id)
-        snapshot = _parse(*source, project_id=pointer)
+        pointer = file_project(source) or held_baseline_id(source, store.latest.file_baseline.proj_id)
+        snapshot = parsed_snapshot(*source, project_id=pointer)
     except XerError as exc:
         sidebar.error(f"Baseline not read: {ui.md_text(exc)}")
         return None
@@ -92,8 +92,8 @@ def file_project(source: tuple[str, bytes | DiskFile]) -> str | None:
     """
     chosen = st.session_state.get("bl_file_project")
     if not chosen or is_pmxml(source[1]):
-        return _xml_baseline_id(source, chosen)
-    return chosen if chosen in set(_parse(*source).file_projects["proj_id"]) else None
+        return held_baseline_id(source, chosen)
+    return chosen if chosen in set(parsed_snapshot(*source).file_projects["proj_id"]) else None
 
 
 def _picked(baseline: Baseline, choice: str) -> Baseline:
@@ -106,18 +106,18 @@ def _update_baseline(store: SnapshotStore, choice: str, basis: str) -> Baseline:
 
     The sidebar asks for it on every run, whichever page is open.
     """
-    cache = _cache_for("_update_baselines", (*data_identity(baseline=False), basis))
+    cache = session_cache("_update_baselines", (*data_identity(baseline=False), basis))
     if choice not in cache:
         cache[choice] = Baseline.from_snapshot(store.by_label(choice), basis)
     return cache[choice]
 
 
-def _fallback_picker(sidebar, store: SnapshotStore, basis: str, exports: list[str]) -> None:
+def apply_fallback_choice(sidebar, store: SnapshotStore, basis: str, exports: list[str]) -> None:
     """Show what an update whose file has no usable baseline is measured against: chosen, never imposed."""
     choice = st.session_state["bl_fallback"]
     # the separate file: uploaded, else named by XERSCOPE_BASELINE (a locked server has only that one)
     env_path = os.environ.get("XERSCOPE_BASELINE", "")
-    st.session_state["fallback"] = _baseline_from_choice(sidebar, store, choice, basis, env_path, exports)
+    st.session_state["fallback"] = baseline_from_choice(sidebar, store, choice, basis, env_path, exports)
 
 
 PROBABLE = (
@@ -187,7 +187,7 @@ def _resolved_baseline(snapshot: Snapshot) -> Baseline | None:
     it: the loaded update whose project the update names as its baseline, and the baseline the versions
     of the export hold before and after the update's project.
     """
-    found = _resolution(snapshot)
+    found = resolution_of(snapshot)
     if found is None:
         return None
     if found.found_by == LOADED_UPDATE:
@@ -197,7 +197,7 @@ def _resolved_baseline(snapshot: Snapshot) -> Baseline | None:
     export = baseline_export()
     if export is None or found.found_by not in (IN_EXPORT, SAME_GENERATION):
         return None
-    built = _read_export_baseline(export, found.baseline_id)
+    built = export_baseline_or_none(export, found.baseline_id)
     if built is None:
         return None
     code = named_with_id(built.snapshot)
@@ -224,7 +224,7 @@ def _chosen_baseline(snapshot: Snapshot) -> Baseline | None:
     held_by, export = candidates(snapshot), baseline_export()
     if choice not in held_by or export is None:
         return None
-    built = _read_export_baseline(export, choice)
+    built = export_baseline_or_none(export, choice)
     if built is None:
         return None
     source = (
@@ -235,7 +235,7 @@ def _chosen_baseline(snapshot: Snapshot) -> Baseline | None:
     return replace(built, kind=KIND_CHOSEN, found_by=CHOSEN_IN_THE_WINDOW, source=source)
 
 
-def _file_baseline(snapshot: Snapshot) -> Baseline | None:
+def baseline_held_by_file(snapshot: Snapshot) -> Baseline | None:
     """Return the Baseline built from the project ``snapshot``'s file names as its P6 Project Baseline.
 
     None when the file names none that can be used (``Snapshot.file_baseline``). Kept for the files and EV
@@ -252,7 +252,9 @@ def _file_baseline(snapshot: Snapshot) -> Baseline | None:
         cache = {}
     key = (snapshot.source, snapshot.project_id, pointer.proj_id, basis)
     if key not in cache:
-        built = baseline_in_file(snapshot, data, basis, lambda data, name, project_id: _parse(name, data, project_id))
+        built = baseline_in_file(
+            snapshot, data, basis, lambda data, name, project_id: parsed_snapshot(name, data, project_id)
+        )
         if built is None:
             return None
         cache[key] = replace(built, kind=KIND_IN_FILE, found_by=IN_FILE)
@@ -273,7 +275,7 @@ def baseline_for(snapshot: Snapshot, link: bool | None = None) -> Baseline | Non
     for it on every run.
     """
     link = st.session_state.get("guid_link", False) if link is None else link
-    cache = _cache_for("_baselines_for", data_identity())
+    cache = session_cache("_baselines_for", data_identity())
     key = (snapshot.source, link)
     if key not in cache:
         cache[key] = _built_baseline(snapshot, link)
@@ -308,7 +310,7 @@ def baseline_for_checks(snapshot: Snapshot, link: bool | None = None) -> Baselin
     P6 Check Schedule and the DCMA 14-Point Assessment define their items on the baseline assigned in
     the update, whatever the window picked. ``link``: as ``baseline_for``.
     """
-    in_file = _file_baseline(snapshot)
+    in_file = baseline_held_by_file(snapshot)
     if in_file is None:
         return baseline_for(snapshot, link)
     return _linked_file_baseline(in_file, snapshot, link)
@@ -324,7 +326,7 @@ def _linked_file_baseline(baseline: Baseline, snapshot: Snapshot, link: bool | N
         link = st.session_state.get("guid_link", False)
     if not link:
         return baseline
-    cache = _cache_for("_linked_baselines", data_identity())
+    cache = session_cache("_linked_baselines", data_identity())
     linked = cache.get(snapshot.source)
     if linked is None:
         linked = relinked(baseline, snapshot)
@@ -338,7 +340,7 @@ def _named_baseline(snapshot: Snapshot) -> Baseline | None:
     For an earlier update, the one found when it was chosen comes before the one the export holds now, which may
     have been exported again since; a probable one gives way to the exact one an export brings later.
     """
-    in_file = _file_baseline(snapshot)
+    in_file = baseline_held_by_file(snapshot)
     if in_file is not None:
         return in_file
     kept = None if _is_latest_update(snapshot) else _kept_baseline(snapshot)

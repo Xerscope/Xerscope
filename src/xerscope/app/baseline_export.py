@@ -17,13 +17,13 @@ from xerscope.analysis.baseline_resolution import (
     undecided_candidates,
 )
 from xerscope.app.baseline_file import separate_items
-from xerscope.app.session import _digest, _parse, _pmxml_index
+from xerscope.app.session import cached_pmxml_index, content_sha256, parsed_snapshot
 from xerscope.app.xml_baselines import export_of, same_date_versions
 from xerscope.xer import Snapshot, XerError, is_pmxml
 from xerscope.xer.pmxml import DiskFile, PmxmlIndex
 
 
-def _xml_baseline_id(source: tuple[str, bytes | DiskFile], pointer: str | None) -> str | None:
+def held_baseline_id(source: tuple[str, bytes | DiskFile], pointer: str | None) -> str | None:
     """Return ``pointer`` (an update's sum_base_proj_id) when the P6 XML baseline file holds that baseline, else None.
 
     The file's Project Baseline is read. None for an XER file.
@@ -31,12 +31,12 @@ def _xml_baseline_id(source: tuple[str, bytes | DiskFile], pointer: str | None) 
     name, data = source
     if not pointer or not is_pmxml(data):
         return None
-    return pointer if pointer in _pmxml_index(name, data).baseline_spans else None
+    return pointer if pointer in cached_pmxml_index(name, data).baseline_spans else None
 
 
 def is_undecided(snapshot: Snapshot) -> bool:
     """Tell whether the resolution left ``snapshot`` undecided: the versions around it hold different baselines."""
-    found = _resolution(snapshot)
+    found = resolution_of(snapshot)
     return found is not None and found.found_by == UNDECIDED
 
 
@@ -63,7 +63,7 @@ def candidates(snapshot: Snapshot) -> dict[str, str]:
         return {}
     held_by: dict[str, str] = {}
     for update in undecided_updates_alike(snapshot):
-        found = _resolution(update)
+        found = resolution_of(update)
         if found is not None:
             held_by = {**undecided_candidates(found, export, same_date_versions(update, in_use[2])), **held_by}
     return held_by
@@ -83,18 +83,18 @@ def suggestion(snapshot: Snapshot) -> str:
     return suggested_candidate(candidates(snapshot), export, copies)
 
 
-def _is_named_in_export(source: tuple[str, bytes | DiskFile] | None, pointer: str) -> bool:
+def is_named_in_export(source: tuple[str, bytes | DiskFile] | None, pointer: str) -> bool:
     """Return whether the separate baseline file is a P6 XML export that holds the baseline ``pointer`` names.
 
     An export that cannot be read holds none (the sidebar says so where it is used).
     """
     try:
-        return source is not None and _xml_baseline_id(source, pointer) is not None
+        return source is not None and held_baseline_id(source, pointer) is not None
     except XerError:
         return False
 
 
-def _resolution(snapshot: Snapshot) -> Resolution | None:
+def resolution_of(snapshot: Snapshot) -> Resolution | None:
     """Return what ``analysis.baseline_resolution`` finds for an update of the series read; None outside it.
 
     Found once for the series, its projects and the export in use.
@@ -104,7 +104,7 @@ def _resolution(snapshot: Snapshot) -> Resolution | None:
         return None
     export = baseline_export()
     projects = tuple((update.source, update.project_id, update.file_baseline.proj_id) for update in store)
-    key = (st.session_state.get("signature"), projects, None if export is None else _digest(export[1]))
+    key = (st.session_state.get("signature"), projects, None if export is None else content_sha256(export[1]))
     kept = st.session_state.get("_resolutions")
     if kept is None or kept[0] != key:
         found = resolutions(store, export_contents())
@@ -123,15 +123,15 @@ def _export_baseline(export: tuple[str, bytes | DiskFile, PmxmlIndex], object_id
     name, data, _ = export
     basis = st.session_state.get("ev_basis", DEFAULT_EV_BASIS)
     cache = st.session_state.setdefault("_xml_baselines", {})
-    key = (name, _digest(data), object_id, basis)
+    key = (name, content_sha256(data), object_id, basis)
     if key not in cache:
         if len(cache) > 64:
             cache.clear()
-        cache[key] = Baseline.from_snapshot(_parse(name, data, project_id=object_id), basis)
+        cache[key] = Baseline.from_snapshot(parsed_snapshot(name, data, project_id=object_id), basis)
     return cache[key]
 
 
-def _read_export_baseline(export: tuple[str, bytes | DiskFile, PmxmlIndex], baseline_id: str) -> Baseline | None:
+def export_baseline_or_none(export: tuple[str, bytes | DiskFile, PmxmlIndex], baseline_id: str) -> Baseline | None:
     """Return one baseline of the export (``_export_baseline``); None, recorded for the sidebar, if unreadable."""
     try:
         return _export_baseline(export, baseline_id)
@@ -146,7 +146,7 @@ def baseline_export() -> tuple[str, bytes | DiskFile, PmxmlIndex] | None:
     Its name, its contents and the session's index of it. None for an XER, for no file, and for an export
     that cannot be read (the sidebar says so).
     """
-    return _export_in_use()[0]
+    return baseline_export_or_error()[0]
 
 
 def export_contents() -> Export | None:
@@ -159,20 +159,20 @@ def export_contents() -> Export | None:
     if export is None:
         return None
     name, data, index = export
-    key = (name, _digest(data))
+    key = (name, content_sha256(data))
     kept = st.session_state.get("_export_contents")
     if kept is None or kept[0] != key:
-        kept = (key, export_of(name, data, index, functools.partial(_parse, name, data)))
+        kept = (key, export_of(name, data, index, functools.partial(parsed_snapshot, name, data)))
         st.session_state["_export_contents"] = kept
     return kept[1]
 
 
-def _export_in_use() -> tuple[tuple[str, bytes | DiskFile, PmxmlIndex] | None, str]:
+def baseline_export_or_error() -> tuple[tuple[str, bytes | DiskFile, PmxmlIndex] | None, str]:
     """Return ``baseline_export`` and, when the export in use cannot be read, why (blank otherwise)."""
     for name, data in separate_items(st.session_state):
         if is_pmxml(data):
             try:
-                return (name, data, _pmxml_index(name, data)), ""
+                return (name, data, cached_pmxml_index(name, data)), ""
             except XerError as exc:
                 return None, str(exc)
     return None, ""

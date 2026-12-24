@@ -73,6 +73,8 @@ COPY --from=os-fixes /out/ /
 COPY --from=build /python /python
 COPY --from=build /app/.venv /app/.venv
 COPY --from=build --chown=nonroot:nonroot /data /data
+# empty too: a new volume mounted there takes its owner, so the issuer-keys service can write (deploy/compose.yaml)
+COPY --from=build --chown=nonroot:nonroot /data /issuer
 ENV PATH=/app/.venv/bin:$PATH \
   PYTHONDONTWRITEBYTECODE=1 \
   PYTHONUNBUFFERED=1 \

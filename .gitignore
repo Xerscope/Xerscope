@@ -17,6 +17,10 @@ exports/
 *.XER
 # The Funnel stack's private files (deploy/compose.yaml): keys, secrets, readers, accounts
 deploy/pki/
+deploy/logs/log-pki/
 deploy/secrets/
+deploy/lexicon/
 deploy/readers/
 deploy/pocket-id-data/
+deploy/ci/edge.key
+deploy/ci/edge.crt

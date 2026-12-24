@@ -21,8 +21,8 @@ In scope:
   127.0.0.1 only in `compose.yaml`, none in `deploy/`;
 - the remote stack in `deploy/`: Tailscale Funnel, Caddy's rate limits and secret URL prefix,
   each reader's passkey sign-in (Pocket ID, oauth2-proxy, the readers file, the app's session
-  limits and "My sessions", ADR-0031), TLS with the internal CA of `pki.sh` on every hop inside
-  the stack, the route and PKCE filter in front of Pocket ID, the app's container without a route to the internet, the data locked
+  limits and "My sessions", ADR-0031), TLS with the internal CA of `pki.sh` between the
+  containers (docs/security.md, Connections), the route and PKCE filter in front of Pocket ID, the app's container without a route to the internet, the data locked
   to the exports folder (`XERSCOPE_DATA_LOCKED`: no folder field, no `.xer` upload, no Debug
   page unless `XERSCOPE_DEBUG_PAGE` asks for it), and the `lexicon-init` service run without
   network.
@@ -40,3 +40,17 @@ without delay; a bump by hand takes a younger release only when its publisher ha
 `pip-audit` and `bandit` run on every pull request, every push to `main` and every Monday;
 CodeQL on every pull request, every push to `main` and every Monday; Trivy scans the
 published images every day.
+
+Time to fix, counted from the day a fixed version exists (or from the report, for a flaw in xerscope):
+
+| Severity | Fixed on `main` and in the published images within |
+|---|---|
+| Critical | 7 days; 3 days when it is already exploited (its publisher says so, or CISA's Known Exploited Vulnerabilities catalog lists it) |
+| High | 14 days |
+| Medium | 30 days |
+| Low | 90 days |
+
+A scan that finds a fixable High or Critical flaw stops the publication; no exception file (ADR-0028). Other updates are merged, or
+refused with a reason, within 30 days.
+
+Who may do what, what is logged, the keys and the limits of the remote stack: [docs/security.md](docs/security.md).

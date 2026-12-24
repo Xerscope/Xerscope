@@ -8,38 +8,36 @@ import os
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from pathlib import Path
 
 import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 
 from xerscope.analysis import query
-from xerscope.analysis.ask import suggested
 from xerscope.app import sign_in, ui
-from xerscope.app.baseline_warnings import _baseline_picker
+from xerscope.app.baseline_warnings import apply_baseline_choice
 from xerscope.app.files_window import draw_window, most_recent_first
 from xerscope.app.reading import read_update, read_updates, store_of
 from xerscope.app.session import (
     BASELINE_ASKED,
     BASELINE_SET,
     WINDOW_BASELINE,
-    _digest,
-    _file_choices,
-    _file_digest,
-    _parse,
-    _period,
+    content_sha256,
     counted,
+    data_date_period,
+    disk_file_sha256,
     folder_under_root,
+    parsed_snapshot,
+    picked_project_by_file,
 )
-from xerscope.app.window_draft import _open_window
+from xerscope.app.window_draft import open_window
 from xerscope.store import DuplicateDataDate, SnapshotStore
 from xerscope.xer import Snapshot, xer_files
 
 
 def _parse_cached(data: bytes, name: str, project_id: str | None = None) -> Snapshot:
-    """Run ``_parse`` with ``load_snapshot``'s signature, for ``reading.read_update``."""
-    return _parse(name, data, project_id)
+    """Run ``parsed_snapshot`` with ``load_snapshot``'s signature, for ``reading.read_update``."""
+    return parsed_snapshot(name, data, project_id)
 
 
 def _read(name: str, data: bytes) -> Snapshot:
@@ -48,10 +46,10 @@ def _read(name: str, data: bytes) -> Snapshot:
     The project picked for it in the window, else the file's default project (``_default_project`` in the
     model).
     """
-    snapshot = _parse(name, data)
-    chosen = _file_choices().get(name)
+    snapshot = parsed_snapshot(name, data)
+    chosen = picked_project_by_file().get(name)
     if chosen in set(snapshot.file_projects["proj_id"]):
-        return snapshot if chosen == snapshot.project_id else _parse(name, data, project_id=chosen)
+        return snapshot if chosen == snapshot.project_id else parsed_snapshot(name, data, project_id=chosen)
     return snapshot
 
 
@@ -64,7 +62,7 @@ def _build(
     is read (the sidebar's progress line). The file is read and its error worded as on a worker process
     (``reading.read_update``), the series built as there (``reading.store_of``).
     """
-    choices, results = _file_choices(), []
+    choices, results = picked_project_by_file(), []
     for index, (name, data) in enumerate(items):
         if on_file is not None:
             on_file(index, name)
@@ -83,7 +81,7 @@ def background_jobs() -> bool:
 
 
 def _lexicon_dirs(name: str) -> list[Path]:
-    """Return the folder ``name`` (generated, curated, suggested) of XERSCOPE_LEXICON; none when unset."""
+    """Return the folder ``name`` (generated, curated) of XERSCOPE_LEXICON; none when unset."""
     root = os.environ.get("XERSCOPE_LEXICON", "")
     return [Path(root) / name] if root else []
 
@@ -126,27 +124,9 @@ def file_variants() -> dict[str, list[list[str]]]:
     return {c: generated.get(c, []) + curated.get(c, []) for c in sorted({*generated, *curated})}
 
 
-def session_lexicon() -> query.Lexicon:
-    """Return the app's lexicon plus the words taught this session (``teach``): what the Ask field reads."""
-    found = lexicon()
-    for word, label in st.session_state.get("taught", []):
-        found = query.learn(found, word, label)
-    return found
-
-
-def teach(word: str, label: str, kind: str) -> bool:
-    """Read ``word`` as ``label`` (a ``kind`` of query.suggestions) from now on in this session.
-
-    Append the correction to XERSCOPE_LEXICON's suggested/ for review (``ask.suggested``: the word, the
-    label, its column, the filter and the date, never the sentence). The Ask field reads it from a file
-    only once copied into curated/. False when a guard refused to record it.
-    """
-    taught = st.session_state.setdefault("taught", [])
-    if (word, label) in taught:
-        return True
-    taught.append((word, label))
-    folders = _lexicon_dirs(query.SUGGESTED)
-    return not folders or suggested.record(folders[0], word, label, kind, datetime.now(UTC), lexicon())
+# One series read at a time in the whole process: an export takes about a gigabyte while it is parsed, and two
+# readers' loads side by side would pass the memory cap, which ends every session (docs/deploy.md §7).
+_ONE_LOAD = threading.Lock()
 
 
 @dataclass
@@ -161,20 +141,27 @@ class LoadJob:
     items: list[tuple[str, bytes]]
     choices: dict[str, str]
     results: dict[str, Snapshot | str] = field(default_factory=dict)
-    cache: dict[tuple, Snapshot] = field(default_factory=dict)  # _parse's keys, merged once collected
+    cache: dict[tuple, Snapshot] = field(default_factory=dict)  # parsed_snapshot's keys, merged once collected
     done: bool = False
     cancelled: bool = False  # set when another choice of files replaces this one: stop reading
     thread: threading.Thread | None = None
 
     def run(self) -> None:
-        """Read each file not yet in ``results`` in turn into it, then set ``done``."""
+        """Read each file not yet in ``results`` in turn into it, once no other load runs, then set ``done``."""
         waiting = [(name, data) for name, data in self.items if name not in self.results]
         try:
-            for name, result, cache in read_updates(waiting, self.choices, lambda: self.cancelled):
-                self.cache.update(cache)
-                self.results[name] = result
+            with _ONE_LOAD:
+                self._read(waiting)
         finally:
             self.done = True
+
+    def _read(self, waiting: list[tuple[str, bytes]]) -> None:
+        """Read the ``waiting`` files; none when the job was replaced while it waited for its turn."""
+        if self.cancelled:
+            return
+        for name, result, cache in read_updates(waiting, self.choices, lambda: self.cancelled):
+            self.cache.update(cache)
+            self.results[name] = result
 
 
 def _parsed_snapshots(items: list[tuple[str, bytes]], choices: dict[str, str]) -> dict[str, Snapshot]:
@@ -185,7 +172,7 @@ def _parsed_snapshots(items: list[tuple[str, bytes]], choices: dict[str, str]) -
     cache = st.session_state.get("_parsed", {})
     found = {}
     for name, data in items:
-        digest = _digest(data)
+        digest = content_sha256(data)
         snapshot = cache.get((name, digest, None))
         chosen = choices.get(name)
         if snapshot is not None and chosen in set(snapshot.file_projects["proj_id"]) and chosen != snapshot.project_id:
@@ -200,7 +187,7 @@ def _start_load(items: list[tuple[str, bytes]]) -> LoadJob:
 
     The pages show the progress and draw once the series is complete.
     """
-    choices = dict(_file_choices())
+    choices = dict(picked_project_by_file())
     job = LoadJob(most_recent_first(items), choices, results=_parsed_snapshots(items, choices))
     job.thread = threading.Thread(target=job.run, name="xerscope-load", daemon=True)
     job.thread.start()
@@ -241,7 +228,7 @@ def _chosen_items() -> tuple[tuple, list[tuple[str, bytes]] | None, list[str]]:
         return (), None, []
     if source[0] == "upload":
         # keyed on content, so a corrected file of the same name and size is read again
-        signature = ("upload",) + tuple(sorted((name, _digest(data)) for name, data in source[1]))
+        signature = ("upload",) + tuple(sorted((name, content_sha256(data)) for name, data in source[1]))
         if signature == st.session_state.get("signature"):
             return signature, None, []
         return signature, list(source[1]), []
@@ -274,7 +261,7 @@ def _read_ticked(
     for name in sorted(names):
         try:
             path = listed[name]
-            digest = _file_digest(path)
+            digest = disk_file_sha256(path)
             data = held[name] if name in held and (name, digest) in previous else path.read_bytes()
         except (KeyError, OSError):
             gone.append(f"{name}: no longer in the folder; the file is skipped")
@@ -292,7 +279,7 @@ def _apply_file_choices(store: SnapshotStore) -> SnapshotStore:
     data = dict(st.session_state.get("items") or [])
     snapshots = list(store)
     for i, snapshot in enumerate(snapshots):
-        chosen = _file_choices().get(snapshot.source)
+        chosen = picked_project_by_file().get(snapshot.source)
         if chosen and chosen != snapshot.project_id and snapshot.source in data:
             snapshots[i] = _read(snapshot.source, data[snapshot.source])
     if all(new is old for new, old in zip(snapshots, store, strict=True)):
@@ -302,7 +289,7 @@ def _apply_file_choices(store: SnapshotStore) -> SnapshotStore:
     except DuplicateDataDate as exc:
         for new, old in zip(snapshots, store, strict=True):
             if new is not old:
-                _file_choices().pop(new.source, None)
+                picked_project_by_file().pop(new.source, None)
         st.session_state["errors"] = [*st.session_state.get("errors", []), f"{exc}. Pick another project."]
         return store
     st.session_state["store"] = store
@@ -386,16 +373,16 @@ def draw_sidebar(store: SnapshotStore | None, files_line: DeltaGenerator) -> Non
     sidebar = st.sidebar
     # written once the projects are read: the count and dates are theirs
     files_line.button(
-        f"Files · {_files_count(store)}" if store is not None else "Files · none read",
+        f"Files · {files_and_projects_label(store)}" if store is not None else "Files · none read",
         key="files_button",
         help=f"Projects read: {', '.join(sorted({ui.md_text(snapshot.project_code) for snapshot in store}))}; "
-        f"{len(store)} snapshot(s), {_period(store)}. Open to change the files or the project read from each."
+        f"{len(store)} snapshot(s), {data_date_period(store)}. Open to change the files or the project read from each."
         if store is not None
         else "Open to upload files or read a folder.",
         type="tertiary",
         width="stretch",
         shortcut="F",
-        on_click=_open_window,
+        on_click=open_window,
         args=("files",),
     )
     if store is not None and store.messages:
@@ -407,7 +394,7 @@ def draw_sidebar(store: SnapshotStore | None, files_line: DeltaGenerator) -> Non
         )
     ui.show_read_errors(sidebar)
     if store is not None:
-        _baseline_picker(store)
+        apply_baseline_choice(store)
         _ask_for_the_baseline()
     if st.session_state.get("files_open"):
         draw_window(store)
@@ -441,19 +428,19 @@ def sidebar_loader() -> None:
         with sidebar:
             _poll_load()
     draw_sidebar(store, files_line)
-    # the sidebar holds the files and the baseline: open while there is something to say there, else out of the way
+    # auto: beside the page on a desktop, behind its button on a phone, unless there is something to say there
     is_settled = store is not None and not st.session_state.get("errors")
-    st.set_page_config(initial_sidebar_state="collapsed" if is_settled else "expanded")
+    st.set_page_config(initial_sidebar_state="auto" if is_settled else "expanded")
 
 
 def _ask_for_the_baseline() -> None:
     """Open the Baseline window once per choice of files, until Done sets the baseline."""
     if not st.session_state.get(BASELINE_SET) and not st.session_state.get(BASELINE_ASKED):
         st.session_state[BASELINE_ASKED] = True
-        _open_window(WINDOW_BASELINE)
+        open_window(WINDOW_BASELINE)
 
 
-def _files_count(store: SnapshotStore) -> str:
+def files_and_projects_label(store: SnapshotStore) -> str:
     """Return ``N files · K projects``: K is the projects read, in the alert colour when the series mixes several."""
     count = len({snapshot.project_code for snapshot in store})
     projects = counted(count, "project")

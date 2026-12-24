@@ -1,5 +1,6 @@
-# Behind Tailscale Funnel: TLS is terminated by tailscaled, Caddy only authenticates and
-# proxies, on a port that exists solely inside the shared container network namespace.
+# Behind Tailscale Funnel: the visitor's TLS is terminated by tailscaled, which dials this Caddy over
+# TLS again (certificate of pki.sh), on a port that exists solely inside the shared container network
+# namespace; Caddy only authenticates and proxies.
 # XERSCOPE_PATH is the secret URL prefix (no slashes): the app lives at /<prefix>/, every
 # other path answers 404 before authentication. Scanners find every *.ts.net name within
 # seconds from the public certificate logs; the prefix keeps them off the sign-in.
@@ -32,10 +33,14 @@
     }
     servers {
         trusted_proxies static 127.0.0.1/32     # tailscaled proxies from loopback: log the visitor's IP
+        # HTTP/1.1 only. Over HTTP/2 the "Connection: close" below becomes a GOAWAY, and tailscaled answers
+        # 502 to requests it is sending; HTTP/3 would open a UDP port and advertise it to the visitor (Alt-Svc)
+        protocols h1
     }
 }
 
 :8080 {   # no host here: a host in the site address also filters the Host header
+    tls /pki/caddy.crt /pki/caddy.key   # tailscaled dials https://localhost:8080 (ASVS 12.3.3)
     header {                             # every response, 404 and 401 included
         Referrer-Policy no-referrer      # a link the page opens never carries the URL, i.e. the secret prefix
         X-Content-Type-Options nosniff   # a response is read as the type it declares, never guessed
@@ -81,6 +86,10 @@
                     window 10m
                 }
             }
+            # oauth2-proxy logs the visitor's address as this Caddy read it (trusted_proxies), never the
+            # client's own copy of these two headers (ASVS 15.3.4)
+            request_header X-Real-IP {client_ip}
+            request_header -X-Request-Id
             # oauth2-proxy's own pages (--proxy-prefix=/<prefix>/oauth2): start, callback, sign_out. The prefix
             # is kept: oauth2-proxy builds its redirect URLs from it
             # a sign-out another site starts (a link, a form) is refused: the browser says where a request comes
@@ -152,7 +161,7 @@
         respond 404
     }
     # an error (the rate limit's 429, a proxy's 502) skips deferred header ops, so `header -Server` above
-    # does not reach it: the error route removes the names itself (the log of the NAS showed "Server: Caddy"
+    # does not reach it: the error route removes the names itself (the log of the first deployment showed "Server: Caddy"
     # on each 429). Caddy also adds "Via: 2.0 Caddy" to every proxied response; neither names a version,
     # neither has to tell a visitor what answers
     handle_errors {

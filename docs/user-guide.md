@@ -49,7 +49,7 @@ The guide uses the following conventions:
 - The app spells *labor* and *anonymized*. The guide quotes labels as they are and writes
   *labour* and *anonymised* elsewhere.
 - Dates and times are written as the tool prints them: `2026-10-19` or `19 Oct 2026`, or
-  `20/12/2026` in the banner of the **Ask the schedule** field, and the 24-hour clock (`08:00`).
+  `20/12/2026` in the lists of the **Ask the schedule** field, and the 24-hour clock (`08:00`).
 - Every example uses the demo series, a synthetic project named `PRJ-ALPHA`.
 
 For depth, the guide links to [docs/formulas.md](formulas.md),
@@ -274,9 +274,7 @@ xerscope is meant for schedules that must not leave your machine:
 - An uploaded file is held in the session's memory, and xerscope's own code never writes it to
   disk. While a file over 1 MB arrives, Streamlit's upload handler passes it through a temporary
   file of the system's temporary directory, deleted once read. To avoid that temporary copy,
-  read the file from a folder. The app itself writes nothing to disk, with one exception: a
-  correction taught in the **Ask the schedule** field is recorded when a lexicon folder is
-  configured, which is off by default.
+  read the file from a folder. The app itself writes nothing to disk.
 - The command line writes only where you ask it to, and downloads are anonymised by default.
 
 These statements describe xerscope's own code. Streamlit and Plotly, which the app is built on,
@@ -330,6 +328,11 @@ To install xerscope and create the demo files, follow these steps:
    ...
    data/sample/PRJ-ALPHA_2026-10-19.xer
    ```
+   To try the app on a large project, repeat the process unit of the demo: `--units 120` makes over
+   3,000 activities in 12 areas.
+   ```bash
+   uv run xerscope sample --units 120 --out data/large
+   ```
 
 ### Start the app and read the files
 
@@ -359,15 +362,16 @@ To read the eight files in the app, follow these steps:
    ```text
    PRJ-ALPHA · status date 19 Oct 2026 · BL update 2026-08-31 (the window's choice) · EV budgeted, planned dates · costs off · 8 files · 1 project
    ```
-   Four figures follow: **Forecast finish** `23 Mar 2027`, **Shift since first update**
-   `-15.0 wd`, **Tasks complete** `7 / 30` and **Critical tasks** `18`. The forecast finish is
-   15 working days later than in the first update.
+   The title reads "The project finishes on 23 Mar 2027: 15 working days lost since the first
+   update". Four figures follow: **Percent complete** `21.0 %`, **SPI (labor units)** `0.68`,
+   **Tasks complete** `7 / 30` and **Critical tasks** `18`. **To look at** then lists what is under
+   a threshold: "PPC is 50 %, under the 80 % target", with a link to **PPC & progress**.
 
 ### Read one page
 
 To read the schedule checks of the last update, follow these steps in the app:
 
-1. In the menu at the top, click **Schedule health**. **Standard** is on
+1. In the menu on the left, click **Quality**, which opens **Schedule health**. **Standard** is on
    **P6 Check Schedule** and **Update** is on `2026-10-19 · PRJ-ALPHA_2026-10-19.xer`. The cards
    read **P6 Check Schedule score** `29 %`, **Checks passed** `6 / 18` and **Checks failed**
    `12`. The **Results** table has one row per check.
@@ -481,7 +485,9 @@ the activities that each check found. To read the checks in the app, follow thes
    has one row per check.
 2. In the **Detail by check** section, click a check. Its panel gives what the check measures,
    its calculation, its population, its source and the items it found.
-   **Show the N tasks in the Gantt** opens those activities in the schedule.
+   **Show the N tasks in the Gantt** opens those activities in the schedule. To read the items of one trade or
+   one area, type it in **Ask the schedule** above the checks: the lists follow, the results and the downloads
+   stay those of the whole schedule.
 3. To see a check over time, go to **Trend across updates**, click **Compute the trend on the N
    updates**, then choose the check in **Check**.
 4. To keep the results, click **Summary (CSV)** or **All flagged items (CSV)**.
@@ -559,7 +565,8 @@ updates, follow these steps on the **Changelog** page:
    update and the one before it.
 2. Read the cards: **Forecast finish**, **Added / deleted**, **Logic changes**, **Durations
    changed**, **Retroactive actuals** and **Became critical**.
-3. In the **All changes** section, narrow the list with **Category**, **Change** and **Search**.
+3. In the **All changes** section, narrow the list with **Ask the schedule**, **Category**, **Change** and
+   **Search**. A sentence such as "critical in civil works" is read in the newer update.
    To keep the whole list, click **Download changelog (CSV)**.
 
 To compare two files on the command line, older first, run the `changelog` command. It prints
@@ -611,12 +618,26 @@ this guide. Follow these steps on the **Earned value** page:
    (P6)** is the date of the schedule; **Forecast finish (pace so far)** is the date the plan ends if the
    rest goes at the pace held up to now. On the demo, 23 Mar 2027 and 02 May 2027: the schedule counts on
    a pace the project has not held yet.
-3. In the **S-curve** section, read PV, EV and AC over time. **Show as % of BAC** gives
+3. In the **Earned Schedule min-max** section, read **Forecast finish (ESmin)** and **Forecast finish
+   (ESmax)**: the finish given by the most delayed path and by the most advanced one, if what is
+   left goes as planned. Under the cards:
+   - The paragraph names the task that sets each and where it stands on the baseline. In the
+     article, the first finish is on average an upper bound of the project duration and the second
+     a lower bound; the paragraph says so when the first is the earlier of the two.
+   - `n/a` on a finish means its path has reached the plan finish; `n/a` on **ESmin** means no
+     unfinished task holds a baseline total float.
+   - The figures are in working days of the project calendar: a crew that works while it is closed
+     gains no position until it reopens.
+   - A warning says when tasks had already started in the baseline's file: their float is not the
+     slack the method reads.
+   - **The tasks behind ESmin and ESmax** lists every task with its position; **How to read**
+     gives the rule. **Include level of effort** adds the level of effort tasks.
+4. In the **S-curve** section, read PV, EV and AC over time. **Show as % of BAC** gives
    percentages.
    Each update's point is read against its own baseline; an update without one is left blank.
-4. To see cost figures, select **Costs** in the sidebar. The page adds the **SPI** card and the
+5. To see cost figures, select **Costs** in the sidebar. The page adds the **SPI** card and the
    cost rows and columns.
-5. Open **Earned hours by task** to read Schedule %, Performance % and the EV technique of each
+6. Open **Earned hours by task** to read Schedule %, Performance % and the EV technique of each
    activity. Under the table, the page lists the activities that are not in the baseline and
    those whose EV technique is not modelled.
 
@@ -627,7 +648,8 @@ needs at least two updates. Follow these steps on the **Milestone trend** page:
 
 1. In **Milestones and key tasks (up to 6)**, choose the milestones or activities. The page
    starts on the finish milestones of the latest update, critical first; the **Finish
-   milestones**, **Critical milestones** and **Clear** buttons set the list in one click.
+   milestones**, **Critical milestones** and **Clear** buttons set the list in one click. Or type the milestones
+   in **Ask the schedule**, for example "commissioning milestones in May": the page follows six of them at most.
 2. Read the chart, one line per milestone. The last point is red when the milestone moved later
    in the last update and green when it moved earlier.
 3. In the **Slippage** section, read the slip of each milestone in working days on its own
@@ -648,7 +670,11 @@ progress** page:
    W−1**.
 4. Read **PPC Start**, **PPC Finish** and **PPC W/W−1**, with **Starts kept** and **Finishes
    kept**. A dash means that nothing was due.
-5. In the **Commitments** section, read each commitment and its outcome;
+5. Optional: to read the PPC of one trade or one area, type it in **Ask the schedule**, for example "civil works", and
+   apply the filters. The figures of the week and its lists then count those tasks only, read in W−1, where the
+   commitments were made, beside the PPC without them. The chart of the weeks, the lookahead and the unplanned work do
+   not follow.
+6. In the **Commitments** section, read each commitment and its outcome;
    **Milestones committed** and **Unplanned work** are listed apart, outside the counts. In the
    **Start and finish variance** section, read how each activity's dates moved against W−1 and
    W−2.
@@ -656,7 +682,9 @@ progress** page:
 ### Build a weekly or monthly report
 
 Use this guide to send the figures of a week or a month with your comments. The page needs at least two
-updates; a month needs one update a week to split the slip correctly. On the **Report** page:
+updates; a month needs one update a week to split the slip correctly. The page is set aside for now: it is in no menu,
+and opens at the address of the app followed by `/report`. The command `xerscope report` is unchanged. On the
+**Report** page:
 
 1. In **Period**, choose **Week** or **Month**, then the update or the month.
 2. Optional: in **Read the slip by**, choose the P6 activity code of the discipline or the contractor.
@@ -676,42 +704,96 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
 1. In **Update**, choose the update. In **Compare with**, choose what the thin line under each
    bar shows: **Previous update**, **Baseline (BL)**, **First snapshot**, **None** or another
    loaded update.
-2. To focus on a branch, choose it in **WBS**; the cards and the chart follow. Narrow the rows
-   with **Status**, **Float** and **Search**.
+2. To focus on a branch, open **Filters** and choose it in **WBS**; the chart and the figures follow. Narrow
+   the rows there with **Status**, **Float** and **Search**. Turn off **Logic links** to read the bars alone,
+   and **Hide LOE** to show level of effort activities.
 3. Read the bars: the full part is the work done; an amber line under a bar marks the longest
    path; a hatched bar is complete; a red frame is a negative total float. The figure after a bar
    is its finish variance against the update compared with, in working days, negative when later.
-   In **Relationships**, choose which ones are drawn over the bars: **None**, **Longest path**,
-   **Driving** or **Changed** (added, deleted, or with another type or lag since the update compared
-   with). They are solid when driving and dashed when not. Turn off **Logic links** to read the
-   bars alone. Turn off **Hide LOE** to show level of effort activities. In **Timescale**, choose **Project**, **Quarter**, **Month** or
-   **Week**; the last three scroll sideways.
+   Three lists above the chart set the view. **Rows**: how far the WBS is open. **Relationships**: which ones
+   are drawn over the bars, **None**, **Longest path**, **Driving (P6 dates)**, **Driving (recalculated)** or **Changed** (added, deleted, or with
+   another type or lag since the update compared with); solid when driving, dashed when not (see [Driving relationships](#driving-relationships)). **Scale**:
+   **Project**, **Quarter**, **Month** or **Week** (the last three scroll sideways when the project is wider),
+   or **Whole project, names only**. **Changes** lists what changed in the relationships.
+   To resize a column, drag the left edge of its title, or reach the edge with `Tab` and press the arrow keys;
+   a double click gives its first width back.
 4. Click an activity in the chart. It is drawn in blue with the chain that drives it and the
-   chain it drives, and the **Trace Logic** drawer opens at the foot of the page: the activity
-   between its predecessors and successors, one box per layer. Set **Layers before** and **after**,
-   drag the top edge of the drawer to set its height, and use **Full screen**, **Close** or `Esc`.
-   Each relationship carries its type, its lag and its change; the strip on a card has one cell per
-   update, full where the activity changed. Click a card to move the Gantt to that activity: the
-   activity traced changes only with a click in the Gantt. Under the graph, read the activity from
-   update to update. Below the chart, its card gives its identity, status, dates, constraints,
-   resources and logic, and its **History across updates**.
-5. To keep the rows shown, open **Table view** and click **Download CSV**.
+   chain it drives, and its sheet opens beside the rows: its dates, all it waits for and all it drives.
+   Click one of them to go to it. When its bar is out of view, the timeline moves to it.
+5. For the logic around the activity, click **Open Trace Logic** in the sheet, or hold the pointer down on
+   the activity for half a second. Trace Logic takes the page: every predecessor on the left, every
+   successor on the right, one box per level, folded into several columns when there are many. Drag anywhere
+   to move, turn the wheel or press `+` and `-` to zoom, **Fit** to see it all. The two **Levels** counters, **before** and
+   **after**, follow the chain up to six levels. Click a card to trace that activity, and **Previous task** to
+   come back. Each relationship carries its type, its lag and its change; the strip on a card has one cell per
+   update, full where the activity changed. **History** reads the activity from update to update. **Back to
+   the Gantt** or `Esc` closes it.
+6. **Full screen** gives the chart the whole window; Trace Logic opens over it. `Esc` closes one layer at a
+   time.
+7. Below the chart, the tabs give the activity's identity, status, dates, constraints, resources and logic
+   (**Details**), its **History**, its **Floats and constraints**, and the **Trace Logic settings**. The
+   figures of the branch are under **Figures**.
+8. To keep the rows shown, open **Table view** and click **Download CSV**.
 
-To filter the Gantt with a sentence, follow these steps on the same page:
+To filter the Gantt with a sentence, follow these steps on the same page; the **Tasks** page has the same field:
 
-1. In **Ask the schedule**, enter a sentence, for example `critical not started in civil
-   works`, and press `Enter`. A banner under the field says what was understood. On the last
-   update of the demo it reads "2 activities critical not started in CIV · Civil works; worst
-   float -9 wd (C3050), latest finish 20/12/2026."
-2. To drop one filter, click its chip, which ends with **×**. To clear the sentence, click
-   **Show all**.
-3. If the banner names a word it does not know, click one of the labels under **Did you mean**,
-   or rephrase with the file's own words.
+1. In **Ask the schedule**, enter a sentence, for example `critical not started in civil works`, and press
+   `Enter`. Each word opens a list of the filters it may mean in this schedule, each with the number of tasks it
+   gives. On the last update of the demo, `civil works` offers the WBS branch **Civil works** first, then the
+   tasks and the branches whose name holds these words.
+2. Pick another reading where the first one is not what you meant, or **(left out)** to ignore the word. Type in
+   a list to search it. The line under the lists follows your picks: "30 → Critical 18 → Not started 14 → WBS:
+   Civil works 2".
+3. Click **Show 2 tasks** to apply the filters to the page. The lists stay open, and a change then applies at
+   once. To clear the sentence, click **Show all**.
+
+A word the file does not hold is named and left out; when a close word exists, a list offers it. A month without
+its year, such as `in May`, is the one nearest the data date, and its list offers the tasks that start in it,
+those active in it and those that finish in it.
 
 The field reads English and French. It combines words with `and`, `or`, `not` and parentheses,
 compares measures (`float < 10 d`) and reads dates (`starting next week`). The words that name
 a WBS node, a code or a resource must be the file's own. The field uses a keyword grammar; no
 model is involved.
+
+### Tasks in a period
+
+Under **Filters**, **Date in a period** picks the date to read: **Start**, **Finish**, **Early start**, **Early
+finish**, **Late start** or **Late finish**. **Period** then takes the first and the last day, both included. For
+example, **Late finish** from 2026-05-01 to 2026-05-31 keeps the tasks that must be done in May at the latest to hold the
+project finish. **Start** and **Finish** are actual once done, forecast until then; the early and late dates are those P6
+stored. The page says how many tasks have no such date: a completed task has no late date.
+
+### Driving tasks
+
+A task drives when it is open and on the longest path: the sequence of tasks that sets the project finish. For
+example, A then B then C sets the finish and D, linked to C, has 5 days of float: A, B and C drive, D does not,
+even when a constraint brings its float to 0. Driving is therefore not the same as critical.
+
+Under **Filters**, **Driving tasks only** keeps them, and **Read from** says where they are read:
+
+- **P6 only** (default): the tasks P6 flagged in its Longest Path column, and no other. When P6 flagged none, the
+  page says so and draws no task.
+- **P6, else recalculated**: the same, or the longest path xerscope recalculates when P6 flagged none.
+
+A line gives the number of driving tasks in the project, where they were read, and how many are level of effort
+(P6 may flag them; **Hide LOE** leaves them out of the chart). In **Ask the schedule**, `driving tasks` reads P6's
+flag.
+
+### Driving relationships
+
+A relationship drives when the date it allows reaches the date of its successor, so that it holds it there:
+the start for FS and SS, the finish for FF and SF, in the working time of the successor's calendar. For
+example, A ends on Friday at 17:00 and B, linked FS, starts on Monday at 08:00: A drives B. If B starts on
+Wednesday, A does not drive it.
+
+- Several relationships can drive one task, and a driving one is not always critical. The chain of driving
+  relationships that sets the project finish is the longest path.
+- Finished work drives nothing. A Mandatory constraint that overrides a relationship keeps it from driving.
+- P6 does not write its own Driving flag in an XER. **Driving (P6 dates)** applies the rule to the dates P6
+  stored, without any recalculation. **Driving (recalculated)** applies it to the dates xerscope recalculates;
+  the two differ only where the recalculation differs from P6. Trace Logic and the sheet of a task use the
+  recalculated dates.
 
 ### Export for Power BI and download anonymised data
 
@@ -871,7 +953,6 @@ of a command; some options are listed there without a description.
 | `pv-compare` | Compare PV and EV with a P6 Activities export | `path`: one file, the update |
 | `dalux` | Read a Dalux list export and count its items; with `--xer`, link them to the tasks | `file`: the XLSX export; not needed with `--template` |
 | `sample` | Generate the demo series | None |
-| `ask-bench` | Score the reading of the **Ask the schedule** field | `path`: one file or one folder; the latest update is read |
 | `lexicon` | List or build the words the **Ask the schedule** field reads as one | `folder`: an optional folder of `*.toml` groups; or `build`, then `source`, a folder of `.xer` files |
 
 The following rules apply to the commands that read files:
@@ -880,10 +961,10 @@ The following rules apply to the commands that read files:
   files are not read.
 - A file named explicitly is read whatever its extension. A P6 XML export named as an update is
   read for one of its baselines, without a warning.
-- `~` is expanded in the paths of `info`, `check`, `recalc`, `crosscheck` and `ask-bench`, and
+- `~` is expanded in the paths of `info`, `check`, `recalc` and `crosscheck`, and
   in the three path options of `app`.
 - `info`, `check` and `export` read the files in data date order, then by file name. `recalc`
-  reads them in the order given. `info`, `check`, `export` and `ask-bench` refuse two files
+  reads them in the order given. `info`, `check` and `export` refuse two files
   with the same data date.
 - In a folder, one unreadable `.xer` file stops the command, except for `lexicon build`.
 - Existing output files are overwritten without a question. Nothing is written except where an
@@ -939,13 +1020,8 @@ The following table lists every option. *Off* is the default of an option that t
 | `dalux` | `--out OUT` | None | With `--xer`, write each item and task to this CSV, without subject or description. |
 | `sample` | `--out OUT` | `data/sample` | Folder to write to, created with its parents. |
 | `sample` | `--weeks WEEKS` | `8` | Number of weekly files. With 0 or less, no file is written and the folder is still created. |
-| `ask-bench` | `--cases CASES` | None | TOML file of `[[case]]` sentences with known filters. Repeatable. The command needs `--cases`, `--self` or both. |
-| `ask-bench` | `--self` | Off | Score the file's own labels, said every way the grammar reads. |
-| `ask-bench` | `--anonymize` | Off | Score `--cases` on the anonymised copy of the file. |
-| `ask-bench` | `--lexicon LEXICON` | None | Folder of `*.toml` synonym groups to add. |
-| `ask-bench` | `--show SHOW` | `20` | Missed sentences to print per set. |
 | `lexicon` | `--word WORD` | None | Print the words read as this one. |
-| `lexicon` | `--out OUT` | None | With `build`: the lexicon folder. Its `generated` and `suggested` subfolders must exist. |
+| `lexicon` | `--out OUT` | None | With `build`: the lexicon folder. Its `generated` subfolder must exist. |
 | `info`, `check`, `recalc`, `changelog`, `report`, `export`, `pv-compare` | `--project PROJECT` | Chosen by rule | Project short name (`PROJECT.proj_short_name`), exact and case-sensitive, for files that hold several projects. `changelog` applies it to both files, `pv-compare` to the update. |
 
 When several baseline options of `check` are given, the first that exists wins for each update:
@@ -971,7 +1047,6 @@ The following table says what each command prints on standard output and what it
 | `crosscheck` | `agree` and `checks` per file, then `<n> disagreement(s) out of <m> checks`. | With `--out`: a CSV of every comparison. |
 | `pv-compare` | `<update> at <data date> against <csv> (tolerance 0.01 h)`; a totals table by group (`all`, `matched`, `only P6`, `only xerscope`, `in update, not in baseline`, `in baseline, not in update`); `<n> activities in gap; tables written to <folder>/`. | `10_pv_p6_totals.csv`, `10_pv_p6_by_schedule_pct.csv`, `10_pv_p6_gap_causes.csv`, `10_pv_p6_by_calendar.csv` and `10_pv_p6_activities_in_gap.csv`. Only the last one holds activity codes and names. |
 | `sample` | The paths written. | One file per week from 2026-08-31, named `PRJ-ALPHA_<data date>.xer`. The content is the same on every run. |
-| `ask-bench` | The scores. | Nothing. |
 | `lexicon` | The groups of the `*.toml` files of the folder, one per line, then `<n> group(s), <m> word(s) in <FOLDER>`; a line `error: <file>: <reason>` for a file that does not load. Without a folder: `0 group(s), 0 word(s)`, because no lexicon ships with xerscope. | `lexicon build FOLDER --out LEXICON_FOLDER` reads the `.xer` files of `FOLDER` (64 MB each at most) and writes `generated/variants.toml` and `generated/report.txt` under the lexicon folder. |
 
 The `app` command opens no browser and stays in the foreground. It does not check that its
@@ -1025,37 +1100,43 @@ code of Streamlit.
 
 | Code | Meaning | Cases |
 |---|---|---|
-| 0 | Done | Every command that ends normally, `recalc` with differences and `ask-bench` with low scores included. |
+| 0 | Done | Every command that ends normally, `recalc` with differences included. |
 | 1 | A finding | `check --fail-on` (stderr: `<n> result(s) with status error/fail`); `check --expect` (stderr: `<n> difference(s)`); a `crosscheck` difference; a `lexicon` file that does not load. |
-| 1 | A command that cannot do its work | `ask-bench` without `--cases` and `--self` (stderr); `lexicon build` when `generated/` or `suggested/` is missing, no file passes its check or the suggestions file is not TOML (stdout); `crosscheck` without its extra (a Python traceback). |
+| 1 | A command that cannot do its work | `lexicon build` when `generated/` is missing or no file passes its check (stdout); `crosscheck` without its extra (a Python traceback). |
 | 2 | Input that cannot be used | A missing path, a file cut short or damaged, an unknown standard: one line `xerscope: <reason>` on stderr. A mistake in the command itself: the usage, then a line `xerscope: error: ...` or `xerscope <command>: error: ...`. `lexicon build` without `FOLDER` or `--out`: its usage on stdout. |
 
 ### Web app
 
-The app is one browser page with a menu at the top, a sidebar and a window for the files.
+The app is one browser page with a menu on the left, in the sidebar, and a window for the files.
 
 #### Pages
+
+The menu has six entries, the same at every screen width. On a low window, such as a 4K meeting room
+screen scaled at 300 %, the margins and the headings shrink, and a long label goes on two lines; the
+**Files** and **Baseline** windows use the full height for their content. On a phone, the button at the top left opens
+it, and it closes once an entry is picked. The pages of an entry are tabs above the page.
 
 The following table lists the pages in the order of the menu. The update column says which update a
 page reads. *Shared* means the **Update** list, whose choice carries over to the other pages
 that have one; it starts on the latest update.
 
-| Group | Page | Update | Content |
+| Menu | Page | Update | Content |
 |---|---|---|---|
-| Schedule | **Overview** (opening page) | Latest | **Forecast finish**, **Shift since first update**, **Tasks complete**, **Critical tasks**; **Score by standard**, one card per available standard, computed in the background; **Forecast finish by update**; **Updates loaded**; **Limits**, drawn when the files hold something xerscope reads differently from P6. |
-| Schedule | **Gantt & WBS** | Shared | **Compare with**; **Ask the schedule**; **WBS**; cards **Focus**, **% complete**, **Forecast finish**, **Labor hours**, **Open critical**; filters **Status**, **Float**, **Search**, **Task code (P6 activity code)**; **Logic links** (off), **Hide LOE** (on), **Timescale**; the chart, grouped by WBS, with the columns **Activity / WBS**, **% complete**, **Float (wd)** and the buttons **Collapse all**, **Expand all**, **Level**; **Task**; the task card and **History across updates**; **Population, step by step**; **Table view**. |
-| Schedule | **Milestone trend** | Latest | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
-| Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
+| Overview | **Overview** (opening page) | Latest | Its title says when the project finishes and the working days lost or gained since the first update; under it, those of this update. **Percent complete**, **SPI (labor units)**, **Tasks complete**, **Critical tasks**; **Forecast finish by update**; **To look at**, the figures under a threshold, each with the page that explains it; folded: **Score by standard**, one card per available standard, computed in the background, and **Updates loaded**. |
+| Schedule | **Gantt & WBS** | Shared | **Compare with**; **Ask the schedule**; **WBS**; **Filters**: **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)**, **Date in a period** (Any date), **Driving tasks only** (off), **Logic links** (on), **Hide LOE** (on); the chart, grouped by WBS, with the columns **Task / WBS**, **Float (wd)**, **Finish** and the lists **Rows**, **Relationships**, **Scale**; the sheet of the task picked; **Trace Logic**, over the page; the tabs **Details**, **History**, **Floats and constraints**, **Trace Logic settings**; **Figures**: **Focus**, **% complete**, **Forecast finish**, **Labor hours**, **Open critical**; **Population, step by step**; **Table view**. |
+| Schedule | **Tasks** | Shared | **Ask the schedule**; the WBS and its tasks, with the original and remaining durations, **% complete**, start, finish and float; under it, for the task clicked, the tabs **General**, **Status**, **Resources**, **Relationships** and **Constraints**. |
+| Schedule | **Milestone trend** | Latest | **Ask the schedule**; **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
+| Changes | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Ask the schedule**, **Category**, **Change**, **Search**; **Every week, side by side**. |
+| Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
+| Progress | **Earned value** | Shared | The cards; the **confidence in the SPI** (the share of the hours on tasks that did not change, and the range of the SPI otherwise); **The last 4 weeks** (each week on its own schedule, no baseline); the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the pace (4 weeks)**; **Earned hours by task**. |
+| Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Ask the schedule**; **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
+| Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
+| Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Ask the schedule** and **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
 | Quality | **Audit** | Shared | **Standard**, **Check**; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**); **Calculation**; **Sets**; **Calculation sheet: population, fields, sources, worked example** (P6 standard only); **Settings: how to change this check for good**. |
 | Quality | **Messages** | All | What reading the files said: under **By message**, one row per message with its category (calendars, codes, dates, values, structure, limits), the files it comes from and the rows it counts, summed over them; under **By file**, each file's own line. **Categories** filters both. |
-| Performance | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Category**, **Change**, **Search**; **Every week, side by side**. |
-| Performance | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
-| Performance | **Earned value** | Shared | The cards; the **confidence in the SPI** (the share of the hours on tasks that did not change, and the range of the SPI otherwise); **The last 4 weeks** (each week on its own schedule, no baseline); the Earned Schedule figures; **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the pace (4 weeks)**; **Earned hours by task**. |
-| Performance | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
-| Performance | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
-| Outputs | **Report** | **Update**, or **Month** | **Period** (Week or Month), **Read the slip by**; **1. Start from a layout**; **2. Choose the sections**; **3. Read and comment**, with a reason per change for a month; **4. Download**. |
-| Outputs | **Export for Power BI** | Latest | The four tables with their rows and columns; **Format**; the download; **Preview fact_activity**; **Anonymized XER extract**. |
-| Outputs | **Debug** | Shared | What xerscope read from the file and what it decided, in 14 numbered blocks, and **Diagnostic**. Hidden when the data is locked. |
+| None: set aside, at the address `/report` | **Report** | **Update**, or **Month** | **Period** (Week or Month), **Read the slip by**; **1. Start from a layout**; **2. Choose the sections**; **3. Read and comment**, with a reason per change for a month; **4. Download**. |
+| Reports | **Export for Power BI** | Latest | The four tables with their rows and columns; **Format**; the download; **Preview fact_activity**; **Anonymized XER extract**. |
+| Reports | **Debug** | Shared | What xerscope read from the file and what it decided, in 14 numbered blocks, and **Diagnostic**. Hidden when the data is locked. |
 
 The following elements are on every page:
 
@@ -1132,6 +1213,7 @@ The following table lists the sidebar from top to bottom. The lines from **Basel
 
 | Element | Kind | Default | Effect |
 |---|---|---|---|
+| The menu | Six links | **Overview** | Opens the first page of the entry; the entry of the page shown is in bold. |
 | **Files · none read**, then **Files · N files · K projects** | Button | Not applicable | Opens the **Files and baseline** window on its **Files** section. Its tooltip gives the projects read and the first and last data dates. |
 | **Reading the updates · n/N** | Progress | Not applicable | Shown while several files are read in the background. |
 | Load errors | Messages | Not applicable | One per file that could not be read; the other files load. |
@@ -1204,9 +1286,10 @@ variable is on for `1`, `true` or `yes` in any letter case, and off for any othe
 | `XERSCOPE_STANDARDS` | Not set | Folder of standard `.toml` files, read again at each run of a page. A file that reuses the id of a built-in standard replaces it. A folder that does not exist is ignored without a message. Set by `app --standards`. |
 | `XERSCOPE_FOLDER_ROOT` | `XERSCOPE_DATA`, else your home directory | The folder that a path entered in the **Files and baseline** window must lie under. The value `/` accepts no folder but `/`. |
 | `XERSCOPE_DATA_LOCKED` | Off | Yes or no. On: no folder field, no upload of a schedule or of a baseline, and no **Debug** page; only the files of `XERSCOPE_DATA` are offered. |
+| `XERSCOPE_SIGN_IN` | Not set | `required` on a server behind the sign-in proxy: no page without a signed-in reader. Any other value shows no page. |
 | `XERSCOPE_DEBUG_PAGE` | Off | Yes or no. On: the **Debug** page is shown even when the data is locked. The page describes the reading of every file to whoever can open the app. |
-| `XERSCOPE_LOAD_WORKERS` | One process per core, at most 2 | Number of files read at once. `1` reads in the calling thread. An invalid value is ignored. |
-| `XERSCOPE_LEXICON` | Not set | Lexicon folder of the **Ask the schedule** field, with the subfolders `curated`, `generated` and `suggested`. |
+| `XERSCOPE_LOAD_WORKERS` | `2` | Number of files read at once, never more than one per core. `1` reads in the calling thread. An invalid value is ignored. |
+| `XERSCOPE_LEXICON` | Not set | Lexicon folder of the **Ask the schedule** field, with the subfolders `curated` and `generated`. |
 | `XERSCOPE_SYNC_LOAD` | Off | Yes or no. On: the files are read and the scores computed in the page run instead of in the background; **Overview** then has a **Compute scores** button. Meant for the automated tests. |
 | `XERSCOPE_MPXJ_CPM_JAR` | Not set | Path of the MPXJ scheduler build that `crosscheck --cpm` uses. |
 
@@ -1295,6 +1378,8 @@ changes them, except where the table says so.
 | Size of an uploaded file | 200 MB at most | The upload fields |
 | Processes that read files | 2 at most | The app |
 | Length of a sentence | 300 characters at most | **Ask the schedule** field |
+| Length of a text typed in a report | 20,000 characters at most | **Report** page |
+| Size of a standard | 64 checks; 200 characters a name, 4000 a description or a source | Every standard file; one uploaded at a time |
 | Milestones or activities picked | 6 at most | **Milestone trend** page |
 
 ## Troubleshooting
@@ -1330,7 +1415,7 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | Three DECM checks read `n/a` with the note `needs an update 28 days older` | 06A504a, 06A504b and 06A506c need an update dated at least 28 days before the one checked. | Load the earlier updates. On a weekly series the checks are computed from the fifth update. |
 | A page says "Load at least two XER files to compare them." or a similar sentence | **Changelog**, **Delay analysis**, **PPC & progress** and **Milestone trend** compare updates. | Load at least two updates. |
 | `N task(s) renumbered since the baseline: turn on Link by GUID in the Baseline window.` | Activity IDs changed since the baseline. | In the **Baseline** section of the **Files and baseline** window, select **Link renumbered tasks by GUID**. |
-| "The word « x » is in neither this file nor the lexicon." | The **Ask the schedule** field does not know the word. | Use the file's own words, or click a label under **Did you mean**. |
+| "Not found in this schedule, left out: x." | The **Ask the schedule** field finds the word nowhere in the file. | Use the file's own words. A close word of the file is offered in a list, **Did you mean**. |
 | A download button is replaced by an error `<what> not written: it still holds values of ...` | The anonymiser found original values left in the output and refused to write it. | Nothing is written. To download the data with its own names, turn off **Anonymous exports**. |
 | The page keeps an older look after an update of xerscope (other fonts) | By the app's own text: an old running copy, or a page that did not load the theme. | Stop the app and start it again with `uv run xerscope app`: it runs the code of the source folder as it is. Then reload the page with the cache bypassed (`Ctrl+Shift+R`). For the local image, run `docker compose up -d --build`. On the **Debug** page, block 12 shows what the running app read: `Config read` must say `yes`. |
 | `check --expect` stops with `<csv>: columns total missing` or `<csv>: add a 'file' column, N files were checked` | The CSV lacks a column. | Give the columns `id`, `found` and `total`, and `file` when several files are checked. |

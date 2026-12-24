@@ -263,12 +263,13 @@ jobs:
         run: .github/trivy/scan.sh xerscope:ci   # the Trivy pinned in .github/trivy/Dockerfile
 
   deploy:
-    # deploy/ as the NAS runs it, without the app and without a tailnet login (ADR-0025, ADR-0031): the
+    # deploy/ as the host runs it, without the app and without a tailnet login (ADR-0025, ADR-0031): the
     # compose file is valid, tailscaled starts on its read-only root and the CLI reaches it; on the app
     # node Caddy answers 404 outside the prefix and sends a visitor without a session to oauth2-proxy
     # over TLS (internal CA), which sends them to Pocket ID with PKCE S256, a nonce and prompt=login;
-    # on the identity node caddy-auth refuses the device flow, PAR, introspection, a POST or a request
-    # without PKCE S256, and reaches Pocket ID over TLS; the security headers on every answer; no
+    # on the identity node caddy-auth refuses the device flow, PAR, introspection, the token endpoint, a
+    # POST or a request without PKCE S256, and reaches Pocket ID over TLS; Pocket ID itself refuses PKCE
+    # plain or none and a refresh token; the security headers on every answer; no
     # prefix, OAuth code or state in the logs; a client over either rate limit gets 429. Caddy, Tailscale,
     # oauth2-proxy and Pocket ID run on deploy/<name>/Dockerfile, built from this commit: the images
     # image.yml publishes once merged.
@@ -291,7 +292,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: The compose file is valid with the NAS's variables
+      # first: once Pocket ID's folder belongs to its account, uv can no longer read the whole checkout
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.14.0"
+      - name: The logs reach the second machine, whole, and failed sign-ins send a mail (ADR-0045)
+        working-directory: .
+        env:
+          XERSCOPE_REQUIRE: rsyslog
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q rsyslog rsyslog-relp
+          # Ubuntu confines /usr/sbin/rsyslogd to its own folders; the test runs it on temporary ones
+          sudo apparmor_parser --remove /etc/apparmor.d/usr.sbin.rsyslogd || echo "no profile loaded"
+          uv sync --locked
+          uv run pytest -rs tests/test_logs.py
+      - name: The compose file is valid with the host's variables
         id: compose
         run: |
           mkdir -p "$XERSCOPE_EXPORTS" secrets readers pocket-id-data
@@ -299,15 +314,15 @@ jobs:
           docker build -t "$XERSCOPE_TAILSCALE_IMAGE" tailscale   # the pinned release, rebuilt with its fixes
           docker build -t "$XERSCOPE_OAUTH2_PROXY_IMAGE" oauth2-proxy   # the same
           docker build -t "$XERSCOPE_POCKET_ID_IMAGE" pocket-id         # the same
-          sudo sh pki.sh 65532                            # the internal CA and the three certificates
+          sudo sh pki.sh 65532                            # the internal CA and the five certificates
           openssl rand 32 > secrets/cookie_secret        # read as is: 16, 24 or 32 bytes, no newline
           openssl rand -base64 32 > secrets/idp_encryption_key
           openssl rand -hex 24 | tr -d '\n' > secrets/oidc_client_secret   # read as is, like the cookie secret
-          echo "ci-reader@example.com" > readers/emails.txt
+          echo "00000000-0000-4000-8000-000000000000" > readers/emails.txt
           sudo chown 65532 secrets/* pocket-id-data && sudo chmod 600 secrets/* && sudo chmod 700 pocket-id-data
           docker compose config --quiet
           for site in Caddyfile Caddyfile.auth; do
-            docker run --rm -e XERSCOPE_PATH -e XERSCOPE_AUTH_PATH -v "$PWD/$site:/etc/caddy/Caddyfile:ro" -v "$PWD/pki/ca.crt:/pki/ca.crt:ro" \
+            docker run --rm -e XERSCOPE_PATH -e XERSCOPE_AUTH_PATH -v "$PWD/$site:/etc/caddy/Caddyfile:ro" -v "$PWD/pki:/pki:ro" \
               "$XERSCOPE_CADDY_IMAGE" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           done
           echo "caddy=$XERSCOPE_CADDY_IMAGE" >> "$GITHUB_OUTPUT"
@@ -334,30 +349,53 @@ jobs:
             docker compose logs "$node" > tailscale.log
             ! grep -i "read-only file system" tailscale.log
           done
+      - name: Both Caddy answer on TLS only, to a client that trusts the internal CA only
+        run: |  # one check per line: bash -e does not stop on a failure inside an && list
+          # 127.0.0.1, the one address Caddy listens on: busybox wget tries only ::1 for localhost, Go (tailscaled) both
+          for node in caddy caddy-auth; do
+            tls_get() { docker compose exec -T -e "SSL_CERT_FILE=$1" "$node" wget -S -q -O /dev/null "$2" 2>&1 || true; }
+            for i in $(seq 1 30); do
+              tls_get /pki/ca.crt https://127.0.0.1:8080/ | grep -q " 404 " && break
+              sleep 2
+            done
+            out=$(tls_get /pki/ca.crt https://127.0.0.1:8080/); echo "$node, TLS: $out"
+            echo "$out" | grep -q " 404 "
+            out=$(tls_get /dev/null https://127.0.0.1:8080/); echo "$node, no CA: $out"
+            echo "$out" | grep -q "certificate verify failed"
+            # plain HTTP gets nothing of the site: the TLS server's own 400, no header of Caddy's, no redirect
+            out=$(tls_get /pki/ca.crt "http://127.0.0.1:8080/$XERSCOPE_PATH/"); echo "$node, plain HTTP: $out"
+            echo "$out" | grep -q " 400 "
+            if echo "$out" | grep -q -i " 200 \| 302 \| 404 \|Location:\|Set-Cookie:\|Referrer-Policy:"; then echo "plain HTTP is served"; exit 1; fi
+          done
+          # tailscaled's side of the hop: the internal CA added, the public roots its ACME renewals need still there.
+          # Serve itself needs a tailnet login: not run here
+          for node in tailscale tailscale-auth; do
+            docker compose exec -T "$node" sh -c 'test "$SSL_CERT_DIR" = /pki && test -s /pki/ca.crt && test -s /etc/ssl/certs/ca-certificates.crt'
+          done
       - name: The app node sends a visitor without a session to sign in, over TLS to oauth2-proxy
         run: |  # one check per line: bash -e does not stop on a failure inside an && list
-          app_get() { docker compose exec -T caddy wget -S -q -O /dev/null "$@" 2>&1 || true; }
+          app_get() { docker compose exec -T -e SSL_CERT_FILE=/pki/ca.crt caddy wget -S -q -O /dev/null "$@" 2>&1 || true; }
           for i in $(seq 1 30); do   # oauth2-proxy and Pocket ID up: the sign-in redirect answers
-            app_get "http://127.0.0.1:8080/$XERSCOPE_PATH/" | grep -q " 302 " && break
+            app_get "https://127.0.0.1:8080/$XERSCOPE_PATH/" | grep -q " 302 " && break
             sleep 2
           done
-          out=$(app_get "http://127.0.0.1:8080/"); echo "$out"
+          out=$(app_get "https://127.0.0.1:8080/"); echo "$out"
           echo "$out" | grep -q " 404 "
-          app_get "http://127.0.0.1:8080/$XERSCOPE_PATH/"
+          app_get "https://127.0.0.1:8080/$XERSCOPE_PATH/"
           # the routes the page never asks for: the sign-in first, like every other path of the app
           for route in _stcore/metrics _stcore/agent/openapi.json; do
-            app_get "http://127.0.0.1:8080/$XERSCOPE_PATH/$route"
+            app_get "https://127.0.0.1:8080/$XERSCOPE_PATH/$route"
           done
           # a forged X-Forwarded-Uri does not skip the sign-in (CVE-2026-76835): Caddy sets its own
-          app_get --header "X-Forwarded-Uri: /ping" "http://127.0.0.1:8080/$XERSCOPE_PATH/"
-          app_get "http://127.0.0.1:8080/$XERSCOPE_PATH/oauth2/start?rd=/$XERSCOPE_PATH/"
-          app_get "http://127.0.0.1:8080/$XERSCOPE_PATH/x%26rd=y"
+          app_get --header "X-Forwarded-Uri: /ping" "https://127.0.0.1:8080/$XERSCOPE_PATH/"
+          app_get "https://127.0.0.1:8080/$XERSCOPE_PATH/oauth2/start?rd=/$XERSCOPE_PATH/"
+          app_get "https://127.0.0.1:8080/$XERSCOPE_PATH/x%26rd=y"
           for site in cross-site same-origin; do
-            app_get --header "Sec-Fetch-Site: $site" "http://127.0.0.1:8080/$XERSCOPE_PATH/oauth2/sign_out"
+            app_get --header "Sec-Fetch-Site: $site" "https://127.0.0.1:8080/$XERSCOPE_PATH/oauth2/sign_out"
           done
-          app_get "http://127.0.0.1:8080/$XERSCOPE_PATH/oauth2/callback?code=ci0secret0code&state=ci0secret0state"
-          docker compose exec -T caddy wget -q -O /dev/null --header "Connection: Upgrade" --header "Upgrade: websocket" \
-            "http://127.0.0.1:8080/$XERSCOPE_PATH/_stcore/stream" 2>&1 || true   # a WebSocket handshake
+          app_get "https://127.0.0.1:8080/$XERSCOPE_PATH/oauth2/callback?code=ci0secret0code&state=ci0secret0state"
+          docker compose exec -T -e SSL_CERT_FILE=/pki/ca.crt caddy wget -q -O /dev/null --header "Connection: Upgrade" --header "Upgrade: websocket" \
+            "https://127.0.0.1:8080/$XERSCOPE_PATH/_stcore/stream" 2>&1 || true   # a WebSocket handshake
           docker compose logs --no-color caddy > caddy.log
           # busybox wget prints no header of a redirect it follows: Caddy's access log records what it sent
           grep '"uri": "/<prefix>/",' caddy.log | grep -q '"Location": \["/<prefix>/oauth2/start?rd=%2F<prefix>%2F"\]'
@@ -396,19 +434,21 @@ jobs:
           grep -q '"uri": "/<prefix>/oauth2/callback?code=REDACTED&state=REDACTED"' caddy.log
       - name: The identity node answers 404 without its entry, and keeps Pocket ID to what the sign-in uses, over TLS
         run: |
-          auth_get() { docker compose exec -T caddy-auth wget -S -q -O /dev/null "$@" 2>&1 || true; }
+          auth_get() { docker compose exec -T -e SSL_CERT_FILE=/pki/ca.crt caddy-auth wget -S -q -O /dev/null "$@" 2>&1 || true; }
           pass="Cookie: __Host-xerscope-pass=$XERSCOPE_AUTH_PATH"
           for i in $(seq 1 30); do   # with the pass: caddy-auth -> Pocket ID over TLS, its issuer the public name
-            docker compose exec -T caddy-auth wget -q -O - --header "$pass" \
-              "http://127.0.0.1:8080/.well-known/openid-configuration" > discovery.json 2>/dev/null && break
+            docker compose exec -T -e SSL_CERT_FILE=/pki/ca.crt caddy-auth wget -q -O - --header "$pass" \
+              "https://127.0.0.1:8080/.well-known/openid-configuration" > discovery.json 2>/dev/null && break
             sleep 2
           done
           grep -q "\"issuer\":\"https://$XERSCOPE_AUTH_HOST\"" discovery.json
           # the entry sets the pass and sends the browser to the same address without the prefix (a redirect:
           # Pocket ID's pages route on the address bar). A raw request: busybox wget stops reading the headers
           # at Location to follow it, and Set-Cookie comes after
-          printf 'GET /%s/setup?x=1 HTTP/1.1\r\nHost: auth\r\nConnection: close\r\n\r\n' "$XERSCOPE_AUTH_PATH" \
-            | docker compose exec -T caddy-auth nc 127.0.0.1 8080 > entry.txt || true
+          # the runner's curl inside caddy-auth's network namespace: nc speaks no TLS
+          pid=$(docker inspect -f '{{.State.Pid}}' "$(docker compose ps -q caddy-auth)")
+          sudo nsenter -t "$pid" -n curl --noproxy '*' -sS -i --cacert pki/ca.crt \
+            "https://127.0.0.1:8080/$XERSCOPE_AUTH_PATH/setup?x=1" > entry.txt || true
           tr -d '\r' < entry.txt | sed -n '1,/^$/p' | tee entry-headers.txt
           grep -q "^HTTP/1.1 302 " entry-headers.txt
           grep -qx "Location: /setup?x=1" entry-headers.txt
@@ -416,51 +456,55 @@ jobs:
           if grep -qi "^Server:\|^Via:" entry-headers.txt; then echo "the entry names its server"; exit 1; fi
           # without the entry or its cookie, nothing of Pocket ID: the root, its API, its sign-in, its setup
           for route in "" .well-known/openid-configuration api/users login setup "authorize?client_id=x&code_challenge=abc&code_challenge_method=S256"; do
-            out=$(auth_get "http://127.0.0.1:8080/$route"); echo "no pass, /$route: $out"
+            out=$(auth_get "https://127.0.0.1:8080/$route"); echo "no pass, /$route: $out"
             echo "$out" | grep -q " 404 "
           done
-          out=$(auth_get --header "Cookie: __Host-xerscope-pass=wrong" "http://127.0.0.1:8080/.well-known/openid-configuration")
+          out=$(auth_get --header "Cookie: __Host-xerscope-pass=wrong" "https://127.0.0.1:8080/.well-known/openid-configuration")
           echo "$out" | grep -q " 404 "   # a pass with another value is no pass
-          out=$(auth_get --header "$pass" "http://127.0.0.1:8080/.well-known/openid-configuration"); echo "pass: $out"
+          out=$(auth_get --header "$pass" "https://127.0.0.1:8080/.well-known/openid-configuration"); echo "pass: $out"
           echo "$out" | grep -q " 200 "   # the cookie the entry set lets the rest of the sign-in through
           for route in api/oidc/device/authorize device api/oidc/par api/oidc/introspect api/one-time-access-email; do
-            out=$(auth_get --header "$pass" "http://127.0.0.1:8080/$route"); echo "$route: $out"
+            out=$(auth_get --header "$pass" "https://127.0.0.1:8080/$route"); echo "$route: $out"
             echo "$out" | grep -q " 404 "
           done
-          out=$(auth_get --header "$pass" --post-data "client_id=x" "http://127.0.0.1:8080/authorize"); echo "$out"
+          # oauth2-proxy exchanges its codes at the internal name: the public node has no token endpoint. A POST:
+          # Pocket ID's own answer to one is not a 404
+          out=$(auth_get --header "$pass" --post-data "grant_type=refresh_token" "https://127.0.0.1:8080/api/oidc/token"); echo "$out"
+          echo "$out" | grep -q " 404 "
+          out=$(auth_get --header "$pass" --post-data "client_id=x" "https://127.0.0.1:8080/authorize"); echo "$out"
           echo "$out" | grep -q " 405 "
           for query in "client_id=x" "client_id=x&code_challenge=abc&code_challenge_method=plain" \
                        "client_id=x&code_challenge_method=S256" "client_id=x&code_challenge=abc&code_challenge_method=plain&code_challenge_method=S256"; do
-            out=$(auth_get --header "$pass" "http://127.0.0.1:8080/authorize?$query"); echo "$query: $out"
+            out=$(auth_get --header "$pass" "https://127.0.0.1:8080/authorize?$query"); echo "$query: $out"
             echo "$out" | grep -q " 400 "
           done
           # a sign-in resumed after the passkey carries only `interaction` (Pocket ID restores the stored request):
           # it reaches Pocket ID, which answers an unknown interaction itself
-          auth_get --header "$pass" "http://127.0.0.1:8080/authorize?interaction=00000000-0000-0000-0000-000000000000"
+          auth_get --header "$pass" "https://127.0.0.1:8080/authorize?interaction=00000000-0000-0000-0000-000000000000"
           docker compose logs --no-color caddy-auth > caddy-auth.log
           line=$(grep '"uri": "/authorize?interaction=00000000' caddy-auth.log | tail -n 1); echo "$line"
           if echo "$line" | grep -q 'X-Refused-By'; then echo "a resumed sign-in refused by caddy-auth"; exit 1; fi
           # with S256 and a challenge, the request reaches Pocket ID (an unknown client: Pocket ID's own answer)
-          auth_get --header "$pass" "http://127.0.0.1:8080/authorize?client_id=x&code_challenge=abc&code_challenge_method=S256"
+          auth_get --header "$pass" "https://127.0.0.1:8080/authorize?client_id=x&code_challenge=abc&code_challenge_method=S256"
           # a one-time code of any length but 12 is refused by caddy-auth (6 is what Pocket ID makes for 15 minutes
           # or less); one of 12 reaches Pocket ID, which answers an unknown code itself
           for path in lc/abc234 api/one-time-access-token/abc234 lc/abcdefghjk2345; do
-            out=$(auth_get --header "$pass" --post-data "x=1" "http://127.0.0.1:8080/$path"); echo "$path: $out"
+            out=$(auth_get --header "$pass" --post-data "x=1" "https://127.0.0.1:8080/$path"); echo "$path: $out"
             echo "$out" | grep -q " 404 "   # busybox wget prints no header of an error: the refusal is read in the log
           done
           docker compose logs --no-color caddy-auth > caddy-auth.log
           [ "$(grep -c '"X-Refused-By": \["code-length"\]' caddy-auth.log)" -eq 3 ]   # the three refusals are caddy-auth's
-          out=$(auth_get --header "$pass" --post-data "x=1" "http://127.0.0.1:8080/api/one-time-access-token/abcdefghjk23"); echo "$out"
+          out=$(auth_get --header "$pass" --post-data "x=1" "https://127.0.0.1:8080/api/one-time-access-token/abcdefghjk23"); echo "$out"
           if echo "$out" | grep -q "X-Refused-By"; then echo "a 12-character code refused by caddy-auth"; exit 1; fi
           # what the admin and a reader send with a secret in it (docs/deploy.md §3): the API key, the one-time
           # code in a path, the app's prefix in redirect_uri or typed on this host, and the entry's redirect,
           # which repeats the request. Their values are looked for in every log by the step after this one
-          auth_get --header "$pass" --header "X-Api-Key: ci0secret0key" "http://127.0.0.1:8080/api/users"
-          auth_get --header "$pass" "http://127.0.0.1:8080/lc/ci0secret0lc"
-          auth_get --header "$pass" --post-data "x=1" "http://127.0.0.1:8080/api/one-time-access-token/ci0secret0token"
-          auth_get --header "$pass" "http://127.0.0.1:8080/$XERSCOPE_PATH"
-          auth_get "http://127.0.0.1:8080/$XERSCOPE_AUTH_PATH/lc/ci0secret0lc"
-          auth_get "http://127.0.0.1:8080/$XERSCOPE_AUTH_PATH/authorize?client_id=x&code_challenge=ci0secret0challenge&code_challenge_method=S256&nonce=ci0secret0nonce&redirect_uri=https%3A%2F%2Fxerscope.ci.ts.net%2F$XERSCOPE_PATH%2Foauth2%2Fcallback"
+          auth_get --header "$pass" --header "X-Api-Key: ci0secret0key" "https://127.0.0.1:8080/api/users"
+          auth_get --header "$pass" "https://127.0.0.1:8080/lc/ci0secret0lc"
+          auth_get --header "$pass" --post-data "x=1" "https://127.0.0.1:8080/api/one-time-access-token/ci0secret0token"
+          auth_get --header "$pass" "https://127.0.0.1:8080/$XERSCOPE_PATH"
+          auth_get "https://127.0.0.1:8080/$XERSCOPE_AUTH_PATH/lc/ci0secret0lc"
+          auth_get "https://127.0.0.1:8080/$XERSCOPE_AUTH_PATH/authorize?client_id=x&code_challenge=ci0secret0challenge&code_challenge_method=S256&nonce=ci0secret0nonce&redirect_uri=https%3A%2F%2Fxerscope.ci.ts.net%2F$XERSCOPE_PATH%2Foauth2%2Fcallback"
           docker compose logs --no-color caddy-auth > caddy-auth.log
           grep -q '"uri": "/lc/REDACTED"' caddy-auth.log
           grep -q '"uri": "/api/one-time-access-token/REDACTED"' caddy-auth.log
@@ -475,6 +519,23 @@ jobs:
           echo "$line" | grep -q "\"Content-Security-Policy\": \[\"frame-ancestors 'none'; object-src 'none'; base-uri 'none'\"\]"
           echo "$line" | grep -q '"Strict-Transport-Security": \["max-age=31536000; includeSubDomains"\]'
           if grep -q "$XERSCOPE_AUTH_PATH" caddy-auth.log; then echo "the entry is in caddy-auth's log"; exit 1; fi
+      - name: Pocket ID tells visitors apart, one's failed passkeys do not throttle another
+        run: |  # from caddy-auth's loopback with X-Forwarded-For, as tailscaled sends a visitor
+          docker compose exec -T -e SSL_CERT_FILE=/pki/ca.crt caddy-auth sh -c '
+            finish() { wget -S -q -O /dev/null --header "Cookie: __Host-xerscope-pass=$XERSCOPE_AUTH_PATH" \
+              --header "X-Forwarded-For: $1" --header "Content-Type: application/json" \
+              --post-data "{}" "https://127.0.0.1:8080/api/webauthn/login/finish" 2>&1 | grep -o "HTTP/1.1 [0-9]*" | head -n 1; }
+            i=0; while [ $i -lt 13 ]; do echo "A $(finish 198.51.100.1)"; i=$((i+1)); done
+            echo "B $(finish 198.51.100.2)"' > visitors.txt || true
+          cat visitors.txt
+          grep -q "^A HTTP/1.1 429" visitors.txt   # past Pocket ID's burst of 10
+          grep -q "^B HTTP/1.1 400" visitors.txt   # Pocket ID's own answer: no passkey asked for
+          docker compose logs --no-color pocket-id > pocket-id.log
+          grep "status=429" pocket-id.log | grep -q "ip=198.51.100.1 "
+      - name: Pocket ID itself refuses PKCE plain or none, and a refresh token (ASVS 10.4.6, 10.4.8)
+        run: |  # past caddy-auth: the runner's Python in Pocket ID's network namespace; it makes this new server's admin
+          pid=$(docker inspect --format '{{.State.Pid}}' "$(docker compose ps -q pocket-id)")
+          sudo nsenter --target "$pid" --net python3 ../scripts/idp_refusals.py --ca pki/ca.crt
       - name: No secret prefix, entry, OAuth code or state in any container's log
         run: |  # oauth2-proxy's request log is off and Pocket ID logs at warn: Caddy's masked log is the only one
           docker compose logs --no-color > all.log
@@ -483,19 +544,17 @@ jobs:
           done
       - name: Rate limits, last (they block the runner's address for a minute)
         run: |  # every request counted before any sign-in work: 300 a minute on each node
-          docker compose exec -T caddy sh -c '
-            i=0; while [ $i -lt 310 ]; do
-              wget -S -q -O /dev/null "http://127.0.0.1:8080/$XERSCOPE_PATH/oauth2/none" 2>&1 | grep -o "HTTP/1.1 [0-9]*"
-              i=$((i+1))
-            done' > codes.txt || true
+          # the runner's curl in each Caddy's network namespace: every https wget leaves a dead process in the
+          # container (busybox's ssl_client, which Caddy never collects), and 310 of them pass its limit of 128
+          flood() {
+            pid=$(docker inspect -f '{{.State.Pid}}' "$(docker compose ps -q "$1")")
+            sudo nsenter -t "$pid" -n curl --noproxy '*' -s --cacert pki/ca.crt -o /dev/null -w 'HTTP/%{http_version} %{http_code}\n' "$2?n=[1-310]"
+          }
+          flood caddy "https://127.0.0.1:8080/$XERSCOPE_PATH/oauth2/none" > codes.txt || true
           sort codes.txt | uniq -c
           grep -q "HTTP/1.1 302" codes.txt   # under the limit: oauth2-proxy's answer, sent to sign in
           grep -q "HTTP/1.1 429" codes.txt   # over it: refused before oauth2-proxy is asked
-          docker compose exec -T caddy-auth sh -c '
-            i=0; while [ $i -lt 310 ]; do
-              wget -S -q -O /dev/null "http://127.0.0.1:8080/api/oidc/par" 2>&1 | grep -o "HTTP/1.1 [0-9]*"
-              i=$((i+1))
-            done' > auth-codes.txt || true
+          flood caddy-auth "https://127.0.0.1:8080/api/oidc/par" > auth-codes.txt || true
           sort auth-codes.txt | uniq -c
           grep -q "HTTP/1.1 404" auth-codes.txt && grep -q "HTTP/1.1 429" auth-codes.txt
           docker compose logs --no-color caddy > caddy.log

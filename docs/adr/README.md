@@ -52,8 +52,9 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0018](0018-baseline-read-per-page-with-kind-and-source.md) | The baseline is read per page, and every baseline carries its kind, how it was found and its source | Accepted, superseded in part by ADR-0039 | 2026-11-21 |
 | [ADR-0039](0039-each-update-on-its-own-baseline.md) | Each update is read against its own baseline, and the user chooses the latest update's | Accepted | 2026-12-22 |
 | [ADR-0019](0019-p6-xml-export-for-baselines.md) | P6 XML (PMXML) export read for baselines, streamed and converted to the XER tables | Accepted | 2026-11-06 |
-| [ADR-0020](0020-ask-field-deterministic-grammar-no-llm.md) | The Gantt 'Ask' field is a deterministic bilingual grammar over the file's own lexicon; no language model is deployed | Accepted | 2026-11-06 |
-| [ADR-0021](0021-ask-lexicon-as-data-outside-repository-and-image.md) | Ask lexicon as data outside the repository and the image: curated, generated and suggested folders | Accepted | 2026-11-09 |
+| [ADR-0020](0020-ask-field-deterministic-grammar-no-llm.md) | The Gantt 'Ask' field is a deterministic bilingual grammar over the file's own lexicon; no language model is deployed | Accepted, superseded in part by ADR-0042 | 2026-11-06 |
+| [ADR-0021](0021-ask-lexicon-as-data-outside-repository-and-image.md) | Ask lexicon as data outside the repository and the image: curated, generated and suggested folders | Accepted, superseded in part by ADR-0042 | 2026-11-09 |
+| [ADR-0042](0042-ask-proposes-filters-the-reader-picks.md) | Ask proposes the filters each word may mean, and the reader picks | Accepted | 2026-12-23 |
 | [ADR-0022](0022-power-bi-star-schema-export.md) | Power BI export as a star schema in Parquet or CSV | Accepted | 2026-10-29 |
 | [ADR-0023](0023-csv-formula-injection-neutralised.md) | Every CSV neutralised against formula injection (CWE-1236) | Accepted | 2026-11-09 |
 | [ADR-0033](0033-slip-by-activity-code.md) | The slip due to progress read by activity code: own delays replayed alone and together, the overlap shown and not shared out | Proposed | 2026-12-21 |
@@ -70,11 +71,17 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0028](0028-security-scanning-trivy-codeql-scorecard-audit.md) | Continuous security scanning: Trivy on images, CodeQL, OpenSSF Scorecard, pip-audit and bandit | Accepted | 2026-10-29 |
 | [ADR-0029](0029-typed-folder-read-under-one-root.md) | A folder typed in the Files window is read only under one root | Accepted | 2026-11-20 |
 | [ADR-0030](0030-accessible-self-contained-ui.md) | Accessible, self-contained UI: WCAG 2.2 AA checked in a browser, self-hosted fonts, status colours reserved | Accepted | 2026-11-03 |
+| [ADR-0038](0038-full-page-as-a-native-dialog-shared-script-parts.md) | The full page is a native modal dialog; the Gantt and Trace Logic share their script parts | Proposed | 2026-12-22 |
+| [ADR-0040](0040-one-menu-of-six-sections-in-the-sidebar.md) | One menu of six sections in the sidebar, their pages as tabs; Overview says the finish and what to look at | Proposed | 2026-12-23 |
 | [ADR-0031](0031-per-reader-passkeys-pocket-id-oauth2-proxy.md) | Per-reader passkeys through Pocket ID and oauth2-proxy, replacing the shared basic_auth login | Proposed | 2026-11-30 |
 | [ADR-0035](0035-dalux-exports-read-from-files-with-calamine.md) | Dalux exports read from files on disk, columns by title, with python-calamine | Proposed | 2026-12-21 |
 | [ADR-0036](0036-dalux-items-linked-by-room-and-lot-codes.md) | Dalux items linked to activities by the room and lot activity codes, never by likeness | Proposed | 2026-12-21 |
 | [ADR-0037](0037-dalux-alerts-on-the-latest-update-only.md) | Dalux alerts read against the latest update only, from the creation date | Proposed | 2026-12-22 |
+| [ADR-0041](0041-earned-schedule-min-max-on-p6-data.md) | Earned Schedule min-max read on P6 data, each activity on its own calendar, counted on the project calendar | Proposed | 2026-12-23 |
+| [ADR-0043](0043-page-texts-in-analysis-readings.md) | The texts of the pages live in `analysis/readings.py`, apart from the account of a check | Accepted | 2026-12-23 |
+| [ADR-0044](0044-card-help-and-section-captions-in-readings.md) | The fixed help of a card and the caption of a section are read from `analysis/readings.py` | Proposed | 2026-12-24 |
+| [ADR-0045](0045-logs-sent-to-a-second-machine.md) | The logs go to a second machine, which the app's cannot read or change | Proposed | 2026-12-24 |
 
 ## Pending
 
-[docs/structure-proposal.md](../structure-proposal.md) proposes sub-packages and file splits of `src/xerscope` and `tests/`. It is not applied; once the maintainer settles its open questions, the decision is recorded here as a new record.
+[docs/structure-proposal.md](../structure-proposal.md) proposes sub-packages and file splits of `src/xerscope` and `tests/`. Its readings module is applied (ADR-0043). For the rest, once the maintainer settles its open questions, the decision is recorded here as a new record.

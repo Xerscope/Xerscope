@@ -1608,12 +1608,13 @@ Tableau 16. Étapes de la lecture par demi-pas
 
 ### Longest Path d'une mise à jour
 
-- **Identifiant** : `longest_path`, `longest_path_funnel` ; source `P6 longest path`, `recalculated`
-  ou `none`.
+- **Identifiant** : `longest_path`, `driving_tasks`, `longest_path_funnel` ; source `P6 longest path`,
+  `recalculated` ou `none`.
 - **Affichage** : page **Delay analysis**, section **Longest path** (Chemin le plus long), avec les
-  étapes de l'entonnoir.
+  étapes de l'entonnoir ; page **Gantt & WBS**, filtre **Driving tasks only** (Tâches directrices seulement).
 - **Formule** : les activités non terminées que P6 a marquées (`TASK.driving_path_flag`). Quand le
-  fichier n'en marque aucune, les activités non terminées du Longest Path recalculé.
+  fichier n'en marque aucune, les activités non terminées du Longest Path recalculé ; aucune avec **P6 only**
+  (P6 seulement).
 - **Entonnoir** : activités (30) → not complete [AACE 29R-03] (23) → on the longest path (P6 longest
   path) [AACE 29R-03] (10) → population (10). La dernière étape se lit « sur le Longest Path
   (Longest Path de P6) ».
@@ -2058,6 +2059,34 @@ flowchart TD
 - **Code** : `analysis/evm.py`, `EarnedSchedule.finish_at`.
 - **Pour approfondir** : Formules 3.
 
+### Earned Schedule min et max
+
+- **Identifiant** : `earned_schedule_min_max` (`es_min_wd`, `es_max_wd`, `finish_at_es_min`,
+  `finish_at_es_max`, `activities`) ; cartes **ESmin**, **ESmax**, **Forecast finish
+  (ESmin)** (Fin prévisionnelle selon ESmin) et **Forecast finish (ESmax)** (Fin prévisionnelle selon
+  ESmax).
+- **Affichage** : page **Earned value**, section **Earned Schedule min-max**, avec un paragraphe qui
+  met les chiffres en mots (`readings.es_min_max_reading`) et le tableau **The tasks behind ESmin and
+  ESmax** (Les tâches derrière ESmin et ESmax).
+- **Formule** : par activité, ES_i = début de Baseline + % d'avancement × durée de Baseline, sur le
+  calendrier de Baseline de l'activité. ESmin = plus petit (ES_i + Total Float de Baseline) des
+  activités sous 100 % ; ESmax = plus grand ES_i des activités au-dessus de 0 %. Fin prévisionnelle =
+  Data Date + (PD − ESmin), et Data Date + (PD − ESmax), en jours ouvrés du calendrier du projet.
+- **Entonnoir** : les activités de la Baseline présentes dans la mise à jour, avec un début et une
+  durée de Baseline, les Level of Effort écartées sauf si **Include level of effort** (Inclure les
+  Level of Effort) est activé (28 dans la démonstration). La démonstration donne AT 49.0, PD 190.0,
+  ESmin 35.0 et ESmax 38.8 wd : fins le 2027-03-22 et le 2027-03-19.
+- **Cible et statut** : aucune ; `n/a` pour ESmin dès qu'aucune activité mesurée n'est sous 100 % avec
+  un Total Float de Baseline, pour ESmax tant qu'aucune n'est au-dessus de 0 %, pour une fin dès que son chemin a atteint la fin
+  du plan.
+- **Prérequis** : une Baseline portant des heures de main-d'œuvre, comme toute la page, et ses Total
+  Float ; une Data Date. Une Baseline faite avant le début des travaux : la page avertit sinon.
+- **Source** : Ballesteros-Pérez et al., Automation in Construction 103 (2019) 279-290, équations
+  (1) à (5). Ce que l'article ne fixe pas (% d'avancement, début, Total Float, calendriers, population, Level
+  of Effort, jalons, bornes, égalités) est listé dans Formules 3.1 et ADR-0041.
+- **Code** : `analysis/earned_schedule_min_max.py`, `earned_schedule_min_max`.
+- **Pour approfondir** : Formules 3.1.
+
 ### Changements de Baseline, retard copié et écart par statut
 
 - **Identifiant** : `baseline_changes` (`gap_old_d`, `gap_new_d`, `absorbed_d`, `bac_old_hr`,
@@ -2301,11 +2330,9 @@ mise à jour de comparaison.
 
 ### Fin prévisionnelle et son déplacement
 
-- **Identifiant** : `finish_date`, carte **Forecast finish** ; `finish_shift_wd` ;
-  `finish_shift_since_first`, carte **Shift since first update** (Déplacement depuis la première
-  mise à jour).
-- **Affichage** : page **Overview**, cartes, graphique **Forecast finish by update** (Fin
-  prévisionnelle par mise à jour) et tableau **Updates loaded** (Mises à jour chargées) ;
+- **Identifiant** : `finish_date` ; `finish_shift_wd` ; `finish_shift_since_first`.
+- **Affichage** : page **Overview**, son titre et la ligne dessous, graphique **Forecast finish by
+  update** (Fin prévisionnelle par mise à jour) et tableau **Updates loaded** (Mises à jour chargées) ;
   `xerscope info FOLDER` pour `forecast_finish` et `finish_shift_wd`.
 - **Formule** : la fin prévisionnelle est le Finish le plus tardif des activités. `finish_shift_wd`
   = −(jours ouvrés de la fin prévisionnelle de la mise à jour précédente à celle de cette mise à
@@ -2420,37 +2447,22 @@ les filtres de la page peuvent construire.
 
 ### Entonnoir d'une phrase
 
-- **Identifiant** : `query.apply` ; `funnel_line`.
-- **Affichage** : page **Gantt & WBS**, champ **Ask the schedule** (Interroger le planning) : la
-  légende sous la réponse, et le volet dépliable **Population, step by step**.
-- **Formule** : les lignes de la page après ses propres filtres, découpées par une étape par filtre
-  que contient la phrase : branche WBS, statut, catégorie de Float, code d'activité, ressource,
+- **Identifiant** : `query.funnel_of` ; `funnel_line`.
+- **Affichage** : page **Gantt & WBS**, champ **Ask the schedule** (Interroger le planning) : le
+  nombre à côté de chaque lecture, la ligne sous les listes, et le volet dépliable **Population, step by step**.
+- **Formule** : les lignes de la page après ses propres filtres, découpées par une étape par lecture
+  choisie dans les listes de la phrase : branche WBS, statut, catégorie de Float, code d'activité, ressource,
   jalons, Level of Effort, mots du nom, et les clauses avec `not` et `or`. Le décompte est le nombre
   de lignes restantes. Une comparaison en jours est faite en heures, le nombre de jours × le
   `hours_per_day` de l'activité.
-- **Entonnoir** : pour `critical not started` sur la démonstration : lignes de la page (30) → status
-  Not started [ask] (19) → float Critical [ask] (14) → population (14). La page affiche
-  `30 → status Not started 19 → float Critical 14`. Les deux étapes se lisent « statut non
-  commencée » et « Float critique ».
-- **Cible et statut** : aucune. Une phrase dont rien n'est compris ne conserve aucune ligne.
+- **Entonnoir** : pour `critical not started` sur la démonstration : lignes de la page (30) → Critical
+  [ask] (18) → Not started [ask] (14) → population (14). La page affiche
+  `30 → Critical 18 → Not started 14`. Les deux étapes se lisent « critique » et « non commencée ».
+- **Cible et statut** : aucune. Une phrase dont rien n'est compris ne filtre rien.
 - **Prérequis** : une mise à jour ; le mot `late` lit la Baseline de la page, et la fin planifiée là
   où la Baseline n'en a pas.
 - **Source** : xerscope ; `late` suit P6-12 et les mots de contrainte suivent P6-02 et P6-03.
-- **Code** : `analysis/ask/funnel.py`, `apply`, `mask` ; `analysis/query.py`.
-- **Pour approfondir** : Architecture, Ask.
-
-### Phrase de réponse
-
-- **Identifiant** : `query.answer`.
-- **Affichage** : page **Gantt & WBS**, bandeau sous **Ask the schedule**.
-- **Formule** : le nombre de lignes de l'entonnoir, le pire Total Float parmi elles et le Finish le
-  plus tardif. Le pire Float est celui de la ligne dont le `total_float_hr_cnt` est le plus bas,
-  affiché en wd du calendrier de cette activité.
-- **Entonnoir** : la population de l'entonnoir de la phrase.
-- **Cible et statut** : aucune.
-- **Prérequis** : une mise à jour.
-- **Source** : xerscope.
-- **Code** : `analysis/ask/answer.py`, `answer`.
+- **Code** : `analysis/ask/proposals.py`, `funnel_of`, `counts` ; `analysis/ask/funnel.py`, `mask`.
 - **Pour approfondir** : Architecture, Ask.
 
 ## Autres chiffres des pages

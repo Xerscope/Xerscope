@@ -22,7 +22,8 @@ LAYERS = {  # layer -> exactly what it imports from the other layers
     "report": {"store", "xer", "analysis", "viz"},
     "verify": {"xer", "analysis.cpm", "config"},
     "crosscheck": {"verify"},
-    "sample": {"xer", "analysis.cpm", "config"},
+    "sample": {"xer", "analysis.cpm", "config", "sample_units"},
+    "sample_units": set(),
     "app": {"xer", "store", "analysis", "viz", "export", "anonymize", "report", "dalux", "config"},
     "cli": {
         "xer",
@@ -33,7 +34,6 @@ LAYERS = {  # layer -> exactly what it imports from the other layers
         "sample",
         "verify",
         "crosscheck",
-        "anonymize",
         "dalux",
         "app.diagnostic",
         "config",
@@ -76,6 +76,51 @@ def test_layer_imports_match_the_architecture_doc():
     assert {source for source, target in cross if target.split(".")[0] == "app"} == {"cli"}
 
 
+def is_private(name):  # one leading underscore; a dunder name is Python's own
+    return name.startswith("_") and not name.startswith("__")
+
+
+def private_names_of_others(path, modules):
+    """(line, name) for each private name ``path`` takes from another module of xerscope: imported, or
+    read as ``module._name``; ``modules`` are the dotted names of every module of xerscope."""
+    package = ["xerscope", *path.relative_to(SRC).parts[:-1]]
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    bound, found = {}, set()  # local name -> the dotted name an import binds it to
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Import, ast.ImportFrom)):
+            continue
+        for alias, name in zip(node.names, imported_names(ast.unparse(node), package), strict=True):
+            if isinstance(node, ast.Import):  # ``import a.b`` binds a, ``import a.b as c`` binds c to a.b
+                bound[alias.asname or name.split(".")[0]] = name if alias.asname else name.split(".")[0]
+                continue
+            bound[alias.asname or alias.name] = name
+            if name.startswith("xerscope.") and is_private(alias.name):
+                found.add((node.lineno, name))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and is_private(node.attr):
+            head, dot, rest = ast.unparse(node.value).partition(".")
+            module = bound.get(head, "") + dot + rest
+            if module in modules:
+                found.add((node.lineno, f"{module}.{node.attr}"))
+    return sorted(found)
+
+
+@pytest.mark.oracle("property")
+def test_no_module_takes_a_private_name_of_another():
+    """A name starting with "_" is read by its own module only: one that another module needs is public,
+    or lives in the module that needs it. Imports (relative and function-level too) and ``module._name``."""
+    paths = sorted(SRC.rglob("*.py"))
+    modules = {
+        ".".join(["xerscope", *path.relative_to(SRC).with_suffix("").parts]).removesuffix(".__init__") for path in paths
+    }
+    found = [
+        f"{path.relative_to(SRC).as_posix()}:{line}: {name}"
+        for path in paths
+        for line, name in private_names_of_others(path, modules)
+    ]
+    assert not found, "private names of another module:\n" + "\n".join(found)
+
+
 # The app's own modules, as docs/architecture.md §7 lays them out (Import edges). Every module of app/
 # has an entry and its edges are compared exactly: a new module, a new edge or an edge no longer used
 # fails here, and is written in the doc in the same change.
@@ -84,6 +129,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
     "__init__": set(),
     "code_picker": set(),
     "expected_finish_forms": set(),
+    "gantt_drawing": set(),
     "glossary": set(),
     "reading": set(),
     "recalculation_departures": set(),
@@ -101,6 +147,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
     "baseline_export": {"baseline_file", "session", "xml_baselines"},
     "baselines": {"baseline_export", "baseline_file", "kept_baselines", "session", "ui"},
     "cache": {"baselines"},
+    "ask_field": {"cache", "loading", "ui"},
     "window_draft": {"baseline_file", "kept_baselines", "session", "ui"},
     "baseline_comparison": {"baseline_file", "baselines", "kept_baselines", "session", "ui", "window_draft"},
     "baseline_window": {
@@ -142,7 +189,9 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "ui",
         "window_draft",
     },
-    "sign_in": set(),  # the reader of the remote stack (ADR-0031): headers, readers file, limits
+    "id_token": set(),  # the ID token of the remote stack verified (ADR-0031)
+    "remote_server": {"sign_in"},  # the server of the remote stack (ADR-0031): each HTTP request checked
+    "sign_in": {"id_token"},  # the reader of the remote stack (ADR-0031): readers file, limits
     "streamlit_app": {"loading", "session", "sign_in", "theme", "ui"},
 }
 BASELINE_DOMAIN = {
