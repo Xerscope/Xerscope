@@ -149,7 +149,7 @@ def _why_no_baseline(snapshot: Snapshot, name: str) -> list[ui.Notice]:
     named = snapshot.file_baseline
     why = (
         f"{name}: the baseline picked in the window applies to the latest update only. An earlier one is read "
-        "against the baseline it had."
+        "against the baseline picked when it was the latest, else the one its file names."
     )
     sentence = "This update names no baseline in P6, and none was picked for it."
     if named.proj_id in set(snapshot.file_projects["proj_id"]):

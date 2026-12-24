@@ -16,7 +16,7 @@ from xerscope.analysis.baseline_resolution import (
     suggested_candidate,
     undecided_candidates,
 )
-from xerscope.app.baseline_file import baseline_items
+from xerscope.app.baseline_file import separate_items
 from xerscope.app.session import cached_pmxml_index, content_sha256, parsed_snapshot
 from xerscope.app.xml_baselines import export_of, same_date_versions
 from xerscope.xer import Snapshot, XerError, is_pmxml
@@ -169,7 +169,7 @@ def export_contents() -> Export | None:
 
 def baseline_export_or_error() -> tuple[tuple[str, bytes | DiskFile, PmxmlIndex] | None, str]:
     """Return ``baseline_export`` and, when the export in use cannot be read, why (blank otherwise)."""
-    for name, data in baseline_items(st.session_state):
+    for name, data in separate_items(st.session_state):
         if is_pmxml(data):
             try:
                 return (name, data, cached_pmxml_index(name, data)), ""

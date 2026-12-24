@@ -17,6 +17,7 @@ from xerscope.analysis import query
 from xerscope.app import sign_in, ui
 from xerscope.app.baseline_warnings import apply_baseline_choice
 from xerscope.app.files_window import draw_window, most_recent_first
+from xerscope.app.kept_baselines import keep_only_loaded
 from xerscope.app.reading import read_update, read_updates, store_of
 from xerscope.app.session import (
     BASELINE_ASKED,
@@ -355,6 +356,8 @@ def load_series(on_file: Callable[[int, int, str | None], None]) -> SnapshotStor
     store: SnapshotStore | None = st.session_state.get("store")
     if store is not None:
         store = _apply_file_choices(store)
+    if store or not signature:  # no update read of the files chosen: still being read, or the folder is out of reach
+        keep_only_loaded(store)
     return store
 
 
