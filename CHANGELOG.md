@@ -516,6 +516,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - Large screens scaled at 300 % (a 4K meeting room screen leaves 1280 x 600 px to the page): the title no longer
   covers the context line, no label is cut, the rows of the Gantt start higher, and the timeline keeps at least
   40 % of the width beside a task's sheet. Without scaling, the text pages stop at 1,800 px of width.
+- The Files window on such a screen lists its files at once: at 853 x 400 px (1440p at 300 %), five or six in sight instead
+  of none. The upload and the folder stand side by side, and the window has one scroll. The Baseline window shows
+  whole, Done included.
 - Gantt & WBS: a task picked while its bar is wholly out of view brings the timeline to it; a bar in view, even in
   part, leaves the timeline where it is.
 - Gantt & WBS: the first click on a task scheduled every update for tabs that were shut. History and Floats and
