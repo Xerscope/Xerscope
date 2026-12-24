@@ -1796,7 +1796,7 @@ def test_each_caddy_gets_and_holds_the_certificate_of_its_public_name(name, host
 @pytest.mark.oracle("standard")
 def test_no_caddy_gives_a_tls_session_ticket():
     """ANSSI SDE-NT-35 v1.2 R20: 24 hours at most. The Caddyfile cannot bound a ticket, so both Caddys read theirs
-    through our adapter, which turns tickets off; the image refuses to build if it does not, and CI asks a real client."""
+    through our adapter, which turns them off; the image does not build if it fails to, and CI asks a real client."""
     compose = (ROOT / "deploy" / "compose.yaml").read_text()
     command = "command: [caddy, run, --config, /etc/caddy/Caddyfile, --adapter, caddyfile-no-tickets]"
     for service in ("caddy", "caddy-auth"):
