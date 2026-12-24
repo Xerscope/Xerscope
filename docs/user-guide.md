@@ -1103,8 +1103,8 @@ code of Streamlit.
 |---|---|---|
 | 0 | Done | Every command that ends normally, `recalc` with differences included. |
 | 1 | A finding | `check --fail-on` (stderr: `<n> result(s) with status error/fail`); `check --expect` (stderr: `<n> difference(s)`); a `crosscheck` difference; a `lexicon` file that does not load. |
-| 1 | A command that cannot do its work | `lexicon build` when `generated/` is missing or no file passes its check (stdout); `crosscheck` without its extra (a Python traceback). |
-| 2 | Input that cannot be used | A missing path, a file cut short or damaged, an unknown standard: one line `xerscope: <reason>` on stderr. A mistake in the command itself: the usage, then a line `xerscope: error: ...` or `xerscope <command>: error: ...`. `lexicon build` without `FOLDER` or `--out`: its usage on stdout. |
+| 1 | A command that cannot do its work | `lexicon build` when `generated/` is missing or no file passes its check (stdout). |
+| 2 | Input that cannot be used | A missing path, a file cut short or damaged, an unknown standard, `crosscheck` without its extra: one line `xerscope: <reason>` on stderr. A mistake in the command itself: the usage, then a line `xerscope: error: ...` or `xerscope <command>: error: ...`. `lexicon build` without `FOLDER` or `--out`: its usage on stdout. |
 
 ### Web app
 
@@ -1423,7 +1423,7 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | `xerscope: pv-compare: give --baseline BL.xer or --planned-baseline` | `pv-compare` needs a baseline. | Add one of the two options. |
 | `<csv>: column(s) not found for pv_hr; headers read: ... Name them with --column FIELD=HEADER.` | The P6 export names a column otherwise. | Add `--column` with the field and the header of your export. |
 | `<file>: invalid TOML: ...`, `unknown rule '<name>'`, `needs a [standard] table with id and name`, or `id 'P6' is a built-in standard's; give yours another id` | The standard file has a fault. | Correct the file. `uv run xerscope standards --rules` lists the rule names. |
-| `crosscheck` ends with a traceback and `RuntimeError: crosscheck needs the optional extra: uv sync --extra crosscheck` | The optional extra is not installed. | Run `uv sync --extra crosscheck`. Java must be on `PATH`: the automated tests use JDK 21 and 25. |
+| `xerscope: crosscheck needs the optional extra: uv sync --extra crosscheck`; exit code 2 | The optional extra is not installed. | Run `uv sync --extra crosscheck`. Java must be on `PATH`: the automated tests use JDK 21 and 25. |
 | `warning: MPXJ's released scheduler predates its out-of-sequence fix (#972); ...` | `crosscheck --cpm` runs without the pinned scheduler build. | Build it with `tests/reference/mpxj_cpm.py` and set `XERSCOPE_MPXJ_CPM_JAR` to its path. |
 | A test run skips tests with `mpxj missing: no Java runtime on PATH` | The tests that use MPXJ need Java. | Install a JDK (21 or later) if you need those tests. |
 | In the local Docker image, a baseline `.xer` placed in `exports/` is listed as an update | Every `.xer` file of the folder is listed. | Leave it unselected, or put it in `exports/baselines/`. |

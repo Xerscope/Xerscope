@@ -1242,8 +1242,8 @@ de sortie de Streamlit.
 |---|---|---|
 | 0 | Terminé | Toute commande qui se termine normalement, y compris `recalc` avec des différences. |
 | 1 | Un constat | `check --fail-on` (stderr : `<n> result(s) with status error/fail`) ; `check --expect` (stderr : `<n> difference(s)`) ; une différence de `crosscheck` ; un fichier de `lexicon` qui ne se charge pas. |
-| 1 | Une commande qui ne peut pas faire son travail | `lexicon build` quand `generated/` manque ou quand aucun fichier ne passe son contrôle (stdout) ; `crosscheck` sans son extra (une trace d'appels Python). |
-| 2 | Une entrée inutilisable | Un chemin manquant, un fichier tronqué ou endommagé, un standard inconnu : une ligne `xerscope: <reason>` sur stderr. Une erreur dans la commande elle-même : l'usage, puis une ligne `xerscope: error: ...` ou `xerscope <command>: error: ...`. `lexicon build` sans `FOLDER` ou `--out` : son usage sur stdout. |
+| 1 | Une commande qui ne peut pas faire son travail | `lexicon build` quand `generated/` manque ou quand aucun fichier ne passe son contrôle (stdout). |
+| 2 | Une entrée inutilisable | Un chemin manquant, un fichier tronqué ou endommagé, un standard inconnu, `crosscheck` sans son extra : une ligne `xerscope: <reason>` sur stderr. Une erreur dans la commande elle-même : l'usage, puis une ligne `xerscope: error: ...` ou `xerscope <command>: error: ...`. `lexicon build` sans `FOLDER` ou `--out` : son usage sur stdout. |
 
 ### Application web
 
@@ -1573,7 +1573,7 @@ cités tels que l'outil les affiche. Une partie entre chevrons représente un no
 | `xerscope: pv-compare: give --baseline BL.xer or --planned-baseline` | `pv-compare` a besoin d'une Baseline. | Ajoutez l'une des deux options. |
 | `<csv>: column(s) not found for pv_hr; headers read: ... Name them with --column FIELD=HEADER.` | L'export P6 nomme une colonne autrement. | Ajoutez `--column` avec le champ et l'en-tête de votre export. |
 | `<file>: invalid TOML: ...`, `unknown rule '<name>'`, `needs a [standard] table with id and name`, ou `id 'P6' is a built-in standard's; give yours another id` | Le fichier de standard comporte une faute. | Corrigez le fichier. `uv run xerscope standards --rules` liste les noms des règles. |
-| `crosscheck` se termine par une trace d'appels et `RuntimeError: crosscheck needs the optional extra: uv sync --extra crosscheck` | L'extra optionnel n'est pas installé. | Exécutez `uv sync --extra crosscheck`. Java doit être dans `PATH` : les tests automatisés utilisent les JDK 21 et 25. |
+| `xerscope: crosscheck needs the optional extra: uv sync --extra crosscheck` ; code de sortie 2 | L'extra optionnel n'est pas installé. | Exécutez `uv sync --extra crosscheck`. Java doit être dans `PATH` : les tests automatisés utilisent les JDK 21 et 25. |
 | `warning: MPXJ's released scheduler predates its out-of-sequence fix (#972); ...` | `crosscheck --cpm` s'exécute sans la version épinglée du moteur de calcul. | Construisez-la avec `tests/reference/mpxj_cpm.py` et donnez son chemin à `XERSCOPE_MPXJ_CPM_JAR`. |
 | Une exécution des tests ignore des tests avec `mpxj missing: no Java runtime on PATH` | Les tests qui utilisent MPXJ ont besoin de Java. | Installez un JDK (21 ou version ultérieure) si vous avez besoin de ces tests. |
 | Dans l'image Docker locale, un `.xer` de Baseline placé dans `exports/` est listé comme une mise à jour | Tous les fichiers `.xer` du dossier sont listés. | Laissez-le non sélectionné, ou placez-le dans `exports/baselines/`. |

@@ -550,3 +550,11 @@ def test_report_refuses_an_unknown_layout_and_lists_the_known_ones(capsys, sampl
 def test_dalux_refuses_a_file_that_does_not_exist(capsys, tmp_path):
     assert stops("dalux", str(tmp_path / "nofile.xlsx"))
     assert capsys.readouterr().err.endswith("nofile.xlsx: no such file\n")
+
+
+@pytest.mark.oracle("property")
+def test_crosscheck_without_its_extra_is_refused(capsys, sample_dir, monkeypatch):
+    """Exit code 2 and one sentence: 1 means a finding."""
+    monkeypatch.setitem(sys.modules, "jpype", None)  # the import then fails, as without the extra
+    assert stops("crosscheck", str(sample_dir))
+    assert capsys.readouterr().err == "xerscope: crosscheck needs the optional extra: uv sync --extra crosscheck\n"
