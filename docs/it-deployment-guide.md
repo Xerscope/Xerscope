@@ -88,6 +88,7 @@ Table 2 gives the details and the exceptions.
 | Temporary directory | An uploaded file over 1 MB passes through a temporary file while it arrives, unnamed on Linux and deleted when read (Streamlit's upload handler, as its source reads). In both Compose files `/tmp` is a tmpfs, that is, memory | The upload |
 | Lexicon folder (option C) | `generated/variants.toml` and `generated/report.txt`, written by `lexicon-init`; the app writes nothing there | Replaced at each run |
 | Volume `tailscale-state` (option C) | The identity of the Tailscale node | Until the volume is removed |
+| Folder `caddy-data/` (option C) | The certificate, the private key and the ACME account of each public name | Across restarts, until the folder is deleted |
 | Container logs | See [Logging](#logging) in this guide | Set by the Docker service |
 | Exports folder | Your files, mounted read-only (`:ro`) in both Compose files | Yours |
 
@@ -647,7 +648,7 @@ Table 19 lists the limits that each service carries.
 |---|---|---|---|---|---|---|
 | `xerscope` (option B) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | `cpu_shares: 512` | `/tmp` (`mode=1777,size=256m`), `/home/nonroot` (`mode=700,size=16m`) | `unless-stopped` | The image's |
 | `tailscale` | `mem_limit: 256m` | `pids_limit: 128` | `cpu_shares: 1024` | `/tmp:mode=1777,size=16m`, `/var/run/tailscale:mode=755,size=1m` | `unless-stopped` | None |
-| `caddy` | `mem_limit: 256m` | `pids_limit: 128` | `cpu_shares: 1024` | `/tmp`, `/data`, `/config`, `size=16m` each | `unless-stopped` | None |
+| `caddy` | `mem_limit: 256m` | `pids_limit: 128` | `cpu_shares: 1024` | `/tmp`, `/config`, `size=16m` each | `unless-stopped` | None |
 | `xerscope` (option C) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | `cpu_shares: 512` | `/tmp` (`mode=1777,size=256m`), `/home/nonroot` (`mode=700,size=16m`) | `unless-stopped` | The image's |
 | `lexicon-init` | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 64` | `cpu_shares: 256` | None | `"no"` | Disabled |
 

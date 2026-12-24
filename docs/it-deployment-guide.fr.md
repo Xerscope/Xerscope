@@ -96,6 +96,7 @@ pas être oublié quelque part. Le tableau 2 donne le détail et les exceptions.
 | Répertoire temporaire | Un fichier téléversé de plus de 1 Mo passe par un fichier temporaire pendant son arrivée, sans nom sous Linux et supprimé une fois lu (gestionnaire de téléversement de Streamlit, d'après son code source). Dans les deux fichiers Compose, `/tmp` est un tmpfs, c'est-à-dire de la mémoire | Le téléversement |
 | Dossier du lexique (option C) | `generated/variants.toml` et `generated/report.txt`, écrits par `lexicon-init` ; l'application n'y écrit rien | Remplacés à chaque exécution |
 | Volume `tailscale-state` (option C) | L'identité du nœud Tailscale | Jusqu'à la suppression du volume |
+| Dossier `caddy-data/` (option C) | Le certificat, la clé privée et le compte ACME de chaque nom public | Conservés d'un redémarrage à l'autre, jusqu'à la suppression du dossier |
 | Journaux des conteneurs | Voir [Journalisation](#journalisation) de ce guide | Fixée par le service Docker |
 | Dossier des exports | Vos fichiers, montés en lecture seule (`:ro`) dans les deux fichiers Compose | Celle que vous décidez |
 
@@ -685,7 +686,7 @@ Le tableau 19 liste les limites que porte chaque service.
 |---|---|---|---|---|---|---|
 | `xerscope` (option B) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | `cpu_shares: 512` | `/tmp` (`mode=1777,size=256m`), `/home/nonroot` (`mode=700,size=16m`) | `unless-stopped` | Celui de l'image |
 | `tailscale` | `mem_limit: 256m` | `pids_limit: 128` | `cpu_shares: 1024` | `/tmp:mode=1777,size=16m`, `/var/run/tailscale:mode=755,size=1m` | `unless-stopped` | Aucun |
-| `caddy` | `mem_limit: 256m` | `pids_limit: 128` | `cpu_shares: 1024` | `/tmp`, `/data`, `/config`, `size=16m` chacun | `unless-stopped` | Aucun |
+| `caddy` | `mem_limit: 256m` | `pids_limit: 128` | `cpu_shares: 1024` | `/tmp`, `/config`, `size=16m` chacun | `unless-stopped` | Aucun |
 | `xerscope` (option C) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | `cpu_shares: 512` | `/tmp` (`mode=1777,size=256m`), `/home/nonroot` (`mode=700,size=16m`) | `unless-stopped` | Celui de l'image |
 | `lexicon-init` | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 64` | `cpu_shares: 256` | Aucun | `"no"` | Désactivé |
 

@@ -35,8 +35,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 ### Changed
 
 - Remote stack: the visitor's TLS session ends in Caddy, on both public names, no longer in tailscaled, which forwards
-  the bytes unopened and holds no key of them (ADR-0046). **To do on an existing stack**: two folders, `caddy-data/app`
-  and `caddy-data/auth`, then delete tailscaled's old keys (docs/deploy.md §7, "Moving the end of TLS into Caddy").
+  the bytes unopened and holds no key of them (ADR-0046). Caddy speaks HTTP/1.1 only. **To do on an existing stack**:
+  two folders, `caddy-data/app` and `caddy-data/auth`, then delete tailscaled's old keys (docs/deploy.md §7, "Moving the
+  end of TLS into Caddy").
 - The messages on the baseline are one short sentence each, with what to do; a **Why** button gives the cause, the
   files and the figures concerned.
 - Earned value: SPI (4 weeks) follows a renumbered task when **Link renumbered tasks by GUID** is on.
@@ -63,11 +64,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Remote stack: our build of Pocket ID refuses PKCE `plain` and an authorization request without a challenge, and
   accepts no refresh token (ASVS 10.4.6, 10.4.8; ADR-0031); the public identity node answers 404 on
   `/api/oidc/token`. A client you added yourself to this Pocket ID must use PKCE S256 and cannot refresh.
-  On the host: this and the next three entries are one update, in the order of docs/deploy.md §7, "Moving to TLS between
-  tailscaled and Caddy" (if `XERSCOPE_POCKET_ID_IMAGE` pins a digest, change it to the new one first).
-- Remote stack: tailscaled reaches each Caddy over TLS, checking a certificate of the internal CA; it was plain HTTP on
-  their shared loopback. **To update, copy the `deploy/` files and run `pki.sh` again** (docs/deploy.md §7, "Moving to
-  TLS between tailscaled and Caddy"). Caddy now speaks HTTP/1.1 only.
+  On the host: this and the next two entries are one update, in the order of docs/deploy.md §7, "Moving the end of TLS
+  into Caddy" (if `XERSCOPE_POCKET_ID_IMAGE` pins a digest, change it to the new one first).
 - Remote stack: a reader is named by the account's `sub`, never reassigned, not by their email (ASVS 10.5.2).
   **To update, add each reader's `sub` to `readers/emails.txt` before you replace `compose.yaml` and the images**,
   then delete the emails: the order is in `docs/deploy.md` §3. With emails only, nobody gets in.

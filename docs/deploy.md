@@ -537,7 +537,7 @@ pin a digest (§7).
 - [ ] One account per reader, passkeys only (Pocket ID: user verification required, sign-ups off, no email code); `readers/emails.txt` lists exactly the `sub` of the readers of the day; sessions last 8 h at most and end after 30 min without action (ADR-0031).
 - [ ] caddy-auth answers 404 to any request without its entry (`XERSCOPE_AUTH_PATH`) or the pass cookie the entry sets; the entry is masked in both Caddys' logs.
 - [ ] caddy-auth answers 404 on the device flow, PAR, introspection and the email code, 405 on a POST to `/authorize`, 400 on an authorization request without PKCE S256, 404 on the token endpoint; Pocket ID itself refuses PKCE `plain` or none and any refresh token (the CI job `deploy` checks them).
-- [ ] The visitor's TLS ends in Caddy: `tailscale-serve.json` says `TCPForward`, never `HTTPS` or `TerminateTLS`; `/var/lib/tailscale/certs` does not exist in either Tailscale container.
+- [ ] The visitor's TLS ends in Caddy: `tailscale-serve.json` says `TCPForward`, never `HTTPS` or `TerminateTLS`; `/var/lib/tailscale/certs` holds no file (absent or empty) in either Tailscale container.
 - [ ] Every hop inside the stack is TLS with the CA of `pki.sh`, valid for another month at least (`openssl x509 -enddate`).
 - [ ] The logs reach the second machine, and the app's machine cannot open a session there (§12, its four checks).
 - [ ] Review the logs now and then: Caddy's (one IP per reader, the paths you expect) and Pocket ID's audit log (Settings → Audit log: sign-ins, by reader, with IP and browser).
