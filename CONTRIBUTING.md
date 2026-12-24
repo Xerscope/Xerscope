@@ -256,7 +256,8 @@ touches the app, then the pull request, on the same runner, and fails when a mea
 script's allowance (30 % and 100 ms for a page, 30 % and 16 ms in the Gantt). `scripts/gantt_check.py` (same group,
 run by hand when `viz/gantt.js` or `gantt.css` change) measures the Gantt's four scales and its
 sideways scroll in Chromium, light and dark, on a desktop and a phone, and reads every page at the sizes a
-4K and a 1440p screen scaled at 300 % leave. `--units 120` runs it on a project of over 3,000 activities.
+4K and a 1440p screen scaled at 300 % leave, and the menu on a phone. `--units 120` runs it on a project of over
+3,000 activities.
 
 **Against P6 on your own file** (locally, never committed):
 `uv run xerscope check FILE.xer --standard P6 --expect p6-summary.csv` and
