@@ -1326,6 +1326,7 @@ def _provider_go(*left_out: str) -> str:
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="the build's script runs with Linux's sh and sed")
+@pytest.mark.oracle("standard")
 def test_pocket_id_is_built_to_refuse_plain_pkce_and_refresh_tokens(tmp_path):
     """ASVS 10.4.6 and 10.4.8: the image's patch of provider.go, run as the Dockerfile writes it, before the
     compilation; the build stops when a line to change is missing or another refresh handler appears.
