@@ -22,7 +22,8 @@
 #   XERSCOPE_LEXICON_DIR (the Ask lexicon folder, default ./lexicon, docs/deploy.md
 #   §10), XERSCOPE_IDP_DATA (Pocket ID's database folder, default ./pocket-id-data, owned by
 #   65532). Files next to this one, never in the repository: secrets/ (three random values),
-#   pki/ (pki.sh), readers/emails.txt (one reader's sub per line: who may sign in).
+#   pki/ (pki.sh), readers/emails.txt (one reader's sub per line: who may sign in), caddy-data/app and
+#   caddy-data/auth (owner 65532, mode 700: each Caddy's certificate, its key and its ACME account).
 # Limits keep the stack from starving the host: a memory and a PID cap per container (on a
 # kernel without those cgroups Docker drops the limit with a warning, the stack still starts)
 # and bounded tmpfs. memswap_limit equals the memory cap, so no swap. cpu_shares: a weight when the CPU is short, the
@@ -35,9 +36,9 @@
 # a host root only and Funnel publishes one name per node; sharing the app's name would share
 # its cookies ("Cookies do not provide isolation by port", RFC 6265 §8.5).
 # Nothing touches the host network: tailscaled runs in userspace (no TUN device, no route,
-# no DNS change), no port is published, the only outbound traffic is Tailscale's own.
-# Every hop inside the stack is TLS, each client trusting the CA of pki.sh only, except tailscaled,
-# which adds it to the public roots its certificate renewals need (docs/security.md, Connections).
+# no DNS change), no port is published; the outbound traffic is Tailscale's and each Caddy's to Let's Encrypt.
+# The visitor's TLS ends in Caddy (ADR-0046): tailscaled forwards raw TCP and holds no key of the public names.
+# Every hop inside the stack is TLS, each client trusting the CA of pki.sh only (docs/security.md).
 # Funnel must be allowed for the nodes' tag in the tailnet ACL:
 #   "nodeAttrs": [{ "target": ["tag:xerscope"], "attr": ["funnel"] }]
 # tailscaled keeps its node identity in the named volumes tailscale-state and
@@ -57,13 +58,10 @@ services:
       TS_SERVE_CONFIG: /config/serve.json
       TS_EXTRA_ARGS: --advertise-tags=tag:xerscope
       TS_NO_LOGS_NO_SUPPORT: "true"                # no diagnostic logs sent to Tailscale
-      SSL_CERT_DIR: /pki                           # adds the internal CA: Serve dials Caddy over TLS. Not
-                                                    # SSL_CERT_FILE: the ts.net renewals need the public roots
     volumes:
       - tailscale-state:/var/lib/tailscale          # named volume: the node identity, kept across Builds
       - ./tailscale-serve.json:/config/serve.json:ro
-      - ./pki/ca.crt:/pki/ca.crt:ro
-    networks:                                       # egress: outbound to Tailscale only (nothing published)
+    networks:                                       # egress: outbound only (nothing published)
       egress: {}
       internal:
         ipv4_address: 172.30.31.10                  # Caddy's source address, the one oauth2-proxy trusts
@@ -90,19 +88,21 @@ services:
     environment:
       XERSCOPE_PATH: ${XERSCOPE_PATH:?secret URL prefix, e.g. openssl rand -hex 12}
       XERSCOPE_AUTH_PATH: ${XERSCOPE_AUTH_PATH:?the identity node's secret entry}   # masked in the redirect to Pocket ID
-      XERSCOPE_HOST: ${XERSCOPE_HOST:?the app node, xerscope.<tailnet>.ts.net}   # the Host the app receives
+      XERSCOPE_HOST: ${XERSCOPE_HOST:?the app node, xerscope.<tailnet>.ts.net}   # its certificate, and the Host the app receives
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./pki/ca.crt:/pki/ca.crt:ro                 # trusts oauth2-proxy and the app, nothing else
-      - ./pki/caddy.crt:/pki/caddy.crt:ro           # its own, for tailscaled
-      - ./pki/caddy.key:/pki/caddy.key:ro
+      - type: bind                                  # the public certificate, its key and the ACME account: kept
+        source: ./caddy-data/app                    # across starts (Let's Encrypt gives 5 per name a week)
+        target: /data
+        bind:
+          create_host_path: false                   # a forgotten folder stops the start (docs/deploy.md §3)
     depends_on: [tailscale, oauth2-proxy]
     user: "65532:65532"                             # the image's user (caddy/Dockerfile); the mounted Caddyfile
                                                     # and pki/ca.crt must be readable by it (mode 644)
     read_only: true
     tmpfs:                                          # owned by that user, closed to any other
       - /tmp:uid=65532,gid=65532,mode=700,size=16m
-      - /data:uid=65532,gid=65532,mode=700,size=16m     # Caddy's storage (unused: auto_https off)
       - /config:uid=65532,gid=65532,mode=700,size=16m   # the adapted config Caddy saves at start
     cap_drop: [ALL]                                 # port 8080 needs none and the binary carries no file
                                                     # capability (caddy/Dockerfile): nothing is added back
@@ -338,11 +338,9 @@ services:
       TS_SERVE_CONFIG: /config/serve.json
       TS_EXTRA_ARGS: --advertise-tags=tag:xerscope
       TS_NO_LOGS_NO_SUPPORT: "true"
-      SSL_CERT_DIR: /pki                            # as tailscale
     volumes:
       - tailscale-auth-state:/var/lib/tailscale
-      - ./tailscale-serve.json:/config/serve.json:ro   # the same file: 443 to localhost:8080 of this namespace
-      - ./pki/ca.crt:/pki/ca.crt:ro
+      - ./tailscale-serve.json:/config/serve.json:ro   # the same file: 443 to 127.0.0.1:8080 of this namespace
     networks:
       egress: {}
       identity:                                     # not internal: the public identity node cannot reach the app
@@ -366,17 +364,20 @@ services:
       XERSCOPE_AUTH_PATH: ${XERSCOPE_AUTH_PATH:?the identity node's secret entry}   # 404 without it or its cookie
       XERSCOPE_PATH: ${XERSCOPE_PATH:?secret URL prefix, e.g. openssl rand -hex 12}   # masked in its log: every
                                                     # authorization request names it (redirect_uri)
+      XERSCOPE_AUTH_HOST: ${XERSCOPE_AUTH_HOST:?the identity node, xerscope-auth.<tailnet>.ts.net}   # its certificate
     volumes:
       - ./Caddyfile.auth:/etc/caddy/Caddyfile:ro
       - ./pki/ca.crt:/pki/ca.crt:ro
-      - ./pki/caddy-auth.crt:/pki/caddy-auth.crt:ro
-      - ./pki/caddy-auth.key:/pki/caddy-auth.key:ro
+      - type: bind                                  # as caddy, in a folder of its own
+        source: ./caddy-data/auth
+        target: /data
+        bind:
+          create_host_path: false
     depends_on: [tailscale-auth, pocket-id]
     user: "65532:65532"                             # as caddy
     read_only: true
     tmpfs:
       - /tmp:uid=65532,gid=65532,mode=700,size=16m
-      - /data:uid=65532,gid=65532,mode=700,size=16m
       - /config:uid=65532,gid=65532,mode=700,size=16m
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

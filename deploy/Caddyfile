@@ -1,6 +1,6 @@
-# Behind Tailscale Funnel: the visitor's TLS is terminated by tailscaled, which dials this Caddy over
-# TLS again (certificate of pki.sh), on a port that exists solely inside the shared container network
-# namespace; Caddy only authenticates and proxies.
+# Behind Tailscale Funnel: the visitor's TLS ends here. tailscaled hands Caddy the raw TCP stream on a port
+# that exists solely inside the shared container network namespace, and holds no key of the public name
+# (ADR-0046); Caddy terminates TLS, authenticates and proxies.
 # XERSCOPE_PATH is the secret URL prefix (no slashes): the app lives at /<prefix>/, every
 # other path answers 404 before authentication. Scanners find every *.ts.net name within
 # seconds from the public certificate logs; the prefix keeps them off the sign-in.
@@ -18,7 +18,7 @@
 # it after the project code). Caddy logs Cookie and Authorization as REDACTED by itself.
 {
     admin off
-    auto_https off
+    auto_https disable_redirects   # certificates managed, no port 80
     default_bind 127.0.0.1
     log {                                       # default logger: proxy errors (http.log.error.*) print the
         format filter {                         # request too; the site's log block filters access logs only
@@ -32,15 +32,38 @@
         }
     }
     servers {
-        trusted_proxies static 127.0.0.1/32     # tailscaled proxies from loopback: log the visitor's IP
-        # HTTP/1.1 only. Over HTTP/2 the "Connection: close" below becomes a GOAWAY, and tailscaled answers
-        # 502 to requests it is sending; HTTP/3 would open a UDP port and advertise it to the visitor (Alt-Svc)
+        # tailscaled forwards the visitor's bytes without opening them, behind a PROXY protocol header that gives
+        # the visitor's address: a connection without one is refused. No "allow" line: it makes the header optional.
+        # The loopback bind says who can connect; {client_ip} is the address of the header
+        listener_wrappers {
+            proxy_protocol {
+                timeout 5s
+                fallback_policy require
+            }
+            tls
+        }
+        timeouts {          # Caddy faces the visitor: a silent one is dropped
+            read_header 10s
+            idle 1m
+        }
+        # HTTP/1.1 only: the WebSocket origin check reads the Upgrade header, which HTTP/2 does not send;
+        # HTTP/3 would advertise a UDP port that Funnel does not carry (Alt-Svc)
         protocols h1
     }
 }
 
-:8080 {   # no host here: a host in the site address also filters the Host header
-    tls /pki/caddy.crt /pki/caddy.key   # tailscaled dials https://localhost:8080 (ASVS 12.3.3)
+# The certificate of the public name, held here: the visitor's TLS session ends in this Caddy (ADR-0046).
+# The first address names the certificate, the second keeps every Host accepted (no host filter).
+https://{$XERSCOPE_HOST}:8080, https://:8080 {
+    tls {
+        # written out: for a *.ts.net name with no issuer Caddy asks tailscaled for the certificate
+        # (modules/caddyhttp/autohttps.go, isTailscaleDomain), and tailscaled would hold the key again
+        issuer acme {
+            dir {$XERSCOPE_ACME_DIRECTORY:https://acme-v02.api.letsencrypt.org/directory}   # set by CI only
+            disable_http_challenge       # port 80 is not reachable: tls-alpn-01 on the port Caddy listens on,
+            alt_tlsalpn_port 8080        # which is where the public 443 arrives
+        }
+    }
     header {                             # every response, 404 and 401 included
         Referrer-Policy no-referrer      # a link the page opens never carries the URL, i.e. the secret prefix
         X-Content-Type-Options nosniff   # a response is read as the type it declares, never guessed
@@ -60,17 +83,13 @@
     header -Via      # Caddy's reverse_proxy adds "Via: 2.0 Caddy" to the visitor's response
     header -Server   # neither Caddy nor uvicorn names itself; a deletion is deferred, so it stays out of
                      # the block above, which must also reach the redirect to sign in (an error path)
-    @not_upgrade not header_regexp Connection (?i)upgrade   # tailscaled keeps its connections to Caddy open
-    header @not_upgrade Connection close   # and reuses them for the next visitor: closed after each response,
-                     # none is left for a smuggled request to land on. A WebSocket handshake (Streamlit's
-                     # /_stcore/stream) must answer "Connection: Upgrade", so it is left alone
     redir /{$XERSCOPE_PATH} /{$XERSCOPE_PATH}/ 308   # the page's relative asset URLs need the trailing slash
     handle /{$XERSCOPE_PATH}/* {     # handle, not route, at this level: Caddy runs handle before route,
         route {                      # and the catch-all handle below would take every request; route
                                      # inside: the directives run in the order written here
             rate_limit {                     # first: a client over the limit gets 429 before any sign-in work
                 zone per_visitor {
-                    key {client_ip}          # the visitor (trusted_proxies), not tailscaled's 127.0.0.1
+                    key {client_ip}          # the visitor (PROXY header), not tailscaled's 127.0.0.1
                     ipv6_prefix 64           # one bucket per IPv6 /64, which a single client can cycle through
                     events 300               # every request counts: a first visit with a cold cache fetches
                     window 1m                # ~125 JS chunks within 20 s, each later page ~15
@@ -86,7 +105,7 @@
                     window 10m
                 }
             }
-            # oauth2-proxy logs the visitor's address as this Caddy read it (trusted_proxies), never the
+            # oauth2-proxy logs the visitor's address as this Caddy read it (PROXY header), never the
             # client's own copy of these two headers (ASVS 15.3.4)
             request_header X-Real-IP {client_ip}
             request_header -X-Request-Id
@@ -143,7 +162,7 @@
             header @page >Cache-Control no-store   # never kept: a reload after an update gets the new chunk names, and
                                                    # no HTML of the app stays on a shared computer's disk (the JS chunks do)
             header >Set-Cookie (.*) "$1; Secure"   # Streamlit marks its XSRF cookie Secure only when the browser's
-                                                   # connection is its own TLS; here tailscaled holds the certificate
+                                                   # connection is its own TLS; here the visitor's TLS ends in Caddy
             @unused path /_stcore/metrics /_stcore/agent/*   # the app's session counters and the description of its
             respond @unused 404                              # agent API (off): the page asks for neither. After
                                                              # forward_auth: without a session, the sign-in first

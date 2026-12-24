@@ -13,6 +13,9 @@ lexicon default `/docker/xerscope/lexicon` (now `./lexicon`), and the two bans t
 `logging:` block (its Log tab) and on a CPU quota (its kernel). The path of a request, the networks, the sign-in
 and the hardening do not change. "NAS" in this record and in the others names that first host.
 
+**Replaced in part, 2026-12-24.** The visitor's TLS no longer ends in tailscaled, and the hop from tailscaled to Caddy
+described here is gone: [ADR-0046](0046-the-visitors-tls-ends-in-caddy.md).
+
 ## Context
 
 Some readers of the schedules work on a corporate laptop that can install nothing (no Tailscale

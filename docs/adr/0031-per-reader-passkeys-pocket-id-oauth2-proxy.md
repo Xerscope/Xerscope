@@ -10,6 +10,9 @@
 Supersedes the authentication part of ADR-0025 once accepted; the rest of ADR-0025 (Funnel,
 secret prefix, headers, redacted logs, locked app) stays in force.
 
+**Replaced in part, 2026-12-24.** The visitor's TLS no longer ends in tailscaled, and the hop from tailscaled to Caddy
+described here is gone: [ADR-0046](0046-the-visitors-tls-ends-in-caddy.md).
+
 ## Context
 
 The remote stack (ADR-0025) authenticates every reader with one shared `basic_auth` login.

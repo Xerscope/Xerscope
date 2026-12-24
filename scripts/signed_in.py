@@ -13,7 +13,8 @@ readers, one in the readers file (by its ``sub``) and one not, then checks that:
 - no container's log holds a prefix, a login code, the client's secret or a session cookie;
 - with oauth2-proxy stopped, the app answers nobody.
 
-Run from deploy/, the stack up with ci/compose.edge.yaml (.github/workflows/signed-in.yml):
+Run from deploy/, the stack up with ci/compose.edge.yaml (.github/workflows/signed-in.yml): each public name's
+TLS ends in its Caddy, the certificate Pebble's:
 
     uv run python ../scripts/signed_in.py
 
@@ -30,13 +31,15 @@ import ssl
 import subprocess
 import sys
 import time
+import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
 READER, OTHER = "ci-reader", "ci-other"
 PORTS = {"app": 8443, "auth": 9443}  # of the runner, deploy/ci/compose.edge.yaml
-CERTIFICATE = "ci/edge.crt"
+PEBBLE = "https://127.0.0.1:15000"  # its management API: the root and intermediate of this run
+PEBBLE_API_CA = "ci/pebble.minica.pem"  # copied out of its image (deploy/ci/compose.edge.yaml)
 ROOM = 120  # requests of the last minute a page may be opened after: a first visit makes 170, the nodes allow 300
 WAIT = 60_000  # milliseconds for a page to show what is expected
 
@@ -59,6 +62,7 @@ class Stack:
     client: str = field(default_factory=lambda: os.environ["XERSCOPE_OIDC_CLIENT_ID"])
     secrets: set[str] = field(default_factory=set)
     requests: dict[str, list[float]] = field(default_factory=dict)
+    trust: ssl.SSLContext | None = None  # the root of the certificates the two Caddy serve
 
     @property
     def app_url(self) -> str:
@@ -81,13 +85,35 @@ class Stack:
         return sum(moment > time.monotonic() - 61 for moment in times)
 
 
+def of_pebble(path: str) -> str:
+    """Return a certificate Pebble holds, PEM: ``roots/0`` or ``intermediates/0``, new at each of its starts."""
+    context = ssl.create_default_context(cafile=PEBBLE_API_CA)
+    with urllib.request.urlopen(f"{PEBBLE}/{path}", context=context, timeout=20) as answer:
+        return answer.read().decode("ascii")
+
+
 def key_of(certificate: str) -> str:
     """Return the hash Chromium knows a certificate's key by: WebAuthn works on a trusted certificate only."""
     public = subprocess.run(
-        ["openssl", "x509", "-in", certificate, "-pubkey", "-noout"], check=True, capture_output=True
+        ["openssl", "x509", "-pubkey", "-noout"], input=certificate.encode(), check=True, capture_output=True
     )
     lines = public.stdout.decode().split("-----")[2]
     return base64.b64encode(hashlib.sha256(base64.b64decode(lines)).digest()).decode()
+
+
+def wait_for_certificates(stack: Stack) -> None:
+    """Wait until both Caddy serve the certificate of their name (a first failure is retried after a minute)."""
+    for name, host in (("app", stack.app), ("auth", stack.auth)):
+        deadline = time.monotonic() + 150
+        while True:
+            try:
+                plain = socket.create_connection(("127.0.0.1", PORTS[name]), timeout=20)
+                with stack.trust.wrap_socket(plain, server_hostname=host):
+                    break
+            except OSError:
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(2)
 
 
 def new_visitor(browser, stack: Stack):
@@ -184,10 +210,8 @@ def ask(stack: Stack, path: str, headers: dict[str, str]) -> str:
     """Return the head of the app node's answer to a request no browser would send."""
     lines = [f"GET /{stack.prefix}/{path} HTTP/1.1", f"Host: {stack.app}"]
     lines += [f"{name}: {value}" for name, value in headers.items()]
-    context = ssl.create_default_context(cafile=CERTIFICATE)
-    context.minimum_version = ssl.TLSVersion.TLSv1_3
     plain = socket.create_connection(("127.0.0.1", PORTS["app"]), timeout=20)
-    with context.wrap_socket(plain, server_hostname=stack.app) as line:
+    with stack.trust.wrap_socket(plain, server_hostname=stack.app) as line:
         line.sendall(("\r\n".join(lines) + "\r\n\r\n").encode())
         return line.recv(65536).decode("latin-1").split("\r\n\r\n")[0]
 
@@ -324,6 +348,9 @@ def main() -> int:
     stack = Stack()
     client_secret = args.client_secret.read_text(encoding="ascii")
     stack.secrets |= {stack.prefix, stack.entry, client_secret}
+    stack.trust = ssl.create_default_context(cadata=of_pebble("roots/0"))
+    stack.trust.minimum_version = ssl.TLSVersion.TLSv1_3
+    wait_for_certificates(stack)
     failed = []
 
     def check(sentence: str, holds: bool) -> None:
@@ -334,7 +361,7 @@ def main() -> int:
     flags = [
         "--no-sandbox",
         "--no-proxy-server",
-        f"--ignore-certificate-errors-spki-list={key_of(CERTIFICATE)}",
+        f"--ignore-certificate-errors-spki-list={key_of(of_pebble('intermediates/0'))}",
         f"--host-resolver-rules=MAP {stack.app}:443 127.0.0.1:{PORTS['app']}, "
         f"MAP {stack.auth}:443 127.0.0.1:{PORTS['auth']}",
     ]

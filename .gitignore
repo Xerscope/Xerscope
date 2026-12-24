@@ -22,5 +22,6 @@ deploy/secrets/
 deploy/lexicon/
 deploy/readers/
 deploy/pocket-id-data/
-deploy/ci/edge.key
-deploy/ci/edge.crt
+deploy/caddy-data/
+deploy/ci/pebble.minica.pem
+deploy/ci/pebble-root.pem
