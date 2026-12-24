@@ -26,7 +26,8 @@ then exits: `up` leaves it out (§10).
 
 ## 1. The host
 
-- A Linux machine on x86-64: the images are built for `linux/amd64` only.
+- A Linux machine on x86-64, which may be a virtual one (for example under Proxmox): the images are built for
+  `linux/amd64` only.
 - Docker Engine and its Compose plugin (`docker compose version` answers), started at boot
   (`systemctl is-enabled docker`): every service but `lexicon-init` has `restart: unless-stopped`.
 - `openssl`, for `pki.sh` and the random values (§3).

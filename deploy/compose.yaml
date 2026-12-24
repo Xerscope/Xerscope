@@ -26,7 +26,8 @@
 # Limits keep the stack from starving the host: a memory and a PID cap per container (on a
 # kernel without those cgroups Docker drops the limit with a warning, the stack still starts)
 # and bounded tmpfs. memswap_limit equals the memory cap, so no swap. cpu_shares: a weight when the CPU is short, the
-# app's below the sign-in's, not a quota, which a NAS kernel can refuse (ADR-0025).
+# app's below the sign-in's, not a quota: a quota would leave idle CPU unused, and Docker refuses one on a kernel
+# without CFS bandwidth control (ADR-0025).
 # The app answers at https://xerscope.<tailnet>.ts.net/<XERSCOPE_PATH>/ only: Caddy strips
 # the prefix and returns 404 for every other path before authentication (scanners find every
 # *.ts.net name within seconds from the public certificate logs). Streamlit serves "/".
