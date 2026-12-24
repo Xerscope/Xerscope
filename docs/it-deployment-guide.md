@@ -32,7 +32,7 @@ Table 1 lists the four ways to run the web app and what the project tests for ea
 |---|---|---|---|
 | A | A planner's workstation, `uv run xerscope app`, loopback only | Yes: the source tree and [`uv.lock`](../uv.lock) | The test suite runs in CI on Python 3.11 and 3.14 on each push to `main` and on each pull request. The packaged setting `address = "localhost"` keeps the app on the loopback interface |
 | B | The local image with [`compose.yaml`](../compose.yaml), published on the host's loopback, no authentication | Yes | [`tests/test_docker.py`](../tests/test_docker.py) pins the loopback publication, the non-root user, the build from the lockfile and the build context. The CI job `container` builds the image, starts it, reads `/_stcore/health` on port 8501 and reads a mounted folder |
-| C | The remote stack [`deploy/compose.yaml`](../deploy/compose.yaml): Tailscale Funnel, Caddy, the app | Yes | `tests/test_docker.py` pins the layout. The CI job `deploy` validates the Compose file, runs Caddy behind a TCP relay with a test certificate authority and checks its answers, "without the app and without a tailnet login" ([`tests.yml`](../.github/workflows/tests.yml)). No test exercises Funnel, the tailnet policy or the certificate |
+| C | The remote stack [`deploy/compose.yaml`](../deploy/compose.yaml): Tailscale Funnel, Caddy, the app | Yes | `tests/test_docker.py` pins the layout. The CI job `deploy` validates the Compose file, runs Caddy behind a TCP relay with a test certificate authority and checks its answers, "without the app and without a tailnet login" ([`tests.yml`](../.github/workflows/tests.yml)). The job also has both Caddy get a certificate from Pebble, Let's Encrypt's test server. No test exercises Funnel, the tailnet policy or the certificate of Let's Encrypt itself |
 | D | An internal server behind your own reverse proxy and authentication, without Tailscale | No | No |
 
 The Docker procedures of this guide combine the shipped files with standard Docker and Compose
@@ -268,6 +268,8 @@ The Compose file sets no project name. Started from a folder called `deploy`, th
 | `deploy/compose.yaml` | `tailscale` | `tailscale-state:/var/lib/tailscale` (named volume) | Read-write |
 | `deploy/compose.yaml` | `tailscale` | `./tailscale-serve.json:/config/serve.json` | Read-only |
 | `deploy/compose.yaml` | `caddy` | `./Caddyfile:/etc/caddy/Caddyfile` | Read-only |
+| `deploy/compose.yaml` | `caddy` | `./caddy-data/app:/data` | Read-write |
+| `deploy/compose.yaml` | `caddy-auth` | `./caddy-data/auth:/data` | Read-write |
 | `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_EXPORTS:-../exports}:/data` | Read-only |
 | `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}:/lexicon` | Read-only |
 | `deploy/compose.yaml` | `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}/generated:/lexicon/generated` | Read-write |
@@ -303,6 +305,10 @@ PROXY protocol header: TLS ends in Caddy, which gets the certificate of the publ
 in `caddy-data/` ([ADR-0046](adr/0046-the-visitors-tls-ends-in-caddy.md)). The request then goes to the app over `internal`,
 over TLS with a certificate of [`deploy/pki.sh`](../deploy/pki.sh).
 
+This rests on the configuration. tailscaled runs on your host, holds the node key and receives all of
+port 443: a modified or reconfigured tailscaled could get its own certificate for the name and end the
+TLS there. It would show in the public Certificate Transparency logs.
+
 [`deploy/Caddyfile`](../deploy/Caddyfile) answers 404 to every path outside the prefix, before any
 authentication. Inside the prefix it applies a rate limit, then `basic_auth`, then answers 404 on
 `/_stcore/metrics` and `/_stcore/agent/*`, then proxies to `app:8501`. The prefix exists because, as
@@ -322,7 +328,7 @@ each property of the shipped stack with the nearest recommendation among the cit
 | The app is reachable from the Internet | ANSSI-PA-054, R40 "Ne pas exposer d'applications métiers directement sur Internet" | "Celles-ci ne doivent être accessibles qu'une fois le poste nomade connecté au VPN de l'entité." |
 | Visitors' devices are not authenticated: no client certificate | ANSSI-PA-054, R40- "Dégradé À défaut - Authentifier les postes nomades avec une fonction dédiée en cas d'exposition d'applications métiers sur Internet" | "avec un serveur intermédiaire reverse-proxy et une configuration stricte reposant sur mTLS (mutual TLS)." The wording comes from the paragraph that introduces R40- |
 | Inbound requests arrive over connections that the `tailscale` container opens outward, since no port is published | ANSSI-PA-066, R4 "Rendre incontournable la passerelle Internet sécurisée" | "Tout système d'information nécessitant une interconnexion avec Internet doit être protégé par une passerelle Internet sécurisée" |
-| The relay is operated by a third party. What it can observe is Tailscale's design: not established | ANSSI-PA-066, R15- "Évaluer rigoureusement les risques d'une offre non qualifiée par l'ANSSI pour les fonctions relais externalisées" | "l'analyse de risque doit être menée avec d'autant plus de rigueur et d'exhaustivité." |
+| The relay is operated by a third party. As shipped it forwards the visitor's TLS unopened: it sees the names, addresses, times and sizes. A modified or reconfigured tailscaled on the host could get its own certificate and read the traffic | ANSSI-PA-066, R15- "Évaluer rigoureusement les risques d'une offre non qualifiée par l'ANSSI pour les fonctions relais externalisées" | "l'analyse de risque doit être menée avec d'autant plus de rigueur et d'exhaustivité." |
 | One login and one password hash serve every reader: none is told apart in a log, none can be revoked alone | Guide d'hygiène informatique, measure 8; CNIL security guide, fiche 4 "Authentifier les utilisateurs" | "les comptes d'accès doivent être nominatifs."; "interdire les comptes partagés entre plusieurs utilisateurs." |
 | No multi-factor authentication, no session timeout, no lock-out; attempts are bounded only by the rate limit of 300 requests per minute per address | ANSSI-PG-078, R1 "Privilégier l'authentification multifacteur"; R10 "Limiter dans le temps le nombre de tentatives d'authentification"; R12 "Limiter la durée de validité d'une session authentifiée" | "Les secrets temporaires de sessions (comme des cookies par exemple) doivent avoir une durée de vie limitée." |
 | The visitor's TLS ends in Caddy, on your host; each hop from Caddy inwards is TLS again | ReCyF (working document), 8.1-EI/EE | "(par exemple : VPN TLS ou IPSec, protocoles applicatifs chiffrés comme TLS, SSH, etc.)." |
@@ -417,7 +423,7 @@ Table 12 lists the flows of the remote stack.
 |---|---|---|---|---|---|
 | Run | Any browser on the Internet | Tailscale's public endpoint for `xerscope.<tailnet>.ts.net` | 443, HTTPS | The visitor | The published URL |
 | Run | `tailscale` container | Tailscale's services | Not established by the files | tailscaled, through `egress` | Control plane and relays |
-| Run | Caddy, both | Let's Encrypt | 443, HTTPS | Caddy | Certificate orders and renewals |
+| Run | Caddy, both | Let's Encrypt: `acme-v02.api.letsencrypt.org`, `acme-staging-v02.api.letsencrypt.org` | 443, HTTPS | Caddy, through `egress` | Certificate orders and renewals; the staging host after a failed order |
 | Run | tailscaled | Caddy, `127.0.0.1:8080` of the shared namespace | 8080, TCP (the visitor's TLS, PROXY protocol) | tailscaled | Forwarded from Funnel, unopened |
 | Run | Caddy | `app:8501` on `internal` | 8501, HTTPS and WebSocket | Caddy | Authenticated requests |
 | Run | Health check inside the app container | `localhost` of the container | 8501, HTTPS | Docker, every 30 s | `GET /_stcore/health` |
@@ -440,8 +446,11 @@ start-up request to `checkip.amazonaws.com`.
 
 At run time, every outbound flow of the app can be blocked on every option. A request to
 `checkip.amazonaws.com` fails without consequence: Streamlit ignores the error. In option C, the
-outbound flows of the `tailscale` container are the only ones the stack needs, and the files do not
-list them.
+stack needs two kinds of outbound flow, both through `egress`: those of the `tailscale` container,
+which the files do not list, and outbound HTTPS (443) from each Caddy to Let's Encrypt:
+`acme-v02.api.letsencrypt.org`, and `acme-staging-v02.api.letsencrypt.org`, which Caddy tries after a
+failed order. Without this flow no certificate is issued at the first start, and none is renewed
+later.
 
 The app runs with no Internet access once its image is present. Building the image needs the
 Internet (table 11), so option B runs offline once `xerscope:latest` exists on the host. Option C as
@@ -616,7 +625,7 @@ Table 18 gives the position of each file. The titles are the document's.
 | R12- "Limiter l'écriture de l'espace de stockage de chaque conteneur" | Not applicable: R12 is met | Not applicable |
 | R12- - "Limiter l'écriture de l'espace de stockage de l'ensemble des conteneurs" | Not applicable | Not applicable |
 | R13 "Créer un système de stockage pour les données non persistantes" | Met: tmpfs on `/tmp` (`mode=1777,size=256m`) and `/home/nonroot` (`mode=700,size=16m`), owned by 65532 | Met: each tmpfs has a size and a mode |
-| R14 "Créer un système de stockage pour les données persistantes ou partagées" | Met for the read-only part: `./exports:/data:ro`. No writable mount | Partly met: read-only mounts carry `:ro`. The writable ones (`tailscale-state`, `generated/`) carry no size limit |
+| R14 "Créer un système de stockage pour les données persistantes ou partagées" | Met for the read-only part: `./exports:/data:ro`. No writable mount | Partly met: read-only mounts carry `:ro`. The writable ones (`tailscale-state`, `caddy-data/`, `generated/`) carry no size limit |
 | R15 "Restreindre l'accès aux répertoires et aux fichiers sensibles" | Met by the mount list. File permissions: left to the host | Met by the mount list and by the uid of `XERSCOPE_UID`. Permissions on `deploy/.env`, the exports and the lexicon folder: left to the host |
 | R16 "Exporter les journaux avec Docker" | Left to the host (Docker service). No `logging:` key | Left to the host. No `logging:` key, by choice stated in the file's header |
 | R16- "Exporter les journaux depuis l'intérieur du conteneur" | Not met: no exporter in the image | Not met: no exporter in any container |
@@ -948,6 +957,9 @@ these steps.
 1. Copy `deploy/.env` to a place that protects secrets.
 2. Copy `Caddyfile`, `compose.yaml` and `tailscale-serve.json` if you changed them.
 3. Copy the lexicon folder, and back up the exports folder with your own tools.
+4. As root, copy `caddy-data/` to encrypted storage, keeping its owner (65532) and mode (700), for
+   example with `cp -a`. It holds the private keys of the two public names and the ACME accounts.
+   Without it, a restore orders new certificates, and Let's Encrypt gives 5 per name per 7 days.
 
 To restore, put the files and the folders back where `.env` points, then start the stack. If the
 volume `tailscale-state` is lost, the stack starts as another node: set `TS_AUTHKEY` to a fresh key
@@ -970,6 +982,8 @@ To remove option C and its data, follow these steps in the `deploy` folder.
 4. Remove the three images from the host with `docker image rm`.
 5. In Tailscale's admin console, remove the node and revoke the key.
 6. Delete or archive the exports folder according to your own rules.
+7. As root, delete `caddy-data/`, which holds the private keys of the two public names, and its
+   backups.
 
 To remove option B, run `docker compose down`, remove the image `xerscope:latest`, and handle the
 `exports` folder. To remove option A, delete the source tree with its `.venv` folder.
@@ -1024,9 +1038,9 @@ action plan, not a commitment of the supplier.
 | No user management: one shared login in option C, none in A and B | No reader is told apart; none can be revoked alone | Authenticate in front of the app with your identity provider |
 | No session timeout, no log-out, no lock-out, no multi-factor authentication; the effect of a password change on open sessions is not established | A session lasts as long as the browser keeps it | Enforce them in your own proxy |
 | No audit trail; the app logs nothing | No record of who read or downloaded what | Log at your proxy; export container logs |
-| No test of the project exercises Funnel, the tailnet policy or the certificate | The entry point of option C is proven on your tailnet only | Test the published URL after each change of the stack |
+| No test of the project exercises Funnel, the tailnet policy or the real Let's Encrypt certificate (CI exercises issuance against Pebble) | The entry point of option C is proven on your tailnet only | Test the published URL after each change of the stack |
 | Option C is an Internet entry point relayed by a third party | The URL is reachable from any network, and the relay is outside your control | Rate the exposure in your risk analysis; compare with an internal entry point |
-| Outbound hosts and ports of the `tailscale` container are not established; no proxy variable is set | The flow matrix of option C cannot be closed from the files | Obtain them from Tailscale's documentation and test |
+| Outbound hosts and ports of the `tailscale` container are not established; no proxy variable is set | The flow matrix of option C cannot be closed from the files. An egress filter that opens Tailscale's flows only leaves the stack without a certificate | Obtain them from Tailscale's documentation and test; open Caddy's flow to Let's Encrypt too (table 12) |
 | The certificate of each public name comes from Let's Encrypt; its suites and versions are Caddy's defaults (TLS 1.2 and 1.3). From Caddy inwards, TLS uses the internal CA of [`deploy/pki.sh`](../deploy/pki.sh), valid 397 days | The public side needs Let's Encrypt to reach the name; past the expiry inside the stack, every page answers 502 | Run `pki.sh` again before the expiry ([deploy.md](deploy.md) §7) |
 | `caddy` shares the network namespace of `tailscale` | Those two containers are not separated at network level | Accept it, or redesign in option D |
 | The Tailscale image is pinned by tag; `tailscale` and `caddy` run as their image's default user | A moved tag changes the image; root inside two containers, with no capability or one | Pin a digest in your copy; rely on host hardening |

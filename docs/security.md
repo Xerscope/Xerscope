@@ -39,7 +39,7 @@ There are no roles inside the app: every reader sees every export of the folder.
 | `secrets/cookie_secret` | the session cookie (AES) | 32 random bytes | on a leak | a new file, recreate the stack: everybody signs in again |
 | `pki/*.key` | TLS between the containers | ECDSA P-256, SHA-256, 397 days; the CA key is deleted once it has signed | once a year | `sh pki.sh <app-uid>`, recreate the stack |
 | `TS_AUTHKEY` | joining the tailnet | single use | not reused | revoke it in Tailscale's console |
-| The certificate key of each public name (`caddy-data/`, one folder per node) | the readers' TLS, which ends in that node's Caddy | ECDSA P-256, a Let's Encrypt certificate | by Caddy, before it expires | revoke the certificate at Let's Encrypt, delete `caddy-data/<node>/caddy/certificates`, recreate the stack: a new key, one of the 5 certificates a week |
+| The certificate key of each public name (`caddy-data/`, one folder per node) | the readers' TLS, which ends in that node's Caddy | ECDSA P-256, a Let's Encrypt certificate | by Caddy, before it expires | first revoke the certificate, which needs its key or the ACME account: no tool of the stack does it (Caddy has no revoke command). With certbot, as root, in `caddy-data/<node>/caddy/certificates/<authority>/<name>/`: `certbot revoke --cert-path <name>.crt --key-path <name>.key --reason keyCompromise --no-delete-after-revoke` ([Let's Encrypt, revoking](https://letsencrypt.org/docs/revoking/)). Only then delete `caddy-data/<node>/caddy/certificates` and recreate the stack: a new key, one of the 5 certificates a week |
 | The ACME account key (in the same folders) | ordering those certificates | made by Caddy at the first order | on a leak | delete `caddy-data/<node>/caddy/acme`, recreate the stack |
 | The node keys (Tailscale volumes) | the public names: whoever holds one takes the name, then can have a certificate issued for it | made by tailscaled | by Tailscale | delete the machine in the console, start with a new key |
 
@@ -100,5 +100,10 @@ The ways out of the stack are tailscaled's and each Caddy's to Let's Encrypt. Ta
 addresses, the times and the sizes, not the requests or the answers ([ADR-0046](adr/0046-the-visitors-tls-ends-in-caddy.md)). It
 runs the DNS of `ts.net` and could have a certificate issued for these names and lead visitors elsewhere: an active attack,
 which the public Certificate Transparency logs show, not a silent reading.
+
+That tailscaled cannot read holds by configuration, not by construction: it holds no key of the served certificate, but it
+runs on this host, holds the node key and receives all of port 443. A compromised or reconfigured tailscaled could get its own
+certificate and end the TLS on the host. It would show in Certificate Transparency, and, from an unmodified tailscaled, as
+files in `/var/lib/tailscale/certs`, which the [checklist of deploy.md](deploy.md) looks for.
 
 The app, oauth2-proxy and Pocket ID have no route to the internet. The app calls no other service.

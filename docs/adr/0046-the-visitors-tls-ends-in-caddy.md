@@ -5,7 +5,7 @@
 | Status | Proposed |
 | Date | 2026-12-24 |
 | Scope | `deploy/` (`tailscale-serve.json`, both Caddyfiles, `compose.yaml`, `pki.sh`, `ci/`), `scripts/signed_in.py`, the `deploy` and `signed-in` CI jobs |
-| Sources | the maintainer's requirement of 2026-12-24; OWASP ASVS 5.0.0 12.1.1, 12.1.2, 12.2.1, 12.2.2, 12.3.3, 12.3.4; Tailscale v1.106.6 and Caddy v2.11.9 sources; letsencrypt.org/docs/rate-limits |
+| Sources | the maintainer's requirement of 2026-12-24; OWASP ASVS 5.0.0 12.1.1, 12.1.2, 12.2.1, 12.2.2, 12.3.3, 12.3.4; Tailscale v1.106.6 and Caddy v2.11.9 sources; letsencrypt.org/docs/rate-limits; ANSSI-PA-066 v3 (R8, R11, p. 16); ANSSI SDE-NT-35 v1.2 (R20) |
 
 ## Context
 
@@ -45,6 +45,11 @@ reader's computer only. Funnel stays.
 
 - tailscaled and the Funnel relay carry bytes they cannot read. Tailscale still sees the two names, the visitors'
   addresses, times and sizes.
+- That tailscaled cannot read holds by configuration, not by construction. It holds no key of the certificate Caddy serves,
+  but it runs on this host, holds the node key and receives all of port 443: a modified tailscaled, or one reconfigured
+  (`HTTPS` in Serve through its local API), can get its own certificate for the name (`feature/acme/cert.go`) and end the
+  TLS there, with nobody led elsewhere. It would show in Certificate Transparency; an unmodified tailscaled also leaves
+  files in `/var/lib/tailscale/certs`, which the checklist of docs/deploy.md looks for.
 - Tailscale runs the DNS of `ts.net`: it could have a certificate issued for these names and lead visitors elsewhere, and so
   could whoever steals a node key (`tailscale-state`). A CAA record cannot tie issuance to our account: the zone is not ours.
   This is an active attack, visible in Certificate Transparency, no longer a silent reading. Watching it is in the backlog.
@@ -54,6 +59,15 @@ reader's computer only. Funnel stays.
 - Caddy reaches Let's Encrypt: a second way out of the stack.
 - A renewal that keeps failing is a line in Caddy's log only (backlog).
 - ECH would hide the server name; it needs a DNS record in `ts.net`, which is not ours (12.1.5, level 3, open).
+- One physical machine holds the reverse proxy, the web application and tailscaled. ANSSI-PA-066 (p. 16) advises against
+  a web server and a reverse proxy on one machine, and R11 asks that virtualised services on one machine have the same
+  needs and exposure. Accepted: this deployment is one machine, its containers are not a physical separation, and whoever
+  takes the host has everything. What Caddy does give is the protocol break by a relay we control (R8).
+- ANSSI SDE-NT-35 R20 asks for session tickets of 24 hours at most: not met. Go announces 7 days
+  (`crypto/tls`, `maxSessionTicketLifetime`; 604800 s measured on this Caddy). Caddy changes the ticket key every 12 hours
+  and keeps 4 (`modules/caddytls/sessiontickets.go`), so a ticket is accepted for 36 to 48 hours. The Caddyfile has no
+  setting for it: bounding it means a JSON configuration. Accepted: the keys live in Caddy's memory only, and a TLS 1.3
+  resumption makes a new key exchange (a TLS 1.2 one does not).
 
 ## Verification
 

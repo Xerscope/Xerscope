@@ -2,7 +2,8 @@ name: signed-in
 
 # The remote stack as a reader meets it (scripts/signed_in.py): the app's image behind the whole of deploy/,
 # a browser with a virtual authenticator, a passkey sign-in, a reader who is not listed, the WebSocket's
-# origin, the cookies, Sign out, the logs. deploy/ci/ puts a TLS edge in Tailscale's place, which needs a login.
+# origin, the cookies, Sign out, the logs. deploy/ci/ puts a TCP relay in Tailscale's place
+# (which needs a login) and Pebble in Let's Encrypt's.
 #
 # A separate workflow: it installs a browser, and every job of tests.yml gates the publish, this one must not
 # (ADR-0027). Weekly too: the images it builds take new packages without a commit here.
