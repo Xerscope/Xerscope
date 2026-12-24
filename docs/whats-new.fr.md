@@ -383,6 +383,9 @@ internet.
 
 ### Sécurité
 
+- **Tailscale transporte le trafic du visiteur sans le lire.** La connexion chiffrée se termine dans Caddy, sur
+  votre serveur, et seulement en TLS 1.3 ([#450](https://github.com/Xerscope/Xerscope/pull/450)). Il reste à
+  montrer, sur un vrai serveur, que le premier certificat est délivré à travers Tailscale Funnel.
 - **Les images publiées sont d'abord testées.** Une *image* est le fichier à partir duquel un conteneur
   démarre. Elle n'est publiée qu'après le succès des tests. Elle porte la liste de ses composants et la trace
   de sa fabrication, et elle est analysée chaque jour ([#171](https://github.com/Xerscope/Xerscope/pull/171)).
@@ -524,7 +527,9 @@ La meilleure preuve est votre propre planning. Exportez un fichier juste après 
   la confiance dans le SPI ([#439](https://github.com/Xerscope/Xerscope/pull/439)), les journaux sur une
   seconde machine ([#441](https://github.com/Xerscope/Xerscope/pull/441)), la comparaison des Baselines
   ([#444](https://github.com/Xerscope/Xerscope/pull/444)) et les Baselines gardées d'une mise à jour à la
-  suivante ([#451](https://github.com/Xerscope/Xerscope/pull/451)).
+  suivante ([#451](https://github.com/Xerscope/Xerscope/pull/451)). Après ce compte, à 15 h 20 UTC : la
+  connexion chiffrée du visiteur se termine dans Caddy
+  ([#450](https://github.com/Xerscope/Xerscope/pull/450)).
 
 ## Ce qui n'est pas encore fait
 
@@ -532,9 +537,6 @@ La meilleure preuve est votre propre planning. Exportez un fichier juste après 
   proposée pour une dernière vérification. Après elle, seuls des correctifs, des mises à jour de sécurité et
   de la documentation entrent jusqu'à la 1.0.0. La pull request qui la prépare est ouverte
   ([#414](https://github.com/Xerscope/Xerscope/pull/414)).
-- **Une modification du serveur est en relecture au 24 décembre :** la connexion chiffrée du visiteur se
-  terminerait dans Caddy et non plus dans le logiciel de Tailscale
-  ([#450](https://github.com/Xerscope/Xerscope/pull/450)).
 - **Absents du produit :** l'analyse d'impact temporel (l'effet d'un événement sur la date de fin), le
   nivellement des ressources, les chemins de marge multiples, les courbes de ressources et les coûts réels. Le
   travail se mesure d'abord en heures. Les coûts budgétés de P6 s'affichent sur demande
