@@ -112,7 +112,7 @@ its case reads as that code, a value that is none keeps its reading; both are sa
 The rest of `xer/` reads P6 XML exports, for their baselines only:
 
 - **`pmxml.py`:** baselines from a P6 XML export (`APIBusinessObjects`): each `BaselineProject`
-  converted to the XER tables `build_snapshot` reads (`read_pmxml_baseline`, `list_baselines`,
+  converted to the XER tables `build_snapshot` reads (`read_pmxml_baseline`,
   `choose_baseline`; `index_pmxml` / `PmxmlIndex` for what the app lists).
 - **`pmxml_scan.py`:** where the projects, baselines, calendars and resources of an export lie, found
   by searching its bytes instead of parsing every tag (`scan_export`); an export that is not plain
