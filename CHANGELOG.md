@@ -70,6 +70,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - `report --layout` with an unknown name lists the names accepted, and `dalux` says that a file does not exist.
 - `crosscheck` without its optional extra says the command that installs it, with exit code 2; it ended on a
   Python traceback with exit code 1, the code of a finding.
+- `check --help` names the four built-in standards.
 
 ### Security
 

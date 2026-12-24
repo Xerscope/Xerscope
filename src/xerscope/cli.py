@@ -188,7 +188,7 @@ def _baseline_read_once(path: str | None, update: Snapshot, read: dict[str, Base
 
 def _args_check(parser: argparse.ArgumentParser) -> None:
     _add_paths(parser)
-    parser.add_argument("--standard", default="P6", help="P6, DCMA or path to your .toml")
+    parser.add_argument("--standard", default="P6", help="P6, DCMA, DECM, INTEGRITY or the path to your .toml")
     parser.add_argument("--baseline", help="baseline .xer (or P6 XML) for BEI / missed / late checks")
     parser.add_argument(
         "--planned-baseline", action="store_true", help="no baseline file: use each file's planned dates (target_*)"

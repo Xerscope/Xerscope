@@ -558,3 +558,12 @@ def test_crosscheck_without_its_extra_is_refused(capsys, sample_dir, monkeypatch
     monkeypatch.setitem(sys.modules, "jpype", None)  # the import then fails, as without the extra
     assert stops("crosscheck", str(sample_dir))
     assert capsys.readouterr().err == "xerscope: crosscheck needs the optional extra: uv sync --extra crosscheck\n"
+
+
+@pytest.mark.oracle("property")
+def test_check_help_names_every_built_in_standard(capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["check", "--help"])
+    said = " ".join(capsys.readouterr().out.split())
+    listed = said.split("--standard STANDARD ")[-1].split(" or the path to your .toml")[0]
+    assert sorted(listed.split(", ")) == sorted(builtin_standards())
