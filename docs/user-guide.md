@@ -1107,7 +1107,8 @@ The app is one browser page with a menu on the left, in the sidebar, and a windo
 #### Pages
 
 The menu has six entries, the same at every screen width. On a low window, such as a 4K meeting room
-screen scaled at 300 %, the margins and the headings shrink, and a long label goes on two lines. On a phone, the button at the top left opens
+screen scaled at 300 %, the margins and the headings shrink, and a long label goes on two lines; the
+**Files** and **Baseline** windows use the full height for their content. On a phone, the button at the top left opens
 it. The pages of an entry are tabs above the page.
 
 The following table lists the pages in the order of the menu. The update column says which update a
@@ -1122,7 +1123,7 @@ that have one; it starts on the latest update.
 | Schedule | **Milestone trend** | Latest | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Category**, **Change**, **Search**; **Every week, side by side**. |
 | Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
-| Progress | **Earned value** | Shared | The cards; the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
+| Progress | **Earned value** | Shared | The cards; **The last 4 weeks** (each week on its own schedule, no baseline); the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the pace (4 weeks)**; **Earned hours by task**. |
 | Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Ask the schedule**; **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
 | Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
 | Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
