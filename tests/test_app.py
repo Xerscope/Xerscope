@@ -3869,3 +3869,10 @@ def test_a_button_on_one_task_reads_in_the_singular(app):
     _ok(app)
     labels = [button.label for button in app.button]
     assert "Show the 1 task in the Gantt" in labels and "Show the 1 tasks in the Gantt" not in labels
+
+
+@pytest.mark.oracle("property")
+def test_the_columns_of_the_pace_and_of_the_export_have_labels():
+    frame = pd.DataFrame(columns=["es_gain_plan_d", "at_gain_plan_d", "wbs_sort", "clndr_id", "task_type", "type"])
+    labels = [column["label"] for column in ui.column_config(frame).values()]
+    assert labels == ["Plan days gained", "Plan days elapsed", "WBS sort order", "Calendar ID", "Type code", "Type"]

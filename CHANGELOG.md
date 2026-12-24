@@ -74,6 +74,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Delay analysis: "How to read" of the chart of the steps gives the steps and the order of the table.
 - Changelog: the help of **Category** says "Relationships", as the list does, not "Logic".
 - A count of one reads in the singular: "1 task is not in the baseline", "Show the 1 task in the Gantt".
+- Earned value and Export for Power BI: columns shown under a field name have a label, and the two columns
+  named "Type" no longer share it. The files downloaded keep their column names.
 
 ### Security
 

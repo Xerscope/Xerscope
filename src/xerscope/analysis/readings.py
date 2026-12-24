@@ -981,10 +981,10 @@ READINGS: dict[str, Reading] = {
     ),
     "ev_window_weeks": Reading(
         how=(
-            "One row per week of the pace (4 weeks), oldest first: the plan days gained and elapsed (es_gain_plan_d, "
-            "at_gain_plan_d), and whether the baseline changed at the week's end."
+            "One row per week of the pace (4 weeks), oldest first: the plan days gained and elapsed, and whether the "
+            "baseline changed at the week's end."
         ),
-        meaning="The pace is the sum of es_gain_plan_d over the sum of at_gain_plan_d.",
+        meaning="The pace is the sum of the plan days gained over the sum of the plan days elapsed.",
         conclude="the week with the largest gap is the one to look at.",
         source="xerscope (docs/formulas.md, Earned Schedule): weekly gains, each week read on the plan in force.",
     ),
