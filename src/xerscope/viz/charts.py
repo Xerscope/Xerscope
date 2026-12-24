@@ -74,7 +74,7 @@ def _with_house_style(
     right. ``legend``: shown when the figure has more than one trace, unless given. ``x_title``: the
     x axis' title, "Status date" for a trend over the updates.
 
-    ``reading`` is the key of the figure's "How to read" text (analysis/explain.py READINGS), kept in the
+    ``reading`` is the key of the figure's "How to read" text (analysis/readings.py READINGS), kept in the
     figure's layout for ``ui.chart``: viz imports nothing from analysis."""
     right_margin_px = END_LABEL_MARGIN_PX if end_labels else PLAIN_MARGIN_PX
     if legend is None:
