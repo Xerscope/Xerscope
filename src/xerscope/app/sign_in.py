@@ -15,6 +15,9 @@ a sign-in older than ``sign_in_max_hours`` (7.3.2); a sign-in idle for more than
 (7.3.1); a sign-in ended (7.4.1, 7.4.3, 7.4.5, 7.5.2): by "Sign out", from "My sessions", or because the
 reader's line left the readers file, even if it is back since.
 
+The same rule holds for every HTTP request (``ReaderOnly``: static files, /media/, uploads; 7.4.1), which
+Caddy lets through as long as oauth2-proxy's cookie lasts. Such a request is not an action.
+
 Refused too: a connection opened with an expired token (``expiry_refusal``; 9.2.1). The token is good for one hour and
 opens the page; the limits above then hold for that page. A new tab, a reload or a reconnection is a new opening.
 
@@ -26,6 +29,7 @@ Off when XERSCOPE_SIGN_IN is unset: on a workstation nobody signs in. ``required
 from __future__ import annotations
 
 import functools
+import html
 import logging
 import os
 import re
@@ -37,6 +41,9 @@ from pathlib import Path
 from typing import ParamSpec, TypeVar
 
 import streamlit as st
+from starlette.datastructures import Headers
+from starlette.responses import HTMLResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from xerscope.app.id_token import Refused, issuer_from_environment, verified_claims
 from xerscope.config import DEFAULT_SETTINGS
@@ -321,13 +328,18 @@ def current_reader() -> Reader | None:
     return reader_from_headers(dict(st.context.headers.items())) if is_required() else None
 
 
+def _refusal_of(reader: Reader | None, now: float) -> str | None:
+    """Return why this reader may not read the app (None when they may), the readers file read again."""
+    allowed = readers_allowed(Path(os.environ.get("XERSCOPE_READERS", "")))
+    end_sign_ins_of_removed_readers(allowed, now, REGISTRY)
+    return refusal(reader, now, allowed, REGISTRY)
+
+
 def _refusal_now() -> tuple[Reader | None, float, str | None]:
     """Return this run's reader, the time, and why the reader may not read the app (None when they may)."""
     reader = current_reader()
     now = time.time()
-    allowed = readers_allowed(Path(os.environ.get("XERSCOPE_READERS", "")))
-    end_sign_ins_of_removed_readers(allowed, now, REGISTRY)
-    reason = refusal(reader, now, allowed, REGISTRY)
+    reason = _refusal_of(reader, now)
     if reason is None and reader is not None:  # refusal() covers the second
         reason = expiry_refusal(reader, now, st.session_state)
     return reader, now, reason
@@ -426,3 +438,51 @@ def account_section(views: Path, signed_in: bool) -> dict[str, list]:
     if not signed_in:
         return {}
     return {"Account": [st.Page(views / "sessions.py", title="My sessions", icon=":material/devices:")]}
+
+
+# Answered without a reader, neither holds data: the container's check asks the first without a token ("ok"); an open
+# page asks both before it reconnects, and without the second it never says "Sign in again" after a restart
+# (server options only: Streamlit 1.69.0, starlette_routes.py).
+OPEN_PATHS = frozenset({"/_stcore/health", "/_stcore/host-config"})
+
+
+class ReaderOnly:
+    """ASGI middleware: an HTTP request is answered only for a reader the page would accept, else 403.
+
+    The rule of ``refusal`` (OWASP ASVS 5.0.0 7.4.1): oauth2-proxy's cookie outlives the sign-in the app ended.
+    Nothing is recorded: a request is not the reader's action (7.3.1), and a sign-in not seen yet passes without
+    being listed. The token's expiry is not judged: an open page asks for files past it (``expiry_refusal``).
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        """Keep the app the accepted requests go to."""
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Pass one connection on, or answer 403 for an HTTP request of no accepted reader."""
+        if scope["type"] == "http" and is_required() and scope["path"] not in OPEN_PATHS:
+            reader = reader_from_headers(dict(Headers(scope=scope)))
+            reason = _refusal_of(reader, time.time())
+            if reason is not None:
+                await _refused_response(reader, reason)(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+def _refused_response(reader: Reader | None, reason: str) -> HTMLResponse:
+    """Log a refused HTTP request and return its answer: the reason and the way to sign in again, nothing kept.
+
+    A reload of an ended session stops here, before the page: without the link it could not sign in again
+    until the cookie ends. The path is not logged.
+    """
+    LOG.warning(
+        "request refused: %s reader=%r iat=%s",
+        reason,
+        reader.sub if reader else None,
+        reader.signed_in if reader else None,
+    )
+    page = (
+        '<!doctype html><html lang="en"><meta charset="utf-8"><title>Sign in again</title>'
+        f'<h1>Sign in again</h1><p>{html.escape(reason)}</p><p><a href="{html.escape(sign_out_url())}">Sign in</a></p>'
+    )
+    return HTMLResponse(page, status_code=403, headers={"Cache-Control": "no-store"})

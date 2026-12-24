@@ -9,6 +9,7 @@ one exceeded is refused.
 """
 
 import ast
+import asyncio
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,6 +18,7 @@ import idtoken
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from xerscope import cli
 from xerscope.app import sign_in
 
 APP = str(Path(sign_in.__file__).with_name("streamlit_app.py"))
@@ -614,3 +616,88 @@ def test_the_reader_is_the_token_s_sub_and_the_email_only_a_label(monkeypatch, t
     allowed = sign_in.readers_allowed(readers)
     assert sign_in.refusal(ann, started + 20, allowed, sign_in.Registry()) is None
     assert sign_in.refusal(taken_over, started + 20, allowed, sign_in.Registry()) is not None
+
+
+@pytest.fixture
+def http(monkeypatch, tmp_path, started):
+    """``ReaderOnly`` in front of an app that answers "served"; Ann listed, signed in 100 s after the start."""
+    readers = tmp_path / "emails.txt"
+    readers.write_text(f"{ANN}\n", encoding="utf-8")
+    monkeypatch.setenv("XERSCOPE_SIGN_IN", "required")
+    monkeypatch.setenv("XERSCOPE_READERS", str(readers))
+    monkeypatch.setattr(sign_in, "REGISTRY", sign_in.Registry())
+    reader = sign_in.Reader(ANN, started + 100, "Firefox", expires=started + 100 + HOUR, connection="")
+    page = SimpleNamespace(reader=reader, readers=readers, now=float(reader.signed_in))
+    monkeypatch.setattr(sign_in, "reader_from_headers", lambda headers: page.reader)
+    monkeypatch.setattr(sign_in, "time", SimpleNamespace(time=lambda: page.now))
+    return page
+
+
+def _ask(path: str = "/media/abc.csv", kind: str = "http") -> int | str:
+    """Send one request through ``ReaderOnly``; return the status of its refusal, or "served"."""
+    sent = []
+
+    async def app(scope, receive, send):
+        sent.append("served")
+
+    async def send(message):
+        if message["type"] == "http.response.start":
+            sent.append(message["status"])
+
+    scope = {"type": kind, "path": path, "method": "GET", "headers": []}
+    asyncio.run(sign_in.ReaderOnly(app)(scope, None, send))
+    (answer,) = sent
+    return answer
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("case", "age_s", "idle_s", "ended", "answer"),
+    [
+        ("seen and live", MINUTE, MINUTE, False, "served"),
+        ("not seen by the app yet", MINUTE, None, False, "served"),
+        ("past the token's hour, the page still open", HOUR + 1, MINUTE, False, "served"),
+        ("idle 30 min exactly", HOUR, 30 * MINUTE, False, "served"),
+        ("idle 30 min and 1 s", HOUR, 30 * MINUTE + 1, False, 403),  # 7.3.1
+        ("8 h and 1 s", 8 * HOUR + 1, None, False, 403),  # 7.3.2
+        ("ended", MINUTE, MINUTE, True, 403),  # 7.4.1
+    ],
+)
+def test_an_http_request_follows_the_rule_of_the_page_and_is_not_an_action(http, case, age_s, idle_s, ended, answer):
+    http.now = http.reader.signed_in + age_s
+    if idle_s is not None:
+        sign_in.record(ANN, http.reader.signed_in, "Firefox", http.now - idle_s, sign_in.REGISTRY)
+    if ended:
+        sign_in.end(ANN, [http.reader.signed_in], sign_in.REGISTRY)
+    before = {iat: seen.last_seen for iat, seen in sign_in.REGISTRY.sign_ins.get(ANN, {}).items()}
+    assert _ask() == answer, case
+    assert {iat: seen.last_seen for iat, seen in sign_in.REGISTRY.sign_ins.get(ANN, {}).items()} == before, case
+
+
+@pytest.mark.oracle("standard")
+def test_without_a_reader_only_the_paths_a_reconnection_needs_are_answered(http, monkeypatch):
+    http.reader = None
+    for path in ("/", "/index.html", "/media/abc.csv", "/static/js/a.js", "/_stcore/upload_file/s/f",
+                 "/_stcore/host-config/x", "/_stcore/health/../media/abc.csv"):  # fmt: skip
+        assert _ask(path) == 403, path
+    assert _ask("/_stcore/health") == "served"  # the container's check
+    assert _ask("/_stcore/host-config") == "served"  # an open page asks it before it reconnects
+    assert _ask("/_stcore/stream", kind="websocket") == "served"  # the page checks itself at every run
+    monkeypatch.delenv("XERSCOPE_SIGN_IN")  # nobody signs in: no effect
+    assert _ask() == "served"
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("setting", "script"), [(None, "streamlit_app.py"), ("required", "remote_server.py")])
+def test_only_a_sign_in_changes_what_xerscope_app_runs(monkeypatch, setting, script):
+    """On a workstation the command is the one it was; with a sign-in, the app behind ``ReaderOnly``."""
+    launched = []
+    monkeypatch.setattr(cli.subprocess, "call", lambda command, env, cwd: launched.append((command, cwd)) or 0)
+    monkeypatch.delenv("XERSCOPE_SIGN_IN", raising=False)
+    if setting:
+        monkeypatch.setenv("XERSCOPE_SIGN_IN", setting)
+    assert cli.main(["app"]) == 0
+    ((command, cwd),) = launched
+    app = Path(sign_in.__file__).parent
+    assert command[1:5] == ["-m", "streamlit", "run", str(app / script)]
+    assert cwd == app

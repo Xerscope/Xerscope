@@ -88,7 +88,8 @@ chown 65532 * && chmod 600 *
 **Readers**: `readers/emails.txt`, one reader's `sub` per line: the identifier Pocket ID gave
 their account, never given to another one (ASVS 10.5.2). The file keeps its old name; it holds no
 email any more. A comment goes on its own line, `#` in the first column. oauth2-proxy rereads the
-file when it changes and checks it on every request; the app checks it at every click. Removing a line locks that reader out at once, open pages included (ASVS 7.4.2).
+file when it changes and checks it on every request; the app checks it at every click and every
+HTTP request. Removing a line locks that reader out at once, open pages included (ASVS 7.4.2).
 
 ```text
 # Ann
@@ -600,6 +601,7 @@ misused a value when read. The backlog says what would change that measurement.
 | "Sign in again: No reader is signed in" after a good passkey, app log `ID token not accepted: no usable key of the issuer` | `issuer-keys` did not copy Pocket ID's public keys | `docker compose logs issuer-keys` gives the reason; then `docker compose up -d issuer-keys` |
 | the same, app log `signed with a key the issuer's file does not hold` | Pocket ID's key was rotated since the last start | `docker compose up -d issuer-keys`, then sign in again |
 | the same, app log `XERSCOPE_ISSUER or XERSCOPE_OIDC_CLIENT_ID is not set` | a new image with an older `compose.yaml` | copy `compose.yaml` and `issuer_keys.py` from `deploy/` again (§7), recreate the stack |
+| a plain "Sign in again" page (403) on a reload | the app ended this sign-in (idle, 8 h, "My sessions", restart) while oauth2-proxy's cookie was still good | its "Sign in" link |
 | 403 from oauth2-proxy after the passkey, or sign-in loops back to Pocket ID | the reader's `sub` is not in `readers/emails.txt` (an email there counts for nothing), or a comma somewhere in the file stopped oauth2-proxy from reloading it | add the account's `sub` (§3); the app's log names the wrong lines |
 | 502 on every page, caddy log `x509: certificate signed by unknown authority` or `certificate has expired` | `pki/` from another run of `pki.sh`, or expired | `sh pki.sh <app-uid>`, recreate the stack (§3) |
 | Pocket ID: `invalid redirect URI` | the client's callback URL differs from `https://<XERSCOPE_HOST>/<XERSCOPE_PATH>/oauth2/callback` | correct it in Pocket ID → OIDC clients |

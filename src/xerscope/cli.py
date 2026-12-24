@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from xerscope.analysis import Baseline
 
 APP_PATH = Path(__file__).parent / "app" / "streamlit_app.py"
+REMOTE_APP_PATH = APP_PATH.with_name("remote_server.py")
 # --fail-on: the statuses that make `check` exit 1 (a CI job or script stops on a schedule that misses the standard)
 FAIL_ON = {"none": set(), "fail": {"fail", "error"}, "error": {"error"}}
 
@@ -77,12 +78,14 @@ def _cmd_app(args: argparse.Namespace) -> int:
     # The start of the app for the sign-in (app/sign_in.py), taken here because Streamlit imports
     # that module only at the first page run, after the first reader signed in.
     env["XERSCOPE_STARTED"] = str(int(time.time()))
+    # with a sign-in, the same app behind a check of every HTTP request (app/remote_server.py)
+    script = REMOTE_APP_PATH if env.get("XERSCOPE_SIGN_IN", "").strip() else APP_PATH
     cmd = [
         sys.executable,
         "-m",
         "streamlit",
         "run",
-        str(APP_PATH),
+        str(script),
         "--server.address",
         args.host,
         "--server.port",

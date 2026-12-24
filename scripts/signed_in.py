@@ -9,7 +9,7 @@ readers, one in the readers file (by its ``sub``) and one not, then checks that:
 - a request without a session is sent to sign in, whatever identity its headers claim;
 - the page's WebSocket opens from the app's own origin only;
 - every cookie is Secure, HttpOnly, SameSite and tied to its host, but the ones of ``COOKIES_APART``;
-- once signed out, a copy of the reader's cookies reads nothing;
+- once signed out, a copy of the reader's cookies reads nothing, neither the page nor a file;
 - no container's log holds a prefix, a login code, the client's secret or a session cookie;
 - with oauth2-proxy stopped, the app answers nobody.
 
@@ -227,6 +227,13 @@ def without_a_session(stack: Stack, check) -> None:
         check(f"without a session, {'claiming a reader' if claimed else 'no claim'}: sent to sign in", is_sent)
 
 
+def files_of(stack: Stack, cookies: str, expected: int, check, moment: str) -> None:
+    """Check what the app answers to plain requests made with a reader's cookies (ASVS 5.0.0 7.4.1)."""
+    for path in ("", "favicon.png"):
+        status = status_of(ask(stack, path, {"Cookie": cookies}))
+        check(f"{moment}, /{path} with the reader's cookies: {status}, {expected} expected", status == expected)
+
+
 def signed_in(page, stack: Stack, check) -> None:
     """Check what the listed reader gets, then that signing out ends it for a copy of the cookies too."""
     status = sign_in(page, stack)
@@ -250,12 +257,14 @@ def signed_in(page, stack: Stack, check) -> None:
     for origin, expected in origins.items():
         status = handshake(stack, line, origin)
         check(f"WebSocket from {origin}: {status}, {expected} expected", status == expected)
+    files_of(stack, line, 200, check, "signed in")
     with page.context.expect_page() as opened:  # the link opens a tab of its own
         page.get_by_role("link", name="Sign out").click()
     opened.value.wait_for_load_state()
     left = {cookie["name"] for cookie in page.context.cookies(stack.app_url)}
     check(f"Sign out leaves no session cookie: {sorted(left)}", "__Host-xerscope" not in left)
     stack.wait_for_room()
+    files_of(stack, line, 403, check, "after Sign out")  # the app's own refusal: oauth2-proxy still takes the cookie
     copy = page.context.browser.new_context()
     copy.on("request", stack.count)
     copy.add_cookies(own)

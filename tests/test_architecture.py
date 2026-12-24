@@ -141,6 +141,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "window_draft",
     },
     "id_token": set(),  # the ID token of the remote stack verified (ADR-0031)
+    "remote_server": {"sign_in"},  # the server of the remote stack (ADR-0031): each HTTP request checked
     "sign_in": {"id_token"},  # the reader of the remote stack (ADR-0031): readers file, limits
     "streamlit_app": {"loading", "session", "sign_in", "theme", "ui"},
 }

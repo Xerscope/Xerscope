@@ -261,6 +261,10 @@ identical (234 differ).
 - [x] A full sign-in with a virtual authenticator in CI: `.github/workflows/signed-in.yml`
       (`scripts/signed_in.py`), with the enrolment by login code, a reader who is not listed, the
       WebSocket's origin, the cookies, Sign out and the logs. Still not run: the 8 h end of the cookie.
+- [ ] A sign-in ended in the app keeps a cookie oauth2-proxy accepts up to its 8 h: the app refuses it the page
+      and the files, but oauth2-proxy's own `/oauth2/userinfo` still names the reader to whoever holds a copy, and a
+      copy never signed out is good until 30 minutes without the reader acting, or 8 h (no limit of inactivity for a
+      sign-in the app never saw). Ending it at the server needs oauth2-proxy's Redis sessions (ADR-0031, 7.4.1).
 - [ ] oauth2-proxy's error page (v7.15.6, `pkg/app/pagewriter/error.html`) carries one inline
       script, which the Content-Security-Policy of `deploy/Caddyfile` refuses: the status and the
       Go back / Sign in buttons show, the card holding the message no longer unfolds. Read in the

@@ -57,6 +57,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Remote stack: a reader is named by the account's `sub`, never reassigned, not by their email (ASVS 10.5.2).
   **To update, add each reader's `sub` to `readers/emails.txt` before you replace `compose.yaml` and the images**,
   then delete the emails: the order is in `docs/deploy.md` §3. With emails only, nobody gets in.
+- Remote stack: once a session has ended, the app refuses its HTTP requests too: static files, downloads
+  (`/media/`) and uploads answered a copy of the sign-in cookie for up to 8 hours (ASVS 7.4.1).
+  With a sign-in, `xerscope app` serves the app as a Streamlit `st.App`; without one, nothing changes. `starlette`,
+  which Streamlit already installs, is now listed as a dependency.
 - The app verifies the ID token of each request with Pocket ID's public keys: signature, issuer, application, and that the
   passkey was asked for at this sign-in. It trusted the headers of the proxy in front. **To update, copy `compose.yaml` and
   `issuer_keys.py` with the new image**: with the older one, every sign-in is refused. The new service `issuer-keys` stops by itself after each
