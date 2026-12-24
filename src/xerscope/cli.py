@@ -468,6 +468,18 @@ def _args_report(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--out", default="report.html", help="the HTML file to write (default report.html)")
 
 
+def _layout(spec: str):
+    """Return the report layout ``spec`` names, or reads from the .toml file it is the path of."""
+    from .report.layout import LAYOUT_NAMES, builtin_layout, loads_layout
+
+    if spec in LAYOUT_NAMES:
+        return builtin_layout(spec)
+    path = Path(spec)
+    if not path.is_file():
+        fail(f"unknown layout {spec!r}: use {', '.join(LAYOUT_NAMES)} or a .toml file")
+    return loads_layout(path.read_bytes(), path.name)
+
+
 def _report_month(store, wanted: str | None):
     """Return the month asked for, the last one by default; stop when the folder cannot give it."""
     from .report.month import months
@@ -491,12 +503,10 @@ def _cmd_report(args: argparse.Namespace) -> int:
     from .analysis import Baseline
     from .report.figures import check_results, gather
     from .report.html import render
-    from .report.layout import LAYOUT_NAMES, builtin_layout, loads_layout
     from .report.month import gather_month, reasons_unplaced
     from .store import SnapshotStore
 
-    path = Path(args.layout)
-    layout = builtin_layout(args.layout) if args.layout in LAYOUT_NAMES else loads_layout(path.read_bytes(), path.name)
+    layout = _layout(args.layout)
     store = SnapshotStore.from_folder(args.folder, project_code=args.project)
     if len(store) < 2:
         fail("a report compares two updates: the folder holds one")
@@ -960,6 +970,8 @@ def _cmd_dalux(args: argparse.Namespace) -> int:
         fail("dalux: give the XLSX file to read, or --template FILE")
     if args.out and not args.xer:
         fail("dalux: --out writes the links to an update, give it with --xer")
+    if not Path(args.file).is_file():
+        fail(f"{args.file}: no such file")
     columns = load_columns(args.columns)
     export = read_dalux_export(args.file, columns)
     _print_dalux_counts(export)

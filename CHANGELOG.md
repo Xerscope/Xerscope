@@ -67,6 +67,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 ### Fixed
 
 - `xerscope lexicon` refuses a folder that does not exist; it answered "0 group(s), 0 word(s)".
+- `report --layout` with an unknown name lists the names accepted, and `dalux` says that a file does not exist.
 
 ### Security
 

@@ -537,3 +537,16 @@ def test_lexicon_build_reports_the_groups_new_since_the_last_run(capsys, tmp_pat
 def test_lexicon_refuses_a_folder_that_does_not_exist(capsys, tmp_path):
     assert stops("lexicon", str(tmp_path / "nosuch"))
     assert "nosuch: no such folder" in capsys.readouterr().err
+
+
+@pytest.mark.oracle("property")
+def test_report_refuses_an_unknown_layout_and_lists_the_known_ones(capsys, sample_dir):
+    assert stops("report", str(sample_dir), "--layout", "nosuch")
+    said = capsys.readouterr().err
+    assert "unknown layout 'nosuch': use weekly, " in said and "monthly_delay or a .toml file" in said
+
+
+@pytest.mark.oracle("property")
+def test_dalux_refuses_a_file_that_does_not_exist(capsys, tmp_path):
+    assert stops("dalux", str(tmp_path / "nofile.xlsx"))
+    assert capsys.readouterr().err.endswith("nofile.xlsx: no such file\n")
