@@ -78,7 +78,9 @@ def test_the_browser_s_name_on_my_sessions_is_shown_as_written(monkeypatch, tmp_
     monkeypatch.setenv("XERSCOPE_SIGN_IN", "required")
     monkeypatch.setenv("XERSCOPE_READERS", str(readers))
     monkeypatch.setattr(sign_in, "REGISTRY", sign_in.Registry())
-    monkeypatch.setattr(sign_in, "current_reader", lambda: sign_in.Reader("ann@example.com", now - 30, f"Moz {LINK}"))
+    monkeypatch.setattr(
+        sign_in, "current_reader", lambda: sign_in.Reader("ann@example.com", now - 30, f"Moz {LINK}", now + 60, "tab")
+    )
     at = AppTest.from_file(APP, default_timeout=120).run()
     at.switch_page("views/sessions.py").run()
     (line,) = [caption.value for caption in at.caption if "last action" in caption.value]

@@ -230,6 +230,28 @@ Read in the pinned releases' source on 2026-11-30.
 | forward_auth deletes a client's copy of a copied header, sets its own X-Forwarded-Uri | caddy v2.11.9 `modules/caddyhttp/reverseproxy/forwardauth/caddyfile.go:216`, `:94` |
 | `tls_trust_pool file <pem>` and `multi_regexp` exist in that syntax | caddy v2.11.9 `modules/caddytls/capools.go:185`, `modules/logging/filters.go:871` |
 
+## The app verifies the ID token (2026-12-24)
+
+Until then the app read the reader from `X-Auth-Request-Email` and the sign-in from a token it did not verify: whoever could
+open a connection to `app:8501` could be any reader. Three ways out were compared:
+
+| Option | Cost | Limit |
+|---|---|---|
+| **Verify the token in the app (chosen)** | PyJWT and cryptography in the image; one service that runs once at each start | a holder of a genuine token (Caddy, oauth2-proxy) can still use it until its 8 h end |
+| Keep trusting the network | none | four Level 1 and 2 requirements stay open (9.1.1, 9.1.2, 9.1.3, 9.2.3) |
+| Headers only, from oauth2-proxy's alpha configuration | every flag moved to a new file format | the headers stay unsigned |
+
+- `app/id_token.py` accepts RS256 only, a key by its name from the file only, the issuer and client of this stack only.
+- The app has no route to Pocket ID and gets none. `issuer-keys` (`deploy/issuer_keys.py`) has one, on the `identity` network: it copies
+  the public keys to a volume the app mounts read-only. After `pocket-id key-rotate`, recreate the stack: every reader signs in again.
+- `amr` is not checked. Pocket ID v2.19.3 writes there how its own session was opened, `otp` for 15 minutes after the login code of an
+  enrolment, even when the passkey was asked since (`oidc/authorization_handler.go:75`): each new reader would be refused.
+- The reader is still the email (10.5.2), now from the verified token.
+- `exp`, one hour at Pocket ID, is checked at each opening of the page's WebSocket. The page then lives by the session's limits, 30
+  minutes idle and 8 hours. After that hour, a new tab, a reload or a connection cut and made again asks for the passkey, and signing in
+  again ends the other tabs. Checking it once for each sign-in would have spared the reader this, and accepted an expired token for up to 7
+  hours. The app tells one opening from another by `Sec-WebSocket-Key`, new at each handshake.
+
 ## Gaps after this record (ASVS 5.0.0, Level 2)
 
 | Requirement | State |
@@ -247,7 +269,9 @@ Read in the pinned releases' source on 2026-11-30.
 | 16.4.3 (logs sent to a separate system) | closed once the logs machine runs: a second machine, RELP over TLS, a mail on repeated failed sign-ins (ADR-0045, docs/deploy.md §12) |
 | 7.4.1 (Pocket ID's own session at sign-out) | compensated: its session lasts 15 minutes and every sign-in asks for the passkey (`prompt=login`); the app's and oauth2-proxy's sessions end at once. A browser-side end-session (a logout callback URL on the client, `post_logout_redirect_uri`) would end it too: backlog |
 | End-to-end sign-in in CI | closed: the signed-in workflow (Verification) |
-| 9.1.1, 6.8.2 (the identity headers to the app are not signed) | reduced: Caddy sets them (a client's copy deleted), and the only other service that can reach the app is oauth2-proxy, the source of that identity; the public identity node is on another network. Signing them or mTLS between services (12.3.5, Level 3) would close it |
+| 9.1.1, 9.1.2, 9.1.3, 9.2.2, 9.2.3, 4.1.3, 6.8.2 (the app) | closed: "The app verifies the ID token" below |
+| 6.8.4 (how the reader was authenticated) | closed: the app refuses a sign-in whose passkey was not asked for (`auth_time` against `rat`) |
+| 9.2.1 (the token's own expiry) | closed: an expired token (one hour) opens no page. The page a valid token opened lives by the session's limits (7.3.1, 7.3.2) |
 | 13.3.1 (a secrets vault) | accepted: files 600 in the admin-only `docker` folder, never in the environment or a log |
 
 ## References

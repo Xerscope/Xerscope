@@ -14,6 +14,7 @@ dependencies = [
     "numpy>=2.4.6",  # imported directly; 2.4.6 is the last numpy for Python 3.11 in uv.lock
     "pandas>=3.1.0",
     "plotly>=7.1.0",
+    "pyjwt[crypto]>=2.15.1",  # the reader's ID token (app/id_token.py): RS256 needs cryptography
     "pyarrow>=26.0.0",
     "python-calamine>=0.11.0",
     "streamlit>=1.66.1",
