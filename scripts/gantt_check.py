@@ -708,7 +708,7 @@ def slowed(*arguments, **options):
 
 relationship_changes.relationship_changes = slowed
 """
-COUNTED = re.compile(r"Driving · \d+")  # the link bar once the relationships are there: each choice with its count
+COUNTED = re.compile(r"Longest path · \d+")  # the link bar once the relationships are there: each choice with its count
 
 
 def links_after_a_click(browser, check) -> None:
