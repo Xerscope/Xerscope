@@ -3097,7 +3097,7 @@ def test_gantt_logic_explorer_draws_the_changes_since_the_update_picked(app, sto
     C3045 slipped in between. Since the previous update, nothing of that; since 21 September, all of it.
     The task opened before is where Back returns."""
     app.switch_page("views/gantt.py").run()
-    assert len(app.get("bidi_component")) == 1  # nothing picked: the Gantt alone
+    assert len(app.main.get("bidi_component")) == 1  # nothing picked: the Gantt alone
     app.session_state["gantt_task"] = "C3040"
     app.run()
     _ok(app)
