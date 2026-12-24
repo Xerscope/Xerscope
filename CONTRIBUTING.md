@@ -12,7 +12,7 @@ uv run python tests/reference/fetch.py            # pinned third-party XERs (che
 uv run python tests/reference/fetch_p6_heldout.py # P6 23.12.1 held-out corpus (pinned commit, needs git)
 uv sync --locked --extra crosscheck               # optional: MPXJ + jpype, needs a JDK 21 or 25
 uv run python tests/reference/mpxj_cpm.py         # optional: MPXJ's scheduler, pinned commit (git, javac)
-uv sync --locked --group accessibility            # optional: playwright, for scripts/accessibility.py, windows_check.py and gantt_check.py
+uv sync --locked --group accessibility            # optional: playwright, for scripts/accessibility.py, windows_check.py, gantt_check.py and speed_check.py
 ```
 
 The fetched files land in `tests/reference/data/` (not tracked). A test whose evidence is
@@ -250,7 +250,10 @@ group, no argument) replays the Files window scenarios in Chromium: the counter 
 boxes ticked in the page must agree. The `windows` workflow runs it on each pull request
 that touches `src/xerscope/app/`, and gates nothing. The `signed-in` workflow (`scripts/signed_in.py`)
 signs in to the whole of `deploy/` with a passkey, on each pull request that touches it or the app, and
-on Mondays; it gates nothing either. `scripts/gantt_check.py` (same group,
+on Mondays; it gates nothing either. `scripts/speed_check.py` (same group) times every page and the Gantt in
+Chromium on a project of over 3,000 activities; the `speed` workflow measures the base of a pull request that
+touches the app, then the pull request, on the same runner, and fails when a measure is slower than the
+script's allowance (30 % and 100 ms for a page, 30 % and 16 ms in the Gantt). `scripts/gantt_check.py` (same group,
 run by hand when `viz/gantt.js` or `gantt.css` change) measures the Gantt's four scales and its
 sideways scroll in Chromium, light and dark, on a desktop and a phone, and reads every page at the sizes a
 4K and a 1440p screen scaled at 300 % leave. `--units 120` runs it on a project of over 3,000 activities.

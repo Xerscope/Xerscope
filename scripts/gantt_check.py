@@ -708,7 +708,7 @@ def slowed(*arguments, **options):
 
 relationship_changes.relationship_changes = slowed
 """
-COUNTED = re.compile(r"Driving · \d+")  # the link bar once the relationships are there: each choice with its count
+COUNTED = re.compile(r"Longest path · \d+")  # the link bar once the relationships are there: each choice with its count
 
 
 def links_after_a_click(browser, check) -> None:
@@ -911,8 +911,9 @@ def rows_sent_once(gantt, check) -> None:
 ANSWER_MS = 250  # a click is marked before the page has answered, which takes it longer on a large schedule
 
 
-def answers_at_once(gantt, check) -> None:
-    """A click on a task marks its row and opens its sheet in the browser, without waiting for the page's run."""
+def click_a_task(gantt) -> tuple[str, int]:
+    """Click the first task that is not selected; return its Task ID and the milliseconds until its row is
+    marked and its sheet open (5,000 at most). Every branch is opened first; the page's run is not waited for."""
     gantt.press("Expand all")
     row = gantt.root.locator(".gcol .row.task:not(.sel)").first
     code = row.locator(".code").inner_text()
@@ -926,6 +927,12 @@ def answers_at_once(gantt, check) -> None:
       }
       return Math.round(performance.now() - start);
     }""")
+    return code, waited_ms
+
+
+def answers_at_once(gantt, check) -> None:
+    """A click on a task marks its row and opens its sheet in the browser, without waiting for the page's run."""
+    code, waited_ms = click_a_task(gantt)
     check(f"a click on {code} is marked and its sheet opened in {waited_ms} ms", waited_ms <= ANSWER_MS)
     settle(gantt.page)
     titles = gantt.root.locator(".panel .side-title").all_inner_texts()

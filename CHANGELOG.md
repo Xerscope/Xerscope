@@ -543,6 +543,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   whole, Done included.
 - On a phone, the menu closes once an entry is picked, instead of staying open over the page; the keyboard goes on
   from the page.
+- Gantt & WBS: on a small screen or one scaled at 300 %, the commands above the chart hold on two lines again, not
+  three; **Scale** now comes before **Relationships**.
 - Gantt & WBS: a task picked while its bar is wholly out of view brings the timeline to it; a bar in view, even in
   part, leaves the timeline where it is.
 - Gantt & WBS: the first click on a task scheduled every update for tabs that were shut. History and Floats and
