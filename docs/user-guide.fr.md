@@ -1308,10 +1308,10 @@ Les blocs de la page **Debug** s'affichent dans cet ordre :
   valeur planifiée)
 - **10 · PV against a P6 export**
 - **11 · Project settings (PROJECT, TASK.complete_pct_type)** (Réglages du projet)
-- **13 · Calendar detail (CALENDAR.clndr_data, hours per time period)** (Détail des calendriers,
-  heures par période)
 - **12 · App runtime (where the theme and fonts come from)** (Exécution de l'application : d'où
   viennent le thème et les polices)
+- **13 · Calendar detail (CALENDAR.clndr_data, hours per time period)** (Détail des calendriers,
+  heures par période)
 - **14 · Ask vocabulary (variants generated per source column)** (Vocabulaire du champ Ask :
   variantes générées par colonne source)
 

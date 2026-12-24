@@ -543,6 +543,16 @@ with st.expander("11 · Project settings (PROJECT, TASK.complete_pct_type)", key
     )  # flags, dates, counts and "absent": one type for Arrow
     table(diagnostic.project_settings_meaning_table(), key="debug_11_project_settings_meaning")
 
+# not on a deployed instance: the block names the server's folders, the package path and versions
+if not data_locked():
+    with st.expander("12 · App runtime (where the theme and fonts come from)", key="debug_runtime"):
+        st.caption(
+            "What Streamlit read at start, to tell an old running copy from a page that did not load the theme. "
+            "Config read: no means default theme and fonts, every interface listened on. Package: the copy that "
+            "runs; after an update, reload the page with the cache bypassed (Ctrl+Shift+R) if it still looks old."
+        )
+        table(ui.runtime_table(), key="debug_12_runtime")
+
 with st.expander("13 · Calendar detail (CALENDAR.clndr_data, hours per time period)", key="debug_calendars"):
     st.caption(
         "Every calendar of the file as xerscope reads it. Summary: the hours per time period P6 stores "
@@ -581,16 +591,6 @@ with st.expander("13 · Calendar detail (CALENDAR.clndr_data, hours per time per
         "CSV files, anonymized when the sidebar switch is on. Use it to check a calendar P6 and xerscope read "
         "differently.",
     )
-
-# not on a deployed instance: the block names the server's folders, the package path and versions
-if not data_locked():
-    with st.expander("12 · App runtime (where the theme and fonts come from)", key="debug_runtime"):
-        st.caption(
-            "What Streamlit read at start, to tell an old running copy from a page that did not load the theme. "
-            "Config read: no means default theme and fonts, every interface listened on. Package: the copy that "
-            "runs; after an update, reload the page with the cache bypassed (Ctrl+Shift+R) if it still looks old."
-        )
-        table(ui.runtime_table(), key="debug_12_runtime")
 
 
 def _where(error: str) -> str:

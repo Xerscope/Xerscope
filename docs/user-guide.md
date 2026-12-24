@@ -1166,8 +1166,8 @@ The blocks of the **Debug** page are drawn in this order:
 - **9 · XER tables and planned value labor units**
 - **10 · PV against a P6 export**
 - **11 · Project settings (PROJECT, TASK.complete_pct_type)**
-- **13 · Calendar detail (CALENDAR.clndr_data, hours per time period)**
 - **12 · App runtime (where the theme and fonts come from)**
+- **13 · Calendar detail (CALENDAR.clndr_data, hours per time period)**
 - **14 · Ask vocabulary (variants generated per source column)**
 
 Block 12 is not drawn when the data is locked.

@@ -77,6 +77,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Earned value and Export for Power BI: columns shown under a field name have a label, and the two columns
   named "Type" no longer share it. The files downloaded keep their column names.
 - Tables: the line under them says that selecting a row brings the button that opens the task in the Gantt.
+- Debug: the blocks follow their numbers.
 
 ### Security
 

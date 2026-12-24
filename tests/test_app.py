@@ -3876,3 +3876,11 @@ def test_the_columns_of_the_pace_and_of_the_export_have_labels():
     frame = pd.DataFrame(columns=["es_gain_plan_d", "at_gain_plan_d", "wbs_sort", "clndr_id", "task_type", "type"])
     labels = [column["label"] for column in ui.column_config(frame).values()]
     assert labels == ["Plan days gained", "Plan days elapsed", "WBS sort order", "Calendar ID", "Type code", "Type"]
+
+
+@pytest.mark.oracle("property")
+def test_the_debug_blocks_are_in_the_order_of_their_numbers(app):
+    app.switch_page("views/debug.py").run()
+    _ok(app)
+    numbers = [int(found[1]) for block in app.expander if (found := re.match(r"(\d+) · ", block.label))]
+    assert numbers == sorted(numbers) and {11, 12, 13} <= set(numbers)
