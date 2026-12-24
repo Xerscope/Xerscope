@@ -158,7 +158,8 @@ images); `scorecard.yml` (OpenSSF Scorecard) runs on `main` and weekly.
 vulture reports every name of `src/` nothing reads. Remove the dead name; a name used in a way
 vulture cannot see (called by name through `getattr`, set for a library, read by the tests on
 purpose) goes in `tests/vulture_whitelist.py` with its reason, and a check registered by `@rule`
-is left out by `[tool.vulture]` in `pyproject.toml`.
+is left out by `[tool.vulture]` in `pyproject.toml`. It compares bare names; `tests/test_dead_names.py`
+follows each read to the module that defines the name, with the same whitelist.
 
 No duplicated code either: look for the function that already does it before writing one, and extend it
 when it nearly does. `scripts/fitness.py --check` refuses a new structural clone in `src/`.

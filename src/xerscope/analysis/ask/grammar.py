@@ -20,8 +20,6 @@ from dataclasses import dataclass
 
 from .text import tokens
 
-CATEGORIES = ["Critical", "Near critical", "Normal", "Complete"]  # viz.gantt.CATEGORY_ORDER (checked by a test)
-
 
 @dataclass(frozen=True)
 class Atom:
@@ -82,7 +80,7 @@ OPEN_PHRASES = {
     "en": ["remaining", "incomplete", "unfinished", "open", "outstanding"],
     "fr": [*_forms(("restant", "inacheve", "ouvert"))],
 }
-CATEGORY_PHRASES = {
+CATEGORY_PHRASES = {  # the categories of viz.gantt.CATEGORY_ORDER; "complete" is read as the status
     "Near critical": {
         "en": ["near critical", "sub critical"],
         "fr": [f"{a} critique{s}" for a in ("quasi", "presque", "sous") for s in ("", "s")],

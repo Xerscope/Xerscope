@@ -234,7 +234,7 @@ def _chosen_baseline(snapshot: Snapshot) -> Baseline | None:
     return replace(built, kind=KIND_CHOSEN, found_by=CHOSEN_IN_THE_WINDOW, source=source)
 
 
-def _file_baseline(snapshot: Snapshot) -> Baseline | None:
+def baseline_held_by_file(snapshot: Snapshot) -> Baseline | None:
     """Return the Baseline built from the project ``snapshot``'s file names as its P6 Project Baseline.
 
     None when the file names none that can be used (``Snapshot.file_baseline``). Kept for the files and EV
@@ -299,7 +299,7 @@ def baseline_for_checks(snapshot: Snapshot, link: bool | None = None) -> Baselin
     P6 Check Schedule and the DCMA 14-Point Assessment define their items on the baseline assigned in
     the update, whatever the window picked. ``link``: as ``baseline_for``.
     """
-    in_file = _file_baseline(snapshot)
+    in_file = baseline_held_by_file(snapshot)
     if in_file is None:
         return baseline_for(snapshot, link)
     return _linked_file_baseline(in_file, snapshot, link)
@@ -325,7 +325,7 @@ def _linked_file_baseline(baseline: Baseline, snapshot: Snapshot, link: bool | N
 
 def _named_baseline(snapshot: Snapshot) -> Baseline | None:
     """Return the baseline the file of ``snapshot`` names: held by the file, else found in the export."""
-    return _file_baseline(snapshot) or _resolved_baseline(snapshot)
+    return baseline_held_by_file(snapshot) or _resolved_baseline(snapshot)
 
 
 def _per_file_baseline(snapshot: Snapshot) -> Baseline | None:
