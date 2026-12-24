@@ -123,7 +123,8 @@ uses TLS and each client trusts that CA only: Caddy to oauth2-proxy and to the a
 Pocket ID. Services keep separate network namespaces; the app keeps no route to the internet.
 Sharing one namespace over loopback was refused: the app would gain the `egress` route of the
 Tailscale container, see every other service's port, and could take Caddy's port while Caddy
-restarts.
+restarts. Since 2026-12-24 tailscaled to Caddy is TLS as well; tailscaled is the one client that
+does not trust that CA only (Gaps table).
 
 **Logs (16.3.1, 16.2.5, 16.4.x).** Pocket ID's audit log (sign-ins, 90 days) and Caddy's access
 log with the reader's identity. Caddy deletes `code` and `state` from `request>uri` and the
@@ -261,7 +262,7 @@ open a connection to `app:8501` could be any reader. Three ways out were compare
 | 3.3.1 to 3.3.4 | closed: `__Host-xerscope`, Secure, HttpOnly, SameSite=Lax. Three cookies stay apart, by the product that sets them: `_streamlit_xsrf` (Streamlit; read by its page, that is its purpose), `__Secure-reauthentication_token` (Pocket ID; no `__Host-` name) and `locale` (Pocket ID; the language, written by its page without Secure). The signed-in workflow fails on any other |
 | 10.2.1, 10.4.1, 10.4.10, 10.5.1, 10.5.3, 10.5.4 | closed: PKCE S256, exact callback, confidential client, nonce, issuer, audience |
 | 10.5.2 (the user by `sub`) | closed (2026-12-24): oauth2-proxy takes `sub` for its session's identity (`--oidc-email-claim=sub`, v7.15.6 `providers/provider_data.go`), the readers file lists one `sub` per line and the app keys on the token's `sub`; the email is a label on "My sessions". Pocket ID's `sub` is the account's UUID (v2.19.3 `oidc/claims_service.go`, `model/base.go`). oauth2-proxy no longer reads `email_verified` (it does for the `email` claim only), which decides nothing now. `X-Auth-Request-Email` and the logs carry the `sub`. Tested against the app and read in oauth2-proxy's source; the whole stack with these flags runs in the signed-in workflow only |
-| 12.3.3, 12.3.4 | closed: TLS between the containers, internal CA only. One exception, accepted: tailscaled to Caddy in plain HTTP on the loopback of the namespace they share, since Tailscale Serve cannot check an internal CA (docs/security.md) |
+| 12.3.3, 12.3.4 | 2026-12-24: 12.3.3 closed, tailscaled to Caddy is TLS too. 12.3.4 closed between the containers, open on that hop: tailscaled adds the internal CA to its public roots (`SSL_CERT_DIR`), which its ACME renewals need (docs/security.md). Serve does check an internal CA; this record said it could not |
 | 16.2.5 | closed: code, state, challenge, nonce, prefix and entry masked in both Caddys' logs, and on the identity node the admin's API key (`X-Api-Key`) and a reader's one-time code (`/lc/<code>`, `/api/one-time-access-token/<code>`); oauth2-proxy's request log off (`--request-logging=false`: its default prints the URI); Pocket ID at `LOG_LEVEL=warn` (no request lines); the CI job greps every container's log for them |
 | 16.3.1 to 16.3.3, 16.4.1 | closed: sign-ins in Pocket ID's audit log; the app logs each sign-in first seen, each refusal with its reason and each session ended (sub with repr, never a token; 2026-12-24: the log named the email before) |
 | 10.4.6 (PKCE plain at the server), 10.4.8 (absolute refresh) | compensated (caddy-auth filter; a client that never refreshes); open upstream |

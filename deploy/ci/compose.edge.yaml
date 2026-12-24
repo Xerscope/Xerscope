@@ -12,6 +12,7 @@ x-edge: &edge
     - ./ci/edge.Caddyfile:/edge/Caddyfile:ro
     - ./ci/edge.crt:/edge/edge.crt:ro
     - ./ci/edge.key:/edge/edge.key:ro
+    - ./pki/ca.crt:/pki/ca.crt:ro
   tmpfs: !override
     - /data:uid=65532,gid=65532,mode=700,size=1m
     - /config:uid=65532,gid=65532,mode=700,size=1m

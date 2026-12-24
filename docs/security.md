@@ -85,9 +85,14 @@ them 90 days, the app's machine can neither read nor change them there, and five
 | From | To | How |
 |---|---|---|
 | The browser | tailscaled, on both public names | HTTPS, TLS 1.2 or 1.3, a Let's Encrypt certificate |
-| tailscaled | its Caddy, `127.0.0.1:8080` | **plain HTTP**: the one hop without TLS. It never leaves the network namespace the two containers share, and Tailscale Serve cannot check an internal CA |
+| tailscaled | its Caddy, `localhost:8080` | TLS, HTTP/1.1, Caddy's certificate checked against the internal CA added to tailscaled's public roots (`SSL_CERT_DIR`); it never leaves the network namespace the two containers share |
 | Caddy | oauth2-proxy, the app | TLS, the internal CA only |
 | caddy-auth, oauth2-proxy, issuer-keys (once at each start) | Pocket ID | TLS, the internal CA only |
 | tailscaled | Tailscale's servers | the only way out of the stack |
+
+tailscaled is the one client that does not trust the internal CA alone: it would also accept a certificate for `localhost`
+signed by a public root of its image. `SSL_CERT_FILE` would remove those roots, but its ACME client renews the `ts.net`
+certificates with them (Tailscale v1.106.6, `feature/acme/certstore.go`), so the renewals would fail. It also accepts the
+internal CA on its other connections; the CA's key is deleted once it has signed.
 
 The app, oauth2-proxy and Pocket ID have no route to the internet. The app calls no other service.

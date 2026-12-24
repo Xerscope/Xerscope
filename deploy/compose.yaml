@@ -36,7 +36,8 @@
 # its cookies ("Cookies do not provide isolation by port", RFC 6265 §8.5).
 # Nothing touches the host network: tailscaled runs in userspace (no TUN device, no route,
 # no DNS change), no port is published, the only outbound traffic is Tailscale's own.
-# Every hop inside the stack is TLS, each client trusting the CA of pki.sh only.
+# Every hop inside the stack is TLS, each client trusting the CA of pki.sh only, except tailscaled,
+# which adds it to the public roots its certificate renewals need (docs/security.md, Connections).
 # Funnel must be allowed for the nodes' tag in the tailnet ACL:
 #   "nodeAttrs": [{ "target": ["tag:xerscope"], "attr": ["funnel"] }]
 # tailscaled keeps its node identity in the named volumes tailscale-state and
@@ -56,9 +57,12 @@ services:
       TS_SERVE_CONFIG: /config/serve.json
       TS_EXTRA_ARGS: --advertise-tags=tag:xerscope
       TS_NO_LOGS_NO_SUPPORT: "true"                # no diagnostic logs sent to Tailscale
+      SSL_CERT_DIR: /pki                           # adds the internal CA: Serve dials Caddy over TLS. Not
+                                                    # SSL_CERT_FILE: the ts.net renewals need the public roots
     volumes:
       - tailscale-state:/var/lib/tailscale          # named volume: the node identity, kept across Builds
       - ./tailscale-serve.json:/config/serve.json:ro
+      - ./pki/ca.crt:/pki/ca.crt:ro
     networks:                                       # egress: outbound to Tailscale only (nothing published)
       egress: {}
       internal:
@@ -90,6 +94,8 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./pki/ca.crt:/pki/ca.crt:ro                 # trusts oauth2-proxy and the app, nothing else
+      - ./pki/caddy.crt:/pki/caddy.crt:ro           # its own, for tailscaled
+      - ./pki/caddy.key:/pki/caddy.key:ro
     depends_on: [tailscale, oauth2-proxy]
     user: "65532:65532"                             # the image's user (caddy/Dockerfile); the mounted Caddyfile
                                                     # and pki/ca.crt must be readable by it (mode 644)
@@ -332,9 +338,11 @@ services:
       TS_SERVE_CONFIG: /config/serve.json
       TS_EXTRA_ARGS: --advertise-tags=tag:xerscope
       TS_NO_LOGS_NO_SUPPORT: "true"
+      SSL_CERT_DIR: /pki                            # as tailscale
     volumes:
       - tailscale-auth-state:/var/lib/tailscale
-      - ./tailscale-serve.json:/config/serve.json:ro   # the same file: 443 to 127.0.0.1:8080 of this namespace
+      - ./tailscale-serve.json:/config/serve.json:ro   # the same file: 443 to localhost:8080 of this namespace
+      - ./pki/ca.crt:/pki/ca.crt:ro
     networks:
       egress: {}
       identity:                                     # not internal: the public identity node cannot reach the app
@@ -361,6 +369,8 @@ services:
     volumes:
       - ./Caddyfile.auth:/etc/caddy/Caddyfile:ro
       - ./pki/ca.crt:/pki/ca.crt:ro
+      - ./pki/caddy-auth.crt:/pki/caddy-auth.crt:ro
+      - ./pki/caddy-auth.key:/pki/caddy-auth.key:ro
     depends_on: [tailscale-auth, pocket-id]
     user: "65532:65532"                             # as caddy
     read_only: true
