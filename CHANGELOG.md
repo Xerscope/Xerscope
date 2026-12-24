@@ -34,7 +34,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 - The baseline of an update, picked or found in the export, stays its own when the next update is read, with its
   contents: an export written again under the same name, or deleted, changes no closed week. An update exported again
-  keeps its baseline. Kept for the session.
+  keeps its baseline. Kept for the session, as long as the update stays ticked.
 
 ### Changed
 

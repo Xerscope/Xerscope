@@ -144,7 +144,8 @@ propre Baseline, celle en vigueur à sa Data Date. La Baseline que vous choisiss
 dernière mise à jour seulement. Les précédentes gardent celle que vous aviez choisie quand elles étaient les
 dernières, avec son fichier, sinon la Baseline que nomme leur fichier quand elle est disponible, et restent vides
 sinon. Par exemple, vous choisissez `plan-A.xer` pour la mise à jour du 12 octobre, puis vous lisez celle du
-19 octobre et choisissez `plan-B.xer` : le 12 octobre reste sur le plan A. Cela vaut pour la session : huit mises à
+19 octobre et choisissez `plan-B.xer` : le 12 octobre reste sur le plan A. Cela vaut pour la session, tant que
+la mise à jour reste cochée : huit mises à
 jour lues d'un coup ne montrent que la dernière mesurée. Quand une nouvelle mise à jour arrive, la fenêtre redemande et
 rappelle votre dernier choix : **Use it again** (Le reprendre) le remplit. Des mises à jour mesurées par rapport à des plans
 différents ne montrent pas une tendance unique, et la barre latérale le signale. xerscope enregistre la façon dont la Baseline de chaque mise à jour a

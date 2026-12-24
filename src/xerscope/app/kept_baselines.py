@@ -111,6 +111,17 @@ def choose_again() -> None:
     st.session_state.pop(KEPT_FOR, None)
 
 
+def keep_only_loaded(store: SnapshotStore | None) -> None:
+    """Forget the baselines kept for updates ``store`` no longer holds, contents included; all of them without one.
+
+    As the files parsed (``loading``): what the reader takes out of the series leaves the session's memory.
+    """
+    kept = st.session_state.get(KEPT_BASELINES, {})
+    loaded = {update_key(snapshot) for snapshot in store or ()}
+    for key in kept.keys() - loaded:
+        del kept[key]
+
+
 def forget_chosen(sources: set[str]) -> None:
     """Forget the candidate kept for each update file of ``sources``: the window now holds another choice for it."""
     kept = st.session_state.get(KEPT_BASELINES, {})
