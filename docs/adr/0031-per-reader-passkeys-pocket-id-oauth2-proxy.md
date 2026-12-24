@@ -123,7 +123,8 @@ uses TLS and each client trusts that CA only: Caddy to oauth2-proxy and to the a
 Pocket ID. Services keep separate network namespaces; the app keeps no route to the internet.
 Sharing one namespace over loopback was refused: the app would gain the `egress` route of the
 Tailscale container, see every other service's port, and could take Caddy's port while Caddy
-restarts.
+restarts. Since 2026-12-24 tailscaled to Caddy is TLS as well; tailscaled is the one client that
+does not trust that CA only (Gaps table).
 
 **Logs (16.3.1, 16.2.5, 16.4.x).** Pocket ID's audit log (sign-ins, 90 days) and Caddy's access
 log with the reader's identity. Caddy deletes `code` and `state` from `request>uri` and the

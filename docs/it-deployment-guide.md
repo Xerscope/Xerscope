@@ -324,7 +324,7 @@ each property of the shipped stack with the nearest recommendation among the cit
 | The relay is operated by a third party. What it can observe is Tailscale's design: not established | ANSSI-PA-066, R15- "Évaluer rigoureusement les risques d'une offre non qualifiée par l'ANSSI pour les fonctions relais externalisées" | "l'analyse de risque doit être menée avec d'autant plus de rigueur et d'exhaustivité." |
 | One login and one password hash serve every reader: none is told apart in a log, none can be revoked alone | Guide d'hygiène informatique, measure 8; CNIL security guide, fiche 4 "Authentifier les utilisateurs" | "les comptes d'accès doivent être nominatifs."; "interdire les comptes partagés entre plusieurs utilisateurs." |
 | No multi-factor authentication, no session timeout, no lock-out; attempts are bounded only by the rate limit of 300 requests per minute per address | ANSSI-PG-078, R1 "Privilégier l'authentification multifacteur"; R10 "Limiter dans le temps le nombre de tentatives d'authentification"; R12 "Limiter la durée de validité d'une session authentifiée" | "Les secrets temporaires de sessions (comme des cookies par exemple) doivent avoir une durée de vie limitée." |
-| The channel is encrypted up to tailscaled, on your host | ReCyF (working document), 8.1-EI/EE | "(par exemple : VPN TLS ou IPSec, protocoles applicatifs chiffrés comme TLS, SSH, etc.)." |
+| The channel is encrypted up to tailscaled, on your host, then by TLS again on each hop inside the stack | ReCyF (working document), 8.1-EI/EE | "(par exemple : VPN TLS ou IPSec, protocoles applicatifs chiffrés comme TLS, SSH, etc.)." |
 
 Two more properties have no counterpart in table 9. The hosts and ports that the `tailscale`
 container needs are not established by the files, and no proxy variable is set. A visitor who holds
@@ -417,8 +417,8 @@ Table 12 lists the flows of the remote stack.
 | Run | Any browser on the Internet | Tailscale's public endpoint for `xerscope.<tailnet>.ts.net` | 443, HTTPS | The visitor | The published URL |
 | Run | `tailscale` container | Tailscale's services | Not established by the files | tailscaled, through `egress` | Control plane and relays. The file's comment states that "the only outbound traffic is Tailscale's own" |
 | Run | tailscaled | Caddy, `127.0.0.1:8080` of the shared namespace | 8080, HTTPS | tailscaled | Requests relayed by Funnel |
-| Run | Caddy | `app:8501` on `internal` | 8501, HTTP and WebSocket | Caddy | Authenticated requests |
-| Run | Health check inside the app container | `127.0.0.1` of the container | 8501, HTTP | Docker, every 30 s | `GET /_stcore/health` |
+| Run | Caddy | `app:8501` on `internal` | 8501, HTTPS and WebSocket | Caddy | Authenticated requests |
+| Run | Health check inside the app container | `localhost` of the container | 8501, HTTPS | Docker, every 30 s | `GET /_stcore/health` |
 | Run, at each start | App container | `checkip.amazonaws.com` | 80, then 443 | Streamlit | Attempted, and without a route: `internal` has no gateway |
 | On demand | `lexicon-init` | None | None | None | `network_mode: none` |
 | Install, update | Docker host | `ghcr.io` | 443, HTTPS | `docker compose pull` | The app and Caddy images. A login is needed while the packages are private |
@@ -1026,7 +1026,7 @@ action plan, not a commitment of the supplier.
 | No test of the project exercises Funnel, the tailnet policy or the certificate | The entry point of option C is proven on your tailnet only | Test the published URL after each change of the stack |
 | Option C is an Internet entry point relayed by a third party | The URL is reachable from any network, and the relay is outside your control | Rate the exposure in your risk analysis; compare with an internal entry point |
 | Outbound hosts and ports of the `tailscale` container are not established; no proxy variable is set | The flow matrix of option C cannot be closed from the files | Obtain them from Tailscale's documentation and test |
-| TLS versions and suites of option C are Tailscale's: not established. No TLS between tailscaled, Caddy and the app | In-transit protection inside the host relies on container networks | Terminate TLS on equipment that you control |
+| TLS versions and suites of option C are Tailscale's: not established. Between tailscaled, Caddy and the app, TLS uses the internal CA of [`deploy/pki.sh`](../deploy/pki.sh), valid 397 days | You do not choose the settings of the public side; past the expiry inside the stack, every page answers 502 | Terminate TLS on equipment that you control; run `pki.sh` again before the expiry ([deploy.md](deploy.md) §7) |
 | `caddy` shares the network namespace of `tailscale` | Those two containers are not separated at network level | Accept it, or redesign in option D |
 | The Tailscale image is pinned by tag; `tailscale` and `caddy` run as their image's default user | A moved tag changes the image; root inside two containers, with no capability or one | Pin a digest in your copy; rely on host hardening |
 | Two accepted findings in the Tailscale image: CVE-2026-78661, exception ending 2026-12-09, and CVE-2026-124709, exception ending 2026-12-17 | Two known vulnerabilities stay until a Tailscale release carries their fixes | Follow the exception file `deploy/tailscale.trivyignore.yaml` |
