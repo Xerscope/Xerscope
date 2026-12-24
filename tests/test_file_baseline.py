@@ -9,6 +9,7 @@ from conftest import (
     baseline_box,
     baseline_upload,
     files_done,
+    notices,
     pick_project,
     project_box,
     read_folder,
@@ -359,8 +360,18 @@ def test_a_baseline_of_the_export_that_cannot_be_read_leaves_its_update_without_
     assert not at.exception, [e.value for e in at.exception]
     help_lines = at.button(key="context_banner").help.replace("\\", "").split("  \n")
     assert any(line == "Baseline used for 2026-03-09: none" for line in help_lines), help_lines
-    errors = [e.value for e in at.sidebar.error]
-    assert any(text.startswith("Baseline 201 of the export not read: ") for text in errors), errors
+    errors = notices(at.sidebar, "error")
+    assert any(text.startswith("Baseline 201 of the export not read. ") for text in errors), errors
+
+
+@pytest.mark.oracle("property")
+def test_the_id_of_a_baseline_that_cannot_be_read_is_shown_as_the_export_writes_it(tmp_path, monkeypatch):
+    """The id is the export's text: in the sentence it stays text, not an image the browser would fetch."""
+    at = _series(tmp_path, monkeypatch)
+    at.session_state["_export_read_errors"] = {"![x](https://example.invalid/p.png)": "no TASK table"}
+    at.run()
+    (error,) = [element.value for element in at.sidebar.error]
+    assert r"\!\[x\]\(https" in error and "![" not in error
 
 
 def _series_store(folder):
@@ -498,8 +509,8 @@ def test_the_baseline_found_for_each_update_is_applied_and_a_probable_one_is_ann
     """ "Baseline in each file" with the export of the folder picked and no fallback. b and d are measured
     against the baseline they name; a against the copy the versions around it hold, and the app says it is
     a probable baseline in the sidebar and under the title of the page; c, undecided, is not measured, even
-    with a fallback, until the window's choice for it: a candidate (applied as chosen, alerted like a
-    probable baseline) or the fallback."""
+    with a fallback, until the window's choice for it: a candidate (applied and announced as chosen by
+    hand) or the fallback."""
     from pathlib import Path
 
     from streamlit.testing.v1 import AppTest
@@ -529,7 +540,7 @@ def test_the_baseline_found_for_each_update_is_applied_and_a_probable_one_is_ann
         help_lines = at.button(key="context_banner").help.replace("\\", "").split("  \n")
         line = next(line for line in help_lines if line.startswith(f"Baseline used for {stamp}"))
         used[stamp] = line.split(": ", 1)[1]
-        said_on_the_page[stamp] = [w.value.replace("\\", "") for w in at.main.warning if "probable" in w.value]
+        said_on_the_page[stamp] = [said for said in notices(at.main, "warning") if "probable" in said]
 
     assert used["2026-03-02"] == (
         "probable: baseline V100 - B1 name (V100 - B1) of export.xml, held by the versions created before and "
@@ -539,22 +550,25 @@ def test_the_baseline_found_for_each_update_is_applied_and_a_probable_one_is_ann
     assert used["2026-03-16"] == "none"
     assert used["2026-03-23"] == "P6 Project Baseline V400 - B1 name (V400 - B1) from export.xml"
     # under the title of the page of the update concerned, in full, and of no other
-    assert said_on_the_page["2026-03-02"] == [f"Baseline of this update: {used['2026-03-02']}."]
+    assert said_on_the_page["2026-03-02"] == [
+        f"Uncertain baseline: check it in the Baseline window. Baseline used: {used['2026-03-02']}."
+    ]
     assert not any(said_on_the_page[stamp] for stamp in ("2026-03-09", "2026-03-16", "2026-03-23"))
 
     # the three baselines read from the export, each with the hours of its A1
     built = {key[2]: baseline.bac_hours for key, baseline in at.session_state["_xml_baselines"].items()}
     assert built == {"101": 40.0, "201": 40.0, "401": 48.0}
 
-    sidebar = [w.value.replace("\\", "") for w in at.sidebar.warning]
+    sidebar = notices(at.sidebar, "warning")
     assert any(
-        text.startswith("a.xer: measured against a probable baseline, not the one its file names.") for text in sidebar
-    ), sidebar
-    assert any(
-        text.startswith("c.xer: the baseline its file names is not in the export, and the versions around it")
+        text.startswith("1 update compared to an uncertain baseline") and "a.xer: the baseline its file names" in text
         for text in sidebar
     ), sidebar
-    assert any("The series mixes baseline sources" in text and "a probable baseline" in text for text in sidebar)
+    assert any(
+        "c.xer: the baseline its file names is not in the export, and the versions around it" in text
+        for text in sidebar
+    ), sidebar
+    assert any("compared to different baselines" in text and "an uncertain baseline" in text for text in sidebar)
 
     # no update is said to have no baseline: b and d have the one they name, a a probable one, and c the
     # candidates the window offers (counted as missing, a probable baseline told a user 14 of 20 were missing)
@@ -565,7 +579,7 @@ def test_the_baseline_found_for_each_update_is_applied_and_a_probable_one_is_ann
     at.run()
     assert not at.exception, [e.value for e in at.exception]
     assert _baseline_used(at, "2026-03-16") == "none"
-    assert not any("name another P6 Project Baseline" in w.value for w in at.sidebar.warning)
+    assert not any("name another P6 Project Baseline" in said for said in notices(at.sidebar, "warning"))
     # the window offers c's candidates: the baselines of the versions around its project, and the fallback
     choice = baseline_box(at, "bl_undecided:c.xer")
     assert choice.options == [
@@ -579,16 +593,15 @@ def test_the_baseline_found_for_each_update_is_applied_and_a_probable_one_is_ann
     assert _baseline_used(at, "2026-03-16").startswith(
         "chosen in the window: baseline V400 - B1 name (V400 - B1) of export.xml, held by version 400; the"
     )
-    assert any(w.value.startswith("Baseline of this update: chosen in the window") for w in at.main.warning)
-    assert any(
-        text.startswith("a.xer, c.xer: measured against a probable baseline") or "2 updates" in text
-        for text in (w.value.replace("\\", "") for w in at.sidebar.warning)
-    )
+    assert any("Baseline used: chosen in the window" in said for said in notices(at.main, "info"))
+    said = notices(at.sidebar, "warning")
+    assert any(text.startswith("1 update compared to an uncertain baseline") for text in said)
+    assert any(text.startswith("1 update on a baseline chosen by hand") for text in said)
     # the fallback, when chosen for it, applies to c alone: the one update said to name another baseline
     baseline_box(at, "bl_undecided:c.xer").select("fallback")
     at.run()
     assert _baseline_used(at, "2026-03-16").startswith("fallback (separate baseline file): BL ")
-    other = [w.value.replace("\\", "") for w in at.sidebar.warning if "name another P6 Project Baseline" in w.value]
+    other = [said for said in notices(at.sidebar, "warning") if "name another P6 Project Baseline" in said]
     assert len(other) == 1 and other[0].count(" update)") == 1, other
 
 
@@ -981,11 +994,11 @@ B_NONE = {"pointer": "", "data_date": "2026-03-09 08:00", "with_baseline": False
 
 
 def _warnings(at):
-    return [element.value.replace("\\", "") for element in at.sidebar.warning]
+    return notices(at.sidebar, "warning")
 
 
 def _page_warnings(at):
-    return [element.value.replace("\\", "") for element in at.warning]
+    return notices(at.main, "warning")
 
 
 def test_no_warning_when_every_file_has_a_usable_baseline_that_matches(tmp_path, monkeypatch):
@@ -996,9 +1009,9 @@ def test_no_warning_when_every_file_has_a_usable_baseline_that_matches(tmp_path,
 
 def test_a_file_without_baseline_is_named_with_what_applies_instead(tmp_path, monkeypatch):
     at = _series(tmp_path, monkeypatch)
-    assert any("b.xer" in w and "baseline checks are n/a" in w for w in _warnings(at))
+    assert any("b.xer" in w and "baseline checks not computed" in w for w in _warnings(at))
     baseline_box(at, "bl_fallback").select("Planned dates in each file (target_*)")
-    assert any("b.xer" in w and "fallback: Planned dates in each file (target_*)" in w for w in _warnings(at.run()))
+    assert any("b.xer" in w and "Used instead: Planned dates in each file (target_*)" in w for w in _warnings(at.run()))
 
 
 def test_a_pointer_to_an_absent_project_is_named(tmp_path, monkeypatch):
@@ -1008,7 +1021,7 @@ def test_a_pointer_to_an_absent_project_is_named(tmp_path, monkeypatch):
 
 
 def _absent_baseline_boxes(at):
-    return [element.value.replace("\\", "") for element in at.sidebar.warning if "No baseline in" in element.value]
+    return [said for said in notices(at.sidebar, "warning") if said.startswith("No baseline in")]
 
 
 def test_an_absent_baseline_is_asked_for_as_a_p6_xml_export(tmp_path, monkeypatch):
@@ -1028,6 +1041,16 @@ def test_an_absent_baseline_is_asked_for_as_a_p6_xml_export(tmp_path, monkeypatc
     # file names which (the window, not the Debug page)
     assert ".xer" not in boxes[0].replace("XER", "")
     assert "Primavera P6 XML, Baselines to Export" in boxes[0] and "the Baseline window" in boxes[0]
+
+
+@pytest.mark.oracle("property")
+def test_the_code_of_an_absent_baseline_is_shown_as_the_file_writes_it(tmp_path, monkeypatch):
+    """A project code is the file's text: under "Why" it stays text, not an image the browser would fetch."""
+    code = "![x](https://example.invalid/p.png)"
+    named = {"pointer": "2", "data_date": "2026-03-16 08:00", "with_baseline": False}
+    at = _series(tmp_path, monkeypatch, {"a.xer": {**A, "baseline_code": code}, "e.xer": named})
+    shown = [element.value for element in at.sidebar.markdown if "named by" in element.value]
+    assert len(shown) == 1 and r"\!\[x\]\(https" in shown[0] and "![" not in shown[0]
 
 
 def _absent_pointers(pointers: list[str]) -> dict[str, dict]:
@@ -1094,7 +1117,7 @@ def test_a_baseline_copied_from_another_project_is_refused_and_named(tmp_path, m
 def test_a_series_that_mixes_baseline_sources_says_so_with_the_files(tmp_path, monkeypatch):
     at = _series(tmp_path, monkeypatch)
     assert any(
-        "mixes baseline sources" in w
+        "compared to different baselines" in w
         and "1 on the baseline of its file (a.xer)" in w
         and "1 on no baseline (b.xer)" in w
         for w in _warnings(at)
@@ -1166,8 +1189,7 @@ def test_the_fallback_applies_on_the_earned_value_page_of_a_portfolio_file(tmp_p
 def test_an_update_without_baseline_says_where_to_pick_one(tmp_path, monkeypatch):
     at = _series(tmp_path, monkeypatch).switch_page("views/earned_value.py").run()
     assert any(
-        "b.xer: Baseline: none in file" in i and "When a file has no baseline" in i
-        for i in (element.value.replace("\\", "") for element in at.info)
+        "b.xer: Baseline: none in file" in i and "When a file has no baseline" in i for i in notices(at.main, "info")
     )
     at.session_state["bl_fallback"] = "Separate baseline file"  # in force, its file gone since: Done asks for one
     at.run()

@@ -51,7 +51,11 @@ a draft. Two behaviours did not fit:
 - Earned value of an update equals P6's for that update, whichever update is shown after.
 - A cumulative index over several baselines is not one trend. The series says so, and the points are each true
   at their own date.
-- With a baseline picked for the latest update only, the figures of the last four weeks are empty: they need
+- SPI (4 weeks) reads no baseline (the maintainer's decision of 2026-12-23: the updates are a chain, each one in
+  force from its status date to the next one's): a week is asked the work its opening update had left, at its own
+  dates, and earned what the next update reports (`analysis/week_by_week.py`). A new update never changes a week
+  already closed. It says whether each schedule was held; a delay put into the next schedule does not show in it.
+- With a baseline picked for the latest update only, the pace of the last four weeks is empty: it needs
   the baselines of the updates that open these weeks (the P6 XML export). SPI since the baseline
   (`gains_since_baseline`) needs the latest update alone.
 - One separate file is held at a time: an XER picked as the baseline takes the place of the export the earlier
@@ -61,4 +65,4 @@ a draft. Two behaviours did not fit:
 ## Verification
 
 `tests/test_own_baselines.py` (hand values), `tests/test_baseline_per_page.py`, `tests/test_baseline_choice.py`,
-`tests/test_baseline_of_earlier_updates.py`.
+`tests/test_baseline_of_earlier_updates.py`, `tests/test_week_by_week.py` (hand values).

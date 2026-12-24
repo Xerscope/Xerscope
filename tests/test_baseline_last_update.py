@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from conftest import read_folder
+from conftest import notices, read_folder
 from file_projects import BASELINE_DATE, two_projects
 from pmxmlkit import activity, baseline, pmxml_bytes
 from streamlit.testing.v1 import AppTest
@@ -59,7 +59,7 @@ def _warnings(tmp_path, monkeypatch, updated: str) -> list[str]:
     app = read_folder(AppTest.from_file(APP, default_timeout=120).run())
     app.switch_page("views/health.py").run()
     assert not app.exception, [element.value for element in app.exception]
-    return [element.value.replace("\\", "") for element in app.main.warning if "updated in P6" in element.value]
+    return [said for said in notices(app.main, "warning") if "updated in P6" in said]
 
 
 @pytest.mark.parametrize(

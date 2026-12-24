@@ -11,7 +11,7 @@
 
 After ADR-0043 the formulas of the cards and the "How to read" texts are in `analysis/readings.py`, but a
 page still wrote two kinds of fixed text itself: the help of a card (the fourth element of a `ui.kpis`
-figure) and the line under a section heading (the second argument of `ui.section`). 73 such texts sat in
+figure) and the line under a section heading (the second argument of `ui.section`). 76 such texts sat in
 14 pages. A reader looking for what the app says of a figure had two places to open, and nothing kept a
 new page from adding a third.
 
@@ -45,8 +45,8 @@ already is, and a text moved word for word leaves every page as it was.
 
 - Every page of the demo series was rendered before and after: the help of each of its 71 cards and each
   heading and caption are the same, character for character.
-- Read in the code, for the cards and headings the demo does not show: of the 110 cards and headings
-  written in `app/` before, 69 fixed texts now come from `readings.py`, none changed, and none that had
+- Read in the code, for the cards and headings the demo does not show: of the 113 cards and headings
+  written in `app/` before, 72 fixed texts now come from `readings.py`, none changed, and none that had
   no text gained one. Four more cards, built apart from their `ui.kpis` call, were moved by hand.
 - `tests/golden/pages.json` is unchanged.
 - The new test fails when a fixed help is written back in a page.

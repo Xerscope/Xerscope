@@ -1851,29 +1851,40 @@ flowchart TD
 - **Code**: `analysis/evm.py`, `EarnedSchedule.sv_min`, `spi_t`, `gap_calendar_d`, `tspi`.
 - **Deeper reading**: Formulas 3.
 
-### Weekly gains, four-week index and pace
+### SPI over four weeks
+
+- **Identifier**: `weeks_on_their_schedule` (`pv_gain_hr`, `ev_gain_hr`); `spi_4w`; card **SPI (4 weeks)**.
+- **Shown**: **Earned value** page, section **The last 4 weeks**, and **Performance indices by update**.
+- **Formula**: no baseline. Asked = budgeted hours × (1 − Performance %) of the update that opens the week, the
+  share due by the next status date at its own dates. Earned = budgeted hours × the rise of Performance % in the
+  next update. SPI (4 weeks) = Σ earned / Σ asked.
+- **Funnel**: updates (8) → weeks (7) → from the update of 2026-09-21: window (4). The demo reads 872.8 h /
+  1,255.1 h = 0.70.
+- **Target and status**: none; blank without an update dated 28 days before, or when nothing was asked.
+- **Needs**: the series.
+- **Source**: xerscope, on P6's budgeted labor units, dates and Performance %.
+- **Code**: `analysis/week_by_week.py`; `analysis/evm.py`, `weeks_in_window`, `spi_by_window`.
+- **Deeper reading**: Formulas 3.
+
+### Weekly gains and pace
 
 - **Identifier**: `weekly_gains` (`ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min`,
-  `baseline_changed`); `moving_window`; `gain_ratio`; `spi_4w`; cards **SPI (4 weeks)**,
-  **Pace (4 weeks)** and **Pace (all updates)**.
-- **Shown**: **Earned value** page, section **Earned Schedule**, expander **The weeks of the 4
-  weeks' figures**, and **Performance indices by update**.
+  `baseline_changed`); `moving_window`; `gain_ratio`; cards **Pace (4 weeks)** and **Pace (all updates)**.
+- **Shown**: **Earned value** page, section **Earned Schedule**, expander **The weeks of the pace (4 weeks)**.
 - **Formula**: a week is a pair of consecutive updates. Its gains are EV, PV, ES and AT of the
   closing update minus those of the opening update, both read on the baseline of the opening
   update. The window holds the weeks from the latest update dated at least 28 days before the data
-  date. SPI (4 weeks) = Σ EV gained / Σ PV gained over the window. Pace (4 weeks) = Σ ES gained /
+  date. Pace (4 weeks) = Σ ES gained /
   Σ AT gained over the window. Pace (all updates) is the same ratio over every week that holds the
   four gains.
 - **Funnel**: updates (8) → consecutive pairs: weeks (7) → from the update of 2026-09-21: window
-  (4). The demo reads 872.8 h / 1,584 h = 0.55, a pace of 0.66 over the window and of 0.78 over
-  all updates.
+  (4). The demo reads a pace of 0.66 over the window and of 0.78 over all updates.
 - **Target and status**: none; blank without an update dated 28 days before, with a week without
   a baseline, or when nothing was planned over the window.
 - **Needs**: the series, and the baseline of each opening update.
 - **Source**: xerscope for the window and the ratio of sums; the pace is Lipke's performance
   factor, ES gained over time elapsed.
-- **Code**: `analysis/evm.py`, `weekly_gains`, `moving_window`, `gain_ratio`, `gains_since_first`,
-  `spi_by_window`.
+- **Code**: `analysis/evm.py`, `weekly_gains`, `moving_window`, `gain_ratio`, `gains_since_first`.
 - **Deeper reading**: Formulas 3.
 
 ### Forecast finishes of the Earned Schedule

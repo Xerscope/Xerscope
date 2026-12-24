@@ -26,6 +26,11 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Changed
 
+- The messages on the baseline are one short sentence each, with what to do; a **Why** button gives the cause, the
+  files and the figures concerned.
+- Earned value: SPI (4 weeks) reads no baseline. Each update is true until the next one: a week is asked the work its
+  opening update had left, at that update's own P6 dates, and earned what the next one reports. The figure is there
+  whatever baseline is picked, in a section of its own with its weeks. On the demo it reads 0.70, 0.55 before.
 - The Baseline window asks for the baseline instead of proposing one: nothing is chosen beforehand, and Done waits
   for the choice, and for the separate baseline file when that is the choice. It is asked again when other files
   are read, since the latest update is then another; the last choice is proposed, not ticked. The window
@@ -516,6 +521,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - Large screens scaled at 300 % (a 4K meeting room screen leaves 1280 x 600 px to the page): the title no longer
   covers the context line, no label is cut, the rows of the Gantt start higher, and the timeline keeps at least
   40 % of the width beside a task's sheet. Without scaling, the text pages stop at 1,800 px of width.
+- Milestone trend and the indices of Earned value: the labels at the end of the lines no longer print on each other
+  when several lines end close together.
 - The Files window on such a screen lists its files at once: at 853 x 400 px (1440p at 300 %), five or six in sight instead
   of none. The upload and the folder stand side by side, and the window has one scroll. The Baseline window shows
   whole, Done included.
