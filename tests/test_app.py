@@ -1839,6 +1839,17 @@ def test_done_waits_when_no_listed_file_can_be_read(by, tmp_path, monkeypatch):
     assert "No listed file can be read" in [caption.value for caption in at.caption]
 
 
+@pytest.mark.oracle("property")
+def test_the_first_screen_gives_a_way_to_the_demo_that_works(monkeypatch):
+    """It said to read the folder `data/sample`: a relative path is read from the app's own folder."""
+    monkeypatch.delenv("XERSCOPE_DATA", raising=False)
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    _ok(at)
+    (first,) = [info.value for info in at.info if "No files yet?" in info.value]
+    assert "upload the .xer files of `data/sample`" in first
+    assert "read the folder `data/sample`" not in first
+
+
 def test_select_all_skips_unreadable_files_and_their_box_cannot_be_ticked(sample_dir, tmp_path, monkeypatch):
     """An unreadable file is listed with its box disabled, so neither Select all nor a click ticks it:
     Done reads the others and the sidebar has no error to show."""

@@ -264,7 +264,7 @@ def require_store() -> SnapshotStore:
         st.info(
             "Load your weekly XER exports from the sidebar's Files line (upload or folder path).\n\n"
             "No files yet? Generate a demo set with `uv run xerscope sample --out data/sample`, "
-            "then read the folder `data/sample`."
+            "then upload the .xer files of `data/sample` there."
         )
         st.stop()
     return store
