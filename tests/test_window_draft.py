@@ -237,7 +237,7 @@ def test_the_draft_is_dropped_after_done_and_after_esc(sample_dir, monkeypatch):
     assert "window_draft" in at.session_state
     session_state = {"files_open": True, "window_draft": object()}
     monkeypatch.setattr(st, "session_state", session_state)
-    session._close_window()  # what Esc, ✕ and a click outside call
+    session.close_window()  # what Esc, ✕ and a click outside call
     assert session_state == {"files_open": False}
 
 

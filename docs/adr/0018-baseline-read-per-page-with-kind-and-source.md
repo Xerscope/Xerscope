@@ -41,7 +41,7 @@ silently took the fallback (`f74f6fe` message).
 
 ## Decision
 
-**Where a baseline comes from.** The window's "Baseline (BL)" choice (`baseline_window._baseline_options`)
+**Where a baseline comes from.** The window's "Baseline (BL)" choice (`baseline_window.baseline_options`)
 offers "Baseline in each file (P6 Project Baseline)" (`BL_EACH`) when a ticked file holds a usable
 one or a P6 XML export is at hand, a separate baseline file (`BL_FILE`), each loaded update,
 "Planned dates in each file (target_*)" (`BL_PLANNED`) and `None`. `BL_EACH` leads and is the
@@ -150,7 +150,7 @@ Negative:
   `_baseline_named`, `CheckResult.baseline`, `CheckResult.against`, `CheckResult.note_with_baseline`.
 - `src/xerscope/app/state.py`: `context_banner`, `checks_rule`, `BASELINE_RULES`, `RULE_WINDOW`,
   `RULE_CHECKS`, `RULE_ORIGIN`, `RULE_P6_VIEW`; `src/xerscope/app/baseline_warnings.py:KIND_TEXT`;
-  `src/xerscope/app/baseline_window.py:_baseline_options`;
+  `src/xerscope/app/baseline_window.py:baseline_options`;
   `src/xerscope/app/views/earned_value.py:cumulative_baselines`.
 - [docs/refactor-front-plan.md](../refactor-front-plan.md) P17, §6 "Baseline context — which
   baseline each page reads (decided)"; [docs/architecture.md](../architecture.md) §5 "Baseline

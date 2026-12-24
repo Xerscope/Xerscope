@@ -422,15 +422,15 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   updates, and every file of its `baselines` subfolder), uploaded, or named by
   `XERSCOPE_BASELINE`; `baseline_items` and `baseline_files_tag` for the downloads and the cache keys.
 - **`baseline_export.py`:** the P6 XML export in use: its index, what the resolution reads of it
-  (`export_contents`), the resolution of each update (`_resolution`, cached for the series), the
+  (`export_contents`), the resolution of each update (`resolution_of`, cached for the series), the
   baselines read from it (`_export_baseline`, one read per baseline and basis) and the candidates of an
   undecided update (`is_undecided`, `candidates`, `suggestion`).
 - **`baseline_comparison.py`:** the latest update measured on each baseline at hand, in the Baseline window, before
   one is chosen; on demand
 - **`baseline_window.py`:** the Baseline window (`baseline_dialog`, shortcut B): the choices it offers and their names
-  (`_baseline_options`, `_baseline_short`, `banner_kind`), the fallback and the choice of each undecided
+  (`baseline_options`, `baseline_short_name`, `banner_kind`), the fallback and the choice of each undecided
   update, the per-file table, the option "Link renumbered tasks by GUID".
-- **`baseline_warnings.py`:** the sidebar's Baseline line (`_baseline_picker`; shortcut B) and what the sidebar says
+- **`baseline_warnings.py`:** the sidebar's Baseline line (`apply_baseline_choice`; shortcut B) and what the sidebar says
   about the baseline in use: probable or chosen baselines, undecided updates, pointers not used, a series
   that mixes sources, the Project Baselines the files name but do not hold, the renumbered tasks.
 - **`xml_baselines.py`:** the baselines a P6 XML export holds, held against the baseline each update names
@@ -438,8 +438,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`cache.py`:** the session's caches of what the pages compute: `memo` (keyed on `data_identity`,
   at most `MEMO_SIZE` entries), `metric_result` and the standard results, `ScoreJob` (`score_job`).
 - **`session.py`:** read by the baseline domain, the windows and the pages; it reads `ui` only (for
-  `fmt_date`, in the sidebar's data-date period `_period`): the session-state keys, the window's modes (`BL_*`) and drafts, the parse cache (`_parse`, `_pmxml_index`),
-  the digests, `_cache_for`, the locked deployment (`data_locked`, `debug_page`) and the folder root
+  `fmt_date`, in the sidebar's data-date period `data_date_period`): the session-state keys, the window's modes (`BL_*`) and drafts, the parse cache (`parsed_snapshot`, `cached_pmxml_index`),
+  the digests, `session_cache`, the locked deployment (`data_locked`, `debug_page`) and the folder root
   (`folder_root`, `folder_under_root`: a folder typed in the window is read only under
   `XERSCOPE_FOLDER_ROOT`, else the folder of `XERSCOPE_DATA`, else the home directory).
 - **`files_window.py`:** the Files window (`st.dialog` "Files", shortcut F): the file listing, uploads and the
