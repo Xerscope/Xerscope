@@ -560,7 +560,7 @@ def test_index_labels_leave_to_the_legend_what_is_in_brackets_unless_two_names_w
     names = {"spi": "SPI (labor units)", "spi_4w": "SPI (4 weeks)", "productivity": "EV / AC (baselined work)"}
     figure = build_index_trend(table, names)
     texts = {label.text for label in figure.layout.annotations}
-    assert {"SPI (labor units) 0.681", "SPI (4 weeks) 0.70", "EV / AC 0.76"} < texts
+    assert {"SPI (labor units) 0.681", "SPI (4 weeks) 0.70", "EV / AC 0.76"} == texts
     assert [trace.name for trace in figure.data] == list(names.values())  # the legend: the whole names
     # the labels are in the margin: the axis ends a day after the last point, no further
     assert pd.Timestamp(figure.layout.xaxis.range[1]) == pd.Timestamp("2026-03-03")
