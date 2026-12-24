@@ -1,8 +1,8 @@
 """Gantt grouped by WBS, as in P6's Activities view: a tree grid on the left, the
 timeline on the right, one row each, WBS rows folding open and closed in the browser.
 
-Python builds the rows (``gantt_rows``) and the data (``gantt_data``); ``gantt.js``,
-``gantt_logic.js`` and ``gantt.css`` draw them as a Streamlit component (app/ui.py: GANTT). Encoding:
+Python builds the rows (``gantt_rows``) and the data (``gantt_data``); ``gantt.js``, its helpers
+(GANTT_SCRIPTS) and ``gantt.css`` draw them as a Streamlit component (app/ui.py: GANTT). Encoding:
 - Bar colour = float category (critical / near critical / normal / complete), legend shown.
 - Hollow outline behind a bar = the same activity in the comparison snapshot (previous
   update or baseline), so slippage reads as the bar leaving its outline.
@@ -19,6 +19,7 @@ Page colours and font follow the theme in the browser (gantt.css, --st-* variabl
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from importlib.resources import files
 
 import numpy as np
@@ -36,9 +37,9 @@ PALETTE = {"Critical": "#8a877e", "Near critical": "#8a877e", "Normal": "#8a877e
 DARK_PALETTE = {"Critical": "#6e7986", "Near critical": "#6e7986", "Normal": "#6e7986", "Complete": "#454d57"}
 CATEGORY_ORDER = ["Critical", "Near critical", "Normal", "Complete"]
 ROW_PX = 26  # px per row; sent to the browser as rowPx, which gantt.js writes to --row for gantt.css
-CHROME_PX = 264  # px of the update strip, the bars, the header (70) and the legend around the rows; sent as chromePx
+CHROME_PX = 144  # px of the toolbar, the header (70) and the legend around the rows; sent as chromePx
 MIN_ROWS = 4  # rows the component is sized for at least: the "no activity" notice needs the room
-# The scales the page offers, in the order of its control; gantt.js (SCALES) holds what each one is: its density
+# The scales the page offers, in the order of its control; gantt_time.js (SCALES) holds what each one is: its density
 # in px per day and the units of its header. "project" fits the whole project in the width, the others scroll.
 TIMESCALES = ("project", "quarter", "month", "week")
 SPAN_PAD = pd.Timedelta(days=7)  # margin around the project in the window
@@ -46,11 +47,9 @@ ISO_MINUTE = "%Y-%m-%dT%H:%M"  # the date text gantt.js reads: date and time to 
 
 # The tree grid's columns after the name: (row key, header, kind). "number" is right-aligned as sent,
 # "date" shows the day of the row's ISO_MINUTE text. A WBS row has no original or remaining duration.
-GRID_COLUMNS = [
+GRID_COLUMNS = [  # two only, so that the names are read: the start and the % complete are in the sheet and the tooltip
     ("float_d", "Float (wd)", "number"),
-    ("start", "Start", "date"),
     ("finish", "Finish", "date"),
-    ("pct", "% complete", "number"),
 ]
 ACTIVITIES_COLUMNS = [
     ("original_d", "Original (wd)", "number"),
@@ -265,12 +264,20 @@ def fitted_height(rows: list[dict], open_ids: set[str], height: int) -> int:
     return min(height, CHROME_PX + ROW_PX * max(MIN_ROWS, visible_rows(rows, open_ids)))
 
 
+def _rows_and_links(rows: list[dict], links: pd.DataFrame | None, is_held: bool) -> dict:
+    """The rows and links to send: none when the browser holds the ``drawing`` they belong to (it asks for
+    them, trigger "missing", when it has not)."""
+    if is_held:
+        return {"rows": None, "links": []}
+    return {"rows": rows, "links": [] if links is None else drawn_links(rows, links)}
+
+
 def gantt_data(
     rows: list[dict],
     *,
     links: pd.DataFrame | None = None,
     path: dict[str, str] | None = None,
-    updates: list[dict] | None = None,
+    task: dict | None = None,
     data_date: pd.Timestamp | None = None,
     span: tuple[pd.Timestamp, pd.Timestamp] | None = None,
     timescale: str = "month",
@@ -284,12 +291,14 @@ def gantt_data(
     logic_since: str = "",
     logic_request: int = 0,
     level_bands: bool = False,
+    drawing: str = "",
+    is_held: bool = False,
 ) -> dict:
     """The component's data: rows, links, window and options, all plain JSON values.
 
     ``links``, ``path``: ``analysis.relationship_changes.RelationshipChanges`` (no link drawn without them);
-    ``logic_since``: the update they are compared with; ``updates``: ``gantt_logic.update_strip``;
-    ``logic_request``: not 0 when links and tallies are awaited; the chart asks for them once (trigger "logic").
+    ``logic_since``: the update they are compared with; ``task``: ``task_sheet.task_sheet`` of the one picked;
+    ``logic_request``: not 0 when the links are awaited; the chart asks for them once (trigger "logic").
     ``height``: the most the component takes; the browser then fits the rows it draws. ``open_ids``: the rows
     drawn open (default: the top one); ``open_epoch`` changes when the page computes them again, and the
     browser drops the ones it kept. ``span`` (start, finish) gives ``projectWindow``, the window of every
@@ -303,15 +312,16 @@ def gantt_data(
     window = _window(rows, span)
     open_rows = open_ids if open_ids is not None else {row["id"] for row in rows[:1]}
     payload = {
-        "rows": rows,
-        "links": [] if links is None else drawn_links(rows, links),
+        "drawing": drawing,
+        **_rows_and_links(rows, links, is_held),
         "hasLogic": links is not None,
         "isDrivingKnown": links is not None and bool(links["driving"].notna().any()),
+        "hasP6Driving": links is not None and bool(links["driving_on_p6_dates"].notna().any()),
         "linkColours": LINK_COLOURS,
         "logicSince": logic_since,
         "isLogicPending": bool(logic_request),
         "logicRequest": logic_request,
-        "updates": updates or [],
+        "task": task,
         "dataDate": _iso_text(data_date),
         "projectWindow": [_iso_text(window[0]), _iso_text(window[1])],
         "timescale": _known_timescale(timescale),
@@ -333,18 +343,41 @@ def gantt_data(
     return payload
 
 
+# what every component of this folder is written with, then the parts of the Gantt; each file says what it does
+SHARED_SCRIPTS = ["dom.js", "page_cover.js", "trace_request.js", "long_press.js"]
+GANTT_SCRIPTS = [
+    "gantt_logic.js",
+    "gantt_time.js",
+    "gantt_bars.js",
+    "gantt_overview.js",
+    "gantt_splitter.js",
+    "gantt_columns.js",
+    "gantt_side.js",
+    "gantt_bar.js",
+    "gantt_tip.js",
+    "gantt_links.js",
+]
+
+
 def gantt_assets() -> dict[str, str]:
     """The component's markup, stylesheet and script (app/ui.py registers them once)."""
-    assets = component_assets("gantt", element_id="gantt")
-    logic = files(__package__).joinpath("gantt_logic.js").read_text(encoding="utf-8")
-    return assets | {"js": logic + assets["js"]}  # one module: the helpers, then the component
+    return component_assets("gantt", helpers=GANTT_SCRIPTS)
 
 
-def component_assets(name: str, element_id: str) -> dict[str, str]:
-    """The files ``name``.css and ``name``.js of this folder, with the element they draw in."""
-    assets = files(__package__)
+def component_assets(name: str, helpers: Sequence[str] = ()) -> dict[str, str]:
+    """The markup, stylesheet and script of the component ``name``: the shared parts, then its own.
+
+    Streamlit takes one script per component: the shared functions, those of ``helpers`` and the component
+    are put one after the other in one module. The markup is the element drawn in and the dialog that
+    covers the page with it (page_cover.js).
+    """
+    folder = files(__package__)
+
+    def joined(names: Sequence[str]) -> str:
+        return "\n".join(folder.joinpath(name).read_text(encoding="utf-8") for name in names)
+
     return {
-        "html": f'<div id="{element_id}"></div>',
-        "css": assets.joinpath(f"{name}.css").read_text(encoding="utf-8"),
-        "js": assets.joinpath(f"{name}.js").read_text(encoding="utf-8"),
+        "html": f'<div id="{name}"></div><dialog class="cover"></dialog>',
+        "css": joined(["theme.css", "page_cover.css", f"{name}.css"]),
+        "js": joined([*SHARED_SCRIPTS, *helpers, f"{name}.js"]),
     }

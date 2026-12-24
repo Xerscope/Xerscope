@@ -18,14 +18,17 @@ import hashlib
 import os
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 import streamlit as st
 
 from xerscope.app import ui
+from xerscope.app.baseline_file import separate_file_tag
 from xerscope.app.session import (
     BASELINE_ASKED,
     BASELINE_SET,
+    BL_FILE,
     DRAFT_KEY,
     WINDOW_FILES,
     WINDOW_SCOPES,
@@ -41,11 +44,32 @@ from xerscope.app.session import (
 )
 from xerscope.store import SnapshotStore
 
+TO_CHOOSE = "Choose the baseline of the latest update, or None to measure without one"
+
 UNLOADS = "Tick a file: Done with none would unload the series"
 
 # The choices of the Baseline window, by the key the app reads (``session._baseline_key`` names each one's
 # widget): Done copies each into the draft's ``baseline``.
 DRAFTS = ("bl_choice", "ev_basis", "bl_fallback", "bl_folder_file", "bl_file_project", "guid_link")
+
+
+LAST_CHOICE = "bl_last_choice"  # the LastChoice of the series read before this one
+CHOSEN_FILE = "bl_chosen_file"  # the tag of the separate file when it was chosen: the folder's can change after
+
+
+@dataclass(frozen=True)
+class LastChoice:
+    """The baseline chosen for the files read before these.
+
+    ``baseline``: the choice of the window; ``file_project``: the project or baseline read from the separate
+    file, None for its default; ``file``: the name and digest of that file, empty for another choice;
+    ``data_date``: the status date of the update it was chosen for.
+    """
+
+    baseline: str
+    file_project: str | None
+    file: tuple[tuple[str, str], ...]
+    data_date: datetime | None
 
 
 @dataclass
@@ -171,8 +195,9 @@ def problems(draft: WindowDraft, store: SnapshotStore | None) -> list[str]:
     """Return why Done is blocked, none when it can be pressed.
 
     Two uploads of one name (the series is read by name), no file ticked while a series is loaded (Done
-    would unload it), a file ticked that cannot be read or doubles the status date of another, and a
-    separate baseline file in use that cannot be read.
+    would unload it), a file ticked that cannot be read or doubles the status date of another, a separate
+    baseline file in use that cannot be read, and the baseline of the series read not chosen yet (that of
+    other files is asked once they are read).
     """
     reasons = []
     if draft.files is None and store is not None:
@@ -180,9 +205,21 @@ def problems(draft: WindowDraft, store: SnapshotStore | None) -> list[str]:
     if draft.files is not None and draft.files[0] == "upload":
         reasons += [f"{count} files named {name}" for name, count in _same_names(draft.files[1]).items()]
     reasons += _refused_ticked(draft)
-    if draft.baseline_error:
-        reasons.append(draft.baseline_error)
-    return reasons
+    return reasons if store is None else reasons + _baseline_problems(draft)
+
+
+def _is_the_series_read(draft: WindowDraft) -> bool:
+    """Tell whether the draft keeps the files read; the baseline of other files is asked once they are."""
+    return draft.files is not None and draft.files == st.session_state.get("files_source")
+
+
+def _baseline_problems(draft: WindowDraft) -> list[str]:
+    """Return why the baseline drafted for the files read keeps Done waiting; nothing for other files."""
+    if not _is_the_series_read(draft):
+        return []
+    if draft.baseline.get("bl_choice") is None:
+        return [TO_CHOOSE]
+    return [draft.baseline_error] if draft.baseline_error else []
 
 
 def _apply_projects(draft: WindowDraft) -> None:
@@ -201,21 +238,43 @@ def _hold_upload(draft: WindowDraft) -> None:
     st.session_state["bl_file_digest"] = (contents, hashlib.sha256(contents).hexdigest())
 
 
+def _is_baseline_changed(draft: WindowDraft) -> bool:
+    """Tell whether the draft holds another choice of baseline than the one in force."""
+    kept = {key: st.session_state.get(key) for key in draft.baseline}
+    return draft.upload is not None or kept != draft.baseline
+
+
+def _keep_last_choice() -> None:
+    """Keep the baseline chosen for the series read, for the window to propose it on the next one."""
+    state = st.session_state
+    choice = state.get("bl_choice")
+    if state.get("store") is None or choice is None:
+        return
+    file = state.get(CHOSEN_FILE, ())
+    state[LAST_CHOICE] = LastChoice(choice, state.get("bl_file_project"), file, state["store"].latest.data_date)
+
+
 def apply(draft: WindowDraft) -> None:
     """On Done, make the draft the choice in force, close the window and drop the draft.
 
     The one place Done writes the validated state from.
 
-    Other files than the ones read: their baseline is asked once they are read. The same files in a window
-    that held a series: the baseline just chosen is set.
+    Other files than the ones read: their baseline is asked once they are read, with nothing chosen, as the
+    window asked for the latest update of the files before; the choice made for it is kept to be proposed.
+    The same files in a window that held a series: the baseline just chosen is set.
     """
     state = st.session_state
+    is_chosen_now = _is_the_series_read(draft) or _is_baseline_changed(draft)
     state.update(draft.baseline)
     state["bl_undecided"] = dict(draft.undecided)
     _apply_projects(draft)
     _hold_upload(draft)
+    if is_chosen_now:
+        state[CHOSEN_FILE] = separate_file_tag() if state.get("bl_choice") == BL_FILE else ()
     if draft.files != state.get("files_source"):
-        state.update({BASELINE_ASKED: False, BASELINE_SET: False})
+        _keep_last_choice()
+        state.update({BASELINE_ASKED: False, BASELINE_SET: False, "bl_choice": None})
+        state.pop("bl_file_project", None)
     elif draft.has_series:
         state[BASELINE_SET] = True
     state["files_source"] = draft.files

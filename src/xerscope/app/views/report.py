@@ -3,6 +3,7 @@
 import re
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 
 import pandas as pd
 import streamlit as st
@@ -10,10 +11,10 @@ import streamlit as st
 from xerscope.analysis import builtin_standards
 from xerscope.anonymize import Anonymizer, LeakError
 from xerscope.app import ui
-from xerscope.app.baselines import origin_baseline
+from xerscope.app.baselines import baseline_for, data_identity
 from xerscope.app.cache import memo, standard_results
 from xerscope.app.downloads import anonymous_exports, built_download, download, downloads_ready
-from xerscope.app.state import RULE_ORIGIN, baseline_warnings, page_header, require_store, snapshot_picker
+from xerscope.app.state import baseline_warnings, checks_rule, page_header, require_store, snapshot_picker
 from xerscope.report.figures import Results, gather
 from xerscope.report.html import AnyFigures, render
 from xerscope.report.layout import BUILTIN, MAX_SECTIONS, TEXT, Layout, builtin_layout, dumps_layout, loads_layout
@@ -23,6 +24,7 @@ from xerscope.report.sections import Table
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
+TEXT_CHARS = 20_000  # the longest text a field of the report takes, about seven printed pages
 DRAFTS = "report_draft"  # session key: period -> the layout being edited, with the planner's texts
 PERIOD = "report_period"  # the period shown: each keeps its own draft
 PERIOD_KEPT = "report_period_kept"  # the same, kept when the page is left
@@ -197,6 +199,7 @@ def comment_box(index: int, text: str, kind: str) -> None:
         value=text,
         key=field_key(index, "text"),
         placeholder="Left empty, the section is not printed." if kind == TEXT else "Optional",
+        max_chars=TEXT_CHARS,
         help="Printed in the report beside a blue line, so the reader sees that you wrote it.",
     )
 
@@ -232,6 +235,7 @@ def show_reasons(table: Table, draft: Layout) -> None:
             value=reasons.get(change, ""),
             key=reason_key(change),
             placeholder="Why was it changed?",
+            max_chars=TEXT_CHARS,
             help="Printed in the report beside this change.",
         )
 
@@ -252,6 +256,7 @@ def show_unplaced(reasons: list[tuple[str, str]]) -> None:
             value=reason,
             key=reason_key(change),
             placeholder="Emptied: deleted",
+            max_chars=TEXT_CHARS,
             help="Kept in your draft, not printed in the report. Empty it to delete it.",
         )
 
@@ -283,6 +288,7 @@ def show_section(index: int, draft: Layout, figures: AnyFigures) -> None:
             "Section title",
             value=section.title,
             key=field_key(index, "title"),
+            max_chars=TEXT_CHARS,
             help="The heading of this section in the report. Type over it to rename the section.",
         )
         for words in content.paragraphs:
@@ -305,6 +311,7 @@ def show_report(draft: Layout, figures: AnyFigures) -> None:
         "Report title",
         value=draft.title,
         key=head_key("title"),
+        max_chars=TEXT_CHARS,
         help="The title at the top of the report. Type over it, for instance to add the week number.",
     )
     written = PERIODS[draft.period]
@@ -315,6 +322,7 @@ def show_report(draft: Layout, figures: AnyFigures) -> None:
         value=draft.text,
         key=head_key("text"),
         placeholder="Optional: two or three sentences for the reader in a hurry",
+        max_chars=TEXT_CHARS,
         help="Printed under the four main figures, before the first section.",
     )
     for index, section in enumerate(draft.sections):
@@ -345,7 +353,15 @@ def save_file(name: str, label: str, layout: Layout, why: str) -> None:
     )
 
 
-def show_downloads(draft: Layout, figures: AnyFigures) -> None:
+def report_tag(draft: Layout, span: Span, code_type: str | None) -> tuple:
+    """Return all that the report built depends on: when one changes, the file kept is not offered any more.
+
+    The switch "Anonymous exports" is one of them: a file built with the real names must not outlive it (SEC-04).
+    """
+    return *data_identity(), anonymous_exports(), draft, span.start, span.end, code_type
+
+
+def show_downloads(draft: Layout, figures: AnyFigures, span: Span) -> None:
     """Build the report on request, and save the layout or the draft to go on later."""
     ui.section("4. Download", "To get a PDF: open the report in your browser, then Print, then Save as PDF.")
     if anonymous_exports():
@@ -356,7 +372,7 @@ def show_downloads(draft: Layout, figures: AnyFigures) -> None:
     stamp = ui.stamp(figures.data_date)
     built_download(
         "report_built",
-        (draft, figures.data_date, figures.code_type),
+        report_tag(draft, span, figures.code_type),
         "Build the report",
         "Download the report (HTML)",
         f"schedule_report_{draft.period}_{stamp}.html",
@@ -423,12 +439,12 @@ def both_results(store: SnapshotStore, span: Span) -> Results:
 def read_period(store: SnapshotStore, span: Span, code_type: str | None) -> AnyFigures:
     """Return the figures of the period; a report on an earlier update ignores the later ones."""
     new = store[span.end]
-    results, baseline = both_results(store, span), origin_baseline(store, new, link=False)
+    results, own = both_results(store, span), partial(baseline_for, link=False)
     key = ("report", period(), store[span.start].label, new.label, code_type)
     if period() == "month":
         with st.spinner("Reading the month week by week…"):
-            return memo(key, gather_month, store, results, baseline, code_type, span)
-    return memo(key, gather, SnapshotStore(list(store)[: span.end + 1]), results, baseline, code_type)
+            return memo(key, gather_month, store, results, own, code_type, span)
+    return memo(key, gather, SnapshotStore(list(store)[: span.end + 1]), results, own, code_type)
 
 
 store = require_store()
@@ -453,7 +469,7 @@ span = pick_month(store) if period() == "month" else pick_week(store)
 if span is None:
     st.stop()
 new = store[span.end]
-baseline = origin_baseline(store, new)
+baseline = baseline_for(new)
 with top:
     page_header(
         "Report",
@@ -462,9 +478,9 @@ with top:
         lead="Build the report of a week or a month: choose the sections, read the figures, add your comments, "
         "download it.",
         baseline=baseline,
-        rule=RULE_ORIGIN,
+        rule=checks_rule(baseline),
     )
-    baseline_warnings(new, baseline, series=True)
+    baseline_warnings(new, baseline)
 
 code_type = show_code_type(store[span.start])
 figures = read_period(store, span, code_type)
@@ -472,4 +488,4 @@ draft = current_draft()
 show_start()
 show_order(draft)
 show_report(draft, figures)
-show_downloads(draft, figures)
+show_downloads(draft, figures, span)

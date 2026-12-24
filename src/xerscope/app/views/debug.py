@@ -303,7 +303,7 @@ with st.expander(f"6 · Load warnings ({len(frames['06_leveling'])} leveled task
         "PROJECT.scd_end_date against the tasks that end last."
     )
     for warning in snapshot.warnings:
-        st.caption(warning)
+        st.caption(ui.md_text(warning))
     if not frames["06_leveling"].empty:
         table(frames["06_leveling"], max_height=ui.TABLE_SHORT, key="debug_06_leveling")
     table(frames["06_project_finish"], key="debug_06_project_finish")

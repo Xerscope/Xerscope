@@ -7,9 +7,9 @@
 #   ./exports     your weekly XER exports; a file dropped there while the app runs is listed
 #                 in the sidebar's Files window, to tick and read
 #   ./standards   your own standards (.toml), offered beside the built-in ones
-#   ./lexicon     the Gantt Ask field's words: curated/*.toml and generated/variants.toml;
+#   ./lexicon     the Ask fields' trade words: curated/*.toml and generated/variants.toml;
 #                 empty, the field reads the schedule's own words only. Read-only: a demo
-#                 records no "Did you mean" correction
+#                 records nothing
 # Optional: ./exports/BL.xer as the baseline (uncomment XERSCOPE_BASELINE).
 services:
   xerscope:
@@ -29,11 +29,14 @@ services:
       XERSCOPE_STANDARDS: /standards
       XERSCOPE_LEXICON: /lexicon
     read_only: true
-    tmpfs:                                          # owned by the image's user (nonroot, 65532): some Docker
-      - /tmp:uid=65532,gid=65532,mode=1777          # builds (Synology's) mount a bare tmpfs root-only, and
-      - /home/nonroot:uid=65532,gid=65532,mode=700  # Streamlit then fails reading ~/.streamlit/secrets.toml
+    tmpfs:                                          # owned by the image's user (nonroot, 65532):
+      - /tmp:uid=65532,gid=65532,mode=1777,size=256m   # a home it cannot read makes Streamlit fail
+      - /home/nonroot:uid=65532,gid=65532,mode=700,size=16m  # on ~/.streamlit/secrets.toml
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    mem_limit: ${XERSCOPE_MEM_LIMIT:-2g}            # about 1 GB per 40 MB export loaded: raise it for a long series
+    memswap_limit: ${XERSCOPE_MEM_LIMIT:-2g}        # equal: no swap
+    pids_limit: 256
     restart: "no"                                   # a demo: not started again after a reboot
 
   relay:

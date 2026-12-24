@@ -3,12 +3,14 @@ from functools import partial
 import pandas as pd
 import streamlit as st
 
-from xerscope.analysis import Baseline, builtin_standards
+from xerscope.analysis import builtin_standards
 from xerscope.analysis.baseline import EV_BASES
+from xerscope.analysis.earned_schedule_min_max import EarnedScheduleMinMax, earned_schedule_min_max
 from xerscope.analysis.ev_anomalies import ev_anomalies
-from xerscope.analysis.ev_since_baseline import gains_since_baseline
+from xerscope.analysis.ev_since_baseline import gains_since_baseline, pace_held
 from xerscope.analysis.evm import (
     EarnedSchedule,
+    baseline_changes,
     bei_series,
     change_since_previous,
     copied_lag,
@@ -17,7 +19,7 @@ from xerscope.analysis.evm import (
     etc_settings,
     etc_technique_counts,
     ev_point,
-    evm_series,
+    evm_series_on_own_baselines,
     forecast_curve,
     gain_ratio,
     gains_since_first,
@@ -31,13 +33,19 @@ from xerscope.analysis.evm import (
     weekly_gains,
     window_weeks,
 )
-from xerscope.analysis.explain import KPI_FORMULAS, SPI_WINDOW_READING, schedule_reading
-from xerscope.app import ui
-from xerscope.app.baselines import (
-    baseline_for,
-    baseline_for_checks,
-    origin_baseline,
+from xerscope.analysis.readings import (
+    ES_MIN_MAX_CLOCK,
+    ES_MIN_MAX_STARTED_BASELINE,
+    KPI_FORMULAS,
+    SPI_WINDOW_READING,
+    baseline_change_text,
+    es_min_max_reading,
+    p6_finish_reading,
+    schedule_reading,
 )
+from xerscope.analysis.variance_by_group import WBS_LEVEL_1, group_of_tasks, variance_by_group, variance_reading
+from xerscope.app import ui
+from xerscope.app.baselines import baseline_for, baseline_for_checks
 from xerscope.app.cache import (
     memo,
     metric_result,
@@ -50,16 +58,13 @@ from xerscope.app.downloads import (
 )
 from xerscope.app.session import counted
 from xerscope.app.state import (
-    RULE_ORIGIN,
-    RULE_P6_VIEW,
     baseline_warnings,
+    checks_rule,
     page_header,
     require_store,
     snapshot_picker,
 )
-from xerscope.store import SnapshotStore
 from xerscope.viz.charts import INDEX_ALERT, build_index_trend, build_scurve
-from xerscope.xer import Snapshot
 
 COST_COLUMNS = ["bac_cost", "pv_cost", "ev_cost", "spi_cost"]
 COST_MEASURES = ["BAC cost", "PV cost", "EV cost", "SPI"]  # the rows of the calculation table that read costs
@@ -82,21 +87,6 @@ ACTIVITY_COLUMNS = [
 
 
 EV_BASIS_COLUMNS = {"bl_labor_hr": "ev_labor_hr", "bl_start": "ev_start", "bl_finish": "ev_finish"}
-
-
-def cumulative_baselines(
-    store: SnapshotStore, snapshot: Snapshot, p6_view: bool
-) -> tuple[Baseline | None, Baseline | None]:
-    """Return the baseline the cumulative figures of ``snapshot`` read, and the same not relinked.
-
-    PV, EV, SPI, the Earned Schedule and the S-curve read the origin of the series (``origin_baseline``): a
-    cumulative index needs a baseline that does not move. With ``p6_view`` they read this update's own
-    baseline, P6's Planned Value of the week. The second one is for ``evm_series``, which relinks each
-    update's renumbered tasks itself.
-    """
-    if p6_view:
-        return baseline_for(snapshot), baseline_for(snapshot, link=False)
-    return origin_baseline(store, snapshot), origin_baseline(store, snapshot, link=False)
 
 
 def format_points(change: float) -> str:
@@ -178,6 +168,8 @@ def window_text(window: pd.Series | None) -> str:
     )
     if window["baseline_changes"]:
         text += "; the baseline changed in between, each week is read on the plan in force that week"
+    if pd.isna(window["ev_gain_hr"]):
+        text += "; not summed: a week opens on an update without a baseline of its own"
     return text + "."
 
 
@@ -247,12 +239,15 @@ def show_earned_schedule(
     since_first: pd.Series,
     lag: tuple[int, float],
     weeks: pd.DataFrame,
+    p6_finish: pd.Timestamp | None,
+    since_baseline: pd.Series | None,
 ) -> None:
     """Where the update stands on its plan in time, at what pace, and whether it ends on the planned finish.
 
     Three groups of figures, one per question, then the figures put in words (``schedule_reading``) and the
     weeks the 4 weeks' figures add up (``window_weeks``). ``lag``: ``copied_lag`` of the update, warned
-    about under the figures.
+    about under the figures. ``p6_finish``: the finish P6 forecasts, set against the pace held so far: SPI(t),
+    or SPI(t) ``since_baseline`` was made (``gains_since_baseline``) when work was under way then.
     """
     ui.section(
         "Earned Schedule",
@@ -267,6 +262,8 @@ def show_earned_schedule(
     pace_4w = gain_ratio(window, "es_gain_min", "at_gain_min")
     pace_all = gain_ratio(since_first, "es_gain_min", "at_gain_min")
     finish_planned = schedule.finish_at(1.0)
+    held = pace_held(schedule, since_baseline)
+    finish_so_far = schedule.finish_at(held.ratio)
     finish_4w, finish_all = schedule.finish_at(pace_4w), schedule.finish_at(pace_all)
     st.markdown("**Where the project stands**")
     ui.kpis(
@@ -321,6 +318,20 @@ def show_earned_schedule(
         [
             ("Planned finish", ui.fmt_date(schedule.plan_finish), None, "The last planned finish of the baseline."),
             (
+                "Forecast finish (P6)",
+                ui.fmt_date(p6_finish, "n/a"),
+                None,
+                "The latest finish of the update, as P6 scheduled what is left: the durations entered, not the "
+                "pace held. Compare it with the next one.",
+            ),
+            (
+                "Forecast finish (pace so far)",
+                ui.fmt_date(finish_so_far, "n/a"),
+                None,
+                "When the plan ends if what is left of it is done at the SPI(t) of this update; since the baseline "
+                "was made when work was under way then: the text below says how many days that covers.",
+            ),
+            (
                 "Forecast finish (4 weeks)",
                 ui.fmt_date(finish_4w, "n/a"),
                 None,
@@ -352,25 +363,54 @@ def show_earned_schedule(
         ],
         formulas=KPI_FORMULAS,
     )
-    st.info(
-        schedule_reading(
-            gap,
-            ui.fmt_date(schedule.es_date),
-            pace_4w,
-            pace_all,
-            ui.fmt_date(finish_4w, ""),
-            ui.fmt_date(finish_all, ""),
-            ui.fmt_date(schedule.plan_finish),
-            schedule.tspi,
-        ),
-        icon=":material/schedule:",
+    against_p6 = p6_finish_reading(p6_finish, finish_so_far, held.ratio, held.days, held.baseline_date)
+    reading = schedule_reading(
+        gap,
+        ui.fmt_date(schedule.es_date),
+        pace_4w,
+        pace_all,
+        ui.fmt_date(finish_4w, ""),
+        ui.fmt_date(finish_all, ""),
+        ui.fmt_date(schedule.plan_finish),
+        schedule.tspi,
+        against_p6,
     )
+    st.info(reading, icon=":material/schedule:")
     lag_text = copied_lag_text(*lag)
     if lag_text is not None:
         st.warning(lag_text, icon=":material/warning:")
     if not weeks.empty:
         with st.expander("The weeks of the 4 weeks' figures", icon=":material/table_rows:"):
             ui.table(weeks, key="ev_window_weeks", reading="ev_window_weeks")
+
+
+def show_variance_by_group(snapshot, baseline, earned_values: pd.DataFrame) -> None:
+    """Who carries the variance: the SV of the page by WBS level 1 or by the values of a task code, and in words."""
+    ui.section(
+        "Who carries the variance",
+        "The SV above, shared out: which part of the WBS, discipline or contractor is behind plan, and by how much.",
+    )
+    group = st.selectbox(
+        "Share the variance by",
+        [WBS_LEVEL_1, *dict.fromkeys(snapshot.code_values["code_type"])],
+        help="WBS level 1, or a task code of the update (ACTVTYPE in the file). Pick the one that says who does the "
+        "work: the first row is then who to call.",
+        key="ev_variance_group",
+    )
+    groups = variance_by_group(earned_values, group_of_tasks(snapshot, group), snapshot.by_code["total_float_d"])
+    st.info(ui.md_text(variance_reading(groups)), icon=":material/groups:")
+    ui.table(
+        groups,
+        key="ev_variance",
+        reading="ev_variance",
+    )
+    csv_download(
+        groups.assign(split_by=group),
+        f"variance_{ui.stamp(snapshot.data_date)}.csv",
+        "Download the variance by group (CSV)",
+        key="ev_variance_csv",
+        sources=sources_of(snapshot, baseline=baseline),  # as the page's other downloads: prepared once for all
+    )
 
 
 def show_costs_ignored(snapshot) -> None:
@@ -511,7 +551,27 @@ def show_calculation(row: pd.Series, baseline, snapshot, point, costs: bool) -> 
         )
 
 
-def show_charts(series: pd.DataFrame, curve: pd.DataFrame, snapshot, baseline, costs: bool, code_filter) -> None:
+def _what_measures(snapshot, store) -> str:
+    """Return what gives the update shown a baseline: the choice of the window serves the latest one alone."""
+    if snapshot.source == store.latest.source:
+        return "Choose a baseline from the sidebar's Baseline line"
+    return "An update before the latest is read on the one its file names: put the P6 XML export next to the files"
+
+
+def own_baselines_text(series: pd.DataFrame, is_planned: bool) -> str:
+    """Which baseline the points of the series are read against, and how many updates are left blank."""
+    against = "its own planned dates (`target_*`)" if is_planned else "its own baseline"
+    text = f"Each update is read against {against}, true at its status date."
+    without = int(series["bac_hr"].isna().sum())
+    if without:
+        text += f" Left blank, without a baseline at hand: {counted(without, 'update')}."
+    return text
+
+
+def show_charts(
+    series: pd.DataFrame, curve: pd.DataFrame, snapshot, baseline, costs: bool, code_filter, changes: pd.DataFrame
+) -> None:
+    """The S-curve, the indices by update and their table; ``changes``: ``baseline_changes``, marked and told."""
     ui.section(
         "S-curve",
         "Planned value from the baseline, earned value and actual hours per update, "
@@ -548,17 +608,15 @@ def show_charts(series: pd.DataFrame, curve: pd.DataFrame, snapshot, baseline, c
     }
     if costs and series["spi_cost"].notna().any():
         indices = {"spi_cost": "SPI", **indices}
-    ui.chart(build_index_trend(series, indices))
-    if baseline.is_planned:
-        st.caption(
-            f"Baseline = the planned dates (`target_*`) of the update shown, {ui.md_text(snapshot.label)}: every "
-            "update's PV and SPI above is measured against them. Showing another update measures the whole "
-            "history against that update's planned dates."
-        )
+    ui.chart(build_index_trend(series, indices, changes["data_date"].tolist()))
+    st.caption(own_baselines_text(series, baseline.is_planned))
+    if not changes.empty:
+        told = "\n".join(f"- {ui.md_text(baseline_change_text(change))}" for _, change in changes.iterrows())
+        st.info(f"The indices on each side of a new baseline are not one trend.\n{told}", icon=":material/flag:")
     # VAC and the actual hours of baselined work are read above, for the update shown
     hidden = ["bac_hr", "vac_hr", "ac_baselined_hr"] + ([] if costs else COST_COLUMNS)
     # the first update has no PV yet: its indices are missing, written as a dash
-    shown, overrides = ui.numbers_as_text(series.drop(columns=hidden), INDEX_COLUMNS)
+    shown, overrides = ui.numbers_as_text(series.drop(columns=[*hidden, "baseline_changed"]), INDEX_COLUMNS)
     ui.table(shown, overrides=overrides, key="ev_updates", reading="ev_updates")
 
 
@@ -611,22 +669,115 @@ def show_activity_detail(snapshot, baseline, point, earned_values: pd.DataFrame)
             )
 
 
+ES_MIN_MAX_COLUMNS = [
+    "task_code",
+    "task_name",
+    "bl_start",
+    "bl_duration_d",
+    "pct_complete",
+    "earned_date",
+    "es_wd",
+    "bl_total_float_d",
+    "late_earned_date",
+    "late_es_wd",
+]
+
+
+def show_es_min_max_reading(result: EarnedScheduleMinMax) -> None:
+    """Say what the figures were counted on, then put them in words (``es_min_max_reading``)."""
+    st.caption(
+        f"Actual time {result.actual_time_wd:.1f} wd, planned duration {result.planned_duration_wd:.1f} wd, from "
+        f"{ui.fmt_date(result.plan_start)}. {ES_MIN_MAX_CLOCK}"
+    )
+    finish_min, finish_max = result.finish_at_es_min, result.finish_at_es_max
+    st.info(
+        es_min_max_reading(
+            result.es_min_wd,
+            ui.md_text(result.es_min_task_code),
+            ui.fmt_date(finish_min, ""),
+            result.es_max_wd,
+            ui.md_text(result.es_max_task_code),
+            ui.fmt_date(finish_max, ""),
+            is_es_min_finish_earlier=finish_min is not None and finish_max is not None and finish_min < finish_max,
+        ),
+        icon=":material/schedule:",
+    )
+    if result.started_in_baseline:
+        st.warning(ES_MIN_MAX_STARTED_BASELINE.format(count=result.started_in_baseline))
+
+
+def show_earned_schedule_min_max(snapshot, baseline, cache_key: tuple) -> None:
+    """Show ESmin and ESmax, the finishes they forecast and the tasks behind them.
+
+    (analysis/earned_schedule_min_max.py)
+    """
+    ui.section(
+        "Earned Schedule min-max",
+        "The Earned Schedule read task by task: where the most delayed and the most advanced paths stand on the "
+        "baseline, and the finish each gives if what is left goes as planned.",
+    )
+    include_level_of_effort = st.toggle(
+        "Include level of effort",
+        value=False,
+        key="ev_es_min_max_loe",
+        help="Off, level of effort tasks are left out: their dates follow other tasks, and one that spans the "
+        "project can set ESmin by itself.",
+    )
+    result = memo(
+        cache_key + (include_level_of_effort,), earned_schedule_min_max, snapshot, baseline, include_level_of_effort
+    )
+    if result.note:
+        st.caption(f"Not computed: {result.note}.")
+        return
+
+    def working_days(value: float | None) -> str:
+        return "n/a" if value is None else f"{value:.1f} wd"
+
+    ui.kpis(
+        [
+            (
+                "ESmin",
+                working_days(result.es_min_wd),
+                None,
+                "The most delayed path: the lowest baseline position, float added, of the tasks below 100 %.",
+            ),
+            (
+                "ESmax",
+                working_days(result.es_max_wd),
+                None,
+                "The most advanced path: the highest baseline position of the tasks above 0 %.",
+            ),
+            (
+                "Forecast finish (ESmin)",
+                ui.fmt_date(result.finish_at_es_min, "n/a"),
+                None,
+                "When the plan ends if the most delayed path sets the finish and what is left goes as planned.",
+            ),
+            (
+                "Forecast finish (ESmax)",
+                ui.fmt_date(result.finish_at_es_max, "n/a"),
+                None,
+                "The same for the most advanced path.",
+            ),
+        ],
+        formulas=KPI_FORMULAS,
+    )
+    show_es_min_max_reading(result)
+    with st.expander("The tasks behind ESmin and ESmax"):
+        names = snapshot.by_code["task_name"].reindex(result.activities.index)
+        ui.table(
+            result.activities.assign(task_name=names).reset_index(),
+            columns=ES_MIN_MAX_COLUMNS,
+            max_height=ui.TABLE_LONG,
+            key="ev_es_min_max",
+            reading="ev_es_min_max",
+        )
+
+
 store = require_store()
 top = st.container()
-snapshot_column, view_column = st.columns([3, 1], vertical_alignment="bottom")
-with snapshot_column:
-    snapshot = snapshot_picker(store, "Update", key="ev_snap")
-with view_column:
-    p6_view = st.toggle(
-        "P6 view: the file's baseline",
-        value=False,
-        key="ev_p6_view",
-        help="Reads PV, EV, SPI, the Earned Schedule and the S-curve against this update's own baseline, as P6 "
-        "computes its Planned Value. Off, they read the origin of the series, the baseline that does not move "
-        "from one update to the next. The four weeks' window reads the plan in force each week either way.",
-    )
-baseline, series_baseline = cumulative_baselines(store, snapshot, p6_view)
-rule = RULE_P6_VIEW if p6_view else RULE_ORIGIN
+snapshot = snapshot_picker(store, "Update", key="ev_snap")
+baseline = baseline_for(snapshot)
 with top:
     page_header(
         "Earned value",
@@ -635,11 +786,11 @@ with top:
         lead="Labor hours, computed like P6's earned value fields. Planned value follows the baseline dates, "
         "earned value follows the % complete reported in the update.",
         baseline=baseline,
-        rule=rule,
+        rule=checks_rule(baseline),
     )
-    baseline_warnings(snapshot, baseline, series=True)
+    baseline_warnings(snapshot, baseline)
 if baseline is None:
-    ui.need("Choose a baseline from the sidebar's Baseline line (a loaded snapshot or a separate BL file).")
+    ui.need(f"No baseline for this update. {_what_measures(snapshot, store)}, or show another update.")
     st.stop()
 if baseline.bac_hours <= 0:
     st.warning(
@@ -652,8 +803,8 @@ code_filter = pick_code_filter(snapshot, "ev")
 part, part_baseline = update_and_baseline_of_code(snapshot, baseline, code_filter)
 if code_filter is not None:
     st.caption(
-        f"Filtered on {ui.md_text(code_filter.type_name)}: BAC, PV, EV, AC, ETC, BEI and the curves count only "
-        "the tasks of the values picked, read in each update."
+        f"Filtered on {ui.md_text(code_filter.type_name)}: BAC, PV, EV, AC, ETC, BEI, ESmin, ESmax and the curves "
+        "count only the tasks of the values picked, read in each update."
     )
     if part_baseline.bac_hours <= 0:
         st.info("The tasks of the values picked hold no budgeted labor hours in the baseline: nothing to earn.")
@@ -661,9 +812,8 @@ if code_filter is not None:
 
 # which baseline: its label alone is not unique (two baselines of one P6 XML export with the same data
 # date); its source and the project it was read from are ("planned dates" baselines differ per update);
-# the switch too, so that a figure of one view is never read in the other
 identity = (baseline.label, baseline.source, baseline.snapshot.source, baseline.snapshot.project_id)
-cache_key = ("evm", p6_view, *identity, baseline.ev_basis, code_filter)
+cache_key = ("evm", *identity, baseline.ev_basis, code_filter)
 update_key = (snapshot.source, str(snapshot.data_date))
 # the update's lists (techniques not modelled, tasks not in the baseline, curves) as its KPIs computed them
 point = memo(cache_key + ("point", *update_key), ev_point, part, part_baseline)
@@ -679,11 +829,12 @@ gains = memo(
     st.session_state.get("guid_link", False),
     code_filter,
 )
+# each update on its own baseline: the same for whichever update is shown
 series = memo(
-    cache_key + ("series",),
-    evm_series,
+    ("evm_series", code_filter),
+    evm_series_on_own_baselines,
     store,
-    series_baseline,  # each update linked to it on its own renumbered tasks
+    partial(baseline_for, link=False),  # linked in the series, on each update's own renumbered tasks
     st.session_state.get("guid_link", False),
     code_filter,
 )
@@ -711,7 +862,9 @@ if not costs:
     show_costs_ignored(snapshot)
 show_calculation(row, baseline, snapshot, point, costs)
 show_anomalies(ev_anomalies(series[series["data_date"] <= snapshot.data_date]))
-show_since_baseline(memo(cache_key + ("since", *update_key), gains_since_baseline, part, part_baseline))
+show_variance_by_group(part, baseline, earned_values)
+since_baseline = memo(cache_key + ("since", *update_key), gains_since_baseline, part, part_baseline)
+show_since_baseline(since_baseline)
 lag = memo(cache_key + ("copied_lag", *update_key), copied_lag, part, part_baseline)
 show_earned_schedule(
     schedule,
@@ -719,6 +872,17 @@ show_earned_schedule(
     gains_since_first(gains, snapshot.data_date),
     lag,
     window_weeks(gains, snapshot.data_date, schedule.hours_per_day),
+    part.activities["finish"].max(),  # of the tasks shown: finish_date stays the project's under a task code
+    since_baseline,
 )
-show_charts(series, curve, part, part_baseline, costs, code_filter)
+show_earned_schedule_min_max(part, part_baseline, cache_key + ("es_min_max", *update_key))
+changes = memo(
+    ("baseline_changes", code_filter),
+    baseline_changes,
+    store,
+    partial(baseline_for, link=False),
+    st.session_state.get("guid_link", False),
+    code_filter,
+)
+show_charts(series, curve, part, part_baseline, costs, code_filter, changes)
 show_activity_detail(snapshot, baseline, point, earned_values)

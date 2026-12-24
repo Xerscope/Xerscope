@@ -125,6 +125,7 @@ pytest_add_cli_args_test_selection = [
     "tests/test_ppc_code_filter.py",
     "tests/test_calendar_blob_error_blind.py",
     "tests/test_audit_edges_xer.py",
+    "tests/test_report_month.py",
 ]
 
 [tool.ruff]
@@ -155,18 +156,13 @@ convention = "pep257"
 "tests/test_sheets.py" = ["N802"]
 # Docstring debt of main at f98589e: per file, the rules it does not meet yet. A new file has no
 # entry; a file brought to the standard loses its line; no line gains a rule.
-"src/xerscope/analysis/ask/__init__.py" = ["D205", "D209"]
-"src/xerscope/analysis/ask/answer.py" = ["D205", "D209", "D210", "D401", "D403"]
-"src/xerscope/analysis/ask/bench.py" = ["D205", "D209", "D400", "D401"]
 "src/xerscope/analysis/ask/clauses.py" = ["D102", "D205", "D209", "D401", "D403"]
-"src/xerscope/analysis/ask/filters.py" = ["D102", "D103", "D205", "D209", "D210", "D401"]
 "src/xerscope/analysis/ask/funnel.py" = ["D205", "D209", "D210", "D401", "D403"]
 "src/xerscope/analysis/ask/generated.py" = ["D205", "D209", "D401"]
 "src/xerscope/analysis/ask/grammar.py" = ["D101", "D205", "D209", "D401", "D403"]
 "src/xerscope/analysis/ask/lexer.py" = ["D205", "D209", "D401"]
 "src/xerscope/analysis/ask/lexicon.py" = ["D103", "D205", "D209", "D401"]
 "src/xerscope/analysis/ask/parser.py" = ["D205", "D209", "D401"]
-"src/xerscope/analysis/ask/suggested.py" = ["D205", "D209", "D401"]
 "src/xerscope/analysis/ask/text.py" = ["D102", "D103", "D107", "D205", "D209", "D401", "D402"]
 "src/xerscope/analysis/ask/vocab.py" = ["D205", "D209", "D401", "D403"]
 "src/xerscope/analysis/audit.py" = ["D101", "D103", "D205", "D209", "D401"]

@@ -19,10 +19,11 @@ from ..analysis import Baseline
 from ..analysis.changelog import RETROACTIVE_ACTUALS, plan_changes
 from ..analysis.cpm import ScheduleError
 from ..analysis.delay_by_code import delay_by_code
-from ..analysis.evm import evm_series, forecast_curve, pv_curve
+from ..analysis.evm import BaselineOf, evm_series_on_own_baselines, forecast_curve, pv_curve
 from ..analysis.forensics import half_step_series
 from ..analysis.longest_path import STAYED, due_soon, next_lowest_float, open_path, path_changes
 from ..analysis.progress import (
+    baseline_date_and_gap,
     finish_shift_since_first,
     milestone_slips,
     milestone_trend,
@@ -170,10 +171,8 @@ def _milestones(store: SnapshotStore, month: SnapshotStore, baseline: Baseline |
     is_open = ~slips["complete"].astype(bool) & ~slips["deleted"]
     rows = []
     for code, slip in slips[is_open].iterrows():
-        task, now = new.by_code.loc[code], slip["latest_forecast"]
-        end = "start" if task["is_start_milestone"] else "finish"
-        planned = None if baseline is None else baseline.frame[f"bl_{end}"].get(code)
-        lost = None if pd.isna(planned) else 0.0 - new.activity_working_days(task["clndr_id"], planned, now)
+        now = slip["latest_forecast"]
+        planned, gap_wd = (None, None) if baseline is None else baseline_date_and_gap(new, code, now, baseline)
         is_new = code not in old.by_code.index
         rows.append(
             {
@@ -183,7 +182,7 @@ def _milestones(store: SnapshotStore, month: SnapshotStore, baseline: Baseline |
                 "month_start": None if is_new else slip["first_forecast"],
                 "latest_forecast": now,
                 "month_wd": None if is_new else slip["slip_wd"],
-                "baseline_wd": None if lost is None else round(lost, 1),
+                "baseline_wd": gap_wd,
             }
         )
     columns = ["task_code", "task_name", "bl_finish", "month_start", "latest_forecast", "month_wd", "baseline_wd"]
@@ -239,15 +238,22 @@ def reasons_unplaced(figures: MonthFigures, reasons: Iterable[tuple[str, str]]) 
     return [written for written in left if _is_of_month(written[0], figures)]
 
 
+def _progress(store: SnapshotStore, baseline_for: BaselineOf) -> pd.DataFrame:
+    """Return the earned value of the updates that have a baseline, each read against its own."""
+    return evm_series_on_own_baselines(store, baseline_for).dropna(subset=["bac_hr"]).reset_index(drop=True)
+
+
 def gather_month(
-    store: SnapshotStore, results: Results, baseline: Baseline | None, code_type: str | None, span: Span
+    store: SnapshotStore, results: Results, baseline_for: BaselineOf, code_type: str | None, span: Span
 ) -> MonthFigures:
     """Return the figures of one month of ``store``.
 
-    ``results``: the checks of its last and of its opening update, as ``figures.gather`` takes them.
+    ``results``: the checks of its last and of its opening update, as ``figures.gather`` takes them, as
+    ``baseline_for``, the baseline of each update.
     """
     until_end, month = _between(store, 0, span.end), _between(store, span.start, span.end)
     old, new = month.first, month.latest
+    baseline = baseline_for(new)
     charted = _weeks(_between(store, min(span.start, max(0, span.end + 1 - CHARTED_UPDATES)), span.end))
     by_code, unattributed_wd = _by_code(month, code_type)
     moves = path_changes(old, new)
@@ -268,7 +274,7 @@ def gather_month(
         by_code=by_code,
         unattributed_wd=unattributed_wd,
         milestones=_milestones(until_end, month, baseline),
-        progress=None if baseline is None else evm_series(until_end, baseline),
+        progress=None if baseline is None else _progress(until_end, baseline_for),
         planned_curve=None if baseline is None else pv_curve(baseline, new),
         forecast=forecast_curve(new),
         ppc=ppc_series(until_end).tail(len(month) - 1).reset_index(drop=True),

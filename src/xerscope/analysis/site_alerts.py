@@ -7,7 +7,7 @@ later (rather a finishing or handover item).
 finished and is on the longest path.
 
 An item with several candidate activities raises an alert when each of them would; when only some
-would, no alert is raised and ``note`` says so. These readings are the maintainer's (docs/adr/0034):
+would, no alert is raised and ``note`` says so. These readings are the maintainer's (docs/adr/0037):
 no standard defines them, they enter no score, and an open item does not prove an activity unfinished.
 """
 

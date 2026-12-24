@@ -15,9 +15,9 @@ from xerscope.analysis.baseline import (
     KIND_FALLBACK,
     KIND_IN_FILE,
     KIND_NONE,
+    KIND_PICKED,
     KIND_PLANNED,
     KIND_PROBABLE,
-    KIND_SERIES,
     baseline_in_file,
     named_with_id,
     relinked,
@@ -38,7 +38,7 @@ from xerscope.app.baseline_export import (
     candidates,
     is_undecided,
 )
-from xerscope.app.baseline_file import _baseline_file_source, baseline_files_tag
+from xerscope.app.baseline_file import BASELINE_FILES, _baseline_file_source
 from xerscope.app.session import (
     BL_EACH,
     BL_FILE,
@@ -64,7 +64,7 @@ def _baseline_from_choice(sidebar, store: SnapshotStore, choice: str, basis: str
     if choice == BL_NONE:
         return None
     if choice != BL_FILE:
-        return _series(_update_baseline(store, choice, basis), choice)
+        return _picked(_update_baseline(store, choice, basis), choice)
     source = _baseline_file_source(env_path, exports)
     if source is not None:
         st.session_state["baseline_digest"] = _digest(source[1])
@@ -73,31 +73,31 @@ def _baseline_from_choice(sidebar, store: SnapshotStore, choice: str, basis: str
         sidebar.caption(f"{how}, or pick one of the loaded snapshots.")
         return None
     try:
-        # a P6 XML export holds the baselines themselves: the one the latest update names, if it is there
-        pointer = _xml_baseline_id(source, store.latest.file_baseline.proj_id) or file_project(source)
+        # what the window picked in the file; else, in a P6 XML export, the baseline the latest update names
+        pointer = file_project(source) or _xml_baseline_id(source, store.latest.file_baseline.proj_id)
         snapshot = _parse(*source, project_id=pointer)
     except XerError as exc:
         sidebar.error(f"Baseline not read: {ui.md_text(exc)}")
         return None
     if is_pmxml(source[1]):
         sidebar.caption(f"P6 XML baseline {ui.md_text(snapshot.project_code)}")
-    return _series(Baseline.from_snapshot(snapshot, basis), choice)
+    return _picked(Baseline.from_snapshot(snapshot, basis), choice)
 
 
 def file_project(source: tuple[str, bytes | DiskFile]) -> str | None:
-    """Return the project picked in the window for a separate baseline XER of several projects, None for its default.
+    """Return what the window picked in a separate baseline file, None for its default.
 
-    Only one of the file's own projects is taken; a P6 XML file is read by the baseline the update names.
+    A project of an XER, a baseline of a P6 XML export; one the file does not hold is not taken.
     """
     chosen = st.session_state.get("bl_file_project")
     if not chosen or is_pmxml(source[1]):
-        return None
+        return _xml_baseline_id(source, chosen)
     return chosen if chosen in set(_parse(*source).file_projects["proj_id"]) else None
 
 
-def _series(baseline: Baseline, choice: str) -> Baseline:
-    """Return ``baseline`` as the one baseline of the whole series: ``choice`` is BL_FILE or an update's label."""
-    return replace(baseline, kind=KIND_SERIES, found_by=choice, source=baseline.label)
+def _picked(baseline: Baseline, choice: str) -> Baseline:
+    """Return ``baseline`` as picked for the latest update: ``choice`` is BL_FILE or an update's label."""
+    return replace(baseline, kind=KIND_PICKED, found_by=choice, source=baseline.label)
 
 
 def _update_baseline(store: SnapshotStore, choice: str, basis: str) -> Baseline:
@@ -134,13 +134,24 @@ def kind_of(baseline: Baseline | None) -> str:
     return KIND_NONE if baseline is None else baseline.kind
 
 
+def _is_latest_update(snapshot: Snapshot) -> bool:
+    """Tell whether ``snapshot`` is the latest update of the series, the one a picked baseline applies to."""
+    store = st.session_state.get("store")
+    return store is None or snapshot.source == store.latest.source
+
+
 def _fallback_baseline(snapshot: Snapshot) -> Baseline | None:
-    """Return the fallback chosen in the window, as it applies to ``snapshot`` (a file with no usable baseline)."""
+    """Return the fallback chosen in the window, as it applies to ``snapshot`` (a file with no usable baseline).
+
+    Planned dates are each update's own; a separate file or a loaded update serves the latest update alone,
+    and an undecided one it was chosen for by name.
+    """
     fallback, choice = st.session_state.get("fallback"), st.session_state.get("bl_fallback", BL_NONE)
     if fallback == BL_PLANNED:
         built = _planned(snapshot)
         return replace(built, kind=KIND_FALLBACK, found_by=choice, source=f"fallback ({BL_PLANNED})")
-    if isinstance(fallback, Baseline):
+    is_asked_for = st.session_state.get("bl_undecided", {}).get(snapshot.source) == UNDECIDED_FALLBACK
+    if isinstance(fallback, Baseline) and (is_asked_for or _is_latest_update(snapshot)):
         what = "separate baseline file" if choice == BL_FILE else "loaded update"
         return replace(fallback, kind=KIND_FALLBACK, found_by=choice, source=f"fallback ({what}): {fallback.label}")
     return None
@@ -249,7 +260,11 @@ def _file_baseline(snapshot: Snapshot) -> Baseline | None:
 
 
 def baseline_for(snapshot: Snapshot, link: bool | None = None) -> Baseline | None:
-    """Return the sidebar's baseline, as it applies to ``snapshot``.
+    """Return the baseline ``snapshot`` is measured against, its own.
+
+    An update is true at its status date, and a baseline is made again in the life of a project: the one
+    picked in the window (a separate file, a loaded update, none) applies to the latest update alone. The
+    earlier ones keep the baseline their file names, when it is held, and have none otherwise.
 
     ``link`` (default: the window's option "Link renumbered tasks by GUID"): with the tasks ``snapshot``
     renumbered under their new IDs. Built once per data set: the banner, the page and each check ask
@@ -264,18 +279,17 @@ def baseline_for(snapshot: Snapshot, link: bool | None = None) -> Baseline | Non
 
 
 def _built_baseline(snapshot: Snapshot, link: bool) -> Baseline | None:
-    """Return the sidebar's baseline for ``snapshot``, with its renumbered tasks relinked when ``link``."""
+    """Return the baseline of ``snapshot`` (``baseline_for``), with its renumbered tasks relinked when ``link``."""
     choice = st.session_state.get("baseline")
     if choice == BL_EACH:
         baseline = _per_file_baseline(snapshot)
     elif choice == BL_PLANNED:
         baseline = _planned(snapshot)
+    elif _is_latest_update(snapshot):
+        baseline = choice  # the one picked, or None
     else:
-        baseline = choice if isinstance(choice, Baseline) else None
+        baseline = _named_baseline(snapshot)
     return relinked(baseline, snapshot) if link and baseline is not None else baseline
-
-
-ORIGIN = "origin"  # ``Baseline.found_by`` of the series' origin, which the cumulative earned value reads
 
 
 def baseline_for_checks(snapshot: Snapshot, link: bool | None = None) -> Baseline | None:
@@ -283,48 +297,35 @@ def baseline_for_checks(snapshot: Snapshot, link: bool | None = None) -> Baselin
 
     Its file's own P6 Project Baseline when the file holds one, else the sidebar's (``baseline_for``):
     P6 Check Schedule and the DCMA 14-Point Assessment define their items on the baseline assigned in
-    the update, whatever the window chose for the series. ``link``: as ``baseline_for``.
+    the update, whatever the window picked. ``link``: as ``baseline_for``.
     """
     in_file = _file_baseline(snapshot)
     if in_file is None:
         return baseline_for(snapshot, link)
-    return linked_baseline("checks", in_file, snapshot, link)
+    return _linked_file_baseline(in_file, snapshot, link)
 
 
-def origin_baseline(store: SnapshotStore, snapshot: Snapshot, link: bool | None = None) -> Baseline | None:
-    """Return the sidebar's baseline of the first update, as it applies to ``snapshot``.
-
-    The origin the cumulative earned value is read against: with "Baseline in each file" the first file's
-    baseline, with planned dates the first file's planned dates, with a series choice that choice. A
-    cumulative index needs a baseline that does not move. Kind ``KIND_SERIES``, found by ``ORIGIN``, unless
-    the origin is probable or chosen, kinds every page warns about; None when the first update has none.
-    ``link``: as ``baseline_for``.
-    """
-    origin = baseline_for(store.first, link=False)
-    if origin is None:
-        return None
-    kind = origin.kind if origin.kind in (KIND_PROBABLE, KIND_CHOSEN) else KIND_SERIES
-    source = f"origin of the series ({store.first.source}): {origin.source or origin.label}"
-    return linked_baseline("origin", replace(origin, kind=kind, found_by=ORIGIN, source=source), snapshot, link)
-
-
-def linked_baseline(rule: str, baseline: Baseline, snapshot: Snapshot, link: bool | None) -> Baseline:
-    """Return ``baseline`` as it applies to ``snapshot``, relinked once per data set under ``rule``.
+def _linked_file_baseline(baseline: Baseline, snapshot: Snapshot, link: bool | None) -> Baseline:
+    """Return ``baseline``, the one the file of ``snapshot`` holds, relinked once per data set.
 
     With the tasks ``snapshot`` renumbered under their new IDs when ``link`` (None: the window's option
-    "Link renumbered tasks by GUID"); ``baseline`` itself otherwise. ``rule`` names the resolution that
-    asks ("checks", "origin"): the two read different baselines of one update.
+    "Link renumbered tasks by GUID"); ``baseline`` itself otherwise.
     """
     if link is None:
         link = st.session_state.get("guid_link", False)
     if not link:
         return baseline
     cache = _cache_for("_linked_baselines", data_identity())
-    linked = cache.get((rule, snapshot.source))
+    linked = cache.get(snapshot.source)
     if linked is None:
         linked = relinked(baseline, snapshot)
-        cache[rule, snapshot.source] = linked
+        cache[snapshot.source] = linked
     return linked
+
+
+def _named_baseline(snapshot: Snapshot) -> Baseline | None:
+    """Return the baseline the file of ``snapshot`` names: held by the file, else found in the export."""
+    return _file_baseline(snapshot) or _resolved_baseline(snapshot)
 
 
 def _per_file_baseline(snapshot: Snapshot) -> Baseline | None:
@@ -332,34 +333,35 @@ def _per_file_baseline(snapshot: Snapshot) -> Baseline | None:
 
     An undecided update takes no fallback: it is measured once its baseline is chosen in the window.
     """
-    baseline = _file_baseline(snapshot) or _resolved_baseline(snapshot)
+    baseline = _named_baseline(snapshot)
     if baseline is not None or is_undecided(snapshot):
         return baseline
     return _fallback_baseline(snapshot)
 
 
 def _baseline_identity() -> tuple:
-    """Return what the sidebar's baseline is.
+    """Return what the baselines of the updates depend on.
 
-    The choice, the EV basis with the GUID link option (always:
-    ``baseline_for`` relinks the baseline whatever the analysis reads), and, for an uploaded file, its
-    bytes and the project read from it.
+    The choice; the EV basis with the GUID link option (always: ``baseline_for`` relinks the baseline whatever
+    the analysis reads); the separate file's bytes and the project read from it. Then what gives the updates
+    their own, whatever is picked for the latest: the project each file names, the fallback, the choice of the
+    undecided ones and the export they are looked for in. Planned dates need none of these.
     """
     baseline = st.session_state.get("baseline")
     project = st.session_state.get("bl_file_project")
     basis = (st.session_state.get("ev_basis"), st.session_state.get("guid_link", False))
-    if isinstance(baseline, Baseline):
-        return baseline.label, basis, st.session_state.get("baseline_digest"), project
-    if baseline == BL_EACH:  # resolved per snapshot: which project each file names
-        store = st.session_state.get("store")
-        pointers = tuple(
-            (snapshot.source, snapshot.file_baseline.proj_id, snapshot.file_baseline.usable) for snapshot in store or ()
-        )
-        fallback = (st.session_state.get("bl_fallback"), st.session_state.get("baseline_digest"), project)
-        chosen = tuple(sorted(st.session_state.get("bl_undecided", {}).items()))
-        export = baseline_files_tag(st.session_state)  # the export the updates are looked for in
-        return baseline, basis, pointers, fallback, chosen, export
-    return baseline, basis  # None, or BL_PLANNED (resolved per snapshot)
+    if baseline == BL_PLANNED:
+        return baseline, basis
+    picked = baseline.label if isinstance(baseline, Baseline) else baseline
+    separate_file = (st.session_state.get("baseline_digest"), project)
+    pointers = tuple(
+        (snapshot.source, snapshot.file_baseline.proj_id, snapshot.file_baseline.usable)
+        for snapshot in st.session_state.get("store") or ()
+    )
+    fallback = st.session_state.get("bl_fallback")
+    undecided = tuple(sorted(st.session_state.get("bl_undecided", {}).items()))
+    export = st.session_state.get(BASELINE_FILES, ())
+    return picked, basis, pointers, separate_file, fallback, undecided, export
 
 
 def data_identity(baseline: bool = True) -> tuple:

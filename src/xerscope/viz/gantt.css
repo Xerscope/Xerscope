@@ -2,22 +2,13 @@
    colours and fonts come from the theme's --st-* variables, which Streamlit updates live when the viewer
    switches theme; the bars' (--Normal, --colour on each bar), --deleted and --path come from the data.
    light-dark() follows the color-scheme Streamlit sets on the app. */
-* { box-sizing: border-box; }
 #gantt {
-  --ink: var(--st-text-color);
   --secondary: color-mix(in srgb, var(--st-text-color) 75%, var(--st-background-color));
   --muted: color-mix(in srgb, var(--st-text-color) 60%, var(--st-background-color));
-  --background: var(--st-background-color);
-  --band: var(--st-secondary-background-color);
-  --axis: var(--st-border-color);
   --grid: color-mix(in srgb, var(--st-border-color) 45%, transparent);
   --card: var(--st-secondary-background-color);
   --shadow: light-dark(rgba(60, 50, 30, 0.1), rgba(0, 0, 0, 0.45));
-  --accent: var(--st-link-color);
-  --added: var(--st-green-color);
-  --path: var(--st-orange-color); /* the longest path: amber, on the bars' line and on its links */
   --late: var(--st-red-color); /* a finish later than before, a negative float: the frame of a bar */
-  --late-text: var(--st-red-text-color, var(--st-red-color)); /* the same in text: 4.5:1 on a WBS band too */
   --bar: var(--Normal);
   --line: color-mix(in srgb, var(--st-text-color) 55%, var(--st-background-color));
   --motion: 180ms cubic-bezier(0.22, 0.8, 0.3, 1);
@@ -25,43 +16,9 @@
   display: flex; flex-direction: column; gap: 10px; position: relative; /* the separator is placed in it */
   font: 13.5px/1.3 var(--st-font); color: var(--ink); background: var(--background);
 }
-button, input { font: inherit; color: inherit; }
-button { cursor: pointer; }
-button:focus-visible, .find:focus-visible, .scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.label { color: var(--secondary); font: 11px var(--st-code-font); letter-spacing: 0.09em; text-transform: uppercase; }
-.gap { flex: 1; }
+button:focus-visible, .find:focus-visible, select:focus-visible, .scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* The updates, under the chart: play, then one stop per update; the one shown has its length of the line */
-.strip { display: flex; align-items: center; gap: 20px; padding: 6px 0 2px; }
-.strip button { background: none; border: 0; }
-.strip .play-button {
-  width: 56px; height: 56px; flex: none; border-radius: 50%; display: grid; place-items: center;
-  color: var(--background); background: var(--ink); transition: transform var(--motion);
-}
-.strip .play-button:hover { transform: scale(1.06); }
-.play { border: 9px solid transparent; border-left: 14px solid currentColor; border-right-width: 0; margin-left: 4px; }
-.pause { width: 14px; height: 16px; border: solid currentColor; border-width: 0 4px; }
-.stops { flex: 1; display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.strip .update {
-  position: relative; flex: 1 0 116px; padding: 13px 8px 4px 0; text-align: left; color: var(--secondary);
-  border-top: 1px solid var(--axis); transition: color var(--motion);
-}
-.strip .update::before {
-  content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--ink);
-  transform: scaleX(0); transform-origin: left; transition: transform 350ms cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.strip .update:hover { color: var(--ink); }
-.strip .update:hover::before { transform: scaleX(0.25); }
-.strip .update[aria-current] { color: var(--ink); }
-.strip .update[aria-current]::before { transform: none; }
-.date { display: block; white-space: nowrap; }
-.move { display: flex; align-items: center; gap: 8px; margin-top: 3px; font-size: 18px; font-weight: 500; white-space: nowrap; }
-.tally { display: flex; gap: 4px; font-size: 12px; }
-.tally span { padding: 0 6px; border-radius: 9px; line-height: 18px; color: var(--ink); background: color-mix(in srgb, var(--line) 28%, transparent); }
-.loss { color: var(--late-text); }
-.gain { color: var(--st-green-text-color, var(--ink)); }
-
-/* The command bar: the rows shown, the search, the list of changes, the full screen */
+/* The command bar: the search, what is drawn (rows, relationships, scale), the changes, the full screen */
 .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .toolbar button {
   color: var(--secondary); background: transparent; border: 1px solid transparent; border-radius: 3px; padding: 5px 11px;
@@ -69,15 +26,16 @@ button:focus-visible, .find:focus-visible, .scroll:focus-visible { outline: 2px 
 }
 .toolbar button:disabled { opacity: 0.4; cursor: default; }
 .toolbar button:hover:enabled { color: var(--ink); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.toolbar.views > button { border-color: var(--axis); }
+.toolbar.views > button, .picker { min-height: 34px; border: 1px solid var(--axis); border-radius: 5px; }
+.picker { display: inline-flex; align-items: center; gap: 2px; padding-left: 11px; color: var(--secondary); transition: border-color var(--motion); }
+.picker:hover { border-color: var(--muted); }
+.picker span::after { content: ":"; }
+/* as wide as the choice shown, where the browser can; the list opens in the colours of the page: the browser
+   draws it from these two */
+.picker select { field-sizing: content; max-width: 210px; padding: 5px 8px 5px 4px; background: var(--background); color: var(--ink); border: 0; border-radius: 5px; cursor: pointer; }
 .toolbar button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
-.segments {
-  display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 4px; border: 1px solid var(--axis);
-}
-.toolbar .segments button { padding: 4px 9px; }
-.toolbar .segments button[aria-pressed="true"] { background: var(--ink); color: var(--background); border-color: transparent; }
 .find {
-  width: 200px; padding: 5px 11px; background: transparent; border: 1px solid var(--muted); border-radius: 3px;
+  width: 200px; min-height: 34px; padding: 5px 11px; background: transparent; border: 1px solid var(--muted); border-radius: 5px;
   transition: border-color var(--motion), width var(--motion);
 }
 .find::placeholder { color: var(--secondary); opacity: 1; }
@@ -85,7 +43,7 @@ button:focus-visible, .find:focus-visible, .scroll:focus-visible { outline: 2px 
 /* The chart on the page itself: no card, hairlines only */
 .main { display: flex; flex: 1; min-height: 0; border-top: 1px solid var(--axis); border-bottom: 1px solid var(--axis); }
 .overview { position: relative; width: 64px; flex: none; margin: 8px 0 8px 14px; background: var(--card); cursor: pointer; touch-action: none; }
-.overview.off { display: none; }
+.overview.off, .with-side .overview { display: none; }
 .overview canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .overview i { position: absolute; left: 0; right: 0; min-height: 8px; border: 1px solid var(--muted); background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .overview b { display: none; }
@@ -221,9 +179,29 @@ svg.links { transition: opacity var(--motion); }
 }
 .labels .link-label { position: absolute; }
 
-/* The list of changed relationships, beside the rows */
-.panel { width: 300px; flex: none; overflow-y: auto; scrollbar-width: thin; margin-left: 14px; border-left: 1px solid var(--axis); }
-.panel-title { position: sticky; top: 0; padding: 12px 14px 10px; font-weight: 600; background: var(--background); }
+/* Beside the rows: the task picked, or the list of changed relationships (gantt_side.js) */
+.panel { width: 300px; flex: none; overflow-y: auto; scrollbar-width: thin; margin-left: 14px; padding: 0 16px 12px; border-left: 1px solid var(--axis); background: var(--band); }
+/* the task picked */
+.panel h2 { margin: 2px 0 8px; font: 600 20px/1.2 var(--st-heading-font, var(--st-font)); overflow-wrap: anywhere; }
+.panel .late { margin-top: 4px; color: var(--late-text); }
+.side-top { display: flex; align-items: center; justify-content: space-between; padding-top: 10px; }
+.side-title { margin: 18px 0 6px; font: inherit; color: var(--secondary); }
+.panel .close { width: 28px; height: 28px; border: 0; border-radius: 5px; background: none; font-size: 18px; line-height: 1; }
+.panel .close:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.primary, .secondary { width: 100%; min-height: 36px; margin-top: 8px; border-radius: 5px; border: 1px solid var(--axis); background: none; }
+.primary { margin-top: 14px; color: var(--background); background: var(--ink); border-color: var(--ink); }
+.secondary:hover { border-color: var(--muted); }
+.neighbour {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-bottom: 8px; padding: 8px 12px;
+  text-align: left; background: var(--background); border: 1px solid var(--axis); border-radius: 5px; transition: border-color var(--motion);
+}
+.neighbour:hover:enabled { border-color: var(--muted); }
+.neighbour:disabled { cursor: default; color: inherit; }
+.neighbour.driving { border-left: 3px solid var(--line); } /* it sets the dates: the thick line of the chart's links */
+.words { display: flex; flex-direction: column; min-width: 0; }
+.words .text { font-weight: 500; }
+.relation { flex: none; font: 12px var(--st-code-font); }
+.panel-title { position: sticky; top: 0; padding: 12px 14px 10px; font-weight: 600; background: var(--band); }
 .change {
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: calc(100% - 16px); margin: 0 8px 8px; padding: 10px 12px;
   text-align: left; border: 0; border-left: 3px solid var(--line); border-radius: 3px; background: color-mix(in srgb, var(--line) 8%, transparent);
@@ -235,7 +213,6 @@ svg.links { transition: opacity var(--motion); }
 
 /* The legend, under the chart: the bars' signs, then the lines of the relationships */
 .footer { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; font-size: 12px; }
-.relations { gap: 8px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--secondary); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend span[title] { cursor: help; }
@@ -251,7 +228,7 @@ svg.links { transition: opacity var(--motion); }
 
 .tip {
   position: fixed; z-index: 10; pointer-events: none; display: none; max-width: 360px; padding: 9px 12px; color: var(--ink);
-  background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(10px);
+  background: var(--card);
   border: 1px solid var(--axis); border-radius: 4px; box-shadow: 0 10px 30px -8px var(--shadow);
 }
 .tip .title { font-weight: 600; margin-bottom: 4px; }
@@ -276,20 +253,33 @@ svg.links { transition: opacity var(--motion); }
   content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 3px; background: var(--accent);
 }
 .splitter:focus-visible { outline: none; }
+/* the same, at the left edge of a column's header (gantt_columns.js) */
+.ghead > div + div { position: relative; }
+.splitter.column { left: 0; bottom: 0; height: 28px; } /* one height, whatever the lines of the title */
+.splitter.column::before { top: 6px; width: 1px; height: 16px; border-radius: 0; background: var(--axis); }
 
 /* "Whole project" (gantt.js): the grid keeps the names, the number columns step aside */
 .whole .cols { grid-template-columns: 1fr; }
 .whole .ghead > div:not(:first-child), .whole .row .num { display: none; }
 
-/* full screen: the chart over the whole page, a state of the page (gantt.js: host.xsFull) */
-#gantt { scroll-margin-top: 64px; } /* brought under the page's top bar (gantt.js) */
-#gantt.full { position: fixed; inset: 0; z-index: 1000001; height: 100vh !important; padding: 14px 18px; }
+/* full screen: the chart fills the dialog that covers the page (page_cover.js) */
+#gantt.full { height: 100% !important; padding: 14px 18px; }
+/* a chart too narrow for the grid's columns, the timeline and a task's sheet side by side: the grid keeps its names */
+#gantt { container-type: inline-size; }
+@container (max-width: 1060px) {
+  .with-side :is(.ghead > div + div, .row .num) { display: none; }
+  .with-side .cols { grid-template-columns: 1fr; }
+}
+@container (max-width: 640px) {
+  .panel { width: 220px; }
+  .overview { display: none; }
+  .find { width: 150px; }
+}
 @media (max-width: 640px) {
   .cols { grid-template-columns: 1fr; }
   .ghead > div + div, .row .num { display: none; } /* the columns after the name */
   .ghead { overflow: hidden; }
   .overview { display: none; }
-  .strip .play-button { width: 46px; height: 46px; }
   .main { flex-direction: column; }
   .panel { width: auto; max-height: 45%; border-left: 0; border-top: 1px solid var(--axis); }
   .find { width: 100%; }

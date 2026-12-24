@@ -48,6 +48,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
+from itertools import pairwise
 
 import numpy as np
 import pandas as pd
@@ -55,7 +56,7 @@ import pandas as pd
 from ..store import SnapshotStore
 from ..xer import Snapshot
 from ..xer.calendar import TimeAxis, WorkCalendar, union_of
-from .baseline import Baseline, relinked, restricted
+from .baseline import Baseline, is_same_plan, relinked, restricted
 from .checks import AnalysisContext, CheckResult, run_metric
 from .standards import Metric
 from .task_filters import CodeFilter
@@ -725,6 +726,9 @@ def update_and_baseline_of_code(
     return replace(snapshot, tasks=tasks[tasks["task_code"].isin(kept)]), restricted(baseline, kept)
 
 
+BaselineOf = Callable[[Snapshot], Baseline | None]  # the baseline of each update, its own; None without one
+
+
 def evm_series(
     store: SnapshotStore, baseline: Baseline, link_by_guid: bool = False, code_filter: CodeFilter | None = None
 ) -> pd.DataFrame:
@@ -738,13 +742,66 @@ def evm_series(
     return pd.DataFrame(rows)
 
 
+def evm_series_on_own_baselines(
+    store: SnapshotStore,
+    baseline_for: BaselineOf,
+    link_by_guid: bool = False,
+    code_filter: CodeFilter | None = None,
+) -> pd.DataFrame:
+    """Return ``evm_series`` with each update read against its own baseline, the one ``baseline_for`` gives it.
+
+    A baseline is made again in the life of a project, and an update is true at its status date: one
+    baseline over the whole series would give the earlier updates a plan they did not have. An update
+    without a baseline keeps its date and nothing else. ``baseline_changed``: the update before it was not
+    read on the same plan, so the difference of the two is no progress; False for the first update.
+    """
+    baselines = [baseline_for(snapshot) for snapshot in store]
+    rows = [
+        _own_row(snapshot, baseline, link_by_guid, code_filter)
+        for snapshot, baseline in zip(store, baselines, strict=True)
+    ]
+    changed = [not is_same_plan(before, after) for before, after in pairwise(baselines)]
+    return pd.DataFrame(rows).assign(baseline_changed=[False, *changed])
+
+
+def _own_row(snapshot: Snapshot, baseline: Baseline | None, link_by_guid: bool, code_filter: CodeFilter | None) -> dict:
+    """The figures of ``snapshot`` against ``baseline``, or its date alone without one."""
+    if baseline is None:
+        return {"data_date": snapshot.data_date}
+    linked = relinked(baseline, snapshot) if link_by_guid else baseline
+    return ev_point(*update_and_baseline_of_code(snapshot, linked, code_filter)).as_row()
+
+
+def plan_before(store: SnapshotStore, baseline_for: BaselineOf) -> Baseline | None:
+    """Return the plan in force before the latest update's: the last one read by an earlier update that differs.
+
+    None without a baseline on the latest update, or when no earlier one was read on another plan. A copy of
+    the baseline under a new P6 id is the same plan (``is_same_plan``), and planned dates are none.
+    """
+    plans = _plans_read(store, baseline_for)
+    if not plans or plans[-1][0] is not store.latest:
+        return None
+    in_force = plans[-1][1]
+    return next((earlier for _, earlier in reversed(plans) if not is_same_plan(earlier, in_force)), None)
+
+
+def _plans_read(store: SnapshotStore, baseline_for: BaselineOf) -> list[tuple[Snapshot, Baseline]]:
+    """Return the updates read on a baseline, each with it: neither those without one nor those on planned dates,
+    which move with each update."""
+    read = [(snapshot, baseline_for(snapshot)) for snapshot in store]
+    return [(snapshot, baseline) for snapshot, baseline in read if baseline is not None and not baseline.is_planned]
+
+
 def update_and_previous(series: pd.DataFrame, data_date: pd.Timestamp) -> tuple[pd.Series, pd.Series | None]:
     """From :func:`evm_series`: the row of the update at ``data_date`` (the last one when several
     updates share the date) and the row of the update before it (the last one with an earlier
-    date), None for the first update."""
+    date). None for the first update, and for one read on another plan than the update before it
+    (:func:`evm_series_on_own_baselines`)."""
     row = series[series["data_date"] == data_date].iloc[-1]
     earlier = series[series["data_date"] < data_date]
-    return row, None if earlier.empty else earlier.iloc[-1]
+    if earlier.empty or row.get("baseline_changed", False):
+        return row, None
+    return row, earlier.iloc[-1]
 
 
 def change_since_previous(row: pd.Series, previous: pd.Series | None, column: str) -> float | None:
@@ -834,10 +891,7 @@ class EarnedSchedule:
             return None
         if pace is None or not pace > 0:
             return None
-        try:
-            return self.plan_time.axis().add(self.status_date, (self.pd_min - self.es_min) / pace)
-        except ValueError:  # a pace so low that the date is beyond what a calendar can hold
-            return None
+        return date_after(self.plan_time, self.status_date, (self.pd_min - self.es_min) / pace)
 
     def as_row(self) -> dict:
         return {
@@ -881,6 +935,20 @@ def _es_minutes(spread: _Spread, ev: float, first: int, last: int) -> tuple[int,
     return reached, passed - 1
 
 
+# why an Earned Schedule figure is not computed (``EarnedSchedule.note``, ``EarnedScheduleMinMax.note``)
+NO_STATUS_DATE = "no status date"
+PLANNED_DATES_BASELINE = "baseline = the planned dates of the update: a late start does not show in them"
+BEFORE_THE_PLAN = "status date before the plan starts"
+
+
+def date_after(calendar: WorkCalendar, date: pd.Timestamp, minutes: float) -> pd.Timestamp | None:
+    """Return ``date`` moved by ``minutes`` of working time of ``calendar``; None beyond what it can hold."""
+    try:
+        return calendar.axis().add(date, minutes)
+    except ValueError:
+        return None
+
+
 def _plan_time(baseline_snapshot: Snapshot, frame: pd.DataFrame, hours_per_day: float) -> WorkCalendar:
     """The working time of at least one of the calendars the rows of ``frame`` are spread on, as
     ``_Spread`` reads them (a blank id: the baseline's project calendar)."""
@@ -912,9 +980,9 @@ def earned_schedule(snapshot: Snapshot, baseline: Baseline) -> EarnedSchedule:
         status_date=snapshot.data_date,
     )  # fmt: skip
     if snapshot.data_date is None:
-        return replace(result, note="no status date")
+        return replace(result, note=NO_STATUS_DATE)
     if baseline.is_planned:
-        return replace(result, note="baseline = the planned dates of the update: a late start does not show in them")
+        return replace(result, note=PLANNED_DATES_BASELINE)
     if measured.empty:
         return replace(result, note="no baseline activity of the update with hours and both EV dates")
     dates = pd.concat([measured["bl_start"], measured["bl_finish"]])  # a finish before its start: _Spread
@@ -928,7 +996,7 @@ def earned_schedule(snapshot: Snapshot, baseline: Baseline) -> EarnedSchedule:
         result, plan_start=plan_start, plan_finish=plan_finish, pd_min=pd_min, at_min=at_min, plan_time=plan_time
     )
     if snapshot.data_date < plan_start:
-        return replace(result, note="status date before the plan starts")
+        return replace(result, note=BEFORE_THE_PLAN)
     spread = _Spread.build(baseline.snapshot, frame, "ev_labor_hr", "ev_start", "ev_finish", "bl_clndr_id")
     minutes = _es_minutes(spread, result.ev_hr, plan_start.value // MINUTE_NS, plan_finish.value // MINUTE_NS)
     reached, last_held = sorted(pd.Timestamp(minute * MINUTE_NS) for minute in minutes)
@@ -999,7 +1067,7 @@ def _measured(
 
 def weekly_gains(
     store: SnapshotStore,
-    baseline_for: Callable[[Snapshot], Baseline | None],
+    baseline_for: BaselineOf,
     link_by_guid: bool = False,
     code_filter: CodeFilter | None = None,
 ) -> pd.DataFrame:
@@ -1024,7 +1092,7 @@ def weekly_gains(
             row["ev_gain_hr"] = next_point.ev_hr - point.ev_hr
             row["pv_gain_hr"] = next_point.pv_hr - point.pv_hr
             row["es_gain_min"], row["at_gain_min"] = time_gains(schedule, next_schedule)
-            row["baseline_changed"] = next_baseline is None or not next_baseline.frame.equals(baseline.frame)
+            row["baseline_changed"] = not is_same_plan(baseline, next_baseline)
             row["baseline"] = baseline.source or baseline.label
         rows.append(row)
     return pd.DataFrame(rows, columns=["data_date", "week_start", *GAIN_COLUMNS, "baseline_changed", "baseline"])
@@ -1034,6 +1102,13 @@ def _gap_days(schedule: EarnedSchedule) -> float:
     return float("nan") if schedule.gap_calendar_d is None else schedule.gap_calendar_d
 
 
+def _is_change(snapshot: Snapshot, old: Baseline, new: Baseline, code_filter: CodeFilter | None) -> bool:
+    """Tell whether ``new`` is another plan than ``old`` for the tasks ``code_filter`` holds in ``snapshot``."""
+    _, old_part = update_and_baseline_of_code(snapshot, old, code_filter)
+    _, new_part = update_and_baseline_of_code(snapshot, new, code_filter)
+    return not is_same_plan(old_part, new_part)
+
+
 def _change_row(
     snapshot: Snapshot, old: Baseline, new: Baseline, link_by_guid: bool, code_filter: CodeFilter | None
 ) -> dict:
@@ -1041,6 +1116,7 @@ def _change_row(
     point_old, schedule_old = _measured(snapshot, old, link_by_guid, code_filter)
     point_new, schedule_new = _measured(snapshot, new, link_by_guid, code_filter)
     gap_old, gap_new = _gap_days(schedule_old), _gap_days(schedule_new)
+    _, old_part = update_and_baseline_of_code(snapshot, old, code_filter)
     return {
         "data_date": snapshot.data_date,
         "gap_old_d": gap_old,
@@ -1049,7 +1125,7 @@ def _change_row(
         "bac_old_hr": point_old.bac_hr,
         "bac_new_hr": point_new.bac_hr,
         "added": len(set(point_old.unbaselined) - set(point_new.unbaselined)),
-        "removed": len(old.frame.index.difference(new.frame.index)),
+        "removed": len(old_part.frame.index.difference(new.frame.index)),
         "baseline_old": old.source or old.label,
         "baseline_new": new.source or new.label,
     }
@@ -1057,11 +1133,13 @@ def _change_row(
 
 def baseline_changes(
     store: SnapshotStore,
-    baseline_for: Callable[[Snapshot], Baseline | None],
+    baseline_for: BaselineOf,
     link_by_guid: bool = False,
     code_filter: CodeFilter | None = None,
 ) -> pd.DataFrame:
-    """One row per update whose baseline is not the previous update's: the update read on both plans.
+    """One row per update whose baseline is another plan than the last one read: the update read on both.
+    Same tasks, dates, hours and costs: one plan (``is_same_plan``). An update without a baseline, or read on
+    its own planned dates, which move with it, is passed over; a change outside ``code_filter`` is none.
     ``gap_old_d`` / ``gap_new_d``: its time gap (``EarnedSchedule.gap_calendar_d``) on the plan it leaves
     and on the one it takes; ``absorbed_d``: new - old, the lag the change takes out of every cumulative
     figure (Lipke, MetSIG webinar 2007: "information is always lost with a new baseline"). ``bac_old_hr``
@@ -1070,11 +1148,11 @@ def baseline_changes(
     ``baseline_old`` / ``baseline_new``: where each plan comes from. An absorbed lag with the same BAC is a
     copy of the project under way; a BAC that grows is scope added. ``link_by_guid``, ``code_filter``: as
     ``evm_series``."""
-    rows = []
-    for index in range(1, len(store)):
-        old, new = baseline_for(store[index - 1]), baseline_for(store[index])
-        if old is not None and new is not None and not new.frame.equals(old.frame):
-            rows.append(_change_row(store[index], old, new, link_by_guid, code_filter))
+    rows = [
+        _change_row(snapshot, old, new, link_by_guid, code_filter)
+        for (_, old), (snapshot, new) in pairwise(_plans_read(store, baseline_for))
+        if _is_change(snapshot, old, new, code_filter)
+    ]
     columns = ["data_date", "gap_old_d", "gap_new_d", "absorbed_d", "bac_old_hr", "bac_new_hr", "added", "removed"]
     return pd.DataFrame(rows, columns=[*columns, "baseline_old", "baseline_new"])
 
@@ -1094,7 +1172,7 @@ def moving_window(gains: pd.DataFrame, data_date: pd.Timestamp, days: int = 28) 
     window = upto[upto["week_start"] >= starts.max()]
     sums = window[GAIN_COLUMNS].astype(float).sum(skipna=False)
     counts = {"window_start": starts.max(), "weeks": len(window)}
-    return pd.Series({**sums, **counts, "baseline_changes": int(window["baseline_changed"].fillna(False).sum())})
+    return pd.Series({**sums, **counts, "baseline_changes": int(window["baseline_changed"].eq(True).sum())})
 
 
 def window_weeks(gains: pd.DataFrame, data_date: pd.Timestamp, hours_per_day: float, days: int = 28) -> pd.DataFrame:
@@ -1199,7 +1277,7 @@ def forecast_curve(snapshot: Snapshot) -> pd.DataFrame:
 def bei_series(
     store: SnapshotStore,
     bei_metrics: Mapping[str, Metric],
-    baseline_for: Callable[[Snapshot], Baseline | None],
+    baseline_for: BaselineOf,
     result_of: Callable[[Metric, Snapshot], CheckResult] | None = None,
     code_filter: CodeFilter | None = None,
 ) -> pd.DataFrame:
