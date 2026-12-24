@@ -55,6 +55,10 @@ STATUS_STYLE = {
 GANTT = st.components.v2.component("xerscope_gantt", **gantt_assets())  # type: ignore[arg-type]
 # the Gantt's Trace Logic (viz/logic_graph.js), registered the same way
 LOGIC_GRAPH = st.components.v2.component("xerscope_logic_graph", **logic_graph_assets())  # type: ignore[arg-type]
+# what shuts the menu on a phone: a component, as deploy/Caddyfile refuses the inline script of st.html
+MENU_CLOSER = st.components.v2.component(
+    "xerscope_page_menu", js=Path(__file__).with_name("page_menu.js").read_text(encoding="utf-8")
+)
 
 
 STRICT_READINGS = "XERSCOPE_STRICT_READINGS"  # set by the tests: a figure without a reading raises
@@ -856,7 +860,10 @@ def page_menu(sections: Mapping[str, list[st.Page]], current: st.Page) -> None:
     """Write the menu in the sidebar, the same at every width: one entry per section, which opens its first page."""
     first_pages = {name: _shown_pages(pages)[0] for name, pages in sections.items()}
     shown = next(name for name, pages in sections.items() if current in pages)
-    _page_links(st.sidebar.container(key="page_menu"), first_pages, shown)
+    menu = st.sidebar.container(key="page_menu")
+    _page_links(menu, first_pages, shown)
+    with menu:
+        MENU_CLOSER(key="page_menu_closer")
 
 
 def section_tabs(sections: Mapping[str, list[st.Page]], current: st.Page) -> None:

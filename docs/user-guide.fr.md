@@ -1248,7 +1248,7 @@ pour les fichiers.
 
 Le menu a six entrées, les mêmes à toutes les largeurs d'écran. Dans une fenêtre basse, comme un
 écran 4K de salle de réunion à l'échelle 300 %, les marges et les titres se resserrent et un libellé long
-passe sur deux lignes ; les fenêtres **Files** et **Baseline** utilisent toute la hauteur pour leur contenu. Sur un téléphone, le bouton en haut à gauche l'ouvre. Les pages d'une entrée sont des onglets au-dessus de la page.
+passe sur deux lignes ; les fenêtres **Files** et **Baseline** utilisent toute la hauteur pour leur contenu. Sur un téléphone, le bouton en haut à gauche l'ouvre, et il se referme une fois une entrée choisie. Les pages d'une entrée sont des onglets au-dessus de la page.
 
 Le tableau suivant liste les pages dans l'ordre du menu. La colonne Mise à jour indique quelle
 mise à jour lit une page. *Partagée* désigne la liste **Update**, dont le choix se reporte sur les
