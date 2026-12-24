@@ -408,3 +408,57 @@ def test_a_pair_with_a_level_that_differs_is_reported():
         "a.fr.md: heading 3: French line 3: ### Deux; English line 3: ## Two",
         "b.fr.md: no b.md",
     ]
+
+
+# Coverage of docs/doc-map.md, the table of the documentation overhaul. Delete this whole block with
+# that page at step 6 of the overhaul: nothing above reads it.
+DOC_MAP = "docs/doc-map.md"
+MAP_ACTIONS = ("move", "split", "merge", "link", "archive", "drop", "keep")
+
+
+def map_rows(doc_map: str) -> list[list[str]]:
+    """The cells of each table row under "Where each section goes", escaped bars restored."""
+    table = doc_map.split("\n## Where each section goes\n")[1].split("\n## ")[0]
+    rows = []
+    for line in table.splitlines():
+        if line.startswith("| `"):
+            cells = re.split(r"(?<!\\)\|", line.strip())[1:-1]
+            rows.append([cell.strip().replace("\\|", "|") for cell in cells])
+    return rows
+
+
+def unlisted_sections(path: str, text: str, listed: set[str]) -> list[str]:
+    """The level-2 headings of ``path`` without a row, unless one row stands for the whole file."""
+    if listed & {"(whole file)", "(generated: whole file)"}:
+        return []
+    return [f"{path}: ## {heading}" for _, level, heading in headings(text) if level == 2 and heading not in listed]
+
+
+def doc_map_defects(documents: dict[str, str]) -> list[str]:
+    """Malformed rows, level-2 headings without a row, and documents the map does not name."""
+    rows = map_rows(documents[DOC_MAP])
+    defects = [
+        f"row without six cells or with an unknown action: {row}"
+        for row in rows
+        if len(row) != 6 or row[5].partition(":")[0] not in MAP_ACTIONS
+    ]
+    sections: dict[str, set[str]] = {}
+    targets = set()
+    for row in rows:
+        sections.setdefault(row[0].strip("`"), set()).add(row[1])
+        targets.add(row[-2].strip("`"))
+    for path, text in documents.items():
+        if path in sections:
+            defects += unlisted_sections(path, text, sections[path])
+        # Left out: the map itself, and a decision record written after it, which stays where it is.
+        elif path not in targets and path != DOC_MAP and not path.startswith("docs/adr/"):
+            defects.append(f"{path}: document not named")
+    return defects
+
+
+def test_every_section_has_its_row_in_the_documentation_map():
+    """Nothing is forgotten by the overhaul: each level-2 heading and each document is in the table."""
+    documents = markdown_documents()
+    assert map_rows(documents[DOC_MAP]), "no row read"
+    defects = doc_map_defects(documents)
+    assert not defects, f"add a row to {DOC_MAP}:\n" + "\n".join(defects)
