@@ -4,7 +4,7 @@
 |---|---|
 | Status | Accepted |
 | Date | 2026-11-03 (`fa33a37`, "Anonymised downloads: flagged lists and an XER extract", #37); the sidebar switch, on by default, and the per-session HMAC key the same day (`06db1af`, "UI/anon toggle", #56); codes redrawn when they spell an original on 2026-11-05 (`17eb135`, #113); project ids renewed on 2026-11-08 (`533a8e0`, #154) |
-| Scope | `src/xerscope/anonymize.py`, `src/xerscope/app/downloads.py`, `src/xerscope/app/loading.py` (sidebar switch), `src/xerscope/app/views/export.py`, `src/xerscope/app/views/debug.py`, `src/xerscope/app/diagnostic.py`, `src/xerscope/cli.py` (`ask-bench --anonymize`) |
+| Scope | `src/xerscope/anonymize.py`, `src/xerscope/app/downloads.py`, `src/xerscope/app/loading.py` (sidebar switch), `src/xerscope/app/views/export.py`, `src/xerscope/app/views/debug.py`, `src/xerscope/app/diagnostic.py`, `src/xerscope/cli.py` |
 | Sources | Oracle, "XER Import/Export Data Map Guide (Project)", P6 23 (column meanings of the allowlist, cited in the module docstring); [docs/architecture.md](../architecture.md), "Outside `analysis/`" (`anonymize.py`); [CONTRIBUTING.md](../../CONTRIBUTING.md), "Readable code" (Before / after, `Anonymizer.table`); commits `fa33a37`, `06db1af`, `17eb135`, `533a8e0` |
 
 ## Context
@@ -86,10 +86,8 @@ from more files serving a download of fewer. With the same key a code is the sam
 files were read, unless it was redrawn for spelling an original. Key and mappings live in the
 session state only.
 
-**CLI.** `xerscope ask-bench --anonymize` scores the Ask field on the anonymised copy of the
-file: the sentences are rewritten with the new WBS and resource codes, a case searching names
-is set aside, and a sentence still holding an original value is refused and counted, never
-printed.
+**CLI.** The Ask field's measurement command on an anonymised copy (`ask-bench --anonymize`) was removed with
+the engine it scored ([ADR-0042](0042-ask-proposes-filters-the-reader-picks.md)).
 
 ## Consequences
 
@@ -135,7 +133,6 @@ Follow-ups: none recorded in [docs/backlog.md](../backlog.md).
   `::test_debug_diagnostic_leaves_the_app_anonymised`,
   `::test_debug_diagnostic_in_plain_when_anonymous_exports_are_off`,
   `::test_health_all_sets_file_anonymised_holds_no_original_value`.
-- `tests/test_cli.py::test_ask_bench_anonymised_shows_no_original_name`.
 
 ## References
 
@@ -145,7 +142,6 @@ Follow-ups: none recorded in [docs/backlog.md](../backlog.md).
   `csv`, `zip_xers`, `zip_frames`, `leaks`).
 - `src/xerscope/app/downloads.py`: `anonymous_exports`, `anonymizer`, `fetch`, `sources_of`;
   `src/xerscope/app/loading.py` (the "Anonymous exports" toggle).
-- `src/xerscope/cli.py`: `_anonymised_bench`, `_anonymised_case`.
 - [docs/architecture.md](../architecture.md), "Outside `analysis/`" (`anonymize.py`) and §7
   (`downloads.py`); [CONTRIBUTING.md](../../CONTRIBUTING.md), "Readable code" (Before / after,
   `Anonymizer.table`).

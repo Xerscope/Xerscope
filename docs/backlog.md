@@ -191,8 +191,7 @@ identical (234 differ).
       (IDs, dates, floats as the only alternatives in a fixed sentence frame) with a role
       check; `ngram-simple` speculation and `-lm mmap+mlock` on llama-server; a fine-tuned
       Flan-T5-small on synthetic pairs under ONNX Runtime; or a GPU host on the tailnet. The
-      measurement client has been removed: a new measurement needs one again (`ask-bench`
-      scores the grammar only).
+      measurement client has been removed: a new measurement needs one again.
 - [ ] Parser: a tab inside a text value shifts the row's later fields (only fields beyond
       the %F width are warned of); a line break inside one cuts the row, its first part padded
       and the rest passed over, without a warning. None in the 407 XER files of
@@ -259,13 +258,9 @@ identical (234 differ).
 - [ ] Pocket ID accepts PKCE `plain` (`EnablePKCEPlainChallengeMethod: true`) and slides its
       refresh tokens without an absolute end: compensated in `deploy/Caddyfile.auth` and by a
       client that never refreshes (ADR-0031); propose the option upstream, then drop the filter.
-- [ ] The CI job `deploy` checks the sign-in up to Pocket ID's authorization request; a full
-      sign-in with a virtual authenticator (WebAuthn in Playwright), then revocation, logout
-      and the 8 h cookie, is not run yet. **Priority**: the first deployment (2026-12-02)
-      met four faults this run would have caught: the resumed sign-in refused by the PKCE
-      filter, Streamlit's WebSocket refused behind TLS (Host), a 6-character login code the
-      page cannot submit, an account without email. The run should also enrol a reader with a
-      login code (12 characters) and open the app's WebSocket.
+- [x] A full sign-in with a virtual authenticator in CI: `.github/workflows/signed-in.yml`
+      (`scripts/signed_in.py`), with the enrolment by login code, a reader who is not listed, the
+      WebSocket's origin, the cookies, Sign out and the logs. Still not run: the 8 h end of the cookie.
 - [ ] oauth2-proxy's error page (v7.15.6, `pkg/app/pagewriter/error.html`) carries one inline
       script, which the Content-Security-Policy of `deploy/Caddyfile` refuses: the status and the
       Go back / Sign in buttons show, the card holding the message no longer unfolds. Read in the

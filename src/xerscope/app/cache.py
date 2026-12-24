@@ -18,7 +18,7 @@ from xerscope.app.baselines import baseline_for, baseline_for_checks, data_ident
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
-MEMO_SIZE = 128  # entries per session; a standard holds at most 18 metrics, each its own entry
+MEMO_SIZE = 128  # entries per session, and one more per check of the uploaded standard (at most MAX_CHECKS)
 
 
 def memo(key: tuple, function, *arguments, keep: bool = True, baseline: bool = True):
@@ -41,7 +41,8 @@ def memo(key: tuple, function, *arguments, keep: bool = True, baseline: bool = T
         return cache[full_key]
     value = function(*arguments)
     if keep:
-        while len(cache) >= MEMO_SIZE:
+        uploaded = st.session_state.get("uploaded_standards", {})
+        while len(cache) >= MEMO_SIZE + sum(len(standard.metrics) for standard in uploaded.values()):
             cache.pop(next(iter(cache)))
         cache[full_key] = value
     return value

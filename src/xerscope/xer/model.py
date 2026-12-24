@@ -482,7 +482,7 @@ TASK_COLS = [
     "original_d",
     "pct_complete",
 ]
-REL_COLS_MODEL = ["pred_code", "succ_code", "type", "lag_hr", "lag_d", "is_external"]
+REL_COLS_MODEL = ["pred_code", "succ_code", "type", "lag_hr", "lag_d", "is_external", "aref"]
 ASSIGNMENT_COLS_MODEL = [
     "taskrsrc_id",
     "task_id",
@@ -1469,13 +1469,15 @@ def _relationships(inputs: _BuildInputs) -> tuple[pd.DataFrame, set, set, int]:
     all_relationships = inputs.all_relationships
     if all_relationships.empty:
         columns = ["task_id", "pred_task_id", "succ_code", "pred_code", "type", "lag_hr", "lag_d", "is_external"]
+        columns.append("aref")
         return pd.DataFrame(columns=columns), set(), set(), 0
     project_id, default_hours = inputs.project_id, inputs.fallback_hours_per_day
     relationships = _ensure_cols(
         all_relationships[all_relationships["proj_id"] == project_id].copy(),
-        ["pred_proj_id", "pred_type", "lag_hr_cnt"],
+        ["pred_proj_id", "pred_type", "lag_hr_cnt", "aref"],
     )
     relationships = relationships.copy()
+    _typed_dates(relationships, ["aref"], "TASKPRED", inputs)
     all_tasks = _ensure_cols(inputs.all_tasks.copy(), ["clndr_id"])
     code_by_id = all_tasks.set_index("task_id")["task_code"]
     hours_per_day_by_id = (

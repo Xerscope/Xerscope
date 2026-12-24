@@ -407,15 +407,18 @@ one of them works); a plan day = the hours per day of the update's project calen
 | `finish_at(pace)` | status date + `(PD − ES) / pace` minutes of plan time (Lipke, IEAC(t) = AT + (PD − ES) / PF(t)); none without ES, once ES = PD, or without a pace above 0 |
 | `weekly_gains` | per update after the first, both ends read on the baseline of the opening update (the plan in force during the week), the time gains from date to date on its plan time: `ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min`; `baseline_changed` when the closing update names another plan |
 | `moving_window`, `gain_ratio` | the weeks from the last update dated at least 28 days before the data date, summed; SPI (4 weeks) = Σ EV gained / Σ PV gained (`spi_by_window`, `spi_4w`), pace = Σ ES gained / Σ AT gained; `gains_since_first` the same over every week with all four gains (pace, all updates) |
-| `baseline_changes` | per update whose baseline differs from the previous update's: `gap_calendar_d` on the old and the new plan, `absorbed_d` = new − old, BAC of each, activities added and removed |
+| `baseline_changes` | per update whose baseline is another plan than the last one read (other tasks, dates, hours or costs, `is_same_plan`; updates without a baseline or on planned dates are passed over; under a task code, a change of its tasks): `gap_calendar_d` on the old and the new plan, `absorbed_d` = new − old, BAC of each, activities added and removed |
 | `gains_since_baseline` (`analysis/ev_since_baseline.py`) | EV, PV, ES and AT of the update less their values at the status date of the baseline's own project, measured on itself (its % complete is the progress it was copied with), on the tasks the update holds at both ends. SPI since the baseline = `(EV − EV₀) / (PV − PV₀)` (DCMA PAM 200.1 §3.1.2.1, written for an over target baseline; applied here to any baseline made under way); SPI(t) since the baseline = `(ES − ES₀) / (AT − AT₀)` (xerscope: the same differences in plan time; Lipke restarts AT and PD at a re-plan). None with planned dates, with a baseline dated on or after the update, or when nothing was planned nor earned at that date. The cumulative SPI and SPI(t) are unchanged |
 | `copied_lag` | in-progress activities that the baseline's own project had already started, with an EV finish before the baseline's status date, and their PV − EV (a baseline copied from a project under way) |
 | `schedule_gap_by_status` | EV − PV of the measured activities by status: count, BL hours, PV, EV, hours ahead and behind |
+| `variance_by_group` (`analysis/variance_by_group.py`) | EV − PV of the baseline tasks the update holds, summed by WBS level 1 or by value of a P6 activity code (several values: "CIV + ELEC"; none: "(no value)"; on the project node: "(project level)"), with BAC, PV, EV, SPI = EV / PV, the tasks behind, their lowest total float and the one with the most hours missing; the groups add up to the SV of `ev_point`. Pinned by `tests/test_variance_by_group.py` |
 
 The Earned value page shows plan reached, time gap and SPI(t); SPI, pace (4 weeks) and pace (all
-updates); planned finish, the forecast finishes (4 weeks, all updates, and the plan's pace, PF(t) = 1) and TSPI;
-and, for a baseline made under way, the SPI and SPI(t) since it was made. Pinned by
-`tests/test_earned_schedule.py` and `tests/test_ev_since_baseline.py`.
+updates); planned finish, P6's forecast finish, the forecast finishes (pace so far, 4 weeks, all updates, and the
+plan's pace, PF(t) = 1) and TSPI; and, for a baseline made under way, the SPI and SPI(t) since it was made. The pace
+so far (`pace_held`) is SPI(t), or SPI(t) since the baseline when there is one: it reads one update. Each row of
+`baseline_changes` is marked on the index chart and told under it. Pinned by `tests/test_earned_schedule.py`,
+`tests/test_ev_since_baseline.py` and `tests/test_baseline_moves.py`.
 
 **Anomalies** (`analysis/ev_anomalies.py`; GAO-20-195G chapter 19, "Validate the Data"; DOE EVMSIH 2.0, 16.A.3), read
 between one update and the next, the first from the start of the project: actual hours fell; earned hours fell;
@@ -598,6 +601,9 @@ test_milestone_slip_in_working_days. The chart rows (`plotted_trend`) blank the 
 update in which the milestone is complete with a forecast before that update's data date (it
 only repeats the actual date below the diagonal), so the line breaks there; open, reopened
 or complete-on-or-after-the-data-date points stay; the slippage table reads the full trend.
+With a baseline it adds (`milestones_against_baseline`) the milestone's date in it (start milestones: BL start) and
+`baseline_wd` = −(working days from that date to the latest forecast), then `plan_before_wd`, the same against the last
+earlier update's baseline that differs (`evm.plan_before`). Pinned by tests/test_baseline_moves.py.
 Pinned by test_mta_drops_a_milestone_complete_before_the_data_date. Each line keeps its own
 series colour (`viz/charts.py` `build_mta`); the last point and the end label show the sign of `last_week_wd`:
 red < 0 (later), green > 0 (earlier), no mark at 0. Pinned by
@@ -749,6 +755,7 @@ contemporaneous critical path of each time slice.
 | Quantity | Definition |
 |---|---|
 | longest path of an update | the activities P6 flagged (`TASK.driving_path_flag`, P6's Longest Path column) that are not complete; when the file flags none, the recalculated longest path (`cpm.schedule`), not complete; `source` = `P6 longest path` / `recalculated` / `none` (no flag and the file cannot be scheduled) |
+| `driving_tasks(snapshot, is_p6_only)` | the same activities, called driving ("longest path defines the sequence of driving activities that determine the project end date", Oracle P6 help, About Critical Path Activities; "the longest path is also referred to as the driving path", GAO-16-89G p. 78); `is_p6_only`: those P6 flagged and no other, none when it flagged none |
 | `change` of an activity on the path of either update | `stayed` (on both), `entered` (on the later only), `left: finished` (complete in the later), `left: still open` (in the later update, not complete, off its path: the path switched away from it), `left: deleted` (not in the later update) |
 | `path_changes` row | `change`, `float_before_d` (P6's `total_float_d` in the earlier update), then the standard activity columns (`populations.ACTIVITY_COLS`, `total_float_d` the later update's); a deleted activity shows the earlier update's, without a float after |
 | `path_churn` row | per update after the first: `on_path` = stayed + entered, `stayed`, `entered`, `left_finished`, `left_open`, `left_deleted`, `stability = stayed / (stayed + left_open)` (finished and deleted work could not stay; blank when nothing could), `path_source` of the later update, both sources when they differ |

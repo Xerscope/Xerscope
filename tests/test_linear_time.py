@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 import pytest
+from askkit import read
 
 from xerscope.analysis import query
 from xerscope.analysis.standards import loads_standard, parse_target
@@ -53,7 +54,7 @@ def test_an_uploaded_standard_with_a_long_malformed_target_is_refused_at_once():
     """
 
     def refused() -> None:
-        with pytest.raises(ValueError, match="write e.g."):
+        with pytest.raises(ValueError, match="target has 32005 characters; at most 200"):
             loads_standard(text.encode(), "own.toml")
 
     assert seconds(refused) < 0.5
@@ -156,4 +157,4 @@ def test_a_sentence_naming_no_node_is_read_in_bounded_time_with_a_large_lexicon(
         wbs={f"w{i}": f"Z{i:04d} · {word(7)} {word(6)} {word(8)}" for i in range(1000)},
         lexicon=lexicon,
     )
-    assert seconds(query.parse_keywords, "qqqqqqqq", vocabulary) < 1.0
+    assert seconds(read, "qqqqqqqq", vocabulary) < 1.0

@@ -24,6 +24,7 @@ from xerscope.report.sections import Table
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
+TEXT_CHARS = 20_000  # the longest text a field of the report takes, about seven printed pages
 DRAFTS = "report_draft"  # session key: period -> the layout being edited, with the planner's texts
 PERIOD = "report_period"  # the period shown: each keeps its own draft
 PERIOD_KEPT = "report_period_kept"  # the same, kept when the page is left
@@ -198,6 +199,7 @@ def comment_box(index: int, text: str, kind: str) -> None:
         value=text,
         key=field_key(index, "text"),
         placeholder="Left empty, the section is not printed." if kind == TEXT else "Optional",
+        max_chars=TEXT_CHARS,
         help="Printed in the report beside a blue line, so the reader sees that you wrote it.",
     )
 
@@ -233,6 +235,7 @@ def show_reasons(table: Table, draft: Layout) -> None:
             value=reasons.get(change, ""),
             key=reason_key(change),
             placeholder="Why was it changed?",
+            max_chars=TEXT_CHARS,
             help="Printed in the report beside this change.",
         )
 
@@ -253,6 +256,7 @@ def show_unplaced(reasons: list[tuple[str, str]]) -> None:
             value=reason,
             key=reason_key(change),
             placeholder="Emptied: deleted",
+            max_chars=TEXT_CHARS,
             help="Kept in your draft, not printed in the report. Empty it to delete it.",
         )
 
@@ -284,6 +288,7 @@ def show_section(index: int, draft: Layout, figures: AnyFigures) -> None:
             "Section title",
             value=section.title,
             key=field_key(index, "title"),
+            max_chars=TEXT_CHARS,
             help="The heading of this section in the report. Type over it to rename the section.",
         )
         for words in content.paragraphs:
@@ -306,6 +311,7 @@ def show_report(draft: Layout, figures: AnyFigures) -> None:
         "Report title",
         value=draft.title,
         key=head_key("title"),
+        max_chars=TEXT_CHARS,
         help="The title at the top of the report. Type over it, for instance to add the week number.",
     )
     written = PERIODS[draft.period]
@@ -316,6 +322,7 @@ def show_report(draft: Layout, figures: AnyFigures) -> None:
         value=draft.text,
         key=head_key("text"),
         placeholder="Optional: two or three sentences for the reader in a hurry",
+        max_chars=TEXT_CHARS,
         help="Printed under the four main figures, before the first section.",
     )
     for index, section in enumerate(draft.sections):

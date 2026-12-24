@@ -44,7 +44,7 @@ export default function (component) {
 
   // --- relationships --------------------------------------------------------------------
   // the links of the page (viz/gantt_logic.py), and how many changed ones each row has under it
-  const links = sentLinks.map(readLink);
+  const links = sentLinks.map((link) => readLink(link, payload.hasP6Driving));
   const changedLinks = links.filter((link) => link.change);
   const ancestorsOf = (id) => {
     const ids = [];
@@ -120,7 +120,8 @@ export default function (component) {
   //                      "Whole project"; kept across reruns
   //   host.xsMode:       the rows shown: "wbs" (the tree), "path" (longest path and changes) or
   //                      "driving" (the driving path of the activity picked)
-  //   host.xsLinks:      the relationships the viewer chose: "none", "path", "driving" or "changed"; none chosen,
+  //   host.xsLinks:      the relationships the viewer chose: "none", "path", "driving", "recalculated" or
+  //                      "changed"; none chosen,
   //                      the changed ones, or without any change the driving ones (linksShown)
   //   host.xsFull:       whether the chart covers the page (page_cover.js)
   //   host.xsScale:      the scale the viewer picked; none picked, the page's
@@ -406,24 +407,28 @@ export default function (component) {
   const LINK_CHOICES = [
     ["none", "None", () => false, "No relationship drawn, but those of the task picked."],
     ["path", "Longest path", (link) => link.isOnPath && link.change !== "deleted", "Driving relationships between two tasks that carry P6's Longest Path flag: the chain that sets the project finish."],
-    ["driving", "Driving", stillDrives, "A relationship drives when it sets its successor's early dates. Recalculated by xerscope's CPM: the XER does not export P6's Driving flag."],
+    ["driving", "Driving (P6 dates)", stillDrives, "A relationship drives when the date it allows reaches its successor's: it holds it there. Several can drive one task; driving is not critical. Read on the dates P6 stored: the XER does not export P6's own Driving flag."],
+    ["recalculated", "Driving (recalculated)", (link) => link.isRecalculatedDriving && link.change !== "deleted", "The same rule on the dates xerscope's CPM recalculates. It differs from the one above only where the recalculation differs from P6."],
     ["changed", "Changed", (link) => Boolean(link.change), "Relationships added, deleted, or whose type or lag changed since the update compared with."],
   ];
   // Before the viewer chooses: what changed; when nothing did, the driving relationships, so that a chart
   // with its logic on is never bare; on a large schedule they would cover the bars: the longest path then.
   const DRIVING_MAX = 1500;
+  const drivingKnown = { driving: payload.hasP6Driving, recalculated: payload.isDrivingKnown };
+  const drivingShown = payload.hasP6Driving ? "driving" : "recalculated";
   const firstChoice = () => {
     if (changedLinks.length) return "changed";
     const driving = links.filter((link) => link.isDriving).length;
-    return payload.isDrivingKnown && driving <= DRIVING_MAX ? "driving" : "path";
+    return drivingKnown[drivingShown] && driving <= DRIVING_MAX ? drivingShown : "path";
   };
   const linksFirstShown = firstChoice(); // counted once: linksShown is asked for each link of the schedule
-  const linksShown = () => host.xsLinks || linksFirstShown;
+  const canShow = (name) => name && (payload.isLogicPending || drivingKnown[name] !== false);
+  const linksShown = () => (canShow(host.xsLinks) ? host.xsLinks : linksFirstShown);
   const linkChoice = () => LINK_CHOICES.find(([name]) => name === linksShown()) || LINK_CHOICES[0];
   const showLinkBar = () => {
     const choices = [];
     for (const [name, label, isIn] of LINK_CHOICES) {
-      if (name === "driving" && !payload.isDrivingKnown && !payload.isLogicPending) continue;
+      if (!canShow(name)) continue;
       const count = name === "none" || payload.isLogicPending ? "" : " · " + links.filter(isIn).length;
       choices.push([name, label + count]);
     }
@@ -510,8 +515,11 @@ export default function (component) {
   const linkKey = (link) => link.from + " " + link.to + " " + link.type;
   const isFocus = (link) => linkKey(link) === host.xsFocus;
   const touchesSelected = (link) => selectedTask !== null && (link.from === selectedTask || link.to === selectedTask);
+  // solid: driving, on the dates of the choice; a deleted one, or one nothing tells of, is not dashed either
+  const isSolid = (link) => link.change === "deleted" || !drivingKnown[drivingShown] ||
+    (linksShown() === "recalculated" ? link.isRecalculatedDriving : link.isDriving);
   const linksDrawn = linkLayer({
-    isDrivingKnown: payload.isDrivingKnown, familyOf, isFocus,
+    isSolid, familyOf, isFocus,
     isLabelled: (link) => link.change || isFocus(link) || touchesSelected(link),
   });
   timelineColumn.append(gridLines, timeLayer, linksDrawn.svg, linksDrawn.labels);

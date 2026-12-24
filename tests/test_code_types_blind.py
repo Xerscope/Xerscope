@@ -32,6 +32,7 @@ import pytest
 from xerkit import _table, snap, todo, xer_text
 
 from xerscope.analysis import query
+from xerscope.analysis.wbs import tree
 from xerscope.app.activity_details import card_sections
 from xerscope.xer import Snapshot, build_snapshot, parse_text
 
@@ -210,8 +211,10 @@ def test_gantt_filter_does_not_cross_types_by_value_id():
 @pytest.mark.parametrize(("code_id", "kept"), [(GLOBAL_P1, {"A"}), (PROJECT_P1, {"B"})])
 def test_ask_filter_on_one_phase_type(code_id, kept):
     s = _code_snapshot()
-    f = query.Filter(code_type=_label(s, code_id), code_ids=frozenset({code_id}))
-    funnel = query.apply(f, s.activities.assign(category=""), s)
+    nodes = tree(s)
+    population = query.Population(s.activities, s, nodes, None, query.vocabulary(s, nodes))
+    asked = query.propose("P1", population.vocab, nodes)
+    funnel = query.funnel_of(asked, {0: f"{_label(s, code_id)}: P1"}, population)
     assert _codes(funnel.rows) == kept
 
 
