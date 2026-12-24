@@ -260,7 +260,7 @@ open a connection to `app:8501` could be any reader. Three ways out were compare
 | 7.3.1, 7.3.2, 7.4.1 to 7.4.5, 7.5.2, 7.1.x, 7.6.1 | closed in the app and oauth2-proxy (the table above); documented here. Residual: idle, removal from My sessions and a restart end the session in the app; the oauth2-proxy cookie stays valid up to its 8 h for plain HTTP requests (static files, a `/media/` URL already known); removal from the readers file ends both at once |
 | 3.3.1 to 3.3.4 | closed: `__Host-xerscope`, Secure, HttpOnly, SameSite=Lax. Three cookies stay apart, by the product that sets them: `_streamlit_xsrf` (Streamlit; read by its page, that is its purpose), `__Secure-reauthentication_token` (Pocket ID; no `__Host-` name) and `locale` (Pocket ID; the language, written by its page without Secure). The signed-in workflow fails on any other |
 | 10.2.1, 10.4.1, 10.4.10, 10.5.1, 10.5.3, 10.5.4 | closed: PKCE S256, exact callback, confidential client, nonce, issuer, audience |
-| 10.5.2 (the user by `sub`) | compensated: oauth2-proxy and the app key on the email; only the admin sets an email (`ALLOW_OWN_ACCOUNT_EDIT=false`), entered as verified (`EMAILS_VERIFIED=true`) and required (`REQUIRE_USER_EMAIL=true`, pinned), so a reader cannot take another's. The account made by `/setup` still had an unverified email on the NAS: the guide marks it verified |
+| 10.5.2 (the user by `sub`) | compensated: oauth2-proxy and the app key on the email; only the admin sets an email (`ALLOW_OWN_ACCOUNT_EDIT=false`), entered as verified (`EMAILS_VERIFIED=true`) and required (`REQUIRE_USER_EMAIL=true`, pinned), so a reader cannot take another's. `/setup` leaves its account's email unverified: the guide (docs/deploy.md §3, First start, step 1) has it marked verified |
 | 12.3.3, 12.3.4 | closed: TLS between the containers, internal CA only. One exception, accepted: tailscaled to Caddy in plain HTTP on the loopback of the namespace they share, since Tailscale Serve cannot check an internal CA (docs/security.md) |
 | 16.2.5 | closed: code, state, challenge, nonce, prefix and entry masked in both Caddys' logs, and on the identity node the admin's API key (`X-Api-Key`) and a reader's one-time code (`/lc/<code>`, `/api/one-time-access-token/<code>`); oauth2-proxy's request log off (`--request-logging=false`: its default prints the URI); Pocket ID at `LOG_LEVEL=warn` (no request lines); the CI job greps every container's log for them |
 | 16.3.1 to 16.3.3, 16.4.1 | closed: sign-ins in Pocket ID's audit log; the app logs each sign-in first seen, each refusal with its reason and each session ended (email with repr, never a token) |
@@ -272,7 +272,7 @@ open a connection to `app:8501` could be any reader. Three ways out were compare
 | 9.1.1, 9.1.2, 9.1.3, 9.2.2, 9.2.3, 4.1.3, 6.8.2 (the app) | closed: "The app verifies the ID token" below |
 | 6.8.4 (how the reader was authenticated) | closed: the app refuses a sign-in whose passkey was not asked for (`auth_time` against `rat`) |
 | 9.2.1 (the token's own expiry) | closed: an expired token (one hour) opens no page. The page a valid token opened lives by the session's limits (7.3.1, 7.3.2) |
-| 13.3.1 (a secrets vault) | accepted: files 600 in the admin-only `docker` folder, never in the environment or a log |
+| 13.3.1 (a secrets vault) | accepted: `secrets/` and the keys of `pki/` are files of mode 600, each owned by the account that reads it, in the project folder of the host (mode 700, docs/deploy.md §4), never in the environment or a log |
 
 ## References
 
