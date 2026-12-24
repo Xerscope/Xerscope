@@ -299,7 +299,8 @@ login. A request for `https://xerscope.<tailnet>.ts.net/<XERSCOPE_PATH>/` reache
 which relays it to the `tailscale` container. In that address, `<tailnet>` stands for the name of
 your tailnet and `<XERSCOPE_PATH>` for the value of that variable. TLS ends in tailscaled
 ([`deploy/tailscale-serve.json`](../deploy/tailscale-serve.json)). The request then goes to Caddy
-over loopback and to the app over `internal`, both in plain HTTP.
+over loopback and to the app over `internal`, both over TLS with certificates of
+[`deploy/pki.sh`](../deploy/pki.sh).
 
 [`deploy/Caddyfile`](../deploy/Caddyfile) answers 404 to every path outside the prefix, before any
 authentication. Inside the prefix it applies a rate limit, then `basic_auth`, then answers 404 on
@@ -347,7 +348,8 @@ Three files would have to be adapted, each for a reason that the file itself sho
   apply. On `caddy`, `network_mode: service:tailscale` and `depends_on: [tailscale]` refer to that
   service, so Caddy needs a network shared with `xerscope` and a way in.
 - `deploy/Caddyfile`: `default_bind 127.0.0.1` makes Caddy reachable from its own network namespace
-  only. `auto_https off` and the site address `:8080` mean plain HTTP.
+  only. The `tls` line makes Caddy serve TLS on `:8080`: your proxy has to use HTTPS and trust
+  `pki/ca.crt`.
   `trusted_proxies static 127.0.0.1/32` names tailscaled: unless it names your proxy, the rate limit
   and the log see one address for everybody. The `Strict-Transport-Security` header and the
   `; Secure` added to cookies assume that visitors arrive over HTTPS.
@@ -414,7 +416,7 @@ Table 12 lists the flows of the remote stack.
 |---|---|---|---|---|---|
 | Run | Any browser on the Internet | Tailscale's public endpoint for `xerscope.<tailnet>.ts.net` | 443, HTTPS | The visitor | The published URL |
 | Run | `tailscale` container | Tailscale's services | Not established by the files | tailscaled, through `egress` | Control plane and relays. The file's comment states that "the only outbound traffic is Tailscale's own" |
-| Run | tailscaled | Caddy, `127.0.0.1:8080` of the shared namespace | 8080, HTTP | tailscaled | Requests relayed by Funnel |
+| Run | tailscaled | Caddy, `127.0.0.1:8080` of the shared namespace | 8080, HTTPS | tailscaled | Requests relayed by Funnel |
 | Run | Caddy | `app:8501` on `internal` | 8501, HTTP and WebSocket | Caddy | Authenticated requests |
 | Run | Health check inside the app container | `127.0.0.1` of the container | 8501, HTTP | Docker, every 30 s | `GET /_stcore/health` |
 | Run, at each start | App container | `checkip.amazonaws.com` | 80, then 443 | Streamlit | Attempted, and without a route: `internal` has no gateway |

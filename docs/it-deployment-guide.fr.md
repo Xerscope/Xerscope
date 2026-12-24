@@ -322,7 +322,7 @@ atteint Tailscale Funnel, qui la relaie au conteneur `tailscale`. Dans cette adr
 désigne le nom de votre tailnet et `<XERSCOPE_PATH>` la valeur de cette variable. TLS se termine
 dans tailscaled ([`deploy/tailscale-serve.json`](../deploy/tailscale-serve.json)). La requête va
 ensuite à Caddy par l'interface de bouclage, puis à l'application par `internal`, dans les deux cas
-en HTTP en clair.
+sur TLS, avec des certificats de [`deploy/pki.sh`](../deploy/pki.sh).
 
 [`deploy/Caddyfile`](../deploy/Caddyfile) répond 404 à tout chemin hors du préfixe, avant toute
 authentification. À l'intérieur du préfixe, il applique une limitation de débit, puis `basic_auth`,
@@ -374,7 +374,8 @@ Trois fichiers devraient être adaptés, chacun pour une raison que le fichier l
   plus. Sur `caddy`, `network_mode: service:tailscale` et `depends_on: [tailscale]` renvoient à ce
   service. Caddy a donc besoin d'un réseau partagé avec `xerscope` et d'un point d'entrée.
 - `deploy/Caddyfile` : `default_bind 127.0.0.1` rend Caddy joignable depuis son propre espace de
-  noms réseau uniquement. `auto_https off` et l'adresse de site `:8080` signifient HTTP en clair.
+  noms réseau uniquement. La ligne `tls` fait servir TLS à Caddy sur `:8080` : votre mandataire doit
+  utiliser HTTPS et faire confiance à `pki/ca.crt`.
   `trusted_proxies static 127.0.0.1/32` désigne tailscaled : tant qu'il ne désigne pas votre
   mandataire, la limitation de débit et le journal voient une seule adresse pour tout le monde.
   L'en-tête `Strict-Transport-Security` et le `; Secure` ajouté aux cookies supposent que les
@@ -445,7 +446,7 @@ Le tableau 12 liste les flux de la pile distante.
 |---|---|---|---|---|---|
 | Exécution | N'importe quel navigateur sur Internet | Le point de terminaison public de Tailscale pour `xerscope.<tailnet>.ts.net` | 443, HTTPS | Le visiteur | L'URL publiée |
 | Exécution | Conteneur `tailscale` | Les services de Tailscale | Non établi par les fichiers | tailscaled, par `egress` | Plan de contrôle et relais. Le commentaire du fichier indique que « the only outbound traffic is Tailscale's own » (le seul trafic sortant est celui de Tailscale) |
-| Exécution | tailscaled | Caddy, `127.0.0.1:8080` de l'espace de noms partagé | 8080, HTTP | tailscaled | Requêtes relayées par Funnel |
+| Exécution | tailscaled | Caddy, `127.0.0.1:8080` de l'espace de noms partagé | 8080, HTTPS | tailscaled | Requêtes relayées par Funnel |
 | Exécution | Caddy | `app:8501` sur `internal` | 8501, HTTP et WebSocket | Caddy | Requêtes authentifiées |
 | Exécution | Contrôle de santé dans le conteneur de l'application | `127.0.0.1` du conteneur | 8501, HTTP | Docker, toutes les 30 s | `GET /_stcore/health` |
 | Exécution, à chaque démarrage | Conteneur de l'application | `checkip.amazonaws.com` | 80, puis 443 | Streamlit | Tentée, et sans route : `internal` n'a pas de passerelle |

@@ -361,8 +361,9 @@ folder, as root:
    keeping `.env`; then `chmod 644 Caddyfile Caddyfile.auth`.
 2. `sh pki.sh <app-uid>` (the same uid as before): a new CA and all the certificates.
 3. `docker compose up -d --force-recreate`. The node state is kept: same names, same URL, no new key.
-4. Open the app and sign in. A 502 with `tls: failed to verify certificate` in `docker compose logs tailscale` means step 2
-   or 3 was missed.
+4. Open the app and sign in. If step 2 was missed, the two Caddy containers restart again and again, and
+   `docker compose logs caddy caddy-auth` shows `loading certificates: ... is a directory` (Docker creates a folder where
+   a mounted file is absent): run step 2, then step 3. If step 3 was missed, run it.
 
 To go back, restore the old files and recreate the stack: the older `compose.yaml` ignores the two new certificates.
 

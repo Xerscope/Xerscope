@@ -313,7 +313,7 @@ jobs:
           docker build -t "$XERSCOPE_TAILSCALE_IMAGE" tailscale   # the pinned release, rebuilt with its fixes
           docker build -t "$XERSCOPE_OAUTH2_PROXY_IMAGE" oauth2-proxy   # the same
           docker build -t "$XERSCOPE_POCKET_ID_IMAGE" pocket-id         # the same
-          sudo sh pki.sh 65532                            # the internal CA and the three certificates
+          sudo sh pki.sh 65532                            # the internal CA and the five certificates
           openssl rand 32 > secrets/cookie_secret        # read as is: 16, 24 or 32 bytes, no newline
           openssl rand -base64 32 > secrets/idp_encryption_key
           openssl rand -hex 24 | tr -d '\n' > secrets/oidc_client_secret   # read as is, like the cookie secret

@@ -55,7 +55,7 @@ def test_no_document_says_tailscaled_trusts_the_internal_ca_only():
     assert "https://localhost:8080" in _read("deploy/tailscale-serve.json")
     (row,) = [line for line in _read("docs/security.md").splitlines() if line.startswith("| tailscaled | its Caddy")]
     hop = row.lower()
-    assert "tls" in hop and "public roots" in hop and "**plain http**" not in _read("docs/security.md")
+    assert "tls" in hop and "public roots" in hop and "**plain http**" not in _read("docs/security.md").lower()
     for name in ("README.md", "SECURITY.md", "docs/deploy.md", "deploy/pki.sh", "deploy/compose.yaml"):
         text = " ".join(_read(name).replace("#", " ").split())
         for claim in re.finditer(r"(?i)every\s+hop[^.]*?CA[^.]*?only", text):
