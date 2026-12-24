@@ -2037,7 +2037,7 @@ flowchart TD
   (ESmin)** (Fin prévisionnelle selon ESmin) et **Forecast finish (ESmax)** (Fin prévisionnelle selon
   ESmax).
 - **Affichage** : page **Earned value**, section **Earned Schedule min-max**, avec un paragraphe qui
-  met les chiffres en mots (`explain.es_min_max_reading`) et le tableau **The tasks behind ESmin and
+  met les chiffres en mots (`readings.es_min_max_reading`) et le tableau **The tasks behind ESmin and
   ESmax** (Les tâches derrière ESmin et ESmax).
 - **Formule** : par activité, ES_i = début de Baseline + % d'avancement × durée de Baseline, sur le
   calendrier de Baseline de l'activité. ESmin = plus petit (ES_i + Total Float de Baseline) des

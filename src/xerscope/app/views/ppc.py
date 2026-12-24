@@ -1,7 +1,6 @@
 import pandas as pd
 import streamlit as st
 
-from xerscope.analysis.explain import KPI_FORMULAS
 from xerscope.analysis.progress import (
     LOOKAHEAD_HORIZONS,
     VARIANCE_COLUMNS,
@@ -22,6 +21,7 @@ from xerscope.analysis.progress import (
     rollup_delta,
     unplanned_work,
 )
+from xerscope.analysis.readings import KPI_FORMULAS
 from xerscope.analysis.wbs import tree
 from xerscope.app import ui
 from xerscope.app.ask_field import ask_sentence, asked_funnel

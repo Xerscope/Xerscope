@@ -3,8 +3,9 @@
 import streamlit as st
 
 from xerscope.analysis import standard_score
-from xerscope.analysis.explain import KPI_FORMULAS, critical_definition
+from xerscope.analysis.explain import critical_definition
 from xerscope.analysis.progress import finish_shift_since_first
+from xerscope.analysis.readings import KPI_FORMULAS
 from xerscope.app import sign_in, ui
 from xerscope.app.cache import (
     ppc_by_week,

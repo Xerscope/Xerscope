@@ -3,7 +3,7 @@
 Three checks, as tests/test_glossary.py checks the help of every card:
 
 - static: each ``build_`` function of viz/charts.py gives its figure a reading key that
-  analysis/explain.py READINGS knows, the Gantt has a reading, and no source is a web address
+  analysis/readings.py READINGS knows, the Gantt has a reading, and no source is a web address
   or an unknown name;
 - rendered: on each page of the demo series, the popovers labelled "How to read" are one per chart,
   one for the Gantt, and one per table whose key READINGS holds;
@@ -21,7 +21,7 @@ from streamlit.testing.v1 import AppTest
 from test_page_golden import APP, PAGES
 
 import xerscope
-from xerscope.analysis.explain import READINGS
+from xerscope.analysis.readings import READINGS
 from xerscope.app import ui
 
 pytestmark = pytest.mark.oracle("characterization")
