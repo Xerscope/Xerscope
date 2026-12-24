@@ -1,7 +1,7 @@
 """A .xer is the trust boundary: build_snapshot returns a Snapshot or raises XerError, nothing else.
 
 Each case below is a damaged or hostile export a user can plausibly hand the app: a copy still
-being written to a NAS share, a file edited by hand, a crafted upload. Left unchecked, each one
+being written to a network share, a file edited by hand, a crafted upload. Left unchecked, each one
 either crashes with a library exception (on the app's synchronous load path every page then
 fails and the file picker is no longer drawn) or yields numbers from a partial schedule without
 a word.

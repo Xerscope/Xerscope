@@ -157,7 +157,7 @@ def test_the_recency_example_of_the_spi_window_help_is_right():
     """Weeks planned 400 h each. Earned 120, 260, 228, 560: 1 168 / 1 600 = 0.73; with the weights 1-2-3-4,
     (120 + 520 + 684 + 2 240) / 4 000 = 0.89. One week later (260, 228, 560, 168): 1 216 / 1 600 = 0.76;
     weighted, (260 + 456 + 1 680 + 672) / 4 000 = 0.77. The plain figure moves by 0.03, the weighted by 0.12."""
-    from xerscope.analysis.explain import SPI_WINDOW_READING
+    from xerscope.analysis.readings import SPI_WINDOW_READING
 
     def plain(earned: list[int]) -> float:
         return sum(earned) / (400 * len(earned))

@@ -22,7 +22,7 @@ from typing import NamedTuple
 import pandas as pd
 import streamlit as st
 
-from xerscope.analysis.explain import READINGS
+from xerscope.analysis.readings import READINGS
 from xerscope.analysis.task_filters import search_mask as _search_mask
 from xerscope.app.glossary import GLOSSARY, spelled_out
 from xerscope.app.table_filters import FILTER_HINT, FILTER_RULE, as_dates, keep_mask
@@ -39,6 +39,7 @@ class StatusStyle(NamedTuple):
 
 
 # Check status -> style. Red / amber / green are reserved for status.
+FILTER_CHARS = 200  # the longest text a filter field takes: as long as a name
 STATUS_STYLE = {
     "pass": StatusStyle("Pass", "good", ":green[**PASS**]"),
     "fail": StatusStyle("Fail", "critical", ":red[**FAIL**]"),
@@ -52,7 +53,7 @@ STATUS_STYLE = {
 # component, not an iframe, so its colours follow the theme's --st-* variables in the browser.
 # gantt_assets() holds only the html, css and js strings; mypy reads its dict[str, str] as also feeding the bool option
 GANTT = st.components.v2.component("xerscope_gantt", **gantt_assets())  # type: ignore[arg-type]
-# the logic explorer of the Gantt's task panel (viz/logic_graph.js), registered the same way
+# the Gantt's Trace Logic (viz/logic_graph.js), registered the same way
 LOGIC_GRAPH = st.components.v2.component("xerscope_logic_graph", **logic_graph_assets())  # type: ignore[arg-type]
 
 
@@ -180,6 +181,20 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "finish": ("Finish", "datetime", HELP_START),
     "bl_start": ("BL start", "datetime", ""),
     "bl_finish": ("BL finish", "datetime", ""),
+    "earned_date": (
+        "Earned date",
+        "datetime",
+        "BL start moved by % complete × BL duration on the task's baseline calendar.",
+    ),
+    "late_earned_date": ("Late earned date", "datetime", "Earned date moved by the task's baseline total float."),
+    "es_wd": ("Earned position (wd)", "d1", "Project calendar days from the plan start to the earned date."),
+    "late_es_wd": ("Late position (wd)", "d1", "Project calendar days from the plan start to the late earned date."),
+    "bl_duration_d": (
+        "BL duration (wd)",
+        "d1",
+        "Original duration in the baseline's file, days of the task's calendar.",
+    ),
+    "bl_total_float_d": ("BL total float (wd)", "d1", "Total float stored in the baseline's file."),
     "ev_start": ("EV start", "datetime", ""),  # the EV basis dates (analysis/baseline.py EV_BASES)
     "ev_finish": ("EV finish", "datetime", ""),
     "act_start_date": ("Actual start", "datetime", HELP_ACT_START_DATE),
@@ -752,7 +767,7 @@ def delta_colour(delta, colour: str) -> str:
 def kpis(items: Sequence[tuple], formulas: Mapping[str, Mapping[str, str]] | None = None) -> None:
     """A readout, one line per figure: (label, value[, delta[, help[, delta_color]]]). Past four
     figures the lines run in two columns. The lines are st.metric, drawn as rows by style.css.
-    ``formulas`` (label -> standard -> formula, analysis/explain.py KPI_FORMULAS) opens a
+    ``formulas`` (label -> standard -> formula, analysis/readings.py KPI_FORMULAS) opens a
     "Formulas" popover under the readout for the labels it knows."""
     labels = tuple(str(item[0]) for item in items)
     with st.container(key=f"kpis_{zlib.crc32('|'.join(labels).encode()):08x}"):
@@ -806,7 +821,7 @@ def score_cards(scores: dict) -> None:
     with st.container(key="score_cards"):
         cols = st.columns(len(scores))
     for col, (name, score) in zip(cols, scores.items(), strict=True):
-        label = f"{name} score"
+        label = f"{label_text(name)} score"
         help_ = "\n\n".join(part for part in (SCORE_HELP, spelled_out(label)) if part)
         if score is None:
             # a short value: a long one is cut with an ellipsis in a card
@@ -826,19 +841,30 @@ def score_cards(scores: dict) -> None:
             )
 
 
-def small_screen_menu(groups: dict[str, list], current) -> None:
-    """Write the pages by group in the sidebar, for a screen too narrow for the top bar.
+def _shown_pages(section: list[st.Page]) -> list[st.Page]:
+    return [page for page in section if page.visibility == "visible"]  # Report, set aside, is hidden
 
-    There Streamlit moves its own menu into the sidebar, as a list whose group titles and pages are not list
-    items (WCAG 1.3.1, axe-core's list and listitem rules). style.css hides that one and shows this one below
-    the same width: links a keyboard reaches, under a title per group. ``current``: the page shown, which its
-    link says in words (st.page_link sets no aria-current).
-    """
-    menu = st.sidebar.container(key="menu_small")
-    for group, group_pages in groups.items():
-        menu.caption(group)
-        for page in group_pages:
-            menu.page_link(page, label=f"{page.title} · current page" if page is current else page.title)
+
+def _page_links(box, links: Mapping[str, st.Page], current: str) -> None:
+    """Write one link per page in ``box``; ``current`` in bold, and in words for a screen reader (st.page_link
+    sets no aria-current; style.css hides them from the eye)."""
+    for label, page in links.items():
+        box.page_link(page, label=f"**{label}** *(current)*" if label == current else label)
+
+
+def page_menu(sections: Mapping[str, list[st.Page]], current: st.Page) -> None:
+    """Write the menu in the sidebar, the same at every width: one entry per section, which opens its first page."""
+    first_pages = {name: _shown_pages(pages)[0] for name, pages in sections.items()}
+    shown = next(name for name, pages in sections.items() if current in pages)
+    _page_links(st.sidebar.container(key="page_menu"), first_pages, shown)
+
+
+def section_tabs(sections: Mapping[str, list[st.Page]], current: st.Page) -> None:
+    """Write the pages of the section ``current`` is in, side by side above it; nothing for a page alone."""
+    section = next(pages for pages in sections.values() if current in pages)
+    tabs = {page.title: page for page in _shown_pages(section)}
+    if len(tabs) > 1:
+        _page_links(st.container(key="section_tabs", horizontal=True), tabs, current.title)
 
 
 def glossary() -> None:
@@ -1074,7 +1100,9 @@ def _filter_inputs(
         else:
             hint = FILTER_HINT[filter_kind(column, frame[column])]
             help_text = _filter_help(label, f"Operators: {hint}", FILTER_RULE)
-            filters[column] = st.text_input(label, key=widget_key, placeholder=hint, help=help_text)
+            filters[column] = st.text_input(
+                label, key=widget_key, placeholder=hint, help=help_text, max_chars=FILTER_CHARS
+            )
     return filters, statuses_picked
 
 

@@ -81,6 +81,10 @@
                     window 10m
                 }
             }
+            # oauth2-proxy logs the visitor's address as this Caddy read it (trusted_proxies), never the
+            # client's own copy of these two headers (ASVS 15.3.4)
+            request_header X-Real-IP {client_ip}
+            request_header -X-Request-Id
             # oauth2-proxy's own pages (--proxy-prefix=/<prefix>/oauth2): start, callback, sign_out. The prefix
             # is kept: oauth2-proxy builds its redirect URLs from it
             # a sign-out another site starts (a link, a form) is refused: the browser says where a request comes
@@ -152,7 +156,7 @@
         respond 404
     }
     # an error (the rate limit's 429, a proxy's 502) skips deferred header ops, so `header -Server` above
-    # does not reach it: the error route removes the names itself (the log of the NAS showed "Server: Caddy"
+    # does not reach it: the error route removes the names itself (the log of the first deployment showed "Server: Caddy"
     # on each 429). Caddy also adds "Via: 2.0 Caddy" to every proxied response; neither names a version,
     # neither has to tell a visitor what answers
     handle_errors {

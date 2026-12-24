@@ -366,6 +366,27 @@ def _notes(previous: Snapshot, current: Snapshot) -> str | None:
     return "; ".join(notes) or None
 
 
+def ppc_counts(commitments: pd.DataFrame) -> dict:
+    """Return the counts and the three PPC of the rows of `committed`, all of a week's or those of some tasks.
+
+    A commitment of a task deleted since is a scope change, not a miss: it is left out.
+    """
+    held = commitments[commitments["in_update"]]
+    finishes, starts = held[held["commitment"] == "Finish"], held[held["commitment"] == "Start"]
+    finishes_kept, starts_kept, kept = kept_count(finishes), kept_count(starts), kept_count(held)
+    return {
+        "finishes_committed": len(finishes),
+        "finishes_kept": finishes_kept,
+        "starts_committed": len(starts),
+        "starts_kept": starts_kept,
+        "committed": len(held),
+        "kept": kept,
+        "ppc_start": percent_kept(starts_kept, len(starts)),
+        "ppc_finish": percent_kept(finishes_kept, len(finishes)),
+        "ppc_week": percent_kept(kept, len(held)),
+    }
+
+
 def ppc_series(
     store: SnapshotStore, include_overdue: bool = True, code_filter: CodeFilter | None = None
 ) -> pd.DataFrame:
@@ -377,25 +398,12 @@ def ppc_series(
         commitments = committed(store[index - 1], store[index], include_overdue)
         if code_filter is not None:
             commitments = code_filter.keep(commitments, store[index - 1])
-        commitments = commitments[commitments["in_update"]]  # deleted activities are scope changes, not misses
-        finishes = commitments[commitments["commitment"] == "Finish"]
-        starts = commitments[commitments["commitment"] == "Start"]
-        planned, kept = len(commitments), int(commitments["kept"].sum())
-        finishes_kept, starts_kept = int(finishes["kept"].sum()), int(starts["kept"].sum())
         rows.append(
             {
                 "snapshot_idx": index,
                 "week_start": store[index - 1].data_date,
                 "data_date": store[index].data_date,
-                "finishes_committed": len(finishes),
-                "finishes_kept": finishes_kept,
-                "starts_committed": len(starts),
-                "starts_kept": starts_kept,
-                "committed": planned,
-                "kept": kept,
-                "ppc_start": percent_kept(starts_kept, len(starts)),
-                "ppc_finish": percent_kept(finishes_kept, len(finishes)),
-                "ppc_week": percent_kept(kept, planned),
+                **ppc_counts(commitments),
                 "note": _notes(store[index - 1], store[index]),
             }
         )

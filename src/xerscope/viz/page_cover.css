@@ -1,0 +1,5 @@
+/* The dialog a part of the page covers it with (page_cover.js) */
+dialog.cover {
+  position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  color: var(--st-text-color); background: var(--st-background-color);
+}

@@ -15,7 +15,7 @@ def show_calculation(result, explanation) -> None:
         st.markdown(ui.md_text(explanation.verdict))
     if explanation.population:
         st.markdown("**Population**")
-        st.markdown("\n".join(f"- {line}" for line in explanation.population))
+        st.markdown("\n".join(f"- {ui.md_text(line)}" for line in explanation.population))
     if result.note and result.note not in explanation.formula:
         st.markdown(f"**Note** · {ui.md_text(result.note)}")
     if explanation.baseline:
@@ -33,7 +33,7 @@ def metric_panel(result, explanation, reading: str | None = None, detailed: bool
     left, right = st.columns([3, 2], gap="large")
     with left:
         if detailed:
-            st.markdown(f"**What it measures** · {explanation.measured}")
+            st.markdown(f"**What it measures** · {ui.md_text(explanation.measured)}")
         show_calculation(result, explanation)
     with right:
         show_method(result.metric, explanation, explanation.parameters if detailed else ())
@@ -53,4 +53,4 @@ def show_method(metric, explanation, parameters=()) -> None:
         )
     source = ui.without_addresses(metric.source)
     if source:
-        st.caption(f"Source: {source}")
+        st.caption(f"Source: {ui.md_text(source)}")

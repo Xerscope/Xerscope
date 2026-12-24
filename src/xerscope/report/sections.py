@@ -159,25 +159,33 @@ def _record_alerts(figures: Figures) -> list[tuple[str, str]]:
     return found
 
 
-def _performance_alerts(figures: Figures) -> list[tuple[str, str]]:
-    found, ppc = [], figures.ppc["ppc_week"].dropna().astype(float)
-    current = figures.ppc["ppc_week"].iloc[-1]
+def performance_alerts(ppc_by_week: pd.Series, spi: float | None) -> list[tuple[str, str]]:
+    """Return the last week's PPC and the SPI when under their thresholds: subject, sentence. Overview says the same."""
+    found, ppc = [], ppc_by_week.dropna().astype(float)
+    current = ppc_by_week.iloc[-1]
     if pd.notna(current) and current < PPC_TARGET:
         below = f"{int((ppc < PPC_TARGET).sum())} of the {len(ppc)} periods read are below it"
         found.append(("Commitments", f"PPC is {format_percent(current)}, under the {PPC_TARGET} % target; {below}."))
-    if figures.spi is not None and figures.spi < INDEX_ALERT:
-        found.append(("Earned value", f"SPI is {figures.spi:.2f}: less work earned than planned to date."))
+    if spi is not None and spi < INDEX_ALERT:
+        found.append(("Earned value", f"SPI is {spi:.2f}: less work earned than planned to date."))
+    return found
+
+
+def _quality_alerts(figures: Figures) -> list[tuple[str, str]]:
     failing = figures.quality[figures.quality["newly_failing"] != ""]
-    return found + [
-        ("Schedule quality", f"{row.standard}: now failing {row.newly_failing}.") for row in failing.itertuples()
-    ]
+    return [("Schedule quality", f"{row.standard}: now failing {row.newly_failing}.") for row in failing.itertuples()]
 
 
 # --- one function per kind of section -------------------------------------------------------------------
 
 
 def _attention(figures: Figures) -> Content:
-    alerts = [*_finish_alerts(figures), *_record_alerts(figures), *_performance_alerts(figures)]
+    alerts = [
+        *_finish_alerts(figures),
+        *_record_alerts(figures),
+        *performance_alerts(figures.ppc["ppc_week"], figures.spi),
+        *_quality_alerts(figures),
+    ]
     frame = pd.DataFrame(alerts, columns=["alert_subject", "alert_message"])
     return Content(
         tables=(Table("report_attention", frame, "No figure crossed a threshold in this period."),),

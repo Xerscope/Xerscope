@@ -8,15 +8,13 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 
 import pandas as pd
 import pytest
 from xerkit import hours, snap, todo
 
 from xerscope.analysis.changelog import changelog, links_compared
-from xerscope.analysis.logic_graph import COLUMN_MAX, LogicGraph, links_with_driving, logic_graph
-from xerscope.viz import logic_graph as graph_module
+from xerscope.analysis.logic_graph import LogicGraph, links_with_driving, logic_graph
 from xerscope.viz import logic_graph_assets, logic_graph_data
 
 FIRST, SECOND = "2026-03-02 08:00", "2026-03-09 08:00"
@@ -27,7 +25,7 @@ def _graph(old, new, task_code: str, depth: int = 1, driving_only: bool = False)
 
 
 def _payload(graph: LogicGraph) -> dict:
-    return logic_graph_data(graph.nodes, graph.links, graph.changes, graph.hidden, "02 Mar 2026")
+    return logic_graph_data(graph.nodes, graph.links, graph.changes, "02 Mar 2026")
 
 
 @pytest.fixture(scope="module")
@@ -67,7 +65,7 @@ def test_the_graph_holds_the_logic_of_both_updates(two_updates):
     assert nodes["level"].to_dict() == {"B": 0, "A": -1, "D": -1, "C": 1, "E": 1}
     assert nodes.loc["D", "state"] == "deleted" and nodes.loc["E", "state"] == "added"
     assert nodes.loc["D", "task_name"] == two_updates[0].by_code.loc["D", "task_name"]
-    assert len(graph.links) == 4 and not graph.hidden
+    assert len(graph.links) == 4
 
 
 @pytest.mark.oracle("property")
@@ -106,17 +104,48 @@ def test_levels_and_a_task_linked_twice(depth, expected):
 
 
 @pytest.mark.oracle("property")
-@pytest.mark.parametrize(("extra", "hidden"), [(0, {}), (1, {1: 1})])
-def test_a_crowded_level_keeps_the_changed_tasks_and_counts_the_others(extra, hidden):
-    """A hub with COLUMN_MAX successors draws them all; one more and one is left out, not the renamed one,
-    though it is the last by Activity ID."""
-    codes = [f"S{index:02d}" for index in range(COLUMN_MAX + extra)]
-    links = [("H", code, "FS", 0) for code in codes]
+@pytest.mark.parametrize("side", ["before", "after"])
+@pytest.mark.parametrize("count", [1, 12, 13, 80])
+def test_every_neighbour_is_drawn_however_many_there_are(side, count):
+    """A hub with ``count`` predecessors, or successors, shows them all at the first level: 12 used to be the
+    most (13 is one past it), and the planner read a part of the logic as the whole. The one that changed
+    comes first though it is the last by Task ID, and the column says how many it holds."""
+    codes = [f"S{index:02d}" for index in range(count)]
+    links = [(code, "H", "FS", 0) if side == "before" else ("H", code, "FS", 0) for code in codes]
     old = snap([todo(code, **hours(8)) for code in ["H", *codes]], links)
     new = snap([todo(code, **hours(16 if code == codes[-1] else 8)) for code in ["H", *codes]], links)
     graph = _graph(old, new, "H")
-    assert (graph.nodes["level"] == 1).sum() == COLUMN_MAX
-    assert codes[-1] in set(graph.nodes["task_code"]) and graph.hidden == hidden
+    level, title = (-1, "Predecessors") if side == "before" else (1, "Successors")
+    drawn = graph.nodes.loc[graph.nodes["level"] == level, "task_code"].tolist()
+    assert sorted(drawn) == codes and drawn[0] == codes[-1]
+    payload = _payload(graph)
+    assert len(payload["nodes"]) == count + 1 and len(payload["links"]) == count
+    assert f"{title}, {count}" in [column["title"] for column in payload["columns"]]
+
+
+def _overlaps(cards: list[dict], width: int, height: int) -> int:
+    return sum(
+        abs(one["x"] - other["x"]) < width and abs(one["y"] - other["y"]) < height
+        for index, one in enumerate(cards)
+        for other in cards[:index]
+    )
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("count", "folds"), [(12, 1), (13, 2), (80, 7)])
+def test_a_crowded_level_is_folded_beside_the_task(count, folds):
+    """12 cards in a column: 13 predecessors take two, 80 take seven (12 rows). No card covers another, all are
+    left of the task, and the first ones are in the column nearest it."""
+    codes = [f"P{index:02d}" for index in range(count)]
+    update = snap([todo(code, **hours(8)) for code in [*codes, "H"]], [(code, "H", "FS", 0) for code in codes])
+    payload = _payload(_graph(update, update, "H"))
+    cards = {card["code"]: card for card in payload["nodes"]}
+    before = [cards[code] for code in codes]
+    assert len({card["x"] for card in before}) == folds
+    assert not _overlaps(payload["nodes"], *payload["card"])
+    assert max(card["x"] for card in before) == cards["P00"]["x"]
+    assert cards["P00"]["x"] + payload["card"][0] < cards["H"]["x"]
+    assert max(card["y"] for card in before) + payload["card"][1] <= payload["size"][1]
 
 
 @pytest.mark.oracle("property")
@@ -127,7 +156,7 @@ def test_payload_places_words_and_signs_the_changes(two_updates):
     cards = {card["code"]: card for card in payload["nodes"]}
     assert cards["A"]["x"] == cards["D"]["x"] < cards["B"]["x"] < cards["C"]["x"] == cards["E"]["x"]
     assert cards["B"]["y"] == (cards["A"]["y"] + cards["D"]["y"]) / 2  # centred
-    assert [column["title"] for column in payload["columns"]] == ["Predecessors", "Task", "Successors"]
+    assert [column["title"] for column in payload["columns"]] == ["Predecessors, 2", "Task", "Successors, 2"]
     labels = {(link["from"], link["to"]): (link["state"], link["label"]) for link in payload["links"]}
     assert labels == {
         ("A", "B"): ("unchanged", "FS"),
@@ -169,7 +198,7 @@ def test_payload_is_plain_json_and_keeps_a_hostile_name_as_text():
 
 @pytest.mark.oracle("property")
 def test_script_never_parses_text_as_html_nor_calls_out():
-    script = (Path(graph_module.__file__).parent / "logic_graph.js").read_text(encoding="utf-8")
+    script = logic_graph_assets()["js"]  # the shared parts and its own, as the browser receives them
     banned = r"innerHTML|outerHTML|insertAdjacent|document\.write|eval\(|Function\(|fetch\(|XMLHttpRequest|WebSocket"
     assert not re.search(banned + r"|sendBeacon|import\(|DOMParser|setAttribute\(\"on|javascript:|innerText", script)
     assert script.count(".textContent =") == 1

@@ -367,25 +367,6 @@ def test_pv_compare_names_the_missing_column_and_accepts_a_mapping(capsys, tmp_p
     assert "activities in gap" in text
 
 
-def test_ask_bench(capsys, sample_dir, tmp_path):
-    asklex.write(tmp_path)  # the sentences say trade words in both languages: a company's lexicon
-    out = run(
-        capsys, "ask-bench", sample_dir, "--cases", "tests/ask/dev.toml", "--cases", "tests/ask/heldout.toml",
-        "--lexicon", tmp_path,
-    )  # fmt: skip
-    assert "dev.toml: 32 sentences" in out and "keywords  exact 100%" in out
-    assert "heldout.toml: 20 sentences" in out and "missed:" not in out  # every held-out sentence right
-
-
-def test_ask_bench_anonymised_shows_no_original_name(capsys, sample_dir, tmp_path):
-    asklex.write(tmp_path)
-    out = run(capsys, "ask-bench", sample_dir, "--cases", "tests/ask/dev.toml", "--anonymize", "--lexicon", tmp_path)
-    assert "anonymised copy XP" in out and "set aside:" in out and "sentences scored" in out
-    assert "exact 100%" in out and "15 sentences scored" in out  # the sentences naming things by code or full name
-    for secret in ("Civil works", "CIV", "Site crew", "CREW", "PRJ-ALPHA", "Ingénierie", "earthworks"):
-        assert secret not in out, secret
-
-
 def test_lexicon_command(capsys, tmp_path):
     out = run(capsys, "lexicon")
     assert out.strip() == "0 group(s), 0 word(s)"  # no lexicon ships with the package
@@ -428,8 +409,7 @@ def test_lexicon_build_skips_each_refused_export_and_names_it_in_the_report_only
     (source / "f.xer").write_text(good.removesuffix("%E\n"), newline="\n")
     monkeypatch.setattr(cli, "LEXICON_MAX_BYTES", len(good.encode()) + 10, raising=False)
     (source / "g.xer").write_text(good + " " * 20, newline="\n")
-    for folder in ("generated", "suggested"):
-        (tmp_path / folder).mkdir()
+    (tmp_path / "generated").mkdir()
     out = run(capsys, "lexicon", "build", source, "--out", tmp_path)
     assert "TASK.task_name: 1 group(s), 1 new" in out and "6 file(s) skipped" in out
     assert "1 group(s) from 1 file(s) written" in out
@@ -458,8 +438,7 @@ def _lexicon_source(tmp_path):
     for number, file_names in enumerate(names):
         tasks = [todo(f"A{number}{i}", task_name=name) for i, name in enumerate(file_names)]
         (source / f"{number}.xer").write_text(xer_text(tasks, wbs=ROOT_WBS))
-    for folder in ("generated", "suggested"):
-        (tmp_path / folder).mkdir()
+    (tmp_path / "generated").mkdir()
     return source
 
 
@@ -504,8 +483,7 @@ def test_lexicon_build_with_no_valid_export_leaves_generated_as_it_was(capsys, t
     is 1 and the output names no file."""
     source = tmp_path / "xer"
     source.mkdir()
-    for folder in ("generated", "suggested"):
-        (tmp_path / folder).mkdir()
+    (tmp_path / "generated").mkdir()
     before = {"variants.toml": "# kept\n", "report.txt": "kept\n"}
     for name, text in before.items():
         (tmp_path / "generated" / name).write_text(text, encoding="utf-8")
@@ -519,40 +497,23 @@ def test_lexicon_build_with_no_valid_export_leaves_generated_as_it_was(capsys, t
         assert {p.name: p.read_text(encoding="utf-8") for p in (tmp_path / "generated").iterdir()} == before
 
 
-def test_ask_bench_self_coverage(capsys, sample_dir):
-    out = run(capsys, "ask-bench", sample_dir, "--self")
-    assert "labels of the file\n" in out and "labels covered: " in out and "= 100%" in out
-    assert "not reached" not in out
-
-
-def test_lexicon_build_rewrites_generated_and_purges_suggested(capsys, sample_dir, tmp_path):
+def test_lexicon_build_rewrites_generated_only(capsys, sample_dir, tmp_path):
     """`lexicon build SOURCE --out ROOT`: ROOT/generated/variants.toml and report.txt, each
-    replaced whole (temporary file, then rename) and 0600; the suggestions not copied into
-    curated/ after 90 days are purged; the output prints counts, never a word."""
+    replaced whole (temporary file, then rename) and 0600; nothing else is written; the output
+    prints counts, never a word."""
     import stat
-    from datetime import UTC, datetime, timedelta
 
-    from xerscope.analysis.ask import suggested
-
-    for folder in ("generated", "curated", "suggested"):
+    for folder in ("generated", "curated"):
         (tmp_path / folder).mkdir()
-    # the recent one first: a record purges what is expired at its own date
-    suggested.record(tmp_path / "suggested", "recent", "COM · Commissioning", "wbs", datetime.now(UTC))
-    suggested.record(
-        tmp_path / "suggested", "ancien", "COM · Commissioning", "wbs", datetime.now(UTC) - timedelta(days=91)
-    )
     out = run(capsys, "lexicon", "build", sample_dir, "--out", tmp_path)
-    windows = sys.platform == "win32"  # no flock: record writes nothing there, purge has nothing to read
     assert "group(s) from 8 file(s) written, 0 new" in out
-    assert f"suggestions: {'0 kept, 0' if windows else '1 kept, 1'} purged" in out
-    assert "ancien" not in out and "recent" not in out
     generated = tmp_path / "generated"
-    assert sorted(p.name for p in generated.iterdir()) == ["report.txt", "variants.toml"]
-    owner_only = 0o666 if windows else 0o600  # Windows has no owner mode: read-only or not is all it reports
+    written = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file())
+    assert written == ["generated/report.txt", "generated/variants.toml"]
+    owner_only = 0o666 if sys.platform == "win32" else 0o600  # Windows reports read-only or not, no owner mode
     assert all(stat.S_IMODE(p.stat().st_mode) == owner_only for p in generated.iterdir())
     assert (generated / "variants.toml").read_text(encoding="utf-8").startswith("# Variants generated from the files")
     assert "new since the last run" in (generated / "report.txt").read_text(encoding="utf-8")
-    assert [p.name for p in (tmp_path / "suggested").iterdir()] == ([] if windows else ["suggestions.toml"])
     assert cli.main(["lexicon", "build", str(sample_dir)]) == 2  # --out required
 
 
@@ -563,7 +524,6 @@ def test_lexicon_build_reports_the_groups_new_since_the_last_run(capsys, tmp_pat
         xer_text([todo("A1", task_name="Fondation pile"), todo("A2", task_name="Fondations")], wbs=ROOT_WBS)
     )
     (tmp_path / "generated").mkdir()
-    (tmp_path / "suggested").mkdir()
     (tmp_path / "generated" / "variants.toml").write_text("", encoding="utf-8")
     out = run(capsys, "lexicon", "build", source, "--out", tmp_path)
     assert "TASK.task_name: 1 group(s), 1 new" in out and "fondation" not in out
@@ -571,22 +531,3 @@ def test_lexicon_build_reports_the_groups_new_since_the_last_run(capsys, tmp_pat
     assert "TASK.task_name: fondation, fondations" in report
     out = run(capsys, "lexicon", "build", source, "--out", tmp_path)
     assert "TASK.task_name: 1 group(s), 0 new" in out
-
-
-@pytest.mark.oracle("property")
-def test_ask_bench_self_anonymised_names_nothing_of_the_file(capsys, tmp_path):
-    """Two nodes whose names the grammar cannot tell apart: counted, never named, nor is the file."""
-    nodes = [("QZY", "Zorblat qwerty-77 (south)"), ("QZW", "Zorblat qwerty-77 (north)")]
-    wbs = [
-        {**ROOT_WBS[0], "wbs_id": str(11 + i), "parent_wbs_id": "10", "proj_node_flag": "N",
-         "wbs_short_name": code, "wbs_name": name}
-        for i, (code, name) in enumerate(nodes)
-    ]  # fmt: skip
-    path = tmp_path / "zz-prj-03.xer"
-    path.write_text(xer_text([todo(f"A{i}", wbs_id=str(11 + i)) for i in range(len(nodes))], wbs=[*ROOT_WBS, *wbs]))
-    named = run(capsys, "ask-bench", path, "--self")
-    assert "zz-prj-03" in named and "not reached: WBS QZW" in named  # without the flag, they are named
-    out = run(capsys, "ask-bench", path, "--self", "--anonymize")
-    assert "labels covered" in out and "WBS" in out
-    for original in ("zz-prj-03", "QZY", "QZW", "Zorblat"):
-        assert original not in out, original

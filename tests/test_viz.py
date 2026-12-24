@@ -431,6 +431,17 @@ def test_gantt_timescales_and_links():
     assert [link[:2] for link in gantt_data(no_c, links=changes.links)["links"]] == [["a:A", "a:B"]]
 
 
+@pytest.mark.oracle("property")
+def test_the_rows_and_links_the_browser_holds_are_not_sent_again():
+    """The rest of the data is the same: the window, the branches open and the height come from the rows."""
+    rows = _rows(_wbs_snapshot())
+    sent, held = (gantt_data(rows, drawing="first", is_held=is_held) for is_held in (False, True))
+    assert sent["rows"] == rows and held["rows"] is None and held["links"] == []
+    assert {name: value for name, value in held.items() if name != "rows"} == {
+        name: value for name, value in sent.items() if name != "rows"
+    }
+
+
 def test_gantt_rows_scale_to_a_large_schedule():
     """3,000 activities on 300 WBS nodes: rows are built in one pass, not one pandas lookup per cell
     (per-node sorting and itertuples took about 3 s here, and kept a real schedule loading)."""
@@ -596,10 +607,10 @@ def test_gantt_grid_fits_the_longest_wbs_label_within_bounds():
     assert "!kinds.includes(row.kind)" in measure and "getBoundingClientRect" in measure
     assert "probe.remove()" in measure
     assert 'const measureWbsLabels = () => { wbsLabelsPx = labelsWidthPx(["wbs"]); }' in script
-    css = script[script.index("const gridWidthCss") : script.index("const showWholeProjectButton")]
+    css = script[script.index("const gridWidthCss") : script.index("const applyGridWidth")]
     assert "if (host.xsGridPx) return" in css
     assert '"min(" + Math.max(320, wbsLabelsPx + shownColumnsPx()) + "px, 60vw, " + maxGridPx() + "px)"' in css
-    assert "document.fonts.ready.then(() => { measureWbsLabels(); render(); })" in script
+    assert "if (wbsLabelsPx !== measuredPx && scroll.isConnected) render();" in script  # fonts loaded: measured again
 
 
 @pytest.mark.oracle("property")
@@ -610,14 +621,14 @@ def test_gantt_separator_resizes_the_grid_by_pointer_and_keyboard_and_keeps_the_
     double click widen the grid to the longest activity or WBS name. The width is clamped so the
     timeline keeps MIN_TIMELINE_PX, and kept on the host element across reruns. A static check of
     the script: the browser behaviour was checked with Playwright (drag, Fit names, keys, rerun)."""
-    script = (Path(gantt_module.__file__).parent / "gantt.js").read_text(encoding="utf-8")
+    script = gantt_assets()["js"]
     assert 'setAttribute("role", "separator")' in script and 'setAttribute("aria-valuenow"' in script
     assert "splitter.tabIndex = 0" in script and "setPointerCapture" in script
     for key in ("ArrowLeft", "ArrowRight", '"Home"', '"End"'):
         assert key in script
-    assert 'addEventListener("dblclick", fitNames)' in script
-    assert "root.clientWidth - MIN_TIMELINE_PX" in script and "host.xsGridPx = clampGridPx(px)" in script
-    assert "if (payload.timeline) root.append(splitter)" in script  # no separator on the grid alone (Tasks)
+    assert 'addEventListener("dblclick", part.reset)' in script and "reset: fitNames" in script
+    assert "scroll.clientWidth - MIN_TIMELINE_PX" in script and "host.xsGridPx = clampGridPx(px)" in script
+    assert "if (payload.timeline) root.append(splitter.node)" in script  # no separator on the grid alone (Tasks)
     style = (Path(gantt_module.__file__).parent / "gantt.css").read_text(encoding="utf-8")
     assert "cursor: col-resize" in style and "touch-action: none" in style
 
@@ -643,7 +654,7 @@ def test_gantt_script_declares_the_view_state_before_any_use():
     declaration, in the view-state section; the scroll position, kept on the host, is first set there too."""
     script = _gantt_script()
     section = (script.index("// --- view state"), script.index("// --- skeleton"))
-    for name in ("windowStartMs", "windowEndMs", "timescale", "pxPerDay", "timelinePx", "wbsLabelsPx", "wholeButton"):
+    for name in ("windowStartMs", "windowEndMs", "timescale", "pxPerDay", "timelinePx", "wbsLabelsPx"):
         first_mention = re.search(rf"(?<![.\w]){name}\b", script)
         assert first_mention, name
         assert script[: first_mention.start()].endswith(("let ", "const ")), name
@@ -654,17 +665,16 @@ def test_gantt_script_declares_the_view_state_before_any_use():
 
 @pytest.mark.oracle("property")
 def test_gantt_whole_project_toggles_one_state_and_gives_the_old_view_back():
-    """ "Whole project" (browser check with Playwright: Week -> whole -> rerun -> back): the button
-    exists with a timeline only, says its state (aria-pressed), opens every branch, shows the
-    page's project window and hides the number columns (class whole); a second click restores the
-    branches and width kept at the first, and the state survives a rerun on the host element."""
+    """ "Whole project", a choice of the scale list (browser check: scripts/gantt_check.py): it opens every
+    branch, shows the page's project window and hides the number columns (class whole); any other scale
+    restores the branches and width kept at the first, and the state survives a rerun on the host element."""
     script = _gantt_script()
-    assert "if (payload.timeline) {\n    wholeButton = button(" in script  # no button on the grid alone (Tasks)
-    assert 'setAttribute("aria-pressed", String(isWhole()))' in script
+    pick = _braced(script, "const pickScale = (name) => {")
+    assert "if (isWhole()) stopWholeProject();" in pick and 'if (name === "whole") startWholeProject();' in pick
     assert 'root.classList.toggle("whole", isWhole())' in script
     start = script[script.index("const startWholeProject") : script.index("const stopWholeProject")]
     assert "host.xsWhole = { open: [...open], gridPx: host.xsGridPx }" in start and "openEverything()" in start
-    stop = script[script.index("const stopWholeProject") : script.index("const toggleWholeProject")]
+    stop = script[script.index("const stopWholeProject") : script.index("const pickScale")]
     assert "host.xsWhole.open" in stop and "host.xsGridPx = host.xsWhole.gridPx" in stop
     assert "host.xsWhole = null" in stop
     assert "if (isWhole()) openEverything()" in script  # a rerun keeps the view whole
@@ -675,11 +685,11 @@ def test_gantt_whole_project_toggles_one_state_and_gives_the_old_view_back():
 @pytest.mark.oracle("property")
 def test_gantt_whole_project_is_the_project_scale_and_nothing_else_for_the_timeline():
     """ "Whole project" and the Project scale are one mechanism for the timeline: whole forces the scale
-    named "project" (the project fits the width, no scroll), whatever the page chose, and the page's
+    named "project" (the project fits the width, no scroll), whatever the viewer picked, and that
     scale comes back after; there is no window of its own, the script has one (projectWindow)."""
     script = _gantt_script()
     scale = script[script.index("const applyScale") : script.index("const applyScroll")]
-    assert 'timescale = isWhole() ? "project" : payload.timescale' in scale
+    assert 'timescale = isWhole() ? "project" : scalePicked()' in scale
     assert "payload.window" not in script and "applyWindow" not in script
 
 
@@ -696,7 +706,7 @@ def test_gantt_scales_are_one_table_in_the_script_named_as_the_page_offers_them(
     script; Python holds the names only (TIMESCALES, what the page offers), so a scale is never
     defined twice: the table's keys are the names, every tier names a unit the script defines, and
     the module of the page data holds no density nor window of its own."""
-    script = _gantt_script()
+    script = gantt_assets()["js"]
     assert script.count("const SCALES = {") == 1 and script.count("pxPerDay: ") == len(gantt_module.TIMESCALES)
     table = _braced(script, "const SCALES = {")
     assert tuple(re.findall(r"^\s+(\w+): \{ pxPerDay: ", table, re.M)) == gantt_module.TIMESCALES
@@ -710,14 +720,14 @@ def test_gantt_scales_are_one_table_in_the_script_named_as_the_page_offers_them(
 
 @pytest.mark.oracle("property")
 def test_gantt_view_state_is_applied_by_one_function():
-    """The scale, the timeline's width, the scroll position, the grid width, the "whole" class and the
-    button all follow from the view state. One function (applyView) calls the functions that write them,
+    """The scale, the timeline's width, the scroll position, the grid width and the "whole" class
+    all follow from the view state. One function (applyView) calls the functions that write them,
     each once and in the order the next needs: the grid width before the scale (the scale measures the
     room the grid leaves), the scale before the scroll (the density turns the centre date into pixels).
     Each written thing has one writer: no second path writes the window, the width or the scroll."""
     script = _gantt_script()
     appliers = re.findall(r"^\s+(\w+)\(\);", _braced(script, "const applyView = () => {"), re.M)
-    assert appliers == ["applyGridWidth", "applyScale", "applyScroll", "showWholeProjectButton"]
+    assert appliers == ["applyGridWidth", "applyScale", "applyScroll"]
     for applier in appliers:
         assert script.count(f"{applier}()") == 1, applier
     assert script.count("applyView()") == 1  # render, the one function every change goes through
@@ -776,13 +786,13 @@ def test_gantt_timeline_scrolls_sideways_under_a_grid_and_header_that_stay():
 def test_gantt_separator_keys_move_it_in_the_direction_they_point():
     """ArrowLeft narrows and ArrowRight widens by KEY_STEP_PX, Home goes to the least width, End
     fits the names (the same as a double click); any other key is left to the browser."""
-    script = _gantt_script()
+    script = gantt_assets()["js"]
     handler = script[script.index('splitter.addEventListener("keydown"') :]
     handler = handler[: handler.index("event.preventDefault()")]
     assert "ArrowLeft: -KEY_STEP_PX, ArrowRight: KEY_STEP_PX" in handler
-    assert "setGridPx(gridColumn.offsetWidth + steps[event.key])" in handler
-    assert 'event.key === "Home") setGridPx(minGridPx())' in handler
-    assert 'event.key === "End") fitNames()' in handler
+    assert "resize(part.widthPx() + part.turn * steps[event.key])" in handler
+    assert 'event.key === "Home") resize(part.leastPx())' in handler
+    assert 'event.key === "End") part.reset()' in handler
     assert "else return;" in handler
 
 
@@ -800,7 +810,7 @@ def test_gantt_one_function_gives_the_width_that_shows_every_name():
     shown = script[script.index("const areColumnsShown") : script.index("const shownColumnsPx")]
     assert "if (isWhole() || !columns.length) return false;" in shown
     assert 'getComputedStyle(gridHeader.children[1]).display !== "none"' in shown
-    assert "const minGridPx = () => (areColumnsShown() ? MIN_GRID_PX : MIN_NAMES_PX);" in script
+    assert "Math.max(MIN_GRID_PX, columnSet.totalPx() + LEAST_NAME_PX) : MIN_NAMES_PX" in script
 
 
 @pytest.mark.oracle("property")
@@ -835,11 +845,12 @@ def test_gantt_every_grid_width_stays_between_the_bounds_the_separator_announces
     default width is capped by the same maximum (234 px on a 360 px page held a 200 px maximum
     until the first drag). The number columns count only while shown. Static check of the script;
     the browser behaviour was checked with Playwright at 390 and 1440 px."""
-    script = (Path(gantt_module.__file__).parent / "gantt.js").read_text(encoding="utf-8")
+    script = gantt_assets()["js"]
     assert "const clampGridPx = (px) => Math.round(Math.min(maxGridPx(), Math.max(minGridPx(), px)));" in script
-    assert "const shownColumnsPx = () => (areColumnsShown() ? columnsPx : 0);" in script
-    assert 'setAttribute("aria-valuemin", String(minGridPx()))' in script
-    assert 'setAttribute("aria-valuemax", String(maxGridPx()))' in script
+    assert "const shownColumnsPx = () => (areColumnsShown() ? columnSet.totalPx() : 0);" in script
+    assert "leastPx: minGridPx, mostPx: maxGridPx" in script
+    assert 'setAttribute("aria-valuemin", String(part.leastPx()))' in script
+    assert 'setAttribute("aria-valuemax", String(part.mostPx()))' in script
     default_width = script[script.index("const gridWidthCss") : script.index("const gridWidthCss") + 300]
     assert 'px, 60vw, " + maxGridPx() + "px)"' in default_width
 

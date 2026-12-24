@@ -364,6 +364,15 @@ def test_a_baseline_of_the_export_that_cannot_be_read_leaves_its_update_without_
     assert any(text.startswith("Baseline 201 of the export not read. ") for text in errors), errors
 
 
+def test_the_id_of_a_baseline_that_cannot_be_read_is_shown_as_the_export_writes_it(tmp_path, monkeypatch):
+    """The id is the export's text: in the sentence it stays text, not an image the browser would fetch."""
+    at = _series(tmp_path, monkeypatch)
+    at.session_state["_export_read_errors"] = {"![x](https://example.invalid/p.png)": "no TASK table"}
+    at.run()
+    (error,) = [element.value for element in at.sidebar.error]
+    assert r"\!\[x\]\(https" in error and "![" not in error
+
+
 def _series_store(folder):
     from xerscope.store import SnapshotStore
 
@@ -1031,6 +1040,15 @@ def test_an_absent_baseline_is_asked_for_as_a_p6_xml_export(tmp_path, monkeypatc
     # file names which (the window, not the Debug page)
     assert ".xer" not in boxes[0].replace("XER", "")
     assert "Primavera P6 XML, Baselines to Export" in boxes[0] and "the Baseline window" in boxes[0]
+
+
+def test_the_code_of_an_absent_baseline_is_shown_as_the_file_writes_it(tmp_path, monkeypatch):
+    """A project code is the file's text: under "Why" it stays text, not an image the browser would fetch."""
+    code = "![x](https://example.invalid/p.png)"
+    named = {"pointer": "2", "data_date": "2026-03-16 08:00", "with_baseline": False}
+    at = _series(tmp_path, monkeypatch, {"a.xer": {**A, "baseline_code": code}, "e.xer": named})
+    shown = [element.value for element in at.sidebar.markdown if "named by" in element.value]
+    assert len(shown) == 1 and r"\!\[x\]\(https" in shown[0] and "![" not in shown[0]
 
 
 def _absent_pointers(pointers: list[str]) -> dict[str, dict]:
