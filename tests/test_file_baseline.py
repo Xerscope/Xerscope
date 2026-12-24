@@ -922,6 +922,15 @@ def test_the_fallback_selector_defaults_to_none_and_is_shown_with_the_file_mode(
     ]
 
 
+@pytest.mark.oracle("property")
+def test_the_help_of_the_fallback_says_which_updates_a_pick_serves(tmp_path, monkeypatch):
+    """It promised "otherwise this" to every update; a file or an update picked serves the latest alone."""
+    at = _series(tmp_path, monkeypatch)
+    said = baseline_box(at, "bl_fallback").element.help
+    assert "Planned dates serve every such update" in said
+    assert "a file or an update picked here serves the latest update only" in said
+
+
 def test_each_update_uses_its_file_baseline_else_the_fallback(tmp_path, monkeypatch):
     at = _series(tmp_path, monkeypatch)
     file_text = "P6 Project Baseline in the file (BL, last update 2026-01-12)"

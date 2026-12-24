@@ -70,6 +70,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Ask the schedule: a sentence says when the dates are left out because no task falls in them.
 - Files window: Done waits, and says why, when no listed file can be read. It closed with nothing read.
 - First screen: it says to upload the demo files; the folder `data/sample` it told you to read is not found.
+- Baseline window: the help of **When a file has no baseline** says that a file or an update picked there serves
+  the latest update only.
 
 ### Security
 

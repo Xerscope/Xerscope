@@ -399,8 +399,9 @@ def _fallback_fields(draft: WindowDraft, store: SnapshotStore, fallback_options:
         fallback_options,
         index=fallback_options.index(draft.baseline["bl_fallback"]),
         key=baseline_choice_key("bl_fallback"),
-        help="Applies update by update: an update uses the baseline of its own file when it has a usable "
-        "one, otherwise this. None: the checks that need a baseline are n/a for that update.",
+        help="Applies update by update, to one whose file has no usable baseline. Planned dates serve every such "
+        "update; a file or an update picked here serves the latest update only, and the undecided updates you "
+        "set to it. None: the checks that need a baseline are n/a for that update.",
     )
     if st.session_state.get(BASELINE_SET):
         _undecided_fields(draft, store)
