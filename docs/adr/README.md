@@ -79,7 +79,7 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0037](0037-dalux-alerts-on-the-latest-update-only.md) | Dalux alerts read against the latest update only, from the creation date | Proposed | 2026-12-22 |
 | [ADR-0041](0041-earned-schedule-min-max-on-p6-data.md) | Earned Schedule min-max read on P6 data, each activity on its own calendar, counted on the project calendar | Proposed | 2026-12-23 |
 | [ADR-0043](0043-page-texts-in-analysis-readings.md) | The texts of the pages live in `analysis/readings.py`, apart from the account of a check | Accepted | 2026-12-23 |
-| [ADR-0045](0045-logs-sent-to-a-second-machine.md) | The logs go to a second virtual machine, which the app's cannot read or change | Proposed | 2026-12-24 |
+| [ADR-0045](0045-logs-sent-to-a-second-machine.md) | The logs go to a second machine, which the app's cannot read or change | Proposed | 2026-12-24 |
 
 ## Pending
 

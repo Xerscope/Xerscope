@@ -244,7 +244,7 @@ Read in the pinned releases' source on 2026-11-30.
 | 16.3.1 to 16.3.3, 16.4.1 | closed: sign-ins in Pocket ID's audit log; the app logs each sign-in first seen, each refusal with its reason and each session ended (email with repr, never a token) |
 | 10.4.6 (PKCE plain at the server), 10.4.8 (absolute refresh) | compensated (caddy-auth filter; a client that never refreshes); open upstream |
 | 2.1.3, 6.1.1, 8.1.1, 8.1.2, 11.1.1, 11.1.2, 13.1.1, 14.1.1, 14.1.2, 15.1.1, 15.1.3, 16.1.1 | closed: docs/security.md (roles, data levels, keys, logs, limits, connections) and the time to fix a flaw in SECURITY.md |
-| 16.4.3 (logs sent to a separate system) | closed once the logs machine runs: a second virtual machine, RELP over TLS, a mail on repeated failed sign-ins (ADR-0045, docs/deploy.md §12) |
+| 16.4.3 (logs sent to a separate system) | closed once the logs machine runs: a second machine, RELP over TLS, a mail on repeated failed sign-ins (ADR-0045, docs/deploy.md §12) |
 | 7.4.1 (Pocket ID's own session at sign-out) | compensated: its session lasts 15 minutes and every sign-in asks for the passkey (`prompt=login`); the app's and oauth2-proxy's sessions end at once. A browser-side end-session (a logout callback URL on the client, `post_logout_redirect_uri`) would end it too: backlog |
 | End-to-end sign-in in CI | closed: the signed-in workflow (Verification) |
 | 9.1.1, 6.8.2 (the identity headers to the app are not signed) | reduced: Caddy sets them (a client's copy deleted), and the only other service that can reach the app is oauth2-proxy, the source of that identity; the public identity node is on another network. Signing them or mTLS between services (12.3.5, Level 3) would close it |

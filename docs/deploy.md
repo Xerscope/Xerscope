@@ -572,8 +572,9 @@ misused a value when read. The backlog says what would change that measurement.
 
 ## 12. The logs machine
 
-The logs go to a second virtual machine, which the app's cannot read or change (ADR-0045). Both run Debian or
-Ubuntu; 1 GB of memory and 10 GB of disk are plenty to start with. Every command is run as root.
+The logs go to a second machine, which the app's cannot read or change (ADR-0045): on Proxmox, an unprivileged
+container (LXC) with 512 MB of memory and 10 GB of disk, in the internal zone, while the app's virtual machine is
+in the exposed one. Both run Debian or Ubuntu. Every command is run as root.
 
 **On the logs machine:**
 
@@ -589,7 +590,8 @@ cp retention.conf /etc/tmpfiles.d/xerscope-logs.conf
 On Ubuntu, rsyslog runs as `syslog`: `chgrp -R syslog /etc/rsyslog.d/xerscope` too. Copy `log-pki/app/` to the
 app's machine, delete `log-pki/`, then `systemctl restart rsyslog`.
 
-Firewall (Proxmox: the virtual machine → Firewall): in from the app's machine, TCP 6514 only; SSH from your own
+Firewall, on the router between the two zones and again on this machine (Proxmox: the container → Firewall): in
+from the app's machine, TCP 6514 only, the one opening from the exposed zone to the internal one; SSH from your own
 computer only, never from the app's machine. No account and no key of the app's machine on this one.
 
 **On the app's machine:**

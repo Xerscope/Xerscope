@@ -1,4 +1,4 @@
-# ADR-0045: The logs go to a second virtual machine, which the app's cannot read or change
+# ADR-0045: The logs go to a second machine, which the app's cannot read or change
 
 | | |
 |---|---|
@@ -18,7 +18,8 @@ analysis, detection, alerting, and escalation", so that a breach of the applicat
 | Option | Cost | Limit |
 |---|---|---|
 | Leave them on the app's machine | none | 16.4.2 and 16.4.3 stay open |
-| **A second virtual machine on the same computer (chosen)** | about 1 GB of memory, one certificate script a year | lost with the computer or its disk, unless its backup covers them |
+| A second virtual machine on the same computer | a kernel and its memory for one small service | lost with the computer, unless its backup covers them |
+| **An unprivileged container of the hypervisor, in the internal zone (chosen)** | 512 MB of memory, one certificate script a year | the same; it shares the hypervisor's kernel, not the app's |
 | Another computer | a purchase, one more system to update | none for the logs |
 | An online service | a subscription | the readers' emails and addresses leave the house |
 
@@ -57,7 +58,8 @@ new is collected and nothing leaves the house but the text of the alert, which n
 - a sender with a certificate of the same authority and another name is refused;
 - a line break inside a message does not make a second line.
 
-Measured with it on 2026-12-24: 5 000 lines of 1 kB in 2.3 s. Not run yet: the real machines (backlog).
+Measured with it on 2026-12-24: 20 000 lines of 1 kB sent at once, all received in 10 s; about 11 MB of memory for the
+receiver. Not run yet: the real machines (backlog).
 
 ## Consequences
 
