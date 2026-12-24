@@ -33,7 +33,7 @@ from xerscope.analysis.evm import (
     weekly_gains,
     window_weeks,
 )
-from xerscope.analysis.explain import (
+from xerscope.analysis.readings import (
     ES_MIN_MAX_CLOCK,
     ES_MIN_MAX_STARTED_BASELINE,
     KPI_FORMULAS,

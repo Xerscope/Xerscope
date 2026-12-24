@@ -39,7 +39,7 @@ LAYOUT = {"column", "flex_container", "empty"}  # hold or reserve a place, show 
 
 def is_reading(element) -> bool:
     """The "How to read" popover of a chart or a table: listed by its label, its text is not (the texts are
-    analysis/explain.py READINGS, held by tests/test_readings.py)."""
+    analysis/readings.py READINGS, held by tests/test_readings.py)."""
     return element.type == "popover" and element.proto.popover.label == "How to read"
 
 
