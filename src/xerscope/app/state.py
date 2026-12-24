@@ -255,21 +255,16 @@ def require_store() -> SnapshotStore:
     store = st.session_state.get("store")
     job: LoadJob | None = st.session_state.get("_load_job")
     if store is None and job is not None:
-        st.info(
-            f"Reading {len(job.items)} updates… The page draws once the whole series is read "
-            "(progress in the sidebar).",
-            icon=":material/hourglass_top:",
-        )
+        sentence = f"Reading {len(job.items)} updates… Progress in the sidebar."
+        ui.notices([ui.Notice(sentence, "The page draws once every file is read.", "info")])
         st.stop()
     if store is not None and not st.session_state.get(BASELINE_SET):
         title = _page_title()
         if title:
             st.title(title)
-        st.info(
-            f"{files_and_projects_label(store)} read. Choose the baseline in the Baseline window "
-            "(the sidebar's Baseline line opens it again), then Done: the pages are computed once, against it.",
-            icon=":material/rule:",
-        )
+        sentence = f"{files_and_projects_label(store)} read. Choose the baseline, then Done."
+        why = "The sidebar's Baseline line opens the window again. The pages are computed once, against that baseline."
+        ui.notices([ui.Notice(sentence, why, "info")])
         st.stop()
     if store is None:
         title = _page_title()

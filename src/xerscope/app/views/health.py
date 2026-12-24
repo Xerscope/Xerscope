@@ -363,7 +363,7 @@ def _uploaded_counts(upload, got: pd.DataFrame) -> pd.DataFrame | None:
     try:
         typed = pd.read_csv(upload, dtype=str).rename(columns=str.strip)
     except (ValueError, UnicodeDecodeError) as exc:
-        st.error(f"Unreadable CSV: {ui.md_text(exc)}")
+        ui.notices([ui.Notice("This CSV cannot be read.", ui.md_text(exc), "error")])
         return None
     missing = {"id", "found", "total"} - set(typed.columns)
     if missing:
