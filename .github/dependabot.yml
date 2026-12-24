@@ -55,6 +55,12 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+  - package-ecosystem: docker-compose   # the session store's image, pinned in compose.yaml (.github/workflows/
+    directory: /deploy                  # scanner.yml names the same: bump both)
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: docker           # the Trivy image the CI scans with (.github/trivy/Dockerfile)
     directory: /.github/trivy
     schedule:
