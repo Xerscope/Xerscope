@@ -12,7 +12,7 @@ from xerscope.analysis.baseline import relinked
 from xerscope.analysis.ev_since_baseline import compared_baselines, comparison_reading
 from xerscope.app import ui
 from xerscope.app.baseline_file import drafted_baseline_file
-from xerscope.app.baselines import _file_baseline, data_identity
+from xerscope.app.baselines import baseline_held_by_file, data_identity
 from xerscope.app.session import BASELINE_SCOPE, _cache_for, _digest, _parse, _pmxml_index
 from xerscope.app.window_draft import WindowDraft
 from xerscope.store import SnapshotStore
@@ -76,7 +76,7 @@ def _plans_loaded(store: SnapshotStore) -> PlansRead:
     """Give each update before the latest, under the name the window offers it by, then the latest's own baseline."""
     for label in store.labels[:-1]:
         yield label, ("update", label), partial(store.by_label, label)
-    held = _file_baseline(store.latest)
+    held = baseline_held_by_file(store.latest)
     if held is not None:
         plan = held.snapshot
         yield f"{plan.project_code} ({plan.project_id}) · in the latest file", ("in file",), lambda: plan
