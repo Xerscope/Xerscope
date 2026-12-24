@@ -72,6 +72,7 @@ jobs:
           openssl rand 32 > secrets/cookie_secret
           openssl rand -base64 32 > secrets/idp_encryption_key
           openssl rand -hex 24 | tr -d '\n' | tee "$RUNNER_TEMP/client_secret" > secrets/oidc_client_secret
+          sudo sh sessions.sh
           echo "# signed_in.py writes the listed reader's sub here" > readers/emails.txt
           uv run xerscope sample --weeks 3 --out "$XERSCOPE_EXPORTS"
           sudo chown 65532 secrets/* pocket-id-data caddy-data/*
@@ -85,7 +86,7 @@ jobs:
       - run: docker compose up -d && docker compose up -d --wait --wait-timeout 180 xerscope pocket-id
       - name: Pocket ID's public keys reached the app's volume
         run: test "$(docker wait "$(docker compose ps -aq issuer-keys)")" = 0
-      - name: A passkey sign-in, who may read, Sign out, and the app out of reach without oauth2-proxy
+      - name: A passkey sign-in, who may read, Sign out, and the app out of reach without the session store or oauth2-proxy
         run: uv run python ../scripts/signed_in.py --client-secret "$RUNNER_TEMP/client_secret"
       - name: The containers' logs, when a check failed
         if: failure()
