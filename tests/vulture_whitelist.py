@@ -13,6 +13,12 @@ from xerscope.analysis.cpm import CptResult
 from xerscope.analysis.evm import evm_series
 from xerscope.app.downloads import anonymizers_built
 from xerscope.app.glossary import unknown_acronyms
+from xerscope.crosscheck import (
+    driving_crosscheck,
+    edge_on_another_calendar,
+    settled_activities,
+    ss_lead_from_held_start,
+)
 from xerscope.xer.pmxml import XmlBaseline
 
 _ = [
@@ -30,4 +36,9 @@ _ = [
     anonymizers_built,  # tests/test_app.py, tests/test_downloads.py: the anonymizers held in the session
     evm_series,  # tests/test_evm_weekly.py and others: every update on one baseline, what the app's series is held to
     unknown_acronyms,  # tests/test_glossary.py: acronyms of a page text missing from the glossary
+    # The comparisons with MPXJ the tests run and the command line does not (crosscheck.py).
+    driving_crosscheck,  # tests/test_crosscheck_mpxj.py
+    edge_on_another_calendar,  # tests/test_scale_random_network.py: the activities of an open question
+    settled_activities,  # tests/test_scale_random_network.py: the activities of a rule P6 settled
+    ss_lead_from_held_start,  # tests/test_scale_random_network.py: the activities of an open question
 ]
