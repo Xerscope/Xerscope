@@ -119,40 +119,27 @@ def show_kpis(row: pd.Series, previous: pd.Series | None, costs: bool) -> None:
         "SPI",
         cost_spi_text(row),
         formatted_change(row, previous, "spi_cost", format_index_change),
-        "EV cost / PV cost; P6 column: Schedule Performance Index",
     )
     ui.kpis(
         [
-            (
-                "Percent complete",
-                f"{row['ev_pct']:.1f} %",
-                formatted_change(row, previous, "ev_pct", format_points),
-                "EV / BAC (BCWP / BAC)",
-            ),
-            ("Percent scheduled", f"{row['pv_pct']:.1f} %", None, "PV / BAC (BCWS / BAC)"),
+            ("Percent complete", f"{row['ev_pct']:.1f} %", formatted_change(row, previous, "ev_pct", format_points)),
+            ("Percent scheduled", f"{row['pv_pct']:.1f} %"),
             *([cost_card] if costs else []),
             (
                 "SPI (labor units)",
                 ui.fmt_number(row["spi"], "{:.2f}"),
                 formatted_change(row, previous, "spi", format_index_change),
-                "EV / PV in labor hours; P6 column: Schedule Performance Index - Labor Units",
             ),
-            ("SV", f"{row['sv_hr']:+,.0f} h", None, "EV − PV"),
+            ("SV", f"{row['sv_hr']:+,.0f} h"),
             (
                 "BEI (P6 / DCMA)",
                 " / ".join(ui.fmt_number(value, "{:.2f}") for value in (row["bei_p6"], row["bei_dcma"])),
-                None,
-                (
-                    "P6 (P6-13): completed / every baseline task, milestones and LOE out; "
-                    "DCMA (DCMA-14): completed / due by the status date, no baseline finish = due"
-                ),
             ),
             (
                 "EAC",
                 f"{row['eac_hr']:,.0f} h",
                 # the signed number first: st.metric colours the delta by the sign it starts with
                 f"{row['vac_hr']:+,.0f} h",
-                "AC + remaining hours. The delta is the VAC = BAC − EAC: negative = overrun",
             ),
         ],
         formulas=KPI_FORMULAS,
@@ -168,11 +155,7 @@ def show_last_four_weeks(weeks: pd.DataFrame) -> None:
 
     ``weeks``: ``weeks_on_their_schedule`` in the window of the update shown. It reads no baseline.
     """
-    ui.section(
-        "The last 4 weeks",
-        "Each week read on the update that opens it: what it had left to do by the next status date, and what the "
-        "next update reports done. No baseline is read.",
-    )
+    ui.section("The last 4 weeks")
     if weeks.empty:
         st.caption(NO_WINDOW)
         return
@@ -180,8 +163,8 @@ def show_last_four_weeks(weeks: pd.DataFrame) -> None:
     ui.kpis(
         [
             ("SPI (4 weeks)", ratio_text(spi_of_weeks(weeks)), None, SPI_WINDOW_READING),
-            ("Asked in 4 weeks", f"{asked_hr:,.0f} h", None, "Work left in each week's opening update, due that week."),
-            ("Earned in 4 weeks", f"{earned_hr:,.0f} h", None, "Rise of the % complete x the budgeted hours."),
+            ("Asked in 4 weeks", f"{asked_hr:,.0f} h"),
+            ("Earned in 4 weeks", f"{earned_hr:,.0f} h"),
         ],
         formulas=KPI_FORMULAS,
     )
@@ -284,11 +267,7 @@ def show_earned_schedule(
     about under the figures. ``p6_finish``: the finish P6 forecasts, set against the pace held so far: SPI(t),
     or SPI(t) ``since_baseline`` was made (``gains_since_baseline``) when work was under way then.
     """
-    ui.section(
-        "Earned Schedule",
-        "The schedule read in time: where the project stands on its plan, at what pace it moves, and whether it "
-        "ends on the planned finish.",
-    )
+    ui.section("Earned Schedule")
     if schedule.es_date is None:
         st.caption(f"Not computed: {schedule.note}.")
         return
@@ -302,46 +281,17 @@ def show_earned_schedule(
     st.markdown("**Where the project stands**")
     ui.kpis(
         [
-            (
-                "Plan reached",
-                ui.fmt_date(schedule.es_date),
-                None,
-                "The date at which the baseline held the hours earned now. Before the status date: behind "
-                "the plan; after it: ahead.",
-            ),
-            (
-                "Time gap",
-                "n/a — every planned hour is earned" if gap is None else f"{gap:+.0f} cal. d",
-                None,
-                "Plan reached − status date, in calendar days, weekends included; negative = behind. Compare "
-                "updates measured against the same baseline: a baseline made again starts near zero. SV is "
-                "the same gap in hours.",
-            ),
-            (
-                "SPI(t)",
-                "–" if schedule.spi_t is None else f"{schedule.spi_t:.3f}",
-                None,
-                "Earned schedule / actual time; 1.00 = on plan. Unlike SPI it does not come back to 1 at the "
-                "end of a late project.",
-            ),
+            ("Plan reached", ui.fmt_date(schedule.es_date)),
+            ("Time gap", "n/a — every planned hour is earned" if gap is None else f"{gap:+.0f} cal. d"),
+            ("SPI(t)", "–" if schedule.spi_t is None else f"{schedule.spi_t:.3f}"),
         ],
         formulas=KPI_FORMULAS,
     )
     st.markdown("**At what pace**")
     ui.kpis(
         [
-            (
-                "Pace (4 weeks)",
-                ratio_text(pace_4w),
-                None,
-                "Plan time gained / time elapsed over the same weeks: 1.00 = the plan's pace.",
-            ),
-            (
-                "Pace (all updates)",
-                ratio_text(pace_all),
-                None,
-                "The same over every week read since the first update loaded: steadier, slower to show a change.",
-            ),
+            ("Pace (4 weeks)", ratio_text(pace_4w)),
+            ("Pace (all updates)", ratio_text(pace_all)),
         ],
         formulas=KPI_FORMULAS,
     )
@@ -349,50 +299,13 @@ def show_earned_schedule(
     st.markdown("**Does it end on the planned finish**")
     ui.kpis(
         [
-            ("Planned finish", ui.fmt_date(schedule.plan_finish), None, "The last planned finish of the baseline."),
-            (
-                "Forecast finish (P6)",
-                ui.fmt_date(p6_finish, "n/a"),
-                None,
-                "The latest finish of the update, as P6 scheduled what is left: the durations entered, not the "
-                "pace held. Compare it with the next one.",
-            ),
-            (
-                "Forecast finish (pace so far)",
-                ui.fmt_date(finish_so_far, "n/a"),
-                None,
-                "When the plan ends if what is left of it is done at the SPI(t) of this update; since the baseline "
-                "was made when work was under way then: the text below says how many days that covers.",
-            ),
-            (
-                "Forecast finish (4 weeks)",
-                ui.fmt_date(finish_4w, "n/a"),
-                None,
-                "When the plan ends if what is left of it is done at the pace of the last four weeks. It moves a "
-                "lot from week to week: read it with the one below.",
-            ),
-            (
-                "Forecast finish (all updates)",
-                ui.fmt_date(finish_all, "n/a"),
-                None,
-                "The same at the pace of every week read since the first update loaded: steadier, slower to "
-                "show a change.",
-            ),
-            (
-                "Forecast finish (plan's pace)",
-                ui.fmt_date(finish_planned, "n/a"),
-                None,
-                "The same if what is left goes exactly as planned: the time gap of today is kept, neither caught "
-                "up nor made worse. An earlier finish needs a pace above 1.00.",
-            ),
-            (
-                "TSPI (planned finish)",
-                ratio_text(schedule.tspi),
-                None,
-                "The pace needed from now on to end on the planned finish, to set against the paces above. Up "
-                "to 1.00 the date holds; from 1.00 to 1.10 it can be caught up; above 1.10 it rarely is (Lipke). "
-                "Empty once the planned finish is passed.",
-            ),
+            ("Planned finish", ui.fmt_date(schedule.plan_finish)),
+            ("Forecast finish (P6)", ui.fmt_date(p6_finish, "n/a")),
+            ("Forecast finish (pace so far)", ui.fmt_date(finish_so_far, "n/a")),
+            ("Forecast finish (4 weeks)", ui.fmt_date(finish_4w, "n/a")),
+            ("Forecast finish (all updates)", ui.fmt_date(finish_all, "n/a")),
+            ("Forecast finish (plan's pace)", ui.fmt_date(finish_planned, "n/a")),
+            ("TSPI (planned finish)", ratio_text(schedule.tspi)),
         ],
         formulas=KPI_FORMULAS,
     )
@@ -419,10 +332,7 @@ def show_earned_schedule(
 
 def show_variance_by_group(snapshot, baseline, earned_values: pd.DataFrame) -> None:
     """Who carries the variance: the SV of the page by WBS level 1 or by the values of a task code, and in words."""
-    ui.section(
-        "Who carries the variance",
-        "The SV above, shared out: which part of the WBS, discipline or contractor is behind plan, and by how much.",
-    )
+    ui.section("Who carries the variance")
     group = st.selectbox(
         "Share the variance by",
         [WBS_LEVEL_1, *dict.fromkeys(snapshot.code_values["code_type"])],
@@ -605,11 +515,7 @@ def show_charts(
     series: pd.DataFrame, curve: pd.DataFrame, snapshot, baseline, costs: bool, code_filter, changes: pd.DataFrame
 ) -> None:
     """The S-curve, the indices by update and their table; ``changes``: ``baseline_changes``, marked and told."""
-    ui.section(
-        "S-curve",
-        "Planned value from the baseline, earned value and actual hours per update, "
-        "then the forecast of remaining hours.",
-    )
+    ui.section("S-curve")
     as_percent = st.toggle(
         "Show as % of BAC",
         value=False,
@@ -744,11 +650,7 @@ def show_earned_schedule_min_max(snapshot, baseline, cache_key: tuple) -> None:
 
     (analysis/earned_schedule_min_max.py)
     """
-    ui.section(
-        "Earned Schedule min-max",
-        "The Earned Schedule read task by task: where the most delayed and the most advanced paths stand on the "
-        "baseline, and the finish each gives if what is left goes as planned.",
-    )
+    ui.section("Earned Schedule min-max")
     include_level_of_effort = st.toggle(
         "Include level of effort",
         value=False,
@@ -768,30 +670,10 @@ def show_earned_schedule_min_max(snapshot, baseline, cache_key: tuple) -> None:
 
     ui.kpis(
         [
-            (
-                "ESmin",
-                working_days(result.es_min_wd),
-                None,
-                "The most delayed path: the lowest baseline position, float added, of the tasks below 100 %.",
-            ),
-            (
-                "ESmax",
-                working_days(result.es_max_wd),
-                None,
-                "The most advanced path: the highest baseline position of the tasks above 0 %.",
-            ),
-            (
-                "Forecast finish (ESmin)",
-                ui.fmt_date(result.finish_at_es_min, "n/a"),
-                None,
-                "When the plan ends if the most delayed path sets the finish and what is left goes as planned.",
-            ),
-            (
-                "Forecast finish (ESmax)",
-                ui.fmt_date(result.finish_at_es_max, "n/a"),
-                None,
-                "The same for the most advanced path.",
-            ),
+            ("ESmin", working_days(result.es_min_wd)),
+            ("ESmax", working_days(result.es_max_wd)),
+            ("Forecast finish (ESmin)", ui.fmt_date(result.finish_at_es_min, "n/a")),
+            ("Forecast finish (ESmax)", ui.fmt_date(result.finish_at_es_max, "n/a")),
         ],
         formulas=KPI_FORMULAS,
     )

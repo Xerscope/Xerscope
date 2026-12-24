@@ -79,6 +79,7 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0037](0037-dalux-alerts-on-the-latest-update-only.md) | Dalux alerts read against the latest update only, from the creation date | Proposed | 2026-12-22 |
 | [ADR-0041](0041-earned-schedule-min-max-on-p6-data.md) | Earned Schedule min-max read on P6 data, each activity on its own calendar, counted on the project calendar | Proposed | 2026-12-23 |
 | [ADR-0043](0043-page-texts-in-analysis-readings.md) | The texts of the pages live in `analysis/readings.py`, apart from the account of a check | Accepted | 2026-12-23 |
+| [ADR-0044](0044-card-help-and-section-captions-in-readings.md) | The fixed help of a card and the caption of a section are read from `analysis/readings.py` | Proposed | 2026-12-24 |
 
 ## Pending
 
