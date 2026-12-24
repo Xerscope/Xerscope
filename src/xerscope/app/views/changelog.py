@@ -76,6 +76,7 @@ def show_all_changes(log: pd.DataFrame, counts: pd.DataFrame, old, new) -> None:
     search = search_column.text_input(
         "Search",
         placeholder="ID, name or WBS",
+        max_chars=ui.FILTER_CHARS,
         help="Keeps the rows whose Task ID, name, WBS or field contains the text, ignoring case and accents. "
         "Use it to follow one task or one WBS branch.",
     )

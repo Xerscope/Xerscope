@@ -54,7 +54,7 @@ def test_an_uploaded_standard_with_a_long_malformed_target_is_refused_at_once():
     """
 
     def refused() -> None:
-        with pytest.raises(ValueError, match="write e.g."):
+        with pytest.raises(ValueError, match="target has 32005 characters; at most 200"):
             loads_standard(text.encode(), "own.toml")
 
     assert seconds(refused) < 0.5

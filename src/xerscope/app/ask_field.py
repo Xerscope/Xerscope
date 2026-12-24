@@ -131,8 +131,9 @@ def _show_slot(
         picks[slot.at] = None if chosen == LEFT_OUT else chosen
 
     st.session_state[key] = picks[slot.at] or LEFT_OUT
+    word = ui.label_text(slot.word)
     column.selectbox(
-        f"Not found: “{slot.word}”. Did you mean" if slot.is_guess else slot.word,
+        f"Not found: “{word}”. Did you mean" if slot.is_guess else word,
         options,
         key=key,
         format_func=lambda label: f"{label} · {counts[None if label == LEFT_OUT else label]:,}",

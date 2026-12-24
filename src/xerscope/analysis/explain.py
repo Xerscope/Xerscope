@@ -765,9 +765,7 @@ READINGS: dict[str, Reading] = {
             "= longest path; green = added, violet = type or lag changed, pink dashed with a cross = deleted, since "
             "the update compared with (the previous one when the baseline is). Δ after a name counts the "
             'relationships changed under the row; "entered LP" and "left LP" say the task came on or off the '
-            "longest path. The strip under the chart gives, for each update, the move of the forecast finish and "
-            "the relationships added (+), deleted (✕) and changed (Δ) since the one before; Play opens them in "
-            "turn. Full screen is a state of the page: the same button, or Esc, leaves it."
+            "longest path. Full screen is a state of the page: the same button, or Esc, leaves it."
         ),
         meaning=(
             "slippage reads as the bar leaving the line of the update before; the amber line is the path that sets "

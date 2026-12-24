@@ -2058,7 +2058,7 @@ flowchart TD
   changed.
 - **Source**: Last Planner System, PPC = completed / planned, for PPC Finish; xerscope for PPC
   Start and PPC W/W−1.
-- **Code**: `analysis/progress.py`, `ppc_series`, `percent_kept`.
+- **Code**: `analysis/progress.py`, `ppc_series`, `ppc_counts`, `percent_kept`.
 - **Deeper reading**: Formulas 4.
 
 ### Milestones committed and unplanned work
