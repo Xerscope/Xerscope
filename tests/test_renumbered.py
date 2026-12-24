@@ -2,7 +2,7 @@
 
 import pandas as pd
 import pytest
-from conftest import widget_named
+from conftest import notices, widget_named
 from xerkit import snap, todo
 
 from xerscope.analysis import Baseline
@@ -93,7 +93,7 @@ def _app(tmp_path, monkeypatch):
 
 
 def _guid_warnings(at):
-    return [element.value.replace("\\", "") for element in at.sidebar.warning if "GUID" in element.value]
+    return [said for said in notices(at.sidebar, "warning") if "GUID" in said]
 
 
 def test_the_sidebar_names_renumbered_tasks_and_the_option_links_them(tmp_path, monkeypatch):
