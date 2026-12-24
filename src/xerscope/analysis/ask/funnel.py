@@ -75,7 +75,7 @@ def _resource(rows: pd.DataFrame, value, context: Context) -> pd.Series:
 
 
 def _category(rows: pd.DataFrame, value, context: Context) -> pd.Series:
-    return rows["category"] == value if "category" in rows else pd.Series(False, index=rows.index)
+    return rows["category"] == value
 
 
 def _compare(rows: pd.DataFrame, value, context: Context) -> pd.Series:

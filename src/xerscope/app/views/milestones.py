@@ -4,6 +4,7 @@ import streamlit as st
 
 from xerscope.analysis.evm import plan_before
 from xerscope.analysis.progress import (
+    codes_to_follow,
     milestone_codes,
     milestone_slips,
     milestone_trend,
@@ -11,7 +12,8 @@ from xerscope.analysis.progress import (
     plotted_trend,
 )
 from xerscope.app import ui
-from xerscope.app.baselines import baseline_for
+from xerscope.app.ask_field import asked_of_update
+from xerscope.app.baselines import baseline_for, baseline_for_checks
 from xerscope.app.cache import memo
 from xerscope.app.state import open_in_gantt, page_header, require_store
 from xerscope.viz.charts import SERIES, build_mta
@@ -51,35 +53,48 @@ def _keep_picks() -> None:
     st.session_state[SAVED] = st.session_state["mta_pick"]
 
 
+def _pick() -> list[str]:
+    """Draw the picker and its buttons; return the codes picked."""
+    with st.container(horizontal=True, gap="small"):
+        st.button(
+            "Finish milestones",
+            key="mta_finish",
+            on_click=_set_picks,
+            args=(_finish_milestones(False),),
+            help="Picks every finish milestone of the latest update. Use it as the usual MTA set.",
+        )
+        st.button(
+            "Critical milestones",
+            key="mta_critical",
+            on_click=_set_picks,
+            args=(_finish_milestones(True),),
+            help="Picks the critical finish milestones only. "
+            "Use it on a large schedule where every milestone would crowd the chart.",
+        )
+        st.button("Clear", key="mta_clear", on_click=_set_picks, args=([],), help="Empties the pick.")
+    return st.multiselect(
+        f"Milestones and key tasks (up to {cap})",
+        all_ms + others,
+        max_selections=cap,
+        format_func=partial(ui.code_label, names),
+        key="mta_pick",
+        on_change=_keep_picks,
+        help=f"The milestones and tasks whose forecast date is followed update by update; each keeps the colour of "
+        f"its tag in the chart. Up to {cap} at a time; a task's finish is used, a start milestone's start.",
+    )
+
+
 st.session_state.setdefault(SAVED, _finish_milestones(critical_only=False))
 st.session_state["mta_pick"] = [code for code in st.session_state[SAVED] if code in all_ms or code in others]
-with st.container(horizontal=True, gap="small"):
-    st.button(
-        "Finish milestones",
-        key="mta_finish",
-        on_click=_set_picks,
-        args=(_finish_milestones(False),),
-        help="Picks every finish milestone of the latest update. Use it as the usual MTA set.",
+asked = asked_of_update("mta", store.latest, baseline_for_checks(store.latest))
+if asked is None:
+    picked = _pick()
+else:
+    picked = codes_to_follow(asked.rows, cap)
+    st.caption(
+        f"{len(picked)} of the {len(asked.rows):,} tasks asked for are followed: the milestones first, then the latest "
+        f"finishes, up to {cap}. Show all brings the picker back."
     )
-    st.button(
-        "Critical milestones",
-        key="mta_critical",
-        on_click=_set_picks,
-        args=(_finish_milestones(True),),
-        help="Picks the critical finish milestones only. "
-        "Use it on a large schedule where every milestone would crowd the chart.",
-    )
-    st.button("Clear", key="mta_clear", on_click=_set_picks, args=([],), help="Empties the pick.")
-picked = st.multiselect(
-    f"Milestones and key tasks (up to {cap})",
-    all_ms + others,
-    max_selections=cap,
-    format_func=partial(ui.code_label, names),
-    key="mta_pick",
-    on_change=_keep_picks,
-    help=f"The milestones and tasks whose forecast date is followed update by update; each keeps the colour of "
-    f"its tag in the chart. Up to {cap} at a time; a task's finish is used, a start milestone's start.",
-)
 if not picked:
     st.info("Pick at least one milestone or task.")
     st.stop()
@@ -102,7 +117,7 @@ if plotted["forecast"].notna().any():
     )
     ui.chart(figure)
     st.caption(
-        "One colour per milestone, as on its tag above. Last point and arrow = drift since the first update: "
+        "One colour per milestone, named at the end of its line. Last point and arrow = drift since the first update: "
         "red later, green earlier, grey when the date did not move in the last update; in wd on the label, "
         "then the move in the last update (last)."
     )

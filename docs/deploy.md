@@ -207,12 +207,14 @@ The project folder (`/opt/xerscope`) is a copy of the `deploy/` folder of the re
 | `compose.yaml` | nothing |
 | `Caddyfile`, `Caddyfile.auth` | nothing (the prefix comes from the environment); readable by everyone (`chmod 644`, like `pki/ca.crt`): Caddy runs as uid 65532 |
 | `pki.sh` | nothing: run once a year (§3); `pki/` is what it writes |
+| `issuer_keys.py` | nothing: readable by everyone (`chmod 644`), the `issuer-keys` service runs it at each start |
 | `secrets/`, `readers/`, `pocket-id-data/` | create them (§3) |
 | `tailscale-serve.json` | nothing |
 | `caddy/` | not used on the host: the Caddy image is pulled (`xerscope-caddy`), never built there |
 | `.env.example` | nothing: the template of `.env` (§6) |
 | `tailscale/` | not used on the host: the Tailscale image is pulled (`xerscope-tailscale`), never built there |
 | `oauth2-proxy/`, `pocket-id/` | not used on the host: their images are pulled (`xerscope-oauth2-proxy`, `xerscope-pocket-id`), never built there |
+| `logs/` | the files that send the logs to a second machine (§12) |
 | `lexicon/` | create it with `generated/` and `curated/` in it, owned by the app's account (§10) |
 
 Add a `.env` from `.env.example` (§6). A required variable left out stops the start with
@@ -309,7 +311,8 @@ Expected after ~40 s, in the log of each service:
    Admin console → Machines → `xerscope`, tag `xerscope`, Funnel badge.
 3. `caddy`: `serving initial configuration`. Nothing listening on the host: `ss -ltn`
    shows no 8080 nor 8501; the project's networks are Docker bridges only.
-4. `pocket-id`: `Server listening`; `oauth2-proxy`: `HTTPS: listening on [::]:4443`;
+4. `issuer-keys`: `issuer keys written to /issuer/jwks.json`, then *Exited (0)*: it runs once at each start, that is
+   its normal state. `pocket-id`: `Server listening`; `oauth2-proxy`: `HTTPS: listening on [::]:4443`;
    `caddy-auth`: `serving initial configuration`.
 5. From a phone on mobile data: `https://xerscope.<tailnet>.ts.net/<random>/` — trailing
    slash included (the page's relative asset URLs need it) → Pocket ID asks for the passkey →
@@ -339,7 +342,8 @@ Nothing auto-updates: an update is a decision.
 | pin a build | `.env`: `XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:1.0.0-rc.1@sha256:<digest>` (and `XERSCOPE_CADDY_IMAGE`, `XERSCOPE_TAILSCALE_IMAGE`, `XERSCOPE_OAUTH2_PROXY_IMAGE`, `XERSCOPE_POCKET_ID_IMAGE`), `docker compose pull && docker compose up -d`; how to read the digest and bump it: below. Rollback = the previous digest, the same commands |
 | a new reader, a reader gone | §3 "Enrol a reader", "Remove a reader": nothing to recreate |
 | sign everybody out | a new `secrets/cookie_secret`, recreate the stack: every session cookie stops being valid |
-| new `deploy/` files (a merged PR changed `Caddyfile`, `compose.yaml` or `tailscale-serve.json`) | copy the changed files over the ones in the project folder, keep `.env`, add any new variable from `.env.example`, recreate the stack |
+| new `deploy/` files (a merged PR changed `Caddyfile`, `compose.yaml`, `issuer_keys.py` or `tailscale-serve.json`) | copy the changed files over the ones in the project folder, keep `.env`, add any new variable from `.env.example`, recreate the stack |
+| Pocket ID's signing key rotated | recreate the stack: `issuer-keys` copies the new public key, everybody signs in again |
 | certificates near expiry | `sh pki.sh <app-uid>` (§3), recreate the stack |
 | new prefix | `.env` → `XERSCOPE_PATH`, recreate the stack; the old URL goes 404 at once |
 | new entry for Pocket ID | `.env` → `XERSCOPE_AUTH_PATH`, recreate the stack; old pass cookies and links stop working, readers see nothing (oauth2-proxy takes the new one) |
@@ -444,7 +448,7 @@ pin a digest (§7).
 - [ ] Tailscale container: userspace networking (`TS_USERSPACE`: no TUN device, no route, no DNS change on the host, no capability) and no diagnostic logs sent to Tailscale (`TS_NO_LOGS_NO_SUPPORT`).
 - [ ] Tailnet policy: tagged nodes reach nothing (`grants` source `autogroup:member`, §3).
 - [ ] App and Caddy images pinned by digest (`:1.0.0-rc.1@sha256:…`, §7), not by `latest`; the build verified with `gh attestation verify`; the Dockerfiles' base images are pinned the same way (`Dockerfile`, `deploy/caddy/Dockerfile`).
-- [ ] Memory and PID caps on the eight containers, bounded tmpfs, read-only root filesystems; `docker compose up` prints no `does not support memory limit` (§7).
+- [ ] Memory and PID caps on the nine containers, bounded tmpfs, read-only root filesystems; `docker compose up` prints no `does not support memory limit` (§7).
 - [ ] `lexicon/` (§10): owned by the app's account, mode 700; read-only in the app; `generated/` written by `lexicon-init` only. `lexicon-init` is not started by `up` (profile `lexicon`, §10).
 - [ ] The visitor cannot type a folder path nor upload an XER (`XERSCOPE_DATA_LOCKED`), sees no traceback (§5) and no Debug page (`XERSCOPE_DEBUG_PAGE` unset). `XERSCOPE_DEBUG_PAGE=1`
   in `.env`, stack recreated, puts the page back for a diagnosis: it shows whoever holds the URL how the app
@@ -460,6 +464,7 @@ pin a digest (§7).
 - [ ] caddy-auth answers 404 to any request without its entry (`XERSCOPE_AUTH_PATH`) or the pass cookie the entry sets; the entry is masked in both Caddys' logs.
 - [ ] caddy-auth answers 404 on the device flow, PAR, introspection and the email code, 405 on a POST to `/authorize`, 400 on an authorization request without PKCE S256 (the CI job `deploy` checks them).
 - [ ] Every hop inside the stack but tailscaled to Caddy (loopback, docs/security.md) is TLS with the CA of `pki.sh`, valid for another month at least (`openssl x509 -enddate`).
+- [ ] The logs reach the second machine, and the app's machine cannot open a session there (§12, its four checks).
 - [ ] Review the logs now and then: Caddy's (one IP per reader, the paths you expect) and Pocket ID's audit log (Settings → Audit log: sign-ins, by reader, with IP and browser).
 
 ## 10. The Gantt "Ask" field
@@ -558,6 +563,9 @@ misused a value when read. The backlog says what would change that measurement.
 | 502 | app not healthy yet, or `/data` unreadable | wait 40 s; xerscope log; §5 |
 | caddy or caddy-auth restarts, log `exec /usr/bin/caddy: operation not permitted` | an `xerscope-caddy` image older than this `compose.yaml`: its binary carries a file capability the compose file no longer allows | update the Caddy image (§7) |
 | caddy or caddy-auth restarts, log `permission denied` on `/etc/caddy/Caddyfile` or `/pki/ca.crt` | the file is not readable by uid 65532, the account Caddy runs as | `chmod 644 Caddyfile Caddyfile.auth pki/ca.crt` (§4), recreate the stack |
+| "Sign in again: No reader is signed in" after a good passkey, app log `ID token not accepted: no usable key of the issuer` | `issuer-keys` did not copy Pocket ID's public keys | `docker compose logs issuer-keys` gives the reason; then `docker compose up -d issuer-keys` |
+| the same, app log `signed with a key the issuer's file does not hold` | Pocket ID's key was rotated since the last start | `docker compose up -d issuer-keys`, then sign in again |
+| the same, app log `XERSCOPE_ISSUER or XERSCOPE_OIDC_CLIENT_ID is not set` | a new image with an older `compose.yaml` | copy `compose.yaml` and `issuer_keys.py` from `deploy/` again (§7), recreate the stack |
 | sign-in loops back to Pocket ID | the reader is not in `readers/emails.txt`, or their Pocket ID email differs | the same email in both (case does not matter) |
 | 502 on every page, caddy log `x509: certificate signed by unknown authority` or `certificate has expired` | `pki/` from another run of `pki.sh`, or expired | `sh pki.sh <app-uid>`, recreate the stack (§3) |
 | Pocket ID: `invalid redirect URI` | the client's callback URL differs from `https://<XERSCOPE_HOST>/<XERSCOPE_PATH>/oauth2/callback` | correct it in Pocket ID → OIDC clients |
@@ -567,3 +575,56 @@ misused a value when read. The backlog says what would change that measurement.
 | app lists no file | `XERSCOPE_EXPORTS` path/case, or permission | §5 |
 | the app container restarts while files load (`docker compose ps`: a recent start) | the memory cap: the kernel killed it | load fewer weeks at once, or raise `XERSCOPE_MEM_LIMIT` in `.env` within the host's free RAM (§7), recreate the stack |
 | old node still listed in the admin console | state volume deleted | delete the stale machine there |
+
+## 12. The logs machine
+
+The logs go to a second machine, which the app's cannot read or change (ADR-0045): on Proxmox, an unprivileged
+container (LXC) with 512 MB of memory and 10 GB of disk, in the internal zone, while the app's virtual machine is
+in the exposed one. Both run Debian or Ubuntu. Every command is run as root.
+
+**On the logs machine:**
+
+```bash
+apt install rsyslog rsyslog-relp postfix     # postfix: "Satellite system", your mail provider as relay
+sh certs.sh                                  # deploy/logs/certs.sh: writes log-pki/, once a year
+install -d -m 750 /etc/rsyslog.d/xerscope
+install -m 640 log-pki/logs/* /etc/rsyslog.d/xerscope/
+cp receive.conf /etc/rsyslog.d/90-xerscope-receive.conf      # first: your two mail addresses in it
+cp retention.conf /etc/tmpfiles.d/xerscope-logs.conf
+```
+
+On Ubuntu, rsyslog runs as `syslog`: `chgrp -R syslog /etc/rsyslog.d/xerscope` too. Copy `log-pki/app/` to the
+app's machine, delete `log-pki/`, then `systemctl restart rsyslog`.
+
+Firewall, on the router between the two zones and again on this machine (Proxmox: the container → Firewall): in
+from the app's machine, TCP 6514 only, the one opening from the exposed zone to the internal one; SSH from your own
+computer only, never from the app's machine. No account and no key of the app's machine on this one.
+
+**On the app's machine:**
+
+```bash
+apt install rsyslog rsyslog-relp
+install -d -m 750 /etc/rsyslog.d/xerscope
+install -m 640 app/* /etc/rsyslog.d/xerscope/                # the folder copied above; then delete it
+cp logs/send.conf /etc/rsyslog.d/90-xerscope-send.conf       # first: the logs machine's address in it
+```
+
+`/etc/docker/daemon.json`, so that the containers write to the journal, each line under its container's name:
+
+```json
+{ "log-driver": "journald", "log-opts": { "tag": "{{.Name}}" } }
+```
+
+Then `systemctl restart docker rsyslog` and recreate the stack: a container keeps the driver it was created with.
+`docker compose logs` still answers.
+
+**Check it, once both run:**
+
+1. `logger hello` on the app's machine: the line is in today's file of `/var/log/xerscope/` on the logs one. Open
+   the app: lines of `xerscope-caddy-1` follow. If `hello` is missing, read `journalctl -u rsyslog` on both; if
+   that is silent, `ForwardToSyslog=yes` is missing from `/etc/systemd/journald.conf` on the app's machine.
+2. Stop the logs machine for 10 minutes, run `logger during` meanwhile, start it: the line arrives within a minute.
+3. Try to sign in five times with a passkey this Pocket ID does not know: one mail arrives.
+4. From the app's machine, `ssh <logs-address>` gets no answer.
+
+Put this machine in the encrypted backup: without it, the logs are lost with the computer.

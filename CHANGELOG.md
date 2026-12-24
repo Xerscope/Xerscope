@@ -23,11 +23,17 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   the baseline when it was made with work under way. It needs one update and its baseline.
 - Earned value: a new baseline is marked on the index chart and told: hours, tasks added and removed, and the
   time gap of the update on the old plan and on the new one.
+- Remote stack: the logs go to a second machine over TLS, kept 90 days, and repeated failed sign-ins send a mail
+  (`deploy/logs/`, docs/deploy.md §12).
+- Earned value: how far each SPI can be trusted. The share of the hours on tasks that did not change, the range the SPI
+  would have if the tasks added, deleted or given another budget were counted otherwise, and the list of these tasks.
+  The SPI stays P6's.
 
 ### Changed
 
 - The messages on the baseline are one short sentence each, with what to do; a **Why** button gives the cause, the
   files and the figures concerned.
+- Earned value: SPI (4 weeks) follows a renumbered task when **Link renumbered tasks by GUID** is on.
 - Earned value: SPI (4 weeks) reads no baseline. Each update is true until the next one: a week is asked the work its
   opening update had left, at that update's own P6 dates, and earned what the next one reports. The figure is there
   whatever baseline is picked, in a section of its own with its weeks. On the demo it reads 0.70, 0.55 before.
@@ -48,6 +54,12 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- The app verifies the ID token of each request with Pocket ID's public keys: signature, issuer, application, and that the
+  passkey was asked for at this sign-in. It trusted the headers of the proxy in front. **To update, copy `compose.yaml` and
+  `issuer_keys.py` with the new image**: with the older one, every sign-in is refused. The new service `issuer-keys` stops by itself after each
+  start. New dependency: PyJWT, with cryptography.
+- One hour after the sign-in, a new tab, a reload or a connection cut and made again asks for the passkey: the ID token has
+  expired. A page left open goes on, within 30 minutes idle and 8 hours.
 - Text the app did not write is shown as written: a standard's names and descriptions, the browser's name in "My
   sessions", and file names, relationship types and Activity IDs in the charts could draw a link or an image, and an
   Activity ID holding `%{y}` changed the float chart's hover.
@@ -243,6 +255,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - Tasks: the Ask field of the Gantt, with the same readings; the tree keeps the tasks of the filters picked.
 - PPC: the Ask field gives the PPC of the week of any set of tasks, read in the update that made the commitments,
   beside the PPC of the whole.
+- Changelog, Milestone trend, Schedule health: the Ask field. It narrows the list of changes, picks the milestones to
+  follow (six at most), and narrows the items listed under each check; no result of a check moves.
+- Ask on Tasks and PPC: "critical" and "near critical" found no task; they read the same tasks as on the Gantt.
 - Gantt & WBS: Trace Logic, named as in P6, replaces the breadcrumb of the task panel. It takes the page, opened
   from the sheet or by a long press on a task. The task stands between its predecessors and successors, every
   one of them from the first level on, one box per level, up to six levels on each side; a crowded level is
@@ -526,6 +541,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - The Files window on such a screen lists its files at once: at 853 x 400 px (1440p at 300 %), five or six in sight instead
   of none. The upload and the folder stand side by side, and the window has one scroll. The Baseline window shows
   whole, Done included.
+- On a phone, the menu closes once an entry is picked, instead of staying open over the page; the keyboard goes on
+  from the page.
 - Gantt & WBS: a task picked while its bar is wholly out of view brings the timeline to it; a bar in view, even in
   part, leaves the timeline where it is.
 - Gantt & WBS: the first click on a task scheduled every update for tabs that were shut. History and Floats and

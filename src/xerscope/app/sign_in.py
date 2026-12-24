@@ -3,19 +3,19 @@
 oauth2-proxy and Caddy authenticate each HTTP request, but a Streamlit page lives on one WebSocket
 opened at the first request: a session that expires, a reader removed from the readers file, a
 session ended from "My sessions" would keep their open page. The app checks again at every rerun,
-from what Caddy copied from oauth2-proxy into the WebSocket handshake:
+from the ID token Caddy copied from oauth2-proxy into the WebSocket handshake (``Authorization: Bearer``).
+The token names the reader (``email``) and the sign-in (``iat``: one per browser, shared by its tabs).
+``id_token`` verifies it first; no other header names anyone.
 
-- ``X-Auth-Request-Email``: the reader;
-- ``Authorization: Bearer <ID token>``: its ``iat`` names the sign-in (one per browser, shared by
-  its tabs). The token is not verified here: Caddy deletes a client's copy of both headers before
-  setting them (forward_auth, Caddy >= 2.11.2) and the app is reached through Caddy only.
+Refused, in this order (``refusal``; the numbers are OWASP ASVS 5.0.0's): no reader, or a token ``id_token``
+refuses; a reader no longer in the readers file (7.4.2, 7.4.5); a sign-in ahead of the clock (2.2.1); a sign-in
+older than the app's start (``XERSCOPE_STARTED``, set by `xerscope app`), since what follows is kept in memory;
+a sign-in older than ``sign_in_max_hours`` (7.3.2); a sign-in idle for more than ``sign_in_idle_minutes``
+(7.3.1); a sign-in ended (7.4.1, 7.4.3, 7.4.5, 7.5.2): by "Sign out", from "My sessions", or because the
+reader's line left the readers file, even if it is back since.
 
-Refused, in this order (``refusal``): no reader; a reader no longer in the readers file
-(OWASP ASVS 5.0.0 7.4.2, 7.4.5); a sign-in older than the app's start (``XERSCOPE_STARTED``, set
-by `xerscope app`), since what follows is kept in memory; a sign-in older than
-``sign_in_max_hours`` (7.3.2); a sign-in idle for more than ``sign_in_idle_minutes`` (7.3.1); a
-sign-in ended (7.4.1, 7.4.3, 7.4.5, 7.5.2): by "Sign out", from "My sessions", or because the reader's
-line left the readers file, even if it is back since.
+Refused too: a connection opened with an expired token (``expiry_refusal``; 9.2.1). The token is good for one hour and
+opens the page; the limits above then hold for that page. A new tab, a reload or a reconnection is a new opening.
 
 Off when XERSCOPE_SIGN_IN is unset: on a workstation nobody signs in. ``required`` turns it on
 (deploy/compose.yaml); any other value, or a reader named while it is unset, shows no page
@@ -24,27 +24,31 @@ Off when XERSCOPE_SIGN_IN is unset: on a workstation nobody signs in. ``required
 
 from __future__ import annotations
 
-import base64
-import binascii
 import functools
-import json
 import logging
 import os
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, MutableMapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ParamSpec, TypeVar
 
 import streamlit as st
 
+from xerscope.app.id_token import Refused, issuer_from_environment, verified_claims
 from xerscope.config import DEFAULT_SETTINGS
 
 # When `xerscope app` launched the server (cli._cmd_app), not when Streamlit first imported this
 # module: that import happens at the first page run, after the first reader signed in. A whole
 # second, like the token's iat, so a sign-in in the same second as the start is not refused.
 APP_STARTED = int(os.environ.get("XERSCOPE_STARTED", time.time()))
+
+# How far ahead of the app's clock a sign-in may be: what oauth2-proxy v7.15.6 allows its own cookie
+# (pkg/encryption/utils.go), for two machines whose clocks differ.
+AHEAD_OF_CLOCK_SECONDS = 5 * 60
+
+OPENED_WITH = "sign_in_opened_with"  # session state: the sign-in and the connection a valid token opened
 
 # The security events of the sign-in (OWASP ASVS 5.0.0 16.3.1 to 16.3.3): a sign-in first seen, each
 # refusal with its reason, each session ended and how. To the container's log, beside
@@ -60,11 +64,16 @@ if not LOG.handlers:
 
 @dataclass(frozen=True)
 class Reader:
-    """Who the request names, and the sign-in it belongs to (the ID token's ``iat``, None if unreadable)."""
+    """Who the ID token names, the sign-in it belongs to (its ``iat``), when it expires, and the page's connection.
+
+    ``connection`` is the handshake's ``Sec-WebSocket-Key``, random for each one (RFC 6455 §4.1).
+    """
 
     email: str
-    signed_in: int | None
+    signed_in: int
     device: str
+    expires: int
+    connection: str
 
 
 @dataclass
@@ -118,36 +127,28 @@ def setting_refusal(headers: dict[str, str]) -> str | None:
         return None
     if _setting():
         return f"XERSCOPE_SIGN_IN={_setting()!r} is neither unset nor 'required'"
-    if reader_from_headers(headers) is not None:
+    if any(name.lower() == "x-auth-request-email" and value.strip() for name, value in headers.items()):
         return "a sign-in proxy names a reader, but XERSCOPE_SIGN_IN is not 'required'"
     return None
 
 
-def token_issued_at(authorization: str) -> int | None:
-    """Return the ``iat`` claim of the ID token in an ``Authorization: Bearer`` value, None if absent or unreadable."""
-    scheme, _, token = authorization.partition(" ")
-    parts = token.split(".")
-    if scheme.lower() != "bearer" or len(parts) != 3:
-        return None
-    payload = parts[1] + "=" * (-len(parts[1]) % 4)
-    try:
-        claims = json.loads(base64.urlsafe_b64decode(payload))
-    except (binascii.Error, ValueError):
-        return None
-    issued_at = claims.get("iat") if isinstance(claims, dict) else None
-    return issued_at if isinstance(issued_at, int) and not isinstance(issued_at, bool) else None
-
-
 def reader_from_headers(headers: dict[str, str]) -> Reader | None:
-    """Return the reader the request's headers name, None without an email."""
+    """Return the reader the request's ID token names, None without a token that ``id_token`` accepts."""
     lowered = {name.lower(): value for name, value in headers.items()}
-    email = lowered.get("x-auth-request-email", "").strip().lower()
-    if not email:
+    authorization = lowered.get("authorization", "")
+    if not authorization:
+        return None
+    try:
+        claims = verified_claims(authorization, issuer_from_environment())
+    except Refused as refused:
+        LOG.warning("ID token not accepted: %s", refused)
         return None
     return Reader(
-        email=email,
-        signed_in=token_issued_at(lowered.get("authorization", "")),
+        email=str(claims["email"]).strip().lower(),
+        signed_in=claims["iat"],
         device=lowered.get("user-agent", "")[:160],
+        expires=claims["exp"],
+        connection=lowered.get("sec-websocket-key", ""),
     )
 
 
@@ -169,7 +170,9 @@ def refusal(reader: Reader | None, now: float, allowed: set[str], registry: Regi
         return "No reader is signed in."
     if reader.email not in allowed:
         return "This account may no longer read the app."
-    if reader.signed_in is None or reader.signed_in < APP_STARTED:
+    if reader.signed_in - now > AHEAD_OF_CLOCK_SECONDS:
+        return "The sign-in time is ahead of the clock."
+    if reader.signed_in < APP_STARTED:
         return "The app restarted since you signed in."
     if now - reader.signed_in > DEFAULT_SETTINGS.sign_in_max_hours * 3600:
         return f"Sessions last {DEFAULT_SETTINGS.sign_in_max_hours:g} hours at most."
@@ -180,6 +183,21 @@ def refusal(reader: Reader | None, now: float, allowed: set[str], registry: Regi
         if registry.is_ended(reader.email, reader.signed_in):
             return "This session was ended."
     return None
+
+
+def expiry_refusal(reader: Reader, now: float, session: MutableMapping) -> str | None:
+    """Return why an expired token may not open this page, None while it is valid or when it was at the opening.
+
+    ``session`` is the page's own state. Streamlit gives it back to a page that reconnects, so it remembers the
+    connection the token opened, not only the token.
+    """
+    opening = (reader.signed_in, reader.connection)
+    if now < reader.expires:  # refused "on or after" it, RFC 7519 §4.1.4
+        session[OPENED_WITH] = opening
+        return None
+    if reader.connection and session.get(OPENED_WITH) == opening:
+        return None
+    return "A page opened over an hour after you signed in needs your passkey again. Your other tabs will sign out too."
 
 
 def record(email: str, signed_in: int, device: str, now: float, registry: Registry) -> None:
@@ -240,7 +258,7 @@ def end_sign_ins_of_removed_readers(allowed: set[str], now: float, registry: Reg
 
 def sign_out(reader: Reader | None, registry: Registry) -> None:
     """End this sign-in in the app: its other tabs keep a WebSocket that oauth2-proxy never sees again."""
-    if reader is None or reader.signed_in is None:
+    if reader is None:
         return
     with registry.lock:
         registry.ended.add((reader.email, reader.signed_in))
@@ -268,13 +286,16 @@ def _refusal_now() -> tuple[Reader | None, float, str | None]:
     now = time.time()
     allowed = readers_allowed(Path(os.environ.get("XERSCOPE_READERS", "")))
     end_sign_ins_of_removed_readers(allowed, now, REGISTRY)
-    return reader, now, refusal(reader, now, allowed, REGISTRY)
+    reason = refusal(reader, now, allowed, REGISTRY)
+    if reason is None and reader is not None:  # refusal() covers the second
+        reason = expiry_refusal(reader, now, st.session_state)
+    return reader, now, reason
 
 
 def _checked_reader() -> tuple[Reader | None, str | None]:
     """Return this run's reader and why they are refused (None when accepted), an accepted run recorded as an action."""
     reader, now, reason = _refusal_now()
-    if reason is None and reader is not None and reader.signed_in is not None:  # refusal() covers the last two
+    if reason is None and reader is not None:  # refusal() covers the second
         record(reader.email, reader.signed_in, reader.device, now, REGISTRY)
     return reader, reason
 

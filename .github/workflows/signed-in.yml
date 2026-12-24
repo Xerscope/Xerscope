@@ -77,7 +77,10 @@ jobs:
           uv run xerscope sample --weeks 3 --out "$XERSCOPE_EXPORTS"
           sudo chown 65532 secrets/* ci/edge.key pocket-id-data
           sudo chmod 600 secrets/* && sudo chmod 700 pocket-id-data
-      - run: docker compose up -d --wait --wait-timeout 180
+      # `--wait` on the whole stack fails on a service that stops by itself, as issuer-keys does: two steps
+      - run: docker compose up -d && docker compose up -d --wait --wait-timeout 180 xerscope pocket-id
+      - name: Pocket ID's public keys reached the app's volume
+        run: test "$(docker wait "$(docker compose ps -aq issuer-keys)")" = 0
       - name: A passkey sign-in, who may read, Sign out, and the app out of reach without oauth2-proxy
         run: uv run python ../scripts/signed_in.py --client-secret "$RUNNER_TEMP/client_secret"
       - name: The containers' logs, when a check failed

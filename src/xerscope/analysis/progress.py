@@ -34,6 +34,12 @@ from .task_filters import CodeFilter
 # --- milestone trend -----------------------------------------------------------------------
 
 
+def codes_to_follow(tasks: pd.DataFrame, at_most: int) -> list[str]:
+    """Return the Task IDs of ``tasks`` whose trend is worth a line: the milestones first, then the latest finishes."""
+    rows = tasks.sort_values(["is_milestone", "finish"], ascending=[False, False], kind="stable")
+    return rows["task_code"].head(at_most).tolist()
+
+
 def milestone_codes(store: SnapshotStore, open_only: bool = False) -> list[str]:
     """Milestones present in any update, ordered by their latest forecast.
 

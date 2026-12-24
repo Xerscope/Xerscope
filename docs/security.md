@@ -33,7 +33,7 @@ There are no roles inside the app: every reader sees every export of the folder.
 | Key | Protects | Kind | Renewed | If it leaks |
 |---|---|---|---|---|
 | Readers' passkeys | the sign-in | a key pair per device; Pocket ID holds the public half | when a device changes | delete the passkey in Pocket ID, end the sessions, enrol again |
-| Pocket ID's signing key | the ID tokens | made and held by Pocket ID | on a leak | `pocket-id key-rotate`, then recreate the stack |
+| Pocket ID's signing key | the ID tokens; the app checks them with the public half, in the `issuer-keys` volume | RSA 2048, SHA-256; made and held by Pocket ID | on a leak | `pocket-id key-rotate`, then recreate the stack: `issuer-keys` copies the new key, everybody signs in again |
 | `secrets/idp_encryption_key` | Pocket ID's private keys at rest | 32 random bytes | on a leak | re-encrypt with Pocket ID's command, keep the old key until it worked |
 | `secrets/oidc_client_secret` | oauth2-proxy to Pocket ID | made by Pocket ID | once a year, and on a leak | a new secret in the client's page, the file, recreate the stack |
 | `secrets/cookie_secret` | the session cookie (AES) | 32 random bytes | on a leak | a new file, recreate the stack: everybody signs in again |
@@ -42,8 +42,8 @@ There are no roles inside the app: every reader sees every export of the folder.
 | The node keys (Tailscale volumes) | the public names and their certificates | made by tailscaled | by Tailscale | delete the machine in the console, start with a new key |
 
 The two URL prefixes (`XERSCOPE_PATH`, `XERSCOPE_AUTH_PATH`) keep scanners away. They are masked in the logs, but they are not a
-factor: nothing opens with a prefix alone. The app's code uses SHA-256 only: to recognise a file by its
-content, and with a random key (HMAC) to make the anonymised names.
+factor: nothing opens with a prefix alone. The app's code uses SHA-256 to recognise a file by its content and, with a random
+key (HMAC), to make the anonymised names; it checks the ID token's signature (RS256) with PyJWT and cryptography.
 
 ## What is logged (16.1.1, 16.2.3)
 
@@ -55,8 +55,9 @@ content, and with a random key (HMAC) to make the anonymised names.
 | oauth2-proxy, tailscaled | their own errors | | requests (`--request-logging=false`) |
 
 A failed passkey is a 400 on `/api/webauthn/login/finish` in caddy-auth's log: Pocket ID's audit log holds the successes only. The
-containers write to Docker, which keeps the logs outside them, as long as the host's Docker service is set to. Sending them to
-another machine (16.4.3) is still to do.
+containers write to the journal of their machine, which, once deploy.md §12 is done, sends every line to a second one, over TLS, within seconds: that one keeps
+them 90 days, the app's machine can neither read nor change them there, and five failed sign-ins send a mail that names nobody
+(16.4.2, 16.4.3; ADR-0045, [deploy.md](deploy.md) §12).
 
 ## Limits (2.1.3, 6.1.1, 15.1.3)
 
@@ -69,6 +70,7 @@ another machine (16.4.3) is still to do.
 | A report count | a whole number of zero or more | refused, naming the check |
 | Failed passkeys, per visitor | 10 in a row, then 1 every 5 seconds | 429; the other readers are not slowed |
 | A session | 8 hours, or 30 minutes without an action | sign in again |
+| The ID token | 1 hour, set by Pocket ID | an open page goes on; a new tab, a reload or a reconnection asks for the passkey |
 | Series read at once | 1 for the whole app | the next one waits |
 | Memory of the app | 2 GB (`XERSCOPE_MEM_LIMIT`) | the app restarts; everybody signs in again |
 
@@ -85,7 +87,7 @@ another machine (16.4.3) is still to do.
 | The browser | tailscaled, on both public names | HTTPS, TLS 1.2 or 1.3, a Let's Encrypt certificate |
 | tailscaled | its Caddy, `127.0.0.1:8080` | **plain HTTP**: the one hop without TLS. It never leaves the network namespace the two containers share, and Tailscale Serve cannot check an internal CA |
 | Caddy | oauth2-proxy, the app | TLS, the internal CA only |
-| caddy-auth, oauth2-proxy | Pocket ID | TLS, the internal CA only |
+| caddy-auth, oauth2-proxy, issuer-keys (once at each start) | Pocket ID | TLS, the internal CA only |
 | tailscaled | Tailscale's servers | the only way out of the stack |
 
 The app, oauth2-proxy and Pocket ID have no route to the internet. The app calls no other service.

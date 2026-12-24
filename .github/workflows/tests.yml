@@ -291,6 +291,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # first: once Pocket ID's folder belongs to its account, uv can no longer read the whole checkout
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.14.0"
+      - name: The logs reach the second machine, whole, and failed sign-ins send a mail (ADR-0045)
+        working-directory: .
+        env:
+          XERSCOPE_REQUIRE: rsyslog
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q rsyslog rsyslog-relp
+          # Ubuntu confines /usr/sbin/rsyslogd to its own folders; the test runs it on temporary ones
+          sudo apparmor_parser --remove /etc/apparmor.d/usr.sbin.rsyslogd || echo "no profile loaded"
+          uv sync --locked
+          uv run pytest -rs tests/test_logs.py
       - name: The compose file is valid with the host's variables
         id: compose
         run: |
