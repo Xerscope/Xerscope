@@ -46,7 +46,7 @@ offers "Baseline in each file (P6 Project Baseline)" (`BL_EACH`) when a ticked f
 one or a P6 XML export is at hand, a separate baseline file (`BL_FILE`), each loaded update,
 "Planned dates in each file (target_*)" (`BL_PLANNED`) and `None`. `BL_EACH` leads and is the
 default when a file holds one, unless `XERSCOPE_BASELINE` names a baseline file. In `BL_EACH` mode
-`_per_file_baseline` takes, update by update, the file's own baseline (`_file_baseline`), else the
+`_per_file_baseline` takes, update by update, the file's own baseline (`baseline_held_by_file`), else the
 one found in the export (`_resolved_baseline`), else the fallback chosen under "When a file has no
 baseline" (`_fallback_baseline`; `None` by default, never chosen for the user). An undecided update
 (the export's versions around it hold different baselines) takes nothing, not even the fallback,
@@ -58,7 +58,7 @@ has `kind`, `found_by` and `source`, set by every path of `app/baselines.py` tha
 
 | `kind` (`KIND_*`) | Built by | Meaning |
 |---|---|---|
-| `in file` (`KIND_IN_FILE`) | `_file_baseline` | the P6 Project Baseline held by the update's own file |
+| `in file` (`KIND_IN_FILE`) | `baseline_held_by_file` | the P6 Project Baseline held by the update's own file |
 | `exact` (`KIND_EXACT`) | `_resolved_baseline` | the baseline the update names, read from the P6 XML export |
 | `probable` (`KIND_PROBABLE`) | `_resolved_baseline`, `_loaded_update_baseline` | a copy of the same generation, or the loaded update the pointer names; `source` opens with the `PROBABLE` text |
 | `chosen` (`KIND_CHOSEN`) | `_chosen_baseline` | a candidate of an undecided update, chosen in the window |
@@ -142,7 +142,7 @@ Negative:
 
 - `src/xerscope/app/baselines.py`: `baseline_for`, `_built_baseline`, `baseline_for_checks`,
   `origin_baseline`, `ORIGIN`, `linked_baseline`, `kind_of`, `_per_file_baseline`,
-  `_file_baseline`, `_resolved_baseline`, `_chosen_baseline`, `_fallback_baseline`, `_planned`,
+  `baseline_held_by_file`, `_resolved_baseline`, `_chosen_baseline`, `_fallback_baseline`, `_planned`,
   `_loaded_update_baseline`, `_series`.
 - `src/xerscope/analysis/baseline.py`: `Baseline` (`source`, `kind`, `found_by`), `KIND_*`,
   `measured_against`.
