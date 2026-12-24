@@ -25,7 +25,6 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   time gap of the update on the old plan and on the new one.
 - Remote stack: the logs go to a second machine over TLS, kept 90 days, and repeated failed sign-ins send a mail
   (`deploy/logs/`, docs/deploy.md §12).
-
 - Earned value: how far each SPI can be trusted. The share of the hours on tasks that did not change, the range the SPI
   would have if the tasks added, deleted or given another budget were counted otherwise, and the list of these tasks.
   The SPI stays P6's.
