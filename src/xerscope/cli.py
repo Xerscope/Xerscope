@@ -793,6 +793,8 @@ def _cmd_lexicon(args: argparse.Namespace) -> int:
 
     if args.folder == "build":
         return _build_lexicon(args.source, args.out)
+    if args.folder and not Path(args.folder).expanduser().is_dir():
+        fail(f"{args.folder}: no such folder")
     lexicon, errors = query.load_lexicon(*([args.folder] if args.folder else []))
     for error in errors:
         print(f"error: {error}")

@@ -531,3 +531,9 @@ def test_lexicon_build_reports_the_groups_new_since_the_last_run(capsys, tmp_pat
     assert "TASK.task_name: fondation, fondations" in report
     out = run(capsys, "lexicon", "build", source, "--out", tmp_path)
     assert "TASK.task_name: 1 group(s), 0 new" in out
+
+
+@pytest.mark.oracle("property")
+def test_lexicon_refuses_a_folder_that_does_not_exist(capsys, tmp_path):
+    assert stops("lexicon", str(tmp_path / "nosuch"))
+    assert "nosuch: no such folder" in capsys.readouterr().err
