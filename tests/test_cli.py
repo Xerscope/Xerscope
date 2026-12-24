@@ -567,3 +567,9 @@ def test_check_help_names_every_built_in_standard(capsys):
     said = " ".join(capsys.readouterr().out.split())
     listed = said.split("--standard STANDARD ")[-1].split(" or the path to your .toml")[0]
     assert sorted(listed.split(", ")) == sorted(builtin_standards())
+
+
+@pytest.mark.oracle("property")
+def test_the_head_of_the_module_names_every_command():
+    listed = re.search(r"\{(.*)\}", cli.__doc__)[1].split(",")
+    assert listed == list(cli.COMMANDS)

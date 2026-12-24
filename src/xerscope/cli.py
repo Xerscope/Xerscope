@@ -1,4 +1,7 @@
-"""Command line: ``xerscope {app,info,check,recalc,standards,changelog,export,report,crosscheck,dalux,sample}``."""
+"""Command line of ``xerscope``.
+
+``xerscope {app,info,check,standards,recalc,changelog,export,report,crosscheck,pv-compare,dalux,sample,lexicon}``.
+"""
 
 from __future__ import annotations
 
