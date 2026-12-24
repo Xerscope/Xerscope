@@ -74,7 +74,7 @@ def show_all_changes(log: pd.DataFrame, counts: pd.DataFrame, old, new) -> None:
         "Category",
         [name for name in log["category"].cat.categories if name != "Project"],
         placeholder="All",
-        help="Keeps the changes of the picked categories (Scope, Dates, Logic, Durations, Resources, "
+        help="Keeps the changes of the picked categories (Scope, Dates, Relationships, Durations, Resources, "
         "Constraints…; the Project rows are never listed here). Empty keeps all.",
     )
     kinds = change_column.multiselect(

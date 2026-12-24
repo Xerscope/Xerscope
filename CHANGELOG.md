@@ -76,6 +76,22 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   A server with locked data is not told to upload.
 - Baseline window: the help of **When a file has no baseline** says that a file or an update picked there serves
   the latest update only.
+- `xerscope lexicon` refuses a folder that does not exist; it answered "0 group(s), 0 word(s)".
+- `report --layout` with an unknown name lists the names accepted, and says that a `.toml` file does not exist.
+- `dalux` says that a file does not exist, or that a folder is not a file.
+- `crosscheck` without its optional extra says the command that installs it, with exit code 2; it ended on a
+  Python traceback with exit code 1, the code of a finding.
+- `check --help` names the four built-in standards.
+- Delay analysis: "How to read" of the chart of the steps gives the steps and the order of the table.
+- Changelog: the help of **Category** says "Relationships", as the list does, not "Logic".
+- A count of one task reads in the singular in Schedule health, in the captions of the Gantt and of Milestone
+  trend, and in the titles of the Debug blocks: "1 task is not in the baseline", "Show the 1 task in the Gantt".
+- Earned value: the plan days gained and elapsed of the weeks of the pace have a label. Export for Power BI: so
+  have the WBS sort order and the calendar ID, and the two columns named "Type" no longer share that name. The
+  files downloaded keep their column names.
+- Tables: the line under them and their "How to read" say that selecting a row brings the button that opens the
+  task in the Gantt.
+- Debug: the blocks follow their numbers.
 
 ### Security
 
