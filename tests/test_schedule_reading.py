@@ -1,4 +1,4 @@
-"""The Earned Schedule figures of an update put into words (``explain.schedule_reading``).
+"""The Earned Schedule figures of an update put into words (``readings.schedule_reading``).
 
 Hand cases: each sentence follows from the figures given, in the order a reader asks them (where the project
 stands, at what pace, whether it ends on the planned finish). The TSPI band is Lipke's: up to 1.00 the date
@@ -7,7 +7,7 @@ holds, up to 1.10 it can be caught up, above it rarely is (the TSPI help of the 
 
 import pytest
 
-from xerscope.analysis.explain import schedule_reading
+from xerscope.analysis.readings import schedule_reading
 
 pytestmark = pytest.mark.oracle("standard")
 
