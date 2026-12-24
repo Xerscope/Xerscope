@@ -12,7 +12,7 @@ A word merely close to one of the file has readings, but none is picked for the 
 from __future__ import annotations
 
 import itertools
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, replace
 
 import pandas as pd
@@ -116,11 +116,14 @@ def said_in_list(slot: Slot, label: str, vocab: Vocabulary) -> str:
 
 
 def likeliest(asked: Asked, population: Population) -> dict[int, str | None]:
-    """Return the first readings that give a task together; the period is let go when none does."""
+    """Return the first readings that give a task together.
+
+    When none does, periods are let go: as few as can be, the last said first.
+    """
     sure = [slot for slot in asked.slots if not slot.is_guess]
     undecided: dict[int, str | None] = {slot.at: None for slot in asked.slots}
-    for slots in (sure, [slot for slot in sure if not is_period(slot)]):
-        for picks in _combinations(slots):
+    for let_go in _periods_let_go(sure):
+        for picks in _combinations([slot for slot in sure if slot not in let_go]):
             if picks and not funnel_of(asked, picks, population).rows.empty:
                 return undecided | picks
     return undecided | {slot.at: slot.readings[0].label for slot in sure}
@@ -303,6 +306,13 @@ def _filters(asked: Asked, picks: Picks, masks: _Masks) -> list[tuple[str, Expr]
     return [(labels.get(expr) or _label(expr, labels, vocab), expr) for expr in _added_when_apart(known, masks)]
 
 
+def _periods_let_go(slots: list[Slot]) -> Iterator[tuple[Slot, ...]]:
+    """Return the sets of periods to try without: none, then one, then more, the last said first."""
+    periods = [slot for slot in reversed(slots) if is_period(slot)]
+    for size in range(len(periods) + 1):
+        yield from itertools.combinations(periods, size)
+
+
 def _combinations(slots: list[Slot]) -> list[dict[int, str | None]]:
     """Return one reading of each slot, the likeliest first."""
     ranked = itertools.product(*(range(min(LIKELY, len(slot.readings))) for slot in slots))
@@ -313,9 +323,8 @@ def _combinations(slots: list[Slot]) -> list[dict[int, str | None]]:
 
 
 def is_period(slot: Slot) -> bool:
-    """Return whether ``slot`` is a period of dates, which ``likeliest`` lets go when no task falls in it."""
-    expr = slot.readings[0].expr
-    return isinstance(expr, Atom) and expr.kind == "date"
+    """Return whether ``slot`` is a period of dates, which ``likeliest`` lets go when it leaves no task."""
+    return any(isinstance(reading.expr, Atom) and reading.expr.kind == "date" for reading in slot.readings[:1])
 
 
 def _label(expr: Expr, labels: Mapping[Expr, str], vocab: Vocabulary) -> str:

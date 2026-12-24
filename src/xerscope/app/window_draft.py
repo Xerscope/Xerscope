@@ -196,6 +196,15 @@ def _refused_ticked(draft: WindowDraft) -> list[str]:
     return [f"{ui.label_text(file[0])}: {draft.refused[file]}" for file in ticked if file in draft.refused]
 
 
+def _nothing_chosen(draft: WindowDraft, store: SnapshotStore | None) -> list[str]:
+    """Return why Done waits when no file is chosen, none when files are chosen or Done has nothing to lose."""
+    if draft.files is not None:
+        return []
+    if store is not None:
+        return [UNLOADS]
+    return [NOTHING_READABLE] if draft.listed and draft.listed == len(draft.refused) else []
+
+
 def problems(draft: WindowDraft, store: SnapshotStore | None) -> list[str]:
     """Return why Done is blocked, none when it can be pressed.
 
@@ -204,11 +213,7 @@ def problems(draft: WindowDraft, store: SnapshotStore | None) -> list[str]:
     date of another, a separate baseline file in use that cannot be read, and the baseline of the series read
     not chosen yet (that of other files is asked once they are read).
     """
-    reasons = []
-    if draft.files is None and store is not None:
-        reasons.append(UNLOADS)
-    elif draft.files is None and draft.listed and draft.listed == len(draft.refused):
-        reasons.append(NOTHING_READABLE)
+    reasons = _nothing_chosen(draft, store)
     if draft.files is not None and draft.files[0] == "upload":
         reasons += [f"{count} files named {name}" for name, count in repeated_names(draft.files[1]).items()]
     reasons += _refused_ticked(draft)

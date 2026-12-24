@@ -871,8 +871,9 @@ même champ :
 
 Un mot que le fichier ne contient pas est nommé et ignoré ; quand un mot proche existe, une liste le propose. Un
 mois sans année, comme `en mai`, est le plus proche de la date d'avancement, et sa liste propose les tâches qui
-y commencent, celles qui y sont actives et celles qui y finissent. Quand aucune tâche ne tombe dans ces dates avec
-les autres mots, les dates sont ignorées et une phrase sous leur liste le dit.
+y commencent, celles qui y sont actives et celles qui y finissent. Quand des dates ne laissent aucune tâche avec les
+autres mots et dates de la phrase, elles sont ignorées, en aussi petit nombre que possible, et une phrase sous leur
+liste le dit. Cela vaut aussi pour des dates après `not`, quand les exclure ne laisserait aucune tâche.
 
 Le champ lit l'anglais et le français. Il combine les mots avec `and`, `or`, `not` et des
 parenthèses, compare des mesures (`float < 10 d`) et lit des dates (`starting next week`). Les mots

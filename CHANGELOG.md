@@ -67,9 +67,11 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 ### Fixed
 
 - Ask the schedule: the list of a negated word says what it filters ("Without successor", not "With a successor").
-- Ask the schedule: a sentence says when the dates are left out because no task falls in them.
+- Ask the schedule: a sentence says when dates are left out because they leave no task, and only as few periods
+  as needed are left out: "starting in March finishing in May" keeps March when nothing finishes in May.
 - Files window: Done waits, and says why, when no listed file can be read. It closed with nothing read.
 - First screen: it says to upload the demo files; the folder `data/sample` it told you to read is not found.
+  A server with locked data is not told to upload.
 - Baseline window: the help of **When a file has no baseline** says that a file or an update picked there serves
   the latest update only.
 

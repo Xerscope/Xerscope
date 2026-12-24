@@ -927,8 +927,8 @@ def test_the_help_of_the_fallback_says_which_updates_a_pick_serves(tmp_path, mon
     """It promised "otherwise this" to every update; a file or an update picked serves the latest alone."""
     at = _series(tmp_path, monkeypatch)
     said = baseline_box(at, "bl_fallback").element.help
-    assert "Planned dates serve every such update" in said
-    assert "a file or an update picked here serves the latest update only" in said
+    assert "an undecided update takes it only once you set it to the fallback. Planned dates serve all" in said
+    assert "a file or an update picked here serves only the latest update and the undecided ones so set" in said
 
 
 def test_each_update_uses_its_file_baseline_else_the_fallback(tmp_path, monkeypatch):

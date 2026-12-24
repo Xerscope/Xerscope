@@ -1850,6 +1850,17 @@ def test_the_first_screen_gives_a_way_to_the_demo_that_works(monkeypatch):
     assert "read the folder `data/sample`" not in first
 
 
+@pytest.mark.oracle("property")
+def test_the_first_screen_of_a_locked_server_does_not_say_to_upload(monkeypatch):
+    """The Files window of a locked server draws no upload field."""
+    monkeypatch.delenv("XERSCOPE_DATA", raising=False)
+    monkeypatch.setenv("XERSCOPE_DATA_LOCKED", "1")
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    _ok(at)
+    (first,) = [info.value for info in at.info if "Files line" in info.value]
+    assert "upload" not in first and "xerscope sample" not in first
+
+
 def test_select_all_skips_unreadable_files_and_their_box_cannot_be_ticked(sample_dir, tmp_path, monkeypatch):
     """An unreadable file is listed with its box disabled, so neither Select all nor a click ticks it:
     Done reads the others and the sidebar has no error to show."""

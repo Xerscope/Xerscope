@@ -148,6 +148,38 @@ def test_a_period_let_go_is_said(app):
     assert said not in [caption.value for caption in app.caption]
 
 
+NO_TASK = "No task falls in these dates with the other filters: the dates are left out."
+NONE_LEFT = "With the other filters, excluding these dates leaves no task: the dates are left out."
+
+
+def test_a_negated_period_let_go_is_not_said_to_hold_no_task(app):
+    app.switch_page("views/tasks.py").run()
+    app.text_input(key="tasks_ask").set_value("civ not in March").run()  # every CIV task falls in March
+    assert not app.exception, [error.value for error in app.exception]
+    captions = [caption.value for caption in app.caption]
+    assert NONE_LEFT in captions and NO_TASK not in captions
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "civ starting in March finishing in May",
+        "civ starting in May finishing in March",
+        "starting in March finishing in May",
+        "starting in May finishing in March",
+    ],
+)
+def test_only_the_period_that_holds_no_task_is_let_go(app, sentence):
+    app.switch_page("views/tasks.py").run()
+    app.text_input(key="tasks_ask").set_value(sentence).run()
+    assert not app.exception, [error.value for error in app.exception]
+    boxes = [box for box in app.selectbox if box.key.startswith("tasks_ask_slot:") and box.label == "Dates"]
+    picked = {"May" if "/05/2026" in box.options[0] else "March": box.value for box in boxes}
+    assert picked["May"] == "(left out)" and picked["March"] != "(left out)"
+    assert [caption.value for caption in app.caption].count(NO_TASK) == 1
+    assert app.button(key="tasks_ask_apply").label != "Show 0 tasks"
+
+
 def test_the_lists_of_the_checks_follow_the_sentence_and_their_results_do_not(app):
     app.switch_page("views/health.py").run()
     titles = [expander.label for expander in app.expander]
