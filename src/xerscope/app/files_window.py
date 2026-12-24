@@ -24,15 +24,15 @@ from xerscope.app.session import (
     NBSP,
     UPLOAD_TYPES,
     WINDOW_BASELINE,
-    _close_window,
-    _data_locked,
-    _digest,
-    _folder_key,
-    _project_draft,
+    close_window,
+    content_sha256,
+    data_locked,
+    folder_field_key,
     folder_root,
     folder_under_root,
+    project_list_key,
 )
-from xerscope.app.window_draft import WindowDraft, _same_names, collect_widgets, draw_foot
+from xerscope.app.window_draft import WindowDraft, collect_widgets, draw_foot, repeated_names
 from xerscope.store import SnapshotStore
 from xerscope.xer import FileHeader, Snapshot, XerError, baseline_copies, xer_files
 from xerscope.xer.model import HEADER_TABLES, project_counts_text, read_header
@@ -172,10 +172,10 @@ def _upload_files(draft: WindowDraft, uploads) -> tuple[dict[tuple[str, str], by
     The files the draft lists come first, an unticked one still unticked (an upload widget starts empty each
     time a window draws afresh); the draft then lists every file shown.
     """
-    files = {(name, _digest(data)): data for name, data in draft.uploads}
+    files = {(name, content_sha256(data)): data for name, data in draft.uploads}
     new = set()
     for upload in uploads or []:
-        key = (upload.name, _digest(upload.getvalue()))
+        key = (upload.name, content_sha256(upload.getvalue()))
         if key not in files:
             files[key] = upload.getvalue()
             new.add(key)
@@ -197,7 +197,7 @@ def _upload_boxes(draft: WindowDraft, uploads) -> tuple[tuple[str, bytes], ...]:
     is disabled.
     """
     start = draft.start or ("none",)
-    ticked = {(name, _digest(data)) for name, data in start[1]} if start[0] == "upload" else set()
+    ticked = {(name, content_sha256(data)) for name, data in start[1]} if start[0] == "upload" else set()
     files, new = _upload_files(draft, uploads)
     names = [name for name, _ in files]
     headers = [upload_header(name, digest, data) for (name, digest), data in files.items()]
@@ -220,7 +220,7 @@ def _upload_boxes(draft: WindowDraft, uploads) -> tuple[tuple[str, bytes], ...]:
                 disabled=refusal is not None,
             ):
                 picked.append((name, data))
-    for name, count in _same_names(picked).items():
+    for name, count in repeated_names(picked).items():
         st.error(f"{count} files named {ui.md_text(name)}: untick all but one")
     return tuple(picked)
 
@@ -231,22 +231,23 @@ def _files_section(draft: WindowDraft, store: SnapshotStore | None) -> tuple | N
     Then the project read from each file of the series; the choice Done would validate.
     """
     start = draft.start or ("none",)
-    if _data_locked():
+    if data_locked():
         folder, uploads = draft.folder, None
         st.caption("Server folder")
     else:
-        uploads = st.file_uploader(
+        upload_column, folder_column = st.columns(2)  # side by side: the list under them keeps the height
+        uploads = upload_column.file_uploader(
             "Upload .xer files",
             type=UPLOAD_TYPES,
             accept_multiple_files=True,
             key=ui.fresh_key(FILES_UPLOAD_SCOPE, "files"),
             help="Reads P6 exports (.xer) kept in this session's memory only; nothing is written to disk. "
-            "Use it for files on this computer; a folder path below reads from the server instead.",
+            "Use it for files on this computer; the folder beside reads from the server instead.",
         )
-        folder = st.text_input(
+        folder = folder_column.text_input(
             "…or read a folder",
             value=draft.folder,
-            key=_folder_key(),
+            key=folder_field_key(),
             placeholder="/path/to/exports",
             help="A folder of the server whose .xer files are listed below for ticking. "
             "Use it for a weekly series kept on the server; uploads above take precedence.",
@@ -286,11 +287,11 @@ def _projects_fields(draft: WindowDraft, store: SnapshotStore) -> None:
                 continue
             picked = draft.projects.get(snapshot.source)
             st.selectbox(
-                f"Project of {snapshot.source}",
+                f"Project of {ui.label_text(snapshot.source)}",
                 list(labels),
                 index=list(labels).index(picked if picked in labels else snapshot.project_id),
                 format_func=labels.get,
-                key=_project_draft(snapshot.source),
+                key=project_list_key(snapshot.source),
                 label_visibility="collapsed",
                 help="The project of this file the pages analyse, when the file holds several (its P6 Project "
                 "Baselines are listed aside). Use it when the analysed project is not the one picked by default.",
@@ -321,7 +322,7 @@ def _projects_fields(draft: WindowDraft, store: SnapshotStore) -> None:
         )
 
 
-@st.dialog("Files", width="large", on_dismiss=_close_window)
+@st.dialog("Files", width="large", on_dismiss=close_window)
 @sign_in.checked
 def _files_dialog(store: SnapshotStore | None) -> None:
     """Show the Files window of the sidebar's Files line.

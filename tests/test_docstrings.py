@@ -16,13 +16,13 @@ MAX_LINES = 12
 # Docstrings over MAX_LINES on main at f98589e. An entry goes when its docstring is shortened
 # (a worked example moves to docs/, next to the test that proves its values); none is added.
 LONG = {
-    "analysis/cpm.py:_Run.backward",
-    "analysis/cpm.py:_Run.expected_finish",
-    "analysis/cpm.py:_Run.floats",
-    "analysis/cpm.py:_Run.forward",
-    "analysis/cpm.py:_Run.level_of_effort",
-    "analysis/cpm.py:_Run.pred_bounds",
-    "analysis/cpm.py:_Run.rsrc_early",
+    "analysis/cpm.py:Recalculation.backward",
+    "analysis/cpm.py:Recalculation.expected_finish",
+    "analysis/cpm.py:Recalculation.floats",
+    "analysis/cpm.py:Recalculation.forward",
+    "analysis/cpm.py:Recalculation.level_of_effort",
+    "analysis/cpm.py:Recalculation.pred_bounds",
+    "analysis/cpm.py:Recalculation.rsrc_early",
     "analysis/cpm.py:_late",
     "analysis/cpm.py:schedule",
     "analysis/dcma/fourteen_point.py:dcma_11_missed_tasks",

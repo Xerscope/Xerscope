@@ -166,10 +166,9 @@ def test_the_page_says_the_confidence_and_lists_the_tasks_that_changed(tmp_path,
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
     at = read_folder(AppTest.from_file(APP, default_timeout=120).run()).switch_page("views/earned_value.py").run()
     assert not at.exception
+    changed = "Tasks: 1 with another budget. Counted another way, it would be between"
     assert [said.value for said in at.main.warning if "Confidence" in said.value] == [
-        "Confidence in the SPI: 60 %. Tasks: 1 with another budget. Counted another way, it would be between 0.80 and "
-        "1.00.",
-        "Confidence in the SPI (4 weeks): 84 %. Tasks: 1 with another budget. Counted another way, it would be between "
-        "0.45 and 0.54.",
+        f"Confidence in the SPI: 60 %. {changed} 0.80 and 1.00.",
+        f"Confidence in the SPI (4 weeks): 84 %. {changed} 0.45 and 0.54.",
     ]
     assert [box.label for box in at.expander].count("The tasks that changed (1)") == 2

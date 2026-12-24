@@ -1,4 +1,4 @@
-"""The tasks a set of filters keeps: WBS branch, status, float category, text, P6 activity code.
+"""The tasks a set of filters keeps: WBS branch, status, float category, text, P6 activity code, period.
 
     tasks = branch_tasks(snapshot, branch_ids, hide_loe=True)   # the tasks under a WBS node
     kept = filtered_tasks(tasks, snapshot, statuses=["In progress"], search="pump")
@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
+from datetime import date
 
 import pandas as pd
 
@@ -111,6 +112,30 @@ def filtered_tasks(
     if code_type and code_ids is not None:
         tasks = tasks[tasks["task_code"].isin(snapshot.tasks_with_codes(code_type, code_ids))]
     return tasks
+
+
+def rows_of_tasks(rows: pd.DataFrame, task_codes: Collection[str] | None) -> pd.DataFrame:
+    """Return the ``rows`` about one of ``task_codes``: the task's own, or a relationship with it at either end.
+
+    None keeps every row.
+    """
+    if task_codes is None:
+        return rows
+    is_kept = pd.Series(False, index=rows.index)
+    for column in ("task_code", "pred_code", "succ_code"):
+        if column in rows:
+            is_kept |= rows[column].isin(task_codes)
+    return rows[is_kept]
+
+
+def dated_within(tasks: pd.DataFrame, date_column: str, first_day: date, last_day: date) -> pd.DataFrame:
+    """Return the rows of ``tasks`` whose ``date_column`` falls from ``first_day`` to ``last_day``, both days whole.
+
+    A task without that date is left out: P6 stores no late date for a completed task.
+    """
+    dates = tasks[date_column]
+    end = pd.Timestamp(last_day) + pd.Timedelta(days=1)
+    return tasks[(dates >= pd.Timestamp(first_day)) & (dates < end)]
 
 
 @dataclass(frozen=True)

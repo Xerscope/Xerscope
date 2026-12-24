@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import pandas as pd
@@ -21,7 +22,7 @@ import pandas as pd
 from ..store import SnapshotStore
 from ..xer.model import CONSTRAINT
 from .changelog import constraint_changes
-from .cpm import ScheduleError, schedule
+from .cpm import ScheduleError, driving_on_p6_dates, schedule
 
 UPSTREAM = "upstream"
 DOWNSTREAM = "downstream"
@@ -217,8 +218,17 @@ def driving_flags(snapshot) -> dict[tuple[str, str, str], bool]:
 
     Empty when the update cannot be scheduled. P6 does not export its own (TASKPRED has no such field).
     """
+    return _flags_by_link(lambda: schedule(snapshot).links)
+
+
+def driving_flags_on_p6_dates(snapshot) -> dict[tuple[str, str, str], bool]:
+    """Return the driving flag of each relationship read on the dates P6 stored (``cpm.driving_on_p6_dates``)."""
+    return _flags_by_link(lambda: driving_on_p6_dates(snapshot))
+
+
+def _flags_by_link(links_read: Callable[[], pd.DataFrame]) -> dict[tuple[str, str, str], bool]:
     try:
-        links = schedule(snapshot).links
+        links = links_read()
     except ScheduleError:
         return {}
     keys = zip(links["pred_code"], links["succ_code"], links["type"], strict=True)

@@ -14,6 +14,7 @@ from xerscope.analysis import (
 )
 from xerscope.analysis.audit import by_check, sets_long
 from xerscope.analysis.checks import (
+    checked_counts,
     flagged_codes,
     flagged_trail,
     health_wide,
@@ -26,7 +27,9 @@ from xerscope.analysis.checks import (
 )
 from xerscope.analysis.explain import explain, noun
 from xerscope.analysis.rules import ACTIVITY_COLS, LINK_COLS
+from xerscope.analysis.task_filters import rows_of_tasks
 from xerscope.app import sign_in, ui
+from xerscope.app.ask_field import asked_of_update
 from xerscope.app.baselines import (
     baseline_for_checks,
     data_identity,
@@ -86,16 +89,12 @@ def show_kpis(results, standard) -> None:
     counts = status_counts(results)
     ui.kpis(
         [
-            ("Checks passed", f"{counts['pass']} / {counts['scored']}", None, "Checks with a target that meet it"),
-            ("Checks failed", counts["fail"], None, "Checks with a target that miss it"),
-            ("For review", counts["info"], None, "Reported without a pass/fail target"),
-            ("Not applicable", counts["n/a"], None, "No population, or no baseline"),
+            ("Checks passed", f"{counts['pass']} / {counts['scored']}"),
+            ("Checks failed", counts["fail"]),
+            ("For review", counts["info"]),
+            ("Not applicable", counts["n/a"]),
             # a rule that raised: a defect of the check, shown apart from n/a, only when there is one
-            *(
-                [("Errors", counts["error"], None, "Checks that could not be computed: see their note")]
-                if counts["error"]
-                else []
-            ),
+            *([("Errors", counts["error"])] if counts["error"] else []),
         ]
     )
 
@@ -109,10 +108,7 @@ def show_summary(results, standard, snapshot, sources: list[str]) -> None:
             columns.remove(optional)
     summary = full[columns]
 
-    ui.section(
-        "Results",
-        "One row per check, in the standard's order. Open a check below for its calculation and the tasks behind it.",
-    )
+    ui.section("Results")
     ui.table(
         summary,
         status="status",
@@ -198,10 +194,10 @@ def show_check_sets(results, standard, snapshot, sources: list[str]) -> None:
         show_sets(next(result for result in results if result.metric.id == chosen), snapshot, sources, f"{chosen}:")
 
 
-def show_links(result, snapshot, standard) -> None:
-    """Where to go next with this check: the Gantt on the tasks it lists, the Audit on its sets."""
+def show_links(result, flagged: pd.DataFrame, snapshot, standard) -> None:
+    """Where to go next with this check: the Gantt on the tasks ``flagged``, the Audit on its sets."""
     metric = result.metric
-    codes = flagged_codes(result.flagged)
+    codes = flagged_codes(flagged)
     with st.container(horizontal=True, gap="small"):
         if codes and st.button(
             f"Show the {len(codes)} tasks in the Gantt",
@@ -236,22 +232,25 @@ def check_title(result) -> str:
     counts = f" ({row['count']})" if result.numerator is not None and result.denominator else ""
     value = result.status if result.status in ("n/a", "error") else row["result"]
     return (
-        f"{ui.STATUS_STYLE[result.status].mark}  {metric.id} · **{metric.name}** — {value}{counts}"
+        f"{ui.STATUS_STYLE[result.status].mark}  {metric.id} · **{ui.md_text(metric.name)}** — {value}{counts}"
         f" · target {typeset(row['target'])}"
     )
 
 
-def show_flagged(result, explanation, snapshot, sources: list[str]) -> None:
-    """The items the check lists, and their download once the anonymized downloads are prepared."""
+def show_flagged(result, flagged: pd.DataFrame, explanation, snapshot, sources: list[str]) -> None:
+    """The items of the check to list, ``flagged``, and the download of them all once the anonymized downloads are
+    prepared."""
     metric = result.metric
     if result.flagged.empty:
         st.caption("No item listed for this check.")
         return
-    st.markdown(
-        f"**{explanation.flagged_label}** · {len(result.flagged)} {noun(explanation.subject, len(result.flagged))}"
-    )
+    count = len(result.flagged)
+    shown = "" if len(flagged) == count else f"{len(flagged)} asked for, of "
+    st.markdown(f"**{explanation.flagged_label}** · {shown}{count} {noun(explanation.subject, count)}")
+    if flagged.empty:
+        return
     ui.table(
-        culprits_first(result.flagged),
+        culprits_first(flagged),
         max_height=ui.TABLE_SHORT,
         key=f"flag_{metric.id}",
         reading="check_flagged",
@@ -269,17 +268,30 @@ def show_flagged(result, explanation, snapshot, sources: list[str]) -> None:
     )
 
 
-def show_check(result, explanation, snapshot, expanded: bool, sources: list[str], standard=None) -> None:
-    """One expander: what the check measures, its calculation, method and the flagged items."""
+def show_check(result, flagged: pd.DataFrame, snapshot, expanded: bool, sources: list[str], standard) -> None:
+    """One expander: what the check measures, its calculation, method and its items to list, ``flagged``."""
+    explanation = explain(result)
     with st.expander(check_title(result), expanded=expanded):
         metric_panel(result, explanation, detailed=True)
-        if standard is not None:
-            show_links(result, snapshot, standard)
-        show_flagged(result, explanation, snapshot, sources)
+        show_links(result, flagged, snapshot, standard)
+        show_flagged(result, flagged, explanation, snapshot, sources)
+
+
+def tasks_asked_for(snapshot) -> pd.Series | None:
+    """Draw the Ask field and return the Task IDs it keeps, None without a filter."""
+    asked = asked_of_update("health", snapshot, baseline_for_checks(snapshot))
+    if asked is None:
+        return None
+    st.caption(
+        "The lists below hold the items of the tasks asked for, a relationship by either end. The results, the score "
+        "and the downloads stay those of the whole schedule."
+    )
+    return asked.rows["task_code"]
 
 
 def show_details(results, snapshot, only_failed: bool, sources: list[str], standard) -> None:
     ui.section("Detail by check")
+    asked = tasks_asked_for(snapshot)
     expand_all = st.toggle(
         "Expand all",
         value=False,
@@ -289,15 +301,15 @@ def show_details(results, snapshot, only_failed: bool, sources: list[str], stand
     )
     for group, shown in shown_by_group(results, only_failed).items():
         if group:
-            st.markdown(f"#### {group}")
+            st.markdown(f"#### {ui.md_text(group)}")
         for result in shown:
-            show_check(result, explain(result), snapshot, expand_all, sources, standard)
+            show_check(result, rows_of_tasks(result.flagged, asked), snapshot, expand_all, sources, standard)
 
 
 def show_trend(store, standard) -> None:
     """Computed on request: every metric on every update. Each update's results come from the
     session's cache when there, are not kept otherwise; the trend keeps only its numbers."""
-    ui.section("Trend across updates", "The same check on every loaded update, against its target.")
+    ui.section("Trend across updates")
     key = ("health_history", repr(standard))
     history = memo(key, lambda: None, keep=False)  # None until computed for this key
     if history is None:
@@ -348,7 +360,7 @@ def _uploaded_counts(upload, got: pd.DataFrame) -> pd.DataFrame | None:
     Shows the error and returns None when the file is unreadable or lacks one of the three columns.
     """
     try:
-        typed = pd.read_csv(upload, dtype={"id": str}).rename(columns=str.strip)
+        typed = pd.read_csv(upload, dtype=str).rename(columns=str.strip)
     except (ValueError, UnicodeDecodeError) as exc:
         ui.notices([ui.Notice("This CSV cannot be read.", ui.md_text(exc), "error")])
         return None
@@ -356,7 +368,11 @@ def _uploaded_counts(upload, got: pd.DataFrame) -> pd.DataFrame | None:
     if missing:
         st.error(f"Columns missing: {ui.md_text(', '.join(sorted(missing)))}")
         return None
-    return report_counts(got, typed)
+    try:
+        return report_counts(got, checked_counts(typed))
+    except ValueError as exc:
+        st.error(ui.md_text(exc))
+        return None
 
 
 def show_report_comparison(results, standard) -> None:
@@ -429,7 +445,7 @@ def load_uploaded_standard(upload) -> str:
     custom = loads_standard(upload.getvalue(), upload.name)
     if custom.id in builtin_standards():
         raise ValueError(f"{upload.name}: id {custom.id!r} is a built-in standard's; give yours another id")
-    st.session_state.setdefault("uploaded_standards", {})[custom.id] = custom
+    st.session_state["uploaded_standards"] = {custom.id: custom}  # one at a time: each adds to what is computed
     return f"Loaded {ui.md_text(custom.name)} ({len(custom.metrics)} checks): pick it above."
 
 
@@ -480,7 +496,7 @@ available = standards()
 
 
 def standard_name(standard_id: str) -> str:
-    return available[standard_id].name
+    return ui.label_text(available[standard_id].name)
 
 
 top = st.container()  # title and context, filled once the update is picked
@@ -512,7 +528,7 @@ baseline = baseline_for_checks(snapshot)
 with top:
     page_header("Schedule health", store, snapshot, baseline=baseline, rule=checks_rule(baseline))
     baseline_warnings(snapshot, baseline)
-st.caption(standard.description or standard.name)
+st.caption(ui.md_text(standard.description or standard.name))
 if baseline is None:
     ui.need(
         "No baseline selected: checks against the baseline (late tasks, BEI, missed tasks) "

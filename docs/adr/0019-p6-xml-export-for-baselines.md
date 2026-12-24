@@ -82,7 +82,7 @@ export has no version on one side of the update's project, the update is `UNDECI
 project id is not a number (no order of creation to read). Only the first two are what P6 itself
 measured against.
 `app/baseline_export.py` holds the export in use (`baseline_export`, `export_contents`,
-`_resolution`, `_export_baseline` read once per baseline and basis, `is_undecided`,
+`resolution_of`, `_export_baseline` read once per baseline and basis, `is_undecided`,
 `candidates`); `app/xml_baselines.py` lays the export's baselines against what each update names
 for the window and the Debug page (`xml_baselines_table`, `resolution_table`,
 `baseline_per_file`).

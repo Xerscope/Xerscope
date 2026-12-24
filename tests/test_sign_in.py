@@ -2,20 +2,23 @@
 
 Expected values come from the text of OWASP ASVS 5.0.0 (tag v5.0.0) and the limits ADR-0031 sets:
 7.3.1 an inactivity timeout (30 min), 7.3.2 an absolute lifetime (8 h), 7.4.2 / 7.4.5 a reader
-disabled or removed loses their sessions, 7.4.3 / 7.5.2 a reader sees and ends their sessions.
+disabled or removed loses their sessions, 7.4.3 / 7.5.2 a reader sees and ends their sessions,
+10.5.2 the reader is named by the claim sub.
 Boundaries are checked at the limit and one second past it: a limit reached is still accepted,
 one exceeded is refused.
 """
 
 import ast
-import base64
-import json
+import asyncio
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
+import idtoken
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from xerscope import cli
 from xerscope.app import sign_in
 
 APP = str(Path(sign_in.__file__).with_name("streamlit_app.py"))
@@ -23,14 +26,13 @@ HOUR = 3600
 MINUTE = 60
 
 
-def _token(claims: dict) -> str:
-    """An ID token as oauth2-proxy passes it: header.payload.signature, base64url without padding."""
-    part = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip("=")
-    return f"Bearer eyJhbGciOiJFUzI1NiJ9.{part}.c2lnbmF0dXJl"
+ANN = "11111111-aaaa-4aaa-8aaa-111111111111"  # placeholder subs, Pocket ID's are UUIDs
+BOB = "22222222-bbbb-4bbb-8bbb-222222222222"
 
 
-def _reader(signed_in: int | None, email: str = "ann@example.com") -> sign_in.Reader:
-    return sign_in.Reader(email=email, signed_in=signed_in, device="Firefox")
+def _reader(signed_in: int, sub: str = ANN) -> sign_in.Reader:
+    """A reader whose token outlives every limit of the session: the token's own expiry has its tests below."""
+    return sign_in.Reader(sub, signed_in, "Firefox", expires=signed_in + 24 * HOUR, connection="tab 1")
 
 
 @pytest.fixture
@@ -41,43 +43,44 @@ def started(monkeypatch):
 
 
 @pytest.mark.oracle("standard")
-@pytest.mark.parametrize(
-    ("authorization", "expected"),
-    [
-        (_token({"iat": 1_000_500, "sub": "x"}), 1_000_500),
-        ("bearer " + _token({"iat": 7}).split(" ")[1], 7),  # the scheme is case-insensitive (RFC 9110 §11.1)
-        (_token({"sub": "x"}), None),  # no iat
-        (_token({"iat": True}), None),  # a JSON boolean is not a time
-        (_token({"iat": "1000500"}), None),  # a string is not a NumericDate (RFC 7519 §2)
-        ("Basic dXNlcjpwYXNz", None),
-        ("Token " + _token({"iat": 7}).split(" ")[1], None),  # a readable JWT under another scheme
-        ("Bearer only.two", None),
-        ("Bearer a.!!!.c", None),  # not base64url
-        ("Bearer a.WzFd.c", None),  # JSON, but a list
-        ("", None),
-    ],
-)
-def test_the_sign_in_is_named_by_the_id_token_iat(authorization, expected):
-    assert sign_in.token_issued_at(authorization) == expected
-
-
-@pytest.mark.oracle("standard")
-def test_the_reader_comes_from_the_headers_caddy_copied():
-    headers = {
-        "x-auth-request-email": " Ann@Example.com ",
-        "Authorization": _token({"iat": 5}),
-        "User-Agent": "Firefox",
-    }
-    assert sign_in.reader_from_headers(headers) == sign_in.Reader("ann@example.com", 5, "Firefox")
-    assert sign_in.reader_from_headers({"Authorization": _token({"iat": 5})}) is None  # nobody named
-
-
-@pytest.mark.oracle("standard")
 def test_the_readers_file_is_read_like_oauth2_proxy_reads_it(tmp_path):
     readers = tmp_path / "emails.txt"
-    readers.write_text("# the readers\nAnn@Example.com\n\n  bob@example.com  \n", encoding="utf-8")
-    assert sign_in.readers_allowed(readers) == {"ann@example.com", "bob@example.com"}
+    readers.write_bytes(f"# the readers, by sub\r\n{ANN.upper()}\r\n\n  {BOB}  \n   \n".encode())
+    assert sign_in.readers_allowed(readers) == {ANN, BOB}
     assert sign_in.readers_allowed(tmp_path / "missing.txt") == set()  # unreadable: nobody, never everybody
+
+
+# Expected values from oauth2-proxy v7.15.6 validator.go (encoding/csv: a comment only with "#" first, the
+# first field lowercased and trimmed, one field count for the whole file, quotes joining lines): the app
+# accepts no sub the proxy would not read from that line.
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("case", "line", "allowed"),
+    [
+        ("an email, the old format", "ann@example.com", {BOB}),
+        ("a comment after the sub", f"{ANN} # Ann", {BOB}),
+        ("a comma", f"{ANN},Ann", {BOB}),
+        ("a comment not in the first column", "  # former readers", {BOB}),
+        ("two words", f"{ANN} {ANN}", {BOB}),
+        ("a byte order mark", "\ufeff" + ANN, {BOB}),
+        ("a carriage return inside the line", f"{ANN}\r{ANN}", {BOB}),
+        ("a line separator that is not CSV's", f"# note\u2028{ANN}", {BOB}),
+        ("bytes that are not UTF-8", b"\xff\xfe".decode("latin-1"), {BOB}),
+        ("a quoted sub", f'"{ANN}"', set()),
+        ("a quote that opens a field", '"', set()),
+    ],
+)
+def test_a_malformed_line_of_the_readers_file_is_never_read_as_a_reader(tmp_path, caplog, case, line, allowed):
+    readers = tmp_path / "emails.txt"
+    readers.write_bytes(f"{line}\n{BOB}\n".encode())
+    with caplog.at_level("INFO", logger="xerscope.sign_in"):
+        assert sign_in.readers_allowed(readers) == allowed, case
+        assert sign_in.readers_allowed(readers) == allowed
+    messages = [record.getMessage() for record in caplog.records if record.name == "xerscope.sign_in"]
+    assert len(messages) == (0 if case == "a line separator that is not CSV's" else 1), case  # once per change
+    for message in messages:
+        assert "[1]" in message, case  # the line's number
+        assert ANN not in message and "example.com" not in message and "Ann" not in message, case
 
 
 @pytest.mark.oracle("standard")
@@ -90,6 +93,9 @@ def test_the_readers_file_is_read_like_oauth2_proxy_reads_it(tmp_path):
         # 7.3.2: 8 hours from the sign-in, the limit itself still accepted
         ("8 h exactly", 8 * HOUR, None, True, False, False),
         ("8 h and 1 s", 8 * HOUR + 1, None, True, False, True),
+        # 2.2.1: a sign-in time in the future would outlive every limit; two clocks may differ by 5 minutes
+        ("signed in 5 min ahead of the clock", -5 * MINUTE, None, True, False, False),
+        ("signed in 5 min and 1 s ahead", -5 * MINUTE - 1, None, True, False, True),
         # 7.3.1: 30 minutes since the last action
         ("idle 30 min exactly", HOUR, 30 * MINUTE, True, False, False),
         ("idle 30 min and 1 s", HOUR, 30 * MINUTE + 1, True, False, True),
@@ -103,18 +109,17 @@ def test_refusal_decision_table(started, case, reader_age_s, idle_s, allowed, en
     registry = sign_in.Registry()
     reader = _reader(signed_in)
     if idle_s is not None:
-        registry.sign_ins[reader.email] = {signed_in: sign_in.SignIn("Firefox", now - idle_s)}
+        registry.sign_ins[reader.sub] = {signed_in: sign_in.SignIn("Firefox", now - idle_s)}
     if ended:
-        sign_in.end(reader.email, [signed_in], registry)
-    readers = {reader.email} if allowed else {"bob@example.com"}
+        sign_in.end(reader.sub, [signed_in], registry)
+    readers = {reader.sub} if allowed else {BOB}
     assert (sign_in.refusal(reader, now, readers, registry) is not None) is refused, case
 
 
 @pytest.mark.oracle("standard")
 def test_a_sign_in_without_a_reader_or_from_before_the_start_is_refused(started):
-    registry, readers = sign_in.Registry(), {"ann@example.com"}
+    registry, readers = sign_in.Registry(), {ANN}
     assert sign_in.refusal(None, started + 10, readers, registry) == "No reader is signed in."
-    assert sign_in.refusal(_reader(None), started + 10, readers, registry) is not None  # no iat
     # the registry is memory: a sign-in from before a restart cannot have been ended or timed out here
     assert sign_in.refusal(_reader(started - 1), started + 10, readers, registry) is not None
     assert sign_in.refusal(_reader(started), started + 10, readers, registry) is None
@@ -124,24 +129,24 @@ def test_a_sign_in_without_a_reader_or_from_before_the_start_is_refused(started)
 def test_ending_one_sign_in_leaves_the_others_and_other_readers(started):
     registry, now = sign_in.Registry(), started + 1000
     laptop, phone = _reader(started + 10), _reader(started + 20)
-    bob = _reader(started + 10, email="bob@example.com")
+    bob = _reader(started + 10, sub=BOB)
     for reader in (laptop, phone, bob):
-        sign_in.record(reader.email, reader.signed_in, reader.device, now, registry)
-    sign_in.end(laptop.email, [phone.signed_in], registry)
-    readers = {"ann@example.com", "bob@example.com"}
+        sign_in.record(reader.sub, reader.signed_in, reader.device, now, registry)
+    sign_in.end(laptop.sub, [phone.signed_in], registry)
+    readers = {ANN, BOB}
     assert sign_in.refusal(phone, now, readers, registry) is not None
     assert sign_in.refusal(laptop, now, readers, registry) is None
     assert sign_in.refusal(bob, now, readers, registry) is None
-    assert list(sign_in.sign_ins_of(laptop.email, registry)) == [laptop.signed_in]
+    assert list(sign_in.sign_ins_of(laptop.sub, registry)) == [laptop.signed_in]
 
 
 @pytest.mark.oracle("standard")
 def test_a_sign_in_past_the_lifetime_leaves_the_list(started):
     registry = sign_in.Registry()
     old, new = _reader(started + 10), _reader(started + 10 + 8 * HOUR + 1)
-    sign_in.record(old.email, old.signed_in, old.device, started + 20, registry)
-    sign_in.record(new.email, new.signed_in, new.device, new.signed_in, registry)
-    assert list(sign_in.sign_ins_of(new.email, registry)) == [new.signed_in]
+    sign_in.record(old.sub, old.signed_in, old.device, started + 20, registry)
+    sign_in.record(new.sub, new.signed_in, new.device, new.signed_in, registry)
+    assert list(sign_in.sign_ins_of(new.sub, registry)) == [new.signed_in]
 
 
 @pytest.mark.oracle("standard")
@@ -171,7 +176,7 @@ def test_a_signed_in_reader_gets_the_sign_out_link_and_my_sessions(monkeypatch, 
     now = int(time.time())
     monkeypatch.setattr(sign_in, "APP_STARTED", float(now - 60))
     readers = tmp_path / "emails.txt"
-    readers.write_text("ann@example.com\n", encoding="utf-8")
+    readers.write_text(f"{ANN}\n", encoding="utf-8")
     monkeypatch.setenv("XERSCOPE_SIGN_IN", "required")
     monkeypatch.setenv("XERSCOPE_READERS", str(readers))
     monkeypatch.setenv("XERSCOPE_PATH", "abc123")
@@ -181,7 +186,7 @@ def test_a_signed_in_reader_gets_the_sign_out_link_and_my_sessions(monkeypatch, 
     at = AppTest.from_file(APP, default_timeout=120).run()
     assert not at.exception
     assert [link.label for link in at.sidebar.get("link_button")] == ["Sign out"]
-    assert reader.signed_in in sign_in.sign_ins_of(reader.email, sign_in.REGISTRY)
+    assert reader.signed_in in sign_in.sign_ins_of(reader.sub, sign_in.REGISTRY)
     readers.write_text("", encoding="utf-8")  # the admin removes the reader: the next rerun is refused
     at.run()
     assert [title.value for title in at.title] == ["Sign in again"]
@@ -193,15 +198,15 @@ def test_each_sign_in_event_is_logged_once_and_a_crafted_email_cannot_forge_a_li
     authorization logged), 16.4.1 (log injection): a sign-in is logged when first seen, not at every
     rerun; ending sessions is logged with the reader and the iat; a newline in the email stays escaped."""
     registry, now = sign_in.Registry(), started + 1000
-    reader = _reader(started + 10, email="ann@example.com\nFORGED refused")
+    reader = _reader(started + 10, sub="ann\nFORGED refused")
     with caplog.at_level("INFO", logger="xerscope.sign_in"):
-        sign_in.record(reader.email, reader.signed_in, reader.device, now, registry)
-        sign_in.record(reader.email, reader.signed_in, reader.device, now + 5, registry)
-        sign_in.end(reader.email, [reader.signed_in], registry)
+        sign_in.record(reader.sub, reader.signed_in, reader.device, now, registry)
+        sign_in.record(reader.sub, reader.signed_in, reader.device, now + 5, registry)
+        sign_in.end(reader.sub, [reader.signed_in], registry)
     messages = [record.getMessage() for record in caplog.records if record.name == "xerscope.sign_in"]
     assert len(messages) == 2  # accepted once, ended once
-    assert messages[0].startswith("sign-in accepted: reader='ann@example.com\\nFORGED refused'")
-    assert messages[1] == f"sessions ended from My sessions: reader={reader.email!r} iat=[{reader.signed_in}]"
+    assert messages[0].startswith("sign-in accepted: reader='ann\\nFORGED refused'")
+    assert messages[1] == f"sessions ended from My sessions: reader={reader.sub!r} iat=[{reader.signed_in}]"
     assert all("\n" not in message for message in messages)
     assert all("Bearer" not in message and "eyJ" not in message for message in messages)  # no token
 
@@ -227,6 +232,7 @@ FRAGMENTS = {
     "views.gantt.chart_and_task": "sign_in.checked",
     "views.health.show_check_sets": "sign_in.checked",
     "views.overview.poll_scores": "sign_in.polled",
+    "views.tasks.tree_and_details": "sign_in.checked",
 }
 FRAGMENT_MAKERS = {"st.fragment", "st.dialog"}
 READER_CHECKS = {"sign_in.checked", "sign_in.polled"}
@@ -314,7 +320,7 @@ def remote(monkeypatch, tmp_path, started):
     """Sign-in required, Ann in the readers file and signed in 100 s after the start; the clock of
     sign_in.py at her sign-in, and st.rerun replaced by one that keeps its scope."""
     readers = tmp_path / "emails.txt"
-    readers.write_text("ann@example.com\n", encoding="utf-8")
+    readers.write_text(f"{ANN}\n", encoding="utf-8")
     monkeypatch.setenv("XERSCOPE_SIGN_IN", "required")
     monkeypatch.setenv("XERSCOPE_READERS", str(readers))
     monkeypatch.setattr(sign_in, "REGISTRY", sign_in.Registry())
@@ -332,7 +338,7 @@ def remote(monkeypatch, tmp_path, started):
 
 
 def _last_action(page) -> float | None:
-    seen = sign_in.sign_ins_of(page.reader.email, sign_in.REGISTRY).get(page.reader.signed_in)
+    seen = sign_in.sign_ins_of(page.reader.sub, sign_in.REGISTRY).get(page.reader.signed_in)
     return seen.last_seen if seen else None
 
 
@@ -377,9 +383,9 @@ def test_each_ending_stops_a_part_rerun_alone(remote, wrapper, case, age_s, idle
     """The other endings of ADR-0031, each one second past its limit; nothing recorded for a refusal."""
     remote.now = remote.reader.signed_in + age_s
     if idle_s is not None:
-        sign_in.record(remote.reader.email, remote.reader.signed_in, "Firefox", remote.now - idle_s, sign_in.REGISTRY)
+        sign_in.record(remote.reader.sub, remote.reader.signed_in, "Firefox", remote.now - idle_s, sign_in.REGISTRY)
     if ended:
-        sign_in.end(remote.reader.email, [remote.reader.signed_in], sign_in.REGISTRY)
+        sign_in.end(remote.reader.sub, [remote.reader.signed_in], sign_in.REGISTRY)
     before = _last_action(remote)
     part = getattr(sign_in, wrapper)(lambda: remote.calls.append("ran"))
     with pytest.raises(_Rerun):
@@ -405,3 +411,293 @@ def test_a_poll_is_not_an_action_for_the_idle_limit(remote):
     with pytest.raises(_Rerun):
         poll()
     assert (remote.reruns, remote.calls) == (["app"], ["poll"])
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("case", "opened_s", "then_s", "connection", "refused"),
+    [
+        # 9.2.1: accepted within the token's validity only; RFC 7519 4.1.4: refused on or after the expiry
+        ("opened 1 s before the expiry", None, HOUR - 1, "tab 1", False),
+        ("opened at the expiry", None, HOUR, "tab 1", True),
+        # the page a valid token opened then lives by the session's limits, 7.3.1 and 7.3.2
+        ("open since the sign-in", 0, HOUR + 1, "tab 1", False),
+        # Streamlit gives a page that reconnects its state back: the connection is new all the same
+        ("the same page, reconnected", 0, HOUR + 1, "tab 1 again", True),
+        ("no key in the handshake", 0, HOUR + 1, "", True),
+    ],
+)
+def test_an_expired_token_opens_no_page(started, case, opened_s, then_s, connection, refused):
+    session = {}
+    signed_in = started + 100
+
+    def reader(connection):
+        return sign_in.Reader("ann@example.com", signed_in, "Firefox", signed_in + HOUR, connection)
+
+    if opened_s is not None:
+        opened_as = connection and "tab 1"  # without a key, the opening had none either
+        assert sign_in.expiry_refusal(reader(opened_as), signed_in + opened_s, session) is None
+    reason = sign_in.expiry_refusal(reader(connection), signed_in + then_s, session)
+    assert (reason is not None) is refused, case
+
+
+@pytest.mark.oracle("standard")
+def test_an_expired_token_of_another_sign_in_is_not_taken_for_the_one_that_opened_the_page(started):
+    session = {}
+    first = sign_in.Reader("ann@example.com", started + 100, "Firefox", started + 100 + HOUR, "tab 1")
+    other = sign_in.Reader("ann@example.com", started + 50, "Firefox", started + 50 + HOUR, "tab 1")
+    assert sign_in.expiry_refusal(first, started + 200, session) is None
+    assert sign_in.expiry_refusal(other, started + 2 * HOUR, session) is not None
+
+
+@pytest.mark.oracle("standard")
+def test_the_whole_app_refuses_a_page_opened_with_an_expired_token(signed_in_app):
+    """The page already open goes on; a new tab shows the way to sign in and nothing of the data."""
+    reader = signed_in_app.reader
+    signed_in_app.reader = replace(reader, expires=signed_in_app.now + HOUR)
+    page = AppTest.from_file(APP, default_timeout=120).run()
+    signed_in_app.reader = replace(reader, expires=signed_in_app.now - 1)
+    page.run()
+    assert _shown(page) != ["Sign in again"]
+    new_tab = AppTest.from_file(APP, default_timeout=120).run()
+    assert _shown(new_tab) == ["Sign in again"]
+    assert "files_open" not in new_tab.session_state  # the loader never ran
+
+
+def _shown(at: AppTest) -> list[str]:
+    return [title.value for title in at.title]
+
+
+def _click(at: AppTest, label: str) -> None:
+    """Click a link button: AppTest has no class for it, so its trigger is sent as the browser does."""
+    from streamlit.proto.WidgetStates_pb2 import WidgetStates
+
+    link = next(link for link in at.get("link_button") if link.proto.label == label)
+    assert link.proto.id, f"the click on {label!r} never reaches the app"
+    states = WidgetStates()
+    states.widgets.add(id=link.proto.id, trigger_value=True)
+    at._run(widget_state=states)
+
+
+@pytest.fixture
+def signed_in_app(monkeypatch, tmp_path):
+    """The whole app, started a minute ago, Ann in the readers file; the test sets who opens the page."""
+    import time
+
+    now = int(time.time())
+    readers = tmp_path / "emails.txt"
+    readers.write_text(f"{ANN}\n", encoding="utf-8")
+    monkeypatch.setattr(sign_in, "APP_STARTED", float(now - 60))
+    monkeypatch.setenv("XERSCOPE_SIGN_IN", "required")
+    monkeypatch.setenv("XERSCOPE_READERS", str(readers))
+    monkeypatch.setattr(sign_in, "REGISTRY", sign_in.Registry())
+    page = SimpleNamespace(now=now, readers=readers, reader=_reader(now - 30))
+    monkeypatch.setattr(sign_in, "current_reader", lambda: page.reader)
+    return page
+
+
+@pytest.mark.oracle("standard")
+def test_sign_out_ends_the_sign_in_in_every_tab(signed_in_app):
+    """ASVS 5.0.0 7.4.1: after a logout the session is of no further use. The WebSocket of a tab outlives
+    the cookie oauth2-proxy drops, so the click must end the sign-in in the app too."""
+    clicked = AppTest.from_file(APP, default_timeout=120).run()
+    other_tab = AppTest.from_file(APP, default_timeout=120).run()
+    assert "Sign in again" not in _shown(clicked) + _shown(other_tab)
+    _click(clicked, "Sign out")
+    other_tab.run()
+    assert _shown(clicked) == _shown(other_tab) == ["Sign in again"]
+    signed_in_app.reader = _reader(signed_in_app.now - 5)  # the passkey again: a new sign-in, a new iat
+    assert _shown(AppTest.from_file(APP, default_timeout=120).run()) != ["Sign in again"]
+
+
+@pytest.mark.oracle("standard")
+def test_a_reader_put_back_in_the_file_does_not_get_the_earlier_sign_ins_back(started):
+    """ASVS 5.0.0 7.4.5: an administrator ends one reader's sessions, by taking their line out and putting it back."""
+    registry, now = sign_in.Registry(), started + 1000
+    ann, bob = _reader(started + 10), _reader(started + 10, BOB)
+    both = {ann.sub, bob.sub}
+    sign_in.end_sign_ins_of_removed_readers(both, now, registry)
+    sign_in.end_sign_ins_of_removed_readers({bob.sub}, now + 1, registry)
+    sign_in.end_sign_ins_of_removed_readers(both, now + 2, registry)
+    assert sign_in.refusal(ann, now + 3, both, registry) is not None
+    assert sign_in.refusal(bob, now + 3, both, registry) is None
+    assert sign_in.refusal(_reader(int(now) + 2), now + 3, both, registry) is None  # signed in since
+
+
+@pytest.mark.oracle("property")
+def test_an_emptied_readers_file_refuses_everybody_but_ends_nothing_for_good(started):
+    """An editor can truncate the file before it writes it: that moment must not sign everybody out."""
+    registry, now, ann = sign_in.Registry(), started + 1000, _reader(started + 10)
+    sign_in.end_sign_ins_of_removed_readers({ann.sub}, now, registry)
+    sign_in.end_sign_ins_of_removed_readers(set(), now + 1, registry)
+    assert sign_in.refusal(ann, now + 1, set(), registry) is not None
+    sign_in.end_sign_ins_of_removed_readers({ann.sub}, now + 2, registry)
+    assert sign_in.refusal(ann, now + 2, {ann.sub}, registry) is None
+
+
+@pytest.mark.oracle("standard")
+def test_ending_all_other_sessions_reaches_the_ones_the_app_never_saw(started):
+    """ASVS 5.0.0 7.4.3: all the other sessions, those that opened no page since the app started included."""
+    registry, now = sign_in.Registry(), started + 1000
+    allowed = {ANN, BOB}
+    sign_in.end_all_but(ANN, started + 20, now, registry)
+    refused = {
+        (reader.sub, reader.signed_in): sign_in.refusal(reader, now + 5, allowed, registry) is not None
+        for reader in (
+            _reader(started + 10),  # another browser, never seen
+            _reader(started + 20),  # this browser, kept
+            _reader(int(now) + 1),  # signed in after the click
+            _reader(started + 10, BOB),
+        )
+    }
+    assert list(refused.values()) == [True, False, False, False]
+
+
+@pytest.mark.oracle("standard")
+def test_each_way_of_ending_a_sign_in_is_logged_once(started, caplog):
+    """ASVS 5.0.0 16.3.1 and 16.4.1: the event, its reader, and no line a crafted email could forge."""
+    registry, now = sign_in.Registry(), started + 1000
+    crafted = _reader(started + 10, "ann\nFORGED")
+    with caplog.at_level("INFO", logger="xerscope.sign_in"):
+        sign_in.sign_out(crafted, registry)
+        sign_in.end_all_but(crafted.sub, started + 20, now, registry)
+        sign_in.end_sign_ins_of_removed_readers({crafted.sub, BOB}, now, registry)
+        sign_in.end_sign_ins_of_removed_readers({BOB}, now, registry)
+    assert [record.getMessage() for record in caplog.records if record.name == "xerscope.sign_in"] == [
+        f"signed out: reader={crafted.sub!r} iat={crafted.signed_in}",
+        f"sessions ended from My sessions: reader={crafted.sub!r} all but iat={started + 20}",
+        f"sessions ended, reader removed from the readers file: reader={crafted.sub!r}",
+    ]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("value", ["true", "1", "yes", "off", "requierd"])
+def test_an_unknown_sign_in_setting_shows_no_page(monkeypatch, value):
+    """XERSCOPE_SIGN_IN=true is the natural mistake; read as "off", it would drop every check in silence."""
+    monkeypatch.setenv("XERSCOPE_SIGN_IN", value)
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    assert _shown(at) == ["The app is not set up"]
+    assert "files_open" not in at.session_state  # the loader never ran
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("setting", "headers", "refused"),
+    [
+        ("", {}, False),  # a workstation
+        (" Required ", {}, False),
+        ("", {"X-Auth-Request-Email": "ann@example.com"}, True),  # behind oauth2-proxy, the line deleted
+        ("required", {"X-Auth-Request-Email": "ann@example.com"}, False),
+    ],
+)
+def test_the_sign_in_setting_is_sound_or_refused(monkeypatch, setting, headers, refused):
+    monkeypatch.setenv("XERSCOPE_SIGN_IN", setting)
+    assert (sign_in.setting_refusal(headers) is not None) is refused
+    assert sign_in.is_required() is (setting.strip().lower() == "required")
+
+
+@pytest.mark.oracle("standard")
+def test_the_reader_is_the_token_s_sub_and_the_email_only_a_label(monkeypatch, tmp_path, started):
+    """ASVS 5.0.0 10.5.2: the claim sub, which is never reassigned, identifies the reader. An address taken
+    over by another account does not inherit its access."""
+    issuer = idtoken.write_keys(tmp_path / "jwks.json")
+    monkeypatch.setenv("XERSCOPE_ISSUER", idtoken.ISSUER)
+    monkeypatch.setenv("XERSCOPE_OIDC_CLIENT_ID", idtoken.CLIENT)
+    monkeypatch.setenv("XERSCOPE_ISSUER_KEYS", str(issuer))
+    readers = tmp_path / "emails.txt"
+    readers.write_text(f"{ANN}\n", encoding="utf-8")
+
+    def opened_by(sub):
+        token = idtoken.bearer(idtoken.claims(started + 10, sub=sub, email="Ann@example.com"))
+        return sign_in.reader_from_headers({"Authorization": token})
+
+    ann, taken_over = opened_by(ANN.upper()), opened_by(BOB)
+    assert (ann.sub, ann.email) == (ANN, "Ann@example.com")
+    allowed = sign_in.readers_allowed(readers)
+    assert sign_in.refusal(ann, started + 20, allowed, sign_in.Registry()) is None
+    assert sign_in.refusal(taken_over, started + 20, allowed, sign_in.Registry()) is not None
+
+
+@pytest.fixture
+def http(monkeypatch, tmp_path, started):
+    """``ReaderOnly`` in front of an app that answers "served"; Ann listed, signed in 100 s after the start."""
+    readers = tmp_path / "emails.txt"
+    readers.write_text(f"{ANN}\n", encoding="utf-8")
+    monkeypatch.setenv("XERSCOPE_SIGN_IN", "required")
+    monkeypatch.setenv("XERSCOPE_READERS", str(readers))
+    monkeypatch.setattr(sign_in, "REGISTRY", sign_in.Registry())
+    reader = sign_in.Reader(ANN, started + 100, "Firefox", expires=started + 100 + HOUR, connection="")
+    page = SimpleNamespace(reader=reader, readers=readers, now=float(reader.signed_in))
+    monkeypatch.setattr(sign_in, "reader_from_headers", lambda headers: page.reader)
+    monkeypatch.setattr(sign_in, "time", SimpleNamespace(time=lambda: page.now))
+    return page
+
+
+def _ask(path: str = "/media/abc.csv", kind: str = "http") -> int | str:
+    """Send one request through ``ReaderOnly``; return the status of its refusal, or "served"."""
+    sent = []
+
+    async def app(scope, receive, send):
+        sent.append("served")
+
+    async def send(message):
+        if message["type"] == "http.response.start":
+            sent.append(message["status"])
+
+    scope = {"type": kind, "path": path, "method": "GET", "headers": []}
+    asyncio.run(sign_in.ReaderOnly(app)(scope, None, send))
+    (answer,) = sent
+    return answer
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("case", "age_s", "idle_s", "ended", "answer"),
+    [
+        ("seen and live", MINUTE, MINUTE, False, "served"),
+        ("not seen by the app yet", MINUTE, None, False, "served"),
+        ("past the token's hour, the page still open", HOUR + 1, MINUTE, False, "served"),
+        ("idle 30 min exactly", HOUR, 30 * MINUTE, False, "served"),
+        ("idle 30 min and 1 s", HOUR, 30 * MINUTE + 1, False, 403),  # 7.3.1
+        ("8 h and 1 s", 8 * HOUR + 1, None, False, 403),  # 7.3.2
+        ("ended", MINUTE, MINUTE, True, 403),  # 7.4.1
+    ],
+)
+def test_an_http_request_follows_the_rule_of_the_page_and_is_not_an_action(http, case, age_s, idle_s, ended, answer):
+    http.now = http.reader.signed_in + age_s
+    if idle_s is not None:
+        sign_in.record(ANN, http.reader.signed_in, "Firefox", http.now - idle_s, sign_in.REGISTRY)
+    if ended:
+        sign_in.end(ANN, [http.reader.signed_in], sign_in.REGISTRY)
+    before = {iat: seen.last_seen for iat, seen in sign_in.REGISTRY.sign_ins.get(ANN, {}).items()}
+    assert _ask() == answer, case
+    assert {iat: seen.last_seen for iat, seen in sign_in.REGISTRY.sign_ins.get(ANN, {}).items()} == before, case
+
+
+@pytest.mark.oracle("standard")
+def test_without_a_reader_only_the_paths_a_reconnection_needs_are_answered(http, monkeypatch):
+    http.reader = None
+    for path in ("/", "/index.html", "/media/abc.csv", "/static/js/a.js", "/_stcore/upload_file/s/f",
+                 "/_stcore/host-config/x", "/_stcore/health/../media/abc.csv"):  # fmt: skip
+        assert _ask(path) == 403, path
+    assert _ask("/_stcore/health") == "served"  # the container's check
+    assert _ask("/_stcore/host-config") == "served"  # an open page asks it before it reconnects
+    assert _ask("/_stcore/stream", kind="websocket") == "served"  # the page checks itself at every run
+    monkeypatch.delenv("XERSCOPE_SIGN_IN")  # nobody signs in: no effect
+    assert _ask() == "served"
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("setting", "script"), [(None, "streamlit_app.py"), ("required", "remote_server.py")])
+def test_only_a_sign_in_changes_what_xerscope_app_runs(monkeypatch, setting, script):
+    """On a workstation the command is the one it was; with a sign-in, the app behind ``ReaderOnly``."""
+    launched = []
+    monkeypatch.setattr(cli.subprocess, "call", lambda command, env, cwd: launched.append((command, cwd)) or 0)
+    monkeypatch.delenv("XERSCOPE_SIGN_IN", raising=False)
+    if setting:
+        monkeypatch.setenv("XERSCOPE_SIGN_IN", setting)
+    assert cli.main(["app"]) == 0
+    ((command, cwd),) = launched
+    app = Path(sign_in.__file__).parent
+    assert command[1:5] == ["-m", "streamlit", "run", str(app / script)]
+    assert cwd == app

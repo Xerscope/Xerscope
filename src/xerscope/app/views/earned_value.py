@@ -12,6 +12,7 @@ from xerscope.analysis.confidence import (
     confidence_reading,
     tasks_since_baseline,
 )
+from xerscope.analysis.earned_schedule_min_max import EarnedScheduleMinMax, earned_schedule_min_max
 from xerscope.analysis.ev_anomalies import ev_anomalies
 from xerscope.analysis.ev_since_baseline import gains_since_baseline, pace_held
 from xerscope.analysis.evm import (
@@ -41,10 +42,13 @@ from xerscope.analysis.evm import (
     weeks_in_window,
     window_weeks,
 )
-from xerscope.analysis.explain import (
+from xerscope.analysis.readings import (
+    ES_MIN_MAX_CLOCK,
+    ES_MIN_MAX_STARTED_BASELINE,
     KPI_FORMULAS,
     SPI_WINDOW_READING,
     baseline_change_text,
+    es_min_max_reading,
     p6_finish_reading,
     schedule_reading,
 )
@@ -122,40 +126,27 @@ def show_kpis(row: pd.Series, previous: pd.Series | None, costs: bool) -> None:
         "SPI",
         cost_spi_text(row),
         formatted_change(row, previous, "spi_cost", format_index_change),
-        "EV cost / PV cost; P6 column: Schedule Performance Index",
     )
     ui.kpis(
         [
-            (
-                "Percent complete",
-                f"{row['ev_pct']:.1f} %",
-                formatted_change(row, previous, "ev_pct", format_points),
-                "EV / BAC (BCWP / BAC)",
-            ),
-            ("Percent scheduled", f"{row['pv_pct']:.1f} %", None, "PV / BAC (BCWS / BAC)"),
+            ("Percent complete", f"{row['ev_pct']:.1f} %", formatted_change(row, previous, "ev_pct", format_points)),
+            ("Percent scheduled", f"{row['pv_pct']:.1f} %"),
             *([cost_card] if costs else []),
             (
                 "SPI (labor units)",
                 ui.fmt_number(row["spi"], "{:.2f}"),
                 formatted_change(row, previous, "spi", format_index_change),
-                "EV / PV in labor hours; P6 column: Schedule Performance Index - Labor Units",
             ),
-            ("SV", f"{row['sv_hr']:+,.0f} h", None, "EV − PV"),
+            ("SV", f"{row['sv_hr']:+,.0f} h"),
             (
                 "BEI (P6 / DCMA)",
                 " / ".join(ui.fmt_number(value, "{:.2f}") for value in (row["bei_p6"], row["bei_dcma"])),
-                None,
-                (
-                    "P6 (P6-13): completed / every baseline task, milestones and LOE out; "
-                    "DCMA (DCMA-14): completed / due by the status date, no baseline finish = due"
-                ),
             ),
             (
                 "EAC",
                 f"{row['eac_hr']:,.0f} h",
                 # the signed number first: st.metric colours the delta by the sign it starts with
                 f"{row['vac_hr']:+,.0f} h",
-                "AC + remaining hours. The delta is the VAC = BAC − EAC: negative = overrun",
             ),
         ],
         formulas=KPI_FORMULAS,
@@ -172,11 +163,7 @@ def show_last_four_weeks(weeks: pd.DataFrame, tasks: pd.DataFrame) -> None:
     ``weeks``: ``weeks_on_their_schedule`` in the window of the update shown; ``tasks``: ``tasks_of_the_weeks`` of
     these. It reads no baseline.
     """
-    ui.section(
-        "The last 4 weeks",
-        "Each week read on the update that opens it: what it had left to do by the next status date, and what the "
-        "next update reports done. No baseline is read.",
-    )
+    ui.section("The last 4 weeks")
     if weeks.empty:
         st.caption(NO_WINDOW)
         return
@@ -186,8 +173,8 @@ def show_last_four_weeks(weeks: pd.DataFrame, tasks: pd.DataFrame) -> None:
     ui.kpis(
         [
             ("SPI (4 weeks)", ratio_text(spi_of_weeks(weeks)), None, SPI_WINDOW_READING),
-            ("Asked in 4 weeks", f"{asked_hr:,.0f} h", None, "Work left in each week's opening update, due that week."),
-            ("Earned in 4 weeks", f"{earned_hr:,.0f} h", None, "Rise of the % complete x the budgeted hours."),
+            ("Asked in 4 weeks", f"{asked_hr:,.0f} h"),
+            ("Earned in 4 weeks", f"{earned_hr:,.0f} h"),
         ],
         formulas=KPI_FORMULAS,
     )
@@ -314,11 +301,7 @@ def show_earned_schedule(
     about under the figures. ``p6_finish``: the finish P6 forecasts, set against the pace held so far: SPI(t),
     or SPI(t) ``since_baseline`` was made (``gains_since_baseline``) when work was under way then.
     """
-    ui.section(
-        "Earned Schedule",
-        "The schedule read in time: where the project stands on its plan, at what pace it moves, and whether it "
-        "ends on the planned finish.",
-    )
+    ui.section("Earned Schedule")
     if schedule.es_date is None:
         st.caption(f"Not computed: {schedule.note}.")
         return
@@ -332,46 +315,17 @@ def show_earned_schedule(
     st.markdown("**Where the project stands**")
     ui.kpis(
         [
-            (
-                "Plan reached",
-                ui.fmt_date(schedule.es_date),
-                None,
-                "The date at which the baseline held the hours earned now. Before the status date: behind "
-                "the plan; after it: ahead.",
-            ),
-            (
-                "Time gap",
-                "n/a — every planned hour is earned" if gap is None else f"{gap:+.0f} cal. d",
-                None,
-                "Plan reached − status date, in calendar days, weekends included; negative = behind. Compare "
-                "updates measured against the same baseline: a baseline made again starts near zero. SV is "
-                "the same gap in hours.",
-            ),
-            (
-                "SPI(t)",
-                "–" if schedule.spi_t is None else f"{schedule.spi_t:.3f}",
-                None,
-                "Earned schedule / actual time; 1.00 = on plan. Unlike SPI it does not come back to 1 at the "
-                "end of a late project.",
-            ),
+            ("Plan reached", ui.fmt_date(schedule.es_date)),
+            ("Time gap", "n/a — every planned hour is earned" if gap is None else f"{gap:+.0f} cal. d"),
+            ("SPI(t)", "–" if schedule.spi_t is None else f"{schedule.spi_t:.3f}"),
         ],
         formulas=KPI_FORMULAS,
     )
     st.markdown("**At what pace**")
     ui.kpis(
         [
-            (
-                "Pace (4 weeks)",
-                ratio_text(pace_4w),
-                None,
-                "Plan time gained / time elapsed over the same weeks: 1.00 = the plan's pace.",
-            ),
-            (
-                "Pace (all updates)",
-                ratio_text(pace_all),
-                None,
-                "The same over every week read since the first update loaded: steadier, slower to show a change.",
-            ),
+            ("Pace (4 weeks)", ratio_text(pace_4w)),
+            ("Pace (all updates)", ratio_text(pace_all)),
         ],
         formulas=KPI_FORMULAS,
     )
@@ -379,50 +333,13 @@ def show_earned_schedule(
     st.markdown("**Does it end on the planned finish**")
     ui.kpis(
         [
-            ("Planned finish", ui.fmt_date(schedule.plan_finish), None, "The last planned finish of the baseline."),
-            (
-                "Forecast finish (P6)",
-                ui.fmt_date(p6_finish, "n/a"),
-                None,
-                "The latest finish of the update, as P6 scheduled what is left: the durations entered, not the "
-                "pace held. Compare it with the next one.",
-            ),
-            (
-                "Forecast finish (pace so far)",
-                ui.fmt_date(finish_so_far, "n/a"),
-                None,
-                "When the plan ends if what is left of it is done at the SPI(t) of this update; since the baseline "
-                "was made when work was under way then: the text below says how many days that covers.",
-            ),
-            (
-                "Forecast finish (4 weeks)",
-                ui.fmt_date(finish_4w, "n/a"),
-                None,
-                "When the plan ends if what is left of it is done at the pace of the last four weeks. It moves a "
-                "lot from week to week: read it with the one below.",
-            ),
-            (
-                "Forecast finish (all updates)",
-                ui.fmt_date(finish_all, "n/a"),
-                None,
-                "The same at the pace of every week read since the first update loaded: steadier, slower to "
-                "show a change.",
-            ),
-            (
-                "Forecast finish (plan's pace)",
-                ui.fmt_date(finish_planned, "n/a"),
-                None,
-                "The same if what is left goes exactly as planned: the time gap of today is kept, neither caught "
-                "up nor made worse. An earlier finish needs a pace above 1.00.",
-            ),
-            (
-                "TSPI (planned finish)",
-                ratio_text(schedule.tspi),
-                None,
-                "The pace needed from now on to end on the planned finish, to set against the paces above. Up "
-                "to 1.00 the date holds; from 1.00 to 1.10 it can be caught up; above 1.10 it rarely is (Lipke). "
-                "Empty once the planned finish is passed.",
-            ),
+            ("Planned finish", ui.fmt_date(schedule.plan_finish)),
+            ("Forecast finish (P6)", ui.fmt_date(p6_finish, "n/a")),
+            ("Forecast finish (pace so far)", ui.fmt_date(finish_so_far, "n/a")),
+            ("Forecast finish (4 weeks)", ui.fmt_date(finish_4w, "n/a")),
+            ("Forecast finish (all updates)", ui.fmt_date(finish_all, "n/a")),
+            ("Forecast finish (plan's pace)", ui.fmt_date(finish_planned, "n/a")),
+            ("TSPI (planned finish)", ratio_text(schedule.tspi)),
         ],
         formulas=KPI_FORMULAS,
     )
@@ -449,10 +366,7 @@ def show_earned_schedule(
 
 def show_variance_by_group(snapshot, baseline, earned_values: pd.DataFrame) -> None:
     """Who carries the variance: the SV of the page by WBS level 1 or by the values of a task code, and in words."""
-    ui.section(
-        "Who carries the variance",
-        "The SV above, shared out: which part of the WBS, discipline or contractor is behind plan, and by how much.",
-    )
+    ui.section("Who carries the variance")
     group = st.selectbox(
         "Share the variance by",
         [WBS_LEVEL_1, *dict.fromkeys(snapshot.code_values["code_type"])],
@@ -639,11 +553,7 @@ def show_charts(
     series: pd.DataFrame, curve: pd.DataFrame, snapshot, baseline, costs: bool, code_filter, changes: pd.DataFrame
 ) -> None:
     """The S-curve, the indices by update and their table; ``changes``: ``baseline_changes``, marked and told."""
-    ui.section(
-        "S-curve",
-        "Planned value from the baseline, earned value and actual hours per update, "
-        "then the forecast of remaining hours.",
-    )
+    ui.section("S-curve")
     as_percent = st.toggle(
         "Show as % of BAC",
         value=False,
@@ -736,6 +646,87 @@ def show_activity_detail(snapshot, baseline, point, earned_values: pd.DataFrame)
             )
 
 
+ES_MIN_MAX_COLUMNS = [
+    "task_code",
+    "task_name",
+    "bl_start",
+    "bl_duration_d",
+    "pct_complete",
+    "earned_date",
+    "es_wd",
+    "bl_total_float_d",
+    "late_earned_date",
+    "late_es_wd",
+]
+
+
+def show_es_min_max_reading(result: EarnedScheduleMinMax) -> None:
+    """Say what the figures were counted on, then put them in words (``es_min_max_reading``)."""
+    st.caption(
+        f"Actual time {result.actual_time_wd:.1f} wd, planned duration {result.planned_duration_wd:.1f} wd, from "
+        f"{ui.fmt_date(result.plan_start)}. {ES_MIN_MAX_CLOCK}"
+    )
+    finish_min, finish_max = result.finish_at_es_min, result.finish_at_es_max
+    st.info(
+        es_min_max_reading(
+            result.es_min_wd,
+            ui.md_text(result.es_min_task_code),
+            ui.fmt_date(finish_min, ""),
+            result.es_max_wd,
+            ui.md_text(result.es_max_task_code),
+            ui.fmt_date(finish_max, ""),
+            is_es_min_finish_earlier=finish_min is not None and finish_max is not None and finish_min < finish_max,
+        ),
+        icon=":material/schedule:",
+    )
+    if result.started_in_baseline:
+        st.warning(ES_MIN_MAX_STARTED_BASELINE.format(count=result.started_in_baseline))
+
+
+def show_earned_schedule_min_max(snapshot, baseline, cache_key: tuple) -> None:
+    """Show ESmin and ESmax, the finishes they forecast and the tasks behind them.
+
+    (analysis/earned_schedule_min_max.py)
+    """
+    ui.section("Earned Schedule min-max")
+    include_level_of_effort = st.toggle(
+        "Include level of effort",
+        value=False,
+        key="ev_es_min_max_loe",
+        help="Off, level of effort tasks are left out: their dates follow other tasks, and one that spans the "
+        "project can set ESmin by itself.",
+    )
+    result = memo(
+        cache_key + (include_level_of_effort,), earned_schedule_min_max, snapshot, baseline, include_level_of_effort
+    )
+    if result.note:
+        st.caption(f"Not computed: {result.note}.")
+        return
+
+    def working_days(value: float | None) -> str:
+        return "n/a" if value is None else f"{value:.1f} wd"
+
+    ui.kpis(
+        [
+            ("ESmin", working_days(result.es_min_wd)),
+            ("ESmax", working_days(result.es_max_wd)),
+            ("Forecast finish (ESmin)", ui.fmt_date(result.finish_at_es_min, "n/a")),
+            ("Forecast finish (ESmax)", ui.fmt_date(result.finish_at_es_max, "n/a")),
+        ],
+        formulas=KPI_FORMULAS,
+    )
+    show_es_min_max_reading(result)
+    with st.expander("The tasks behind ESmin and ESmax"):
+        names = snapshot.by_code["task_name"].reindex(result.activities.index)
+        ui.table(
+            result.activities.assign(task_name=names).reset_index(),
+            columns=ES_MIN_MAX_COLUMNS,
+            max_height=ui.TABLE_LONG,
+            key="ev_es_min_max",
+            reading="ev_es_min_max",
+        )
+
+
 store = require_store()
 top = st.container()
 snapshot = snapshot_picker(store, "Update", key="ev_snap")
@@ -778,8 +769,8 @@ if baseline.bac_hours <= 0:
 part, part_baseline = update_and_baseline_of_code(snapshot, baseline, code_filter)
 if code_filter is not None:
     st.caption(
-        f"Filtered on {ui.md_text(code_filter.type_name)}: BAC, PV, EV, AC, ETC, BEI and the curves count only "
-        "the tasks of the values picked, read in each update."
+        f"Filtered on {ui.md_text(code_filter.type_name)}: BAC, PV, EV, AC, ETC, BEI, ESmin, ESmax and the curves "
+        "count only the tasks of the values picked, read in each update."
     )
     if part_baseline.bac_hours <= 0:
         ui.notices([ui.Notice("The tasks picked have no labor hours in the baseline: nothing to earn.", "", "info")])
@@ -854,6 +845,7 @@ show_earned_schedule(
     part.activities["finish"].max(),  # of the tasks shown: finish_date stays the project's under a task code
     since_baseline,
 )
+show_earned_schedule_min_max(part, part_baseline, cache_key + ("es_min_max", *update_key))
 changes = memo(
     ("baseline_changes", code_filter),
     baseline_changes,

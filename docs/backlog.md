@@ -92,6 +92,9 @@ identical (234 differ).
 
 ## Checks and earned value
 
+- [ ] **Total float of a P6 XML baseline** (`xer/pmxml.py`, `_task_row`): not read, so the Earned Schedule
+      min-max gives no ESmin against a baseline read from a P6 XML export (docs/formulas.md 3.1). The field
+      of the export is to be read in a real file before mapping it.
 - [ ] **P6 Check Schedule readings a real report has not settled** (evidence so far: the
       P6 Professional 24 help 101248, report R1 and the P6 Professional 26.8 report of
       `tests/test_p6_checksched.py` (docs/standards.md, Sources), and one P6 Professional
@@ -152,6 +155,11 @@ identical (234 differ).
 - [ ] **Project complete before the status date**: the recalculated finish is the status date, not the last
       actual finish, so the half-step's slip holds the days between the two
       (`tests/test_delay_by_code.py`). What P6 shows is to be read before changing it.
+- [ ] **Longest path float under a Mandatory Finish** (`forensics.longest_path_float_d`): the card reads 0.0
+      while the activity before the pinned one is late, when its finish does not fall on the pinned date (a 40 h
+      end activity pinned two days before its logic: the predecessor holds −16 h and is off the recalculated
+      longest path). Whether P6 keeps that predecessor on its longest path is to be read in P6 before changing
+      the number.
 - [ ] Not implemented: discipline to contract mapping, time impact analysis (MIP 3.7).
 ## Dalux exports
 
@@ -167,11 +175,11 @@ identical (234 differ).
 - [ ] Not reachable by AppTest: the upload path (`file_uploader`) and a WBS row selection
       (`on_select`); both are checked by hand before a release.
 - [ ] Baseline file: an XER picked in the folder or named by `XERSCOPE_BASELINE` is read and
-      hashed again on every rerun (`_disk_baseline_file`, the `_parse` key); an upload and a P6
+      hashed again on every rerun (`_disk_baseline_file`, the `parsed_snapshot` key); an upload and a P6
       XML file keep their digest. Noticeable above ~50 MB only.
 - [ ] Memory per loaded file: a synthetic 43 MB export (97,121 activities) holds about
       0.65 GB parsed, plus its raw bytes in session state. This sets how many weeks fit under
-      the NAS's memory cap (docs/deploy.md §7): drop the bytes once parsed.
+      the host's memory cap (docs/deploy.md §7): drop the bytes once parsed.
 - [ ] Baseline in each file: building the baseline from the file re-reads the whole export, cached per
       session; costly on ~40 MB files. It also needs the raw bytes kept in session state, which the
       item above would drop.
@@ -179,13 +187,11 @@ identical (234 differ).
       0.95 and passes > 0.95); Python rounds half to even, Streamlit tables half away from zero
       (2.5 h: 2 on a card, 3 in a table); the Gantt % has no decimals (99.6 % shows 100 %).
 - [ ] Gantt "Ask", a model: none deployed (docs/deploy.md §10 holds the measurements:
-      55 % understanding, a third of grounded summaries misusing a value, on a 4-core x86
-      faster than the NAS). What would change the measurement, in order: a per-request literal grammar
+      55 % understanding, a third of grounded summaries misusing a value, on a 4-core x86). What would change the measurement, in order: a per-request literal grammar
       (IDs, dates, floats as the only alternatives in a fixed sentence frame) with a role
       check; `ngram-simple` speculation and `-lm mmap+mlock` on llama-server; a fine-tuned
       Flan-T5-small on synthetic pairs under ONNX Runtime; or a GPU host on the tailnet. The
-      measurement client has been removed: a new measurement needs one again (`ask-bench`
-      scores the grammar only).
+      measurement client has been removed: a new measurement needs one again.
 - [ ] Parser: a tab inside a text value shifts the row's later fields (only fields beyond
       the %F width are warned of); a line break inside one cuts the row, its first part padded
       and the rest passed over, without a warning. None in the 407 XER files of
@@ -193,15 +199,15 @@ identical (234 differ).
 
 ## Deployment and CI
 
-- [ ] Verify on the NAS, after the next pull: `TS_AUTH_ONCE` across a restart; the Docker
+- [ ] Verify on the new host, at the first start: `TS_AUTH_ONCE` across a restart; the Docker
       Hub login step now conditioned on a job-level secret; the tailscale state in its
-      named volume (`tailscale-state`) kept across a Build; the hardened sidecars
+      named volume (`tailscale-state`) kept when the stack is recreated; the hardened sidecars
       (`cap_drop`, Caddy read-only) still start.
 - [ ] Tailscale in `deploy/compose.yaml` pinned by tag, not digest (the app's Dockerfile and
       the two caddy bases of `deploy/caddy/Dockerfile` are): `docker buildx imagetools
       inspect` the tag once and write `@sha256:` after it (Dependabot keeps tag and digest
       together).
-- [ ] Verify on the NAS: the `xerscope-caddy` image starts with the capabilities of
+- [ ] Verify on the new host: the `xerscope-caddy` image starts with the capabilities of
       `deploy/compose.yaml` (user 65532, cap_drop ALL, no capability added), and a
       wrong password in a loop from a PC ends in 429.
 - [ ] Caddy image: `deploy/caddy/Dockerfile` replaces golang.org/x/net by v0.64.0 (CVE-2026-78661,
@@ -212,7 +218,7 @@ identical (234 differ).
       tailscale:v1.106.6 (CVE-2026-38754, CVE-2026-124747); drop a
       package once a Tailscale release ships its fix. No scan exception is kept: a finding with a
       fix that Alpine does not ship yet turns `deploy` red until it does.
-- [ ] Verify on the NAS: the two nodes start on `xerscope-tailscale` (v1.106.6, from v1.104.7)
+- [ ] Verify on the new host: the two nodes start on `xerscope-tailscale` (v1.106.6)
       and keep their state; the package `xerscope-tailscale` is public like the two others
       (docs/deploy.md §2).
 - [ ] Pillow is left out of the lockfile (`exclude-dependencies`, `pyproject.toml`): 13.0.0 carries
@@ -222,7 +228,13 @@ identical (234 differ).
       and x/net v0.64.0 (CVE-2026-97044, -97048, -97049, -97050, -97053). Once a release carries both, go
       back to its own binary: delete `deploy/oauth2-proxy/` and `deploy/pocket-id/`, or the build
       stage of `deploy/tailscale/Dockerfile`. The same holds for the CI's Trivy (`.github/trivy/Dockerfile`).
-- [ ] Verify on the NAS: the packages `xerscope-oauth2-proxy` and `xerscope-pocket-id` are public, and
+- [ ] Pocket ID image: `deploy/pocket-id/Dockerfile` raises axios to 1.21.0 in the release's lock file
+      (CVE-2026-139876; v2.19.3 locks 1.20.0). Drop the `sed` and its check once a release locks 1.21.0 or later.
+- [ ] Pocket ID v3 (3.3.0 of 2026-12-20 locks axios 1.22.0): the admin's API moves under `/api/admin/`, settings
+      are renamed, a cache folder is needed, and the way back to v2 is a restored backup. The routes that
+      `deploy/Caddyfile.auth` closes and redacts are to be read again first. Best done before the new host's
+      first start, which then has nothing to migrate.
+- [ ] Verify on the new host: the packages `xerscope-oauth2-proxy` and `xerscope-pocket-id` are public, and
       the readers' accounts and passkeys work on `xerscope-pocket-id` (the same v2.19.3).
 - [ ] Caddy image: `deploy/caddy/Dockerfile` upgrades busybox, ssl_client, libcrypto3 and libssl3 over the
       caddy:2.11.9 base (CVE-2026-140044, CVE-2026-38754, CVE-2026-124747, CVE-2026-107494,
@@ -238,21 +250,22 @@ identical (234 differ).
       scanned with itself daily (`scanner.yml`): a red run there means the image has a fixed
       HIGH/CRITICAL finding; bump Trivy then, without waiting for the cooldown, or add the Alpine
       fix to that Dockerfile. Drop the upgrade line once a Trivy release ships the fix.
-- [ ] Verify on the NAS: tailscaled on a read-only root (the CI job `deploy` checks it on
-      GitHub's Docker, not on the Synology kernel) and the memory caps applied (no
-      `does not support memory limit` in the Project's build output).
+- [ ] Verify on the new host: tailscaled on a read-only root (the CI job `deploy` checks it on
+      GitHub's Docker only) and the memory caps applied (no
+      `does not support memory limit` from `docker compose up`).
 - [x] Password hash in bcrypt cost 10 and one login shared by every visitor: closed by
       ADR-0031 (one passkey account per reader, no password left).
-- [ ] Pocket ID accepts PKCE `plain` (`EnablePKCEPlainChallengeMethod: true`) and slides its
-      refresh tokens without an absolute end: compensated in `deploy/Caddyfile.auth` and by a
-      client that never refreshes (ADR-0031); propose the option upstream, then drop the filter.
-- [ ] The CI job `deploy` checks the sign-in up to Pocket ID's authorization request; a full
-      sign-in with a virtual authenticator (WebAuthn in Playwright), then revocation, logout
-      and the 8 h cookie, is not run yet. **Priority**: the first NAS deployment (2026-12-02)
-      met four faults this run would have caught: the resumed sign-in refused by the PKCE
-      filter, Streamlit's WebSocket refused behind TLS (Host), a 6-character login code the
-      page cannot submit, an account without email. The run should also enrol a reader with a
-      login code (12 characters) and open the app's WebSocket.
+- [x] Pocket ID accepted PKCE `plain` and slid its refresh tokens without an absolute end: our
+      build refuses both (`deploy/pocket-id/Dockerfile`, ADR-0031). Upstream declined the option
+      (pocket-id/pocket-id#1886, closed as not planned), so the patch is ours to read again at each
+      release, v3 included (its discovery document still announces both).
+- [x] A full sign-in with a virtual authenticator in CI: `.github/workflows/signed-in.yml`
+      (`scripts/signed_in.py`), with the enrolment by login code, a reader who is not listed, the
+      WebSocket's origin, the cookies, Sign out and the logs. Still not run: the 8 h end of the cookie.
+- [ ] A sign-in ended in the app keeps a cookie oauth2-proxy accepts up to its 8 h: the app refuses it the page
+      and the files, but oauth2-proxy's own `/oauth2/userinfo` still names the reader to whoever holds a copy, and a
+      copy never signed out is good until 30 minutes without the reader acting, or 8 h (no limit of inactivity for a
+      sign-in the app never saw). Ending it at the server needs oauth2-proxy's Redis sessions (ADR-0031, 7.4.1).
 - [ ] oauth2-proxy's error page (v7.15.6, `pkg/app/pagewriter/error.html`) carries one inline
       script, which the Content-Security-Policy of `deploy/Caddyfile` refuses: the status and the
       Go back / Sign in buttons show, the card holding the message no longer unfolds. Read in the
@@ -262,10 +275,12 @@ identical (234 differ).
       client and oauth2-proxy's sign-out sent through Pocket ID's end-session
       (`post_logout_redirect_uri`) instead of the server-to-server call, which revokes the
       tokens but fails on the redirect to the public `/logout` (ADR-0031, 7.4.1).
-- [ ] Ship the containers' logs to the NAS's Log Center and alert on failed sign-ins (ASVS
-      16.4.3; Pocket ID's audit log keeps 90 days).
+- [ ] Verify on the new host: the logs machine (docs/deploy.md §12, ADR-0045), its four checks. Until then ASVS
+      16.4.3 is open.
+- [ ] An alert when the logs stop arriving: an intruder who stops rsyslog on the app's machine is not reported
+      (ADR-0045, Consequences).
 - [ ] The published image carries an SBOM and provenance (`image.yml`, docs/deploy.md §7) but
-      no signature: a keyless cosign step (verified from a PC; Container Manager checks none).
+      no signature: a keyless cosign step.
 - [ ] The container job in CI starts the app image and reads its health endpoint
       (`/_stcore/health`) but runs no page: an AppTest-like request through the published port
       would catch a broken runtime.
@@ -277,9 +292,17 @@ identical (234 differ).
 - [ ] Duplications: `set_index("task_code")` in 18 places where `Snapshot.by_code` could
       serve; three changelog row builders (`_change`, `assignment_change` inside
       `_assignment_changes`, `_relationship_change`).
+- [ ] Hours turned into working days by hand where `xer/calendar.hours_to_days` exists: `changelog.py`
+      (`_duration_changes`, `total_float_change_wd`), `rules.py` (the finish variance), `delay_by_code.py`,
+      `forensics.py` (`longest_path_float_d`), `dcma/fourteen_point.py` (CPLI), `evm.py`, and the messages of
+      `cpm.py`. The shared function rounds to 6 decimals and these round to 2 or not at all: one call may move
+      a value, so each is switched with its golden values compared.
+- [ ] Two pickers of an earlier update: Changelog (From, one update back) and the Gantt's logic explorer
+      (Changes since, the previous update). One helper in `app/state.py` would hold the rule on a pick that is
+      no longer before the update shown.
 - [ ] Computations still inside `app/views` (changelog, health, ppc, gantt): pure
       functions per page would be testable without AppTest. One cache policy
-      (`_parse` and `memo`, both in session state).
+      (`parsed_snapshot` and `memo`, both in session state).
 - [ ] `cpm.py`: the status × link × lag × option cases are spread over four methods; a
       table read by both passes would make each cell a test.
 - [ ] `tests/test_p6_heldout.py` is four of the suite's seven minutes: score the sets in
