@@ -153,22 +153,20 @@ def _stacked(places_px: list[float], top_px: float) -> list[float]:
 def _add_end_labels(figure: go.Figure, ends: list[tuple], lowest, highest, height_px: int) -> None:
     """End labels for several lines, ``ends`` = (x, y, text) with y numeric or Timestamp.
 
-    Plotly does not move colliding annotations: labels of lines ending on the same point are merged into
-    one, the others are stacked (``_stacked``). ``lowest``, ``highest``: the y axis' ends, in y's unit;
+    Plotly does not move colliding annotations: they are stacked (``_stacked``), those of lines ending on
+    the same point too. ``lowest``, ``highest``: the y axis' ends, in y's unit;
     ``height_px``: the chart's height. The plot's own is known in the browser only: the least it can be is
     used, as a taller plot sets the labels further apart.
     """
-    merged: dict[tuple, list[str]] = {}
-    for *point, text in sorted(ends, key=lambda end: _as_number(end[1])):
-        merged.setdefault(tuple(point), []).append(text)
+    ends = sorted(ends, key=lambda end: _as_number(end[1]))
     plot_px = LEAST_PLOT_SHARE * height_px
     bottom, span = _as_number(lowest), _as_number(highest) - _as_number(lowest)
-    places_px = [(_as_number(point[1]) - bottom) / span * plot_px for point in merged]
-    for point, place_px, stacked_px in zip(merged, places_px, _stacked(places_px, plot_px), strict=True):
+    places_px = [(_as_number(end[1]) - bottom) / span * plot_px for end in ends]
+    for (*point, text), place_px, stacked_px in zip(ends, places_px, _stacked(places_px, plot_px), strict=True):
         figure.add_annotation(
             x=point[0],
             y=point[1],
-            text=" · ".join(merged[point]),
+            text=text,
             showarrow=False,
             xanchor="left",
             xshift=6,
@@ -368,7 +366,7 @@ def build_mta(
     (``last_shift_wd``, ``milestone_slips.last_week_wd``): a milestone back 7 wd after a jump of
     25 still drifts 18 wd later, and reads red.
     Lines with the same dates hide each other: the unified hover lists every line at a
-    reporting date and their end labels merge.
+    reporting date, and each keeps its end label.
     """
     figure = go.Figure()
     first_date, last_date = _mta_axis_span(trend, bounds)

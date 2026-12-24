@@ -28,11 +28,13 @@ def _mta_frame(lines: dict[str, list[str]]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def test_mta_identical_lines_share_one_end_label():
+def test_mta_identical_lines_have_an_end_label_each_one_above_the_other():
+    """One label for both, "M1 · K2", with the drift of each, was wider than a phone: cut on the right."""
     same = ["2026-06-01", "2026-06-05", "2026-06-10"]
     fig = build_mta(_mta_frame({"M1": same, "K2": same}), {})
-    labels = [a.text for a in fig.layout.annotations]
-    assert labels == ["M1 · K2"]  # two labels on one point would print on top of each other
+    shift = {a.text: a.yshift for a in fig.layout.annotations}
+    assert set(shift) == {"M1", "K2"}
+    assert abs(shift["M1"] - shift["K2"]) == 16  # the height of a label: they do not print on each other
     assert fig.layout.hovermode == "x unified"  # hover lists both hidden lines
 
 
