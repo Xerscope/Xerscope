@@ -1259,3 +1259,108 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 | `src/xerscope/sheets/P6/P6-17.md` | Example | planner | reference | `src/xerscope/sheets/P6/P6-17.md` | keep |
 | `src/xerscope/sheets/P6/P6-17.md` | Change it | planner | reference | `src/xerscope/sheets/P6/P6-17.md` | keep |
 | `src/xerscope/sheets/P6/P6-17.md` | Tests | planner | reference | `src/xerscope/sheets/P6/P6-17.md` | keep |
+
+## Open items of the documents to archive
+
+These items are in the documents bound for `docs/archive/`, are not done in the code, and are not in [backlog.md](backlog.md). A backlog entry in the last column is the nearest one: it covers a neighboring point, not the item. `question` marks a question for the maintainer. Code locations were read on the commit that adds this page; the status tables of the documents were not taken as proof.
+
+| Item | Document | What is left | In the code | Nearest backlog entry |
+|---|---|---|---|---|
+| P6c, baseline domain | `docs/refactor-front-plan.md:22`, `docs/refactor-front/executor-brief.md:10` | `_parse`, `_pmxml_index` and `EV_BASIS_LABEL` are still in `session.py`, not where the package puts them | `src/xerscope/app/session.py:247`, `src/xerscope/app/session.py:265`, `src/xerscope/app/session.py:198` | `docs/backlog.md:283` (Structure) |
+| P7b, R5: one per-session cache | `docs/refactor-front-plan.md:25`, `docs/refactor-front/redesign-and-readings.md:18`, `docs/refactor-front/executor-brief.md:10` | No shared least-recently-used helper: `_parse`, `memo` and `hold`/`held` keep three policies; `builtin_standards` is not cached | `src/xerscope/app/session.py:20`, `src/xerscope/app/cache.py:24`, `src/xerscope/app/downloads.py:130`, `src/xerscope/analysis/standards.py` | `docs/backlog.md:298` ("One cache policy", for two of the three) |
+| P11a, AR-08, AR-12, UF-05: computations and test helpers out of pages | `docs/refactor-front-plan.md:30`, `docs/refactor-front/redesign-and-readings.md:12`, `docs/refactor-front/security-and-uncovered.md:31`, `docs/structure-proposal.md:411` | `diagnostic.py` and `expected_finish_forms.py` are still in `app/`; `INDEX_ALERT` and `PPC_TARGET` are in `viz/charts.py`; `unknown_acronyms` is in the package for the tests only | `src/xerscope/viz/charts.py:57`, `src/xerscope/app/glossary.py:131`, `src/xerscope/app/diagnostic.py:36` | `docs/backlog.md:298` (views only) |
+| P11b, AR-04: data date of a baseline file in the anonymised extract | `docs/refactor-front-plan.md:31`, `docs/refactor-front/redesign-and-readings.md:12` | `_data_date` reads `last_recalc_date` only, without the model's fallback on the planned start | `src/xerscope/app/views/export.py:75` | none |
+| P12a, R3: split of `ui.py` | `docs/refactor-front-plan.md:32`, `docs/refactor-front/redesign-and-readings.md:16`, `docs/refactor-front/executor-brief.md:10` | `ui.py` still holds `runtime_table` and `filter_rows`; `tests/test_table_filters.py` still imports `ui`; no separate formatting module | `src/xerscope/app/ui.py:67`, `src/xerscope/app/ui.py:1063`, `tests/test_table_filters.py:6` | `docs/backlog.md:283` (Structure) |
+| P12b: one way to hide a missing value | `docs/refactor-front-plan.md:33`, `docs/refactor-front/executor-brief.md:10` | `blank_missing`, `numbers_as_text` and the `placeholder` all remain | `src/xerscope/app/ui.py:622`, `src/xerscope/app/ui.py:638` | none |
+| P18, Q4: messages | `docs/refactor-front-plan.md:40`, `docs/quality-plan.md:134`, `docs/refactor-front/executor-brief.md:10` | Messages outside the sidebar and the page headers, and the rule in CONTRIBUTING.md, are open; for example "Pick one in the sidebar" where the baseline is picked in a window | `src/xerscope/app/views/health.py:535` | none |
+| File picker slow to open | `docs/refactor-front-plan.md:46`, `docs/refactor-front/security-and-uncovered.md:33`, `docs/refactor-front/executor-brief.md:10` | The header read still walks the file to `%E` | `src/xerscope/xer/parser.py:245`, `src/xerscope/app/files_window.py:45` | `docs/backlog.md:177` (another cost of large files) |
+| CS-05: style selectors against widget keys | `docs/refactor-front/security-and-uncovered.md:25` | No test compares the `st-key-` selectors of `style.css` with the keys in `app/` | `tests/test_app.py:120`, `src/xerscope/app/style.css` | none |
+| Security review, cases no test covers | `docs/refactor-front-plan.md:260` | Upload above the cap, PMXML or binary content named `.xer` through the page, `load_header` on fuzzed input | `tests/test_fuzz_parser.py:132` | `docs/backlog.md:175` (upload path) |
+| Unverified claims of the front audit | `docs/refactor-front-plan.md:2330` | Phone rendering of the milestone trend and of the Gantt below 480 px, `placeholder` alone for a dash, Markdown in option labels, a rule given an absurd audit value, the 40 MB header-scan figure | `src/xerscope/app/views/audit.py:81`, `src/xerscope/app/code_picker.py` | none |
+| ANALYSIS-10: 06A506a flags outside its population | `docs/quality-plan.md:37` | Flagged rows come from all activities, the checked rows only from those with an actual start | `src/xerscope/analysis/decm/schedule_metrics.py:397`, `src/xerscope/analysis/decm/schedule_metrics.py:398` | `docs/backlog.md:34` (DECM conformance; no line for this) |
+| TOOLS-05: numeric Activity IDs not searched by the anonymiser | `docs/quality-plan.md:38` | Only values of three characters or more with a letter are looked for in an output | `src/xerscope/anonymize.py:188` | none |
+| TOOLS-11: a `v*` tag publishes without the pull request gates | `docs/quality-plan.md:39` | The publish job waits for eight jobs of `tests`; no step checks that the tag is on `main`, and the pull-request-only checks do not run | `.github/workflows/tests.yml:572` | none |
+| TOOLS-12: every `ValueError` reads as bad input | `docs/quality-plan.md:40` | `cli.main` turns any `ValueError` or `OSError` into an input message | `src/xerscope/cli.py:1055` | none |
+| FEAT-07: Debug and PPC read the window's baseline | `docs/quality-plan.md:42` | Health, Audit and Gantt read `baseline_for_checks`; Debug and the PPC progress delta read `baseline_for` | `src/xerscope/app/views/debug.py:57`, `src/xerscope/app/views/ppc.py:361` | none |
+| PERF-06: critical path test run twice per update | `docs/quality-plan.md:62` | DCMA-12 and 06A401a each call the test; nothing keeps its result | `src/xerscope/analysis/rules.py:850`, `src/xerscope/analysis/dcma/fourteen_point.py:386`, `src/xerscope/analysis/decm/schedule_metrics.py:285` | none |
+| PERF-10: weekly commitments recomputed | `docs/quality-plan.md:69` | `missed_commitments`, `ppc_series` and `lookahead_series` each call `committed` on the same weeks | `src/xerscope/analysis/progress.py:204`, `src/xerscope/analysis/progress.py:404` | none |
+| PERF-08, maintainer's call: standards scored when the Overview is drawn | `docs/quality-plan.md:71` | With background jobs on, the score job starts by itself | `src/xerscope/app/views/overview.py:206` | none (`question`) |
+| PERF-11: Debug block 14 computed while closed | `docs/quality-plan.md:75` | The variants are generated inside an expander that does not stop the run | `src/xerscope/app/views/debug.py:606` | none |
+| PERF-03, PERF-05, PERF-12, ANALYSIS-11: engine performance | `docs/quality-plan.md:84` | `compare_assignments` is not cached; `progress.py` imports `performance_pct` inside a function; the cost of the engine's result and of `weekly_gains` was not measured again | `src/xerscope/analysis/integrity.py:323`, `src/xerscope/app/diagnostic.py`, `src/xerscope/analysis/progress.py:588`, `src/xerscope/analysis/cpm.py:2155`, `src/xerscope/analysis/evm.py:1068` | none |
+| TST-15: call counts that bound each fixed page | `docs/quality-plan.md:93` | Some pages have counts; none bounds `cpm.schedule` or `to_datetime` | `tests/test_app_cache.py:447` | none |
+| Q3, structure option B: package splits | `docs/quality-plan.md:97`, `docs/structure-proposal.md:11`, `docs/structure-proposal.md:331` | `app/baseline/` and `app/files/`, `ui` sub-package, `views/debug` and `views/gantt` as functions, `xer/model` split, `cli` package, `analysis` sub-packages, test files per page | `src/xerscope/xer/model.py`, `src/xerscope/cli.py`, `src/xerscope/app/ui.py` | `docs/backlog.md:283` (Structure: complexity and duplications only) |
+| Structure: serialisers in the Power BI module | `docs/structure-proposal.md:17` | `anonymize` imports `csv_bytes` and `zip_frames` from `export` | `src/xerscope/anonymize.py:53` | `docs/backlog.md:283` (Structure) |
+| Structure: test files used as libraries | `docs/structure-proposal.md:22` | Test modules import from other `test_*` modules | `tests/test_app.py:37`, `tests/test_report.py:13` | none |
+| TOOLS-08: practice counts not ratcheted | `docs/quality-plan.md:127` | `scripts/fitness.py` counts neither file length, function length, nesting nor names | `scripts/fitness.py:44` | `docs/backlog.md:285` (complexity hotspots) |
+| TOOLS-07: demo series without several shapes | `docs/quality-plan.md:146` | No Project Baseline in a file, GUID, calendar exception, Must Finish By, cost or SF link in the demo | `src/xerscope/sample.py:807` | none |
+| `question`: the other items of the tests tracks | `docs/quality-plan.md:157` | TST-01 to TST-18 and the front audit's points are tracked in reports outside the repository: which are still open? | not checkable | none |
+| The archive across projects (ADR-0032, Proposed) | `docs/rewrite-study.md:224`, `docs/adr/0032-archive-with-project-key-and-movement-journal.md:5` | Pull requests 0 to 11: ingest, catalogue, journal, per-project rights, purge | no `src/xerscope/archive/` | none |
+| `question`, rewrite study | `docs/rewrite-study.md:257` | Option (b) first, or (c) from the start? | nothing coded | none |
+| `question`, rewrite study | `docs/rewrite-study.md:258` | Who may link or split two P6 identities into one project key, and from where? | nothing coded | none |
+| `question`, rewrite study | `docs/rewrite-study.md:260` | Journal pairs of consecutive updates only, or also pairs further apart? | nothing coded | none |
+| `question`, rewrite study | `docs/rewrite-study.md:261` | How long is `raw/` kept, and does a purge erase the journal? | nothing coded | none |
+| `question`, rewrite study | `docs/rewrite-study.md:263` | RTO, RPO, place of the backup and frequency of the restore drill? | nothing coded | none |
+| `question`, rewrite study | `docs/rewrite-study.md:265` | Until per-project rights exist, does every reader read every project; may the remote app write decisions? | nothing coded | none |
+| `question`, rewrite study | `docs/rewrite-study.md:267` | Is an encrypted volume unlocked by hand after a restart acceptable? | nothing coded | none |
+| `question`, rewrite study | `docs/rewrite-study.md:269` | Does the purge policy of 2026-11-24 apply to an archive deployment? | nothing coded | none |
+| `question`, rewrite study | `docs/rewrite-study.md:271` | Does P6 keep only stored period values (to confirm in the Oracle help)? | nothing coded | none |
+| `question`, structure proposal | `docs/structure-proposal.md:410` | Keep no re-exports in `xer/model.py`, or route importers through `xerscope.xer`? | `src/xerscope/xer/model.py` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:416` | Split `cli` into `common` and `ask` only, or one module per group of subcommands? | `src/xerscope/cli.py` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:417` | Keep `crosscheck.py`, or fold it into `verify/__init__.py`? | `src/xerscope/crosscheck.py` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:418` | Make `xer/pmxml/` a sub-package? | `src/xerscope/xer/pmxml.py` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:419` | Move the shared helpers of `rules.py` to their own module? | `src/xerscope/analysis/rules.py:844` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:420` | Do `app/widgets/`, `app/sidebar/` and a split of `ui.py`? | `src/xerscope/app/ui.py` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:421` | Sort `tests/` into sub-folders? | `tests` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:425` | Keep the prefix in names inside sub-packages? | `src/xerscope/app` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:426` | Take `critical_path_test` out of `cpm.py`? | `src/xerscope/analysis/cpm.py` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:427` | Add `cli/__main__.py` when `cli` becomes a package? | `src/xerscope/cli.py` | `docs/backlog.md:283` (Structure) |
+
+## Statements that contradict the code
+
+These statements are listed, not corrected. Read in full or nearly: README.md, CONTRIBUTING.md, `docs/user-guide.md` (except parts of its command line and web app reference), `docs/it-deployment-guide.md`, `docs/deploy.md`, `docs/security.md`, `docs/report.md`, `docs/backlog.md` and `docs/quality-plan.md`; the other documents, French pages included, were read in part or only through checks of names, commands, variables, labels and figures, so this list is not exhaustive.
+
+### Documents that stay current
+
+| Document | It says | Code | The code does |
+|---|---|---|---|
+| `README.md:94` | "Seven settings are required" | `deploy/compose.yaml:86`, `deploy/compose.yaml:88`, `deploy/compose.yaml:226` | Five variables stop the start when unset: `XERSCOPE_PATH`, `XERSCOPE_AUTH_PATH`, `XERSCOPE_HOST`, `XERSCOPE_AUTH_HOST`, `XERSCOPE_OIDC_CLIENT_ID` |
+| `docs/user-guide.md:317`, `docs/user-guide.md:938`, `docs/user-guide.fr.md:370`, `docs/user-guide.fr.md:1072` | The command line has 14 commands | `src/xerscope/cli.py:1035`, `src/xerscope/cli.py:1049` | `xerscope --help` lists 13, and so does the table of the guide |
+| `docs/user-guide.md:356`, `docs/user-guide.md:1407`, `docs/user-guide.fr.md:411` | The message reads "Choose the baseline in the window" | `src/xerscope/app/state.py:254` | The message reads "Choose the baseline in the Baseline window" |
+| `docs/user-guide.md:1021`, `docs/user-guide.fr.md:1156` | The option table, which holds every option, gives `sample` only `--out` and `--weeks` | `src/xerscope/cli.py:756` | `sample` also takes `--units` |
+| `docs/user-guide.md:1024` | `--project` belongs to seven commands, `dalux` not among them | `src/xerscope/cli.py:943` | `dalux` takes `--project` too |
+| `docs/user-guide.md:1468`, `docs/user-guide.fr.md:1623` | "xerscope has no login" | `src/xerscope/app/sign_in.py:303`, `deploy/compose.yaml:177` | The remote stack requires a signed-in reader (the sentence holds for a local run only) |
+| `docs/report.md:40` | `READINGS` is in `analysis/explain.py` | `src/xerscope/analysis/readings.py:467` | `READINGS` is in `analysis/readings.py` |
+| `docs/architecture.md:740` | `tests/ask/` holds `dev.toml`, `heldout.toml` and `cases.toml` | `tests/golden/ask.json:1` | No `tests/ask/` folder; the Ask sentences are in `tests/golden/ask.json` |
+| `docs/deploy.md:247` | A standard of your own "is read at each start" | `src/xerscope/app/state.py:212` | The folder is read again each time a page asks for the standards (the user guide says so) |
+| `docs/deploy.md:24` | Seven containers, then "A fourth, `lexicon-init`" | `deploy/compose.yaml:109`, `deploy/compose.yaml:132` | Nine services: seven that run, plus `issuer-keys` (once at each start, not named here) and `lexicon-init` (on demand) |
+| `docs/backlog.md:206` | Tailscale is pinned by tag, not digest, in `deploy/compose.yaml` | `deploy/compose.yaml:48`, `deploy/tailscale/Dockerfile:33` | The service runs the project's `xerscope-tailscale` image, built from a base pinned by digest; the default tag is `latest` |
+| `docs/backlog.md:285` | `_code_items` 15 and `_parse_metric` 12 are above complexity 10 | `src/xerscope/analysis/standards.py:157` | `ruff check src --select C901` reports nothing, and no `_code_items` exists |
+| `docs/adr/0002-format-parser-then-p6-model-with-load-contract.md:73` | Unknown codes are warned by `_warn_unknown_codes` | `src/xerscope/xer/model.py:299` | The function is `_p6_codes` |
+| `docs/adr/0028-security-scanning-trivy-codeql-scorecard-audit.md:7` | The scope holds two Trivy exception files | `.github/workflows/tests.yml:542` | Neither file exists; the scans run with no exception file |
+| `docs/it-deployment-guide.md:35`, `docs/it-deployment-guide.fr.md:36` | Option C is Tailscale, Caddy and the app | `deploy/compose.yaml:213`, `deploy/compose.yaml:278`, `deploy/compose.yaml:322` | It also runs oauth2-proxy, Pocket ID, a second Tailscale node and a second Caddy |
+| `docs/it-deployment-guide.md:216`, `docs/it-deployment-guide.md:297`, `docs/it-deployment-guide.md:462`, `docs/it-deployment-guide.md:1021`, `docs/it-deployment-guide.fr.md:320`, `docs/it-deployment-guide.fr.md:494`, `docs/it-deployment-guide.fr.md:1084` | The app has no authentication; option C has one shared `basic_auth` login | `src/xerscope/app/sign_in.py:303`, `deploy/compose.yaml:177` | Each reader signs in with a passkey (ADR-0031); the app checks the reader |
+| `docs/it-deployment-guide.md:520`, `docs/it-deployment-guide.md:559`, `docs/it-deployment-guide.md:832`, `docs/it-deployment-guide.fr.md:556`, `docs/it-deployment-guide.fr.md:596`, `docs/it-deployment-guide.fr.md:885` | `.env` holds `XERSCOPE_USER` and `XERSCOPE_PASSWORD_HASH`; 13 variables | `deploy/compose.yaml:86`, `deploy/.env.example:8`, `deploy/compose.yaml:226` | Neither variable exists; the stack needs the two host names, the two paths, the OIDC client id and files in `secrets/` |
+| `docs/it-deployment-guide.md:229`, `docs/it-deployment-guide.md:733`, `docs/it-deployment-guide.fr.md:244`, `docs/it-deployment-guide.fr.md:778` | Build stages on `uv:0.13.8`; Streamlit 1.67.0, pandas 3.1.1, plotly 7.1.0 | `Dockerfile:28`, `uv.lock` | `uv:0.14.0`; Streamlit 1.69.0, pandas 3.1.2, plotly 7.2.0 |
+| `docs/it-deployment-guide.md:230`, `docs/it-deployment-guide.fr.md:245` | `golang.org/x/net` replaced by v0.63.0 | `deploy/caddy/Dockerfile:41` | v0.64.0 |
+| `docs/it-deployment-guide.md:231`, `docs/it-deployment-guide.md:930`, `docs/it-deployment-guide.fr.md:246`, `docs/it-deployment-guide.fr.md:989` | The Tailscale image is not built by the project: v1.104.7, pinned by tag | `deploy/tailscale/Dockerfile:33`, `.github/workflows/image.yml:58` | The project builds it over v1.106.6, pinned by digest |
+| `docs/it-deployment-guide.md:678`, `docs/it-deployment-guide.fr.md:720` | `image.yml` publishes two images | `.github/workflows/image.yml:56`, `.github/workflows/image.yml:60` | It publishes five |
+| `docs/it-deployment-guide.md:754`, `docs/it-deployment-guide.md:1030`, `docs/it-deployment-guide.fr.md:801`, `docs/it-deployment-guide.fr.md:1093` | Two dated Trivy exceptions for the Tailscale image | `.github/workflows/tests.yml:542` | No exception file |
+| `docs/it-deployment-guide.md:987`, `docs/it-deployment-guide.fr.md:1048` | The app's code has no logging call | `src/xerscope/app/sign_in.py:57` | `sign_in.py` logs sign-ins and refusals to `xerscope.sign_in` |
+| `tests/test_readable_code.py:25` | The nesting rule is on line 80 of `CONTRIBUTING.md` | `CONTRIBUTING.md:81` | It is on line 81 |
+
+### Documents to archive
+
+| Document | It says | Code | The code does |
+|---|---|---|---|
+| `docs/refactor-front-plan.md:34` | `READINGS` in `analysis/explain.py`, 51 keys | `src/xerscope/analysis/readings.py:467` | In `analysis/readings.py`, 90 keys |
+| `docs/refactor-front-plan.md:41`, `docs/refactor-front/security-and-uncovered.md:16` | An Ask pick is kept in `suggested/`, documented in deploy.md §10 | `docs/adr/0042-ask-proposes-filters-the-reader-picks.md:35`, `docs/deploy.md:542` | The app writes nothing; `suggested/` is gone |
+| `docs/refactor-front/security-and-uncovered.md:13` | SE-03 open: the CSP has no `script-src` | `deploy/Caddyfile:49` | The policy has `script-src` with a hash |
+| `docs/refactor-front-plan.md:38`, `docs/refactor-front/security-and-uncovered.md:21` | P16b / GX-04 open: every link walked per row window, `resize` calls `render()` | `src/xerscope/viz/gantt.js:685`, `src/xerscope/viz/gantt.js:903` | Links are routed once per drawing; a resize redraws only when the room changed |
+| `docs/refactor-front/executor-brief.md:13` | The workflow pins ruff 0.17.4 | `.github/workflows/tests.yml:44` | ruff 0.17.8 |
+
+### Questions, not contradictions
+
+| Document | Question |
+|---|---|
+| `docs/report.md:4` | Is there a French report guide, `manuel/guide-rapport.md`, in a separate documentation repository? This repository holds no such file, and the user guide covers the report. |
+| `docs/adr/README.md:60`, `docs/adr/README.md:76` | ADR-0031, 0033 to 0038, 0040, 0041, 0044 and 0045 read `Proposed` while their code is in the tree: are they accepted? |
