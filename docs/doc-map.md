@@ -44,7 +44,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `README.md` | Quick start | planner, developer | how-to | `README.md` | keep |
 | `README.md` | User documentation | planner | reference | `README.md` | merge: with Documentation below into one index by kind |
 | `README.md` | Validation | planner, developer | explanation | `docs/explanation/validation.md` | move |
-| `README.md` | Deployment | IT | how-to | `docs/how-to/deploy-remote-stack.md` | link: to docs/deploy.md §1 to §7 (moved to deploy-remote-stack.md) and docs/it-deployment-guide.md, Flow matrix (moved to reference/deployment.md); the funnel status command is in docs/it-deployment-guide.md, Install and start option C |
+| `README.md` | Deployment | IT | how-to | `docs/how-to/deploy-remote-stack.md` | link: to docs/deploy.md §1, §2, §4, §5, §6, §9 and the secrets of §3 (moved to deploy-remote-stack.md), the readers of §3 (manage-readers.md), §7 (update-remote-stack.md, publish-images.md, size-memory.md), §8 (publish-images.md) and §10 (set-up-ask-lexicon.md); session durations and the rate limit also in docs/security.md, with the app's lack of a route to the internet; the flow matrix is in docs/it-deployment-guide.md, Flow matrix (reference/deployment.md), and the funnel status command in its Install and start option C (host-on-your-network.md) |
 | `README.md` | Documentation | planner, developer | reference | see the rows below | split |
 | `README.md` | ↳ the index of the documents and the line under it | planner, developer | reference | `README.md` | merge: with User documentation above into one index by kind |
 | `README.md` | ↳ source layout | developer | reference | `docs/reference/modules.md` | move |
@@ -251,6 +251,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/user-guide.md` | Concepts | planner | explanation | `docs/reference/concepts.md` | move |
 | `docs/user-guide.md` | Getting started | planner | tutorial | `docs/tutorials/first-analysis.md` | move |
 | `docs/user-guide.md` | Tasks | planner | how-to | see the rows below | split |
+| `docs/user-guide.md` | ↳ opening paragraph | planner | how-to | `docs/how-to/load-files-and-baseline.md` | merge: into the prerequisites of each how-to page split from this section (the commands use the demo series of docs/tutorials/first-analysis.md; replace the paths with your own; every option is in docs/reference/command-line.md) |
 | `docs/user-guide.md` | ↳ Load files and choose the baseline | planner | how-to | `docs/how-to/load-files-and-baseline.md` | move |
 | `docs/user-guide.md` | ↳ Check schedule health against a standard | planner | how-to | `docs/how-to/check-schedule-health.md` | move |
 | `docs/user-guide.md` | ↳ Audit one check | planner | how-to | `docs/how-to/check-schedule-health.md` | move |
@@ -270,6 +271,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/user-guide.md` | ↳ Compare xerscope with P6 | planner | how-to | `docs/how-to/compare-with-p6.md` | move |
 | `docs/user-guide.md` | ↳ Run with the local Docker image | planner, IT | how-to | `docs/how-to/host-on-your-network.md` | merge: with docs/it-deployment-guide.md, Install and start option B; what only this section says (baselines subfolder, command in the image) is kept |
 | `docs/user-guide.md` | Reference | planner | reference | see the rows below | split |
+| `docs/user-guide.md` | ↳ opening paragraph | planner | reference | `docs/reference/command-line.md` | merge: into the introductions of command-line, web-app and settings |
 | `docs/user-guide.md` | ↳ Command line | planner | reference | `docs/reference/command-line.md` | move |
 | `docs/user-guide.md` | ↳ Web app | planner | reference | `docs/reference/web-app.md` | move |
 | `docs/user-guide.md` | ↳ Environment variables | planner, IT | reference | `docs/reference/settings.md` | move |
@@ -278,6 +280,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/user-guide.md` | Troubleshooting | planner | how-to | `docs/how-to/troubleshoot.md` | move |
 | `docs/user-guide.md` | Limits | planner | reference | `docs/reference/limits.md` | move |
 | `docs/user-guide.md` | Glossary and related documents | planner | reference | see the rows below | split |
+| `docs/user-guide.md` | ↳ opening paragraph | planner | reference | `docs/reference/glossary.md` | merge: into the introduction of the glossary; its mention of the related documents goes with them (README index) |
 | `docs/user-guide.md` | ↳ Glossary | planner | reference | `docs/reference/glossary.md` | move |
 | `docs/user-guide.md` | ↳ Related documents | planner | reference | `README.md` | drop: duplicate of README.md, User documentation and Documentation (every document listed there is in one of the two tables or the line under them) |
 
@@ -290,6 +293,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/user-guide.fr.md` | Concepts | planner | explanation | `docs/reference/concepts.fr.md` | move |
 | `docs/user-guide.fr.md` | Premiers pas | planner | tutorial | `docs/tutorials/first-analysis.fr.md` | move |
 | `docs/user-guide.fr.md` | Guides pratiques | planner | how-to | see the rows below | split |
+| `docs/user-guide.fr.md` | ↳ opening paragraph | planner | how-to | `docs/how-to/load-files-and-baseline.fr.md` | merge: into the prerequisites of each how-to page split from this section (the commands use the demo series of docs/tutorials/first-analysis.fr.md; replace the paths with your own; every option is in docs/reference/command-line.fr.md) |
 | `docs/user-guide.fr.md` | ↳ Charger des fichiers et choisir la Baseline | planner | how-to | `docs/how-to/load-files-and-baseline.fr.md` | move |
 | `docs/user-guide.fr.md` | ↳ Contrôler la santé du planning selon un standard | planner | how-to | `docs/how-to/check-schedule-health.fr.md` | move |
 | `docs/user-guide.fr.md` | ↳ Auditer un contrôle | planner | how-to | `docs/how-to/check-schedule-health.fr.md` | move |
@@ -309,6 +313,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/user-guide.fr.md` | ↳ Comparer xerscope avec P6 | planner | how-to | `docs/how-to/compare-with-p6.fr.md` | move |
 | `docs/user-guide.fr.md` | ↳ Exécuter avec l'image Docker locale | planner, IT | how-to | `docs/how-to/host-on-your-network.fr.md` | merge: with docs/it-deployment-guide.fr.md, Installer et démarrer l'option B; what only this section says (baselines subfolder, command in the image) is kept |
 | `docs/user-guide.fr.md` | Référence | planner | reference | see the rows below | split |
+| `docs/user-guide.fr.md` | ↳ opening paragraph | planner | reference | `docs/reference/command-line.fr.md` | merge: into the introductions of command-line, web-app and settings |
 | `docs/user-guide.fr.md` | ↳ Ligne de commande | planner | reference | `docs/reference/command-line.fr.md` | move |
 | `docs/user-guide.fr.md` | ↳ Application web | planner | reference | `docs/reference/web-app.fr.md` | move |
 | `docs/user-guide.fr.md` | ↳ Variables d'environnement | planner, IT | reference | `docs/reference/settings.fr.md` | move |
@@ -317,6 +322,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/user-guide.fr.md` | Dépannage | planner | how-to | `docs/how-to/troubleshoot.fr.md` | move |
 | `docs/user-guide.fr.md` | Limites | planner | reference | `docs/reference/limits.fr.md` | move |
 | `docs/user-guide.fr.md` | Glossaire et documents associés | planner | reference | see the rows below | split |
+| `docs/user-guide.fr.md` | ↳ opening paragraph | planner | reference | `docs/reference/glossary.fr.md` | merge: into the introduction of the glossary; its mention of the related documents goes with them (README index) |
 | `docs/user-guide.fr.md` | ↳ Glossaire | planner | reference | `docs/reference/glossary.fr.md` | move |
 | `docs/user-guide.fr.md` | ↳ Documents associés | planner | reference | `README.md` | drop: duplicate of README.md, User documentation and Documentation (every document listed there is in one of the two tables or the line under them) |
 
@@ -1402,6 +1408,7 @@ These statements are listed, not corrected. Read in full or nearly: README.md, C
 | `docs/report.md:40` | `READINGS` is in `analysis/explain.py` | `src/xerscope/analysis/readings.py:467` | `READINGS` is in `analysis/readings.py` |
 | `docs/architecture.md:740` | `tests/ask/` holds `dev.toml`, `heldout.toml` and `cases.toml` | `tests/golden/ask.json:1` | No `tests/ask/` folder; the Ask sentences are in `tests/golden/ask.json` |
 | `docs/deploy.md:247` | A standard of your own "is read at each start" | `src/xerscope/app/state.py:212` | The folder is read again each time a page asks for the standards (the user guide says so) |
+| `docs/deploy.md:385`, `README.md:104` | Nothing but a tag on `main` publishes a version; a release is a git tag on `main` | `.github/workflows/tests.yml:13`, `.github/workflows/tests.yml:575` | A `v*` tag on any commit publishes the version once the jobs pass; nothing checks that the tag is on `main` |
 | `docs/deploy.md:24` | Seven containers, then "A fourth, `lexicon-init`" | `deploy/compose.yaml:109`, `deploy/compose.yaml:132` | Nine services: seven that run, plus `issuer-keys` (once at each start, not named here) and `lexicon-init` (on demand) |
 | `docs/backlog.md:206` | Tailscale is pinned by tag, not digest, in `deploy/compose.yaml` | `deploy/compose.yaml:48`, `deploy/tailscale/Dockerfile:33` | The service runs the project's `xerscope-tailscale` image, built from a base pinned by digest; the default tag is `latest` |
 | `docs/backlog.md:285` | `_code_items` 15 and `_parse_metric` 12 are above complexity 10 | `src/xerscope/analysis/standards.py:157` | `ruff check src --select C901` reports nothing, and no `_code_items` exists |
