@@ -21,20 +21,20 @@ PARSED_KEPT = 64  # parsed files kept per session, besides the one being read
 NBSP = "\u00a0"  # thousands separator that does not break a label across lines
 
 
-def _file_choices() -> dict[str, str]:
+def picked_project_by_file() -> dict[str, str]:
     """Return the project picked for a file in the Files window: proj_id by file name."""
     return st.session_state.setdefault("file_projects", {})
 
 
-def _digest(data: bytes | DiskFile) -> str:
+def content_sha256(data: bytes | DiskFile) -> str:
     """Return the sha256 of a file's contents.
 
     Of a file read from the disk where asked, the one computed from the file itself and kept until the
-    file changes (``_file_digest``). Of the uploaded baseline, the one computed when it was held
+    file changes (``disk_file_sha256``). Of the uploaded baseline, the one computed when it was held
     (``window_draft.apply``): the memo asks for it on every call.
     """
     if isinstance(data, DiskFile):
-        return _file_digest(data.path)
+        return disk_file_sha256(data.path)
     held, held_digest = st.session_state.get("bl_file_digest", (None, ""))
     return held_digest if data is held else hashlib.sha256(data).hexdigest()
 
@@ -61,27 +61,27 @@ WINDOW_SCOPES = (
 )
 
 
-def _baseline_upload_key() -> str:
+def baseline_upload_key() -> str:
     """Return the key of this opening's baseline upload widget."""
     return ui.fresh_key(BASELINE_UPLOAD_SCOPE, "file")
 
 
-def _folder_key() -> str:
+def folder_field_key() -> str:
     """Return the key of this opening's folder field."""
     return ui.fresh_key(FOLDER_SCOPE, "path")
 
 
-def _project_draft(source: str) -> str:
+def project_list_key(source: str) -> str:
     """Return the key of this opening's list of the project picked for file ``source`` (its proj_id)."""
     return ui.fresh_key(PROJECT_SCOPE, source)
 
 
-def _baseline_key(name: str) -> str:
+def baseline_choice_key(name: str) -> str:
     """Return the key of this opening's widget for the baseline choice ``name`` (a key of ``window_draft.DRAFTS``)."""
     return ui.fresh_key(BASELINE_SCOPE, name)
 
 
-def _undecided_key(source: str) -> str:
+def undecided_baseline_key(source: str) -> str:
     """Return the key of this opening's selector of the baseline of the undecided update ``source``."""
     return ui.fresh_key(BASELINE_SCOPE, f"undecided:{source}")
 
@@ -89,13 +89,13 @@ def _undecided_key(source: str) -> str:
 DRAFT_KEY = "window_draft"  # the one session key that holds the window's draft (``window_draft``)
 
 
-def _close_window() -> None:
+def close_window() -> None:
     """Close the window and drop its draft: Done and Esc alike leave no upload of it in the session."""
     st.session_state["files_open"] = False
     st.session_state.pop(DRAFT_KEY, None)
 
 
-def _file_digest(path: Path) -> str:
+def disk_file_sha256(path: Path) -> str:
     """Return the sha256 of a folder's file, keyed on content as an upload.
 
     Read and digested again only when its inode, size, modification or change time moved: a file replaced
@@ -116,19 +116,21 @@ def _file_digest(path: Path) -> str:
 def debug_page() -> bool:
     """Return whether the Debug page is in the navigation.
 
-    Always on a workstation; on a deployed instance (``_data_locked``) only with XERSCOPE_DEBUG_PAGE=1,
+    Always on a workstation; on a deployed instance (``data_locked``) only with XERSCOPE_DEBUG_PAGE=1,
     since the page describes the server's reading of every file to whoever holds the URL.
     """
     asked = os.environ.get("XERSCOPE_DEBUG_PAGE", "").lower() in ("1", "true", "yes")
-    return not _data_locked() or asked
+    return not data_locked() or asked
 
 
 def data_locked() -> bool:
-    """Return whether this is a remote deployment (``_data_locked``).
+    """Return whether this is a remote deployment: the visitor reads the server's exports folder and nothing else.
 
-    Pages show nothing about the server (Debug block 12).
+    No path field (the app cannot be pointed elsewhere) and no upload (one parsed export of 40 MB takes
+    about 1 GB, so a few uploads would push the app past its memory cap, docs/deploy.md §7). Pages show
+    nothing about the server (Debug block 12).
     """
-    return _data_locked()
+    return os.environ.get("XERSCOPE_DATA_LOCKED", "").lower() in ("1", "true", "yes")
 
 
 def folder_root() -> Path:
@@ -153,16 +155,7 @@ def folder_under_root(folder: str) -> Path | None:
     return None
 
 
-def _data_locked() -> bool:
-    """Return whether this is a remote deployment: the visitor reads the server's exports folder and nothing else.
-
-    No path field (the app cannot be pointed elsewhere) and no upload (one parsed export of 40 MB takes
-    about 1 GB, so a few uploads would push the app past its memory cap, docs/deploy.md §7).
-    """
-    return os.environ.get("XERSCOPE_DATA_LOCKED", "").lower() in ("1", "true", "yes")
-
-
-def _period(store: SnapshotStore) -> str:
+def data_date_period(store: SnapshotStore) -> str:
     """Return the first and last data dates, the year written once when both share it: one sidebar row."""
     first, last = store.first.data_date, store.latest.data_date
     start = ui.fmt_date(first)
@@ -235,7 +228,7 @@ ANONYMISED = " · anonymized"  # suffix of an anonymized download's label
 PREPARE_LABEL = "Prepare anonymized downloads"
 
 
-def _cache_for(slot: str, identity: tuple) -> dict:
+def session_cache(slot: str, identity: tuple) -> dict:
     """Return the session's cache ``slot`` for ``identity``, emptied when the identity moved since the last call."""
     held_for, cache = st.session_state.get(slot, (None, {}))
     if held_for != identity:
@@ -244,7 +237,7 @@ def _cache_for(slot: str, identity: tuple) -> dict:
     return cache
 
 
-def _parse(name: str, data: bytes | DiskFile, project_id: str | None = None) -> Snapshot:
+def parsed_snapshot(name: str, data: bytes | DiskFile, project_id: str | None = None) -> Snapshot:
     """Parse once per session, keyed on content.
 
     The cache lives in the session's state, never in a process-wide cache: when the session ends
@@ -252,24 +245,24 @@ def _parse(name: str, data: bytes | DiskFile, project_id: str | None = None) -> 
     server. Past PARSED_KEPT files, one read adds one file and drops the least recently used.
     """
     cache = st.session_state.setdefault("_parsed", {})
-    key = (name, _digest(data), project_id)
+    key = (name, content_sha256(data), project_id)
     if key not in cache:
         if len(cache) > PARSED_KEPT:
             del cache[next(iter(cache))]
-        index = _pmxml_index(name, data) if is_pmxml(data) else None
+        index = cached_pmxml_index(name, data) if is_pmxml(data) else None
         cache[key] = load_snapshot(data, name=name, project_id=project_id, pmxml_index=index)
     cache[key] = cache.pop(key)  # most recently used last
     return cache[key]
 
 
-def _pmxml_index(name: str, data: bytes | DiskFile) -> PmxmlIndex:
+def cached_pmxml_index(name: str, data: bytes | DiskFile) -> PmxmlIndex:
     """Return the index of a P6 XML file, made once per content.
 
     The sidebar asks which baselines the file holds on every rerun, and each baseline read from it starts
     from the index. Keyed on the bytes it was made from, since its positions are theirs alone.
     """
     cache = st.session_state.setdefault("_pmxml_index", {})
-    key = (name, _digest(data))
+    key = (name, content_sha256(data))
     if key not in cache:
         cache.clear()  # one baseline file at a time
         cache[key] = index_pmxml(data, name)

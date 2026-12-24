@@ -25,13 +25,13 @@ from xerscope.analysis.baseline import (
     uses_project_baseline,
 )
 from xerscope.app import ui
-from xerscope.app.baseline_export import _export_in_use, is_undecided
-from xerscope.app.baseline_file import BASELINE_FILES, _folder_baseline_names, baseline_files_tag, is_xml_name
-from xerscope.app.baseline_window import _baseline_options, _baseline_short, _fallback_options
-from xerscope.app.baselines import _baseline_from_choice, _fallback_picker, baseline_for, kind_of
+from xerscope.app.baseline_export import baseline_export_or_error, is_undecided
+from xerscope.app.baseline_file import BASELINE_FILES, baseline_files_tag, folder_baseline_names, is_xml_name
+from xerscope.app.baseline_window import baseline_options, baseline_short_name, fallback_choices
+from xerscope.app.baselines import apply_fallback_choice, baseline_for, baseline_from_choice, kind_of
 from xerscope.app.cache import memo
 from xerscope.app.session import BASELINE_ASKED, BASELINE_SET, BL_EACH, BL_FILE, BL_NONE, BL_PLANNED, counted
-from xerscope.app.window_draft import _open_window
+from xerscope.app.window_draft import open_window
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
@@ -106,10 +106,10 @@ def _files_name(snapshots: list[Snapshot]) -> str:
 def _export_errors(store: SnapshotStore, choice: str) -> list[ui.Notice]:
     """Say why the export the updates are looked for in, or one of its baselines, cannot be read.
 
-    The separate file says it itself when it is the choice (``_baseline_from_choice``).
+    The separate file says it itself when it is the choice (``baseline_from_choice``).
     """
     _kinds(store)  # reads the baseline of each update: what cannot be is recorded
-    export_error = "" if choice == BL_FILE else _export_in_use()[1]
+    export_error = "" if choice == BL_FILE else baseline_export_or_error()[1]
     found = [ui.Notice("Baselines export not read.", ui.md_text(export_error), "error")] if export_error else []
     for baseline_id, error in sorted(st.session_state.get("_export_read_errors", {}).items()):
         sentence = f"Baseline {ui.md_text(baseline_id)} of the export not read."
@@ -324,22 +324,22 @@ def _only_export(exports: list[str], env_path: str) -> str:
     return xml[0] if len(xml) == 1 and not env_path else ""
 
 
-def _baseline_picker(store: SnapshotStore) -> None:
+def apply_baseline_choice(store: SnapshotStore) -> None:
     """Apply the window's baseline choice: the sidebar line names it, the warnings follow it."""
     sidebar = st.sidebar
     line = sidebar.container()
     env_path = os.environ.get("XERSCOPE_BASELINE", "")
     # the window's values, checked against this store: a choice that names a file no longer loaded
     # goes back to the default
-    exports = _folder_baseline_names()
+    exports = folder_baseline_names()
     if st.session_state.get("bl_folder_file") not in ["", *exports]:  # never picked, or no longer in the folder
         st.session_state["bl_folder_file"] = _only_export(exports, env_path)
-    options, default = _baseline_options(store, env_path, exports)
+    options, default = baseline_options(store, env_path, exports)
     if st.session_state.get("bl_choice") not in options:
         _drop_the_choice(default)
     if st.session_state.get("ev_basis") not in EV_BASES:
         st.session_state["ev_basis"] = DEFAULT_EV_BASIS
-    if st.session_state.get("bl_fallback") not in _fallback_options(store, exports):
+    if st.session_state.get("bl_fallback") not in fallback_choices(store, exports):
         st.session_state["bl_fallback"] = BL_NONE
     if not isinstance(st.session_state.get("guid_link"), bool):
         st.session_state["guid_link"] = False
@@ -351,10 +351,10 @@ def _baseline_picker(store: SnapshotStore) -> None:
     if not st.session_state.get(BASELINE_SET):
         st.session_state["baseline"] = None  # no file read for it, no warning: the pages wait (require_store)
         return
-    baseline: Baseline | None | str = _baseline_from_choice(sidebar, store, choice, basis, env_path, exports)
+    baseline: Baseline | None | str = baseline_from_choice(sidebar, store, choice, basis, env_path, exports)
     st.session_state["baseline"] = baseline
     if baseline == BL_EACH:
-        _fallback_picker(sidebar, store, basis, exports)
+        apply_fallback_choice(sidebar, store, basis, exports)
     messages = _export_errors(store, choice)
     if isinstance(baseline, Baseline):
         messages += _describe_baseline(sidebar, store, baseline)
@@ -374,13 +374,13 @@ def _baseline_line(line, choice: str | None, options: list[str]) -> None:
     """
     fallback = " and the fallback" if BL_EACH in options else ""
     line.button(
-        f"Baseline · {ui.label_text(_baseline_short(choice))}",
+        f"Baseline · {ui.label_text(baseline_short_name(choice))}",
         key="baseline_button",
         help=f"Open to change the baseline{',' if fallback else ' and'} the earned value basis{fallback}.",
         type="tertiary",
         width="stretch",
         shortcut="B",
-        on_click=_open_window,
+        on_click=open_window,
         args=("baseline",),
     )
 

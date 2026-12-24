@@ -13,7 +13,7 @@ from xerscope.analysis.ev_since_baseline import compared_baselines, comparison_r
 from xerscope.app import ui
 from xerscope.app.baseline_file import drafted_baseline_file
 from xerscope.app.baselines import baseline_held_by_file, data_identity
-from xerscope.app.session import BASELINE_SCOPE, _cache_for, _digest, _parse, _pmxml_index
+from xerscope.app.session import BASELINE_SCOPE, cached_pmxml_index, content_sha256, parsed_snapshot, session_cache
 from xerscope.app.window_draft import WindowDraft
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot, XerError, is_pmxml
@@ -54,7 +54,7 @@ def _baselines_at_hand(draft: WindowDraft, store: SnapshotStore, folder_files: l
     Built once per files loaded and basis: the window runs again at each click.
     """
     basis = draft.baseline["ev_basis"]
-    cache = _cache_for("_compared_baselines", (*data_identity(baseline=False), basis))
+    cache = session_cache("_compared_baselines", (*data_identity(baseline=False), basis))
     baselines = {}
     for name, key, read in (*_plans_loaded(store), *_plans_of_the_file(draft, folder_files)):
         baseline = cache.get(key) or _baseline_read(name, read, basis)
@@ -95,13 +95,13 @@ def _plans_of_the_file(draft: WindowDraft, folder_files: list[str]) -> PlansRead
         source = drafted_baseline_file(exports[0], None, folder_files)
     if source is None:
         return
-    file, content = source[0], _digest(source[1])
+    file, content = source[0], content_sha256(source[1])
     if not is_pmxml(source[1]):
         project_id = draft.baseline.get("bl_file_project")
         yield f"{file} (separate file)", (file, content, project_id), lambda: _plan_of_an_xer(source, project_id)
         return
     try:
-        listed = _pmxml_index(*source).baselines
+        listed = cached_pmxml_index(*source).baselines
     except XerError as error:
         st.caption(f"{ui.md_text(file)} is not compared: {ui.md_text(str(error))}")
         return
@@ -109,13 +109,13 @@ def _plans_of_the_file(draft: WindowDraft, folder_files: list[str]) -> PlansRead
         yield (
             f"{held.code} ({held.object_id}) · {held.name}",
             (file, content, held.object_id),
-            partial(_parse, *source, project_id=held.object_id),
+            partial(parsed_snapshot, *source, project_id=held.object_id),
         )
 
 
 def _plan_of_an_xer(source: tuple, project_id: str | None) -> Snapshot:
     """Return the project ``project_id`` of a separate XER; the file's default when it does not hold that one."""
     name, contents = source
-    snapshot = _parse(name, contents)
+    snapshot = parsed_snapshot(name, contents)
     held = set(snapshot.file_projects["proj_id"].astype(str))
-    return _parse(name, contents, project_id=project_id) if project_id in held else snapshot
+    return parsed_snapshot(name, contents, project_id=project_id) if project_id in held else snapshot

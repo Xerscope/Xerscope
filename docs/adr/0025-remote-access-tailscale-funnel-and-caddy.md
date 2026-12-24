@@ -4,7 +4,7 @@
 |---|---|
 | Status | Accepted; its authentication (one shared `basic_auth` login) is replaced by ADR-0031 when that is accepted |
 | Date | 2026-10-29 (`8221f3a`, "Review 2026 10 29", #2: "Remote access through Tailscale Funnel + Caddy, host network untouched"); one stack in `deploy/` with secrets from the environment on 2026-10-30 (`24ade64`, #4); secret prefix from `XERSCOPE_PATH` on 2026-10-30 (`6002d08`, #6); log redaction, headers, bcrypt cost 10, `caddy-ratelimit` and no XER upload on 2026-11-02 (`707921e`, #26); caps, locked data folder on 2026-11-02 (`1ce74f9`); 300 requests a minute on 2026-11-06 (`bdd27ca`, #134); connections closed and Secure cookie on 2026-11-19 (`c6b65dc`, #315); CSP and HSTS tightened on 2026-11-19 (`37323a1`, #317); a standard beside the exports on 2026-11-19 (`35f9760`, #321); HTML shell never stored on 2026-11-20 (`5ba79e5`, #333) |
-| Scope | `deploy/compose.yaml`, `deploy/Caddyfile`, `deploy/caddy/Dockerfile`, `deploy/tailscale-serve.json`, `deploy/.env.example`, `src/xerscope/app/session.py` (`_data_locked`, `debug_page`), `.github/workflows/tests.yml` (job `deploy`) |
+| Scope | `deploy/compose.yaml`, `deploy/Caddyfile`, `deploy/caddy/Dockerfile`, `deploy/tailscale-serve.json`, `deploy/.env.example`, `src/xerscope/app/session.py` (`data_locked`, `debug_page`), `.github/workflows/tests.yml` (job `deploy`) |
 | Sources | Tailscale, Funnel and userspace networking; Caddy documentation (`basic_auth`, `handle_path`, `header`, `log` filters, `trusted_proxies`) and `github.com/mholt/caddy-ratelimit`; OWASP ASVS 5.0.0, 3.4.1 and 3.4.3 (HSTS, CSP minimum, cited in `37323a1`); [docs/deploy.md](../deploy.md) §3 (secrets), §7 (update, memory), §9 (security checklist); [README.md](../../README.md), "Deployment"; [SECURITY.md](../../SECURITY.md), scope; commits listed in Date |
 
 **Amended 2026-12-23.** The host is a Linux machine with Docker Compose; the Synology NAS the stack was first
@@ -78,7 +78,7 @@ in `.env`, docs/deploy.md §7): on the `internal` network only (`internal: true`
 user `XERSCOPE_UID:XERSCOPE_GID` (default 65532), the exports mounted read-only on `/data`.
 The app runs locked:
 
-- `XERSCOPE_DATA_LOCKED: "true"`: no folder field, no XER upload (`session._data_locked`);
+- `XERSCOPE_DATA_LOCKED: "true"`: no folder field, no XER upload (`session.data_locked`);
 - the Debug page off unless `XERSCOPE_DEBUG_PAGE=1` in `.env` (`session.debug_page`), its
   runtime block hidden on this stack;
 - `STREAMLIT_SERVER_MAX_UPLOAD_SIZE: "1"` (MB: only a standard can be uploaded),
@@ -161,7 +161,7 @@ memory caps verified on the NAS kernel.
 - `deploy/compose.yaml` (services `tailscale`, `caddy`, `lexicon-init`, `xerscope`; networks
   `egress`, `internal`), `deploy/Caddyfile`, `deploy/caddy/Dockerfile`,
   `deploy/tailscale-serve.json`, `deploy/.env.example`.
-- `src/xerscope/app/session.py`: `debug_page`, `data_locked`, `_data_locked`.
+- `src/xerscope/app/session.py`: `debug_page`, `data_locked`.
 - [docs/deploy.md](../deploy.md) §3 (secrets, bcrypt cost, prefix, tailnet policy), §7 (update,
   pinning, memory), §9 (security checklist); [README.md](../../README.md), "Deployment";
   [SECURITY.md](../../SECURITY.md), scope.

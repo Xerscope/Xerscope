@@ -305,7 +305,7 @@ def _aref_drives(path: Path) -> tuple[pd.Series, pd.Series]:
     recalculated = cpm.schedule(snapshot)
     tasks, frame = snapshot.by_code, recalculated.frame
     code_of = dict(zip(snapshot.activities["task_id"], snapshot.activities["task_code"], strict=True))
-    axes = cpm._Axes(snapshot, *cpm._date_range(snapshot))
+    axes = cpm.CalendarAxes(snapshot, *cpm.axis_date_range(snapshot))
     stored = {}
     for row in raw.tables["TASKPRED"].itertuples():
         predecessor, successor = code_of.get(row.pred_task_id), code_of.get(row.task_id)
