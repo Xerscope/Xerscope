@@ -89,7 +89,7 @@ schedules, and any gap names a rule to fix.
   in with their own passkey: Pocket ID holds the accounts on a second Funnel node, oauth2-proxy
   the sessions (8 h at most, 30 min idle), and Caddy asks it on every request after limiting
   each visitor to 300 requests a minute (`deploy/caddy/Dockerfile`: Caddy with the
-  `caddy-ratelimit` module); every hop between containers is TLS, tailscaled to Caddy excepted (docs/security.md). tailscaled runs in
+  `caddy-ratelimit` module); every hop between containers is TLS (tailscaled, which dials Caddy, also trusts the public roots: docs/security.md). tailscaled runs in
   userspace (no TUN device, route or DNS change), no port is published, and the app's
   container has no route to the internet. Seven settings are required, as environment
   variables in `deploy/.env` (template: `deploy/.env.example`, which also lists the optional

@@ -54,6 +54,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- Remote stack: tailscaled reaches each Caddy over TLS, checking a certificate of the internal CA; it was plain HTTP on
+  their shared loopback. **To update, copy the `deploy/` files and run `pki.sh` again** (docs/deploy.md §7, "Moving to
+  TLS between tailscaled and Caddy"). Caddy now speaks HTTP/1.1 only.
 - The app verifies the ID token of each request with Pocket ID's public keys: signature, issuer, application, and that the
   passkey was asked for at this sign-in. It trusted the headers of the proxy in front. **To update, copy `compose.yaml` and
   `issuer_keys.py` with the new image**: with the older one, every sign-in is refused. The new service `issuer-keys` stops by itself after each

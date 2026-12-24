@@ -53,7 +53,7 @@ def test_funnel_stack_publishes_nothing_on_the_host():
     env = (ROOT / "deploy" / ".env.example").read_text()
     assert "PASSWORD" not in env and "XERSCOPE_USER" not in env  # no shared login any more (ADR-0031)
     serve = (ROOT / "deploy" / "tailscale-serve.json").read_text()
-    assert '"AllowFunnel"' in serve and "127.0.0.1:8080" in serve
+    assert '"AllowFunnel"' in serve and "https://localhost:8080" in serve
     assert '"/"' in serve  # the secret prefix is Caddy's job (XERSCOPE_PATH), serve.json is not edited
     assert "handle /{$XERSCOPE_PATH}/* {" in caddy and "respond 404" in caddy  # 404 before auth elsewhere
     # Caddy runs handle before route (httpcaddyfile/directives.go, 2.11.9): a route at the site's top level
@@ -474,7 +474,7 @@ def test_caddy_answers_404_on_the_app_routes_the_page_never_asks_for():
     assert protected.index("forward_auth") < protected.index("respond @unused 404")  # the sign-in first
     wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()  # the deploy job asks Caddy for both
     assert "for route in _stcore/metrics _stcore/agent/openapi.json; do" in wf
-    assert 'app_get "http://127.0.0.1:8080/$XERSCOPE_PATH/$route"' in wf  # without a session: sent to sign in
+    assert 'app_get "https://127.0.0.1:8080/$XERSCOPE_PATH/$route"' in wf  # without a session: sent to sign in
 
 
 CSP = (
@@ -1412,23 +1412,26 @@ def test_every_hop_inside_the_stack_is_tls_trusting_the_internal_ca_only():
         ("xerscope", "app"),
         ("oauth2-proxy", "oauth2"),
         ("pocket-id", "idp"),
-        ("caddy", None),
-        ("caddy-auth", None),
+        ("caddy", "caddy"),
+        ("caddy-auth", "caddy-auth"),
+        ("tailscale", None),
+        ("tailscale-auth", None),
     ):
-        keys = re.findall(r"\./pki/(\w+)\.key", _service(compose, service))
+        keys = re.findall(r"\./pki/([\w-]+)\.key", _service(compose, service))
         assert keys == ([own] if own else []), (service, keys)
     script = (ROOT / "deploy" / "pki.sh").read_text()
     assert "issue app" in script and "issue oauth2" in script and "issue idp" in script
+    assert "issue caddy 127.0.0.1" in script and "issue caddy-auth 127.0.0.1" in script
     assert "rm -f ca.key" in script  # the CA signs once and is gone: a stolen pki/ issues nothing
     # never `req -x509 -addext`: some openssl.cnf already add basicConstraints, and the CA then holds
     # it twice, which Caddy and oauth2-proxy (Go) refuse at start
     commands = [line for line in script.splitlines() if line.lstrip().startswith("openssl")]
     assert not any("-addext" in line for line in commands) and "-extfile ca.ext" in script
-    assert "chmod 600 app.key oauth2.key idp.key" in script
+    assert "chmod 600 app.key oauth2.key idp.key caddy.key caddy-auth.key" in script
 
 
 @pytest.mark.oracle("property")
-def test_the_pki_script_issues_three_certificates_its_ca_alone_verifies(tmp_path):
+def test_the_pki_script_issues_five_certificates_its_ca_alone_verifies(tmp_path):
     """Runs pki.sh: each certificate verifies against ca.crt, names its service, and each key is 600."""
     import os
     import shutil
@@ -1444,12 +1447,16 @@ def test_the_pki_script_issues_three_certificates_its_ca_alone_verifies(tmp_path
         "app.crt",
         "app.key",
         "ca.crt",
+        "caddy-auth.crt",
+        "caddy-auth.key",
+        "caddy.crt",
+        "caddy.key",
         "idp.crt",
         "idp.key",
         "oauth2.crt",
         "oauth2.key",
     ]
-    for name, owner in (("app", 1028), ("oauth2", 65532), ("idp", 65532)):
+    for name, owner in (("app", 1028), ("oauth2", 65532), ("idp", 65532), ("caddy", 65532), ("caddy-auth", 65532)):
         verify = subprocess.run(
             ["openssl", "verify", "-CAfile", str(pki / "ca.crt"), str(pki / f"{name}.crt")],
             capture_output=True,
@@ -1463,10 +1470,12 @@ def test_the_pki_script_issues_three_certificates_its_ca_alone_verifies(tmp_path
             text=True,
             check=True,
         ).stdout
-        assert f"DNS:{name}," in names
+        assert f"DNS:{name}," in names and "DNS:localhost" in names
+        assert ("IP Address:127.0.0.1" in names) == name.startswith("caddy")
         key = (pki / f"{name}.key").stat()
         assert stat.S_IMODE(key.st_mode) == 0o600 and key.st_uid == owner
-    for name in ("ca", "app", "oauth2", "idp"):  # Go refuses a certificate holding an extension twice
+    # Go refuses a certificate holding an extension twice
+    for name in ("ca", "app", "oauth2", "idp", "caddy", "caddy-auth"):
         text = subprocess.run(
             ["openssl", "x509", "-in", str(pki / f"{name}.crt"), "-noout", "-text"],
             capture_output=True,
@@ -1637,11 +1646,38 @@ def test_the_public_edge_is_https_443_and_hands_every_path_to_caddy_on_the_loopb
     edge = json.loads((ROOT / "deploy" / "tailscale-serve.json").read_text())
     assert edge == {
         "TCP": {"443": {"HTTPS": True}},
-        "Web": {"${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8080"}}}},
+        "Web": {"${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "https://localhost:8080"}}}},
         "AllowFunnel": {"${TS_CERT_DOMAIN}:443": True},
     }
     for name in ("Caddyfile", "Caddyfile.auth"):
         assert re.search(r"^\s+default_bind 127\.0\.0\.1$", (ROOT / "deploy" / name).read_text(), re.M), name
+
+
+@pytest.mark.oracle("standard")
+def test_tailscaled_reaches_each_caddy_over_verified_tls():
+    """ASVS 5.0.0 12.3.3, 12.3.4. SSL_CERT_DIR adds the internal CA to tailscaled's roots; SSL_CERT_FILE would
+    replace the public ones, which its ACME client needs to renew the ts.net certificates (tailscale v1.106.6
+    feature/acme/certstore.go: no HTTPClient, so Go's system roots)."""
+    compose = (ROOT / "deploy" / "compose.yaml").read_text()
+    for service in ("tailscale", "tailscale-auth"):
+        block = _service(compose, service)
+        assert re.search(r"^      SSL_CERT_DIR: /pki\b", block, re.M), service
+        assert not re.search(r"^      SSL_CERT_FILE:", block, re.M), service
+        assert "- ./pki/ca.crt:/pki/ca.crt:ro" in block, service
+    for name, certificate in (("Caddyfile", "caddy"), ("Caddyfile.auth", "caddy-auth")):
+        text = (ROOT / "deploy" / name).read_text()
+        site = text[text.index("\n:8080 {") :]  # the only site: no other listener of this Caddy
+        assert re.search(rf"^    tls /pki/{certificate}\.crt /pki/{certificate}\.key\b", site, re.M), name
+        assert re.findall(r"^\S[^\n{]*(?= \{)", text, re.M) == [":8080"], name
+        # HTTP/2 would turn "Connection: close" into a GOAWAY under tailscaled's requests; HTTP/3 opens UDP
+        assert re.search(r"^        protocols h1\b", text, re.M), name
+    edge = (ROOT / "deploy" / "ci" / "edge.Caddyfile").read_text()  # the CI stand-in of tailscaled, the same way
+    assert "reverse_proxy https://localhost:8080 {" in edge and "tls_trust_pool file /pki/ca.crt" in edge
+    assert "header_up Host {hostport}" in edge and "tls_insecure_skip_verify" not in edge
+    assert "./pki/ca.crt:/pki/ca.crt:ro" in (ROOT / "deploy" / "ci" / "compose.edge.yaml").read_text()
+    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()  # the deploy job: plain HTTP gets nothing
+    assert 'out=$(tls_get /pki/ca.crt "http://127.0.0.1:8080/$XERSCOPE_PATH/")' in wf
+    assert 'echo "$out" | grep -q " 400 "' in wf and 'grep -q "certificate verify failed"' in wf
 
 
 @pytest.mark.oracle("property")

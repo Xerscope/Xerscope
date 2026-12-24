@@ -9,7 +9,7 @@ GitHub Actions ──push──▶ ghcr.io/xerscope/xerscope:<tag>, xerscope-cad
                                    │ docker compose pull
       ┌──────────────────── project "xerscope" on the host ───────────────────────┐
       │ tailscale (Funnel) ◀── https ── reader's browser ── https ──▶ tailscale-auth │
-      │   └─ caddy 127.0.0.1:8080 (rate_limit, forward_auth)     caddy-auth ─┘      │
+      │   └─ TLS ─▶ caddy :8080 (rate_limit, forward_auth)       caddy-auth ─┘      │
       │        ├─ TLS ─▶ oauth2-proxy (session, readers file) ─ TLS ─▶ pocket-id    │
       │        └─ TLS ─▶ xerscope ─ <exports folder>:ro              (passkeys)     │
       └───────────────────────────────────────────────────────────────────────────┘
@@ -72,8 +72,9 @@ asks oauth2-proxy on every request (ADR-0031).
 sh pki.sh <app-uid>     # XERSCOPE_UID, 65532 by default: writes pki/, the CA key deleted at the end
 ```
 
-Every hop between containers is TLS and trusts this CA only (tailscaled to Caddy, on their shared loopback, stays plain: [security.md](security.md)). `openssl x509 -enddate -noout -in
-pki/app.crt` gives the expiry; before it, run the script again and recreate the stack.
+Every hop between containers is TLS, each client trusting this CA only, except tailscaled: to renew the `ts.net` certificates it
+keeps the public roots and adds this CA to them ([security.md](security.md)). `openssl x509 -enddate -noout -in pki/app.crt` gives
+the expiry of all the certificates; before it, run the script again and recreate the stack.
 
 **Three random values**, files in `secrets/` (never in `.env`: `docker inspect` prints variables):
 
@@ -346,9 +347,24 @@ Nothing auto-updates: an update is a decision.
 | new `deploy/` files (a merged PR changed `Caddyfile`, `compose.yaml`, `issuer_keys.py` or `tailscale-serve.json`) | copy the changed files over the ones in the project folder, keep `.env`, add any new variable from `.env.example`, recreate the stack |
 | Pocket ID's signing key rotated | recreate the stack: `issuer-keys` copies the new public key, everybody signs in again |
 | certificates near expiry | `sh pki.sh <app-uid>` (§3), recreate the stack |
+| from a stack whose `tailscale-serve.json` says `http://127.0.0.1:8080` | TLS from tailscaled to Caddy: "Moving to TLS between tailscaled and Caddy", below |
 | new prefix | `.env` → `XERSCOPE_PATH`, recreate the stack; the old URL goes 404 at once |
 | new entry for Pocket ID | `.env` → `XERSCOPE_AUTH_PATH`, recreate the stack; old pass cookies and links stop working, readers see nothing (oauth2-proxy takes the new one) |
 | new Tailscale key | only for a new node: `docker compose down`, `docker volume rm xerscope_tailscale-state`, new key in `.env`, `docker compose up -d`; delete the old machine in the admin console |
+
+### Moving to TLS between tailscaled and Caddy
+
+A `pki/` written before this change holds no certificate for the two Caddy, and `compose.yaml` mounts them. In the project
+folder, as root:
+
+1. Copy `compose.yaml`, `Caddyfile`, `Caddyfile.auth`, `tailscale-serve.json` and `pki.sh` from `deploy/` over the old ones,
+   keeping `.env`; then `chmod 644 Caddyfile Caddyfile.auth`.
+2. `sh pki.sh <app-uid>` (the same uid as before): a new CA and all the certificates.
+3. `docker compose up -d --force-recreate`. The node state is kept: same names, same URL, no new key.
+4. Open the app and sign in. A 502 with `tls: failed to verify certificate` in `docker compose logs tailscale` means step 2
+   or 3 was missed.
+
+To go back, restore the old files and recreate the stack: the older `compose.yaml` ignores the two new certificates.
 
 ### Pinning and upgrading the image
 
@@ -464,7 +480,7 @@ pin a digest (§7).
 - [ ] One account per reader, passkeys only (Pocket ID: user verification required, sign-ups off, no email code); `readers/emails.txt` lists exactly the readers of the day; sessions last 8 h at most and end after 30 min without action (ADR-0031).
 - [ ] caddy-auth answers 404 to any request without its entry (`XERSCOPE_AUTH_PATH`) or the pass cookie the entry sets; the entry is masked in both Caddys' logs.
 - [ ] caddy-auth answers 404 on the device flow, PAR, introspection and the email code, 405 on a POST to `/authorize`, 400 on an authorization request without PKCE S256 (the CI job `deploy` checks them).
-- [ ] Every hop inside the stack but tailscaled to Caddy (loopback, docs/security.md) is TLS with the CA of `pki.sh`, valid for another month at least (`openssl x509 -enddate`).
+- [ ] Every hop inside the stack is TLS with the CA of `pki.sh`, valid for another month at least (`openssl x509 -enddate`).
 - [ ] The logs reach the second machine, and the app's machine cannot open a session there (§12, its four checks).
 - [ ] Review the logs now and then: Caddy's (one IP per reader, the paths you expect) and Pocket ID's audit log (Settings → Audit log: sign-ins, by reader, with IP and browser).
 
@@ -568,7 +584,7 @@ misused a value when read. The backlog says what would change that measurement.
 | the same, app log `signed with a key the issuer's file does not hold` | Pocket ID's key was rotated since the last start | `docker compose up -d issuer-keys`, then sign in again |
 | the same, app log `XERSCOPE_ISSUER or XERSCOPE_OIDC_CLIENT_ID is not set` | a new image with an older `compose.yaml` | copy `compose.yaml` and `issuer_keys.py` from `deploy/` again (§7), recreate the stack |
 | sign-in loops back to Pocket ID | the reader is not in `readers/emails.txt`, or their Pocket ID email differs | the same email in both (case does not matter) |
-| 502 on every page, caddy log `x509: certificate signed by unknown authority` or `certificate has expired` | `pki/` from another run of `pki.sh`, or expired | `sh pki.sh <app-uid>`, recreate the stack (§3) |
+| 502 on every page, caddy log `x509: certificate signed by unknown authority` or `certificate has expired`, or tailscale log `tls: failed to verify certificate` | `pki/` from another run of `pki.sh`, or expired | `sh pki.sh <app-uid>`, recreate the stack (§3) |
 | Pocket ID: `invalid redirect URI` | the client's callback URL differs from `https://<XERSCOPE_HOST>/<XERSCOPE_PATH>/oauth2/callback` | correct it in Pocket ID → OIDC clients |
 | the page stays blank, Caddy log `_stcore/stream` with `"status": 403` | `XERSCOPE_HOST` is not the name in the address bar: the WebSocket's Origin is compared with it | the node's name without `https://` or a slash, in lower case, in `.env`; recreate the stack |
 | 429, Caddy log `"status": 429` | over 300 requests a minute from one address (a crawler, a retry loop, or many people behind one company proxy; one first visit is ~125) | wait a minute; if it is real use, raise `events` in `deploy/Caddyfile`, recreate the stack |

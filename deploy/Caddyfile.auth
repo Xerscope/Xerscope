@@ -1,5 +1,5 @@
 # The identity node (ADR-0031): https://<XERSCOPE_AUTH_HOST>/ -> tailscaled (Funnel, TLS) -> this
-# Caddy on 127.0.0.1:8080 of the tailscale-auth namespace -> Pocket ID over TLS (internal CA).
+# Caddy on 127.0.0.1:8080 of the tailscale-auth namespace (TLS) -> Pocket ID over TLS (internal CA).
 # Pocket ID runs at a host root only ("APP_URL must not contain a path", and its pages call
 # /api/... and /_app/... from the root), so it has its own Funnel node and cannot sit under a
 # prefix. It sits behind a pass instead: a request reaches it only through the secret entry
@@ -37,10 +37,12 @@
     }
     servers {
         trusted_proxies static 127.0.0.1/32
+        protocols h1                             # as Caddyfile: no HTTP/2, no HTTP/3 and its Alt-Svc
     }
 }
 
 :8080 {
+    tls /pki/caddy-auth.crt /pki/caddy-auth.key   # tailscaled dials https://localhost:8080 (ASVS 12.3.3)
     header {
         Referrer-Policy no-referrer
         X-Content-Type-Options nosniff
