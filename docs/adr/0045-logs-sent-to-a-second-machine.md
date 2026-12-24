@@ -37,7 +37,7 @@ For the transport:
 - Docker writes to the system's journal (`journald` driver); rsyslog sends every line of the app's machine, its
   own sign-ins and `sudo` included, to the logs machine.
 - Each machine proves its name with a certificate of an authority made for this link only (`certs.sh`), apart
-  from the one of `pki.sh`. Its key is deleted once both are signed.
+  from the one of `pki.sh`. Its key is never written to disk.
 - The logs machine names each file after its own date. The app's machine can add a line, and nothing else: it
   has no account there, and the firewall lets it reach one port.
 - While the logs machine is off, lines wait on the app's disk, up to 1 GB.
