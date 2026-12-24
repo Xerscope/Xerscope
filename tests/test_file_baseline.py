@@ -364,6 +364,7 @@ def test_a_baseline_of_the_export_that_cannot_be_read_leaves_its_update_without_
     assert any(text.startswith("Baseline 201 of the export not read. ") for text in errors), errors
 
 
+@pytest.mark.oracle("property")
 def test_the_id_of_a_baseline_that_cannot_be_read_is_shown_as_the_export_writes_it(tmp_path, monkeypatch):
     """The id is the export's text: in the sentence it stays text, not an image the browser would fetch."""
     at = _series(tmp_path, monkeypatch)
@@ -1042,6 +1043,7 @@ def test_an_absent_baseline_is_asked_for_as_a_p6_xml_export(tmp_path, monkeypatc
     assert "Primavera P6 XML, Baselines to Export" in boxes[0] and "the Baseline window" in boxes[0]
 
 
+@pytest.mark.oracle("property")
 def test_the_code_of_an_absent_baseline_is_shown_as_the_file_writes_it(tmp_path, monkeypatch):
     """A project code is the file's text: under "Why" it stays text, not an image the browser would fetch."""
     code = "![x](https://example.invalid/p.png)"
