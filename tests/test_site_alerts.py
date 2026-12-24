@@ -1,6 +1,6 @@
 """Alerts of the open Dalux items against one update (analysis/site_alerts.py).
 
-Hand cases on schedules built in code. The rules are the maintainer's (docs/adr/0034): the creation
+Hand cases on schedules built in code. The rules are the maintainer's (docs/adr/0037): the creation
 date and not the deadline, 14 calendar days by default, the latest update only.
 """
 

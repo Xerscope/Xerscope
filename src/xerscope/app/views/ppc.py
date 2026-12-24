@@ -4,12 +4,11 @@ import streamlit as st
 from xerscope.analysis.baseline_lookahead import (
     ASKED_COLUMNS,
     LOOKAHEAD_DAYS,
-    asked_funnel,
+    dates_asked_funnel,
     given_count,
     late_funnel,
     lookahead_reading,
 )
-from xerscope.analysis.explain import KPI_FORMULAS
 from xerscope.analysis.progress import (
     LOOKAHEAD_HORIZONS,
     VARIANCE_COLUMNS,
@@ -20,8 +19,8 @@ from xerscope.analysis.progress import (
     lookahead_of_week,
     lookahead_series,
     moved_variances,
+    ppc_counts,
     ppc_of_week,
-    ppc_series,
     progress_delta,
     progress_of_code,
     progressed_tasks,
@@ -30,9 +29,12 @@ from xerscope.analysis.progress import (
     rollup_delta,
     unplanned_work,
 )
+from xerscope.analysis.readings import KPI_FORMULAS
+from xerscope.analysis.wbs import tree
 from xerscope.app import ui
-from xerscope.app.baselines import baseline_for, what_gives_a_baseline
-from xerscope.app.cache import memo
+from xerscope.app.ask_field import ask_sentence, asked_funnel
+from xerscope.app.baselines import baseline_for, baseline_for_checks, what_gives_a_baseline
+from xerscope.app.cache import memo, ppc_by_week
 from xerscope.app.code_picker import pick_code_filter
 from xerscope.app.downloads import csv_download, sources_of
 from xerscope.app.session import counted
@@ -116,13 +118,7 @@ def show_lookahead(week_rows: pd.DataFrame, series: pd.DataFrame) -> None:
 
     One pair of figures per horizon the series reaches.
     """
-    ui.section(
-        "Lookahead reliability",
-        "How well the plans of the earlier updates saw this week coming (Hamzeh, Ballard & Tommelein 2012). "
-        "TA: share of this week's commitments the plan of n updates before already held for it. TMR: share of "
-        "what that earlier plan held for this week that was done. The sources measure one and two weeks "
-        "ahead; four and eight are this project's reading.",
-    )
+    ui.section("Lookahead reliability")
     if week_rows.empty:
         st.caption("No earlier update reaches this week: nothing to compare.")
         return
@@ -151,43 +147,12 @@ def show_lookahead(week_rows: pd.DataFrame, series: pd.DataFrame) -> None:
 def show_kpis(week: pd.Series, project_progress: pd.Series) -> None:
     ui.kpis(
         [
-            (
-                "PPC Start",
-                _pct(week["ppc_start"]),
-                None,
-                "Starts kept / starts committed; n/a when nothing was due to start",
-            ),
-            (
-                "PPC Finish",
-                _pct(week["ppc_finish"]),
-                None,
-                "Finishes kept / finishes committed (Last Planner: complete / planned); n/a when nothing "
-                "was due to finish",
-            ),
-            (
-                "PPC W/W−1",
-                _pct(week["ppc_week"]),
-                None,
-                "(Starts + finishes kept) / (starts + finishes committed); n/a when nothing was due",
-            ),
-            (
-                "Starts kept",
-                f"{week['starts_kept']} / {week['starts_committed']}",
-                None,
-                "Not started at W−1, start at W−1 on or before this status date; actual start on or before it now",
-            ),
-            (
-                "Finishes kept",
-                f"{week['finishes_kept']} / {week['finishes_committed']}",
-                None,
-                "Not complete at W−1, finish at W−1 on or before this status date; actual finish on or before it now",
-            ),
-            (
-                "Project progress",
-                ui.fmt_number(project_progress["progress_pts"], "{:+.2f} pts"),
-                None,
-                "Earned labor hours this week / budget hours (baseline hours and EV technique when a baseline is set)",
-            ),
+            ("PPC Start", _pct(week["ppc_start"])),
+            ("PPC Finish", _pct(week["ppc_finish"])),
+            ("PPC W/W−1", _pct(week["ppc_week"])),
+            ("Starts kept", f"{week['starts_kept']} / {week['starts_committed']}"),
+            ("Finishes kept", f"{week['finishes_kept']} / {week['finishes_committed']}"),
+            ("Project progress", ui.fmt_number(project_progress["progress_pts"], "{:+.2f} pts")),
         ],
         formulas=KPI_FORMULAS,
     )
@@ -214,7 +179,7 @@ def show_commitments_and_wbs(commitments: pd.DataFrame, wbs_progress: pd.DataFra
                 reading="ppc_commitments",
             )
     with right:
-        ui.section("Progress by WBS", "Points of % complete gained this week, weighted by labor hours.")
+        ui.section("Progress by WBS")
         ui.table(
             wbs_progress.rename(columns={"wbs_l1": "wbs_code"}),
             columns=WBS_COLUMNS,
@@ -243,11 +208,7 @@ def show_milestones_and_unplanned(milestones: pd.DataFrame, unplanned: pd.DataFr
                 reading="ppc_milestones",
             )
     with right:
-        ui.section(
-            "Unplanned work",
-            "Tasks absent from W−1 with an actual start on or before this status date: done outside "
-            "W−1's plan, out of the PPC counts.",
-        )
+        ui.section("Unplanned work")
         if unplanned.empty:
             st.caption("No new task started this week.")
         else:
@@ -275,11 +236,7 @@ def show_renumbered(pairs: pd.DataFrame) -> None:
 
 def show_asked_by_baseline(store, snapshot, code_filter) -> None:
     """Show what the baseline asks for in the four weeks after ``snapshot``, or why it cannot be read."""
-    ui.section(
-        "What the baseline asks for in the next four weeks",
-        "The starts and finishes the baseline dates in the 28 days after this status date, and those it dates "
-        "before that are still open, beside P6's dates in this update. Milestones and LOE left out.",
-    )
+    ui.section("What the baseline asks for in the next four weeks")
     baseline = baseline_for(snapshot)
     if baseline is None:
         ui.need(f"No baseline for this update. {what_gives_a_baseline(snapshot, store)}.")
@@ -287,15 +244,15 @@ def show_asked_by_baseline(store, snapshot, code_filter) -> None:
     if snapshot.data_date is None:
         st.caption("This update has no status date: the four weeks cannot be placed.")
         return
-    asked = memo(("ppc_asked", snapshot.source, code_filter), asked_funnel, snapshot, baseline, code_filter)
+    dates_asked = memo(("ppc_asked", snapshot.source, code_filter), dates_asked_funnel, snapshot, baseline, code_filter)
     late = memo(("ppc_late", snapshot.source, code_filter), late_funnel, snapshot, baseline, code_filter)
-    _show_asked(asked.rows[ASKED_COLUMNS], late, snapshot, baseline)
+    _show_asked(dates_asked.rows[ASKED_COLUMNS], late, snapshot, baseline)
 
 
-def _show_asked(asked: pd.DataFrame, late, snapshot, baseline) -> None:
+def _show_asked(dates_asked: pd.DataFrame, late, snapshot, baseline) -> None:
     until = snapshot.data_date + pd.Timedelta(days=LOOKAHEAD_DAYS)
-    st.info(ui.md_text(lookahead_reading(asked, until)), icon=":material/event_upcoming:")
-    ui.kpis(_asked_cards(asked))
+    st.info(ui.md_text(lookahead_reading(dates_asked, until)), icon=":material/event_upcoming:")
+    ui.kpis(_asked_cards(dates_asked))
     ui.table(
         late.rows,
         columns=ASKED_COLUMNS,
@@ -308,7 +265,7 @@ def _show_asked(asked: pd.DataFrame, late, snapshot, baseline) -> None:
     with st.expander("Population, step by step"):
         show_steps(late, key="ppc_asked_funnel")
     csv_download(
-        asked,
+        dates_asked,
         f"asked_by_baseline_{ui.stamp(snapshot.data_date)}.csv",
         "Download what the baseline asks for (CSV)",
         key="ppc_asked_csv",
@@ -316,18 +273,23 @@ def _show_asked(asked: pd.DataFrame, late, snapshot, baseline) -> None:
     )
 
 
-def _asked_cards(asked: pd.DataFrame) -> list[tuple]:
-    starts, finishes = given_count(asked, "Start"), given_count(asked, "Finish")
+def _asked_cards(dates_asked: pd.DataFrame) -> list[tuple]:
+    starts, finishes = given_count(dates_asked, "Start"), given_count(dates_asked, "Finish")
     given = "In the current schedule by the end of the four weeks, on time or late / asked for by the baseline"
     return [
         ("Finishes within 4 weeks", f"{finishes[0]} / {finishes[1]}", None, given),
         ("Starts within 4 weeks", f"{starts[0]} / {starts[1]}", None, given),
-        ("Already overdue", int(asked["overdue"].sum()), None, "Starts and finishes the baseline dated before, open"),
+        (
+            "Already overdue",
+            int(dates_asked["overdue"].sum()),
+            None,
+            "Starts and finishes the baseline dated before, open",
+        ),
     ]
 
 
 def show_progress_by_activity(progress: pd.DataFrame, previous, current) -> None:
-    ui.section("Progress by task", "Tasks whose % complete, earned or actual hours moved this week.")
+    ui.section("Progress by task")
     moved = progressed_tasks(progress).sort_values("earned_hr_week", ascending=False)
     ui.table(
         moved,
@@ -341,12 +303,7 @@ def show_progress_by_activity(progress: pd.DataFrame, previous, current) -> None
 
 
 def show_variances(variances: pd.DataFrame, sources: list[str], current) -> None:
-    ui.section(
-        "Start and finish variance",
-        "Per task, working days of its calendar between its date in an earlier update and now "
-        "(reference − current): negative = later than W−1 / W−2. Blank when either date is missing; "
-        "milestones have only their own end. Tasks that moved shown; the CSV has every task.",
-    )
+    ui.section("Start and finish variance")
     moved = moved_variances(variances).sort_values(VARIANCE_COLUMNS)
     ui.table(
         moved,
@@ -373,7 +330,7 @@ if len(store) < 2:
     ui.notices([ui.Notice("Load at least two updates.", "The PPC compares each update with the one before.", "info")])
     st.stop()
 
-target_column, overdue_column, week_column = st.columns([1, 1, 2], vertical_alignment="bottom")
+ask_column, target_column, overdue_column, week_column = st.columns([2, 1, 1, 2], vertical_alignment="bottom")
 target = target_column.number_input(
     "PPC target (%)",
     0,
@@ -420,7 +377,16 @@ if code_filter is not None:
         "values picked, in the update that makes each figure (W−1 for the commitments, W for the rest). "
         "A file without this code type holds no task."
     )
-ppc = memo(("ppc", include_overdue, code_filter), ppc_series, store, include_overdue, code_filter, baseline=False)
+ppc = ppc_by_week(store, include_overdue, code_filter)
+planned_tasks = previous.activities if code_filter is None else code_filter.keep(previous.activities, previous)
+asked = asked_funnel(
+    ask_sentence(ask_column, "ppc"),
+    "ppc",
+    planned_tasks,
+    previous,
+    memo(("wbs_tree", previous.source), tree, previous, baseline=False),
+    baseline_for_checks(previous),
+)
 ui.section("Percent plan complete by week")
 ui.chart(build_ppc(ppc, target))
 show_ppc_weeks(ppc)
@@ -430,6 +396,22 @@ def of_filter(rows: pd.DataFrame, snapshot) -> pd.DataFrame:
     return rows if code_filter is None else code_filter.keep(rows, snapshot)
 
 
+def of_sentence(rows: pd.DataFrame) -> pd.DataFrame:
+    """Return the rows of the tasks the filters of Ask keep in W−1, all of them without a filter."""
+    return rows if asked is None else rows[rows["task_code"].isin(asked.rows["task_code"])]
+
+
+def show_scope_of_sentence(shown: pd.Series, whole: pd.Series) -> None:
+    """Say what the filters of Ask hold on this page, and the PPC of the week without them."""
+    st.info(
+        f"The week's figures below count the tasks the filters of Ask keep, read in W−1, where the commitments were "
+        f"made: PPC W/W−1 {_pct(shown['ppc_week'])} ({shown['kept']} of {shown['committed']}) against "
+        f"{_pct(whole['ppc_week'])} ({whole['kept']} of {whole['committed']}) without them. The chart of the weeks, "
+        "the lookahead, what the baseline asks for and the unplanned work, absent from W−1, are not filtered.",
+        icon=":material/filter_alt:",
+    )
+
+
 commitments = memo(
     ("ppc_commitments", week, include_overdue), committed, previous, current, include_overdue, baseline=False
 )
@@ -437,14 +419,21 @@ milestones = memo(
     ("ppc_milestones", week, include_overdue), committed_milestones, previous, current, include_overdue, baseline=False
 )
 unplanned = memo(("ppc_unplanned", week), unplanned_work, previous, current, baseline=False)
-commitments, milestones = of_filter(commitments, previous), of_filter(milestones, previous)
+commitments, milestones = (
+    of_sentence(of_filter(commitments, previous)),
+    of_sentence(of_filter(milestones, previous)),
+)
 unplanned = of_filter(unplanned, current)
 renumbered_tasks = memo(("ppc_renumbered", week), renumbered, previous, current, baseline=False)
 progress = memo(("ppc_progress", week), progress_delta, previous, current, baseline_for(current))
 if code_filter is not None:
     progress = progress_of_code(progress, code_filter, previous, current)
+progress = of_sentence(progress)
 wbs_progress = rollup_delta(progress)
 week_ppc = ppc_of_week(ppc, week_index)
+if asked is not None:
+    whole_ppc, week_ppc = week_ppc, pd.Series({**week_ppc, **ppc_counts(commitments)}, dtype=object)
+    show_scope_of_sentence(week_ppc, whole_ppc)
 show_kpis(week_ppc, project_progress(wbs_progress))
 lookahead = memo(
     ("ppc_lookahead", include_overdue, code_filter),
@@ -462,6 +451,6 @@ show_commitments_and_wbs(commitments, wbs_progress, week_ppc)
 show_milestones_and_unplanned(milestones, unplanned)
 show_progress_by_activity(progress, previous, current)
 variances = memo(("date_variances", week), date_variances, store, week_index, baseline=False)
-variances = of_filter(variances, current)
+variances = of_sentence(of_filter(variances, current))
 before_previous = store[week_index - 2] if week_index >= 2 else None
 show_variances(variances, sources_of(before_previous, previous, current), current)

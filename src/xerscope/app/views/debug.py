@@ -114,7 +114,7 @@ with st.expander("1 · Scheduling options (SCHEDOPTIONS, PROJECT)", expanded=Tru
         ui.notices(
             [
                 ui.Notice(
-                    f"{counted(len(defaulted), 'schedule option')} blank in the file: P6's default is used.",
+                    f"{counted(len(defaulted), 'schedule option')} blank in the file: a default is used.",
                     f"{', '.join(defaulted['option'])}. Check P6's Schedule Options dialog before comparing dates.",
                 )
             ]
@@ -310,7 +310,7 @@ with st.expander(f"6 · Load warnings ({len(frames['06_leveling'])} leveled task
         "PROJECT.scd_end_date against the tasks that end last."
     )
     for warning in snapshot.warnings:
-        st.caption(warning)
+        st.caption(ui.md_text(warning))
     if not frames["06_leveling"].empty:
         table(frames["06_leveling"], max_height=ui.TABLE_SHORT, key="debug_06_leveling")
     table(frames["06_project_finish"], key="debug_06_project_finish")
@@ -646,12 +646,7 @@ with st.expander("15 · Fields of a source file (every %T table and %F field, as
 
 
 anonymous = anonymous_exports()
-ui.section(
-    "Diagnostic",
-    "Blocks 1 to 9, 11 and 13 as CSV, and block 10 without its activity list when an export is loaded. With "
-    "anonymous exports on, Task IDs, resource codes, WBS codes and project ids are renamed as in the anonymized XER "
-    "extract; the tables hold no name or project name. Dates are left as they are.",
-)
+ui.section("Diagnostic")
 built_download(
     "debug_zip",
     zip_tag(anonymous, repr(p6_standard), p6_key),

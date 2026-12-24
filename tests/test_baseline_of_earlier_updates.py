@@ -233,7 +233,7 @@ def test_the_folder_is_listed_no_more_for_another_figure(series, monkeypatch):
     from xerscope.app import baseline_file
 
     at = _choose(series, bl_choice=BL_NONE).switch_page("views/overview.py").run()
-    listings, listed = [], baseline_file._folder_baseline_names
-    monkeypatch.setattr(baseline_file, "_folder_baseline_names", lambda *held: listings.append(1) or listed(*held))
+    listings, listed = [], baseline_file.folder_baseline_names
+    monkeypatch.setattr(baseline_file, "folder_baseline_names", lambda *held: listings.append(1) or listed(*held))
     at.run()
     assert not at.exception and len(listings) <= 5

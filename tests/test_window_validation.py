@@ -244,7 +244,7 @@ def test_the_baseline_line_names_the_fallback_only_when_the_window_offers_it(fol
 def test_the_baseline_line_has_no_fallback_in_its_help_without_the_per_file_option(folder, monkeypatch):
     from xerscope.app import baseline_warnings
 
-    monkeypatch.setattr(baseline_warnings, "_baseline_options", lambda *args: ([BL_PLANNED], BL_PLANNED))
+    monkeypatch.setattr(baseline_warnings, "baseline_options", lambda *args: ([BL_PLANNED], BL_PLANNED))
     at = read_folder(AppTest.from_file(APP, default_timeout=120).run(), 2)
     assert at.button(key="baseline_button").help == "Open to change the baseline and the earned value basis."
 

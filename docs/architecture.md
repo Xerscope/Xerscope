@@ -112,7 +112,7 @@ its case reads as that code, a value that is none keeps its reading; both are sa
 The rest of `xer/` reads P6 XML exports, for their baselines only:
 
 - **`pmxml.py`:** baselines from a P6 XML export (`APIBusinessObjects`): each `BaselineProject`
-  converted to the XER tables `build_snapshot` reads (`read_pmxml_baseline`, `list_baselines`,
+  converted to the XER tables `build_snapshot` reads (`read_pmxml_baseline`,
   `choose_baseline`; `index_pmxml` / `PmxmlIndex` for what the app lists).
 - **`pmxml_scan.py`:** where the projects, baselines, calendars and resources of an export lie, found
   by searching its bytes instead of parsing every tag (`scan_export`); an export that is not plain
@@ -230,28 +230,29 @@ carry no pointer logic of their own.
 | `changelog.py` | two snapshots → one row per change (`changelog`); the changes made to the plan over a series (`plan_changes`: dates and floats the calculation moves left out); `summary`, `category_totals`, `weekly_change_matrix` over the series | dates and durations in working days |
 | `forensics.py` | two snapshots → `HalfStep` (`half_step`: the finish of the earlier one rescheduled with the later one's changes applied one `Step` at a time), `finish_case`, `longest_path_float_d`, `engine_gap_wd`, `revisions_by_horizon` (`Settings.lookahead_weeks`); `half_step_series` over the series | AACE RP 29R-03 MIP 3.4 (half-stepped update analysis); reads `changelog` for the kinds of change and `cpm.schedule` on derived snapshots (`dataclasses.replace`); the baseline is not read ([formulas.md](formulas.md) 5.1) |
 | `delay_by_code.py` | two snapshots and a P6 activity code type → `DelayByCode` (`delay_by_code`: the slip due to progress by code value, alone and together, the overlap, the part not attributed, the activities off plan); `own_delays` | xerscope's reading of the half-step; replays each delay with `cpm.schedule` on a derived snapshot ([formulas.md](formulas.md) 5.4, [ADR-0033](adr/0033-slip-by-activity-code.md)) |
-| `longest_path.py` | a snapshot → the open activities on its longest path (`longest_path`: P6's flag, else recalculated) and where it was read; two snapshots → `path_changes` (stayed, entered, left finished / still open / deleted), `path_commitments`; `path_churn` over the series; `open_path`, `next_lowest_float` | AACE RP 29R-03 3.4.E.9, SVP 2.3.B.6 ([formulas.md](formulas.md) 5.2) |
+| `longest_path.py` | a snapshot → the open activities on its longest path (`longest_path`: P6's flag, else recalculated; `driving_tasks`: the same, or P6's flag alone) and where it was read; two snapshots → `path_changes` (stayed, entered, left finished / still open / deleted), `path_commitments`; `path_churn` over the series; `open_path`, `next_lowest_float` | AACE RP 29R-03 3.4.E.9, SVP 2.3.B.6 ([formulas.md](formulas.md) 5.2) |
 | `evm.py` | baseline + series → PV curve (`pv_curve`), EV/AC/SPI per update (`evm_series`), Earned Schedule (`earned_schedule`), four weeks' window (`moving_window`, `spi_by_window`), BEI series (`bei_series`), forecast curve | labour units as P6: PV = BL × Schedule % Complete (exact working time), EV = BL × Performance % Complete (WBS EV technique); cost: BAC from `target_cost`, PV per assignment, EV = BAC × Performance %, SPI = EV cost / PV cost; `pv_p6_comparison` holds PV against a P6 Activities export |
+| `earned_schedule_min_max.py` | an update and its baseline → `EarnedScheduleMinMax` (`earned_schedule_min_max`: ESmin, ESmax, the activity that sets each, the two forecast finishes, the activities behind them) | Ballesteros-Pérez et al. 2019, equations (1) to (5); each activity on its own baseline calendar, the project figures on the update's project calendar (`evm.date_after`); ADR-0041 |
 | `progress.py` | series → MTA trend (`milestone_trend`), PPC (`ppc_series`), look-ahead (`lookahead_series`: tasks anticipated and made ready), `missed_commitments` over the series, `past_late_dates` between two updates, date variances, progress delta | PPC = W-1 finish and start commitments, W outcome |
 | `wbs.py` | snapshot → WBS tree with roll-ups (`tree`, `rollup`; `ROOT`) | % complete weighted by hours, else duration |
 | `activity_trail.py` | one activity and the activities around it, for the Gantt's task panel: `linked_chain` (the Activity IDs reached through its relationships, upstream, downstream or both, N links deep, every link or the driving ones), `logic_by_update` (in each update, the activity and the activities linked to it up to N links, with level, link, driving flag, P6's floats and constraints), `trail_by_update` (floats and constraints of a list of activities by update), `constraint_history` (the changelog's constraint rows by update), `driving_flags` | driving = `cpm.Schedule.links`, recalculated: P6 does not export its Driving flag ([cpm.md](cpm.md), Driving relationships) |
-| `logic_graph.py` | the logic explorer's graph: `logic_graph` (the activities linked to one activity in either of two updates, by level, with their changelog rows and links; `COLUMN_MAX` per level, the others counted), `links_with_driving` (each link of the two updates, its change and whether it drives in each) | changes = the rows of `changelog.py` and its `links_compared`; nothing measured here |
-| `logic_history.py` | the series seen from one task: `task_by_update` (finish, finish variance in wd on its calendar, remaining duration, total float, path, relationships added, deleted or changed against the update before) and `change_by_update` (per task, the updates where a watched value or a relationship changed) | Trace Logic's drawer |
-| `relationship_changes.py` | two snapshots → `relationship_changes`: their links with the kind of change, the driving flag and whether each runs on the longest path, and the activities that stayed on it, entered or left it; the series → `changes_by_update` (links added, deleted, changed, move of the forecast finish) | composes `changelog.links_compared`, `logic_graph.links_with_driving`, `longest_path.longest_path`; measures nothing |
+| `logic_graph.py` | Trace Logic's graph: `logic_graph` (the activities linked to one activity in either of two updates, by level, with their changelog rows and links; every one of them, however many), `links_with_driving` (each link of the two updates, its change and whether it drives in each) | changes = the rows of `changelog.py` and its `links_compared`; nothing measured here |
+| `logic_history.py` | the series seen from one task: `task_by_update` (finish, finish variance in wd on its calendar, remaining duration, total float, path, relationships added, deleted or changed against the update before) and `change_by_update` (per task, the updates where a watched value or a relationship changed) | Trace Logic |
+| `relationship_changes.py` | two snapshots → `relationship_changes`: their links with the kind of change, the driving flags (recalculated, and on the dates P6 stored) and whether each runs on the longest path, and the activities that stayed on it, entered or left it | composes `changelog.links_compared`, `logic_graph.links_with_driving`, `longest_path.longest_path`; measures nothing |
 | `task_filters.py` | snapshot + filters → the tasks kept (`branch_tasks`, `filtered_tasks`, `CodeFilter`) | the Gantt page's filters (WBS branch, status, float category, text, activity code) and the activity code filter of the PPC and Earned value pages |
 | `site_links.py` | snapshot + Dalux items + `P6Names` → one row per item: linked, to confirm or not linked, with the candidate activities (`site_links`) | same room and same lot, read as P6 activity codes; no likeness, nothing chosen among several ([ADR-0036](adr/0036-dalux-items-linked-by-room-and-lot-codes.md)) |
 | `site_alerts.py` | latest update + Dalux items → the rows of `site_links` with `alert` and `note` (`site_alerts`) | DX-01: open item, finished activity; DX-02: item open for more than 14 days, activity on the longest path; xerscope's readings, in no score ([ADR-0037](adr/0037-dalux-alerts-on-the-latest-update-only.md)) |
-| `explain.py` | `CheckResult` → formula, verdict, population, effective parameters, source (`explain`); `READINGS`: the "How to read" text of each chart and table; `KPI_FORMULAS`; `schedule_reading` | read-only account of a result, shown under every check in the app; the popover of `ui.chart` and `ui.table` |
-| `query.py` + `ask/` | a sentence ("critical not started in civil works") → `Filter`: the Gantt page's filters (WBS node, status, float category, activity codes, resources, milestones, LOE, text, and clauses no widget says: NOT, OR across facets, comparisons, dates) | picks filters the page offers, computes nothing; `query.py` is the one entry point the rest of xerscope imports, the grammar lives in `ask/` (below, "The Gantt "Ask" field") |
+| `explain.py` | `CheckResult` → formula, verdict, population, effective parameters, source (`explain`); what `is_critical` counts in an update (`critical_definition`) | read-only account of a result, shown under every check in the app |
+| `readings.py` | `KPI_FORMULAS`: how the figure of each card is computed, by standard; `KPI_HELP`: what a card says, by its label; `SECTION_CAPTIONS`: the line under a section heading, by its title; `READINGS`: the "How to read" text of each chart and table; the figures of a section put into one paragraph: `schedule_reading` and `p6_finish_reading` (Earned Schedule), `es_min_max_reading` (Earned Schedule min-max), `baseline_change_text` (a new baseline) | texts only, nothing computed, no import from the package; the formulas and the help of `ui.kpis`, the captions of `ui.section`, the popover of `ui.chart` and `ui.table`, the Earned value page |
+| `query.py` + `ask/` | a sentence ("critical not started in civil works") → `Asked`: for each word, the filters it may mean in this schedule (`propose`), the likeliest ones (`likeliest`), and the funnel of those the reader picks (`funnel_of`) | proposes filters and lets the reader pick, computes nothing; `query.py` is the one entry point the rest of xerscope imports, the grammar lives in `ask/` (below, "The Gantt "Ask" field") |
 
-`analysis/ask/`, one module per step: `text` (folding, tokens, typo distance: `FUZZY`, `SURE`),
-`lexicon` (a company's trade words: `load_lexicon`, `learn`), `grammar` (the phrase table and the
-expression tree `Atom` / `Not` / `And` / `Or`), `clauses` (comparisons and dates), `vocab` (the file's own
-labels: `Vocabulary`, `vocabulary`), `lexer` (tokens to items), `parser` (`parse_keywords`, `MAX_CHARS`),
-`filters` (`Filter` and its written forms), `funnel` (`apply`: the filter over the rows), `answer`
-(`answer`, `language`, `suggestions`), `generated` (the files' own variants: `variants`, `near_spellings_from`),
-`suggested` (the corrections taught in the app, appended for review) and `bench` (`score`, `ratios`,
-`coverage` on sentences with known filters).
+`analysis/ask/`, one module per step: `text` (folding, tokens, typo distance), `lexicon` (a company's trade
+words: `load_lexicon`), `generated` (the files' own variants: `variants`, `near_spellings_from`), `glossary`
+(generic trade words in both languages), `grammar` (the phrase table and the expression tree `Atom` / `Not` /
+`And` / `Or`), `clauses` (comparisons and dates), `vocab` (the file's own labels: `Vocabulary`, `vocabulary`),
+`lexer` (tokens to items), `parser` (items to an expression, `MAX_CHARS`), `names` (where the file holds a
+word), `labels` (an expression in words), `funnel` (the tasks an expression names) and `proposals` (`propose`,
+`likeliest`, `counts`, `funnel_of`).
 
 Standards are data in `standards/*.toml`:
 
@@ -282,13 +283,13 @@ and checks the code against it, both ways, so a change here must be made there t
   no schedule result ([report.md](report.md)).
 - `verify/` imports `xer/`, `analysis/cpm.py` and `config.py`; `crosscheck.py` imports `verify/` only
   and re-exports its MPXJ and P6-corpus entry points. Nothing in the app depends on it.
-- `sample.py` imports `xer/`, `analysis/cpm.py` and `config.py`.
+- `sample.py` imports `xer/`, `analysis/cpm.py`, `config.py` and `sample_units.py`, which imports nothing.
 - `app/` imports `xer/`, `store.py`, `analysis/`, `viz/`, `export.py`, `anonymize.py`, `report/`, `dalux/` and `config.py`, and is imported
   by nothing but Streamlit and `cli.py`. Pages
   compose analyses and figures (some computation still sits in the views: see
   [backlog.md](backlog.md), Structure).
 - `cli.py` is the entry point: it imports `xer/`, `store.py`, `analysis/`, `export.py`, `report/`, `sample.py`,
-  `verify/` (`recalc --report`), `crosscheck.py`, `anonymize.py` (`ask-bench --anonymize`), `dalux/`, `config.py`
+  `verify/` (`recalc --report`), `crosscheck.py`, `dalux/`, `config.py`
   and, of `app/`, `app/diagnostic.py` only (`pv-compare` reads the same frames as the Debug page). It
   does not import `viz/`.
 
@@ -311,7 +312,8 @@ Outside `analysis/`:
   formats; a wrong key is refused by name (`DaluxError`). `reader.py`: `read_dalux_export` finds the header
   row by its titles, keeps the mapped columns only, and says in `DaluxExport.warnings` what it left out or
   could not read. `analysis/site_links.py` ties the items to activities; the `dalux` command prints counts.
-- `sample.py`: the demo series generator (`generate`), with the findings it plants week by week.
+- `sample.py`: the demo series generator (`generate`), with the findings it plants week by week;
+  `sample_units.py` repeats the project by process unit (`--units 120`: over 3,000 activities).
 - `anonymize.py`: anonymised copies of the loaded XER files and of every table the app hands
   out while the sidebar switch "Anonymous exports" is on (the default, per session): page CSVs,
   Schedule health lists, the Power BI zip (`Anonymizer.frame` on each table, no project code in
@@ -347,40 +349,50 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 ## 6. `viz/`: figures
 
 - **`gantt.py`, `gantt.js`, `gantt.css`:** the Gantt grouped by WBS, laid out like P6's
-  Activities view: a tree grid (Task / WBS, float, start, finish, % complete) on the left and the
+  Activities view: a tree grid (Task / WBS, float, finish) on the left and the
   timeline on the right, one row each. `gantt_rows` builds the rows in P6 order (each
   WBS node, its own activities, then its child nodes) with float categories
   (`categorise`: critical, near critical within `Settings.near_critical_float_days`, normal, complete),
   comparison dates and finish shifts; `gantt_data` hands them, with the options and, when asked, the
   relationships between the activities drawn, to a
   Streamlit component (`app/ui.py: GANTT`, `st.components.v2`) mounted in the page; `gantt_assets`
-  reads `gantt.js` and `gantt.css`. Three options serve the Tasks page with the same
+  joins `gantt.js` and `gantt.css` with the parts both components share (`component_assets`, below). Three options serve the Tasks page with the same
   component: `columns` (the grid's columns after the name, `GRID_COLUMNS` by default,
   `ACTIVITIES_COLUMNS` there), `timeline=False` (the grid alone, the page's width) and
   `level_bands` (each WBS row shaded by its level, as P6 colours its WBS bands).
   A click on a WBS row opens or closes it; a click on an activity row or bar sends its row
   id (`"a:<Activity ID>"`) and nothing else.
   WBS rows open and close in the browser, without a rerun; only the rows in view are
-  in the page, so a schedule of 15,000 activities scrolls like a small one. The page picks one of
-  four timescales (`TIMESCALES`: Project, Quarter, Month, Week) and sends the project's window; the
-  density of each, in px per day, and the units of its header are one table of `gantt.js`
+  in the page, so a schedule of 15,000 activities scrolls like a small one. The viewer picks
+  the scale in the chart itself, so in full screen too (`TIMESCALES`: Project, Quarter, Month, Week); the
+  density of each, in px per day, and the units of its header are one table of `gantt_time.js`
   (`SCALES`). The timeline scrolls sideways with its header, under the grid, which stays; the date
   under its middle is kept across a change of scale. Project fits the window in the width, and
   "Whole project" is that scale with every branch open. Schedule text reaches the browser only as the
-  component's data and is never parsed as HTML (`textContent` only; `gantt.js` holds no
+  component's data and is never parsed as HTML (`textContent` only; the scripts hold no
   network call, checked by a test). Page colours and font come from the theme's `--st-*`
   variables (`gantt.css`), so the Gantt follows a theme switch without a rerun.
-- **`gantt_logic.py`, `gantt_logic.js`:** the relationships over the bars and the update strip.
+- **`gantt_logic.py`, `gantt_logic.js`:** the relationships over the bars.
   `drawn_links` writes each link's ends, label, change, driving and longest path flags and the DCMA
-  14-Point checks that look at it; `mark_path` what entered or left the longest path; `update_strip`
-  one entry per update. Lines as in P6's Trace Logic: solid = driving, dashed = not, amber = longest path;
+  14-Point checks that look at it; `mark_path` what entered or left the longest path. Lines as in P6's Trace Logic: solid = driving, dashed = not, amber = longest path;
   green, violet and pink dashed with a cross = added, changed, deleted; blue = the sequence of the task picked. `gantt_logic.js` holds pure helpers
   (routes, driving path, joined spans), put before `gantt.js` in the same module by `gantt_assets` and
   run by node in `tests/test_gantt_logic.py`. The page draws the chart without its links first
-  (`relationships_awaited`, `updates_listed`: no CPM pass, no comparison of the updates); once on screen the
-  chart sends the trigger `logic` and the run it causes computes them (`views/gantt.py: logic_options`). What the viewer picks (rows shown, families hidden, list of
-  changes, playback) stays in the browser; only a row id, a WBS id or the index of an update comes back.
+  (`relationships_awaited`: no CPM pass); once on screen the
+  chart sends the trigger `logic` and the run it causes computes them (`views/gantt.py: logic_options`). The rows
+  and the links are sent once per drawing: a pick sends the sheet and the row picked alone (`app/gantt_drawing.py`, for the Gantt and Tasks pages), and a
+  browser that has not got the drawing asks for it (trigger `missing`). What the viewer picks (rows shown, families hidden, list of
+  changes, scale) stays in the browser; only a row id or a WBS id comes back.
   The animations are the browser's own (Web Animations API), none under `prefers-reduced-motion`.
+- **Parts shared by the Gantt and Trace Logic** (ADR-0038), each one file, joined before the component's own
+  script by `component_assets`: `theme.css` (the colours of all of them), `dom.js` (elements, buttons, places, animations; text only as `textContent`), `page_cover.js` (the full
+  page: a native modal `<dialog>`), `pan_zoom.js`, `long_press.js`, `trace_request.js` (the chart asks Trace
+  Logic for a task). The Gantt's own parts: `gantt_time.js` (dates and scales), `gantt_bars.js`,
+  `gantt_overview.js`, `gantt_splitter.js` (a separator that sets a width), `gantt_columns.js` (the columns' widths), `gantt_side.js` (the task's sheet, the list of changes), `gantt_bar.js` (the lists and the search),
+  `gantt_tip.js` (the tooltip of a row), `gantt_links.js` (the relationships drawn). Trace
+  Logic's: `logic_graph_words.js` (every help text), `logic_graph_cards.js` (cards, links, tooltips).
+- **`task_sheet.py`, `dates.py`:** the sheet of the task picked, all it waits for and all it drives, and the
+  dates as both components write them.
 - **`charts.py`:** S-curve, indices, MTA, PPC, metric trend, an activity's dates and float across
   updates, the finish trend, the half-step and slip charts of the Delay analysis (`build_*`), and the
   app's colours (`STATUS`, `SERIES`, `NEUTRAL`), one set for both themes, each mark >= 3:1 on
@@ -394,9 +406,10 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 
 ## 7. `app/`: Streamlit
 
-- **`streamlit_app.py`:** declares the pages in one bar at the top (`st.navigation`): Overview, Gantt & WBS,
-  Tasks, Schedule health, Audit, Changelog, Delay analysis, Earned value, Milestone trend, PPC & progress,
-  Site items, Report, Export for Power BI, Messages, Debug. The Debug page is left out on a
+- **`streamlit_app.py`:** declares the pages in six sections (`st.navigation`, ADR-0040): Overview, Schedule,
+  Changes, Progress, Quality, Reports. `ui.page_menu` draws them in the sidebar and `ui.section_tabs` the pages
+  of the section shown, above the page. On a phone the menu covers the page: `page_menu.js`, a component of its
+  own (the CSP refuses an inline script), shuts it once an entry is picked. The Debug page is left out on a
   locked deployment (`XERSCOPE_DATA_LOCKED`) unless `XERSCOPE_DEBUG_PAGE=1` (`session.debug_page`). It
   keeps the app out of the file-reading worker processes (`__mp_main__`).
 - **`baselines.py`:** which baseline each update is measured against, as the session chose it:
@@ -408,15 +421,15 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   updates, and every file of its `baselines` subfolder), uploaded, or named by
   `XERSCOPE_BASELINE`; `baseline_items` and `baseline_files_tag` for the downloads and the cache keys.
 - **`baseline_export.py`:** the P6 XML export in use: its index, what the resolution reads of it
-  (`export_contents`), the resolution of each update (`_resolution`, cached for the series), the
+  (`export_contents`), the resolution of each update (`resolution_of`, cached for the series), the
   baselines read from it (`_export_baseline`, one read per baseline and basis) and the candidates of an
   undecided update (`is_undecided`, `candidates`, `suggestion`).
 - **`baseline_comparison.py`:** the latest update measured on each baseline at hand, in the Baseline window, before
   one is chosen; on demand
 - **`baseline_window.py`:** the Baseline window (`baseline_dialog`, shortcut B): the choices it offers and their names
-  (`_baseline_options`, `_baseline_short`, `banner_kind`), the fallback and the choice of each undecided
+  (`baseline_options`, `baseline_short_name`, `banner_kind`), the fallback and the choice of each undecided
   update, the per-file table, the option "Link renumbered tasks by GUID".
-- **`baseline_warnings.py`:** the sidebar's Baseline line (`_baseline_picker`; shortcut B) and what the sidebar says
+- **`baseline_warnings.py`:** the sidebar's Baseline line (`apply_baseline_choice`; shortcut B) and what the sidebar says
   about the baseline in use: probable or chosen baselines, undecided updates, pointers not used, a series
   that mixes sources, the Project Baselines the files name but do not hold, the renumbered tasks.
 - **`xml_baselines.py`:** the baselines a P6 XML export holds, held against the baseline each update names
@@ -424,8 +437,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`cache.py`:** the session's caches of what the pages compute: `memo` (keyed on `data_identity`,
   at most `MEMO_SIZE` entries), `metric_result` and the standard results, `ScoreJob` (`score_job`).
 - **`session.py`:** read by the baseline domain, the windows and the pages; it reads `ui` only (for
-  `fmt_date`, in the sidebar's data-date period `_period`): the session-state keys, the window's modes (`BL_*`) and drafts, the parse cache (`_parse`, `_pmxml_index`),
-  the digests, `_cache_for`, the locked deployment (`data_locked`, `debug_page`) and the folder root
+  `fmt_date`, in the sidebar's data-date period `data_date_period`): the session-state keys, the window's modes (`BL_*`) and drafts, the parse cache (`parsed_snapshot`, `cached_pmxml_index`),
+  the digests, `session_cache`, the locked deployment (`data_locked`, `debug_page`) and the folder root
   (`folder_root`, `folder_under_root`: a folder typed in the window is read only under
   `XERSCOPE_FOLDER_ROOT`, else the folder of `XERSCOPE_DATA`, else the home directory).
 - **`files_window.py`:** the Files window (`st.dialog` "Files", shortcut F): the file listing, uploads and the
@@ -440,10 +453,10 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   open at a time.
 - **`loading.py`:** reading the series into the session: the sidebar loader (`sidebar_loader`,
   `draw_sidebar`: the Files line, shortcut F, the errors, the pickers and the switches), `load_series`,
-  the background jobs and the Ask field's lexicon (`lexicon`, `file_variants`, `session_lexicon`, `teach`).
+  the background jobs and the Ask field's lexicon (`lexicon`, `file_variants`).
   Two threads (`background_jobs`, off
   with `XERSCOPE_SYNC_LOAD=1`, which the tests set): on Done `LoadJob` hands every file to
-  `app/reading.py`, which reads them on up to two worker processes (`MAX_WORKERS`; `spawn`, no Streamlit imported;
+  `app/reading.py`, which reads them on worker processes, two unless set (`DEFAULT_WORKERS`; `spawn`, no Streamlit imported;
   `XERSCOPE_LOAD_WORKERS`, 1 reads in the thread; a pool that fails falls back to that). The pages
   wait and draw once on the complete series: `_poll_load`, a fragment, redraws only the progress bar
   each second and reruns the app once when the reading is done. A new choice of files then waits for
@@ -485,6 +498,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   component (`GANTT`).
 - **`theme.py`:** `apply_style`, which sends `style.css` with the chart and status colours of
   `viz/charts.py` as CSS variables, and the font fallback.
+- **`gantt_drawing.py`:** what the browser holds of a Gantt, so that its rows and links are sent once per drawing.
 - **`glossary.py`:** the acronyms shown on the pages (full name, definition, source): the help of each
   column or card whose label holds one, and the Glossary expander under each page.
 - **`table_filters.py`:** reads the text typed in a column filter, for a text, a number or a date
@@ -501,8 +515,10 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   for block 15, every field of one file held in the session read by the parser alone (`file_fields_of`).
 - **Import edges** (`APP_EDGES` in `tests/test_architecture.py`: one entry per module of `app/`, its edges
   compared exactly, every import form read). Each module reads exactly these modules of `app/`:
-  `__init__`, `code_picker`, `expected_finish_forms`, `glossary`, `reading`, `recalculation_departures`,
-  `sign_in`, `table_filters` and `theme` read no app module;
+  `__init__`, `code_picker`, `expected_finish_forms`, `gantt_drawing`, `glossary`, `reading`, `recalculation_departures`,
+  `id_token`, `table_filters` and `theme` read no app module;
+  `sign_in` reads `id_token`;
+  `remote_server` reads `sign_in`;
   `ui` reads `glossary`, `table_filters` and `theme`;
   `explanation_panel`, `task_panel`, `activity_details`, `xml_baselines`, `session` and `file_headers` read `ui`;
   `kept_baselines` reads `session`;
@@ -510,6 +526,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `baseline_export` reads `baseline_file`, `session` and `xml_baselines`;
   `baselines` reads `baseline_export`, `baseline_file`, `kept_baselines`, `session` and `ui`;
   `cache` reads `baselines`;
+  `ask_field` reads `cache`, `loading` and `ui`;
   `window_draft` reads `baseline_file`, `kept_baselines`, `session` and `ui`;
   `baseline_comparison` reads `baseline_file`, `baselines`, `kept_baselines`, `session`, `ui` and `window_draft`;
   `baseline_window` reads `baseline_comparison`, `baseline_export`, `baseline_file`, `baselines`, `session`, `sign_in`, `ui`,
@@ -517,7 +534,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `cache`, `kept_baselines`, `session`,
   `ui` and `window_draft`;
   `files_window` reads `baseline_window`, `file_headers`, `session`, `sign_in`, `ui` and `window_draft`;
-  `loading` reads `baseline_warnings`, `files_window`, `reading`, `session`, `sign_in`, `ui` and `window_draft`;
+  `loading` reads `baseline_warnings`, `files_window`, `kept_baselines`, `reading`, `session`, `sign_in`, `ui` and
+  `window_draft`;
   `downloads` reads `baseline_file` and `session`;
   `sets` reads `downloads` and `ui`;
   `xer_columns` reads `table_filters`;
@@ -600,6 +618,11 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `forensics` for Delay analysis, `earned_value`, `milestones`, `ppc`, `site_items`, `report`, `export`, `messages`,
   `debug`). Pages compose   analyses and figures; the Plotly figures are built in `viz/`. `messages` lists `SnapshotStore.messages`; Overview
   counts them in one line linked to it, and the sidebar (`loading.draw_sidebar`) shows the count from every page.
+  What several pages read of one update is in `cache.py`: `project_point` (Overview, Gantt), `ppc_by_week`
+  (Overview, PPC). Overview's "To look at" says the PPC and the SPI in the report's words (`report/sections.py`,
+  `performance_alerts`), and recalculates nothing: what moved the finish is left to Delay analysis.
+  `ask_field.asked_of_update` puts the Ask field on the pages that list tasks without redrawing them (`changelog`,
+  `milestones`, `health`); `task_filters.rows_of_tasks` keeps their rows, a relationship by either end.
 - **Site items:** a Dalux export and the column file, uploaded, against the latest update only: the alerts, the
   items not judged, the rooms and lots no task carries. The same functions as `xerscope dalux --xer`
   (`dalux/`, `analysis/site_alerts.py`). The two files and the limit in days stay in the session while other
@@ -612,17 +635,16 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`views/tasks.py`:** P6's Activities view: the WBS tree and its tasks in P6 order, drawn by the
   Gantt's component without its timeline (`viz.gantt_data`: `ACTIVITIES_COLUMNS`, level bands); a
   click on a task details it below with `activity_details`, and buttons step to the task before and
-  after it in the tree.
+  after it in the tree. `ask_field` filters the tree, as on the Gantt. A pick runs the tree and the details alone (a fragment), and sends no row again.
 - **`task_panel.py`:** the Gantt's panel around one task (its card from `activity_details`) and its
   history across updates. Opened under the Gantt for the activity picked there
   (`task_from_row_id` accepts an `a:` row id only, and the page only an activity the chart
-  draws), or from a row of the panel. Above the card, Trace Logic: a drawer at the foot of
-  the page with the task between the layers of its predecessors and successors (Layers before, Layers
-  after, Driving links only), what changed on each task and link since the earlier update picked
-  (`analysis/logic_graph.py`), a strip of the updates that changed each task and the task from update to
-  update (`analysis/logic_history.py`), drawn by `viz/logic_graph.py`; a click on a card moves the Gantt
-  to its task (the `xerscope:zoom` event, read by `gantt.js`) without changing the task traced, which
-  only a click in the Gantt does. Under it, folded,
+  draws), or from a row of the panel. Trace Logic takes the page over
+  the chart: the task between the levels of its predecessors and successors (all of them; a crowded level is
+  folded into columns by `viz/logic_graph.py: _layout`), what changed on each task and link since the
+  earlier update picked (`analysis/logic_graph.py`), a strip of the updates that changed each task and the
+  task from update to update (`analysis/logic_history.py`), drawn by `viz/logic_graph.py`; a click on a card
+  traces that task, and the Gantt follows. Under the chart, in tabs,
   their floats and constraints by update. Below, one chart of its forecast dates and total
   float on a shared status date axis (one hover per status date for both plots), the chain
   shown alone in the Gantt on request, and its constraint changes. Every value is read from
@@ -635,10 +657,9 @@ sentence is read by a grammar over the file's own labels; no model reads the sch
 answer is a template over values the page computed:
 
 ```
-sentence ─▶ keyword grammar over the file's lexicon ─▶ Filter ─▶ funnel over the rows
-            exact phrases, the company's words,                  ▼
-            the files' variants, typos (difflib)         answer sentence (template),
-                                                         chips, Gantt, table, CSV
+sentence ─▶ keyword grammar + the file's labels ─▶ a list per word ─▶ picks ─▶ funnel over the rows
+            exact phrases, the company's words,     each reading with   the       ▼
+            the files' variants, typos (difflib)    the tasks it gives  reader's  Gantt, table, CSV
 ```
 
 - **The lexicon is the file's own** (`analysis/ask/vocab.py: Vocabulary`, built once per update from
@@ -649,66 +670,33 @@ sentence ─▶ keyword grammar over the file's lexicon ─▶ Filter ─▶ fun
 - **The trade words are data, not code, and none ships with the package.** A company keeps them in
   the folder `XERSCOPE_LEXICON` names, outside the repository, as `[[group]] words = [...]` tables
   (every word of a group read as every other: "mécanique" finds "Mechanical & electrical"). That
-  folder holds `curated/` (edited by hand, read by the app), `generated/` (the files' own variants,
-  written by `xerscope lexicon build` only) and `suggested/` (the corrections taught in the app,
-  read by nothing until copied into `curated/`). `xerscope lexicon FOLDER` checks a folder;
-  `ask-bench --lexicon` measures what it adds. The tests use a small generic lexicon built in code
-  (`tests/asklex.py`).
+  folder holds `curated/` (edited by hand, read by the app) and `generated/` (the files' own variants,
+  written by `xerscope lexicon build` only). `xerscope lexicon FOLDER` checks a folder. The tests use a small
+  generic lexicon built in code (`tests/asklex.py`).
 - **The files' own variants** (`ask/generated.py`): words of one source column read as one by
   written rules only (case and accents, French or English plurals, an abbreviation with its dot and
   the one longer word it begins), never across columns; derived in memory per session, and written
   to `generated/` by `xerscope lexicon build` (the compose `lexicon-init` service). Near spellings are
   listed for review, never grouped.
-- **An automatic lexicon, from the file itself.** The words of the activity
-  names that appear under one WBS node alone become that node's aliases
-  (`Vocabulary.node_words`: "foundations", "earthworks" name Civil works; "piping" names
-  Mechanical & electrical); a word under several nodes names none and stays a search. Said
-  alone, such a word gives the node and a search in it: the same rows as the search, and the
-  answer names the node. Nothing to maintain: it follows the file.
-- **The whole loaded file, measured on the file.** `ask-bench --self` (`query.coverage`)
-  draws the phrases from the file's own lexicon (each node by code, name and every synonym,
-  each resource, each status and float in both languages, milestones, LOE) and lists the
-  labels the grammar cannot name: what the company's lexicon file should add. The demo is
-  covered in full (`tests/test_ask_bench.py`).
 - **The grammar** (`ask/grammar.py`, `ask/parser.py`): juxtaposition is AND, OR binds tighter than
   AND, NOT is the complement in the page's population, parentheses group; comparisons ("float < 10 d",
   "durée supérieure à 20 jours") and dates counted from the data date ("finissent avant fin
   décembre", "starting next week") are clauses (`ask/clauses.py`). A sentence is read up to
   `MAX_CHARS` (300) characters, the rest named as left out.
-- **A word nothing holds is never silent.** It is set aside and named ("not in this file:
-  commiss"), the other filters apply, and the page offers the closest labels of the file
-  (`query.suggestions`, difflib over codes, names, name words and synonyms, from `SUGGEST`):
-  a click teaches the word for the session (`loading.teach`, `query.learn`) and appends the
-  correction, never the sentence, to `suggested/` for review (`ask/suggested.py`: fixed file name,
-  bounded and filtered text, an exclusive lock, a size cap, 90 days' retention; threat model in
-  [deploy.md](deploy.md) §10). A typo close enough (`FUZZY`) is read at once, marked unsure.
-  A word that names several activity-code values or types of one name is filtered on none of
-  them: the page asks back (`Filter.clarify`), and the choice is kept for that sentence.
-- **One rule for a word that is both a node's and an activity's** ("electrical", in
-  "Mechanical & electrical" and in "Electrical installation"): the node, and a search in it.
-- **The output is a `Filter`** (WBS node, statuses, float categories, code values,
-  resources, milestones, LOE, search words, and `clauses` for what no widget says): what the page's widgets offer, intersected
-  with them. The page runs it as a `populations.Funnel` (`query.apply`): one named step per
-  filter understood, source `ask`, so the caption (`query.funnel_line`) reads "212 → WBS CIV · Civil works 48 →
-  status Not started 30 → float Critical 3" and the "Population, step by step" table under
-  the chart is the same table every check shows (`app/sets.py`). The count a planner asks
-  for is the last step's `left`; the steps are the trace. On the page the field comes first,
-  the answer sits in a banner under it, and what was
-  understood is one chip each: a chip's × drops its filter
-  (`query.without`). In the banner, `query.answer`
-  says it in one sentence, in the question's language (`query.language`): the count, what
-  was asked, the worst total float and the latest finish of the rows, each a column of the
-  frame, from a template, never from a model.
-- **Confidence** comes with each answer: 1.0 for exact phrases, the weakest fuzzy ratio
-  otherwise, lowered when two WBS nodes score as close (`MARGIN`: the sentence does not separate one
-  cluster from the other); under `SURE` (0.9) the page says "unsure". `xerscope ask-bench`
-  measures the grammar on sentences with known filters (`tests/ask/dev.toml` tuned on,
-  `heldout.toml` written blind, `cases.toml`; floors in `tests/test_ask_bench.py`), per field and per
-  confidence bucket; `--anonymize` runs it on the anonymised copy of a real file, the output and the
-  sentences seeing the new codes only.
+- **Filters are proposed, never forced** ([ADR-0042](adr/0042-ask-proposes-filters-the-reader-picks.md)). A
+  word the file holds in several places ("commissioning": a WBS branch, an activity code, task names) is one
+  list (`Slot`) of readings (`Reading`), whole names before parts of names. Values of one name under two
+  activity codes are two readings. A period without its end ("in May") offers Start, Active and Finish.
+- **Each reading carries its count**: the tasks shown if it is picked, the other picks kept (`counts`). The
+  first picks (`likeliest`) keep the most specific reading that leaves tasks; a period that would leave none
+  is let go, and its list says 0.
+- **A word nothing holds is never silent.** It is named and left out, a NOT before it included; a close word of the
+  file or of the grammar is offered as a guess ("Not found: “commisioning”. Did you mean"), never applied by itself.
+- **The output is a `populations.Funnel`** (`funnel_of`): one named step per pick, source `ask`, so the caption
+  (`funnel_line`) reads "30 → Critical 18 → Not started 14" and the "Population, step by step" table is the one every
+  check shows (`app/sets.py`). `app/ask_field.py` draws the lists; the page applies the funnel once the
+  reader clicks **Show n tasks**.
 - **No model is deployed.** Nothing in `src/` reaches the network (`tests/test_docker.py`).
-  `query.facts` (the funnel's steps and counts, the worst floats, values computed by xerscope, never a
-  name) is what a model would be given to word an answer; nothing in the app calls it.
 
 **Why no language model.** A small generative model (Qwen3.5-2B, quantised) was measured on the
 held-out sentences and not kept; its measurement client has since been removed, and the figures are
@@ -721,9 +709,8 @@ in [deploy.md](deploy.md) §10.
    A model that reads activities and answers "3 milestones are late" cannot be traced, and
    small models invent ids and figures. Kept to routing over labels, a model could at worst pick the
    wrong label; it could not be pinned like the grammar.
-3. *Measurability.* The grammar is scored on held-out sentences with floors a change cannot lower.
-   A model's answers vary with the quantisation, the build and the prompt, so it cannot be held to a
-   floor in the suite.
+3. *Measurability.* The grammar gives the same steps on the same sentences, held in the suite
+   (`tests/golden/ask.json`). A model's answers vary with the quantisation, the build and the prompt.
 
 ## 8. `cli.py`
 
@@ -740,9 +727,8 @@ in [deploy.md](deploy.md) §10.
 | `crosscheck` | compares the reading with MPXJ (Java); `--cpm` the recalculation with MPXJ's scheduler and the stored dates; `--p6` with P6's held-out corpus (`--out`, `--show`) |
 | `pv-compare` | PV and EV labour units of one update against a P6 Activities view saved as CSV (`--p6 CSV`, `--baseline` or `--planned-baseline`, `--column FIELD=HEADER`, `--tolerance`, `--p6-total`, `--project`, `--out` folder); the frames of Debug block 10 |
 | `dalux` | reads a Dalux list export (XLSX) and prints its counts by status and by lot, never an item's text (`--columns TOML`; `--template FILE` writes the column file to edit); `--xer PATH` sets the items against one update (of a folder, the latest): links and alerts; `--max-open-days N`; `--out CSV` writes one row per item and candidate task |
-| `sample` | generates the demo series (`--out`, `--weeks`) |
-| `ask-bench` | scores the Ask field's grammar on sentences with known filters (`--cases TOML`, `--self`, `--anonymize`, `--lexicon FOLDER`, `--show`) |
-| `lexicon` | checks a lexicon folder (`--word` prints the words read as one); `lexicon build SOURCE --out LEXICON_FOLDER` writes the files' variants to `generated/` and purges `suggested/` |
+| `sample` | generates the demo series (`--out`, `--weeks`, `--units`) |
+| `lexicon` | checks a lexicon folder (`--word` prints the words read as one); `lexicon build SOURCE --out LEXICON_FOLDER` writes the files' variants to `generated/` |
 
 ## 9. Tests (`tests/`)
 
@@ -776,7 +762,7 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_weekly.py` | changelog, EV/PV, PPC, delta, WBS, MTA |
 | `test_longest_path.py` | the longest path of each update and its churn: the P6 flag, the recalculated fallback, one change per activity |
 | `test_driving.py` | the driving flag of each relationship: hand cases on calendar C8, the rule on P6's stored dates against the recalculated ones (reference files, held-out corpus), and against P6's own relationship date `TASKPRED.aref` |
-| `test_logic_graph.py` | the logic explorer on hand-made networks: both updates' links and tasks, levels, driving in either update, the cap per level, the wording and sign of a change, no HTML from the file |
+| `test_logic_graph.py` | Trace Logic on hand-made networks: both updates' links and tasks, levels, driving in either update, every neighbour drawn, the wording and sign of a change, no HTML from the file |
 | `test_activity_trail.py` | the task panel's analyses on hand-made networks: chain depth and direction, driving only, loops, levels, floats and constraints by update, constraint history |
 | `test_report.py` | the report: layout file read back, a hand-counted week, the figures of the pages, escaping, anonymization, the page's edits, the command |
 | `test_report_month.py` | the monthly report: a hand-counted month read week by week, its bounds, the reasons of the changes, anonymization, the page's two drafts, `--month` |
@@ -795,13 +781,14 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_analysis_and_viz.py` | the demo's planted findings are found, figures build |
 | `test_architecture.py` | the layer rules (`LAYERS`) and the app's import edges (`APP_EDGES`) of section 7, against every import of `src/xerscope` |
 | `test_load_contract.py`, `test_fuzz_parser.py` | the file boundary: a crafted `.xer` loads or raises `XerError`, never crashes or escapes |
-| `test_query.py`, `test_ask_bench.py`, `test_fuzz_ask.py` | the Ask field: a sentence becomes filters, never a number; the floors of each sentence set; any sentence gives a filter and an answer |
+| `test_query.py`, `test_ask_proposals.py`, `test_fuzz_ask.py` | the Ask field: what each word may mean, the likeliest readings and the tasks they give; the steps of 184 sentences on the demo (`golden/ask.json`); any sentence is read without a crash |
 | `test_sheets.py` | the calculation sheets against the TOML, the model and the tests |
 | `test_app.py` | every page renders headless, key options work, downloads leave anonymised by default and plain with the switch off |
 | `test_anonymize.py` | anonymised files give the same results (demo series, P6 exports) and hold no text of the originals |
 | `test_parser.py`, `test_model.py`, `test_store.py`, `test_shapes.py` | format edge cases, P6 meaning of each column, the weekly series, the shape of the frames |
 | `test_explain.py`, `test_cli.py`, `test_docker.py` | explanations match results; every command; compose / Dockerfile / Caddyfiles keep loopback-only (8501 on 127.0.0.1 in `compose.yaml`, no port in `deploy/`), non-root, nothing in `src/` reaching the network |
 | `test_codemap.py` | [codemap.md](codemap.md) as `scripts/codemap.py` writes it: one row per module of `src/xerscope`, the hand-written "Where to go to fix what" citing files that exist |
+| `test_doc_links.py` | every relative link and anchor of the tracked Markdown leads to a file and a heading that exist, every path under `docs/` cited in code and configuration exists, each translated page has the heading levels of its English page |
 | `test_fitness.py`, `test_duplication.py`, `test_same_code.py`, `test_mutation.py` | the scripts of the refactoring proof (`scripts/fitness.py`, `duplication.py`, `same_code.py`, `mutation.py`) |
 | `reference/` | pinned third-party files (`sources.py`: commit + SHA-256, downloaded into `reference/data/` by `fetch.py`, never vendored; the held-out corpus by `fetch_p6_heldout.py`), their stated results (`expected.py`); MPXJ's scheduler built from a pinned commit by `mpxj_cpm.py` |
 

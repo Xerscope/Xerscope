@@ -11,7 +11,7 @@ from xerkit import snap, todo
 
 from xerscope.analysis import Baseline
 from xerscope.analysis.evm import ev_point
-from xerscope.xer import XerError, build_snapshot, is_pmxml, list_baselines, load_snapshot, pmxml
+from xerscope.xer import XerError, build_snapshot, is_pmxml, load_snapshot, pmxml
 from xerscope.xer.pmxml import DiskFile, index_pmxml, read_pmxml_baseline
 
 # activity dates as P6 XML writes them: the true end of the last period (17:00), unlike calendar periods
@@ -22,9 +22,9 @@ TWO = pmxml_bytes([baseline("370", "BL-1", [A1]), baseline("380", "BL-2", [A1, A
 
 def test_a_p6_xml_export_is_recognised_and_its_baselines_listed():
     assert is_pmxml(TWO) and not is_pmxml(b"ERMHDR\t23.12")
-    baselines, current = list_baselines(TWO, "export.xml")
-    assert [(b.object_id, b.code, b.activities) for b in baselines] == [("370", "BL-1", 1), ("380", "BL-2", 2)]
-    assert current == "380" and baselines[0].original_project_id == "1"
+    index = index_pmxml(TWO, "export.xml")
+    assert [(b.object_id, b.code, b.activities) for b in index.baselines] == [("370", "BL-1", 1), ("380", "BL-2", 2)]
+    assert index.current_baseline_id == "380" and index.baselines[0].original_project_id == "1"
 
 
 def test_the_baseline_read_is_the_one_asked_for_else_the_project_baseline():

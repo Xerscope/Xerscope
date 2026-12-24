@@ -1,0 +1,55 @@
+# In CI only (.github/workflows/tests.yml, job deploy, and signed-in.yml): everything the host runs, with Tailscale
+# and Let's Encrypt replaced by what the runner can start without an account:
+#   - each Tailscale node by HAProxy in TCP mode, which does what deploy/tailscale-serve.json asks of tailscaled:
+#     the raw stream to 127.0.0.1:8080 of the namespace shared with the node's Caddy, behind a PROXY protocol
+#     header, the TLS never opened;
+#   - Let's Encrypt by Pebble (its test server), which validates each public name through that relay.
+# Used from the first `up` of the two Caddy: they share the network namespace of the node they start with.
+#
+#   mkdir -p caddy-data/app caddy-data/auth && sudo chown 65532 caddy-data/* && sudo chmod 700 caddy-data/*
+#   docker compose -f compose.yaml -f ci/compose.edge.yaml up -d pebble
+#   docker compose -f compose.yaml -f ci/compose.edge.yaml cp pebble:/test/certs/pebble.minica.pem ci/
+#   docker compose -f compose.yaml -f ci/compose.edge.yaml up -d
+x-edge: &edge
+  image: haproxy:3.2-alpine@sha256:b0277d2d1dd31051fc74fe5f81b3ed1c9df10046b43a5ec3cf7eb3ce1e7a7d62
+  user: "65532:65532"
+  command: [haproxy, -f, /edge/haproxy.cfg]
+  environment: !override {}
+  volumes: !override
+    - ./ci/haproxy.cfg:/edge/haproxy.cfg:ro
+
+x-acme: &acme                     # what makes each Caddy ask Pebble, and trust its API
+  XERSCOPE_ACME_DIRECTORY: https://pebble:14000/dir
+  SSL_CERT_FILE: /ci/pebble.minica.pem
+
+services:
+  tailscale:
+    <<: *edge
+    ports: ["127.0.0.1:8443:8443"]
+    networks:
+      egress:
+        aliases: ["${XERSCOPE_HOST}"]        # the public name leads to the relay, as Funnel's DNS does
+  tailscale-auth:
+    <<: *edge
+    ports: ["127.0.0.1:9443:8443"]
+    networks:
+      egress:
+        aliases: ["${XERSCOPE_AUTH_HOST}"]
+  caddy:
+    environment: *acme
+    volumes:
+      - ./ci/pebble.minica.pem:/ci/pebble.minica.pem:ro
+  caddy-auth:
+    environment: *acme
+    volumes:
+      - ./ci/pebble.minica.pem:/ci/pebble.minica.pem:ro
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:2.10.1@sha256:ddf230642b1a584f519f32e347de1b05a6e4c1f6c35c1863b33effeab5f78199
+    command: [-config, /edge/pebble.json]
+    environment:
+      PEBBLE_VA_NOSLEEP: "1"
+      PEBBLE_WFE_NONCEREJECT: "0"
+    volumes:
+      - ./ci/pebble.json:/edge/pebble.json:ro
+    ports: ["127.0.0.1:15000:15000"]          # the runner reads the root of the certificates it issues
+    networks: [egress]

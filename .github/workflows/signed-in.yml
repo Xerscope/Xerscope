@@ -1,0 +1,92 @@
+name: signed-in
+
+# The remote stack as a reader meets it (scripts/signed_in.py): the app's image behind the whole of deploy/,
+# a browser with a virtual authenticator, a passkey sign-in, a reader who is not listed, the WebSocket's
+# origin, the cookies, Sign out, the logs. deploy/ci/ puts a TCP relay in Tailscale's place
+# (which needs a login) and Pebble in Let's Encrypt's.
+#
+# A separate workflow: it installs a browser, and every job of tests.yml gates the publish, this one must not
+# (ADR-0027). Weekly too: the images it builds take new packages without a commit here.
+on:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "Dockerfile"
+      - "src/xerscope/app/**"
+      - "src/xerscope/cli.py"
+      - "scripts/signed_in.py"
+      - ".github/workflows/signed-in.yml"
+      - "uv.lock"
+      - "pyproject.toml"
+  workflow_dispatch:
+  schedule:
+    - cron: "41 6 * * 1"  # every Monday, after the accessibility run
+
+# One run per ref at a time; a newer one waits for the run under way and replaces the one waiting.
+concurrency:
+  group: signed-in-${{ github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  signed-in:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_FILE: compose.yaml:ci/compose.edge.yaml
+      XERSCOPE_PATH: ci0prefix0for0the0log0check
+      XERSCOPE_AUTH_PATH: ci0auth0entry0for0the0log0check
+      XERSCOPE_HOST: xerscope.ci.ts.net
+      XERSCOPE_AUTH_HOST: xerscope-auth.ci.ts.net
+      XERSCOPE_OIDC_CLIENT_ID: ci-client
+      XERSCOPE_EXPORTS: /tmp/exports
+      XERSCOPE_IMAGE: xerscope:ci
+      XERSCOPE_CADDY_IMAGE: xerscope-caddy:ci
+      XERSCOPE_OAUTH2_PROXY_IMAGE: xerscope-oauth2-proxy:ci
+      XERSCOPE_POCKET_ID_IMAGE: xerscope-pocket-id:ci
+    defaults:
+      run:
+        working-directory: deploy
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.14.0"
+          python-version: "3.13"
+      - run: uv sync --locked --group accessibility
+      # the Chromium build of the playwright version in uv.lock, with the system libraries it needs
+      - run: uv run playwright install --with-deps chromium
+      - name: The images of this commit
+        run: |
+          docker build -t "$XERSCOPE_IMAGE" ..
+          docker build -t "$XERSCOPE_CADDY_IMAGE" caddy
+          docker build -t "$XERSCOPE_OAUTH2_PROXY_IMAGE" oauth2-proxy
+          docker build -t "$XERSCOPE_POCKET_ID_IMAGE" pocket-id
+      - name: Keys, one listed reader, three weeks of the demo series
+        run: |
+          mkdir -p secrets readers pocket-id-data caddy-data/app caddy-data/auth lexicon/curated lexicon/generated
+          sudo sh pki.sh 65532
+          openssl rand 32 > secrets/cookie_secret
+          openssl rand -base64 32 > secrets/idp_encryption_key
+          openssl rand -hex 24 | tr -d '\n' | tee "$RUNNER_TEMP/client_secret" > secrets/oidc_client_secret
+          echo "# signed_in.py writes the listed reader's sub here" > readers/emails.txt
+          uv run xerscope sample --weeks 3 --out "$XERSCOPE_EXPORTS"
+          sudo chown 65532 secrets/* pocket-id-data caddy-data/*
+          sudo chmod 600 secrets/* && sudo chmod 700 pocket-id-data caddy-data/*
+      - name: Pebble, in Let's Encrypt's place, and the root each Caddy trusts its API by
+        run: |
+          docker compose up -d pebble
+          docker compose cp pebble:/test/certs/pebble.minica.pem ci/pebble.minica.pem
+          chmod 644 ci/pebble.minica.pem
+      # `--wait` on the whole stack fails on a service that stops by itself, as issuer-keys does: two steps
+      - run: docker compose up -d && docker compose up -d --wait --wait-timeout 180 xerscope pocket-id
+      - name: Pocket ID's public keys reached the app's volume
+        run: test "$(docker wait "$(docker compose ps -aq issuer-keys)")" = 0
+      - name: A passkey sign-in, who may read, Sign out, and the app out of reach without oauth2-proxy
+        run: uv run python ../scripts/signed_in.py --client-secret "$RUNNER_TEMP/client_secret"
+      - name: The containers' logs, when a check failed
+        if: failure()
+        run: docker compose logs --no-color --tail 60

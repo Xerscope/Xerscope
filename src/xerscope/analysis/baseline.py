@@ -30,8 +30,6 @@ import pandas as pd
 from ..xer import Snapshot, XerError, load_snapshot
 from ..xer.model import to_number
 
-COLS = ["bl_start", "bl_finish", "bl_labor_hr", "bl_duration_hr", "bl_clndr_id", "bl_name",
-        "ev_start", "ev_finish", "ev_labor_hr", "bl_cost"]  # fmt: skip
 EV_COLS = ["ev_start", "ev_finish", "ev_labor_hr"]  # what earned value spreads; no schedule check reads them
 ASSIGNMENT_COST_COLS = ["task_code", "cost", "start", "finish", "clndr_id", "curve", "labor", "labor_hr"]
 EV_BASES = {
@@ -143,7 +141,7 @@ def _with_costs(snapshot: Snapshot, frame: pd.DataFrame, current_dates: bool) ->
 
 @dataclass
 class Baseline:
-    frame: pd.DataFrame  # index task_code, columns COLS
+    frame: pd.DataFrame  # index task_code, columns bl_* and ev_* (above)
     label: str
     snapshot: Snapshot  # source file, for its calendars (PV spreading)
     ev_basis: str = DEFAULT_EV_BASIS

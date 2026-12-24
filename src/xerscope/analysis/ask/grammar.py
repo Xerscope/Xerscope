@@ -1,7 +1,7 @@
 """The grammar's words and the expression a sentence becomes.
 
-Each phrase is folded (lower case, no accent) and tagged with its language ("en", "fr", or ""
-for both), which ``answer.language`` counts. A phrase that holds a negation ("not started",
+Each phrase is folded (lower case, no accent), in English and in French ("" when both write it the
+same). A phrase that holds a negation ("not started",
 "non démarré") is a phrase, matched before the NOT operator (longest first).
 
     query   = conj ;
@@ -18,11 +18,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from ...xer.model import STATUS
 from .text import tokens
-
-STATUSES = list(STATUS.values())  # "Not started", "In progress", "Complete"
-CATEGORIES = ["Critical", "Near critical", "Normal", "Complete"]  # viz.gantt.CATEGORY_ORDER (checked by a test)
 
 
 @dataclass(frozen=True)
@@ -84,7 +80,7 @@ OPEN_PHRASES = {
     "en": ["remaining", "incomplete", "unfinished", "open", "outstanding"],
     "fr": [*_forms(("restant", "inacheve", "ouvert"))],
 }
-CATEGORY_PHRASES = {
+CATEGORY_PHRASES = {  # the categories of viz.gantt.CATEGORY_ORDER; "complete" is read as the status
     "Near critical": {
         "en": ["near critical", "sub critical"],
         "fr": [f"{a} critique{s}" for a in ("quasi", "presque", "sous") for s in ("", "s")],
@@ -265,8 +261,8 @@ OPEN_ENDS = {
     "fr": ["extremite ouverte", "extremites ouvertes", "logique ouverte"],
 }
 LONGEST_PATH = {
-    "en": ["longest path", "longest"],
-    "fr": ["chemin le plus long", "plus long chemin", "le plus long chemin"],
+    "en": ["longest path", "longest", "driving path", "driving tasks", "driving task", "driving activities"],
+    "fr": ["chemin le plus long", "plus long chemin", "le plus long chemin", "chemin directeur", "taches directrices"],
 }
 # P6 Check Schedule "Long Durations" (101248): remaining duration over 352 h (LARGE_HOURS)
 LONG_DURATIONS = {
@@ -275,7 +271,7 @@ LONG_DURATIONS = {
 }
 LARGE_HOURS = 352.0
 
-Entry = tuple[str, object, str]  # (kind: not/or/and/lp/rp/x or a clause part, its value, language)
+Entry = tuple[str, object]  # (kind: not/or/and/lp/rp/x or a clause part, its value)
 
 
 def _entries() -> list[tuple[str, object, Mapping[str, list[str]]]]:
@@ -320,12 +316,12 @@ def _anchors(entries) -> list:
 
 
 def _table() -> dict[tuple[str, ...], Entry]:
-    """phrase tokens -> (kind, expression, language): the grammar's whole vocabulary, one dict."""
+    """phrase tokens -> (kind, expression): the grammar's whole vocabulary, one dict."""
     table: dict[tuple[str, ...], Entry] = {}
     for kind, expr, phrases in _entries():
-        for lang, said in phrases.items():
+        for said in phrases.values():
             for phrase in said:
-                table[tuple(tokens(phrase))] = (kind, expr, lang)
+                table[tuple(tokens(phrase))] = (kind, expr)
     return table
 
 
@@ -336,4 +332,3 @@ PHRASES_OF_SIZE = {
     size: sorted(" ".join(key) for key, entry in TABLE.items() if len(key) == size and entry[0] == "x")
     for size in (1, 2)
 }
-GRAMMAR_WORDS = frozenset(word for key in TABLE for word in key)

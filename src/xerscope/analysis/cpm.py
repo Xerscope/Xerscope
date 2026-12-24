@@ -204,7 +204,7 @@ def _loop_members(candidates: set[str], successors: dict[str, list]) -> list[str
 def loop_members(snapshot: Snapshot) -> list[str]:
     """Activities on a logic loop, read from the links alone: no date, duration or lag is needed.
 
-    The network is the one the passes schedule (`_Run._network`): the activities that are not level
+    The network is the one the passes schedule (`Recalculation._network`): the activities that are not level
     of effort, and the relationships of a known type between two of them. The engine names the
     same activities when it refuses a loop (``CycleError.members``).
     """
@@ -214,7 +214,8 @@ def loop_members(snapshot: Snapshot) -> list[str]:
     links = links[links["type"].isin(LINK_TYPES) & links["pred_code"].isin(nodes) & links["succ_code"].isin(nodes)]
     successors: dict[str, list] = defaultdict(list)
     for predecessor, successor in zip(links["pred_code"], links["succ_code"], strict=True):
-        successors[predecessor].append((successor, None, None))  # the shape of `_Run.succs`: type and lag unread here
+        # the shape of `Recalculation.succs`: type and lag unread here
+        successors[predecessor].append((successor, None, None))
     return _loop_members(nodes, successors)
 
 
@@ -328,7 +329,7 @@ RESULT_COLS = [
 ]
 
 
-class _Axes:
+class CalendarAxes:
     """One TimeAxis per calendar, built once over the schedule's date range."""
 
     def __init__(self, snapshot: Snapshot, first, last):
@@ -380,7 +381,11 @@ def _calendar_values(calendars: dict[str, WorkCalendar]) -> list[tuple]:
     return [(key, calendar, calendar.exceptions) for key, calendar in calendars.items()]
 
 
-def _date_range(snapshot: Snapshot):
+def axis_date_range(snapshot: Snapshot):
+    """Return the first and last day of the time axes.
+
+    The earliest and latest activity dates and data date of the file, 60 days before and 400 days after.
+    """
     activities = snapshot.activities
     date_columns = [
         "early_start_date",
@@ -436,6 +441,18 @@ def schedule(
     return _schedule(snapshot, extra_hours, options, base)
 
 
+def driving_on_p6_dates(snapshot: Snapshot) -> pd.DataFrame:
+    """Return whether each relationship drives its successor on the dates P6 stored (LINK_COLS), nothing recalculated.
+
+    The rule of ``Schedule.links``, read on the remaining start and the early finish of the file, and on
+    P6's own date of the relationship (TASKPRED.aref) where P6 writes it. A relationship with an open end P6
+    never dated is left out: nothing tells whether it drives.
+
+    Raises as ``schedule`` does on a file it cannot read a network from.
+    """
+    return Recalculation(snapshot, {}, Options.from_snapshot(snapshot), None).driving_on_p6_dates()
+
+
 def _number_or_zero(value) -> float:
     """A number of the assignment table as a float, 0 when the file gives none."""
     return float(value) if pd.notna(value) else 0.0
@@ -473,7 +490,9 @@ def _schedule(
 ) -> Schedule:
     _refuse_unbounded_delays(extra_hours or {})
     try:
-        return _Run(snapshot, extra_hours or {}, options or Options.from_snapshot(snapshot), base).result(with_links)
+        return Recalculation(snapshot, extra_hours or {}, options or Options.from_snapshot(snapshot), base).result(
+            with_links
+        )
     except ScheduleError:
         raise
     except (OverflowError, OutOfBoundsDatetime) as exc:  # a date past year 2262 the time axis cannot hold
@@ -484,7 +503,7 @@ def _schedule(
         raise ScheduleError(f"a date falls outside the schedulable range: {exc}") from exc
 
 
-class _Run:
+class Recalculation:
     """One recalculation: the network, then one method per pass, in the order P6 runs them.
 
     State is kept in plain dicts keyed by activity code (es, ef, rs, ls, lf, tf, ff): they
@@ -519,7 +538,7 @@ class _Run:
             )
         self.data_date = max(known)
         self.activities = snapshot.by_code
-        self.axes = _Axes(snapshot, *_date_range(snapshot))
+        self.axes = CalendarAxes(snapshot, *axis_date_range(snapshot))
         self.project_calendar = snapshot.calendar()
         self._network()
         input_columns = [
@@ -1926,14 +1945,18 @@ class _Run:
         Relationship.Driving: "this relationship determines the early dates for the successor activity").
         A finished predecessor drives nothing, nor does any link into finished work; work under way has
         no driving link under Progress Override: its logic is ignored."""
-        if self.status[predecessor] == "TK_Complete" or self.status[code] == "TK_Complete":
-            return False
-        if self.status[code] == "TK_Active" and self.options.progressed == "progress_override":
+        if not self.can_drive(predecessor, code):
             return False
         if predecessor not in self.early_finish or code not in self.early_finish:
             return False
         bound = self.early_bound_through(predecessor, code, link_type, lag)
         return self.is_driven_by(code, link_type, bound)
+
+    def can_drive(self, predecessor: str, code: str) -> bool:
+        """False when no date makes the link drive: finished work at either end, or Progress Override."""
+        if self.status[predecessor] == "TK_Complete" or self.status[code] == "TK_Complete":
+            return False
+        return self.status[code] != "TK_Active" or self.options.progressed != "progress_override"
 
     def driving_links(self) -> pd.DataFrame:
         """Every relationship of the run (LINK_COLS) and whether it drives its successor."""
@@ -1943,6 +1966,46 @@ class _Run:
                 driving = self.is_driving_link(predecessor, code, link_type, lag)
                 rows.append({"pred_code": predecessor, "succ_code": code, "type": link_type, "driving": driving})
         return pd.DataFrame(rows, columns=LINK_COLS)
+
+    def driving_on_p6_dates(self) -> pd.DataFrame:
+        """``driving_links`` on the dates P6 stored: read, the passes not run."""
+        self._read_p6_dates()
+        relationships = self.snapshot.relationships
+        ends = zip(relationships["pred_code"], relationships["succ_code"], relationships["type"], strict=True)
+        p6_bounds = {link: bound for link, bound in zip(ends, relationships["aref"], strict=True) if pd.notna(bound)}
+        rows = []
+        for code, links in self.preds.items():
+            for predecessor, link_type, lag in links:
+                bound = p6_bounds.get((predecessor, code, link_type))
+                driving = self._drives_on_p6_dates(predecessor, code, link_type, lag, bound)
+                if driving is not None:
+                    rows.append((predecessor, code, link_type, driving))
+        return pd.DataFrame(rows, columns=LINK_COLS)
+
+    def _read_p6_dates(self) -> None:
+        """Take the remaining start and the early finish P6 stored for the open activities it dated in full."""
+        dates = self.activities[["restart_date", "early_start_date", "reend_date", "early_end_date"]]
+        starts = dates["restart_date"].fillna(dates["early_start_date"])
+        finishes = dates["reend_date"].fillna(dates["early_end_date"])
+        is_dated = starts.notna() & finishes.notna()
+        self.remaining_start = starts[is_dated].to_dict()
+        self.early_finish = finishes[is_dated].to_dict()
+
+    def _drives_on_p6_dates(
+        self, predecessor: str, code: str, link_type: str, lag: float, p6_bound: pd.Timestamp | None
+    ) -> bool | None:
+        """Tell whether the link drives on the dates P6 stored; None when P6 dated one of its ends in part.
+
+        ``p6_bound``: TASKPRED.aref, the start the link allows its successor whatever the link's type
+        (7,742 links of P6's exports, tests/test_driving.py).
+        """
+        if not self.can_drive(predecessor, code):
+            return False
+        if predecessor not in self.early_finish or code not in self.early_finish:
+            return None
+        if p6_bound is not None:
+            return self.is_driven_by(code, "FS", p6_bound)
+        return self.is_driven_by(code, link_type, self.early_bound_through(predecessor, code, link_type, lag))
 
     def early_bound_through(self, predecessor: str, code: str, link_type: str, lag: float) -> pd.Timestamp:
         """Earliest date a link from an unfinished predecessor allows ``code``: the predecessor's early
@@ -2283,7 +2346,7 @@ def _comparison(snapshot: Snapshot, recomputed: Schedule) -> pd.DataFrame:
     activities, frame = activities[is_compared], recomputed.frame[is_compared]
     stored_columns = [_stored_values(activities, stored_name) for _, stored_name in FIELDS]
     computed_columns = [_computed_values(frame, activities["status_code"], name) for name, _ in FIELDS]
-    axes = _Axes(snapshot, *_date_range(snapshot))
+    axes = CalendarAxes(snapshot, *axis_date_range(snapshot))
     rows = []
     for i, (code, clndr_id) in enumerate(zip(activities.index, activities["clndr_id"].tolist(), strict=True)):
         axis = axes.of(clndr_id)
@@ -2336,7 +2399,7 @@ def compare_assignments(snapshot: Snapshot, recomputed: Schedule | None = None) 
         .set_index("taskrsrc_id")
     )
     activities = snapshot.by_code
-    axes = _Axes(snapshot, *_date_range(snapshot))
+    axes = CalendarAxes(snapshot, *axis_date_range(snapshot))
     rows = []
     for computed_row in recomputed.assignments.itertuples(index=False):
         axis = axes.of(activities.at[computed_row.task_code, "clndr_id"])

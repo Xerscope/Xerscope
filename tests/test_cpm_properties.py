@@ -27,7 +27,7 @@ import pandas as pd
 import pytest
 from xerkit import CALENDAR_IDS, CONSTRAINT_TYPES, snap
 
-from xerscope.analysis.cpm import LATE_LIKE, MANDATORY, START_LIKE, _Axes, _date_range, schedule
+from xerscope.analysis.cpm import LATE_LIKE, MANDATORY, START_LIKE, CalendarAxes, axis_date_range, schedule
 
 TYPES = ["FS", "FS", "FS", "SS", "FF", "SF"]
 SEEDS = range(60)
@@ -87,7 +87,7 @@ def _check(seed: int, progress: bool, fs_only: bool = False):
     s = snap(tasks, links)
     sch = schedule(s)
     f = sch.frame
-    ax = _Axes(s, *_date_range(s)).of(CALENDAR_IDS["C8"])
+    ax = CalendarAxes(s, *axis_date_range(s)).of(CALENDAR_IDS["C8"])
     w = ax.work
     st = f["status_code"]
     open_ = f[st != "TK_Complete"]
@@ -194,7 +194,7 @@ def test_options_constraints_calendars(seed):
     f = sch.frame
     act = s.activities.set_index("task_code")
     assert sch.finish is not None
-    axes = _Axes(s, *_date_range(s))
+    axes = CalendarAxes(s, *axis_date_range(s))
     for c, r in f[f["status_code"] == "TK_NotStart"].iterrows():
         typ, date = act.at[c, "cstr_type"], act.at[c, "cstr_date"]
         if act.at[c, "task_type"] == "TT_LOE" or not isinstance(typ, str) or not typ:

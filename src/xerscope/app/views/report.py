@@ -11,7 +11,7 @@ import streamlit as st
 from xerscope.analysis import builtin_standards
 from xerscope.anonymize import Anonymizer, LeakError
 from xerscope.app import ui
-from xerscope.app.baselines import baseline_for
+from xerscope.app.baselines import baseline_for, data_identity
 from xerscope.app.cache import memo, standard_results
 from xerscope.app.downloads import anonymous_exports, built_download, download, downloads_ready
 from xerscope.app.state import baseline_warnings, checks_rule, page_header, require_store, snapshot_picker
@@ -24,6 +24,7 @@ from xerscope.report.sections import Table
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
+TEXT_CHARS = 20_000  # the longest text a field of the report takes, about seven printed pages
 DRAFTS = "report_draft"  # session key: period -> the layout being edited, with the planner's texts
 PERIOD = "report_period"  # the period shown: each keeps its own draft
 PERIOD_KEPT = "report_period_kept"  # the same, kept when the page is left
@@ -111,7 +112,7 @@ def open_file() -> None:
 
 def show_start() -> None:
     """Pick a layout, or open a saved file."""
-    ui.section("1. Start from a layout", "Your comments are kept when you change layout.")
+    ui.section("1. Start from a layout")
     names = BUILTIN[period()]
     pick, saved = st.columns(2)
     with pick:
@@ -144,7 +145,7 @@ def show_start() -> None:
 
 def show_order(draft: Layout) -> None:
     """List the sections, each with its tick and its two arrows."""
-    ui.section("2. Choose the sections", "Tick what the report prints. Up and Down change the order.")
+    ui.section("2. Choose the sections")
     last = len(draft.sections) - 1
     for index, section in enumerate(draft.sections):
         tick, up, down = st.columns([8, 1, 1], vertical_alignment="center")
@@ -198,6 +199,7 @@ def comment_box(index: int, text: str, kind: str) -> None:
         value=text,
         key=field_key(index, "text"),
         placeholder="Left empty, the section is not printed." if kind == TEXT else "Optional",
+        max_chars=TEXT_CHARS,
         help="Printed in the report beside a blue line, so the reader sees that you wrote it.",
     )
 
@@ -233,6 +235,7 @@ def show_reasons(table: Table, draft: Layout) -> None:
             value=reasons.get(change, ""),
             key=reason_key(change),
             placeholder="Why was it changed?",
+            max_chars=TEXT_CHARS,
             help="Printed in the report beside this change.",
         )
 
@@ -253,6 +256,7 @@ def show_unplaced(reasons: list[tuple[str, str]]) -> None:
             value=reason,
             key=reason_key(change),
             placeholder="Emptied: deleted",
+            max_chars=TEXT_CHARS,
             help="Kept in your draft, not printed in the report. Empty it to delete it.",
         )
 
@@ -284,6 +288,7 @@ def show_section(index: int, draft: Layout, figures: AnyFigures) -> None:
             "Section title",
             value=section.title,
             key=field_key(index, "title"),
+            max_chars=TEXT_CHARS,
             help="The heading of this section in the report. Type over it to rename the section.",
         )
         for words in content.paragraphs:
@@ -299,13 +304,12 @@ def show_section(index: int, draft: Layout, figures: AnyFigures) -> None:
 
 def show_report(draft: Layout, figures: AnyFigures) -> None:
     """Show the report as it stands, every title and comment open to editing."""
-    ui.section(
-        "3. Read and comment", "Titles and comments are yours. The figures are calculated: they cannot be typed over."
-    )
+    ui.section("3. Read and comment")
     st.text_input(
         "Report title",
         value=draft.title,
         key=head_key("title"),
+        max_chars=TEXT_CHARS,
         help="The title at the top of the report. Type over it, for instance to add the week number.",
     )
     written = PERIODS[draft.period]
@@ -316,6 +320,7 @@ def show_report(draft: Layout, figures: AnyFigures) -> None:
         value=draft.text,
         key=head_key("text"),
         placeholder="Optional: two or three sentences for the reader in a hurry",
+        max_chars=TEXT_CHARS,
         help="Printed under the four main figures, before the first section.",
     )
     for index, section in enumerate(draft.sections):
@@ -346,9 +351,17 @@ def save_file(name: str, label: str, layout: Layout, why: str) -> None:
     )
 
 
-def show_downloads(draft: Layout, figures: AnyFigures) -> None:
+def report_tag(draft: Layout, span: Span, code_type: str | None) -> tuple:
+    """Return all that the report built depends on: when one changes, the file kept is not offered any more.
+
+    The switch "Anonymous exports" is one of them: a file built with the real names must not outlive it (SEC-04).
+    """
+    return *data_identity(), anonymous_exports(), draft, span.start, span.end, code_type
+
+
+def show_downloads(draft: Layout, figures: AnyFigures, span: Span) -> None:
     """Build the report on request, and save the layout or the draft to go on later."""
-    ui.section("4. Download", "To get a PDF: open the report in your browser, then Print, then Save as PDF.")
+    ui.section("4. Download")
     if anonymous_exports():
         st.caption(
             "Anonymous exports is on (sidebar): Task IDs, names and code values are replaced in the report. Turn it "
@@ -357,7 +370,7 @@ def show_downloads(draft: Layout, figures: AnyFigures) -> None:
     stamp = ui.stamp(figures.data_date)
     built_download(
         "report_built",
-        (draft, figures.data_date, figures.code_type),
+        report_tag(draft, span, figures.code_type),
         "Build the report",
         "Download the report (HTML)",
         f"schedule_report_{draft.period}_{stamp}.html",
@@ -473,4 +486,4 @@ draft = current_draft()
 show_start()
 show_order(draft)
 show_report(draft, figures)
-show_downloads(draft, figures)
+show_downloads(draft, figures, span)

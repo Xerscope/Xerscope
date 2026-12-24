@@ -8,7 +8,8 @@ markers, recessive grid, legend + direct end labels for a few series.
 from __future__ import annotations
 
 import html
-from collections.abc import Sequence
+import math
+from collections.abc import Iterable, Sequence
 
 import numpy as np
 import pandas as pd
@@ -48,8 +49,11 @@ LINE = 1.5  # data line width, px
 FONT_FAMILY = "IBM Plex Sans, sans-serif"
 FONT = dict(size=13)
 TICK = dict(size=12)
-END_LABEL_MARGIN_PX = 110  # right margin of a chart with labels at the end of its lines
 PLAIN_MARGIN_PX = 20
+INDEX_LABELS_PX, SCURVE_LABELS_PX, MTA_LABELS_PX = 130, 160, 110  # right margins holding labels at the end of lines
+END_LABEL_PX = 16  # height of one of those labels
+INDEX_TREND_PX, SCURVE_PX, MTA_PX = 380, 500, 640  # heights of the charts with several of them
+INDEX_PLOT_PX, SCURVE_PLOT_PX, MTA_PLOT_PX = 160, 300, 384  # the least their plots can be: on a phone, the legend above
 INDEX_ALERT = 0.95  # performance index below this is flagged (SPI, BEI, EV / AC)
 PPC_TARGET = 80  # default PPC target, in percent
 # Weekly updates are read to the day: no time in hovers, and zooming below one day keeps
@@ -64,19 +68,18 @@ def _with_house_style(
     y_title: str = "",
     *,
     x_title: str = "Status date",
-    end_labels: bool = False,
+    right_margin_px: int = PLAIN_MARGIN_PX,
     legend: bool | None = None,
 ) -> go.Figure:
     """House style: 13 px text, legend on top, titled axes. Text, grid and axis colours come from the
     theme (st.plotly_chart's default theme="streamlit").
 
-    ``end_labels``: the chart writes labels right of its lines, which need END_LABEL_MARGIN_PX on the
-    right. ``legend``: shown when the figure has more than one trace, unless given. ``x_title``: the
-    x axis' title, "Status date" for a trend over the updates.
+    ``right_margin_px``: wider for a chart that writes labels right of its lines. ``legend``: shown when the
+    figure has more than one trace, unless given. ``x_title``: the x axis' title, "Status date" for a trend
+    over the updates.
 
-    ``reading`` is the key of the figure's "How to read" text (analysis/explain.py READINGS), kept in the
+    ``reading`` is the key of the figure's "How to read" text (analysis/readings.py READINGS), kept in the
     figure's layout for ``ui.chart``: viz imports nothing from analysis."""
-    right_margin_px = END_LABEL_MARGIN_PX if end_labels else PLAIN_MARGIN_PX
     if legend is None:
         legend = len(figure.data) > 1
     figure.update_layout(
@@ -118,43 +121,66 @@ def _mark_data_date(figure: go.Figure, data_date) -> None:
         )
 
 
-def _add_end_label(figure: go.Figure, x, y, text: str) -> None:
-    """A label right of the point (x, y), where a line ends. Text in the theme's colour (none
-    given), so it follows a theme switch."""
-    figure.add_annotation(x=x, y=y, text=text, showarrow=False, xanchor="left", xshift=6, font=dict(size=12))
-
-
 def _as_number(value) -> float:
     """A number or a date as a number, to order and space labels along the y axis."""
     return float(pd.Timestamp(value).value) if isinstance(value, pd.Timestamp) else float(value)
 
 
-def _add_end_labels(figure: go.Figure, ends: list[tuple], span: float) -> None:
+def _stacked(places_px: list[float], top_px: float) -> list[float]:
+    """Where to write labels so that none covers another nor passes ``top_px``.
+
+    ``places_px``: where their lines end, in px up from the bottom of the plot, the lowest first.
+    """
+    stacked = []
+    floor_px = -math.inf
+    for place_px in places_px:
+        stacked.append(max(place_px, floor_px))
+        floor_px = stacked[-1] + END_LABEL_PX
+    ceiling_px = top_px
+    for index in reversed(range(len(stacked))):
+        stacked[index] = min(stacked[index], ceiling_px)
+        ceiling_px = stacked[index] - END_LABEL_PX
+    return stacked
+
+
+def _add_end_labels(figure: go.Figure, ends: list[tuple], lowest, highest, plot_px: int) -> None:
     """End labels for several lines, ``ends`` = (x, y, text) with y numeric or Timestamp.
 
-    Plotly does not move colliding annotations: labels of lines ending on the same point
-    are merged into one, labels closer than 4 % of ``span`` (the y-axis span, same unit as
-    y) are stacked 16 px apart upwards.
+    Plotly does not move colliding annotations: they are stacked (``_stacked``), those of lines ending on
+    the same point too. ``lowest``, ``highest``: the y axis' ends, in y's unit;
+    ``plot_px``: the least the plot's height can be, which the browser alone knows; a taller plot sets the
+    labels further apart. No colour is given: the text follows the theme's.
     """
-    merged: dict[tuple, list[str]] = {}
-    for x, y, text in ends:
-        merged.setdefault((x, y), []).append(text)
-    previous_value, shift_px = None, 0
-    for (x, y), texts in sorted(merged.items(), key=lambda item: _as_number(item[0][1])):
-        value = _as_number(y)
-        too_close = previous_value is not None and value - previous_value < 0.04 * span
-        shift_px = shift_px + 16 if too_close else 0
+    ends = sorted(ends, key=lambda end: _as_number(end[1]))
+    bottom, span = _as_number(lowest), _as_number(highest) - _as_number(lowest)
+    places_px = [(_as_number(end[1]) - bottom) / span * plot_px for end in ends]
+    for (*point, text), place_px, stacked_px in zip(ends, places_px, _stacked(places_px, plot_px), strict=True):
         figure.add_annotation(
-            x=x,
-            y=y,
-            text=" · ".join(texts),
+            x=point[0],
+            y=point[1],
+            text=text,
             showarrow=False,
             xanchor="left",
             xshift=6,
-            yshift=shift_px,
+            yshift=stacked_px - place_px,
             font=dict(size=12),
         )
-        previous_value = value
+
+
+def _axis_ends(shown: list, least_edge) -> list:
+    """The ends of an axis that shows all of ``shown`` (numbers or dates), with the room Plotly leaves at each."""
+    edge = max(0.06 * (max(shown) - min(shown)), least_edge)
+    return [min(shown) - edge, max(shown) + edge]
+
+
+def _fit_dates(figure: go.Figure) -> None:
+    """End the x axis just after the last point: Plotly would otherwise bring the end labels inside the plot, and
+    leave the lines what remains, 30 px on a phone."""
+    dates = []
+    for trace in figure.data:
+        dates.extend(pd.to_datetime(trace.x))
+    if dates:
+        figure.update_xaxes(range=_axis_ends(dates, pd.Timedelta(days=1)))
 
 
 # --- earned value -------------------------------------------------------------------------------
@@ -220,19 +246,29 @@ def build_scurve(
                 line=dict(color=SERIES[2], width=LINE, dash="dash"),
             )
         )
-        estimate_at_completion = forecast["fc_cum_hr"].iloc[-1] * curve_scale
-        _add_end_label(figure, forecast["date"].iloc[-1], estimate_at_completion, f"EAC {estimate_at_completion:,.0f}")
-    if len(curve):
-        budget_at_completion = curve["pv_cum_hr"].iloc[-1] * curve_scale
-        label = f"BAC {budget_at_completion:,.0f} · baseline tasks of this update"
-        _add_end_label(figure, curve["date"].iloc[-1], budget_at_completion, label)
+    _add_scurve_labels(figure, curve, forecast, curve_scale)
+    _fit_dates(figure)
     if len(at_data_date):
         # drawn last, over the AC marker and the data-date line it shares x with
         _add_schedule_variance(figure, at_data_date, curve_scale, data_date, percent)
     _mark_data_date(figure, data_date)
     # a hovertemplate would bring back the hover the SV mark turns off (Plotly gives it precedence)
     figure.update_traces(hovertemplate="%{y:,.1f}", selector=_has_plain_hover)
-    return _with_house_style(figure, "scurve", 500, unit, end_labels=True)
+    return _with_house_style(figure, "scurve", SCURVE_PX, unit, right_margin_px=SCURVE_LABELS_PX)
+
+
+def _add_scurve_labels(figure: go.Figure, curve: pd.DataFrame, forecast: pd.DataFrame | None, scale: float) -> None:
+    """Write what the forecast and the PV curve end on: the EAC, and the BAC over the words that say its tasks
+    (on one line they are wider than a phone)."""
+    ends = []
+    if forecast is not None and len(forecast) > 1:
+        estimate_at_completion = forecast["fc_cum_hr"].iloc[-1] * scale
+        ends.append((forecast["date"].iloc[-1], estimate_at_completion, f"EAC {estimate_at_completion:,.0f}"))
+    if len(curve):
+        budget_at_completion = curve["pv_cum_hr"].iloc[-1] * scale
+        for label in ("baseline tasks of this update", f"BAC {budget_at_completion:,.0f}"):
+            ends.append((curve["date"].iloc[-1], budget_at_completion, label))
+    _add_end_labels(figure, ends, *_axis_ends([0.0, *(end[1] for end in ends)], 1.0), SCURVE_PLOT_PX)
 
 
 def _has_plain_hover(trace) -> bool:
@@ -277,6 +313,14 @@ def _add_schedule_variance(
     )
 
 
+def _short_name(name: str, names: Iterable[str]) -> str:
+    """``name`` without what it says in brackets, which the legend says; whole when another of ``names`` would
+    then read the same."""
+    short_names = [other.split(" (")[0] for other in names]
+    short_name = name.split(" (")[0]
+    return short_name if short_names.count(short_name) == 1 else name
+
+
 def build_index_trend(
     series: pd.DataFrame, columns: dict[str, str], new_baselines: Sequence[pd.Timestamp] = ()
 ) -> go.Figure:
@@ -303,11 +347,14 @@ def build_index_trend(
         )
         if len(updates):
             last_index = float(updates[column].iloc[-1])
-            ends.append((updates["data_date"].iloc[-1], last_index, f"{name} {last_index:.{digits}f}"))
+            label = f"{_short_name(name, columns.values())} {last_index:.{digits}f}"
+            ends.append((updates["data_date"].iloc[-1], last_index, label))
     drawn = [column for column in columns if series[column].notna().any()]
     highest = max((float(series[column].max()) for column in drawn), default=1.0)
     lowest = min((float(series[column].min()) for column in drawn), default=0.0)
-    _add_end_labels(figure, ends, max(highest - lowest, 0.1))
+    # the two marks are always in sight
+    _add_end_labels(figure, ends, *_axis_ends([lowest, highest, INDEX_ALERT, 1.0], 0.0), INDEX_PLOT_PX)
+    _fit_dates(figure)
     figure.add_hline(y=1.0, line=dict(color=NEUTRAL, width=1))
     figure.add_hline(
         y=INDEX_ALERT,
@@ -318,7 +365,7 @@ def build_index_trend(
     for date in new_baselines:
         figure.add_vline(x=date, line=dict(color=NEUTRAL, width=1, dash="dash"))
         figure.add_annotation(x=date, y=1, yref="paper", text="New baseline", showarrow=False, xanchor="left", xshift=4)
-    return _with_house_style(figure, "index_trend", 380, "index", end_labels=True)
+    return _with_house_style(figure, "index_trend", INDEX_TREND_PX, "index", right_margin_px=INDEX_LABELS_PX)
 
 
 # --- milestones ---------------------------------------------------------------------------------
@@ -348,7 +395,7 @@ def build_mta(
     (``last_shift_wd``, ``milestone_slips.last_week_wd``): a milestone back 7 wd after a jump of
     25 still drifts 18 wd later, and reads red.
     Lines with the same dates hide each other: the unified hover lists every line at a
-    reporting date and their end labels merge.
+    reporting date, and each keeps its end label.
     """
     figure = go.Figure()
     first_date, last_date = _mta_axis_span(trend, bounds)
@@ -356,6 +403,7 @@ def build_mta(
         go.Scatter(
             x=[first_date, last_date, last_date],
             y=[first_date, last_date, first_date],
+            mode="lines",  # Plotly draws a marker at each corner otherwise
             fill="toself",
             fillcolor="rgba(123, 135, 148, 0.12)",  # NEUTRAL, faint: the past, below the reporting line
             line=dict(width=0),
@@ -384,11 +432,11 @@ def build_mta(
         move_colour = _mta_move_colour(drift_wd, last_wd)
         drawn = rows.loc[: rows["forecast"].last_valid_index()]  # blank forecast = hidden update: the line breaks
         figure.add_trace(_mta_trace(code, drawn, line_colour, move_colour))
-        label = _mta_end_label(code, drift_wd, last_wd, move_colour)
+        label = _mta_end_label(_plotly_text(code), drift_wd, last_wd, move_colour)
         ends.append((drawn["data_date"].iloc[-1], drawn["forecast"].iloc[-1], label))
-    _add_end_labels(figure, ends, (last_date - first_date).value)
+    _add_end_labels(figure, ends, first_date, last_date, MTA_PLOT_PX)
     figure = _with_house_style(
-        figure, "mta", 640, "Forecast date", x_title="Reporting date (status date)", end_labels=True
+        figure, "mta", MTA_PX, "Forecast date", x_title="Reporting date (status date)", right_margin_px=MTA_LABELS_PX
     )
     # same range on both axes: the reporting line joins the corners; no 1:1 scale, the plot
     # takes the page's width instead of a square in a third of it
@@ -417,7 +465,7 @@ def _mta_trace(code: str, drawn: pd.DataFrame, line_colour: str, move_colour: st
         x=drawn["data_date"],
         y=drawn["forecast"].astype(object).where(drawn["forecast"].notna(), None),
         mode="lines+markers",
-        name=f"{code} {drawn['task_name'].iloc[-1]}",
+        name=_plotly_text(f"{code} {drawn['task_name'].iloc[-1]}"),
         line=dict(color=line_colour, width=LINE),
         marker=dict(
             # the last point bigger when it drifted: red / orange series stay apart
@@ -425,7 +473,8 @@ def _mta_trace(code: str, drawn: pd.DataFrame, line_colour: str, move_colour: st
             symbol=["diamond" if is_complete else "circle" for is_complete in drawn["is_complete"].to_numpy()],
             color=[line_colour] * earlier_points + [move_colour or line_colour],
         ),
-        hovertemplate=f"{code}: " + "%{y|%Y-%m-%d}<extra></extra>",
+        meta=_plotly_text(code),
+        hovertemplate="%{meta}: %{y|%Y-%m-%d}<extra></extra>",
         cliponaxis=False,  # the first update's points sit on the left edge: drawn whole
     )
 
@@ -559,16 +608,24 @@ def build_activity_history(history: pd.DataFrame, logic: pd.DataFrame, shown: Se
     return figure
 
 
+def _plotly_text(value: object) -> str:
+    """Text from a file for a Plotly label or hover, which read HTML: shown as written."""
+    return html.escape(str(value), quote=False)
+
+
 def _logic_line(rows: pd.DataFrame, role: str, colour: str, notes: Sequence[str] | None = None) -> go.Scatter:
     """One activity's total float across the updates; ``notes``: a hover line per point, after the float."""
     if rows.empty:
         return go.Scatter(x=[], y=[], name=LOGIC_ROLE[role], line=dict(color=colour))
-    code = html.escape(str(rows["task_code"].iloc[0]))
+    code = _plotly_text(rows["task_code"].iloc[0])
     role_text = _role_text(role, int(rows["level"].min()))
     constraints = [
         _constraints_text(first, second) for first, second in zip(rows["primary"], rows["secondary"], strict=True)
     ]
-    link = [link_text(kind, driving) for kind, driving in zip(rows["link_type"], rows["driving_link"], strict=True)]
+    link = [
+        _plotly_text(link_text(kind, driving))
+        for kind, driving in zip(rows["link_type"], rows["driving_link"], strict=True)
+    ]
     notes = [""] * len(rows) if notes is None else list(notes)
     return go.Scatter(
         x=rows["data_date"],
@@ -578,7 +635,8 @@ def _logic_line(rows: pd.DataFrame, role: str, colour: str, notes: Sequence[str]
         line=dict(color=colour, width=LINE * 2 if role == "task" else LINE, dash=LOGIC_DASH[role]),
         marker=_logic_markers(constraints, rows["driving_link"]),
         customdata=np.stack([link, [_hover_line(text) for text in constraints], notes], axis=-1),
-        hovertemplate=f"<b>{code}</b> · {role_text} %{{customdata[0]}}: TF %{{y}} wd"
+        meta=code,  # through %{meta}: written into the template, an ID holding %{y} would name a field
+        hovertemplate=f"<b>%{{meta}}</b> · {role_text} %{{customdata[0]}}: TF %{{y}} wd"
         "%{customdata[1]}%{customdata[2]}<extra></extra>",
     )
 
@@ -654,7 +712,7 @@ def build_finish_trend(summary: pd.DataFrame) -> go.Figure:
             mode="lines+markers",
             line=dict(color=colour, width=LINE),
             marker=dict(size=8, color=colour),
-            customdata=np.stack([updates["source"], shift_texts], axis=-1) if len(updates) else None,
+            customdata=np.stack([updates["source"].map(_plotly_text), shift_texts], axis=-1) if len(updates) else None,
             hovertemplate="Update %{x|%Y-%m-%d}<br>Forecast finish %{y|%Y-%m-%d}%{customdata[1]}"
             "<br>%{customdata[0]}<extra></extra>",
         )
