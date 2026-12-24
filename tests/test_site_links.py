@@ -1,7 +1,7 @@
 """Linking the items of a Dalux export to the activities of an update (analysis/site_links.py).
 
 Schedules are built in code; the expected activities are read off the codes each test writes. The rules
-are the maintainer's (2026-12-21, docs/adr/0033): room and lot are P6 activity codes, the lots sit at
+are the maintainer's (2026-12-21, docs/adr/0036): room and lot are P6 activity codes, the lots sit at
 different levels in the two tools, and nothing is linked by likeness.
 """
 
