@@ -486,7 +486,7 @@ READINGS: dict[str, Reading] = {
     "index_trend": Reading(
         how=(
             "x = status dates, y = a ratio; one line per index (SPI labour units, SPI 4 weeks, BEI DCMA, EV / AC, "
-            "and SPI cost when costs are on); a grey line at 1.0, a red dotted line at 0.95 labelled; end labels "
+            "and SPI cost when costs are on); a grey line at 1.0, a red dotted line at 0.95; end labels "
             "give the last value (three decimals for SPI, `charts.build_index_trend`)."
         ),
         meaning=(
