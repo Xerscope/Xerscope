@@ -207,7 +207,7 @@ def _report_bad_lines(path: Path, ignored: list[int], quoted: list[int]) -> None
     if ignored:
         LOG.warning(
             "readers file: line(s) %s ignored: one sub per line, a comment on its own line starting with '#' "
-            "(a comma also stops oauth2-proxy from reloading the file)",
+            "(a comma can stop oauth2-proxy from reading the whole file: at its next start, nobody gets in)",
             ignored,
         )
 
