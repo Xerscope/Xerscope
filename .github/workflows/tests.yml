@@ -322,7 +322,7 @@ jobs:
           sudo chown 65532 secrets/* pocket-id-data && sudo chmod 600 secrets/* && sudo chmod 700 pocket-id-data
           docker compose config --quiet
           for site in Caddyfile Caddyfile.auth; do
-            docker run --rm -e XERSCOPE_PATH -e XERSCOPE_AUTH_PATH -v "$PWD/$site:/etc/caddy/Caddyfile:ro" -v "$PWD/pki/ca.crt:/pki/ca.crt:ro" \
+            docker run --rm -e XERSCOPE_PATH -e XERSCOPE_AUTH_PATH -v "$PWD/$site:/etc/caddy/Caddyfile:ro" -v "$PWD/pki:/pki:ro" \
               "$XERSCOPE_CADDY_IMAGE" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           done
           echo "caddy=$XERSCOPE_CADDY_IMAGE" >> "$GITHUB_OUTPUT"
