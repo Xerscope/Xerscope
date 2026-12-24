@@ -52,7 +52,8 @@ key (HMAC), to make the anonymised names; it checks the ID token's signature (RS
 | Caddy, both | each request: time, path, status, visitor's address; the refusals (403, 404, 429) | address, browser | prefixes, codes, tokens, cookies, download names |
 | Pocket ID, audit log (90 days) | each successful sign-in, each passkey added or removed | email, address, browser | keys |
 | The app | a sign-in first seen, a refusal and its reason, sessions ended and how; wrong lines of the readers file by number; errors with their traceback | `sub`, sign-in time | tokens, schedule content on purpose |
-| oauth2-proxy, tailscaled | their own errors | | requests (`--request-logging=false`) |
+| oauth2-proxy | each sign-in, accepted or refused; its own errors | `sub`, Pocket ID user name, address | requests (`--request-logging=false`), tokens |
+| tailscaled | its own errors | | requests |
 
 A failed passkey is a 400 on `/api/webauthn/login/finish` in caddy-auth's log: Pocket ID's audit log holds the successes only. The
 containers write to the journal of their machine, which, once deploy.md §12 is done, sends every line to a second one, over TLS, within seconds: that one keeps
