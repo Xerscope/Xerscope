@@ -146,13 +146,17 @@ def _why_no_baseline(snapshot: Snapshot, name: str) -> list[ui.Notice]:
         return [ui.Notice(f"This update has no baseline: {_what_to_do(snapshot)}.", why, "info")]
     if not isinstance(choice, Baseline):
         return []
-    sentence = "This update names no baseline in P6, and none was picked for it."
-    if snapshot.file_baseline.proj_id:
-        sentence = "This update's own baseline is missing: add the P6 XML export of the baselines."
+    named = snapshot.file_baseline
     why = (
         f"{name}: the baseline picked in the window applies to the latest update only. An earlier one is read "
         "against the baseline it had."
     )
+    sentence = "This update names no baseline in P6, and none was picked for it."
+    if named.proj_id in set(snapshot.file_projects["proj_id"]):
+        sentence = "The baseline this update names in P6 cannot be used."
+        why += f" Not used: {ui.md_text(named.note)}."
+    elif named.proj_id:
+        sentence = "This update's own baseline is missing: add the P6 XML export of the baselines."
     return [ui.Notice(sentence, why, "info")]
 
 
