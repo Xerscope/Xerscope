@@ -267,8 +267,9 @@ jobs:
     # compose file is valid, tailscaled starts on its read-only root and the CLI reaches it; on the app
     # node Caddy answers 404 outside the prefix and sends a visitor without a session to oauth2-proxy
     # over TLS (internal CA), which sends them to Pocket ID with PKCE S256, a nonce and prompt=login;
-    # on the identity node caddy-auth refuses the device flow, PAR, introspection, a POST or a request
-    # without PKCE S256, and reaches Pocket ID over TLS; the security headers on every answer; no
+    # on the identity node caddy-auth refuses the device flow, PAR, introspection, the token endpoint, a
+    # POST or a request without PKCE S256, and reaches Pocket ID over TLS; Pocket ID itself refuses PKCE
+    # plain or none and a refresh token; the security headers on every answer; no
     # prefix, OAuth code or state in the logs; a client over either rate limit gets 429. Caddy, Tailscale,
     # oauth2-proxy and Pocket ID run on deploy/<name>/Dockerfile, built from this commit: the images
     # image.yml publishes once merged.
@@ -465,6 +466,10 @@ jobs:
             out=$(auth_get --header "$pass" "https://127.0.0.1:8080/$route"); echo "$route: $out"
             echo "$out" | grep -q " 404 "
           done
+          # oauth2-proxy exchanges its codes at the internal name: the public node has no token endpoint. A POST:
+          # Pocket ID's own answer to one is not a 404
+          out=$(auth_get --header "$pass" --post-data "grant_type=refresh_token" "https://127.0.0.1:8080/api/oidc/token"); echo "$out"
+          echo "$out" | grep -q " 404 "
           out=$(auth_get --header "$pass" --post-data "client_id=x" "https://127.0.0.1:8080/authorize"); echo "$out"
           echo "$out" | grep -q " 405 "
           for query in "client_id=x" "client_id=x&code_challenge=abc&code_challenge_method=plain" \
@@ -526,6 +531,10 @@ jobs:
           grep -q "^B HTTP/1.1 400" visitors.txt   # Pocket ID's own answer: no passkey asked for
           docker compose logs --no-color pocket-id > pocket-id.log
           grep "status=429" pocket-id.log | grep -q "ip=198.51.100.1 "
+      - name: Pocket ID itself refuses PKCE plain or none, and a refresh token (ASVS 10.4.6, 10.4.8)
+        run: |  # past caddy-auth: the runner's Python in Pocket ID's network namespace; it makes this new server's admin
+          pid=$(docker inspect --format '{{.State.Pid}}' "$(docker compose ps -q pocket-id)")
+          sudo nsenter --target "$pid" --net python3 ../scripts/idp_refusals.py --ca pki/ca.crt
       - name: No secret prefix, entry, OAuth code or state in any container's log
         run: |  # oauth2-proxy's request log is off and Pocket ID logs at warn: Caddy's masked log is the only one
           docker compose logs --no-color > all.log

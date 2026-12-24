@@ -54,6 +54,11 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- Remote stack: our build of Pocket ID refuses PKCE `plain` and an authorization request without a challenge, and
+  accepts no refresh token (ASVS 10.4.6, 10.4.8; ADR-0031); the public identity node answers 404 on
+  `/api/oidc/token`. A client you added yourself to this Pocket ID must use PKCE S256 and cannot refresh.
+  On the host: this and the next three entries are one update, in the order of docs/deploy.md §7, "Moving to TLS between
+  tailscaled and Caddy" (if `XERSCOPE_POCKET_ID_IMAGE` pins a digest, change it to the new one first).
 - Remote stack: tailscaled reaches each Caddy over TLS, checking a certificate of the internal CA; it was plain HTTP on
   their shared loopback. **To update, copy the `deploy/` files and run `pki.sh` again** (docs/deploy.md §7, "Moving to
   TLS between tailscaled and Caddy"). Caddy now speaks HTTP/1.1 only.

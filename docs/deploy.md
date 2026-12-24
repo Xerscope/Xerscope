@@ -168,7 +168,7 @@ A script calls the API with the cookie itself (`-H "Cookie: __Host-xerscope-pass
 3. OIDC clients → Add: name `xerscope`; callback URL exactly
    `https://xerscope.<tailnet>.ts.net/<random>/oauth2/callback`; **PKCE on**; public client off;
    "Requires reauthentication" on; refresh token lifetime **1 minute**, access token lifetime
-   **15 minutes** (oauth2-proxy never refreshes: the 8 h session is its own cookie). Under
+   **15 minutes** (oauth2-proxy never refreshes: the 8 h session is its own cookie, and this stack's Pocket ID accepts no refresh token from any client). Under
    "Allowed user groups", a group `xerscope-readers` you are a member of (User Groups → Add):
    Pocket ID then refuses anyone outside it ("You are not allowed to access this service"), a
    second list beside `readers/emails.txt`. Copy the
@@ -395,10 +395,12 @@ Nothing auto-updates: an update is a decision.
 A `pki/` written before this change holds no certificate for the two Caddy, and `compose.yaml` mounts them. In the project
 folder, as root:
 
-1. Copy `compose.yaml`, `Caddyfile`, `Caddyfile.auth`, `tailscale-serve.json` and `pki.sh` from `deploy/` over the old ones,
+1. If `readers/emails.txt` still lists emails, add each reader's `sub` first (§3, "Moving a readers file from emails to
+   subs", step 1): the new `compose.yaml` and app read the `sub`, and with emails only nobody gets in. Then copy
+   `compose.yaml`, `Caddyfile`, `Caddyfile.auth`, `tailscale-serve.json` and `pki.sh` from `deploy/` over the old ones,
    keeping `.env`; then `chmod 644 Caddyfile Caddyfile.auth`.
 2. `sh pki.sh <app-uid>` (the same uid as before): a new CA and all the certificates.
-3. `docker compose up -d --force-recreate`. The node state is kept: same names, same URL, no new key.
+3. `docker compose pull && docker compose up -d --force-recreate`. The node state is kept: same names, same URL, no new key.
 4. Open the app and sign in. If step 2 was missed, the two Caddy containers restart again and again, and
    `docker compose logs caddy caddy-auth` shows `loading certificates: ... is a directory` (Docker creates a folder where
    a mounted file is absent): run step 2, then step 3. If step 3 was missed, run it.
@@ -518,7 +520,7 @@ pin a digest (§7).
 - [ ] Caddy refuses with 429, before any sign-in work, a visitor over 300 requests a minute (on each node; per IPv4 address, per IPv6 /64; the CI job `deploy` checks both); the two Caddy containers run the `xerscope-caddy` image (§2 step 3: `list-modules` shows `rate_limit`).
 - [ ] One account per reader, passkeys only (Pocket ID: user verification required, sign-ups off, no email code); `readers/emails.txt` lists exactly the `sub` of the readers of the day; sessions last 8 h at most and end after 30 min without action (ADR-0031).
 - [ ] caddy-auth answers 404 to any request without its entry (`XERSCOPE_AUTH_PATH`) or the pass cookie the entry sets; the entry is masked in both Caddys' logs.
-- [ ] caddy-auth answers 404 on the device flow, PAR, introspection and the email code, 405 on a POST to `/authorize`, 400 on an authorization request without PKCE S256 (the CI job `deploy` checks them).
+- [ ] caddy-auth answers 404 on the device flow, PAR, introspection and the email code, 405 on a POST to `/authorize`, 400 on an authorization request without PKCE S256, 404 on the token endpoint; Pocket ID itself refuses PKCE `plain` or none and any refresh token (the CI job `deploy` checks them).
 - [ ] Every hop inside the stack is TLS with the CA of `pki.sh`, valid for another month at least (`openssl x509 -enddate`).
 - [ ] The logs reach the second machine, and the app's machine cannot open a session there (§12, its four checks).
 - [ ] Review the logs now and then: Caddy's (one IP per reader, the paths you expect) and Pocket ID's audit log (Settings → Audit log: sign-ins, by reader, with IP and browser).

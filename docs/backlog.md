@@ -255,9 +255,10 @@ identical (234 differ).
       `does not support memory limit` from `docker compose up`).
 - [x] Password hash in bcrypt cost 10 and one login shared by every visitor: closed by
       ADR-0031 (one passkey account per reader, no password left).
-- [ ] Pocket ID accepts PKCE `plain` (`EnablePKCEPlainChallengeMethod: true`) and slides its
-      refresh tokens without an absolute end: compensated in `deploy/Caddyfile.auth` and by a
-      client that never refreshes (ADR-0031); propose the option upstream, then drop the filter.
+- [x] Pocket ID accepted PKCE `plain` and slid its refresh tokens without an absolute end: our
+      build refuses both (`deploy/pocket-id/Dockerfile`, ADR-0031). Upstream declined the option
+      (pocket-id/pocket-id#1886, closed as not planned), so the patch is ours to read again at each
+      release, v3 included (its discovery document still announces both).
 - [x] A full sign-in with a virtual authenticator in CI: `.github/workflows/signed-in.yml`
       (`scripts/signed_in.py`), with the enrolment by login code, a reader who is not listed, the
       WebSocket's origin, the cookies, Sign out and the logs. Still not run: the 8 h end of the cookie.

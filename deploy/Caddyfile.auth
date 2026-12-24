@@ -11,13 +11,13 @@
 # instead of it. oauth2-proxy's token and key requests use the internal name, not this node.
 # Then this file keeps what reaches Pocket ID to what oauth2-proxy and a reader's browser use:
 #   - the device authorization flow (it cannot be turned off in Pocket ID and carried the
-#     High advisory GHSA-vrfp-679c-xc3x), pushed authorization requests and token
-#     introspection answer 404;
+#     High advisory GHSA-vrfp-679c-xc3x), pushed authorization requests, token
+#     introspection and the token endpoint (oauth2-proxy calls it at the internal name) answer 404;
 #   - the authorization endpoint takes GET only, with exactly the PKCE method S256 (OWASP ASVS
-#     5.0.0 10.4.6: Pocket ID also accepts "plain", provider.go EnablePKCEPlainChallengeMethod).
+#     5.0.0 10.4.6: our build of Pocket ID refuses any other itself, deploy/pocket-id/Dockerfile;
+#     this is a second check, before the sign-in).
 #     Caddy reads the query as Pocket ID does (Go's url.ParseQuery, first value of a repeated
-#     key), so no request reads S256 here and "plain" there. A compensating control: the
-#     upstream change is proposed (ADR-0031).
+#     key), so no request reads S256 here and "plain" there.
 {
     admin off
     auto_https off
@@ -77,7 +77,7 @@
         redir @entered {uri} 302                  # the path and query without the prefix
         @no_pass not header_regexp Cookie "(^|; *)__Host-xerscope-pass={$XERSCOPE_AUTH_PATH}(;|$)"
         respond @no_pass 404
-        @unused path /api/oidc/device/* /device /device/* /api/oidc/par /api/oidc/introspect /api/one-time-access-email
+        @unused path /api/oidc/device/* /device /device/* /api/oidc/par /api/oidc/introspect /api/oidc/token /api/one-time-access-email
         respond @unused 404
         # no picture and no logo is uploaded: the app reads the email only, and an upload is a file to decode
         # (ASVS 5.2.1, 5.2.2). An administrator who wants one removes these lines for the time it takes
