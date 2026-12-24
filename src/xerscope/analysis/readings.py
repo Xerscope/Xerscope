@@ -734,7 +734,8 @@ READINGS: dict[str, Reading] = {
         source="the TOML",
     ),
     "check_flagged": Reading(
-        how=f"The tasks or links the check lists, culprits first; select a row to open the Gantt. {CHECKS_BASELINE}",
+        how="The tasks or links the check lists, culprits first; a selected row brings a button to the Gantt. "
+        f"{CHECKS_BASELINE}",
         source="the check's `source`",
     ),
     "health_trend": Reading(
@@ -1191,7 +1192,7 @@ READINGS: dict[str, Reading] = {
             "it sets the successor's date: recalculated by the CPM, the XER does not export it), P6's total "
             "float (TF) and free float (FF) in working days, then the primary / "
             "secondary constraint with its date. A blank cell: not in that update, or not linked to the task "
-            "there. Select a row to open that task."
+            "there. Select a row: a button then opens that task in the Gantt."
         ),
         source="P6 TASK (total_float_hr_cnt, free_float_hr_cnt, cstr_type, cstr_date, cstr_type2, cstr_date2) and "
         "TASKPRED of each update; driving: xerscope CPM (`cpm.Schedule.links`)",

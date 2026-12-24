@@ -982,7 +982,7 @@ The following table lists every option. *Off* is the default of an option that t
 | `app` | `--standards STANDARDS` | None | Folder of standard `.toml` files. Passed as `XERSCOPE_STANDARDS`. |
 | `app` | `--port PORT` | `8501` | Port, an integer. |
 | `app` | `--host HOST` | `localhost` | Interface to listen on. `0.0.0.0` exposes the schedules to the network; no warning is shown at run time. |
-| `check` | `--standard STANDARD` | `P6` | `P6`, `DCMA`, `DECM` or `INTEGRITY` in any letter case, or the path of a `.toml` file. The help text names only P6 and DCMA. |
+| `check` | `--standard STANDARD` | `P6` | `P6`, `DCMA`, `DECM` or `INTEGRITY` in any letter case, or the path of a `.toml` file. |
 | `check` | `--baseline BASELINE` | None | One baseline file, an XER or a P6 XML export, for every update. |
 | `check` | `--planned-baseline` | Off | Measure each file against its own planned dates (`target_*`). |
 | `check` | `--baseline-in-file` | Off | Measure each file against the P6 Project Baseline it holds (`sum_base_proj_id`). Needs distinct file names. |
@@ -1395,6 +1395,8 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | `<file>: incomplete file, no %E end line (still being copied, or cut short)` | The export is not complete. | Wait for the copy to end, or export the file again. |
 | `<file>: not an XER file (no ERMHDR header, no tables)` | The file is not a P6 XER export. | Give a `.xer` file exported by P6. |
 | `xerscope: unknown standard '<name>': use DCMA, DECM, INTEGRITY, P6 or a .toml file` | `--standard` names neither a built-in standard nor an existing file. | Use one of the four identifiers, or the path of your `.toml` file. |
+| `xerscope: unknown layout '<name>': use <names> or a .toml file`; exit code 2 | `report --layout` names neither a built-in layout nor an existing file. | Use one of the names the message lists, or the path of your `.toml` file. |
+| `xerscope: <path>: is a folder, not a file`; exit code 2 | `dalux` was given a folder. | Give the XLSX file. |
 | `several files per status date, keep one per date: <date>: <files>` (in the app, it ends with `Untick the others.`) | Two files have the same data date. | Keep one file per data date. |
 | `<file>: project '<name>' not found (has [...])` | `--project` does not match a project short name of the file. The match is case-sensitive. | Use one of the names that the message lists. |
 | `xerscope: --baseline-in-file needs distinct file names` | Two files of two folders have the same name. | Rename one, or check the folders one at a time. |

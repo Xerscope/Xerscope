@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sys
+from pathlib import Path
 
 import asklex
 import pandas as pd
@@ -550,6 +552,33 @@ def test_report_refuses_an_unknown_layout_and_lists_the_known_ones(capsys, sampl
 def test_dalux_refuses_a_file_that_does_not_exist(capsys, tmp_path):
     assert stops("dalux", str(tmp_path / "nofile.xlsx"))
     assert capsys.readouterr().err.endswith("nofile.xlsx: no such file\n")
+
+
+@pytest.mark.oracle("property")
+def test_report_says_that_a_layout_file_does_not_exist(capsys, sample_dir, tmp_path):
+    assert stops("report", str(sample_dir), "--layout", str(tmp_path / "nofile.toml"))
+    assert capsys.readouterr().err.endswith("nofile.toml: no such file\n")
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.skipif(not Path("/dev/fd").is_dir(), reason="no /dev/fd: a pipe has no path on this system")
+def test_report_reads_a_layout_given_through_a_pipe(capsys, sample_dir, tmp_path):
+    """``--layout <(command)``: a path that is no regular file."""
+    read_end, write_end = os.pipe()
+    with os.fdopen(write_end, "w", encoding="utf-8") as pipe:
+        pipe.write('[report]\ntitle = "Through a pipe"\n[[section]]\nkind = "attention"\n')
+    out = tmp_path / "report.html"
+    try:
+        run(capsys, "report", sample_dir, "--layout", f"/dev/fd/{read_end}", "--out", out)
+    finally:
+        os.close(read_end)
+    assert "Through a pipe" in out.read_text(encoding="utf-8")
+
+
+@pytest.mark.oracle("property")
+def test_dalux_says_that_a_folder_is_not_a_file(capsys, tmp_path):
+    assert stops("dalux", str(tmp_path))
+    assert capsys.readouterr().err.endswith(": is a folder, not a file\n")
 
 
 @pytest.mark.oracle("property")

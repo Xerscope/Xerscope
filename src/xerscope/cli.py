@@ -478,7 +478,9 @@ def _layout(spec: str):
     if spec in LAYOUT_NAMES:
         return builtin_layout(spec)
     path = Path(spec)
-    if not path.is_file():
+    if path.suffix.lower() == ".toml" and not path.exists():
+        fail(f"{spec}: no such file")
+    if path.is_dir() or not path.exists():  # not is_file(): a pipe holds a layout too
         fail(f"unknown layout {spec!r}: use {', '.join(LAYOUT_NAMES)} or a .toml file")
     return loads_layout(path.read_bytes(), path.name)
 
@@ -973,8 +975,10 @@ def _cmd_dalux(args: argparse.Namespace) -> int:
         fail("dalux: give the XLSX file to read, or --template FILE")
     if args.out and not args.xer:
         fail("dalux: --out writes the links to an update, give it with --xer")
-    if not Path(args.file).is_file():
+    if not Path(args.file).exists():
         fail(f"{args.file}: no such file")
+    if Path(args.file).is_dir():
+        fail(f"{args.file}: is a folder, not a file")
     columns = load_columns(args.columns)
     export = read_dalux_export(args.file, columns)
     _print_dalux_counts(export)

@@ -3869,6 +3869,22 @@ def test_a_button_on_one_task_reads_in_the_singular(app):
     _ok(app)
     labels = [button.label for button in app.button]
     assert "Show the 1 task in the Gantt" in labels and "Show the 1 tasks in the Gantt" not in labels
+    next(button for button in app.button if button.label == "Show the 1 task in the Gantt").click().run()
+    _ok(app)
+    shown = [_shown(text.value) for text in app.markdown if text.value.startswith("Showing the ")]
+    assert len(shown) == 1 and shown[0].startswith("Showing the **1** task of **")
+
+
+@pytest.mark.oracle("property")
+def test_the_debug_block_titles_count_one_task_in_the_singular(tmp_path, monkeypatch):
+    task = todo("A", expect_end_date="2026-03-04 17:00")
+    (tmp_path / "w1.xer").write_text(xer_text([task]), encoding="utf-8")
+    at = _run(tmp_path, monkeypatch)
+    at.switch_page("views/debug.py").run()
+    _ok(at)
+    titles = [block.label for block in at.expander]
+    assert "2 · Expected finish (1 task)" in titles
+    assert not [title for title in titles if re.search(r"\b1 (leveled )?(tasks|assignments)\b", title)]
 
 
 @pytest.mark.oracle("property")
