@@ -62,7 +62,7 @@ class Stack:
     client: str = field(default_factory=lambda: os.environ["XERSCOPE_OIDC_CLIENT_ID"])
     secrets: set[str] = field(default_factory=set)
     requests: dict[str, list[float]] = field(default_factory=dict)
-    trust: ssl.SSLContext | None = None  # the root of the certificates the two Caddy serve
+    root: str = ""  # the root of the certificates the two Caddy serve, PEM
 
     @property
     def app_url(self) -> str:
@@ -88,6 +88,7 @@ class Stack:
 def of_pebble(path: str) -> str:
     """Return a certificate Pebble holds, PEM: ``roots/0`` or ``intermediates/0``, new at each of its starts."""
     context = ssl.create_default_context(cafile=PEBBLE_API_CA)
+    context.minimum_version = ssl.TLSVersion.TLSv1_3
     with urllib.request.urlopen(f"{PEBBLE}/{path}", context=context, timeout=20) as answer:
         return answer.read().decode("ascii")
 
@@ -101,14 +102,21 @@ def key_of(certificate: str) -> str:
     return base64.b64encode(hashlib.sha256(base64.b64decode(lines)).digest()).decode()
 
 
+def connection(stack: Stack, name: str) -> ssl.SSLSocket:
+    """Return a TLS connection to a node (``app`` or ``auth``), its certificate checked against Pebble's root."""
+    context = ssl.create_default_context(cadata=stack.root)
+    context.minimum_version = ssl.TLSVersion.TLSv1_3
+    plain = socket.create_connection(("127.0.0.1", PORTS[name]), timeout=20)
+    return context.wrap_socket(plain, server_hostname={"app": stack.app, "auth": stack.auth}[name])
+
+
 def wait_for_certificates(stack: Stack) -> None:
     """Wait until both Caddy serve the certificate of their name (a first failure is retried after a minute)."""
-    for name, host in (("app", stack.app), ("auth", stack.auth)):
+    for name in PORTS:
         deadline = time.monotonic() + 150
         while True:
             try:
-                plain = socket.create_connection(("127.0.0.1", PORTS[name]), timeout=20)
-                with stack.trust.wrap_socket(plain, server_hostname=host):
+                with connection(stack, name):
                     break
             except OSError:
                 if time.monotonic() > deadline:
@@ -210,8 +218,7 @@ def ask(stack: Stack, path: str, headers: dict[str, str]) -> str:
     """Return the head of the app node's answer to a request no browser would send."""
     lines = [f"GET /{stack.prefix}/{path} HTTP/1.1", f"Host: {stack.app}"]
     lines += [f"{name}: {value}" for name, value in headers.items()]
-    plain = socket.create_connection(("127.0.0.1", PORTS["app"]), timeout=20)
-    with stack.trust.wrap_socket(plain, server_hostname=stack.app) as line:
+    with connection(stack, "app") as line:
         line.sendall(("\r\n".join(lines) + "\r\n\r\n").encode())
         return line.recv(65536).decode("latin-1").split("\r\n\r\n")[0]
 
@@ -348,8 +355,7 @@ def main() -> int:
     stack = Stack()
     client_secret = args.client_secret.read_text(encoding="ascii")
     stack.secrets |= {stack.prefix, stack.entry, client_secret}
-    stack.trust = ssl.create_default_context(cadata=of_pebble("roots/0"))
-    stack.trust.minimum_version = ssl.TLSVersion.TLSv1_3
+    stack.root = of_pebble("roots/0")
     wait_for_certificates(stack)
     failed = []
 
