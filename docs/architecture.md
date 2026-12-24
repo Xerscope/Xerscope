@@ -152,6 +152,7 @@ Week-over-week analysis becomes a groupby; Plotly and Power BI read the same fra
 | `baseline.py` | BL snapshot (or planned dates) → frame `bl_start, bl_finish, bl_labor_hr…` | shared by BEI, missed, late, PV |
 | `ev_since_baseline.py` | an update + its baseline → the hours and plan time gained since the baseline was made; an update + several baselines → what each gives | SPI and SPI(t) since the baseline, the comparison of an undecided update's candidates |
 | `variance_by_group.py` | `earned` + the group of each activity (WBS level 1 or a P6 activity code) → BAC, PV, EV, SV and SPI per group | who carries the SV of the page; the groups add up to it |
+| `week_by_week.py` | two consecutive updates → per task, the hours the week was asked by the first and those the second reports (`work_of_the_week`), summed per week | SPI (4 weeks): the chain of the updates, no baseline |
 | `ev_anomalies.py` | `evm_series` → one row per anomaly | the hours that do not add up (GAO-20-195G ch. 19) |
 | `baseline_resolution.py` | an update's Project Baseline pointer + the P6 XML export + the loaded updates → `Resolution` (`resolution`, `resolutions`) | which baseline an update is measured against when its file does not hold the one it names (below) |
 
@@ -239,7 +240,8 @@ carry no pointer logic of their own.
 | `task_filters.py` | snapshot + filters → the tasks kept (`branch_tasks`, `filtered_tasks`, `CodeFilter`) | the Gantt page's filters (WBS branch, status, float category, text, activity code) and the activity code filter of the PPC and Earned value pages |
 | `site_links.py` | snapshot + Dalux items + `P6Names` → one row per item: linked, to confirm or not linked, with the candidate activities (`site_links`) | same room and same lot, read as P6 activity codes; no likeness, nothing chosen among several ([ADR-0036](adr/0036-dalux-items-linked-by-room-and-lot-codes.md)) |
 | `site_alerts.py` | latest update + Dalux items → the rows of `site_links` with `alert` and `note` (`site_alerts`) | DX-01: open item, finished activity; DX-02: item open for more than 14 days, activity on the longest path; xerscope's readings, in no score ([ADR-0037](adr/0037-dalux-alerts-on-the-latest-update-only.md)) |
-| `explain.py` | `CheckResult` → formula, verdict, population, effective parameters, source (`explain`); `READINGS`: the "How to read" text of each chart and table; `KPI_FORMULAS`; `schedule_reading` and `es_min_max_reading` | read-only account of a result, shown under every check in the app; the popover of `ui.chart` and `ui.table` |
+| `explain.py` | `CheckResult` → formula, verdict, population, effective parameters, source (`explain`); what `is_critical` counts in an update (`critical_definition`) | read-only account of a result, shown under every check in the app |
+| `readings.py` | `KPI_FORMULAS`: how the figure of each card is computed, by standard; `READINGS`: the "How to read" text of each chart and table; the figures of a section put into one paragraph: `schedule_reading` and `p6_finish_reading` (Earned Schedule), `es_min_max_reading` (Earned Schedule min-max), `baseline_change_text` (a new baseline) | texts only, nothing computed, no import from the package; the formulas of `ui.kpis`, the popover of `ui.chart` and `ui.table`, the Earned value page |
 | `query.py` + `ask/` | a sentence ("critical not started in civil works") → `Asked`: for each word, the filters it may mean in this schedule (`propose`), the likeliest ones (`likeliest`), and the funnel of those the reader picks (`funnel_of`) | proposes filters and lets the reader pick, computes nothing; `query.py` is the one entry point the rest of xerscope imports, the grammar lives in `ask/` (below, "The Gantt "Ask" field") |
 
 `analysis/ask/`, one module per step: `text` (folding, tokens, typo distance), `lexicon` (a company's trade
@@ -619,7 +621,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`views/tasks.py`:** P6's Activities view: the WBS tree and its tasks in P6 order, drawn by the
   Gantt's component without its timeline (`viz.gantt_data`: `ACTIVITIES_COLUMNS`, level bands); a
   click on a task details it below with `activity_details`, and buttons step to the task before and
-  after it in the tree. A pick runs the tree and the details alone (a fragment), and sends no row again.
+  after it in the tree. `ask_field` filters the tree, as on the Gantt. A pick runs the tree and the details alone (a fragment), and sends no row again.
 - **`task_panel.py`:** the Gantt's panel around one task (its card from `activity_details`) and its
   history across updates. Opened under the Gantt for the activity picked there
   (`task_from_row_id` accepts an `a:` row id only, and the page only an activity the chart
@@ -757,6 +759,8 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_forensics.py` | the half-step reading: one hand case per step, the invariants, the finish cases, the two changelog categories it needs |
 | `test_delay_by_code.py` | the slip by activity code: one hand case per kind of delay, random networks with known delays, the page |
 | `test_variance_by_group.py` | the SV by code value and by WBS level 1: a hand-counted week, the sums, the anonymised export, the page |
+| `test_week_by_week.py` | the weeks of the chain: hand-counted plans, a remaining start, a delay, the demo's last week, the page without a baseline |
+| `test_messages.py` | the length and words of the messages |
 | `test_calendar_and_standards.py` | calendar parsing, TOML validation |
 | `test_analysis_and_viz.py` | the demo's planted findings are found, figures build |
 | `test_architecture.py` | the layer rules (`LAYERS`) and the app's import edges (`APP_EDGES`) of section 7, against every import of `src/xerscope` |

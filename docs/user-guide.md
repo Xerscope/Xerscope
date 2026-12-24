@@ -665,7 +665,11 @@ progress** page:
    W−1**.
 4. Read **PPC Start**, **PPC Finish** and **PPC W/W−1**, with **Starts kept** and **Finishes
    kept**. A dash means that nothing was due.
-5. In the **Commitments** section, read each commitment and its outcome;
+5. Optional: to read the PPC of one trade or one area, type it in **Ask the schedule**, for example "civil works", and
+   apply the filters. The figures of the week and its lists then count those tasks only, read in W−1, where the
+   commitments were made, beside the PPC without them. The chart of the weeks, the lookahead and the unplanned work do
+   not follow.
+6. In the **Commitments** section, read each commitment and its outcome;
    **Milestones committed** and **Unplanned work** are listed apart, outside the counts. In the
    **Start and finish variance** section, read how each activity's dates moved against W−1 and
    W−2.
@@ -726,7 +730,7 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
    figures of the branch are under **Figures**.
 8. To keep the rows shown, open **Table view** and click **Download CSV**.
 
-To filter the Gantt with a sentence, follow these steps on the same page:
+To filter the Gantt with a sentence, follow these steps on the same page; the **Tasks** page has the same field:
 
 1. In **Ask the schedule**, enter a sentence, for example `critical not started in civil works`, and press
    `Enter`. Each word opens a list of the filters it may mean in this schedule, each with the number of tasks it
@@ -746,6 +750,14 @@ The field reads English and French. It combines words with `and`, `or`, `not` an
 compares measures (`float < 10 d`) and reads dates (`starting next week`). The words that name
 a WBS node, a code or a resource must be the file's own. The field uses a keyword grammar; no
 model is involved.
+
+### Tasks in a period
+
+Under **Filters**, **Date in a period** picks the date to read: **Start**, **Finish**, **Early start**, **Early
+finish**, **Late start** or **Late finish**. **Period** then takes the first and the last day, both included. For
+example, **Late finish** from 2026-05-01 to 2026-05-31 keeps the tasks that must be done in May at the latest to hold the
+project finish. **Start** and **Finish** are actual once done, forecast until then; the early and late dates are those P6
+stored. The page says how many tasks have no such date: a completed task has no late date.
 
 ### Driving tasks
 
@@ -1095,7 +1107,8 @@ The app is one browser page with a menu on the left, in the sidebar, and a windo
 #### Pages
 
 The menu has six entries, the same at every screen width. On a low window, such as a 4K meeting room
-screen scaled at 300 %, the margins and the headings shrink, and a long label goes on two lines. On a phone, the button at the top left opens
+screen scaled at 300 %, the margins and the headings shrink, and a long label goes on two lines; the
+**Files** and **Baseline** windows use the full height for their content. On a phone, the button at the top left opens
 it. The pages of an entry are tabs above the page.
 
 The following table lists the pages in the order of the menu. The update column says which update a
@@ -1105,13 +1118,13 @@ that have one; it starts on the latest update.
 | Menu | Page | Update | Content |
 |---|---|---|---|
 | Overview | **Overview** (opening page) | Latest | Its title says when the project finishes and the working days lost or gained since the first update; under it, those of this update. **Percent complete**, **SPI (labor units)**, **Tasks complete**, **Critical tasks**; **Forecast finish by update**; **To look at**, the figures under a threshold, each with the page that explains it; folded: **Score by standard**, one card per available standard, computed in the background, and **Updates loaded**. |
-| Schedule | **Gantt & WBS** | Shared | **Compare with**; **Ask the schedule**; **WBS**; **Filters**: **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)**, **Driving tasks only** (off), **Logic links** (on), **Hide LOE** (on); the chart, grouped by WBS, with the columns **Task / WBS**, **Float (wd)**, **Finish** and the lists **Rows**, **Relationships**, **Scale**; the sheet of the task picked; **Trace Logic**, over the page; the tabs **Details**, **History**, **Floats and constraints**, **Trace Logic settings**; **Figures**: **Focus**, **% complete**, **Forecast finish**, **Labor hours**, **Open critical**; **Population, step by step**; **Table view**. |
-| Schedule | **Tasks** | Shared | The WBS and its tasks, with the original and remaining durations, **% complete**, start, finish and float; under it, for the task clicked, the tabs **General**, **Status**, **Resources**, **Relationships** and **Constraints**. |
+| Schedule | **Gantt & WBS** | Shared | **Compare with**; **Ask the schedule**; **WBS**; **Filters**: **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)**, **Date in a period** (Any date), **Driving tasks only** (off), **Logic links** (on), **Hide LOE** (on); the chart, grouped by WBS, with the columns **Task / WBS**, **Float (wd)**, **Finish** and the lists **Rows**, **Relationships**, **Scale**; the sheet of the task picked; **Trace Logic**, over the page; the tabs **Details**, **History**, **Floats and constraints**, **Trace Logic settings**; **Figures**: **Focus**, **% complete**, **Forecast finish**, **Labor hours**, **Open critical**; **Population, step by step**; **Table view**. |
+| Schedule | **Tasks** | Shared | **Ask the schedule**; the WBS and its tasks, with the original and remaining durations, **% complete**, start, finish and float; under it, for the task clicked, the tabs **General**, **Status**, **Resources**, **Relationships** and **Constraints**. |
 | Schedule | **Milestone trend** | Latest | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Category**, **Change**, **Search**; **Every week, side by side**. |
 | Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
-| Progress | **Earned value** | Shared | The cards; the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
-| Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
+| Progress | **Earned value** | Shared | The cards; **The last 4 weeks** (each week on its own schedule, no baseline); the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the pace (4 weeks)**; **Earned hours by task**. |
+| Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Ask the schedule**; **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
 | Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
 | Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
 | Quality | **Audit** | Shared | **Standard**, **Check**; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**); **Calculation**; **Sets**; **Calculation sheet: population, fields, sources, worked example** (P6 standard only); **Settings: how to change this check for good**. |
@@ -1395,7 +1408,7 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | Checks read `n/a` with the note `needs a baseline`; **Earned value** says "Choose a baseline from the sidebar's Baseline line (...)" | No baseline is chosen, or the update's file has none. | Choose a baseline in the window, or give `--baseline`, `--planned-baseline` or `--baseline-in-file` to `check`. |
 | Three DECM checks read `n/a` with the note `needs an update 28 days older` | 06A504a, 06A504b and 06A506c need an update dated at least 28 days before the one checked. | Load the earlier updates. On a weekly series the checks are computed from the fifth update. |
 | A page says "Load at least two XER files to compare them." or a similar sentence | **Changelog**, **Delay analysis**, **PPC & progress** and **Milestone trend** compare updates. | Load at least two updates. |
-| `N task(s) renumbered since the baseline: turn on Link by GUID in the Baseline window. ...` | Activity IDs changed since the baseline. | In the **Baseline** section of the **Files and baseline** window, select **Link renumbered tasks by GUID**. |
+| `N task(s) renumbered since the baseline: turn on Link by GUID in the Baseline window.` | Activity IDs changed since the baseline. | In the **Baseline** section of the **Files and baseline** window, select **Link renumbered tasks by GUID**. |
 | "Not found in this schedule, left out: x." | The **Ask the schedule** field finds the word nowhere in the file. | Use the file's own words. A close word of the file is offered in a list, **Did you mean**. |
 | A download button is replaced by an error `<what> not written: it still holds values of ...` | The anonymiser found original values left in the output and refused to write it. | Nothing is written. To download the data with its own names, turn off **Anonymous exports**. |
 | The page keeps an older look after an update of xerscope (other fonts) | By the app's own text: an old running copy, or a page that did not load the theme. | Stop the app and start it again with `uv run xerscope app`: it runs the code of the source folder as it is. Then reload the page with the cache bypassed (`Ctrl+Shift+R`). For the local image, run `docker compose up -d --build`. On the **Debug** page, block 12 shows what the running app read: `Config read` must say `yes`. |

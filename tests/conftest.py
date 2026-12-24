@@ -275,5 +275,15 @@ class BaselineBox:
         return self.at.run()
 
 
+def notices(area, *levels) -> list[str]:
+    """Each message of ``area`` (``ui.notices``) in full: its sentence, then what its "Why" button says of it."""
+    whys = [element.value for element in area.markdown]
+    said = []
+    for box in [box for level in levels or ("error", "warning", "info") for box in area.get(level)]:
+        why = next((text.partition("  \n")[2] for text in whys if text.startswith(f"**{box.value}**")), "")
+        said.append(f"{box.value} {why}".strip().replace("\\", ""))
+    return said
+
+
 def baseline_box(at, key="bl_choice"):
     return BaselineBox(at, key)

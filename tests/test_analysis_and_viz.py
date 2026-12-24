@@ -17,7 +17,7 @@ from rulekit import STANDARDS, codes, run_on_store
 import xerscope
 from xerscope.analysis import Baseline, health_history
 from xerscope.analysis.activity_trail import logic_by_update
-from xerscope.analysis.explain import READINGS
+from xerscope.analysis.readings import READINGS
 from xerscope.analysis.relationship_changes import relationship_changes
 from xerscope.analysis.wbs import rollup
 from xerscope.app import theme as app_theme

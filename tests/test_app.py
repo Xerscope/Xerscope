@@ -25,6 +25,7 @@ from conftest import (
     files_upload,
     folder_input,
     missing,
+    notices,
     open_files,
     pick_project,
     project_box,
@@ -208,7 +209,7 @@ def test_pages_comparing_updates_ask_for_two_and_show_nothing_else(one_file_app,
 
 def test_earned_value_renders_with_a_single_update(one_file_app):
     """Earned value measures one update against its baseline: one file is enough, the page shows its
-    six indicators, the eleven of the Earned Schedule, the four of the Earned Schedule min-max and its two
+    six indicators, the ten of the Earned Schedule, the four of the Earned Schedule min-max and its two
     charts, and does not ask for a second update."""
     one_file_app.switch_page("views/earned_value.py").run()
     _ok(one_file_app)
@@ -222,7 +223,6 @@ def test_earned_value_renders_with_a_single_update(one_file_app):
         "Plan reached",
         "Time gap",
         "SPI(t)",
-        "SPI (4 weeks)",
         "Pace (4 weeks)",
         "Pace (all updates)",
         "Planned finish",
@@ -1012,7 +1012,7 @@ def test_earned_value_shows_the_spi_of_the_last_four_weeks_and_the_forecast_fini
     def card(label: str) -> str:
         return next(metric.value for metric in at.metric if metric.label == label)
 
-    assert (card("SPI (labor units)"), card("SPI (4 weeks)")) == ("0.88", "1.00")
+    assert (card("SPI (labor units)"), card("SPI (4 weeks)")) == ("0.88", "0.46")  # test_week_by_week.py
     spi = next(metric for metric in at.metric if metric.label == "SPI (labor units)")
     assert re.fullmatch(r"[+-]\d\.\d\d", spi.delta), spi.delta  # one plan in both updates: the change is read
     assert card("Planned finish") == "20 Mar 2026"
@@ -1027,29 +1027,17 @@ def test_earned_value_shows_the_spi_of_the_last_four_weeks_and_the_forecast_fini
     third = at.selectbox(key="ev_snap").options[2]
     at.selectbox(key="ev_snap").set_value(third).run()
     _ok(at)
-    assert (card("TSPI (planned finish)"), card("SPI (4 weeks)")) == ("1.25", "–")
+    assert card("TSPI (planned finish)") == "1.25" and "SPI (4 weeks)" not in [metric.label for metric in at.metric]
 
 
-def test_the_help_of_the_spi_over_four_weeks_names_the_settings_as_the_baseline_window_does(app):
-    """The help says how the figure is calculated and which settings it is meant for; the settings carry
-    the labels of the Baseline window."""
-    from xerscope.analysis.baseline import DEFAULT_EV_BASIS
-    from xerscope.app import baseline_window, session
-
+def test_the_help_of_the_spi_over_four_weeks_says_what_it_reads_and_what_it_does_not(app):
+    """The help says how the figure is calculated, that no baseline enters it, and what to read beside it."""
     app.switch_page("views/earned_value.py").run()
     _ok(app)
     card = next(metric for metric in app.metric if metric.label == "SPI (4 weeks)")
     assert "Σ ΔEV / Σ ΔPV" in card.help and "1,260 h were earned for 1,520 planned: 0.83" in card.help
-    for label in (session.BL_EACH, session.EV_BASIS_LABEL[DEFAULT_EV_BASIS], session.BL_NONE):
-        assert f"*{label}*" in card.help
-    window_source = Path(baseline_window.__file__).read_text(encoding="utf-8")  # the window's Baseline section
-    for field in (
-        "Baseline of the latest update",
-        "Earned value basis",
-        "When a file has no baseline",
-        "Link renumbered tasks by GUID",
-    ):
-        assert f"{field}: " in card.help and f'"{field}' in window_source
+    assert "no baseline" in card.help and "SPI (labor units)" in [metric.label for metric in app.metric]
+    assert "Read it with SPI (labor units)" in card.help
 
 
 def test_debug_reads_the_earned_schedule_on_a_task_code(tmp_path, monkeypatch):
@@ -1419,7 +1407,7 @@ def test_an_export_that_cannot_be_read_is_said_in_the_sidebar_when_an_update_nam
 
     baseline_box(at).set_value(BL_EACH)
     _ok(at)
-    assert any(error.value.startswith("Baselines export not read: export") for error in at.sidebar.error)
+    assert any(said.startswith("Baselines export not read. export") for said in notices(at.sidebar, "error"))
     damaged = hashlib.sha256((tmp_path / "export.xml").read_bytes()).hexdigest()
     assert not [key for key in at.session_state.get("_xml_baselines", {}) if key[1] == damaged]
 
@@ -3792,6 +3780,30 @@ def test_uploaded_standard_is_in_the_picker_on_the_run_that_loads_it(app):
     _ok(app)
     assert any(s.value.startswith("Loaded") for s in app.success)
     assert "My standard" in app.segmented_control(key="health_std").options
+
+
+@pytest.mark.oracle("property")
+def test_the_tasks_page_keeps_the_tasks_of_a_sentence_once_the_reader_shows_them(app, store):
+    """The page keeps what the Gantt keeps: the tasks of the filters picked, with the branches that hold them, open.
+    A task picked before and hidden by the filters is no longer detailed; "Show all" brings the tree back."""
+    tasks = store.latest.activities
+    wanted = set(tasks.loc[(tasks["status"] == "Not started") & tasks["is_milestone"], "task_code"])
+    assert wanted and "C3010" not in wanted
+    app.switch_page("views/tasks.py").run()
+    app.session_state["tasks_picked"] = "C3010"
+    app.text_input(key="tasks_ask").set_value("milestones not started").run()
+    _ok(app)
+    assert _drawn(app) == set(tasks["task_code"])  # nothing is filtered before the button
+    app.button(key="tasks_ask_apply").click().run()
+    _ok(app)
+    data = _gantt_data(app)
+    branches = {row["id"] for row in data["rows"] if row["kind"] == "wbs"}
+    assert _drawn(app) == wanted and set(data["open"]) == branches
+    assert branches < {f"w:{wbs_id}" for wbs_id in store.latest.wbs["wbs_id"]} | {data["rows"][0]["id"]}
+    assert data["selected"] is None and not app.tabs
+    app.button(key="tasks_ask_clear").click().run()
+    _ok(app)
+    assert _drawn(app) == set(tasks["task_code"])
 
 
 def test_tasks_lists_the_wbs_and_its_tasks_and_details_the_one_picked(app):
