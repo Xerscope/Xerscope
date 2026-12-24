@@ -607,6 +607,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   What several pages read of one update is in `cache.py`: `project_point` (Overview, Gantt), `ppc_by_week`
   (Overview, PPC). Overview's "To look at" says the PPC and the SPI in the report's words (`report/sections.py`,
   `performance_alerts`), and recalculates nothing: what moved the finish is left to Delay analysis.
+  `ask_field.asked_of_update` puts the Ask field on the pages that list tasks without redrawing them (`changelog`,
+  `milestones`, `health`); `task_filters.rows_of_tasks` keeps their rows, a relationship by either end.
 - **Site items:** a Dalux export and the column file, uploaded, against the latest update only: the alerts, the
   items not judged, the rooms and lots no task carries. The same functions as `xerscope dalux --xer`
   (`dalux/`, `analysis/site_alerts.py`). The two files and the limit in days stay in the session while other

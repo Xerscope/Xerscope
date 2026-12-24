@@ -238,6 +238,9 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - Tasks: the Ask field of the Gantt, with the same readings; the tree keeps the tasks of the filters picked.
 - PPC: the Ask field gives the PPC of the week of any set of tasks, read in the update that made the commitments,
   beside the PPC of the whole.
+- Changelog, Milestone trend, Schedule health: the Ask field. It narrows the list of changes, picks the milestones to
+  follow (six at most), and narrows the items listed under each check; no result of a check moves.
+- Ask on Tasks and PPC: "critical" and "near critical" found no task; they read the same tasks as on the Gantt.
 - Gantt & WBS: Trace Logic, named as in P6, replaces the breadcrumb of the task panel. It takes the page, opened
   from the sheet or by a long press on a task. The task stands between its predecessors and successors, every
   one of them from the first level on, one box per level, up to six levels on each side; a crowded level is

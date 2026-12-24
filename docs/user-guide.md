@@ -484,7 +484,9 @@ the activities that each check found. To read the checks in the app, follow thes
    has one row per check.
 2. In the **Detail by check** section, click a check. Its panel gives what the check measures,
    its calculation, its population, its source and the items it found.
-   **Show the N tasks in the Gantt** opens those activities in the schedule.
+   **Show the N tasks in the Gantt** opens those activities in the schedule. To read the items of one trade or
+   one area, type it in **Ask the schedule** above the checks: the lists follow, the results and the downloads
+   stay those of the whole schedule.
 3. To see a check over time, go to **Trend across updates**, click **Compute the trend on the N
    updates**, then choose the check in **Check**.
 4. To keep the results, click **Summary (CSV)** or **All flagged items (CSV)**.
@@ -562,7 +564,8 @@ updates, follow these steps on the **Changelog** page:
    update and the one before it.
 2. Read the cards: **Forecast finish**, **Added / deleted**, **Logic changes**, **Durations
    changed**, **Retroactive actuals** and **Became critical**.
-3. In the **All changes** section, narrow the list with **Category**, **Change** and **Search**.
+3. In the **All changes** section, narrow the list with **Ask the schedule**, **Category**, **Change** and
+   **Search**. A sentence such as "critical in civil works" is read in the newer update.
    To keep the whole list, click **Download changelog (CSV)**.
 
 To compare two files on the command line, older first, run the `changelog` command. It prints
@@ -644,7 +647,8 @@ needs at least two updates. Follow these steps on the **Milestone trend** page:
 
 1. In **Milestones and key tasks (up to 6)**, choose the milestones or activities. The page
    starts on the finish milestones of the latest update, critical first; the **Finish
-   milestones**, **Critical milestones** and **Clear** buttons set the list in one click.
+   milestones**, **Critical milestones** and **Clear** buttons set the list in one click. Or type the milestones
+   in **Ask the schedule**, for example "commissioning milestones in May": the page follows six of them at most.
 2. Read the chart, one line per milestone. The last point is red when the milestone moved later
    in the last update and green when it moved earlier.
 3. In the **Slippage** section, read the slip of each milestone in working days on its own
@@ -1120,13 +1124,13 @@ that have one; it starts on the latest update.
 | Overview | **Overview** (opening page) | Latest | Its title says when the project finishes and the working days lost or gained since the first update; under it, those of this update. **Percent complete**, **SPI (labor units)**, **Tasks complete**, **Critical tasks**; **Forecast finish by update**; **To look at**, the figures under a threshold, each with the page that explains it; folded: **Score by standard**, one card per available standard, computed in the background, and **Updates loaded**. |
 | Schedule | **Gantt & WBS** | Shared | **Compare with**; **Ask the schedule**; **WBS**; **Filters**: **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)**, **Date in a period** (Any date), **Driving tasks only** (off), **Logic links** (on), **Hide LOE** (on); the chart, grouped by WBS, with the columns **Task / WBS**, **Float (wd)**, **Finish** and the lists **Rows**, **Relationships**, **Scale**; the sheet of the task picked; **Trace Logic**, over the page; the tabs **Details**, **History**, **Floats and constraints**, **Trace Logic settings**; **Figures**: **Focus**, **% complete**, **Forecast finish**, **Labor hours**, **Open critical**; **Population, step by step**; **Table view**. |
 | Schedule | **Tasks** | Shared | **Ask the schedule**; the WBS and its tasks, with the original and remaining durations, **% complete**, start, finish and float; under it, for the task clicked, the tabs **General**, **Status**, **Resources**, **Relationships** and **Constraints**. |
-| Schedule | **Milestone trend** | Latest | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
-| Changes | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Category**, **Change**, **Search**; **Every week, side by side**. |
+| Schedule | **Milestone trend** | Latest | **Ask the schedule**; **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
+| Changes | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Ask the schedule**, **Category**, **Change**, **Search**; **Every week, side by side**. |
 | Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
 | Progress | **Earned value** | Shared | The cards; the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the 4 weeks' figures**; **Earned hours by task**. |
 | Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Ask the schedule**; **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
 | Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
-| Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
+| Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Ask the schedule** and **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
 | Quality | **Audit** | Shared | **Standard**, **Check**; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**); **Calculation**; **Sets**; **Calculation sheet: population, fields, sources, worked example** (P6 standard only); **Settings: how to change this check for good**. |
 | Quality | **Messages** | All | What reading the files said: under **By message**, one row per message with its category (calendars, codes, dates, values, structure, limits), the files it comes from and the rows it counts, summed over them; under **By file**, each file's own line. **Categories** filters both. |
 | None: set aside, at the address `/report` | **Report** | **Update**, or **Month** | **Period** (Week or Month), **Read the slip by**; **1. Start from a layout**; **2. Choose the sections**; **3. Read and comment**, with a reason per change for a month; **4. Download**. |

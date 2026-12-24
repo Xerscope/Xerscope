@@ -114,6 +114,20 @@ def filtered_tasks(
     return tasks
 
 
+def rows_of_tasks(rows: pd.DataFrame, task_codes: Collection[str] | None) -> pd.DataFrame:
+    """Return the ``rows`` about one of ``task_codes``: the task's own, or a relationship with it at either end.
+
+    None keeps every row.
+    """
+    if task_codes is None:
+        return rows
+    is_kept = pd.Series(False, index=rows.index)
+    for column in ("task_code", "pred_code", "succ_code"):
+        if column in rows:
+            is_kept |= rows[column].isin(task_codes)
+    return rows[is_kept]
+
+
 def dated_within(tasks: pd.DataFrame, date_column: str, first_day: date, last_day: date) -> pd.DataFrame:
     """Return the rows of ``tasks`` whose ``date_column`` falls from ``first_day`` to ``last_day``, both days whole.
 

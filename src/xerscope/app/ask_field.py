@@ -16,9 +16,11 @@ from xerscope.analysis import query
 from xerscope.analysis.ask.vocab import Vocabulary
 from xerscope.analysis.baseline import Baseline
 from xerscope.analysis.populations import Funnel
+from xerscope.analysis.wbs import tree
 from xerscope.app import ui
 from xerscope.app.cache import memo
 from xerscope.app.loading import file_variants, lexicon, refusals
+from xerscope.viz import categorise
 from xerscope.xer import Snapshot
 
 PER_ROW = 3  # lists side by side
@@ -39,6 +41,12 @@ def ask_sentence(column, page: str) -> str:
     )[: query.MAX_CHARS]
 
 
+def asked_of_update(page: str, snapshot: Snapshot, baseline: Baseline | None) -> Funnel | None:
+    """Draw the field and its lists over every task of the update; return the funnel applied, None without one."""
+    nodes = memo(("wbs_tree", snapshot.source), tree, snapshot, baseline=False)
+    return asked_funnel(ask_sentence(st, page), page, snapshot.activities, snapshot, nodes, baseline)
+
+
 def asks_for_level_of_effort(sentence: str, snapshot: Snapshot, nodes: pd.DataFrame) -> bool:
     """Return whether the sentence names level-of-effort tasks, for a page that hides them."""
     return bool(sentence) and query.names_level_of_effort(sentence, _vocabulary(snapshot, nodes))
@@ -55,6 +63,8 @@ def asked_funnel(
     """Draw what the sentence may mean and return the funnel of the readings picked, None until it is applied."""
     if not sentence:
         return None
+    # "critical" and "near critical" read the category the Gantt draws, on every page
+    tasks = tasks.assign(category=categorise(tasks))
     population = query.Population(tasks, snapshot, nodes, baseline, _vocabulary(snapshot, nodes))
     held = _held(page, sentence, snapshot)
     try:
