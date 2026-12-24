@@ -22,7 +22,7 @@ from typing import NamedTuple
 import pandas as pd
 import streamlit as st
 
-from xerscope.analysis.readings import READINGS
+from xerscope.analysis.readings import KPI_HELP, READINGS, SECTION_CAPTIONS
 from xerscope.analysis.task_filters import search_mask as _search_mask
 from xerscope.app.glossary import GLOSSARY, spelled_out
 from xerscope.app.table_filters import FILTER_HINT, FILTER_RULE, as_dates, keep_mask
@@ -55,6 +55,10 @@ STATUS_STYLE = {
 GANTT = st.components.v2.component("xerscope_gantt", **gantt_assets())  # type: ignore[arg-type]
 # the Gantt's Trace Logic (viz/logic_graph.js), registered the same way
 LOGIC_GRAPH = st.components.v2.component("xerscope_logic_graph", **logic_graph_assets())  # type: ignore[arg-type]
+# what shuts the menu on a phone: a component, as deploy/Caddyfile refuses the inline script of st.html
+MENU_CLOSER = st.components.v2.component(
+    "xerscope_page_menu", js=Path(__file__).with_name("page_menu.js").read_text(encoding="utf-8")
+)
 
 
 STRICT_READINGS = "XERSCOPE_STRICT_READINGS"  # set by the tests: a figure without a reading raises
@@ -431,6 +435,9 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "deleted": ("Deleted", "bool", HELP_NEW),
     "earned_hr_week": ("Earned this week (h)", "h0", HELP_EARNED_HR_WEEK),
     "actual_hr_week": ("Actual this week (h)", "h0", HELP_EARNED_HR_WEEK),
+    "budget_before_hr": ("Budget before (h)", "h0", "Budgeted labor hours in the schedule compared against."),
+    "budget_now_hr": ("Budget now (h)", "h0", "Budgeted labor hours in the update."),
+    "ev_now_hr": ("EV, new budget (h)", "h0", "Hours earned if the update's own budget were used."),
     "budget_hr": ("Budget (h)", "h0", "Σ labor budget hours of the WBS node's tasks (docs/formulas.md)."),
     "activities_progressed": (
         "Tasks progressed",
@@ -764,26 +771,32 @@ def delta_colour(delta, colour: str) -> str:
     return "off" if delta is not None and _ZERO.match(str(delta).strip()) else colour
 
 
-def kpis(items: Sequence[tuple], formulas: Mapping[str, Mapping[str, str]] | None = None) -> None:
+def kpis(
+    items: Sequence[tuple],
+    formulas: Mapping[str, Mapping[str, str]] | None = None,
+    helps: Mapping[str, str] = KPI_HELP,
+) -> None:
     """A readout, one line per figure: (label, value[, delta[, help[, delta_color]]]). Past four
     figures the lines run in two columns. The lines are st.metric, drawn as rows by style.css.
     ``formulas`` (label -> standard -> formula, analysis/readings.py KPI_FORMULAS) opens a
-    "Formulas" popover under the readout for the labels it knows."""
+    "Formulas" popover under the readout for the labels it knows. A figure given no help takes the
+    one ``helps`` holds for its label (analysis/readings.py KPI_HELP); a help that depends on the
+    data is given with the figure."""
     labels = tuple(str(item[0]) for item in items)
     with st.container(key=f"kpis_{zlib.crc32('|'.join(labels).encode()):08x}"):
         columns = st.columns(2, gap="large") if len(items) > 4 else [st.container()]
         per_column = -(-len(items) // len(columns))  # read down the first column, then the second
         for index, item in enumerate(items):
-            _figure(columns[index // per_column], index, item)
+            _figure(columns[index // per_column], index, item, helps)
     if formulas:
         formulas_popover(labels, formulas)
 
 
-def _figure(box, index: int, item: tuple) -> None:
+def _figure(box, index: int, item: tuple, helps: Mapping[str, str]) -> None:
     """One line of a readout, drawn in ``box``: (label, value[, delta[, help[, delta_color]]])."""
     label, value, *rest = item
     delta = rest[0] if len(rest) > 0 else None
-    help_ = rest[1] if len(rest) > 1 else None
+    help_ = (rest[1] if len(rest) > 1 else None) or helps.get(label)
     colour = rest[2] if len(rest) > 2 else "normal"
     help_ = "\n\n".join(part for part in (help_, spelled_out(label)) if part) or None
     delta_color = delta_colour(delta, colour)
@@ -856,7 +869,10 @@ def page_menu(sections: Mapping[str, list[st.Page]], current: st.Page) -> None:
     """Write the menu in the sidebar, the same at every width: one entry per section, which opens its first page."""
     first_pages = {name: _shown_pages(pages)[0] for name, pages in sections.items()}
     shown = next(name for name, pages in sections.items() if current in pages)
-    _page_links(st.sidebar.container(key="page_menu"), first_pages, shown)
+    menu = st.sidebar.container(key="page_menu")
+    _page_links(menu, first_pages, shown)
+    with menu:
+        MENU_CLOSER(key="page_menu_closer")
 
 
 def section_tabs(sections: Mapping[str, list[st.Page]], current: st.Page) -> None:
@@ -880,7 +896,12 @@ def glossary() -> None:
 
 
 def section(title: str, caption: str = "") -> None:
+    """Write a section heading and the line under it: ``caption``, else the one of its title.
+
+    The fixed captions are analysis/readings.py SECTION_CAPTIONS; one that depends on the data is given.
+    """
     st.subheader(title)
+    caption = caption or SECTION_CAPTIONS.get(title, "")
     if caption:
         st.caption(caption)
 

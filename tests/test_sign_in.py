@@ -8,8 +8,7 @@ one exceeded is refused.
 """
 
 import ast
-import base64
-import json
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -23,14 +22,9 @@ HOUR = 3600
 MINUTE = 60
 
 
-def _token(claims: dict) -> str:
-    """An ID token as oauth2-proxy passes it: header.payload.signature, base64url without padding."""
-    part = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip("=")
-    return f"Bearer eyJhbGciOiJFUzI1NiJ9.{part}.c2lnbmF0dXJl"
-
-
-def _reader(signed_in: int | None, email: str = "ann@example.com") -> sign_in.Reader:
-    return sign_in.Reader(email=email, signed_in=signed_in, device="Firefox")
+def _reader(signed_in: int, email: str = "ann@example.com") -> sign_in.Reader:
+    """A reader whose token outlives every limit of the session: the token's own expiry has its tests below."""
+    return sign_in.Reader(email, signed_in, "Firefox", expires=signed_in + 24 * HOUR, connection="tab 1")
 
 
 @pytest.fixture
@@ -38,38 +32,6 @@ def started(monkeypatch):
     """The app started at t=1 000 000; sign-ins after it."""
     monkeypatch.setattr(sign_in, "APP_STARTED", 1_000_000.0)
     return 1_000_000
-
-
-@pytest.mark.oracle("standard")
-@pytest.mark.parametrize(
-    ("authorization", "expected"),
-    [
-        (_token({"iat": 1_000_500, "sub": "x"}), 1_000_500),
-        ("bearer " + _token({"iat": 7}).split(" ")[1], 7),  # the scheme is case-insensitive (RFC 9110 §11.1)
-        (_token({"sub": "x"}), None),  # no iat
-        (_token({"iat": True}), None),  # a JSON boolean is not a time
-        (_token({"iat": "1000500"}), None),  # a string is not a NumericDate (RFC 7519 §2)
-        ("Basic dXNlcjpwYXNz", None),
-        ("Token " + _token({"iat": 7}).split(" ")[1], None),  # a readable JWT under another scheme
-        ("Bearer only.two", None),
-        ("Bearer a.!!!.c", None),  # not base64url
-        ("Bearer a.WzFd.c", None),  # JSON, but a list
-        ("", None),
-    ],
-)
-def test_the_sign_in_is_named_by_the_id_token_iat(authorization, expected):
-    assert sign_in.token_issued_at(authorization) == expected
-
-
-@pytest.mark.oracle("standard")
-def test_the_reader_comes_from_the_headers_caddy_copied():
-    headers = {
-        "x-auth-request-email": " Ann@Example.com ",
-        "Authorization": _token({"iat": 5}),
-        "User-Agent": "Firefox",
-    }
-    assert sign_in.reader_from_headers(headers) == sign_in.Reader("ann@example.com", 5, "Firefox")
-    assert sign_in.reader_from_headers({"Authorization": _token({"iat": 5})}) is None  # nobody named
 
 
 @pytest.mark.oracle("standard")
@@ -90,6 +52,9 @@ def test_the_readers_file_is_read_like_oauth2_proxy_reads_it(tmp_path):
         # 7.3.2: 8 hours from the sign-in, the limit itself still accepted
         ("8 h exactly", 8 * HOUR, None, True, False, False),
         ("8 h and 1 s", 8 * HOUR + 1, None, True, False, True),
+        # 2.2.1: a sign-in time in the future would outlive every limit; two clocks may differ by 5 minutes
+        ("signed in 5 min ahead of the clock", -5 * MINUTE, None, True, False, False),
+        ("signed in 5 min and 1 s ahead", -5 * MINUTE - 1, None, True, False, True),
         # 7.3.1: 30 minutes since the last action
         ("idle 30 min exactly", HOUR, 30 * MINUTE, True, False, False),
         ("idle 30 min and 1 s", HOUR, 30 * MINUTE + 1, True, False, True),
@@ -114,7 +79,6 @@ def test_refusal_decision_table(started, case, reader_age_s, idle_s, allowed, en
 def test_a_sign_in_without_a_reader_or_from_before_the_start_is_refused(started):
     registry, readers = sign_in.Registry(), {"ann@example.com"}
     assert sign_in.refusal(None, started + 10, readers, registry) == "No reader is signed in."
-    assert sign_in.refusal(_reader(None), started + 10, readers, registry) is not None  # no iat
     # the registry is memory: a sign-in from before a restart cannot have been ended or timed out here
     assert sign_in.refusal(_reader(started - 1), started + 10, readers, registry) is not None
     assert sign_in.refusal(_reader(started), started + 10, readers, registry) is None
@@ -406,6 +370,57 @@ def test_a_poll_is_not_an_action_for_the_idle_limit(remote):
     with pytest.raises(_Rerun):
         poll()
     assert (remote.reruns, remote.calls) == (["app"], ["poll"])
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("case", "opened_s", "then_s", "connection", "refused"),
+    [
+        # 9.2.1: accepted within the token's validity only; RFC 7519 4.1.4: refused on or after the expiry
+        ("opened 1 s before the expiry", None, HOUR - 1, "tab 1", False),
+        ("opened at the expiry", None, HOUR, "tab 1", True),
+        # the page a valid token opened then lives by the session's limits, 7.3.1 and 7.3.2
+        ("open since the sign-in", 0, HOUR + 1, "tab 1", False),
+        # Streamlit gives a page that reconnects its state back: the connection is new all the same
+        ("the same page, reconnected", 0, HOUR + 1, "tab 1 again", True),
+        ("no key in the handshake", 0, HOUR + 1, "", True),
+    ],
+)
+def test_an_expired_token_opens_no_page(started, case, opened_s, then_s, connection, refused):
+    session = {}
+    signed_in = started + 100
+
+    def reader(connection):
+        return sign_in.Reader("ann@example.com", signed_in, "Firefox", signed_in + HOUR, connection)
+
+    if opened_s is not None:
+        opened_as = connection and "tab 1"  # without a key, the opening had none either
+        assert sign_in.expiry_refusal(reader(opened_as), signed_in + opened_s, session) is None
+    reason = sign_in.expiry_refusal(reader(connection), signed_in + then_s, session)
+    assert (reason is not None) is refused, case
+
+
+@pytest.mark.oracle("standard")
+def test_an_expired_token_of_another_sign_in_is_not_taken_for_the_one_that_opened_the_page(started):
+    session = {}
+    first = sign_in.Reader("ann@example.com", started + 100, "Firefox", started + 100 + HOUR, "tab 1")
+    other = sign_in.Reader("ann@example.com", started + 50, "Firefox", started + 50 + HOUR, "tab 1")
+    assert sign_in.expiry_refusal(first, started + 200, session) is None
+    assert sign_in.expiry_refusal(other, started + 2 * HOUR, session) is not None
+
+
+@pytest.mark.oracle("standard")
+def test_the_whole_app_refuses_a_page_opened_with_an_expired_token(signed_in_app):
+    """The page already open goes on; a new tab shows the way to sign in and nothing of the data."""
+    reader = signed_in_app.reader
+    signed_in_app.reader = replace(reader, expires=signed_in_app.now + HOUR)
+    page = AppTest.from_file(APP, default_timeout=120).run()
+    signed_in_app.reader = replace(reader, expires=signed_in_app.now - 1)
+    page.run()
+    assert _shown(page) != ["Sign in again"]
+    new_tab = AppTest.from_file(APP, default_timeout=120).run()
+    assert _shown(new_tab) == ["Sign in again"]
+    assert "files_open" not in new_tab.session_state  # the loader never ran
 
 
 def _shown(at: AppTest) -> list[str]:

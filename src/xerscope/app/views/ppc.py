@@ -108,13 +108,7 @@ def show_lookahead(week_rows: pd.DataFrame, series: pd.DataFrame) -> None:
 
     One pair of figures per horizon the series reaches.
     """
-    ui.section(
-        "Lookahead reliability",
-        "How well the plans of the earlier updates saw this week coming (Hamzeh, Ballard & Tommelein 2012). "
-        "TA: share of this week's commitments the plan of n updates before already held for it. TMR: share of "
-        "what that earlier plan held for this week that was done. The sources measure one and two weeks "
-        "ahead; four and eight are this project's reading.",
-    )
+    ui.section("Lookahead reliability")
     if week_rows.empty:
         st.caption("No earlier update reaches this week: nothing to compare.")
         return
@@ -143,43 +137,12 @@ def show_lookahead(week_rows: pd.DataFrame, series: pd.DataFrame) -> None:
 def show_kpis(week: pd.Series, project_progress: pd.Series) -> None:
     ui.kpis(
         [
-            (
-                "PPC Start",
-                _pct(week["ppc_start"]),
-                None,
-                "Starts kept / starts committed; n/a when nothing was due to start",
-            ),
-            (
-                "PPC Finish",
-                _pct(week["ppc_finish"]),
-                None,
-                "Finishes kept / finishes committed (Last Planner: complete / planned); n/a when nothing "
-                "was due to finish",
-            ),
-            (
-                "PPC W/W−1",
-                _pct(week["ppc_week"]),
-                None,
-                "(Starts + finishes kept) / (starts + finishes committed); n/a when nothing was due",
-            ),
-            (
-                "Starts kept",
-                f"{week['starts_kept']} / {week['starts_committed']}",
-                None,
-                "Not started at W−1, start at W−1 on or before this status date; actual start on or before it now",
-            ),
-            (
-                "Finishes kept",
-                f"{week['finishes_kept']} / {week['finishes_committed']}",
-                None,
-                "Not complete at W−1, finish at W−1 on or before this status date; actual finish on or before it now",
-            ),
-            (
-                "Project progress",
-                ui.fmt_number(project_progress["progress_pts"], "{:+.2f} pts"),
-                None,
-                "Earned labor hours this week / budget hours (baseline hours and EV technique when a baseline is set)",
-            ),
+            ("PPC Start", _pct(week["ppc_start"])),
+            ("PPC Finish", _pct(week["ppc_finish"])),
+            ("PPC W/W−1", _pct(week["ppc_week"])),
+            ("Starts kept", f"{week['starts_kept']} / {week['starts_committed']}"),
+            ("Finishes kept", f"{week['finishes_kept']} / {week['finishes_committed']}"),
+            ("Project progress", ui.fmt_number(project_progress["progress_pts"], "{:+.2f} pts")),
         ],
         formulas=KPI_FORMULAS,
     )
@@ -206,7 +169,7 @@ def show_commitments_and_wbs(commitments: pd.DataFrame, wbs_progress: pd.DataFra
                 reading="ppc_commitments",
             )
     with right:
-        ui.section("Progress by WBS", "Points of % complete gained this week, weighted by labor hours.")
+        ui.section("Progress by WBS")
         ui.table(
             wbs_progress.rename(columns={"wbs_l1": "wbs_code"}),
             columns=WBS_COLUMNS,
@@ -235,11 +198,7 @@ def show_milestones_and_unplanned(milestones: pd.DataFrame, unplanned: pd.DataFr
                 reading="ppc_milestones",
             )
     with right:
-        ui.section(
-            "Unplanned work",
-            "Tasks absent from W−1 with an actual start on or before this status date: done outside "
-            "W−1's plan, out of the PPC counts.",
-        )
+        ui.section("Unplanned work")
         if unplanned.empty:
             st.caption("No new task started this week.")
         else:
@@ -263,7 +222,7 @@ def show_renumbered(pairs: pd.DataFrame) -> None:
 
 
 def show_progress_by_activity(progress: pd.DataFrame, previous, current) -> None:
-    ui.section("Progress by task", "Tasks whose % complete, earned or actual hours moved this week.")
+    ui.section("Progress by task")
     moved = progressed_tasks(progress).sort_values("earned_hr_week", ascending=False)
     ui.table(
         moved,
@@ -277,12 +236,7 @@ def show_progress_by_activity(progress: pd.DataFrame, previous, current) -> None
 
 
 def show_variances(variances: pd.DataFrame, sources: list[str], current) -> None:
-    ui.section(
-        "Start and finish variance",
-        "Per task, working days of its calendar between its date in an earlier update and now "
-        "(reference − current): negative = later than W−1 / W−2. Blank when either date is missing; "
-        "milestones have only their own end. Tasks that moved shown; the CSV has every task.",
-    )
+    ui.section("Start and finish variance")
     moved = moved_variances(variances).sort_values(VARIANCE_COLUMNS)
     ui.table(
         moved,

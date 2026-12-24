@@ -632,6 +632,38 @@ def scaled_gantt(gantt, check) -> None:
     open_page(page, "gantt")
 
 
+def menu_picks(page, menu, check) -> None:
+    """On a phone the menu, which covers the page, closes once an entry is picked, by a tap or with the keyboard,
+    and the keyboard goes on from the page; on a desktop it stays. The menu is shut on a phone at the start."""
+    is_page_focused = "() => document.activeElement === document.querySelector('[data-testid=stMain]')"
+    menu_right = "node => node.getBoundingClientRect().right"
+    height = page.viewport_size["height"]
+    for name, pick in (("a tap", lambda link: link.click()), ("Enter", lambda link: link.press("Enter"))):
+        page.get_by_test_id("stExpandSidebarButton").click()
+        page.wait_for_timeout(700)
+        check(f"on a phone the menu's button opens it, before {name}", menu.evaluate(menu_right) > 0)
+        pick(menu.locator("a").nth(2))
+        settle(page)
+        page.wait_for_timeout(700)
+        right_px, is_focused = menu.evaluate(menu_right), page.evaluate(is_page_focused)
+        check(
+            f"on a phone {name} on an entry shuts the menu ({right_px:.0f} px), the page has the focus ({is_focused})",
+            right_px <= 0 and is_focused,
+        )
+        if right_px > 0:
+            page.get_by_test_id("stSidebarCollapseButton").get_by_role("button").click()
+            page.wait_for_timeout(700)
+    page.set_viewport_size({"width": 1440, "height": height})
+    page.get_by_test_id("stExpandSidebarButton").click()  # the browser keeps the menu shut, whatever the width
+    page.wait_for_timeout(700)
+    menu.locator("a").nth(2).click()
+    settle(page)
+    page.wait_for_timeout(700)
+    is_beside = menu.evaluate("node => node.getBoundingClientRect().left") >= 0
+    check("on a desktop the menu stays beside the page picked", is_beside and not page.evaluate(is_page_focused))
+    open_page(page, "gantt")
+
+
 def menu_and_tabs(gantt, check) -> None:
     """One menu at every width: beside the page on a desktop, behind its button on a phone. The current entry
     and the current tab are in bold, their link says so in words, and a tab opens its page."""
@@ -641,8 +673,7 @@ def menu_and_tabs(gantt, check) -> None:
     page.wait_for_timeout(700)
     right_px = menu.evaluate("node => node.getBoundingClientRect().right")
     check(f"on a phone the menu leaves the page free (it ends at {right_px:.0f} px)", right_px <= 0)
-    page.set_viewport_size({"width": 1440, "height": size["height"]})
-    page.wait_for_timeout(700)
+    menu_picks(page, menu, check)
     sections = menu.locator("a").all_inner_texts()
     check(f"the menu has six entries ({', '.join(sections)})", len(sections) == 6)
     tabs.get_by_role("link", name="Tasks").click()

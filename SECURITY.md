@@ -45,7 +45,7 @@ Time to fix, counted from the day a fixed version exists (or from the report, fo
 
 | Severity | Fixed on `main` and in the published images within |
 |---|---|
-| Critical | 3 days |
+| Critical | 7 days; 3 days when it is already exploited (its publisher says so, or CISA's Known Exploited Vulnerabilities catalog lists it) |
 | High | 14 days |
 | Medium | 30 days |
 | Low | 90 days |

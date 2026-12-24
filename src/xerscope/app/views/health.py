@@ -27,7 +27,9 @@ from xerscope.analysis.checks import (
 )
 from xerscope.analysis.explain import explain, noun
 from xerscope.analysis.rules import ACTIVITY_COLS, LINK_COLS
+from xerscope.analysis.task_filters import rows_of_tasks
 from xerscope.app import sign_in, ui
+from xerscope.app.ask_field import asked_of_update
 from xerscope.app.baselines import (
     baseline_for_checks,
     data_identity,
@@ -87,16 +89,12 @@ def show_kpis(results, standard) -> None:
     counts = status_counts(results)
     ui.kpis(
         [
-            ("Checks passed", f"{counts['pass']} / {counts['scored']}", None, "Checks with a target that meet it"),
-            ("Checks failed", counts["fail"], None, "Checks with a target that miss it"),
-            ("For review", counts["info"], None, "Reported without a pass/fail target"),
-            ("Not applicable", counts["n/a"], None, "No population, or no baseline"),
+            ("Checks passed", f"{counts['pass']} / {counts['scored']}"),
+            ("Checks failed", counts["fail"]),
+            ("For review", counts["info"]),
+            ("Not applicable", counts["n/a"]),
             # a rule that raised: a defect of the check, shown apart from n/a, only when there is one
-            *(
-                [("Errors", counts["error"], None, "Checks that could not be computed: see their note")]
-                if counts["error"]
-                else []
-            ),
+            *([("Errors", counts["error"])] if counts["error"] else []),
         ]
     )
 
@@ -110,10 +108,7 @@ def show_summary(results, standard, snapshot, sources: list[str]) -> None:
             columns.remove(optional)
     summary = full[columns]
 
-    ui.section(
-        "Results",
-        "One row per check, in the standard's order. Open a check below for its calculation and the tasks behind it.",
-    )
+    ui.section("Results")
     ui.table(
         summary,
         status="status",
@@ -199,10 +194,10 @@ def show_check_sets(results, standard, snapshot, sources: list[str]) -> None:
         show_sets(next(result for result in results if result.metric.id == chosen), snapshot, sources, f"{chosen}:")
 
 
-def show_links(result, snapshot, standard) -> None:
-    """Where to go next with this check: the Gantt on the tasks it lists, the Audit on its sets."""
+def show_links(result, flagged: pd.DataFrame, snapshot, standard) -> None:
+    """Where to go next with this check: the Gantt on the tasks ``flagged``, the Audit on its sets."""
     metric = result.metric
-    codes = flagged_codes(result.flagged)
+    codes = flagged_codes(flagged)
     with st.container(horizontal=True, gap="small"):
         if codes and st.button(
             f"Show the {len(codes)} tasks in the Gantt",
@@ -242,17 +237,20 @@ def check_title(result) -> str:
     )
 
 
-def show_flagged(result, explanation, snapshot, sources: list[str]) -> None:
-    """The items the check lists, and their download once the anonymized downloads are prepared."""
+def show_flagged(result, flagged: pd.DataFrame, explanation, snapshot, sources: list[str]) -> None:
+    """The items of the check to list, ``flagged``, and the download of them all once the anonymized downloads are
+    prepared."""
     metric = result.metric
     if result.flagged.empty:
         st.caption("No item listed for this check.")
         return
-    st.markdown(
-        f"**{explanation.flagged_label}** · {len(result.flagged)} {noun(explanation.subject, len(result.flagged))}"
-    )
+    count = len(result.flagged)
+    shown = "" if len(flagged) == count else f"{len(flagged)} asked for, of "
+    st.markdown(f"**{explanation.flagged_label}** · {shown}{count} {noun(explanation.subject, count)}")
+    if flagged.empty:
+        return
     ui.table(
-        culprits_first(result.flagged),
+        culprits_first(flagged),
         max_height=ui.TABLE_SHORT,
         key=f"flag_{metric.id}",
         reading="check_flagged",
@@ -270,17 +268,30 @@ def show_flagged(result, explanation, snapshot, sources: list[str]) -> None:
     )
 
 
-def show_check(result, explanation, snapshot, expanded: bool, sources: list[str], standard=None) -> None:
-    """One expander: what the check measures, its calculation, method and the flagged items."""
+def show_check(result, flagged: pd.DataFrame, snapshot, expanded: bool, sources: list[str], standard) -> None:
+    """One expander: what the check measures, its calculation, method and its items to list, ``flagged``."""
+    explanation = explain(result)
     with st.expander(check_title(result), expanded=expanded):
         metric_panel(result, explanation, detailed=True)
-        if standard is not None:
-            show_links(result, snapshot, standard)
-        show_flagged(result, explanation, snapshot, sources)
+        show_links(result, flagged, snapshot, standard)
+        show_flagged(result, flagged, explanation, snapshot, sources)
+
+
+def tasks_asked_for(snapshot) -> pd.Series | None:
+    """Draw the Ask field and return the Task IDs it keeps, None without a filter."""
+    asked = asked_of_update("health", snapshot, baseline_for_checks(snapshot))
+    if asked is None:
+        return None
+    st.caption(
+        "The lists below hold the items of the tasks asked for, a relationship by either end. The results, the score "
+        "and the downloads stay those of the whole schedule."
+    )
+    return asked.rows["task_code"]
 
 
 def show_details(results, snapshot, only_failed: bool, sources: list[str], standard) -> None:
     ui.section("Detail by check")
+    asked = tasks_asked_for(snapshot)
     expand_all = st.toggle(
         "Expand all",
         value=False,
@@ -292,13 +303,13 @@ def show_details(results, snapshot, only_failed: bool, sources: list[str], stand
         if group:
             st.markdown(f"#### {ui.md_text(group)}")
         for result in shown:
-            show_check(result, explain(result), snapshot, expand_all, sources, standard)
+            show_check(result, rows_of_tasks(result.flagged, asked), snapshot, expand_all, sources, standard)
 
 
 def show_trend(store, standard) -> None:
     """Computed on request: every metric on every update. Each update's results come from the
     session's cache when there, are not kept otherwise; the trend keeps only its numbers."""
-    ui.section("Trend across updates", "The same check on every loaded update, against its target.")
+    ui.section("Trend across updates")
     key = ("health_history", repr(standard))
     history = memo(key, lambda: None, keep=False)  # None until computed for this key
     if history is None:
