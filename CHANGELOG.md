@@ -551,6 +551,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- Trace Logic, History: a relationship whose type changed (FS to SS) counts as one changed, as in the Gantt and the
+  changelog, and no longer as one added and one deleted. A click on a count lists the relationships behind it.
 - Large screens scaled at 300 % (a 4K meeting room screen leaves 1280 x 600 px to the page): the title no longer
   covers the context line, no label is cut, the rows of the Gantt start higher, and the timeline keeps at least
   40 % of the width beside a task's sheet. Without scaling, the text pages stop at 1,800 px of width.

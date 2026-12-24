@@ -41,7 +41,7 @@ def store() -> SnapshotStore:
 @pytest.mark.oracle("property")
 def test_a_task_reads_first_same_then_changed(store):
     """B: first update, then identical, then its finish, its float and its links change.
-    A: its link to B changes type in update 3 (FS deleted, SS added). C: absent, first, then linked."""
+    A: its link to B changes type in update 3 (FS, then SS). C: absent, first, then linked."""
     states = change_by_update(store, ["A", "B", "C", "Z"])
     assert states["B"] == [FIRST, SAME, CHANGED]
     assert states["A"] == [FIRST, SAME, CHANGED]
@@ -62,12 +62,38 @@ def test_finish_variance_is_counted_in_working_days_and_a_later_finish_is_negati
 
 @pytest.mark.oracle("property")
 def test_links_are_counted_against_the_update_before(store):
-    """Update 3, on B: A -> B FS is gone and A -> B SS is new (a type change is a deletion and an addition,
-    the key being predecessor, successor, type), C -> B FS is new: 2 added, 1 deleted, 0 with another lag."""
+    """Update 3, on B: A -> B goes from FS to SS, one relationship changed as in the Gantt and the changelog
+    (the key is the pair, not its type); C -> B FS is new: 1 added, 0 deleted, 1 changed."""
     by_update = task_by_update(store, "B")
     counts = by_update[["links_added", "links_deleted", "links_changed"]]
     assert counts.iloc[1].tolist() == [0, 0, 0]
-    assert counts.iloc[2].tolist() == [2, 1, 0]
+    assert counts.iloc[2].tolist() == [1, 0, 1]
+
+
+@pytest.mark.oracle("property")
+def test_the_changes_of_an_update_are_those_the_changelog_writes(store):
+    """Each count can be opened: the pair, its relationships before and after, and the changelog's word."""
+    detail = task_by_update(store, "B")["link_changes"]
+    assert detail.iloc[0] == detail.iloc[1] == []
+    assert [tuple(change) for change in detail.iloc[2]] == [
+        ("A", "B", "FS", "SS", "type changed"),
+        ("C", "B", "", "FS", "added"),
+    ]
+
+
+@pytest.mark.oracle("property")
+def test_one_of_two_links_of_a_pair_deleted_is_one_changed_link():
+    """A -> B by FS and SS, then by FS alone: the pair stays linked, so 1 changed, and none deleted."""
+    tasks = [todo("A", **hours(8)), todo("B", **hours(8))]
+    series = SnapshotStore(
+        [
+            snap(tasks, [("A", "B", "FS", 0), ("A", "B", "SS", 0)], data_date="2026-03-02 08:00"),
+            snap(tasks, [("A", "B", "FS", 0)], data_date="2026-03-09 08:00"),
+        ]
+    )
+    last = task_by_update(series, "A").iloc[-1]
+    assert [last["links_added"], last["links_deleted"], last["links_changed"]] == [0, 0, 1]
+    assert [(change.before, change.after) for change in last["link_changes"]] == [("FS, SS", "FS")]
 
 
 @pytest.mark.oracle("property")
@@ -106,7 +132,12 @@ def test_the_history_writes_the_variance_with_its_sign_and_its_tone(store):
     columns = _task_columns(task_by_update(store, "B"))
     assert [(column["variance"], column["tone"]) for column in columns] == [("–", ""), ("0 wd", ""), ("-2 wd", "loss")]
     assert [column["float"] for column in columns] == ["2 wd", "2 wd", "0 wd"]
-    assert columns[2]["links"] == [2, 1, 0]
+    assert columns[2]["links"] == [1, 0, 1]
+    assert columns[1]["linkChanges"] == []
+    assert columns[2]["linkChanges"] == [
+        {"from": "A", "to": "B", "state": "changed", "label": "FS → SS", "change": "type changed"},
+        {"from": "C", "to": "B", "state": "added", "label": "+ FS", "change": "added"},
+    ]
 
 
 @pytest.mark.oracle("property")

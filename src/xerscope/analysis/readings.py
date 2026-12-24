@@ -1175,7 +1175,8 @@ READINGS: dict[str, Reading] = {
             "a row heading, or reach it with the Tab key, for what it means and every change. A click on a card "
             "traces that task, Previous task comes back, and the Gantt follows. Under History, the task from "
             "update to update: finish, finish variance against the update before (wd, negative when later), "
-            "remaining duration, total float, path, and relationships added, deleted or changed. Past 12 tasks, "
+            "remaining duration, total float, path, and relationships added, deleted or changed (type or lag), one "
+            "per pair of tasks; a click on a count lists them. Past 12 tasks, "
             "a level is folded into columns, the changed ones nearest the task, then the lowest total float; "
             "the heading counts them all."
         ),

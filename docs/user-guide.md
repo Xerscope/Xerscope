@@ -725,8 +725,10 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
    to move, turn the wheel or press `+` and `-` to zoom, **Fit** to see it all. The two **Levels** counters, **before** and
    **after**, follow the chain up to six levels. Click a card to trace that activity, and **Previous task** to
    come back. Each relationship carries its type, its lag and its change; the strip on a card has one cell per
-   update, full where the activity changed. **History** reads the activity from update to update. **Back to
-   the Gantt** or `Esc` closes it.
+   update, full where the activity changed. **History** reads the activity from update to update: its
+   dates, its float, and how many relationships were added (`+`), deleted (`−`) or changed (`Δ`). A
+   relationship that goes from FS to SS is one changed, as in the Gantt; click the count to see which:
+   `C3050 → X4030 SS+10d → FS · type changed`. **Back to the Gantt** or `Esc` closes it.
 6. **Full screen** gives the chart the whole window; Trace Logic opens over it. `Esc` closes one layer at a
    time.
 7. Below the chart, the tabs give the activity's identity, status, dates, constraints, resources and logic
