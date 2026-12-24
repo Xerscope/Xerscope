@@ -22,7 +22,7 @@ ADDED, DELETED, CHANGED = "added", "deleted", "changed"
 class RelationshipChanges:
     """The relationships of two updates compared.
 
-    ``links``: ``logic_graph.LINK_COLS``; ``kind``: ``change`` as added, deleted, changed or ""; ``on_path``:
+    ``links``: ``logic_graph.links_with_driving``; ``kind``: ``change`` as added, deleted, changed or ""; ``on_path``:
     whether the link drives between two open activities of the newer update's longest path. ``path``:
     Activity ID -> "stayed", "entered" or "left", for the open activities on either update's longest path.
     """

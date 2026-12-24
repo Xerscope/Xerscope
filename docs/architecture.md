@@ -112,7 +112,7 @@ its case reads as that code, a value that is none keeps its reading; both are sa
 The rest of `xer/` reads P6 XML exports, for their baselines only:
 
 - **`pmxml.py`:** baselines from a P6 XML export (`APIBusinessObjects`): each `BaselineProject`
-  converted to the XER tables `build_snapshot` reads (`read_pmxml_baseline`, `list_baselines`,
+  converted to the XER tables `build_snapshot` reads (`read_pmxml_baseline`,
   `choose_baseline`; `index_pmxml` / `PmxmlIndex` for what the app lists).
 - **`pmxml_scan.py`:** where the projects, baselines, calendars and resources of an export lie, found
   by searching its bytes instead of parsing every tag (`scan_export`); an export that is not plain
@@ -423,6 +423,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   (`export_contents`), the resolution of each update (`resolution_of`, cached for the series), the
   baselines read from it (`_export_baseline`, one read per baseline and basis) and the candidates of an
   undecided update (`is_undecided`, `candidates`, `suggestion`).
+- **`baseline_comparison.py`:** the latest update measured on each baseline at hand, in the Baseline window, before
+  one is chosen; on demand
 - **`baseline_window.py`:** the Baseline window (`baseline_dialog`, shortcut B): the choices it offers and their names
   (`baseline_options`, `baseline_short_name`, `banner_kind`), the fallback and the choice of each undecided
   update, the per-file table, the option "Link renumbered tasks by GUID".
@@ -521,7 +523,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `cache` reads `baselines`;
   `ask_field` reads `cache`, `loading` and `ui`;
   `window_draft` reads `baseline_file`, `session` and `ui`;
-  `baseline_window` reads `baseline_export`, `baseline_file`, `baselines`, `session`, `sign_in`, `ui`,
+  `baseline_comparison` reads `baseline_file`, `baselines`, `session`, `ui` and `window_draft`;
+  `baseline_window` reads `baseline_comparison`, `baseline_export`, `baseline_file`, `baselines`, `session`, `sign_in`, `ui`,
   `window_draft` and `xml_baselines`;
   `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `cache`, `session`,
   `ui` and `window_draft`;
@@ -535,7 +538,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `session`, `ui` and `window_draft`;
   `streamlit_app` reads `loading`, `session`, `sign_in`, `theme` and `ui`.
   `tests/test_architecture.py` compares that sentence with `APP_EDGES`, module by module. `ui` is the shared look
-  any module may read. The baseline domain (`baseline_file`, `baseline_export`, `baselines`, `baseline_window`,
+  any module may read. The baseline domain (`baseline_file`, `baseline_export`, `baselines`, `baseline_comparison`,
+  `baseline_window`,
   `baseline_warnings`) never reads `state`, `loading` or `downloads`; of the pages' machinery only
   `baseline_warnings` reads `cache`. `xer_columns` reads `table_filters` for `as_dates`, so `pv-compare` loads
   no Streamlit. `state` is read by the pages only. No module reads
@@ -777,6 +781,7 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_parser.py`, `test_model.py`, `test_store.py`, `test_shapes.py` | format edge cases, P6 meaning of each column, the weekly series, the shape of the frames |
 | `test_explain.py`, `test_cli.py`, `test_docker.py` | explanations match results; every command; compose / Dockerfile / Caddyfiles keep loopback-only (8501 on 127.0.0.1 in `compose.yaml`, no port in `deploy/`), non-root, nothing in `src/` reaching the network |
 | `test_codemap.py` | [codemap.md](codemap.md) as `scripts/codemap.py` writes it: one row per module of `src/xerscope`, the hand-written "Where to go to fix what" citing files that exist |
+| `test_doc_links.py` | every relative link and anchor of the tracked Markdown leads to a file and a heading that exist, every path under `docs/` cited in code and configuration exists, each translated page has the heading levels of its English page |
 | `test_fitness.py`, `test_duplication.py`, `test_same_code.py`, `test_mutation.py` | the scripts of the refactoring proof (`scripts/fitness.py`, `duplication.py`, `same_code.py`, `mutation.py`) |
 | `reference/` | pinned third-party files (`sources.py`: commit + SHA-256, downloaded into `reference/data/` by `fetch.py`, never vendored; the held-out corpus by `fetch_p6_heldout.py`), their stated results (`expected.py`); MPXJ's scheduler built from a pinned commit by `mpxj_cpm.py` |
 

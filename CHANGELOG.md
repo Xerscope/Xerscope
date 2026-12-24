@@ -14,6 +14,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Added
 
+- Baseline window: **Compare the baselines before choosing** measures the latest update on each earlier update,
+  the baseline its own file holds and the separate file picked (each baseline of a P6 XML export): BAC, PV, EV, SPI,
+  status date and finish of each plan, and the one P6 names. It chooses nothing.
 - Milestone trend: the date of each milestone in the baseline and the working days it is from it; and, when the
   baseline was made again, the same against the plan in force before, so that the delay the new plan took in stays
   in sight.
@@ -543,6 +546,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   whole, Done included.
 - On a phone, the menu closes once an entry is picked, instead of staying open over the page; the keyboard goes on
   from the page.
+- Gantt & WBS: on a small screen or one scaled at 300 %, the commands above the chart hold on two lines again, not
+  three; **Scale** now comes before **Relationships**.
 - Gantt & WBS: a task picked while its bar is wholly out of view brings the timeline to it; a bar in view, even in
   part, leaves the timeline where it is.
 - Gantt & WBS: the first click on a task scheduled every update for tabs that were shut. History and Floats and
@@ -557,8 +562,6 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - `check`, `report` and `pv-compare` with `--baseline export.xml` read the baseline the update names
   (`sum_base_proj_id`), as the app does, when a P6 XML export holds several. They read the export's own Project
   Baseline: P6-12, for one, could count a task late against a baseline that was not the update's.
-- On Windows, a CSV export ends its lines as it does on the NAS (line feed), and the files of a folder are listed
-
 - On Windows, a CSV export ends its lines as it does on Linux (line feed), and the files of a folder are listed
   in the same order.
 

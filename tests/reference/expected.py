@@ -45,7 +45,8 @@ PERCENT_RULES = [  # (row, expected %)
 # --- xerlock sample (DEMO-DC-01) ---------------------------------------------------------
 XERLOCK_FILE = "xerlock/sample-schedule.xer"
 XERLOCK_JSON = "xerlock/sample-schedule.json"
-# Stated in the fixture's "project" block and in docs/screenshots/health-check.png.
+# Stated in the fixture's "project" block and in the screenshot health-check.png of xerlock's
+# documentation (at the commit pinned in sources.py).
 XERLOCK_PROJECT = {
     "activities": 24,
     "critical": 9,
@@ -60,9 +61,10 @@ XERLOCK_PROJECT = {
     "lag_calendar": "rcal_Predecessor",
 }
 
-# DCMA results for the analysis step. Sources: docs/screenshots/health-check.png
-# (each count re-derived from the pinned file and found consistent), tests/test_standards.py
-# (CPLI hand calculation) and tests/test_cpm_sample.py (critical path test).
+# DCMA results for the analysis step. Sources: the screenshot health-check.png of xerlock's
+# documentation, at the commit pinned in sources.py (each count re-derived from the pinned file and
+# found consistent), tests/test_standards.py (CPLI hand calculation) and tests/test_cpm_sample.py
+# (critical path test).
 # Population: incomplete activities, milestones and LOE out (PAM 200.1 4.0); baseline = planned
 # (target_*) dates in the file. Counts are the pamphlet's; a note gives xerlock's when it differs.
 DCMA = {

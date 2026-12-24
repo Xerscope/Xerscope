@@ -19,7 +19,6 @@ from .changelog import links_compared
 
 CHANGED, UNCHANGED, ADDED, DELETED, EXTERNAL = "changed", "unchanged", "added", "deleted", "external"
 NOT_ON_A_TASK = ["Project", "Relationships", "Calendars", "Options"]  # changelog categories a node does not list
-LINK_COLS = ["pred_code", "succ_code", "before", "after", "change", "driving_before", "driving", "driving_on_p6_dates"]
 NODE_COLS = [
     "task_code",
     "level",
@@ -43,7 +42,7 @@ class LogicGraph:
     """The activities around one activity, their links and their changes.
 
     ``nodes``: NODE_COLS, ``level`` 0 for the activity, negative for predecessors, positive for successors.
-    ``links``: LINK_COLS, every link between two nodes. ``changes``: the changelog's rows of the nodes.
+    ``links``: every link between two nodes (``links_with_driving``). ``changes``: the changelog's rows of the nodes.
     """
 
     nodes: pd.DataFrame
@@ -52,7 +51,7 @@ class LogicGraph:
 
 
 def links_with_driving(old: Snapshot, new: Snapshot) -> pd.DataFrame:
-    """Return the links of both updates compared (LINK_COLS), with whether each drives in each update.
+    """Return the links of both updates compared (``links_compared``), with whether each drives in each update.
 
     ``driving`` and ``driving_before`` are recalculated (P6 does not export its flag); ``driving_on_p6_dates``
     is the same rule on the dates P6 stored in ``new``. None where the update has no such link, cannot be
