@@ -118,6 +118,7 @@ def test_a_file_gone_from_the_folder_is_named_and_the_others_stay_read(tmp_path,
     assert len(at.sidebar.error) == 1
 
 
+@pytest.mark.oracle("property")
 def test_a_folder_out_of_reach_is_said_once_and_read_again_when_it_answers(tmp_path, sample_dir, monkeypatch):
     """The share drops: one message, not one per file, and the series comes back with the folder."""
     folder = tmp_path / "exports"
@@ -140,6 +141,7 @@ def test_a_folder_out_of_reach_is_said_once_and_read_again_when_it_answers(tmp_p
     assert len(at.session_state["store"]) == 3 and not at.sidebar.error
 
 
+@pytest.mark.oracle("property")
 def test_every_file_gone_from_the_folder_is_named(tmp_path, sample_dir, monkeypatch):
     files = _folder_of(tmp_path, sample_dir, 2)
     monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
