@@ -18,6 +18,7 @@ Exit status 0 when every check holds, 1 otherwise; each check prints one line.
 
 import argparse
 import base64
+import contextlib
 import hashlib
 import http.client
 import json
@@ -38,6 +39,7 @@ class PocketID:
     def __init__(self, address: tuple[str, int], ca: str) -> None:
         self.address = address
         self.context = ssl.create_default_context(cafile=ca)
+        self.context.minimum_version = ssl.TLSVersion.TLSv1_3
         self.cookies: dict[str, str] = {}
 
     def ask(self, method: str, path: str, body: str = "", headers: dict[str, str] | None = None):
@@ -67,11 +69,9 @@ class PocketID:
 
 def wait_until_up(server: PocketID) -> None:
     for _ in range(60):
-        try:
+        with contextlib.suppress(OSError):  # not listening yet
             if server.ask("GET", "/.well-known/openid-configuration")[0] == 200:
                 return
-        except OSError:
-            pass
         time.sleep(1)
     raise RuntimeError("Pocket ID does not answer")
 
