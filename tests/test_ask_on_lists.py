@@ -137,6 +137,17 @@ def test_the_list_of_a_negated_word_says_what_it_filters(app, sentence, shown):
     assert lists[0].options[0] == shown
 
 
+def test_a_period_let_go_is_said(app):
+    app.switch_page("views/tasks.py").run()
+    app.text_input(key="tasks_ask").set_value("civ in May").run()  # every task is in March 2026
+    assert not app.exception, [error.value for error in app.exception]
+    assert app.button(key="tasks_ask_apply").label == "Show 3 tasks"  # A, B, M1: the period is let go
+    said = "No task falls in these dates with the other filters: the dates are left out."
+    assert said in [caption.value for caption in app.caption]
+    app.text_input(key="tasks_ask").set_value("civ in March").run()
+    assert said not in [caption.value for caption in app.caption]
+
+
 def test_the_lists_of_the_checks_follow_the_sentence_and_their_results_do_not(app):
     app.switch_page("views/health.py").run()
     titles = [expander.label for expander in app.expander]

@@ -96,7 +96,7 @@ def propose(text: str, vocab: Vocabulary, nodes: pd.DataFrame) -> Asked:
     date_said = _date_said(said)
     slots = {at: _grammar_slot(at, value, date_said, vocab) for at, kind, value in items if kind == "x"}
     operators = [item for item in items if item[1] != "x"]
-    if any(_is_period(slot) for slot in slots.values()):  # "the starts of ... in May": said by the dates' list
+    if any(is_period(slot) for slot in slots.values()):  # "the starts of ... in May": said by the dates' list
         used = used | {at for at, word in enumerate(said) if _names_a_date(word)}
     named, unread = _names_read(said, used, operators, Names(vocab, nodes))
     slots |= {slot.at: slot for slot in named}
@@ -119,7 +119,7 @@ def likeliest(asked: Asked, population: Population) -> dict[int, str | None]:
     """Return the first readings that give a task together; the period is let go when none does."""
     sure = [slot for slot in asked.slots if not slot.is_guess]
     undecided: dict[int, str | None] = {slot.at: None for slot in asked.slots}
-    for slots in (sure, [slot for slot in sure if not _is_period(slot)]):
+    for slots in (sure, [slot for slot in sure if not is_period(slot)]):
         for picks in _combinations(slots):
             if picks and not funnel_of(asked, picks, population).rows.empty:
                 return undecided | picks
@@ -312,7 +312,8 @@ def _combinations(slots: list[Slot]) -> list[dict[int, str | None]]:
     ]
 
 
-def _is_period(slot: Slot) -> bool:
+def is_period(slot: Slot) -> bool:
+    """Return whether ``slot`` is a period of dates, which ``likeliest`` lets go when no task falls in it."""
     expr = slot.readings[0].expr
     return isinstance(expr, Atom) and expr.kind == "date"
 

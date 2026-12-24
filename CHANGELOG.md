@@ -67,6 +67,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 ### Fixed
 
 - Ask the schedule: the list of a negated word says what it filters ("Without successor", not "With a successor").
+- Ask the schedule: a sentence says when the dates are left out because no task falls in them.
 
 ### Security
 

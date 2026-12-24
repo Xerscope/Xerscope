@@ -750,7 +750,8 @@ To filter the Gantt with a sentence, follow these steps on the same page; the **
 
 A word the file does not hold is named and left out; when a close word exists, a list offers it. A month without
 its year, such as `in May`, is the one nearest the data date, and its list offers the tasks that start in it,
-those active in it and those that finish in it.
+those active in it and those that finish in it. When no task falls in the dates with the other words, they are
+left out and a sentence under their list says so.
 
 The field reads English and French. It combines words with `and`, `or`, `not` and parentheses,
 compares measures (`float < 10 d`) and reads dates (`starting next week`). The words that name
