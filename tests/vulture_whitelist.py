@@ -13,9 +13,11 @@ from xerscope.analysis.cpm import CptResult
 from xerscope.analysis.evm import evm_series
 from xerscope.app.downloads import anonymizers_built
 from xerscope.app.glossary import unknown_acronyms
+from xerscope.app.remote_server import app
 from xerscope.xer.pmxml import XmlBaseline
 
 _ = [
+    app,  # app/remote_server.py: the st.App `streamlit run` finds in the file by itself, no module reads it
     # expat calls the handlers assigned to its parser (xer/pmxml.py).
     XMLParserType.StartElementHandler,
     XMLParserType.EndElementHandler,
