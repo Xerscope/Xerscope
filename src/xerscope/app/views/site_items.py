@@ -81,17 +81,11 @@ def show_counts(export: DaluxExport, found: SiteAlerts, max_open_days: int) -> N
                 f"{OPEN_ON_PATH}: created more than {max_open_days} calendar days before the status date, task not "
                 f"complete and on the longest path ({found.path_source})",
             ),
-            (
-                "Not judged",
-                len(found.not_judged),
-                None,
-                "Items without alert because something is missing: status not in the column file, no task found, "
-                "no creation date, or several tasks of which only some would raise the alert",
-            ),
+            ("Not judged", len(found.not_judged)),
             ("Items", len(is_open), None, f"{int(is_open.sum())} open, {int((~is_open).sum())} closed"),
-            ("Linked to one task", int(links.get(LINKED, 0)), None, "One task has the item's room and lot"),
-            ("To confirm", int(links.get(TO_CONFIRM, 0)), None, "Several tasks have the item's room and lot"),
-            ("Not linked", int(links.get(NOT_LINKED, 0)), None, "No task has the item's room and lot"),
+            ("Linked to one task", int(links.get(LINKED, 0))),
+            ("To confirm", int(links.get(TO_CONFIRM, 0))),
+            ("Not linked", int(links.get(NOT_LINKED, 0))),
         ]
     )
 
@@ -103,10 +97,7 @@ def _shown(rows, items):
 
 def show_alerts(found: SiteAlerts, items) -> None:
     """Show the alerts, then the CSV of every item, which holds no subject."""
-    ui.section(
-        "Alerts",
-        "One line per item and task. An open item does not prove the task unfinished: each line asks for a check.",
-    )
+    ui.section("Alerts")
     ui.table(
         _shown(found.rows[found.rows["alert"] != ""], items),
         columns=ALERT_COLUMNS,

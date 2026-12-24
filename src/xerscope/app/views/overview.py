@@ -5,7 +5,7 @@ import streamlit as st
 from xerscope.analysis import standard_score
 from xerscope.analysis.explain import critical_definition
 from xerscope.analysis.progress import finish_shift_since_first
-from xerscope.analysis.readings import KPI_FORMULAS
+from xerscope.analysis.readings import KPI_FORMULAS, OVERVIEW_KPI_HELP
 from xerscope.app import sign_in, ui
 from xerscope.app.cache import (
     ppc_by_week,
@@ -72,15 +72,10 @@ def show_figures() -> None:
                 "Percent complete",
                 ui.fmt_number(percents.get("ev_pct"), "{:.1f} %"),
                 None if point is None else f"{ui.fmt_number(percents['pv_pct'], '{:.1f} %')} planned",
-                "Whole project, in labor units. The figure of the Earned value page.",
+                None,
                 "off",
             ),
-            (
-                "SPI (labor units)",
-                ui.fmt_number(spi, "{:.2f}"),
-                None,
-                "Whole project; below 1, less work earned than planned. The figure of the Earned value page.",
-            ),
+            ("SPI (labor units)", ui.fmt_number(spi, "{:.2f}")),
             ("Tasks complete", f"{int(last['complete'])} / {int(last['activities'])}", change_this_week("complete")),
             (
                 "Critical tasks",
@@ -89,7 +84,8 @@ def show_figures() -> None:
                 critical_definition(latest, DEFAULT_SETTINGS.critical_float_days),
                 "inverse",
             ),
-        ]
+        ],
+        helps=OVERVIEW_KPI_HELP,
     )
     figures = ("Forecast finish", "Shift since first update", "Percent complete", "SPI (labor units)")
     ui.formulas_popover((*figures, "Tasks complete", "Critical tasks"), KPI_FORMULAS)
@@ -198,11 +194,7 @@ page_header(headline(), store, latest, lead=lead())
 show_figures()
 trend, to_look_at = st.columns([3, 2], gap="large")
 with trend:
-    ui.section(
-        "Forecast finish by update",
-        "Each point is one weekly XER: where its schedule puts the project finish. "
-        "A rising line means the end date is slipping.",
-    )
+    ui.section("Forecast finish by update")
     ui.chart(build_finish_trend(summary))
 with st.expander("Score by standard"):
     st.caption(

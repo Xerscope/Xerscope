@@ -726,15 +726,9 @@ with st.expander("Figures"), st.container(key="gantt_hero"):
                 None,
                 f"Weighted by {node['weight']}",
             ),
-            ("Labor hours", f"{node['actual_hr']:,.0f} / {node['budget_hr']:,.0f}", None, "Actual / budgeted"),
+            ("Labor hours", f"{node['actual_hr']:,.0f} / {node['budget_hr']:,.0f}"),
             ("Open critical", int(node["critical"])),
-            (
-                "Negative float",
-                negative_float_count(),
-                None,
-                "Open tasks of the focus with a total float below 0: they finish later than a constraint or the "
-                "project's Must Finish By allows.",
-            ),
+            ("Negative float", negative_float_count()),
             *project_indices(),
         ]
     )
