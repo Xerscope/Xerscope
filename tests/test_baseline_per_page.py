@@ -15,7 +15,8 @@ PV = 40 × 5 / 15 = 13.3 h, 33.3 %.
 from pathlib import Path
 
 import pytest
-from conftest import baseline_box, read_folder
+from conftest import baseline_box, notices, read_folder
+from file_projects import two_projects
 from streamlit.testing.v1 import AppTest
 from test_file_baseline import _series_and_export
 from xerkit import xer_text
@@ -157,7 +158,34 @@ def test_a_picked_baseline_applies_to_the_latest_update_alone(tmp_path, monkeypa
     picker.select(next(option for option in picker.options if option.startswith("2026-03-02"))).run()
     assert not at.exception, [error.value for error in at.exception]
     assert not at.metric
-    assert any("applies to the latest update only" in info.value for info in at.info)
+    assert any("applies to the latest update only" in said for said in notices(at.main, "info"))
+
+
+@pytest.mark.parametrize(
+    ("held", "said"),
+    [
+        ({"pointer": "", "with_baseline": False}, "names no baseline in P6"),
+        ({"pointer": "370", "with_baseline": False}, "own baseline is missing: add the P6 XML export"),
+        ({"pointer": "1", "with_baseline": False}, "the pointer names the analysed project itself"),
+        ({"original": "9", "baseline_code": "![x](y)"}, "project ![x](y) was copied from a project not in the file"),
+    ],
+    ids=["names none", "not in the file", "names itself", "a copy of another project"],
+)
+def test_an_earlier_update_without_a_baseline_says_which_reason_is_its_own(tmp_path, monkeypatch, held, said):
+    """The P6 XML export is asked for only when the baseline named is in no file: it does not mend a pointer to the
+    project itself, nor a copy of another project (the notes of ``xer.model.file_baseline``)."""
+    (tmp_path / "a.xer").write_text(two_projects(**held))
+    (tmp_path / "b.xer").write_text(two_projects(pointer="", with_baseline=False, data_date="2026-03-09 08:00"))
+    at = _app(tmp_path, monkeypatch)
+    baseline_box(at).select(at.session_state["store"].labels[0])
+    at = at.run().switch_page("views/earned_value.py").run()
+    picker = at.selectbox(key="ev_snap")
+    picker.select(next(option for option in picker.options if option.startswith("2026-03-02"))).run()
+    assert not at.exception, [error.value for error in at.exception]
+    (message,) = [text for text in notices(at.main, "info") if "applies to the latest update only" in text]
+    assert said in message
+    assert ("P6 XML export" in message) == (held.get("pointer") == "370")
+    assert not any("![" in element.value for element in at.main.markdown)
 
 
 def test_a_probable_baseline_warns_on_its_own_update_only(tmp_path, monkeypatch):
@@ -173,7 +201,7 @@ def test_a_probable_baseline_warns_on_its_own_update_only(tmp_path, monkeypatch)
         picker.select(next(option for option in picker.options if option.startswith(stamp)))
         at.run()
         assert not at.exception, [error.value for error in at.exception]
-        return any("probable" in warning.value for warning in at.main.warning)
+        return any("probable" in said for said in notices(at.main, "warning"))
 
     first = min(at.session_state["store"].labels)[:10]
     assert is_warned(first) and not is_warned("2026-03-23")

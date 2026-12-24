@@ -36,21 +36,25 @@ from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
 
-def _describe_baseline(sidebar, store: SnapshotStore, baseline: Baseline) -> None:
+def _describe_baseline(sidebar, store: SnapshotStore, baseline: Baseline) -> list[ui.Notice]:
+    """Show the baseline in force, and return what to say when it is dated after the latest update."""
     sidebar.caption(f"{ui.md_text(baseline.label)} · {len(baseline.frame)} tasks · {baseline.bac_hours:,.0f} labor h")
     baseline_date, latest_date = baseline.snapshot.data_date, store.latest.data_date
     if baseline_date is not None and latest_date is not None and baseline_date > latest_date:
-        sidebar.warning(
-            f"The baseline's status date ({ui.fmt_date(baseline_date)}) is after the latest update's "
-            f"({ui.fmt_date(latest_date)}): it compares against a plan that did not exist yet.",
-            icon=":material/warning:",
-        )
+        return [
+            ui.Notice(
+                "Baseline dated after the latest update: figures not comparable.",
+                f"Its status date is {ui.fmt_date(baseline_date)}, the latest update's {ui.fmt_date(latest_date)}: "
+                "that plan did not exist yet.",
+            )
+        ]
+    return []
 
 
 KIND_TEXT = {  # how the sidebar names each kind of baseline (``analysis.baseline.KIND_*``)
     KIND_IN_FILE: "the baseline of its file",
     KIND_EXACT: "the baseline it names, from the export",
-    KIND_PROBABLE: "a probable baseline",
+    KIND_PROBABLE: "an uncertain baseline",
     KIND_CHOSEN: "a baseline chosen in the window",
     KIND_FALLBACK: "the fallback",
     KIND_PLANNED: "its planned dates",
@@ -99,74 +103,88 @@ def _files_name(snapshots: list[Snapshot]) -> str:
     return "its file names" if len(snapshots) == 1 else "their files name"
 
 
-def _export_errors(sidebar, store: SnapshotStore, choice: str) -> None:
-    """Show why the export the updates are looked for in, or one of its baselines, cannot be read.
+def _export_errors(store: SnapshotStore, choice: str) -> list[ui.Notice]:
+    """Say why the export the updates are looked for in, or one of its baselines, cannot be read.
 
     The separate file says it itself when it is the choice (``_baseline_from_choice``).
     """
     _kinds(store)  # reads the baseline of each update: what cannot be is recorded
     export_error = "" if choice == BL_FILE else _export_in_use()[1]
-    if export_error:
-        sidebar.error(f"Baselines export not read: {ui.md_text(export_error)}")
+    found = [ui.Notice("Baselines export not read.", ui.md_text(export_error), "error")] if export_error else []
     for baseline_id, error in sorted(st.session_state.get("_export_read_errors", {}).items()):
-        sidebar.error(f"Baseline {baseline_id} of the export not read: {ui.md_text(error)}")
+        sentence = f"Baseline {ui.md_text(baseline_id)} of the export not read."
+        found.append(ui.Notice(sentence, ui.md_text(error), "error"))
+    return found
 
 
-def _resolution_warnings(sidebar, store: SnapshotStore, kinds: dict[str, str]) -> list[Snapshot]:
-    """Show, in the per-file mode, the updates measured against a probable baseline and those left undecided.
-
-    Returns the updates no baseline was found for.
-    """
-    probable = [snapshot for snapshot in store if kinds[snapshot.source] in (KIND_PROBABLE, KIND_CHOSEN)]
-    if probable:
-        sidebar.warning(
-            f"{_which_updates(probable)}: measured against a probable baseline, not the one "
-            f"{_files_name(probable)}. Which one and why: under the title of each page, and Debug, block 5.",
-            icon=":material/warning:",
+def _resolution_warnings(store: SnapshotStore, kinds: dict[str, str]) -> list[ui.Notice]:
+    """Say, in the per-file mode, which updates are measured against a baseline their file does not name, or none."""
+    chosen = [snapshot for snapshot in store if kinds[snapshot.source] == KIND_CHOSEN]
+    probable = [snapshot for snapshot in store if kinds[snapshot.source] == KIND_PROBABLE]
+    said = (
+        (
+            chosen,
+            "on a baseline chosen by hand, not the one named in P6.",
+            "; you picked one of its candidates in the Baseline window.",
+        ),
+        (
+            probable,
+            "compared to an uncertain baseline: see the Baseline window.",
+            "; the closest version is used. Which one: under the title of each page.",
+        ),
+        (
+            _undecided(store, kinds),
+            "without a baseline: pick one in the Baseline window.",
+            ", and the versions around it hold different ones: xerscope does not guess.",
+        ),
+    )
+    return [
+        ui.Notice(
+            f"{counted(len(updates), 'update')} {sentence}",
+            f"{_which_updates(updates)}: the baseline {_files_name(updates)} is not in the export{why}",
         )
-    undecided = [snapshot for snapshot in store if kinds[snapshot.source] == KIND_NONE and is_undecided(snapshot)]
-    if undecided:
-        sidebar.warning(
-            f"{_which_updates(undecided)}: the baseline {_files_name(undecided)} is not in the export, and the "
-            "versions around it hold different baselines: not measured until one is chosen in the Baseline "
-            "window. Debug, block 5.",
-            icon=":material/warning:",
-        )
-    return [s for s in store if kinds[s.source] in (KIND_FALLBACK, KIND_NONE) and s not in undecided]
+        for updates, sentence, why in said
+        if updates
+    ]
 
 
-def _file_baseline_warnings(sidebar, store: SnapshotStore) -> None:
-    """Show, in the per-file mode, what the export gave (``_resolution_warnings``).
+def _undecided(store: SnapshotStore, kinds: dict[str, str]) -> list[Snapshot]:
+    """Return the updates whose candidate baselines differ, none being chosen yet."""
+    return [snapshot for snapshot in store if kinds[snapshot.source] == KIND_NONE and is_undecided(snapshot)]
+
+
+def _file_baseline_warnings(store: SnapshotStore) -> list[ui.Notice]:
+    """Say, in the per-file mode, what the export gave (``_resolution_warnings``).
 
     The updates with no baseline (and what applies instead), each reason a pointer is not used with the
     updates it concerns, a series that mixes sources.
     """
     choice = st.session_state.get("bl_fallback", BL_NONE)
-    instead = "their baseline checks are n/a" if choice == BL_NONE else f"fallback: {ui.md_text(choice)}"
+    instead = "baseline checks not computed" if choice == BL_NONE else "another one is used"
     kinds = _kinds(store)
-    unusable = _resolution_warnings(sidebar, store, kinds)
-    if unusable:
-        sidebar.warning(
-            f"No usable P6 Project Baseline in the file of {_which_updates(unusable)}: {instead}.",
-            icon=":material/warning:",
-        )
+    found = _resolution_warnings(store, kinds)
+    undecided = _undecided(store, kinds)
+    unusable = [s for s in store if kinds[s.source] in (KIND_FALLBACK, KIND_NONE) and s not in undecided]
     reasons: dict[str, list[Snapshot]] = {}
     for snapshot in unusable:
         if snapshot.file_baseline.note:
             reasons.setdefault(snapshot.file_baseline.text, []).append(snapshot)
-    for reason, snapshots in reasons.items():
-        sidebar.warning(f"{_which_updates(snapshots)}: {ui.md_text(reason)}. Not used.", icon=":material/warning:")
+    if unusable:
+        lines = [f"{_which_updates(unusable)}: no P6 Project Baseline in the file that can be read."]
+        lines += [
+            f"{_which_updates(snapshots)}: {ui.md_text(reason)}. Not used." for reason, snapshots in reasons.items()
+        ]
+        if choice != BL_NONE:
+            lines.append(f"Used instead: {ui.md_text(choice)}.")
+        subject = counted(len(unusable), "update")
+        found.append(ui.Notice(f"{subject} with no baseline in the file: {instead}.", "  \n".join(lines)))
     groups: dict[str, list[Snapshot]] = {}
     for snapshot in store:
         groups.setdefault(KIND_TEXT[kinds[snapshot.source]], []).append(snapshot)
     if len(groups) > 1:
         parts = [f"{len(snapshots)} on {kind} ({_dates_or_file(snapshots)})" for kind, snapshots in groups.items()]
-        sidebar.warning(
-            "The series mixes baseline sources, so its updates are not measured against the same plan: "
-            + "; ".join(parts)
-            + ".",
-            icon=":material/warning:",
-        )
+        found.append(ui.Notice("Updates compared to different baselines: trends mix plans.", "; ".join(parts) + "."))
+    return found
 
 
 def _updates_without_a_baseline(store: SnapshotStore) -> list[Snapshot]:
@@ -187,8 +205,8 @@ def _updates_without_a_baseline(store: SnapshotStore) -> list[Snapshot]:
     return [snapshot for snapshot in without if not is_undecided(snapshot)]
 
 
-def _absent_baseline_help(sidebar, store: SnapshotStore) -> None:
-    """Show the updates whose P6 Project Baseline (sum_base_proj_id) names a project their file does not hold.
+def _absent_baseline_help(store: SnapshotStore) -> list[ui.Notice]:
+    """Say which updates name a P6 Project Baseline (sum_base_proj_id) their file does not hold.
 
     The updates whose earned value uses it (use_project_baseline_flag not N): the baseline named by its
     code when any loaded file holds that project, why it is needed, and what to load. Counts and dates
@@ -197,14 +215,14 @@ def _absent_baseline_help(sidebar, store: SnapshotStore) -> None:
     """
     absent = absent_project_baselines(_updates_without_a_baseline(store))
     if not absent:
-        return
+        return []
     codes = project_codes(store)
     updates = sum(len(snapshots) for snapshots in absent.values())
 
     def one(proj_id: str, snapshots: list[Snapshot]) -> str:
         dates = sorted(snapshot.data_date for snapshot in snapshots if snapshot.data_date is not None)
         when = ui.fmt_date(dates[0]) if len(dates) == 1 else _date_span(snapshots)
-        name = codes.get(proj_id, "a project no loaded file holds (its code is unknown)")
+        name = ui.md_text(codes.get(proj_id, "a project no loaded file holds (its code is unknown)"))
         without_flag = sum(uses_project_baseline(snapshot) is None for snapshot in snapshots)
         flag = f", {counted(without_flag, 'update')} without use_project_baseline_flag" if without_flag else ""
         return f"{name}, named by {counted(len(snapshots), 'update')} ({when}{flag})"
@@ -213,17 +231,18 @@ def _absent_baseline_help(sidebar, store: SnapshotStore) -> None:
     named = "; ".join(one(proj_id, snapshots) for proj_id, snapshots in shown)
     if len(absent) > ABSENT_BASELINES_SHOWN:
         named += f"; {len(absent) - ABSENT_BASELINES_SHOWN} more"
-    sidebar.warning(
-        f"No baseline in {counted(updates, 'update')} of {len(store)}: {named}. P6 measures planned value, BEI, "
-        "Late Activities and Missed tasks against it. P6 writes no baseline in an XER: put the P6 XML export of "
-        "the baselines (Export > Primavera P6 XML, Baselines to Export) next to the files. Which file names "
-        "which: the Baseline window.",
-        icon=":material/warning:",
-    )
+    return [
+        ui.Notice(
+            f"No baseline in {counted(updates, 'update')} of {len(store)}: add the P6 XML export of the baselines.",
+            "P6 writes no baseline in an XER: export them (Export > Primavera P6 XML, Baselines to Export) and put the "
+            "file next to the updates. Without them: no planned value, BEI, Late Activities and Missed tasks. "
+            f"Missing: {named}. Which file names which: the Baseline window.",
+        )
+    ]
 
 
-def _primary_baseline_notice(sidebar, store: SnapshotStore) -> None:
-    """Show one line when updates measure earned value against each user's primary baseline in P6.
+def _primary_baseline_notice(store: SnapshotStore) -> list[ui.Notice]:
+    """Say that updates measure earned value against each user's primary baseline in P6.
 
     P6 Project Details > Settings, "Baseline for earned value calculation": the project baseline or your
     primary baseline (Oracle P6 Professional help). A primary baseline is a user's choice the file does not
@@ -232,16 +251,20 @@ def _primary_baseline_notice(sidebar, store: SnapshotStore) -> None:
     """
     primary = sum(uses_project_baseline(snapshot) is False for snapshot in store)
     if not primary:
-        return
+        return []
     verb = "uses" if primary == 1 else "use"
-    sidebar.warning(
-        f"{counted(primary, 'update')} {verb} a user's primary baseline in P6: xerscope reads the project baseline.",
-        icon=":material/warning:",
-    )
+    subject = counted(primary, "update")
+    return [
+        ui.Notice(
+            f"{subject} {verb} a user's primary baseline in P6: xerscope reads the project baseline.",
+            "Each user picks a primary baseline in P6 and the file does not carry it: earned value can differ from "
+            "what that user reads.",
+        )
+    ]
 
 
-def _other_baseline_warning(sidebar, store: SnapshotStore, choice: str, baseline) -> None:
-    """Show the warning on a separate baseline file or a loaded update in force.
+def _other_baseline_warning(store: SnapshotStore, choice: str, baseline) -> list[ui.Notice]:
+    """Say what differs with a separate baseline file or a loaded update in force.
 
     For the latest update, picked or as the fallback, when its project is not the Project Baseline that update
     names.
@@ -254,12 +277,12 @@ def _other_baseline_warning(sidebar, store: SnapshotStore, choice: str, baseline
         updates = [snapshot for snapshot in store if kind_of(baseline_for(snapshot, link=False)) == KIND_FALLBACK]
         kind = st.session_state.get("bl_fallback", "")
     else:
-        return
+        return []
     if not isinstance(separate, Baseline):
-        return
+        return []
     others = other_project_baselines(separate.snapshot, updates)
     if not others:
-        return
+        return []
     codes = project_codes([*store, separate.snapshot])
     loaded = separate.snapshot
     named = "; ".join(
@@ -267,14 +290,15 @@ def _other_baseline_warning(sidebar, store: SnapshotStore, choice: str, baseline
         for proj_id, snapshots in sorted(others.items(), key=lambda item: -len(item[1]))
     )
     what = "separate baseline file" if kind == BL_FILE else "baseline (a loaded update)"
-    sidebar.warning(
-        f"The {what} is {ui.md_text(loaded.project_code)}, status date {ui.fmt_date(loaded.data_date)}, but the "
-        "updates name another P6 Project "
-        f"Baseline: {named}. Their planned value, BEI and late tasks will not match P6's. (Compared by P6's "
-        "internal project id, which holds within one P6 database only.) Ask for the export of the project they "
-        "name: Debug, block 5, lists the pointers.",
-        icon=":material/warning:",
-    )
+    return [
+        ui.Notice(
+            "The baseline picked is not the one the updates name: figures will differ from P6's.",
+            f"The {what} is {ui.md_text(loaded.project_code)}, status date {ui.fmt_date(loaded.data_date)}, but the "
+            f"updates name another P6 Project Baseline: {named}. Planned value, BEI and late tasks follow the one "
+            "picked. Ask for the export of the project they name. (Compared by P6's internal project id, which holds "
+            "within one P6 database only.)",
+        )
+    ]
 
 
 ABSENT_BASELINES_SHOWN = 3  # baselines named in the sidebar line; the rest counted
@@ -291,6 +315,15 @@ def _drop_the_choice(default: str | None) -> None:
         st.session_state.update({BASELINE_ASKED: False, BASELINE_SET: False})
 
 
+def _only_export(exports: list[str], env_path: str) -> str:
+    """Return the folder's only P6 XML export; "" with none, several, or a file the server names (XERSCOPE_BASELINE).
+
+    An XER of the baselines subfolder is a baseline the user picks, not an export to look in.
+    """
+    xml = [name for name in exports if is_xml_name(name)]
+    return xml[0] if len(xml) == 1 and not env_path else ""
+
+
 def _baseline_picker(store: SnapshotStore) -> None:
     """Apply the window's baseline choice: the sidebar line names it, the warnings follow it."""
     sidebar = st.sidebar
@@ -299,12 +332,8 @@ def _baseline_picker(store: SnapshotStore) -> None:
     # the window's values, checked against this store: a choice that names a file no longer loaded
     # goes back to the default
     exports = _folder_baseline_names()
-    if st.session_state.get("bl_folder_file") not in ["", *exports]:
-        # never picked, or a file no longer in the folder: the folder's only export, unless the server
-        # names its own baseline file (XERSCOPE_BASELINE)
-        # P6 XML: an XER of the baselines subfolder is a baseline the user picks, not an export to look in
-        xml = [name for name in exports if is_xml_name(name)]
-        st.session_state["bl_folder_file"] = xml[0] if len(xml) == 1 and not env_path else ""
+    if st.session_state.get("bl_folder_file") not in ["", *exports]:  # never picked, or no longer in the folder
+        st.session_state["bl_folder_file"] = _only_export(exports, env_path)
     options, default = _baseline_options(store, env_path, exports)
     if st.session_state.get("bl_choice") not in options:
         _drop_the_choice(default)
@@ -326,15 +355,16 @@ def _baseline_picker(store: SnapshotStore) -> None:
     st.session_state["baseline"] = baseline
     if baseline == BL_EACH:
         _fallback_picker(sidebar, store, basis, exports)
-    _export_errors(sidebar, store, choice)
+    messages = _export_errors(store, choice)
     if isinstance(baseline, Baseline):
-        _describe_baseline(sidebar, store, baseline)
+        messages += _describe_baseline(sidebar, store, baseline)
     if baseline == BL_EACH:
-        _file_baseline_warnings(sidebar, store)
-    _absent_baseline_help(sidebar, store)
-    _primary_baseline_notice(sidebar, store)
-    _other_baseline_warning(sidebar, store, choice, baseline)
-    _renumbered_notice(sidebar, store)
+        messages += _file_baseline_warnings(store)
+    messages += _absent_baseline_help(store)
+    messages += _primary_baseline_notice(store)
+    messages += _other_baseline_warning(store, choice, baseline)
+    messages += _renumbered_notice(sidebar, store)
+    ui.notices(messages, sidebar)
 
 
 def _baseline_line(line, choice: str | None, options: list[str]) -> None:
@@ -355,8 +385,8 @@ def _baseline_line(line, choice: str | None, options: list[str]) -> None:
     )
 
 
-def _renumbered_notice(sidebar, store: SnapshotStore) -> None:
-    """Show one line on the tasks of the updates that carry a baseline task's GUID under a new Activity ID.
+def _renumbered_notice(sidebar, store: SnapshotStore) -> list[ui.Notice]:
+    """Say which tasks of the updates carry a baseline task's GUID under a new Activity ID.
 
     A warning while they count as deleted and new, a caption once the option links them, nothing when
     there are none. A baseline read from a P6 XML export gets no line: the XML reader writes its GUID
@@ -365,17 +395,18 @@ def _renumbered_notice(sidebar, store: SnapshotStore) -> None:
     """
     found = memo(("renumbered",), _renumbered_counts, store)
     if not found:
-        return
+        return []
     tasks = counted(sum(found.values()), "task")
     files = ui.md_text(", ".join(f"{name} ({count})" for name, count in found.items()))
     if st.session_state.get("guid_link"):
         sidebar.caption(f"{tasks} renumbered since the baseline, matched by GUID.", help=f"Per update: {files}.")
-        return
-    sidebar.warning(
-        f"{tasks} renumbered since the baseline: turn on Link by GUID in the Baseline window. Until then each "
-        f"counts as deleted and new ({files}).",
-        icon=":material/warning:",
-    )
+        return []
+    return [
+        ui.Notice(
+            f"{tasks} renumbered since the baseline: turn on Link by GUID in the Baseline window.",
+            f"Same task in P6, another Task ID. Until linked, each counts as deleted and new: {files}.",
+        )
+    ]
 
 
 def _renumbered_counts(store: SnapshotStore) -> dict[str, int]:

@@ -28,6 +28,7 @@ For the transport:
 | Option | Limit |
 |---|---|
 | Docker's own `syslog` driver over TLS | keeps nothing while the receiver is off, and a container does not start without it |
+| Vector on both sides, in Docker (tried) | Docker, so a virtual machine, for the receiver; an image followed by hand; no mail |
 | syslog over TCP with TLS | not acknowledged: the lines in flight are lost when the connection drops |
 | **RELP over TLS, by rsyslog, with a queue on disk (chosen)** | a second syslog package on both machines (`rsyslog-relp`) |
 

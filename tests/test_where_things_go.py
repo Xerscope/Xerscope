@@ -1,8 +1,9 @@
 """The "Never in" column of CONTRIBUTING.md (Where a change goes), read in the code of src/xerscope.
 
-Four rows of that table can be checked without running anything: no branch on a standard's
+Five rows of that table can be checked without running anything: no branch on a standard's
 identity, no join of two files on ``task_id``, no hours-to-days division outside
-xer/calendar.py, no calculation and no chart built in a page.
+xer/calendar.py, no calculation and no chart built in a page, no fixed card help or section
+caption written in the app.
 """
 
 import ast
@@ -194,3 +195,32 @@ def test_a_page_builds_no_chart_itself():
     assert found, "no page found under app/views"
     importers = {name: libraries for name, libraries in found.items() if libraries}
     assert not importers, f"a chart is built in viz/, the page shows the figure: {importers}"
+
+
+def is_fixed_text(node):
+    return isinstance(node, ast.Constant) and isinstance(node.value, str)
+
+
+def fixed_texts_of_cards_and_sections(tree):
+    """Lines of a card of a ``kpis`` list given a fixed help, or a ``section`` given a fixed caption.
+
+    A card is (label, value, delta, help, ...): only one written in the list of the call is seen.
+    """
+    lines = []
+    for call in ast.walk(tree):
+        if not isinstance(call, ast.Call) or not call.args:
+            continue
+        if last_name(call.func) == "kpis" and isinstance(call.args[0], ast.List):
+            cards = [node for node in ast.walk(call.args[0]) if isinstance(node, ast.Tuple) and len(node.elts) > 3]
+            lines += [card.lineno for card in cards if is_fixed_text(card.elts[0]) and is_fixed_text(card.elts[3])]
+        if last_name(call.func) == "section" and len(call.args) > 1 and is_fixed_text(call.args[1]):
+            lines.append(call.lineno)
+    return lines
+
+
+@pytest.mark.oracle("property")
+def test_the_fixed_text_of_a_card_or_a_section_is_in_readings():
+    found = {name: fixed_texts_of_cards_and_sections(tree) for name, tree in modules(SRC / "app")}
+    assert found, "no module found under app"
+    written = {name: lines for name, lines in found.items() if lines}
+    assert not written, f"a fixed card help goes in readings.KPI_HELP, a section caption in SECTION_CAPTIONS: {written}"
