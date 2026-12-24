@@ -38,16 +38,16 @@ class PocketID:
 
     def __init__(self, address: tuple[str, int], ca: str) -> None:
         self.address = address
-        self.context = ssl.create_default_context(cafile=ca)
-        self.context.minimum_version = ssl.TLSVersion.TLSv1_3
+        self.ca = ca
         self.cookies: dict[str, str] = {}
 
     def ask(self, method: str, path: str, body: str = "", headers: dict[str, str] | None = None):
         """Return the status, the headers and the body of one answer; redirects are not followed."""
-        connection = http.client.HTTPSConnection(SERVER_NAME, context=self.context)
-        connection.sock = self.context.wrap_socket(
-            socket.create_connection(self.address, timeout=20), server_hostname=SERVER_NAME
-        )
+        context = ssl.create_default_context(cafile=self.ca)
+        context.minimum_version = ssl.TLSVersion.TLSv1_3
+        connection = http.client.HTTPSConnection(SERVER_NAME, context=context)
+        plain = socket.create_connection(self.address, timeout=20)
+        connection.sock = context.wrap_socket(plain, server_hostname=SERVER_NAME)
         cookie = "; ".join(f"{name}={value}" for name, value in self.cookies.items())
         connection.request(method, path, body or None, {"Cookie": cookie} | (headers or {}))
         answer = connection.getresponse()
