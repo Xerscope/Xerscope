@@ -255,12 +255,17 @@ identical (234 differ).
       `does not support memory limit` from `docker compose up`).
 - [x] Password hash in bcrypt cost 10 and one login shared by every visitor: closed by
       ADR-0031 (one passkey account per reader, no password left).
-- [ ] Pocket ID accepts PKCE `plain` (`EnablePKCEPlainChallengeMethod: true`) and slides its
-      refresh tokens without an absolute end: compensated in `deploy/Caddyfile.auth` and by a
-      client that never refreshes (ADR-0031); propose the option upstream, then drop the filter.
+- [x] Pocket ID accepted PKCE `plain` and slid its refresh tokens without an absolute end: our
+      build refuses both (`deploy/pocket-id/Dockerfile`, ADR-0031). Upstream declined the option
+      (pocket-id/pocket-id#1886, closed as not planned), so the patch is ours to read again at each
+      release, v3 included (its discovery document still announces both).
 - [x] A full sign-in with a virtual authenticator in CI: `.github/workflows/signed-in.yml`
       (`scripts/signed_in.py`), with the enrolment by login code, a reader who is not listed, the
       WebSocket's origin, the cookies, Sign out and the logs. Still not run: the 8 h end of the cookie.
+- [ ] A sign-in ended in the app keeps a cookie oauth2-proxy accepts up to its 8 h: the app refuses it the page
+      and the files, but oauth2-proxy's own `/oauth2/userinfo` still names the reader to whoever holds a copy, and a
+      copy never signed out is good until 30 minutes without the reader acting, or 8 h (no limit of inactivity for a
+      sign-in the app never saw). Ending it at the server needs oauth2-proxy's Redis sessions (ADR-0031, 7.4.1).
 - [ ] oauth2-proxy's error page (v7.15.6, `pkg/app/pagewriter/error.html`) carries one inline
       script, which the Content-Security-Policy of `deploy/Caddyfile` refuses: the status and the
       Go back / Sign in buttons show, the card holding the message no longer unfolds. Read in the

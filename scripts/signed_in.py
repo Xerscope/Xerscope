@@ -2,14 +2,14 @@
 
 Every other check stops at the sign-in page, because CI has no passkey. This one has a browser with a virtual
 WebAuthn authenticator. It makes the administrator of a new Pocket ID, the client of oauth2-proxy and two
-readers, one in the readers file and one not, then checks that:
+readers, one in the readers file (by its ``sub``) and one not, then checks that:
 
 - the listed reader signs in with a passkey and reads the app;
 - the other one is refused by oauth2-proxy, although their passkey is good;
 - a request without a session is sent to sign in, whatever identity its headers claim;
 - the page's WebSocket opens from the app's own origin only;
 - every cookie is Secure, HttpOnly, SameSite and tied to its host, but the ones of ``COOKIES_APART``;
-- once signed out, a copy of the reader's cookies reads nothing;
+- once signed out, a copy of the reader's cookies reads nothing, neither the page nor a file;
 - no container's log holds a prefix, a login code, the client's secret or a session cookie;
 - with oauth2-proxy stopped, the app answers nobody.
 
@@ -147,13 +147,13 @@ def make_client(page, stack: Stack, secret: str) -> None:
     pocket_id(page, "POST", f"/api/oidc/clients/{stack.client}/secrets", {"secret": secret})
 
 
-def login_code(page, stack: Stack, name: str) -> str:
-    """Make a reader's account and return its one-time login code of 20 minutes."""
+def login_code(page, stack: Stack, name: str) -> tuple[str, str]:
+    """Make a reader's account; return its id (the token's ``sub``) and its one-time login code of 20 minutes."""
     account = {"username": name, "firstName": name, "email": f"{name}@example.com", "emailVerified": True}
     user = pocket_id(page, "POST", "/api/users", account)["id"]
     code = pocket_id(page, "POST", f"/api/users/{user}/one-time-access-token", {"ttl": 1200})["token"]
     stack.secrets.add(code)
-    return code
+    return user, code
 
 
 def enrol(page, stack: Stack, code: str) -> None:
@@ -227,6 +227,13 @@ def without_a_session(stack: Stack, check) -> None:
         check(f"without a session, {'claiming a reader' if claimed else 'no claim'}: sent to sign in", is_sent)
 
 
+def files_of(stack: Stack, cookies: str, expected: int, check, moment: str) -> None:
+    """Check what the app answers to plain requests made with a reader's cookies (ASVS 5.0.0 7.4.1)."""
+    for path in ("", "favicon.png"):
+        status = status_of(ask(stack, path, {"Cookie": cookies}))
+        check(f"{moment}, /{path} with the reader's cookies: {status}, {expected} expected", status == expected)
+
+
 def signed_in(page, stack: Stack, check) -> None:
     """Check what the listed reader gets, then that signing out ends it for a copy of the cookies too."""
     status = sign_in(page, stack)
@@ -250,12 +257,14 @@ def signed_in(page, stack: Stack, check) -> None:
     for origin, expected in origins.items():
         status = handshake(stack, line, origin)
         check(f"WebSocket from {origin}: {status}, {expected} expected", status == expected)
+    files_of(stack, line, 200, check, "signed in")
     with page.context.expect_page() as opened:  # the link opens a tab of its own
         page.get_by_role("link", name="Sign out").click()
     opened.value.wait_for_load_state()
     left = {cookie["name"] for cookie in page.context.cookies(stack.app_url)}
     check(f"Sign out leaves no session cookie: {sorted(left)}", "__Host-xerscope" not in left)
     stack.wait_for_room()
+    files_of(stack, line, 403, check, "after Sign out")  # the app's own refusal: oauth2-proxy still takes the cookie
     copy = page.context.browser.new_context()
     copy.on("request", stack.count)
     copy.add_cookies(own)
@@ -281,15 +290,16 @@ def sign_in_stopped(stack: Stack, check) -> None:
         check(f"oauth2-proxy stopped, /{path}: {status}, 502 expected", status == 502)
 
 
-def run(browser, stack: Stack, client_secret: str, check) -> None:
+def run(browser, stack: Stack, client_secret: str, readers: Path, check) -> None:
     """Play the whole visit, in order."""
     without_a_session(stack, check)
     admin = new_visitor(browser, stack)
     make_admin(admin, stack)
     make_client(admin, stack, client_secret)
-    codes = {name: login_code(admin, stack, name) for name in (READER, OTHER)}
+    accounts = {name: login_code(admin, stack, name) for name in (READER, OTHER)}
+    readers.write_text(f"{accounts[READER][0]}\n", encoding="ascii")  # written in place: oauth2-proxy watches it
     people = {}
-    for name, code in codes.items():
+    for name, (_, code) in accounts.items():
         stack.wait_for_room()
         people[name] = new_visitor(browser, stack)
         enrol(people[name], stack, code)
@@ -309,6 +319,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", maxsplit=1)[0])
     parser.add_argument("--chromium", help="path of a Chromium executable, when Playwright's own is not installed")
     parser.add_argument("--client-secret", type=Path, default=Path("secrets/oidc_client_secret"), help="its file")
+    parser.add_argument("--readers", type=Path, default=Path("readers/emails.txt"), help="the readers file")
     args = parser.parse_args()
     stack = Stack()
     client_secret = args.client_secret.read_text(encoding="ascii")
@@ -329,7 +340,7 @@ def main() -> int:
     ]
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=args.chromium, args=flags)
-        run(browser, stack, client_secret, check)
+        run(browser, stack, client_secret, args.readers, check)
         browser.close()
     print(f"{len(failed)} fault(s)")
     return 1 if failed else 0

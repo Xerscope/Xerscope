@@ -90,7 +90,7 @@ explicitly (3.3.1 to 3.3.4).
 | Limit | Where | How |
 |---|---|---|
 | Absolute 8 h (7.3.2) | oauth2-proxy | `cookie_refresh=0`, `cookie_expire=8h`: without a refresh the signed timestamp keeps the login time (`stored_session.go:272` only resets it on refresh) |
-| Refresh token (10.4.8) | Pocket ID | per-client refresh lifetime at its minimum (1 min); the client never refreshes. Residual: Pocket ID's refresh is sliding (fosite v1.4.3 `flow_refresh.go:118`), to report upstream |
+| Refresh token (10.4.8) | Pocket ID | per-client refresh lifetime at its minimum (1 min); the client never refreshes. Residual: Pocket ID's refresh is sliding (fosite v1.4.3 `flow_refresh.go:118`). 2026-12-24: our build of Pocket ID accepts no refresh token (Gaps table) |
 | Inactivity 30 min (7.3.1) | app | the time of the last rerun kept per sign-in (`iat`) in the app's memory; past 30 min every page of that sign-in shows only the way to sign in again, a tab reopened later included. A restart of the app empties that memory, so every sign-in from before it is refused too; the start is the moment `xerscope app` launches the server (`XERSCOPE_STARTED`), not Streamlit's first import of `app/sign_in.py`, which follows the first sign-in |
 | Logout (7.4.1, 7.4.4) | app + oauth2-proxy + Pocket ID | a "Sign out" link on every page: `/oauth2/sign_out?rd=/<prefix>/`. oauth2-proxy drops its cookie and calls Pocket ID's end-session with the ID token (`--backend-logout-url`), which revokes that sign-in's tokens (`end_session_service.go`, `RevokeSessionsByIDTokenHint`) and answers a redirect to its public `/logout` page; oauth2-proxy follows it, cannot resolve the public name inside the stack and logs `error while calling backend logout` after the revocation (seen on the NAS, 2026-12-02). Pocket ID's own browser session (15 min) is not ended: the next sign-in asks for the passkey anyway (`prompt=login`). The click also ends the sign-in in the app, for every tab: their WebSocket outlives the cookie |
 | Revocation (7.4.2, 7.4.5) | oauth2-proxy + app | `authenticated_emails_file`, reloaded on change (`validator.go:30`) and checked on every request (`oauthproxy.go:1191`); the app checks the same file on each interaction, since the WebSocket outlives the HTTP check, and a removal it has seen ends that reader's earlier sign-ins for good, the line put back or not; the account is also disabled in Pocket ID |
@@ -112,8 +112,9 @@ advisory of 2026-11-17), `/api/oidc/par`, `/api/oidc/introspect`, `POST /authori
 `GET /authorize` without `code_challenge_method=S256` and a `code_challenge` answers 400, marked `X-Refused-By: pkce-s256` in the log. Caddy's `{http.request.uri.query.*}` and fosite's `Form.Get` both read the first value of the decoded query, so no request reads S256 at Caddy and `plain` at Pocket ID.
 
 **PKCE `plain` (10.4.6).** Pocket ID accepts it globally (`EnablePKCEPlainChallengeMethod: true`,
-`provider.go:54`). The Caddy filter compensates; it is not a fix. A change is proposed upstream
-to make it an option.
+`provider.go:54`). The Caddy filter compensates; it is not a fix. Upstream was asked to make it
+an option and declined (pocket-id/pocket-id#1886, closed as not planned). Since 2026-12-24 the server itself refuses
+it: see the Gaps table.
 
 **Transport inside the stack (12.3.3, 12.3.4).** `deploy/pki.sh`, run on the host, creates an
 internal CA, signs one certificate per service (397 days), gives each key to its container's
@@ -123,7 +124,8 @@ uses TLS and each client trusts that CA only: Caddy to oauth2-proxy and to the a
 Pocket ID. Services keep separate network namespaces; the app keeps no route to the internet.
 Sharing one namespace over loopback was refused: the app would gain the `egress` route of the
 Tailscale container, see every other service's port, and could take Caddy's port while Caddy
-restarts.
+restarts. Since 2026-12-24 tailscaled to Caddy is TLS as well; tailscaled is the one client that
+does not trust that CA only (Gaps table).
 
 **Logs (16.3.1, 16.2.5, 16.4.x).** Pocket ID's audit log (sign-ins, 90 days) and Caddy's access
 log with the reader's identity. Caddy deletes `code` and `state` from `request>uri` and the
@@ -167,7 +169,7 @@ Negative:
   Pocket ID's admin pages sit behind the entry and the admin's passkey.
 - Losing Pocket ID's database loses every passkey: an encrypted backup of its volume.
 - Residuals written down: Pocket ID accepts PKCE `plain` (filtered at Caddy) and slides its
-  refresh tokens (unused by the client).
+  refresh tokens (unused by the client). Both refused by our build since 2026-12-24 (Gaps table).
 
 Open question for the maintainer: Pocket ID's admin pages behind the entry and the admin's passkey
 (as implemented), or reachable from the tailnet only.
@@ -246,7 +248,7 @@ open a connection to `app:8501` could be any reader. Three ways out were compare
   the public keys to a volume the app mounts read-only. After `pocket-id key-rotate`, recreate the stack: every reader signs in again.
 - `amr` is not checked. Pocket ID v2.19.3 writes there how its own session was opened, `otp` for 15 minutes after the login code of an
   enrolment, even when the passkey was asked since (`oidc/authorization_handler.go:75`): each new reader would be refused.
-- The reader is still the email (10.5.2), now from the verified token.
+- The reader is still the email (10.5.2), now from the verified token. Since 2026-12-24 it is the `sub` (gaps table, 10.5.2).
 - `exp`, one hour at Pocket ID, is checked at each opening of the page's WebSocket. The page then lives by the session's limits, 30
   minutes idle and 8 hours. After that hour, a new tab, a reload or a connection cut and made again asks for the passkey, and signing in
   again ends the other tabs. Checking it once for each sign-in would have spared the reader this, and accepted an expired token for up to 7
@@ -257,14 +259,14 @@ open a connection to `app:8501` could be any reader. Three ways out were compare
 | Requirement | State |
 |---|---|
 | 6.3.1, 6.3.3, 6.3.4, 6.3.6, 6.4.1, 6.4.4 | closed: rate limits (caddy-auth 300 a minute, Pocket ID 1 code try per 10 s per address), passkeys with user verification, three documented pathways, no email factor, a single-use code of 12 characters valid 20 minutes (caddy-auth refuses any other length: Pocket ID makes 6 for 15 minutes or less), identity checked by call |
-| 7.3.1, 7.3.2, 7.4.1 to 7.4.5, 7.5.2, 7.1.x, 7.6.1 | closed in the app and oauth2-proxy (the table above); documented here. Residual: idle, removal from My sessions and a restart end the session in the app; the oauth2-proxy cookie stays valid up to its 8 h for plain HTTP requests (static files, a `/media/` URL already known); removal from the readers file ends both at once |
+| 7.3.1, 7.3.2, 7.4.1 to 7.4.5, 7.5.2, 7.1.x, 7.6.1 | closed in the app and oauth2-proxy (the table above); documented here. Residual: idle, removal from My sessions and a restart end the session in the app; the oauth2-proxy cookie stays valid up to its 8 h for plain HTTP requests (static files, a `/media/` URL already known); removal from the readers file ends both at once. 2026-12-24, static files, `/media/` and uploads: the app now checks every HTTP request with the page's rule (`app/sign_in.py` `ReaderOnly`, on `st.App`, `app/remote_server.py`), so an ended or idle sign-in reads none of them; the health check and `/_stcore/host-config` (server options, asked before a reconnection) stay open, and a request is not an action. Still open: oauth2-proxy keeps accepting the cookie up to its 8 h, so its own pages answer a copy of it (`/oauth2/userinfo` names the reader); a copy of a sign-in never signed out reads files until it is idle 30 minutes or 8 h old, and one the app never saw has no idle limit |
 | 3.3.1 to 3.3.4 | closed: `__Host-xerscope`, Secure, HttpOnly, SameSite=Lax. Three cookies stay apart, by the product that sets them: `_streamlit_xsrf` (Streamlit; read by its page, that is its purpose), `__Secure-reauthentication_token` (Pocket ID; no `__Host-` name) and `locale` (Pocket ID; the language, written by its page without Secure). The signed-in workflow fails on any other |
 | 10.2.1, 10.4.1, 10.4.10, 10.5.1, 10.5.3, 10.5.4 | closed: PKCE S256, exact callback, confidential client, nonce, issuer, audience |
-| 10.5.2 (the user by `sub`) | compensated: oauth2-proxy and the app key on the email; only the admin sets an email (`ALLOW_OWN_ACCOUNT_EDIT=false`), entered as verified (`EMAILS_VERIFIED=true`) and required (`REQUIRE_USER_EMAIL=true`, pinned), so a reader cannot take another's. `/setup` leaves its account's email unverified: the guide (docs/deploy.md §3, First start, step 1) has it marked verified |
-| 12.3.3, 12.3.4 | closed: TLS between the containers, internal CA only. One exception, accepted: tailscaled to Caddy in plain HTTP on the loopback of the namespace they share, since Tailscale Serve cannot check an internal CA (docs/security.md) |
+| 10.5.2 (the user by `sub`) | closed (2026-12-24): oauth2-proxy takes `sub` for its session's identity (`--oidc-email-claim=sub`, v7.15.6 `providers/provider_data.go`), the readers file lists one `sub` per line and the app keys on the token's `sub`; the email is a label on "My sessions". Pocket ID's `sub` is the account's UUID (v2.19.3 `oidc/claims_service.go`, `model/base.go`). oauth2-proxy no longer reads `email_verified` (it does for the `email` claim only), which decides nothing now. `X-Auth-Request-Email` and the logs carry the `sub`. Tested against the app and read in oauth2-proxy's source; the whole stack with these flags runs in the signed-in workflow only |
+| 12.3.3, 12.3.4 | 2026-12-24: 12.3.3 closed, tailscaled to Caddy is TLS too. 12.3.4 closed between the containers, open on that hop: tailscaled adds the internal CA to its public roots (`SSL_CERT_DIR`), which its ACME renewals need (docs/security.md). Serve does check an internal CA; this record said it could not |
 | 16.2.5 | closed: code, state, challenge, nonce, prefix and entry masked in both Caddys' logs, and on the identity node the admin's API key (`X-Api-Key`) and a reader's one-time code (`/lc/<code>`, `/api/one-time-access-token/<code>`); oauth2-proxy's request log off (`--request-logging=false`: its default prints the URI); Pocket ID at `LOG_LEVEL=warn` (no request lines); the CI job greps every container's log for them |
-| 16.3.1 to 16.3.3, 16.4.1 | closed: sign-ins in Pocket ID's audit log; the app logs each sign-in first seen, each refusal with its reason and each session ended (email with repr, never a token) |
-| 10.4.6 (PKCE plain at the server), 10.4.8 (absolute refresh) | compensated (caddy-auth filter; a client that never refreshes); open upstream |
+| 16.3.1 to 16.3.3, 16.4.1 | closed: sign-ins in Pocket ID's audit log; the app logs each sign-in first seen, each refusal with its reason and each session ended (sub with repr, never a token; 2026-12-24: the log named the email before) |
+| 10.4.6 (PKCE plain at the server), 10.4.8 (absolute refresh) | closed in our build of Pocket ID (2026-12-24, `deploy/pocket-id/Dockerfile`, a checked patch of `internal/oidc/provider.go`; the build fails when a line to change moved): `EnforcePKCE` on and `plain` off, so an authorization request without a challenge or with any method but S256 is refused whatever the client's PKCE box says; the two refresh-grant handlers left out, so no refresh token is accepted (one is still issued with each code and buys nothing; no client here refreshes). caddy-auth keeps its S256 filter and answers 404 on `/api/oidc/token`. Proven on the server itself (`scripts/idp_refusals.py`, CI job `deploy`). What remains: Pocket ID refuses after the sign-in and consent, not before them; its discovery document still announces `plain` and `refresh_token`; the patch is read again at each new Pocket ID release. A host has it once it pulls an image built with it |
 | 2.1.3, 6.1.1, 8.1.1, 8.1.2, 11.1.1, 11.1.2, 13.1.1, 14.1.1, 14.1.2, 15.1.1, 15.1.3, 16.1.1 | closed: docs/security.md (roles, data levels, keys, logs, limits, connections) and the time to fix a flaw in SECURITY.md |
 | 16.4.3 (logs sent to a separate system) | closed once the logs machine runs: a second machine, RELP over TLS, a mail on repeated failed sign-ins (ADR-0045, docs/deploy.md §12) |
 | 7.4.1 (Pocket ID's own session at sign-out) | compensated: its session lasts 15 minutes and every sign-in asks for the passkey (`prompt=login`); the app's and oauth2-proxy's sessions end at once. A browser-side end-session (a logout callback URL on the client, `post_logout_redirect_uri`) would end it too: backlog |

@@ -299,7 +299,8 @@ login. A request for `https://xerscope.<tailnet>.ts.net/<XERSCOPE_PATH>/` reache
 which relays it to the `tailscale` container. In that address, `<tailnet>` stands for the name of
 your tailnet and `<XERSCOPE_PATH>` for the value of that variable. TLS ends in tailscaled
 ([`deploy/tailscale-serve.json`](../deploy/tailscale-serve.json)). The request then goes to Caddy
-over loopback and to the app over `internal`, both in plain HTTP.
+over loopback and to the app over `internal`, both over TLS with certificates of
+[`deploy/pki.sh`](../deploy/pki.sh).
 
 [`deploy/Caddyfile`](../deploy/Caddyfile) answers 404 to every path outside the prefix, before any
 authentication. Inside the prefix it applies a rate limit, then `basic_auth`, then answers 404 on
@@ -323,7 +324,7 @@ each property of the shipped stack with the nearest recommendation among the cit
 | The relay is operated by a third party. What it can observe is Tailscale's design: not established | ANSSI-PA-066, R15- "Évaluer rigoureusement les risques d'une offre non qualifiée par l'ANSSI pour les fonctions relais externalisées" | "l'analyse de risque doit être menée avec d'autant plus de rigueur et d'exhaustivité." |
 | One login and one password hash serve every reader: none is told apart in a log, none can be revoked alone | Guide d'hygiène informatique, measure 8; CNIL security guide, fiche 4 "Authentifier les utilisateurs" | "les comptes d'accès doivent être nominatifs."; "interdire les comptes partagés entre plusieurs utilisateurs." |
 | No multi-factor authentication, no session timeout, no lock-out; attempts are bounded only by the rate limit of 300 requests per minute per address | ANSSI-PG-078, R1 "Privilégier l'authentification multifacteur"; R10 "Limiter dans le temps le nombre de tentatives d'authentification"; R12 "Limiter la durée de validité d'une session authentifiée" | "Les secrets temporaires de sessions (comme des cookies par exemple) doivent avoir une durée de vie limitée." |
-| The channel is encrypted up to tailscaled, on your host | ReCyF (working document), 8.1-EI/EE | "(par exemple : VPN TLS ou IPSec, protocoles applicatifs chiffrés comme TLS, SSH, etc.)." |
+| The channel is encrypted up to tailscaled, on your host, then by TLS again on each hop inside the stack | ReCyF (working document), 8.1-EI/EE | "(par exemple : VPN TLS ou IPSec, protocoles applicatifs chiffrés comme TLS, SSH, etc.)." |
 
 Two more properties have no counterpart in table 9. The hosts and ports that the `tailscale`
 container needs are not established by the files, and no proxy variable is set. A visitor who holds
@@ -347,7 +348,8 @@ Three files would have to be adapted, each for a reason that the file itself sho
   apply. On `caddy`, `network_mode: service:tailscale` and `depends_on: [tailscale]` refer to that
   service, so Caddy needs a network shared with `xerscope` and a way in.
 - `deploy/Caddyfile`: `default_bind 127.0.0.1` makes Caddy reachable from its own network namespace
-  only. `auto_https off` and the site address `:8080` mean plain HTTP.
+  only. The `tls` line makes Caddy serve TLS on `:8080`: your proxy has to use HTTPS and trust
+  `pki/ca.crt`.
   `trusted_proxies static 127.0.0.1/32` names tailscaled: unless it names your proxy, the rate limit
   and the log see one address for everybody. The `Strict-Transport-Security` header and the
   `; Secure` added to cookies assume that visitors arrive over HTTPS.
@@ -414,9 +416,9 @@ Table 12 lists the flows of the remote stack.
 |---|---|---|---|---|---|
 | Run | Any browser on the Internet | Tailscale's public endpoint for `xerscope.<tailnet>.ts.net` | 443, HTTPS | The visitor | The published URL |
 | Run | `tailscale` container | Tailscale's services | Not established by the files | tailscaled, through `egress` | Control plane and relays. The file's comment states that "the only outbound traffic is Tailscale's own" |
-| Run | tailscaled | Caddy, `127.0.0.1:8080` of the shared namespace | 8080, HTTP | tailscaled | Requests relayed by Funnel |
-| Run | Caddy | `app:8501` on `internal` | 8501, HTTP and WebSocket | Caddy | Authenticated requests |
-| Run | Health check inside the app container | `127.0.0.1` of the container | 8501, HTTP | Docker, every 30 s | `GET /_stcore/health` |
+| Run | tailscaled | Caddy, `127.0.0.1:8080` of the shared namespace | 8080, HTTPS | tailscaled | Requests relayed by Funnel |
+| Run | Caddy | `app:8501` on `internal` | 8501, HTTPS and WebSocket | Caddy | Authenticated requests |
+| Run | Health check inside the app container | `localhost` of the container | 8501, HTTPS | Docker, every 30 s | `GET /_stcore/health` |
 | Run, at each start | App container | `checkip.amazonaws.com` | 80, then 443 | Streamlit | Attempted, and without a route: `internal` has no gateway |
 | On demand | `lexicon-init` | None | None | None | `network_mode: none` |
 | Install, update | Docker host | `ghcr.io` | 443, HTTPS | `docker compose pull` | The app and Caddy images. A login is needed while the packages are private |
@@ -541,7 +543,7 @@ Table 16 lists the environment variables that the app's code reads.
 | `XERSCOPE_FOLDER_ROOT` | Unset | Root under which a typed folder is read; else `XERSCOPE_DATA`, else the home directory |
 | `XERSCOPE_DATA_LOCKED` | Unset; `"true"` in option C | With `1`, `true` or `yes` (any case): no folder field, no `.xer` or baseline upload, no Debug page |
 | `XERSCOPE_SIGN_IN` | Unset; `required` in option C | `required`: no page without a reader named by the sign-in proxy. Any other value, or a reader named while it is unset: no page at all |
-| `XERSCOPE_READERS` | Unset; `/readers/emails.txt` in option C | The readers file, one email per line, checked at each interaction when the sign-in is required |
+| `XERSCOPE_READERS` | Unset; `/readers/emails.txt` in option C | The readers file, one reader's `sub` (the identity provider's account identifier) per line, checked at each interaction and HTTP request when the sign-in is required ([deploy.md](deploy.md) §3) |
 | `XERSCOPE_DEBUG_PAGE` | Unset | With `1`, `true` or `yes`: the Debug page on a locked instance, "to whoever holds the URL". Its runtime block stays hidden |
 | `XERSCOPE_LOAD_WORKERS` | `2`; `1` in option C | Number of reading processes, never more than one per core |
 | `XERSCOPE_LEXICON` | Unset; `/lexicon` in option C | Lexicon folder of the **Ask the schedule** field. Unset: the app writes no file at all |
@@ -1024,7 +1026,7 @@ action plan, not a commitment of the supplier.
 | No test of the project exercises Funnel, the tailnet policy or the certificate | The entry point of option C is proven on your tailnet only | Test the published URL after each change of the stack |
 | Option C is an Internet entry point relayed by a third party | The URL is reachable from any network, and the relay is outside your control | Rate the exposure in your risk analysis; compare with an internal entry point |
 | Outbound hosts and ports of the `tailscale` container are not established; no proxy variable is set | The flow matrix of option C cannot be closed from the files | Obtain them from Tailscale's documentation and test |
-| TLS versions and suites of option C are Tailscale's: not established. No TLS between tailscaled, Caddy and the app | In-transit protection inside the host relies on container networks | Terminate TLS on equipment that you control |
+| TLS versions and suites of option C are Tailscale's: not established. Between tailscaled, Caddy and the app, TLS uses the internal CA of [`deploy/pki.sh`](../deploy/pki.sh), valid 397 days | You do not choose the settings of the public side; past the expiry inside the stack, every page answers 502 | Terminate TLS on equipment that you control; run `pki.sh` again before the expiry ([deploy.md](deploy.md) §7) |
 | `caddy` shares the network namespace of `tailscale` | Those two containers are not separated at network level | Accept it, or redesign in option D |
 | The Tailscale image is pinned by tag; `tailscale` and `caddy` run as their image's default user | A moved tag changes the image; root inside two containers, with no capability or one | Pin a digest in your copy; rely on host hardening |
 | Two accepted findings in the Tailscale image: CVE-2026-78661, exception ending 2026-12-09, and CVE-2026-124709, exception ending 2026-12-17 | Two known vulnerabilities stay until a Tailscale release carries their fixes | Follow the exception file `deploy/tailscale.trivyignore.yaml` |

@@ -495,8 +495,8 @@ def test_earned_value_table_csv_and_chart_total_the_kpi_population(tmp_path, mon
     pv = next(trace for trace in figure.data if trace.name == "PV (baseline)")
     pv_hours = np.frombuffer(base64.b64decode(pv.y["bdata"]), dtype=pv.y["dtype"])  # plotly's typed array
     assert pv_hours[-1] == pytest.approx(row["bac_hr"])
-    labels = [a.text for a in figure.layout.annotations if a.text.startswith("BAC")]
-    assert labels == ["BAC 40 · baseline tasks of this update"]
+    labels = [a.text for a in figure.layout.annotations if a.text.startswith("BA") or "tasks" in a.text]
+    assert sorted(labels) == ["BAC 40", "baseline tasks of this update"]
 
 
 def test_earned_value_captions_list_what_ev_point_reports(tmp_path, monkeypatch):
