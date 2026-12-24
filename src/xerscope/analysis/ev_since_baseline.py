@@ -100,3 +100,51 @@ def measures_by_baseline(snapshot: Snapshot, baselines: Mapping[str, Baseline]) 
             }
         )
     return pd.DataFrame(rows, columns=MEASURE_COLUMNS)
+
+
+def compared_baselines(snapshot: Snapshot, baselines: Mapping[str, Baseline]) -> pd.DataFrame:
+    """Return ``measures_by_baseline`` with the status date and the finish of each plan, the oldest plan first."""
+    plans = pd.DataFrame(
+        {
+            "baseline": list(baselines),
+            "data_date": [baseline.snapshot.data_date for baseline in baselines.values()],
+            "bl_finish": [baseline.frame["ev_finish"].max() for baseline in baselines.values()],
+        }
+    )
+    table = plans.merge(measures_by_baseline(snapshot, baselines), on="baseline")
+    return table.sort_values("data_date", kind="stable", ignore_index=True)
+
+
+def comparison_reading(table: pd.DataFrame, data_date: pd.Timestamp) -> str:
+    """How far apart the baselines put the update of ``data_date`` (``compared_baselines``); empty with fewer than two.
+
+    It gives the two ends and names no choice: the baseline is the one in force, whatever its figure. A baseline that
+    holds under half the tasks the fullest one does is another project's more often than not: left out, and said so.
+    """
+    measured = table.dropna(subset="spi").sort_values("spi", kind="stable")
+    alike = measured[measured["tasks_held"] * 2 >= measured["tasks_held"].max()]
+    if len(alike) < 2:
+        return ""
+    lowest, highest = alike.iloc[0], alike.iloc[-1]
+    if f"{lowest['spi']:.2f}" == f"{highest['spi']:.2f}":
+        text = f"The SPI of the update is {lowest['spi']:.2f} on every baseline, on the earned value basis picked"
+        text += _still_apart(alike)
+    else:
+        text = (
+            f"The same update reads SPI {lowest['spi']:.2f} on {lowest['baseline']} and {highest['spi']:.2f} on "
+            f"{highest['baseline']}. Take the baseline in force on {data_date:%d %b %Y}, the update's status date, not "
+            "the one with the best figure."
+        )
+    left_out = measured[~measured.index.isin(alike.index)]["baseline"]
+    return text + "".join(f" {name} holds few of its tasks: not compared here." for name in left_out)
+
+
+def _still_apart(alike: pd.DataFrame) -> str:
+    """Return how the sentence of equal SPIs ends: whether the finishes and the hours of the plans differ."""
+    finishes, hours = alike["bl_finish"].dropna(), alike["bac_hr"]
+    apart = []
+    if finishes.nunique() > 1:
+        apart.append(f"the planned finish goes from {finishes.min():%d %b %Y} to {finishes.max():%d %b %Y}")
+    if round(hours.max() - hours.min()) > 0:
+        apart.append(f"the BAC from {hours.min():,.0f} to {hours.max():,.0f} h")
+    return f", but {' and '.join(apart)}: the choice still counts." if apart else "."
