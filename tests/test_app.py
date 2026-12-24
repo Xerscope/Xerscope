@@ -3852,3 +3852,12 @@ def test_tasks_lists_the_wbs_and_its_tasks_and_details_the_one_picked(app):
     app.button(key="tasks_previous").click().run()
     _ok(app)
     assert app.session_state["tasks_picked"] == "C3010"
+
+
+@pytest.mark.oracle("property")
+def test_the_help_of_category_names_categories_that_exist(app):
+    app.switch_page("views/changelog.py").run()
+    _ok(app)
+    shown = next(widget for widget in app.multiselect if widget.label == "Category")
+    named = re.search(r"\((.*)…", shown.help)[1].split(", ")
+    assert named and set(named) <= set(shown.options)
