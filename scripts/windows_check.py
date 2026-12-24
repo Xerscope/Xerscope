@@ -35,6 +35,7 @@ BOXES = "[role=dialog] .st-key-files_list_folder [data-testid=stCheckbox] input"
 DONE_BADGE = "[role=dialog] .st-key-files_done button kbd"
 RING = "input => getComputedStyle(input.closest('label').querySelector('span + div')).outlineStyle"
 OTHER_WINDOW = re.compile("›$")  # the link of each window's foot to the other
+BASELINE_BOXES = 2  # of the Baseline window: the link by GUID, the comparison
 FILES_AT_ONCE = 5  # rows of the file list in sight on opening, on a screen scaled at 300 %
 # how many boxes of the open window stand whole between the top of the screen and the foot (Done), and where Done ends
 IN_SIGHT = """() => {
@@ -118,8 +119,8 @@ def scaled_windows(page, check) -> None:
         check(f"{name}: {files['shown']} of {files['of']} files in sight", files["shown"] >= FILES_AT_ONCE)
         page.locator("[role=dialog]").get_by_role("button", name=OTHER_WINDOW).click()
         settle(page)
-        baseline = page.evaluate(IN_SIGHT)  # its one box is under the other fields
-        is_whole = baseline["shown"] == baseline["of"] == 1 and baseline["floor"] <= height
+        baseline = page.evaluate(IN_SIGHT)  # its boxes are under the other fields
+        is_whole = baseline["shown"] == baseline["of"] == BASELINE_BOXES and baseline["floor"] <= height
         check(f"{name}: the Baseline window whole (Done ends at {baseline['floor']:.0f} px of {height})", is_whole)
         page.locator("[role=dialog]").get_by_role("button", name=OTHER_WINDOW).click()
         settle(page)

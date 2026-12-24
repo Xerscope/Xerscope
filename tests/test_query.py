@@ -10,7 +10,7 @@ from asklex import LEXICON
 from xerkit import SM, active, done, snap, todo
 
 from xerscope.analysis import query, wbs
-from xerscope.analysis.ask.grammar import CATEGORIES, TABLE, Atom
+from xerscope.analysis.ask.grammar import CATEGORY_PHRASES, TABLE, Atom
 from xerscope.analysis.query import Vocabulary
 from xerscope.viz import categorise
 from xerscope.viz.gantt import CATEGORY_ORDER
@@ -23,7 +23,7 @@ SENTENCES = json.loads((Path(__file__).parent / "golden" / "ask.json").read_text
 def test_the_grammar_names_the_values_the_page_filters_on():
     statuses = {value.value for kind, value in TABLE.values() if kind == "x" and getattr(value, "kind", "") == "status"}
     assert statuses == set(STATUS.values())
-    assert CATEGORIES == CATEGORY_ORDER
+    assert {*CATEGORY_PHRASES, "Complete"} == set(CATEGORY_ORDER)
 
 
 @pytest.mark.oracle("characterization")

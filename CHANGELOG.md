@@ -14,6 +14,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Added
 
+- Baseline window: **Compare the baselines before choosing** measures the latest update on each earlier update,
+  the baseline its own file holds and the separate file picked (each baseline of a P6 XML export): BAC, PV, EV, SPI,
+  status date and finish of each plan, and the one P6 names. It chooses nothing.
 - Milestone trend: the date of each milestone in the baseline and the working days it is from it; and, when the
   baseline was made again, the same against the plan in force before, so that the delay the new plan took in stays
   in sight.
