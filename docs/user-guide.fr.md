@@ -1395,7 +1395,7 @@ ne lit que le projet, la Data Date et le nombre d'activités de chaque fichier.
 | Baseline | **Baseline .xer, or a P6 XML export with its baselines** (.xer de Baseline, ou export P6 XML avec ses Baselines) | Vide | Accepte un fichier `.xer` ou `.xml`. Non affiché quand les données sont verrouillées. |
 | Baseline | **Baseline read from the P6 XML export** (Baseline lue dans l'export P6 XML) | La Baseline que nomme la dernière mise à jour, ou la seule du fichier | Une entrée par Baseline de l'export : code, identifiant, nom, Data Date et activités. |
 | Baseline | **Project read from the baseline file** (Projet lu dans le fichier de Baseline) | Le projet choisi par règle | Pour un XER de Baseline de plusieurs projets. |
-| Les deux | **Done** | Sans objet | Applique les choix. Désactivé tant que deux téléversements portent le même nom, qu'aucune Baseline n'est choisie pour les fichiers lus, ou que le fichier de Baseline séparé manque. |
+| Les deux | **Done** | Sans objet | Applique les choix. Désactivé tant que deux téléversements portent le même nom, qu'aucun des fichiers listés ne peut être lu, qu'aucune Baseline n'est choisie pour les fichiers lus, ou que le fichier de Baseline séparé manque. |
 
 **Baseline of the latest update** propose les entrées suivantes, dans cet ordre :
 

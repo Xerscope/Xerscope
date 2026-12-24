@@ -153,6 +153,7 @@ def _folder_boxes(draft: WindowDraft, folder: str, chosen: tuple[str, ...]) -> t
     ticked = [bool(st.session_state.get(keys[name], name in chosen)) for name in names]
     refusals = refusal_reasons(names, headers, ticked)
     draft.refused.update(_refused_by_file([(name, "") for name in names], refusals))
+    draft.listed += len(names)
     _select_all_line(keys, first_of_each_date(names, headers), folder_id, chosen)
     picked = []
     with st.container(key="files_list_folder"):
@@ -205,6 +206,7 @@ def _upload_boxes(draft: WindowDraft, uploads) -> tuple[tuple[str, bytes], ...]:
     state_of = settle_ticks(names, headers, states)
     refusals = refusal_reasons(names, headers, state_of)
     draft.refused.update(_refused_by_file(list(files), refusals))
+    draft.listed += len(files)
     picked = []
     with st.container(key="files_list_upload"):
         for (name, _), data, header, refusal, widget, is_ticked in zip(
@@ -251,7 +253,7 @@ def _files_section(draft: WindowDraft, store: SnapshotStore | None) -> tuple | N
             help="A folder of the server whose .xer files are listed below for ticking. "
             "Use it for a weekly series kept on the server; uploads above take precedence.",
         )
-    draft.refused = {}
+    draft.refused, draft.listed = {}, 0
     kept = _upload_boxes(draft, uploads)
     picked = () if kept else _folder_boxes(draft, folder, start[2] if start[0] == "folder" else ()) if folder else ()
     if store is not None:

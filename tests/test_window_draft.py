@@ -168,8 +168,7 @@ def undecided_choices_in_force_and_drafted(at, mark):
 def done_with_nothing_ticked_and_nothing_loaded(at, mark):
     open_files(at)
     mark()
-    at.button(key="files_done").click()
-    at.run()
+    assert at.button(key="files_done").disabled  # no listed file can be read: the foot says so
     mark()
 
 
@@ -216,7 +215,7 @@ def test_apply_writes_what_the_drafts_of_main_wrote(scenario, sample_dir, monkey
 
 @pytest.mark.oracle("characterization")
 def test_done_with_no_series_loaded_does_not_set_the_baseline(tmp_path, monkeypatch):
-    """Nothing ticked and nothing loaded, then a file that cannot be read: as main, no baseline is set."""
+    """Nothing ticked and nothing loaded, then a file that cannot be read: Done waits, no baseline is set."""
     for scenario in (done_with_nothing_ticked_and_nothing_loaded, done_on_files_that_cannot_be_read):
         (tmp_path / "bad.xer").write_text("not an xer")
         after = run_scenario(scenario, tmp_path, monkeypatch)

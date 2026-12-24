@@ -1821,6 +1821,24 @@ def test_select_all_ticks_one_file_per_data_date_and_the_list_names_the_double(s
     assert not at.sidebar.error and files_line(at) == "Files · 2 files · 1 project"
 
 
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("by", ["upload", "folder"])
+def test_done_waits_when_no_listed_file_can_be_read(by, tmp_path, monkeypatch):
+    """Done closed the window with nothing read and no word: the only file is not an XER."""
+    for name in ("XERSCOPE_DATA", "XERSCOPE_BASELINE", "XERSCOPE_DATA_LOCKED"):
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / "notes.xer").write_text("not a schedule", encoding="utf-8")
+    if by == "folder":
+        monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
+    at = open_files(AppTest.from_file(APP, default_timeout=120).run())
+    if by == "upload":
+        files_upload(at).set_value([("notes.xer", b"not a schedule", "text/plain")]).run()
+    at.run()
+    _ok(at)
+    assert at.button(key="files_done").disabled
+    assert "No listed file can be read" in [caption.value for caption in at.caption]
+
+
 def test_select_all_skips_unreadable_files_and_their_box_cannot_be_ticked(sample_dir, tmp_path, monkeypatch):
     """An unreadable file is listed with its box disabled, so neither Select all nor a click ticks it:
     Done reads the others and the sidebar has no error to show."""

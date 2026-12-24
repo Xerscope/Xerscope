@@ -1249,7 +1249,7 @@ the project, the data date and the number of activities of each file.
 | Baseline | **Baseline .xer, or a P6 XML export with its baselines** | Empty | Takes one `.xer` or `.xml` file. Not drawn when the data is locked. |
 | Baseline | **Baseline read from the P6 XML export** | The baseline the latest update names, or the only one of the file | One entry per baseline of the export: code, id, name, status date and tasks. |
 | Baseline | **Project read from the baseline file** | The project chosen by rule | For a baseline XER of several projects. |
-| Both | **Done** | Not applicable | Applies the choices. Disabled while two uploads share a name, while no baseline is chosen for the files read, or while the separate baseline file is not given. |
+| Both | **Done** | Not applicable | Applies the choices. Disabled while two uploads share a name, while no listed file can be read, while no baseline is chosen for the files read, or while the separate baseline file is not given. |
 
 **Baseline of the latest update** offers the following entries, in this order:
 
