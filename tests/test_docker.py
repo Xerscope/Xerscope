@@ -2,6 +2,8 @@
 
 import json
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -1275,6 +1277,7 @@ def test_pocket_id_takes_passkeys_only_and_its_settings_from_the_file():
 def test_caddy_auth_lets_through_only_what_the_sign_in_uses():
     """The device flow cannot be turned off in Pocket ID v2.19.3 (oidc/client.go grants it to every
     client) and carried GHSA-vrfp-679c-xc3x: 404 on it, on PAR, on introspection and on the email code.
+    Nor the token endpoint: oauth2-proxy exchanges its codes at the internal name.
     ASVS 10.4.6: no authorization request without code_challenge_method S256 and a code_challenge;
     fosite reads both with Form.Get (handler/pkce/handler.go), the first value of the decoded query,
     as Caddy's {http.request.uri.query.*} placeholders do."""
@@ -1295,6 +1298,9 @@ def test_caddy_auth_lets_through_only_what_the_sign_in_uses():
     assert order == sorted(order)
     unused = re.search(r"@unused path (.+)", auth).group(1).split()
     assert {"/api/oidc/device/*", "/device", "/device/*", "/api/oidc/par", "/api/oidc/introspect"} <= set(unused)
+    assert "/api/oidc/token" in unused
+    compose = (ROOT / "deploy" / "compose.yaml").read_text()
+    assert "--redeem-url=https://idp:1411/api/oidc/token" in compose  # or the line above ends every sign-in
     assert "not method GET" in auth
     assert (
         '{http.request.uri.query.interaction} != "" || ({http.request.uri.query.code_challenge_method} == "S256" '
@@ -1304,6 +1310,46 @@ def test_caddy_auth_lets_through_only_what_the_sign_in_uses():
     assert "frame-ancestors 'none'" in auth and "Strict-Transport-Security" in auth
     # a first visit loads ~135 files of Pocket ID's pages at once: a lower limit answers 429 to its JS chunks
     assert re.search(r"^\s+events 300\b", auth, re.M) and "window 1m" in auth
+
+
+def _provider_go(*left_out: str) -> str:
+    """The lines deploy/pocket-id/Dockerfile changes, as Pocket ID v2.19.3 writes them in provider.go."""
+    lines = [
+        "\t\tEnforcePKCEForPublicClients:             true,",
+        "\t\tEnablePKCEPlainChallengeMethod:          true,",
+        "\t\tcompose.OAuth2AuthorizeExplicitFactory,",
+        "\t\tcompose.OAuth2RefreshTokenGrantFactory,",
+        "\t\tcompose.OpenIDConnectRefreshFactory,",
+    ]
+    return "".join(f"{line}\n" for line in lines if not any(word in line for word in left_out))
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the build's script runs with Linux's sh and sed")
+def test_pocket_id_is_built_to_refuse_plain_pkce_and_refresh_tokens(tmp_path):
+    """ASVS 10.4.6 and 10.4.8: the image's patch of provider.go, run as the Dockerfile writes it, before the
+    compilation; the build stops when a line to change is missing or another refresh handler appears.
+    The server so built is asked by scripts/idp_refusals.py (the CI job deploy)."""
+    df = (ROOT / "deploy" / "pocket-id" / "Dockerfile").read_text()
+    patch = re.search(r"^RUN (set -e; f=internal/oidc/provider\.go.*?)\n(?=RUN )", df, re.M | re.S)
+    assert patch.start() < df.index("go build")
+    source = tmp_path / "internal" / "oidc" / "provider.go"
+    source.parent.mkdir(parents=True)
+
+    def build(text: str) -> int:
+        source.write_text(text, encoding="utf-8")
+        script = patch.group(1).replace("\\\n", "")
+        return subprocess.run(["sh", "-c", script], cwd=tmp_path, capture_output=True, check=False).returncode
+
+    assert build(_provider_go()) == 0
+    patched = source.read_text(encoding="utf-8")
+    assert "EnforcePKCEForPublicClients:             true, EnforcePKCE: true,\n" in patched
+    assert "EnablePKCEPlainChallengeMethod:          false,\n" in patched
+    assert "Refresh" not in patched and "OAuth2AuthorizeExplicitFactory" in patched
+    for gone in ("PKCEForPublic", "PKCEPlain", "RefreshTokenGrant", "ConnectRefresh"):
+        assert build(_provider_go(gone)) != 0, gone
+    assert build(_provider_go() + "\t\tcompose.OtherRefreshFactory,\n") != 0
+    workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
+    assert "python3 ../scripts/idp_refusals.py --ca pki/ca.crt" in workflow
 
 
 def test_caddy_auth_refuses_a_one_time_code_shorter_than_twelve():

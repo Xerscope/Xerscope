@@ -18,6 +18,15 @@
 # then the server. The list of the pages' packages (SBOM) the image shows is this build's. The build fails
 # unless the binary and that list record the expected versions.
 # The release is named in the commit, the version and the runtime image: bump them together.
+#
+# Three changes to its OpenID provider, internal/oidc/provider.go (ADR-0031; OWASP ASVS 5.0.0):
+#   10.4.6: an authorization request without a code_challenge, or with any method but S256, is refused
+#     (EnforcePKCE; EnablePKCEPlainChallengeMethod false, a missing method being "plain");
+#   10.4.8: no refresh token is accepted: the two handlers of that grant are left out. One is still issued,
+#     and buys nothing; no client of this stack refreshes (oauth2-proxy, --cookie-refresh=0).
+# The build fails when one of the lines to change is no longer there exactly once, or another refresh
+# handler appears: read the new provider.go then. The discovery document still announces "plain" and
+# the refresh_token grant.
 
 FROM ghcr.io/voidzero-dev/vite-plus:1.11.1@sha256:cea1da65890c421763de4bda5c91ee91ba874c8a31961ca775bf4fae4b3a0199 AS pages
 ENV CI=true
@@ -36,6 +45,16 @@ WORKDIR /src
 ADD https://github.com/pocket-id/pocket-id.git#c0abd9322d0a67e200434baacc662e9c7cde1389 .
 COPY --from=pages /app/frontend/dist backend/frontend/dist
 WORKDIR /src/backend
+RUN set -e; f=internal/oidc/provider.go; \
+  for line in 'EnablePKCEPlainChallengeMethod:[[:space:]]+true,' 'EnforcePKCEForPublicClients:[[:space:]]+true,' \
+    'compose\.OAuth2RefreshTokenGrantFactory,' 'compose\.OpenIDConnectRefreshFactory,'; do \
+    test "$(grep -Ec "^[[:space:]]*$line$" $f)" -eq 1 || { echo "$f: not exactly one line $line" >&2; exit 1; }; \
+  done; \
+  sed -i -E \
+    -e 's/(EnablePKCEPlainChallengeMethod:[[:space:]]+)true,/\1false,/' \
+    -e 's/EnforcePKCEForPublicClients:[[:space:]]+true,/& EnforcePKCE: true,/' \
+    -e '/compose\.(OAuth2RefreshTokenGrantFactory|OpenIDConnectRefreshFactory),/d' $f; \
+  ! grep -E 'compose\.[A-Za-z0-9]*Refresh' $f || { echo "$f: a refresh handler is left" >&2; exit 1; }
 RUN go get golang.org/x/net@v0.64.0
 RUN CGO_ENABLED=0 go build -trimpath -o /pocket-id \
     -ldflags="-w -s -buildid=2.19.3 -X github.com/pocket-id/pocket-id/backend/internal/common.Version=2.19.3" ./cmd \

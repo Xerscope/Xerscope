@@ -54,6 +54,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- Remote stack: our build of Pocket ID refuses PKCE `plain` and an authorization request without a challenge, and
+  accepts no refresh token (ASVS 10.4.6, 10.4.8; ADR-0031); the public identity node answers 404 on
+  `/api/oidc/token`. A client you added yourself to this Pocket ID must use PKCE S256 and cannot refresh.
 - The app verifies the ID token of each request with Pocket ID's public keys: signature, issuer, application, and that the
   passkey was asked for at this sign-in. It trusted the headers of the proxy in front. **To update, copy `compose.yaml` and
   `issuer_keys.py` with the new image**: with the older one, every sign-in is refused. The new service `issuer-keys` stops by itself after each

@@ -127,7 +127,7 @@ A script calls the API with the cookie itself (`-H "Cookie: __Host-xerscope-pass
 3. OIDC clients → Add: name `xerscope`; callback URL exactly
    `https://xerscope.<tailnet>.ts.net/<random>/oauth2/callback`; **PKCE on**; public client off;
    "Requires reauthentication" on; refresh token lifetime **1 minute**, access token lifetime
-   **15 minutes** (oauth2-proxy never refreshes: the 8 h session is its own cookie). Under
+   **15 minutes** (oauth2-proxy never refreshes: the 8 h session is its own cookie, and this stack's Pocket ID accepts no refresh token from any client). Under
    "Allowed user groups", a group `xerscope-readers` you are a member of (User Groups → Add):
    Pocket ID then refuses anyone outside it ("You are not allowed to access this service"), a
    second list beside `readers/emails.txt`. Copy the
@@ -463,7 +463,7 @@ pin a digest (§7).
 - [ ] Caddy refuses with 429, before any sign-in work, a visitor over 300 requests a minute (on each node; per IPv4 address, per IPv6 /64; the CI job `deploy` checks both); the two Caddy containers run the `xerscope-caddy` image (§2 step 3: `list-modules` shows `rate_limit`).
 - [ ] One account per reader, passkeys only (Pocket ID: user verification required, sign-ups off, no email code); `readers/emails.txt` lists exactly the readers of the day; sessions last 8 h at most and end after 30 min without action (ADR-0031).
 - [ ] caddy-auth answers 404 to any request without its entry (`XERSCOPE_AUTH_PATH`) or the pass cookie the entry sets; the entry is masked in both Caddys' logs.
-- [ ] caddy-auth answers 404 on the device flow, PAR, introspection and the email code, 405 on a POST to `/authorize`, 400 on an authorization request without PKCE S256 (the CI job `deploy` checks them).
+- [ ] caddy-auth answers 404 on the device flow, PAR, introspection and the email code, 405 on a POST to `/authorize`, 400 on an authorization request without PKCE S256, 404 on the token endpoint; Pocket ID itself refuses PKCE `plain` or none and any refresh token (the CI job `deploy` checks them).
 - [ ] Every hop inside the stack but tailscaled to Caddy (loopback, docs/security.md) is TLS with the CA of `pki.sh`, valid for another month at least (`openssl x509 -enddate`).
 - [ ] The logs reach the second machine, and the app's machine cannot open a session there (§12, its four checks).
 - [ ] Review the logs now and then: Caddy's (one IP per reader, the paths you expect) and Pocket ID's audit log (Settings → Audit log: sign-ins, by reader, with IP and browser).
