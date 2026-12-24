@@ -122,7 +122,7 @@ if plotted["forecast"].notna().any():
         "then the move in the last update (last)."
     )
 
-ui.section("Slippage", "Working days on each milestone's own calendar.")
+ui.section("Slippage")
 baseline = baseline_for(store.latest)
 before = memo(("plan_before",), plan_before, store, baseline_for)
 ui.table(

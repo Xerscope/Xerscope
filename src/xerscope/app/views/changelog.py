@@ -34,15 +34,10 @@ def show_kpis(log: pd.DataFrame, counts: pd.DataFrame) -> None:
                 None if shift_wd is None else ui.SHIFT_WD_FORMAT.format(shift_wd),
                 f"Forecast finish between the two updates, on the project calendar. {ui.SHIFT_WD_SENTENCE}",
             ),
-            ("Added / deleted", f"{headline['added']} / {headline['deleted']}", None, "Tasks"),
+            ("Added / deleted", f"{headline['added']} / {headline['deleted']}"),
             ("Logic changes", headline["logic"]),
             ("Durations changed", headline["durations"]),
-            (
-                "Retroactive actuals",
-                headline["retroactive_actuals"],
-                None,
-                "Actual dates edited or removed after being reported: should not happen",
-            ),
+            ("Retroactive actuals", headline["retroactive_actuals"]),
             ("Became critical", headline["became_critical"]),
         ]
     )

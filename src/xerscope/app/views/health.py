@@ -89,16 +89,12 @@ def show_kpis(results, standard) -> None:
     counts = status_counts(results)
     ui.kpis(
         [
-            ("Checks passed", f"{counts['pass']} / {counts['scored']}", None, "Checks with a target that meet it"),
-            ("Checks failed", counts["fail"], None, "Checks with a target that miss it"),
-            ("For review", counts["info"], None, "Reported without a pass/fail target"),
-            ("Not applicable", counts["n/a"], None, "No population, or no baseline"),
+            ("Checks passed", f"{counts['pass']} / {counts['scored']}"),
+            ("Checks failed", counts["fail"]),
+            ("For review", counts["info"]),
+            ("Not applicable", counts["n/a"]),
             # a rule that raised: a defect of the check, shown apart from n/a, only when there is one
-            *(
-                [("Errors", counts["error"], None, "Checks that could not be computed: see their note")]
-                if counts["error"]
-                else []
-            ),
+            *([("Errors", counts["error"])] if counts["error"] else []),
         ]
     )
 
@@ -112,10 +108,7 @@ def show_summary(results, standard, snapshot, sources: list[str]) -> None:
             columns.remove(optional)
     summary = full[columns]
 
-    ui.section(
-        "Results",
-        "One row per check, in the standard's order. Open a check below for its calculation and the tasks behind it.",
-    )
+    ui.section("Results")
     ui.table(
         summary,
         status="status",
@@ -316,7 +309,7 @@ def show_details(results, snapshot, only_failed: bool, sources: list[str], stand
 def show_trend(store, standard) -> None:
     """Computed on request: every metric on every update. Each update's results come from the
     session's cache when there, are not kept otherwise; the trend keeps only its numbers."""
-    ui.section("Trend across updates", "The same check on every loaded update, against its target.")
+    ui.section("Trend across updates")
     key = ("health_history", repr(standard))
     history = memo(key, lambda: None, keep=False)  # None until computed for this key
     if history is None:

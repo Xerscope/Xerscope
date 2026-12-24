@@ -81,13 +81,7 @@ def _data_date(raw) -> pd.Timestamp | None:
     return None if pd.isna(value) else value
 
 
-ui.section(
-    "Anonymized XER extract",
-    "Every loaded file, and the separate baseline file (each baseline of a P6 XML export, as an XER), with "
-    "new Task IDs, WBS, project, resource and calendar names; no user, "
-    "free text or cost. Dates, durations, units and logic are unchanged, so P6 and xerscope compute "
-    "the same results on it. The new IDs match the anonymized lists of Schedule health.",
-)
+ui.section("Anonymized XER extract")
 data_dates = {snapshot.source: snapshot.data_date for snapshot in store}
 items = st.session_state.get("items") or []
 baselines = baseline_items(st.session_state)  # the separate baseline file, each baseline of an XML
