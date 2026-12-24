@@ -61,9 +61,25 @@ def test_the_run_is_a_workflow_of_its_own_that_gates_no_publish():
 
 
 @pytest.mark.oracle("property")
-def test_the_edge_replaces_the_two_tailscale_nodes_and_nothing_else():
-    """What the run proves is the stack of deploy/compose.yaml: an override of another service would hide a fault."""
+def test_the_edge_replaces_tailscale_and_the_certificate_authority_and_nothing_else():
+    """What the run proves is the stack of deploy/compose.yaml: an override of another service would hide a fault.
+    Each Caddy is told the test authority's address and the root of its API, nothing more: its Caddyfile, user,
+    folders and limits are the host's."""
     override = _read("deploy/ci/compose.edge.yaml")
-    services = re.findall(r"^  ([\w-]+):$", override[override.index("\nservices:") :], re.M)
-    assert services == ["tailscale", "tailscale-auth"]
-    assert set(re.findall(r'"([\d.]+):\d+:8443"', override)) == {"127.0.0.1"}  # reachable from the runner only
+    services = override[override.index("\nservices:") :]
+    assert re.findall(r"^  ([\w-]+):$", services, re.M) == [
+        "tailscale",
+        "tailscale-auth",
+        "caddy",
+        "caddy-auth",
+        "pebble",
+    ]
+    for name in ("caddy", "caddy-auth"):
+        block = re.search(rf"^  {name}:\n((?:    .*\n)+)", services, re.M).group(1)
+        assert [line.strip() for line in block.splitlines()] == [
+            "environment: *acme",
+            "volumes:",
+            "- ./ci/pebble.minica.pem:/ci/pebble.minica.pem:ro",
+        ], name
+    ports = re.findall(r'"([\d.]+):\d+:\d+"', override)
+    assert ports == ["127.0.0.1"] * 3  # reachable from the runner only

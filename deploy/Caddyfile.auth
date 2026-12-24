@@ -1,5 +1,6 @@
-# The identity node (ADR-0031): https://<XERSCOPE_AUTH_HOST>/ -> tailscaled (Funnel, TLS) -> this
-# Caddy on 127.0.0.1:8080 of the tailscale-auth namespace (TLS) -> Pocket ID over TLS (internal CA).
+# The identity node (ADR-0031): https://<XERSCOPE_AUTH_HOST>/ -> tailscaled (Funnel, raw TCP) -> this
+# Caddy on 127.0.0.1:8080 of the tailscale-auth namespace, where the visitor's TLS ends (ADR-0046) ->
+# Pocket ID over TLS (internal CA).
 # Pocket ID runs at a host root only ("APP_URL must not contain a path", and its pages call
 # /api/... and /_app/... from the root), so it has its own Funnel node and cannot sit under a
 # prefix. It sits behind a pass instead: a request reaches it only through the secret entry
@@ -20,7 +21,7 @@
 #     key), so no request reads S256 here and "plain" there.
 {
     admin off
-    auto_https off
+    auto_https disable_redirects   # certificates managed, no port 80
     default_bind 127.0.0.1
     log {
         format filter {
@@ -36,13 +37,40 @@
         }
     }
     servers {
-        trusted_proxies static 127.0.0.1/32
-        protocols h1                             # as Caddyfile: no HTTP/2, no HTTP/3 and its Alt-Svc
+        # tailscaled forwards the visitor's bytes without opening them, behind a PROXY protocol header that gives
+        # the visitor's address: a connection without one is refused. No "allow" line: it makes the header optional.
+        # The loopback bind says who can connect; {client_ip} is the address of the header
+        listener_wrappers {
+            proxy_protocol {
+                timeout 5s
+                fallback_policy require
+            }
+            tls
+        }
+        timeouts {          # Caddy faces the visitor: a silent one is dropped
+            read_header 10s
+            idle 1m
+        }
+        # HTTP/1.1 only: the WebSocket origin check reads the Upgrade header, which HTTP/2 does not send;
+        # HTTP/3 would advertise a UDP port that Funnel does not carry (Alt-Svc)
+        protocols h1
     }
 }
 
-:8080 {
-    tls /pki/caddy-auth.crt /pki/caddy-auth.key   # tailscaled dials https://localhost:8080 (ASVS 12.3.3)
+# The certificate of the public name, held here: the visitor's TLS session ends in this Caddy (ADR-0046).
+# The first address names the certificate, the second keeps every Host accepted (no host filter).
+https://{$XERSCOPE_AUTH_HOST}:8080, https://:8080 {
+    tls {
+        protocols tls1.3   # TLS 1.2 and before refused; the key exchange is hybrid post-quantum when the browser has it
+        key_type p384
+        # written out: for a *.ts.net name with no issuer Caddy asks tailscaled for the certificate
+        # (modules/caddyhttp/autohttps.go, isTailscaleDomain), and tailscaled would hold the key again
+        issuer acme {
+            dir {$XERSCOPE_ACME_DIRECTORY:https://acme-v02.api.letsencrypt.org/directory}   # set by CI only
+            disable_http_challenge       # port 80 is not reachable: tls-alpn-01 on the port Caddy listens on,
+            alt_tlsalpn_port 8080        # which is where the public 443 arrives
+        }
+    }
     header {
         Referrer-Policy no-referrer
         X-Content-Type-Options nosniff
@@ -62,7 +90,7 @@
                 window 1m
             }
         }
-        # behind here, the visitor's address as this Caddy read it (trusted_proxies), never the
+        # behind here, the visitor's address as this Caddy read it (PROXY header), never the
         # client's own copy of these two headers (ASVS 15.3.4)
         request_header X-Real-IP {client_ip}
         request_header -X-Request-Id
@@ -114,9 +142,9 @@
         header @pkce_refused X-Refused-By pkce-s256   # tells this refusal from Pocket ID's own 400 in the log
         respond @pkce_refused 400
         reverse_proxy https://idp:1411 {
-            # one address, the visitor's. Left alone, Caddy appends its own peer (tailscaled, 127.0.0.1) and
-            # Pocket ID reads the list from the right: 127.0.0.1 for everybody, so one visitor's failed
-            # passkeys throttled every reader, and its audit log told no one apart
+            # one address, the visitor's. Left alone, Pocket ID, which reads the
+            # list from the right, could be given an address the visitor wrote: one visitor's failed passkeys must not
+            # throttle another's, and its audit log must tell readers apart
             header_up X-Forwarded-For {client_ip}
             transport http {
                 tls_trust_pool file /pki/ca.crt

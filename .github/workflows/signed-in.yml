@@ -2,7 +2,8 @@ name: signed-in
 
 # The remote stack as a reader meets it (scripts/signed_in.py): the app's image behind the whole of deploy/,
 # a browser with a virtual authenticator, a passkey sign-in, a reader who is not listed, the WebSocket's
-# origin, the cookies, Sign out, the logs. deploy/ci/ puts a TLS edge in Tailscale's place, which needs a login.
+# origin, the cookies, Sign out, the logs. deploy/ci/ puts a TCP relay in Tailscale's place
+# (which needs a login) and Pebble in Let's Encrypt's.
 #
 # A separate workflow: it installs a browser, and every job of tests.yml gates the publish, this one must not
 # (ADR-0027). Weekly too: the images it builds take new packages without a commit here.
@@ -66,17 +67,20 @@ jobs:
           docker build -t "$XERSCOPE_POCKET_ID_IMAGE" pocket-id
       - name: Keys, one listed reader, three weeks of the demo series
         run: |
-          mkdir -p secrets readers pocket-id-data lexicon/curated lexicon/generated
+          mkdir -p secrets readers pocket-id-data caddy-data/app caddy-data/auth lexicon/curated lexicon/generated
           sudo sh pki.sh 65532
-          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 -subj "/CN=ci edge" \
-            -addext "subjectAltName=DNS:$XERSCOPE_HOST,DNS:$XERSCOPE_AUTH_HOST" -keyout ci/edge.key -out ci/edge.crt
           openssl rand 32 > secrets/cookie_secret
           openssl rand -base64 32 > secrets/idp_encryption_key
           openssl rand -hex 24 | tr -d '\n' | tee "$RUNNER_TEMP/client_secret" > secrets/oidc_client_secret
           echo "# signed_in.py writes the listed reader's sub here" > readers/emails.txt
           uv run xerscope sample --weeks 3 --out "$XERSCOPE_EXPORTS"
-          sudo chown 65532 secrets/* ci/edge.key pocket-id-data
-          sudo chmod 600 secrets/* && sudo chmod 700 pocket-id-data
+          sudo chown 65532 secrets/* pocket-id-data caddy-data/*
+          sudo chmod 600 secrets/* && sudo chmod 700 pocket-id-data caddy-data/*
+      - name: Pebble, in Let's Encrypt's place, and the root each Caddy trusts its API by
+        run: |
+          docker compose up -d pebble
+          docker compose cp pebble:/test/certs/pebble.minica.pem ci/pebble.minica.pem
+          chmod 644 ci/pebble.minica.pem
       # `--wait` on the whole stack fails on a service that stops by itself, as issuer-keys does: two steps
       - run: docker compose up -d && docker compose up -d --wait --wait-timeout 180 xerscope pocket-id
       - name: Pocket ID's public keys reached the app's volume
