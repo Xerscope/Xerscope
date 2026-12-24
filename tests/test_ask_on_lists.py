@@ -136,3 +136,9 @@ def _flagged(at: AppTest) -> dict[str, pd.DataFrame]:
     return {
         table.key: table.value for table in at.dataframe if str(table.key).startswith("flag_") and not table.value.empty
     }
+
+
+def test_the_trend_says_one_task_asked_for_in_the_singular(app):
+    app.switch_page("views/milestones.py").run()
+    _ask(app, "mta", "rebar")
+    assert any(caption.value.startswith("1 of the 1 task asked for is followed") for caption in app.caption)

@@ -73,6 +73,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - `check --help` names the four built-in standards.
 - Delay analysis: "How to read" of the chart of the steps gives the steps and the order of the table.
 - Changelog: the help of **Category** says "Relationships", as the list does, not "Logic".
+- A count of one reads in the singular: "1 task is not in the baseline", "Show the 1 task in the Gantt".
 
 ### Security
 

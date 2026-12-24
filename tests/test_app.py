@@ -3861,3 +3861,11 @@ def test_the_help_of_category_names_categories_that_exist(app):
     shown = next(widget for widget in app.multiselect if widget.label == "Category")
     named = re.search(r"\((.*)…", shown.help)[1].split(", ")
     assert named and set(named) <= set(shown.options)
+
+
+@pytest.mark.oracle("property")
+def test_a_button_on_one_task_reads_in_the_singular(app):
+    app.switch_page("views/health.py").run()
+    _ok(app)
+    labels = [button.label for button in app.button]
+    assert "Show the 1 task in the Gantt" in labels and "Show the 1 tasks in the Gantt" not in labels
