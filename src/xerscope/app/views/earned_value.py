@@ -516,7 +516,7 @@ def show_calculation(row: pd.Series, baseline, snapshot, point, costs: bool) -> 
             ui.notices(
                 [
                     ui.Notice(
-                        f"ETC and EAC differ from P6's on {len(with_pf)} WBS with a performance factor.",
+                        f"ETC and EAC may differ from P6's on {len(with_pf)} WBS with a performance factor.",
                         f"They are the remaining hours here; P6 applies the factor of: {listed}.",
                     )
                 ]

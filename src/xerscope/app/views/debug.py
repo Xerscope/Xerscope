@@ -114,7 +114,7 @@ with st.expander("1 · Scheduling options (SCHEDOPTIONS, PROJECT)", expanded=Tru
         ui.notices(
             [
                 ui.Notice(
-                    f"{counted(len(defaulted), 'schedule option')} blank in the file: P6's default is used.",
+                    f"{counted(len(defaulted), 'schedule option')} blank in the file: a default is used.",
                     f"{', '.join(defaulted['option'])}. Check P6's Schedule Options dialog before comparing dates.",
                 )
             ]

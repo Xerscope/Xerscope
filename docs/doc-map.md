@@ -1405,7 +1405,6 @@ These statements are listed, not corrected. Read in full or nearly: README.md, C
 | Document | It says | Code | The code does |
 |---|---|---|---|
 | `docs/user-guide.md:317`, `docs/user-guide.md:938`, `docs/user-guide.fr.md:370`, `docs/user-guide.fr.md:1072` | The command line has 14 commands | `src/xerscope/cli.py:1035`, `src/xerscope/cli.py:1049` | `xerscope --help` lists 13, and so does the table of the guide |
-| `docs/user-guide.md:356`, `docs/user-guide.md:1407`, `docs/user-guide.fr.md:411` | The message reads "Choose the baseline in the window" | `src/xerscope/app/state.py:254` | The message reads "Choose the baseline in the Baseline window" |
 | `docs/user-guide.md:1021`, `docs/user-guide.fr.md:1156` | The option table, which holds every option, gives `sample` only `--out` and `--weeks` | `src/xerscope/cli.py:756` | `sample` also takes `--units` |
 | `docs/user-guide.md:1024`, `docs/user-guide.fr.md:1159` | `--project` belongs to seven commands, `dalux` not among them | `src/xerscope/cli.py:943` | `dalux` takes `--project` too |
 | `docs/user-guide.md:1468`, `docs/user-guide.fr.md:1623` | "xerscope has no login" | `src/xerscope/app/sign_in.py:303`, `deploy/compose.yaml:177` | The remote stack requires a signed-in reader (the sentence holds for a local run only) |

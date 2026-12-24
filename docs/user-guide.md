@@ -355,8 +355,7 @@ To read the eight files in the app, follow these steps:
 5. Click **Done**. The files are read, with the progress in the sidebar. Then the window comes
    back by itself, this time with its **Baseline** section only: nothing is chosen
    under **Baseline of the latest update**. The page says "8 files · 1 project
-   read. Choose the baseline in the window (the sidebar's Baseline line opens it again), then
-   Done: the pages are computed once, against it."
+   read. Choose the baseline, then Done." The sidebar's Baseline line opens the window again.
 6. Choose `2026-08-31 · PRJ-ALPHA_2026-08-31.xer`, the first update, then click **Done** again. The **Overview** page is drawn. The sidebar shows
    **Files · 8 files · 1 project** and **Baseline · update 2026-08-31**. Under the page title,
    one line sums up what is read:
@@ -1406,10 +1405,10 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | A file reads `<file> — unreadable` in the **Files and baseline** window | The file cannot be read as an XER. Its tooltip gives the reason. | Export the file again. **Select all** skips it. |
 | `<file>: no status date (PROJECT.last_recalc_date); the file is skipped` | The file carries no data date. | Export the project again once it has a data date. |
 | `N files named <name>: untick all but one`; **Done** is disabled | Two uploaded files have the same name. | Clear the checkbox of all but one. |
-| Every page shows `N files · K projects read. Choose the baseline in the window (...), then Done` | The files are read and the baseline is not confirmed yet. | Click the sidebar's **Baseline** line, then **Done**. |
+| Every page shows `N files · K projects read. Choose the baseline, then Done.` | The files are read and the baseline is not confirmed yet. | Click the sidebar's **Baseline** line, then **Done**. |
 | The sidebar shows **Baseline · file missing** | The `--baseline` path does not exist. | Restart with the right path, or choose another baseline in the window. |
-| `Baseline not read: <file>: N baselines and none named as the Project Baseline: ...` | The P6 XML export holds several baselines and names none as the Project Baseline. On the command line the same reason comes with exit code 2. | In the app, choose **Baseline in each file (P6 Project Baseline)**: each update is then looked for by the baseline it names. |
-| `Baseline not read: <file>: not an XER file (no ERMHDR header, no tables)` | An `.xml` file of the folder is not a P6 XML export. | Choose another file in **Baseline file in the folder**. |
+| `The baseline file cannot be read: no figure against it.`; **Why** reads `<file>: N baselines and none named as the Project Baseline: ...` | The P6 XML export holds several baselines and names none as the Project Baseline. On the command line the same reason comes with exit code 2. | In the app, choose **Baseline in each file (P6 Project Baseline)**: each update is then looked for by the baseline it names. |
+| `The baseline file cannot be read: no figure against it.`; **Why** reads `<file>: not an XER file (no ERMHDR header, no tables)` | An `.xml` file of the folder is not a P6 XML export. | Choose another file in **Baseline file in the folder**. |
 | `<xml>: no baseline in this P6 XML export (tick them under Baselines to Export)` | The export was made without its baselines. | Export again from P6 with the baselines. |
 | Checks read `n/a` with the note `needs a baseline`; **Earned value** says "Choose a baseline from the sidebar's Baseline line (...)" | No baseline is chosen, or the update's file has none. | Choose a baseline in the window, or give `--baseline`, `--planned-baseline` or `--baseline-in-file` to `check`. |
 | Three DECM checks read `n/a` with the note `needs an update 28 days older` | 06A504a, 06A504b and 06A506c need an update dated at least 28 days before the one checked. | Load the earlier updates. On a weekly series the checks are computed from the fifth update. |
