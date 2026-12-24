@@ -619,7 +619,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`views/tasks.py`:** P6's Activities view: the WBS tree and its tasks in P6 order, drawn by the
   Gantt's component without its timeline (`viz.gantt_data`: `ACTIVITIES_COLUMNS`, level bands); a
   click on a task details it below with `activity_details`, and buttons step to the task before and
-  after it in the tree. A pick runs the tree and the details alone (a fragment), and sends no row again.
+  after it in the tree. `ask_field` filters the tree, as on the Gantt. A pick runs the tree and the details alone (a fragment), and sends no row again.
 - **`task_panel.py`:** the Gantt's panel around one task (its card from `activity_details`) and its
   history across updates. Opened under the Gantt for the activity picked there
   (`task_from_row_id` accepts an `a:` row id only, and the page only an activity the chart

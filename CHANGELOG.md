@@ -216,6 +216,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   popover, the figures under the chart; rows, relationships and scale are three lists of the chart, there in full
   screen too. The full screen covers the page and is left by its button or by Esc. The column titles, the relationships and
   the figures say in a tooltip what they are in P6, DCMA 14-Point or EVMS terms.
+- Gantt & WBS: the filter "Date in a period" keeps the tasks whose start, finish, early or late date falls between two
+  days.
 - Gantt & WBS: the filter "Driving tasks only" keeps the open tasks on the longest path, as P6 flagged them ("P6
   only") or, when P6 flagged none, as recalculated. In Ask, "driving" and "longest path" no longer keep finished
   tasks.
@@ -230,9 +232,12 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   relationships are counted once and not once per relationship, a scroll keeps the rows already drawn. On a
   synthetic schedule of 4,000 tasks and 8,000 relationships, a click is marked in 0.06 s instead of 0.8 s,
   and sends 0.5 MB to the browser instead of 3.6 MB.
+  Each click also left the chart drawn before in memory: it no longer does.
 - Tasks: a click on a task no longer sends every row to the browser again: 0.13 MB instead of 1.6 MB on the
   synthetic large project (`xerscope sample --units 120`).
-  Each click also left the chart drawn before in memory: it no longer does.
+- Tasks: the Ask field of the Gantt, with the same readings; the tree keeps the tasks of the filters picked.
+- PPC: the Ask field gives the PPC of the week of any set of tasks, read in the update that made the commitments,
+  beside the PPC of the whole.
 - Gantt & WBS: Trace Logic, named as in P6, replaces the breadcrumb of the task panel. It takes the page, opened
   from the sheet or by a long press on a task. The task stands between its predecessors and successors, every
   one of them from the first level on, one box per level, up to six levels on each side; a crowded level is

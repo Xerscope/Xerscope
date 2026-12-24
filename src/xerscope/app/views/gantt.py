@@ -1,3 +1,4 @@
+from datetime import date
 from functools import partial
 from uuid import uuid4
 
@@ -16,7 +17,7 @@ from xerscope.analysis.relationship_changes import (
     relationships_awaited,
 )
 from xerscope.analysis.standards import builtin_standards
-from xerscope.analysis.task_filters import branch_tasks, filtered_tasks
+from xerscope.analysis.task_filters import branch_tasks, dated_within, filtered_tasks
 from xerscope.analysis.wbs import ROOT, path_to, rollup, subtree_ids
 from xerscope.app import sign_in, ui
 from xerscope.app.activity_details import logic, recalculated_links, show_card
@@ -75,6 +76,16 @@ GRAPH_SINCE_KEY = "gantt_logic_since"  # the label of the update the explorer co
 FOCUS_KEY = "gantt_focus"  # {"codes": [...], "label": "P6-01 · Logic"} set by Schedule health; None otherwise
 COMPARE_KEY = "gantt_cmp"
 P6_ONLY, P6_ELSE_RECALCULATED = "P6 only", "P6, else recalculated"  # where the driving tasks are read
+ANY_DATE = "Any date"
+PERIOD_MIN, PERIOD_MAX = date(1970, 1, 1), date(2100, 12, 31)  # past the ten years Streamlit offers by default
+PERIOD_DATES = {  # the dates a period can be read on -> the column of the tasks
+    "Start": "start",
+    "Finish": "finish",
+    "Early start": "early_start_date",
+    "Early finish": "early_end_date",
+    "Late start": "late_start_date",
+    "Late finish": "late_end_date",
+}
 NO_DRIVING_P6 = (
     "P6 flagged no driving task in this update (Longest Path column): the file was not scheduled, or exported "
     f"without it. Under Filters, “{P6_ELSE_RECALCULATED}” reads xerscope's own longest path."
@@ -203,6 +214,29 @@ def project_indices() -> list[tuple]:
     ]
 
 
+def pick_period() -> tuple[str, tuple]:
+    """Return the date picked and its period (first day, last day); an empty or half-picked period filters nothing."""
+    date_read = st.selectbox(
+        "Date in a period",
+        [ANY_DATE, *PERIOD_DATES],
+        key="gantt_period_date",
+        help="Keeps the tasks whose date falls in a period. Start and Finish are the dates of the bars: actual once "
+        "done, forecast until then. Early and late dates are those P6 stored; a completed task has no late date.",
+    )
+    if date_read == ANY_DATE:
+        return date_read, ()
+    period = st.date_input(
+        "Period",
+        value=(),
+        min_value=PERIOD_MIN,
+        max_value=PERIOD_MAX,
+        format="YYYY-MM-DD",
+        key="gantt_period",
+        help="The first and the last day, both included. Pick the same day twice for one day.",
+    )
+    return date_read, period if len(period) == 2 else ()
+
+
 with filters:
     status = st.multiselect(
         "Status",
@@ -225,6 +259,7 @@ with filters:
         help="Keeps the tasks whose Task ID or name contains the text, ignoring case and accents.",
     )
     code_type, code_ids = pick_activity_code(snapshot, "gantt")
+    period_date, period = pick_period()
     is_driving_only = st.toggle(
         "Driving tasks only",
         key="gantt_driving_only",
@@ -280,6 +315,11 @@ def driving_codes() -> list[str]:
 
 
 tasks = filtered_tasks(in_branch, snapshot, status, categories, search, code_type, code_ids)
+if period:
+    without_date = int(tasks[PERIOD_DATES[period_date]].isna().sum())
+    tasks = dated_within(tasks, PERIOD_DATES[period_date], *period)
+    left_out = f"; {without_date} without this date left out" if without_date else ""
+    st.caption(f"{period_date} from {period[0]} to {period[1]}{left_out}.")
 if is_driving_only:
     tasks = tasks[tasks["task_code"].isin(driving_codes())]
 with answer_box:
