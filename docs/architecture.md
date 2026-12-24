@@ -152,6 +152,7 @@ Week-over-week analysis becomes a groupby; Plotly and Power BI read the same fra
 | `baseline.py` | BL snapshot (or planned dates) → frame `bl_start, bl_finish, bl_labor_hr…` | shared by BEI, missed, late, PV |
 | `ev_since_baseline.py` | an update + its baseline → the hours and plan time gained since the baseline was made; an update + several baselines → what each gives | SPI and SPI(t) since the baseline, the comparison of an undecided update's candidates |
 | `variance_by_group.py` | `earned` + the group of each activity (WBS level 1 or a P6 activity code) → BAC, PV, EV, SV and SPI per group | who carries the SV of the page; the groups add up to it |
+| `week_by_week.py` | two consecutive updates → per task, the hours the week was asked by the first and those the second reports (`work_of_the_week`), summed per week | SPI (4 weeks): the chain of the updates, no baseline |
 | `ev_anomalies.py` | `evm_series` → one row per anomaly | the hours that do not add up (GAO-20-195G ch. 19) |
 | `baseline_resolution.py` | an update's Project Baseline pointer + the P6 XML export + the loaded updates → `Resolution` (`resolution`, `resolutions`) | which baseline an update is measured against when its file does not hold the one it names (below) |
 
@@ -759,6 +760,7 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_forensics.py` | the half-step reading: one hand case per step, the invariants, the finish cases, the two changelog categories it needs |
 | `test_delay_by_code.py` | the slip by activity code: one hand case per kind of delay, random networks with known delays, the page |
 | `test_variance_by_group.py` | the SV by code value and by WBS level 1: a hand-counted week, the sums, the anonymised export, the page |
+| `test_week_by_week.py` | the weeks of the chain: hand-counted plans, a remaining start, a delay, the demo's last week, the page without a baseline |
 | `test_calendar_and_standards.py` | calendar parsing, TOML validation |
 | `test_analysis_and_viz.py` | the demo's planted findings are found, figures build |
 | `test_architecture.py` | the layer rules (`LAYERS`) and the app's import edges (`APP_EDGES`) of section 7, against every import of `src/xerscope` |

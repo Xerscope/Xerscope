@@ -310,6 +310,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "bac_hr": ("BAC (h)", "h0", ""),
     "ev_gain_hr": ("EV gained (h)", "signed", "Hours earned since the previous update."),
     "pv_gain_hr": ("PV gained (h)", "signed", "Hours planned since the previous update."),
+    "spi_week": ("SPI of the week", "d2", "Hours earned in the week over the hours its opening update asked of it."),
     "ac_gain_hr": ("AC gained (h)", "signed", "Actual hours added since the previous update."),
     "anomaly": ("What does not add up", "text", ""),
     "tasks_held": ("Tasks held", "int", "Tasks of the update this baseline holds, matched by Task ID."),

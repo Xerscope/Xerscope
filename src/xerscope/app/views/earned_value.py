@@ -28,9 +28,11 @@ from xerscope.analysis.evm import (
     pv_curve,
     settings_using_pf,
     spi_by_window,
+    spi_of_weeks,
     update_and_baseline_of_code,
     update_and_previous,
     weekly_gains,
+    weeks_in_window,
     window_weeks,
 )
 from xerscope.analysis.readings import (
@@ -44,6 +46,7 @@ from xerscope.analysis.readings import (
     schedule_reading,
 )
 from xerscope.analysis.variance_by_group import WBS_LEVEL_1, group_of_tasks, variance_by_group, variance_reading
+from xerscope.analysis.week_by_week import weeks_on_their_schedule
 from xerscope.app import ui
 from xerscope.app.baselines import baseline_for, baseline_for_checks
 from xerscope.app.cache import (
@@ -69,6 +72,7 @@ from xerscope.viz.charts import INDEX_ALERT, build_index_trend, build_scurve
 COST_COLUMNS = ["bac_cost", "pv_cost", "ev_cost", "spi_cost"]
 COST_MEASURES = ["BAC cost", "PV cost", "EV cost", "SPI"]  # the rows of the calculation table that read costs
 BEI_METRIC_IDS = {"P6": "P6-13", "DCMA": "DCMA-14"}  # the BEI check of each built-in standard
+NO_WINDOW = "Last 4 weeks: no update dated at least 28 days before this one, nothing to read."
 # ratios, missing on the first update (spi_4w: until an update is 28 days old)
 INDEX_COLUMNS = ["spi", "spi_4w", "spi_cost", "productivity", "cpi", "bei_p6", "bei_dcma"]
 ACTIVITY_COLUMNS = [
@@ -159,16 +163,47 @@ def ratio_text(ratio: float | None) -> str:
     return "–" if ratio is None else f"{ratio:.2f}"
 
 
+def show_last_four_weeks(weeks: pd.DataFrame) -> None:
+    """Whether each of the last weeks held the schedule that opened it: the SPI of the window, then its weeks.
+
+    ``weeks``: ``weeks_on_their_schedule`` in the window of the update shown. It reads no baseline.
+    """
+    ui.section(
+        "The last 4 weeks",
+        "Each week read on the update that opens it: what it had left to do by the next status date, and what the "
+        "next update reports done. No baseline is read.",
+    )
+    if weeks.empty:
+        st.caption(NO_WINDOW)
+        return
+    asked_hr, earned_hr = weeks["pv_gain_hr"].sum(), weeks["ev_gain_hr"].sum()
+    ui.kpis(
+        [
+            ("SPI (4 weeks)", ratio_text(spi_of_weeks(weeks)), None, SPI_WINDOW_READING),
+            ("Asked in 4 weeks", f"{asked_hr:,.0f} h", None, "Work left in each week's opening update, due that week."),
+            ("Earned in 4 weeks", f"{earned_hr:,.0f} h", None, "Rise of the % complete x the budgeted hours."),
+        ],
+        formulas=KPI_FORMULAS,
+    )
+    ui.table(
+        weeks[["week_start", "data_date", "pv_gain_hr", "ev_gain_hr"]].assign(
+            spi_week=(weeks["ev_gain_hr"] / weeks["pv_gain_hr"]).where(weeks["pv_gain_hr"] > 0)
+        ),
+        key="ev_last_weeks",
+        reading="ev_last_weeks",
+    )
+
+
 def window_text(window: pd.Series | None) -> str:
-    """The four weeks' window in words, or why there is none."""
+    """The weeks the pace is read over in words, or why there is none."""
     if window is None:
-        return "Last 4 weeks: no update dated at least 28 days before this one, nothing to read."
+        return NO_WINDOW
     text = (
         f"Last 4 weeks: read from the update of {ui.fmt_date(window['window_start'])}, {window['weeks']} updates since"
     )
     if window["baseline_changes"]:
         text += "; the baseline changed in between, each week is read on the plan in force that week"
-    if pd.isna(window["ev_gain_hr"]):
+    if pd.isna(window["es_gain_min"]):
         text += "; not summed: a week opens on an update without a baseline of its own"
     return text + "."
 
@@ -258,7 +293,6 @@ def show_earned_schedule(
         st.caption(f"Not computed: {schedule.note}.")
         return
     gap = schedule.gap_calendar_d
-    spi_4w = gain_ratio(window, "ev_gain_hr", "pv_gain_hr")
     pace_4w = gain_ratio(window, "es_gain_min", "at_gain_min")
     pace_all = gain_ratio(since_first, "es_gain_min", "at_gain_min")
     finish_planned = schedule.finish_at(1.0)
@@ -296,7 +330,6 @@ def show_earned_schedule(
     st.markdown("**At what pace**")
     ui.kpis(
         [
-            ("SPI (4 weeks)", ratio_text(spi_4w), None, SPI_WINDOW_READING),
             (
                 "Pace (4 weeks)",
                 ratio_text(pace_4w),
@@ -380,7 +413,7 @@ def show_earned_schedule(
     if lag_text is not None:
         st.warning(lag_text, icon=":material/warning:")
     if not weeks.empty:
-        with st.expander("The weeks of the 4 weeks' figures", icon=":material/table_rows:"):
+        with st.expander("The weeks of the pace (4 weeks)", icon=":material/table_rows:"):
             ui.table(weeks, key="ev_window_weeks", reading="ev_window_weeks")
 
 
@@ -789,7 +822,13 @@ with top:
         rule=checks_rule(baseline),
     )
     baseline_warnings(snapshot, baseline)
+code_filter = pick_code_filter(snapshot, "ev")
+# the chain of the updates, each true until the next: the same for whichever update is shown
+weeks = memo(("weeks_on_their_schedule", code_filter), weeks_on_their_schedule, store, code_filter)
+last_weeks = weeks_in_window(weeks, snapshot.data_date)
 if baseline is None:
+    if not last_weeks.empty:
+        show_last_four_weeks(last_weeks)
     ui.need(f"No baseline for this update. {_what_measures(snapshot, store)}, or show another update.")
     st.stop()
 if baseline.bac_hours <= 0:
@@ -799,7 +838,6 @@ if baseline.bac_hours <= 0:
     )
     st.stop()
 
-code_filter = pick_code_filter(snapshot, "ev")
 part, part_baseline = update_and_baseline_of_code(snapshot, baseline, code_filter)
 if code_filter is not None:
     st.caption(
@@ -853,7 +891,7 @@ bei = memo(
     code_filter,
 )
 series = series.merge(bei, on="data_date", how="left")
-series = series.merge(spi_by_window(gains), on="data_date", how="left")
+series = series.merge(spi_by_window(weeks), on="data_date", how="left")
 row, previous = update_and_previous(series, snapshot.data_date)
 
 costs = costs_shown()
@@ -863,6 +901,7 @@ if not costs:
 show_calculation(row, baseline, snapshot, point, costs)
 show_anomalies(ev_anomalies(series[series["data_date"] <= snapshot.data_date]))
 show_variance_by_group(part, baseline, earned_values)
+show_last_four_weeks(last_weeks)
 since_baseline = memo(cache_key + ("since", *update_key), gains_since_baseline, part, part_baseline)
 show_since_baseline(since_baseline)
 lag = memo(cache_key + ("copied_lag", *update_key), copied_lag, part, part_baseline)
@@ -871,7 +910,7 @@ show_earned_schedule(
     moving_window(gains, snapshot.data_date),
     gains_since_first(gains, snapshot.data_date),
     lag,
-    window_weeks(gains, snapshot.data_date, schedule.hours_per_day),
+    window_weeks(gains, snapshot.data_date, schedule.hours_per_day).drop(columns=["ev_gain_hr", "pv_gain_hr"]),
     part.activities["finish"].max(),  # of the tasks shown: finish_date stays the project's under a task code
     since_baseline,
 )
