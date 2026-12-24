@@ -8,8 +8,6 @@ one exceeded is refused.
 """
 
 import ast
-import base64
-import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -23,13 +21,7 @@ HOUR = 3600
 MINUTE = 60
 
 
-def _token(claims: dict) -> str:
-    """An ID token as oauth2-proxy passes it: header.payload.signature, base64url without padding."""
-    part = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip("=")
-    return f"Bearer eyJhbGciOiJFUzI1NiJ9.{part}.c2lnbmF0dXJl"
-
-
-def _reader(signed_in: int | None, email: str = "ann@example.com") -> sign_in.Reader:
+def _reader(signed_in: int, email: str = "ann@example.com") -> sign_in.Reader:
     return sign_in.Reader(email=email, signed_in=signed_in, device="Firefox")
 
 
@@ -38,38 +30,6 @@ def started(monkeypatch):
     """The app started at t=1 000 000; sign-ins after it."""
     monkeypatch.setattr(sign_in, "APP_STARTED", 1_000_000.0)
     return 1_000_000
-
-
-@pytest.mark.oracle("standard")
-@pytest.mark.parametrize(
-    ("authorization", "expected"),
-    [
-        (_token({"iat": 1_000_500, "sub": "x"}), 1_000_500),
-        ("bearer " + _token({"iat": 7}).split(" ")[1], 7),  # the scheme is case-insensitive (RFC 9110 §11.1)
-        (_token({"sub": "x"}), None),  # no iat
-        (_token({"iat": True}), None),  # a JSON boolean is not a time
-        (_token({"iat": "1000500"}), None),  # a string is not a NumericDate (RFC 7519 §2)
-        ("Basic dXNlcjpwYXNz", None),
-        ("Token " + _token({"iat": 7}).split(" ")[1], None),  # a readable JWT under another scheme
-        ("Bearer only.two", None),
-        ("Bearer a.!!!.c", None),  # not base64url
-        ("Bearer a.WzFd.c", None),  # JSON, but a list
-        ("", None),
-    ],
-)
-def test_the_sign_in_is_named_by_the_id_token_iat(authorization, expected):
-    assert sign_in.token_issued_at(authorization) == expected
-
-
-@pytest.mark.oracle("standard")
-def test_the_reader_comes_from_the_headers_caddy_copied():
-    headers = {
-        "x-auth-request-email": " Ann@Example.com ",
-        "Authorization": _token({"iat": 5}),
-        "User-Agent": "Firefox",
-    }
-    assert sign_in.reader_from_headers(headers) == sign_in.Reader("ann@example.com", 5, "Firefox")
-    assert sign_in.reader_from_headers({"Authorization": _token({"iat": 5})}) is None  # nobody named
 
 
 @pytest.mark.oracle("standard")
@@ -90,6 +50,9 @@ def test_the_readers_file_is_read_like_oauth2_proxy_reads_it(tmp_path):
         # 7.3.2: 8 hours from the sign-in, the limit itself still accepted
         ("8 h exactly", 8 * HOUR, None, True, False, False),
         ("8 h and 1 s", 8 * HOUR + 1, None, True, False, True),
+        # 2.2.1: a sign-in time in the future would outlive every limit; two clocks may differ by 5 minutes
+        ("signed in 5 min ahead of the clock", -5 * MINUTE, None, True, False, False),
+        ("signed in 5 min and 1 s ahead", -5 * MINUTE - 1, None, True, False, True),
         # 7.3.1: 30 minutes since the last action
         ("idle 30 min exactly", HOUR, 30 * MINUTE, True, False, False),
         ("idle 30 min and 1 s", HOUR, 30 * MINUTE + 1, True, False, True),
@@ -114,7 +77,6 @@ def test_refusal_decision_table(started, case, reader_age_s, idle_s, allowed, en
 def test_a_sign_in_without_a_reader_or_from_before_the_start_is_refused(started):
     registry, readers = sign_in.Registry(), {"ann@example.com"}
     assert sign_in.refusal(None, started + 10, readers, registry) == "No reader is signed in."
-    assert sign_in.refusal(_reader(None), started + 10, readers, registry) is not None  # no iat
     # the registry is memory: a sign-in from before a restart cannot have been ended or timed out here
     assert sign_in.refusal(_reader(started - 1), started + 10, readers, registry) is not None
     assert sign_in.refusal(_reader(started), started + 10, readers, registry) is None

@@ -507,7 +507,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **Import edges** (`APP_EDGES` in `tests/test_architecture.py`: one entry per module of `app/`, its edges
   compared exactly, every import form read). Each module reads exactly these modules of `app/`:
   `__init__`, `code_picker`, `expected_finish_forms`, `gantt_drawing`, `glossary`, `reading`, `recalculation_departures`,
-  `sign_in`, `table_filters` and `theme` read no app module;
+  `id_token`, `table_filters` and `theme` read no app module;
+  `sign_in` reads `id_token`;
   `ui` reads `glossary`, `table_filters` and `theme`;
   `explanation_panel`, `task_panel`, `activity_details`, `xml_baselines`, `session` and `file_headers` read `ui`;
   `baseline_file` reads `file_headers` and `session`;

@@ -43,6 +43,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- The app verifies the ID token of each request with Pocket ID's public keys: signature, issuer, application, and that the
+  passkey was asked for at this sign-in. It trusted the headers of the proxy in front. **To update, copy `compose.yaml` and
+  `issuer_keys.py` with the new image**: with the older one, every sign-in is refused. The new service `issuer-keys` stops by itself after each
+  start. New dependency: PyJWT, with cryptography.
 - Text the app did not write is shown as written: a standard's names and descriptions, the browser's name in "My
   sessions", and file names, relationship types and Activity IDs in the charts could draw a link or an image, and an
   Activity ID holding `%{y}` changed the float chart's hover.

@@ -229,7 +229,7 @@ def test_ci_runs_the_fuzz_tests_with_the_ci_profile():
 
 def test_sidecars_hardened():
     c = (ROOT / "deploy" / "compose.yaml").read_text()
-    assert c.count("cap_drop: [ALL]") == 8 and c.count("no-new-privileges") == 8
+    assert c.count("cap_drop: [ALL]") == 9 and c.count("no-new-privileges") == 9
     assert "cap_add" not in c  # no capability back for anyone: the Caddys listen on 8080 as an ordinary user
     for name in ("caddy", "caddy-auth"):
         caddy = _service(c, name)
@@ -336,11 +336,11 @@ def test_tailscale_key_is_optional_once_the_node_exists():
 def test_funnel_stack_bounds_what_it_takes_from_the_host():
     """A memory and a PID cap per container and bounded tmpfs, so the app cannot starve the host."""
     c = (ROOT / "deploy" / "compose.yaml").read_text()
-    assert c.count("mem_limit:") == 8 and c.count("pids_limit:") == 8
+    assert c.count("mem_limit:") == 9 and c.count("pids_limit:") == 9
     assert "mem_limit: ${XERSCOPE_MEM_LIMIT:-2g}" in c
     tmpfs = re.findall(r"^\s+- (/[\w/]+)(\S*)", c, re.M)  # tmpfs entries are the only "- /path" list items
     assert len(tmpfs) == 13 and all("size=" in opts for _, opts in tmpfs), tmpfs
-    assert c.count("read_only: true") == 8  # tailscaled writes its socket to tmpfs, its state to the volume
+    assert c.count("read_only: true") == 9  # tailscaled writes its socket to tmpfs, its state to the volume
     assert "- /var/run/tailscale:" in c  # the CLI's default socket path (containerboot symlinks it there)
 
 
@@ -983,9 +983,9 @@ def test_deployment_documents_immutable_image_refs_and_the_key_check():
     """compose keeps :latest as the first-start default only; the guide pins a release and its digest,
     says how a release is cut and how to check TS_AUTHKEY left the container (AUDIT-DEP-01, -03)."""
     compose = (ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8")
-    # one :latest default per image reference: the app, lexicon-init (the app's image), the two Caddys,
+    # one :latest default per image reference: the app, lexicon-init and issuer-keys (its image), the two Caddys,
     # the two Tailscale nodes, oauth2-proxy and Pocket ID
-    assert compose.count(":latest}") == 8 and "docs/deploy.md §7" in compose
+    assert compose.count(":latest}") == 9 and "docs/deploy.md §7" in compose
     env = (ROOT / "deploy" / ".env.example").read_text(encoding="utf-8")
     assert "XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:1.0.0-rc.1@sha256:<digest>" in env
     assert "XERSCOPE_CADDY_IMAGE=ghcr.io/xerscope/xerscope-caddy:1.0.0-rc.1@sha256:<digest>" in env
