@@ -86,7 +86,7 @@ Table 2 gives the details and the exceptions.
 | Session memory of the app | Uploaded bytes, parsed files, computed results (at most 128 cached results per session), anonymiser mappings (at most four sets) | The session. How long Streamlit keeps a session after the browser leaves is not set by xerscope |
 | Process memory of the app | The lexicon of the **Ask the schedule** field, read once per process. It holds no session data | The process |
 | Temporary directory | An uploaded file over 1 MB passes through a temporary file while it arrives, unnamed on Linux and deleted when read (Streamlit's upload handler, as its source reads). In both Compose files `/tmp` is a tmpfs, that is, memory | The upload |
-| Lexicon folder (option C) | `suggested/suggestions.toml`, written by the app: one entry per correction a visitor clicks (word, label, column, facet, value, UTC time), never the sentence typed. `generated/variants.toml` and `generated/report.txt`, written by `lexicon-init` | Suggestions: purged after 90 days; file capped at 256 KB |
+| Lexicon folder (option C) | `generated/variants.toml` and `generated/report.txt`, written by `lexicon-init`; the app writes nothing there | Replaced at each run |
 | Volume `tailscale-state` (option C) | The identity of the Tailscale node | Until the volume is removed |
 | Container logs | See [Logging](#logging) in this guide | Set by the Docker service |
 | Exports folder | Your files, mounted read-only (`:ro`) in both Compose files | Yours |
@@ -118,8 +118,8 @@ become `ANON`. A file that still holds an original value is refused instead of b
 Dates, durations, units and logic are unchanged.
 
 Any visitor can turn the switch off for a session, and no setting forces it. With the switch off,
-the tables export is named `<project code>_xerscope_<format>.zip`. Two places keep traces of
-visitors: Caddy's log keeps their IP address, and the suggestions file keeps the words they clicked.
+the tables export is named `<project code>_xerscope_<format>.zip`. One place keeps traces of
+visitors: Caddy's log keeps their IP address.
 
 For your register, two points follow from the shipped files. The purpose of the processing is left
 to the host: the software reads the exports and draws the reports named in the system summary, and
@@ -155,8 +155,8 @@ Whether the supplier is a "sous-traitant" in the GDPR sense is not answered by t
 depends on whether the supplier processes data on your behalf, and nothing in the shipped files
 gives the supplier access to your data.
 
-The shipped files target a workstation (options A and B) and, in the words of the header of
-`deploy/compose.yaml`, "a PC and for a NAS" (option C). If you choose a cloud offer instead, the
+The shipped files target a workstation (options A and B) and, for option C, a Linux host with
+Docker Compose (`deploy/compose.yaml`). If you choose a cloud offer instead, the
 questions that SecNumCloud raises for sensitive systems are yours. The ANSSI guide on cloud hosting
 notes that the qualification "ne préjuge en revanche pas du niveau de sécurité des services
 numériques des clients qui seront portés par ces offres cloud."
@@ -269,9 +269,8 @@ The Compose file sets no project name. Started from a folder called `deploy`, th
 | `deploy/compose.yaml` | `tailscale` | `./tailscale-serve.json:/config/serve.json` | Read-only |
 | `deploy/compose.yaml` | `caddy` | `./Caddyfile:/etc/caddy/Caddyfile` | Read-only |
 | `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_EXPORTS:-../exports}:/data` | Read-only |
-| `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}:/lexicon` | Read-only |
-| `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}/suggested:/lexicon/suggested` | Read-write |
-| `deploy/compose.yaml` | `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}/generated:/lexicon/generated` | Read-write |
+| `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}:/lexicon` | Read-only |
+| `deploy/compose.yaml` | `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}/generated:/lexicon/generated` | Read-write |
 
 ### Option A: a workstation with uv
 
@@ -307,8 +306,8 @@ authentication. Inside the prefix it applies a rate limit, then `basic_auth`, th
 `/_stcore/metrics` and `/_stcore/agent/*`, then proxies to `app:8501`. The prefix exists because, as
 the file's comment says, scanners find every `*.ts.net` name from the public certificate logs. The
 app's service is locked (`XERSCOPE_DATA_LOCKED: "true"`): no folder field, no `.xer` upload, no
-Debug page unless you ask for it. For the step-by-step on a Synology NAS, see the [Synology
-deployment guide](deploy.md).
+Debug page unless you ask for it. For the step-by-step on a Linux host, see the
+[deployment guide](deploy.md).
 
 A sensitive organisation has to weigh this option against its own rules. No ANSSI or CNIL text cited
 in this guide addresses third-party tunnelling or relay services by name. Table 9 therefore pairs
@@ -425,7 +424,7 @@ Table 12 lists the flows of the remote stack.
 | Install | Administrator's browser | Tailscale's admin console | 443, HTTPS | Administrator | Tailnet policy and auth key. Third-party service, not described by the files |
 
 Nothing listens on the host in option C: the file has no `ports:` key and no host network. The
-certificate of the public name is obtained by Tailscale. The Synology deployment guide says that
+certificate of the public name is obtained by Tailscale. The remote deployment guide says that
 Tailscale asks Let's Encrypt for it on the first request: not established.
 
 ### Flows of option D
@@ -461,7 +460,7 @@ deployment and the exports folder.
 |---|---|---|---|
 | Application accounts | None | None | The app has no login, no role and no user list |
 | Shared login of option C | `XERSCOPE_USER` and `XERSCOPE_PASSWORD_HASH`, read by Caddy's `basic_auth` | Every page of the app | One login for all readers |
-| App container user | `USER nonroot` (65532) in the image; `user: "${XERSCOPE_UID:-65532}:${XERSCOPE_GID:-65532}"` in option C | Reads the exports folder; writes `suggested/`; `lexicon-init` also writes `generated/` | The exports folder must be readable by that uid |
+| App container user | `USER nonroot` (65532) in the image; `user: "${XERSCOPE_UID:-65532}:${XERSCOPE_GID:-65532}"` in option C | Reads the exports folder; `lexicon-init` writes `generated/` | The exports folder must be readable by that uid |
 | `caddy` container user | No `user:` key | The image's default user, with `NET_BIND_SERVICE` as its only capability | Root in the stock image: not established |
 | `tailscale` container user | No `user:` key | The image's default user, with no capability | Root according to the file's comment: not established |
 | Host account that runs Docker | Your host | Docker's own | Left to the host |
@@ -541,8 +540,10 @@ Table 16 lists the environment variables that the app's code reads.
 | `XERSCOPE_STANDARDS` | Unset; `/data` in option C | Folder of your own standards (`*.toml`), read at each page draw. Set by `--standards` |
 | `XERSCOPE_FOLDER_ROOT` | Unset | Root under which a typed folder is read; else `XERSCOPE_DATA`, else the home directory |
 | `XERSCOPE_DATA_LOCKED` | Unset; `"true"` in option C | With `1`, `true` or `yes` (any case): no folder field, no `.xer` or baseline upload, no Debug page |
+| `XERSCOPE_SIGN_IN` | Unset; `required` in option C | `required`: no page without a reader named by the sign-in proxy. Any other value, or a reader named while it is unset: no page at all |
+| `XERSCOPE_READERS` | Unset; `/readers/emails.txt` in option C | The readers file, one email per line, checked at each interaction when the sign-in is required |
 | `XERSCOPE_DEBUG_PAGE` | Unset | With `1`, `true` or `yes`: the Debug page on a locked instance, "to whoever holds the URL". Its runtime block stays hidden |
-| `XERSCOPE_LOAD_WORKERS` | One process per core, at most 2; `1` in option C | Number of reading processes. A value greater than 2 reads as 2 |
+| `XERSCOPE_LOAD_WORKERS` | `2`; `1` in option C | Number of reading processes, never more than one per core |
 | `XERSCOPE_LEXICON` | Unset; `/lexicon` in option C | Lexicon folder of the **Ask the schedule** field. Unset: the app writes no file at all |
 | `XERSCOPE_SYNC_LOAD`, `XERSCOPE_STRICT_READINGS` | Unset | Used by the tests only |
 
@@ -568,7 +569,7 @@ Table 17 lists the 13 variables that `deploy/compose.yaml` reads from `deploy/.e
 | `XERSCOPE_CADDY_IMAGE` | `ghcr.io/xerscope/xerscope-caddy:latest` | Image of `caddy` |
 | `XERSCOPE_MEM_LIMIT` | `2g` | Memory limit of `xerscope` and of `lexicon-init` |
 | `XERSCOPE_LOAD_WORKERS` | `1` | See table 16 |
-| `XERSCOPE_LEXICON_DIR` | `/docker/xerscope/lexicon` | Host folder mounted on `/lexicon`. The mounts are unconditional, although `.env.example` calls the line optional |
+| `XERSCOPE_LEXICON_DIR` | `./lexicon` | Host folder mounted on `/lexicon`. The mounts are unconditional, although `.env.example` calls the line optional |
 | `XERSCOPE_DEBUG_PAGE` | Empty | See table 16 |
 
 Three settings are not reachable from `.env`: a baseline file named by `XERSCOPE_BASELINE` (a
@@ -606,13 +607,13 @@ Table 18 gives the position of each file. The titles are the document's.
 | R8 "Interdire l'utilisation des capabilities" | Met: `cap_drop: [ALL]` | Met for `tailscale`, `xerscope` and `lexicon-init`: `cap_drop: [ALL]`. Not met for `caddy`: see R8- |
 | R8- "Limiter l'utilisation des capabilities" | Not applicable | Used by `caddy`: `cap_drop: [ALL]` and `cap_add: [NET_BIND_SERVICE]`. The file's reason: the binary carries that file capability and the kernel refuses to run it with an empty bounding set. Caddy listens on 8080. The document's list of 19 "sensibles" capabilities does not hold `CAP_NET_BIND_SERVICE`; of that capability it says that the application "doit être configurée sur des ports non priviligiés", which Caddy is (8080) |
 | R9 "Dédier les Control groups pour chaque conteneur" | Met: no `cgroup_parent:` key | Met: no `cgroup_parent:` key |
-| R10 "Limiter l'utilisation de la mémoire de l'hôte pour chaque conteneur" | Not met: no `mem_limit` | Partly met: `mem_limit` on the four services (`256m`, `256m`, `${XERSCOPE_MEM_LIMIT:-2g}` twice); no swap limit (`memswap_limit`) |
-| R11 "Limiter l'utilisation du CPU de l'hôte pour chaque conteneur" | Not met: no CPU limit | Not met: no CPU limit. The file's reason: Docker refuses to create a container with a quota on a kernel without CFS bandwidth control |
+| R10 "Limiter l'utilisation de la mémoire de l'hôte pour chaque conteneur" | Met: `mem_limit: ${XERSCOPE_MEM_LIMIT:-2g}`, `memswap_limit` equal to it (no swap) | Met: `mem_limit` on every service, `memswap_limit` equal to it (no swap) |
+| R11 "Limiter l'utilisation du CPU de l'hôte pour chaque conteneur" | Partly met: `cpu_shares: 512`, a weight that acts when the host is short of CPU. No quota: Docker refuses to start a container with one on a kernel without CFS bandwidth control | Partly met: `cpu_shares` on every service, the app's (512) below the sign-in's (1024). No quota, for the same reason |
 | R12 "Restreindre en lecture le système de fichiers racine de chaque conteneur" | Met: `read_only: true` | Met: `read_only: true` on the four services |
 | R12- "Limiter l'écriture de l'espace de stockage de chaque conteneur" | Not applicable: R12 is met | Not applicable |
 | R12- - "Limiter l'écriture de l'espace de stockage de l'ensemble des conteneurs" | Not applicable | Not applicable |
-| R13 "Créer un système de stockage pour les données non persistantes" | Partly met: tmpfs on `/tmp` (`mode=1777`) and `/home/nonroot` (`mode=700`), owned by 65532, with no size | Partly met: seven tmpfs, each with a size. A mode is set on the two of `xerscope` only |
-| R14 "Créer un système de stockage pour les données persistantes ou partagées" | Met for the read-only part: `./exports:/data:ro`. No writable mount | Partly met: read-only mounts carry `:ro`. The writable ones (`tailscale-state`, `generated/`, `suggested/`) carry no size limit. The app stops recording suggestions at 256 KB |
+| R13 "Créer un système de stockage pour les données non persistantes" | Met: tmpfs on `/tmp` (`mode=1777,size=256m`) and `/home/nonroot` (`mode=700,size=16m`), owned by 65532 | Met: each tmpfs has a size and a mode |
+| R14 "Créer un système de stockage pour les données persistantes ou partagées" | Met for the read-only part: `./exports:/data:ro`. No writable mount | Partly met: read-only mounts carry `:ro`. The writable ones (`tailscale-state`, `generated/`) carry no size limit |
 | R15 "Restreindre l'accès aux répertoires et aux fichiers sensibles" | Met by the mount list. File permissions: left to the host | Met by the mount list and by the uid of `XERSCOPE_UID`. Permissions on `deploy/.env`, the exports and the lexicon folder: left to the host |
 | R16 "Exporter les journaux avec Docker" | Left to the host (Docker service). No `logging:` key | Left to the host. No `logging:` key, by choice stated in the file's header |
 | R16- "Exporter les journaux depuis l'intérieur du conteneur" | Not met: no exporter in the image | Not met: no exporter in any container |
@@ -632,11 +633,11 @@ Table 19 lists the limits that each service carries.
 
 | Service | Memory | Processes | CPU | tmpfs | Restart | Health check |
 |---|---|---|---|---|---|---|
-| `xerscope` (option B) | None | None | None | `/tmp`, `/home/nonroot`, no size | `unless-stopped` | The image's |
-| `tailscale` | `mem_limit: 256m` | `pids_limit: 128` | None | `/tmp:size=16m`, `/var/run/tailscale:size=1m` | `unless-stopped` | None |
-| `caddy` | `mem_limit: 256m` | `pids_limit: 128` | None | `/tmp`, `/data`, `/config`, `size=16m` each | `unless-stopped` | None |
-| `xerscope` (option C) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | None | `/tmp` (`mode=1777,size=256m`), `/home/nonroot` (`mode=700,size=16m`) | `unless-stopped` | The image's |
-| `lexicon-init` | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 64` | None | None | `"no"` | Disabled |
+| `xerscope` (option B) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | `cpu_shares: 512` | `/tmp` (`mode=1777,size=256m`), `/home/nonroot` (`mode=700,size=16m`) | `unless-stopped` | The image's |
+| `tailscale` | `mem_limit: 256m` | `pids_limit: 128` | `cpu_shares: 1024` | `/tmp:mode=1777,size=16m`, `/var/run/tailscale:mode=755,size=1m` | `unless-stopped` | None |
+| `caddy` | `mem_limit: 256m` | `pids_limit: 128` | `cpu_shares: 1024` | `/tmp`, `/data`, `/config`, `size=16m` each | `unless-stopped` | None |
+| `xerscope` (option C) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | `cpu_shares: 512` | `/tmp` (`mode=1777,size=256m`), `/home/nonroot` (`mode=700,size=16m`) | `unless-stopped` | The image's |
+| `lexicon-init` | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 64` | `cpu_shares: 256` | None | `"no"` | Disabled |
 
 The image's health check is
 `HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3`, a request to
@@ -707,7 +708,7 @@ The build step sets `provenance: mode=max` and `sbom: true`. A second step,
 `subject-name: ghcr.io/xerscope/<image>` and `push-to-registry: true`. The images carry no cosign
 signature: no workflow has a cosign step. What the SBOM lists is not established.
 
-The verification commands are recorded in the workflow and in the Synology deployment guide. No job
+The verification commands are recorded in the workflow and in the remote deployment guide. No job
 of the project runs them. The first verifies the attestation; the two others print the provenance
 and the SBOM:
 
@@ -820,7 +821,7 @@ build.
 
 To run the remote stack, you need Docker with Compose, a tailnet whose policy grants Funnel to
 `tag:xerscope`, an auth key with that tag, and access to the three images. The policy and the key
-are created in Tailscale's admin console: the Synology deployment guide describes them.
+are created in Tailscale's admin console: the remote deployment guide describes them.
 
 1. In the `deploy` folder, create the settings file:
 
@@ -831,8 +832,8 @@ are created in Tailscale's admin console: the Synology deployment guide describe
 2. In `.env`, fill in `TS_AUTHKEY`, `XERSCOPE_USER`, `XERSCOPE_PASSWORD_HASH`, `XERSCOPE_PATH` and
    `XERSCOPE_EXPORTS`. The comments of `.env.example` give the command that generates the hash and
    the command that generates the prefix. Keep the single quotes around the hash.
-3. In `.env`, set `XERSCOPE_LEXICON_DIR` to an existing folder that holds `generated/`, `curated/`
-   and `suggested/`, writable by the app's account. The mounts are unconditional, and what Docker
+3. In `.env`, set `XERSCOPE_LEXICON_DIR` to an existing folder that holds `generated/` and `curated/`,
+   owned by the app's account. The mounts are unconditional, and what Docker
    does with a missing folder is not established.
 4. Check that the settings are complete:
 
@@ -989,7 +990,6 @@ Docker service keeps the lines with its default driver.
 | Caddy, default logger | Proxy errors, JSON | The prefix is replaced in the request URI and the `Referer`; `Sec-Websocket-Protocol` is deleted |
 | tailscaled | Its own lines | `TS_NO_LOGS_NO_SUPPORT: "true"` is set so that no diagnostic log is sent to Tailscale. Content not established |
 | `lexicon-init` | Counts, source column names, and the folder path in one error message | No export name and no word. `generated/report.txt` names the files it skipped |
-| Suggestions of the **Ask the schedule** field | None | Nothing about a suggestion is printed or logged |
 
 The CI job `deploy` fails when the secret prefix reaches Caddy's log. The `Caddyfile` has no filter
 for the `Authorization` and `Cookie` request headers: what Caddy writes for them is Caddy's default
@@ -1032,7 +1032,7 @@ action plan, not a commitment of the supplier.
 | No release exists; `latest` moves with `main`; package visibility not established | No stable version to name in a contract or a file | Pin by digest; ask the supplier for a tagged release |
 | No image signature; no job of the project runs the verification commands; SBOM content not established | Integrity rests on digests and on the attestation | Run the verification commands; record the results |
 | One architecture, and no job of the project builds for another; reproducibility not established; CPython patch level not pinned | A rebuild can differ from the published image | Build from source in your own pipeline if you require it |
-| No CPU limit and no swap limit; no limit at all in option B | One container can use the host's CPU; option B can use its memory | Add limits in your copy of the Compose file |
+| No CPU quota, a weight only (`cpu_shares`) | One container can use the CPU that the others leave free | Add `cpus:` in your copy of the Compose file if the kernel accepts it |
 | No test of the project measures the sizing figures; capacity per session not established | The default `2g` can be too small or too large | Measure with your own exports |
 | Option B is not locked; `/_stcore/metrics` answers on a direct instance | Anyone on the host's loopback reads everything | Keep it for one-person use |
 | **Anonymous exports** is not enforced | A visitor can download plain tables | Treat downloads as sensitive as the exports |

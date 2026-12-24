@@ -29,7 +29,7 @@ def source_text(key: str, own_source: str = "") -> str:
     The app shows no external link: the address of a web page is in docs/standards.md, Sources.
     """
     if key == "xerscope" and own_source:
-        return f"{key}: {own_source}"
+        return f"{key}: {ui.md_text(own_source)}"
     source = STEP_SOURCES[key]
     return key if source.startswith("http") else f"{key}: {source}"
 

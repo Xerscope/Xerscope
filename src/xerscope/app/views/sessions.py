@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 
 import streamlit as st
 
-from xerscope.app import sign_in
+from xerscope.app import sign_in, ui
 
 
 def _when(seconds: float) -> str:
@@ -29,13 +29,14 @@ st.caption(
     "end the sessions you do not recognise, or all the others."
 )
 sessions = sign_in.sign_ins_of(reader.email, sign_in.REGISTRY)
-others = [signed_in for signed_in in sessions if signed_in != reader.signed_in]
 now = time.time()
 for signed_in, seen in sorted(sessions.items(), reverse=True):
     this_one = signed_in == reader.signed_in
     with st.container(border=True):
         st.markdown(f"**{'This browser' if this_one else 'Another browser'}** · signed in {_when(signed_in)}")
-        st.caption(f"{seen.device or 'unknown browser'} · last action {int((now - seen.last_seen) // 60)} min ago")
+        st.caption(
+            f"{ui.md_text(seen.device or 'unknown browser')} · last action {int((now - seen.last_seen) // 60)} min ago"
+        )
         if not this_one and st.button(
             "End this session",
             key=f"end_{signed_in}",
@@ -43,11 +44,17 @@ for signed_in, seen in sorted(sessions.items(), reverse=True):
         ):
             sign_in.end(reader.email, [signed_in], sign_in.REGISTRY)
             st.rerun()
-if others and st.button(
+if st.button(
     "End all other sessions",
     type="primary",
-    help="Signs out every browser listed above but this one. Do it after changing or removing a passkey.",
+    help="Signs out every browser but this one, listed above or not. Do it after changing or removing a passkey.",
 ):
-    sign_in.end(reader.email, others, sign_in.REGISTRY)
+    sign_in.end_all_but(reader.email, reader.signed_in, now, sign_in.REGISTRY)
     st.rerun()
-st.link_button("Sign out of this browser", sign_in.sign_out_url(), icon=":material/logout:")
+st.link_button(
+    "Sign out of this browser",
+    sign_in.sign_out_url(),
+    icon=":material/logout:",
+    on_click=sign_in.sign_out,
+    args=(reader, sign_in.REGISTRY),
+)

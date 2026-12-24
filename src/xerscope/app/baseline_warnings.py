@@ -112,7 +112,8 @@ def _export_errors(store: SnapshotStore, choice: str) -> list[ui.Notice]:
     export_error = "" if choice == BL_FILE else _export_in_use()[1]
     found = [ui.Notice("Baselines export not read.", ui.md_text(export_error), "error")] if export_error else []
     for baseline_id, error in sorted(st.session_state.get("_export_read_errors", {}).items()):
-        found.append(ui.Notice(f"Baseline {baseline_id} of the export not read.", ui.md_text(error), "error"))
+        sentence = f"Baseline {ui.md_text(baseline_id)} of the export not read."
+        found.append(ui.Notice(sentence, ui.md_text(error), "error"))
     return found
 
 
@@ -221,7 +222,7 @@ def _absent_baseline_help(store: SnapshotStore) -> list[ui.Notice]:
     def one(proj_id: str, snapshots: list[Snapshot]) -> str:
         dates = sorted(snapshot.data_date for snapshot in snapshots if snapshot.data_date is not None)
         when = ui.fmt_date(dates[0]) if len(dates) == 1 else _date_span(snapshots)
-        name = codes.get(proj_id, "a project no loaded file holds (its code is unknown)")
+        name = ui.md_text(codes.get(proj_id, "a project no loaded file holds (its code is unknown)"))
         without_flag = sum(uses_project_baseline(snapshot) is None for snapshot in snapshots)
         flag = f", {counted(without_flag, 'update')} without use_project_baseline_flag" if without_flag else ""
         return f"{name}, named by {counted(len(snapshots), 'update')} ({when}{flag})"
@@ -285,7 +286,7 @@ def _other_baseline_warning(store: SnapshotStore, choice: str, baseline) -> list
     codes = project_codes([*store, separate.snapshot])
     loaded = separate.snapshot
     named = "; ".join(
-        f"{codes.get(proj_id, 'a project no loaded file holds')} ({counted(len(snapshots), 'update')})"
+        f"{ui.md_text(codes.get(proj_id, 'a project no loaded file holds'))} ({counted(len(snapshots), 'update')})"
         for proj_id, snapshots in sorted(others.items(), key=lambda item: -len(item[1]))
     )
     what = "separate baseline file" if kind == BL_FILE else "baseline (a loaded update)"
@@ -373,7 +374,7 @@ def _baseline_line(line, choice: str | None, options: list[str]) -> None:
     """
     fallback = " and the fallback" if BL_EACH in options else ""
     line.button(
-        f"Baseline · {_baseline_short(choice)}",
+        f"Baseline · {ui.label_text(_baseline_short(choice))}",
         key="baseline_button",
         help=f"Open to change the baseline{',' if fallback else ' and'} the earned value basis{fallback}.",
         type="tertiary",

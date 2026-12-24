@@ -32,13 +32,14 @@ def link_labels(block) -> list[str]:
 
 
 def test_the_sidebar_counts_the_messages(app):
-    # after the menu of a narrow screen (one link per page), the sidebar's own link to the messages
+    # after the menu, the sidebar's own link to the messages
     assert link_labels(app.sidebar)[-1] == "Messages · 2"
     assert link_labels(app.sidebar).count("Messages · 2") == 1
 
 
 def test_the_overview_leads_to_the_messages_instead_of_showing_them(app):
-    assert link_labels(app.main) == ["2 messages while reading the files, 0 to check → Messages"]
+    # the last line of "To look at"
+    assert link_labels(app.main)[-1] == "2 messages while reading the files, 0 to check → Messages"
     said = [box.value for box in app.main.warning]
     assert not [text for text in said if "inherited" in text or "TT_TASK" in text]
 

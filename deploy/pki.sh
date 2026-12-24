@@ -1,7 +1,8 @@
 #!/bin/sh
 # Internal CA for deploy/compose.yaml (ADR-0031, OWASP ASVS 5.0.0 12.3.3 and 12.3.4): every hop
 # inside the stack (Caddy -> oauth2-proxy, Caddy -> app, Caddy and oauth2-proxy -> Pocket ID) is
-# TLS, and each client trusts this CA only. Run once from this folder, as root on the NAS:
+# TLS, and each client trusts this CA only. tailscaled -> Caddy stays plain, on their shared loopback
+# (docs/security.md, Connections). Run once from this folder, as root on the host:
 #
 #   sh pki.sh <app-uid>          # the app's account, XERSCOPE_UID (65532 by default)
 #
@@ -20,7 +21,7 @@ rm -rf "$out.new" && mkdir "$out.new"
 cd "$out.new"
 
 # The CA signs itself from a request with exactly the extensions of ca.ext: `req -x509 -addext` would add
-# them on top of the openssl.cnf defaults, and some builds (DSM's) already put basicConstraints there.
+# them on top of the openssl.cnf defaults, and some builds already put basicConstraints there.
 # Go (Caddy, oauth2-proxy) refuses a certificate holding an extension twice.
 openssl ecparam -name prime256v1 -genkey -noout -out ca.key
 openssl req -new -key ca.key -subj "/CN=xerscope internal CA" -out ca.csr

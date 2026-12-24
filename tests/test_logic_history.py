@@ -101,7 +101,7 @@ def test_a_task_deleted_then_back_is_first_again():
 
 
 @pytest.mark.oracle("property")
-def test_the_drawer_writes_the_variance_with_its_sign_and_its_tone(store):
+def test_the_history_writes_the_variance_with_its_sign_and_its_tone(store):
     """-2 wd is a loss, 0 reads "0 wd" without a sign, the first update a dash."""
     columns = _task_columns(task_by_update(store, "B"))
     assert [(column["variance"], column["tone"]) for column in columns] == [("–", ""), ("0 wd", ""), ("-2 wd", "loss")]
@@ -122,7 +122,7 @@ def test_the_payload_carries_the_strip_of_each_card_and_the_layers(store):
         "states": change_by_update(store, graph.nodes["task_code"].tolist()),
         "task": task_by_update(store, "B"),
     }
-    payload = logic_graph_data(graph.nodes, graph.links, graph.changes, graph.hidden, "", by_update, (2, 0))
+    payload = logic_graph_data(graph.nodes, graph.links, graph.changes, "", by_update, (2, 0))
     strips = {card["code"]: card["strip"] for card in payload["nodes"]}
     assert strips["C"] == [ABSENT, FIRST, CHANGED]
     assert payload["updates"] == ["2 Mar 26", "9 Mar 26", "16 Mar 26"]

@@ -21,8 +21,9 @@ from xerscope import cli
 FIRST_PAGE_RUN = """
 import json, sys
 from xerscope.app import sign_in
-reader = sign_in.Reader(email="ann@example.com", signed_in=int(sys.argv[1]), device="Firefox")
-print(json.dumps(sign_in.refusal(reader, float(sys.argv[1]), {"ann@example.com"}, sign_in.Registry())))
+now = int(sys.argv[1])
+reader = sign_in.Reader("ann@example.com", now, "Firefox", expires=now + 3600, connection="tab")
+print(json.dumps(sign_in.refusal(reader, float(now), {"ann@example.com"}, sign_in.Registry())))
 """
 
 

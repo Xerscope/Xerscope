@@ -19,9 +19,13 @@ services:
       # XERSCOPE_BASELINE: /data/BL.xer
       # XERSCOPE_STANDARDS: /standards
     read_only: true
-    tmpfs:                                          # owned by the image's user (nonroot, 65532): some Docker
-      - /tmp:uid=65532,gid=65532,mode=1777          # builds (Synology's) mount a bare tmpfs root-only, and
-      - /home/nonroot:uid=65532,gid=65532,mode=700  # Streamlit then fails reading ~/.streamlit/secrets.toml
+    tmpfs:                                          # owned by the image's user (nonroot, 65532):
+      - /tmp:uid=65532,gid=65532,mode=1777,size=256m   # a home it cannot read makes Streamlit fail
+      - /home/nonroot:uid=65532,gid=65532,mode=700,size=16m  # on ~/.streamlit/secrets.toml
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    mem_limit: ${XERSCOPE_MEM_LIMIT:-2g}            # about 1 GB per 40 MB export loaded: raise it for a long series
+    memswap_limit: ${XERSCOPE_MEM_LIMIT:-2g}        # equal: no swap
+    pids_limit: 256
+    cpu_shares: 512                                 # half the default weight when the host is short of CPU
     restart: unless-stopped

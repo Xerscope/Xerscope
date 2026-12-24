@@ -42,7 +42,7 @@ def test_funnel_stack_publishes_nothing_on_the_host():
     assert "--advertise-routes" not in compose and "exit-node" not in compose
     assert "STREAMLIT_SERVER_BASE_URL_PATH" not in compose  # Funnel strips the secret prefix: the app stays at "/"
     assert 'TS_AUTH_ONCE: "true"' in compose  # a single-use key must not be replayed on restart
-    # the node state is a named volume: root without DAC_OVERRIDE cannot write a host folder owned by a NAS user
+    # the node state is a named volume: root without DAC_OVERRIDE cannot write a host folder owned by a host user
     assert "- tailscale-state:/var/lib/tailscale" in compose and "./tailscale-state" not in compose
     caddy = (ROOT / "deploy" / "Caddyfile").read_text()
     assert "basic_auth" not in caddy and "reverse_proxy https://app:8501" in caddy and "auto_https off" in caddy
@@ -68,7 +68,7 @@ def test_funnel_stack_publishes_nothing_on_the_host():
 
 def test_funnel_stack_pulls_the_published_image_and_takes_its_secrets_from_the_environment():
     compose = (ROOT / "deploy" / "compose.yaml").read_text()
-    assert "build:" not in compose  # no Dockerfile on a NAS: the image is pulled
+    assert "build:" not in compose  # the host never builds: the image is pulled
     assert "image: ${XERSCOPE_IMAGE:-ghcr.io/xerscope/xerscope:" in compose
     for var in ("TS_AUTHKEY", "TS_AUTHKEY_AUTH", "XERSCOPE_PATH", "XERSCOPE_EXPORTS", "XERSCOPE_OIDC_CLIENT_ID"):
         assert "${" + var in compose, var  # no secret written in the file
@@ -229,7 +229,7 @@ def test_ci_runs_the_fuzz_tests_with_the_ci_profile():
 
 def test_sidecars_hardened():
     c = (ROOT / "deploy" / "compose.yaml").read_text()
-    assert c.count("cap_drop: [ALL]") == 8 and c.count("no-new-privileges") == 8
+    assert c.count("cap_drop: [ALL]") == 9 and c.count("no-new-privileges") == 9
     assert "cap_add" not in c  # no capability back for anyone: the Caddys listen on 8080 as an ordinary user
     for name in ("caddy", "caddy-auth"):
         caddy = _service(c, name)
@@ -238,11 +238,11 @@ def test_sidecars_hardened():
             assert f"- {folder}:uid=65532,gid=65532,mode=700,size=16m" in caddy, (name, folder)
     app = (ROOT / "compose.yaml").read_text()  # the app's writable dirs belong to its user, not root
     assert "/home/nonroot:uid=65532,gid=65532" in app and "/tmp:uid=65532,gid=65532" in app
-    nas = (ROOT / "deploy" / "compose.yaml").read_text()  # same user as `user:`, the image's nonroot by default
+    remote = (ROOT / "deploy" / "compose.yaml").read_text()  # same user as `user:`, the image's nonroot by default
     uid, gid = "${XERSCOPE_UID:-65532}", "${XERSCOPE_GID:-65532}"
-    assert f'user: "{uid}:{gid}"' in nas and "HOME: /home/nonroot" in nas
-    assert f"/home/nonroot:uid={uid},gid={gid}" in nas and f"/tmp:uid={uid},gid={gid}" in nas
-    app_and_init = _service(nas, "xerscope") + _service(nas, "lexicon-init")
+    assert f'user: "{uid}:{gid}"' in remote and "HOME: /home/nonroot" in remote
+    assert f"/home/nonroot:uid={uid},gid={gid}" in remote and f"/tmp:uid={uid},gid={gid}" in remote
+    app_and_init = _service(remote, "xerscope") + _service(remote, "lexicon-init")
     assert "65532," not in app_and_init.replace(uid, "").replace(gid, "")  # no uid written outside the variables
     assert 'TS_NO_LOGS_NO_SUPPORT: "true"' in c and 'TS_USERSPACE: "true"' in c
 
@@ -328,22 +328,19 @@ def test_caddy_error_log_redacts_the_secret_prefix():
 
 
 def test_tailscale_key_is_optional_once_the_node_exists():
-    """TS_AUTH_ONCE: the key is read on the first start only, so it can leave the NAS afterwards."""
+    """TS_AUTH_ONCE: the key is read on the first start only, so it can leave the host afterwards."""
     compose = (ROOT / "deploy" / "compose.yaml").read_text()
     assert "TS_AUTHKEY: ${TS_AUTHKEY:-}" in compose and 'TS_AUTH_ONCE: "true"' in compose
 
 
-def test_funnel_stack_bounds_what_it_takes_from_the_nas():
-    """A memory and a PID cap per container and bounded tmpfs, so the app cannot starve the NAS.
-    No CPU quota: Docker refuses to create a container with one on a kernel without CFS
-    bandwidth control, while it only drops a memory or PID cap it cannot apply."""
+def test_funnel_stack_bounds_what_it_takes_from_the_host():
+    """A memory and a PID cap per container and bounded tmpfs, so the app cannot starve the host."""
     c = (ROOT / "deploy" / "compose.yaml").read_text()
-    assert c.count("mem_limit:") == 8 and c.count("pids_limit:") == 8
+    assert c.count("mem_limit:") == 9 and c.count("pids_limit:") == 9
     assert "mem_limit: ${XERSCOPE_MEM_LIMIT:-2g}" in c
-    assert not re.search(r"^\s+(cpus|cpu_quota|cpu_period|cpuset):", c, re.M)
     tmpfs = re.findall(r"^\s+- (/[\w/]+)(\S*)", c, re.M)  # tmpfs entries are the only "- /path" list items
     assert len(tmpfs) == 13 and all("size=" in opts for _, opts in tmpfs), tmpfs
-    assert c.count("read_only: true") == 8  # tailscaled writes its socket to tmpfs, its state to the volume
+    assert c.count("read_only: true") == 9  # tailscaled writes its socket to tmpfs, its state to the volume
     assert "- /var/run/tailscale:" in c  # the CLI's default socket path (containerboot symlinks it there)
 
 
@@ -662,6 +659,18 @@ def test_pocket_id_is_compiled_from_one_commit_for_its_pages_and_its_server():
     assert "install --frozen-lockfile" in df  # npm packages from the release's lock file
 
 
+@pytest.mark.oracle("property")
+def test_pocket_id_pages_are_built_with_the_fixed_axios_and_say_so():
+    """Pocket ID 2.19.3 locks axios 1.20.0 (CVE-2026-139876, fixed in 1.21.0). The build raises it in the lock
+    file with its sha512, fails unless the list of packages it wrote names the fixed one, and ships that list
+    over the release's, which would still name the old one."""
+    df = (ROOT / "deploy" / "pocket-id" / "Dockerfile").read_text(encoding="utf-8")
+    assert re.search(r"-e 's\|sha512-[\w+/]{86}==\|sha512-[\w+/]{86}==\|'", df)
+    assert "grep -q 'pkg:npm/axios@1\\.21\\.0' frontend.cdx.json" in df
+    runtime = df[df.rindex("\nFROM ") :]
+    assert "COPY --from=pages /app/frontend.cdx.json /usr/share/doc/pocket-id/frontend.cdx.json" in runtime
+
+
 def test_base_images_pinned_by_digest():
     df = (ROOT / "Dockerfile").read_text()
     froms = re.findall(r"^FROM (\S+)", df, re.M)
@@ -852,7 +861,7 @@ def test_the_pinned_trivy_is_scanned_every_day():
 
 
 def test_the_published_images_are_scanned_every_day():
-    """The images the NAS pulls are scanned by the daily scanner run with the same pinned Trivy, so a
+    """The images the host pulls are scanned by the daily scanner run with the same pinned Trivy, so a
     CVE published after the last push is seen the next day. The ghcr packages are private: the job
     logs in with the workflow's token, which may read packages and nothing more."""
     wf = (ROOT / ".github" / "workflows" / "scanner.yml").read_text()
@@ -873,7 +882,7 @@ def test_the_published_images_are_scanned_every_day():
 
 def test_schedules_stay_out_of_git():
     """Real exports never reach the public repository: the folders the compose files read and
-    every .xer are ignored, CI fails on a tracked one, and the remote stack logs to the NAS default driver."""
+    every .xer are ignored, and CI fails on a tracked one."""
     import subprocess
 
     probes = ["exports/a.xer", "deploy/a.xer", "a.XER", "data/a.xer", "export/a.csv"]
@@ -882,9 +891,6 @@ def test_schedules_stay_out_of_git():
     tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     assert not re.search(r"\.(xer|parquet|xlsx?|csv)$", tracked, re.I | re.M)
     assert "git ls-files | grep -iE" in (ROOT / ".github" / "workflows" / "tests.yml").read_text()
-    c = (ROOT / "deploy" / "compose.yaml").read_text()
-    # the daemon's default driver: Container Manager's Log tab shows nothing for json-file or local
-    assert not re.search(r"^\s+logging:", c, re.M)
 
 
 def _uses(workflow: str) -> list[str]:
@@ -977,9 +983,9 @@ def test_deployment_documents_immutable_image_refs_and_the_key_check():
     """compose keeps :latest as the first-start default only; the guide pins a release and its digest,
     says how a release is cut and how to check TS_AUTHKEY left the container (AUDIT-DEP-01, -03)."""
     compose = (ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8")
-    # one :latest default per image reference: the app, lexicon-init (the app's image), the two Caddys,
+    # one :latest default per image reference: the app, lexicon-init and issuer-keys (its image), the two Caddys,
     # the two Tailscale nodes, oauth2-proxy and Pocket ID
-    assert compose.count(":latest}") == 8 and "docs/deploy.md §7" in compose
+    assert compose.count(":latest}") == 9 and "docs/deploy.md §7" in compose
     env = (ROOT / "deploy" / ".env.example").read_text(encoding="utf-8")
     assert "XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:1.0.0-rc.1@sha256:<digest>" in env
     assert "XERSCOPE_CADDY_IMAGE=ghcr.io/xerscope/xerscope-caddy:1.0.0-rc.1@sha256:<digest>" in env
@@ -1021,26 +1027,26 @@ def _service(compose: str, name: str) -> str:
     return compose[start : start + 1 + end.start()] if end else compose[start:]
 
 
-LEXICON = "${XERSCOPE_LEXICON_DIR:-/docker/xerscope/lexicon}"
+LEXICON = "${XERSCOPE_LEXICON_DIR:-./lexicon}"
 
 
-def test_the_app_reads_the_nas_lexicon_and_writes_suggested_only():
-    """The lexicon folder lives on the NAS: read-only in the app, but for suggested/, where the
-    Ask corrections are appended; the app starts on its own, with the last generated/ (or none)."""
+def test_the_app_reads_the_host_lexicon_and_writes_nothing_in_it():
+    """The lexicon folder lives on the host, read-only in the app; the app starts on its own, with
+    the last generated/ (or none)."""
     app = _service((ROOT / "deploy" / "compose.yaml").read_text(), "xerscope")
     assert re.search(r"^\s+XERSCOPE_LEXICON: /lexicon\s", app, re.M)
     mounts = re.findall(r"^\s+- (\$\{XERSCOPE_LEXICON_DIR[^\s#]+)", app, re.M)
-    assert mounts == [f"{LEXICON}:/lexicon:ro", f"{LEXICON}/suggested:/lexicon/suggested"]
+    assert mounts == [f"{LEXICON}:/lexicon:ro"]
     assert "depends_on" not in app and "lexicon-init" not in app
 
 
 def test_the_lexicon_init_service_is_sealed():
     """lexicon-init runs `xerscope lexicon build` on demand only (a profile: `up` leaves it out,
     `docker compose run --rm lexicon-init` runs it, docs/deploy.md §10): the exports read-only,
-    the lexicon read-only but for generated/ (rewritten) and suggested/ (purged), no network, no
+    the lexicon read-only but for generated/ (rewritten), no network, no
     capability, read-only root, the app's user, no restart."""
-    nas = (ROOT / "deploy" / "compose.yaml").read_text()
-    init = _service(nas, "lexicon-init")
+    remote = (ROOT / "deploy" / "compose.yaml").read_text()
+    init = _service(remote, "lexicon-init")
     assert re.search(r"^\s+profiles: \[lexicon\]", init, re.M)
     assert "docker compose run --rm lexicon-init" in (ROOT / "docs" / "deploy.md").read_text(encoding="utf-8")
     assert "image: ${XERSCOPE_IMAGE:-ghcr.io/xerscope/xerscope:latest}" in init  # the app's own image
@@ -1056,10 +1062,9 @@ def test_the_lexicon_init_service_is_sealed():
         "${XERSCOPE_EXPORTS:-../exports}:/data:ro",
         f"{LEXICON}:/lexicon:ro",
         f"{LEXICON}/generated:/lexicon/generated",
-        f"{LEXICON}/suggested:/lexicon/suggested",
     ]
     writable = [m for m in mounts if not m.endswith(":ro")]
-    assert all(m.split(":")[-1] in ("/lexicon/generated", "/lexicon/suggested") for m in writable)
+    assert writable == [f"{LEXICON}/generated:/lexicon/generated"]
 
 
 def test_the_compose_file_is_valid_for_docker_compose(tmp_path):
@@ -1096,8 +1101,8 @@ def test_the_compose_file_is_valid_for_docker_compose(tmp_path):
     init, app = services["lexicon-init"], services["xerscope"]
     assert init["network_mode"] == "none" and init["read_only"] and init["cap_drop"] == ["ALL"]
     writable = sorted(v["target"] for v in init["volumes"] if not v.get("read_only"))
-    assert writable == ["/lexicon/generated", "/lexicon/suggested"]
-    assert sorted(v["target"] for v in app["volumes"] if not v.get("read_only")) == ["/lexicon/suggested"]
+    assert writable == ["/lexicon/generated"]
+    assert all(v.get("read_only") for v in app["volumes"])
     assert init["profiles"] == ["lexicon"] and "lexicon-init" not in app.get("depends_on", {})
 
 
@@ -1253,8 +1258,14 @@ def test_pocket_id_takes_passkeys_only_and_its_settings_from_the_file():
         "TLS_KEY_FILE": "/pki/idp.key",
         "EMAILS_VERIFIED": "true",  # oauth2-proxy refuses an ID token with email_verified=false (provider_data.go)
         "LOG_LEVEL": "warn",  # no request lines: their query holds state and nonce
+        "ALLOW_OWN_ACCOUNT_EDIT": "false",  # a reader cannot take another's email, the key of the readers file
+        "REQUIRE_USER_EMAIL": "true",
+        "SESSION_DURATION": "15",
+        "AUDIT_LOG_RETENTION_DAYS": "90",  # ADR-0031, "Logs"
+        "APP_URL": "https://${XERSCOPE_AUTH_HOST}",
+        "TRUST_PROXY": "172.30.32.11/32",
     }
-    assert {name: env.get(name) for name in expected} == expected
+    assert env == expected  # nothing else: DISABLE_RATE_LIMITING or a second TRUSTED_PLATFORM would weaken it
     assert not any(name.startswith("SMTP_") or name == "STATIC_API_KEY" for name in env)  # no mail, no master key
     df = (ROOT / "deploy" / "pocket-id" / "Dockerfile").read_text()
     assert "FROM ghcr.io/pocket-id/pocket-id:v2.19.3-distroless@sha256:" in df  # fixes GHSA-vrfp-679c-xc3x (<= v2.19.2)
@@ -1365,7 +1376,7 @@ def test_pocket_id_answers_only_through_its_secret_entry_or_its_pass():
 
 @pytest.mark.oracle("property")
 def test_no_response_names_its_server_errors_included():
-    """The NAS's log showed "Server: Caddy" on each 429 and "Via: 2.0 Caddy" on every proxied response:
+    """The first deployment's log showed "Server: Caddy" on each 429 and "Via: 2.0 Caddy" on every proxied response:
     a deferred `header -Server` skips an error, and reverse_proxy adds Via. Both Caddyfiles delete both,
     at the site level and in the error route; the deploy job reads the 404, the 302 and the 429."""
     for name in ("Caddyfile", "Caddyfile.auth"):
@@ -1409,7 +1420,7 @@ def test_every_hop_inside_the_stack_is_tls_trusting_the_internal_ca_only():
     script = (ROOT / "deploy" / "pki.sh").read_text()
     assert "issue app" in script and "issue oauth2" in script and "issue idp" in script
     assert "rm -f ca.key" in script  # the CA signs once and is gone: a stolen pki/ issues nothing
-    # never `req -x509 -addext`: some openssl.cnf (DSM's) already add basicConstraints, and the CA then holds
+    # never `req -x509 -addext`: some openssl.cnf already add basicConstraints, and the CA then holds
     # it twice, which Caddy and oauth2-proxy (Go) refuse at start
     commands = [line for line in script.splitlines() if line.lstrip().startswith("openssl")]
     assert not any("-addext" in line for line in commands) and "-extfile ca.ext" in script
@@ -1499,7 +1510,7 @@ def _masked_by(caddyfile: str, field: str, text: str) -> str:
 
 @pytest.mark.oracle("standard")
 def test_the_identity_node_logs_no_secret_a_reader_or_the_admin_sends():
-    """ASVS 16.2.5. The NAS's log of 2026-12-02 held, in clear: the admin's API key (X-Api-Key, the curl
+    """ASVS 16.2.5. The first deployment's log of 2026-12-02 held, in clear: the admin's API key (X-Api-Key, the curl
     of docs/deploy.md §3), a reader's one-time code (/lc/<code>, POST /api/one-time-access-token/<code>),
     the app's prefix (redirect_uri, Pocket ID's redirect to the callback, a prefix typed on this host),
     and the challenge and nonce the entry's redirect repeats. Each sample has the shape of a line of that
@@ -1647,3 +1658,66 @@ def test_pillow_is_neither_installed_nor_needed_by_a_page():
     pictures = re.compile(r"\bst\.(image|logo|camera_input|pyplot)\(|\bPIL\b")
     app = (ROOT / "src" / "xerscope").rglob("*.py")
     assert not [path.name for path in app if pictures.search(path.read_text(encoding="utf-8"))]
+
+
+@pytest.mark.oracle("standard")
+def test_the_app_checks_every_reader_against_the_file_oauth2_proxy_reads():
+    """ASVS 5.0.0 7.3.1, 7.3.2, 7.4.2, 8.2.1: without XERSCOPE_SIGN_IN=required the app checks nobody, and
+    with another file than oauth2-proxy's a removed reader keeps an open page."""
+    compose = (ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8")
+    app, proxy = _service(compose, "xerscope"), _service(compose, "oauth2-proxy")
+    settings = re.findall(r"^\s+(XERSCOPE_SIGN_IN|XERSCOPE_READERS): (\S+)", app, re.M)
+    assert sorted(settings) == [("XERSCOPE_READERS", "/readers/emails.txt"), ("XERSCOPE_SIGN_IN", "required")]
+    assert _flags("oauth2-proxy")["authenticated-emails-file"] == "/readers/emails.txt"
+    mounts = [re.findall(r"^\s+- (\S+:/readers\S*)", block, re.M) for block in (app, proxy)]
+    assert mounts == [["./readers:/readers:ro"]] * 2
+
+
+@pytest.mark.oracle("standard")
+def test_the_identity_reaches_the_app_one_way_only():
+    """ASVS 5.0.0 4.1.3: oauth2-proxy names the reader, Caddy copies those two headers and nothing sets
+    them otherwise; a variable of oauth2-proxy could override a flag this file checks, so it has none."""
+    flags = _flags("oauth2-proxy")
+    assert flags["set-xauthrequest"] == flags["set-authorization-header"] == "true"
+    assert flags["reverse-proxy"] == "true"
+    proxy = _service((ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8"), "oauth2-proxy")
+    assert not re.search(r"^\s+[\"']?(environment|env_file|<<)[\"']?:", proxy, re.M)
+    caddy = (ROOT / "deploy" / "Caddyfile").read_text(encoding="utf-8")
+    assert re.findall(r"^\s+copy_headers (.*?)\s*(?:#.*)?$", caddy, re.M) == ["X-Auth-Request-Email Authorization"]
+    assert not re.search(r"^\s+(header_up|request_header) \S*(X-Auth-Request|Authorization)", caddy, re.M | re.I)
+
+
+@pytest.mark.oracle("standard")
+def test_each_service_behind_caddy_gets_the_visitor_s_address_from_caddy_alone():
+    """ASVS 5.0.0 15.3.4: Caddy appends its peer (tailscaled, 127.0.0.1) to X-Forwarded-For, and Pocket ID
+    reads the list from the right: one address for everybody, so one visitor's failed passkeys throttled
+    all of them. oauth2-proxy logs X-Real-IP and X-Request-Id: a visitor must not choose them."""
+    auth = (ROOT / "deploy" / "Caddyfile.auth").read_text(encoding="utf-8")
+    pocket_id = auth[auth.index("reverse_proxy https://idp:1411 {") :]
+    assert re.search(r"^\s+header_up X-Forwarded-For \{client_ip\}$", pocket_id, re.M)
+    assert len(re.findall(r"^\s+header_up \S*X-Forwarded-For", auth, re.M)) == 1
+    assert "client_ip_headers" not in auth
+    for name, first_proxy in (("Caddyfile", "reverse_proxy @oauth2"), ("Caddyfile.auth", "reverse_proxy https://idp")):
+        text = (ROOT / "deploy" / name).read_text(encoding="utf-8")
+        before = text[text.index("route {") : text.index(first_proxy)]  # route: run in the order written
+        assert re.search(r"^\s+request_header X-Real-IP \{client_ip\}$", before, re.M), name
+        assert re.search(r"^\s+request_header -X-Request-Id$", before, re.M), name
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("path", ["compose.yaml", "deploy/compose.yaml"])
+def test_each_container_has_its_share_of_the_host(path):
+    """ANSSI-FT-082 R10 (memory, swap included), R11 (CPU: a weight, a quota being refused by a kernel
+    without CFS bandwidth control, ADR-0025), R13 (each tmpfs with a size and a mode)."""
+    compose = (ROOT / path).read_text(encoding="utf-8")
+    services = re.findall(r"^  ([\w-]+):", re.split(r"\nservices:|\n(?:networks|volumes|secrets):", compose)[1], re.M)
+    assert services
+    for name in services:
+        block = _service(compose, name)
+        memory = re.search(r"^    mem_limit: (\S+)", block, re.M)
+        swap = re.search(r"^    memswap_limit: (\S+)", block, re.M)
+        assert memory and swap and memory.group(1) == swap.group(1), name  # equal: no swap
+        assert re.search(r"^    pids_limit: \d+", block, re.M), name
+        assert re.search(r"^    cpu_shares: \d+", block, re.M), name
+        for folder in re.findall(r"^      - (/[\w/]+:\S*(?:size|mode)=\S+)", block, re.M):
+            assert "size=" in folder and "mode=" in folder, (name, folder)

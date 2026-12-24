@@ -22,7 +22,8 @@ LAYERS = {  # layer -> exactly what it imports from the other layers
     "report": {"store", "xer", "analysis", "viz"},
     "verify": {"xer", "analysis.cpm", "config"},
     "crosscheck": {"verify"},
-    "sample": {"xer", "analysis.cpm", "config"},
+    "sample": {"xer", "analysis.cpm", "config", "sample_units"},
+    "sample_units": set(),
     "app": {"xer", "store", "analysis", "viz", "export", "anonymize", "report", "dalux", "config"},
     "cli": {
         "xer",
@@ -33,7 +34,6 @@ LAYERS = {  # layer -> exactly what it imports from the other layers
         "sample",
         "verify",
         "crosscheck",
-        "anonymize",
         "dalux",
         "app.diagnostic",
         "config",
@@ -84,6 +84,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
     "__init__": set(),
     "code_picker": set(),
     "expected_finish_forms": set(),
+    "gantt_drawing": set(),
     "glossary": set(),
     "reading": set(),
     "recalculation_departures": set(),
@@ -100,6 +101,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
     "baseline_export": {"baseline_file", "session", "xml_baselines"},
     "baselines": {"baseline_export", "baseline_file", "session", "ui"},
     "cache": {"baselines"},
+    "ask_field": {"cache", "loading", "ui"},
     "window_draft": {"baseline_file", "session", "ui"},
     "baseline_comparison": {"baseline_file", "baselines", "session", "ui", "window_draft"},
     "baseline_window": {
@@ -140,7 +142,8 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "ui",
         "window_draft",
     },
-    "sign_in": set(),  # the reader of the remote stack (ADR-0031): headers, readers file, limits
+    "id_token": set(),  # the ID token of the remote stack verified (ADR-0031)
+    "sign_in": {"id_token"},  # the reader of the remote stack (ADR-0031): readers file, limits
     "streamlit_app": {"loading", "session", "sign_in", "theme", "ui"},
 }
 BASELINE_DOMAIN = {

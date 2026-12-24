@@ -1,4 +1,4 @@
-"""The relationships of the Gantt: the links ``gantt_logic.js`` draws over the bars, and the update strip.
+"""The relationships of the Gantt: the links ``gantt_logic.js`` draws over the bars.
 
 Encoding, P6's where P6 has one (Trace Logic: solid = driving, dashed = not driving):
 - Amber: a link of the longest path. Grey: any other.
@@ -13,7 +13,7 @@ import pandas as pd
 
 from .charts import SERIES
 
-DRIVING, ON_PATH = 1, 2  # bits of a link's flags
+DRIVING, ON_PATH, P6_DRIVING = 1, 2, 4  # bits of a link's flags
 # added is the theme's green and the longest path its amber; a type or lag changed is violet, per theme
 LINK_COLOURS = {"deleted": SERIES[4], "changed": "light-dark(#7a4bc2, #c3a3ff)"}
 _LINK = re.compile(r"(FS|SS|FF|SF)(?:([+-][\d.e+-]+)d)?")
@@ -34,11 +34,18 @@ def drawn_links(rows: list[dict], links: pd.DataFrame) -> list[list]:
     return drawn
 
 
+def _flags(link) -> int:
+    """Return the bits of a link; a deleted one drove in the update before, whose P6 dates are not read here."""
+    if link.kind == "deleted":
+        return DRIVING * (link.driving_before is True) + ON_PATH * bool(link.on_path)
+    is_p6_driving = link.driving_on_p6_dates is True
+    return DRIVING * (link.driving is True) + ON_PATH * bool(link.on_path) + P6_DRIVING * is_p6_driving
+
+
 def _lines(link) -> list[list]:
     """Return ``[type, label, change, flags, notes]`` for each relationship of one pair."""
     change = link.kind
-    drives = link.driving_before if change == "deleted" else link.driving
-    flags = DRIVING * (drives is True) + ON_PATH * bool(link.on_path)
+    flags = _flags(link)
     labels = (link.after or link.before).split(", ")
     if change == "changed":  # the pair changed as a whole: said once, on its first line
         said = [f"{link.before} → {link.after}"] + [""] * (len(labels) - 1)
@@ -74,26 +81,3 @@ def mark_path(rows: list[dict], path: dict[str, str]) -> None:
         place = path.get(row["code"], "")
         row["path"] = place in ("stayed", "entered")
         row["path_change"] = place if place in ("entered", "left") else ""
-
-
-def _tally(count) -> int | None:
-    """Return a tally of the strip, None while it is not counted (``relationship_changes.updates_listed``)."""
-    return None if pd.isna(count) else int(count)
-
-
-def update_strip(updates: pd.DataFrame, shown: str) -> list[dict]:
-    """Return the update strip: one entry per row of ``relationship_changes.changes_by_update``.
-
-    Or of ``updates_listed``: the tallies are then None.
-    """
-    return [
-        {
-            "date": f"{update.data_date:%d %b %Y}",
-            "shift": None if pd.isna(update.finish_shift_wd) else round(float(update.finish_shift_wd), 1),
-            "added": _tally(update.added),
-            "deleted": _tally(update.deleted),
-            "changed": _tally(update.changed),
-            "shown": update.label == shown,
-        }
-        for update in updates.itertuples()
-    ]

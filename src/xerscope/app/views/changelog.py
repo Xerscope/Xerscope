@@ -12,7 +12,10 @@ from xerscope.analysis.changelog import (
     weekly_change_counts,
     weekly_change_matrix,
 )
+from xerscope.analysis.task_filters import rows_of_tasks
 from xerscope.app import ui
+from xerscope.app.ask_field import asked_of_update
+from xerscope.app.baselines import baseline_for_checks
 from xerscope.app.cache import memo
 from xerscope.app.downloads import csv_download, sources_of
 from xerscope.app.state import open_in_gantt, page_header, require_store
@@ -31,15 +34,10 @@ def show_kpis(log: pd.DataFrame, counts: pd.DataFrame) -> None:
                 None if shift_wd is None else ui.SHIFT_WD_FORMAT.format(shift_wd),
                 f"Forecast finish between the two updates, on the project calendar. {ui.SHIFT_WD_SENTENCE}",
             ),
-            ("Added / deleted", f"{headline['added']} / {headline['deleted']}", None, "Tasks"),
+            ("Added / deleted", f"{headline['added']} / {headline['deleted']}"),
             ("Logic changes", headline["logic"]),
             ("Durations changed", headline["durations"]),
-            (
-                "Retroactive actuals",
-                headline["retroactive_actuals"],
-                None,
-                "Actual dates edited or removed after being reported: should not happen",
-            ),
+            ("Retroactive actuals", headline["retroactive_actuals"]),
             ("Became critical", headline["became_critical"]),
         ]
     )
@@ -56,8 +54,21 @@ def show_categories(counts: pd.DataFrame, old, new) -> None:
     )
 
 
+def changes_asked_for(changes: pd.DataFrame, new) -> pd.DataFrame:
+    """Draw the Ask field and return the changes of the tasks it keeps in ``new``, all of them without a filter."""
+    asked = asked_of_update("changelog", new, baseline_for_checks(new))
+    if asked is None:
+        return changes
+    st.caption(
+        "Ask reads the tasks of the newer update. Left out of the list: the changes of the tasks deleted since, and "
+        "those of no task (calendars, options). A relationship is listed with its successor."
+    )
+    return rows_of_tasks(changes, asked.rows["task_code"])
+
+
 def show_all_changes(log: pd.DataFrame, counts: pd.DataFrame, old, new) -> None:
     ui.section("All changes")
+    view = changes_asked_for(log[log["category"] != "Project"], new)
     category_column, change_column, search_column = st.columns([2, 3, 2])
     categories = category_column.multiselect(
         "Category",
@@ -76,10 +87,10 @@ def show_all_changes(log: pd.DataFrame, counts: pd.DataFrame, old, new) -> None:
     search = search_column.text_input(
         "Search",
         placeholder="ID, name or WBS",
+        max_chars=ui.FILTER_CHARS,
         help="Keeps the rows whose Task ID, name, WBS or field contains the text, ignoring case and accents. "
         "Use it to follow one task or one WBS branch.",
     )
-    view = log[log["category"] != "Project"]
     if categories:
         view = view[view["category"].isin(categories)]
     if kinds:
@@ -96,8 +107,8 @@ def show_all_changes(log: pd.DataFrame, counts: pd.DataFrame, old, new) -> None:
         key="changelog_all",
         reading="changelog_all",
         open_task=partial(open_in_gantt, snapshot=new),
-        empty=f"No change to list between {old.label} and {new.label}: the Category, Change and Search filters above "
-        "keep none of the log (the log itself is empty only when the two files hold the same tasks, links, dates "
+        empty=f"No change to list between {old.label} and {new.label}: the Ask, Category, Change and Search filters "
+        "above keep none of the log (the log itself is empty only when the two files hold the same tasks, links, dates "
         "and resources).",
     )
     csv_download(

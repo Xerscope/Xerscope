@@ -55,7 +55,8 @@ before touching `analysis/cpm.py` or `xer/calendar.py`, and
    and formatted once in `app/ui.py` (`COLUMNS`), never renamed in a page; a funnel is shown
    with `app/sets.py`; a P6 name comes from `xer/model.py`. On a page: the update is picked
    with `state.snapshot_picker` (one choice for the session), figures go through `ui.kpis`
-   with their formulas in `analysis/explain.py` (`KPI_FORMULAS`), tables through `ui.table`,
+   with their formulas and their fixed help in `analysis/readings.py` (`KPI_FORMULAS`, `KPI_HELP`), a section
+   heading through `ui.section` with its caption there (`SECTION_CAPTIONS`), tables through `ui.table`,
    downloads through `downloads.csv_download` (`app/downloads.py`); a chart is built from the helpers of
    `viz/charts.py` (`_line`, `_with_house_style`, `_widen_dates`, `SERIES`, `STATUS`). A
    filter written by hand where a named step exists, or a second copy of a helper, is a
@@ -122,6 +123,7 @@ deep became four, each one case to read (`table`, `_code_column`, `_label_column
 | A built-in check | one function in `analysis/p6/`, `dcma/`, `decm/` or `integrity.py` + its metric in `standards/*.toml` (+ its sheet in `sheets/P6/` for a P6 metric) | a page |
 | A rule for your own standard | a parameterised `@rule` in `analysis/rules.py` | an `if standard == ...` branch |
 | A metric's explanation | `analysis/explain.py` | page text |
+| The fixed text next to a figure, a section, a chart or a table (card help and formulas, section caption, "How to read") | `analysis/readings.py` | `app/` (a text built from the data stays with the page) |
 | A chart | `viz/` | `app/views/` |
 | A page | `app/views/<page>.py`, composing analyses and figures | a calculation |
 | A word or phrase of the Gantt Ask field | `analysis/ask/` (entry point `analysis/query.py`) | a page |
@@ -245,9 +247,12 @@ axe-core 4.14.0 on every page against WCAG 2.2 A and AA, and fails on a finding 
 script's `KNOWN` list (Streamlit's own markup). `scripts/windows_check.py` (same
 group, no argument) replays the Files window scenarios in Chromium: the counter and the
 boxes ticked in the page must agree. The `windows` workflow runs it on each pull request
-that touches `src/xerscope/app/`, and gates nothing. `scripts/gantt_check.py` (same group,
+that touches `src/xerscope/app/`, and gates nothing. The `signed-in` workflow (`scripts/signed_in.py`)
+signs in to the whole of `deploy/` with a passkey, on each pull request that touches it or the app, and
+on Mondays; it gates nothing either. `scripts/gantt_check.py` (same group,
 run by hand when `viz/gantt.js` or `gantt.css` change) measures the Gantt's four scales and its
-sideways scroll in Chromium, light and dark, on a desktop and a phone.
+sideways scroll in Chromium, light and dark, on a desktop and a phone, and reads every page at the sizes a
+4K and a 1440p screen scaled at 300 % leave. `--units 120` runs it on a project of over 3,000 activities.
 
 **Against P6 on your own file** (locally, never committed):
 `uv run xerscope check FILE.xer --standard P6 --expect p6-summary.csv` and
@@ -277,7 +282,7 @@ sideways scroll in Chromium, light and dark, on a desktop and a phone.
 ## Commits and pull requests
 
 - One branch per change, merged through a pull request; nothing is pushed to `main`.
-  Branch names say what changes (`fix/mta-stop-at-completion`, `docs/nas-env-file`).
+  Branch names say what changes (`fix/mta-stop-at-completion`, `docs/host-env-file`).
 - The features are frozen from the tag `v1.0.0-rc.1` to 1.0.0: only fixes, security updates and documentation are
   merged.
 - Commit subject: imperative or descriptive, one line, what changes

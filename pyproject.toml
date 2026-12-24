@@ -14,6 +14,7 @@ dependencies = [
     "numpy>=2.4.6",  # imported directly; 2.4.6 is the last numpy for Python 3.11 in uv.lock
     "pandas>=3.1.0",
     "plotly>=7.1.0",
+    "pyjwt[crypto]>=2.15.1",  # the reader's ID token (app/id_token.py): RS256 needs cryptography
     "pyarrow>=26.0.0",
     "python-calamine>=0.11.0",
     "streamlit>=1.66.1",
@@ -156,18 +157,13 @@ convention = "pep257"
 "tests/test_sheets.py" = ["N802"]
 # Docstring debt of main at f98589e: per file, the rules it does not meet yet. A new file has no
 # entry; a file brought to the standard loses its line; no line gains a rule.
-"src/xerscope/analysis/ask/__init__.py" = ["D205", "D209"]
-"src/xerscope/analysis/ask/answer.py" = ["D205", "D209", "D210", "D401", "D403"]
-"src/xerscope/analysis/ask/bench.py" = ["D205", "D209", "D400", "D401"]
 "src/xerscope/analysis/ask/clauses.py" = ["D102", "D205", "D209", "D401", "D403"]
-"src/xerscope/analysis/ask/filters.py" = ["D102", "D103", "D205", "D209", "D210", "D401"]
 "src/xerscope/analysis/ask/funnel.py" = ["D205", "D209", "D210", "D401", "D403"]
 "src/xerscope/analysis/ask/generated.py" = ["D205", "D209", "D401"]
 "src/xerscope/analysis/ask/grammar.py" = ["D101", "D205", "D209", "D401", "D403"]
 "src/xerscope/analysis/ask/lexer.py" = ["D205", "D209", "D401"]
 "src/xerscope/analysis/ask/lexicon.py" = ["D103", "D205", "D209", "D401"]
 "src/xerscope/analysis/ask/parser.py" = ["D205", "D209", "D401"]
-"src/xerscope/analysis/ask/suggested.py" = ["D205", "D209", "D401"]
 "src/xerscope/analysis/ask/text.py" = ["D102", "D103", "D107", "D205", "D209", "D401", "D402"]
 "src/xerscope/analysis/ask/vocab.py" = ["D205", "D209", "D401", "D403"]
 "src/xerscope/analysis/audit.py" = ["D101", "D103", "D205", "D209", "D401"]

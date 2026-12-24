@@ -13,7 +13,7 @@ import pandas as pd
 
 from xerscope.analysis.baseline import renumbered
 from xerscope.analysis.confidence import ADDED, REBUDGETED, compared_tasks
-from xerscope.analysis.evm import CodeFilter, _elapsed, performance_pct
+from xerscope.analysis.evm import CodeFilter, elapsed_share, performance_pct
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
@@ -109,7 +109,7 @@ def _work_of_every_task(opening: Snapshot, closing: Snapshot) -> pd.DataFrame:
             "clndr_id": tasks["clndr_id"],
         }
     )
-    due = _elapsed(opening, left, "start", "finish", "clndr_id", closing.data_date).fillna(0.0)
+    due = elapsed_share(opening, left, "start", "finish", "clndr_id", closing.data_date).fillna(0.0)
     return pd.DataFrame(
         {
             "pv_gain_hr": budget_hr * (100 - done_before) / 100 * due,

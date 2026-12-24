@@ -2,10 +2,12 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Accepted, superseded in part by ADR-0042 |
 | Date | 2026-11-09 (`989308e`, "Ask (1/4): grammar, comparisons, dates, constraints, logic, longest path", #166: the packaged `src/xerscope/lexicon/fr-en.toml` removed, "no lexicon ships with the package"); the three folders, the suggestions file and its guards the same day (`df38749`, "Ask (2/4): lexicon folder on the NAS: generated/, curated/, suggested/", #167; `9ee644f`, "Ask (3/4): limits and hardening of the Ask input and suggestions", #168); `lexicon-init` on demand, exports checked and read one at a time (`4d9f78c`, "Ask (4/4): lexicon build on demand, exports checked and streamed", #169). The packaged file had come with the Ask field on 2026-11-06 (`71377b4`, #141) |
 | Scope | `src/xerscope/analysis/ask/lexicon.py`, `src/xerscope/analysis/ask/generated.py`, `src/xerscope/analysis/ask/suggested.py`, `src/xerscope/app/loading.py` (`_lexicon_dirs`, `lexicon_and_errors`, `refusals`, `file_variants`, `session_lexicon`, `teach`), `src/xerscope/app/views/gantt.py` ("Did you mean"), `src/xerscope/cli.py` (`lexicon`, `LEXICON_MAX_BYTES`), `deploy/compose.yaml` (`lexicon-init`, `XERSCOPE_LEXICON`, `XERSCOPE_LEXICON_DIR`) |
 | Sources | [docs/deploy.md](../deploy.md) §10 (folders table, threat model), §9 (checklist); [docs/user-guide.md](../user-guide.md), "Reference": "Command line" (`lexicon`) and "Environment variables" (`XERSCOPE_LEXICON`); Docker docs, "Using profiles with Compose"; commits `71377b4`, `989308e`, `df38749`, `9ee644f`, `4d9f78c` |
+
+Superseded in part by [ADR-0042](0042-ask-proposes-filters-the-reader-picks.md): `suggested/` and the words taught in the app. The rest stays.
 
 ## Context
 
@@ -83,7 +85,7 @@ folder, 0600, then `os.replace`), then purges `ROOT/suggested/`. A missing `gene
 of `docker compose up`; run with `docker compose run --rm lexicon-init`), `network_mode: none`,
 `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges`, healthcheck disabled, memory cap
 `XERSCOPE_MEM_LIMIT` (default `2g`), 64 PIDs, `restart: "no"`. `/data` and
-`XERSCOPE_LEXICON_DIR` (default `/docker/xerscope/lexicon`) are mounted read-only, with
+`XERSCOPE_LEXICON_DIR` (default `./lexicon` since 2026-12-23) are mounted read-only, with
 `generated/` and `suggested/` mounted writable over them. The app sets
 `XERSCOPE_LEXICON: /lexicon`, mounts the folder read-only and `suggested/` writable, and does
 not depend on `lexicon-init`: it starts with the last `generated/` (or none).
@@ -155,7 +157,7 @@ language-model item of its "App" section concerns the Ask grammar (ADR-0020).
   `::test_a_file_removed_between_open_and_check_leaks_no_descriptor`,
   `::test_a_date_written_without_time_zone_is_read_as_utc_and_purged`,
   `::test_an_invisible_hangul_filler_is_refused`, and the other tests of the file.
-- `tests/test_docker.py::test_the_app_reads_the_nas_lexicon_and_writes_suggested_only`,
+- `tests/test_docker.py::test_the_app_reads_the_host_lexicon_and_writes_suggested_only`,
   `::test_the_lexicon_init_service_is_sealed`, `::test_the_compose_file_is_valid_for_docker_compose`
   (skipped without the docker CLI), `::test_no_lexicon_file_goes_into_the_image` (every `*.toml`
   packaged under `src/xerscope` is a standard or Streamlit's `config.toml`).
