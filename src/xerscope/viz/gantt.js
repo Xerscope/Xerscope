@@ -360,7 +360,7 @@ export default function (component) {
   };
 
   // --- the command bar -------------------------------------------------------------------
-  // a search, three lists that say what is drawn (rows, relationships, scale), the changes, the full screen
+  // a search, three lists that say what is drawn (rows, scale, relationships), the changes, the full screen
   const modes = element("div", "rows-shown");
   const showModes = () => {
     for (const tool of treeButtons) tool.disabled = mode() !== "wbs";
@@ -472,7 +472,7 @@ export default function (component) {
   gridHeader.firstChild.append(toolbar);
   const footer = element("div", "footer");
   footer.append(legend);
-  if (payload.hasLogic) { showLinkBar(); viewBar.insertBefore(linkBar, payload.timeline ? scaleBar : null); }
+  if (payload.hasLogic) { showLinkBar(); viewBar.insertBefore(linkBar, payload.timeline ? scaleBar.nextSibling : null); } // the widest list last: two lines at 300 %
   askLogic();
   root.append(viewBar, main, footer, tip.node);
   showModes();
