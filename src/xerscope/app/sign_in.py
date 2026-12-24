@@ -4,7 +4,8 @@ oauth2-proxy and Caddy authenticate each HTTP request, but a Streamlit page live
 opened at the first request: a session that expires, a reader removed from the readers file, a
 session ended from "My sessions" would keep their open page. The app checks again at every rerun,
 from the ID token Caddy copied from oauth2-proxy into the WebSocket handshake (``Authorization: Bearer``).
-The token names the reader (``email``) and the sign-in (``iat``: one per browser, shared by its tabs).
+The token names the reader (``sub``, never reassigned to another account: OWASP ASVS 5.0.0 10.5.2) and the
+sign-in (``iat``: one per browser, shared by its tabs). Its ``email`` is a label on "My sessions", nothing more.
 ``id_token`` verifies it first; no other header names anyone.
 
 Refused, in this order (``refusal``; the numbers are OWASP ASVS 5.0.0's): no reader, or a token ``id_token``
@@ -27,6 +28,7 @@ from __future__ import annotations
 import functools
 import logging
 import os
+import re
 import threading
 import time
 from collections.abc import Callable, MutableMapping
@@ -48,11 +50,15 @@ APP_STARTED = int(os.environ.get("XERSCOPE_STARTED", time.time()))
 # (pkg/encryption/utils.go), for two machines whose clocks differ.
 AHEAD_OF_CLOCK_SECONDS = 5 * 60
 
+# A line of the readers file: one sub (Pocket ID's is a UUID). No space, comma, quote, "#" or "@".
+SUB = re.compile(r"[A-Za-z0-9._-]{1,255}")
+_BAD_LINES: dict[Path, tuple[list[int], list[int]]] = {}  # what was last reported of each readers file
+
 OPENED_WITH = "sign_in_opened_with"  # session state: the sign-in and the connection a valid token opened
 
 # The security events of the sign-in (OWASP ASVS 5.0.0 16.3.1 to 16.3.3): a sign-in first seen, each
 # refusal with its reason, each session ended and how. To the container's log, beside
-# Caddy's and Pocket ID's; the email is written with repr() so a crafted value cannot forge a line
+# Caddy's and Pocket ID's; the sub is written with repr() so a crafted value cannot forge a line
 # (16.4.1). No token is ever logged, only its iat.
 LOG = logging.getLogger("xerscope.sign_in")
 if not LOG.handlers:
@@ -69,11 +75,12 @@ class Reader:
     ``connection`` is the handshake's ``Sec-WebSocket-Key``, random for each one (RFC 6455 §4.1).
     """
 
-    email: str
+    sub: str
     signed_in: int
     device: str
     expires: int
     connection: str
+    email: str = ""  # a label for "My sessions": it identifies nobody
 
 
 @dataclass
@@ -102,11 +109,11 @@ class Registry:
     readers: set[str] = field(default_factory=set)  # the readers file at the last check
     lock: threading.Lock = field(default_factory=threading.Lock)
 
-    def is_ended(self, email: str, signed_in: int) -> bool:
+    def is_ended(self, sub: str, signed_in: int) -> bool:
         """Return whether this sign-in was ended. The caller holds the lock."""
-        limit = self.not_before.get(email)
+        limit = self.not_before.get(sub)
         too_old = limit is not None and signed_in < limit.time and signed_in != limit.kept
-        return too_old or (email, signed_in) in self.ended
+        return too_old or (sub, signed_in) in self.ended
 
 
 REGISTRY = Registry()  # one per process: every Streamlit session of the app shares it
@@ -144,7 +151,8 @@ def reader_from_headers(headers: dict[str, str]) -> Reader | None:
         LOG.warning("ID token not accepted: %s", refused)
         return None
     return Reader(
-        email=str(claims["email"]).strip().lower(),
+        sub=str(claims["sub"]).strip().lower(),  # lowercased as oauth2-proxy compares it (validator.go)
+        email=str(claims["email"]).strip(),
         signed_in=claims["iat"],
         device=lowered.get("user-agent", "")[:160],
         expires=claims["exp"],
@@ -153,22 +161,55 @@ def reader_from_headers(headers: dict[str, str]) -> Reader | None:
 
 
 def readers_allowed(path: Path) -> set[str]:
-    """Return the emails of the readers file, lowercased; blank lines and ``#`` comments skipped.
+    """Return the ``sub`` values of the readers file, lowercased; blank lines and lines starting with ``#`` skipped.
 
-    The file oauth2-proxy reads (``--authenticated-emails-file``): an unreadable file allows nobody.
+    The file oauth2-proxy reads as CSV (``--authenticated-emails-file``, v7.15.6 validator.go): an unreadable
+    file allows nobody, and so does a quote outside a comment, which may join lines there. Any other line that
+    is not one ``sub`` (a comma, a trailing comment, an email) is ignored. Both are logged by line number.
     """
+    subs, ignored, quoted = set(), [], []
+    for number, value in _data_lines(path):
+        if '"' in value:
+            quoted.append(number)
+        elif SUB.fullmatch(value):
+            subs.add(value.lower())
+        else:
+            ignored.append(number)
+    _report_bad_lines(path, ignored, quoted)
+    return set() if quoted else subs
+
+
+def _data_lines(path: Path) -> list[tuple[int, str]]:
+    """Return the number and text of each line of the readers file that is neither blank nor a comment."""
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        text = path.read_bytes().decode("utf-8", errors="replace")
     except OSError:
-        return set()
-    return {line.strip().lower() for line in lines if line.strip() and not line.strip().startswith("#")}
+        return []
+    # split on CSV's line ends, not str.splitlines'
+    lines = [(number, line, line.strip(" \t\r")) for number, line in enumerate(text.split("\n"), start=1)]
+    return [(number, value) for number, line, value in lines if value and not line.startswith("#")]
+
+
+def _report_bad_lines(path: Path, ignored: list[int], quoted: list[int]) -> None:
+    """Tell the administrator which lines of the readers file are wrong, once per change, never what they hold."""
+    if _BAD_LINES.get(path, ([], [])) == (ignored, quoted):
+        return
+    _BAD_LINES[path] = (ignored, quoted)
+    if quoted:
+        LOG.error("readers file: a quote on line(s) %s: nobody may read until it is removed", quoted)
+    if ignored:
+        LOG.warning(
+            "readers file: line(s) %s ignored: one sub per line, a comment on its own line starting with '#' "
+            "(a comma also stops oauth2-proxy from reloading the file)",
+            ignored,
+        )
 
 
 def refusal(reader: Reader | None, now: float, allowed: set[str], registry: Registry) -> str | None:
     """Return why this request may not read the app, None when it may."""
     if reader is None:
         return "No reader is signed in."
-    if reader.email not in allowed:
+    if reader.sub not in allowed:
         return "This account may no longer read the app."
     if reader.signed_in - now > AHEAD_OF_CLOCK_SECONDS:
         return "The sign-in time is ahead of the clock."
@@ -177,10 +218,10 @@ def refusal(reader: Reader | None, now: float, allowed: set[str], registry: Regi
     if now - reader.signed_in > DEFAULT_SETTINGS.sign_in_max_hours * 3600:
         return f"Sessions last {DEFAULT_SETTINGS.sign_in_max_hours:g} hours at most."
     with registry.lock:
-        seen = registry.sign_ins.get(reader.email, {}).get(reader.signed_in)
+        seen = registry.sign_ins.get(reader.sub, {}).get(reader.signed_in)
         if seen is not None and now - seen.last_seen > DEFAULT_SETTINGS.sign_in_idle_minutes * 60:
             return f"No action for {DEFAULT_SETTINGS.sign_in_idle_minutes:g} minutes."
-        if registry.is_ended(reader.email, reader.signed_in):
+        if registry.is_ended(reader.sub, reader.signed_in):
             return "This session was ended."
     return None
 
@@ -200,43 +241,43 @@ def expiry_refusal(reader: Reader, now: float, session: MutableMapping) -> str |
     return "A page opened over an hour after you signed in needs your passkey again. Your other tabs will sign out too."
 
 
-def record(email: str, signed_in: int, device: str, now: float, registry: Registry) -> None:
+def record(sub: str, signed_in: int, device: str, now: float, registry: Registry) -> None:
     """Record a rerun of an accepted sign-in: its browser and the time, for the idle limit and "My sessions".
 
     A sign-in past the maximum lifetime is dropped from the reader's list: it can never be accepted again.
     """
     oldest = now - DEFAULT_SETTINGS.sign_in_max_hours * 3600
     with registry.lock:
-        sign_ins = registry.sign_ins.setdefault(email, {})
+        sign_ins = registry.sign_ins.setdefault(sub, {})
         if signed_in not in sign_ins:
-            LOG.info("sign-in accepted: reader=%r iat=%d device=%r", email, signed_in, device)
+            LOG.info("sign-in accepted: reader=%r iat=%d device=%r", sub, signed_in, device)
         for expired in [kept for kept in sign_ins if kept < oldest]:
             del sign_ins[expired]
         sign_ins[signed_in] = SignIn(device, now)
 
 
-def sign_ins_of(email: str, registry: Registry) -> dict[int, SignIn]:
+def sign_ins_of(sub: str, registry: Registry) -> dict[int, SignIn]:
     """Return a copy of a reader's sign-ins that are not ended, by ``iat``."""
     with registry.lock:
         return {
             signed_in: SignIn(seen.device, seen.last_seen)
-            for signed_in, seen in registry.sign_ins.get(email, {}).items()
-            if not registry.is_ended(email, signed_in)
+            for signed_in, seen in registry.sign_ins.get(sub, {}).items()
+            if not registry.is_ended(sub, signed_in)
         }
 
 
-def end(email: str, signed_in_list: list[int], registry: Registry) -> None:
+def end(sub: str, signed_in_list: list[int], registry: Registry) -> None:
     """End these sign-ins of a reader: their next rerun is refused, and so is every page they open."""
     with registry.lock:
-        registry.ended.update((email, signed_in) for signed_in in signed_in_list)
-    LOG.warning("sessions ended from My sessions: reader=%r iat=%s", email, sorted(signed_in_list))
+        registry.ended.update((sub, signed_in) for signed_in in signed_in_list)
+    LOG.warning("sessions ended from My sessions: reader=%r iat=%s", sub, sorted(signed_in_list))
 
 
-def end_all_but(email: str, kept: int | None, now: float, registry: Registry) -> None:
+def end_all_but(sub: str, kept: int | None, now: float, registry: Registry) -> None:
     """End every sign-in of a reader but one, those that opened no page since the app started included."""
     with registry.lock:
-        registry.not_before[email] = NotBefore(int(now), kept)
-    LOG.warning("sessions ended from My sessions: reader=%r all but iat=%s", email, kept)
+        registry.not_before[sub] = NotBefore(int(now), kept)
+    LOG.warning("sessions ended from My sessions: reader=%r all but iat=%s", sub, kept)
 
 
 def end_sign_ins_of_removed_readers(allowed: set[str], now: float, registry: Registry) -> None:
@@ -250,10 +291,10 @@ def end_sign_ins_of_removed_readers(allowed: set[str], now: float, registry: Reg
     with registry.lock:
         removed = registry.readers - allowed
         registry.readers = allowed
-        for email in removed:
-            registry.not_before[email] = NotBefore(int(now), None)
-    for email in sorted(removed):
-        LOG.warning("sessions ended, reader removed from the readers file: reader=%r", email)
+        for sub in removed:
+            registry.not_before[sub] = NotBefore(int(now), None)
+    for sub in sorted(removed):
+        LOG.warning("sessions ended, reader removed from the readers file: reader=%r", sub)
 
 
 def sign_out(reader: Reader | None, registry: Registry) -> None:
@@ -261,8 +302,8 @@ def sign_out(reader: Reader | None, registry: Registry) -> None:
     if reader is None:
         return
     with registry.lock:
-        registry.ended.add((reader.email, reader.signed_in))
-    LOG.info("signed out: reader=%r iat=%d", reader.email, reader.signed_in)
+        registry.ended.add((reader.sub, reader.signed_in))
+    LOG.info("signed out: reader=%r iat=%d", reader.sub, reader.signed_in)
 
 
 def sign_out_url() -> str:
@@ -296,7 +337,7 @@ def _checked_reader() -> tuple[Reader | None, str | None]:
     """Return this run's reader and why they are refused (None when accepted), an accepted run recorded as an action."""
     reader, now, reason = _refusal_now()
     if reason is None and reader is not None:  # refusal() covers the second
-        record(reader.email, reader.signed_in, reader.device, now, REGISTRY)
+        record(reader.sub, reader.signed_in, reader.device, now, REGISTRY)
     return reader, reason
 
 
@@ -319,7 +360,7 @@ def require_reader() -> Reader | None:
         LOG.warning(
             "sign-in refused: %s reader=%r iat=%s",
             reason,
-            reader.email if reader else None,
+            reader.sub if reader else None,
             reader.signed_in if reader else None,
         )
         st.title("Sign in again")

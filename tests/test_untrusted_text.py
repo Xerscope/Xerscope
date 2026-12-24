@@ -70,21 +70,23 @@ def test_a_standard_s_own_text_is_shown_as_written(sample_dir, tmp_path, monkeyp
 
 
 @pytest.mark.oracle("property")
-def test_the_browser_s_name_on_my_sessions_is_shown_as_written(monkeypatch, tmp_path):
+def test_the_browser_s_name_and_the_email_on_my_sessions_are_shown_as_written(monkeypatch, tmp_path):
     now = int(time.time())
     readers = tmp_path / "emails.txt"
-    readers.write_text("ann@example.com\n", encoding="utf-8")
+    readers.write_text("ann-sub\n", encoding="utf-8")
     monkeypatch.setattr(sign_in, "APP_STARTED", float(now - 60))
     monkeypatch.setenv("XERSCOPE_SIGN_IN", "required")
     monkeypatch.setenv("XERSCOPE_READERS", str(readers))
     monkeypatch.setattr(sign_in, "REGISTRY", sign_in.Registry())
     monkeypatch.setattr(
-        sign_in, "current_reader", lambda: sign_in.Reader("ann@example.com", now - 30, f"Moz {LINK}", now + 60, "tab")
+        sign_in, "current_reader", lambda: sign_in.Reader("ann-sub", now - 30, f"Moz {LINK}", now + 60, "tab", LINK)
     )
     at = AppTest.from_file(APP, default_timeout=120).run()
     at.switch_page("views/sessions.py").run()
     (line,) = [caption.value for caption in at.caption if "last action" in caption.value]
     assert "sign in again" in line and LINK not in line
+    (label,) = [caption.value for caption in at.caption if caption.value.startswith("Signed in as ")]
+    assert "sign in again" in label and LINK not in label
 
 
 def _float_rows(code: str, link_type: str = "FS") -> pd.DataFrame:

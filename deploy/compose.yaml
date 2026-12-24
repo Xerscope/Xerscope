@@ -22,7 +22,7 @@
 #   XERSCOPE_LEXICON_DIR (the Ask lexicon folder, default ./lexicon, docs/deploy.md
 #   §10), XERSCOPE_IDP_DATA (Pocket ID's database folder, default ./pocket-id-data, owned by
 #   65532). Files next to this one, never in the repository: secrets/ (three random values),
-#   pki/ (pki.sh), readers/emails.txt (one reader's email per line: who may sign in).
+#   pki/ (pki.sh), readers/emails.txt (one reader's sub per line: who may sign in).
 # Limits keep the stack from starving the host: a memory and a PID cap per container (on a
 # kernel without those cgroups Docker drops the limit with a warning, the stack still starts)
 # and bounded tmpfs. memswap_limit equals the memory cap, so no swap. cpu_shares: a weight when the CPU is short, the
@@ -237,8 +237,9 @@ services:
       - --trusted-proxy-ip=172.30.31.10/32          # Caddy (tailscale's address); unset, every address (CVE-2026-76835)
       - --upstream=static://202                     # auth only: Caddy proxies the app itself
       - --skip-provider-button=true
+      - --oidc-email-claim=sub                      # the readers file lists subs, never reassigned (ASVS 10.5.2)
       - --authenticated-emails-file=/readers/emails.txt   # reread when it changes, checked on every request
-      - --set-xauthrequest=true                     # X-Auth-Request-Email to Caddy's copy_headers
+      - --set-xauthrequest=true                     # X-Auth-Request-Email (holds the sub) to Caddy's copy_headers
       - --set-authorization-header=true             # the ID token, for the app's session list (iat)
       - --backend-logout-url=https://idp:1411/api/oidc/end-session?id_token_hint={id_token}
       - --cookie-name=__Host-xerscope

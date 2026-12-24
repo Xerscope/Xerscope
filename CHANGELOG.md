@@ -54,6 +54,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- Remote stack: a reader is named by the account's `sub`, never reassigned, not by their email (ASVS 10.5.2).
+  **To update, add each reader's `sub` to `readers/emails.txt` before you replace `compose.yaml` and the images**,
+  then delete the emails: the order is in `docs/deploy.md` §3. With emails only, nobody gets in.
 - The app verifies the ID token of each request with Pocket ID's public keys: signature, issuer, application, and that the
   passkey was asked for at this sign-in. It trusted the headers of the proxy in front. **To update, copy `compose.yaml` and
   `issuer_keys.py` with the new image**: with the older one, every sign-in is refused. The new service `issuer-keys` stops by itself after each

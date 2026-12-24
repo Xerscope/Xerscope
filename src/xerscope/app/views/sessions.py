@@ -24,11 +24,12 @@ if reader is None:
     st.write("Nobody signs in on this instance.")
     st.stop()
 
+st.caption(f"Signed in as {ui.md_text(reader.email)}.")  # a label: the token's sub is what names the reader
 st.caption(
     "Each line is a browser signed in with your account. After changing or removing a passkey, "
     "end the sessions you do not recognise, or all the others."
 )
-sessions = sign_in.sign_ins_of(reader.email, sign_in.REGISTRY)
+sessions = sign_in.sign_ins_of(reader.sub, sign_in.REGISTRY)
 now = time.time()
 for signed_in, seen in sorted(sessions.items(), reverse=True):
     this_one = signed_in == reader.signed_in
@@ -42,14 +43,14 @@ for signed_in, seen in sorted(sessions.items(), reverse=True):
             key=f"end_{signed_in}",
             help="Signs that browser out at its next click, and refuses any page it opens until it signs in again.",
         ):
-            sign_in.end(reader.email, [signed_in], sign_in.REGISTRY)
+            sign_in.end(reader.sub, [signed_in], sign_in.REGISTRY)
             st.rerun()
 if st.button(
     "End all other sessions",
     type="primary",
     help="Signs out every browser but this one, listed above or not. Do it after changing or removing a passkey.",
 ):
-    sign_in.end_all_but(reader.email, reader.signed_in, now, sign_in.REGISTRY)
+    sign_in.end_all_but(reader.sub, reader.signed_in, now, sign_in.REGISTRY)
     st.rerun()
 st.link_button(
     "Sign out of this browser",

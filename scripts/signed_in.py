@@ -2,7 +2,7 @@
 
 Every other check stops at the sign-in page, because CI has no passkey. This one has a browser with a virtual
 WebAuthn authenticator. It makes the administrator of a new Pocket ID, the client of oauth2-proxy and two
-readers, one in the readers file and one not, then checks that:
+readers, one in the readers file (by its ``sub``) and one not, then checks that:
 
 - the listed reader signs in with a passkey and reads the app;
 - the other one is refused by oauth2-proxy, although their passkey is good;
@@ -147,13 +147,13 @@ def make_client(page, stack: Stack, secret: str) -> None:
     pocket_id(page, "POST", f"/api/oidc/clients/{stack.client}/secrets", {"secret": secret})
 
 
-def login_code(page, stack: Stack, name: str) -> str:
-    """Make a reader's account and return its one-time login code of 20 minutes."""
+def login_code(page, stack: Stack, name: str) -> tuple[str, str]:
+    """Make a reader's account; return its id (the token's ``sub``) and its one-time login code of 20 minutes."""
     account = {"username": name, "firstName": name, "email": f"{name}@example.com", "emailVerified": True}
     user = pocket_id(page, "POST", "/api/users", account)["id"]
     code = pocket_id(page, "POST", f"/api/users/{user}/one-time-access-token", {"ttl": 1200})["token"]
     stack.secrets.add(code)
-    return code
+    return user, code
 
 
 def enrol(page, stack: Stack, code: str) -> None:
@@ -281,15 +281,16 @@ def sign_in_stopped(stack: Stack, check) -> None:
         check(f"oauth2-proxy stopped, /{path}: {status}, 502 expected", status == 502)
 
 
-def run(browser, stack: Stack, client_secret: str, check) -> None:
+def run(browser, stack: Stack, client_secret: str, readers: Path, check) -> None:
     """Play the whole visit, in order."""
     without_a_session(stack, check)
     admin = new_visitor(browser, stack)
     make_admin(admin, stack)
     make_client(admin, stack, client_secret)
-    codes = {name: login_code(admin, stack, name) for name in (READER, OTHER)}
+    accounts = {name: login_code(admin, stack, name) for name in (READER, OTHER)}
+    readers.write_text(f"{accounts[READER][0]}\n", encoding="ascii")  # written in place: oauth2-proxy watches it
     people = {}
-    for name, code in codes.items():
+    for name, (_, code) in accounts.items():
         stack.wait_for_room()
         people[name] = new_visitor(browser, stack)
         enrol(people[name], stack, code)
@@ -309,6 +310,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", maxsplit=1)[0])
     parser.add_argument("--chromium", help="path of a Chromium executable, when Playwright's own is not installed")
     parser.add_argument("--client-secret", type=Path, default=Path("secrets/oidc_client_secret"), help="its file")
+    parser.add_argument("--readers", type=Path, default=Path("readers/emails.txt"), help="the readers file")
     args = parser.parse_args()
     stack = Stack()
     client_secret = args.client_secret.read_text(encoding="ascii")
@@ -329,7 +331,7 @@ def main() -> int:
     ]
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=args.chromium, args=flags)
-        run(browser, stack, client_secret, check)
+        run(browser, stack, client_secret, args.readers, check)
         browser.close()
     print(f"{len(failed)} fault(s)")
     return 1 if failed else 0

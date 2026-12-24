@@ -73,7 +73,7 @@ jobs:
           openssl rand 32 > secrets/cookie_secret
           openssl rand -base64 32 > secrets/idp_encryption_key
           openssl rand -hex 24 | tr -d '\n' | tee "$RUNNER_TEMP/client_secret" > secrets/oidc_client_secret
-          echo "ci-reader@example.com" > readers/emails.txt
+          echo "# signed_in.py writes the listed reader's sub here" > readers/emails.txt
           uv run xerscope sample --weeks 3 --out "$XERSCOPE_EXPORTS"
           sudo chown 65532 secrets/* ci/edge.key pocket-id-data
           sudo chmod 600 secrets/* && sudo chmod 700 pocket-id-data

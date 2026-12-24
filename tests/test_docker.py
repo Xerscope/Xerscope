@@ -1155,6 +1155,7 @@ def test_oauth2_proxy_signs_readers_in_with_pkce_nonce_and_an_absolute_session()
         "cookie-expire": "8h",
         "cookie-refresh": "0",
         "authenticated-emails-file": "/readers/emails.txt",
+        "oidc-email-claim": "sub",  # the file lists subs, and the app keys on the sub (ASVS 10.5.2)
         "skip-oidc-discovery": "true",
         "provider-ca-file": "/pki/ca.crt",
         "tls-min-version": "TLS1.3",

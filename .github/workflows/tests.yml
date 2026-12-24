@@ -317,7 +317,7 @@ jobs:
           openssl rand 32 > secrets/cookie_secret        # read as is: 16, 24 or 32 bytes, no newline
           openssl rand -base64 32 > secrets/idp_encryption_key
           openssl rand -hex 24 | tr -d '\n' > secrets/oidc_client_secret   # read as is, like the cookie secret
-          echo "ci-reader@example.com" > readers/emails.txt
+          echo "00000000-0000-4000-8000-000000000000" > readers/emails.txt
           sudo chown 65532 secrets/* pocket-id-data && sudo chmod 600 secrets/* && sudo chmod 700 pocket-id-data
           docker compose config --quiet
           for site in Caddyfile Caddyfile.auth; do
