@@ -372,12 +372,6 @@ def _index_by_parsing(data: bytes | DiskFile, source: str) -> PmxmlIndex:
     )
 
 
-def list_baselines(data: bytes | DiskFile, source: str) -> tuple[list[XmlBaseline], str]:
-    """The baselines of the file and the Project Baseline its project names (blank when none)."""
-    index = index_pmxml(data, source)
-    return index.baselines, index.current_baseline_id
-
-
 def _document_of(data: bytes | DiskFile, source: str, index: PmxmlIndex, baseline_span: tuple[int, int]) -> ET.Element:
     """The root element of the file holding one baseline, the calendars and the resources, in the
     order of the file: what the tables of that baseline are read from."""
