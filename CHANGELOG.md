@@ -526,6 +526,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - The Files window on such a screen lists its files at once: at 853 x 400 px (1440p at 300 %), five or six in sight instead
   of none. The upload and the folder stand side by side, and the window has one scroll. The Baseline window shows
   whole, Done included.
+- Gantt & WBS: on a small screen or one scaled at 300 %, the commands above the chart hold on two lines again, not
+  three; **Scale** now comes before **Relationships**.
 - Gantt & WBS: a task picked while its bar is wholly out of view brings the timeline to it; a bar in view, even in
   part, leaves the timeline where it is.
 - Gantt & WBS: the first click on a task scheduled every update for tabs that were shut. History and Floats and

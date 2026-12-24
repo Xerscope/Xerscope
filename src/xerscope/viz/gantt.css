@@ -18,7 +18,7 @@
 }
 button:focus-visible, .find:focus-visible, select:focus-visible, .scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* The command bar: the search, what is drawn (rows, relationships, scale), the changes, the full screen */
+/* The command bar: the search, what is drawn (rows, scale, relationships), the changes, the full screen */
 .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .toolbar button {
   color: var(--secondary); background: transparent; border: 1px solid transparent; border-radius: 3px; padding: 5px 11px;
