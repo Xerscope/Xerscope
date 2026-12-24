@@ -26,10 +26,15 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Remote stack: the logs go to a second machine over TLS, kept 90 days, and repeated failed sign-ins send a mail
   (`deploy/logs/`, docs/deploy.md §12).
 
+- Earned value: how far each SPI can be trusted. The share of the hours on tasks that did not change, the range the SPI
+  would have if the tasks added, deleted or given another budget were counted otherwise, and the list of these tasks.
+  The SPI stays P6's.
+
 ### Changed
 
 - The messages on the baseline are one short sentence each, with what to do; a **Why** button gives the cause, the
   files and the figures concerned.
+- Earned value: SPI (4 weeks) follows a renumbered task when **Link renumbered tasks by GUID** is on.
 - Earned value: SPI (4 weeks) reads no baseline. Each update is true until the next one: a week is asked the work its
   opening update had left, at that update's own P6 dates, and earned what the next one reports. The figure is there
   whatever baseline is picked, in a section of its own with its weeks. On the demo it reads 0.70, 0.55 before.

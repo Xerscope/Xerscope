@@ -966,6 +966,19 @@ READINGS: dict[str, Reading] = {
         conclude="the week with the largest gap in hours is the one to look at; one asked few hours weighs little.",
         source="xerscope, on P6's budgeted labor units, dates and Performance % (docs/formulas.md §3).",
     ),
+    "ev_changed_tasks": Reading(
+        how=(
+            "One row per task added, deleted or given another budget between the two schedules, the most hours at "
+            "stake first: its budget and % complete before and now, its PV and EV as P6 reads them, and its EV at the "
+            "new budget."
+        ),
+        meaning=(
+            "P6 keeps the hours of the plan compared against. The confidence is the share of the hours planned or "
+            "earned on tasks that did not change; it is not a probability."
+        ),
+        conclude="ask for the reason of the first rows: scope added, or hours estimated again.",
+        source="xerscope, on P6's budgeted labor units and Performance % (docs/formulas.md §3).",
+    ),
     "ev_window_weeks": Reading(
         how=(
             "One row per week of the pace (4 weeks), oldest first: the plan days gained and elapsed (es_gain_plan_d, "
