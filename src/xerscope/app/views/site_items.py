@@ -16,7 +16,7 @@ from xerscope.analysis.site_links import LINKED, NOT_LINKED, TO_CONFIRM
 from xerscope.app import ui
 from xerscope.app.cache import memo
 from xerscope.app.downloads import csv_download, download_text
-from xerscope.app.session import _digest
+from xerscope.app.session import content_sha256
 from xerscope.app.state import open_in_gantt, page_header, require_store
 from xerscope.config import DEFAULT_SETTINGS
 from xerscope.dalux import DaluxExport, load_columns, read_dalux_export, template_text
@@ -195,8 +195,8 @@ try:
         (
             "site_items",
             export_file[0],
-            _digest(export_file[1]),
-            column_file and _digest(column_file[1]),
+            content_sha256(export_file[1]),
+            column_file and content_sha256(column_file[1]),
             max_open_days,
         ),
         _read,

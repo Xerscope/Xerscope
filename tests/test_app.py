@@ -43,7 +43,7 @@ from xerscope.analysis.changelog import category_totals, changelog, summary
 from xerscope.analysis.evm import earned, evm_series, evm_series_on_own_baselines
 from xerscope.analysis.progress import ppc_of_week, ppc_series
 from xerscope.app import theme, ui
-from xerscope.app.baseline_file import _picked_folder_baseline
+from xerscope.app.baseline_file import picked_folder_baseline
 from xerscope.app.diagnostic import baseline_pointers
 from xerscope.app.downloads import anonymizers_built
 from xerscope.app.session import BL_EACH, BL_FILE, BL_PLANNED
@@ -119,7 +119,7 @@ def test_files_window_opens_from_the_button_reads_on_done_and_reopens_with_the_c
 
 def test_widget_keys_do_not_show_the_folder_path(sample_dir, monkeypatch):
     # A widget key is written into the page as a CSS class (st-key-...). On the remote image the
-    # folder is the server's and the visitor never sees it (_data_locked), so no key may hold it.
+    # folder is the server's and the visitor never sees it (data_locked), so no key may hold it.
     monkeypatch.setenv("XERSCOPE_DATA", str(sample_dir))
     monkeypatch.setenv("XERSCOPE_DATA_LOCKED", "1")
     at = open_files(read_folder(AppTest.from_file(APP, default_timeout=120).run()))
@@ -1274,7 +1274,7 @@ def test_a_folder_baseline_file_no_longer_in_the_folder_is_not_read(tmp_path, mo
         at.run()
         _ok(at)
         assert at.session_state["bl_folder_file"] == "export.xml", name
-        assert _picked_folder_baseline(at.session_state) == tmp_path / "export.xml", name
+        assert picked_folder_baseline(at.session_state) == tmp_path / "export.xml", name
     (tmp_path / "export.xml").unlink()
     at.run()
     _ok(at)
@@ -1637,7 +1637,7 @@ def _earned_value_metrics(at):
 
 def test_a_baseline_choice_closed_without_done_changes_nothing_and_done_applies_it(app, store):
     """The window's selectors are drafts: closed without Done (Esc, ✕, a click outside run
-    _close_window), the baseline, its EV basis and the PV / SPI figures stay as they were."""
+    close_window), the baseline, its EV basis and the PV / SPI figures stay as they were."""
     app.switch_page("views/earned_value.py").run()
     _ok(app)
     before = _earned_value_metrics(app)
@@ -1648,7 +1648,7 @@ def test_a_baseline_choice_closed_without_done_changes_nothing_and_done_applies_
     widget_named(app, "ev_basis").set_value("at_completion_current").run()
     assert widget_named(app, "bl_choice").value == BL_PLANNED
     assert (app.session_state["bl_choice"], app.session_state["ev_basis"]) == in_force  # a draft only
-    app.session_state["files_open"] = False  # what _close_window does on dismissal
+    app.session_state["files_open"] = False  # what close_window does on dismissal
     app.run()
     _ok(app)
     assert (app.session_state["bl_choice"], app.session_state["ev_basis"]) == in_force
@@ -1668,7 +1668,7 @@ def test_closing_the_window_without_done_reads_nothing(sample_dir, monkeypatch):
     at = open_files(AppTest.from_file(APP, default_timeout=120).run())
     file_boxes(at)[0].check()
     at.run()
-    at.session_state["files_open"] = False  # what _close_window does on Esc or a click outside
+    at.session_state["files_open"] = False  # what close_window does on Esc or a click outside
     at.run()
     _ok(at)
     assert not file_boxes(at) and at.session_state["store"] is None

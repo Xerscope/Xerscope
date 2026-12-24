@@ -8,8 +8,7 @@ from __future__ import annotations
 
 import operator
 
-from ...xer.model import CONSTRAINT as _CONSTRAINT
-from ...xer.model import forecast_dates
+from ...xer.model import CONSTRAINT, forecast_dates
 from ..populations import (
     Funnel,
     activity_funnel,
@@ -137,7 +136,7 @@ def p6_02_hard_constraints(context) -> RuleOutput:
 
     flagged = activities[has_hard_constraint]
     return RuleOutput(
-        flagged_activities(flagged, constraint2=flagged["cstr_type2"].map(_CONSTRAINT)),
+        flagged_activities(flagged, constraint2=flagged["cstr_type2"].map(CONSTRAINT)),
         len(flagged),
         len(activities),
         checked=activities,
@@ -162,7 +161,7 @@ def p6_03_soft_constraints(context) -> RuleOutput:
 
     flagged = activities[has_soft_constraint]
     return RuleOutput(
-        flagged_activities(flagged, constraint2=flagged["cstr_type2"].map(_CONSTRAINT)),
+        flagged_activities(flagged, constraint2=flagged["cstr_type2"].map(CONSTRAINT)),
         len(flagged),
         len(activities),
         checked=activities,

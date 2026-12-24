@@ -5,7 +5,7 @@
 | Status | Proposed (no code yet; Accepted when the maintainer agrees and the first pull request of the plan merges) |
 | Date | 2026-12-14 (proposed in [docs/rewrite-study.md](../rewrite-study.md)) |
 | Scope | New layer `src/xerscope/archive/`; `src/xerscope/cli.py` (`ingest`, `journal --rebuild`, `project link` / `split`, purge); `src/xerscope/app/loading.py`, `app/reading.py`, `app/views/changelog.py` (read from the archive when `XERSCOPE_ARCHIVE` is set); `tests/test_architecture.py` (`LAYERS`); `deploy/compose.yaml`; `SECURITY.md`; `docs/architecture.md`, `docs/deploy.md` |
-| Sources | [docs/rewrite-study.md](../rewrite-study.md) (Problem, Options, Choice, Verification); `src/xerscope/store.py`; `src/xerscope/analysis/changelog.py`; `src/xerscope/app/session.py:_parse`; `src/xerscope/app/loading.py:load_series`; OWASP ASVS 5.0.0 14.1.1, 14.1.2, 14.2.2, 14.2.4, 8.1.1, 13.2.1 (as read in the security audit of 2026-12-10); the cache and session decisions of 2026-11-24 |
+| Sources | [docs/rewrite-study.md](../rewrite-study.md) (Problem, Options, Choice, Verification); `src/xerscope/store.py`; `src/xerscope/analysis/changelog.py`; `src/xerscope/app/session.py:parsed_snapshot`; `src/xerscope/app/loading.py:load_series`; OWASP ASVS 5.0.0 14.1.1, 14.1.2, 14.2.2, 14.2.4, 8.1.1, 13.2.1 (as read in the security audit of 2026-12-10); the cache and session decisions of 2026-11-24 |
 
 Would supersede, once accepted: ADR-0006 in part (the series as the only, in-memory holder of one
 project's updates), ADR-0017 in part (every session parses its own files; the memo stays for what a
@@ -17,7 +17,7 @@ Those records are not edited until then.
 
 Today a session reads one series of one project and keeps nothing once it ends.
 `SnapshotStore` (`store.py`) holds one snapshot per data date, keyed by nothing that names a
-project. A series that mixes project codes is only warned about. `app/session.py:_parse` keeps
+project. A series that mixes project codes is only warned about. `app/session.py:parsed_snapshot` keeps
 parsed files in the session state, never process-wide, and `app/loading.py:_forget_previous_series`
 drops the results when the choice of files changes (ADR-0017, decisions of 2026-11-24).
 `analysis/changelog.py:changelog(old, new)` computes the movements between two updates on demand.
@@ -129,7 +129,7 @@ Planned; none of it exists yet (study §6):
 - `src/xerscope/store.py`: `SnapshotStore`, `DuplicateDataDate`, `summary`.
 - `src/xerscope/analysis/changelog.py`: `changelog`, `COLS`, `weekly_change_counts`.
 - `src/xerscope/analysis/baseline.py:renumbered`, `src/xerscope/analysis/progress.py:renumbered`.
-- `src/xerscope/app/session.py:_parse`; `src/xerscope/app/loading.py`: `load_series`,
+- `src/xerscope/app/session.py:parsed_snapshot`; `src/xerscope/app/loading.py`: `load_series`,
   `_forget_previous_series`, `_keep_parsed`; `src/xerscope/app/reading.py:read_update`.
 - Related: ADR-0003 (identity by `task_code`), ADR-0006, ADR-0014, ADR-0015, ADR-0017, ADR-0018,
   ADR-0021 (data outside the repository and the image), ADR-0024, ADR-0029 (one root), ADR-0031

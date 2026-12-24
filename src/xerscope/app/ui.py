@@ -23,7 +23,6 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis.readings import KPI_HELP, READINGS, SECTION_CAPTIONS
-from xerscope.analysis.task_filters import search_mask as _search_mask
 from xerscope.app.glossary import GLOSSARY, spelled_out
 from xerscope.app.table_filters import FILTER_HINT, FILTER_RULE, as_dates, keep_mask
 from xerscope.app.theme import STYLE, theme_loaded
@@ -1039,12 +1038,11 @@ def column_config(frame: pd.DataFrame, overrides: dict | None = None, raw_labels
     for column in frame.columns:
         label, kind, _ = COLUMNS.get(column, (str(column).replace("_", " ").capitalize(), "", ""))
         if raw_labels:
-            help_ = spelled_out(str(column)) or None
-            config[column] = _column_for(str(column), kind or _infer_kind(frame[column]), frame[column], help_)
+            label = str(column)
+            help_ = spelled_out(label) or None
         else:
-            config[column] = _column_for(
-                label, kind or _infer_kind(frame[column]), frame[column], column_help(column, label)
-            )
+            help_ = column_help(column, label)
+        config[column] = _column_for(label, kind or _infer_kind(frame[column]), frame[column], help_)
     config.update(overrides or {})
     return config
 
@@ -1253,9 +1251,3 @@ def latest_names(store) -> pd.Series:
 def code_label(names: pd.Series, task_code: str) -> str:
     """Selectbox label for an Activity ID: the code and its latest name."""
     return f"{task_code} · {names.get(task_code, '')}"
-
-
-def search_mask(frame: pd.DataFrame, columns: Sequence[str], text: str) -> pd.Series:
-    """Rows where any of ``columns`` contains ``text``, ignoring case and accents
-    (analysis.task_filters.search_mask)."""
-    return _search_mask(frame, columns, text)

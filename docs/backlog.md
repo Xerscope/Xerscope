@@ -175,7 +175,7 @@ identical (234 differ).
 - [ ] Not reachable by AppTest: the upload path (`file_uploader`) and a WBS row selection
       (`on_select`); both are checked by hand before a release.
 - [ ] Baseline file: an XER picked in the folder or named by `XERSCOPE_BASELINE` is read and
-      hashed again on every rerun (`_disk_baseline_file`, the `_parse` key); an upload and a P6
+      hashed again on every rerun (`_disk_baseline_file`, the `parsed_snapshot` key); an upload and a P6
       XML file keep their digest. Noticeable above ~50 MB only.
 - [ ] Memory per loaded file: a synthetic 43 MB export (97,121 activities) holds about
       0.65 GB parsed, plus its raw bytes in session state. This sets how many weeks fit under
@@ -297,7 +297,7 @@ identical (234 differ).
       no longer before the update shown.
 - [ ] Computations still inside `app/views` (changelog, health, ppc, gantt): pure
       functions per page would be testable without AppTest. One cache policy
-      (`_parse` and `memo`, both in session state).
+      (`parsed_snapshot` and `memo`, both in session state).
 - [ ] `cpm.py`: the status × link × lag × option cases are spread over four methods; a
       table read by both passes would make each cell a test.
 - [ ] `tests/test_p6_heldout.py` is four of the suite's seven minutes: score the sets in

@@ -14,23 +14,23 @@ from xerscope.analysis.baseline_resolution import NOT_FOUND, Export
 from xerscope.analysis.ev_since_baseline import measures_by_baseline
 from xerscope.app import sign_in, ui
 from xerscope.app.baseline_export import (
-    _is_named_in_export,
-    _read_export_baseline,
-    _resolution,
     baseline_export,
     candidates,
+    export_baseline_or_none,
     export_contents,
+    is_named_in_export,
     is_undecided,
+    resolution_of,
     suggestion,
 )
 from xerscope.app.baseline_file import (
     BASELINES_FOLDER,
-    _baseline_file_source,
-    _folder_baseline_names,
-    _is_baseline_file_offered,
-    _picked_folder_baseline,
     drafted_baseline_file,
+    folder_baseline_names,
+    is_baseline_file_offered,
     is_xml_name,
+    picked_folder_baseline,
+    separate_baseline_file,
     separate_file_tag,
 )
 from xerscope.app.baselines import UNDECIDED_FALLBACK, UNDECIDED_NONE
@@ -46,14 +46,14 @@ from xerscope.app.session import (
     NBSP,
     UPLOAD_TYPES,
     WINDOW_FILES,
-    _baseline_key,
-    _baseline_upload_key,
-    _close_window,
-    _data_locked,
-    _parse,
-    _pmxml_index,
-    _undecided_key,
+    baseline_choice_key,
+    baseline_upload_key,
+    cached_pmxml_index,
+    close_window,
     counted,
+    data_locked,
+    parsed_snapshot,
+    undecided_baseline_key,
 )
 from xerscope.app.window_draft import LAST_CHOICE, LastChoice, WindowDraft, collect_widgets, draw_foot
 from xerscope.app.xml_baselines import baseline_per_file, candidates_table
@@ -63,13 +63,13 @@ from xerscope.xer import Snapshot, XerError, is_pmxml
 NO_BASELINE_FILE = "Upload or pick the baseline file"
 
 
-def _fallback_options(store: SnapshotStore, exports: list[str]) -> list[str]:
+def fallback_choices(store: SnapshotStore, exports: list[str]) -> list[str]:
     """Return what an update whose file has no usable baseline can be measured against.
 
     A separate file on a locked server only when its folder holds a P6 XML export or XERSCOPE_BASELINE
     names a file (nothing can be uploaded there).
     """
-    file_choice = _is_baseline_file_offered(os.environ.get("XERSCOPE_BASELINE", ""), exports)
+    file_choice = is_baseline_file_offered(os.environ.get("XERSCOPE_BASELINE", ""), exports)
     return ([BL_FILE] if file_choice else []) + store.labels + [BL_PLANNED, BL_NONE]
 
 
@@ -84,13 +84,13 @@ def banner_kind(baseline: Baseline | None) -> str:
     if baseline.kind == KIND_IN_FILE:  # the checks read the file's own baseline whatever the window chose
         return baseline.kind
     if baseline.kind in (KIND_PICKED, KIND_PLANNED):
-        return _baseline_short(baseline.found_by)
+        return baseline_short_name(baseline.found_by)
     if baseline.kind == KIND_FALLBACK:
-        return f"fallback, {_baseline_short(st.session_state.get('bl_fallback', BL_NONE))}"
+        return f"fallback, {baseline_short_name(st.session_state.get('bl_fallback', BL_NONE))}"
     return baseline.kind
 
 
-def _baseline_options(store: SnapshotStore, env_path: str, exports: list[str]) -> tuple[list[str], str | None]:
+def baseline_options(store: SnapshotStore, env_path: str, exports: list[str]) -> tuple[list[str], str | None]:
     """Return the baselines the window offers and the one chosen before the user does.
 
     None is, so that the baseline is a decision and not the first of a list; only the file a server names
@@ -98,14 +98,14 @@ def _baseline_options(store: SnapshotStore, env_path: str, exports: list[str]) -
     in the folder, or named by XERSCOPE_BASELINE on a locked server.
     """
     # an update's own baseline: in its file, or in a P6 XML baseline file holding the one its file names
-    source = _baseline_file_source(env_path, exports)
+    source = separate_baseline_file(env_path, exports)
     in_files = any(
-        snapshot.file_baseline.usable or _is_named_in_export(source, snapshot.file_baseline.proj_id)
+        snapshot.file_baseline.usable or is_named_in_export(source, snapshot.file_baseline.proj_id)
         for snapshot in store
     )
     # an export the updates can be looked for in: the separate file, or one of the folder still to pick
     export_at_hand = (source is not None and is_pmxml(source[1])) or any(map(is_xml_name, exports))
-    file_choice = _is_baseline_file_offered(env_path, exports)
+    file_choice = is_baseline_file_offered(env_path, exports)
     options = ([BL_EACH] if in_files or export_at_hand else []) + ([BL_FILE] if file_choice else []) + store.labels
     options += [BL_PLANNED, BL_NONE]
     return options, BL_FILE if env_path and file_choice else None
@@ -113,16 +113,16 @@ def _baseline_options(store: SnapshotStore, env_path: str, exports: list[str]) -
 
 def _baseline_file_short() -> str:
     """Return the name of the separate baseline file in use, "file missing" without one."""
-    if _picked_folder_baseline() is not None:
+    if picked_folder_baseline() is not None:
         return st.session_state["bl_folder_file"]  # as listed: "baselines/<name>" in the subfolder
-    held = None if _data_locked() else st.session_state.get("bl_file")
+    held = None if data_locked() else st.session_state.get("bl_file")
     if held:
         return held[0]
     env_path = Path(os.environ.get("XERSCOPE_BASELINE", ""))
     return env_path.name if env_path.is_file() else "file missing"
 
 
-def _baseline_short(choice: str | None) -> str:
+def baseline_short_name(choice: str | None) -> str:
     """Return the sidebar line's name for the baseline in use."""
     if choice is None:
         return "to choose"
@@ -167,7 +167,7 @@ def _baseline_file_fields(draft: WindowDraft, store: SnapshotStore, folder_files
             "Baseline file in the folder",
             folder_files,
             index=folder_files.index(draft.baseline["bl_folder_file"]),
-            key=_baseline_key("bl_folder_file"),
+            key=baseline_choice_key("bl_folder_file"),
             format_func=lambda name: name or "(none)",
             help="The P6 XML exports placed next to the .xer files (Export > Primavera P6 XML, Baselines to "
             f"Export), and the .xer and P6 XML files of the '{BASELINES_FOLDER}' subfolder, which can carry the "
@@ -175,7 +175,7 @@ def _baseline_file_fields(draft: WindowDraft, store: SnapshotStore, folder_files
             f"'{BL_EACH}', each update is looked for in a P6 XML one: the baseline its file names, else a copy of "
             "it (Debug, block 5). With another choice, the updates before the latest are.",
         )
-    if wants_file and not _data_locked():
+    if wants_file and not data_locked():
         _baseline_upload(draft)
     draft.baseline_error = ""
     if wants_file:
@@ -187,7 +187,7 @@ def _baseline_upload(draft: WindowDraft) -> None:
     st.file_uploader(
         "Baseline .xer, or a P6 XML export with its baselines",
         type=[*UPLOAD_TYPES, "xml"],
-        key=_baseline_upload_key(),
+        key=baseline_upload_key(),
         help="P6 Professional exports a project's baselines in XML only (Export > Primavera P6 XML, "
         "Baselines to Export). Pick the one to read once the file is uploaded.",
     )
@@ -202,7 +202,7 @@ def _baseline_file_snapshot(draft: WindowDraft, source: tuple) -> Snapshot | Non
     name, data = source
     shown = ui.md_text(name)
     try:
-        snapshot = _parse(*source)
+        snapshot = parsed_snapshot(*source)
     except XerError as exc:
         draft.baseline_error = f"Baseline file {ui.label_text(name)} cannot be read"
         st.error(ui.md_text(str(exc)))
@@ -222,7 +222,7 @@ def _export_baseline_field(draft: WindowDraft, source: tuple, latest: Snapshot) 
     """
     name, data = source
     try:
-        listed = {baseline.object_id: baseline for baseline in _pmxml_index(name, data).baselines}
+        listed = {baseline.object_id: baseline for baseline in cached_pmxml_index(name, data).baselines}
     except XerError as exc:
         draft.baseline_error = f"Baseline file {ui.label_text(name)} cannot be read"
         st.error(ui.md_text(str(exc)))
@@ -245,7 +245,7 @@ def _export_baseline_field(draft: WindowDraft, source: tuple, latest: Snapshot) 
         "Baseline read from the P6 XML export",
         list(listed),
         index=None if picked is None else list(listed).index(picked),
-        key=_baseline_key("bl_file_project"),
+        key=baseline_choice_key("bl_file_project"),
         format_func=described,
         placeholder="Pick the baseline in force at this update",
         help="A P6 XML export holds every baseline ticked at the export, drafts included. The one picked is the "
@@ -278,7 +278,7 @@ def _baseline_file_project(draft: WindowDraft, store: SnapshotStore, folder_file
         "Project read from the baseline file",
         list(codes),
         index=list(codes).index(draft.baseline["bl_file_project"]),
-        key=_baseline_key("bl_file_project"),
+        key=baseline_choice_key("bl_file_project"),
         format_func=lambda proj_id: codes[proj_id] or proj_id,
         help="The baseline XER holds several projects (a project and the baselines exported with it): the one "
         "picked is the baseline. By default, the project the file is read for when no choice is made.",
@@ -309,9 +309,9 @@ def named_baseline_text(store: SnapshotStore, export: Export | None) -> str:
 
 def _baseline_fields(draft: WindowDraft, store: SnapshotStore) -> None:
     """Show the window's choices: the selectors the sidebar held, same choices, on the draft that Done applies."""
-    exports = _folder_baseline_names()
-    options, _ = _baseline_options(store, os.environ.get("XERSCOPE_BASELINE", ""), exports)
-    fallback_options = _fallback_options(store, exports)
+    exports = folder_baseline_names()
+    options, _ = baseline_options(store, os.environ.get("XERSCOPE_BASELINE", ""), exports)
+    fallback_options = fallback_choices(store, exports)
     folder_files = ["", *exports]  # "": none picked
     _reset_stale_drafts(draft, options, fallback_options, folder_files)
     choice = draft.baseline["bl_choice"]
@@ -319,7 +319,7 @@ def _baseline_fields(draft: WindowDraft, store: SnapshotStore) -> None:
         f"Baseline of the latest update ({ui.fmt_date(store.latest.data_date)})",
         options,
         index=None if choice is None else options.index(choice),
-        key=_baseline_key("bl_choice"),
+        key=baseline_choice_key("bl_choice"),
         placeholder="Choose the baseline in force at this update",
         help="PV, BEI, missed tasks and late tasks of the latest update are measured against it: the baseline in "
         "force at its status date, usually the contract baseline. The earlier updates keep the baseline their own "
@@ -332,7 +332,7 @@ def _baseline_fields(draft: WindowDraft, store: SnapshotStore) -> None:
         "Earned value basis",
         list(EV_BASES),
         index=list(EV_BASES).index(draft.baseline["ev_basis"]),
-        key=_baseline_key("ev_basis"),
+        key=baseline_choice_key("ev_basis"),
         format_func=EV_BASIS_LABEL.get,
         help="P6 Admin Preferences > Earned Value > 'When calculating earned value from a baseline use' "
         "(P6 default: budgeted values with planned dates). Set it as in your P6 so PV, EV and BAC match. "
@@ -342,7 +342,7 @@ def _baseline_fields(draft: WindowDraft, store: SnapshotStore) -> None:
     st.checkbox(
         "Link renumbered tasks by GUID",
         value=draft.baseline["guid_link"],
-        key=_baseline_key("guid_link"),
+        key=baseline_choice_key("guid_link"),
         help="A task of an update that carries a baseline task's GUID (TASK.guid) under a new Task ID is "
         "measured against that baseline task, as P6 does when the renumbering was carried to the baseline "
         "(Renumber Activity IDs > Renumber Selected Activities in Baselines). Off: it counts as deleted and "
@@ -374,7 +374,7 @@ def _last_choice_field(draft: WindowDraft, options: list[str]) -> None:
 
 def _last_choice_text(last: LastChoice) -> str:
     """Return the last choice as a sentence names it, with the baseline read when the file holds several."""
-    name = _baseline_short(last.baseline)
+    name = baseline_short_name(last.baseline)
     if last.baseline == BL_FILE and last.file_project:
         return f"baseline {last.file_project} of {name}"
     return name
@@ -393,7 +393,7 @@ def _fallback_fields(draft: WindowDraft, store: SnapshotStore, fallback_options:
         "When a file has no baseline",
         fallback_options,
         index=fallback_options.index(draft.baseline["bl_fallback"]),
-        key=_baseline_key("bl_fallback"),
+        key=baseline_choice_key("bl_fallback"),
         help="Applies update by update: an update uses the baseline of its own file when it has a usable "
         "one, otherwise this. None: the checks that need a baseline are n/a for that update.",
     )
@@ -455,7 +455,7 @@ def _undecided_box(draft: WindowDraft, updates: list[Snapshot], held_by: dict[st
         f"Baseline of {ui.label_text(first.source)}{others} (undecided)",
         options,
         index=options.index(drafted) if drafted in options else 0,
-        key=_undecided_key(first.source),
+        key=undecided_baseline_key(first.source),
         format_func=labels.__getitem__,
         help="The baseline these files name is not in the export, and the versions of the export created just "
         "before and just after their project hold different baselines: xerscope does not guess. The one you "
@@ -481,7 +481,7 @@ def _candidates_fields(update: Snapshot, held_by: dict[str, str], suggested: str
         "the earned value basis in force: how much the choice changes.",
     )
     if is_measured:
-        read = {baseline_id: _read_export_baseline(export, baseline_id) for baseline_id in held_by}
+        read = {baseline_id: export_baseline_or_none(export, baseline_id) for baseline_id in held_by}
         measures = measures_by_baseline(update, {key: one for key, one in read.items() if one is not None})
         table = table.merge(measures, on="baseline", how="left")
     ui.table(table, key=f"bl_candidates_{update.source}", reading="bl_candidates")
@@ -531,7 +531,7 @@ def _baseline_per_file(store: SnapshotStore, options: list[str]) -> None:
     In the per-file mode (``xml_baselines.baseline_per_file``), with the fallback and the baselines of the
     export that could not be read. Drawn by ``ui.table``, which labels and formats its columns.
     """
-    found = {snapshot.source: _resolution(snapshot) for snapshot in store}
+    found = {snapshot.source: resolution_of(snapshot) for snapshot in store}
     unreadable = frozenset(st.session_state.get("_export_read_errors", {}))
     chosen = {name: pick for name, pick in st.session_state.get("bl_undecided", {}).items() if pick != UNDECIDED_NONE}
     table = baseline_per_file(store, found, _fallback_label(), unreadable, chosen)
@@ -541,7 +541,7 @@ def _baseline_per_file(store: SnapshotStore, options: list[str]) -> None:
     ui.table(table, key="baseline_per_file", overrides=overrides)
 
 
-@st.dialog("Baseline", width="large", on_dismiss=_close_window)
+@st.dialog("Baseline", width="large", on_dismiss=close_window)
 @sign_in.checked
 def baseline_dialog(store: SnapshotStore) -> None:
     """Show the Baseline window of the sidebar's Baseline line, and of a series just read.

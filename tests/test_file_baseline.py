@@ -1378,7 +1378,7 @@ def _app_on_series_and_export(tmp_path, monkeypatch, exports=("export.xml",), se
     from xerscope.xer.pmxml import read_pmxml_baseline
 
     calls = {"resolutions": 0, "reads": {}}
-    real_resolutions = baseline_export.resolutions  # the module whose _resolution calls it
+    real_resolutions = baseline_export.resolutions  # the module whose resolution_of calls it
 
     def counted_resolutions(store, export):
         calls["resolutions"] += 1
