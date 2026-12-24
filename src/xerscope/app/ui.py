@@ -14,6 +14,7 @@ import os
 import re
 import zlib
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from itertools import takewhile
 from pathlib import Path
 from typing import NamedTuple
@@ -895,6 +896,30 @@ def need(text: str) -> None:
 def caveat(text: str) -> None:
     """Show ``text`` as the care to take in reading the result under it."""
     st.warning(text)
+
+
+@dataclass(frozen=True)
+class Notice:
+    """A message: ``sentence``, one line on what is wrong and what to do; ``why``, its cause and figures."""
+
+    sentence: str
+    why: str = ""
+    level: str = "warning"  # error: not read; warning: read the figures with care; info: a choice to make
+
+
+NOTICE_ICONS = {"error": ":material/error:", "warning": ":material/warning:", "info": ":material/info:"}
+
+
+def notices(messages: list[Notice], target=st) -> None:
+    """Show the sentence of each message, then one button that opens the reasons of them all."""
+    for message in messages:
+        getattr(target, message.level)(message.sentence, icon=NOTICE_ICONS[message.level])
+    explained = [message for message in messages if message.why]
+    if not explained:
+        return
+    with target.popover("Why", icon=":material/help:", help="What each message comes from, and what it changes"):
+        for message in explained:
+            st.markdown(f"**{message.sentence}**  \n{message.why}")
 
 
 def block(title: str, caption: str = "") -> None:
