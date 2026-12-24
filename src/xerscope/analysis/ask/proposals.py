@@ -30,6 +30,8 @@ from .text import MAX_FUZZY, STOP, closest, tokens
 from .vocab import Vocabulary
 
 LIKELY = 4  # readings of one word tried when looking for the choices that give a task together
+TRIES = 64  # choices of one reading per word tried at most with the same periods: all those of three words
+LET_GO = 16  # sets of periods tried without at most, before trying without any period
 LONGEST_NAME = 6  # words of a name looked up as one
 # what a planner writes around the names: it filters nothing
 FILLER = frozenset(
@@ -67,6 +69,7 @@ class Slot:
     readings: tuple[Reading, ...]
     is_guess: bool = False  # the file holds no such word: the readings are those of a close one
     is_negated: bool = False  # the sentence says NOT of the word: its filter is the complement of the reading
+    is_negated_with_others: bool = False  # the NOT is of several words at once: "not (civil and rebar)"
 
 
 @dataclass(frozen=True)
@@ -102,8 +105,8 @@ def propose(text: str, vocab: Vocabulary, nodes: pd.DataFrame) -> Asked:
     slots |= {slot.at: slot for slot in named}
     places: list[Item] = [(at, "x", at) for at in slots] + [(slot.at, "u", slot.word) for slot in unread]
     joined = tuple(sorted(operators + places, key=lambda item: item[0]))
-    for at in _negated(joined):
-        slots[at] = replace(slots[at], is_negated=True)
+    for at, is_with_others in _negated(joined).items():
+        slots[at] = replace(slots[at], is_negated=True, is_negated_with_others=is_with_others)
     return Asked(tuple(slots[at] for at in sorted(slots)), tuple(slot.word for slot in unread), joined)
 
 
@@ -111,6 +114,8 @@ def said_in_list(slot: Slot, label: str, vocab: Vocabulary) -> str:
     """Return the reading ``label`` of ``slot`` as its list writes it: what picking it filters."""
     if not slot.is_negated:
         return label
+    if slot.is_negated_with_others:
+        return f"Not together: {label}"
     expr = next(reading.expr for reading in slot.readings if reading.label == label)
     return say_label(Not(expr), vocab) if label == say_label(expr, vocab) else f"Not: {label}"
 
@@ -118,13 +123,15 @@ def said_in_list(slot: Slot, label: str, vocab: Vocabulary) -> str:
 def likeliest(asked: Asked, population: Population) -> dict[int, str | None]:
     """Return the first readings that give a task together.
 
-    When none does, periods are let go: as few as can be, the last said first.
+    When none does, periods are let go: as few as can be, the last said first. The choices tried are bounded: a
+    sentence of many ambiguous words has millions.
     """
+    masks = _Masks(population)
     sure = [slot for slot in asked.slots if not slot.is_guess]
     undecided: dict[int, str | None] = {slot.at: None for slot in asked.slots}
     for let_go in _periods_let_go(sure):
         for picks in _combinations([slot for slot in sure if slot not in let_go]):
-            if picks and not funnel_of(asked, picks, population).rows.empty:
+            if picks and _kept(asked, picks, masks).any():
                 return undecided | picks
     return undecided | {slot.at: slot.readings[0].label for slot in sure}
 
@@ -146,13 +153,8 @@ def counts(asked: Asked, slot: Slot, picks: Picks, population: Population) -> di
     """
     masks = _Masks(population)
 
-    def count(label: str | None) -> int:
-        kept = pd.Series(True, index=population.tasks.index)
-        for _, expr in _filters(asked, {**picks, slot.at: label}, masks):
-            kept &= masks.of(expr)
-        return int(kept.sum())
-
-    return {label: count(label) for label in [None, *(reading.label for reading in slot.readings)]}
+    labels = [None, *(reading.label for reading in slot.readings)]
+    return {label: int(_kept(asked, {**picks, slot.at: label}, masks).sum()) for label in labels}
 
 
 def names_level_of_effort(text: str, vocab: Vocabulary) -> bool:
@@ -188,19 +190,23 @@ def _date_said(said: list[str]) -> str | None:
     return None
 
 
-def _negated(items: tuple[Item, ...]) -> set[int]:
-    """Return the places of the slots the parsed sentence puts under an odd number of NOTs."""
+def _negated(items: tuple[Item, ...]) -> dict[int, bool]:
+    """Return the slots under an odd number of NOTs, each with whether the NOT is of several words at once.
+
+    "not (civil or rebar)" is not civil and not rebar, word by word; "not (civil and rebar)" is not.
+    """
     marked = [(at, kind, Atom("slot", at) if kind == "x" else value) for at, kind, value in items]
-    found: set[int] = set()
-    todo = [(expr, False) for expr in parsed(marked)]
+    found: dict[int, bool] = {}
+    todo = [(expr, False, False) for expr in map(_without_unread, parsed(marked)) if expr is not None]
     while todo:
-        expr, is_negated = todo.pop()
+        expr, is_negated, is_with_others = todo.pop()
         if isinstance(expr, Not):
-            todo.append((expr.item, not is_negated))
+            todo.append((expr.item, not is_negated, is_with_others))
         elif isinstance(expr, And | Or):
-            todo += [(item, is_negated) for item in expr.items]
-        elif is_negated and expr.kind == "slot":
-            found.add(expr.value)  # type: ignore[arg-type]
+            is_joined = is_with_others or (is_negated and isinstance(expr, And))
+            todo += [(item, is_negated, is_joined) for item in expr.items]
+        elif is_negated:
+            found[expr.value] = is_with_others  # type: ignore[index]
     return found
 
 
@@ -306,20 +312,40 @@ def _filters(asked: Asked, picks: Picks, masks: _Masks) -> list[tuple[str, Expr]
     return [(labels.get(expr) or _label(expr, labels, vocab), expr) for expr in _added_when_apart(known, masks)]
 
 
+def _kept(asked: Asked, picks: Picks, masks: _Masks) -> pd.Series:
+    """Return whether each task passes the filters of the readings picked."""
+    kept = pd.Series(True, index=masks.population.tasks.index)
+    for _, expr in _filters(asked, picks, masks):
+        kept &= masks.of(expr)
+    return kept
+
+
 def _periods_let_go(slots: list[Slot]) -> Iterator[tuple[Slot, ...]]:
-    """Return the sets of periods to try without: none, then one, then more, the last said first."""
+    """Return the sets of periods to try without: none, then one, then more, the last said first; then all."""
     periods = [slot for slot in reversed(slots) if is_period(slot)]
-    for size in range(len(periods) + 1):
-        yield from itertools.combinations(periods, size)
+    fewest_first = (itertools.combinations(periods, size) for size in range(len(periods)))
+    yield from itertools.islice(itertools.chain.from_iterable(fewest_first), LET_GO)
+    yield tuple(periods)
 
 
-def _combinations(slots: list[Slot]) -> list[dict[int, str | None]]:
-    """Return one reading of each slot, the likeliest first."""
-    ranked = itertools.product(*(range(min(LIKELY, len(slot.readings))) for slot in slots))
-    return [
-        {slot.at: slot.readings[place].label for slot, place in zip(slots, places, strict=True)}
-        for places in sorted(ranked, key=sum)
-    ]
+def _combinations(slots: list[Slot]) -> Iterator[dict[int, str | None]]:
+    """Return one reading of each slot, the likeliest first, ``TRIES`` at most."""
+    sizes = [min(LIKELY, len(slot.readings)) for slot in slots]
+    ranks = range(sum(sizes) - len(sizes) + 1)
+    likeliest_first = itertools.chain.from_iterable(_places(sizes, rank) for rank in ranks)
+    for places in itertools.islice(likeliest_first, TRIES):
+        yield {slot.at: slot.readings[place].label for slot, place in zip(slots, places, strict=True)}
+
+
+def _places(sizes: list[int], rank: int) -> Iterator[tuple[int, ...]]:
+    """Return the places, one below each of ``sizes``, whose sum is ``rank``, in order."""
+    if not sizes:
+        yield ()
+        return
+    left = sum(sizes[1:]) - len(sizes[1:])  # the most the other places can add
+    for place in range(max(0, rank - left), min(sizes[0] - 1, rank) + 1):
+        for others in _places(sizes[1:], rank - place):
+            yield place, *others
 
 
 def is_period(slot: Slot) -> bool:

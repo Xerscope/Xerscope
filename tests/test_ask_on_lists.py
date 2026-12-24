@@ -127,6 +127,7 @@ def test_critical_reads_the_same_tasks_on_every_page(app, page, field):
         ("non critique", "Not critical · 4"),
         ("sauf rebar", 'Not: Name contains "rebar" · 4'),
         ("not (critical or milestones)", "Not critical · 2"),  # A and C
+        ("not (civ and rebar)", "Not together: Discipline: CIV · 4"),  # all but the one CIV rebar task
     ],
 )
 def test_the_list_of_a_negated_word_says_what_it_filters(app, sentence, shown):
