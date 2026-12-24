@@ -116,6 +116,7 @@ def test_a_folder_out_of_reach_for_a_moment_loses_no_kept_baseline(folder, monke
     at = _x_kept_for_w1(folder, monkeypatch)
     away = folder.rename(folder.with_name("away"))
     at.run()
+    assert not at.exception and at.session_state["store"] is None
     away.rename(folder)
     assert _hours(at.run())[1:] == [50, 60]
 
