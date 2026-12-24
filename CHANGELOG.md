@@ -23,6 +23,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   the baseline when it was made with work under way. It needs one update and its baseline.
 - Earned value: a new baseline is marked on the index chart and told: hours, tasks added and removed, and the
   time gap of the update on the old plan and on the new one.
+- Remote stack: the logs go to a second machine over TLS, kept 90 days, and repeated failed sign-ins send a mail
+  (`deploy/logs/`, docs/deploy.md §12).
 
 ### Changed
 

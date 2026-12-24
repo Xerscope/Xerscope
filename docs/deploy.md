@@ -213,6 +213,7 @@ The project folder (`/opt/xerscope`) is a copy of the `deploy/` folder of the re
 | `.env.example` | nothing: the template of `.env` (§6) |
 | `tailscale/` | not used on the host: the Tailscale image is pulled (`xerscope-tailscale`), never built there |
 | `oauth2-proxy/`, `pocket-id/` | not used on the host: their images are pulled (`xerscope-oauth2-proxy`, `xerscope-pocket-id`), never built there |
+| `logs/` | the files that send the logs to a second machine (§12) |
 | `lexicon/` | create it with `generated/` and `curated/` in it, owned by the app's account (§10) |
 
 Add a `.env` from `.env.example` (§6). A required variable left out stops the start with
@@ -460,6 +461,7 @@ pin a digest (§7).
 - [ ] caddy-auth answers 404 to any request without its entry (`XERSCOPE_AUTH_PATH`) or the pass cookie the entry sets; the entry is masked in both Caddys' logs.
 - [ ] caddy-auth answers 404 on the device flow, PAR, introspection and the email code, 405 on a POST to `/authorize`, 400 on an authorization request without PKCE S256 (the CI job `deploy` checks them).
 - [ ] Every hop inside the stack but tailscaled to Caddy (loopback, docs/security.md) is TLS with the CA of `pki.sh`, valid for another month at least (`openssl x509 -enddate`).
+- [ ] The logs reach the second machine, and the app's machine cannot open a session there (§12, its four checks).
 - [ ] Review the logs now and then: Caddy's (one IP per reader, the paths you expect) and Pocket ID's audit log (Settings → Audit log: sign-ins, by reader, with IP and browser).
 
 ## 10. The Gantt "Ask" field
@@ -567,3 +569,54 @@ misused a value when read. The backlog says what would change that measurement.
 | app lists no file | `XERSCOPE_EXPORTS` path/case, or permission | §5 |
 | the app container restarts while files load (`docker compose ps`: a recent start) | the memory cap: the kernel killed it | load fewer weeks at once, or raise `XERSCOPE_MEM_LIMIT` in `.env` within the host's free RAM (§7), recreate the stack |
 | old node still listed in the admin console | state volume deleted | delete the stale machine there |
+
+## 12. The logs machine
+
+The logs go to a second virtual machine, which the app's cannot read or change (ADR-0045). Both run Debian or
+Ubuntu; 1 GB of memory and 10 GB of disk are plenty to start with. Every command is run as root.
+
+**On the logs machine:**
+
+```bash
+apt install rsyslog rsyslog-relp postfix     # postfix: "Satellite system", your mail provider as relay
+sh certs.sh                                  # deploy/logs/certs.sh: writes log-pki/, once a year
+install -d -m 750 /etc/rsyslog.d/xerscope
+install -m 640 log-pki/logs/* /etc/rsyslog.d/xerscope/
+cp receive.conf /etc/rsyslog.d/90-xerscope-receive.conf      # first: your two mail addresses in it
+cp retention.conf /etc/tmpfiles.d/xerscope-logs.conf
+```
+
+On Ubuntu, rsyslog runs as `syslog`: `chgrp -R syslog /etc/rsyslog.d/xerscope` too. Copy `log-pki/app/` to the
+app's machine, delete `log-pki/`, then `systemctl restart rsyslog`.
+
+Firewall (Proxmox: the virtual machine → Firewall): in from the app's machine, TCP 6514 only; SSH from your own
+computer only, never from the app's machine. No account and no key of the app's machine on this one.
+
+**On the app's machine:**
+
+```bash
+apt install rsyslog rsyslog-relp
+install -d -m 750 /etc/rsyslog.d/xerscope
+install -m 640 app/* /etc/rsyslog.d/xerscope/                # the folder copied above; then delete it
+cp logs/send.conf /etc/rsyslog.d/90-xerscope-send.conf       # first: the logs machine's address in it
+```
+
+`/etc/docker/daemon.json`, so that the containers write to the journal, each line under its container's name:
+
+```json
+{ "log-driver": "journald", "log-opts": { "tag": "{{.Name}}" } }
+```
+
+Then `systemctl restart docker rsyslog` and recreate the stack: a container keeps the driver it was created with.
+`docker compose logs` still answers.
+
+**Check it, once both run:**
+
+1. `logger hello` on the app's machine: the line is in today's file of `/var/log/xerscope/` on the logs one. Open
+   the app: lines of `xerscope-caddy-1` follow. If `hello` is missing, read `journalctl -u rsyslog` on both; if
+   that is silent, `ForwardToSyslog=yes` is missing from `/etc/systemd/journald.conf` on the app's machine.
+2. Stop the logs machine for 10 minutes, run `logger during` meanwhile, start it: the line arrives within a minute.
+3. Try to sign in five times with a passkey this Pocket ID does not know: one mail arrives.
+4. From the app's machine, `ssh <logs-address>` gets no answer.
+
+Put this machine in the encrypted backup: without it, the logs are lost with the computer.

@@ -55,8 +55,9 @@ content, and with a random key (HMAC) to make the anonymised names.
 | oauth2-proxy, tailscaled | their own errors | | requests (`--request-logging=false`) |
 
 A failed passkey is a 400 on `/api/webauthn/login/finish` in caddy-auth's log: Pocket ID's audit log holds the successes only. The
-containers write to Docker, which keeps the logs outside them, as long as the host's Docker service is set to. Sending them to
-another machine (16.4.3) is still to do.
+containers write to the journal of their machine, which, once deploy.md §12 is done, sends every line to a second one, over TLS, within seconds: that one keeps
+them 90 days, the app's machine can neither read nor change them there, and five failed sign-ins send a mail that names nobody
+(16.4.2, 16.4.3; ADR-0045, [deploy.md](deploy.md) §12).
 
 ## Limits (2.1.3, 6.1.1, 15.1.3)
 
