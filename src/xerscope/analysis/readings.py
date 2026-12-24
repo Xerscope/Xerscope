@@ -632,8 +632,8 @@ READINGS: dict[str, Reading] = {
     ),
     "half_step": Reading(
         how=(
-            "x = the steps of the half-step reading in order (scope, dates, logic, durations, constraints, "
-            "calendars, options…), y = working days the project finish moved when that kind of change was applied "
+            "x = the steps of the half-step reading in order (progress, scope, durations, logic, constraints, "
+            "calendars and options), y = working days the project finish moved when that kind of change was applied "
             "to the earlier update; red bars = lost, green = gained; the hover gives the finish once applied and "
             "the number of changes."
         ),

@@ -71,6 +71,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - `crosscheck` without its optional extra says the command that installs it, with exit code 2; it ended on a
   Python traceback with exit code 1, the code of a finding.
 - `check --help` names the four built-in standards.
+- Delay analysis: "How to read" of the chart of the steps gives the steps and the order of the table.
 
 ### Security
 

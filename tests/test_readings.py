@@ -21,6 +21,7 @@ from streamlit.testing.v1 import AppTest
 from test_page_golden import APP, PAGES
 
 import xerscope
+from xerscope.analysis.forensics import STEP_NAMES
 from xerscope.analysis.readings import READINGS
 from xerscope.app import ui
 
@@ -195,3 +196,7 @@ def test_a_page_has_one_popover_per_chart_per_gantt_and_per_table_with_a_reading
     gantts = [element for element in elements[page] if element.type == "bidi_component"]
     read_tables = [key for key, reading in tables[page] if reading is not None]
     assert len(popovers) == len(charts) + len(gantts) + len(read_tables)
+
+
+def test_the_steps_chart_lists_the_steps_of_the_table_in_their_order():
+    assert f"in order ({', '.join(STEP_NAMES)})," in READINGS["half_step"].how
