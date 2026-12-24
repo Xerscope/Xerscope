@@ -3437,7 +3437,7 @@ def test_a_table_with_task_ids_offers_to_open_the_gantt(app):
     in the Gantt. AppTest cannot select a row: the offer is checked here, the click in a browser."""
     app.switch_page("views/milestones.py").run()
     _ok(app)
-    assert any(c.value.startswith("Select a row to open its task in the Gantt") for c in app.caption)
+    assert any(c.value.startswith("Select a row: a button then opens its task in the Gantt") for c in app.caption)
 
 
 @pytest.mark.oracle("property")
@@ -3455,7 +3455,7 @@ def test_the_open_in_gantt_button_opens_the_task_of_the_selected_row(monkeypatch
     for nothing_selected in (None, SimpleNamespace(selection=SimpleNamespace(rows=[]))):
         ui._open_in_gantt_button(nothing_selected, frame, "demo", opened.append)
     assert opened == ["A200"] and len(labels) == 1
-    assert captions == ["Select a row to open its task in the Gantt."] * 2
+    assert captions == ["Select a row: a button then opens its task in the Gantt."] * 2
 
 
 def test_debug_page_and_runtime_block_are_not_shown_on_a_locked_deployment(sample_dir, monkeypatch):
