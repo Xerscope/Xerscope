@@ -262,7 +262,7 @@ open a connection to `app:8501` could be any reader. Three ways out were compare
 | 16.3.1 to 16.3.3, 16.4.1 | closed: sign-ins in Pocket ID's audit log; the app logs each sign-in first seen, each refusal with its reason and each session ended (email with repr, never a token) |
 | 10.4.6 (PKCE plain at the server), 10.4.8 (absolute refresh) | compensated (caddy-auth filter; a client that never refreshes); open upstream |
 | 2.1.3, 6.1.1, 8.1.1, 8.1.2, 11.1.1, 11.1.2, 13.1.1, 14.1.1, 14.1.2, 15.1.1, 15.1.3, 16.1.1 | closed: docs/security.md (roles, data levels, keys, logs, limits, connections) and the time to fix a flaw in SECURITY.md |
-| 16.4.3 (logs sent to a separate system) | closed where the option is installed (docs/deploy.md §12): Docker's fluentd driver, a Vector relay with a disk buffer, TLS with a certificate on each side. Docker's own syslog driver was refused: a container does not start while the other machine is off. Vector is a static Rust program, and the image scan sees its Debian packages only, not its libraries: its releases are followed by hand |
+| 16.4.3 (logs sent to a separate system) | open: the logs stay in Docker on the NAS (backlog) |
 | 7.4.1 (Pocket ID's own session at sign-out) | compensated: its session lasts 15 minutes and every sign-in asks for the passkey (`prompt=login`); the app's and oauth2-proxy's sessions end at once. A browser-side end-session (a logout callback URL on the client, `post_logout_redirect_uri`) would end it too: backlog |
 | End-to-end sign-in in CI | closed: the signed-in workflow (Verification) |
 | 9.1.1, 9.1.2, 9.1.3, 9.2.2, 9.2.3, 4.1.3, 6.8.2 (the app) | closed: "The app verifies the ID token" below |

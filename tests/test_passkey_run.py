@@ -55,7 +55,7 @@ def test_the_run_is_a_workflow_of_its_own_that_gates_no_publish():
     assert '"deploy/**"' in on and '"src/xerscope/app/**"' in on and '"Dockerfile"' in on
     assert not re.search(r"signed[-_]in|playwright", _read(".github/workflows/tests.yml"))
     # the edge from the first `up`: Caddy shares the namespace of the node it starts with
-    assert "      COMPOSE_FILE: compose.yaml:ci/compose.edge.yaml:compose.logs.yaml\n" in workflow
+    assert "      COMPOSE_FILE: compose.yaml:ci/compose.edge.yaml\n" in workflow
     order = ["docker build", "pki.sh 65532", "docker compose up -d --wait", "scripts/signed_in.py --client-secret"]
     assert [workflow.index(step) for step in order] == sorted(workflow.index(step) for step in order)
 
