@@ -639,12 +639,7 @@ with st.expander("15 · Fields of a source file (every %T table and %F field, as
 
 
 anonymous = anonymous_exports()
-ui.section(
-    "Diagnostic",
-    "Blocks 1 to 9, 11 and 13 as CSV, and block 10 without its activity list when an export is loaded. With "
-    "anonymous exports on, Task IDs, resource codes, WBS codes and project ids are renamed as in the anonymized XER "
-    "extract; the tables hold no name or project name. Dates are left as they are.",
-)
+ui.section("Diagnostic")
 built_download(
     "debug_zip",
     zip_tag(anonymous, repr(p6_standard), p6_key),

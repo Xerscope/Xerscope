@@ -154,7 +154,6 @@ def show_results(standard_result, audit_result) -> None:
             "Standard",
             standard_row["result"],
             standard_row["count"] or None,
-            "As the loaded standard sets it",
         ),
         (
             "Standard status",
@@ -165,7 +164,7 @@ def show_results(standard_result, audit_result) -> None:
     ]
     if changed:
         items += [
-            ("Audit", audit_row["result"], audit_row["count"] or None, "With the settings of this page"),
+            ("Audit", audit_row["result"], audit_row["count"] or None),
             (
                 "Audit status",
                 ui.status_label(audit_result.status),
@@ -255,7 +254,7 @@ SOURCES = sources_of(snapshot, baseline=baseline)  # the files a download of thi
 
 title_column, reset_column = st.columns([5, 1], vertical_alignment="bottom")
 with title_column:
-    ui.section("Settings for this audit", "Start from the standard's values; the check reruns on every change.")
+    ui.section("Settings for this audit")
 with reset_column:
     reset_button(prefix)
 target, params = settings_form(metric, prefix)
@@ -275,9 +274,9 @@ written = sheet(standard.id, metric)
 if written is not None:
     with st.expander("Calculation sheet: population, fields, sources, worked example"):
         st.markdown(written)
-ui.section("Calculation", "With the settings of this page.")
+ui.section("Calculation")
 metric_panel(audit_result, explain(audit_result))
-ui.section("Sets", "Every item the check looked at, so the count can be redone by hand.")
+ui.section("Sets")
 show_funnel(audit_result, snapshot, SOURCES)
 show_sets(audit_result, snapshot, SOURCES)
 show_sheet(standard, audited)

@@ -1,7 +1,8 @@
 """Texts the pages show next to a figure, a chart or a table.
 
-``KPI_FORMULAS``: how the figure of each card is computed, by the standard that words it. ``READINGS``:
-the "How to read" text of each chart and table, by the key its builder or its page sets.
+``KPI_FORMULAS``: how the figure of each card is computed, by the standard that words it. ``KPI_HELP``:
+what a card says, by its label. ``SECTION_CAPTIONS``: the line under a section heading, by its title.
+``READINGS``: the "How to read" text of each chart and table, by the key its builder or its page sets.
 ``schedule_reading`` and ``es_min_max_reading`` put the figures of a section of the Earned value page
 into one paragraph. Nothing here computes: the texts name what the analysis modules compute.
 """
@@ -202,6 +203,208 @@ for _ahead in (1, 2, 4, 8):  # the lookahead horizons of the PPC page, one KPI l
         LPS: f"Tasks Made Ready = commitments the plan {_ahead} update(s) before held for the week that were kept "
         f"in W / commitments that plan held for the week (TMR({_ahead}, 0), Hamzeh, Ballard & Tommelein 2012)"
     }
+
+
+# What a card says, by its label: ``ui.kpis`` reads it for a card that gives no help of its own. By page;
+# a label two pages share is under the first.
+KPI_HELP: dict[str, str] = {
+    # changelog
+    "Added / deleted": "Tasks",
+    "Retroactive actuals": "Actual dates edited or removed after being reported: should not happen",
+    # earned_value
+    "SPI": "EV cost / PV cost; P6 column: Schedule Performance Index",
+    "Percent complete": "EV / BAC (BCWP / BAC)",
+    "Percent scheduled": "PV / BAC (BCWS / BAC)",
+    "SPI (labor units)": "EV / PV in labor hours; P6 column: Schedule Performance Index - Labor Units",
+    "SV": "EV − PV",
+    "BEI (P6 / DCMA)": (
+        "P6 (P6-13): completed / every baseline task, milestones and LOE out; DCMA (DCMA-14): completed "
+        "/ due by the status date, no baseline finish = due"
+    ),
+    "EAC": "AC + remaining hours. The delta is the VAC = BAC − EAC: negative = overrun",
+    "Plan reached": (
+        "The date at which the baseline held the hours earned now. Before the status date: behind the "
+        "plan; after it: ahead."
+    ),
+    "Time gap": (
+        "Plan reached − status date, in calendar days, weekends included; negative = behind. Compare "
+        "updates measured against the same baseline: a baseline made again starts near zero. SV is the "
+        "same gap in hours."
+    ),
+    "SPI(t)": (
+        "Earned schedule / actual time; 1.00 = on plan. Unlike SPI it does not come back to 1 at the end "
+        "of a late project."
+    ),
+    "Pace (4 weeks)": "Plan time gained / time elapsed over the same weeks: 1.00 = the plan's pace.",
+    "Pace (all updates)": (
+        "The same over every week read since the first update loaded: steadier, slower to show a change."
+    ),
+    "Planned finish": "The last planned finish of the baseline.",
+    "Forecast finish (P6)": (
+        "The latest finish of the update, as P6 scheduled what is left: the durations entered, not the "
+        "pace held. Compare it with the next one."
+    ),
+    "Forecast finish (pace so far)": (
+        "When the plan ends if what is left of it is done at the SPI(t) of this update; since the "
+        "baseline was made when work was under way then: the text below says how many days that covers."
+    ),
+    "Forecast finish (4 weeks)": (
+        "When the plan ends if what is left of it is done at the pace of the last four weeks. It moves a "
+        "lot from week to week: read it with the one below."
+    ),
+    "Forecast finish (all updates)": (
+        "The same at the pace of every week read since the first update loaded: steadier, slower to show a change."
+    ),
+    "Forecast finish (plan's pace)": (
+        "The same if what is left goes exactly as planned: the time gap of today is kept, neither caught "
+        "up nor made worse. An earlier finish needs a pace above 1.00."
+    ),
+    "TSPI (planned finish)": (
+        "The pace needed from now on to end on the planned finish, to set against the paces above. Up to "
+        "1.00 the date holds; from 1.00 to 1.10 it can be caught up; above 1.10 it rarely is (Lipke). "
+        "Empty once the planned finish is passed."
+    ),
+    "ESmin": "The most delayed path: the lowest baseline position, float added, of the tasks below 100 %.",
+    "ESmax": "The most advanced path: the highest baseline position of the tasks above 0 %.",
+    "Forecast finish (ESmin)": (
+        "When the plan ends if the most delayed path sets the finish and what is left goes as planned."
+    ),
+    "Forecast finish (ESmax)": "The same for the most advanced path.",
+    # gantt
+    "Labor hours": "Actual / budgeted",
+    "Negative float": (
+        "Open tasks of the focus with a total float below 0: they finish later than a constraint or the "
+        "project's Must Finish By allows."
+    ),
+    # health
+    "Errors": "Checks that could not be computed: see their note",
+    "Checks passed": "Checks with a target that meet it",
+    "Checks failed": "Checks with a target that miss it",
+    "For review": "Reported without a pass/fail target",
+    "Not applicable": "No population, or no baseline",
+    # ppc
+    "PPC Start": "Starts kept / starts committed; n/a when nothing was due to start",
+    "PPC Finish": (
+        "Finishes kept / finishes committed (Last Planner: complete / planned); n/a when nothing was due to finish"
+    ),
+    "PPC W/W−1": "(Starts + finishes kept) / (starts + finishes committed); n/a when nothing was due",
+    "Starts kept": "Not started at W−1, start at W−1 on or before this status date; actual start on or before it now",
+    "Finishes kept": (
+        "Not complete at W−1, finish at W−1 on or before this status date; actual finish on or before it now"
+    ),
+    "Project progress": (
+        "Earned labor hours this week / budget hours (baseline hours and EV technique when a baseline is set)"
+    ),
+    # site_items
+    "Not judged": (
+        "Items without alert because something is missing: status not in the column file, no task found, "
+        "no creation date, or several tasks of which only some would raise the alert"
+    ),
+    "Linked to one task": "One task has the item's room and lot",
+    "To confirm": "Several tasks have the item's room and lot",
+    "Not linked": "No task has the item's room and lot",
+    # audit
+    "Standard": "As the loaded standard sets it",
+    "Audit": "With the settings of this page",
+}
+
+# The Overview shows two figures of the Earned value page under words of its own.
+OVERVIEW_KPI_HELP: dict[str, str] = {
+    "Percent complete": "Whole project, in labor units. The figure of the Earned value page.",
+    "SPI (labor units)": "Whole project; below 1, less work earned than planned. The figure of the Earned value page.",
+}
+
+# The line under a section heading, by its title: ``ui.section`` reads it for a heading given no caption.
+SECTION_CAPTIONS: dict[str, str] = {
+    # audit
+    "Calculation": "With the settings of this page.",
+    "Sets": "Every item the check looked at, so the count can be redone by hand.",
+    "Settings for this audit": "Start from the standard's values; the check reruns on every change.",
+    # debug
+    "Diagnostic": (
+        "Blocks 1 to 9, 11 and 13 as CSV, and block 10 without its activity list when an export is "
+        "loaded. With anonymous exports on, Task IDs, resource codes, WBS codes and project ids are "
+        "renamed as in the anonymized XER extract; the tables hold no name or project name. Dates are "
+        "left as they are."
+    ),
+    # earned_value
+    "Earned Schedule": (
+        "The schedule read in time: where the project stands on its plan, at what pace it moves, and "
+        "whether it ends on the planned finish."
+    ),
+    "Who carries the variance": (
+        "The SV above, shared out: which part of the WBS, discipline or contractor is behind plan, and by how much."
+    ),
+    "S-curve": (
+        "Planned value from the baseline, earned value and actual hours per update, then the forecast of "
+        "remaining hours."
+    ),
+    "Earned Schedule min-max": (
+        "The Earned Schedule read task by task: where the most delayed and the most advanced paths stand "
+        "on the baseline, and the finish each gives if what is left goes as planned."
+    ),
+    # export
+    "Anonymized XER extract": (
+        "Every loaded file, and the separate baseline file (each baseline of a P6 XML export, as an "
+        "XER), with new Task IDs, WBS, project, resource and calendar names; no user, free text or cost. "
+        "Dates, durations, units and logic are unchanged, so P6 and xerscope compute the same results on "
+        "it. The new IDs match the anonymized lists of Schedule health."
+    ),
+    # forensics
+    "Step by step": (
+        "The earlier update rescheduled with this update's changes applied one kind at a time, in this "
+        "order; each bar is what that kind did to the finish."
+    ),
+    "Slip by task code": (
+        "Which discipline, contractor or area left the plan, and what each did to the finish on its own: "
+        "the slip due to progress, read by value of a task code of the previous update."
+    ),
+    "Every update": (
+        "Each update read against the one before it. A finish shown that holds still while the finish "
+        "before replanning keeps slipping is a delay absorbed by replanning."
+    ),
+    # health
+    "Results": (
+        "One row per check, in the standard's order. Open a check below for its calculation and the tasks behind it."
+    ),
+    "Trend across updates": "The same check on every loaded update, against its target.",
+    # messages
+    "By message": "The same words from several files are one row; Rows sums what each file counts.",
+    # milestones
+    "Slippage": "Working days on each milestone's own calendar.",
+    # overview
+    "Forecast finish by update": (
+        "Each point is one weekly XER: where its schedule puts the project finish. A rising line means "
+        "the end date is slipping."
+    ),
+    # ppc
+    "Lookahead reliability": (
+        "How well the plans of the earlier updates saw this week coming (Hamzeh, Ballard & Tommelein "
+        "2012). TA: share of this week's commitments the plan of n updates before already held for it. "
+        "TMR: share of what that earlier plan held for this week that was done. The sources measure one "
+        "and two weeks ahead; four and eight are this project's reading."
+    ),
+    "Progress by task": "Tasks whose % complete, earned or actual hours moved this week.",
+    "Start and finish variance": (
+        "Per task, working days of its calendar between its date in an earlier update and now (reference "
+        "− current): negative = later than W−1 / W−2. Blank when either date is missing; milestones have "
+        "only their own end. Tasks that moved shown; the CSV has every task."
+    ),
+    "Progress by WBS": "Points of % complete gained this week, weighted by labor hours.",
+    "Unplanned work": (
+        "Tasks absent from W−1 with an actual start on or before this status date: done outside W−1's "
+        "plan, out of the PPC counts."
+    ),
+    # report
+    "1. Start from a layout": "Your comments are kept when you change layout.",
+    "2. Choose the sections": "Tick what the report prints. Up and Down change the order.",
+    "3. Read and comment": "Titles and comments are yours. The figures are calculated: they cannot be typed over.",
+    "4. Download": "To get a PDF: open the report in your browser, then Print, then Save as PDF.",
+    # site_items
+    "Alerts": (
+        "One line per item and task. An open item does not prove the task unfinished: each line asks for a check."
+    ),
+}
 
 
 @dataclass(frozen=True)

@@ -112,7 +112,7 @@ def open_file() -> None:
 
 def show_start() -> None:
     """Pick a layout, or open a saved file."""
-    ui.section("1. Start from a layout", "Your comments are kept when you change layout.")
+    ui.section("1. Start from a layout")
     names = BUILTIN[period()]
     pick, saved = st.columns(2)
     with pick:
@@ -145,7 +145,7 @@ def show_start() -> None:
 
 def show_order(draft: Layout) -> None:
     """List the sections, each with its tick and its two arrows."""
-    ui.section("2. Choose the sections", "Tick what the report prints. Up and Down change the order.")
+    ui.section("2. Choose the sections")
     last = len(draft.sections) - 1
     for index, section in enumerate(draft.sections):
         tick, up, down = st.columns([8, 1, 1], vertical_alignment="center")
@@ -304,9 +304,7 @@ def show_section(index: int, draft: Layout, figures: AnyFigures) -> None:
 
 def show_report(draft: Layout, figures: AnyFigures) -> None:
     """Show the report as it stands, every title and comment open to editing."""
-    ui.section(
-        "3. Read and comment", "Titles and comments are yours. The figures are calculated: they cannot be typed over."
-    )
+    ui.section("3. Read and comment")
     st.text_input(
         "Report title",
         value=draft.title,
@@ -363,7 +361,7 @@ def report_tag(draft: Layout, span: Span, code_type: str | None) -> tuple:
 
 def show_downloads(draft: Layout, figures: AnyFigures, span: Span) -> None:
     """Build the report on request, and save the layout or the draft to go on later."""
-    ui.section("4. Download", "To get a PDF: open the report in your browser, then Print, then Save as PDF.")
+    ui.section("4. Download")
     if anonymous_exports():
         st.caption(
             "Anonymous exports is on (sidebar): Task IDs, names and code values are replaced in the report. Turn it "
