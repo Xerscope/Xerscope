@@ -351,15 +351,16 @@ jobs:
           done
       - name: Both Caddy answer on TLS only, to a client that trusts the internal CA only
         run: |  # one check per line: bash -e does not stop on a failure inside an && list
+          # 127.0.0.1, the one address Caddy listens on: busybox wget tries only ::1 for localhost, Go (tailscaled) both
           for node in caddy caddy-auth; do
             tls_get() { docker compose exec -T -e "SSL_CERT_FILE=$1" "$node" wget -S -q -O /dev/null "$2" 2>&1 || true; }
             for i in $(seq 1 30); do
-              tls_get /pki/ca.crt https://localhost:8080/ | grep -q " 404 " && break
+              tls_get /pki/ca.crt https://127.0.0.1:8080/ | grep -q " 404 " && break
               sleep 2
             done
-            out=$(tls_get /pki/ca.crt https://localhost:8080/); echo "$node, TLS: $out"
+            out=$(tls_get /pki/ca.crt https://127.0.0.1:8080/); echo "$node, TLS: $out"
             echo "$out" | grep -q " 404 "
-            out=$(tls_get /dev/null https://localhost:8080/); echo "$node, no CA: $out"
+            out=$(tls_get /dev/null https://127.0.0.1:8080/); echo "$node, no CA: $out"
             echo "$out" | grep -q "certificate verify failed"
             # plain HTTP gets nothing of the site: the TLS server's own 400, no header of Caddy's, no redirect
             out=$(tls_get /pki/ca.crt "http://127.0.0.1:8080/$XERSCOPE_PATH/"); echo "$node, plain HTTP: $out"
