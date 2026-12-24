@@ -544,19 +544,17 @@ jobs:
           done
       - name: Rate limits, last (they block the runner's address for a minute)
         run: |  # every request counted before any sign-in work: 300 a minute on each node
-          docker compose exec -T -e SSL_CERT_FILE=/pki/ca.crt caddy sh -c '
-            i=0; while [ $i -lt 310 ]; do
-              wget -S -q -O /dev/null "https://127.0.0.1:8080/$XERSCOPE_PATH/oauth2/none" 2>&1 | grep -o "HTTP/1.1 [0-9]*"
-              i=$((i+1))
-            done' > codes.txt || true
+          # the runner's curl in each Caddy's network namespace: every https wget leaves a dead process in the
+          # container (busybox's ssl_client, which Caddy never collects), and 310 of them pass its limit of 128
+          flood() {
+            pid=$(docker inspect -f '{{.State.Pid}}' "$(docker compose ps -q "$1")")
+            sudo nsenter -t "$pid" -n curl --noproxy '*' -s --cacert pki/ca.crt -o /dev/null -w 'HTTP/%{http_version} %{http_code}\n' "$2?n=[1-310]"
+          }
+          flood caddy "https://127.0.0.1:8080/$XERSCOPE_PATH/oauth2/none" > codes.txt || true
           sort codes.txt | uniq -c
           grep -q "HTTP/1.1 302" codes.txt   # under the limit: oauth2-proxy's answer, sent to sign in
           grep -q "HTTP/1.1 429" codes.txt   # over it: refused before oauth2-proxy is asked
-          docker compose exec -T -e SSL_CERT_FILE=/pki/ca.crt caddy-auth sh -c '
-            i=0; while [ $i -lt 310 ]; do
-              wget -S -q -O /dev/null "https://127.0.0.1:8080/api/oidc/par" 2>&1 | grep -o "HTTP/1.1 [0-9]*"
-              i=$((i+1))
-            done' > auth-codes.txt || true
+          flood caddy-auth "https://127.0.0.1:8080/api/oidc/par" > auth-codes.txt || true
           sort auth-codes.txt | uniq -c
           grep -q "HTTP/1.1 404" auth-codes.txt && grep -q "HTTP/1.1 429" auth-codes.txt
           docker compose logs --no-color caddy > caddy.log
