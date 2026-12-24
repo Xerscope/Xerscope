@@ -770,7 +770,11 @@ page **PPC & progress** (PPC et avancement) :
    **Include commitments late at W−1** (Inclure les engagements en retard à W−1).
 4. Lisez **PPC Start**, **PPC Finish** et **PPC W/W−1**, avec **Starts kept** (Débuts tenus) et
    **Finishes kept** (Fins tenues). Un tiret signifie que rien n'était dû.
-5. Dans la section **Commitments** (Engagements), lisez chaque engagement et son issue.
+5. Facultatif : pour lire le PPC d'un métier ou d'une zone, tapez-le dans **Ask the schedule**, par exemple « civil
+   works », et appliquez les filtres. Les chiffres de la semaine et ses listes ne comptent alors que ces tâches, lues dans
+   W−1, où les engagements ont été pris, à côté du PPC sans filtre. Le graphique des semaines, le lookahead et le
+   travail non planifié ne suivent pas.
+6. Dans la section **Commitments** (Engagements), lisez chaque engagement et son issue.
    **Milestones committed** (Jalons engagés) et **Unplanned work** (Travail non planifié) sont
    listés à part, hors décomptes. Dans la section **Start and finish variance** (Écart de début et
    de fin), lisez comment les dates de chaque activité se sont déplacées par rapport à W−1 et W−2.
@@ -844,7 +848,8 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
 8. Pour conserver les lignes affichées, ouvrez **Table view** (Vue tableau) et cliquez sur
    **Download CSV**.
 
-Pour filtrer le Gantt par une phrase, procédez comme suit sur la même page :
+Pour filtrer le Gantt par une phrase, procédez comme suit sur la même page ; la page **Tasks** (Activités) a le
+même champ :
 
 1. Dans **Ask the schedule**, saisissez une phrase, par exemple `critical not started in civil works`, puis
    appuyez sur `Enter` (touche Entrée). Chaque mot ouvre une liste des filtres qu'il peut désigner dans ce
@@ -866,6 +871,15 @@ Le champ lit l'anglais et le français. Il combine les mots avec `and`, `or`, `n
 parenthèses, compare des mesures (`float < 10 d`) et lit des dates (`starting next week`). Les mots
 qui nomment un nœud WBS, un code ou une ressource doivent être ceux du fichier. Le champ utilise une
 grammaire de mots-clés. Aucun modèle n'intervient.
+
+### Tâches dans une période
+
+Sous **Filters**, **Date in a period** (Date dans une période) choisit la date à lire : **Start**, **Finish**, **Early
+start**, **Early finish**, **Late start** ou **Late finish**. **Period** (Période) prend ensuite le premier et le dernier
+jour, tous deux compris. Par exemple, **Late finish** du 2026-05-01 au 2026-05-31 garde les tâches à finir en mai au
+plus tard pour tenir la fin du projet. **Start** et **Finish** sont les dates réelles une fois faites, prévues avant ; les
+dates early et late sont celles que P6 a enregistrées. La page dit combien de tâches n'ont pas cette date : une tâche
+terminée n'a pas de date late.
 
 ### Tâches directrices (Driving)
 
@@ -1243,13 +1257,13 @@ autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 | Menu | Page | Mise à jour | Contenu |
 |---|---|---|---|
 | Overview | **Overview** (page d'ouverture) | La dernière | Son titre dit quand le projet finit et les jours ouvrés perdus ou gagnés depuis la première mise à jour ; dessous, ceux de cette mise à jour. **Percent complete** (% d'avancement), **SPI (labor units)**, **Tasks complete**, **Critical tasks** ; **Forecast finish by update** (Fin prévisionnelle par mise à jour) ; **To look at** (À regarder), les chiffres sous un seuil, chacun avec la page qui l'explique ; repliés : **Score by standard** (Score par standard), une carte par standard disponible, calculée en arrière-plan, et **Updates loaded** (Mises à jour chargées). |
-| Schedule | **Gantt & WBS** | Partagée | **Compare with** ; **Ask the schedule** ; **WBS** ; **Filters** : **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)** (Code de tâche, le code d'activité de P6), **Driving tasks only** (désactivé), **Logic links** (activé), **Hide LOE** (activé) ; le graphique, regroupé par WBS, avec les colonnes **Task / WBS**, **Float (wd)**, **Finish** et les listes **Rows**, **Relationships**, **Scale** ; la fiche de l'activité choisie ; **Trace Logic**, sur toute la page ; les onglets **Details**, **History**, **Floats and constraints**, **Trace Logic settings** ; **Figures** : **Focus**, **% complete** (% d'avancement), **Forecast finish**, **Labor hours** (Heures de main-d'œuvre), **Open critical** (Critiques ouvertes) ; **Population, step by step** ; **Table view**. |
-| Schedule | **Tasks** (Activités) | Partagée | Le WBS et ses activités, avec les durées d'origine et restante, le **% complete**, le début, la fin et la marge ; dessous, pour l'activité cliquée, les onglets **General**, **Status**, **Resources**, **Relationships** et **Constraints**. |
+| Schedule | **Gantt & WBS** | Partagée | **Compare with** ; **Ask the schedule** ; **WBS** ; **Filters** : **WBS**, **Status**, **Float**, **Search**, **Task code (P6 activity code)** (Code de tâche, le code d'activité de P6), **Date in a period** (Date dans une période : Any date), **Driving tasks only** (désactivé), **Logic links** (activé), **Hide LOE** (activé) ; le graphique, regroupé par WBS, avec les colonnes **Task / WBS**, **Float (wd)**, **Finish** et les listes **Rows**, **Relationships**, **Scale** ; la fiche de l'activité choisie ; **Trace Logic**, sur toute la page ; les onglets **Details**, **History**, **Floats and constraints**, **Trace Logic settings** ; **Figures** : **Focus**, **% complete** (% d'avancement), **Forecast finish**, **Labor hours** (Heures de main-d'œuvre), **Open critical** (Critiques ouvertes) ; **Population, step by step** ; **Table view**. |
+| Schedule | **Tasks** (Activités) | Partagée | **Ask the schedule** ; le WBS et ses activités, avec les durées d'origine et restante, le **% complete**, le début, la fin et la marge ; dessous, pour l'activité cliquée, les onglets **General**, **Status**, **Resources**, **Relationships** et **Constraints**. |
 | Schedule | **Milestone trend** | La dernière | **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear** ; le graphique ; **Slippage** ; **Data** (Données). |
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Boutons **Previous** (Précédente), **4 back** (4 en arrière), **First** (Première) ; six cartes ; **Changes by category** (Modifications par catégorie) ; **All changes** avec **Category**, **Change**, **Search** ; **Every week, side by side** (Chaque semaine, côte à côte). |
 | Changes | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path** ; **Slip by task code** (Glissement par code de tâche) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |
 | Progress | **Earned value** | Partagée | Les cartes ; les chiffres d'Earned Schedule ; **Earned Schedule min-max** avec **Include level of effort** (désactivé) ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the 4 weeks' figures** (Les semaines des chiffres sur 4 semaines) ; **Earned hours by task**. |
-| Progress | **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Percent plan complete by week** (PPC par semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **Commitments** ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
+| Progress | **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Ask the schedule** ; **Percent plan complete by week** (PPC par semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **Commitments** ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
 | Progress | **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes d'activité de local et de lot, jamais par ressemblance. |
 | Quality | **Schedule health** | Partagée | **Standard** (démarre sur P6 Check Schedule), **Failed checks only** (Contrôles en échec uniquement) ; cartes de score et de décompte ; **Results** ; **Show the sets of** (Afficher les ensembles de) ; **Detail by check** avec **Expand all** ; **Trend across updates** ; **Compare with a P6 Check Schedule report** ; **Use your own standard**. |
 | Quality | **Audit** | Partagée | **Standard**, **Check** ; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**) ; **Calculation** (Calcul) ; **Sets** ; **Calculation sheet: population, fields, sources, worked example** (standard P6 uniquement) ; **Settings: how to change this check for good**. |

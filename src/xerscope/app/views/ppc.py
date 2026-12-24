@@ -12,6 +12,7 @@ from xerscope.analysis.progress import (
     lookahead_of_week,
     lookahead_series,
     moved_variances,
+    ppc_counts,
     ppc_of_week,
     progress_delta,
     progress_of_code,
@@ -21,8 +22,10 @@ from xerscope.analysis.progress import (
     rollup_delta,
     unplanned_work,
 )
+from xerscope.analysis.wbs import tree
 from xerscope.app import ui
-from xerscope.app.baselines import baseline_for
+from xerscope.app.ask_field import ask_sentence, asked_funnel
+from xerscope.app.baselines import baseline_for, baseline_for_checks
 from xerscope.app.cache import memo, ppc_by_week
 from xerscope.app.code_picker import pick_code_filter
 from xerscope.app.downloads import csv_download, sources_of
@@ -306,7 +309,7 @@ if len(store) < 2:
     st.info("PPC compares consecutive updates: load at least two.")
     st.stop()
 
-target_column, overdue_column, week_column = st.columns([1, 1, 2], vertical_alignment="bottom")
+ask_column, target_column, overdue_column, week_column = st.columns([2, 1, 1, 2], vertical_alignment="bottom")
 target = target_column.number_input(
     "PPC target (%)",
     0,
@@ -354,6 +357,15 @@ if code_filter is not None:
         "A file without this code type holds no task."
     )
 ppc = ppc_by_week(store, include_overdue, code_filter)
+planned_tasks = previous.activities if code_filter is None else code_filter.keep(previous.activities, previous)
+asked = asked_funnel(
+    ask_sentence(ask_column, "ppc"),
+    "ppc",
+    planned_tasks,
+    previous,
+    memo(("wbs_tree", previous.source), tree, previous, baseline=False),
+    baseline_for_checks(previous),
+)
 ui.section("Percent plan complete by week")
 ui.chart(build_ppc(ppc, target))
 show_ppc_weeks(ppc)
@@ -363,6 +375,22 @@ def of_filter(rows: pd.DataFrame, snapshot) -> pd.DataFrame:
     return rows if code_filter is None else code_filter.keep(rows, snapshot)
 
 
+def of_sentence(rows: pd.DataFrame) -> pd.DataFrame:
+    """Return the rows of the tasks the filters of Ask keep in W−1, all of them without a filter."""
+    return rows if asked is None else rows[rows["task_code"].isin(asked.rows["task_code"])]
+
+
+def show_scope_of_sentence(shown: pd.Series, whole: pd.Series) -> None:
+    """Say what the filters of Ask hold on this page, and the PPC of the week without them."""
+    st.info(
+        f"The week's figures below count the tasks the filters of Ask keep, read in W−1, where the commitments were "
+        f"made: PPC W/W−1 {_pct(shown['ppc_week'])} ({shown['kept']} of {shown['committed']}) against "
+        f"{_pct(whole['ppc_week'])} ({whole['kept']} of {whole['committed']}) without them. The chart of the weeks, "
+        "the lookahead and the unplanned work, absent from W−1, are not filtered.",
+        icon=":material/filter_alt:",
+    )
+
+
 commitments = memo(
     ("ppc_commitments", week, include_overdue), committed, previous, current, include_overdue, baseline=False
 )
@@ -370,14 +398,21 @@ milestones = memo(
     ("ppc_milestones", week, include_overdue), committed_milestones, previous, current, include_overdue, baseline=False
 )
 unplanned = memo(("ppc_unplanned", week), unplanned_work, previous, current, baseline=False)
-commitments, milestones = of_filter(commitments, previous), of_filter(milestones, previous)
+commitments, milestones = (
+    of_sentence(of_filter(commitments, previous)),
+    of_sentence(of_filter(milestones, previous)),
+)
 unplanned = of_filter(unplanned, current)
 renumbered_tasks = memo(("ppc_renumbered", week), renumbered, previous, current, baseline=False)
 progress = memo(("ppc_progress", week), progress_delta, previous, current, baseline_for(current))
 if code_filter is not None:
     progress = progress_of_code(progress, code_filter, previous, current)
+progress = of_sentence(progress)
 wbs_progress = rollup_delta(progress)
 week_ppc = ppc_of_week(ppc, week_index)
+if asked is not None:
+    whole_ppc, week_ppc = week_ppc, pd.Series({**week_ppc, **ppc_counts(commitments)}, dtype=object)
+    show_scope_of_sentence(week_ppc, whole_ppc)
 show_kpis(week_ppc, project_progress(wbs_progress))
 lookahead = memo(
     ("ppc_lookahead", include_overdue, code_filter),
@@ -394,6 +429,6 @@ show_commitments_and_wbs(commitments, wbs_progress, week_ppc)
 show_milestones_and_unplanned(milestones, unplanned)
 show_progress_by_activity(progress, previous, current)
 variances = memo(("date_variances", week), date_variances, store, week_index, baseline=False)
-variances = of_filter(variances, current)
+variances = of_sentence(of_filter(variances, current))
 before_previous = store[week_index - 2] if week_index >= 2 else None
 show_variances(variances, sources_of(before_previous, previous, current), current)

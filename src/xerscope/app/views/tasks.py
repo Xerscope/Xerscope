@@ -5,7 +5,8 @@ without its timeline (viz.gantt_data): a WBS row folds open and closed, its band
 the columns are original and remaining duration, % complete, start, finish, total float. A click on an
 activity selects it. Below, for the activity selected, P6's Activity Details tabs (activity_details):
 General, Status, Resources, Relationships (predecessors on the left, successors on the right, the driving
-flag recalculated by the CPM), Constraints. Every value is read from the update picked.
+flag recalculated by the CPM), Constraints. Every value is read from the update picked. A sentence in Ask keeps
+some tasks: the tree holds them and their branches, open.
 """
 
 from functools import partial
@@ -17,6 +18,8 @@ import streamlit as st
 from xerscope.analysis.wbs import ROOT, rollup
 from xerscope.app import sign_in, ui
 from xerscope.app.activity_details import show_activity_details
+from xerscope.app.ask_field import ask_sentence, asked_funnel
+from xerscope.app.baselines import baseline_for_checks
 from xerscope.app.cache import memo
 from xerscope.app.gantt_drawing import drawing_to_send, send_again
 from xerscope.app.state import page_header, require_store, snapshot_picker
@@ -31,7 +34,9 @@ TREE_HEIGHT = 560  # px at most; the tree scrolls inside
 
 store = require_store()
 top = st.container()
-snapshot = snapshot_picker(store, "Update", key="tasks_snap")
+ask_column, snapshot_column = st.columns([2.2, 1.7], vertical_alignment="bottom")
+with snapshot_column:
+    snapshot = snapshot_picker(store, "Update", key="tasks_snap")
 with top:
     page_header(
         "Tasks",
@@ -53,14 +58,12 @@ def _clicked() -> None:
     pick(task_from_row_id(st.session_state[TREE_KEY].get("picked")) or "")
 
 
-def tree_rows(snapshot) -> tuple[list[dict], pd.DataFrame]:
-    """Return the Gantt's rows for the whole WBS and the WBS roll-up they are drawn from.
+def tree_rows(tasks: pd.DataFrame, nodes: pd.DataFrame, is_filtering: bool) -> list[dict]:
+    """Return the Gantt's rows of ``tasks``: each WBS node followed by its activities, in P6 order.
 
-    Each node is followed by its activities, in P6 order.
+    ``is_filtering``: the nodes without any of these tasks below them are left out.
     """
-    tasks = snapshot.activities
-    nodes = rollup(snapshot)
-    return gantt_rows(tasks.assign(category=categorise(tasks)), nodes), nodes
+    return gantt_rows(tasks.assign(category=categorise(tasks)), nodes, keep_empty=not is_filtering)
 
 
 def show_tree(picked: str | None) -> None:
@@ -71,7 +74,7 @@ def show_tree(picked: str | None) -> None:
         data=gantt_data(
             rows,
             **drawing_to_send(SENT_KEY, page_run),
-            open_ids=open_row_ids(rows, nodes, set(nodes["wbs_id"]), ROOT, picked_wbs_id),
+            open_ids=open_row_ids(rows, nodes, set(nodes["wbs_id"]), ROOT, picked_wbs_id, is_filtering),
             selected=f"a:{picked}" if picked else None,
             height=TREE_HEIGHT,
             columns=ACTIVITIES_COLUMNS,
@@ -137,7 +140,15 @@ def tree_and_details() -> None:
     show_activity_details(snapshot, picked, pick_task=pick)
 
 
-rows, nodes = memo(("tasks", snapshot.source), tree_rows, snapshot)
+nodes = memo(("tasks_nodes", snapshot.source), rollup, snapshot)
+sentence = ask_sentence(ask_column, "tasks")
+asked = asked_funnel(sentence, "tasks", snapshot.activities, snapshot, nodes, baseline_for_checks(snapshot))
+is_filtering = asked is not None
+if asked is None:
+    rows = memo(("tasks", snapshot.source), tree_rows, snapshot.activities, nodes, is_filtering)
+else:
+    rows = tree_rows(asked.rows, nodes, is_filtering)
+    st.caption(f"{len(asked.rows)} of {len(snapshot.activities)} tasks shown: the filters of Ask hide the others.")
 task_codes = [row["code"] for row in rows if row["kind"] == "task"]  # the tree's activities, in its order
 nothing_picked = (
     "Select a task in the tree for its details." if task_codes else f"{ui.md_text(snapshot.label)} holds no task."
