@@ -204,7 +204,7 @@ def _loop_members(candidates: set[str], successors: dict[str, list]) -> list[str
 def loop_members(snapshot: Snapshot) -> list[str]:
     """Activities on a logic loop, read from the links alone: no date, duration or lag is needed.
 
-    The network is the one the passes schedule (`_Run._network`): the activities that are not level
+    The network is the one the passes schedule (`Recalculation._network`): the activities that are not level
     of effort, and the relationships of a known type between two of them. The engine names the
     same activities when it refuses a loop (``CycleError.members``).
     """
@@ -214,7 +214,8 @@ def loop_members(snapshot: Snapshot) -> list[str]:
     links = links[links["type"].isin(LINK_TYPES) & links["pred_code"].isin(nodes) & links["succ_code"].isin(nodes)]
     successors: dict[str, list] = defaultdict(list)
     for predecessor, successor in zip(links["pred_code"], links["succ_code"], strict=True):
-        successors[predecessor].append((successor, None, None))  # the shape of `_Run.succs`: type and lag unread here
+        # the shape of `Recalculation.succs`: type and lag unread here
+        successors[predecessor].append((successor, None, None))
     return _loop_members(nodes, successors)
 
 
@@ -328,7 +329,7 @@ RESULT_COLS = [
 ]
 
 
-class _Axes:
+class CalendarAxes:
     """One TimeAxis per calendar, built once over the schedule's date range."""
 
     def __init__(self, snapshot: Snapshot, first, last):
@@ -380,7 +381,11 @@ def _calendar_values(calendars: dict[str, WorkCalendar]) -> list[tuple]:
     return [(key, calendar, calendar.exceptions) for key, calendar in calendars.items()]
 
 
-def _date_range(snapshot: Snapshot):
+def axis_date_range(snapshot: Snapshot):
+    """Return the first and last day of the time axes.
+
+    The earliest and latest activity dates and data date of the file, 60 days before and 400 days after.
+    """
     activities = snapshot.activities
     date_columns = [
         "early_start_date",
@@ -445,7 +450,7 @@ def driving_on_p6_dates(snapshot: Snapshot) -> pd.DataFrame:
 
     Raises as ``schedule`` does on a file it cannot read a network from.
     """
-    return _Run(snapshot, {}, Options.from_snapshot(snapshot), None).driving_on_p6_dates()
+    return Recalculation(snapshot, {}, Options.from_snapshot(snapshot), None).driving_on_p6_dates()
 
 
 def _number_or_zero(value) -> float:
@@ -485,7 +490,9 @@ def _schedule(
 ) -> Schedule:
     _refuse_unbounded_delays(extra_hours or {})
     try:
-        return _Run(snapshot, extra_hours or {}, options or Options.from_snapshot(snapshot), base).result(with_links)
+        return Recalculation(snapshot, extra_hours or {}, options or Options.from_snapshot(snapshot), base).result(
+            with_links
+        )
     except ScheduleError:
         raise
     except (OverflowError, OutOfBoundsDatetime) as exc:  # a date past year 2262 the time axis cannot hold
@@ -496,7 +503,7 @@ def _schedule(
         raise ScheduleError(f"a date falls outside the schedulable range: {exc}") from exc
 
 
-class _Run:
+class Recalculation:
     """One recalculation: the network, then one method per pass, in the order P6 runs them.
 
     State is kept in plain dicts keyed by activity code (es, ef, rs, ls, lf, tf, ff): they
@@ -531,7 +538,7 @@ class _Run:
             )
         self.data_date = max(known)
         self.activities = snapshot.by_code
-        self.axes = _Axes(snapshot, *_date_range(snapshot))
+        self.axes = CalendarAxes(snapshot, *axis_date_range(snapshot))
         self.project_calendar = snapshot.calendar()
         self._network()
         input_columns = [
@@ -2339,7 +2346,7 @@ def _comparison(snapshot: Snapshot, recomputed: Schedule) -> pd.DataFrame:
     activities, frame = activities[is_compared], recomputed.frame[is_compared]
     stored_columns = [_stored_values(activities, stored_name) for _, stored_name in FIELDS]
     computed_columns = [_computed_values(frame, activities["status_code"], name) for name, _ in FIELDS]
-    axes = _Axes(snapshot, *_date_range(snapshot))
+    axes = CalendarAxes(snapshot, *axis_date_range(snapshot))
     rows = []
     for i, (code, clndr_id) in enumerate(zip(activities.index, activities["clndr_id"].tolist(), strict=True)):
         axis = axes.of(clndr_id)
@@ -2392,7 +2399,7 @@ def compare_assignments(snapshot: Snapshot, recomputed: Schedule | None = None) 
         .set_index("taskrsrc_id")
     )
     activities = snapshot.by_code
-    axes = _Axes(snapshot, *_date_range(snapshot))
+    axes = CalendarAxes(snapshot, *axis_date_range(snapshot))
     rows = []
     for computed_row in recomputed.assignments.itertuples(index=False):
         axis = axes.of(activities.at[computed_row.task_code, "clndr_id"])

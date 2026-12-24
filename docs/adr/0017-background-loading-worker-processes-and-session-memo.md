@@ -4,7 +4,7 @@
 |---|---|
 | Status | Accepted |
 | Date | 2026-11-06 (`25a0ba9`, #137: files read on worker processes, pages drawn once); the session memo keyed on `data_identity` dates from 2026-11-05 (`d12e576`, #102); the cap of two workers from 2026-11-08 (`ba98b86`, #145); the EV basis in the key of every analysis that reads a baseline, the checks included, from 2026-11-26 (`4e87300`; record corrected 2026-12-18) |
-| Scope | `src/xerscope/app/reading.py`, `app/loading.py` (`LoadJob`, `_poll_load`, `background_jobs`), `app/cache.py` (`memo`, `metric_result`, `ScoreJob`, `score_job`, `MEMO_SIZE`), `app/baselines.py` (`data_identity`, `_baseline_identity`, `snapshot_identity`), `app/session.py` (`_parse`, `_cache_for`), `app/streamlit_app.py` (the `__main__` guard), `deploy/compose.yaml` (`XERSCOPE_LOAD_WORKERS`) |
+| Scope | `src/xerscope/app/reading.py`, `app/loading.py` (`LoadJob`, `_poll_load`, `background_jobs`), `app/cache.py` (`memo`, `metric_result`, `ScoreJob`, `score_job`, `MEMO_SIZE`), `app/baselines.py` (`data_identity`, `_baseline_identity`, `snapshot_identity`), `app/session.py` (`parsed_snapshot`, `session_cache`), `app/streamlit_app.py` (the `__main__` guard), `deploy/compose.yaml` (`XERSCOPE_LOAD_WORKERS`) |
 | Sources | `5a2db20` "App: parsed files are cached per session, not in a process-wide st.cache_data (#17)"; `d12e576` "Performance: one cached result per metric, Health trend on request, narrower cache keys (#102)"; `af57a08` "App: pages linked to each other, one update per session, background reading of the series, UI fixes (#125)"; `25a0ba9` (#137); `ba98b86` "Loading: at most two worker processes; an unusable XERSCOPE_LOAD_WORKERS falls back to the default (#145)"; `52b5fb9` "Performance: fragments and workers, measured (#164)"; `017cb42` "refactor(front): no baseline rebuilt by a rerun with nothing changed"; [docs/architecture.md §7](../architecture.md) (`loading.py`, `reading.py`, `cache.py`, `state.py`); [docs/deploy.md §7](../deploy.md); Python documentation, multiprocessing, "Safe importing of main module" |
 
 ## Context
@@ -119,7 +119,7 @@ exists), and this record still said that a change of EV basis reran no check. Th
 memo per session, keyed on the data identity and the baseline) is unchanged.
 
 **No rebuild on a rerun with nothing changed** (`017cb42`): `baselines.baseline_for` is cached in
-the session on `data_identity()` plus (file, link) through `session._cache_for`, which empties its
+the session on `data_identity()` plus (file, link) through `session.session_cache`, which empties its
 slot when the identity moves; the background load does not parse again a file the session holds.
 
 ## Consequences
@@ -175,7 +175,7 @@ Negative:
 - `src/xerscope/app/cache.py`: `memo`, `MEMO_SIZE`, `metric_result`, `_metric_key`,
   `hold_standard_results`, `ScoreJob`, `score_job`, `_score_identity`.
 - `src/xerscope/app/baselines.py`: `data_identity`, `_baseline_identity`, `snapshot_identity`,
-  `baseline_for`; `src/xerscope/app/session.py`: `_parse`, `_cache_for`.
+  `baseline_for`; `src/xerscope/app/session.py`: `parsed_snapshot`, `session_cache`.
 - `src/xerscope/app/views/overview.py:score_section`.
 - `deploy/compose.yaml` (`XERSCOPE_LOAD_WORKERS`, `XERSCOPE_MEM_LIMIT`).
 - [docs/architecture.md](../architecture.md) §7 (`loading.py`, `reading.py`, `cache.py`, `state.py`);

@@ -12,7 +12,7 @@ from xerscope.analysis.changelog import (
     weekly_change_counts,
     weekly_change_matrix,
 )
-from xerscope.analysis.task_filters import rows_of_tasks
+from xerscope.analysis.task_filters import rows_of_tasks, search_mask
 from xerscope.app import ui
 from xerscope.app.ask_field import asked_of_update
 from xerscope.app.baselines import baseline_for_checks
@@ -96,7 +96,7 @@ def show_all_changes(log: pd.DataFrame, counts: pd.DataFrame, old, new) -> None:
     if kinds:
         view = view[view["change"].isin(kinds)]
     if search:
-        view = view[ui.search_mask(view, SEARCH_COLUMNS, search)]
+        view = view[search_mask(view, SEARCH_COLUMNS, search)]
     st.caption(
         f"{len(view):,} change(s) shown. Δ of a start or a finish: working days gained (+) or lost (−), a later "
         "date reads negative. Δ of the other rows: after minus before."

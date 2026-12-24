@@ -20,7 +20,7 @@ from xerscope.app.downloads import (
 )
 from xerscope.app.loading import (
     LoadJob,
-    _files_count,
+    files_and_projects_label,
 )
 from xerscope.app.session import (
     BASELINE_SET,
@@ -33,7 +33,7 @@ from xerscope.app.session import (
     EV_BASIS_LABEL,
     SNAP_CHOICE,
 )
-from xerscope.app.window_draft import _open_window
+from xerscope.app.window_draft import open_window
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
@@ -73,7 +73,7 @@ def context_banner(store: SnapshotStore, snapshot: Snapshot, baseline: Baseline 
     costs = "on" if costs_shown() else "off"
     label = (
         f"{projects} · status date {ui.fmt_date(snapshot.data_date)} · BL {ui.md_text(kind)} ({ui.md_text(rule)}) · "
-        f"EV {basis.lower().replace(' · ', ', ')} · costs {costs} · {_files_count(store)}"
+        f"EV {basis.lower().replace(' · ', ', ')} · costs {costs} · {files_and_projects_label(store)}"
     )
     used = ui.md_text(baseline.source or baseline.label) if baseline is not None else ui.md_text(kind)
     details = [
@@ -91,7 +91,7 @@ def context_banner(store: SnapshotStore, snapshot: Snapshot, baseline: Baseline 
         help="  \n".join(details),
         type="tertiary",
         width="stretch",
-        on_click=_open_window,
+        on_click=open_window,
         args=("files",),
     )
     if baseline is not None and baseline.kind in (KIND_PROBABLE, KIND_CHOSEN):
@@ -251,8 +251,8 @@ def require_store() -> SnapshotStore:
         if title:
             st.title(title)
         st.info(
-            f"{_files_count(store)} read. Choose the baseline in the Baseline window (the sidebar's Baseline line "
-            "opens it again), then Done: the pages are computed once, against it.",
+            f"{files_and_projects_label(store)} read. Choose the baseline in the Baseline window "
+            "(the sidebar's Baseline line opens it again), then Done: the pages are computed once, against it.",
             icon=":material/rule:",
         )
         st.stop()

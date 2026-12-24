@@ -35,7 +35,7 @@ CEILINGS = {
     # Reading 5 (line 87): "no chained conditional expression".
     "chained conditional expressions": 7,
     # Names 5 (line 102): "A yes/no function starts with `is_`, `has_` or `can_`."
-    "yes/no functions without is_, has_ or can_": 33,
+    "yes/no functions without is_, has_ or can_": 32,
 }
 
 
