@@ -1,0 +1,52 @@
+name: speed
+
+# How fast the pages open in a browser on a project of over 3,000 activities (scripts/speed_check.py).
+# A time depends on the machine, so the base of the pull request is measured first on the same runner,
+# then the pull request against it: the job fails when a page or the Gantt is slower than the script's
+# allowance. The base's app runs with the pull request's dependencies; by hand, the head is measured alone.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/xerscope/app/**"
+      - "src/xerscope/viz/**"
+      - "scripts/speed_check.py"
+      - "scripts/accessibility.py"
+      - "scripts/gantt_check.py"
+      - ".github/workflows/speed.yml"
+      - "uv.lock"
+
+concurrency:
+  group: speed-${{ github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30  # a measure takes about 2 minutes once the browser is installed
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.14.0"
+          python-version: "3.13"
+      - run: uv sync --locked --group accessibility
+      # the Chromium build of the playwright version in uv.lock, with the system libraries it needs
+      - run: uv run playwright install --with-deps chromium
+      - if: github.event_name == 'pull_request'
+        run: uv run python scripts/speed_check.py --source base/src --json base.json
+      - if: github.event_name == 'pull_request'
+        run: uv run python scripts/speed_check.py --json head.json --against base.json --markdown "$GITHUB_STEP_SUMMARY"
+      - if: github.event_name != 'pull_request'
+        run: uv run python scripts/speed_check.py --json head.json --markdown "$GITHUB_STEP_SUMMARY"
