@@ -45,6 +45,7 @@ jobs:
           - ghcr.io/xerscope/xerscope-tailscale:latest
           - ghcr.io/xerscope/xerscope-oauth2-proxy:latest
           - ghcr.io/xerscope/xerscope-pocket-id:latest
+          - timberio/vector:0.64.0-distroless-static@sha256:12fec50904dd70dd5bbce48e125ebdf1799f51289cc137381660e8dd19f9bd13   # deploy/compose.logs.yaml
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

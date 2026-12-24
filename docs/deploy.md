@@ -22,7 +22,8 @@ node). The five images are built here by
 again on a Go and a golang.org/x/net that carry the fixes the release lacks (`deploy/<name>/Dockerfile`). Each build is tagged `latest` (main), `sha-<short>` (its commit) and, from a git tag
 `v1.0.0-rc.1`, `1.0.0-rc.1`; `latest` is the compose default for the first start, the host then runs a
 release tag or a digest (§7). A fourth, `lexicon-init`, runs the app's image on demand only,
-then exits: `up` leaves it out (§10).
+then exits: `up` leaves it out (§10). `issuer-keys` runs it too, a second at each start (§6). An option adds
+`log-relay`, which copies the logs to another machine (§12).
 
 ## 1. The host
 
@@ -573,3 +574,50 @@ misused a value when read. The backlog says what would change that measurement.
 | app lists no file | `XERSCOPE_EXPORTS` path/case, or permission | §5 |
 | the app container restarts while files load (`docker compose ps`: a recent start) | the memory cap: the kernel killed it | load fewer weeks at once, or raise `XERSCOPE_MEM_LIMIT` in `.env` within the host's free RAM (§7), recreate the stack |
 | old node still listed in the admin console | state volume deleted | delete the stale machine there |
+
+## 12. Option: the logs on another machine
+
+Whoever takes over the host can erase its logs. This option keeps a copy on a second machine (a mini-PC, a VPS), which the
+host can add to but neither read nor erase (ASVS 16.4.3). If that machine is off, up to 512 MB of lines wait on the host's
+disk; the stack does not depend on it.
+
+```
+containers ─▶ Docker ─ 127.0.0.1:24224 ─▶ log-relay ─ TLS, a certificate on each side ─▶ receiver ─▶ received/2026-12-24.jsonl
+└────────────────────── the xerscope host ──────────────────────┘                  └──────── the other machine ────────┘
+```
+
+**On the other machine** (Linux, Docker Compose, OpenSSL 3, a fixed IP address), as root, in a copy of `deploy/logs/`:
+
+```bash
+sh pki.sh                                    # receiver-pki/ and relay-pki/, valid 397 days
+mkdir received && chown 65532 received && chmod 700 received
+docker compose -f receiver.compose.yaml up -d
+```
+
+Open port 6000 to the xerscope host's address only. Docker's published ports go around `ufw`: use the router's or the
+provider's firewall. Then move `relay-pki/` to the xerscope host and delete it here.
+
+**On the xerscope host**, in the project folder: copy `compose.logs.yaml` and `logs/relay.yaml`, put `relay-pki/` in `logs/`, then:
+
+```bash
+mkdir logs/relay-buffer && chown 65532 logs/relay-buffer && chmod 700 logs/relay-buffer
+echo 'XERSCOPE_LOGS_HOST=<the other machine IP address>' >> .env
+echo 'COMPOSE_FILE=compose.yaml:compose.logs.yaml' >> .env   # every later `docker compose` command takes both files
+docker compose up -d
+```
+
+**Check**: open the app, then on the other machine `grep "sign-in accepted" received/*.jsonl` shows your sign-in.
+`docker compose logs` still works on the host.
+
+- **How long**: the files hold emails and addresses, so they need an end. The CNIL recommends six months to a year for such logs.
+  A daily cron on the other machine: `find <folder>/received -name '*.jsonl' -mtime +365 -delete`.
+- **Not covered**: log-relay's own log stays on the host; a line written while Docker itself stops can be lost; a line can come twice
+  after a restart of log-relay. Nothing alerts on refused sign-ins yet. Synology's Container Manager was not tried: its Log tab may
+  stay empty for these containers.
+- **Certificates near expiry**: move the two old folders away, run `sh pki.sh` again, move `relay-pki/` again, restart both sides.
+
+| Symptom | Cause |
+|---|---|
+| log-relay's log: `certificate verify failed` | `relay-pki/` and `receiver-pki/` do not come from the same run of `pki.sh` |
+| log-relay's log: `Connection refused` or a timeout | the receiver is off, `XERSCOPE_LOGS_HOST` is wrong, or a firewall |
+| log-relay restarts, `Permission denied` | `logs/relay-buffer` is not owned by 65532 |

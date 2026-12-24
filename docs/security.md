@@ -55,8 +55,8 @@ key (HMAC), to make the anonymised names; it checks the ID token's signature (RS
 | oauth2-proxy, tailscaled | their own errors | | requests (`--request-logging=false`) |
 
 A failed passkey is a 400 on `/api/webauthn/login/finish` in caddy-auth's log: Pocket ID's audit log holds the successes only. The
-containers write to Docker, which keeps the logs outside them, as long as the host's Docker service is set to. Sending them to
-another machine (16.4.3) is still to do.
+containers write to Docker, which keeps the logs outside them, as long as the host's Docker service is set to. An option sends a copy
+to another machine, which the host can neither read nor erase (16.4.3, deploy.md §12); it is off until that machine is set up.
 
 ## Limits (2.1.3, 6.1.1, 15.1.3)
 
@@ -86,6 +86,7 @@ another machine (16.4.3) is still to do.
 | tailscaled | its Caddy, `127.0.0.1:8080` | **plain HTTP**: the one hop without TLS. It never leaves the network namespace the two containers share, and Tailscale Serve cannot check an internal CA |
 | Caddy | oauth2-proxy, the app | TLS, the internal CA only |
 | caddy-auth, oauth2-proxy, issuer-keys (once at each start) | Pocket ID | TLS, the internal CA only |
-| tailscaled | Tailscale's servers | the only way out of the stack |
+| tailscaled | Tailscale's servers | the only way out of the stack, but for the next line |
+| log-relay (option, deploy.md §12) | the machine that keeps the logs, port 6000 | TLS, a CA of its own, a certificate on each side |
 
 The app, oauth2-proxy and Pocket ID have no route to the internet. The app calls no other service.

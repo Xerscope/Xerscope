@@ -1,0 +1,34 @@
+# log-relay (deploy/compose.logs.yaml): from this host's Docker to the machine that keeps the logs.
+data_dir: /var/lib/vector
+sources:
+  docker:
+    type: fluent
+    mode: tcp
+    address: 0.0.0.0:24224                          # of the container; the host opens it on 127.0.0.1 only
+transforms:
+  line:
+    type: remap
+    inputs: [docker]
+    source: |
+      . = {
+        "time": .timestamp,
+        "container": replace(to_string(.container_name) ?? "", r'^/', ""),
+        "stream": .source,
+        "line": .log
+      }
+sinks:
+  other_machine:
+    type: vector
+    inputs: [line]
+    address: https://log-receiver:6000              # its address: XERSCOPE_LOGS_HOST in .env
+    tls:
+      enabled: true                                 # without this line the four below are ignored
+      ca_file: /pki/ca.crt                          # the CA of logs/pki.sh only, and the receiver's name is checked
+      crt_file: /pki/relay.crt
+      key_file: /pki/relay.key
+      verify_certificate: true
+      verify_hostname: true
+    buffer:
+      type: disk
+      max_size: 536870912                           # 512 MB of lines not sent yet
+      when_full: drop_newest                        # past it the stack goes on, without a copy of the newest lines

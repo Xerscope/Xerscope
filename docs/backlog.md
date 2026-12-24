@@ -270,8 +270,8 @@ identical (234 differ).
       client and oauth2-proxy's sign-out sent through Pocket ID's end-session
       (`post_logout_redirect_uri`) instead of the server-to-server call, which revokes the
       tokens but fails on the redirect to the public `/logout` (ADR-0031, 7.4.1).
-- [ ] Ship the containers' logs to a separate system and alert on failed sign-ins (ASVS
-      16.4.3; Pocket ID's audit log keeps 90 days).
+- [ ] Alert on refused sign-ins, from the machine that keeps the logs (docs/deploy.md §12; ASVS 16.4.3 for
+      the copy itself).
 - [ ] The published image carries an SBOM and provenance (`image.yml`, docs/deploy.md §7) but
       no signature: a keyless cosign step.
 - [ ] The container job in CI starts the app image and reads its health endpoint
