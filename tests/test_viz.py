@@ -1,5 +1,6 @@
 """Chart readability: labels that would print on top of each other, colours that would collide."""
 
+import itertools
 import json
 import re
 import time
@@ -40,6 +41,24 @@ def test_mta_close_end_labels_are_pushed_apart():
     shift = {a.text: a.yshift or 0 for a in fig.layout.annotations}
     assert shift["M1"] != shift["M2"]  # one day apart on a 6-month axis: same pixel row
     assert shift["M3"] == 0
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("plot_px", [400, 474, 574])  # the legend on several lines, on four, on one
+def test_mta_end_labels_never_print_on_each_other_nor_above_the_plot(plot_px):
+    """Five milestones within ten days, a sixth 45 days later at the end of a 15-month project: the labels of the
+    five, stacked, used to reach the sixth. A label is 16 px high; its place is its point's, moved by yshift."""
+    start, finish = pd.Timestamp("2026-08-31"), pd.Timestamp("2027-11-30")
+    ends = ["2027-10-06", "2027-10-08", "2027-10-10", "2027-10-13", "2027-10-16", "2027-11-30"]
+    lines = {f"M{number}": [end] * 3 for number, end in enumerate(ends)}
+    trend = _mta_frame(lines).assign(data_date=lambda rows: rows["data_date"] + pd.Timedelta(days=189))
+    labels = build_mta(trend, {}, bounds=(start, finish)).layout.annotations
+    places = [
+        (pd.Timestamp(label.y) - start) / (finish - start) * plot_px + (label.yshift or 0)
+        for label in sorted(labels, key=lambda label: label.text)
+    ]
+    assert all(upper - lower >= 16 for lower, upper in itertools.pairwise(places)), places
+    assert places[-1] <= plot_px
 
 
 @pytest.mark.oracle("property")
