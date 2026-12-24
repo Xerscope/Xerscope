@@ -25,6 +25,7 @@ import streamlit as st
 
 from xerscope.app import ui
 from xerscope.app.baseline_file import separate_file_tag
+from xerscope.app.kept_baselines import choose_again, forget_chosen
 from xerscope.app.session import (
     BASELINE_ASKED,
     BASELINE_SET,
@@ -266,6 +267,8 @@ def apply(draft: WindowDraft) -> None:
     state = st.session_state
     is_chosen_now = _is_the_series_read(draft) or _is_baseline_changed(draft)
     state.update(draft.baseline)
+    before = state.get("bl_undecided", {})
+    forget_chosen({source for source, chosen in draft.undecided.items() if chosen != before.get(source)})
     state["bl_undecided"] = dict(draft.undecided)
     _apply_projects(draft)
     _hold_upload(draft)
@@ -277,6 +280,7 @@ def apply(draft: WindowDraft) -> None:
         state.pop("bl_file_project", None)
     elif draft.has_series:
         state[BASELINE_SET] = True
+        choose_again()
     state["files_source"] = draft.files
     close_window()
 

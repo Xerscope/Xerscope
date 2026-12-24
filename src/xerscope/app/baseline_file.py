@@ -14,8 +14,9 @@ from pathlib import Path
 import streamlit as st
 
 from xerscope.app.file_headers import date_doubles
+from xerscope.app.kept_baselines import KeptBaseline, kept_in_use
 from xerscope.app.session import BL_FILE, BL_PLANNED, content_sha256, data_locked
-from xerscope.xer import is_pmxml, pmxml_files, xer_files
+from xerscope.xer import RawXer, is_pmxml, pmxml_files, xer_files
 from xerscope.xer.pmxml import DiskFile
 
 # Session key: the ``baseline_files_tag`` of the run, taken once by the sidebar (``baseline_warnings``): every figure
@@ -111,7 +112,7 @@ def separate_baseline_file(env_path: str | None, exports: list[str]) -> tuple[st
     return source
 
 
-def baseline_items(session: MutableMapping) -> list[tuple[str, bytes | DiskFile]]:
+def separate_items(session: MutableMapping) -> list[tuple[str, bytes | DiskFile]]:
     """Return the separate baseline file as (name, contents), when one is in use.
 
     Picked in the folder, uploaded or XERSCOPE_BASELINE: the baseline or the fallback of the window, else the
@@ -132,18 +133,42 @@ def baseline_items(session: MutableMapping) -> list[tuple[str, bytes | DiskFile]
     return [held]
 
 
+def _kept_items(session: MutableMapping) -> list[KeptBaseline]:
+    """Return the baselines kept for the earlier updates whose file is neither an update read nor the one in use."""
+    updates = {part for part in session.get("signature") or () if isinstance(part, tuple)}
+    known = updates | set(_separate_tag(session))
+    found: dict[tuple[str, str], KeptBaseline] = {}
+    for kept in kept_in_use(session):
+        file = (kept.file_name, kept.file_digest)
+        if file not in known:
+            found.setdefault(file, kept)
+    return list(found.values())
+
+
+def baseline_items(session: MutableMapping) -> list[tuple[str, bytes | DiskFile | RawXer]]:
+    """Return every baseline file a figure can come from: ``separate_items``, then those the earlier updates keep.
+
+    Their names are secrets as the updates' are: what anonymizes a download reads them all.
+    """
+    return [*separate_items(session), *((kept.file_name, kept.contents) for kept in _kept_items(session))]
+
+
+def _separate_tag(session: MutableMapping) -> tuple[tuple[str, str], ...]:
+    return tuple((name, content_sha256(data)) for name, data in separate_items(session))
+
+
 def baseline_files_tag(session: MutableMapping) -> tuple[tuple[str, str], ...]:
     """Return the (name, digest) of each ``baseline_items`` file.
 
     With the signature, which files an anonymizer or an extract was built from.
     """
-    return tuple((name, content_sha256(data)) for name, data in baseline_items(session))
+    return _separate_tag(session) + tuple((kept.file_name, kept.file_digest) for kept in _kept_items(session))
 
 
 def separate_file_tag() -> tuple[tuple[str, str], ...]:
     """Return ``baseline_files_tag`` as if the separate file were the choice: the file it would be read from now."""
     asked = ("bl_file", "bl_folder_file", "files_source")
-    return baseline_files_tag({**{key: st.session_state.get(key) for key in asked}, "bl_choice": BL_FILE})
+    return _separate_tag({**{key: st.session_state.get(key) for key in asked}, "bl_choice": BL_FILE})
 
 
 def drafted_baseline_file(folder_file: str, upload, exports: list[str]) -> tuple[str, bytes | DiskFile] | None:

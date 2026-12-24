@@ -443,6 +443,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`files_window.py`:** the Files window (`st.dialog` "Files", shortcut F): the file listing, uploads and the
   project read from each file; `draw_window` shows it or the Baseline window, whichever `window_section` names.
   `most_recent_first` orders the files to read, latest status date first.
+- **`kept_baselines.py`:** the baseline picked for each update and its file, kept when a newer update is read; the
+  anonymised downloads cover these files (`baseline_file.baseline_items`).
 - **`window_draft.py`:** the one draft both windows draw from and the one `apply`: nothing applies before Done
   (Ctrl+Enter), which reads the files and sets the baseline choice; Esc cancels and drops the draft. Each
   window's foot (`draw_foot`) holds the reasons Done is blocked (`problems`), a link to the other window
@@ -518,19 +520,21 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `remote_server` reads `sign_in`;
   `ui` reads `glossary`, `table_filters` and `theme`;
   `explanation_panel`, `task_panel`, `activity_details`, `xml_baselines`, `session` and `file_headers` read `ui`;
-  `baseline_file` reads `file_headers` and `session`;
+  `kept_baselines` reads `session`;
+  `baseline_file` reads `file_headers`, `kept_baselines` and `session`;
   `baseline_export` reads `baseline_file`, `session` and `xml_baselines`;
-  `baselines` reads `baseline_export`, `baseline_file`, `session` and `ui`;
+  `baselines` reads `baseline_export`, `baseline_file`, `kept_baselines`, `session` and `ui`;
   `cache` reads `baselines`;
   `ask_field` reads `cache`, `loading` and `ui`;
-  `window_draft` reads `baseline_file`, `session` and `ui`;
-  `baseline_comparison` reads `baseline_file`, `baselines`, `session`, `ui` and `window_draft`;
+  `window_draft` reads `baseline_file`, `kept_baselines`, `session` and `ui`;
+  `baseline_comparison` reads `baseline_file`, `baselines`, `kept_baselines`, `session`, `ui` and `window_draft`;
   `baseline_window` reads `baseline_comparison`, `baseline_export`, `baseline_file`, `baselines`, `session`, `sign_in`, `ui`,
   `window_draft` and `xml_baselines`;
-  `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `cache`, `session`,
+  `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `cache`, `kept_baselines`, `session`,
   `ui` and `window_draft`;
   `files_window` reads `baseline_window`, `file_headers`, `session`, `sign_in`, `ui` and `window_draft`;
-  `loading` reads `baseline_warnings`, `files_window`, `reading`, `session`, `sign_in`, `ui` and `window_draft`;
+  `loading` reads `baseline_warnings`, `files_window`, `kept_baselines`, `reading`, `session`, `sign_in`, `ui` and
+  `window_draft`;
   `downloads` reads `baseline_file` and `session`;
   `sets` reads `downloads` and `ui`;
   `xer_columns` reads `table_filters`;
