@@ -45,7 +45,9 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `README.md` | User documentation | planner | reference | `README.md` | merge: with Documentation below into one index by kind |
 | `README.md` | Validation | planner, developer | explanation | `docs/explanation/validation.md` | move |
 | `README.md` | Deployment | IT | how-to | `docs/how-to/deploy-remote-stack.md` | link: to docs/deploy.md §1 to §7 (moved to deploy-remote-stack.md) and docs/it-deployment-guide.md, Flow matrix (moved to reference/deployment.md); the funnel status command is in docs/it-deployment-guide.md, Install and start option C |
-| `README.md` | Documentation | planner, developer | reference | `README.md` | merge: with User documentation above into one index by kind |
+| `README.md` | Documentation | planner, developer | reference | see the rows below | split |
+| `README.md` | ↳ the index of the documents and the line under it | planner, developer | reference | `README.md` | merge: with User documentation above into one index by kind |
+| `README.md` | ↳ source layout | developer | reference | `docs/reference/modules.md` | move |
 | `README.md` | Roadmap | planner | record | see the rows below | split |
 | `README.md` | ↳ rows 1 to 9 (features done) | planner | explanation | `README.md` | merge: into the feature list of the introduction |
 | `README.md` | ↳ row 10 and the known-gaps sentence | planner | record | `docs/backlog.md` | drop: duplicate of docs/backlog.md, Delay analysis (time impact analysis, MIP 3.7); the index already links the backlog |
@@ -105,6 +107,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/deploy.md` | 1. The host | IT | how-to | `docs/how-to/deploy-remote-stack.md` | move |
 | `docs/deploy.md` | 2. Pre-flight (from your PC, once) | IT | how-to | `docs/how-to/deploy-remote-stack.md` | move |
 | `docs/deploy.md` | 3. Secrets, sign-in and readers | IT | how-to | see the rows below | split |
+| `docs/deploy.md` | ↳ opening paragraph: nothing is a password, readers sign in with a passkey (ADR-0031) | IT | how-to | `docs/how-to/deploy-remote-stack.md` | move |
 | `docs/deploy.md` | ↳ internal CA, random values, Pocket ID data, passkey devices, first start of the identity node, URL prefix, Tailscale console | IT | how-to | `docs/how-to/deploy-remote-stack.md` | move |
 | `docs/deploy.md` | ↳ readers file, enrol, lost passkey, remove a reader, end sessions | IT | how-to | `docs/how-to/manage-readers.md` | move |
 | `docs/deploy.md` | 4. Files on the host | IT | how-to | `docs/how-to/deploy-remote-stack.md` | move |
@@ -449,6 +452,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/architecture.md` | ↳ the module, function and test lists | developer | reference | `docs/reference/modules.md` | move |
 | `docs/architecture.md` | 7. `app/`: Streamlit | developer | reference | see the rows below | split |
 | `docs/architecture.md` | ↳ module and page lists | developer | reference | `docs/reference/modules.md` | move |
+| `docs/architecture.md` | ↳ the reasons and contracts | developer | explanation | `docs/explanation/architecture.md` | move |
 | `docs/architecture.md` | ↳ layer rules and import edges (tests/test_architecture.py reads the import edges sentence) | developer | explanation | `docs/explanation/architecture.md` | move |
 | `docs/architecture.md` | ↳ The Gantt "Ask" field: talking to the schedule without a model reading it | planner, developer | explanation | `docs/explanation/ask-field.md` | move |
 | `docs/architecture.md` | 8. `cli.py` | developer | reference | `docs/reference/modules.md` | move |
@@ -576,6 +580,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0001-layered-architecture-one-way-data-flow.md` | (introduction) | developer | explanation | `docs/adr/0001-layered-architecture-one-way-data-flow.md` | keep |
 | `docs/adr/0001-layered-architecture-one-way-data-flow.md` | Context | developer | explanation | `docs/adr/0001-layered-architecture-one-way-data-flow.md` | keep |
 | `docs/adr/0001-layered-architecture-one-way-data-flow.md` | Options considered | developer | explanation | `docs/adr/0001-layered-architecture-one-way-data-flow.md` | keep |
 | `docs/adr/0001-layered-architecture-one-way-data-flow.md` | Decision | developer | explanation | `docs/adr/0001-layered-architecture-one-way-data-flow.md` | keep |
@@ -587,6 +592,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0002-format-parser-then-p6-model-with-load-contract.md` | (introduction) | developer | explanation | `docs/adr/0002-format-parser-then-p6-model-with-load-contract.md` | keep |
 | `docs/adr/0002-format-parser-then-p6-model-with-load-contract.md` | Context | developer | explanation | `docs/adr/0002-format-parser-then-p6-model-with-load-contract.md` | keep |
 | `docs/adr/0002-format-parser-then-p6-model-with-load-contract.md` | Options considered | developer | explanation | `docs/adr/0002-format-parser-then-p6-model-with-load-contract.md` | keep |
 | `docs/adr/0002-format-parser-then-p6-model-with-load-contract.md` | Decision | developer | explanation | `docs/adr/0002-format-parser-then-p6-model-with-load-contract.md` | keep |
@@ -598,6 +604,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0003-activity-identity-by-task-code.md` | (introduction) | developer | explanation | `docs/adr/0003-activity-identity-by-task-code.md` | keep |
 | `docs/adr/0003-activity-identity-by-task-code.md` | Context | developer | explanation | `docs/adr/0003-activity-identity-by-task-code.md` | keep |
 | `docs/adr/0003-activity-identity-by-task-code.md` | Options considered | developer | explanation | `docs/adr/0003-activity-identity-by-task-code.md` | keep |
 | `docs/adr/0003-activity-identity-by-task-code.md` | Decision | developer | explanation | `docs/adr/0003-activity-identity-by-task-code.md` | keep |
@@ -609,6 +616,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0004-hours-stored-working-days-on-activity-calendar.md` | (introduction) | developer | explanation | `docs/adr/0004-hours-stored-working-days-on-activity-calendar.md` | keep |
 | `docs/adr/0004-hours-stored-working-days-on-activity-calendar.md` | Context | developer | explanation | `docs/adr/0004-hours-stored-working-days-on-activity-calendar.md` | keep |
 | `docs/adr/0004-hours-stored-working-days-on-activity-calendar.md` | Options considered | developer | explanation | `docs/adr/0004-hours-stored-working-days-on-activity-calendar.md` | keep |
 | `docs/adr/0004-hours-stored-working-days-on-activity-calendar.md` | Decision | developer | explanation | `docs/adr/0004-hours-stored-working-days-on-activity-calendar.md` | keep |
@@ -620,6 +628,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0005-p6-professional-as-reference-sources-settle-behaviour.md` | (introduction) | developer | explanation | `docs/adr/0005-p6-professional-as-reference-sources-settle-behaviour.md` | keep |
 | `docs/adr/0005-p6-professional-as-reference-sources-settle-behaviour.md` | Context | developer | explanation | `docs/adr/0005-p6-professional-as-reference-sources-settle-behaviour.md` | keep |
 | `docs/adr/0005-p6-professional-as-reference-sources-settle-behaviour.md` | Options considered | developer | explanation | `docs/adr/0005-p6-professional-as-reference-sources-settle-behaviour.md` | keep |
 | `docs/adr/0005-p6-professional-as-reference-sources-settle-behaviour.md` | Decision | developer | explanation | `docs/adr/0005-p6-professional-as-reference-sources-settle-behaviour.md` | keep |
@@ -631,6 +640,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0006-weekly-series-store-one-snapshot-per-data-date.md` | (introduction) | developer | explanation | `docs/adr/0006-weekly-series-store-one-snapshot-per-data-date.md` | keep |
 | `docs/adr/0006-weekly-series-store-one-snapshot-per-data-date.md` | Context | developer | explanation | `docs/adr/0006-weekly-series-store-one-snapshot-per-data-date.md` | keep |
 | `docs/adr/0006-weekly-series-store-one-snapshot-per-data-date.md` | Options considered | developer | explanation | `docs/adr/0006-weekly-series-store-one-snapshot-per-data-date.md` | keep |
 | `docs/adr/0006-weekly-series-store-one-snapshot-per-data-date.md` | Decision | developer | explanation | `docs/adr/0006-weekly-series-store-one-snapshot-per-data-date.md` | keep |
@@ -642,6 +652,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0007-own-cpm-engine-validated-against-p6.md` | (introduction) | developer | explanation | `docs/adr/0007-own-cpm-engine-validated-against-p6.md` | keep |
 | `docs/adr/0007-own-cpm-engine-validated-against-p6.md` | Context | developer | explanation | `docs/adr/0007-own-cpm-engine-validated-against-p6.md` | keep |
 | `docs/adr/0007-own-cpm-engine-validated-against-p6.md` | Options considered | developer | explanation | `docs/adr/0007-own-cpm-engine-validated-against-p6.md` | keep |
 | `docs/adr/0007-own-cpm-engine-validated-against-p6.md` | Decision | developer | explanation | `docs/adr/0007-own-cpm-engine-validated-against-p6.md` | keep |
@@ -653,6 +664,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0008-evidence-hierarchy-oracle-markers-and-floors.md` | (introduction) | developer | explanation | `docs/adr/0008-evidence-hierarchy-oracle-markers-and-floors.md` | keep |
 | `docs/adr/0008-evidence-hierarchy-oracle-markers-and-floors.md` | Context | developer | explanation | `docs/adr/0008-evidence-hierarchy-oracle-markers-and-floors.md` | keep |
 | `docs/adr/0008-evidence-hierarchy-oracle-markers-and-floors.md` | Options considered | developer | explanation | `docs/adr/0008-evidence-hierarchy-oracle-markers-and-floors.md` | keep |
 | `docs/adr/0008-evidence-hierarchy-oracle-markers-and-floors.md` | Decision | developer | explanation | `docs/adr/0008-evidence-hierarchy-oracle-markers-and-floors.md` | keep |
@@ -664,6 +676,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0009-standards-as-toml-one-function-per-check.md` | (introduction) | developer | explanation | `docs/adr/0009-standards-as-toml-one-function-per-check.md` | keep |
 | `docs/adr/0009-standards-as-toml-one-function-per-check.md` | Context | developer | explanation | `docs/adr/0009-standards-as-toml-one-function-per-check.md` | keep |
 | `docs/adr/0009-standards-as-toml-one-function-per-check.md` | Options considered | developer | explanation | `docs/adr/0009-standards-as-toml-one-function-per-check.md` | keep |
 | `docs/adr/0009-standards-as-toml-one-function-per-check.md` | Decision | developer | explanation | `docs/adr/0009-standards-as-toml-one-function-per-check.md` | keep |
@@ -675,6 +688,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0010-traced-numbers-named-populations-and-explanations.md` | (introduction) | developer | explanation | `docs/adr/0010-traced-numbers-named-populations-and-explanations.md` | keep |
 | `docs/adr/0010-traced-numbers-named-populations-and-explanations.md` | Context | developer | explanation | `docs/adr/0010-traced-numbers-named-populations-and-explanations.md` | keep |
 | `docs/adr/0010-traced-numbers-named-populations-and-explanations.md` | Options considered | developer | explanation | `docs/adr/0010-traced-numbers-named-populations-and-explanations.md` | keep |
 | `docs/adr/0010-traced-numbers-named-populations-and-explanations.md` | Decision | developer | explanation | `docs/adr/0010-traced-numbers-named-populations-and-explanations.md` | keep |
@@ -686,6 +700,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0011-golden-characterization-tests.md` | (introduction) | developer | explanation | `docs/adr/0011-golden-characterization-tests.md` | keep |
 | `docs/adr/0011-golden-characterization-tests.md` | Context | developer | explanation | `docs/adr/0011-golden-characterization-tests.md` | keep |
 | `docs/adr/0011-golden-characterization-tests.md` | Options considered | developer | explanation | `docs/adr/0011-golden-characterization-tests.md` | keep |
 | `docs/adr/0011-golden-characterization-tests.md` | Decision | developer | explanation | `docs/adr/0011-golden-characterization-tests.md` | keep |
@@ -697,6 +712,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0012-code-fitness-ratchet-and-proof-of-moves.md` | (introduction) | developer | explanation | `docs/adr/0012-code-fitness-ratchet-and-proof-of-moves.md` | keep |
 | `docs/adr/0012-code-fitness-ratchet-and-proof-of-moves.md` | Context | developer | explanation | `docs/adr/0012-code-fitness-ratchet-and-proof-of-moves.md` | keep |
 | `docs/adr/0012-code-fitness-ratchet-and-proof-of-moves.md` | Options considered | developer | explanation | `docs/adr/0012-code-fitness-ratchet-and-proof-of-moves.md` | keep |
 | `docs/adr/0012-code-fitness-ratchet-and-proof-of-moves.md` | Decision | developer | explanation | `docs/adr/0012-code-fitness-ratchet-and-proof-of-moves.md` | keep |
@@ -708,6 +724,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0013-mutation-testing-weekly-baseline.md` | (introduction) | developer | explanation | `docs/adr/0013-mutation-testing-weekly-baseline.md` | keep |
 | `docs/adr/0013-mutation-testing-weekly-baseline.md` | Context | developer | explanation | `docs/adr/0013-mutation-testing-weekly-baseline.md` | keep |
 | `docs/adr/0013-mutation-testing-weekly-baseline.md` | Options considered | developer | explanation | `docs/adr/0013-mutation-testing-weekly-baseline.md` | keep |
 | `docs/adr/0013-mutation-testing-weekly-baseline.md` | Decision | developer | explanation | `docs/adr/0013-mutation-testing-weekly-baseline.md` | keep |
@@ -719,6 +736,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0014-no-real-schedule-in-repository.md` | (introduction) | developer | explanation | `docs/adr/0014-no-real-schedule-in-repository.md` | keep |
 | `docs/adr/0014-no-real-schedule-in-repository.md` | Context | developer | explanation | `docs/adr/0014-no-real-schedule-in-repository.md` | keep |
 | `docs/adr/0014-no-real-schedule-in-repository.md` | Options considered | developer | explanation | `docs/adr/0014-no-real-schedule-in-repository.md` | keep |
 | `docs/adr/0014-no-real-schedule-in-repository.md` | Decision | developer | explanation | `docs/adr/0014-no-real-schedule-in-repository.md` | keep |
@@ -730,6 +748,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0015-anonymised-downloads-by-default.md` | (introduction) | developer | explanation | `docs/adr/0015-anonymised-downloads-by-default.md` | keep |
 | `docs/adr/0015-anonymised-downloads-by-default.md` | Context | developer | explanation | `docs/adr/0015-anonymised-downloads-by-default.md` | keep |
 | `docs/adr/0015-anonymised-downloads-by-default.md` | Options considered | developer | explanation | `docs/adr/0015-anonymised-downloads-by-default.md` | keep |
 | `docs/adr/0015-anonymised-downloads-by-default.md` | Decision | developer | explanation | `docs/adr/0015-anonymised-downloads-by-default.md` | keep |
@@ -741,6 +760,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0016-streamlit-web-app-pages-compose-analyses.md` | (introduction) | developer | explanation | `docs/adr/0016-streamlit-web-app-pages-compose-analyses.md` | keep |
 | `docs/adr/0016-streamlit-web-app-pages-compose-analyses.md` | Context | developer | explanation | `docs/adr/0016-streamlit-web-app-pages-compose-analyses.md` | keep |
 | `docs/adr/0016-streamlit-web-app-pages-compose-analyses.md` | Options considered | developer | explanation | `docs/adr/0016-streamlit-web-app-pages-compose-analyses.md` | keep |
 | `docs/adr/0016-streamlit-web-app-pages-compose-analyses.md` | Decision | developer | explanation | `docs/adr/0016-streamlit-web-app-pages-compose-analyses.md` | keep |
@@ -752,6 +772,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0017-background-loading-worker-processes-and-session-memo.md` | (introduction) | developer | explanation | `docs/adr/0017-background-loading-worker-processes-and-session-memo.md` | keep |
 | `docs/adr/0017-background-loading-worker-processes-and-session-memo.md` | Context | developer | explanation | `docs/adr/0017-background-loading-worker-processes-and-session-memo.md` | keep |
 | `docs/adr/0017-background-loading-worker-processes-and-session-memo.md` | Options considered | developer | explanation | `docs/adr/0017-background-loading-worker-processes-and-session-memo.md` | keep |
 | `docs/adr/0017-background-loading-worker-processes-and-session-memo.md` | Decision | developer | explanation | `docs/adr/0017-background-loading-worker-processes-and-session-memo.md` | keep |
@@ -763,6 +784,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0018-baseline-read-per-page-with-kind-and-source.md` | (introduction) | developer | explanation | `docs/adr/0018-baseline-read-per-page-with-kind-and-source.md` | keep |
 | `docs/adr/0018-baseline-read-per-page-with-kind-and-source.md` | Context | developer | explanation | `docs/adr/0018-baseline-read-per-page-with-kind-and-source.md` | keep |
 | `docs/adr/0018-baseline-read-per-page-with-kind-and-source.md` | Options considered | developer | explanation | `docs/adr/0018-baseline-read-per-page-with-kind-and-source.md` | keep |
 | `docs/adr/0018-baseline-read-per-page-with-kind-and-source.md` | Decision | developer | explanation | `docs/adr/0018-baseline-read-per-page-with-kind-and-source.md` | keep |
@@ -774,6 +796,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0019-p6-xml-export-for-baselines.md` | (introduction) | developer | explanation | `docs/adr/0019-p6-xml-export-for-baselines.md` | keep |
 | `docs/adr/0019-p6-xml-export-for-baselines.md` | Context | developer | explanation | `docs/adr/0019-p6-xml-export-for-baselines.md` | keep |
 | `docs/adr/0019-p6-xml-export-for-baselines.md` | Options considered | developer | explanation | `docs/adr/0019-p6-xml-export-for-baselines.md` | keep |
 | `docs/adr/0019-p6-xml-export-for-baselines.md` | Decision | developer | explanation | `docs/adr/0019-p6-xml-export-for-baselines.md` | keep |
@@ -785,6 +808,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0020-ask-field-deterministic-grammar-no-llm.md` | (introduction) | developer | explanation | `docs/adr/0020-ask-field-deterministic-grammar-no-llm.md` | keep |
 | `docs/adr/0020-ask-field-deterministic-grammar-no-llm.md` | Context | developer | explanation | `docs/adr/0020-ask-field-deterministic-grammar-no-llm.md` | keep |
 | `docs/adr/0020-ask-field-deterministic-grammar-no-llm.md` | Options considered | developer | explanation | `docs/adr/0020-ask-field-deterministic-grammar-no-llm.md` | keep |
 | `docs/adr/0020-ask-field-deterministic-grammar-no-llm.md` | Decision | developer | explanation | `docs/adr/0020-ask-field-deterministic-grammar-no-llm.md` | keep |
@@ -796,6 +820,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0021-ask-lexicon-as-data-outside-repository-and-image.md` | (introduction) | developer | explanation | `docs/adr/0021-ask-lexicon-as-data-outside-repository-and-image.md` | keep |
 | `docs/adr/0021-ask-lexicon-as-data-outside-repository-and-image.md` | Context | developer | explanation | `docs/adr/0021-ask-lexicon-as-data-outside-repository-and-image.md` | keep |
 | `docs/adr/0021-ask-lexicon-as-data-outside-repository-and-image.md` | Options considered | developer | explanation | `docs/adr/0021-ask-lexicon-as-data-outside-repository-and-image.md` | keep |
 | `docs/adr/0021-ask-lexicon-as-data-outside-repository-and-image.md` | Decision | developer | explanation | `docs/adr/0021-ask-lexicon-as-data-outside-repository-and-image.md` | keep |
@@ -807,6 +832,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0022-power-bi-star-schema-export.md` | (introduction) | developer | explanation | `docs/adr/0022-power-bi-star-schema-export.md` | keep |
 | `docs/adr/0022-power-bi-star-schema-export.md` | Context | developer | explanation | `docs/adr/0022-power-bi-star-schema-export.md` | keep |
 | `docs/adr/0022-power-bi-star-schema-export.md` | Options considered | developer | explanation | `docs/adr/0022-power-bi-star-schema-export.md` | keep |
 | `docs/adr/0022-power-bi-star-schema-export.md` | Decision | developer | explanation | `docs/adr/0022-power-bi-star-schema-export.md` | keep |
@@ -818,6 +844,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0023-csv-formula-injection-neutralised.md` | (introduction) | developer | explanation | `docs/adr/0023-csv-formula-injection-neutralised.md` | keep |
 | `docs/adr/0023-csv-formula-injection-neutralised.md` | Context | developer | explanation | `docs/adr/0023-csv-formula-injection-neutralised.md` | keep |
 | `docs/adr/0023-csv-formula-injection-neutralised.md` | Options considered | developer | explanation | `docs/adr/0023-csv-formula-injection-neutralised.md` | keep |
 | `docs/adr/0023-csv-formula-injection-neutralised.md` | Decision | developer | explanation | `docs/adr/0023-csv-formula-injection-neutralised.md` | keep |
@@ -829,6 +856,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0024-local-first-hardened-container.md` | (introduction) | developer | explanation | `docs/adr/0024-local-first-hardened-container.md` | keep |
 | `docs/adr/0024-local-first-hardened-container.md` | Context | developer | explanation | `docs/adr/0024-local-first-hardened-container.md` | keep |
 | `docs/adr/0024-local-first-hardened-container.md` | Options considered | developer | explanation | `docs/adr/0024-local-first-hardened-container.md` | keep |
 | `docs/adr/0024-local-first-hardened-container.md` | Decision | developer | explanation | `docs/adr/0024-local-first-hardened-container.md` | keep |
@@ -840,6 +868,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0025-remote-access-tailscale-funnel-and-caddy.md` | (introduction) | developer | explanation | `docs/adr/0025-remote-access-tailscale-funnel-and-caddy.md` | keep |
 | `docs/adr/0025-remote-access-tailscale-funnel-and-caddy.md` | Context | developer | explanation | `docs/adr/0025-remote-access-tailscale-funnel-and-caddy.md` | keep |
 | `docs/adr/0025-remote-access-tailscale-funnel-and-caddy.md` | Options considered | developer | explanation | `docs/adr/0025-remote-access-tailscale-funnel-and-caddy.md` | keep |
 | `docs/adr/0025-remote-access-tailscale-funnel-and-caddy.md` | Decision | developer | explanation | `docs/adr/0025-remote-access-tailscale-funnel-and-caddy.md` | keep |
@@ -851,6 +880,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0026-pinned-supply-chain-lockfile-digests-shas.md` | (introduction) | developer | explanation | `docs/adr/0026-pinned-supply-chain-lockfile-digests-shas.md` | keep |
 | `docs/adr/0026-pinned-supply-chain-lockfile-digests-shas.md` | Context | developer | explanation | `docs/adr/0026-pinned-supply-chain-lockfile-digests-shas.md` | keep |
 | `docs/adr/0026-pinned-supply-chain-lockfile-digests-shas.md` | Options considered | developer | explanation | `docs/adr/0026-pinned-supply-chain-lockfile-digests-shas.md` | keep |
 | `docs/adr/0026-pinned-supply-chain-lockfile-digests-shas.md` | Decision | developer | explanation | `docs/adr/0026-pinned-supply-chain-lockfile-digests-shas.md` | keep |
@@ -862,6 +892,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0027-publish-only-tested-commits-with-provenance.md` | (introduction) | developer | explanation | `docs/adr/0027-publish-only-tested-commits-with-provenance.md` | keep |
 | `docs/adr/0027-publish-only-tested-commits-with-provenance.md` | Context | developer | explanation | `docs/adr/0027-publish-only-tested-commits-with-provenance.md` | keep |
 | `docs/adr/0027-publish-only-tested-commits-with-provenance.md` | Options considered | developer | explanation | `docs/adr/0027-publish-only-tested-commits-with-provenance.md` | keep |
 | `docs/adr/0027-publish-only-tested-commits-with-provenance.md` | Decision | developer | explanation | `docs/adr/0027-publish-only-tested-commits-with-provenance.md` | keep |
@@ -873,6 +904,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0028-security-scanning-trivy-codeql-scorecard-audit.md` | (introduction) | developer | explanation | `docs/adr/0028-security-scanning-trivy-codeql-scorecard-audit.md` | keep |
 | `docs/adr/0028-security-scanning-trivy-codeql-scorecard-audit.md` | Context | developer | explanation | `docs/adr/0028-security-scanning-trivy-codeql-scorecard-audit.md` | keep |
 | `docs/adr/0028-security-scanning-trivy-codeql-scorecard-audit.md` | Options considered | developer | explanation | `docs/adr/0028-security-scanning-trivy-codeql-scorecard-audit.md` | keep |
 | `docs/adr/0028-security-scanning-trivy-codeql-scorecard-audit.md` | Decision | developer | explanation | `docs/adr/0028-security-scanning-trivy-codeql-scorecard-audit.md` | keep |
@@ -884,6 +916,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0029-typed-folder-read-under-one-root.md` | (introduction) | developer | explanation | `docs/adr/0029-typed-folder-read-under-one-root.md` | keep |
 | `docs/adr/0029-typed-folder-read-under-one-root.md` | Context | developer | explanation | `docs/adr/0029-typed-folder-read-under-one-root.md` | keep |
 | `docs/adr/0029-typed-folder-read-under-one-root.md` | Options considered | developer | explanation | `docs/adr/0029-typed-folder-read-under-one-root.md` | keep |
 | `docs/adr/0029-typed-folder-read-under-one-root.md` | Decision | developer | explanation | `docs/adr/0029-typed-folder-read-under-one-root.md` | keep |
@@ -895,6 +928,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0030-accessible-self-contained-ui.md` | (introduction) | developer | explanation | `docs/adr/0030-accessible-self-contained-ui.md` | keep |
 | `docs/adr/0030-accessible-self-contained-ui.md` | Context | developer | explanation | `docs/adr/0030-accessible-self-contained-ui.md` | keep |
 | `docs/adr/0030-accessible-self-contained-ui.md` | Options considered | developer | explanation | `docs/adr/0030-accessible-self-contained-ui.md` | keep |
 | `docs/adr/0030-accessible-self-contained-ui.md` | Decision | developer | explanation | `docs/adr/0030-accessible-self-contained-ui.md` | keep |
@@ -906,6 +940,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | (introduction) | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
 | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | Context | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
 | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | Options considered | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
 | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | Decision | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
@@ -920,6 +955,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0032-archive-with-project-key-and-movement-journal.md` | (introduction) | developer | explanation | `docs/adr/0032-archive-with-project-key-and-movement-journal.md` | keep |
 | `docs/adr/0032-archive-with-project-key-and-movement-journal.md` | Context | developer | explanation | `docs/adr/0032-archive-with-project-key-and-movement-journal.md` | keep |
 | `docs/adr/0032-archive-with-project-key-and-movement-journal.md` | Options considered | developer | explanation | `docs/adr/0032-archive-with-project-key-and-movement-journal.md` | keep |
 | `docs/adr/0032-archive-with-project-key-and-movement-journal.md` | Decision | developer | explanation | `docs/adr/0032-archive-with-project-key-and-movement-journal.md` | keep |
@@ -931,6 +967,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0033-slip-by-activity-code.md` | (introduction) | developer | explanation | `docs/adr/0033-slip-by-activity-code.md` | keep |
 | `docs/adr/0033-slip-by-activity-code.md` | Context | developer | explanation | `docs/adr/0033-slip-by-activity-code.md` | keep |
 | `docs/adr/0033-slip-by-activity-code.md` | Options considered | developer | explanation | `docs/adr/0033-slip-by-activity-code.md` | keep |
 | `docs/adr/0033-slip-by-activity-code.md` | Decision | developer | explanation | `docs/adr/0033-slip-by-activity-code.md` | keep |
@@ -942,6 +979,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0034-report-as-layout-plus-figures.md` | (introduction) | developer | explanation | `docs/adr/0034-report-as-layout-plus-figures.md` | keep |
 | `docs/adr/0034-report-as-layout-plus-figures.md` | Context | developer | explanation | `docs/adr/0034-report-as-layout-plus-figures.md` | keep |
 | `docs/adr/0034-report-as-layout-plus-figures.md` | Options considered | developer | explanation | `docs/adr/0034-report-as-layout-plus-figures.md` | keep |
 | `docs/adr/0034-report-as-layout-plus-figures.md` | Decision | developer | explanation | `docs/adr/0034-report-as-layout-plus-figures.md` | keep |
@@ -952,6 +990,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0035-dalux-exports-read-from-files-with-calamine.md` | (introduction) | developer | explanation | `docs/adr/0035-dalux-exports-read-from-files-with-calamine.md` | keep |
 | `docs/adr/0035-dalux-exports-read-from-files-with-calamine.md` | Context | developer | explanation | `docs/adr/0035-dalux-exports-read-from-files-with-calamine.md` | keep |
 | `docs/adr/0035-dalux-exports-read-from-files-with-calamine.md` | Options considered | developer | explanation | `docs/adr/0035-dalux-exports-read-from-files-with-calamine.md` | keep |
 | `docs/adr/0035-dalux-exports-read-from-files-with-calamine.md` | Decision | developer | explanation | `docs/adr/0035-dalux-exports-read-from-files-with-calamine.md` | keep |
@@ -963,6 +1002,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0036-dalux-items-linked-by-room-and-lot-codes.md` | (introduction) | developer | explanation | `docs/adr/0036-dalux-items-linked-by-room-and-lot-codes.md` | keep |
 | `docs/adr/0036-dalux-items-linked-by-room-and-lot-codes.md` | Context | developer | explanation | `docs/adr/0036-dalux-items-linked-by-room-and-lot-codes.md` | keep |
 | `docs/adr/0036-dalux-items-linked-by-room-and-lot-codes.md` | Options considered | developer | explanation | `docs/adr/0036-dalux-items-linked-by-room-and-lot-codes.md` | keep |
 | `docs/adr/0036-dalux-items-linked-by-room-and-lot-codes.md` | Decision | developer | explanation | `docs/adr/0036-dalux-items-linked-by-room-and-lot-codes.md` | keep |
@@ -972,6 +1012,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0037-dalux-alerts-on-the-latest-update-only.md` | (introduction) | developer | explanation | `docs/adr/0037-dalux-alerts-on-the-latest-update-only.md` | keep |
 | `docs/adr/0037-dalux-alerts-on-the-latest-update-only.md` | Context | developer | explanation | `docs/adr/0037-dalux-alerts-on-the-latest-update-only.md` | keep |
 | `docs/adr/0037-dalux-alerts-on-the-latest-update-only.md` | Decision | developer | explanation | `docs/adr/0037-dalux-alerts-on-the-latest-update-only.md` | keep |
 | `docs/adr/0037-dalux-alerts-on-the-latest-update-only.md` | Options considered | developer | explanation | `docs/adr/0037-dalux-alerts-on-the-latest-update-only.md` | keep |
@@ -981,6 +1022,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0038-full-page-as-a-native-dialog-shared-script-parts.md` | (introduction) | developer | explanation | `docs/adr/0038-full-page-as-a-native-dialog-shared-script-parts.md` | keep |
 | `docs/adr/0038-full-page-as-a-native-dialog-shared-script-parts.md` | Context | developer | explanation | `docs/adr/0038-full-page-as-a-native-dialog-shared-script-parts.md` | keep |
 | `docs/adr/0038-full-page-as-a-native-dialog-shared-script-parts.md` | Decision | developer | explanation | `docs/adr/0038-full-page-as-a-native-dialog-shared-script-parts.md` | keep |
 | `docs/adr/0038-full-page-as-a-native-dialog-shared-script-parts.md` | Options considered | developer | explanation | `docs/adr/0038-full-page-as-a-native-dialog-shared-script-parts.md` | keep |
@@ -990,6 +1032,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0039-each-update-on-its-own-baseline.md` | (introduction) | developer | explanation | `docs/adr/0039-each-update-on-its-own-baseline.md` | keep |
 | `docs/adr/0039-each-update-on-its-own-baseline.md` | Context | developer | explanation | `docs/adr/0039-each-update-on-its-own-baseline.md` | keep |
 | `docs/adr/0039-each-update-on-its-own-baseline.md` | Options considered | developer | explanation | `docs/adr/0039-each-update-on-its-own-baseline.md` | keep |
 | `docs/adr/0039-each-update-on-its-own-baseline.md` | Decision | developer | explanation | `docs/adr/0039-each-update-on-its-own-baseline.md` | keep |
@@ -1000,6 +1043,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0040-one-menu-of-six-sections-in-the-sidebar.md` | (introduction) | developer | explanation | `docs/adr/0040-one-menu-of-six-sections-in-the-sidebar.md` | keep |
 | `docs/adr/0040-one-menu-of-six-sections-in-the-sidebar.md` | Context | developer | explanation | `docs/adr/0040-one-menu-of-six-sections-in-the-sidebar.md` | keep |
 | `docs/adr/0040-one-menu-of-six-sections-in-the-sidebar.md` | Decision | developer | explanation | `docs/adr/0040-one-menu-of-six-sections-in-the-sidebar.md` | keep |
 | `docs/adr/0040-one-menu-of-six-sections-in-the-sidebar.md` | Options considered | developer | explanation | `docs/adr/0040-one-menu-of-six-sections-in-the-sidebar.md` | keep |
@@ -1010,6 +1054,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0041-earned-schedule-min-max-on-p6-data.md` | (introduction) | developer | explanation | `docs/adr/0041-earned-schedule-min-max-on-p6-data.md` | keep |
 | `docs/adr/0041-earned-schedule-min-max-on-p6-data.md` | Context | developer | explanation | `docs/adr/0041-earned-schedule-min-max-on-p6-data.md` | keep |
 | `docs/adr/0041-earned-schedule-min-max-on-p6-data.md` | Options considered | developer | explanation | `docs/adr/0041-earned-schedule-min-max-on-p6-data.md` | keep |
 | `docs/adr/0041-earned-schedule-min-max-on-p6-data.md` | Decision | developer | explanation | `docs/adr/0041-earned-schedule-min-max-on-p6-data.md` | keep |
@@ -1021,6 +1066,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0042-ask-proposes-filters-the-reader-picks.md` | (introduction) | developer | explanation | `docs/adr/0042-ask-proposes-filters-the-reader-picks.md` | keep |
 | `docs/adr/0042-ask-proposes-filters-the-reader-picks.md` | Context | developer | explanation | `docs/adr/0042-ask-proposes-filters-the-reader-picks.md` | keep |
 | `docs/adr/0042-ask-proposes-filters-the-reader-picks.md` | Options considered | developer | explanation | `docs/adr/0042-ask-proposes-filters-the-reader-picks.md` | keep |
 | `docs/adr/0042-ask-proposes-filters-the-reader-picks.md` | Decision | developer | explanation | `docs/adr/0042-ask-proposes-filters-the-reader-picks.md` | keep |
@@ -1031,6 +1077,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0043-page-texts-in-analysis-readings.md` | (introduction) | developer | explanation | `docs/adr/0043-page-texts-in-analysis-readings.md` | keep |
 | `docs/adr/0043-page-texts-in-analysis-readings.md` | Context | developer | explanation | `docs/adr/0043-page-texts-in-analysis-readings.md` | keep |
 | `docs/adr/0043-page-texts-in-analysis-readings.md` | Options considered | developer | explanation | `docs/adr/0043-page-texts-in-analysis-readings.md` | keep |
 | `docs/adr/0043-page-texts-in-analysis-readings.md` | Decision | developer | explanation | `docs/adr/0043-page-texts-in-analysis-readings.md` | keep |
@@ -1042,6 +1089,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0044-card-help-and-section-captions-in-readings.md` | (introduction) | developer | explanation | `docs/adr/0044-card-help-and-section-captions-in-readings.md` | keep |
 | `docs/adr/0044-card-help-and-section-captions-in-readings.md` | Context | developer | explanation | `docs/adr/0044-card-help-and-section-captions-in-readings.md` | keep |
 | `docs/adr/0044-card-help-and-section-captions-in-readings.md` | Options considered | developer | explanation | `docs/adr/0044-card-help-and-section-captions-in-readings.md` | keep |
 | `docs/adr/0044-card-help-and-section-captions-in-readings.md` | Decision | developer | explanation | `docs/adr/0044-card-help-and-section-captions-in-readings.md` | keep |
@@ -1053,6 +1101,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `docs/adr/0045-logs-sent-to-a-second-machine.md` | (introduction) | developer | explanation | `docs/adr/0045-logs-sent-to-a-second-machine.md` | keep |
 | `docs/adr/0045-logs-sent-to-a-second-machine.md` | Context | developer | explanation | `docs/adr/0045-logs-sent-to-a-second-machine.md` | keep |
 | `docs/adr/0045-logs-sent-to-a-second-machine.md` | Options considered | developer | explanation | `docs/adr/0045-logs-sent-to-a-second-machine.md` | keep |
 | `docs/adr/0045-logs-sent-to-a-second-machine.md` | Decision | developer | explanation | `docs/adr/0045-logs-sent-to-a-second-machine.md` | keep |
@@ -1065,6 +1114,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-01.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-01.md` | keep |
 | `src/xerscope/sheets/P6/P6-01.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-01.md` | keep |
 | `src/xerscope/sheets/P6/P6-01.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-01.md` | keep |
 | `src/xerscope/sheets/P6/P6-01.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-01.md` | keep |
@@ -1076,6 +1126,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-02.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-02.md` | keep |
 | `src/xerscope/sheets/P6/P6-02.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-02.md` | keep |
 | `src/xerscope/sheets/P6/P6-02.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-02.md` | keep |
 | `src/xerscope/sheets/P6/P6-02.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-02.md` | keep |
@@ -1087,6 +1138,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-03.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-03.md` | keep |
 | `src/xerscope/sheets/P6/P6-03.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-03.md` | keep |
 | `src/xerscope/sheets/P6/P6-03.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-03.md` | keep |
 | `src/xerscope/sheets/P6/P6-03.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-03.md` | keep |
@@ -1098,6 +1150,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-04.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-04.md` | keep |
 | `src/xerscope/sheets/P6/P6-04.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-04.md` | keep |
 | `src/xerscope/sheets/P6/P6-04.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-04.md` | keep |
 | `src/xerscope/sheets/P6/P6-04.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-04.md` | keep |
@@ -1109,6 +1162,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-05.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-05.md` | keep |
 | `src/xerscope/sheets/P6/P6-05.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-05.md` | keep |
 | `src/xerscope/sheets/P6/P6-05.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-05.md` | keep |
 | `src/xerscope/sheets/P6/P6-05.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-05.md` | keep |
@@ -1120,6 +1174,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-06.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-06.md` | keep |
 | `src/xerscope/sheets/P6/P6-06.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-06.md` | keep |
 | `src/xerscope/sheets/P6/P6-06.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-06.md` | keep |
 | `src/xerscope/sheets/P6/P6-06.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-06.md` | keep |
@@ -1131,6 +1186,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-07.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-07.md` | keep |
 | `src/xerscope/sheets/P6/P6-07.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-07.md` | keep |
 | `src/xerscope/sheets/P6/P6-07.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-07.md` | keep |
 | `src/xerscope/sheets/P6/P6-07.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-07.md` | keep |
@@ -1142,6 +1198,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-08.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-08.md` | keep |
 | `src/xerscope/sheets/P6/P6-08.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-08.md` | keep |
 | `src/xerscope/sheets/P6/P6-08.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-08.md` | keep |
 | `src/xerscope/sheets/P6/P6-08.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-08.md` | keep |
@@ -1153,6 +1210,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-09.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-09.md` | keep |
 | `src/xerscope/sheets/P6/P6-09.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-09.md` | keep |
 | `src/xerscope/sheets/P6/P6-09.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-09.md` | keep |
 | `src/xerscope/sheets/P6/P6-09.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-09.md` | keep |
@@ -1164,6 +1222,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-10a.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-10a.md` | keep |
 | `src/xerscope/sheets/P6/P6-10a.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-10a.md` | keep |
 | `src/xerscope/sheets/P6/P6-10a.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-10a.md` | keep |
 | `src/xerscope/sheets/P6/P6-10a.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-10a.md` | keep |
@@ -1175,6 +1234,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-10b.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-10b.md` | keep |
 | `src/xerscope/sheets/P6/P6-10b.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-10b.md` | keep |
 | `src/xerscope/sheets/P6/P6-10b.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-10b.md` | keep |
 | `src/xerscope/sheets/P6/P6-10b.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-10b.md` | keep |
@@ -1186,6 +1246,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-11.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-11.md` | keep |
 | `src/xerscope/sheets/P6/P6-11.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-11.md` | keep |
 | `src/xerscope/sheets/P6/P6-11.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-11.md` | keep |
 | `src/xerscope/sheets/P6/P6-11.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-11.md` | keep |
@@ -1197,6 +1258,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-12.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-12.md` | keep |
 | `src/xerscope/sheets/P6/P6-12.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-12.md` | keep |
 | `src/xerscope/sheets/P6/P6-12.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-12.md` | keep |
 | `src/xerscope/sheets/P6/P6-12.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-12.md` | keep |
@@ -1209,6 +1271,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-13.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-13.md` | keep |
 | `src/xerscope/sheets/P6/P6-13.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-13.md` | keep |
 | `src/xerscope/sheets/P6/P6-13.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-13.md` | keep |
 | `src/xerscope/sheets/P6/P6-13.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-13.md` | keep |
@@ -1220,6 +1283,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-14.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-14.md` | keep |
 | `src/xerscope/sheets/P6/P6-14.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-14.md` | keep |
 | `src/xerscope/sheets/P6/P6-14.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-14.md` | keep |
 | `src/xerscope/sheets/P6/P6-14.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-14.md` | keep |
@@ -1231,6 +1295,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-15.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-15.md` | keep |
 | `src/xerscope/sheets/P6/P6-15.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-15.md` | keep |
 | `src/xerscope/sheets/P6/P6-15.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-15.md` | keep |
 | `src/xerscope/sheets/P6/P6-15.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-15.md` | keep |
@@ -1242,6 +1307,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-16.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-16.md` | keep |
 | `src/xerscope/sheets/P6/P6-16.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-16.md` | keep |
 | `src/xerscope/sheets/P6/P6-16.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-16.md` | keep |
 | `src/xerscope/sheets/P6/P6-16.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-16.md` | keep |
@@ -1253,6 +1319,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 
 | File | Section | Reader | Kind | New file | Action |
 |---|---|---|---|---|---|
+| `src/xerscope/sheets/P6/P6-17.md` | (introduction) | planner | reference | `src/xerscope/sheets/P6/P6-17.md` | keep |
 | `src/xerscope/sheets/P6/P6-17.md` | Population (denominator) | planner | reference | `src/xerscope/sheets/P6/P6-17.md` | keep |
 | `src/xerscope/sheets/P6/P6-17.md` | Counted (numerator) | planner | reference | `src/xerscope/sheets/P6/P6-17.md` | keep |
 | `src/xerscope/sheets/P6/P6-17.md` | Source | planner | reference | `src/xerscope/sheets/P6/P6-17.md` | keep |
@@ -1267,16 +1334,16 @@ These items are in the documents bound for `docs/archive/`, are not done in the 
 | Item | Document | What is left | In the code | Nearest backlog entry |
 |---|---|---|---|---|
 | P6c, baseline domain | `docs/refactor-front-plan.md:22`, `docs/refactor-front/executor-brief.md:10` | `_parse`, `_pmxml_index` and `EV_BASIS_LABEL` are still in `session.py`, not where the package puts them | `src/xerscope/app/session.py:247`, `src/xerscope/app/session.py:265`, `src/xerscope/app/session.py:198` | `docs/backlog.md:283` (Structure) |
-| P7b, R5: one per-session cache | `docs/refactor-front-plan.md:25`, `docs/refactor-front/redesign-and-readings.md:18`, `docs/refactor-front/executor-brief.md:10` | No shared least-recently-used helper: `_parse`, `memo` and `hold`/`held` keep three policies; `builtin_standards` is not cached | `src/xerscope/app/session.py:20`, `src/xerscope/app/cache.py:24`, `src/xerscope/app/downloads.py:130`, `src/xerscope/analysis/standards.py` | `docs/backlog.md:298` ("One cache policy", for two of the three) |
-| P11a, AR-08, AR-12, UF-05: computations and test helpers out of pages | `docs/refactor-front-plan.md:30`, `docs/refactor-front/redesign-and-readings.md:12`, `docs/refactor-front/security-and-uncovered.md:31`, `docs/structure-proposal.md:411` | `diagnostic.py` and `expected_finish_forms.py` are still in `app/`; `INDEX_ALERT` and `PPC_TARGET` are in `viz/charts.py`; `unknown_acronyms` is in the package for the tests only | `src/xerscope/viz/charts.py:57`, `src/xerscope/app/glossary.py:131`, `src/xerscope/app/diagnostic.py:36` | `docs/backlog.md:298` (views only) |
+| P7b, R5: one per-session cache | `docs/refactor-front-plan.md:25`, `docs/refactor-front/redesign-and-readings.md:18`, `docs/refactor-front/executor-brief.md:10` | No shared least-recently-used helper: `_parse`, `memo` and `hold`/`held` keep three policies; `builtin_standards` is not cached | `src/xerscope/app/session.py:20`, `src/xerscope/app/cache.py:24`, `src/xerscope/app/downloads.py:130`, `src/xerscope/analysis/standards.py:262` | `docs/backlog.md:298` ("One cache policy", for two of the three) |
+| P11a, AR-08, AR-12, UF-05: computations and test helpers out of pages | `docs/refactor-front-plan.md:30`, `docs/refactor-front/redesign-and-readings.md:12`, `docs/refactor-front/security-and-uncovered.md:31` | `diagnostic.py` and `expected_finish_forms.py` are still in `app/`; `INDEX_ALERT` and `PPC_TARGET` are in `viz/charts.py`; `unknown_acronyms` is in the package for the tests only | `src/xerscope/viz/charts.py:57`, `src/xerscope/app/glossary.py:131`, `src/xerscope/app/diagnostic.py:36` | `docs/backlog.md:298` (views only) |
 | P11b, AR-04: data date of a baseline file in the anonymised extract | `docs/refactor-front-plan.md:31`, `docs/refactor-front/redesign-and-readings.md:12` | `_data_date` reads `last_recalc_date` only, without the model's fallback on the planned start | `src/xerscope/app/views/export.py:75` | none |
 | P12a, R3: split of `ui.py` | `docs/refactor-front-plan.md:32`, `docs/refactor-front/redesign-and-readings.md:16`, `docs/refactor-front/executor-brief.md:10` | `ui.py` still holds `runtime_table` and `filter_rows`; `tests/test_table_filters.py` still imports `ui`; no separate formatting module | `src/xerscope/app/ui.py:67`, `src/xerscope/app/ui.py:1063`, `tests/test_table_filters.py:6` | `docs/backlog.md:283` (Structure) |
 | P12b: one way to hide a missing value | `docs/refactor-front-plan.md:33`, `docs/refactor-front/executor-brief.md:10` | `blank_missing`, `numbers_as_text` and the `placeholder` all remain | `src/xerscope/app/ui.py:622`, `src/xerscope/app/ui.py:638` | none |
-| P18, Q4: messages | `docs/refactor-front-plan.md:40`, `docs/quality-plan.md:134`, `docs/refactor-front/executor-brief.md:10` | Messages outside the sidebar and the page headers, and the rule in CONTRIBUTING.md, are open; for example "Pick one in the sidebar" where the baseline is picked in a window | `src/xerscope/app/views/health.py:535` | none |
+| P18, Q4: messages | `docs/refactor-front-plan.md:40`, `docs/quality-plan.md:134`, `docs/refactor-front/executor-brief.md:10` | Messages outside the sidebar and the page headers, and the rule in CONTRIBUTING.md, are open; for example "Pick one in the sidebar" where the baseline is picked in a window, and a server path with an environment variable in a user error; the long error repeated per file that the audit saw was not looked for | `src/xerscope/app/views/health.py:535`, `src/xerscope/app/files_window.py:139` | none |
 | File picker slow to open | `docs/refactor-front-plan.md:46`, `docs/refactor-front/security-and-uncovered.md:33`, `docs/refactor-front/executor-brief.md:10` | The header read still walks the file to `%E` | `src/xerscope/xer/parser.py:245`, `src/xerscope/app/files_window.py:45` | `docs/backlog.md:177` (another cost of large files) |
 | CS-05: style selectors against widget keys | `docs/refactor-front/security-and-uncovered.md:25` | No test compares the `st-key-` selectors of `style.css` with the keys in `app/` | `tests/test_app.py:120`, `src/xerscope/app/style.css` | none |
 | Security review, cases no test covers | `docs/refactor-front-plan.md:260` | Upload above the cap, PMXML or binary content named `.xer` through the page, `load_header` on fuzzed input | `tests/test_fuzz_parser.py:132` | `docs/backlog.md:175` (upload path) |
-| Unverified claims of the front audit | `docs/refactor-front-plan.md:2330` | Phone rendering of the milestone trend and of the Gantt below 480 px, `placeholder` alone for a dash, Markdown in option labels, a rule given an absurd audit value, the 40 MB header-scan figure | `src/xerscope/app/views/audit.py:81`, `src/xerscope/app/code_picker.py` | none |
+| Unverified claims of the front audit | `docs/refactor-front-plan.md:2330` | Phone rendering of the milestone trend and of the Gantt below 480 px, `placeholder` alone for a dash, Markdown in option labels, a rule given an absurd audit value, the 40 MB header-scan figure | `src/xerscope/app/views/audit.py:81`, `src/xerscope/app/code_picker.py:46` | none |
 | ANALYSIS-10: 06A506a flags outside its population | `docs/quality-plan.md:37` | Flagged rows come from all activities, the checked rows only from those with an actual start | `src/xerscope/analysis/decm/schedule_metrics.py:397`, `src/xerscope/analysis/decm/schedule_metrics.py:398` | `docs/backlog.md:34` (DECM conformance; no line for this) |
 | TOOLS-05: numeric Activity IDs not searched by the anonymiser | `docs/quality-plan.md:38` | Only values of three characters or more with a letter are looked for in an output | `src/xerscope/anonymize.py:188` | none |
 | TOOLS-11: a `v*` tag publishes without the pull request gates | `docs/quality-plan.md:39` | The publish job waits for eight jobs of `tests`; no step checks that the tag is on `main`, and the pull-request-only checks do not run | `.github/workflows/tests.yml:572` | none |
@@ -1286,34 +1353,38 @@ These items are in the documents bound for `docs/archive/`, are not done in the 
 | PERF-10: weekly commitments recomputed | `docs/quality-plan.md:69` | `missed_commitments`, `ppc_series` and `lookahead_series` each call `committed` on the same weeks | `src/xerscope/analysis/progress.py:204`, `src/xerscope/analysis/progress.py:404` | none |
 | PERF-08, maintainer's call: standards scored when the Overview is drawn | `docs/quality-plan.md:71` | With background jobs on, the score job starts by itself | `src/xerscope/app/views/overview.py:206` | none (`question`) |
 | PERF-11: Debug block 14 computed while closed | `docs/quality-plan.md:75` | The variants are generated inside an expander that does not stop the run | `src/xerscope/app/views/debug.py:606` | none |
-| PERF-03, PERF-05, PERF-12, ANALYSIS-11: engine performance | `docs/quality-plan.md:84` | `compare_assignments` is not cached; `progress.py` imports `performance_pct` inside a function; the cost of the engine's result and of `weekly_gains` was not measured again | `src/xerscope/analysis/integrity.py:323`, `src/xerscope/app/diagnostic.py`, `src/xerscope/analysis/progress.py:588`, `src/xerscope/analysis/cpm.py:2155`, `src/xerscope/analysis/evm.py:1068` | none |
+| PERF-03, PERF-05, PERF-12, ANALYSIS-11: engine performance | `docs/quality-plan.md:84` | `compare_assignments` is not cached; `progress.py` imports `performance_pct` inside a function; the cost of the engine's result and of `weekly_gains` was not measured again | `src/xerscope/analysis/integrity.py:323`, `src/xerscope/app/diagnostic.py:349`, `src/xerscope/analysis/progress.py:588`, `src/xerscope/analysis/cpm.py:2155`, `src/xerscope/analysis/evm.py:1068` | none |
 | TST-15: call counts that bound each fixed page | `docs/quality-plan.md:93` | Some pages have counts; none bounds `cpm.schedule` or `to_datetime` | `tests/test_app_cache.py:447` | none |
-| Q3, structure option B: package splits | `docs/quality-plan.md:97`, `docs/structure-proposal.md:11`, `docs/structure-proposal.md:331` | `app/baseline/` and `app/files/`, `ui` sub-package, `views/debug` and `views/gantt` as functions, `xer/model` split, `cli` package, `analysis` sub-packages, test files per page | `src/xerscope/xer/model.py`, `src/xerscope/cli.py`, `src/xerscope/app/ui.py` | `docs/backlog.md:283` (Structure: complexity and duplications only) |
+| Q3, structure option B: package splits | `docs/quality-plan.md:97`, `docs/structure-proposal.md:11`, `docs/structure-proposal.md:331` | `app/baseline/` and `app/files/`, `ui` sub-package, `views/debug` and `views/gantt` as functions, `xer/model` split, `cli` package, `analysis` sub-packages, test files per page | `src/xerscope/xer/model.py:601`, `src/xerscope/cli.py:1045`, `src/xerscope/app/ui.py:67` | `docs/backlog.md:283` (Structure: complexity and duplications only) |
 | Structure: serialisers in the Power BI module | `docs/structure-proposal.md:17` | `anonymize` imports `csv_bytes` and `zip_frames` from `export` | `src/xerscope/anonymize.py:53` | `docs/backlog.md:283` (Structure) |
 | Structure: test files used as libraries | `docs/structure-proposal.md:22` | Test modules import from other `test_*` modules | `tests/test_app.py:37`, `tests/test_report.py:13` | none |
 | TOOLS-08: practice counts not ratcheted | `docs/quality-plan.md:127` | `scripts/fitness.py` counts neither file length, function length, nesting nor names | `scripts/fitness.py:44` | `docs/backlog.md:285` (complexity hotspots) |
 | TOOLS-07: demo series without several shapes | `docs/quality-plan.md:146` | No Project Baseline in a file, GUID, calendar exception, Must Finish By, cost or SF link in the demo | `src/xerscope/sample.py:807` | none |
-| `question`: the other items of the tests tracks | `docs/quality-plan.md:157` | TST-01 to TST-18 and the front audit's points are tracked in reports outside the repository: which are still open? | not checkable | none |
-| The archive across projects (ADR-0032, Proposed) | `docs/rewrite-study.md:224`, `docs/adr/0032-archive-with-project-key-and-movement-journal.md:5` | Pull requests 0 to 11: ingest, catalogue, journal, per-project rights, purge | no `src/xerscope/archive/` | none |
-| `question`, rewrite study | `docs/rewrite-study.md:257` | Option (b) first, or (c) from the start? | nothing coded | none |
-| `question`, rewrite study | `docs/rewrite-study.md:258` | Who may link or split two P6 identities into one project key, and from where? | nothing coded | none |
-| `question`, rewrite study | `docs/rewrite-study.md:260` | Journal pairs of consecutive updates only, or also pairs further apart? | nothing coded | none |
-| `question`, rewrite study | `docs/rewrite-study.md:261` | How long is `raw/` kept, and does a purge erase the journal? | nothing coded | none |
-| `question`, rewrite study | `docs/rewrite-study.md:263` | RTO, RPO, place of the backup and frequency of the restore drill? | nothing coded | none |
-| `question`, rewrite study | `docs/rewrite-study.md:265` | Until per-project rights exist, does every reader read every project; may the remote app write decisions? | nothing coded | none |
-| `question`, rewrite study | `docs/rewrite-study.md:267` | Is an encrypted volume unlocked by hand after a restart acceptable? | nothing coded | none |
-| `question`, rewrite study | `docs/rewrite-study.md:269` | Does the purge policy of 2026-11-24 apply to an archive deployment? | nothing coded | none |
-| `question`, rewrite study | `docs/rewrite-study.md:271` | Does P6 keep only stored period values (to confirm in the Oracle help)? | nothing coded | none |
-| `question`, structure proposal | `docs/structure-proposal.md:410` | Keep no re-exports in `xer/model.py`, or route importers through `xerscope.xer`? | `src/xerscope/xer/model.py` | `docs/backlog.md:283` (Structure) |
-| `question`, structure proposal | `docs/structure-proposal.md:416` | Split `cli` into `common` and `ask` only, or one module per group of subcommands? | `src/xerscope/cli.py` | `docs/backlog.md:283` (Structure) |
-| `question`, structure proposal | `docs/structure-proposal.md:417` | Keep `crosscheck.py`, or fold it into `verify/__init__.py`? | `src/xerscope/crosscheck.py` | `docs/backlog.md:283` (Structure) |
-| `question`, structure proposal | `docs/structure-proposal.md:418` | Make `xer/pmxml/` a sub-package? | `src/xerscope/xer/pmxml.py` | `docs/backlog.md:283` (Structure) |
+| `question`: the other items of the tests tracks | `docs/quality-plan.md:157` | TST-01 to TST-18 and the front audit's points are tracked in reports outside the repository: which are still open? | none | none |
+| CS-04: one block of narrow-screen styles | `docs/refactor-front/security-and-uncovered.md:24`, `docs/refactor-front-plan.md:29` | `style.css` holds two `@media (max-width: 640px)` blocks where the documents report one | `src/xerscope/app/style.css:328`, `src/xerscope/app/style.css:359` | none |
+| Structure PR 0a: fitness baseline not regenerated | `docs/structure-proposal.md:339` | 15 modules of `src/xerscope` have no entry in the baseline, `analysis/readings.py` among them | `tests/fitness_baseline.json:1` | none |
+| Front findings of the packages marked Done, not verified one by one | `docs/refactor-front-plan.md:1509` | The identifiers of appendix D under a package marked Done were proven by package only, not finding by finding | none | none |
+| The archive across projects (ADR-0032, Proposed) | `docs/rewrite-study.md:224`, `docs/adr/0032-archive-with-project-key-and-movement-journal.md:5` | Pull requests 0 to 11: ingest, catalogue, journal, per-project rights, purge | none (no `src/xerscope/archive/`) | none |
+| `question`, rewrite study | `docs/rewrite-study.md:257` | Option (b) first, or (c) from the start? | none | none |
+| `question`, rewrite study | `docs/rewrite-study.md:258` | Who may link or split two P6 identities into one project key, and from where? | none | none |
+| `question`, rewrite study | `docs/rewrite-study.md:260` | Journal pairs of consecutive updates only, or also pairs further apart? | none | none |
+| `question`, rewrite study | `docs/rewrite-study.md:261` | How long is `raw/` kept, and does a purge erase the journal? | none | none |
+| `question`, rewrite study | `docs/rewrite-study.md:263` | RTO, RPO, place of the backup and frequency of the restore drill? | none | none |
+| `question`, rewrite study | `docs/rewrite-study.md:265` | Until per-project rights exist, does every reader read every project; may the remote app write decisions? | none | none |
+| `question`, rewrite study | `docs/rewrite-study.md:267` | Is an encrypted volume unlocked by hand after a restart acceptable? | none | none |
+| `question`, rewrite study | `docs/rewrite-study.md:269` | Does the purge policy of 2026-11-24 apply to an archive deployment? | none | none |
+| `question`, rewrite study | `docs/rewrite-study.md:271` | Does P6 keep only stored period values (to confirm in the Oracle help)? | none | none |
+| `question`, structure proposal | `docs/structure-proposal.md:410` | Keep no re-exports in `xer/model.py`, or route importers through `xerscope.xer`? | `src/xerscope/xer/model.py:601` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:411` | P11a: send `diagnostic` to `app/debug/`, to a new top-level layer, or allow `analysis` to import `config` by an ADR? | `src/xerscope/app/diagnostic.py:45` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:416` | Split `cli` into `common` and `ask` only, or one module per group of subcommands? | `src/xerscope/cli.py:1045` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:417` | Keep `crosscheck.py`, or fold it into `verify/__init__.py`? | `src/xerscope/crosscheck.py:1` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:418` | Make `xer/pmxml/` a sub-package? | `src/xerscope/xer/pmxml.py:624` | `docs/backlog.md:283` (Structure) |
 | `question`, structure proposal | `docs/structure-proposal.md:419` | Move the shared helpers of `rules.py` to their own module? | `src/xerscope/analysis/rules.py:844` | `docs/backlog.md:283` (Structure) |
-| `question`, structure proposal | `docs/structure-proposal.md:420` | Do `app/widgets/`, `app/sidebar/` and a split of `ui.py`? | `src/xerscope/app/ui.py` | `docs/backlog.md:283` (Structure) |
-| `question`, structure proposal | `docs/structure-proposal.md:421` | Sort `tests/` into sub-folders? | `tests` | `docs/backlog.md:283` (Structure) |
-| `question`, structure proposal | `docs/structure-proposal.md:425` | Keep the prefix in names inside sub-packages? | `src/xerscope/app` | `docs/backlog.md:283` (Structure) |
-| `question`, structure proposal | `docs/structure-proposal.md:426` | Take `critical_path_test` out of `cpm.py`? | `src/xerscope/analysis/cpm.py` | `docs/backlog.md:283` (Structure) |
-| `question`, structure proposal | `docs/structure-proposal.md:427` | Add `cli/__main__.py` when `cli` becomes a package? | `src/xerscope/cli.py` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:420` | Do `app/widgets/`, `app/sidebar/` and a split of `ui.py`? | `src/xerscope/app/ui.py:67` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:421` | Sort `tests/` into sub-folders? | `tests/conftest.py:40` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:425` | Keep the prefix in names inside sub-packages? | `src/xerscope/app/baseline_file.py:1` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:426` | Take `critical_path_test` out of `cpm.py`? | `src/xerscope/analysis/cpm.py:2615` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:427` | Add `cli/__main__.py` when `cli` becomes a package? | `src/xerscope/cli.py:1045` | `docs/backlog.md:283` (Structure) |
 
 ## Statements that contradict the code
 
@@ -1323,7 +1394,6 @@ These statements are listed, not corrected. Read in full or nearly: README.md, C
 
 | Document | It says | Code | The code does |
 |---|---|---|---|
-| `README.md:94` | "Seven settings are required" | `deploy/compose.yaml:86`, `deploy/compose.yaml:88`, `deploy/compose.yaml:226` | Five variables stop the start when unset: `XERSCOPE_PATH`, `XERSCOPE_AUTH_PATH`, `XERSCOPE_HOST`, `XERSCOPE_AUTH_HOST`, `XERSCOPE_OIDC_CLIENT_ID` |
 | `docs/user-guide.md:317`, `docs/user-guide.md:938`, `docs/user-guide.fr.md:370`, `docs/user-guide.fr.md:1072` | The command line has 14 commands | `src/xerscope/cli.py:1035`, `src/xerscope/cli.py:1049` | `xerscope --help` lists 13, and so does the table of the guide |
 | `docs/user-guide.md:356`, `docs/user-guide.md:1407`, `docs/user-guide.fr.md:411` | The message reads "Choose the baseline in the window" | `src/xerscope/app/state.py:254` | The message reads "Choose the baseline in the Baseline window" |
 | `docs/user-guide.md:1021`, `docs/user-guide.fr.md:1156` | The option table, which holds every option, gives `sample` only `--out` and `--weeks` | `src/xerscope/cli.py:756` | `sample` also takes `--units` |
@@ -1362,5 +1432,6 @@ These statements are listed, not corrected. Read in full or nearly: README.md, C
 
 | Document | Question |
 |---|---|
+| `README.md:94` | "Seven settings are required": Compose enforces five (`deploy/compose.yaml:86`, `deploy/compose.yaml:88`, `deploy/compose.yaml:226`) and the two auth keys are needed at the first start only (`deploy/compose.yaml:51`, `deploy/compose.yaml:326`). Does the sentence count these seven? |
 | `docs/report.md:4` | Is there a French report guide, `manuel/guide-rapport.md`, in a separate documentation repository? This repository holds no such file, and the user guide covers the report. |
 | `docs/adr/README.md:60`, `docs/adr/README.md:76` | ADR-0031, 0033 to 0038, 0040, 0041, 0044 and 0045 read `Proposed` while their code is in the tree: are they accepted? |
