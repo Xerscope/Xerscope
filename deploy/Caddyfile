@@ -56,6 +56,8 @@
 # The first address names the certificate, the second keeps every Host accepted (no host filter).
 https://{$XERSCOPE_HOST}:8080, https://:8080 {
     tls {
+        protocols tls1.3   # TLS 1.2 and before refused; the key exchange is hybrid post-quantum when the browser has it
+        key_type p384
         # written out: for a *.ts.net name with no issuer Caddy asks tailscaled for the certificate
         # (modules/caddyhttp/autohttps.go, isTailscaleDomain), and tailscaled would hold the key again
         issuer acme {

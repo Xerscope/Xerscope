@@ -35,7 +35,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 ### Changed
 
 - Remote stack: the visitor's TLS session ends in Caddy, on both public names, no longer in tailscaled, which forwards
-  the bytes unopened and holds no key of them (ADR-0046). Caddy speaks HTTP/1.1 only. **To do on an existing stack**:
+  the bytes unopened and holds no key of them (ADR-0046). Caddy speaks HTTP/1.1 and TLS 1.3 only, and gives no session
+  ticket: a browser of before 2018-2020 no longer connects (docs/deploy.md §7). **To do on an existing stack**:
   two folders, `caddy-data/app` and `caddy-data/auth`, then delete tailscaled's old keys (docs/deploy.md §7, "Moving the
   end of TLS into Caddy").
 - The messages on the baseline are one short sentence each, with what to do; a **Why** button gives the cause, the

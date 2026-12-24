@@ -85,6 +85,8 @@ services:
                                                     # or ...@sha256:<digest>; docs/deploy.md §7). Docker Hub copy:
                                                     # XERSCOPE_CADDY_IMAGE=<docker-hub-login>/xerscope-caddy:<tag>
     network_mode: service:tailscale                 # listens on 127.0.0.1:8080 of that namespace only
+    # the adapter of caddy/notickets: the Caddyfile, TLS session tickets off; a Caddy without it does not start
+    command: [caddy, run, --config, /etc/caddy/Caddyfile, --adapter, caddyfile-no-tickets]
     environment:
       XERSCOPE_PATH: ${XERSCOPE_PATH:?secret URL prefix, e.g. openssl rand -hex 12}
       XERSCOPE_AUTH_PATH: ${XERSCOPE_AUTH_PATH:?the identity node's secret entry}   # masked in the redirect to Pocket ID
@@ -360,6 +362,7 @@ services:
   caddy-auth:                                       # in front of Pocket ID: rate limit, route filter, PKCE S256 only
     image: ${XERSCOPE_CADDY_IMAGE:-ghcr.io/xerscope/xerscope-caddy:latest}
     network_mode: service:tailscale-auth            # 127.0.0.1:8080 of that namespace only
+    command: [caddy, run, --config, /etc/caddy/Caddyfile, --adapter, caddyfile-no-tickets]   # as caddy
     environment:
       XERSCOPE_AUTH_PATH: ${XERSCOPE_AUTH_PATH:?the identity node's secret entry}   # 404 without it or its cookie
       XERSCOPE_PATH: ${XERSCOPE_PATH:?secret URL prefix, e.g. openssl rand -hex 12}   # masked in its log: every

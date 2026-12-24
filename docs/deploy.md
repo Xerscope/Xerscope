@@ -421,6 +421,10 @@ folder, as root, the app's node first:
    `docker compose exec tailscale rm -r /var/lib/tailscale/certs` and the same on `tailscale-auth`; then
    `rm -f pki/caddy.crt pki/caddy.key pki/caddy-auth.crt pki/caddy-auth.key`. Backups made before this still hold them.
 
+**What a reader needs**: a browser that speaks TLS 1.3, which is Chrome 70, Edge 79, Firefox 63, Safari 14 or iOS 12.2, or later
+([caniuse.com/tls1-3](https://caniuse.com/tls1-3)). Internet Explorer cannot connect, nor can a reader behind a company proxy that
+inspects traffic in TLS 1.2 only: try the URL from that network first.
+
 **To go back**, restore the old `compose.yaml`, Caddyfiles, `tailscale-serve.json` and `pki.sh`, run `sh pki.sh <app-uid>` and
 recreate the stack. tailscaled asks for its own certificate again. Keep `caddy-data/`.
 
@@ -652,6 +656,8 @@ misused a value when read. The backlog says what would change that measurement.
 | the page stays blank, Caddy log `_stcore/stream` with `"status": 403` | `XERSCOPE_HOST` is not the name in the address bar: the WebSocket's Origin is compared with it | the node's name without `https://` or a slash, in lower case, in `.env`; recreate the stack |
 | 429, Caddy log `"status": 429` | over 300 requests a minute from one address (a crawler, a retry loop, or many people behind one company proxy; one first visit is ~125) | wait a minute; if it is real use, raise `events` in `deploy/Caddyfile`, recreate the stack |
 | caddy log `unrecognized directive: rate_limit` | the stock `caddy` image runs instead of `xerscope-caddy` | `compose.yaml` and `.env` (`XERSCOPE_CADDY_IMAGE`) as in `deploy/` |
+| caddy or caddy-auth restarts, log `unrecognized config adapter` | an `xerscope-caddy` image older than this `compose.yaml` | update the Caddy image (§7) |
+| one reader gets `ERR_SSL_VERSION_OR_CIPHER_MISMATCH`, `ERR_SSL_PROTOCOL_ERROR` or a like message, the others do not | a browser or a company proxy without TLS 1.3 | §7, "What a reader needs" |
 | app lists no file | `XERSCOPE_EXPORTS` path/case, or permission | §5 |
 | the app container restarts while files load (`docker compose ps`: a recent start) | the memory cap: the kernel killed it | load fewer weeks at once, or raise `XERSCOPE_MEM_LIMIT` in `.env` within the host's free RAM (§7), recreate the stack |
 | old node still listed in the admin console | state volume deleted | delete the stale machine there |

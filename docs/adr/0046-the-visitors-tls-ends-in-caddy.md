@@ -38,6 +38,15 @@ reader's computer only. Funnel stays.
   does not send; Funnel carries no UDP.
 - The certificate, its key and the ACME account live in `caddy-data/app` and `caddy-data/auth` on the host, owned by 65532,
   mode 700, each mounted by its Caddy alone. Let's Encrypt gives 5 certificates per name per 7 days: a restart must not ask.
+- Both Caddys speak TLS 1.3 only (`protocols tls1.3`; ASVS 12.1.1 and ANSSI accept 1.2, and prefer 1.3), with a P-384 key.
+  The key exchange is the hybrid post-quantum X25519MLKEM768 when the browser has it, else X25519 or P-256 (Caddy's
+  defaults): requiring it would shut out the browsers that do not have it yet.
+- No session ticket. ANSSI SDE-NT-35 R20 bounds a ticket to 24 hours; Go announces 7 days (`crypto/tls`,
+  `maxSessionTicketLifetime`), and Caddy, which changes the key every 12 hours and keeps 4, takes one for 36 to 48 hours.
+  The Caddyfile has no setting for it, only the JSON has (`apps.tls.session_tickets.disabled`). `deploy/caddy/notickets/` is
+  a config adapter, Caddy's documented extension point: the standard Caddyfile adapter, then that setting. It refuses a
+  file without TLS, and `compose.yaml` names it, so a Caddy built without it does not start. The JSON written by hand
+  (two large files to rewrite) and an edit by a shell at each start (a failure to catch by hand) were refused.
 - `pki.sh` makes three certificates, no longer five: tailscaled is not a TLS client of the stack, so it no longer needs the
   internal CA (12.3.4).
 
@@ -63,18 +72,20 @@ reader's computer only. Funnel stays.
   a web server and a reverse proxy on one machine, and R11 asks that virtualised services on one machine have the same
   needs and exposure. Accepted: this deployment is one machine, its containers are not a physical separation, and whoever
   takes the host has everything. What Caddy does give is the protocol break by a relay we control (R8).
-- ANSSI SDE-NT-35 R20 asks for session tickets of 24 hours at most: not met. Go announces 7 days
-  (`crypto/tls`, `maxSessionTicketLifetime`; 604800 s measured on this Caddy). Caddy changes the ticket key every 12 hours
-  and keeps 4 (`modules/caddytls/sessiontickets.go`), so a ticket is accepted for 36 to 48 hours. The Caddyfile has no
-  setting for it: bounding it means a JSON configuration. Accepted: the keys live in Caddy's memory only, and a TLS 1.3
-  resumption makes a new key exchange (a TLS 1.2 one does not).
+- TLS 1.3 only shuts out Internet Explorer, browsers of before 2018-2020 (list in docs/deploy.md §7) and a company proxy that
+  inspects traffic in TLS 1.2. Without session tickets, each new connection makes a full handshake.
+- The adapter is about 25 lines of Go of ours, compiled again at each Caddy release.
 
 ## Verification
 
 CI (`deploy` and `signed-in` jobs) runs the stack behind HAProxy in TCP mode, which writes the header as tailscaled does,
 with Pebble, Let's Encrypt's test server, validating each name through that relay: the certificates are issued, a connection
 without a header is refused, a forged `X-Forwarded-For` is not believed, another or no server name gets no certificate, a
-restart orders nothing, and the passkey sign-in works in Chromium.
+restart orders nothing, TLS 1.2 is refused, no session ticket is given, and the passkey sign-in works in Chromium.
+
+HAProxy is in CI only, in Tailscale's place: a Funnel node needs the key of a real tailnet. The Caddy that stood there
+before opened the visitor's TLS, which is what this decision ends. HAProxy forwards the bytes unopened, behind the same
+PROXY protocol v2 header; the Caddy release forwards no raw TCP without one more module. Nothing of HAProxy runs on a host.
 
 Run on 2026-12-24 outside CI, with Tailscale v1.106.6's own ingress and TCP forwarding code in a Go test (no tailnet): the
 certificate issued through it, none of the path, a cookie or a header found in the bytes it carried, a renewal under traffic

@@ -1777,6 +1777,8 @@ def test_each_caddy_gets_and_holds_the_certificate_of_its_public_name(name, host
     tls = re.search(r"^    tls \{\n(.*?)^    \}\n", caddy, re.M | re.S).group(1)
     lines = [line.split(" #")[0].strip() for line in tls.splitlines() if not line.strip().startswith("#")]
     assert lines == [
+        "protocols tls1.3",
+        "key_type p384",
         "issuer acme {",
         "dir {$XERSCOPE_ACME_DIRECTORY:https://acme-v02.api.letsencrypt.org/directory}",
         "disable_http_challenge",
@@ -1789,6 +1791,24 @@ def test_each_caddy_gets_and_holds_the_certificate_of_its_public_name(name, host
     compose = (ROOT / "deploy" / "compose.yaml").read_text()
     assert re.search(rf"^\s+{host}: \$\{{{host}:\?", _service(compose, service), re.M)
     assert "XERSCOPE_ACME_DIRECTORY" not in compose  # the public authority on a host: CI alone names another
+
+
+@pytest.mark.oracle("standard")
+def test_no_caddy_gives_a_tls_session_ticket():
+    """ANSSI SDE-NT-35 v1.2 R20: 24 hours at most. The Caddyfile cannot bound a ticket, so both Caddys read theirs
+    through our adapter, which turns tickets off; the image refuses to build if it does not, and CI asks a real client."""
+    compose = (ROOT / "deploy" / "compose.yaml").read_text()
+    command = "command: [caddy, run, --config, /etc/caddy/Caddyfile, --adapter, caddyfile-no-tickets]"
+    for service in ("caddy", "caddy-auth"):
+        assert command in _service(compose, service), service
+    folder = ROOT / "deploy" / "caddy"
+    assert 'RegisterAdapter("caddyfile-no-tickets"' in (folder / "notickets" / "notickets.go").read_text()
+    caddy_release = re.search(r"^FROM caddy:([\d.]+)@", (folder / "Dockerfile").read_text(), re.M).group(1)
+    assert f"caddy/v2 v{caddy_release}\n" in (folder / "notickets" / "go.mod").read_text()
+    assert 'grep -q \'"session_tickets":{"disabled":true}\'' in (folder / "Dockerfile").read_text()
+    workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
+    for check in ('grep -q "New Session Ticket" tls13.txt', 'grep -q "alert protocol version" tls12.txt'):
+        assert check in workflow, check
 
 
 @pytest.mark.oracle("property")

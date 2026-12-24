@@ -327,7 +327,7 @@ jobs:
           docker compose -f compose.yaml -f ci/compose.edge.yaml config --quiet
           for site in Caddyfile Caddyfile.auth; do
             docker run --rm -e XERSCOPE_PATH -e XERSCOPE_AUTH_PATH -e XERSCOPE_HOST -e XERSCOPE_AUTH_HOST -v "$PWD/$site:/etc/caddy/Caddyfile:ro" -v "$PWD/pki:/pki:ro" \
-              "$XERSCOPE_CADDY_IMAGE" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+              "$XERSCOPE_CADDY_IMAGE" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile-no-tickets
           done
           echo "caddy=$XERSCOPE_CADDY_IMAGE" >> "$GITHUB_OUTPUT"
           echo "tailscale=$XERSCOPE_TAILSCALE_IMAGE" >> "$GITHUB_OUTPUT"
@@ -573,6 +573,22 @@ jobs:
           app_get "" | grep -q " 404 "
           auth_get "" | grep -q " 404 "
           test "$(docker compose logs --no-color pebble | grep -c order-plz)" -eq "$orders"
+      - name: Both public names speak TLS 1.3 only, with a P-384 key, and give no session ticket (ADR-0046)
+        run: |
+          greet() {   # <public name> <port> <option>: the input stays open 3 s, a ticket comes after the handshake
+            sleep 3 | openssl s_client -connect "127.0.0.1:$2" -servername "$1" -CAfile ci/pebble-root.pem \
+              -verify_return_error "$3" 2>&1 || true
+          }
+          for node in "$XERSCOPE_HOST 8443" "$XERSCOPE_AUTH_HOST 9443"; do
+            read -r name port <<< "$node"
+            greet "$name" "$port" -tls1_3 > tls13.txt
+            grep -q "New, TLSv1.3, " tls13.txt && grep -q "Verify return code: 0 (ok)" tls13.txt
+            grep -q "Server public key is 384 bit" tls13.txt
+            if grep -q "New Session Ticket" tls13.txt; then echo "$name gives a session ticket"; exit 1; fi
+            greet "$name" "$port" -tls1_2 > tls12.txt
+            grep -q "alert protocol version" tls12.txt   # refused by Caddy itself, not merely unreachable
+            echo "$name: TLS 1.3 without a ticket, TLS 1.2 refused"
+          done
       - name: Rate limits, last (they block the runner's address for a minute)
         run: |  # every request counted before any sign-in work: 300 a minute on each node
           flood() {   # <public name> <port> <path>: 310 requests through the relay on one connection

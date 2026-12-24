@@ -89,7 +89,7 @@ them 90 days, the app's machine can neither read nor change them there, and five
 
 | From | To | How |
 |---|---|---|
-| The browser | Caddy, on both public names, through Tailscale Funnel and tailscaled, which forward the bytes unopened | HTTPS (HTTP/1.1), TLS 1.2 or 1.3, a Let's Encrypt certificate whose key Caddy holds |
+| The browser | Caddy, on both public names, through Tailscale Funnel and tailscaled, which forward the bytes unopened | HTTPS (HTTP/1.1), TLS 1.3 only, no session ticket, a Let's Encrypt certificate whose P-384 key Caddy holds |
 | tailscaled | its Caddy, `127.0.0.1:8080` | the browser's TLS as it arrived, behind a PROXY protocol header with the visitor's address; a connection without that header is refused; it never leaves the network namespace the two containers share |
 | Caddy, both | Let's Encrypt | HTTPS: certificate orders and renewals (the challenge comes back on 443, through Funnel) |
 | Caddy | oauth2-proxy, the app | TLS, the internal CA only |
