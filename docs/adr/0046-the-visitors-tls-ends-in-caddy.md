@@ -78,7 +78,9 @@ restart orders nothing, and the passkey sign-in works in Chromium.
 
 Run on 2026-12-24 outside CI, with Tailscale v1.106.6's own ingress and TCP forwarding code in a Go test (no tailnet): the
 certificate issued through it, none of the path, a cookie or a header found in the bytes it carried, a renewal under traffic
-without a failed request. Run it again when Tailscale is bumped.
+without a failed request. On both nodes, the memory of the process running that code held neither the private key Caddy
+serves with, nor the path, nor the cookie; the same search finds them in Caddy's memory, and finds a word sent in clear in
+both. Run it again when Tailscale is bumped.
 
 **Only the real host proves** that the Funnel relay lets the challenge through for a first issuance on a `ts.net` name:
 Tailscale's own code uses tls-alpn-01 there at renewals (`feature/acme/cert.go`). docs/deploy.md §7 gives the way back.

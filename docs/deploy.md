@@ -410,8 +410,9 @@ folder, as root, the app's node first:
 
 1. If `readers/emails.txt` still lists emails, add each reader's `sub` first (§3, "Moving a readers file from emails to
    subs", step 1). Make the two `caddy-data/` folders (§3). Copy `compose.yaml`, `Caddyfile`, `Caddyfile.auth`,
-   `tailscale-serve.json` and `pki.sh` from `deploy/` over the old ones, then `chmod 644 Caddyfile Caddyfile.auth`. If `pki/`
-   holds no `app.crt`, `oauth2.crt` or `idp.crt`, run `sh pki.sh <app-uid>`.
+   `tailscale-serve.json`, `issuer_keys.py` and `pki.sh` from `deploy/` over the old ones, then
+   `chmod 644 Caddyfile Caddyfile.auth issuer_keys.py`. If `pki/` holds no `app.crt`, `oauth2.crt` or `idp.crt`, run
+   `sh pki.sh <app-uid>`.
 2. `docker compose pull && docker compose up -d --force-recreate tailscale caddy`. Wait for `certificate obtained successfully`
    in `docker compose logs caddy`.
 3. The same for the identity node: `docker compose up -d --force-recreate tailscale-auth caddy-auth`, its log.
