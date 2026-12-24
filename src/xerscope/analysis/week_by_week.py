@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from xerscope.analysis.evm import CodeFilter, _elapsed, performance_pct
+from xerscope.analysis.evm import CodeFilter, elapsed_share, performance_pct
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
@@ -51,7 +51,7 @@ def work_of_the_week(opening: Snapshot, closing: Snapshot) -> pd.DataFrame:
             "clndr_id": tasks["clndr_id"],
         }
     )
-    due = _elapsed(opening, left, "start", "finish", "clndr_id", closing.data_date).fillna(0.0)
+    due = elapsed_share(opening, left, "start", "finish", "clndr_id", closing.data_date).fillna(0.0)
     return pd.DataFrame(
         {
             "pv_gain_hr": budget_hr * (100 - done_before) / 100 * due,

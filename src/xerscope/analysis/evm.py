@@ -177,7 +177,7 @@ class _Spread:
             axis = TimeAxis(snapshot.calendar(calendar_id), first_day, last_day)
             work_starts, work_finishes = axis.work_many(group[start]), axis.work_many(group[finish])
             group_hours = group[hours].to_numpy(float)
-            # as _elapsed (Schedule %): a span of zero or negative working time (finish not after start)
+            # as elapsed_share (Schedule %): a span of zero or negative working time (finish not after start)
             # is all at once at its finish
             instant = work_finishes <= work_starts
             if (~instant).any():
@@ -227,7 +227,7 @@ def pv_curve(baseline: Baseline, snapshot: Snapshot | None = None) -> pd.DataFra
     return curve[["date", "pv_hr", "pv_cum_hr", "pv_pct"]]
 
 
-def _elapsed(
+def elapsed_share(
     snapshot: Snapshot, frame: pd.DataFrame, start: str, finish: str, calendar: str, when: pd.Timestamp,
     working_time: bool = True,
 ) -> pd.Series:  # fmt: skip
@@ -266,7 +266,7 @@ def schedule_pct(baseline: Baseline, when: pd.Timestamp) -> pd.Series:
     Labor Units and up to the current Planned Finish for Planned Value Cost; the baseline finish is
     used (docs/backlog.md, Earned value against Oracle P6)."""
     # unrounded: per-activity PV must sum to ev_point's PV; tables round on display
-    return 100 * _elapsed(baseline.snapshot, baseline.frame, "ev_start", "ev_finish", "bl_clndr_id", when)
+    return 100 * elapsed_share(baseline.snapshot, baseline.frame, "ev_start", "ev_finish", "bl_clndr_id", when)
 
 
 def planned_value_cost(baseline: Baseline, when: pd.Timestamp) -> pd.Series:
@@ -275,12 +275,12 @@ def planned_value_cost(baseline: Baseline, when: pd.Timestamp) -> pd.Series:
 
     The activity's share runs to the baseline finish, as in ``schedule_pct`` (UNRESOLVED there)."""
     snapshot, frame, costs = baseline.snapshot, baseline.frame, baseline.assignment_costs
-    by_assignment = costs["cost"] * _elapsed(
+    by_assignment = costs["cost"] * elapsed_share(
         snapshot, costs, "start", "finish", "clndr_id", when, PV_COST_WORKING_TIME
     ).fillna(0.0)
     planned = by_assignment.groupby(costs["task_code"]).sum().reindex(frame.index).fillna(0.0)
     assigned = costs.groupby("task_code")["cost"].sum().reindex(frame.index).fillna(0.0)
-    activity_share = _elapsed(snapshot, frame, "ev_start", "ev_finish", "bl_clndr_id", when, PV_COST_WORKING_TIME)
+    activity_share = elapsed_share(snapshot, frame, "ev_start", "ev_finish", "bl_clndr_id", when, PV_COST_WORKING_TIME)
     return planned + (frame["bl_cost"] - assigned) * activity_share.fillna(0.0)
 
 
@@ -318,7 +318,7 @@ def pv_labor_check(snapshot: Snapshot, baseline: Baseline | None) -> tuple[pd.Da
     costs = baseline.assignment_costs
     costs = costs[costs["task_code"].isin(values.index)]
     labor = costs[costs["labor"].astype(bool)]
-    share = _elapsed(
+    share = elapsed_share(
         baseline.snapshot, labor, "start", "finish", "clndr_id", snapshot.data_date, PV_COST_WORKING_TIME
     ).fillna(0.0)
     by_assignment = (labor["labor_hr"] * share).groupby(labor["task_code"]).sum()
@@ -333,7 +333,7 @@ def pv_labor_check(snapshot: Snapshot, baseline: Baseline | None) -> tuple[pd.Da
 
     def activity_pv(when: pd.Timestamp, working_time: bool) -> float:
         frame = baseline.frame.loc[values.index]
-        share = _elapsed(baseline.snapshot, frame, "ev_start", "ev_finish", "bl_clndr_id", when, working_time)
+        share = elapsed_share(baseline.snapshot, frame, "ev_start", "ev_finish", "bl_clndr_id", when, working_time)
         return float((frame["ev_labor_hr"] * share.fillna(0.0)).sum())
 
     totals = pd.DataFrame(
