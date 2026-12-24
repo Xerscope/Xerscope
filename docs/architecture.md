@@ -407,7 +407,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 
 - **`streamlit_app.py`:** declares the pages in six sections (`st.navigation`, ADR-0040): Overview, Schedule,
   Changes, Progress, Quality, Reports. `ui.page_menu` draws them in the sidebar and `ui.section_tabs` the pages
-  of the section shown, above the page. The Debug page is left out on a
+  of the section shown, above the page. On a phone the menu covers the page: `page_menu.js`, a component of its
+  own (the CSP refuses an inline script), shuts it once an entry is picked. The Debug page is left out on a
   locked deployment (`XERSCOPE_DATA_LOCKED`) unless `XERSCOPE_DEBUG_PAGE=1` (`session.debug_page`). It
   keeps the app out of the file-reading worker processes (`__mp_main__`).
 - **`baselines.py`:** which baseline each update is measured against, as the session chose it:
