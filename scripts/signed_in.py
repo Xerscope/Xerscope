@@ -8,8 +8,18 @@ readers, one in the readers file (by its ``sub``) and one not, then checks that:
 - the other one is refused by oauth2-proxy, although their passkey is good;
 - a request without a session is sent to sign in, whatever identity its headers claim;
 - the page's WebSocket opens from the app's own origin only;
+- with a reader's cookies, oauth2-proxy's other pages answer 404, however their address is encoded, and no
+  answer gives the ID token or names the reader;
+- Pocket ID keeps no session once it has sent the reader to the app: its account page asks to sign in;
+- after Sign out, the same browser signs in again;
+- the page a refused reader gets prints no version and its script is not blocked by the policy;
 - every cookie is Secure, HttpOnly, SameSite and tied to its host, but the ones of ``COOKIES_APART``;
-- once signed out, a copy of the reader's cookies reads nothing, neither the page nor a file;
+- restarting the session store and the app, which signs everybody out, closes a page already open;
+- an address oauth2-proxy refuses as a redirect leaves no secret prefix in its log;
+- once signed out, with the button or by typing the address, a copy of the reader's cookies reads nothing:
+  oauth2-proxy holds the session and has deleted it;
+- a restart of the session store brings no session back, nor does the next sign-in;
+- with the session store stopped, a reader's cookies open nothing;
 - no container's log holds a prefix, a login code, the client's secret or a session cookie;
 - with oauth2-proxy stopped, the app answers nobody.
 
@@ -42,6 +52,24 @@ PEBBLE = "https://127.0.0.1:15000"  # its management API: the root and intermedi
 PEBBLE_API_CA = "ci/pebble.minica.pem"  # copied out of its image (deploy/ci/compose.edge.yaml)
 ROOM = 120  # requests of the last minute a page may be opened after: a first visit makes 170, the nodes allow 300
 WAIT = 60_000  # milliseconds for a page to show what is expected
+# Under the prefix's oauth2/: the pages a reader does not need, and addresses that Caddy's decoded and cleaned path
+# takes for others than oauth2-proxy's router, which reads them encoded (v7.15.6 oauthproxy.go, UseEncodedPath).
+CLOSED_PAGES = (
+    "userinfo",
+    "auth",
+    "none",
+    "static/x",
+    "static%2Fx",
+    "auth%2F..%2Fstatic%2Fx",
+    "userinfo%2F..%2Fstatic%2Fx",
+    "x/%2e%2e/static/x",
+    "x%2F..%2Fsign_in",
+    "x%2F..%2Fstart",
+    "x%2F..%2Fsign_out",
+    "x%2F..%2Fcallback",
+)
+OPEN_PAGES = {"start": 302, "static/css/bulma.min.css": 200}  # of the pages Caddy passes on
+IDENTITY_HEADERS = ("authorization:", "x-auth-request", "gap-auth")
 
 # What a cookie may lack, and why (OWASP ASVS 5.0.0 3.3.1 to 3.3.4).
 COOKIES_APART = {
@@ -207,6 +235,19 @@ def sign_in(page, stack: Stack) -> int:
     return answered.value.status
 
 
+def refused(page, stack: Stack, check) -> None:
+    """Sign in outside the readers file: 403 on a page that keeps to the policy and names no version (13.4.6)."""
+    blocked = []
+    page.on("console", lambda line: blocked.append(line.text) if "Content Security Policy" in line.text else None)
+    status = sign_in(page, stack)
+    check(f"a passkey outside the readers file: {status} at the callback, 403 expected", status == 403)
+    page.wait_for_load_state()
+    page.wait_for_timeout(1000)  # its script is inline: a refusal is in the console by then
+    check(f"the refusal page: nothing blocked by the policy: {blocked[:1]}", not blocked)
+    text = page.locator("body").inner_text()
+    check("the refusal page names no version of oauth2-proxy", "version" not in text.lower())
+
+
 def app_text(page) -> str:
     """Return the text of the app once it has drawn a page or its refusal."""
     page.locator("[data-testid=stSidebar], [data-testid=stAlert]").first.wait_for()
@@ -214,21 +255,26 @@ def app_text(page) -> str:
     return page.locator("body").inner_text()
 
 
-def ask(stack: Stack, path: str, headers: dict[str, str]) -> str:
-    """Return the head of the app node's answer to a request no browser would send."""
+def send(line: ssl.SSLSocket, stack: Stack, path: str, headers: dict[str, str]) -> str:
+    """Send one GET on a connection to the app node; return the head of its answer."""
     lines = [f"GET /{stack.prefix}/{path} HTTP/1.1", f"Host: {stack.app}"]
     lines += [f"{name}: {value}" for name, value in headers.items()]
+    line.sendall(("\r\n".join(lines) + "\r\n\r\n").encode())
+    return line.recv(65536).decode("latin-1").split("\r\n\r\n")[0]
+
+
+def ask(stack: Stack, path: str, headers: dict[str, str]) -> str:
+    """Return the head of the app node's answer to a request no browser would send."""
     with connection(stack, "app") as line:
-        line.sendall(("\r\n".join(lines) + "\r\n\r\n").encode())
-        return line.recv(65536).decode("latin-1").split("\r\n\r\n")[0]
+        return send(line, stack, path, headers)
 
 
 def status_of(head: str) -> int:
     return int(head.split()[1])
 
 
-def handshake(stack: Stack, cookies: str, origin: str | None) -> int:
-    """Return the status of the page's WebSocket handshake with a reader's cookies, asked from ``origin``."""
+def websocket_headers(cookies: str, origin: str | None) -> dict[str, str]:
+    """Return the headers of the page's WebSocket handshake with a reader's cookies, asked from ``origin``."""
     headers = {
         "Connection": "Upgrade",
         "Upgrade": "websocket",
@@ -236,7 +282,27 @@ def handshake(stack: Stack, cookies: str, origin: str | None) -> int:
         "Sec-WebSocket-Key": base64.b64encode(os.urandom(16)).decode(),
         "Cookie": cookies,
     }
-    return status_of(ask(stack, "_stcore/stream", headers | ({"Origin": origin} if origin else {})))
+    return headers | ({"Origin": origin} if origin else {})
+
+
+def handshake(stack: Stack, cookies: str, origin: str | None) -> int:
+    """Return the status of the page's WebSocket handshake with a reader's cookies, asked from ``origin``."""
+    return status_of(ask(stack, "_stcore/stream", websocket_headers(cookies, origin)))
+
+
+def is_closed(line: ssl.SSLSocket, seconds: float) -> bool:
+    """Return whether the other end closes this connection within ``seconds``."""
+    deadline = time.monotonic() + seconds
+    while (left := deadline - time.monotonic()) > 0:
+        line.settimeout(left)
+        try:
+            if not line.recv(65536):
+                return True
+        except TimeoutError:
+            break
+        except OSError:
+            return True
+    return False
 
 
 def cookie_faults(cookie: dict) -> set[str]:
@@ -265,6 +331,103 @@ def files_of(stack: Stack, cookies: str, expected: int, check, moment: str) -> N
         check(f"{moment}, /{path} with the reader's cookies: {status}, {expected} expected", status == expected)
 
 
+def gives_identity(head: str) -> bool:
+    """Return whether an answer's head carries the reader's name or token."""
+    return any(line.lower().startswith(IDENTITY_HEADERS) for line in head.split("\r\n"))
+
+
+def closed_pages(stack: Stack, cookies: str, check, moment: str) -> None:
+    """Check oauth2-proxy's pages as a browser reaches them: none names the reader (ASVS 5.0.0 7.4.1)."""
+    for path, expected in (OPEN_PAGES | dict.fromkeys(CLOSED_PAGES, 404)).items():
+        head = ask(stack, f"oauth2/{path}", {"Cookie": cookies})
+        status, is_named = status_of(head), gives_identity(head)
+        sentence = f"{moment}, /oauth2/{path}: {status}, {expected} expected, identity in the headers: {is_named}"
+        check(sentence, status == expected and not is_named)
+
+
+def cookies_of(page, stack: Stack) -> tuple[list[dict], str]:
+    """Return the app's cookies of a browser, as it holds them and as the Cookie header it sends."""
+    own = [cookie for cookie in page.context.cookies() if cookie["domain"].lstrip(".") == stack.app]
+    return own, "; ".join(f"{cookie['name']}={cookie['value']}" for cookie in own)
+
+
+def identity_session_is_over(page, stack: Stack, check) -> None:
+    """Check that Pocket ID's session ended with the redirect to the app (ADR-0031, ASVS 5.0.0 7.4.1)."""
+    names = {cookie["name"] for cookie in page.context.cookies(f"https://{stack.auth}/")}
+    check(f"Pocket ID keeps no session cookie: {sorted(names)}", "__Host-access_token" not in names)
+    stack.wait_for_room()
+    account = page.context.new_page()
+    account.goto(stack.entry_url("settings/account"))
+    account.wait_for_timeout(5000)
+    path = urlsplit(account.url).path
+    check(f"Pocket ID's account page asks to sign in: {path}", path.startswith("/login"))
+    account.close()
+
+
+def signs_in_again(page, stack: Stack, check, moment: str) -> None:
+    """Check that the browser whose session ended signs in again, and again keeps no session at Pocket ID."""
+    stack.wait_for_room()
+    page.goto(stack.app_url)
+    page.get_by_role("button", name="Sign in").click()  # the passkey; the consent was given the first time
+    text = app_text(page)
+    names = {cookie["name"] for cookie in page.context.cookies(f"https://{stack.auth}/")}
+    check(f"{moment}, the same browser signs in again", "Overview" in text)
+    check("and Pocket ID keeps no session cookie", "__Host-access_token" not in names)
+
+
+def sign_out_typed(page, stack: Stack, check) -> None:
+    """Check that signing out by the address, unknown to the app, ends a copy of the cookies too (7.4.1)."""
+    _, line = cookies_of(page, stack)
+    files_of(stack, line, 200, check, "signed in again")
+    ask(stack, "oauth2/sign_out", {"Cookie": line})
+    files_of(stack, line, 302, check, "after /oauth2/sign_out typed")
+
+
+def everybody_signed_out(page, stack: Stack, check) -> None:
+    """Check the command of docs/deploy.md §7 that signs everybody out: it closes a page already open (7.4.1).
+
+    The store's restart alone would not: an open page talks to the app alone.
+    """
+    _, cookies = cookies_of(page, stack)
+    with connection(stack, "app") as line:
+        head = send(line, stack, "_stcore/stream", websocket_headers(cookies, f"https://{stack.app}"))
+        check(f"a page is left open: {status_of(head)}, 101 expected", status_of(head) == 101)
+        subprocess.run(["docker", "compose", "restart", "sessions", "xerscope"], check=True, capture_output=True)
+        check("after the restart of the store and the app, the open page is closed", is_closed(line, 10))
+    wait = ["docker", "compose", "up", "-d", "--no-deps", "--wait", "--wait-timeout", "180", "xerscope"]
+    subprocess.run(wait, check=True, capture_output=True)
+    files_of(stack, cookies, 302, check, "after the restart of the store and the app")
+    signs_in_again(page, stack, check, "after the restart of the store and the app")
+
+
+def refused_redirects(stack: Stack, check) -> None:
+    """Ask for addresses oauth2-proxy refuses as a redirect, and logs (v7.15.6 pkg/app/redirect/validator.go).
+
+    Each holds the secret prefix: ``leaks`` then reads the logs.
+    """
+    for page in ("sign_in", "start", "sign_out", "callback"):
+        ask(stack, f"oauth2/{page}?x=/../auth", {})
+    for path in ("/x", "x//y", "x/./y", "x/%2e%2e/y"):
+        head = ask(stack, path, {})
+        sent_to = dict(line.split(": ", 1) for line in head.split("\r\n")[1:]).get("Location", "")
+        status = status_of(ask(stack, sent_to.removeprefix(f"/{stack.prefix}/"), {})) if sent_to else 0
+        check(f"without a session, /{path}: sent to sign in, then {status}, 302 expected", status == 302)
+
+
+def store_restarted(page, stack: Stack, check) -> str:
+    """Check that no session outlives the store's restart, not even once its reader signs in again.
+
+    Return the Cookie header of the reader's new session.
+    """
+    _, old = cookies_of(page, stack)
+    subprocess.run(["docker", "compose", "restart", "sessions"], check=True, capture_output=True)
+    time.sleep(3)
+    files_of(stack, old, 302, check, "after the session store's restart")
+    signs_in_again(page, stack, check, "after the session store's restart")  # its old cookie goes with the callback
+    files_of(stack, old, 302, check, "the reader signed in again, a copy from before the restart")
+    return cookies_of(page, stack)[1]
+
+
 def signed_in(page, stack: Stack, check) -> None:
     """Check what the listed reader gets, then that signing out ends it for a copy of the cookies too."""
     status = sign_in(page, stack)
@@ -273,9 +436,8 @@ def signed_in(page, stack: Stack, check) -> None:
     cookies = page.context.cookies()
     faults = {cookie["name"]: cookie_faults(cookie) for cookie in cookies}
     check(f"cookies {sorted(faults)}: {[item for item in faults.items() if item[1]]}", not any(faults.values()))
-    own = [cookie for cookie in cookies if cookie["domain"].lstrip(".") == stack.app]
+    own, line = cookies_of(page, stack)
     stack.secrets.update(cookie["value"] for cookie in cookies if cookie["httpOnly"])
-    line = "; ".join(f"{cookie['name']}={cookie['value']}" for cookie in own)
     origins = {
         f"https://{stack.app}": 101,
         f"http://{stack.app}": 403,
@@ -289,13 +451,16 @@ def signed_in(page, stack: Stack, check) -> None:
         status = handshake(stack, line, origin)
         check(f"WebSocket from {origin}: {status}, {expected} expected", status == expected)
     files_of(stack, line, 200, check, "signed in")
+    closed_pages(stack, line, check, "signed in")
+    identity_session_is_over(page, stack, check)
     with page.context.expect_page() as opened:  # the link opens a tab of its own
         page.get_by_role("link", name="Sign out").click()
     opened.value.wait_for_load_state()
     left = {cookie["name"] for cookie in page.context.cookies(stack.app_url)}
     check(f"Sign out leaves no session cookie: {sorted(left)}", "__Host-xerscope" not in left)
     stack.wait_for_room()
-    files_of(stack, line, 403, check, "after Sign out")  # the app's own refusal: oauth2-proxy still takes the cookie
+    files_of(stack, line, 302, check, "after Sign out")  # sent to sign in: oauth2-proxy deleted the session
+    closed_pages(stack, line, check, "after Sign out")
     copy = page.context.browser.new_context()
     copy.on("request", stack.count)
     copy.add_cookies(own)
@@ -313,8 +478,10 @@ def leaks(stack: Stack) -> list[str]:
     return [line.split("|")[0].strip() for line in logs.splitlines() if any(value in line for value in stack.secrets)]
 
 
-def sign_in_stopped(stack: Stack, check) -> None:
-    """Check that the app is out of reach, not open, while oauth2-proxy is down."""
+def sign_in_stopped(stack: Stack, cookies: str, check) -> None:
+    """Check that the app is out of reach, not open, while the session store, then oauth2-proxy, is down."""
+    subprocess.run(["docker", "compose", "stop", "sessions"], check=True, capture_output=True)
+    files_of(stack, cookies, 302, check, "session store stopped")
     subprocess.run(["docker", "compose", "stop", "oauth2-proxy"], check=True, capture_output=True)
     for path in ("", "_stcore/health", "_stcore/host-config", "static/x.js", "media/x.csv"):
         status = status_of(ask(stack, path, {}))
@@ -335,13 +502,18 @@ def run(browser, stack: Stack, client_secret: str, readers: Path, check) -> None
         people[name] = new_visitor(browser, stack)
         enrol(people[name], stack, code)
     stack.wait_for_room()
-    status = sign_in(people[OTHER], stack)
-    check(f"a passkey outside the readers file: {status} at the callback, 403 expected", status == 403)
+    refused(people[OTHER], stack, check)
     stack.wait_for_room()
     signed_in(people[READER], stack, check)
+    signs_in_again(people[READER], stack, check, "after Sign out")
+    sign_out_typed(people[READER], stack, check)
+    signs_in_again(people[READER], stack, check, "after /oauth2/sign_out typed")
+    everybody_signed_out(people[READER], stack, check)
+    cookies = store_restarted(people[READER], stack, check)
+    refused_redirects(stack, check)
     held = leaks(stack)
     check(f"no log holds a prefix, a code, a secret or a session cookie: {sorted(set(held))}", not held)
-    sign_in_stopped(stack, check)
+    sign_in_stopped(stack, cookies, check)
 
 
 def main() -> int:

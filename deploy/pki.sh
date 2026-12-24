@@ -1,13 +1,13 @@
 #!/bin/sh
 # Internal CA for deploy/compose.yaml (ADR-0031, OWASP ASVS 5.0.0 12.3.3 and 12.3.4): every hop
-# inside the stack (Caddy -> oauth2-proxy, Caddy -> app, Caddy and oauth2-proxy -> Pocket ID) is TLS, each
+# inside the stack (Caddy -> oauth2-proxy, Caddy -> app, Caddy and oauth2-proxy -> Pocket ID, oauth2-proxy -> the session store) is TLS, each
 # client trusting this CA only. The certificates of the two public names are not made here: each Caddy gets
 # its own from Let's Encrypt (ADR-0046). Run once from this folder, as root on the host:
 #
 #   sh pki.sh <app-uid>          # the app's account, XERSCOPE_UID (65532 by default)
 #
 # It writes pki/: ca.crt (public), one certificate and key per server. A key is readable by the
-# account of the container that serves it, and by nobody else. The CA key signs the three
+# account of the container that serves it, and by nobody else. The CA key signs the four
 # certificates, then is deleted: a new certificate means a new CA, i.e. this script again
 # (once a year, before the certificates expire: openssl x509 -enddate -noout -in pki/app.crt).
 set -eu
@@ -43,13 +43,14 @@ issue() {
 issue app       # Streamlit (server.sslCertFile), dialled by caddy
 issue oauth2    # oauth2-proxy, dialled by caddy
 issue idp       # Pocket ID, dialled by caddy-auth and oauth2-proxy
+issue sessions  # the session store (Valkey), dialled by oauth2-proxy
 
 rm -f ca.key ca.srl
 chmod 755 .                            # the containers' accounts open the folder; each key stays 600
-chmod 644 ca.crt app.crt oauth2.crt idp.crt
-chmod 600 app.key oauth2.key idp.key
+chmod 644 ca.crt app.crt oauth2.crt idp.crt sessions.crt
+chmod 600 app.key oauth2.key idp.key sessions.key
 chown "$app_uid" app.key               # the app runs as XERSCOPE_UID
-chown 65532 oauth2.key idp.key         # the distroless images' nonroot user
+chown 65532 oauth2.key idp.key sessions.key   # the distroless images' nonroot user; Valkey runs as it too
 cd ..
 rm -rf "$out" && mv "$out.new" "$out"
-echo "pki/: CA and three certificates, valid $days days"
+echo "pki/: CA and four certificates, valid $days days"

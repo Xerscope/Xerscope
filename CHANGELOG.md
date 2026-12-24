@@ -28,6 +28,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   time gap of the update on the old plan and on the new one.
 - Remote stack: the logs go to a second machine over TLS, kept 90 days, and repeated failed sign-ins send a mail
   (`deploy/logs/`, docs/deploy.md §12).
+- Remote stack: a daily check mails when a certificate is near its end or missing, when Certificate Transparency shows a
+  certificate of a public name whose key the stack never held, and when the check could not look, and on the third day
+  without an "ok", which also tells that the logs stopped arriving (`deploy/logs/certificates.py`, `silence.sh`, ADR-0046). **To do on an existing
+  stack**: the two cron lines of docs/deploy.md §12.
 - Earned value: how far each SPI can be trusted. The share of the hours on tasks that did not change, the range the SPI
   would have if the tasks added, deleted or given another budget were counted otherwise, and the list of these tasks.
   The SPI stays P6's.
@@ -38,9 +42,26 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Changed
 
+- Remote stack, sessions (OWASP ASVS 5.0.0 7.4.1): oauth2-proxy keeps the sessions on the server, in a new service
+  `sessions` (Valkey 9.2.2, in memory, TLS 1.3): signing out, with the button or by the address, ends every copy of the
+  session cookie. Its pages other than the sign-in's answer 404, matched on the address as sent, and none gives the
+  reader's name or ID token. Pocket ID's own session ends when it sends the reader to the app; oauth2-proxy's error page
+  works under the Content-Security-Policy and names no version. **To do on an existing stack**: docs/deploy.md §7,
+  "Adding the session store to an existing stack"; every reader signs in again.
+- Remote stack: the logs reach the second machine in TLS 1.3 only. Copy `send.conf` and `receive.conf` again.
+- Remote stack: to sign everybody out, `docker compose restart sessions xerscope`; the session store's restart alone
+  leaves the pages already open.
+- Remote stack: a visitor cannot keep a failed sign-in out of the alert mail with a long header or an encoded address, and
+  caddy-auth's log holds no request header but the browser's name. The identity node also answers 404 to Pocket ID's
+  sign-in from another device, which no reader uses.
+- Remote stack: oauth2-proxy's log no longer gets the secret prefix from an address it refuses as a redirect.
+- Remote stack: when a reader left in the middle of an answer of oauth2-proxy, Caddy's error log printed the secret
+  prefix (the `X-Forwarded-Uri` header). It is masked.
+- IT deployment guides (English and French): option C describes the stack as it is (passkeys, two nodes, five images,
+  its mounts, backup and removal) instead of the shared password it replaced.
 - Remote stack: the visitor's TLS session ends in Caddy, on both public names, no longer in tailscaled, which forwards
-  the bytes unopened and holds no key of them (ADR-0046). Caddy speaks HTTP/1.1 and TLS 1.3 only, and gives no session
-  ticket: a browser of before 2018-2020 no longer connects (docs/deploy.md §7). **To do on an existing stack**:
+  the bytes unopened and holds no key of them (ADR-0046). Caddy speaks HTTP/1.1 and TLS 1.3 only, gives no session
+  ticket and asks for P-384 certificate keys: a browser of before 2018-2020 no longer connects (docs/deploy.md §7). **To do on an existing stack**:
   two folders, `caddy-data/app` and `caddy-data/auth`, then delete tailscaled's old keys (docs/deploy.md §7, "Moving the
   end of TLS into Caddy").
 - The messages of the sidebar and of the pages are one short sentence each, with what to do; a **Why** button gives the

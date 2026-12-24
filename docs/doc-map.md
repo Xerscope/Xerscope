@@ -167,6 +167,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/security.md` | What is logged (16.1.1, 16.2.3) | IT | reference | `docs/reference/security.md` | move |
 | `docs/security.md` | Limits (2.1.3, 6.1.1, 15.1.3) | IT | reference | `docs/reference/security.md` | move |
 | `docs/security.md` | Connections (12.3.3, 13.1.1) | IT | reference | `docs/reference/security.md` | move |
+| `docs/security.md` | One physical machine (ANSSI-PA-066) | IT | explanation | `docs/reference/security.md` | move |
 
 ### docs/engineering-standards.md
 
@@ -960,6 +961,8 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | The app verifies the ID token (2026-12-24) | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
 | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | Gaps after this record (ASVS 5.0.0, Level 2) | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
 | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | References | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
+| `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | oauth2-proxy and a copied cookie (2026-12-24) | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
+| `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | Pocket ID's session ends at the redirect (2026-12-24) | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
 
 ### docs/adr/0032-archive-with-project-key-and-movement-journal.md
 
