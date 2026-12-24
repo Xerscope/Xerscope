@@ -1974,7 +1974,6 @@ def test_the_session_is_held_by_the_server_in_a_store_only_oauth2_proxy_reaches(
 @pytest.mark.oracle("property")
 def test_the_sessions_script_writes_a_password_and_its_hash(tmp_path):
     """sessions.sh: the password for oauth2-proxy, its SHA-256 for Valkey's one account, both mode 600."""
-    import hashlib
     import os
     import shutil
     import stat
@@ -1987,7 +1986,8 @@ def test_the_sessions_script_writes_a_password_and_its_hash(tmp_path):
     subprocess.run(["sh", "sessions.sh"], cwd=tmp_path, check=True, capture_output=True)
     client, acl = tmp_path / "secrets" / "sessions_client", tmp_path / "secrets" / "sessions_acl"
     password = re.fullmatch(r'redis_password = "([0-9a-f]{64})"\n', client.read_text()).group(1)
-    digest = hashlib.sha256(password.encode()).hexdigest()
+    command = ["openssl", "dgst", "-sha256", "-r"]  # another program than the script's sha256sum
+    digest = subprocess.run(command, input=password.encode(), check=True, capture_output=True).stdout.decode()[:64]
     rules = f"user oauth2 on #{digest} ~__Host-xerscope-* +get +set +del +ping"
     assert acl.read_text() == f"user default off\n{rules}\n"
     for path in (client, acl):

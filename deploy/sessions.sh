@@ -8,6 +8,7 @@
 #   secrets/sessions_client  the password, as a line of oauth2-proxy's configuration file
 #   secrets/sessions_acl     Valkey's accounts: the default one off; "oauth2" with the SHA-256 of the password, the
 #                            commands oauth2-proxy sends for a session and its keys only (ASVS 5.0.0 13.2.2)
+# SHA-256 is the only hash Valkey's accounts take; a slow one protects a password a person chose, not 256 random bits.
 # Both are owned by 65532 (the two containers' user), mode 600. To change the password, run it again and
 # recreate the stack: the sessions are in memory, everybody signs in again.
 set -eu
