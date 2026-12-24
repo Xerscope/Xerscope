@@ -50,13 +50,11 @@ def test_every_secret_of_the_stack_is_in_the_key_table():
 
 
 @pytest.mark.oracle("standard")
-def test_no_document_says_tailscaled_trusts_the_internal_ca_only():
-    """ASVS 12.3.4: every other client trusts the internal CA only; tailscaled adds it to the public roots."""
-    assert "https://localhost:8080" in _read("deploy/tailscale-serve.json")
-    (row,) = [line for line in _read("docs/security.md").splitlines() if line.startswith("| tailscaled | its Caddy")]
-    hop = row.lower()
-    assert "tls" in hop and "public roots" in hop and "**plain http**" not in _read("docs/security.md").lower()
-    for name in ("README.md", "SECURITY.md", "docs/deploy.md", "deploy/pki.sh", "deploy/compose.yaml"):
-        text = " ".join(_read(name).replace("#", " ").split())
-        for claim in re.finditer(r"(?i)every\s+hop[^.]*?CA[^.]*?only", text):
-            assert "tailscaled" in text[claim.start() : claim.end() + 100], (name, claim.group())
+def test_the_documents_say_where_the_visitor_tls_ends():
+    """ASVS 12.3.4: every TLS client inside the stack trusts the internal CA only. The browser's TLS ends in
+    Caddy (ADR-0046), so tailscaled is no TLS client of the stack and holds no key of the public names."""
+    assert "HTTPS" not in _read("deploy/tailscale-serve.json")
+    (row,) = [line for line in _read("docs/security.md").splitlines() if line.startswith("| The browser |")]
+    assert "| Caddy" in row and "tailscaled" in row
+    assert "public roots" not in _read("docs/security.md") + _read("docs/deploy.md") + _read("deploy/compose.yaml")
+    assert "| The certificate key of each public name (`caddy-data/`" in _read("docs/security.md")

@@ -1,9 +1,7 @@
 {
-  "TCP": { "443": { "HTTPS": true } },
-  "Web": {
-    "${TS_CERT_DOMAIN}:443": {
-      "Handlers": { "/": { "Proxy": "https://localhost:8080" } }
-    }
+  "TCP": {
+    "443": { "TCPForward": "127.0.0.1:8080", "ProxyProtocol": 2 },
+    "8080": { "TCPForward": "127.0.0.1:8080", "ProxyProtocol": 2 }
   },
   "AllowFunnel": { "${TS_CERT_DOMAIN}:443": true }
 }
