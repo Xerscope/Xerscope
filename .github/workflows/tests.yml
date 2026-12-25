@@ -320,6 +320,7 @@ jobs:
           openssl rand 32 > secrets/cookie_secret        # read as is: 16, 24 or 32 bytes, no newline
           openssl rand -base64 32 > secrets/idp_encryption_key
           openssl rand -hex 24 | tr -d '\n' > secrets/oidc_client_secret   # read as is, like the cookie secret
+          sudo sh sessions.sh                            # the password of the session store
           echo "00000000-0000-4000-8000-000000000000" > readers/emails.txt
           sudo chown 65532 secrets/* pocket-id-data caddy-data/* && sudo chmod 600 secrets/*
           sudo chmod 700 pocket-id-data caddy-data/*
@@ -333,6 +334,7 @@ jobs:
           echo "tailscale=$XERSCOPE_TAILSCALE_IMAGE" >> "$GITHUB_OUTPUT"
           echo "oauth2=$XERSCOPE_OAUTH2_PROXY_IMAGE" >> "$GITHUB_OUTPUT"
           echo "pocketid=$XERSCOPE_POCKET_ID_IMAGE" >> "$GITHUB_OUTPUT"
+          echo "sessions=$(docker compose config --images sessions)" >> "$GITHUB_OUTPUT"   # upstream's, by digest
       - name: Caddy's image and the two identity images run as a non-root account
         run: |
           for image in "$XERSCOPE_CADDY_IMAGE" "$XERSCOPE_OAUTH2_PROXY_IMAGE" "$XERSCOPE_POCKET_ID_IMAGE"; do   # built above
@@ -409,6 +411,12 @@ jobs:
           # a forged X-Forwarded-Uri does not skip the sign-in (CVE-2026-76835): Caddy sets its own
           app_get "$XERSCOPE_PATH/" -H "X-Forwarded-Uri: /ping"
           app_get "$XERSCOPE_PATH/oauth2/start?rd=/$XERSCOPE_PATH/"
+          # the pages of oauth2-proxy a reader does not need, the token's among them, and addresses it reads otherwise
+          # than Caddy's decoded path: not there (ADR-0031, 7.4.1). --path-as-is: curl sends them as written
+          for page in userinfo auth none static/x static%2Fx auth%2F..%2Fstatic%2Fx x/%2e%2e/static/x x%2F..%2Fsign_in; do
+            out=$(app_get "$XERSCOPE_PATH/oauth2/$page" --path-as-is); echo "$out"
+            echo "$out" | grep -q " 404 "
+          done
           app_get "$XERSCOPE_PATH/x%26rd=y"
           for site in cross-site same-origin; do
             app_get "$XERSCOPE_PATH/oauth2/sign_out" -H "Sec-Fetch-Site: $site"
@@ -442,7 +450,7 @@ jobs:
             line=$(grep -E "$selector" caddy.log | tail -n 1)
             echo "$line" | grep -q '"Referrer-Policy": \["no-referrer"\]'
             echo "$line" | grep -q '"X-Content-Type-Options": \["nosniff"\]'
-            echo "$line" | grep -q "\"Content-Security-Policy\": \[\"default-src 'self'; connect-src 'self'; script-src 'self' blob: 'sha256-THxz9J9+wf7rhwR2YkXJoSZ13UCmYyC+3lNDv2+8ugA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'\"\]"
+            echo "$line" | grep -q "\"Content-Security-Policy\": \[\"default-src 'self'; connect-src 'self'; script-src 'self' blob: 'sha256-THxz9J9+wf7rhwR2YkXJoSZ13UCmYyC+3lNDv2+8ugA=' 'sha256-iSYegxzDyHTUnoy2QuvcGAH0Tb/CyB9ZY22CqSvyhAs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'\"\]"
             echo "$line" | grep -q '"Strict-Transport-Security": \["max-age=31536000; includeSubDomains"\]'
             echo "$line" | grep -q '"Permissions-Policy": \["camera=(), microphone=(), geolocation=()"\]'
             if echo "$line" | grep -q '"Server": \|"Via": '; then echo "a response names its server"; exit 1; fi
@@ -478,7 +486,8 @@ jobs:
           echo "$out" | grep -q " 404 "   # a pass with another value is no pass
           out=$(auth_get ".well-known/openid-configuration" -H "$pass"); echo "pass: $out"
           echo "$out" | grep -q " 200 "   # the cookie the entry set lets the rest of the sign-in through
-          for route in api/oidc/device/authorize device api/oidc/par api/oidc/introspect api/one-time-access-email; do
+          for route in api/oidc/device/authorize device api/device-login/requests api/webauthn/login/%66inish \
+                       api/one-time-access-token/%61bcdefghjk23 api/oidc/par api/oidc/introspect api/one-time-access-email; do
             out=$(auth_get "$route" -H "$pass"); echo "$route: $out"
             echo "$out" | grep -q " 404 "
           done
@@ -550,6 +559,17 @@ jobs:
           grep -q "^B 400" visitors.txt   # Pocket ID's own answer: no passkey asked for
           docker compose logs --no-color pocket-id > pocket-id.log
           grep "status=429" pocket-id.log | grep -q "ip=198.51.100.1 "
+      - name: The mail on failed sign-ins matches what caddy-auth writes (ADR-0045)
+        run: |  # the rule of the logs machine, against the refusals just made: a new wording of Caddy's must not silence it
+          expression=$(sed -n "s/.*re_match(\$msg, '\(.*\)') then.*/\1/p" logs/receive.conf)
+          test -n "$expression"
+          docker compose logs --no-log-prefix caddy-auth | grep -E -q -- "$expression"
+          # nor a visitor's long header, host or address: rsyslog cuts a line at 8 kB, and the status must come before
+          . ci/visit.sh
+          long=$(printf 'a%.0s' $(seq 5000))
+          auth_get "api/webauthn/login/finish?$long" -H "Cookie: __Host-xerscope-pass=$XERSCOPE_AUTH_PATH" -H "X-Long: $long" \
+            -A "$long" --data "{}" | head -n 1 | grep " 4"
+          docker compose logs --no-log-prefix caddy-auth | grep "login/finish?aaa" | cut -b -8000 | grep -E -q -- "$expression"
       - name: Pocket ID itself refuses PKCE plain or none, and a refresh token (ASVS 10.4.6, 10.4.8)
         run: |  # past caddy-auth: the runner's Python in Pocket ID's network namespace; it makes this new server's admin
           pid=$(docker inspect --format '{{.State.Pid}}' "$(docker compose ps -q pocket-id)")
@@ -573,6 +593,15 @@ jobs:
           app_get "" | grep -q " 404 "
           auth_get "" | grep -q " 404 "
           test "$(docker compose logs --no-color pebble | grep -c order-plz)" -eq "$orders"
+      - name: The servers inside the stack answer TLS 1.3 only (ADR-0046)
+        run: |  # each asked from its own network namespace; the app, which has no setting for it, is the exception
+          for hop in oauth2-proxy:4443 pocket-id:1411 sessions:6379; do
+            pid=$(docker inspect -f '{{.State.Pid}}' "$(docker compose ps -q "${hop%:*}")")
+            ask() { sudo nsenter -t "$pid" -n openssl s_client -connect "127.0.0.1:${hop#*:}" "$1" < /dev/null 2>&1; }
+            ask -tls1_3 | grep 'New, TLSv1.3'
+            ask -tls1_2 | grep 'alert protocol version'
+            echo "$hop: TLS 1.3 only"
+          done
       - name: Both public names speak TLS 1.3 only, with a P-384 key, and give no session ticket (ADR-0046)
         run: |
           greet() {   # <public name> <port> <option>: the input stays open 3 s, a ticket comes after the handshake
@@ -597,8 +626,8 @@ jobs:
           }
           flood "$XERSCOPE_HOST" 8443 "$XERSCOPE_PATH/oauth2/none" > codes.txt || true
           sort codes.txt | uniq -c
-          grep -q "HTTP/1.1 302" codes.txt   # under the limit: oauth2-proxy's answer, sent to sign in
-          grep -q "HTTP/1.1 429" codes.txt   # over it: refused before oauth2-proxy is asked
+          grep -q "HTTP/1.1 404" codes.txt   # under the limit: Caddy's answer for a page of oauth2-proxy it closes
+          grep -q "HTTP/1.1 429" codes.txt   # over it: refused before anything else
           flood "$XERSCOPE_AUTH_HOST" 9443 api/oidc/par > auth-codes.txt || true
           sort auth-codes.txt | uniq -c
           grep -q "HTTP/1.1 404" auth-codes.txt && grep -q "HTTP/1.1 429" auth-codes.txt
@@ -634,6 +663,12 @@ jobs:
         working-directory: .
         env:
           IMAGE: ${{ steps.compose.outputs.pocketid }}
+        run: .github/trivy/scan.sh "$IMAGE"   # no exception file
+      - name: Known vulnerabilities in the session store's image, fixed ones only
+        if: ${{ !cancelled() }}
+        working-directory: .
+        env:
+          IMAGE: ${{ steps.compose.outputs.sessions }}
         run: .github/trivy/scan.sh "$IMAGE"   # no exception file
       - name: Container states and logs, when a step failed
         if: failure()
