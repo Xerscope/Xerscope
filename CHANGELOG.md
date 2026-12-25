@@ -6,6 +6,8 @@ All notable changes to xerscope are recorded here. The format follows
 the public API (the CLI, the `xerscope` package, the standards TOML) changes in a way that breaks
 its users only with a new major version.
 
+For what the product does today, in plain words, read [What xerscope became in 2026](docs/whats-new.md).
+
 A release is a git tag `vX.Y.Z` (`vX.Y.Z-rc.N` for a candidate) on `main`, cut by the maintainer after the version and date
 below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xerscope/xerscope:X.Y.Z`
 `xerscope-caddy:X.Y.Z` and `xerscope-tailscale:X.Y.Z` with their provenance (docs/deploy.md §7).
