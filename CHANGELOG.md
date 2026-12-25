@@ -170,6 +170,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   **To do** if you put a proxy in front or publish the port on the network: add the host name or the address your
   readers type to `STREAMLIT_SERVER_ALLOWED_HOSTS`, or their pages no longer connect. A `server.allowedHosts` list in
   `~/.streamlit/config.toml` no longer counts there: move its names to that variable (docs/it-deployment-guide.md).
+- Reader: an `.xer` made of one very long %F line, or of thousands of repeated ones, is read in time linear in its
+  length (CWE-407); a 0.2 MB file could hold the app for 11 s. What is read, warned about or refused does not change.
 
 ## [1.0.0-rc.1] - not tagged yet
 

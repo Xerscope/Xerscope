@@ -21,6 +21,7 @@ of the file size (tests/test_audit_edges_xer.py measures it).
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -141,11 +142,12 @@ class _Table:
 
         Blank names at the end of the line (tabs an editor left after the last column) name no column and
         are dropped; a blank or repeated name before the last column is refused, as it would shift them.
+        ``capacity`` sizes the block the first %F line opens; a later line does not use it.
         """
         names = [name.strip() for name in names]
         while names and not names[-1]:
             names.pop()
-        twice = sorted({name for name in names if names.count(name) > 1})
+        twice = sorted(name for name, count in Counter(names).items() if count > 1)
         if twice:  # P6 names each column once; a second one would shadow the first (#133)
             raise XerError(f"{self.where}: table {self.name} names column {twice[0]} twice")
         if self.declared is None:
@@ -270,8 +272,9 @@ class _Reader:
         elif tag == "%T":
             self.table(parts, next_line)
         elif tag == "%F" and self.current is not None:
-            capacity = self.rows_ahead(next_line)
-            if self.current.declared is None:
+            capacity = 0
+            if self.current.declared is None:  # counted once a table: each count reads the rest of its block
+                capacity = self.rows_ahead(next_line)
                 self.check_padding(len(parts) - 1, capacity, next_line)
             self.current.fields(parts[1:], capacity)
         elif tag == "ERMHDR":

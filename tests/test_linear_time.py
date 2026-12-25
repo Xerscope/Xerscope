@@ -18,10 +18,13 @@ from askkit import read
 from xerscope.analysis import query
 from xerscope.analysis.standards import loads_standard, parse_target
 from xerscope.app import file_headers, table_filters, ui
+from xerscope.xer import XerError, parse_text
+from xerscope.xer.parser import _Reader
 
 pytestmark = pytest.mark.oracle("property")
 
 BLANKS = " " * 32_000
+TASK_TABLE = "ERMHDR\t23.12\t2026-03-02\n%T\tTASK\n"
 
 
 def seconds(function, *arguments) -> float:
@@ -158,3 +161,65 @@ def test_a_sentence_naming_no_node_is_read_in_bounded_time_with_a_large_lexicon(
         lexicon=lexicon,
     )
     assert seconds(read, "qqqqqqqq", vocabulary) < 1.0
+
+
+def test_a_field_line_of_32000_names_is_read_at_once():
+    names = [f"column_{index}" for index in range(32_000)]
+    text = TASK_TABLE + "%F\t" + "\t".join(names) + "\n%E\n"
+    assert seconds(parse_text, text) < 0.5
+
+
+def test_the_rows_ahead_are_counted_once_however_often_the_field_line_is_repeated(monkeypatch):
+    """Calls counted, not seconds: each count reads the rest of the table, so one per %F line is quadratic."""
+    counted_from: list[int] = []
+    rows_ahead = _Reader.rows_ahead
+
+    def counting_rows_ahead(reader: _Reader, pos: int) -> int:
+        counted_from.append(pos)
+        return rows_ahead(reader, pos)
+
+    monkeypatch.setattr(_Reader, "rows_ahead", counting_rows_ahead)
+    field_line = "%F\ttask_id\n"
+    raw = parse_text(TASK_TABLE + field_line * 50 + "%R\t1\n%E\n")
+    assert raw.table("TASK")["task_id"].tolist() == ["1"]
+    assert counted_from == [len(TASK_TABLE + field_line)]  # from the line after the first %F line
+
+
+@pytest.mark.parametrize("keep", [None, {"TASK": ("c",)}], ids=["every column", "only c kept"])
+@pytest.mark.parametrize(
+    ("names", "named"),
+    [("a\tb\tc\ta", "a"), ("c\tb\ta\tb\ta", "a")],  # the second repeats b first: a is named, first in sorted order
+    ids=["one repeated", "two repeated"],
+)
+def test_a_repeated_column_is_refused_and_named_even_when_it_is_not_kept(names, named, keep):
+    """Equivalence classes of a %F line: one name repeated, two names repeated."""
+    with pytest.raises(XerError, match=f"table TASK names column {named} twice"):
+        parse_text(TASK_TABLE + f"%F\t{names}\n%E\n", keep=keep)
+
+
+def test_a_field_line_without_a_repeated_column_is_read():
+    """Equivalence class of a %F line: no name repeated; the blank names at its end are no column."""
+    raw = parse_text(TASK_TABLE + "%F\ta\tb\tc\t\t\n%R\t1\t2\t3\n%E\n")
+    assert raw.table("TASK").to_dict("list") == {"a": ["1"], "b": ["2"], "c": ["3"]}
+    assert raw.warnings == []
+
+
+@pytest.mark.parametrize(
+    ("second_field_line", "task_ids", "warnings"),
+    [
+        ("%F\ttask_id\n", ["1", "2"], []),
+        (
+            "%F\ttask_code\n",
+            ["1"],
+            ["table TASK: a %F line with other columns than its first one; the rows under it are ignored"],
+        ),
+    ],
+    ids=["the same line", "another line"],
+)
+def test_a_second_field_line_keeps_the_rows_under_it_only_when_it_repeats_the_first(
+    second_field_line, task_ids, warnings
+):
+    """State transition: first %F line, a row, a second %F line, a row."""
+    raw = parse_text(TASK_TABLE + "%F\ttask_id\n%R\t1\n" + second_field_line + "%R\t2\n%E\n")
+    assert raw.table("TASK")["task_id"].tolist() == task_ids
+    assert raw.warnings == warnings
