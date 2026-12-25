@@ -815,8 +815,8 @@ Use this guide to take data out of xerscope, with or without the names of your p
 download the Power BI tables from the app, follow these steps:
 
 1. In the sidebar, decide whether downloads are anonymised. **Anonymous exports** is on by
-   default: downloads carry new Task IDs and names, and other text is emptied. The pages always
-   show the files' own data.
+   default: downloads carry new Task IDs and names, keep the words of xerscope and P6, and lose any
+   other text. The pages always show the files' own data.
 2. On the **Export for Power BI** page, in **Format**, choose `parquet` or `csv`.
 3. If **Anonymous exports** is on, click **Prepare anonymized downloads**. The files are read
    again for the anonymiser.
@@ -1217,9 +1217,12 @@ ends with " · anonymized".
 | **Debug** | **Build diagnostic**, then **Download diagnostic (.zip)** | `xerscope_diagnostic.zip` |
 
 In an anonymised download, Task IDs, WBS codes and project ids are renamed, and names are
-rebuilt from the new codes. The columns xerscope writes itself are kept, and any other text of
-the file is emptied. Dates, durations, units and logic are kept. Costs are written as 0. The new
-codes are the same in every download of one session and change with the session.
+rebuilt from the new codes. The words xerscope and P6 write (a kind of change, a step, a status, a
+constraint type) are kept, and any other text of the file is emptied. In the changelog file, a row that
+compares names says which kind of change it is, and leaves `before` and `after` empty; `field` does not
+name the resource of an assignment, nor the two tasks of a relationship. Dates, durations, units and
+logic are kept. Costs are written as 0. The new codes are the same in every download of one session and
+change with the session.
 
 #### Sidebar
 
