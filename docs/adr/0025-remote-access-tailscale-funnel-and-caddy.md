@@ -4,8 +4,17 @@
 |---|---|
 | Status | Accepted; its authentication (one shared `basic_auth` login) is replaced by ADR-0031 when that is accepted |
 | Date | 2026-10-29 (`8221f3a`, "Review 2026 10 29", #2: "Remote access through Tailscale Funnel + Caddy, host network untouched"); one stack in `deploy/` with secrets from the environment on 2026-10-30 (`24ade64`, #4); secret prefix from `XERSCOPE_PATH` on 2026-10-30 (`6002d08`, #6); log redaction, headers, bcrypt cost 10, `caddy-ratelimit` and no XER upload on 2026-11-02 (`707921e`, #26); caps, locked data folder on 2026-11-02 (`1ce74f9`); 300 requests a minute on 2026-11-06 (`bdd27ca`, #134); connections closed and Secure cookie on 2026-11-19 (`c6b65dc`, #315); CSP and HSTS tightened on 2026-11-19 (`37323a1`, #317); a standard beside the exports on 2026-11-19 (`35f9760`, #321); HTML shell never stored on 2026-11-20 (`5ba79e5`, #333) |
-| Scope | `deploy/compose.yaml`, `deploy/Caddyfile`, `deploy/caddy/Dockerfile`, `deploy/tailscale-serve.json`, `deploy/.env.example`, `src/xerscope/app/session.py` (`_data_locked`, `debug_page`), `.github/workflows/tests.yml` (job `deploy`) |
+| Scope | `deploy/compose.yaml`, `deploy/Caddyfile`, `deploy/caddy/Dockerfile`, `deploy/tailscale-serve.json`, `deploy/.env.example`, `src/xerscope/app/session.py` (`data_locked`, `debug_page`), `.github/workflows/tests.yml` (job `deploy`) |
 | Sources | Tailscale, Funnel and userspace networking; Caddy documentation (`basic_auth`, `handle_path`, `header`, `log` filters, `trusted_proxies`) and `github.com/mholt/caddy-ratelimit`; OWASP ASVS 5.0.0, 3.4.1 and 3.4.3 (HSTS, CSP minimum, cited in `37323a1`); [docs/deploy.md](../deploy.md) §3 (secrets), §7 (update, memory), §9 (security checklist); [README.md](../../README.md), "Deployment"; [SECURITY.md](../../SECURITY.md), scope; commits listed in Date |
+
+**Amended 2026-12-23.** The host is a Linux machine with Docker Compose; the Synology NAS the stack was first
+written for is given up. What existed only for it is gone: the Container Manager steps of docs/deploy.md, the
+lexicon default `/docker/xerscope/lexicon` (now `./lexicon`), and the two bans that came from it, on a
+`logging:` block (its Log tab) and on a CPU quota (its kernel). The path of a request, the networks, the sign-in
+and the hardening do not change. "NAS" in this record and in the others names that first host.
+
+**Replaced in part, 2026-12-24.** The visitor's TLS no longer ends in tailscaled, and the hop from tailscaled to Caddy
+described here is gone: [ADR-0046](0046-the-visitors-tls-ends-in-caddy.md).
 
 ## Context
 
@@ -72,7 +81,7 @@ in `.env`, docs/deploy.md §7): on the `internal` network only (`internal: true`
 user `XERSCOPE_UID:XERSCOPE_GID` (default 65532), the exports mounted read-only on `/data`.
 The app runs locked:
 
-- `XERSCOPE_DATA_LOCKED: "true"`: no folder field, no XER upload (`session._data_locked`);
+- `XERSCOPE_DATA_LOCKED: "true"`: no folder field, no XER upload (`session.data_locked`);
 - the Debug page off unless `XERSCOPE_DEBUG_PAGE=1` in `.env` (`session.debug_page`), its
   runtime block hidden on this stack;
 - `STREAMLIT_SERVER_MAX_UPLOAD_SIZE: "1"` (MB: only a standard can be uploaded),
@@ -87,7 +96,7 @@ needs to exec), `no-new-privileges`, a memory cap (256 MB for `tailscale` and `c
 `XERSCOPE_MEM_LIMIT` default `2g` for the app and `lexicon-init`) and a PID cap; sized tmpfs for
 `tailscale`, `caddy` and `xerscope` (`lexicon-init` has none: it writes only its two bind-mounted
 folders);
-no CPU quota (Docker refuses one on a kernel without CFS bandwidth control). No `ports:` in the
+no swap, a CPU weight but no CPU quota (Docker refuses one on a kernel without CFS bandwidth control). No `ports:` in the
 file. The five required settings (the secrets `TS_AUTHKEY`, `XERSCOPE_USER`,
 `XERSCOPE_PASSWORD_HASH`, `XERSCOPE_PATH`, and the exports folder `XERSCOPE_EXPORTS`) come from
 `deploy/.env`, interpolated by Compose; none is written in the compose file.
@@ -129,7 +138,7 @@ memory caps verified on the NAS kernel.
 
 - `tests/test_docker.py::test_funnel_stack_publishes_nothing_on_the_host`,
   `::test_funnel_stack_pulls_the_published_image_and_takes_its_secrets_from_the_environment`,
-  `::test_sidecars_hardened`, `::test_funnel_stack_bounds_what_it_takes_from_the_nas`,
+  `::test_sidecars_hardened`, `::test_funnel_stack_bounds_what_it_takes_from_the_host`,
   `::test_tailscale_key_is_optional_once_the_node_exists`,
   `::test_remote_debug_page_follows_the_env_file_and_is_off_by_default`,
   `::test_remote_load_workers_follow_the_env_file_and_default_to_one`,
@@ -155,7 +164,7 @@ memory caps verified on the NAS kernel.
 - `deploy/compose.yaml` (services `tailscale`, `caddy`, `lexicon-init`, `xerscope`; networks
   `egress`, `internal`), `deploy/Caddyfile`, `deploy/caddy/Dockerfile`,
   `deploy/tailscale-serve.json`, `deploy/.env.example`.
-- `src/xerscope/app/session.py`: `debug_page`, `data_locked`, `_data_locked`.
+- `src/xerscope/app/session.py`: `debug_page`, `data_locked`.
 - [docs/deploy.md](../deploy.md) §3 (secrets, bcrypt cost, prefix, tailnet policy), §7 (update,
   pinning, memory), §9 (security checklist); [README.md](../../README.md), "Deployment";
   [SECURITY.md](../../SECURITY.md), scope.

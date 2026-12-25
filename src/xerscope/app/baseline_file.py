@@ -15,7 +15,7 @@ import streamlit as st
 
 from xerscope.app.file_headers import date_doubles
 from xerscope.app.kept_baselines import KeptBaseline, kept_in_use
-from xerscope.app.session import BL_FILE, BL_PLANNED, _data_locked, _digest
+from xerscope.app.session import BL_FILE, BL_PLANNED, content_sha256, data_locked
 from xerscope.xer import RawXer, is_pmxml, pmxml_files, xer_files
 from xerscope.xer.pmxml import DiskFile
 
@@ -25,7 +25,7 @@ BASELINE_FILES = "baseline_files"
 BASELINES_FOLDER = "baselines"  # the subfolder of the updates' folder that holds baseline files only
 
 
-def _folder_baseline_names(session: MutableMapping | None = None) -> list[str]:
+def folder_baseline_names(session: MutableMapping | None = None) -> list[str]:
     """Return the baseline files of the folder the updates were read from; none when the updates were uploaded.
 
     The P6 XML exports next to the updates, by name (a P6 XML export holds a project's baselines, which its
@@ -47,11 +47,11 @@ def _folder_baseline_names(session: MutableMapping | None = None) -> list[str]:
 
 
 def is_xml_name(name: str) -> bool:
-    """Tell whether a name of ``_folder_baseline_names`` is a P6 XML file: one the updates can be looked for in."""
+    """Tell whether a name of ``folder_baseline_names`` is a P6 XML file: one the updates can be looked for in."""
     return name.lower().endswith(".xml")
 
 
-def _picked_folder_baseline(session: MutableMapping | None = None, exports: list[str] | None = None) -> Path | None:
+def picked_folder_baseline(session: MutableMapping | None = None, exports: list[str] | None = None) -> Path | None:
     """Return the folder's P6 XML export picked in the window as the separate baseline file; None when none is picked.
 
     Only a name of the folder's own list (``exports``, listed here when not given) is taken: the name never
@@ -61,18 +61,18 @@ def _picked_folder_baseline(session: MutableMapping | None = None, exports: list
     name = session.get("bl_folder_file")
     if not name:
         return None  # the folder is not listed for nothing: each figure kept asks which file is in use
-    exports = _folder_baseline_names(session) if exports is None else exports
+    exports = folder_baseline_names(session) if exports is None else exports
     if name not in exports:
         return None
     return Path(session["files_source"][1]).expanduser() / name
 
 
-def _is_baseline_file_offered(env_path: str, exports: list[str]) -> bool:
+def is_baseline_file_offered(env_path: str, exports: list[str]) -> bool:
     """Return whether a separate baseline file can be had.
 
     Uploaded, picked in the folder, or named by XERSCOPE_BASELINE (a locked server takes no upload).
     """
-    return not _data_locked() or Path(env_path).is_file() or bool(exports)
+    return not data_locked() or Path(env_path).is_file() or bool(exports)
 
 
 def _disk_baseline_file(path: Path, name: str = "") -> tuple[str, bytes | DiskFile]:
@@ -89,14 +89,14 @@ def _disk_baseline_file(path: Path, name: str = "") -> tuple[str, bytes | DiskFi
 
 def _picked_folder_file(session: MutableMapping | None = None, exports: list[str] | None = None):
     """Return the baseline file picked in the folder as (name, contents), None when none is picked."""
-    picked = _picked_folder_baseline(session, exports)
+    picked = picked_folder_baseline(session, exports)
     if picked is None:
         return None
     session = st.session_state if session is None else session
     return _disk_baseline_file(picked, session.get("bl_folder_file") or "")
 
 
-def _baseline_file_source(env_path: str | None, exports: list[str]) -> tuple[str, bytes | DiskFile] | None:
+def separate_baseline_file(env_path: str | None, exports: list[str]) -> tuple[str, bytes | DiskFile] | None:
     """Return the separate baseline file.
 
     The one picked in the folder (among ``exports``), else the one uploaded in the window, else
@@ -105,7 +105,7 @@ def _baseline_file_source(env_path: str | None, exports: list[str]) -> tuple[str
     picked = _picked_folder_file(exports=exports)
     if picked is not None:
         return picked
-    source = None if _data_locked() else st.session_state.get("bl_file")
+    source = None if data_locked() else st.session_state.get("bl_file")
     env_path = os.environ.get("XERSCOPE_BASELINE", "") if env_path is None else env_path
     if source is None and env_path and Path(env_path).is_file():
         source = _disk_baseline_file(Path(env_path))
@@ -123,7 +123,7 @@ def separate_items(session: MutableMapping) -> list[tuple[str, bytes | DiskFile]
     if not is_the_baseline and session.get("bl_choice") in (None, BL_PLANNED):
         return []
     held = _picked_folder_file(session)
-    if held is None and not _data_locked():
+    if held is None and not data_locked():
         held = session.get("bl_file")
     env_path = os.environ.get("XERSCOPE_BASELINE", "")
     if held is None and env_path and Path(env_path).is_file():
@@ -154,7 +154,7 @@ def baseline_items(session: MutableMapping) -> list[tuple[str, bytes | DiskFile 
 
 
 def _separate_tag(session: MutableMapping) -> tuple[tuple[str, str], ...]:
-    return tuple((name, _digest(data)) for name, data in separate_items(session))
+    return tuple((name, content_sha256(data)) for name, data in separate_items(session))
 
 
 def baseline_files_tag(session: MutableMapping) -> tuple[tuple[str, str], ...]:
@@ -180,6 +180,6 @@ def drafted_baseline_file(folder_file: str, upload, exports: list[str]) -> tuple
     if folder_file and folder_file in exports:  # "" is the window's "(none)"
         session = {"files_source": st.session_state.get("files_source"), "bl_folder_file": folder_file}
         return _picked_folder_file(session, exports)
-    if upload is not None and not _data_locked():
+    if upload is not None and not data_locked():
         return upload.name, upload.getvalue()
-    return _baseline_file_source(None, [])
+    return separate_baseline_file(None, [])

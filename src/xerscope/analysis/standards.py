@@ -109,6 +109,20 @@ def parse_target(text: str | None, unit: str) -> tuple[str | None, float | None]
     return m.group(1), float(m.group(2))
 
 
+# What a standard may hold: each check is computed on every page that lists it, each text is shown.
+MAX_CHECKS = 64  # P6 Check Schedule, the longest built-in, holds 18
+MAX_SHORT_TEXT = 200  # characters: an id, a name, a group
+MAX_LONG_TEXT = 4000  # a description, a source
+
+
+def _check_lengths(table: dict) -> None:
+    """Raise ValueError naming the first text of a [standard] or [[metric]] table that is too long."""
+    for key, value in table.items():
+        limit = MAX_LONG_TEXT if key in ("description", "source") else MAX_SHORT_TEXT
+        if isinstance(value, str) and len(value) > limit:
+            raise ValueError(f"{key} has {len(value)} characters; at most {limit}")
+
+
 _TEXT_KEYS = ("id", "name", "rule", "description", "unit", "target", "source", "group", "item")
 
 
@@ -120,6 +134,7 @@ def _check_names(entry: dict, seen_ids: set[str]) -> None:
     for key in _TEXT_KEYS:
         if key in entry and not isinstance(entry[key], str):
             raise ValueError(f"{key} must be a string, got {entry[key]!r}")
+    _check_lengths(entry)
     if not _ID.match(entry["id"]):
         raise ValueError(f"id {entry['id']!r}: letters, digits, '.', '_' and '-' only")
     if entry["id"] in seen_ids:
@@ -171,21 +186,38 @@ def _parse_metric(entry: dict, standard_name: str, seen_ids: set[str]) -> Metric
     )
 
 
-def parse_standard(data: dict, path: str = "") -> Standard:
-    """The TOML document checked, shape first (every error is a ValueError naming the file and
-    the key, so a wrong file is reported by the app and the CLI instead of crashing them)."""
-    where = path or "standard"
+def _head(data: dict, where: str) -> dict:
+    """Return the [standard] table once its id, name and texts are checked."""
     head = data.get("standard")
     if not isinstance(head, dict) or "id" not in head or "name" not in head:
         raise ValueError(f"{where}: needs a [standard] table with id and name")
     for key in ("id", "name", "description", "source"):
         if key in head and not isinstance(head[key], str):
             raise ValueError(f"{where}: [standard] {key} must be a string, got {head[key]!r}")
+    try:
+        _check_lengths(head)
+    except ValueError as exc:
+        raise ValueError(f"{where}: [standard] {exc}") from None
     if not _ID.match(head["id"]):
         raise ValueError(f"{where}: [standard] id {head['id']!r}: letters, digits, '.', '_' and '-' only")
+    return head
+
+
+def _entries(data: dict, where: str) -> list:
+    """Return the [[metric]] tables, at most ``MAX_CHECKS``."""
     entries = data.get("metric", [])
     if not isinstance(entries, list):
         raise ValueError(f"{where}: 'metric' must be an array of tables ([[metric]]), got {entries!r}")
+    if len(entries) > MAX_CHECKS:
+        raise ValueError(f"{where}: {len(entries)} checks; a standard holds at most {MAX_CHECKS}")
+    return entries
+
+
+def parse_standard(data: dict, path: str = "") -> Standard:
+    """The TOML document checked, shape first (every error is a ValueError naming the file and
+    the key, so a wrong file is reported by the app and the CLI instead of crashing them)."""
+    where = path or "standard"
+    head, entries = _head(data, where), _entries(data, where)
     metrics = []
     seen_ids: set[str] = set()
     for number, entry in enumerate(entries, start=1):

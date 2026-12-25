@@ -23,6 +23,7 @@ from xerscope.analysis.populations import STEP_SOURCES, Funnel
 from xerscope.analysis.task_selection import TaskSelection, left_after, selection_of
 from xerscope.app import ui
 from xerscope.app.downloads import csv_download
+from xerscope.app.session import counted
 
 
 def source_text(key: str, own_source: str = "") -> str:
@@ -32,7 +33,7 @@ def source_text(key: str, own_source: str = "") -> str:
     The app shows no external link: the address of a web page is in docs/standards.md, Sources.
     """
     if key == "xerscope" and own_source:
-        return f"{key}: {own_source}"
+        return f"{key}: {ui.md_text(own_source)}"
     source = STEP_SOURCES[key]
     return key if source.startswith("http") else f"{key}: {source}"
 
@@ -80,13 +81,13 @@ def offer_step(event, funnel: Funnel, label: str, open_tasks: Callable[[TaskSele
     """A button handing the tasks left by the step picked to ``open_tasks``, or how to pick one."""
     picked = event.selection.rows if event is not None else []
     if not picked or picked[0] > len(funnel.steps):  # the row after the steps is the check's count
-        st.caption("Select a step to open the tasks it left in the Gantt.")
+        st.caption("Select a step: a button then opens the tasks it left in the Gantt.")
         return
     position = picked[0] - 1  # row 0 is the start
     step = funnel.steps[position].label if position >= 0 else "start"
     selection = selection_of(f"{label} · {step}", left_after(funnel, position))
     if st.button(
-        f"Show the {len(selection.tasks)} tasks in the Gantt",
+        f"Show the {counted(len(selection.tasks), 'task')} in the Gantt",
         icon=":material/view_timeline:",
         key=f"{key}:open",
         help="The Gantt on the tasks this step left, in the update shown. Use it to read their dates and sequence.",

@@ -3,7 +3,7 @@
 Three checks, as tests/test_glossary.py checks the help of every card:
 
 - static: each ``build_`` function of viz/charts.py gives its figure a reading key that
-  analysis/explain.py READINGS knows, the Gantt has a reading, and no source is a web address
+  analysis/readings.py READINGS knows, the Gantt has a reading, and no source is a web address
   or an unknown name;
 - rendered: on each page of the demo series, the popovers labelled "How to read" are one per chart,
   one for the Gantt, and one per table whose key READINGS holds;
@@ -12,6 +12,7 @@ Three checks, as tests/test_glossary.py checks the help of every card:
 """
 
 import ast
+import re
 from pathlib import Path
 
 import plotly.graph_objects as go
@@ -21,7 +22,8 @@ from streamlit.testing.v1 import AppTest
 from test_page_golden import APP, PAGES
 
 import xerscope
-from xerscope.analysis.explain import READINGS
+from xerscope.analysis.forensics import STEP_NAMES
+from xerscope.analysis.readings import READINGS
 from xerscope.app import ui
 
 pytestmark = pytest.mark.oracle("characterization")
@@ -195,3 +197,13 @@ def test_a_page_has_one_popover_per_chart_per_gantt_and_per_table_with_a_reading
     gantts = [element for element in elements[page] if element.type == "bidi_component"]
     read_tables = [key for key, reading in tables[page] if reading is not None]
     assert len(popovers) == len(charts) + len(gantts) + len(read_tables)
+
+
+def test_the_steps_chart_lists_the_steps_of_the_table_in_their_order():
+    assert f"in order ({', '.join(STEP_NAMES)})," in READINGS["half_step"].how
+
+
+def test_no_reading_says_that_selecting_a_row_opens_the_task():
+    """A selected row brings a button; the button opens the task (ui.table, ``open_task``)."""
+    said = [key for key, reading in READINGS.items() if re.search(r"(?i)select a row (to )?open", reading.how)]
+    assert not said

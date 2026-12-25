@@ -3,7 +3,7 @@
 Pure functions: they receive the driving assignments of one activity, the activity's time axis and
 its bounds, and return dates; they keep no state. ``analysis/cpm.py`` computes the bounds, calls them
 and records what they return. The rules each one follows, and their sources in the P6 corpus, are
-given where the engine calls them (``_Run.rsrc_early``, ``_Run.place_late``).
+given where the engine calls them (``Recalculation.rsrc_early``, ``Recalculation.place_late``).
 """
 
 from __future__ import annotations

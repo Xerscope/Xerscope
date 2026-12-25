@@ -216,11 +216,13 @@ def test_apply_writes_what_the_drafts_of_main_wrote(scenario, sample_dir, monkey
 
 @pytest.mark.oracle("characterization")
 def test_done_with_no_series_loaded_does_not_set_the_baseline(tmp_path, monkeypatch):
-    """Nothing ticked and nothing loaded, then a file that cannot be read: as main, no baseline is set."""
-    for scenario in (done_with_nothing_ticked_and_nothing_loaded, done_on_files_that_cannot_be_read):
-        (tmp_path / "bad.xer").write_text("not an xer")
-        after = run_scenario(scenario, tmp_path, monkeypatch)
-        assert not after[-1].get("baseline_set")
+    """Nothing ticked and nothing loaded, then a file that cannot be read (Done waits): no baseline is set."""
+    (tmp_path / "bad.xer").write_text("not an xer")
+    readable = tmp_path / "good.xer"  # listed, not ticked: Done can be pressed
+    readable.write_text(xer_text([{"task_code": "A1"}]))
+    assert not run_scenario(done_with_nothing_ticked_and_nothing_loaded, tmp_path, monkeypatch)[-1].get("baseline_set")
+    readable.unlink()
+    assert not run_scenario(done_on_files_that_cannot_be_read, tmp_path, monkeypatch)[-1].get("baseline_set")
 
 
 @pytest.mark.oracle("property")
@@ -237,7 +239,7 @@ def test_the_draft_is_dropped_after_done_and_after_esc(sample_dir, monkeypatch):
     assert "window_draft" in at.session_state
     session_state = {"files_open": True, "window_draft": object()}
     monkeypatch.setattr(st, "session_state", session_state)
-    session._close_window()  # what Esc, ✕ and a click outside call
+    session.close_window()  # what Esc, ✕ and a click outside call
     assert session_state == {"files_open": False}
 
 

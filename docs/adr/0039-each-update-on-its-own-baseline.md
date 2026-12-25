@@ -43,6 +43,9 @@ a draft. Two behaviours did not fit:
   export of the next week written under the same name, or deleted, changes no closed week. The one picked comes before
   the one the file names, after it in the per-file mode; a probable one gives way to the exact one an export brings
   later. "None" and planned dates are not kept. What anonymizes a download reads the baselines kept too.
+  An update taken out of the series (unticked, or its file gone) takes its kept baseline out of the session's memory, as
+  its own file: ticked again, it is measured on its baseline only if its file names one at hand. A folder that cannot be
+  read at all loses none: the reader removed nothing.
 - **The window asks.** Nothing is chosen beforehand, save the file a server names (`XERSCOPE_BASELINE`), and
   Done waits for the choice; "None" is one, a separate file not given yet is not. Another choice of files asks
   again, and proposes the last choice beside its date without ticking it. In a P6 XML export the baseline

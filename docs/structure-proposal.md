@@ -1,6 +1,6 @@
 # Package tree restructuring proposal
 
-Status: proposed, not applied; ADR-0042 replaces its tree of `analysis/` and `app/`. Decision pending with the maintainer; once agreed, the decision is recorded as an ADR in docs/adr/.
+Status: proposed. Applied: `analysis/readings.py` (phase 3, pull requests 11a to 13), recorded as ADR-0043. ADR-0049 replaces its tree of `analysis/` and `app/`. For the rest, decision pending with the maintainer; once agreed, the decision is recorded as an ADR in docs/adr/.
 
 Checked against `dd6c71b`. Scope: the tree of `src/xerscope` and `tests/`; moves and splits with no change of behaviour, no new dependency, no plugin, no dependency injection and no generic engine.
 
@@ -26,7 +26,7 @@ The repository is not disordered as a whole. The layers (`xer`, `store`, `analys
    - `scripts/accessibility.py:41` gives a stale page list.
    - The docstring of `app/state.py:1` is wrong.
 
-Some things are **not** problems to fix by a move: the size of `cpm.py` comes from the single class `_Run`, and that of `anonymize.py` from the single class `Anonymizer`. They call for internal method refactorings.
+Some things are **not** problems to fix by a move: the size of `cpm.py` comes from the single class `Recalculation`, and that of `anonymize.py` from the single class `Anonymizer`. They call for internal method refactorings.
 
 ## Options
 
@@ -40,7 +40,7 @@ Some things are **not** problems to fix by a move: the size of `cpm.py` comes fr
 
 Sources:
 - **ADR-0001 and `tests/test_architecture.py`.** Layers stay at the top and grouping is by feature within a layer. No feature package crosses layers. This is sometimes called "package by layered feature" (phauer.com); this wording could not be re-checked offline, and the rule rests on ADR-0001 in any case.
-- **`scripts/same_code.py`.** A top-level definition moves unchanged. A class counts as a single definition, so `_Run` is not split. Known limit: within a function, `same_code` compares imports by the names they bring in, not by module. A relative import whose target changes silently is therefore not detected (see PR 7).
+- **`scripts/same_code.py`.** A top-level definition moves unchanged. A class counts as a single definition, so `Recalculation` is not split. Known limit: within a function, `same_code` compares imports by the names they bring in, not by module. A relative import whose target changes silently is therefore not detected (see PR 7).
 - **PEP 8.** Short subpackage names without underscores, and `__all__` for the public API.
 - **PEP 420 and the packaging guide.** Each new code subpackage receives an ordinary `__init__.py`, empty apart from its docstring. `app/views/`, `sheets/`, `standards/` and `static/` stay folders without `__init__.py`.
 - **pytest goodpractices.** This page recommends `--import-mode=importlib` for new projects. The `prepend` mode is kept nonetheless, because 41 `from conftest import` lines depend on it. `pythonpath = ["tests"]` is not added: with `prepend`, `tests/` is already on the path as long as the tests stay flat. The setting would only serve Q9, which is deferred.
@@ -199,7 +199,7 @@ Reason for each move, in one line:
 | `cli.py`, 43 relative lazy imports | `from .export …`, `from .crosscheck …`, `from .app …`, etc. | absolute `from xerscope.…` | **import line changes**, invisible to `same_code`, to be announced and checked by grep |
 | `export.py` L25 and L37-82 | `Fmt`, `CSV_FLOAT_FORMAT`, `csv_bytes`, `_bytes`, `zip_frames` | `csv_safe.py` | pure move; `export` re-imports `Fmt` and `_bytes` (private name) for `write_tables` and `zip_tables` |
 | `analysis/explain.py` L314-981 | page text catalogue | `analysis/readings.py` | pure move in 3 PRs, bottom up, preceded by a **value change** PR (citations) and a docstring PR (D205, D209, D401: L447, L930, L954, L972) |
-| `analysis/cpm.py` L2268-2497 (opt) | `critical_path_test` and its helpers | `analysis/critical_path.py` | pure move; `_Run`, `_early` and `_late` do not move |
+| `analysis/cpm.py` L2268-2497 (opt) | `critical_path_test` and its helpers | `analysis/critical_path.py` | pure move; `Recalculation`, `_early` and `_late` do not move |
 | `tests/conftest.py` L101-220 | AppTest helpers; `missing` and the hints | `tests/appkit.py`, `tests/evidencekit.py` | pure move; `same_code` does not cover `tests/`, the proof comes from git rename detection and the list of collected nodes |
 | 12 `test_*` modules imported by other tests | shared names | `cpmkit`, `evkit`, `appkit`, `codekit`, `glossarykit`, `pvkit`, `referencekit`; `test_file_baseline._series_and_export` to a kit or `appkit` | pure move (same proof) |
 
@@ -226,9 +226,9 @@ Splits that change code and therefore each have their own PR, still with no chan
 - **`xer/calendar.py`**: indexed by path in the mutation baseline and in `[tool.mutmut] source_paths`.
 - **`xer/parser.py`**: ADR-0002, fuzzing, 6 tests.
 - **The `xer` layer name**: no `xer/formats/`. The name is fixed in `LAYERS`, in the fitness contracts and in ADR-0001, and it is used by about 74 imports.
-- **`analysis/cpm.py` (class `_Run`)**:
+- **`analysis/cpm.py` (class `Recalculation`)**:
   - It cannot be split by phase in a provable way: a class counts as a single definition in `same_code`, and mixins would come close to the "generic engine".
-  - Its private names (`_Run`, `_Axes`, `_date_range`, `FLOAT_TYPE`…) are imported by `verify/mpxj_cpm.py` and by tests.
+  - `verify/mpxj_cpm.py` imports its public names (`Recalculation`, `CalendarAxes`, `axis_date_range`, `FLOAT_TYPE`…); no module of `src/xerscope` imports a private name of another. The tests import its names too, and read a few private ones (`_cmp_row`, `_comparison`, `_schedule`).
   - No `analysis/engine/`: about 45 imports would have to change, plus `LAYERS 'analysis.cpm'`, with no structural gain.
 - **`analysis/{baseline,populations,rules,standards,checks,audit,wbs,task_filters,query}.py`**: almost everything imports them. `analysis.wbs.ROOT` is fixed in `LAYERS['viz']`, and `query.py` stays the Ask facade (about 19 importers).
 - **`analysis/{p6,dcma,decm}/` and `integrity.py`**: a `builtin/` grouping would be cosmetic. It would touch 7 fitness keys with clones (read as "(new)" regressions), `LONG`, the per-file-ignores and the rule registration order.

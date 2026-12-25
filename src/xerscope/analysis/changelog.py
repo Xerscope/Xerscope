@@ -215,6 +215,19 @@ def _progress_changes(previous: pd.DataFrame, current: pd.DataFrame) -> list:
     return changes
 
 
+def total_float_change_wd(previous: pd.DataFrame, current: pd.DataFrame) -> pd.Series:
+    """Return the total float gained (+) or lost (-) by each activity, in working days rounded to 0.01.
+
+    ``previous`` and ``current`` hold the same activities in the same order. Float is compared in hours,
+    as P6 stores it, and written in days of the activity's calendar in ``current``, as for durations: a
+    calendar change alone re-expresses the same hours in other days and is no change. Blank where the
+    activity has no total float on one side (complete, or not scheduled).
+    """
+    change_hr = current["total_float_hr_cnt"] - previous["total_float_hr_cnt"]
+    has_both_floats = previous["total_float_d"].notna() & current["total_float_d"].notna()
+    return (change_hr / current["hours_per_day"]).where(has_both_floats).round(2)
+
+
 def _date_and_float_changes(new: Snapshot, previous: pd.DataFrame, current: pd.DataFrame) -> list:
     """Open work only: actuals of finished work are covered by the progress changes."""
     changes = []
@@ -225,12 +238,7 @@ def _date_and_float_changes(new: Snapshot, previous: pd.DataFrame, current: pd.D
         has_moved = is_open & (move.abs() > 0.005)
         for code, before, after, delta in _rows_where(has_moved, previous[column], current[column], move):
             changes.append(_change("Dates", label, code, column, before, after, delta, "wd"))
-    # in hours, as P6 stores float (a calendar change alone re-expresses the same hours in other
-    # days), the delta in days of the new calendar, as for durations
-    float_change = ((current["total_float_hr_cnt"] - previous["total_float_hr_cnt"]) / current["hours_per_day"]).where(
-        previous["total_float_d"].notna() & current["total_float_d"].notna()
-    )
-    float_change = float_change.round(2)
+    float_change = total_float_change_wd(previous, current)
     is_changed = is_open & (float_change.abs() > 0.005)
     for code, before, after, delta in _rows_where(
         is_changed, previous["total_float_d"], current["total_float_d"], float_change

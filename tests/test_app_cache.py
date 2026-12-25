@@ -858,17 +858,17 @@ def _upload_script():
 
     import streamlit as st
 
-    from xerscope.app.session import _baseline_upload_key, _digest
+    from xerscope.app.session import baseline_upload_key, content_sha256
     from xerscope.app.window_draft import apply, collect_widgets, draft_from_session
 
     data = st.session_state["contents"]
-    st.session_state[_baseline_upload_key()] = types.SimpleNamespace(name="bl.xer", getvalue=lambda: data)
+    st.session_state[baseline_upload_key()] = types.SimpleNamespace(name="bl.xer", getvalue=lambda: data)
     draft = draft_from_session()
     collect_widgets(draft)
     apply(draft)
-    st.session_state["held"] = _digest(st.session_state["bl_file"][1])
-    st.session_state["held_again"] = _digest(st.session_state["bl_file"][1])
-    st.session_state["other"] = _digest(b"another file")
+    st.session_state["held"] = content_sha256(st.session_state["bl_file"][1])
+    st.session_state["held_again"] = content_sha256(st.session_state["bl_file"][1])
+    st.session_state["other"] = content_sha256(b"another file")
 
 
 def test_the_digest_of_the_uploaded_baseline_is_computed_once_when_it_is_held(monkeypatch):

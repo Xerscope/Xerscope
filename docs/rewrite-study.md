@@ -22,7 +22,7 @@ What the app cannot do today, with the code that sets the limit:
    `app/loading.py:load_series` puts the one store in `st.session_state["store"]`. A view of
    several projects across their updates (updates × projects) has no place to live: ADR-0006
    defines the series as "a series of weekly P6 updates of one project".
-2. **Nothing is kept between sessions.** `app/session.py:_parse` keeps parsed files in the
+2. **Nothing is kept between sessions.** `app/session.py:parsed_snapshot` keeps parsed files in the
    session state "never in a process-wide cache". `app/loading.py:_forget_previous_series` drops
    the memo and the baselines when the user picks other files, and `_keep_parsed` prunes the parse
    cache. ADR-0017 records the reason: "Each session's data and results stay in that session and

@@ -1,11 +1,15 @@
 """Unstarted milestones with an expected finish: the early date sits at it (CPM engine).
 
-Source of every value: docs/deep-dive/engine-gaps.md, "Experiment 2 - family C" and 3.C,
-read off P6 23.12 exports (witnesses H23-09 A1200, H26-08 A1390, H28-11 A1330 for finish
-milestones, H26-11 A1370 for start milestones). Rule: with "Use Expected Finish Dates" on, an
-unstarted milestone's early date is max(logic bound, expected finish); the early side of Finish
-On, Finish On or After and Mandatory Finish is dropped (their late side still caps); a start
-milestone writes the instant as a task start (next period start), a finish milestone as a finish.
+Source of the values: P6 23.12 exports of the held-out corpus (witnesses H23-09 A1200, H26-08
+A1390, H28-11 A1330 for finish milestones, H26-11 A1370 for start milestones) and commit 4dbebba,
+whose message gives the measured result (on the values of the 193 milestones that carry an
+expected finish, 170 fixed, 0 broken). The working note they were first read in was never
+merged; no commit of this repository holds it.
+
+Rule (docs/cpm.md, Algorithm): with "Use Expected Finish Dates" on, an unstarted milestone's early
+date is max(logic bound, expected finish); the early side of Finish On, Finish On or After and
+Mandatory Finish is dropped (their late side still caps); a start milestone writes the instant as a
+task start (next period start), a finish milestone as a finish.
 
 Every case is a hand-made schedule on xerkit's calendar C8 = Mon-Fri 08:00-12:00 / 13:00-17:00,
 data date Monday 2026-03-02 08:00 (DD). Predecessor P (8 h) runs Mon 2 Mar 08:00 -> 17:00.
@@ -77,8 +81,8 @@ def test_finish_constraint_early_side_is_dropped(constraint):
 
 def test_finish_on_late_side_still_caps_the_late_finish():
     """Finish On Wed 4 Mar 17:00, expected finish Thu 5 Mar 17:00. Only the early side is
-    dropped; the late side stays a cap: late finish = Wed 4 Mar 17:00 (engine-gaps.md,
-    Experiment 2: "their late side stays a cap")."""
+    dropped; the late side stays a cap: late finish = Wed 4 Mar 17:00 (commit 4dbebba: "their late
+    side still caps the backward pass"; docs/cpm.md, backward pass, Finish On)."""
     row = milestone_after_p(
         todo("FM3", cstr_type="CS_MEO", cstr_date="2026-03-04 17:00", expect_end_date=EXPECTED_FINISH_THURSDAY, **FM)
     )
@@ -110,8 +114,9 @@ def test_start_milestone_sits_at_the_expected_finish_written_as_a_start():
 
 
 def test_finish_milestone_expected_finish_one_minute_before_the_logic_stays_on_the_logic():
-    """P finishes Mon 2 Mar 17:00; the expected finish Mon 2 Mar 16:59 is earlier: P6 ignores
-    it (engine-gaps.md 3.C, xs 76-80 % right), the milestone stays at Mon 2 Mar 17:00."""
+    """P finishes Mon 2 Mar 17:00; the expected finish Mon 2 Mar 16:59 is earlier: the milestone
+    sits at the later of its logic and its expected finish (docs/cpm.md, Algorithm), Mon 2 Mar
+    17:00."""
     row = milestone_after_p(todo("FM4", expect_end_date="2026-03-02 16:59", **FM))
     assert row["ef"] == T("2026-03-02 17:00")
 

@@ -202,7 +202,7 @@ def window(at):
 
 
 def close_window(at):
-    """Close the window without Done (what Esc or a click outside does: ``_close_window``)."""
+    """Close the window without Done (what Esc or a click outside does: ``close_window``)."""
     at.session_state["files_open"] = False
     if "window_draft" in at.session_state:
         del at.session_state["window_draft"]

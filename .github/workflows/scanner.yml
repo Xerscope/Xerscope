@@ -4,7 +4,7 @@ name: scanner
 # every day, since new CVEs land without a push, and on any change to its pin (a Dependabot bump is
 # checked before it is merged). A finding here allows a bump before Dependabot's cooldown ends, or
 # an Alpine fix in that Dockerfile. No exception file.
-# The images the NAS pulls (image.yml, latest) are scanned every day too: a CVE published
+# The images the host pulls (image.yml, latest) are scanned every day too: a CVE published
 # between two pushes is seen the next morning, not at the next push or Monday run. The ghcr
 # packages are private (GitHub's default for a first publish): the job logs in with the
 # workflow's token, which reads packages and nothing more.
@@ -45,6 +45,8 @@ jobs:
           - ghcr.io/xerscope/xerscope-tailscale:latest
           - ghcr.io/xerscope/xerscope-oauth2-proxy:latest
           - ghcr.io/xerscope/xerscope-pocket-id:latest
+          # upstream's image, the digest deploy/compose.yaml pins (tests/test_docker.py keeps both the same)
+          - docker.io/valkey/valkey:9.2.2-alpine3.25@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -1,5 +1,6 @@
-# The identity node (ADR-0031): https://<XERSCOPE_AUTH_HOST>/ -> tailscaled (Funnel, TLS) -> this
-# Caddy on 127.0.0.1:8080 of the tailscale-auth namespace -> Pocket ID over TLS (internal CA).
+# The identity node (ADR-0031): https://<XERSCOPE_AUTH_HOST>/ -> tailscaled (Funnel, raw TCP) -> this
+# Caddy on 127.0.0.1:8080 of the tailscale-auth namespace, where the visitor's TLS ends (ADR-0046) ->
+# Pocket ID over TLS (internal CA).
 # Pocket ID runs at a host root only ("APP_URL must not contain a path", and its pages call
 # /api/... and /_app/... from the root), so it has its own Funnel node and cannot sit under a
 # prefix. It sits behind a pass instead: a request reaches it only through the secret entry
@@ -11,16 +12,17 @@
 # instead of it. oauth2-proxy's token and key requests use the internal name, not this node.
 # Then this file keeps what reaches Pocket ID to what oauth2-proxy and a reader's browser use:
 #   - the device authorization flow (it cannot be turned off in Pocket ID and carried the
-#     High advisory GHSA-vrfp-679c-xc3x), pushed authorization requests and token
-#     introspection answer 404;
+#     High advisory GHSA-vrfp-679c-xc3x), Pocket ID's sign-in from another device, pushed authorization
+#     requests, token introspection and the token endpoint (oauth2-proxy calls it at the internal name)
+#     answer 404;
 #   - the authorization endpoint takes GET only, with exactly the PKCE method S256 (OWASP ASVS
-#     5.0.0 10.4.6: Pocket ID also accepts "plain", provider.go EnablePKCEPlainChallengeMethod).
+#     5.0.0 10.4.6: our build of Pocket ID refuses any other itself, deploy/pocket-id/Dockerfile;
+#     this is a second check, before the sign-in).
 #     Caddy reads the query as Pocket ID does (Go's url.ParseQuery, first value of a repeated
-#     key), so no request reads S256 here and "plain" there. A compensating control: the
-#     upstream change is proposed (ADR-0031).
+#     key), so no request reads S256 here and "plain" there.
 {
     admin off
-    auto_https off
+    auto_https disable_redirects   # certificates managed, no port 80
     default_bind 127.0.0.1
     log {
         format filter {
@@ -36,11 +38,40 @@
         }
     }
     servers {
-        trusted_proxies static 127.0.0.1/32
+        # tailscaled forwards the visitor's bytes without opening them, behind a PROXY protocol header that gives
+        # the visitor's address: a connection without one is refused. No "allow" line: it makes the header optional.
+        # The loopback bind says who can connect; {client_ip} is the address of the header
+        listener_wrappers {
+            proxy_protocol {
+                timeout 5s
+                fallback_policy require
+            }
+            tls
+        }
+        timeouts {          # Caddy faces the visitor: a silent one is dropped
+            read_header 10s
+            idle 1m
+        }
+        # HTTP/1.1 only: the WebSocket origin check reads the Upgrade header, which HTTP/2 does not send;
+        # HTTP/3 would advertise a UDP port that Funnel does not carry (Alt-Svc)
+        protocols h1
     }
 }
 
-:8080 {
+# The certificate of the public name, held here: the visitor's TLS session ends in this Caddy (ADR-0046).
+# The first address names the certificate, the second keeps every Host accepted (no host filter).
+https://{$XERSCOPE_AUTH_HOST}:8080, https://:8080 {
+    tls {
+        protocols tls1.3   # TLS 1.2 and before refused; the key exchange is hybrid post-quantum when the browser has it
+        key_type p384
+        # written out: for a *.ts.net name with no issuer Caddy asks tailscaled for the certificate
+        # (modules/caddyhttp/autohttps.go, isTailscaleDomain), and tailscaled would hold the key again
+        issuer acme {
+            dir {$XERSCOPE_ACME_DIRECTORY:https://acme-v02.api.letsencrypt.org/directory}   # set by CI only
+            disable_http_challenge       # port 80 is not reachable: tls-alpn-01 on the port Caddy listens on,
+            alt_tlsalpn_port 8080        # which is where the public 443 arrives
+        }
+    }
     header {
         Referrer-Policy no-referrer
         X-Content-Type-Options nosniff
@@ -51,15 +82,20 @@
     header -Via      # Caddy's reverse_proxy adds "Via: 2.0 Caddy" to the visitor's response
     header -Server
     route {
+        log_append user_agent {http.request.header.User-Agent}   # after the status: see the log block, last
         rate_limit {                     # before Pocket ID's own limits, which fail open on a limiter error
             zone per_visitor {
                 key {client_ip}
                 ipv6_prefix 64
                 events 300               # a first visit loads ~135 files of Pocket ID's pages within seconds
-                                         # (measured on the NAS: 120 answered 429 to its JS chunks)
+                                         # (measured on the first deployment: 120 answered 429 to its JS chunks)
                 window 1m
             }
         }
+        # behind here, the visitor's address as this Caddy read it (PROXY header), never the
+        # client's own copy of these two headers (ASVS 15.3.4)
+        request_header X-Real-IP {client_ip}
+        request_header -X-Request-Id
         # the secret entry: the pass cookie, and a redirect to the same address without the prefix. A redirect,
         # not a rewrite: Pocket ID's pages route on the browser's own address, and /<prefix>/setup left in the
         # address bar is a page they do not know (they send it to /login?redirect=/<prefix>/...)
@@ -71,8 +107,15 @@
         redir @entered {uri} 302                  # the path and query without the prefix
         @no_pass not header_regexp Cookie "(^|; *)__Host-xerscope-pass={$XERSCOPE_AUTH_PATH}(;|$)"
         respond @no_pass 404
-        @unused path /api/oidc/device/* /device /device/* /api/oidc/par /api/oidc/introspect /api/one-time-access-email
+        @unused path /api/oidc/device/* /device /device/* /api/device-login/* /api/oidc/par /api/oidc/introspect /api/oidc/token /api/one-time-access-email
         respond @unused 404
+        # a sign-in is tried at its address as written: Pocket ID also answers "%66inish", which the mail on failed
+        # sign-ins, on the line of the log, would not count (deploy/logs/receive.conf, ADR-0045)
+        @sign_in_encoded {
+            path /api/webauthn/login/finish /api/one-time-access-token/*
+            vars_regexp {http.request.orig_uri} ^[^?]*%
+        }
+        respond @sign_in_encoded 404
         # no picture and no logo is uploaded: the app reads the email only, and an upload is a file to decode
         # (ASVS 5.2.1, 5.2.2). An administrator who wants one removes these lines for the time it takes
         @image_upload {
@@ -83,8 +126,8 @@
         # a one-time sign-in code of 12 characters only. Pocket ID v2.19.3 makes 6 for a TTL of 15 minutes or
         # less (onetimeaccess/service.go), a code its own code page cannot submit with sign-in by email off;
         # every code this stack creates has 12 (the guide's API call, 20 minutes; the CLI, one hour). A
-        # 6-character code is ~7e8 guesses, within reach of many addresses at Pocket ID's 6 tries a minute
-        # each: refused here, it cannot be tried at all (ASVS 6.3.1, 6.4.1)
+        # 6-character code is 56^6, about 3e10 guesses (utils/string_util.go), each address having 6 tries a
+        # minute at Pocket ID: refused here, it cannot be tried at all (ASVS 6.3.1, 6.4.1)
         @code_not_long {
             path /lc/* /api/one-time-access-token/*
             not path_regexp ^/(lc|api/one-time-access-token)/[A-Za-z0-9]{12}$
@@ -107,14 +150,25 @@
         }
         header @pkce_refused X-Refused-By pkce-s256   # tells this refusal from Pocket ID's own 400 in the log
         respond @pkce_refused 400
+        # Pocket ID's own session ends once it has sent the reader back to the app: it only serves the sign-in in
+        # progress, and signing out of the app cannot reach it (ADR-0031, 7.4.1). Its cookie is a token Pocket ID
+        # keeps no list of: a copy taken before is good until its 15 minutes are over
+        header /authorize {
+            match header Location https://{$XERSCOPE_HOST}/*
+            +Set-Cookie "__Host-access_token=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax"
+        }
         reverse_proxy https://idp:1411 {
+            # one address, the visitor's. Left alone, Pocket ID, which reads the
+            # list from the right, could be given an address the visitor wrote: one visitor's failed passkeys must not
+            # throttle another's, and its audit log must tell readers apart
+            header_up X-Forwarded-For {client_ip}
             transport http {
                 tls_trust_pool file /pki/ca.crt
             }
         }
     }
     # an error (the rate limit's 429, a proxy's 502) skips deferred header ops, so `header -Server` above
-    # does not reach it: the error route removes the names itself (the log of the NAS showed "Server: Caddy"
+    # does not reach it: the error route removes the names itself (the log of the first deployment showed "Server: Caddy"
     # on each 429). Caddy also adds "Via: 2.0 Caddy" to every proxied response; neither names a version,
     # neither has to tell a visitor what answers
     handle_errors {
@@ -131,9 +185,13 @@
                 regexp {$XERSCOPE_PATH} <prefix>             # the app's prefix: in redirect_uri, or typed on this host
                 regexp ([?&](code|state|code_challenge|nonce|id_token_hint)=)[^&]* ${1}REDACTED
                 regexp (/lc/|/api/one-time-access-token/)[^/?]+ ${1}REDACTED   # a reader's one-time sign-in code
+                regexp ^(.{1000}).+ ${1}<cut>
             }
-            request>headers>Referer delete
-            request>headers>X-Api-Key delete             # the admin's API key (docs/deploy.md §3)
+            # what a visitor writes comes before the status, and the logs machine's rsyslog cuts a line at 8 kB: without
+            # these three limits, a long header kept a failed sign-in out of the mail (deploy/logs/receive.conf, ADR-0045)
+            request>host regexp ^(.{253}).+ ${1}<cut>    # the longest name DNS allows
+            request>headers delete                       # the admin's API key among them (docs/deploy.md §3)
+            user_agent regexp ^(.{300}).+ ${1}<cut>
             resp_headers>Set-Cookie delete               # the pass, and Pocket ID's session
             resp_headers>Location multi_regexp {         # the entry's redirect repeats the request; Pocket ID's
                 regexp {$XERSCOPE_AUTH_PATH} <auth-path>  # redirect to the callback names the app's prefix

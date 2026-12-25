@@ -29,14 +29,19 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   the baseline when it was made with work under way. It needs one update and its baseline.
 - Earned value: a new baseline is marked on the index chart and told: hours, tasks added and removed, and the
   time gap of the update on the old plan and on the new one.
-
+- Remote stack: the logs go to a second machine over TLS, kept 90 days, and repeated failed sign-ins send a mail
+  (`deploy/logs/`, docs/deploy.md §12).
+- Remote stack: a daily check mails when a certificate is near its end or missing, when Certificate Transparency shows a
+  certificate of a public name whose key the stack never held, and when the check could not look, and on the third day
+  without an "ok", which also tells that the logs stopped arriving (`deploy/logs/certificates.py`, `silence.sh`, ADR-0046). **To do on an existing
+  stack**: the two cron lines of docs/deploy.md §12.
 - Earned value: how far each SPI can be trusted. The share of the hours on tasks that did not change, the range the SPI
   would have if the tasks added, deleted or given another budget were counted otherwise, and the list of these tasks.
   The SPI stays P6's.
 
 - The baseline of an update, picked or found in the export, stays its own when the next update is read, with its
   contents: an export written again under the same name, or deleted, changes no closed week. An update exported again
-  keeps its baseline. Kept for the session.
+  keeps its baseline. Kept for the session, as long as the update stays ticked.
 
 - PPC & progress: what the baseline asks for in the next four weeks. The starts and finishes it dates in the 28 days
   after the status date, and those overdue, beside P6's dates in the update: how many the schedule gives, which come
@@ -44,6 +49,28 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Changed
 
+- Remote stack, sessions (OWASP ASVS 5.0.0 7.4.1): oauth2-proxy keeps the sessions on the server, in a new service
+  `sessions` (Valkey 9.2.2, in memory, TLS 1.3): signing out, with the button or by the address, ends every copy of the
+  session cookie. Its pages other than the sign-in's answer 404, matched on the address as sent, and none gives the
+  reader's name or ID token. Pocket ID's own session ends when it sends the reader to the app; oauth2-proxy's error page
+  works under the Content-Security-Policy and names no version. **To do on an existing stack**: docs/deploy.md §7,
+  "Adding the session store to an existing stack"; every reader signs in again.
+- Remote stack: the logs reach the second machine in TLS 1.3 only. Copy `send.conf` and `receive.conf` again.
+- Remote stack: to sign everybody out, `docker compose restart sessions xerscope`; the session store's restart alone
+  leaves the pages already open.
+- Remote stack: a visitor cannot keep a failed sign-in out of the alert mail with a long header or an encoded address, and
+  caddy-auth's log holds no request header but the browser's name. The identity node also answers 404 to Pocket ID's
+  sign-in from another device, which no reader uses.
+- Remote stack: oauth2-proxy's log no longer gets the secret prefix from an address it refuses as a redirect.
+- Remote stack: when a reader left in the middle of an answer of oauth2-proxy, Caddy's error log printed the secret
+  prefix (the `X-Forwarded-Uri` header). It is masked.
+- IT deployment guides (English and French): option C describes the stack as it is (passkeys, two nodes, five images,
+  its mounts, backup and removal) instead of the shared password it replaced.
+- Remote stack: the visitor's TLS session ends in Caddy, on both public names, no longer in tailscaled, which forwards
+  the bytes unopened and holds no key of them (ADR-0046). Caddy speaks HTTP/1.1 and TLS 1.3 only, gives no session
+  ticket and asks for P-384 certificate keys: a browser of before 2018-2020 no longer connects (docs/deploy.md §7). **To do on an existing stack**:
+  two folders, `caddy-data/app` and `caddy-data/auth`, then delete tailscaled's old keys (docs/deploy.md §7, "Moving the
+  end of TLS into Caddy").
 - The messages of the sidebar and of the pages are one short sentence each, with what to do; a **Why** button gives the
   cause, the files and the figures concerned.
 - Earned value: SPI (4 weeks) follows a renumbered task when **Link renumbered tasks by GUID** is on.
@@ -62,6 +89,76 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   (ADR-0039). No change since the previous update is shown when the two are read on different plans.
 - The report no longer says a check is "now failing", or fixed, when it was not evaluated in the other update, for
   want of a baseline.
+- `compose.yaml` caps the app at 2 GB of memory, without swap, 256 processes and 272 MB of temporary files.
+  `XERSCOPE_MEM_LIMIT` raises the memory for a long series of large exports.
+
+### Fixed
+
+- Ask the schedule: the list of a negated word says what it filters ("Without successor", not "With a successor").
+- Ask the schedule: a sentence says when dates are left out because they leave no task, and only as few periods
+  as needed are left out: "starting in March finishing in May" keeps March when nothing finishes in May.
+- Ask the schedule: a sentence of many dates is answered in a second. Eight months in one sentence held the app for
+  minutes, every reader's with it.
+- Files window: Done waits, and says why, when no listed file can be read. It closed with nothing read.
+- First screen: it says to upload the demo files; the folder `data/sample` it told you to read is not found.
+  A server with locked data is not told to upload.
+- Baseline window: the help of **When a file has no baseline** says that a file or an update picked there serves
+  the latest update only.
+- `xerscope lexicon` refuses a folder that does not exist; it answered "0 group(s), 0 word(s)".
+- `report --layout` with an unknown name lists the names accepted, and says that a `.toml` file does not exist.
+- `dalux` says that a file does not exist, or that a folder is not a file.
+- `crosscheck` without its optional extra says the command that installs it, with exit code 2; it ended on a
+  Python traceback with exit code 1, the code of a finding.
+- `check --help` names the four built-in standards.
+- Delay analysis: "How to read" of the chart of the steps gives the steps and the order of the table.
+- Changelog: the help of **Category** says "Relationships", as the list does, not "Logic".
+- A count of one task reads in the singular in Schedule health, in the captions of the Gantt and of Milestone
+  trend, and in the titles of the Debug blocks: "1 task is not in the baseline", "Show the 1 task in the Gantt".
+- Earned value: the plan days gained and elapsed of the weeks of the pace have a label. Export for Power BI: so
+  have the WBS sort order and the calendar ID, and the two columns named "Type" no longer share that name. The
+  files downloaded keep their column names.
+- Tables: the line under them and their "How to read" say that selecting a row brings the button that opens the
+  task in the Gantt.
+- Debug: the blocks follow their numbers.
+
+### Security
+
+- Remote stack: our build of Pocket ID refuses PKCE `plain` and an authorization request without a challenge, and
+  accepts no refresh token (ASVS 10.4.6, 10.4.8; ADR-0031); the public identity node answers 404 on
+  `/api/oidc/token`. A client you added yourself to this Pocket ID must use PKCE S256 and cannot refresh.
+  On the host: this and the next two entries are one update, in the order of docs/deploy.md §7, "Moving the end of TLS
+  into Caddy" (if `XERSCOPE_POCKET_ID_IMAGE` pins a digest, change it to the new one first).
+- Remote stack: a reader is named by the account's `sub`, never reassigned, not by their email (ASVS 10.5.2).
+  **To update, add each reader's `sub` to `readers/emails.txt` before you replace `compose.yaml` and the images**,
+  then delete the emails: the order is in `docs/deploy.md` §3. With emails only, nobody gets in.
+- Remote stack: once a session has ended, the app refuses its HTTP requests too: static files, downloads
+  (`/media/`) and uploads answered a copy of the sign-in cookie for up to 8 hours (ASVS 7.4.1).
+  With a sign-in, `xerscope app` serves the app as a Streamlit `st.App`; without one, nothing changes. `starlette`,
+  which Streamlit already installs, is now listed as a dependency.
+- The app verifies the ID token of each request with Pocket ID's public keys: signature, issuer, application, and that the
+  passkey was asked for at this sign-in. It trusted the headers of the proxy in front. **To update, copy `compose.yaml` and
+  `issuer_keys.py` with the new image**: with the older one, every sign-in is refused. The new service `issuer-keys` stops by itself after each
+  start. New dependency: PyJWT, with cryptography.
+- One hour after the sign-in, a new tab, a reload or a connection cut and made again asks for the passkey: the ID token has
+  expired. A page left open goes on, within 30 minutes idle and 8 hours.
+- Text the app did not write is shown as written: a standard's names and descriptions, the browser's name in "My
+  sessions", and file names, relationship types and Activity IDs in the charts could draw a link or an image, and an
+  Activity ID holding `%{y}` changed the float chart's hover.
+- An uploaded standard holds 64 checks at most, with bounded texts, and one is kept at a time. A report count that is
+  not a whole number of zero or more is refused, naming the check: it stopped the page, or was compared as valid.
+- One series is read at a time in the whole app: two readers' loads side by side could pass its memory cap and end
+  every session.
+- CI signs in with a passkey: the whole remote stack, a browser with a virtual authenticator, a reader who is listed
+  and one who is not, the WebSocket's origin, the cookies, Sign out, the logs (`signed-in.yml`).
+- `docs/security.md` says who may do what, what the data is, which keys exist and what to do when one leaks, what is
+  logged, and the limits; `SECURITY.md` gives the time to fix a flaw.
+- "Sign out" ends the sign-in in every open tab. The tabs kept working until 30 idle minutes or 8 hours.
+- "End all other sessions" also ends those the page cannot list, and a reader removed from the readers file then
+  put back does not get the earlier sessions back.
+- A mistyped `XERSCOPE_SIGN_IN` shows no page, and so does a missing one behind the sign-in proxy. Both
+  turned the app's own checks off without a word.
+- Pocket ID sees each visitor's own address. It saw one for everybody: a visitor who failed enough passkeys slowed
+  every reader's sign-in, and its audit log told no one apart. oauth2-proxy no longer logs an address the visitor chose.
 
 ## [1.0.0-rc.1] - not tagged yet
 
@@ -76,13 +173,19 @@ documentation go in, and the audit decides whether it becomes 1.0.0.
   every session with it. An `.xer` whose short rows would be padded to more than 20 million cells is refused
   (400 kB asked for 7.5 GB). A Dalux column file has 20 date formats at most (2 000 took 30 s for 100 dates),
   and one nested too deep is refused with a message.
+- Report page: a report built with the real names is no longer offered once "Anonymous exports" is switched on,
+  nor a report built on another baseline: it must be built again.
+- A Dalux export whose archive is damaged (bz2, LZMA) or in an encoding the reader does not know is refused
+  with a message instead of an error page.
+- Pocket ID image: axios 1.21.0 in its pages (CVE-2026-139876), 1.20.0 in the release. The list of packages the
+  image shows is the one of the pages built here.
 - Pillow is no longer installed: its latest release, 13.0.0, has a vulnerability without a fix (CVE-2026-137940).
   Streamlit requires it and imports it only to show a picture, which no page does.
 
 - Remote stack, rules at the edge (OWASP ASVS 5.0.0): the sign-in redirect escapes the path asked (1.2.2); a
   sign-out another site starts is refused (3.5.3), the app's own clears cookies, storage and cache in the browser
   (14.3.1); the page's WebSocket opens from the page only (4.4.2); an upload is held to 2 MB and 30 in ten
-  minutes, and Pocket ID takes no picture or logo (5.2.1). On the NAS: copy `deploy/Caddyfile` and
+  minutes, and Pocket ID takes no picture or logo (5.2.1). On the host: copy `deploy/Caddyfile` and
   `deploy/Caddyfile.auth`, then restart the two Caddys.
 
 - Remote stack: Caddy, Tailscale, oauth2-proxy and Pocket ID run on Go 1.27.5 and golang.org/x/net
@@ -90,8 +193,8 @@ documentation go in, and the audit decides whether it becomes 1.0.0.
   klauspost/compress 1.20.2 (CVE-2026-116591). No release of the last three carries the fixes yet: their
   binaries are compiled here from the pinned release. Tailscale moves from v1.106.4 to v1.106.6;
   oauth2-proxy (v7.15.6) and Pocket ID (v2.19.3) keep their version and become two new packages,
-  `ghcr.io/xerscope/xerscope-oauth2-proxy` and `ghcr.io/xerscope/xerscope-pocket-id`: on the NAS, make
-  them public first (docs/deploy.md §2), then copy `deploy/compose.yaml`, Build.
+  `ghcr.io/xerscope/xerscope-oauth2-proxy` and `ghcr.io/xerscope/xerscope-pocket-id`: on the host, make
+  them public first (docs/deploy.md §2), then copy `deploy/compose.yaml` and recreate the stack (§7).
   The CI's Trivy is compiled the same way.
 
 - App image: the distroless base moves to `cc-debian13:nonroot@sha256:14722696…`, which ships
@@ -110,8 +213,8 @@ documentation go in, and the audit decides whether it becomes 1.0.0.
   image lays OpenSSL 3.5.10 over its distroless base (CVE-2026-107494, CVE-2026-124709). Tailscale
   moves from v1.104.7 to v1.106.4 (golang.org/x/net fixed, CVE-2026-78661) and is now built by
   `deploy/tailscale/Dockerfile` with the Alpine fixes the release does not carry, published as
-  `ghcr.io/xerscope/xerscope-tailscale`: on the NAS, pull the new image (the package is private
-  until made public, docs/deploy.md §2), copy `deploy/compose.yaml`, Build. The CI's Trivy moves to
+  `ghcr.io/xerscope/xerscope-tailscale`: on the host, pull the new image (the package is private
+  until made public, docs/deploy.md §2), copy `deploy/compose.yaml`, recreate the stack. The CI's Trivy moves to
   0.77.0, built with its OpenSSL fix. `deploy/tailscale.trivyignore.yaml` and
   `.github/trivy/self.trivyignore.yaml` are deleted.
 - Caddy image: `deploy/caddy/Dockerfile` raises github.com/klauspost/compress from v1.20.1 (required
@@ -143,6 +246,13 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Added
 
+- Earned value, section Earned Schedule min-max: ESmin and ESmax of Ballesteros-Pérez et al. (Automation in
+  Construction 103, 2019), the Earned Schedule read activity by activity, and the two finishes they forecast,
+  AT + PD − ESmin and AT + PD − ESmax; the page names the task that sets each and lists every task with its
+  position on the baseline. Each activity is placed on its own baseline calendar; level of effort is left out
+  unless **Include level of effort** is on (`analysis/earned_schedule_min_max.py`, docs/formulas.md 3.1).
+- `xerscope sample --units 120`: the demo series on a large project (over 3,000 activities, areas, units and
+  disciplines), with consistent dates; `scripts/gantt_check.py --units` runs the browser checks on it.
 - Messages page: what reading the files said, one row per message with its category (calendars, codes, dates,
   values, structure, limits), the files it comes from and the rows it counts summed over them, filterable by
   category, each file's own line on demand. Overview says it in one line ("N messages while reading the files,
@@ -176,38 +286,68 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - `xerscope dalux FILE`: a Dalux list export (XLSX) read from disk and counted by status and lot;
   `--template FILE` writes the column file to edit (titles, open and closed statuses, date formats),
   `--columns` reads with it. New dependency:
-  python-calamine (docs/adr/0032).
+  python-calamine (docs/adr/0035).
 - `xerscope dalux FILE --columns TOML --xer UPDATE.xer`: each item linked to the activities of its room and
   lot, read as P6 activity codes named in the column file, with a table for the names that differ. Several
-  activities stay to confirm, none is chosen; `--out` writes the links to a CSV (docs/adr/0033).
+  activities stay to confirm, none is chosen; `--out` writes the links to a CSV (docs/adr/0036).
 - Two alerts in that command, against the latest update of `--xer` only: DX-01, an open item on a finished
   activity; DX-02, an item open for more than 14 days (`--max-open-days`) on the longest path. What could
-  not be judged is counted (docs/adr/0034).
+  not be judged is counted (docs/adr/0037).
 - Page Site items: the same alerts from a Dalux export and a column file uploaded in the app, each opening
   its task in the Gantt.
 - The look of the app, in both themes: neutral paper in the light one, anthracite in the dark one, Hanken
   Grotesk for the titles, IBM Plex Sans and IBM Plex Mono for the rest, served by the app itself. The pages
-  are in four menus at the top (Schedule, Quality, Performance, Outputs); on a narrow screen the same groups
-  are links in the sidebar. The sidebar (files, baseline) is folded once the files are read, and open when
-  one could not be.
+  are in one menu on the left, six entries at every screen width (Overview, Schedule, Changes, Progress, Quality,
+  Reports), and the pages of an entry are tabs above the page. The addresses of the pages do not change.
+- Overview: its title says when the project finishes and the working days lost since the first update; "To look at"
+  lists the finish that went later, the PPC, the SPI and the P6 checks under their thresholds, each with the page
+  that explains it. The percent
+  complete and the SPI join the figures; the scores and the updates loaded are folded. No figure changes.
 - Gantt & WBS: the chart takes the page's width, with four scales and a fit to the sequence shown. The full
   part of a bar is the work done, a hatched bar is complete, a thick frame is a negative total float, an
   amber line under a bar is the longest path; the figure after a bar is its move in working days. The
   relationships are drawn over the bars as P6's Trace Logic draws them (solid = driving, dashed = not),
-  chosen among None, Longest path, Driving and Changed, with what changed since the update compared with:
-  green = added, violet = type or lag changed, pink dashed with a cross = deleted. A strip gives, for each
-  update, the move of the forecast finish and the relationships changed. The chart is drawn first and its
+  chosen among None, Longest path, Driving (P6 dates), Driving (recalculated) and Changed, with what changed since the update compared with:
+  green = added, violet = type or lag changed, pink dashed with a cross = deleted. The chart is drawn first and its
   relationships a moment later, so that the page opens as fast as before on a large schedule. The readout adds negative float,
-  SPI, BEI and CPLI (as Earned value and Schedule health compute them); the filters are in a popover; the
-  full screen is a state of the page, left by its button or by Esc. The column titles, the relationships and
+  SPI, BEI and CPLI (as Earned value and Schedule health compute them); the WBS branch, the filters and the two switches are in one
+  popover, the figures under the chart; rows, relationships and scale are three lists of the chart, there in full
+  screen too. The full screen covers the page and is left by its button or by Esc. The column titles, the relationships and
   the figures say in a tooltip what they are in P6, DCMA 14-Point or EVMS terms.
-- Gantt & WBS: Trace Logic, named as in P6, replaces the breadcrumb of the task panel. It is a drawer under
-  the chart, resized by its handle, folded or over the whole page. The task picked in the chart stands
-  between its predecessors and successors, one box per layer, up to six layers on each side. A card gives
-  the total float, the dates, the remaining duration and % complete, the WBS and one cell per update, marked
-  where anything changed; a relationship gives its type, its lag and its change. A click on a card moves the
-  chart to that task and leaves the task traced as it is. What changed at each update is listed under the
-  graph. No figure changes.
+- Gantt & WBS: the filter "Date in a period" keeps the tasks whose start, finish, early or late date falls between two
+  days.
+- Gantt & WBS: the filter "Driving tasks only" keeps the open tasks on the longest path, as P6 flagged them ("P6
+  only") or, when P6 flagged none, as recalculated. In Ask, "driving" and "longest path" no longer keep finished
+  tasks.
+- Gantt & WBS: "Driving (P6 dates)" says which relationships drive on the dates P6 stored, without recalculating
+  them; it is what the chart draws solid. "Driving (recalculated)" keeps the former reading.
+- Ask the schedule proposes filters instead of choosing one: each word opens a list of what it may mean in the
+  schedule (a WBS branch, a task code, words of the task names, start or finish in a period), each with the tasks
+  it gives, and nothing is applied before a click (ADR-0042). A word found nowhere is named and left out.
+- Gantt & WBS: a task picked opens its sheet beside the rows: its dates, all it waits for and all it drives.
+- Gantt & WBS and Tasks: the columns are resized by the edge of their title, with the pointer or the arrow keys.
+- Gantt & WBS answers at once on a large schedule: a click is marked before the page has computed the rest, the
+  relationships are counted once and not once per relationship, a scroll keeps the rows already drawn. On a
+  synthetic schedule of 4,000 tasks and 8,000 relationships, a click is marked in 0.06 s instead of 0.8 s,
+  and sends 0.5 MB to the browser instead of 3.6 MB.
+  Each click also left the chart drawn before in memory: it no longer does.
+- Tasks: a click on a task no longer sends every row to the browser again: 0.13 MB instead of 1.6 MB on the
+  synthetic large project (`xerscope sample --units 120`).
+- Tasks: the Ask field of the Gantt, with the same readings; the tree keeps the tasks of the filters picked.
+- PPC: the Ask field gives the PPC of the week of any set of tasks, read in the update that made the commitments,
+  beside the PPC of the whole.
+- Changelog, Milestone trend, Schedule health: the Ask field. It narrows the list of changes, picks the milestones to
+  follow (six at most), and narrows the items listed under each check; no result of a check moves.
+- Ask on Tasks and PPC: "critical" and "near critical" found no task; they read the same tasks as on the Gantt.
+- Gantt & WBS: Trace Logic, named as in P6, replaces the breadcrumb of the task panel. It takes the page, opened
+  from the sheet or by a long press on a task. The task stands between its predecessors and successors, every
+  one of them from the first level on, one box per level, up to six levels on each side; a crowded level is
+  folded into columns. It is moved by a drag from anywhere and zoomed with the wheel or the keyboard. A click
+  on a card traces that task, "Previous task" comes back. A card gives the dates, the total float and one cell
+  per update, marked where anything changed; a relationship gives its type, its lag and its change; what
+  changed at each update is under History. No figure changes.
+
+- The Report page is set aside: out of the menus, still at `/report`; the command `xerscope report` is unchanged.
 
 - Reader (XER-01): a cell the file fills but the reader cannot type (a number or a date it cannot read, an
   infinite number, a date outside 1900-2200) still reads as blank, and is now warned of by table, column,
@@ -322,6 +462,12 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
   `docker inspect` that `TS_AUTHKEY` has left the tailscale container (AUDIT-DEP-03).
 
 ### Changed
+
+- Remote stack: the host is a Linux machine with Docker Compose, no longer a Synology NAS. docs/deploy.md is
+  rewritten for it. The lexicon folder defaults to `deploy/lexicon` instead of `/docker/xerscope/lexicon`: a stack
+  that relied on the old default sets `XERSCOPE_LEXICON_DIR`.
+- `XERSCOPE_LOAD_WORKERS` is followed above 2, up to one process per core; unset, the app still reads two files at
+  once at most.
 
 - Every dependency at its latest release: urllib3 2.8.1 (CVE-2026-141412 to -141415), PyYAML 6.0.5
   (CVE-2026-142207), Streamlit 1.69, uv 0.14 and, to build Pocket ID's pages, vite-plus 1.11.1 (three
@@ -457,7 +603,7 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - Licence: from this change on the project is proprietary, all rights reserved (`LICENSE`,
   `NOTICE`, `pyproject.toml`); the revisions published before it were under Apache-2.0.
 - `deploy/compose.yaml`: `:latest` stays the default for a first start, the documented
-  setting for a NAS is a release tag with its digest (AUDIT-DEP-01).
+  setting for a host is a release tag with its digest (AUDIT-DEP-01).
 - `deploy/caddy/Dockerfile`: the two caddy base images are pinned by digest, as the app's
   `Dockerfile` already pins its bases (AUDIT-DEP-01).
 - `.github/workflows/image.yml`: the job declares its own permissions (`packages`,
@@ -468,6 +614,30 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- A folder of updates that cannot be reached, or emptied of its files, is said in the sidebar; the page stopped on an
+  error. The updates come back when the folder answers.
+- Large screens scaled at 300 % (a 4K meeting room screen leaves 1280 x 600 px to the page): the title no longer
+  covers the context line, no label is cut, the rows of the Gantt start higher, and the timeline keeps at least
+  40 % of the width beside a task's sheet. Without scaling, the text pages stop at 1,800 px of width.
+- Milestone trend and the indices of Earned value: the labels at the end of the lines no longer print on each other
+  when several lines end close together. Two milestones that finish on the same day have a label each, one above the
+  other: the one they shared was cut on the right of a phone. So were, in Earned value, the label of the BAC, now on
+  two lines, and that of EV / AC, whose "(baselined work)" is left to the legend. The curves of these two charts take
+  the width that the labels took inside the plot.
+- The Files window on such a screen lists its files at once: at 853 x 400 px (1440p at 300 %), five or six in sight instead
+  of none. The upload and the folder stand side by side, and the window has one scroll. The Baseline window shows
+  whole, Done included.
+- On a phone, the menu closes once an entry is picked, instead of staying open over the page; the keyboard goes on
+  from the page.
+- Gantt & WBS: on a small screen or one scaled at 300 %, the commands above the chart hold on two lines again, not
+  three; **Scale** now comes before **Relationships**.
+- Gantt & WBS: a task picked while its bar is wholly out of view brings the timeline to it; a bar in view, even in
+  part, leaves the timeline where it is.
+- Gantt & WBS: the first click on a task scheduled every update for tabs that were shut. History and Floats and
+  constraints are now read once open: 5.2 s → 0.9 s on 3,243 synthetic activities and 8 updates.
+- Gantt & WBS: a click on a task could be undone a moment later, when the page ran again before the browser had
+  shown the pick (the logic asked for, another control used): the Task list under the chart sent its former value.
+- The option selected in a row of choices keeps a 4.5:1 contrast under the pointer (4.31:1 before; WCAG 1.4.3).
 - DECM 06A504a and 06A504b compare the actual dates by calendar day: an actual start moved from 08:00 to 09:00
   the same day was counted as changed.
 - The DECM texts no longer say that DCMA applies v8.0 "from FY2026", nor that the 06A401a constraint is "six months"
@@ -475,8 +645,7 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 - `check`, `report` and `pv-compare` with `--baseline export.xml` read the baseline the update names
   (`sum_base_proj_id`), as the app does, when a P6 XML export holds several. They read the export's own Project
   Baseline: P6-12, for one, could count a task late against a baseline that was not the update's.
-
-- On Windows, a CSV export ends its lines as it does on the NAS (line feed), and the files of a folder are listed
+- On Windows, a CSV export ends its lines as it does on Linux (line feed), and the files of a folder are listed
   in the same order.
 
 - The menu shows every page: with the Messages page added, Streamlit folded it and Export was behind "View more".

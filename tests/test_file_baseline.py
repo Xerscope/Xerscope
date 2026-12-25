@@ -364,6 +364,16 @@ def test_a_baseline_of_the_export_that_cannot_be_read_leaves_its_update_without_
     assert any(text.startswith("Baseline 201 of the export not read. ") for text in errors), errors
 
 
+@pytest.mark.oracle("property")
+def test_the_id_of_a_baseline_that_cannot_be_read_is_shown_as_the_export_writes_it(tmp_path, monkeypatch):
+    """The id is the export's text: in the sentence it stays text, not an image the browser would fetch."""
+    at = _series(tmp_path, monkeypatch)
+    at.session_state["_export_read_errors"] = {"![x](https://example.invalid/p.png)": "no TASK table"}
+    at.run()
+    (error,) = [element.value for element in at.sidebar.error]
+    assert r"\!\[x\]\(https" in error and "![" not in error
+
+
 def _series_store(folder):
     from xerscope.store import SnapshotStore
 
@@ -912,6 +922,15 @@ def test_the_fallback_selector_defaults_to_none_and_is_shown_with_the_file_mode(
     ]
 
 
+@pytest.mark.oracle("property")
+def test_the_help_of_the_fallback_says_which_updates_a_pick_serves(tmp_path, monkeypatch):
+    """It promised "otherwise this" to every update; a file or an update picked serves the latest alone."""
+    at = _series(tmp_path, monkeypatch)
+    said = baseline_box(at, "bl_fallback").element.help
+    assert "an undecided update takes it only once you set it to the fallback. Planned dates serve all" in said
+    assert "a file or an update picked here serves only the latest update and the undecided ones so set" in said
+
+
 def test_each_update_uses_its_file_baseline_else_the_fallback(tmp_path, monkeypatch):
     at = _series(tmp_path, monkeypatch)
     file_text = "P6 Project Baseline in the file (BL, last update 2026-01-12)"
@@ -1031,6 +1050,16 @@ def test_an_absent_baseline_is_asked_for_as_a_p6_xml_export(tmp_path, monkeypatc
     # file names which (the window, not the Debug page)
     assert ".xer" not in boxes[0].replace("XER", "")
     assert "Primavera P6 XML, Baselines to Export" in boxes[0] and "the Baseline window" in boxes[0]
+
+
+@pytest.mark.oracle("property")
+def test_the_code_of_an_absent_baseline_is_shown_as_the_file_writes_it(tmp_path, monkeypatch):
+    """A project code is the file's text: under "Why" it stays text, not an image the browser would fetch."""
+    code = "![x](https://example.invalid/p.png)"
+    named = {"pointer": "2", "data_date": "2026-03-16 08:00", "with_baseline": False}
+    at = _series(tmp_path, monkeypatch, {"a.xer": {**A, "baseline_code": code}, "e.xer": named})
+    shown = [element.value for element in at.sidebar.markdown if "named by" in element.value]
+    assert len(shown) == 1 and r"\!\[x\]\(https" in shown[0] and "![" not in shown[0]
 
 
 def _absent_pointers(pointers: list[str]) -> dict[str, dict]:
@@ -1282,7 +1311,7 @@ def test_the_banner_names_the_baseline_the_page_uses_when_the_file_baseline_cann
 
     at = _series(tmp_path, monkeypatch)
     # before the fallback is chosen: the baseline built for a data set is kept, a copy that fails later is not seen
-    monkeypatch.setattr(baselines, "_file_baseline", lambda snapshot: None)  # as when the copy fails to parse
+    monkeypatch.setattr(baselines, "baseline_held_by_file", lambda snapshot: None)  # as when the copy fails to parse
     baseline_box(at, "bl_fallback").select("Planned dates in each file (target_*)")
     at = _health(at.run(), "2026-03-02")
     label = at.button(key="context_banner").label.replace("\\", "")
@@ -1358,7 +1387,7 @@ def _app_on_series_and_export(tmp_path, monkeypatch, exports=("export.xml",), se
     from xerscope.xer.pmxml import read_pmxml_baseline
 
     calls = {"resolutions": 0, "reads": {}}
-    real_resolutions = baseline_export.resolutions  # the module whose _resolution calls it
+    real_resolutions = baseline_export.resolutions  # the module whose resolution_of calls it
 
     def counted_resolutions(store, export):
         calls["resolutions"] += 1

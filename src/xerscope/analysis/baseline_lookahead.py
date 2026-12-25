@@ -28,7 +28,7 @@ ASKED_COLUMNS = [
 ]  # fmt: skip
 
 
-def asked_funnel(snapshot: Snapshot, baseline: Baseline, code_filter: CodeFilter | None = None) -> Funnel:
+def dates_asked_funnel(snapshot: Snapshot, baseline: Baseline, code_filter: CodeFilter | None = None) -> Funnel:
     """Return the starts and finishes ``baseline`` asks of ``snapshot`` in the next four weeks, step by step.
 
     From every start and finish the baseline dates: tasks only, as in the PPC; dated up to 28 days after the status
@@ -49,8 +49,8 @@ def asked_funnel(snapshot: Snapshot, baseline: Baseline, code_filter: CodeFilter
 
 
 def late_funnel(snapshot: Snapshot, baseline: Baseline, code_filter: CodeFilter | None = None) -> Funnel:
-    """Return ``asked_funnel`` down to the starts and finishes to act on: late, overdue, undated or gone."""
-    asked = asked_funnel(snapshot, baseline, code_filter)
+    """Return ``dates_asked_funnel`` down to the starts and finishes to act on: late, overdue, undated or gone."""
+    asked = dates_asked_funnel(snapshot, baseline, code_filter)
     return asked.keep("not on its date", "xerscope", lambda rows: rows["overdue"] | rows["outlook"].isin(TO_ACT_ON))
 
 
@@ -108,10 +108,10 @@ def lookahead_reading(asked: pd.DataFrame, until: pd.Timestamp) -> str:
     given, wanted = given_count(asked, "Finish")
     if wanted == 0:
         return f"The baseline asks for no finish by {until:%d %b %Y}."
-    asks = f"By {until:%d %b %Y} the baseline asks for {wanted} finish{'es' if wanted > 1 else ''}"
-    if given == wanted:
-        return f"{asks}: the current schedule gives {'them all' if wanted > 1 else 'it'}."
-    counted = f"{asks}: the current schedule gives {given} of them."
+    finishes = "1 finish" if wanted == 1 else f"{wanted} finishes"
+    everything = "it" if wanted == 1 else "them all"
+    held = everything if given == wanted else f"{given} of them"
+    counted = f"By {until:%d %b %Y} the baseline asks for {finishes}: the current schedule gives {held}."
     is_late = (asked["due"] == "Finish") & (asked["baseline_wd"] < 0)
     late = asked[is_late].sort_values(["total_float_d", "baseline_wd"], kind="stable")
     if late.empty:

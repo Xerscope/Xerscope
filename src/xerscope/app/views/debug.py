@@ -114,7 +114,7 @@ with st.expander("1 · Scheduling options (SCHEDOPTIONS, PROJECT)", expanded=Tru
         ui.notices(
             [
                 ui.Notice(
-                    f"{counted(len(defaulted), 'schedule option')} blank in the file: P6's default is used.",
+                    f"{counted(len(defaulted), 'schedule option')} blank in the file: a default is used.",
                     f"{', '.join(defaulted['option'])}. Check P6's Schedule Options dialog before comparing dates.",
                 )
             ]
@@ -143,7 +143,9 @@ with st.expander("1 · Scheduling options (SCHEDOPTIONS, PROJECT)", expanded=Tru
 
 # keyed blocks: a label holds a count that changes with the update, and Streamlit keys an
 # unkeyed expander on its label, so it would redraw closed
-with st.expander(f"2 · Expected finish ({len(frames['02_expected_finish'])} tasks)", key="debug_expected_finish"):
+with st.expander(
+    f"2 · Expected finish ({counted(len(frames['02_expected_finish']), 'task')})", key="debug_expected_finish"
+):
     st.caption(
         "ef_recalc is the expected finish, or the early start when the expected finish falls before it "
         "(remaining_set_to_0). An FF / SF bound later than that wins instead (rem_override_hr blank)."
@@ -168,7 +170,8 @@ with st.expander(f"2 · Expected finish ({len(frames['02_expected_finish'])} tas
 
 int01, int03 = frames["03_int01_recalculation"], frames["03_int03_assignments"]
 with st.expander(
-    f"3 · INT-01 / INT-03 differences ({len(int01)} tasks, {len(int03)} assignments)", key="debug_differences"
+    f"3 · INT-01 / INT-03 differences ({counted(len(int01), 'task')}, {counted(len(int03), 'assignment')})",
+    key="debug_differences",
 ):
     st.caption("Stored vs recalculated, and the inputs the recalculation read. Facts only.")
     if int01.empty:
@@ -303,14 +306,16 @@ with st.expander("5 · Baseline and calendars", key="debug_baseline"):
     )
     table(frames["05_calendars"], key="debug_05_calendars")
 
-with st.expander(f"6 · Load warnings ({len(frames['06_leveling'])} leveled tasks)", key="debug_load_warnings"):
+with st.expander(
+    f"6 · Load warnings ({counted(len(frames['06_leveling']), 'leveled task')})", key="debug_load_warnings"
+):
     st.caption(
         "The tasks behind the warnings raised while reading the file. Leveling: open tasks "
         "whose remaining early start (restart_date) differs from the early start. Project finish: "
         "PROJECT.scd_end_date against the tasks that end last."
     )
     for warning in snapshot.warnings:
-        st.caption(warning)
+        st.caption(ui.md_text(warning))
     if not frames["06_leveling"].empty:
         table(frames["06_leveling"], max_height=ui.TABLE_SHORT, key="debug_06_leveling")
     table(frames["06_project_finish"], key="debug_06_project_finish")
@@ -550,6 +555,16 @@ with st.expander("11 · Project settings (PROJECT, TASK.complete_pct_type)", key
     )  # flags, dates, counts and "absent": one type for Arrow
     table(diagnostic.project_settings_meaning_table(), key="debug_11_project_settings_meaning")
 
+# not on a deployed instance: the block names the server's folders, the package path and versions
+if not data_locked():
+    with st.expander("12 · App runtime (where the theme and fonts come from)", key="debug_runtime"):
+        st.caption(
+            "What Streamlit read at start, to tell an old running copy from a page that did not load the theme. "
+            "Config read: no means default theme and fonts, every interface listened on. Package: the copy that "
+            "runs; after an update, reload the page with the cache bypassed (Ctrl+Shift+R) if it still looks old."
+        )
+        table(ui.runtime_table(), key="debug_12_runtime")
+
 with st.expander("13 · Calendar detail (CALENDAR.clndr_data, hours per time period)", key="debug_calendars"):
     st.caption(
         "Every calendar of the file as xerscope reads it. Summary: the hours per time period P6 stores "
@@ -588,16 +603,6 @@ with st.expander("13 · Calendar detail (CALENDAR.clndr_data, hours per time per
         "CSV files, anonymized when the sidebar switch is on. Use it to check a calendar P6 and xerscope read "
         "differently.",
     )
-
-# not on a deployed instance: the block names the server's folders, the package path and versions
-if not data_locked():
-    with st.expander("12 · App runtime (where the theme and fonts come from)", key="debug_runtime"):
-        st.caption(
-            "What Streamlit read at start, to tell an old running copy from a page that did not load the theme. "
-            "Config read: no means default theme and fonts, every interface listened on. Package: the copy that "
-            "runs; after an update, reload the page with the cache bypassed (Ctrl+Shift+R) if it still looks old."
-        )
-        table(ui.runtime_table(), key="debug_12_runtime")
 
 
 def _where(error: str) -> str:
@@ -646,12 +651,7 @@ with st.expander("15 · Fields of a source file (every %T table and %F field, as
 
 
 anonymous = anonymous_exports()
-ui.section(
-    "Diagnostic",
-    "Blocks 1 to 9, 11 and 13 as CSV, and block 10 without its activity list when an export is loaded. With "
-    "anonymous exports on, Task IDs, resource codes, WBS codes and project ids are renamed as in the anonymized XER "
-    "extract; the tables hold no name or project name. Dates are left as they are.",
-)
+ui.section("Diagnostic")
 built_download(
     "debug_zip",
     zip_tag(anonymous, repr(p6_standard), p6_key),

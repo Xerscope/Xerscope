@@ -6,7 +6,6 @@ import streamlit as st
 
 from xerscope.analysis.cpm import ScheduleError
 from xerscope.analysis.delay_by_code import delay_by_code
-from xerscope.analysis.explain import KPI_FORMULAS
 from xerscope.analysis.forensics import (
     LAST_ACTIVITY,
     MANDATORY_FINISH,
@@ -28,6 +27,7 @@ from xerscope.analysis.longest_path import (
     path_commitments,
 )
 from xerscope.analysis.progress import kept_count
+from xerscope.analysis.readings import KPI_FORMULAS
 from xerscope.app import ui
 from xerscope.app.cache import (
     memo,
@@ -106,11 +106,7 @@ def show_kpis(read, new) -> None:
 
 def show_steps(read, old, new) -> None:
     """Chart and table of the steps, the residual warning, the CSV."""
-    ui.section(
-        "Step by step",
-        "The earlier update rescheduled with this update's changes applied one kind at a time, in this order; "
-        "each bar is what that kind did to the finish.",
-    )
+    ui.section("Step by step")
     ui.chart(build_half_step(read.steps))
     ui.table(read.steps, key="forensics_steps", reading="forensics_steps")
     if read.is_slip_beyond_period:
@@ -133,11 +129,7 @@ def show_steps(read, old, new) -> None:
 
 def show_by_code(old, new) -> None:
     """Pick a task code, then show the week's slip due to progress by value of that code."""
-    ui.section(
-        "Slip by task code",
-        "Which discipline, contractor or area left the plan, and what each did to the finish on its own: the "
-        "slip due to progress, read by value of a task code of the previous update.",
-    )
+    ui.section("Slip by task code")
     code_types = list(dict.fromkeys(old.code_values["code_type"]))
     if not code_types:
         st.caption("The previous update assigns no task code: the slip cannot be read by code.")
@@ -275,11 +267,7 @@ def show_series(store) -> None:
 
     A pair of updates takes about six recalculations, so the page opens without the series.
     """
-    ui.section(
-        "Every update",
-        "Each update read against the one before it. A finish shown that holds still while the finish before "
-        "replanning keeps slipping is a delay absorbed by replanning.",
-    )
+    ui.section("Every update")
     key = ("forensics_series",)
     series = memo(key, lambda: None, keep=False, baseline=False)  # None until computed for these files
     if series is None:

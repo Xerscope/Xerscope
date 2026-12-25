@@ -1,6 +1,6 @@
 """Reading a Dalux list export (dalux/): the columns by title, the statuses, the dates, the refusals.
 
-Expected values are read off the rows each test writes. The rules are those of docs/adr/0032: a column
+Expected values are read off the rows each test writes. The rules are those of docs/adr/0035: a column
 is found by its title, nothing unknown is guessed, and what is left out is said.
 """
 
@@ -212,6 +212,34 @@ def test_an_entry_that_fails_its_checksum_is_refused(tmp_path, columns):
     path.write_bytes(data.replace(padding, padding.upper()))
     with pytest.raises(DaluxError, match="damaged"):
         read_dalux_export(path, columns)
+
+
+def _zip_of(part: bytes, method: int = zipfile.ZIP_STORED) -> bytearray:
+    file = io.BytesIO()
+    with zipfile.ZipFile(file, "w", method) as archive_file:
+        archive_file.writestr("xl/workbook.xml", part)
+    return bytearray(file.getvalue())
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("method", [zipfile.ZIP_DEFLATED, zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA])
+def test_a_damaged_part_is_refused_whatever_its_compression(method, columns):
+    """Each compression has its own error when its bytes are damaged (zlib.error, OSError, LZMAError): the
+    reader of the page is told of an unreadable file, never shown a traceback."""
+    data = _zip_of(b"<a>" + b"hello world " * 500 + b"</a>", method)
+    first = 30 + len("xl/workbook.xml")  # the local header of the entry, then its name
+    for index in range(first + 12, first + 40):
+        data[index] ^= 0xFF
+    with pytest.raises(DaluxError, match="not a readable XLSX file"):
+        read_dalux_export(bytes(data), columns, "x.xlsx")
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("encoding", ["foo", "gb2312"])
+def test_a_part_in_an_encoding_nobody_reads_is_refused(encoding, columns):
+    part = f'<?xml version="1.0" encoding="{encoding}"?><a/>'.encode()
+    with pytest.raises(DaluxError, match="not a readable XLSX file"):
+        read_dalux_export(bytes(_zip_of(part)), columns, "x.xlsx")
 
 
 def test_an_archive_that_unpacks_past_the_bound_is_refused(tmp_path, columns, monkeypatch):

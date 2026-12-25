@@ -20,7 +20,7 @@ from test_file_baseline import _series_and_export
 from xerkit import xer_text
 
 from xerscope.app.baseline_file import baseline_files_tag, baseline_items
-from xerscope.app.kept_baselines import kept_by_update, kept_in_use
+from xerscope.app.kept_baselines import KEPT_BASELINES, kept_by_update, kept_in_use
 from xerscope.app.session import BL_EACH, BL_FILE, BL_NONE, BL_PLANNED
 
 pytestmark = pytest.mark.oracle("standard")
@@ -75,6 +75,63 @@ def test_the_latest_update_never_takes_the_kept_one(folder, monkeypatch):
     at.button(key="files_done").click().run()
     at = _pick(at, "baselines/y.xer")
     assert _hours(at)[1] == 60
+
+
+def _x_kept_for_w1(folder, monkeypatch):
+    """Three updates, w1 read on X and w2 on Y."""
+    at = _pick(_read(_started(folder, monkeypatch), 2), "baselines/x.xer")
+    return _pick(_read(at, 3), "baselines/y.xer")
+
+
+def _kept_files(at) -> set[str]:
+    return {kept.file_name for kept in at.session_state[KEPT_BASELINES].values()}
+
+
+def _tick_w1(at, is_ticked: bool):
+    at = open_files(at) or at
+    next(box for box in at.checkbox if "w1.xer" in (box.label or "")).set_value(is_ticked).run()
+    return at.button(key="files_done").click().run()
+
+
+def test_an_update_unticked_takes_its_kept_baseline_out_of_the_session(folder, monkeypatch):
+    """w1 unticked: X and its contents leave the session. Ticked again, w1 has no baseline."""
+    at = _x_kept_for_w1(folder, monkeypatch)
+    assert _kept_files(at) == {"baselines/x.xer", "baselines/y.xer"}
+    at = _tick_w1(at, False)
+    assert _kept_files(at) == {"baselines/y.xer"}
+    at = _pick(_tick_w1(at, True), "baselines/y.xer")
+    hours = _hours(at)
+    assert math.isnan(hours[1]) and hours[2] == 60
+
+
+def test_no_file_chosen_leaves_no_kept_baseline(folder, monkeypatch):
+    at = _x_kept_for_w1(folder, monkeypatch)
+    at.session_state["files_source"] = None
+    at.run()
+    assert _kept_files(at) == set()
+
+
+def test_a_folder_out_of_reach_for_a_moment_loses_no_kept_baseline(folder, monkeypatch):
+    """The share drops, then answers again: the reader removed nothing, w1 is still read on X."""
+    at = _x_kept_for_w1(folder, monkeypatch)
+    away = folder.rename(folder.with_name("away"))
+    at.run()
+    assert not at.exception and at.session_state["store"] is None
+    away.rename(folder)
+    assert _hours(at.run())[1:] == [50, 60]
+
+
+def test_the_series_read_again_in_a_thread_loses_no_kept_baseline(folder, monkeypatch):
+    """w1 corrected, 44 h: no series is held while the thread reads, which takes no update out of it."""
+    at = _x_kept_for_w1(folder, monkeypatch)
+    monkeypatch.delenv("XERSCOPE_SYNC_LOAD")
+    monkeypatch.setenv("XERSCOPE_LOAD_WORKERS", "1")
+    (folder / "w1.xer").write_text(_schedule(44, DATES[1], "Pump"))
+    at.run()
+    assert at.session_state["store"] is None
+    at.session_state["_load_job"].thread.join(timeout=60)
+    monkeypatch.setenv("XERSCOPE_SYNC_LOAD", "1")
+    assert _hours(at.run())[1:] == [50, 60]
 
 
 @pytest.mark.parametrize("choice", [BL_NONE, BL_PLANNED])
