@@ -8,7 +8,15 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
 
-from move_modules import MoveError, move, rewritten_imports, rewritten_text  # noqa: E402
+from move_modules import (  # noqa: E402
+    MoveError,
+    Report,
+    move,
+    old_paths,
+    rewritten_imports,
+    rewritten_text,
+    summary,
+)
 
 GATE = {
     "xerscope.yard.gate_alerts": "xerscope.yard.gate.gate_alerts",
@@ -163,6 +171,8 @@ def test_a_dotted_name_and_a_path_follow_the_module(before, after):
         "result.yard.gate_alerts",  # an attribute of something else
         "gate_alerts.py reads gate_links.py",  # a bare file name: which layer is not said
         "``gate_alerts.by_activity``",  # module.name, true wherever the module is
+        "yard/gate_alerts.css",  # a file beside the module, which does not move with it
+        "yard/gate_alerts.alerts",  # written like that file: reported for a reader, not decided here
     ],
 )
 def test_a_text_that_only_looks_like_the_module_is_left(text):
@@ -385,7 +395,8 @@ def test_a_module_does_not_take_the_place_of_another(repository):
 
 @pytest.mark.oracle("property")
 def test_what_the_script_cannot_decide_is_reported(repository):
-    (repository / "docs/user-guide.md").write_text("Open gate_alerts.py, then `gate_links.py`.\n", encoding="utf-8")
+    guide = "Open gate_alerts.py, then `gate_links.py`.\nSee yard/gate_alerts.py: `yard/gate_alerts.alerts` counts.\n"
+    (repository / "docs/user-guide.md").write_text(guide, encoding="utf-8")
     alerts = repository / "src/xerscope/yard/gate_alerts.py"
     alerts.write_text(alerts.read_text(encoding="utf-8") + "\nHERE = __file__\n", encoding="utf-8")
     cli = repository / "src/xerscope/desk.py"  # stays where it is: its own path does not change
@@ -395,4 +406,43 @@ def test_what_the_script_cannot_decide_is_reported(repository):
     report = move(repository, GATE, {"xerscope.yard.gate": "What stands at the gate."})
 
     assert report.bare_names == ["docs/user-guide.md:1: gate_alerts.py", "docs/user-guide.md:1: gate_links.py"]
+    assert report.old_paths == ["docs/user-guide.md:2: yard/gate_alerts.alerts"]  # the path before it followed
     assert report.reads_its_own_path == ["src/xerscope/yard/gate/gate_alerts.py:8"]
+
+
+@pytest.mark.oracle("property")
+def test_an_old_path_left_is_reported_whole_and_only_for_the_module():
+    moves = {**GATE, "xerscope.crane": "xerscope.yard.crane"}
+    text = (
+        "`yard/gate_links.LINKED` and xerscope/crane.NAMES\n"
+        "crane.NAMES is true wherever the module is\n"
+        "yard/gate_alerts_page.count, myyard/gate_alerts.count, yard/gate_alerts-old.count\n"
+    )
+    assert old_paths(moves, {"docs/user-guide.md": text}) == [
+        "docs/user-guide.md:1: yard/gate_links.LINKED",
+        "docs/user-guide.md:1: xerscope/crane.NAMES",
+    ]
+
+
+@pytest.mark.oracle("property")
+def test_what_is_left_to_a_reader_is_printed_under_its_reason():
+    report = Report(
+        moved=["src/xerscope/yard/gate/gate_alerts.py"],
+        rewritten=["docs/user-guide.md", "tests/test_gate.py"],
+        bare_names=["docs/user-guide.md:1: gate_alerts.py"],
+        old_paths=["docs/user-guide.md:2: yard/gate_alerts.alerts"],
+        reads_its_own_path=["src/xerscope/yard/gate/gate_alerts.py:8"],
+    )
+    assert summary(report).split("\n") == [
+        "moved 1 file(s), rewrote 2 other(s)",
+        "",
+        "A file named without its folder, to read by hand:",
+        "docs/user-guide.md:1: gate_alerts.py",
+        "",
+        "An old path still written, in a form this script leaves, to read by hand:",
+        "docs/user-guide.md:2: yard/gate_alerts.alerts",
+        "",
+        "A moved module reads its own path, which changed:",
+        "src/xerscope/yard/gate/gate_alerts.py:8",
+    ]
+    assert summary(Report(moved=["src/xerscope/yard/gate/gate_alerts.py"])) == "moved 1 file(s), rewrote 0 other(s)"

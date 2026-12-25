@@ -235,9 +235,9 @@ a key of a baseline, a line of the documentation). `old` and `new` are dotted na
 `xerscope` (`analysis.rain_days=analysis.weather.rain_days`); `--doc package=docstring` gives
 the docstring of a package the move creates. The changelog, the decision records, the generated
 files and the golden files are left as they are. What the script cannot decide is printed for a
-reader: a file named without its folder, a moved module that reads `__file__`. It stages what it
-changed and commits nothing; the same command on a later `main` makes the same move again, so a
-branch that waited is made anew instead of merged.
+reader: a file named without its folder, an old path followed by a dot and a name, a moved module
+that reads `__file__`. It stages what it changed and commits nothing; the same command on a later
+`main` makes the same move again, so a branch that waited is made anew instead of merged.
 
 **Code fitness.** `uv run python scripts/fitness.py --check tests/fitness_baseline.json`
 measures each module (maintainability index, cyclomatic and cognitive complexity,

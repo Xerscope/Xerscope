@@ -18,8 +18,9 @@ A heading that names the module changes with it, and the links to that heading f
 
 What does not: the records of what was decided and released and the files that hold computed values
 (LEFT_ALONE). And what the script cannot decide, which it prints for a reader:
-a bare file name (``rain_days.py``: its folder is not said) and a moved module that reads
-``__file__``.
+a bare file name (``rain_days.py``: its folder is not said), an old path followed by a dot and a name
+(``analysis/rain_days.count``: a file beside the module is written like it) and a moved module that
+reads ``__file__``.
 
 The modules named in this file and in its tests are made up, so that no move rewrites them.
 
@@ -67,6 +68,7 @@ class Report:
     moved: list[str] = field(default_factory=list)  # the files moved, where they are now
     rewritten: list[str] = field(default_factory=list)  # the other files whose text changed
     bare_names: list[str] = field(default_factory=list)  # "file:line: name.py", a file named without its folder
+    old_paths: list[str] = field(default_factory=list)  # "file:line: what is written", an old path the rules left
     reads_its_own_path: list[str] = field(default_factory=list)  # "file:line" of a moved module reading __file__
 
 
@@ -153,6 +155,13 @@ def rewritten_imports(source: str, module: str, moves: dict[str, str]) -> str:
 # --- every other mention ------------------------------------------------------------------------------
 
 
+def as_written(old: str, new: str) -> tuple[str, str]:
+    """``old`` and ``new`` as a text names them, without ``xerscope.``; in full for a module of the top level, whose
+    name alone ("cli") is a word of any sentence."""
+    short_old, short_new = old.removeprefix(f"{TOP}."), new.removeprefix(f"{TOP}.")
+    return (short_old, short_new) if "." in short_old else (old, new)
+
+
 def text_rules(moves: dict[str, str]) -> list[tuple[re.Pattern, str]]:
     """What to find in a text and what to write in its place, for each move: two dotted names and a path.
 
@@ -162,10 +171,8 @@ def text_rules(moves: dict[str, str]) -> list[tuple[re.Pattern, str]]:
     rules = []
     for old, new in moves.items():
         rules.append((re.compile(rf"(?<![\w.]){re.escape(old)}(?!\w)"), new))
-        short_old, short_new = old.removeprefix(f"{TOP}."), new.removeprefix(f"{TOP}.")
-        if "." not in short_old:  # a module of the top level: "cli" alone is a word of any sentence
-            short_old, short_new = old, new
-        else:
+        short_old, short_new = as_written(old, new)
+        if short_old != old:
             rules.append((re.compile(rf"(?<![\w.]){re.escape(short_old)}(?!\w)"), short_new))
         old_path, new_path = short_old.replace(".", "/"), short_new.replace(".", "/")
         rules.append((re.compile(rf"(?<![\w.-]){re.escape(old_path)}(?=\.py\b|/|(?![\w.-]))"), new_path))
@@ -308,6 +315,17 @@ def bare_names(moves: dict[str, str], texts: dict[str, str]) -> list[str]:
     return [found for path in sorted(texts) for found in lines_matching(named_alone, path, texts[path])]
 
 
+def old_paths(moves: dict[str, str], texts: dict[str, str]) -> list[str]:
+    """ "path:line: what is written" where ``texts``, rewritten, still give a moved module its old path.
+
+    The form the rules leave: the path, then a dot and a name (``yard/gate_alerts.alerts``), which a file beside the
+    module is written like (``yard/gate_alerts.css``).
+    """
+    paths = [as_written(old, new)[0].replace(".", "/") for old, new in moves.items()]
+    left = re.compile(rf"(?<![\w.-])(?:{'|'.join(map(re.escape, paths))})(?![\w/-])[\w.]*")
+    return [found for path in sorted(texts) for found in lines_matching(left, path, texts[path])]
+
+
 def git(root: Path, *arguments: str) -> None:
     subprocess.run(["git", "-C", str(root), *arguments], check=True)
 
@@ -350,6 +368,7 @@ def move(root: Path, moves: dict[str, str], package_docs: dict[str, str]) -> Rep
         (root / path).write_text(text, encoding="utf-8")
         git(root, "add", path)
     report.bare_names = bare_names(moves, after)
+    report.old_paths = old_paths(moves, after)
     reads_its_path = re.compile("__file__")
     report.reads_its_own_path = [
         found.rsplit(": ", 1)[0]
@@ -364,6 +383,8 @@ def summary(report: Report) -> str:
     lines = [f"moved {len(report.moved)} file(s), rewrote {len(report.rewritten)} other(s)"]
     if report.bare_names:
         lines += ["", "A file named without its folder, to read by hand:", *report.bare_names]
+    if report.old_paths:
+        lines += ["", "An old path still written, in a form this script leaves, to read by hand:", *report.old_paths]
     if report.reads_its_own_path:
         lines += ["", "A moved module reads its own path, which changed:", *report.reads_its_own_path]
     return "\n".join(lines)
