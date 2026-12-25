@@ -140,6 +140,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Anonymised downloads: a text that another program than P6 wrote in place of an activity type, a status or a
   constraint type no longer leaves in the tables.
 - CI: a test that never ends is stopped after ten minutes and named, and the weekly mutation run has the time to finish.
+- Delay analysis: a resource-dependent task on plan no longer reads as late at the progress step and early at the
+  durations step; the slip by task code follows.
 
 ### Security
 

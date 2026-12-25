@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 from conftest import P6_CORPUS_HINT, missing
-from xerkit import FM, MON_FRI_8H, active, clndr_data, done, snap, todo
+from xerkit import FM, MON_FRI_8H, active, clndr_data, done, labour_assignment, snap, todo
 
 from xerscope.analysis import forensics
 from xerscope.analysis.changelog import changelog
@@ -168,6 +168,169 @@ def test_a_remaining_duration_with_a_fraction_of_an_hour_is_carried_onto_whole_h
     read = half_step(earlier, later)
     assert read.finish_before_replanning == pd.Timestamp("2026-03-11 11:12")
     assert shifts(read)["progress"] == -2.4 and shifts(read)["durations"] == 0.0
+    assert read.residual_wd == 0.0
+
+
+# --- progress on resource-dependent work ------------------------------------------------------------
+#
+# "The activity's duration is determined by the availability of resources to work on the activity" (Oracle P6
+# Professional 24 help, Resource dependent activity): the remaining duration of such work is the remaining units of its
+# assignments / units per hour. docs/formulas.md 5.1 reads a decreased remaining duration of started work as progress
+# and every other change of it as a revision, so the assignments go where the remaining duration goes.
+# One resource on C8; 80 h from Mon 2 March end Fri 13 March 17:00.
+
+CREW = [{"rsrc_id": "R1", "rsrc_short_name": "CREW", "rsrc_type": "RT_Labor", "clndr_id": "C8"}]
+
+
+def crew_units(task_code: str, remaining_units: float, units_per_hour: float = 1) -> dict:
+    """The crew's assignment on an 80 unit activity, ``remaining_units`` left, the rest of the 80 spent."""
+    spent_units = max(0, 80 - remaining_units)
+    assignment = labour_assignment(task_code, "R1", 80, units_per_hour)
+    return assignment | {"remain_qty": f"{remaining_units:g}", "act_reg_qty": f"{spent_units:g}"}
+
+
+def started_monday(task_code: str, remaining_hr: float, task_type: str = "TT_Rsrc") -> dict:
+    """An 80 h activity started Mon 2 March 08:00 with ``remaining_hr`` left."""
+    columns = dict(target_drtn_hr_cnt="80", remain_drtn_hr_cnt=f"{remaining_hr:g}", task_type=task_type)
+    return active(task_code, act_start_date="2026-03-02 08:00", **columns)
+
+
+def crew_week(remaining_units: float, units_per_hour: float = 1, task_type: str = "TT_Rsrc"):
+    """The half-step of A, 80 h planned from Mon 2 March, read a week after its start."""
+    remaining_hr = remaining_units / units_per_hour
+    start = {"plan_start_date": "2026-03-02 08:00"}
+    planned = [todo("A", task_type=task_type, **week(80))]
+    earlier = snap(planned, resources=CREW, assign=[crew_units("A", 80)], project=start)
+    later = snap(
+        [started_monday("A", remaining_hr, task_type)],
+        resources=CREW,
+        assign=[crew_units("A", remaining_units, units_per_hour)],
+        project=start,
+        data_date=WEEK_LATER,
+    )
+    return half_step(earlier, later)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("remaining_units", "units_per_hour", "progress_wd", "durations_wd"),
+    [
+        # 40 h from Mon 9: Fri 13 17:00, the planned finish.
+        pytest.param(40, 1, 0.0, 0.0, id="on-plan"),
+        # 56 h = 7 days from Mon 9: Tue 17 17:00, 2 days after Fri 13.
+        pytest.param(56, 1, -2.0, 0.0, id="late"),
+        # An increase is a revision. Progress leaves the 80 h, from Mon 9: Fri 20, 5 days. Then 88 h: Mon 23, 1 more.
+        pytest.param(88, 1, -5.0, -1.0, id="increased"),
+        # 40 units / 2 per hour = 20 h (8 + 8 + 4): Wed 11 12:00. To Fri 13 17:00: 4 + 8 + 8 = 20 h = 2.5 days gained.
+        # Convention: the rate goes with the remaining duration it gives.
+        pytest.param(40, 2, 2.5, 0.0, id="rate-raised"),
+    ],
+)
+def test_progress_on_resource_dependent_work_is_read_at_the_progress_step(
+    remaining_units, units_per_hour, progress_wd, durations_wd
+):
+    """Equivalence classes of the remaining work a week after the start: on plan, late, increased, rate changed."""
+    read = crew_week(remaining_units, units_per_hour)
+    assert (shifts(read)["progress"], shifts(read)["durations"]) == (progress_wd, durations_wd)
+    assert read.residual_wd == 0.0
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("remaining_units", [40, 56])
+def test_resource_dependent_work_reads_as_its_task_dependent_twin(remaining_units):
+    """Metamorphic: at 1 unit per hour on the activity's own calendar, units and hours are the same work, so the
+    activity type changes no step."""
+    resource_dependent = shifts(crew_week(remaining_units))
+    task_dependent = shifts(crew_week(remaining_units, task_type="TT_Task"))
+    assert [resource_dependent[step] for step in STEP_NAMES] == [task_dependent[step] for step in STEP_NAMES]
+
+
+@pytest.mark.oracle("property")
+def test_a_week_of_resource_dependent_progress_alone_is_not_rescheduled_for_the_durations_step(monkeypatch):
+    """State transition: once progress has carried A's assignment, no later step changes an input of the engine.
+
+    Three recalculations: the earlier update, the progress step, the later update.
+    """
+    scheduled = []
+    monkeypatch.setattr(forensics, "schedule", lambda plan: scheduled.append(plan) or schedule(plan))
+    crew_week(40)
+    assert len(scheduled) == 3
+
+
+@pytest.mark.oracle("property")
+def test_units_left_as_they_were_beside_progressed_work_are_not_rescheduled(monkeypatch):
+    """State transition, two activities: A progresses, the units of B, not started, do not move.
+
+    A's assignment comes first in both files and must not pass behind B's: the durations step would then see
+    another table. Three recalculations: the earlier update, the progress step, the later update.
+    """
+    scheduled = []
+    monkeypatch.setattr(forensics, "schedule", lambda plan: scheduled.append(plan) or schedule(plan))
+    start = {"plan_start_date": "2026-03-02 08:00"}
+    after_a = todo("B", task_type="TT_Rsrc", **week(40))
+    units_of_b = labour_assignment("B", "R1", 40)
+    planned = [todo("A", task_type="TT_Rsrc", **week(80)), after_a]
+    earlier = snap(planned, chain("A", "B"), resources=CREW, assign=[crew_units("A", 80), units_of_b], project=start)
+    later = snap(
+        [started_monday("A", 40), after_a],
+        chain("A", "B"),
+        resources=CREW,
+        assign=[crew_units("A", 40), units_of_b],
+        project=start,
+        data_date=WEEK_LATER,
+    )
+    half_step(earlier, later)
+    assert len(scheduled) == 3
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("units", "durations_wd"),
+    [
+        pytest.param(120, -5.0, id="increased"),  # 15 days from Mon 2: Fri 20, 5 days after Fri 13
+        pytest.param(40, 5.0, id="decreased"),  # 5 days from Mon 2: Fri 6, 5 days before Fri 13
+    ],
+)
+def test_units_changed_on_work_not_started_are_a_revision(units, durations_wd):
+    """Boundary of the rule: without an actual start no change of the remaining work is progress, a decrease included.
+
+    Same status date in both updates, so the units are the only change.
+    """
+    planned, revised = (
+        snap(
+            [todo("A", task_type="TT_Rsrc", **week(hours_left))],
+            resources=CREW,
+            assign=[labour_assignment("A", "R1", hours_left)],
+        )
+        for hours_left in (80, units)
+    )
+    read = half_step(planned, revised)
+    assert (shifts(read)["progress"], shifts(read)["durations"]) == (0.0, durations_wd)
+    assert read.residual_wd == 0.0
+
+
+@pytest.mark.oracle("property")
+def test_progress_on_one_activity_does_not_carry_the_units_revised_on_another():
+    """Decision table, both rules in one week: A progressed (progress), B not started and re-estimated (durations).
+
+    A 80 h: Mon 2 - Fri 13; B 40 h after it: Mon 16 - Fri 20. A week later A has 40 h left and still ends
+    Fri 13: progress 0. B now needs 80 h: Mon 16 - Fri 27, 5 days lost at the durations step.
+    """
+    earlier = snap(
+        [todo("A", task_type="TT_Rsrc", **week(80)), todo("B", task_type="TT_Rsrc", **week(40))],
+        chain("A", "B"),
+        resources=CREW,
+        assign=[crew_units("A", 80), labour_assignment("B", "R1", 40)],
+    )
+    later = snap(
+        [started_monday("A", 40), todo("B", task_type="TT_Rsrc", **week(80))],
+        chain("A", "B"),
+        resources=CREW,
+        assign=[crew_units("A", 40), labour_assignment("B", "R1", 80)],
+        data_date=WEEK_LATER,
+    )
+    read = half_step(earlier, later)
+    assert (shifts(read)["progress"], shifts(read)["durations"]) == (0.0, -5.0)
     assert read.residual_wd == 0.0
 
 
