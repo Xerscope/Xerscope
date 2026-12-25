@@ -125,6 +125,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   files downloaded keep their column names.
 - Tables: the line under them and their "How to read" say that selecting a row brings the button that opens the
   task in the Gantt.
+- Tables that open a task in the Gantt: filtering one after selecting a row no longer stops the page.
 - Debug: the blocks follow their numbers.
 - The critical path test (DCMA-12, 06A401a) no longer stops with an error, nor reads the finish too early, when the
   last activities are followed only by a WBS summary.
@@ -629,12 +630,12 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
-- A folder of updates that cannot be reached, or emptied of its files, is said in the sidebar; the page stopped on an
-  error. The updates come back when the folder answers.
 - Trace Logic, History: a relationship whose type changed (FS to SS) counts as one changed, as in the Gantt and the
   changelog, and no longer as one added and one deleted. A click on a count lists the relationships behind it.
 - Earned value: the "0.95" of the alert threshold is no longer written over the first point of an index; the sentence
   above the chart gives it, highlighted.
+- A folder of updates that cannot be reached, or emptied of its files, is said in the sidebar; the page stopped on an
+  error. The updates come back when the folder answers.
 - Large screens scaled at 300 % (a 4K meeting room screen leaves 1280 x 600 px to the page): the title no longer
   covers the context line, no label is cut, the rows of the Gantt start higher, and the timeline keeps at least
   40 % of the width beside a task's sheet. Without scaling, the text pages stop at 1,800 px of width.
