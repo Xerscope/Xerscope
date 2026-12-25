@@ -12,7 +12,7 @@ import pytest
 from conftest import read_folder
 from streamlit.testing.v1 import AppTest
 from test_page_golden import APP
-from xerkit import SM, active, done, hours, snap, todo, xer_text
+from xerkit import SM, active, done, hours, labour_assignment, snap, todo, xer_text
 
 from xerscope.analysis.delay_by_code import NO_VALUE, delay_by_code
 
@@ -174,6 +174,33 @@ def test_days_after_a_complete_project_are_not_attributed():
     result = read([todo("E", **hours(40))], [finished("E", "02", "10", 40)], codes=M_CIV_E_ELEC[1:])
     assert alone(result) == {"ELEC": -2.0}
     assert result.slip_wd == -5.0 and result.unattributed_wd == -3.0
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("remaining_hr", "slip_wd", "by_code"),
+    [
+        pytest.param(40, 0.0, {}, id="on-plan"),  # 5 days from Mon 9: Fri 13, the planned finish
+        pytest.param(56, -2.0, {"CIV": -2.0}, id="late"),  # 7 days from Mon 9: Tue 17, 2 days after Fri 13
+    ],
+)
+def test_resource_dependent_work_is_charged_with_its_own_delay_only(remaining_hr, slip_wd, by_code):
+    """Equivalence classes, on plan and late: M, resource dependent, one crew at 1 unit per hour, 80 h planned
+    Mon 2 to Fri 13 March; started on time, read on Mon 9.
+
+    Its duration is its assignment's remaining units (Oracle P6 Professional 24 help, Resource dependent
+    activity), and a decreased remaining duration is progress (docs/formulas.md 5.1).
+    """
+    crew = [{"rsrc_id": "R1", "rsrc_short_name": "CREW", "rsrc_type": "RT_Labor", "clndr_id": "C8"}]
+    planned_units = labour_assignment("M", "R1", 80)
+    units_left = planned_units | {"remain_qty": str(remaining_hr), "act_reg_qty": str(80 - remaining_hr)}
+    shared = dict(resources=crew, codes=M_CIV_E_ELEC[:1])
+    old = snap([todo("M", task_type="TT_Rsrc", **hours(80))], assign=[planned_units], **shared)
+    started = under_way("M", "02", 80, remaining_hr) | {"task_type": "TT_Rsrc"}
+    new = snap([started], assign=[units_left], data_date="2026-03-09 08:00", **shared)
+    result = delay_by_code(old, new, "Discipline")
+    assert alone(result) == by_code
+    assert (result.slip_wd, result.unattributed_wd) == (slip_wd, 0.0)
 
 
 # --- random networks whose delays are known ------------------------------------------------------------

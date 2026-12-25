@@ -129,6 +129,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Debug: the blocks follow their numbers.
 - The critical path test (DCMA-12, 06A401a) no longer stops with an error, nor reads the finish too early, when the
   last activities are followed only by a WBS summary.
+- Delay analysis: a resource-dependent task on plan no longer reads as late at the progress step and early at the
+  durations step; the slip by task code follows.
 
 ### Security
 

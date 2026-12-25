@@ -1384,9 +1384,9 @@ Table 16. Steps of the half-step reading
 
 | Step | Carried from the later update | Changelog rows counted |
 |---|---|---|
-| progress | the data date; status, actual dates, suspend and resume dates, `phys_complete_pct`, the external date bounds; the remaining duration of the activities started in the later update whose remaining duration decreased | Progress |
+| progress | the data date; status, actual dates, suspend and resume dates, `phys_complete_pct`, the external date bounds; the remaining duration of the activities started in the later update whose remaining duration decreased, with their resource assignments | Progress |
 | scope | the activities added, with the relationships and assignments that reach them; the activities deleted, taken out with theirs; the activity types | Scope; Tasks, type changed |
-| durations | `target_drtn_hr_cnt`, `expect_end_date`, every other remaining duration that changed, the resource assignments | Durations, Resources |
+| durations | `target_drtn_hr_cnt`, `expect_end_date`, every other remaining duration that changed, the resource assignments of the other activities | Durations, Resources |
 | logic | every relationship of the later update | Relationships |
 | constraints | the constraint types and dates, and the Must Finish By of the project | Constraints |
 | calendars and options | `clndr_id`, the calendar definitions, the scheduling options, the planned start | Calendars, Options; Tasks, calendar changed |
