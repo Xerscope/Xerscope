@@ -143,8 +143,8 @@ uvx vulture@2.16.0 src tests/vulture_whitelist.py  # no dead code: prints nothin
 
 The versions are the ones `.github/workflows/tests.yml` pins (jobs `lint` and `audit`); CI
 also runs the suite in parallel (`uv run pytest -rs -n auto --dist loadfile`) with
-`HYPOTHESIS_PROFILE=ci` (1000 examples per fuzz property instead of 200), the fitness
-check below, `pip-audit` on the lock file, the MPXJ crosscheck on Windows with Java 21 and
+`HYPOTHESIS_PROFILE=ci` (1000 examples per fuzz property instead of 200; a test still running after
+ten minutes is stopped and named), the fitness check below, `pip-audit` on the lock file, the MPXJ crosscheck on Windows with Java 21 and
 25, the image build and scan (on a pull request, only when it touches the `Dockerfile`, the
 lock, `pyproject.toml`, `src/` or the Trivy pin), and the `deploy/` stack. The `test` job ends
 with a CLI smoke test (`xerscope sample`, `info`, `export`); the crosscheck job also runs
@@ -227,6 +227,18 @@ runs the script against the base of the pull request and fails on a definition t
 job runs on no other pull request (an ordinary change differs by design) and never with
 `--ignore-docstrings`. The label is read when a run starts: set it when opening the pull
 request, or push again (or re-run the workflow) after adding it.
+
+**Moving a module.** `uv run python scripts/move_modules.py old=new …` moves a module or a
+package of `src/xerscope` and rewrites what names it: the `from` imports, a relative one staying
+relative, then its dotted name and its path in every tracked text file (a patched name in a test,
+a key of a baseline, a line of the documentation). `old` and `new` are dotted names below
+`xerscope` (`analysis.rain_days=analysis.weather.rain_days`); `--doc package=docstring` gives
+the docstring of a package the move creates. The changelog, the decision records, the generated
+files and the golden files are left as they are. What the script cannot decide is printed for a
+reader: a file named without its folder, an old path followed by a dot and a name, an import kept
+in a string, a moved module that reads `__file__`. It stages what it changed and commits nothing;
+the same command on a later `main` makes the same move again, so a branch that waited is made anew
+instead of merged.
 
 **Code fitness.** `uv run python scripts/fitness.py --check tests/fitness_baseline.json`
 measures each module (maintainability index, cyclomatic and cognitive complexity,

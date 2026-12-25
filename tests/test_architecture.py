@@ -167,7 +167,7 @@ def test_the_folders_of_analysis_import_one_way():
 def test_a_folder_holds_at_most_ten_modules():
     folders = {path.parent for path in SRC.rglob("*.py")}
     counts = {
-        str(folder.relative_to(SRC)): len([path for path in folder.glob("*.py") if path.stem != "__init__"])
+        folder.relative_to(SRC).as_posix(): len([path for path in folder.glob("*.py") if path.stem != "__init__"])
         for folder in folders
     }
     assert {folder: count for folder, count in counts.items() if count > FOLDER_LIMIT} == CROWDED

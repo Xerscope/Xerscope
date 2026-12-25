@@ -129,6 +129,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   even one that reads like one of these words, a number or a date.
 - Anonymised downloads: a text that another program than P6 wrote in place of an activity type, a status or a
   constraint type no longer leaves in the tables.
+- CI: a test that never ends is stopped after ten minutes and named, and the weekly mutation run has the time to finish.
 
 ### Security
 
