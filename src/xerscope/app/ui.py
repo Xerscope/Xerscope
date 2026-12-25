@@ -10,6 +10,7 @@ the same column names and number formats everywhere.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import zlib
@@ -1150,8 +1151,8 @@ def table(
     ``Settings.table_filter_min_rows`` gets column filters, kept under ``key``, the table's own name on its page.
     ``open_task`` (state.open_in_gantt) makes the rows selectable: a selected row's Task ID gets a
     button that opens the Gantt on it. ``pick_task`` makes them selectable too: selecting a row hands its
-    Task ID to ``pick_task`` at once, with no button (a page's own pick). ``reading``, a READINGS key,
-    puts a "How to read" popover above the table.
+    Task ID to ``pick_task`` at once, with no button (a page's own pick). When the rows change (a filter,
+    another update), the selection goes. ``reading``, a READINGS key, puts a "How to read" popover above the table.
     ``empty``, the page's sentence on what was looked for and why nothing came out, is shown in place of the grid
     when ``frame`` has no row: an empty grid is only a header.
     """
@@ -1167,13 +1168,16 @@ def table(
     kwargs.setdefault("height", table_height(len(frame), max_height))
     kwargs.setdefault("width", "stretch")
     kwargs.setdefault("placeholder", MISSING)  # st.dataframe writes "None" for a missing number or date
+    grid_key = key
     linked = open_task is not None and "task_code" in frame.columns and not frame.empty
     if linked:
+        grid_key = _grid_key(key, frame)
         kwargs.update(on_select="rerun", selection_mode="single-row")
     elif pick_task is not None and "task_code" in frame.columns and not frame.empty:
-        kwargs.update(on_select=_picked_row(frame, key, pick_task), selection_mode="single-row")
+        grid_key = _grid_key(key, frame)
+        kwargs.update(on_select=_picked_row(frame, grid_key, pick_task), selection_mode="single-row")
     data = status_style(frame, status) if status else frame
-    event = st.dataframe(data, column_config=config, key=key, **kwargs)
+    event = st.dataframe(data, column_config=config, key=grid_key, **kwargs)
     if kwargs.get("on_select", "ignore") == "ignore":
         event = None  # a table that is only read: what st.dataframe returns holds no selection
     if linked:
@@ -1204,7 +1208,18 @@ def _rows_selected(event, shown: pd.DataFrame) -> pd.DataFrame:
     return shown.iloc[[number for number in numbers if number < len(shown)]]
 
 
-def _picked_row(frame: pd.DataFrame, table_key: str, pick_task: Callable[[str], None]) -> Callable[[], None]:
+def _grid_key(table_key: str, frame: pd.DataFrame) -> str:
+    """Key of a grid with selectable rows: ``table_key``, then a digest of the Task IDs in the order shown.
+
+    Streamlit 1.69 keeps the number of the selected row under the grid's key when the rows change
+    (``elements/arrow.py``: "selections can become orphaned when the data changes"), and that number then names
+    another task, or none. Under a key of their own, other rows start with no selection.
+    """
+    digest = hashlib.sha256("\n".join(frame["task_code"].astype(str)).encode()).hexdigest()
+    return f"{table_key}:{digest[:12]}"
+
+
+def _picked_row(frame: pd.DataFrame, grid_key: str, pick_task: Callable[[str], None]) -> Callable[[], None]:
     """The callback of a selectable table: hands the Task ID of the row just selected to ``pick_task``.
 
     It runs when the selection changes, before the page is drawn again; ``frame`` is the table as it was
@@ -1212,7 +1227,7 @@ def _picked_row(frame: pd.DataFrame, table_key: str, pick_task: Callable[[str], 
     """
 
     def picked() -> None:
-        rows = st.session_state[table_key].selection.rows
+        rows = st.session_state[grid_key].selection.rows
         if rows:
             pick_task(str(frame.iloc[rows[0]]["task_code"]))
 
