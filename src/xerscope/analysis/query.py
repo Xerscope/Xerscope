@@ -25,8 +25,8 @@ from .ask.proposals import (
     propose,
     said_in_list,
 )
-from .ask.text import fold
 from .ask.vocab import Vocabulary, vocabulary
+from .task_filters import fold
 
 __all__ = [
     "CURATED",

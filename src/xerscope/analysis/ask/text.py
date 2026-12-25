@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import difflib
 import re
-import unicodedata
 from collections.abc import Iterable
 
-import pandas as pd
+from ..task_filters import fold
 
 # A typo is read only between a word of 5+ letters, no digit, and a name or grammar phrase of
 # 5+ letters starting with the same letter, at a difflib ratio of FUZZY or more ("mecanque" /
@@ -35,12 +34,6 @@ _LEXEME = re.compile(
     r"|[a-z0-9]+(?:[.,]\d+)?"  # words, Activity IDs, numbers (10, 10.5, 10,5)
     r"|<=|>=|[<>=%(),]"
 )
-
-
-def fold(text) -> str:
-    """Lower-case without accents, for matching: fold("Béton") == "beton"."""
-    text = "" if text is None or (not isinstance(text, str) and pd.isna(text)) else str(text)
-    return "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
 
 
 def plain(text: str) -> str:

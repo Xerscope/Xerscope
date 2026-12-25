@@ -10,8 +10,8 @@ import pandas as pd
 from ...xer import Snapshot
 from ..baseline import Baseline
 from ..populations import Funnel
+from ..task_filters import fold
 from .grammar import And, Expr, Not, Or
-from .text import fold
 
 
 @dataclass(frozen=True)

@@ -231,6 +231,7 @@ carry no pointer logic of their own.
 | `forensics.py` | two snapshots → `HalfStep` (`half_step`: the finish of the earlier one rescheduled with the later one's changes applied one `Step` at a time), `finish_case`, `longest_path_float_d`, `engine_gap_wd`, `revisions_by_horizon` (`Settings.lookahead_weeks`); `half_step_series` over the series | AACE RP 29R-03 MIP 3.4 (half-stepped update analysis); reads `changelog` for the kinds of change and `cpm.schedule` on derived snapshots (`dataclasses.replace`); the baseline is not read ([formulas.md](formulas.md) 5.1) |
 | `delay_by_code.py` | two snapshots and a P6 activity code type → `DelayByCode` (`delay_by_code`: the slip due to progress by code value, alone and together, the overlap, the part not attributed, the activities off plan); `own_delays` | xerscope's reading of the half-step; replays each delay with `cpm.schedule` on a derived snapshot ([formulas.md](formulas.md) 5.4, [ADR-0033](adr/0033-slip-by-activity-code.md)) |
 | `longest_path.py` | a snapshot → the open activities on its longest path (`longest_path`: P6's flag, else recalculated; `driving_tasks`: the same, or P6's flag alone) and where it was read; two snapshots → `path_changes` (stayed, entered, left finished / still open / deleted), `path_commitments`; `path_churn` over the series; `open_path`, `next_lowest_float` | AACE RP 29R-03 3.4.E.9, SVP 2.3.B.6 ([formulas.md](formulas.md) 5.2) |
+| `schedule/ev_techniques.py` | snapshot → the earned value technique of each WBS node (`ev_technique`) and the Performance % Complete of each activity (`performance_pct`) | one update alone: `evm.py` earns with it, `progress.py` reads the week's earned hours from it; 0/100, 50/50 and custom are modelled, the other techniques earn on the activity % complete and are listed (`NOT_MODELLED_TECHNIQUES`) |
 | `evm.py` | baseline + series → PV curve (`pv_curve`), EV/AC/SPI per update (`evm_series`), Earned Schedule (`earned_schedule`), four weeks' window (`moving_window`, `spi_by_window`), BEI series (`bei_series`), forecast curve | labour units as P6: PV = BL × Schedule % Complete (exact working time), EV = BL × Performance % Complete (WBS EV technique); cost: BAC from `target_cost`, PV per assignment, EV = BAC × Performance %, SPI = EV cost / PV cost; `pv_p6_comparison` holds PV against a P6 Activities export |
 | `earned_schedule_min_max.py` | an update and its baseline → `EarnedScheduleMinMax` (`earned_schedule_min_max`: ESmin, ESmax, the activity that sets each, the two forecast finishes, the activities behind them) | Ballesteros-Pérez et al. 2019, equations (1) to (5); each activity on its own baseline calendar, the project figures on the update's project calendar (`evm.date_after`); ADR-0041 |
 | `progress.py` | series → MTA trend (`milestone_trend`), PPC (`ppc_series`), look-ahead (`lookahead_series`: tasks anticipated and made ready), `missed_commitments` over the series, `past_late_dates` between two updates, date variances, progress delta | PPC = W-1 finish and start commitments, W outcome |
@@ -241,13 +242,13 @@ carry no pointer logic of their own.
 | `logic_history.py` | the series seen from one task: `task_by_update` (finish, finish variance in wd on its calendar, remaining duration, total float, path, relationships added, deleted or changed against the update before) and `change_by_update` (per task, the updates where a watched value or a relationship changed) | Trace Logic |
 | `relationship_changes.py` | two snapshots → `relationship_changes`: their links with the kind of change, the driving flags (recalculated, and on the dates P6 stored) and whether each runs on the longest path, and the activities that stayed on it, entered or left it | composes `changelog.links_compared`, `logic_graph.links_with_driving`, `longest_path.longest_path`; measures nothing |
 | `task_filters.py` | snapshot + filters → the tasks kept (`branch_tasks`, `filtered_tasks`, `CodeFilter`) | the Gantt page's filters (WBS branch, status, float category, text, activity code) and the activity code filter of the PPC and Earned value pages |
-| `site_links.py` | snapshot + Dalux items + `P6Names` → one row per item: linked, to confirm or not linked, with the candidate activities (`site_links`) | same room and same lot, read as P6 activity codes; no likeness, nothing chosen among several ([ADR-0036](adr/0036-dalux-items-linked-by-room-and-lot-codes.md)) |
-| `site_alerts.py` | latest update + Dalux items → the rows of `site_links` with `alert` and `note` (`site_alerts`) | DX-01: open item, finished activity; DX-02: item open for more than 14 days, activity on the longest path; xerscope's readings, in no score ([ADR-0037](adr/0037-dalux-alerts-on-the-latest-update-only.md)) |
+| `site/site_links.py` | snapshot + Dalux items + `P6Names` → one row per item: linked, to confirm or not linked, with the candidate activities (`site_links`) | same room and same lot, read as P6 activity codes; no likeness, nothing chosen among several ([ADR-0036](adr/0036-dalux-items-linked-by-room-and-lot-codes.md)) |
+| `site/site_alerts.py` | latest update + Dalux items → the rows of `site_links` with `alert` and `note` (`site_alerts`) | DX-01: open item, finished activity; DX-02: item open for more than 14 days, activity on the longest path; xerscope's readings, in no score ([ADR-0037](adr/0037-dalux-alerts-on-the-latest-update-only.md)) |
 | `explain.py` | `CheckResult` → formula, verdict, population, effective parameters, source (`explain`); what `is_critical` counts in an update (`critical_definition`) | read-only account of a result, shown under every check in the app |
 | `readings.py` | `KPI_FORMULAS`: how the figure of each card is computed, by standard; `KPI_HELP`: what a card says, by its label; `SECTION_CAPTIONS`: the line under a section heading, by its title; `READINGS`: the "How to read" text of each chart and table; the figures of a section put into one paragraph: `schedule_reading` and `p6_finish_reading` (Earned Schedule), `es_min_max_reading` (Earned Schedule min-max), `baseline_change_text` (a new baseline) | texts only, nothing computed, no import from the package; the formulas and the help of `ui.kpis`, the captions of `ui.section`, the popover of `ui.chart` and `ui.table`, the Earned value page |
 | `query.py` + `ask/` | a sentence ("critical not started in civil works") → `Asked`: for each word, the filters it may mean in this schedule (`propose`), the likeliest ones (`likeliest`), and the funnel of those the reader picks (`funnel_of`) | proposes filters and lets the reader pick, computes nothing; `query.py` is the one entry point the rest of xerscope imports, the grammar lives in `ask/` (below, "The Gantt "Ask" field") |
 
-`analysis/ask/`, one module per step: `text` (folding, tokens, typo distance), `lexicon` (a company's trade
+`analysis/ask/`, one module per step: `text` (words, tokens, typo distance), `lexicon` (a company's trade
 words: `load_lexicon`), `generated` (the files' own variants: `variants`, `near_spellings_from`), `glossary`
 (generic trade words in both languages), `grammar` (the phrase table and the expression tree `Atom` / `Not` /
 `And` / `Or`), `clauses` (comparisons and dates), `vocab` (the file's own labels: `Vocabulary`, `vocabulary`),
@@ -273,6 +274,10 @@ sets units, exclusions and targets as data.
 Layer rules (imports, as the code has them; `tests/test_architecture.py` holds the same list in `LAYERS`
 and checks the code against it, both ways, so a change here must be made there too):
 
+- `analysis/` is to be foldered by what a calculation compares (ADR-0049): `schedule`, `updates`, `quality`,
+  `against_baseline`, `site`, `ask`, each importing only those before it. A new module goes in its folder.
+- `app/` is to be foldered too (ADR-0049): `access`, `base`, `baseline`, `files`, `page`, `debug`, each importing
+  only those before it; the pages (`views/`) and the two scripts Streamlit runs read them all.
 - `xer/` imports only `config.py`; it knows nothing of the layers above.
 - `dalux/` imports nothing of xerscope: it reads a file format of its own and no schedule.
 - `store.py` imports `xer/` and `config.py`; `export.py` imports `store.py`, `config.py` and
@@ -312,7 +317,7 @@ Outside `analysis/`:
   (`columns.toml`, or a copy of it): which title holds which field, which statuses are open, the date
   formats; a wrong key is refused by name (`DaluxError`). `reader.py`: `read_dalux_export` finds the header
   row by its titles, keeps the mapped columns only, and says in `DaluxExport.warnings` what it left out or
-  could not read. `analysis/site_links.py` ties the items to activities; the `dalux` command prints counts.
+  could not read. `analysis/site/site_links.py` ties the items to activities; the `dalux` command prints counts.
 - `sample.py`: the demo series generator (`generate`), with the findings it plants week by week;
   `sample_units.py` repeats the project by process unit (`--units 120`: over 3,000 activities).
 - `anonymize.py`: anonymised copies of the loaded XER files and of every table the app hands
@@ -532,7 +537,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `baseline_comparison` reads `baseline_file`, `baselines`, `kept_baselines`, `session`, `ui` and `window_draft`;
   `baseline_window` reads `baseline_comparison`, `baseline_export`, `baseline_file`, `baselines`, `session`, `sign_in`, `ui`,
   `window_draft` and `xml_baselines`;
-  `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `cache`, `kept_baselines`, `session`,
+  `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `kept_baselines`, `session`,
   `ui` and `window_draft`;
   `files_window` reads `baseline_window`, `file_headers`, `session`, `sign_in`, `ui` and `window_draft`;
   `loading` reads `baseline_warnings`, `files_window`, `kept_baselines`, `reading`, `session`, `sign_in`, `ui` and
@@ -547,8 +552,9 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `tests/test_architecture.py` compares that sentence with `APP_EDGES`, module by module. `ui` is the shared look
   any module may read. The baseline domain (`baseline_file`, `baseline_export`, `baselines`, `baseline_comparison`,
   `baseline_window`,
-  `baseline_warnings`) never reads `state`, `loading` or `downloads`; of the pages' machinery only
-  `baseline_warnings` reads `cache`. `xer_columns` reads `table_filters` for `as_dates`, so `pv-compare` loads
+  `baseline_warnings`) never reads the pages' machinery: `state`, `loading`, `downloads` or `cache`. What it
+  keeps between two runs it holds with `session.session_cache`, keyed on `data_identity`, as the baselines
+  are. `xer_columns` reads `table_filters` for `as_dates`, so `pv-compare` loads
   no Streamlit. `state` is read by the pages only. No module reads
   a page and no page reads another. A new module or a new edge is written here and in `APP_EDGES` in the
   same change. A module of a sub-package of `app/` (a folder with an `__init__.py`; `views/` has none) is
@@ -626,7 +632,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `milestones`, `health`); `task_filters.rows_of_tasks` keeps their rows, a relationship by either end.
 - **Site items:** a Dalux export and the column file, uploaded, against the latest update only: the alerts, the
   items not judged, the rooms and lots no task carries. The same functions as `xerscope dalux --xer`
-  (`dalux/`, `analysis/site_alerts.py`). The two files and the limit in days stay in the session while other
+  (`dalux/`, `analysis/site/site_alerts.py`). The two files and the limit in days stay in the session while other
   pages are visited. The CSV holds no subject; anonymous, it loses the rooms, the lots and the numbers too.
 - **`activity_details.py`:** one task in one update, as P6's Activity Details shows it: its card
   (P6 properties), resource assignments, and relationships (predecessors on the left, successors
@@ -791,7 +797,7 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_explain.py`, `test_cli.py`, `test_docker.py` | explanations match results; every command; compose / Dockerfile / Caddyfiles keep loopback-only (8501 on 127.0.0.1 in `compose.yaml`, no port in `deploy/`), non-root, nothing in `src/` reaching the network |
 | `test_codemap.py` | [codemap.md](codemap.md) as `scripts/codemap.py` writes it: one row per module of `src/xerscope`, the hand-written "Where to go to fix what" citing files that exist |
 | `test_doc_links.py` | every relative link and anchor of the tracked Markdown leads to a file and a heading that exist, every path under `docs/` cited in code and configuration exists, each translated page has the heading levels of its English page |
-| `test_fitness.py`, `test_duplication.py`, `test_same_code.py`, `test_mutation.py` | the scripts of the refactoring proof (`scripts/fitness.py`, `duplication.py`, `same_code.py`, `mutation.py`) |
+| `test_fitness.py`, `test_duplication.py`, `test_same_code.py`, `test_mutation.py`, `test_move_modules.py` | the scripts of the refactoring proof (`scripts/fitness.py`, `duplication.py`, `same_code.py`, `mutation.py`) and the one that moves a module (`move_modules.py`) |
 | `reference/` | pinned third-party files (`sources.py`: commit + SHA-256, downloaded into `reference/data/` by `fetch.py`, never vendored; the held-out corpus by `fetch_p6_heldout.py`), their stated results (`expected.py`); MPXJ's scheduler built from a pinned commit by `mpxj_cpm.py` |
 
 The other `test_*.py` files each pin one behaviour named in their first docstring line (one per

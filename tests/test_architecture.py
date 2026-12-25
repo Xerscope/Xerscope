@@ -76,6 +76,101 @@ def test_layer_imports_match_the_architecture_doc():
     assert {source for source, target in cross if target.split(".")[0] == "app"} == {"cli"}
 
 
+# The folders of analysis/ (ADR-0049), named after what a calculation compares. Each imports only the ones before it.
+ANALYSIS_FOLDERS = ["schedule", "updates", "quality", "against_baseline", "site", "ask"]
+STILL_FLAT = {  # module not moved yet -> the folder that waits for it; an entry leaves with its module, none is added
+    "schedule": "baseline baseline_resolution cpm populations resource_placement task_filters wbs",
+    "updates": "activity_trail changelog forensics logic_graph logic_history longest_path progress "
+    "relationship_changes",
+    "quality": "audit checks dcma decm explain integrity p6 rules standards task_selection",
+    "against_baseline": "baseline_lookahead confidence delay_by_code earned_schedule_min_max ev_anomalies "
+    "ev_since_baseline evm variance_by_group week_by_week",
+}
+FOLDER_OF = {module: folder for folder, modules in STILL_FLAT.items() for module in modules.split()}
+AT_THE_ROOT = {"readings"}  # stays beside the facade: the texts of the pages (ADR-0043), which read no folder
+ENTRY_POINTS = {"query": "ask"}  # stays there too: what the rest of xerscope imports of its folder; it defines nothing
+FOLDER_LIMIT = 10  # modules in one folder
+CROWDED = {
+    "analysis": 33,
+    "analysis/ask": 13,
+    "app": 36,
+    "app/views": 16,
+}  # folder over the limit -> its modules today: it only shrinks
+
+
+def analysis_folder(parts):
+    """The folder of a module of analysis/ from its path below it: where it is, where it is to go, or the one it is
+    the entry point of."""
+    if parts[0] in ANALYSIS_FOLDERS:
+        return parts[0]
+    return FOLDER_OF.get(parts[0]) or ENTRY_POINTS.get(parts[0])
+
+
+def is_of_an_entry_point(statement):
+    """True for what an entry point may hold: its docstring, an import, the list ``__all__``."""
+    if isinstance(statement, (ast.Import, ast.ImportFrom)):
+        return True
+    if isinstance(statement, ast.Expr):
+        return isinstance(statement.value, ast.Constant)
+    return isinstance(statement, ast.Assign) and ast.unparse(statement.targets[0]) == "__all__"
+
+
+def folder_rank(parts):
+    """The place of a module of analysis/ in the order of imports: its folder's, and -1 at the root (AT_THE_ROOT)."""
+    if parts[0] in AT_THE_ROOT:
+        return -1
+    folder = analysis_folder(parts)
+    assert folder, f"{'.'.join(parts)} is in no folder"
+    return ANALYSIS_FOLDERS.index(folder)
+
+
+def analysis_imports_back():
+    """(module, folder) for each import of analysis/ that reads a folder placed after the module's own."""
+    root = SRC / "analysis"
+    found = set()
+    for path in root.rglob("*.py"):
+        parts = path.relative_to(root).with_suffix("").parts
+        if parts == ("__init__",):  # the facade reads every folder
+            continue
+        own = folder_rank(parts)
+        for name in imports(path):
+            if name.startswith("xerscope.analysis."):
+                read = name.split(".")[2:]
+                if folder_rank(read) > own:
+                    found.add((parts[-1], analysis_folder(read)))
+    return found
+
+
+@pytest.mark.oracle("property")
+def test_a_module_of_analysis_goes_in_a_folder():
+    root = SRC / "analysis"
+    flat = {path.stem for path in root.iterdir() if path.suffix == ".py" or (path / "__init__.py").exists()}
+    assert flat - {"__init__", *ANALYSIS_FOLDERS} == set(FOLDER_OF) | AT_THE_ROOT | set(ENTRY_POINTS)
+
+
+@pytest.mark.oracle("property")
+def test_an_entry_point_of_a_folder_defines_nothing():
+    for module, folder in ENTRY_POINTS.items():
+        tree = ast.parse((SRC / "analysis" / f"{module}.py").read_text(encoding="utf-8"))
+        own = [ast.unparse(statement)[:60] for statement in tree.body if not is_of_an_entry_point(statement)]
+        assert own == [], f"analysis/{module}.py holds code of its own, which goes in {folder}/: {own}"
+
+
+@pytest.mark.oracle("property")
+def test_the_folders_of_analysis_import_one_way():
+    assert analysis_imports_back() == set()
+
+
+@pytest.mark.oracle("property")
+def test_a_folder_holds_at_most_ten_modules():
+    folders = {path.parent for path in SRC.rglob("*.py")}
+    counts = {
+        str(folder.relative_to(SRC)): len([path for path in folder.glob("*.py") if path.stem != "__init__"])
+        for folder in folders
+    }
+    assert {folder: count for folder, count in counts.items() if count > FOLDER_LIMIT} == CROWDED
+
+
 def is_private(name):  # one leading underscore; a dunder name is Python's own
     return name.startswith("_") and not name.startswith("__")
 
@@ -166,7 +261,6 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "baseline_file",
         "baseline_window",
         "baselines",
-        "cache",
         "kept_baselines",
         "session",
         "ui",
@@ -214,9 +308,50 @@ BASELINE_DOMAIN = {
 }
 
 
+# The folders of app/ (ADR-0049). Each imports only the ones before it; the pages and the scripts read them all.
+APP_FOLDERS = ["access", "base", "baseline", "files", "page", "debug"]
+APP_STILL_FLAT = {  # module not moved yet -> the folder that waits for it; an entry leaves with its module
+    "access": "id_token sign_in",
+    "base": "code_picker file_headers glossary reading session table_filters theme ui xer_columns",
+    "baseline": "baseline_comparison baseline_export baseline_file baseline_warnings baseline_window baselines "
+    "kept_baselines window_draft xml_baselines",
+    "files": "files_window loading",
+    "page": "activity_details ask_field cache downloads explanation_panel gantt_drawing sets state task_panel",
+    "debug": "diagnostic expected_finish_forms recalculation_departures",
+}
+APP_FOLDER_OF = {module: folder for folder, modules in APP_STILL_FLAT.items() for module in modules.split()}
+APP_SCRIPTS = {"streamlit_app", "remote_server"}  # what Streamlit runs: they stay at the root
+
+
 def subpackages():
     """The sub-packages of app/: its folders that hold an ``__init__.py`` (``views`` holds none)."""
     return {path.parent.name for path in APP.glob("*/__init__.py")}
+
+
+def app_rank(module):
+    """The place of a module of app/, named as in APP_EDGES, in the order of imports: its folder's (where it is,
+    else where it is to go), and after them all for a script."""
+    if module in APP_SCRIPTS:
+        return len(APP_FOLDERS)
+    folder = module.split(".")[0] if "." in module else APP_FOLDER_OF[module]
+    return APP_FOLDERS.index(folder)
+
+
+@pytest.mark.oracle("property")
+def test_a_module_of_app_goes_in_a_folder():
+    flat = {path.stem for path in APP.glob("*.py")} - {"__init__"}
+    assert flat == set(APP_FOLDER_OF) | APP_SCRIPTS
+    assert len(APP_FOLDER_OF) == sum(len(modules.split()) for modules in APP_STILL_FLAT.values())  # one folder each
+    assert subpackages() <= set(APP_FOLDERS)
+
+
+@pytest.mark.oracle("property")
+def test_the_folders_of_app_import_one_way():
+    """On the imports written in APP_EDGES, which the test below holds equal to the code's."""
+    back = {
+        (module, read) for module, reads in APP_EDGES.items() for read in reads if app_rank(read) > app_rank(module)
+    }
+    assert back == set()
 
 
 def app_module(name, packages):
@@ -297,7 +432,7 @@ def test_the_app_modules_import_one_way_and_the_pages_read_each_name_from_its_mo
     assert not {module for module, targets in graph.items() if "views" in targets}
     assert not {page for page, targets in pages.items() if "views" in targets}
     for module in BASELINE_DOMAIN:
-        assert not graph[module] & {"state", "loading", "downloads", "cache"} - APP_EDGES[module], module
+        assert not graph[module] & {"state", "loading", "downloads", "cache"}, module
     importers_of_state = {module for module, targets in graph.items() if "state" in targets}
     assert importers_of_state <= {"streamlit_app"}, sorted(
         importers_of_state

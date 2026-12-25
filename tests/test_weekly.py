@@ -12,7 +12,6 @@ from xerscope.analysis.evm import (
     etc_technique,
     etc_technique_counts,
     ev_point,
-    ev_technique,
     evm_series,
     forecast_curve,
     pv_curve,
@@ -38,6 +37,7 @@ from xerscope.analysis.progress import (
     renumbered,
     rollup_delta,
 )
+from xerscope.analysis.schedule.ev_techniques import ev_technique
 from xerscope.analysis.wbs import ROOT, rollup, subtree_ids
 from xerscope.store import SnapshotStore
 

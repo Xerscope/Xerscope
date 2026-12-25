@@ -1770,7 +1770,7 @@ flowchart TD
 - **Prérequis** : une Baseline.
 - **Source** : P6, Earned Value Labor Units = unités de main-d'œuvre de la Baseline × Performance %
   Complete ; `PROJWBS.ev_compute_type`.
-- **Code** : `analysis/evm.py`, `performance_pct`, `earned`.
+- **Code** : `analysis/schedule/ev_techniques.py`, `performance_pct` ; `analysis/evm.py`, `earned`.
 - **Pour approfondir** : Formules 3.
 - **Point ouvert** : la technique des jalons WBS et tout code inconnu se rabattent sur le
   pourcentage d'avancement de l'activité et sont listés. Seul `EC_Cmp_pct` a été lu dans des exports

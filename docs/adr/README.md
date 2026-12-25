@@ -83,6 +83,7 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0045](0045-logs-sent-to-a-second-machine.md) | The logs go to a second machine, which the app's cannot read or change | Proposed | 2026-12-24 |
 | [ADR-0046](0046-the-visitors-tls-ends-in-caddy.md) | The visitor's TLS ends in our Caddy, not in tailscaled | Proposed | 2026-12-24 |
 | [ADR-0047](0047-one-task-selection-between-the-pages.md) | One task selection travels between the pages | Proposed | 2026-12-23 |
+| [ADR-0049](0049-analysis-foldered-by-what-is-compared.md) | The modules of analysis are foldered by what they compare | Accepted | 2026-12-23 |
 
 ## Pending
 
