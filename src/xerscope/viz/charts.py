@@ -356,12 +356,7 @@ def build_index_trend(
     _add_end_labels(figure, ends, *_axis_ends([lowest, highest, INDEX_ALERT, 1.0], 0.0), INDEX_PLOT_PX)
     _fit_dates(figure)
     figure.add_hline(y=1.0, line=dict(color=NEUTRAL, width=1))
-    figure.add_hline(
-        y=INDEX_ALERT,
-        line=dict(color=STATUS["critical"], width=1, dash="dot"),
-        annotation_text=f"{INDEX_ALERT:g}",
-        annotation_position="bottom left",
-    )
+    figure.add_hline(y=INDEX_ALERT, line=dict(color=STATUS["critical"], width=1, dash="dot"))
     for date in new_baselines:
         figure.add_vline(x=date, line=dict(color=NEUTRAL, width=1, dash="dash"))
         figure.add_annotation(x=date, y=1, yref="paper", text="New baseline", showarrow=False, xanchor="left", xshift=4)
