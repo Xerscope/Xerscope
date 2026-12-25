@@ -903,8 +903,9 @@ Le test du chemin critique procède dans cet ordre :
    démonstration. Il est ajouté à la durée restante, l'Expected Finish (fin attendue) de l'activité
    retardée est supprimée, et la mise à jour est recalculée de nouveau.
 5. La fin est la fin au plus tôt la plus tardive des points de fin, avant et après. Un point de fin
-   est une activité du recalcul qu'aucune activité autre qu'une activité Level of Effort ne suit.
-   Une activité Level of Effort n'en est jamais un.
+   est une activité du recalcul qu'aucun travail calculé autre qu'une activité Level of Effort ne
+   suit ; une WBS summary (synthèse WBS) n'est pas calculée. Une activité Level of Effort n'en est
+   jamais un.
 6. Le déplacement est le nombre d'heures ouvrées entre les deux fins sur le calendrier de l'activité
    retardée.
 7. Le test réussit quand le déplacement est au moins égal au retard, ou quand la fin s'est déplacée

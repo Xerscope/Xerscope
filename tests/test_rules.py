@@ -945,6 +945,20 @@ def test_critical_path_test_does_not_take_a_level_of_effort_for_the_finish():
     assert r.status == "pass" and "2026-03-27 -> " in r.note and "moved +600.0 wd" in r.note
 
 
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("standard, metric_id", [("DCMA", "DCMA-12"), ("DECM", "06A401a")])
+def test_critical_path_test_gives_a_verdict_when_only_a_wbs_summary_follows_the_last_work(standard, metric_id):
+    """State of the rule (pass, fail, n/a, error) on A (8 h) FS B (8 h) FS W, a WBS summary xerscope does not
+    schedule (docs/cpm.md). B ends the network; one calendar and no constraint, so +600 wd on A move B by
+    600 wd: pass, on both rules that hold the test."""
+    s = snap(
+        [todo("A", **hours(8)), todo("B", **hours(8)), todo("W", task_type="TT_WBS")],
+        [("A", "B", "FS", 0), ("B", "W", "FS", 0)],
+    )
+    r = run(STANDARDS[standard], metric_id, s)
+    assert r.status == "pass", r.note
+
+
 @pytest.mark.oracle("standard")
 @pytest.mark.parametrize("constraint", ["CS_MANDFIN", "CS_MEOA"])
 def test_critical_path_test_fails_when_a_date_holds_the_delayed_task_in_place(constraint):

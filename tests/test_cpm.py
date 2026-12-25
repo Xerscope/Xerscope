@@ -591,6 +591,70 @@ def test_critical_path_test_delay_moves_a_resource_dependent_activity_held_by_it
     assert r.delayed == "A" and r.shift_h == 4800 and r.passed
 
 
+WBS_SUMMARY = dict(task_type="TT_WBS")
+
+
+@pytest.mark.oracle("property")
+def test_critical_path_test_reads_the_finish_on_work_followed_only_by_a_wbs_summary():
+    """Error guessing, the set of end points left empty: A (8 h) FS B (8 h) FS W, a WBS summary.
+
+    xerscope schedules no WBS summary (docs/cpm.md), so W follows nothing and B ends the network. By hand, on
+    Mon-Fri 8 h with the holiday of Fri 3 April 2026: A works Mon 2 March, B ends Tue 3 March. 600 working days
+    are 120 weeks of 5 days: Tue 3 March 2026 + 840 calendar days = Tue 20 June 2028, one more working day for
+    the holiday = Wed 21 June 2028. One calendar, no constraint: all of the delay arrives, 600 x 8 h = 4800 h,
+    "in direct proportion [...] to the amount of intentional slip applied" (DCMA PAM 200.1, 4.12)."""
+    s = snap(
+        [todo("A", **hours(8)), todo("B", **hours(8)), todo("W", **WBS_SUMMARY)],
+        [("A", "B", "FS", 0), ("B", "W", "FS", 0)],
+    )
+    r = critical_path_test(s, 600)
+    assert (r.delayed, r.passed, r.shift_h) == ("A", True, 4800)
+    assert "2026-03-03 -> 2028-06-21" in r.note
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "successor, link_type, finish_before",
+    [
+        pytest.param(None, None, "2026-03-03", id="no successor"),
+        pytest.param(WBS_SUMMARY, "FS", "2026-03-03", id="WBS summary"),
+        pytest.param(dict(task_type="TT_LOE"), "SS", "2026-03-03", id="level of effort"),
+        pytest.param(hours(8), "FS", "2026-03-04", id="ordinary task"),
+    ],
+)
+def test_critical_path_test_finish_by_kind_of_successor_of_the_last_work(successor, link_type, finish_before):
+    """Equivalence classes of what follows B in A (8 h) FS B (8 h), A on Mon 2 March 2026, B on Tue 3 March.
+
+    Nothing, a WBS summary (not scheduled) and a level of effort (its dates come from the work it is linked to)
+    leave B the end point: Tue 3 March. An ordinary task of 8 h after B is the end itself: Wed 4 March."""
+    tasks = [todo("A", **hours(8)), todo("B", **hours(8))]
+    links = [("A", "B", "FS", 0)]
+    if successor is not None:
+        tasks.append(todo("S", **successor))
+        links.append(("B", "S", link_type, 0))
+    assert f"{finish_before} -> " in critical_path_test(snap(tasks, links), 600).note
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "hours_of_c, finish_before",
+    [
+        pytest.param(4, "2026-03-03", id="the work before the WBS summary finishes last"),
+        pytest.param(24, "2026-03-04", id="the work without successor finishes last"),
+    ],
+)
+def test_critical_path_test_reads_the_later_of_two_ends(hours_of_c, finish_before):
+    """Decision table, which of two ends finishes last: B, followed only by the WBS summary W, or C, alone.
+
+    A (8 h) FS B (8 h): B ends Tue 3 March 2026. C starts Mon 2 March with no link: 4 h end that Monday at 12:00,
+    before B; 24 h end Wed 4 March, after B. The finish before the delay is the later one."""
+    s = snap(
+        [todo("A", **hours(8)), todo("B", **hours(8)), todo("C", **hours(hours_of_c)), todo("W", **WBS_SUMMARY)],
+        [("A", "B", "FS", 0), ("B", "W", "FS", 0)],
+    )
+    assert f"{finish_before} -> " in critical_path_test(s, 600).note
+
+
 # --- conventions no reference file settles (documented in docs/cpm.md) ----------------------------
 
 

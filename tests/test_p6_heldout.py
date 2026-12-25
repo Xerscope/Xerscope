@@ -446,3 +446,29 @@ def test_rule_reproduces_p6_on_its_corpus_witness(rule):
         assert len(row) == 1, (case, code, field)
         r = row.iloc[0]
         assert r["agree"], f"{rule}: {case} {code} {field}: P6 {r['p6']}, xerscope {r['xerscope']}"
+
+
+@pytest.mark.parametrize(
+    "set_name, case, last_activity, p6_finish",
+    [("H27", "H27-05", "A1360", "2027-03-12 17:00"), ("H28", "H28-02", "A1180", "2026-10-02 17:00")],
+)
+def test_critical_path_test_starts_from_the_last_early_finish_of_p6(corpus, set_name, case, last_activity, p6_finish):
+    """Corpus witness: the finish the critical path test reads before its delay is P6's last early finish.
+
+    In both cases P6 finishes last on an activity whose only successor is a WBS summary (A1360 FS A1320, A1180
+    FS A1160). Expected values: p6-results.csv, checked here; the note of the test gives the day. P6's import is
+    laid over the case because P6 sized the resource-dependent work. P6 has no critical path test: its dates say
+    where the schedule finishes, nothing about the verdict."""
+    from xerscope.analysis.cpm import critical_path_test
+    from xerscope.verify.p6_corpus import _apply_p6_import
+    from xerscope.xer import build_snapshot, read_xer
+
+    set_dir = corpus / set_name
+    results = _p6_results(set_dir)
+    p6_early_finish = results[results["case"] == case].set_index("task_code")["early_finish"]
+    assert p6_early_finish[last_activity] == p6_early_finish.max() == pd.Timestamp(p6_finish)
+
+    raw = read_xer(set_dir / "cases" / f"{case}.xer")
+    _apply_p6_import(raw, set_dir / "p6-imported" / f"{case}.json")
+    note = critical_path_test(build_snapshot(raw), 600).note
+    assert f"{p6_finish[:10]} -> " in note, note

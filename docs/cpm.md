@@ -458,8 +458,8 @@ themselves, not only their consistency.
 recalculated longest path, not "total float ≤ 0": with negative float that takes in less
 critical paths, whose delay is partly absorbed. The delayed activity drops its expected
 finish, which would absorb the delay. The finish is the latest early finish of the end
-points (activities no work other than a level of effort follows), measured on the
-delayed activity's calendar.
+points (activities no scheduled work other than a level of effort follows; a WBS summary
+is not scheduled), measured on the delayed activity's calendar.
 
 Pass = the whole delay reached the finish (it can move further when the path crosses
 calendars with other non-working days: Hotel moves +611 wd for +600; read in calendar

@@ -2502,17 +2502,19 @@ def _first_open_on_longest_path(activities: pd.DataFrame, frame: pd.DataFrame) -
 
 
 def _end_points(snapshot: Snapshot, frame: pd.DataFrame) -> list[str]:
-    """Activities no work follows.
+    """Activities no scheduled work other than a level of effort follows.
 
     A level of effort is never one (P6 computes its dates from the activities it is linked to, it
     drives nothing), and a level-of-effort successor does not make its predecessor something
-    other than an end.
+    other than an end. Neither does a successor missing from ``frame``: xerscope schedules no WBS
+    summary (docs/cpm.md).
     """
     activities, links = snapshot.activities, snapshot.relationships
     loe = set(activities.loc[activities["is_loe"].astype(bool), "task_code"])
+    scheduled_work = [code for code in frame.index if code not in loe]
     # built once: per activity it took 33 s on Hotel
-    has_successor = set(links.loc[~links["succ_code"].isin(loe), "pred_code"])
-    return [code for code in frame.index if code not in has_successor and code not in loe]
+    has_successor = set(links.loc[links["succ_code"].isin(scheduled_work), "pred_code"])
+    return [code for code in scheduled_work if code not in has_successor]
 
 
 def _delay_outcome(
@@ -2641,8 +2643,8 @@ def critical_path_test(snapshot: Snapshot, delay_days: float) -> CptResult:
 def _critical_path_result(snapshot: Snapshot, delay_days: float) -> CptResult:
     """Add ``delay_days`` to the first open activity of the critical path; the delay must reach the finish.
 
-    The finish is measured on the project's end points (activities that no activity other than a
-    level of effort follows, level of effort left out), in working time of the delayed activity's
+    The finish is measured on the project's end points (activities that no scheduled work other than
+    a level of effort follows, level of effort left out), in working time of the delayed activity's
     calendar. Pass = the whole delay reached it (further is a calendar effect), or part of it did
     and nothing stopped the rest: the end points that finish the plain schedule moved and no
     expected finish downstream gave up remaining duration. The part that did not arrive is float

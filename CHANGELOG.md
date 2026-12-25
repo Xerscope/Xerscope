@@ -124,6 +124,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Tables: the line under them and their "How to read" say that selecting a row brings the button that opens the
   task in the Gantt.
 - Debug: the blocks follow their numbers.
+- The critical path test (DCMA-12, 06A401a) no longer stops with an error, nor reads the finish too early, when the
+  last activities are followed only by a WBS summary.
 
 ### Security
 
