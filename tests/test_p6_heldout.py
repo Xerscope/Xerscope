@@ -150,7 +150,7 @@ def test_float_type_codes_read_as_p6_does(corpus):
     float, ``FT_SS`` (the code the Schedule Options dialog writes for "Start Float") the
     start float, ``FT_Min`` the smaller; ``FT_Start``, an imported code P6 keeps, comes out
     as the finish float most of the time. The engine's FLOAT_TYPE table must say the same."""
-    from xerscope.analysis.cpm import FLOAT_TYPE, _Axes, _date_range
+    from xerscope.analysis.cpm import FLOAT_TYPE, CalendarAxes, axis_date_range
     from xerscope.xer import load_snapshot
 
     hits: dict[str, dict[str, int]] = {}
@@ -160,7 +160,7 @@ def test_float_type_codes_read_as_p6_does(corpus):
             snap = load_snapshot(set_dir / "cases" / f"{case}.xer")
             code = _float_type_p6_held(set_dir, case) or (snap.options.get("sched") or {}).get("sched_float_type")
             code = code or "FT_FF"
-            axes = _Axes(snap, *_date_range(snap))
+            axes = CalendarAxes(snap, *axis_date_range(snap))
             t = snap.activities.drop_duplicates("task_code").set_index("task_code")
             for r in g.itertuples():
                 if r.task_code not in t.index or r.status == "TK_Complete":

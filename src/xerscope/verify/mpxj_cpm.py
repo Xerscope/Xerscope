@@ -288,9 +288,9 @@ def mpxj_inconsistent(snapshot, comparison: pd.DataFrame) -> set[str]:
     early and late spans equal the remaining duration; FS / SS successors start, FF / SF
     successors finish, no earlier than the relationship allows.
     """
-    from ..analysis.cpm import Options, _Run
+    from ..analysis.cpm import Options, Recalculation
 
-    cpm_run = _Run(snapshot, {}, Options.from_snapshot(snapshot))
+    cpm_run = Recalculation(snapshot, {}, Options.from_snapshot(snapshot))
     tasks = snapshot.by_code
     mpxj_by_task = comparison.pivot_table(index="task_code", columns="field", values="mpxj", aggfunc="first")
     unstarted_codes = [
@@ -547,11 +547,11 @@ def cpm_crosscheck(path: str | Path, project_code: str | None = None) -> pd.Data
     placeholders (synthetic files), so judge ``xs_mpxj`` there. Dates agree only on the
     same clock time; float on the same number of hours.
     """
-    from ..analysis.cpm import _Axes, _date_range, schedule
+    from ..analysis.cpm import CalendarAxes, axis_date_range, schedule
 
     path = Path(path)
     snapshot = build_snapshot(read_xer(path), project_code)
-    axes = _Axes(snapshot, *_date_range(snapshot))
+    axes = CalendarAxes(snapshot, *axis_date_range(snapshot))
     xerscope_schedule = schedule(snapshot).frame
     mpxj_results = mpxj_schedule(path, snapshot.project_code)
     tasks = snapshot.by_code
@@ -639,7 +639,7 @@ def driving_crosscheck(path: str | Path, project_code: str | None = None) -> pd.
     successor elsewhere (a date difference, judged by ``cpm_crosscheck``), else a ``P6_SETTLED`` or ``UNRESOLVED``
     key, else None: a difference no known case explains.
     """
-    from ..analysis.cpm import _Axes, _date_range, schedule
+    from ..analysis.cpm import CalendarAxes, axis_date_range, schedule
 
     path = Path(path)
     snapshot = build_snapshot(read_xer(path), project_code)
@@ -654,7 +654,7 @@ def driving_crosscheck(path: str | Path, project_code: str | None = None) -> pd.
         snapshot,
         recalculated.frame,
         mpxj_schedule(path, snapshot.project_code),
-        _Axes(snapshot, *_date_range(snapshot)),
+        CalendarAxes(snapshot, *axis_date_range(snapshot)),
     )
     driven = set(recalculated.links.loc[recalculated.links["driving"], "succ_code"])
     as_late_as_possible = _as_late_as_possible(snapshot)

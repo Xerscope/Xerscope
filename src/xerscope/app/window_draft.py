@@ -4,7 +4,7 @@
 widgets' values into it at the top of every run of either window; ``apply`` is the only function that
 writes the validated state; ``problems`` says why Done is blocked. Both windows draw from it under widget
 keys new to each opening, so switching from one to the other (``switch_window``) keeps the draft. It
-lives while a window is open: Done and closing (Esc, ✕, a click outside) drop it (``session._close_window``),
+lives while a window is open: Done and closing (Esc, ✕, a click outside) drop it (``session.close_window``),
 so no upload outlives the windows in it.
 
 Nothing new is held: the uploaded baseline stays in its UploadedFile until Done holds it in ``bl_file``, as
@@ -33,15 +33,15 @@ from xerscope.app.session import (
     DRAFT_KEY,
     WINDOW_FILES,
     WINDOW_SCOPES,
-    _baseline_key,
-    _baseline_upload_key,
-    _close_window,
-    _digest,
-    _file_choices,
-    _folder_key,
-    _project_draft,
-    _undecided_key,
+    baseline_choice_key,
+    baseline_upload_key,
+    close_window,
+    content_sha256,
     counted,
+    folder_field_key,
+    picked_project_by_file,
+    project_list_key,
+    undecided_baseline_key,
 )
 from xerscope.store import SnapshotStore
 
@@ -49,7 +49,7 @@ TO_CHOOSE = "Choose the baseline of the latest update, or None to measure withou
 
 UNLOADS = "Tick a file: Done with none would unload the series"
 
-# The choices of the Baseline window, by the key the app reads (``session._baseline_key`` names each one's
+# The choices of the Baseline window, by the key the app reads (``session.baseline_choice_key`` names each one's
 # widget): Done copies each into the draft's ``baseline``.
 DRAFTS = ("bl_choice", "ev_basis", "bl_fallback", "bl_folder_file", "bl_file_project", "guid_link")
 
@@ -129,7 +129,7 @@ def _start_afresh() -> None:
         ui.start_afresh(scope)
 
 
-def _open_window(section: str) -> None:
+def open_window(section: str) -> None:
     """Open the window ``section`` (``WINDOW_FILES`` or ``WINDOW_BASELINE``) with a new draft."""
     st.session_state.update(files_open=True, window_section=section)
     _start_afresh()
@@ -150,19 +150,19 @@ def collect_widgets(draft: WindowDraft) -> None:
     Run at the top of each run of a window, when the session already holds what the user just did.
     """
     state = st.session_state
-    draft.baseline.update({key: state[_baseline_key(key)] for key in DRAFTS if _baseline_key(key) in state})
+    draft.baseline.update({key: state[baseline_choice_key(key)] for key in DRAFTS if baseline_choice_key(key) in state})
     for source in draft.read_projects:
-        if _undecided_key(source) in state:
-            draft.undecided[source] = state[_undecided_key(source)]
-        if _project_draft(source) in state:
-            draft.projects[source] = state[_project_draft(source)]
-    if _baseline_upload_key() in state:
-        draft.upload = state[_baseline_upload_key()]
-    if _folder_key() in state:
-        draft.folder = state[_folder_key()]
+        if undecided_baseline_key(source) in state:
+            draft.undecided[source] = state[undecided_baseline_key(source)]
+        if project_list_key(source) in state:
+            draft.projects[source] = state[project_list_key(source)]
+    if baseline_upload_key() in state:
+        draft.upload = state[baseline_upload_key()]
+    if folder_field_key() in state:
+        draft.folder = state[folder_field_key()]
 
 
-def _same_names(files: Iterable[tuple[str, bytes]]) -> dict[str, int]:
+def repeated_names(files: Iterable[tuple[str, bytes]]) -> dict[str, int]:
     """Return the names held by more than one file, with their count.
 
     The series is read by file name, so two files of one name would overwrite each other's results.
@@ -186,7 +186,7 @@ def _refused_ticked(draft: WindowDraft) -> list[str]:
     if draft.files is None or not draft.refused:
         return []
     if draft.files[0] == "upload":
-        ticked = [(name, _digest(data)) for name, data in draft.files[1]]
+        ticked = [(name, content_sha256(data)) for name, data in draft.files[1]]
     else:
         ticked = [(name, "") for name in draft.files[2]]
     return [f"{ui.label_text(file[0])}: {draft.refused[file]}" for file in ticked if file in draft.refused]
@@ -204,7 +204,7 @@ def problems(draft: WindowDraft, store: SnapshotStore | None) -> list[str]:
     if draft.files is None and store is not None:
         reasons.append(UNLOADS)
     if draft.files is not None and draft.files[0] == "upload":
-        reasons += [f"{count} files named {name}" for name, count in _same_names(draft.files[1]).items()]
+        reasons += [f"{count} files named {name}" for name, count in repeated_names(draft.files[1]).items()]
     reasons += _refused_ticked(draft)
     return reasons if store is None else reasons + _baseline_problems(draft)
 
@@ -227,11 +227,11 @@ def _apply_projects(draft: WindowDraft) -> None:
     """Record the project picked for each file other than the one read; the next run reads it again."""
     for source, chosen in draft.projects.items():
         if chosen != draft.read_projects[source]:
-            _file_choices()[source] = chosen
+            picked_project_by_file()[source] = chosen
 
 
 def _hold_upload(draft: WindowDraft) -> None:
-    """Hold the baseline file uploaded in the window, with its digest (``session._digest`` asks for it)."""
+    """Hold the baseline file uploaded in the window, with its digest (``session.content_sha256`` asks for it)."""
     if draft.upload is None:
         return
     contents = draft.upload.getvalue()
@@ -282,7 +282,7 @@ def apply(draft: WindowDraft) -> None:
         state[BASELINE_SET] = True
         choose_again()
     state["files_source"] = draft.files
-    _close_window()
+    close_window()
 
 
 def _files_note(files: tuple | None) -> str:

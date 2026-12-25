@@ -1,10 +1,9 @@
 """A company's trade words, read as one: "mécanique" for "Mechanical", "CVC" for "HVAC".
 
 None ships with the package: the words live in the private folder XERSCOPE_LEXICON names,
-outside the repository, as ``[[group]] words = [...]`` tables. That folder holds three:
-``generated/`` (the files' variants, written by ``xerscope lexicon build`` only), ``curated/``
-(edited by hand: trade words, refusals of generated groups) and ``suggested/`` (the words taught
-in the app, appended there and read by nothing until copied into ``curated/``)."""
+outside the repository, as ``[[group]] words = [...]`` tables. That folder holds two:
+``generated/`` (the files' variants, written by ``xerscope lexicon build`` only) and ``curated/``
+(edited by hand: trade words, refusals of generated groups)."""
 
 from __future__ import annotations
 
@@ -14,10 +13,10 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-from .text import fold, plain
+from .text import fold
 
 Lexicon = dict[str, tuple[str, ...]]  # folded word -> the other words of its group
-GENERATED, CURATED, SUGGESTED = "generated", "curated", "suggested"  # the folders of XERSCOPE_LEXICON
+GENERATED, CURATED = "generated", "curated"  # the folders of XERSCOPE_LEXICON
 
 
 def lexicon_from_groups(groups: list[list[str]]) -> Lexicon:
@@ -70,17 +69,6 @@ def load_lexicon(*dirs: str | Path) -> tuple[Lexicon, list[str]]:
         # a group naming its source column (generated.load_variants) holds within that column only
         groups += [table["words"] for table in found if "column" not in table]
     return lexicon_from_groups(groups), errors
-
-
-def learn(lexicon: Lexicon, word: str, label: str) -> Lexicon:
-    """The lexicon with ``word`` read as ``label`` (a WBS label "CODE · name", or a resource name):
-    one group of the word, the code and the name, so the grammar's node candidates reach it."""
-    code, _, name = label.partition(" · ")
-    group = [w for w in dict.fromkeys(plain(t) for t in (word, code, name)) if w]
-    merged = {k: list(v) for k, v in lexicon.items()}
-    for member in group:
-        merged.setdefault(member, []).extend(w for w in group if w != member and w not in merged.get(member, []))
-    return {k: tuple(dict.fromkeys(v)) for k, v in merged.items()}
 
 
 def write_private(path: Path, text: str) -> None:

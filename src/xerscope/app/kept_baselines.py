@@ -20,7 +20,7 @@ from xerscope.analysis.baseline import (
     KIND_PROBABLE,
     Baseline,
 )
-from xerscope.app.session import BL_PLANNED, _digest, _pmxml_index
+from xerscope.app.session import BL_PLANNED, cached_pmxml_index, content_sha256
 from xerscope.store import SnapshotStore
 from xerscope.xer import RawXer, Snapshot, is_pmxml, read_pmxml_baseline
 from xerscope.xer.pmxml import DiskFile
@@ -95,20 +95,31 @@ def _keep(kept: dict[UpdateKey, KeptBaseline], key: UpdateKey, baseline: Baselin
     if baseline.kind in (KIND_PICKED, KIND_FALLBACK):
         source = f"{baseline.label}, picked when this update was the latest"
         baseline = replace(baseline, kind=KIND_PICKED, source=source)
-    name, digest = baseline.snapshot.source, _digest(contents)
+    name, digest = baseline.snapshot.source, content_sha256(contents)
     kept[key] = KeptBaseline(baseline, name, _own_contents(name, contents, baseline), digest)
 
 
 def _own_contents(name: str, contents: bytes | DiskFile, baseline: Baseline) -> bytes | RawXer:
     """Return the file of ``baseline``, free of the disk: an XER whole; of a P6 XML export, that baseline's tables."""
     if is_pmxml(contents):
-        return read_pmxml_baseline(contents, name, baseline.snapshot.project_id, _pmxml_index(name, contents))
+        return read_pmxml_baseline(contents, name, baseline.snapshot.project_id, cached_pmxml_index(name, contents))
     return contents[:]
 
 
 def choose_again() -> None:
     """Have the next run keep the baselines as if they were chosen for the first time: Done was pressed."""
     st.session_state.pop(KEPT_FOR, None)
+
+
+def keep_only_loaded(store: SnapshotStore | None) -> None:
+    """Forget the baselines kept for updates ``store`` no longer holds, contents included; all of them without one.
+
+    As the files parsed (``loading``): what the reader takes out of the series leaves the session's memory.
+    """
+    kept = st.session_state.get(KEPT_BASELINES, {})
+    loaded = {update_key(snapshot) for snapshot in store or ()}
+    for key in kept.keys() - loaded:
+        del kept[key]
 
 
 def forget_chosen(sources: set[str]) -> None:

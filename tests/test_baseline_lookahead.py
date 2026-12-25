@@ -14,7 +14,7 @@ from test_app import APP
 from xerkit import FM, snap, todo, xer_text
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.baseline_lookahead import asked_funnel, given_count, lookahead_reading
+from xerscope.analysis.baseline_lookahead import dates_asked_funnel, given_count, lookahead_reading
 from xerscope.app.session import BL_NONE
 
 pytestmark = pytest.mark.oracle("standard")
@@ -36,7 +36,7 @@ def finished(code: str, start: str, finish: str) -> dict:
 
 def _asked(plan: list[dict], update: list[dict]) -> pd.DataFrame:
     baseline = Baseline.from_snapshot(snap(plan, data_date="2026-02-27 17:00"))
-    return asked_funnel(snap(update, data_date=DATA_DATE), baseline).rows
+    return dates_asked_funnel(snap(update, data_date=DATA_DATE), baseline).rows
 
 
 def _outlooks(asked: pd.DataFrame, due: str = "Finish") -> dict[str, str]:
@@ -128,7 +128,7 @@ def test_each_step_says_what_it_left_out():
         task("D", "03-02", "03-06"),
     ]
     baseline = Baseline.from_snapshot(snap(plan, data_date="2026-02-27 17:00"))
-    funnel = asked_funnel(snap([*plan[:4], finished("D", "03-02", "03-06")], data_date=DATA_DATE), baseline)
+    funnel = dates_asked_funnel(snap([*plan[:4], finished("D", "03-02", "03-06")], data_date=DATA_DATE), baseline)
     assert (funnel.start, [step.left for step in funnel.steps]) == (10, [8, 6, 4, 2])
     assert [sorted(set(step.removed["task_code"])) for step in funnel.steps] == [["M"], ["L"], ["J"], ["D"]]
 
@@ -175,7 +175,7 @@ def test_the_reading_says_when_nothing_is_asked():
 
 def test_an_update_without_a_status_date_has_no_four_weeks():
     baseline = Baseline.from_snapshot(snap(PLAN, data_date="2026-02-27 17:00"))
-    assert asked_funnel(snap(PLAN, data_date=""), baseline).rows.empty
+    assert dates_asked_funnel(snap(PLAN, data_date=""), baseline).rows.empty
 
 
 def _ppc_page(folder, monkeypatch, chosen: int | None) -> AppTest:

@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 #
-# Caddy with the rate_limit handler (github.com/mholt/caddy-ratelimit), for deploy/compose.yaml.
-# The stock caddy image has no such module and a NAS cannot build, so .github/workflows/image.yml
+# Caddy with the rate_limit handler (github.com/mholt/caddy-ratelimit) and the config adapter of notickets/
+# ("caddyfile-no-tickets": no TLS session tickets, ADR-0046), for deploy/compose.yaml.
+# The stock caddy image has neither, so .github/workflows/image.yml
 # builds this one next to the app's: ghcr.io/xerscope/xerscope-caddy, and a Docker Hub copy
 # (<docker-hub-login>/xerscope-caddy) when that leg is configured.
 #
@@ -37,7 +38,9 @@
 # and fails if the copied binary carries any capability. deploy/compose.yaml adds none back.
 
 FROM caddy:2.11.9-builder@sha256:409a9e515de42fb07fda78ac23b0c37f75d6a039858c399cad3de5c1c97eeeeb AS build
+COPY notickets /src/notickets
 RUN XCADDY_SETCAP=0 xcaddy build --with github.com/mholt/caddy-ratelimit@v0.1.1-0.20260612195517-5625512f24f6 \
+    --with github.com/xerscope/xerscope/deploy/caddy/notickets=/src/notickets \
     --replace golang.org/x/net=golang.org/x/net@v0.64.0 \
     --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.2 \
   && go version -m /usr/bin/caddy | grep -Eq 'golang\.org/x/net[[:space:]]+v0\.64\.0' \
@@ -55,8 +58,12 @@ FROM caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfb
 RUN apk upgrade --no-cache busybox busybox-binsh ssl_client libcrypto3 libssl3 \
   && apk info -v busybox ssl_client libssl3 | sort
 COPY --from=build /usr/bin/caddy /usr/bin/caddy
-# the build fails here, not on the NAS, if the module is missing
+# the build fails here, not on the host, if the module is missing
 RUN caddy list-modules | grep -qx http.handlers.rate_limit && caddy version
+# the adapter turns session tickets off, and refuses a Caddyfile without TLS instead of passing it as it is
+RUN printf 'https://localhost {\n\ttls internal\n}\n' | caddy adapt --adapter caddyfile-no-tickets --config - \
+  | grep -q '"session_tickets":{"disabled":true}'
+RUN ! printf 'http://localhost {\n}\n' | caddy adapt --adapter caddyfile-no-tickets --config -
 # no file capability on the binary: getcap prints nothing (a missing getcap fails the build too)
 RUN capabilities=$(getcap /usr/bin/caddy) && [ -z "$capabilities" ]
 USER 65532:65532

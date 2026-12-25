@@ -118,6 +118,44 @@ def test_a_file_gone_from_the_folder_is_named_and_the_others_stay_read(tmp_path,
     assert len(at.sidebar.error) == 1
 
 
+@pytest.mark.oracle("property")
+def test_a_folder_out_of_reach_is_said_once_and_read_again_when_it_answers(tmp_path, sample_dir, monkeypatch):
+    """The share drops: one message, not one per file, and the series comes back with the folder."""
+    folder = tmp_path / "exports"
+    folder.mkdir()
+    _folder_of(folder, sample_dir, 3)
+    monkeypatch.setenv("XERSCOPE_DATA", str(folder))
+    monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
+    at = read_folder(AppTest.from_file(APP, default_timeout=120).run())
+    away = folder.rename(tmp_path / "away")
+    for _ in range(2):  # the message stays while the folder does not answer
+        at.run()
+        _ok(at)
+        assert at.session_state["store"] is None
+        assert [e.value.replace("\\", "") for e in at.sidebar.error] == [
+            "The folder of the updates cannot be reached: 3 files not read"
+        ]
+    away.rename(folder)
+    at.run()
+    _ok(at)
+    assert len(at.session_state["store"]) == 3 and not at.sidebar.error
+
+
+@pytest.mark.oracle("property")
+def test_every_file_gone_from_the_folder_is_named(tmp_path, sample_dir, monkeypatch):
+    files = _folder_of(tmp_path, sample_dir, 2)
+    monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
+    monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
+    at = read_folder(AppTest.from_file(APP, default_timeout=120).run())
+    for path in files:
+        path.unlink()
+    at.run()
+    _ok(at)
+    assert [e.value.replace("\\", "") for e in at.sidebar.error] == [
+        f"{path.name}: no longer in the folder; the file is skipped" for path in files
+    ]
+
+
 def test_a_file_gone_between_the_listing_and_its_reading_does_not_crash_the_page(tmp_path, sample_dir, monkeypatch):
     """The folder is listed, then each file is read: a file removed in between (os.stat fails) is
     named, as one gone before the listing."""

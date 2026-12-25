@@ -273,10 +273,10 @@ def test_memo_is_bounded_and_evicts_least_recently_used(session):
 
 
 def test_parsed_file_cache_is_bounded(session):
-    from xerscope.app.session import _parse
+    from xerscope.app.session import parsed_snapshot
 
     for i in range(70):
-        _parse(f"f{i}.xer", xer_text([todo(f"A{i}")]).encode())
+        parsed_snapshot(f"f{i}.xer", xer_text([todo(f"A{i}")]).encode())
     assert len(session["_parsed"]) <= 65
 
 
@@ -288,10 +288,10 @@ def test_a_file_over_the_bound_drops_the_least_recently_read_one_only(session, m
     read = []
     monkeypatch.setattr(session_module, "load_snapshot", lambda data, name, **_: read.append(name))
     for i in [*range(65), 0, 65]:  # the first file is asked for again before the 66th comes
-        session_module._parse(f"f{i}.xer", b"ERMHDR\t%d" % i)
+        session_module.parsed_snapshot(f"f{i}.xer", b"ERMHDR\t%d" % i)
     del read[:]
     for i in [*range(2, 66), 0, 1]:
-        session_module._parse(f"f{i}.xer", b"ERMHDR\t%d" % i)
+        session_module.parsed_snapshot(f"f{i}.xer", b"ERMHDR\t%d" % i)
     assert read == ["f1.xer"]
 
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from .model import (
-    HARD_CONSTRAINTS,
     HEADER_TABLES,
     FileHeader,
     Snapshot,
@@ -13,7 +12,7 @@ from .model import (
     read_header,
 )
 from .parser import RawXer, XerError, parse_bytes, parse_text, read_xer
-from .pmxml import DiskFile, PmxmlIndex, is_pmxml, list_baselines, read_pmxml_baseline
+from .pmxml import DiskFile, PmxmlIndex, is_pmxml, read_pmxml_baseline
 
 XER_SUFFIXES = (".xer",)  # compared case-insensitively: P6 writes .XER on some setups
 
@@ -69,9 +68,7 @@ def pmxml_files(folder: str | Path) -> list[Path]:
 
 __all__ = [
     "is_pmxml",
-    "list_baselines",
     "XER_SUFFIXES",
-    "HARD_CONSTRAINTS",
     "FileHeader",
     "RawXer",
     "Snapshot",

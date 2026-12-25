@@ -21,7 +21,7 @@ from xerscope.app.downloads import (
 )
 from xerscope.app.loading import (
     LoadJob,
-    _files_count,
+    files_and_projects_label,
 )
 from xerscope.app.session import (
     BASELINE_SET,
@@ -36,7 +36,7 @@ from xerscope.app.session import (
     PAGE_SHOWN,
     SNAP_CHOICE,
 )
-from xerscope.app.window_draft import _open_window
+from xerscope.app.window_draft import open_window
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 
@@ -76,7 +76,7 @@ def context_banner(store: SnapshotStore, snapshot: Snapshot, baseline: Baseline 
     costs = "on" if costs_shown() else "off"
     label = (
         f"{projects} · status date {ui.fmt_date(snapshot.data_date)} · BL {ui.md_text(kind)} ({ui.md_text(rule)}) · "
-        f"EV {basis.lower().replace(' · ', ', ')} · costs {costs} · {_files_count(store)}"
+        f"EV {basis.lower().replace(' · ', ', ')} · costs {costs} · {files_and_projects_label(store)}"
     )
     used = ui.md_text(baseline.source or baseline.label) if baseline is not None else ui.md_text(kind)
     details = [
@@ -94,7 +94,7 @@ def context_banner(store: SnapshotStore, snapshot: Snapshot, baseline: Baseline 
         help="  \n".join(details),
         type="tertiary",
         width="stretch",
-        on_click=_open_window,
+        on_click=open_window,
         args=("files",),
     )
     if baseline is not None and baseline.kind in (KIND_PROBABLE, KIND_CHOSEN):
@@ -149,13 +149,17 @@ def _why_no_baseline(snapshot: Snapshot, name: str) -> list[ui.Notice]:
         return [ui.Notice(f"This update has no baseline: {_what_to_do(snapshot)}.", why, "info")]
     if not isinstance(choice, Baseline):
         return []
-    sentence = "This update names no baseline in P6, and none was picked for it."
-    if snapshot.file_baseline.proj_id:
-        sentence = "This update's own baseline is missing: add the P6 XML export of the baselines."
+    named = snapshot.file_baseline
     why = (
         f"{name}: the baseline picked in the window applies to the latest update only. An earlier one is read "
         "against the baseline picked when it was the latest, else the one its file names."
     )
+    sentence = "This update names no baseline in P6, and none was picked for it."
+    if named.proj_id in set(snapshot.file_projects["proj_id"]):
+        sentence = "The baseline this update names in P6 cannot be used."
+        why += f" Not used: {ui.md_text(named.note)}."
+    elif named.proj_id:
+        sentence = "This update's own baseline is missing: add the P6 XML export of the baselines."
     return [ui.Notice(sentence, why, "info")]
 
 
@@ -246,7 +250,7 @@ def require_store() -> SnapshotStore:
         title = _page_title()
         if title:
             st.title(title)
-        sentence = f"{_files_count(store)} read. Choose the baseline, then Done."
+        sentence = f"{files_and_projects_label(store)} read. Choose the baseline, then Done."
         why = "The sidebar's Baseline line opens the window again. The pages are computed once, against that baseline."
         ui.notices([ui.Notice(sentence, why, "info")])
         st.stop()
