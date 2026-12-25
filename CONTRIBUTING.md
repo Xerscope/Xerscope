@@ -125,7 +125,7 @@ deep became four, each one case to read (`table`, `_code_column`, `_label_column
 | A metric's explanation | `analysis/explain.py` | page text |
 | The fixed text next to a figure, a section, a chart or a table (card help and formulas, section caption, "How to read") | `analysis/readings.py` | `app/` (a text built from the data stays with the page) |
 | A chart | `viz/` | `app/views/` |
-| A page | `app/views/<page>.py`, composing analyses and figures | a calculation |
+| A page | `app/views/<menu section>/<page>.py`, composing analyses and figures | a calculation |
 | A word or phrase of the Gantt Ask field | `analysis/ask/` (entry point `analysis/query.py`) | a page |
 | A tunable default no standard owns | `config.py` (`Settings`) | constants scattered in modules |
 

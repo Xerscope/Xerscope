@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -40,6 +41,8 @@ from xerscope.app.session import (
 from xerscope.app.window_draft import open_window
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
+
+VIEWS = Path(__file__).parent / "views"
 
 # The rule a page reads its baseline by, as the banner names it, and why (its help). Every page reads the
 # update shown against its own baseline: the one its file holds, else the one the Baseline window gives it.
@@ -307,11 +310,11 @@ def snapshot_picker(store: SnapshotStore, label: str = "Snapshot", key: str = "s
 def go_to(page: str, **state) -> None:
     """Open another page with ``state`` written to the session first.
 
-    The page's widgets read it (``views/gantt.py``, ``gantt_task=...``). Pages are named by their path
-    under app/.
+    The page's widgets read it (``views/gantt.py``, ``gantt_task=...``). A page is named by its file,
+    whichever folder of ``views/`` holds it.
     """
     st.session_state.update(state)
-    st.switch_page(f"views/{page}.py")
+    st.switch_page(next(VIEWS.rglob(f"{page}.py")))
 
 
 def keep_picks(*keys: str) -> None:

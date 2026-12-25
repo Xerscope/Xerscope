@@ -14,7 +14,7 @@ from streamlit.testing.v1 import AppTest
 
 import xerscope
 from xerscope.analysis.populations import Funnel
-from xerscope.app import sets
+from xerscope.app import sets, state
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
 
@@ -58,6 +58,27 @@ def test_a_check_goes_to_the_gantt_gets_its_sequence_and_comes_back(app):
 def test_the_gantt_opened_from_the_menu_has_nowhere_to_go_back_to(app):
     app.switch_page("views/gantt.py").run()
     assert "gantt_back" not in {button.key for button in app.button}
+
+
+@pytest.mark.parametrize(
+    ("page", "file"), [("pace", "progress/pace.py"), ("gantt", "gantt.py")], ids=["in a folder", "at the root"]
+)
+def test_a_page_is_opened_by_its_file_name_whichever_folder_holds_it(tmp_path, monkeypatch, page, file):
+    """Equivalence partitions: a page in a folder of ``views/``, a page at its root."""
+    (tmp_path / "progress").mkdir()
+    for held in ("gantt.py", "progress/pace.py"):
+        (tmp_path / held).touch()
+    opened = []
+    monkeypatch.setattr(state, "VIEWS", tmp_path)
+    monkeypatch.setattr(state.st, "switch_page", opened.append)
+    state.go_to(page)
+    assert opened == [tmp_path / file]
+
+
+def test_no_two_pages_have_the_same_file_name():
+    """A page is opened by its file name (``state.go_to``), and Streamlit makes its address from it."""
+    names = [path.stem for path in (Path(xerscope.__file__).parent / "app" / "views").rglob("*.py")]
+    assert names and sorted(names) == sorted(set(names))
 
 
 @pytest.mark.parametrize(("row", "tasks"), [(0, ("A", "B", "C")), (1, ("A", "C")), (2, ("C",))])

@@ -226,6 +226,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
     "expected_finish_forms": set(),
     "gantt_drawing": set(),
     "glossary": set(),
+    "page.__init__": set(),
     "reading": set(),
     "recalculation_departures": set(),
     "table_filters": set(),
@@ -428,7 +429,7 @@ def test_the_app_modules_import_one_way_and_the_pages_read_each_name_from_its_mo
     for module, allowed in APP_EDGES.items():
         edges = {target for target in graph[module] if target in graph}
         assert edges == allowed, (module, "not written:", sorted(edges - allowed), "unused:", sorted(allowed - edges))
-    pages = {path.stem: app_imports(path) for path in (APP / "views").glob("*.py")}
+    pages = {path.stem: app_imports(path) for path in (APP / "views").rglob("*.py")}
     assert not {module for module, targets in graph.items() if "views" in targets}
     assert not {page for page, targets in pages.items() if "views" in targets}
     for module in BASELINE_DOMAIN:

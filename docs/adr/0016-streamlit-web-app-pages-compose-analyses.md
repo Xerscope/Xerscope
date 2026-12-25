@@ -55,7 +55,7 @@ workstation; on a locked deployment (`XERSCOPE_DATA_LOCKED`) only when `XERSCOPE
 
 **Pages compose; they do not calculate.** A page calls analyses (`analysis/`) and figure
 builders (`viz/`) and lays out the result. The rule is CONTRIBUTING.md's "Where a change goes":
-a chart goes in `viz/`, never in `app/views/`; a page goes in `app/views/<page>.py`, "composing
+a chart goes in `viz/`, never in `app/views/`; a page goes in `app/views/<menu section>/<page>.py`, "composing
 analyses and figures", never "a calculation". `viz/` imports only `config` and
 `analysis.wbs.ROOT` (`LAYERS` in `tests/test_architecture.py`), so a figure builder cannot run an
 analysis itself. No page imports another page and no app module imports a page.

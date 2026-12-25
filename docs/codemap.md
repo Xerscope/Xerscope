@@ -198,6 +198,12 @@ Tests: the `tests/test_*.py` files that import the module or a name from it, or 
 | `analysis/site/site_alerts.py` | `analysis` | What the open items of a site export say against one update: finished work still open, old items on the path. | `analysis.longest_path`, `analysis.site.site_links`, `dalux`, `store`, `xer` | `app.views.site_items`, `cli` | `test_site_alerts.py` |
 | `analysis/site/site_links.py` | `analysis` | The activities each item of a site export is about: same room, same lot, as P6 activity codes. | `analysis.populations`, `dalux`, `xer` | `analysis.site.site_alerts`, `app.views.site_items`, `cli` | `test_site_links.py` |
 
+### `analysis/updates/`
+
+| Module | Layer | Role | Imports | Imported by | Tests |
+|---|---|---|---|---|---|
+| `analysis/updates/__init__.py` | `analysis` | An update with another. Its functions are called with ``(old, new)``, or the ``store`` (ADR-0049). |  |  |  |
+
 ### `app/`
 
 | Module | Layer | Role | Imports | Imported by | Tests |
@@ -230,7 +236,7 @@ Tests: the `tests/test_*.py` files that import the module or a name from it, or 
 | `app/session.py` | `app` | Session-state keys and the window and lock helpers every other app module shares. | `app.ui`, `store`, `xer`, `xer.pmxml` | `app.baseline_comparison`, `app.baseline_export`, `app.baseline_file`, `app.baseline_warnings`, `app.baseline_window`, `app.baselines`, `app.downloads`, `app.files_window`, `app.kept_baselines`, `app.loading`, `app.sets`, `app.state`, `app.streamlit_app`, `app.views.debug`, `app.views.earned_value`, `app.views.gantt`, `app.views.health`, `app.views.messages`, `app.views.overview`, `app.views.ppc`, `app.views.site_items`, `app.window_draft` | `test_app.py`, `test_app_cache.py`, `test_app_parity.py`, `test_app_robustness.py`, `test_audit_edges_app.py`, `test_baseline_choice.py`, `test_baseline_comparison.py`, `test_baseline_lookahead.py`, `test_baseline_moves.py`, `test_baseline_of_earlier_updates.py`, `test_baseline_per_page.py`, `test_cache_invariant.py`, `test_file_baseline.py`, `test_folder_root.py`, `test_kept_baselines.py`, `test_pmxml.py`, `test_renumbered.py`, `test_report.py`, `test_two_windows.py`, `test_undecided_window.py`, `test_window_draft.py`, `test_window_fresh.py`, `test_window_validation.py` |
 | `app/sets.py` | `app` | The sets behind a check, as the Audit page and Schedule health show them. | `analysis.audit`, `analysis.explain`, `analysis.populations`, `analysis.task_selection`, `app.downloads`, `app.session`, `app.ui` | `app.views.audit`, `app.views.forensics`, `app.views.gantt`, `app.views.health`, `app.views.ppc` | `test_app.py`, `test_task_selection_pages.py` |
 | `app/sign_in.py` | `app` | A reader's sign-in on the remote stack (ADR-0031): who reads, and whether they still may. | `app.id_token`, `config` | `app.baseline_window`, `app.files_window`, `app.loading`, `app.remote_server`, `app.streamlit_app`, `app.views.gantt`, `app.views.health`, `app.views.overview`, `app.views.sessions`, `app.views.tasks` | `test_docker.py`, `test_id_token.py`, `test_sign_in.py`, `test_signed_in_run.py`, `test_untrusted_text.py` |
-| `app/state.py` | `app` | What every page draws around its content: header, context banner, baseline warnings, pickers. | `analysis`, `analysis.baseline`, `analysis.task_selection`, `analysis.wbs`, `app.baseline_export`, `app.baseline_warnings`, `app.baseline_window`, `app.baselines`, `app.downloads`, `app.loading`, `app.session`, `app.ui`, `app.window_draft`, `store`, `xer` | `app.views.audit`, `app.views.changelog`, `app.views.debug`, `app.views.earned_value`, `app.views.export`, `app.views.forensics`, `app.views.gantt`, `app.views.health`, `app.views.messages`, `app.views.milestones`, `app.views.overview`, `app.views.ppc`, `app.views.report`, `app.views.site_items`, `app.views.tasks` | `test_audit_edges_app.py` |
+| `app/state.py` | `app` | What every page draws around its content: header, context banner, baseline warnings, pickers. | `analysis`, `analysis.baseline`, `analysis.task_selection`, `analysis.wbs`, `app.baseline_export`, `app.baseline_warnings`, `app.baseline_window`, `app.baselines`, `app.downloads`, `app.loading`, `app.session`, `app.ui`, `app.window_draft`, `store`, `xer` | `app.views.audit`, `app.views.changelog`, `app.views.debug`, `app.views.earned_value`, `app.views.export`, `app.views.forensics`, `app.views.gantt`, `app.views.health`, `app.views.messages`, `app.views.milestones`, `app.views.overview`, `app.views.ppc`, `app.views.report`, `app.views.site_items`, `app.views.tasks` | `test_audit_edges_app.py`, `test_task_selection_pages.py` |
 | `app/streamlit_app.py` | `app` | Entry point: ``uv run xerscope app``. | `app.loading`, `app.session`, `app.sign_in`, `app.theme`, `app.ui` |  |  |
 | `app/table_filters.py` | `app` | Read the text typed in a column filter, for a text, a number or a date column; no Streamlit. | `analysis.query`, `xer.model` | `app.diagnostic`, `app.ui`, `app.xer_columns` | `test_linear_time.py` |
 | `app/task_panel.py` | `app` | One activity: its P6 properties in the update shown, then its history across every update. | `analysis.activity_trail`, `analysis.progress`, `app.ui`, `viz.charts` | `app.views.gantt`, `app.views.tasks` | `test_task_panel.py` |
@@ -239,6 +245,12 @@ Tests: the `tests/test_*.py` files that import the module or a name from it, or 
 | `app/window_draft.py` | `app` | The Files and Baseline windows' draft: everything Done would apply, in one object, and their shared foot. | `app.baseline_file`, `app.kept_baselines`, `app.session`, `app.ui`, `store` | `app.baseline_comparison`, `app.baseline_warnings`, `app.baseline_window`, `app.files_window`, `app.loading`, `app.state` | `test_app_cache.py`, `test_baseline_choice.py`, `test_window_draft.py`, `test_window_validation.py` |
 | `app/xer_columns.py` | `app` | Debug block 09: the columns an XER file carries, read as stored, whether xerscope reads them or not. | `app.table_filters`, `xer` | `app.diagnostic`, `app.views.debug` | `test_diagnostic.py` |
 | `app/xml_baselines.py` | `app` | The baselines a P6 XML baseline file holds, as the Debug page lists them. | `analysis.baseline`, `analysis.baseline_resolution`, `app.ui`, `store`, `xer`, `xer.model`, `xer.parser`, `xer.pmxml` | `app.baseline_export`, `app.baseline_window`, `app.views.debug` | `test_app.py`, `test_baseline_name.py`, `test_file_baseline.py` |
+
+### `app/page/`
+
+| Module | Layer | Role | Imports | Imported by | Tests |
+|---|---|---|---|---|---|
+| `app/page/__init__.py` | `app` | What the pages share and the sections they are made of (ADR-0049). |  |  |  |
 
 ### `app/views/`
 

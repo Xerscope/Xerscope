@@ -275,7 +275,8 @@ Layer rules (imports, as the code has them; `tests/test_architecture.py` holds t
 and checks the code against it, both ways, so a change here must be made there too):
 
 - `analysis/` is to be foldered by what a calculation compares (ADR-0049): `schedule`, `updates`, `quality`,
-  `against_baseline`, `site`, `ask`, each importing only those before it. A new module goes in its folder.
+  `against_baseline`, `site`, `ask`, each importing only those before it. A new module goes in its folder: `updates/`
+  takes what compares an update with another, called with `(old, new)` or the `store`.
 - `app/` is to be foldered too (ADR-0049): `access`, `base`, `baseline`, `files`, `page`, `debug`, each importing
   only those before it; the pages (`views/`) and the two scripts Streamlit runs read them all.
 - `xer/` imports only `config.py`; it knows nothing of the layers above.
@@ -523,8 +524,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   for block 15, every field of one file held in the session read by the parser alone (`file_fields_of`).
 - **Import edges** (`APP_EDGES` in `tests/test_architecture.py`: one entry per module of `app/`, its edges
   compared exactly, every import form read). Each module reads exactly these modules of `app/`:
-  `__init__`, `code_picker`, `expected_finish_forms`, `gantt_drawing`, `glossary`, `reading`, `recalculation_departures`,
-  `id_token`, `table_filters` and `theme` read no app module;
+  `__init__`, `code_picker`, `expected_finish_forms`, `gantt_drawing`, `glossary`, `page.__init__`, `reading`,
+  `recalculation_departures`, `id_token`, `table_filters` and `theme` read no app module;
   `sign_in` reads `id_token`;
   `remote_server` reads `sign_in`;
   `ui` reads `glossary`, `table_filters` and `theme`;
@@ -625,7 +626,9 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   unchanged, cost figures 0 as in the extract).
 - **Pages:** one file per page in `views/` (`overview`, `gantt`, `tasks`, `health`, `audit`, `changelog`,
   `forensics` for Delay analysis, `earned_value`, `milestones`, `ppc`, `site_items`, `report`, `export`, `messages`,
-  `debug`). Pages compose   analyses and figures; the Plotly figures are built in `viz/`. `messages` lists `SnapshotStore.messages`; Overview
+  `debug`). A new page goes in the folder of its menu section, `views/progress/` for one of Progress; it is opened by its
+  file name (`state.go_to`), which no other page has. Pages compose analyses and figures; the Plotly figures are built
+  in `viz/`. `messages` lists `SnapshotStore.messages`; Overview
   counts them in one line linked to it, and the sidebar (`loading.draw_sidebar`) shows the count from every page.
   What several pages read of one update is in `cache.py`: `project_point` (Overview, Gantt), `ppc_by_week`
   (Overview, PPC). Overview's "To look at" says the PPC and the SPI in the report's words (`report/sections.py`,
