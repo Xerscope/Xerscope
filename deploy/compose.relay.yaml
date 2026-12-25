@@ -1,0 +1,31 @@
+# The relay, on two machines (ADR-0048): what the Internet reaches, and nothing else. Each service is the one of
+# compose.yaml. In this machine's .env: COMPOSE_FILE=compose.relay.yaml
+# It holds no secret of the services: the two prefixes, the public certificates and their keys, pki/ca.crt (public)
+services:
+  tailscale:
+    extends: {file: compose.yaml, service: tailscale}
+    networks: !override
+      egress: {}
+    extra_hosts:                                    # Caddy shares this file of names. The services' certificates
+                                                    # carry these names, not an address (pki.sh)
+      - app:${XERSCOPE_SERVICES_ADDRESS:?the services machine, ADR-0048}
+      - oauth2:${XERSCOPE_SERVICES_ADDRESS}
+  caddy:
+    extends: {file: compose.yaml, service: caddy}
+    depends_on: !override [tailscale]
+  tailscale-auth:
+    extends: {file: compose.yaml, service: tailscale-auth}
+    networks: !override
+      egress: {}
+    extra_hosts:
+      - idp:${XERSCOPE_SERVICES_ADDRESS}
+  caddy-auth:
+    extends: {file: compose.yaml, service: caddy-auth}
+    depends_on: !override [tailscale-auth]
+
+volumes:
+  tailscale-state: {}
+  tailscale-auth-state: {}
+
+networks:
+  egress: {}

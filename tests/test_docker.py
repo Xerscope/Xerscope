@@ -1204,7 +1204,8 @@ def test_oauth2_proxy_trusts_caddy_alone_and_pocket_id_caddy_auth_alone():
     compose = (ROOT / "deploy" / "compose.yaml").read_text()
     caddy_address = re.search(r"ipv4_address: (\S+)", _service(compose, "tailscale")).group(1)
     caddy_auth_address = re.search(r"ipv4_address: (\S+)", _service(compose, "tailscale-auth")).group(1)
-    assert _flags("oauth2-proxy")["trusted-proxy-ip"] == f"{caddy_address}/32"
+    # XERSCOPE_RELAY_ADDRESS: the relay's, on two machines only (ADR-0048, tests/test_two_machines.py)
+    assert _flags("oauth2-proxy")["trusted-proxy-ip"] == f"${{XERSCOPE_RELAY_ADDRESS:-{caddy_address}}}/32"
     assert re.search(rf"TRUST_PROXY: {re.escape(caddy_auth_address)}/32\s", _service(compose, "pocket-id"))
     import ipaddress
 

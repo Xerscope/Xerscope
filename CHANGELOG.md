@@ -33,6 +33,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   time gap of the update on the old plan and on the new one.
 - Remote stack: the logs go to a second machine over TLS, kept 90 days, and repeated failed sign-ins send a mail
   (`deploy/logs/`, docs/deploy.md §12).
+- Remote stack: it may run on two virtual machines, the firewall between them: the relay (Tailscale and Caddy), which the
+  Internet reaches, and the services, with the exports, the accounts and the secrets. `compose.relay.yaml` and
+  `compose.services.yaml`, chosen by `COMPOSE_FILE` in `.env`; `sh certs.sh relay` for the logs of the second
+  (ADR-0048). One machine stays the default and changes nothing.
 - Remote stack: a daily check mails when a certificate is near its end or missing, when Certificate Transparency shows a
   certificate of a public name whose key the stack never held, and when the check could not look, and on the third day
   without an "ok", which also tells that the logs stopped arriving (`deploy/logs/certificates.py`, `silence.sh`, ADR-0046). **To do on an existing
