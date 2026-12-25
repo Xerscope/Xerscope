@@ -730,7 +730,7 @@
   "popover: How to read",
   "plotly_chart: scatter, scatter, scatter, scatter, scatter",
   "subheader: Performance indices by update",
-  "caption: 1.00 = on plan; the dotted line marks 0.95, the usual alert threshold.",
+  "caption: 1.00 = on plan; the dotted line marks :red-background[**0.95**], the usual alert threshold.",
   "popover: How to read",
   "plotly_chart: scatter, scatter, scatter, scatter",
   "caption: Each update is read against its own baseline, true at its status date. Left blank, without a baseline at hand: 7 updates.",
