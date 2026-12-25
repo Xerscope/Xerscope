@@ -27,6 +27,9 @@
 # The build fails when one of the lines to change is no longer there exactly once, or another refresh
 # handler appears: read the new provider.go then. The discovery document still announces "plain" and
 # the refresh_token grant.
+#
+# One change to its login codes, internal/onetimeaccess/service.go (ADR-0048; ASVS 6.3.1): 12 characters for
+# every duration. The release makes 6 for one of 15 minutes or less. The build fails in the same way.
 
 FROM ghcr.io/voidzero-dev/vite-plus:1.11.1@sha256:cea1da65890c421763de4bda5c91ee91ba874c8a31961ca775bf4fae4b3a0199 AS pages
 ENV CI=true
@@ -55,6 +58,9 @@ RUN set -e; f=internal/oidc/provider.go; \
     -e 's/EnforcePKCEForPublicClients:[[:space:]]+true,/& EnforcePKCE: true,/' \
     -e '/compose\.(OAuth2RefreshTokenGrantFactory|OpenIDConnectRefreshFactory),/d' $f; \
   ! grep -E 'compose\.[A-Za-z0-9]*Refresh' $f || { echo "$f: a refresh handler is left" >&2; exit 1; }
+RUN set -e; f=internal/onetimeaccess/service.go; line='shortTokenLength[[:space:]]+= 6'; \
+  test "$(grep -Ec "^[[:space:]]*$line$" $f)" -eq 1 || { echo "$f: not exactly one line $line" >&2; exit 1; }; \
+  sed -i -E 's/^([[:space:]]*shortTokenLength[[:space:]]+= )6$/\112/' $f
 RUN go get golang.org/x/net@v0.64.0
 RUN CGO_ENABLED=0 go build -trimpath -o /pocket-id \
     -ldflags="-w -s -buildid=2.19.3 -X github.com/pocket-id/pocket-id/backend/internal/common.Version=2.19.3" ./cmd \

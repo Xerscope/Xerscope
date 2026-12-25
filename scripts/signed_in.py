@@ -20,6 +20,7 @@ readers, one in the readers file (by its ``sub``) and one not, then checks that:
   oauth2-proxy holds the session and has deleted it;
 - a restart of the session store brings no session back, nor does the next sign-in;
 - with the session store stopped, a reader's cookies open nothing;
+- a login code of 10 minutes has 12 characters, as one of 20 does;
 - no container's log holds a prefix, a login code, the client's secret or a session cookie;
 - with oauth2-proxy stopped, the app answers nobody.
 
@@ -495,6 +496,9 @@ def run(browser, stack: Stack, client_secret: str, readers: Path, check) -> None
     make_admin(admin, stack)
     make_client(admin, stack, client_secret)
     accounts = {name: login_code(admin, stack, name) for name in (READER, OTHER)}
+    asked = f"/api/users/{accounts[OTHER][0]}/one-time-access-token"
+    brief = pocket_id(admin, "POST", asked, {"ttl": 600})["token"]  # the release makes 6 (deploy/pocket-id/Dockerfile)
+    check(f"a login code of 10 minutes: {len(brief)} characters, 12 expected", len(brief) == 12)
     readers.write_text(f"{accounts[READER][0]}\n", encoding="ascii")  # written in place: oauth2-proxy watches it
     people = {}
     for name, (_, code) in accounts.items():

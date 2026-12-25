@@ -57,6 +57,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   reader's name or ID token. Pocket ID's own session ends when it sends the reader to the app; oauth2-proxy's error page
   works under the Content-Security-Policy and names no version. **To do on an existing stack**: docs/deploy.md §7,
   "Adding the session store to an existing stack"; every reader signs in again.
+- Remote stack: a one-time login code of Pocket ID has 12 characters whatever its duration; the release makes 6 for 15
+  minutes or less (`deploy/pocket-id/Dockerfile`, ADR-0048).
 - Remote stack: the logs reach the second machine in TLS 1.3 only. Copy `send.conf` and `receive.conf` again.
 - Remote stack: to sign everybody out, `docker compose restart sessions xerscope`; the session store's restart alone
   leaves the pages already open.

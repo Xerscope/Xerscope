@@ -67,8 +67,8 @@ passkeys included). Email login codes stay off (`EMAIL_ONE_TIME_ACCESS_*=false`,
 Sign-ups disabled; the admin creates each account.
 
 **Enrolment and recovery without SMTP.** The admin calls the API with an API key:
-`POST /api/users/<id>/one-time-access-token {"ttl": 1200}` (single use, 20 minutes: 15 or less
-gives a 6-character code the v2.19.3 code page cannot submit, docs/deploy.md §3; the UI's
+`POST /api/users/<id>/one-time-access-token {"ttl": 1200}` (single use, 20 minutes; 12
+characters whatever the duration in our build of Pocket ID, ADR-0048, docs/deploy.md §3; the UI's
 shortest choice in v2 is one hour), after a call that confirms the reader's identity, and
 sends the link out of band. The same procedure replaces a lost passkey (6.4.4). Each reader
 registers two passkeys (laptop and phone). Admin break-glass: the CLI
@@ -330,7 +330,7 @@ administrator who has just opened the app gives the passkey again for Pocket ID'
 
 | Requirement | State |
 |---|---|
-| 6.3.1, 6.3.3, 6.3.4, 6.3.6, 6.4.1, 6.4.4 | closed: rate limits (caddy-auth 300 a minute, Pocket ID 1 code try per 10 s per address), passkeys with user verification, three documented pathways, no email factor, a single-use code of 12 characters valid 20 minutes (caddy-auth refuses any other length: Pocket ID makes 6 for 15 minutes or less), identity checked by call |
+| 6.3.1, 6.3.3, 6.3.4, 6.3.6, 6.4.1, 6.4.4 | closed: rate limits (caddy-auth 300 a minute, Pocket ID 1 code try per 10 s per address), passkeys with user verification, three documented pathways, no email factor, a single-use code of 12 characters valid 20 minutes (caddy-auth refuses any other length; the release makes 6 for 15 minutes or less, our build 12: ADR-0048), identity checked by call |
 | 7.3.1, 7.3.2, 7.4.1 to 7.4.5, 7.5.2, 7.1.x, 7.6.1 | closed in the app and oauth2-proxy (the table above); documented here. 2026-12-24: the app checks every HTTP request with the page's rule (`app/sign_in.py` `ReaderOnly`), and oauth2-proxy keeps the sessions on the server, so sign-out ends every copy of the cookie ("oauth2-proxy and a copied cookie" above). Residual: idle, removal from My sessions and a restart of the app end the session in the app only; the health check and `/_stcore/host-config` (server options, asked before a reconnection) stay open, and a request is not an action; a session nobody signs out lives 8 h, idle limit 30 minutes once the app has seen it; a sign-out by the typed address leaves a page already open to the app's limits |
 | 3.3.1 to 3.3.4 | closed: `__Host-xerscope`, Secure, HttpOnly, SameSite=Lax. Three cookies stay apart, by the product that sets them: `_streamlit_xsrf` (Streamlit; read by its page, that is its purpose), `__Secure-reauthentication_token` (Pocket ID; no `__Host-` name) and `locale` (Pocket ID; the language, written by its page without Secure). The signed-in workflow fails on any other |
 | 10.2.1, 10.4.1, 10.4.10, 10.5.1, 10.5.3, 10.5.4 | closed: PKCE S256, exact callback, confidential client, nonce, issuer, audience |
