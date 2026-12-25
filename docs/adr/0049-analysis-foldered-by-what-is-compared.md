@@ -63,7 +63,7 @@ checked on `APP_EDGES`, which another test holds equal to the imports of the cod
 - The folder says which arguments a function takes; one whose arguments disagree is in the wrong folder.
 - A module that would read a later folder has to be placed in it, or the function it needs moved down.
 - `docs/structure-proposal.md` stands for the split of `xer/model.py`, `cli.py` and `explain.py`; its tree of
-  `analysis/` does not.
+  `analysis/` and `app/` does not.
 
 ## References
 

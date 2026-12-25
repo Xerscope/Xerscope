@@ -68,22 +68,26 @@ def show_steps(
     """
     shown = pd.DataFrame(step_rows(funnel)) if rows is None else rows
     on_select = "ignore" if open_tasks is None else "rerun"
-    event = ui.table(
+    picked = ui.table(
         shown, raw_labels=True, key=key, reading="funnel", on_select=on_select, selection_mode="single-row"
     )
     if funnel.steps:
         st.caption(source_caption(funnel, own_source))
     if open_tasks is not None:
-        offer_step(event, funnel, label, open_tasks, key=key)
+        offer_step(picked, funnel, label, open_tasks, key=key)
 
 
-def offer_step(event, funnel: Funnel, label: str, open_tasks: Callable[[TaskSelection], None], key: str) -> None:
-    """A button handing the tasks left by the step picked to ``open_tasks``, or how to pick one."""
-    picked = event.selection.rows if event is not None else []
-    if not picked or picked[0] > len(funnel.steps):  # the row after the steps is the check's count
+def offer_step(
+    picked: pd.DataFrame, funnel: Funnel, label: str, open_tasks: Callable[[TaskSelection], None], key: str
+) -> None:
+    """A button handing the tasks left by the step picked to ``open_tasks``, or how to pick one.
+
+    ``picked`` is the row selected (``ui.table``); its index is its number in the whole table, whatever the filters.
+    """
+    if picked.empty or picked.index[0] > len(funnel.steps):  # the row after the steps is the check's count
         st.caption("Select a step: a button then opens the tasks it left in the Gantt.")
         return
-    position = picked[0] - 1  # row 0 is the start
+    position = picked.index[0] - 1  # row 0 is the start
     step = funnel.steps[position].label if position >= 0 else "start"
     selection = selection_of(f"{label} · {step}", left_after(funnel, position))
     if st.button(

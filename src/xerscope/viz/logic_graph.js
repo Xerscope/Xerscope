@@ -147,7 +147,7 @@ export default function (component) {
       for (const title of titles) title.style.top = Math.max(0, -y / scale) + "px";
     });
     const history = element("div", "by-update");
-    if (payload.byUpdate.length) history.append(historyTable(payload));
+    if (payload.byUpdate.length) history.append(...historyOf(payload));
     page.append(topBar(), view, history, footer(mover, box), tip);
     root.replaceChildren(page);
     showHistory(Boolean(host.xsHistory));
