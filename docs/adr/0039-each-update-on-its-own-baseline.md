@@ -37,6 +37,15 @@ a draft. Two behaviours did not fit:
   latest update alone, kind `picked`. So does "None": it is said of the latest update. Whatever is picked, the
   earlier updates are looked for in their own file and in the export at hand; one without its baseline there is
   left blank.
+- **The baseline of an update stays with it** (the maintainer's decision of 2026-12-23: the baseline selection follows
+  the chain, its file included). The one each update is measured against, picked in the window or found in the export,
+  is kept with its contents as soon as it is chosen (`app/kept_baselines.py`), by project code and status date. An
+  export of the next week written under the same name, or deleted, changes no closed week. The one picked comes before
+  the one the file names, after it in the per-file mode; a probable one gives way to the exact one an export brings
+  later. "None" and planned dates are not kept. What anonymizes a download reads the baselines kept too.
+  An update taken out of the series (unticked, or its file gone) takes its kept baseline out of the session's memory, as
+  its own file: ticked again, it is measured on its baseline only if its file names one at hand. A folder that cannot be
+  read at all loses none: the reader removed nothing.
 - **The window asks.** Nothing is chosen beforehand, save the file a server names (`XERSCOPE_BASELINE`), and
   Done waits for the choice; "None" is one, a separate file not given yet is not. Another choice of files asks
   again, and proposes the last choice beside its date without ticking it. In a P6 XML export the baseline
@@ -65,4 +74,4 @@ a draft. Two behaviours did not fit:
 ## Verification
 
 `tests/test_own_baselines.py` (hand values), `tests/test_baseline_per_page.py`, `tests/test_baseline_choice.py`,
-`tests/test_baseline_of_earlier_updates.py`, `tests/test_week_by_week.py` (hand values).
+`tests/test_baseline_of_earlier_updates.py`, `tests/test_kept_baselines.py`, `tests/test_week_by_week.py` (hand values).

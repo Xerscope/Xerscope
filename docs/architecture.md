@@ -151,6 +151,7 @@ Week-over-week analysis becomes a groupby; Plotly and Power BI read the same fra
 | `audit.py` | `CheckResult` → the three sets behind its count (`split`, `sets_long`); a metric → the same metric with other settings (`with_settings`) and its `[[metric]]` table (`toml_block`) | cuts what the rule returned, recomputes nothing; read by the Audit and Schedule health pages |
 | `baseline.py` | BL snapshot (or planned dates) → frame `bl_start, bl_finish, bl_labor_hr…` | shared by BEI, missed, late, PV |
 | `ev_since_baseline.py` | an update + its baseline → the hours and plan time gained since the baseline was made; an update + several baselines → what each gives | SPI and SPI(t) since the baseline, the comparison of an undecided update's candidates |
+| `baseline_lookahead.py` | an update + its baseline → the starts and finishes the plan asks for in the next four weeks, with the update's dates | the delay to come, on PPC & progress |
 | `variance_by_group.py` | `earned` + the group of each activity (WBS level 1 or a P6 activity code) → BAC, PV, EV, SV and SPI per group | who carries the SV of the page; the groups add up to it |
 | `week_by_week.py` | two consecutive updates → per task, the hours the week was asked by the first and those the second reports (`work_of_the_week`), summed per week | SPI (4 weeks): the chain of the updates, no baseline |
 | `confidence.py` | two schedules + the hours planned and earned between them → per task, what changed; the share of hours no change touches, the range of the SPI | the confidence line of the two SPIs, the tasks that changed |
@@ -235,6 +236,7 @@ carry no pointer logic of their own.
 | `progress.py` | series → MTA trend (`milestone_trend`), PPC (`ppc_series`), look-ahead (`lookahead_series`: tasks anticipated and made ready), `missed_commitments` over the series, `past_late_dates` between two updates, date variances, progress delta | PPC = W-1 finish and start commitments, W outcome |
 | `wbs.py` | snapshot → WBS tree with roll-ups (`tree`, `rollup`; `ROOT`) | % complete weighted by hours, else duration |
 | `activity_trail.py` | one activity and the activities around it, for the Gantt's task panel: `linked_chain` (the Activity IDs reached through its relationships, upstream, downstream or both, N links deep, every link or the driving ones), `logic_by_update` (in each update, the activity and the activities linked to it up to N links, with level, link, driving flag, P6's floats and constraints), `trail_by_update` (floats and constraints of a list of activities by update), `constraint_history` (the changelog's constraint rows by update), `driving_flags` | driving = `cpm.Schedule.links`, recalculated: P6 does not export its Driving flag ([cpm.md](cpm.md), Driving relationships) |
+| `task_selection.py` | rows → `TaskSelection(label, tasks, linked)`, the one form in which tasks go from a page to another (`selection_of`, `left_after` a funnel's step, `with_sequence`) | ADR-0047 |
 | `logic_graph.py` | Trace Logic's graph: `logic_graph` (the activities linked to one activity in either of two updates, by level, with their changelog rows and links; every one of them, however many), `links_with_driving` (each link of the two updates, its change and whether it drives in each) | changes = the rows of `changelog.py` and its `links_compared`; nothing measured here |
 | `logic_history.py` | the series seen from one task: `task_by_update` (finish, finish variance in wd on its calendar, remaining duration, total float, path, relationships added, deleted or changed against the update before) and `change_by_update` (per task, the updates where a watched value or a relationship changed) | Trace Logic |
 | `relationship_changes.py` | two snapshots → `relationship_changes`: their links with the kind of change, the driving flags (recalculated, and on the dates P6 stored) and whether each runs on the longest path, and the activities that stayed on it, entered or left it | composes `changelog.links_compared`, `logic_graph.links_with_driving`, `longest_path.longest_path`; measures nothing |
@@ -445,6 +447,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`files_window.py`:** the Files window (`st.dialog` "Files", shortcut F): the file listing, uploads and the
   project read from each file; `draw_window` shows it or the Baseline window, whichever `window_section` names.
   `most_recent_first` orders the files to read, latest status date first.
+- **`kept_baselines.py`:** the baseline picked for each update and its file, kept when a newer update is read; the
+  anonymised downloads cover these files (`baseline_file.baseline_items`).
 - **`window_draft.py`:** the one draft both windows draw from and the one `apply`: nothing applies before Done
   (Ctrl+Enter), which reads the files and sets the baseline choice; Esc cancels and drops the draft. Each
   window's foot (`draw_foot`) holds the reasons Done is blocked (`problems`), a link to the other window
@@ -520,21 +524,23 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `remote_server` reads `sign_in`;
   `ui` reads `glossary`, `table_filters` and `theme`;
   `explanation_panel`, `task_panel`, `activity_details`, `xml_baselines`, `session` and `file_headers` read `ui`;
-  `baseline_file` reads `file_headers` and `session`;
+  `kept_baselines` reads `session`;
+  `baseline_file` reads `file_headers`, `kept_baselines` and `session`;
   `baseline_export` reads `baseline_file`, `session` and `xml_baselines`;
-  `baselines` reads `baseline_export`, `baseline_file`, `session` and `ui`;
+  `baselines` reads `baseline_export`, `baseline_file`, `kept_baselines`, `session` and `ui`;
   `cache` reads `baselines`;
   `ask_field` reads `cache`, `loading` and `ui`;
-  `window_draft` reads `baseline_file`, `session` and `ui`;
-  `baseline_comparison` reads `baseline_file`, `baselines`, `session`, `ui` and `window_draft`;
+  `window_draft` reads `baseline_file`, `kept_baselines`, `session` and `ui`;
+  `baseline_comparison` reads `baseline_file`, `baselines`, `kept_baselines`, `session`, `ui` and `window_draft`;
   `baseline_window` reads `baseline_comparison`, `baseline_export`, `baseline_file`, `baselines`, `session`, `sign_in`, `ui`,
   `window_draft` and `xml_baselines`;
-  `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `cache`, `session`,
+  `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `cache`, `kept_baselines`, `session`,
   `ui` and `window_draft`;
   `files_window` reads `baseline_window`, `file_headers`, `session`, `sign_in`, `ui` and `window_draft`;
-  `loading` reads `baseline_warnings`, `files_window`, `reading`, `session`, `sign_in`, `ui` and `window_draft`;
+  `loading` reads `baseline_warnings`, `files_window`, `kept_baselines`, `reading`, `session`, `sign_in`, `ui` and
+  `window_draft`;
   `downloads` reads `baseline_file` and `session`;
-  `sets` reads `downloads` and `ui`;
+  `sets` reads `downloads`, `session` and `ui`;
   `xer_columns` reads `table_filters`;
   `diagnostic` reads `expected_finish_forms`, `recalculation_departures`, `table_filters` and `xer_columns`;
   `state` reads `baseline_export`, `baseline_warnings`, `baseline_window`, `baselines`, `downloads`, `loading`,
@@ -761,6 +767,7 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_driving.py` | the driving flag of each relationship: hand cases on calendar C8, the rule on P6's stored dates against the recalculated ones (reference files, held-out corpus), and against P6's own relationship date `TASKPRED.aref` |
 | `test_logic_graph.py` | Trace Logic on hand-made networks: both updates' links and tasks, levels, driving in either update, every neighbour drawn, the wording and sign of a change, no HTML from the file |
 | `test_activity_trail.py` | the task panel's analyses on hand-made networks: chain depth and direction, driving only, loops, levels, floats and constraints by update, constraint history |
+| `test_task_selection.py`, `test_task_selection_pages.py` | the invariants of a selection on any funnel and network; from a check to the Gantt, its sequence, and back |
 | `test_report.py` | the report: layout file read back, a hand-counted week, the figures of the pages, escaping, anonymization, the page's edits, the command |
 | `test_report_month.py` | the monthly report: a hand-counted month read week by week, its bounds, the reasons of the changes, anonymization, the page's two drafts, `--month` |
 | `test_dalux_reader.py` | a Dalux export built in code (`xlsxkit.py`): columns by title, statuses, dates, rows left out, files refused |
@@ -769,6 +776,7 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_site_alerts.py` | DX-01 and DX-02 by hand cases: one or several activities, day before and after the finish, 14 and 15 days, latest update of a folder |
 | `test_forensics.py` | the half-step reading: one hand case per step, the invariants, the finish cases, the two changelog categories it needs |
 | `test_delay_by_code.py` | the slip by activity code: one hand case per kind of delay, random networks with known delays, the page |
+| `test_baseline_lookahead.py` | what the baseline asks for in the next four weeks: hand-dated tasks, the bounds of the 28 days, the page with and without a baseline |
 | `test_variance_by_group.py` | the SV by code value and by WBS level 1: a hand-counted week, the sums, the anonymised export, the page |
 | `test_week_by_week.py` | the weeks of the chain: hand-counted plans, a remaining start, a delay, the demo's last week, the page without a baseline |
 | `test_confidence.py` | the confidence in an SPI and its range: hand-counted weeks and baseline, a renumbered task, the page |

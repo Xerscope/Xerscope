@@ -179,6 +179,18 @@ def test_the_first_picks_give_a_task_when_any_do(update):
     assert _tasks(*_ask(update, "electrical in April")) != ""
 
 
+def test_a_sentence_of_many_periods_is_answered(update):
+    """Each period has three dates: the choices of twelve are 3 to the power 12, times the periods let go. No task falls
+    in 2030 or 2031, so every period is let go and the name alone filters."""
+    months = ["january", "february", "march", "april", "may", "june"]
+    periods = " ".join(f"in {month} {year}" for year in (2030, 2031) for month in months)
+    asked, population = _ask(update, f"cable {periods}")
+    picks = query.likeliest(asked, population)
+    assert len(asked.slots) == 13
+    assert [label is None for label in picks.values()] == [False] + [True] * 12
+    assert not query.funnel_of(asked, picks, population).rows.empty
+
+
 def test_each_filter_is_a_step_of_the_funnel(update):
     asked, population = _ask(update, "commissioning en mai")
     funnel = query.funnel_of(asked, query.likeliest(asked, population), population)

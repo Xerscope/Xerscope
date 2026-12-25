@@ -203,17 +203,12 @@ identical (234 differ).
       Hub login step now conditioned on a job-level secret; the tailscale state in its
       named volume (`tailscale-state`) kept when the stack is recreated; the hardened sidecars
       (`cap_drop`, Caddy read-only) still start.
-- [ ] Tailscale in `deploy/compose.yaml` pinned by tag, not digest (the app's Dockerfile and
-      the two caddy bases of `deploy/caddy/Dockerfile` are): `docker buildx imagetools
-      inspect` the tag once and write `@sha256:` after it (Dependabot keeps tag and digest
-      together).
 - [ ] Verify on the new host: the `xerscope-caddy` image starts with the capabilities of
-      `deploy/compose.yaml` (user 65532, cap_drop ALL, no capability added), and a
-      wrong password in a loop from a PC ends in 429.
+      `deploy/compose.yaml` (user 65532, cap_drop ALL, no capability added), and requests in a loop
+      from a PC end in 429.
 - [ ] Caddy image: `deploy/caddy/Dockerfile` replaces golang.org/x/net by v0.64.0 (CVE-2026-78661,
-      CVE-2026-97044; Caddy 2.11.9 pins v0.60.0) and github.com/klauspost/compress by v1.20.2
-      (CVE-2026-116591). Drop each replace once a Caddy release requires the fixed version: a
-      replace pins one version and would hold back a newer one.
+      CVE-2026-97044; Caddy 2.11.9 pins v0.60.0). Drop the replace once a Caddy release requires the fixed
+      version: a replace pins one version and would hold back a newer one.
 - [ ] Tailscale image: `deploy/tailscale/Dockerfile` upgrades busybox and ssl_client over
       tailscale:v1.106.6 (CVE-2026-38754, CVE-2026-124747); drop a
       package once a Tailscale release ships its fix. No scan exception is kept: a finding with a
@@ -240,8 +235,8 @@ identical (234 differ).
       caddy:2.11.9 base (CVE-2026-140044, CVE-2026-38754, CVE-2026-124747, CVE-2026-107494,
       CVE-2026-124709); drop the line once
       Dependabot brings a rebuilt digest.
-- [ ] Caddy image: `deploy/caddy/Dockerfile` raises github.com/klauspost/compress to v1.20.2
-      (CVE-2026-116591; Caddy 2.11.9 requires v1.20.1). Drop the `--with` and its check once a
+- [ ] Caddy image: `deploy/caddy/Dockerfile` replaces github.com/klauspost/compress by v1.20.2
+      (CVE-2026-116591; Caddy 2.11.9 requires v1.20.1). Drop the replace and its check once a
       Caddy release requires v1.20.2 or later. github.com/go-jose/go-jose/v3 v3.0.5
       (CVE-2026-116587) has no fixed release: listed by the scan, not failing it; bump it once a
       fix is published and Trivy reports a fixed version.
@@ -262,23 +257,25 @@ identical (234 differ).
 - [x] A full sign-in with a virtual authenticator in CI: `.github/workflows/signed-in.yml`
       (`scripts/signed_in.py`), with the enrolment by login code, a reader who is not listed, the
       WebSocket's origin, the cookies, Sign out and the logs. Still not run: the 8 h end of the cookie.
-- [ ] A sign-in ended in the app keeps a cookie oauth2-proxy accepts up to its 8 h: the app refuses it the page
-      and the files, but oauth2-proxy's own `/oauth2/userinfo` still names the reader to whoever holds a copy, and a
-      copy never signed out is good until 30 minutes without the reader acting, or 8 h (no limit of inactivity for a
-      sign-in the app never saw). Ending it at the server needs oauth2-proxy's Redis sessions (ADR-0031, 7.4.1).
-- [ ] oauth2-proxy's error page (v7.15.6, `pkg/app/pagewriter/error.html`) carries one inline
-      script, which the Content-Security-Policy of `deploy/Caddyfile` refuses: the status and the
-      Go back / Sign in buttons show, the card holding the message no longer unfolds. Read in the
-      template, not yet seen on the running stack. Add the script's sha256 to `script-src`, pinned
-      by a test like Streamlit's, or serve a template without script (`--custom-templates-dir`).
-- [ ] Sign-out ends Pocket ID's own session in the browser too: a logout callback URL on the
-      client and oauth2-proxy's sign-out sent through Pocket ID's end-session
-      (`post_logout_redirect_uri`) instead of the server-to-server call, which revokes the
-      tokens but fails on the redirect to the public `/logout` (ADR-0031, 7.4.1).
+- [ ] A copy of the session cookie of a session nobody signs out reads the app until it is idle 30 minutes, or 8 h (no
+      idle limit for a copy the app never saw); after a sign-out typed as an address, a page a copy had already open
+      lives by the same limits. Signing out ends every other use of the copy (ADR-0031, 7.4.1).
+- [ ] The app answers TLS 1.2 as well as 1.3 to the hop from Caddy: Streamlit hands uvicorn no floor. Read again at each
+      Streamlit release (ADR-0046, "The hops inside the stack").
+- [ ] Verify on the new host: the session store starts, `sessions.sh`'s files are readable by it, and a sign-out ends the
+      session (docs/deploy.md §7, "Adding the session store to an existing stack").
+- [ ] A copy of Pocket ID's own cookie is good for its 15 minutes, and a session opened on Pocket ID without going to the
+      app lives as long: Pocket ID v2 keeps no list of its access tokens (ADR-0031, 7.4.1). Read again with v3.
 - [ ] Verify on the new host: the logs machine (docs/deploy.md §12, ADR-0045), its four checks. Until then ASVS
       16.4.3 is open.
-- [ ] An alert when the logs stop arriving: an intruder who stops rsyslog on the app's machine is not reported
-      (ADR-0045, Consequences).
+- [ ] Verify on the new host: the daily certificate check (docs/deploy.md §12): its first line, a mail from
+      `xerscope-silence`, and how long Cert Spotter takes to show a renewed certificate (not measured).
+- [ ] Nobody watches the logs machine itself, and whoever is root on the app's machine can write the check's daily "ok"
+      (ADR-0046, "Watching the certificates").
+- [ ] A compromised tailscaled gives Caddy the visitor's address it wants (the PROXY header): the rate limits and the
+      addresses of the logs then say what it says (ADR-0046).
+- [ ] No limit on simultaneous connections per address, on either public name: the limits count requests (ADR-0046).
+- [ ] The 8 h end of the session cookie is not run in CI (`signed-in.yml` cannot wait that long).
 - [ ] The published image carries an SBOM and provenance (`image.yml`, docs/deploy.md §7) but
       no signature: a keyless cosign step.
 - [ ] The container job in CI starts the app image and reads its health endpoint

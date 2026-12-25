@@ -1,5 +1,6 @@
 """The container keeps the app's security defaults (no Docker needed to run this)."""
 
+import base64
 import json
 import re
 import subprocess
@@ -47,16 +48,14 @@ def test_funnel_stack_publishes_nothing_on_the_host():
     # the node state is a named volume: root without DAC_OVERRIDE cannot write a host folder owned by a host user
     assert "- tailscale-state:/var/lib/tailscale" in compose and "./tailscale-state" not in compose
     caddy = (ROOT / "deploy" / "Caddyfile").read_text()
-    assert "basic_auth" not in caddy and "reverse_proxy https://app:8501" in caddy and "auto_https off" in caddy
-    assert "trusted_proxies static 127.0.0.1/32" in caddy  # the visitor's IP, trusted from tailscaled's loopback only
+    assert "basic_auth" not in caddy and "reverse_proxy https://app:8501" in caddy
     # userspace tailscaled relays tailnet traffic to loopback: Caddy's admin API (which can
     # rewrite the config, basic_auth included) must not exist
     assert "admin off" in caddy
     env = (ROOT / "deploy" / ".env.example").read_text()
     assert "PASSWORD" not in env and "XERSCOPE_USER" not in env  # no shared login any more (ADR-0031)
     serve = (ROOT / "deploy" / "tailscale-serve.json").read_text()
-    assert '"AllowFunnel"' in serve and "https://localhost:8080" in serve
-    assert '"/"' in serve  # the secret prefix is Caddy's job (XERSCOPE_PATH), serve.json is not edited
+    assert '"AllowFunnel"' in serve and "${XERSCOPE" not in serve  # the secret prefix is Caddy's job, not serve.json's
     assert "handle /{$XERSCOPE_PATH}/* {" in caddy and "respond 404" in caddy  # 404 before auth elsewhere
     # Caddy runs handle before route (httpcaddyfile/directives.go, 2.11.9): a route at the site's top level
     # next to the catch-all `handle { respond 404 }` never runs, and every request answers 404
@@ -65,7 +64,7 @@ def test_funnel_stack_publishes_nothing_on_the_host():
     assert prefix_block.split("\n", 2)[1].strip().startswith("route {")  # the order written is the order run
     assert "uri strip_prefix /{$XERSCOPE_PATH}" in caddy  # Streamlit keeps serving "/"
     # no prefix in the log, the rest of the path kept: the access log's URI and redirect, the error log's URI
-    assert caddy.count("regexp {$XERSCOPE_PATH} <prefix>") == 5
+    assert caddy.count("regexp {$XERSCOPE_PATH} <prefix>") == 6  # the error log filters X-Forwarded-Uri too
 
 
 def test_funnel_stack_pulls_the_published_image_and_takes_its_secrets_from_the_environment():
@@ -187,7 +186,7 @@ def test_every_dependabot_version_update_waits_a_week():
     (GitHub docs: cooldown applies to version updates, not security updates)."""
     dependabot = (ROOT / ".github" / "dependabot.yml").read_text()
     entries = dependabot.split("  - package-ecosystem:")[1:]
-    assert len(entries) == 8
+    assert len(entries) == 9
     for entry in entries:
         days = re.search(r"^    cooldown:\n      default-days: (\d+)", entry, re.M)
         assert days and int(days.group(1)) >= 7, entry
@@ -231,12 +230,12 @@ def test_ci_runs_the_fuzz_tests_with_the_ci_profile():
 
 def test_sidecars_hardened():
     c = (ROOT / "deploy" / "compose.yaml").read_text()
-    assert c.count("cap_drop: [ALL]") == 9 and c.count("no-new-privileges") == 9
+    assert c.count("cap_drop: [ALL]") == 10 and c.count("no-new-privileges") == 10
     assert "cap_add" not in c  # no capability back for anyone: the Caddys listen on 8080 as an ordinary user
     for name in ("caddy", "caddy-auth"):
         caddy = _service(c, name)
         assert 'user: "65532:65532"' in caddy, name  # the Caddy image's user, stated here too
-        for folder in ("/tmp", "/data", "/config"):  # its writable folders belong to it (a bare tmpfs can be root-only)
+        for folder in ("/tmp", "/config"):  # its writable folders belong to it (a bare tmpfs can be root-only)
             assert f"- {folder}:uid=65532,gid=65532,mode=700,size=16m" in caddy, (name, folder)
     app = (ROOT / "compose.yaml").read_text()  # the app's writable dirs belong to its user, not root
     assert "/home/nonroot:uid=65532,gid=65532" in app and "/tmp:uid=65532,gid=65532" in app
@@ -327,6 +326,11 @@ def test_caddy_error_log_redacts_the_secret_prefix():
     assert "log {" in global_block and "format filter" in global_block
     assert "request>uri multi_regexp {\n                regexp {$XERSCOPE_PATH} <prefix>" in global_block
     assert "request>headers>Referer regexp {$XERSCOPE_PATH} <prefix>" in global_block
+    # the header Caddy sets for oauth2-proxy holds the address asked, a callback's code and state included
+    forwarded = global_block[global_block.index("request>headers>X-Forwarded-Uri multi_regexp {") :]
+    assert (
+        "regexp {$XERSCOPE_PATH} <prefix>" in forwarded and "regexp ([?&](code|state)=)[^&]* ${1}REDACTED" in forwarded
+    )
 
 
 def test_tailscale_key_is_optional_once_the_node_exists():
@@ -338,11 +342,11 @@ def test_tailscale_key_is_optional_once_the_node_exists():
 def test_funnel_stack_bounds_what_it_takes_from_the_host():
     """A memory and a PID cap per container and bounded tmpfs, so the app cannot starve the host."""
     c = (ROOT / "deploy" / "compose.yaml").read_text()
-    assert c.count("mem_limit:") == 9 and c.count("pids_limit:") == 9
+    assert c.count("mem_limit:") == 10 and c.count("pids_limit:") == 10
     assert "mem_limit: ${XERSCOPE_MEM_LIMIT:-2g}" in c
     tmpfs = re.findall(r"^\s+- (/[\w/]+)(\S*)", c, re.M)  # tmpfs entries are the only "- /path" list items
-    assert len(tmpfs) == 13 and all("size=" in opts for _, opts in tmpfs), tmpfs
-    assert c.count("read_only: true") == 9  # tailscaled writes its socket to tmpfs, its state to the volume
+    assert len(tmpfs) == 12 and all("size=" in opts for _, opts in tmpfs), tmpfs
+    assert c.count("read_only: true") == 10  # tailscaled writes its socket to tmpfs, its state to the volume
     assert "- /var/run/tailscale:" in c  # the CLI's default socket path (containerboot symlinks it there)
 
 
@@ -435,20 +439,6 @@ def test_caddy_logs_keep_no_token_and_no_project_code():
     assert "resp_headers>Content-Disposition delete" in caddy
 
 
-def test_caddy_closes_each_connection_except_a_websocket_handshake():
-    """tailscaled reuses its connections to Caddy from one visitor to the next: Caddy closes each
-    one after its response. The handshake of Streamlit's WebSocket must answer "Connection: Upgrade";
-    with "Connection: close" on it, the proxy in front answers 502 and the app never loads."""
-    caddy = (ROOT / "deploy" / "Caddyfile").read_text()
-    assert "@not_upgrade not header_regexp Connection (?i)upgrade" in caddy  # any spelling a client sends
-    assert "header @not_upgrade Connection close" in caddy
-    assert not re.search(r"^\s*header Connection close", caddy, re.M)  # never on every response
-    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()  # the deploy job reads both in Caddy's log
-    assert r"""grep -q '"Connection": \["close"\]'   # no connection kept""" in wf
-    assert '--header "Connection: Upgrade" --header "Upgrade: websocket"' in wf
-    assert "Connection: close on a WebSocket handshake" in wf
-
-
 def test_ci_fails_when_the_secret_prefix_reaches_the_log():
     """In the deploy job's script, bash -e ignores a command inverted with "!" unless it is the
     last one: the prefix check stops the step itself."""
@@ -459,7 +449,7 @@ def test_ci_fails_when_the_secret_prefix_reaches_the_log():
 
 def test_caddy_marks_the_app_cookie_secure():
     """Streamlit marks its XSRF cookie Secure only when it serves TLS itself (server.sslCertFile).
-    Behind Funnel the certificate is tailscaled's: Caddy adds the attribute to the cookies the app sets."""
+    The browser's TLS ends in Caddy: Caddy adds the attribute to the cookies the app sets."""
     caddy = (ROOT / "deploy" / "Caddyfile").read_text()
     protected = caddy[caddy.index("handle /{$XERSCOPE_PATH}/*") : caddy.index("    handle {")]
     assert 'header >Set-Cookie (.*) "$1; Secure"' in protected  # ">": after the upstream's own headers
@@ -476,12 +466,13 @@ def test_caddy_answers_404_on_the_app_routes_the_page_never_asks_for():
     assert protected.index("forward_auth") < protected.index("respond @unused 404")  # the sign-in first
     wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()  # the deploy job asks Caddy for both
     assert "for route in _stcore/metrics _stcore/agent/openapi.json; do" in wf
-    assert 'app_get "https://127.0.0.1:8080/$XERSCOPE_PATH/$route"' in wf  # without a session: sent to sign in
+    assert 'app_get "$XERSCOPE_PATH/$route"' in wf  # without a session: sent to sign in
 
 
 CSP = (
     "default-src 'self'; connect-src 'self'; "
-    "script-src 'self' blob: 'sha256-THxz9J9+wf7rhwR2YkXJoSZ13UCmYyC+3lNDv2+8ugA='; "
+    "script-src 'self' blob: 'sha256-THxz9J9+wf7rhwR2YkXJoSZ13UCmYyC+3lNDv2+8ugA=' "
+    "'sha256-iSYegxzDyHTUnoy2QuvcGAH0Tb/CyB9ZY22CqSvyhAs='; "
     "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; "
     "frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
 )
@@ -504,7 +495,6 @@ def test_caddy_policy_confines_the_page_to_the_site():
 def test_caddy_policy_hashes_every_inline_script_of_the_installed_streamlit():
     """Streamlit's index.html carries one inline script (window.prerenderReady = false); the policy
     allows it by sha256, so a Streamlit upgrade that changes it fails here before it blanks the page."""
-    import base64
     import hashlib
 
     import streamlit
@@ -543,6 +533,23 @@ def _inline_scripts(html: str) -> list[str]:
     parser = Scripts()
     parser.feed(html)
     return parser.found
+
+
+@pytest.mark.oracle("standard")
+def test_the_policy_allows_the_script_the_oauth2_proxy_build_checks():
+    """oauth2-proxy's error page unfolds the refusal's message with one inline script (v7.15.6
+    pkg/app/pagewriter/error.html). The policy allows it by sha256 and its build stops on another script:
+    both name one hash. signed_in.py opens the page in a browser and reads its console."""
+    dockerfile = (ROOT / "deploy" / "oauth2-proxy" / "Dockerfile").read_text()
+    pinned = re.search(r"pkg/app/pagewriter/error\.html \| sha256sum.*?\\\n\s*= ([0-9a-f]{64})", dockerfile, re.S)
+    digest = base64.b64encode(bytes.fromhex(pinned.group(1))).decode()
+    assert f"'sha256-{digest}'" in CSP, digest
+
+
+@pytest.mark.oracle("standard")
+def test_no_page_of_oauth2_proxy_names_its_version():
+    """OWASP ASVS 5.0.0 13.4.6: its default footer prints the version; "-" removes the footer."""
+    assert "- --footer=- " in _service((ROOT / "deploy" / "compose.yaml").read_text(), "oauth2-proxy")
 
 
 def test_caddy_policy_forbids_plug_ins_and_base_and_hsts_covers_sub_domains():
@@ -591,7 +598,7 @@ def test_caddy_image_carries_the_rate_limit_module_at_pinned_versions():
 
     caddy = (ROOT / "deploy" / "Caddyfile").read_text()
     block = caddy[caddy.index("rate_limit {") : caddy.index("forward_auth https://")]
-    assert "key {client_ip}" in block  # the visitor; {remote_host} is tailscaled's 127.0.0.1 for everyone
+    assert "key {client_ip}" in block  # the visitor, from the PROXY header
     assert "ipv6_prefix 64" in block and "events 300" in block and "window 1m" in block
     wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
     assert 'docker build -t "$XERSCOPE_CADDY_IMAGE" caddy' in wf and "HTTP/1.1 429" in wf
@@ -739,7 +746,7 @@ def test_no_scan_exception_is_kept_and_the_derived_images_carry_their_fixes():
         for line in w.splitlines()
         if line.strip().startswith("run: .github/trivy/scan.sh")
     ]
-    assert len(scans) == 7, scans  # tests.yml: five images; scanner.yml: Trivy itself, the published images
+    assert len(scans) == 8, scans  # tests.yml: six images; scanner.yml: Trivy itself, the images the host pulls
     assert all(len(scan.split("#")[0].split()) == 3 for scan in scans), scans  # scan.sh IMAGE, no second argument
     for folder, release in (
         (ROOT / "deploy" / "tailscale", "tailscale/tailscale"),
@@ -843,9 +850,8 @@ def test_trivy_is_pinned_by_digest_and_proposed_a_week_after_release():
     assert days and int(days.group(1)) >= 7, entry
     workflows = {p.name: p.read_text() for p in (ROOT / ".github" / "workflows").glob("*.yml")}
     assert not any("aquasecurity/trivy-action" in w or "setup-trivy" in w for w in workflows.values())
-    assert (
-        workflows["tests.yml"].count(".github/trivy/scan.sh") == 5
-    )  # the app, Caddy, Tailscale, oauth2-proxy, Pocket ID
+    scans = workflows["tests.yml"].count(".github/trivy/scan.sh")
+    assert scans == 6  # the app, Caddy, Tailscale, oauth2-proxy, Pocket ID, the session store
     script = (ROOT / ".github" / "trivy" / "scan.sh").read_text()
     assert "docker save" in script and "--input" in script and "docker.sock" not in script
     assert "--exit-code 1" in script and "--ignore-unfixed" in script and "HIGH,CRITICAL" in script
@@ -872,13 +878,16 @@ def test_the_published_images_are_scanned_every_day():
     names = ("", "-caddy", "-tailscale", "-oauth2-proxy", "-pocket-id")
     images = [f"ghcr.io/xerscope/xerscope{name}" for name in names]
     assert re.findall(r"^          - (\S+):latest$", job, re.M) == images
+    compose = (ROOT / "deploy" / "compose.yaml").read_text()
+    store = re.search(r"\$\{XERSCOPE_SESSIONS_IMAGE:-(\S+@sha256:[0-9a-f]{64})\}", compose).group(1)
+    assert f"          - {store}\n" in job  # upstream's image: the digest compose.yaml pins
     assert 'run: .github/trivy/scan.sh "$IMAGE"' in job and "IMAGE: ${{ matrix.image }}" in job
     permissions = job[job.index("    permissions:") : job.index("    strategy:")]
     assert re.findall(r"^      (\w[\w-]*): (\w+)", permissions, re.M) == [("contents", "read"), ("packages", "read")]
     login = job[job.index("- uses: docker/login-action@") : job.index("- name: Known vulnerabilities")]
     assert re.search(r"docker/login-action@[0-9a-f]{40} # v", login) and "registry: ghcr.io" in login
     assert "password: ${{ secrets.GITHUB_TOKEN }}" in login
-    compose = (ROOT / "deploy" / "compose.yaml").read_text()  # the tags scanned are the ones pulled
+    # the tags scanned are the ones pulled
     assert all(f"{image}:latest}}" in compose for image in images)
 
 
@@ -1208,8 +1217,8 @@ def test_oauth2_proxy_trusts_caddy_alone_and_pocket_id_caddy_auth_alone():
     )
     assert ipaddress.ip_address(caddy_address) in ipaddress.ip_network(subnets["internal"])
     assert ipaddress.ip_address(caddy_auth_address) in ipaddress.ip_network(subnets["identity"])
-    caddy = (ROOT / "deploy" / "Caddyfile").read_text()  # Caddy never forwards the client's X-Forwarded-Uri
-    assert "header_up X-Forwarded-Uri {http.request.orig_uri}" in caddy
+    caddy = (ROOT / "deploy" / "Caddyfile").read_text()  # Caddy never forwards the client's X-Forwarded-Uri,
+    assert re.search(r"^\s+header_up X-Forwarded-Uri /$", caddy, re.M)  # nor the address asked, which oauth2-proxy logs
 
 
 @pytest.mark.oracle("property")
@@ -1233,7 +1242,8 @@ def test_the_public_identity_node_shares_no_network_with_the_app():
 
     assert networks("xerscope") == {"internal"}
     assert networks("tailscale") == {"egress", "internal"}
-    assert networks("oauth2-proxy") == {"internal", "identity"}  # the one bridge: it is the identity source
+    assert networks("oauth2-proxy") == {"internal", "identity", "sessions"}  # it alone reaches Pocket ID and the store
+    assert networks("sessions") == {"sessions"}
     assert networks("pocket-id") == {"identity"}
     assert networks("tailscale-auth") == {"egress", "identity"}
     assert re.search(r"^  identity:[^\n]*\n\s+internal: true", compose, re.M)  # no gateway either
@@ -1290,6 +1300,7 @@ def test_caddy_auth_lets_through_only_what_the_sign_in_uses():
             "rate_limit {",
             "respond @no_pass 404",
             "respond @unused 404",
+            "respond @sign_in_encoded 404",
             "respond @code_not_long 404",
             "respond @authorize_other 405",
             "respond @pkce_refused 400",
@@ -1299,7 +1310,7 @@ def test_caddy_auth_lets_through_only_what_the_sign_in_uses():
     assert order == sorted(order)
     unused = re.search(r"@unused path (.+)", auth).group(1).split()
     assert {"/api/oidc/device/*", "/device", "/device/*", "/api/oidc/par", "/api/oidc/introspect"} <= set(unused)
-    assert "/api/oidc/token" in unused
+    assert {"/api/oidc/token", "/api/device-login/*"} <= set(unused)
     compose = (ROOT / "deploy" / "compose.yaml").read_text()
     assert "--redeem-url=https://idp:1411/api/oidc/token" in compose  # or the line above ends every sign-in
     assert "not method GET" in auth
@@ -1307,7 +1318,7 @@ def test_caddy_auth_lets_through_only_what_the_sign_in_uses():
         '{http.request.uri.query.interaction} != "" || ({http.request.uri.query.code_challenge_method} == "S256" '
         '&& {http.request.uri.query.code_challenge} != "")'
     ) in auth  # a resumed sign-in carries only `interaction`: Pocket ID restores the stored, filtered request
-    assert "admin off" in auth and "default_bind 127.0.0.1" in auth and "trusted_proxies static 127.0.0.1/32" in auth
+    assert "admin off" in auth and "default_bind 127.0.0.1" in auth
     assert "frame-ancestors 'none'" in auth and "Strict-Transport-Security" in auth
     # a first visit loads ~135 files of Pocket ID's pages at once: a lower limit answers 429 to its JS chunks
     assert re.search(r"^\s+events 300\b", auth, re.M) and "window 1m" in auth
@@ -1356,7 +1367,7 @@ def test_pocket_id_is_built_to_refuse_plain_pkce_and_refresh_tokens(tmp_path):
 
 def test_caddy_auth_refuses_a_one_time_code_shorter_than_twelve():
     """Pocket ID v2.19.3 makes a 6-character code for a TTL of 15 minutes or less (onetimeaccess/service.go):
-    ~7e8 guesses, and its own limit is per address (6 a minute). Every code this stack creates has 12, so
+    about 3e10 guesses (56^6), and its own limit is per address (6 a minute). Every code this stack creates has 12, so
     caddy-auth refuses any other at both paths that take one; the admin's call that creates a code
     (/api/users/<id>/one-time-access-token) is not one of them."""
     auth = (ROOT / "deploy" / "Caddyfile.auth").read_text()
@@ -1459,9 +1470,10 @@ def test_every_hop_inside_the_stack_is_tls_trusting_the_internal_ca_only():
     for service, own in (
         ("xerscope", "app"),
         ("oauth2-proxy", "oauth2"),
+        ("sessions", "sessions"),
         ("pocket-id", "idp"),
-        ("caddy", "caddy"),
-        ("caddy-auth", "caddy-auth"),
+        ("caddy", None),  # the public certificate's key is Caddy's own, in caddy-data/
+        ("caddy-auth", None),
         ("tailscale", None),
         ("tailscale-auth", None),
     ):
@@ -1469,17 +1481,16 @@ def test_every_hop_inside_the_stack_is_tls_trusting_the_internal_ca_only():
         assert keys == ([own] if own else []), (service, keys)
     script = (ROOT / "deploy" / "pki.sh").read_text()
     assert "issue app" in script and "issue oauth2" in script and "issue idp" in script
-    assert "issue caddy 127.0.0.1" in script and "issue caddy-auth 127.0.0.1" in script
     assert "rm -f ca.key" in script  # the CA signs once and is gone: a stolen pki/ issues nothing
     # never `req -x509 -addext`: some openssl.cnf already add basicConstraints, and the CA then holds
     # it twice, which Caddy and oauth2-proxy (Go) refuse at start
     commands = [line for line in script.splitlines() if line.lstrip().startswith("openssl")]
     assert not any("-addext" in line for line in commands) and "-extfile ca.ext" in script
-    assert "chmod 600 app.key oauth2.key idp.key caddy.key caddy-auth.key" in script
+    assert "issue sessions" in script and "chmod 600 app.key oauth2.key idp.key sessions.key\n" in script
 
 
 @pytest.mark.oracle("property")
-def test_the_pki_script_issues_five_certificates_its_ca_alone_verifies(tmp_path):
+def test_the_pki_script_issues_four_certificates_its_ca_alone_verifies(tmp_path):
     """Runs pki.sh: each certificate verifies against ca.crt, names its service, and each key is 600."""
     import os
     import shutil
@@ -1495,16 +1506,14 @@ def test_the_pki_script_issues_five_certificates_its_ca_alone_verifies(tmp_path)
         "app.crt",
         "app.key",
         "ca.crt",
-        "caddy-auth.crt",
-        "caddy-auth.key",
-        "caddy.crt",
-        "caddy.key",
         "idp.crt",
         "idp.key",
         "oauth2.crt",
         "oauth2.key",
+        "sessions.crt",
+        "sessions.key",
     ]
-    for name, owner in (("app", 1028), ("oauth2", 65532), ("idp", 65532), ("caddy", 65532), ("caddy-auth", 65532)):
+    for name, owner in (("app", 1028), ("oauth2", 65532), ("idp", 65532), ("sessions", 65532)):
         verify = subprocess.run(
             ["openssl", "verify", "-CAfile", str(pki / "ca.crt"), str(pki / f"{name}.crt")],
             capture_output=True,
@@ -1519,11 +1528,10 @@ def test_the_pki_script_issues_five_certificates_its_ca_alone_verifies(tmp_path)
             check=True,
         ).stdout
         assert f"DNS:{name}," in names and "DNS:localhost" in names
-        assert ("IP Address:127.0.0.1" in names) == name.startswith("caddy")
         key = (pki / f"{name}.key").stat()
         assert stat.S_IMODE(key.st_mode) == 0o600 and key.st_uid == owner
     # Go refuses a certificate holding an extension twice
-    for name in ("ca", "app", "oauth2", "idp", "caddy", "caddy-auth"):
+    for name in ("ca", "app", "oauth2", "idp", "sessions"):
         text = subprocess.run(
             ["openssl", "x509", "-in", str(pki / f"{name}.crt"), "-noout", "-text"],
             capture_output=True,
@@ -1541,7 +1549,7 @@ def test_the_logs_keep_no_oauth_code_or_state():
     nonce, are masked in both Caddys' logs; Caddy masks Cookie and Authorization by itself."""
     caddy = (ROOT / "deploy" / "Caddyfile").read_text()
     auth = (ROOT / "deploy" / "Caddyfile.auth").read_text()
-    assert caddy.count("regexp ([?&](code|state)=)[^&]* ${1}REDACTED") == 2  # error log, access log
+    assert caddy.count("regexp ([?&](code|state)=)[^&]* ${1}REDACTED") == 3  # error log (uri, X-Forwarded-Uri), access
     assert caddy.count("regexp ([?&](code|state|code_challenge|nonce)=)[^&]* ${1}REDACTED") == 1  # Location
     # error log, access log, Location
     assert auth.count("([?&](code|state|code_challenge|nonce|id_token_hint)=)[^&]* ${1}REDACTED") == 3
@@ -1573,7 +1581,8 @@ def test_the_identity_node_logs_no_secret_a_reader_or_the_admin_sends():
     and the challenge and nonce the entry's redirect repeats. Each sample has the shape of a line of that
     log; the expected text is the sample with each secret replaced by hand."""
     auth = (ROOT / "deploy" / "Caddyfile.auth").read_text()
-    assert auth.count("request>headers>X-Api-Key delete") == 2  # error log, access log
+    assert auth.count("request>headers>X-Api-Key delete") == 1  # error log
+    assert "request>headers delete" in auth[auth.rindex("    log {") :]  # access log: no request header at all
     assert auth.count("regexp {$XERSCOPE_PATH} <prefix>") == 3  # error log, access log, Location
     assert "XERSCOPE_PATH: ${XERSCOPE_PATH:?" in _service((ROOT / "deploy" / "compose.yaml").read_text(), "caddy-auth")
     requests = {
@@ -1608,7 +1617,7 @@ def test_the_identity_node_logs_no_secret_a_reader_or_the_admin_sends():
         "&redirect_uri=https%3A%2F%2Fa%2F<prefix>%2Fcb&state=REDACTED"
     )
     wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()  # the deploy job sends each through the real Caddy
-    for sent in ('--header "X-Api-Key: ci0secret0key"', "lc/ci0secret0lc", "api/one-time-access-token/ci0secret0token"):
+    for sent in ('-H "X-Api-Key: ci0secret0key"', "lc/ci0secret0lc", "api/one-time-access-token/ci0secret0token"):
         assert sent in wf, sent
 
 
@@ -1645,7 +1654,15 @@ def test_the_sign_in_redirect_escapes_the_path_asked():
     """ASVS 5.0.0 1.2.2: a "&" or "#" typed in the path stays in ``rd`` and adds no parameter. The path is read
     before the prefix is stripped, or the reader would come back outside the app."""
     inside = _inside_the_prefix()
-    assert re.search(r"oauth2/start\?rd=(\S+) 302", inside).group(1) == "{http.request.uri.path_escaped}"
+    asked = re.search(r"redir @plain \S+oauth2/start\?rd=(\S+) 302", inside)
+    assert asked.group(1) == "{http.request.uri.path_escaped}"
+    # any other address leads to the app's root: oauth2-proxy would log some of them with the prefix
+    assert re.search(r"redir \* \S+oauth2/start\?rd=/\{\$XERSCOPE_PATH\}/ 302", inside)
+    plain = re.compile(re.search(r"@plain vars_regexp \{http\.request\.uri\.path\} (\S+)", inside).group(1))
+    for path in ("/abc/", "/abc/Overview", "/abc/x&rd=y#z", "/abc/static/js/index.C1_x-2.js"):
+        assert plain.search(path), path
+    for path in ("/abc//x", "/abc/./x", "/abc/../x", "/abc/ /x", "/abc/\\x", "/abc/x\\..\\y", "//abc/x"):
+        assert not plain.search(path), path
     assert inside.index("forward_auth https://oauth2:4443") < inside.index("uri strip_prefix /{$XERSCOPE_PATH}")
 
 
@@ -1686,46 +1703,6 @@ def test_uploads_are_bounded_at_the_edge_and_pocket_id_takes_no_picture():
     for path in ("/api/users/*/profile-picture", "/api/application-images/*", "/api/oidc/clients/*/logo"):
         assert path in images.group(1)
     assert images.end() < identity.index("reverse_proxy https://idp:1411")
-
-
-@pytest.mark.oracle("standard")
-def test_the_public_edge_is_https_443_and_hands_every_path_to_caddy_on_the_loopback():
-    """ASVS 5.0.0 12.2.1: no plain HTTP entry; both Caddys' own listeners stay on the loopback of tailscaled."""
-    edge = json.loads((ROOT / "deploy" / "tailscale-serve.json").read_text())
-    assert edge == {
-        "TCP": {"443": {"HTTPS": True}},
-        "Web": {"${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "https://localhost:8080"}}}},
-        "AllowFunnel": {"${TS_CERT_DOMAIN}:443": True},
-    }
-    for name in ("Caddyfile", "Caddyfile.auth"):
-        assert re.search(r"^\s+default_bind 127\.0\.0\.1$", (ROOT / "deploy" / name).read_text(), re.M), name
-
-
-@pytest.mark.oracle("standard")
-def test_tailscaled_reaches_each_caddy_over_verified_tls():
-    """ASVS 5.0.0 12.3.3, 12.3.4. SSL_CERT_DIR adds the internal CA to tailscaled's roots; SSL_CERT_FILE would
-    replace the public ones, which its ACME client needs to renew the ts.net certificates (tailscale v1.106.6
-    feature/acme/certstore.go: no HTTPClient, so Go's system roots)."""
-    compose = (ROOT / "deploy" / "compose.yaml").read_text()
-    for service in ("tailscale", "tailscale-auth"):
-        block = _service(compose, service)
-        assert re.search(r"^      SSL_CERT_DIR: /pki\b", block, re.M), service
-        assert not re.search(r"^      SSL_CERT_FILE:", block, re.M), service
-        assert "- ./pki/ca.crt:/pki/ca.crt:ro" in block, service
-    for name, certificate in (("Caddyfile", "caddy"), ("Caddyfile.auth", "caddy-auth")):
-        text = (ROOT / "deploy" / name).read_text()
-        site = text[text.index("\n:8080 {") :]  # the only site: no other listener of this Caddy
-        assert re.search(rf"^    tls /pki/{certificate}\.crt /pki/{certificate}\.key\b", site, re.M), name
-        assert re.findall(r"^\S[^\n{]*(?= \{)", text, re.M) == [":8080"], name
-        # HTTP/2 would turn "Connection: close" into a GOAWAY under tailscaled's requests; HTTP/3 opens UDP
-        assert re.search(r"^        protocols h1\b", text, re.M), name
-    edge = (ROOT / "deploy" / "ci" / "edge.Caddyfile").read_text()  # the CI stand-in of tailscaled, the same way
-    assert "reverse_proxy https://localhost:8080 {" in edge and "tls_trust_pool file /pki/ca.crt" in edge
-    assert "header_up Host {hostport}" in edge and "tls_insecure_skip_verify" not in edge
-    assert "./pki/ca.crt:/pki/ca.crt:ro" in (ROOT / "deploy" / "ci" / "compose.edge.yaml").read_text()
-    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()  # the deploy job: plain HTTP gets nothing
-    assert 'out=$(tls_get /pki/ca.crt "http://127.0.0.1:8080/$XERSCOPE_PATH/")' in wf
-    assert 'echo "$out" | grep -q " 400 "' in wf and 'grep -q "certificate verify failed"' in wf
 
 
 @pytest.mark.oracle("property")
@@ -1805,3 +1782,291 @@ def test_each_container_has_its_share_of_the_host(path):
         assert re.search(r"^    cpu_shares: \d+", block, re.M), name
         for folder in re.findall(r"^      - (/[\w/]+:\S*(?:size|mode)=\S+)", block, re.M):
             assert "size=" in folder and "mode=" in folder, (name, folder)
+
+
+CADDYFILES = (("Caddyfile", "XERSCOPE_HOST"), ("Caddyfile.auth", "XERSCOPE_AUTH_HOST"))
+
+
+@pytest.mark.oracle("property")
+def test_tailscaled_forwards_the_visitor_bytes_and_opens_none():
+    """ASVS 5.0.0 12.2.1: no plain HTTP entry. The visitor's TLS ends in our Caddy (ADR-0046):
+    `tailscale-serve.json` asks for a raw TCP forward behind a PROXY protocol v2 header, never `HTTPS`,
+    `TerminateTLS` or a web handler, which would make tailscaled obtain and hold a certificate of the name. Port
+    8080 is claimed too: in userspace mode a tailnet peer that dials a port Serve does not claim reaches
+    127.0.0.1 (Tailscale v1.106.6, wgengine/netstack/netstack.go:1816) and would write its own PROXY header.
+    Funnel opens 443 only."""
+    serve = json.loads((ROOT / "deploy" / "tailscale-serve.json").read_text())
+    forward = {"TCPForward": "127.0.0.1:8080", "ProxyProtocol": 2}
+    assert serve == {"TCP": {"443": forward, "8080": forward}, "AllowFunnel": {"${TS_CERT_DOMAIN}:443": True}}
+    compose = (ROOT / "deploy" / "compose.yaml").read_text()
+    for node in ("tailscale", "tailscale-auth"):
+        block = _service(compose, node)
+        assert "./tailscale-serve.json:/config/serve.json:ro" in block, node
+        assert "SSL_CERT" not in block and "./pki/" not in block and "caddy-data" not in block, node  # no key
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("name", "host"), CADDYFILES)
+def test_each_caddy_gets_and_holds_the_certificate_of_its_public_name(name, host):
+    """The issuer is written out: without one, Caddy asks tailscaled for the certificate of a `*.ts.net` name
+    (Caddy v2.11.9, modules/caddyhttp/autohttps.go, isTailscaleDomain). tls-alpn-01 on 8080, where the public
+    443 arrives. The second address keeps the site without a Host filter."""
+    caddy = (ROOT / "deploy" / name).read_text()
+    assert f"\nhttps://{{${host}}}:8080, https://:8080 {{\n" in caddy
+    tls = re.search(r"^    tls \{\n(.*?)^    \}\n", caddy, re.M | re.S).group(1)
+    lines = [line.split(" #")[0].strip() for line in tls.splitlines() if not line.strip().startswith("#")]
+    assert lines == [
+        "protocols tls1.3",
+        "key_type p384",
+        "issuer acme {",
+        "dir {$XERSCOPE_ACME_DIRECTORY:https://acme-v02.api.letsencrypt.org/directory}",
+        "disable_http_challenge",
+        "alt_tlsalpn_port 8080",
+        "}",
+    ]
+    assert not re.search(r"^\s*tls /", caddy, re.M) and "get_certificate" not in caddy and "on_demand" not in caddy
+    assert "auto_https disable_redirects" in caddy and "default_bind 127.0.0.1" in caddy
+    service = "caddy" if name == "Caddyfile" else "caddy-auth"
+    compose = (ROOT / "deploy" / "compose.yaml").read_text()
+    assert re.search(rf"^\s+{host}: \$\{{{host}:\?", _service(compose, service), re.M)
+    assert "XERSCOPE_ACME_DIRECTORY" not in compose  # the public authority on a host: CI alone names another
+
+
+@pytest.mark.oracle("standard")
+def test_no_caddy_gives_a_tls_session_ticket():
+    """ANSSI SDE-NT-35 v1.2 R20: 24 hours at most. The Caddyfile cannot bound a ticket, so both Caddys read theirs
+    through our adapter, which turns them off; the image does not build if it fails to, and CI asks a real client."""
+    compose = (ROOT / "deploy" / "compose.yaml").read_text()
+    command = "command: [caddy, run, --config, /etc/caddy/Caddyfile, --adapter, caddyfile-no-tickets]"
+    for service in ("caddy", "caddy-auth"):
+        assert command in _service(compose, service), service
+    folder = ROOT / "deploy" / "caddy"
+    assert 'RegisterAdapter("caddyfile-no-tickets"' in (folder / "notickets" / "notickets.go").read_text()
+    caddy_release = re.search(r"^FROM caddy:([\d.]+)@", (folder / "Dockerfile").read_text(), re.M).group(1)
+    assert f"caddy/v2 v{caddy_release}\n" in (folder / "notickets" / "go.mod").read_text()
+    assert 'grep -q \'"session_tickets":{"disabled":true}\'' in (folder / "Dockerfile").read_text()
+    workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
+    for check in ('grep -q "New Session Ticket" tls13.txt', 'grep -q "alert protocol version" tls12.txt'):
+        assert check in workflow, check
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("name", [name for name, _ in CADDYFILES])
+def test_each_caddy_reads_the_visitor_address_from_a_required_proxy_header(name):
+    """An `allow` line would make the header optional (Caddy v2.11.9,
+    modules/caddyhttp/proxyprotocol/listenerwrapper.go, PolicyUSE): `fallback_policy require` alone refuses a
+    connection without one. The wrapper comes before `tls`, and no header of the visitor's is trusted."""
+    caddy = (ROOT / "deploy" / name).read_text()
+    wrappers = re.search(r"listener_wrappers \{\n(.*?)\n        \}\n", caddy, re.S).group(1)
+    assert [line.strip() for line in wrappers.splitlines()] == [
+        "proxy_protocol {",
+        "timeout 5s",
+        "fallback_policy require",
+        "}",
+        "tls",
+    ]
+    directives = [line.strip() for line in caddy.splitlines() if not line.strip().startswith("#")]
+    assert not any(line.startswith(("allow ", "trusted_proxies")) for line in directives)
+    assert "protocols h1" in directives and "read_header 10s" in directives and "idle 1m" in directives
+
+
+@pytest.mark.oracle("property")
+def test_each_public_certificate_key_stays_on_the_disk_in_its_own_folder():
+    """Let's Encrypt gives 5 certificates per exact name per 7 days (letsencrypt.org/docs/rate-limits): the key
+    and the ACME account are kept across starts, one folder per node, mounted by its Caddy alone and never made
+    by Docker (a root folder Caddy could not write)."""
+    compose = (ROOT / "deploy" / "compose.yaml").read_text()
+    for service, folder in (("caddy", "app"), ("caddy-auth", "auth")):
+        block = _service(compose, service)
+        mount = rf"- type: bind[^\n]*\n\s+source: \./caddy-data/{folder}[^\n]*\n\s+target: /data\n"
+        assert re.search(mount + r"\s+bind:\n\s+create_host_path: false", block), service
+        assert "- /data:" not in block, service
+    assert compose.count("source: ./caddy-data/") == 2
+    assert "deploy/caddy-data/" in (ROOT / ".gitignore").read_text().splitlines()
+    pki = (ROOT / "deploy" / "pki.sh").read_text()
+    assert re.findall(r"^issue (\S+)", pki, re.M) == ["app", "oauth2", "idp", "sessions"]
+
+
+@pytest.mark.oracle("property")
+def test_ci_puts_a_relay_that_opens_nothing_in_tailscale_place():
+    """Both CI jobs run the stack of the host behind HAProxy in TCP mode, which writes the PROXY protocol v2
+    header as `tailscale-serve.json` asks of tailscaled, with Pebble as the certificate authority: the
+    certificate each Caddy serves is issued through the relay."""
+    relay = (ROOT / "deploy" / "ci" / "haproxy.cfg").read_text()
+    assert "mode tcp" in relay and "server caddy 127.0.0.1:8080 send-proxy-v2" in relay and " ssl" not in relay
+    override = (ROOT / "deploy" / "ci" / "compose.edge.yaml").read_text()
+    for image in re.findall(r"^\s+image: (\S+)", override, re.M):
+        assert re.search(r"@sha256:[0-9a-f]{64}$", image), image
+    assert "XERSCOPE_ACME_DIRECTORY: https://pebble:14000/dir" in override
+    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text()
+    for check in (
+        '"msg":"served key authentication certificate"',
+        "answers without a PROXY header",
+        "no peer certificate available",
+        "a forged address is believed",
+        "grep -c order-plz",
+        'grep -q " 400 "',  # plain HTTP gets nothing of the site
+    ):
+        assert check in wf, check
+    assert "ci/compose.edge.yaml" in (ROOT / ".github" / "workflows" / "signed-in.yml").read_text()
+
+
+@pytest.mark.oracle("standard")
+def test_oauth2_proxy_answers_a_browser_on_the_pages_of_the_sign_in_alone():
+    """OWASP ASVS 5.0.0 7.4.1. oauth2-proxy routes on the encoded path (v7.15.6 oauthproxy.go, UseEncodedPath)
+    and gives the ID token on any path of its catch-all; Caddy's "path" matcher decodes and cleans. The pages
+    passed on are matched on the address as sent, and no answer of them keeps a header naming the reader."""
+    inside = _inside_the_prefix()
+    pattern = re.search(r"@oauth2 vars_regexp \{http\.request\.orig_uri\} (\S+)", inside).group(1)
+    assert f"not vars_regexp {{http.request.orig_uri}} {pattern}\n" in inside  # one list, its complement closed
+    assert re.search(r"@oauth2_closed \{\s*path /\{\$XERSCOPE_PATH\}/oauth2/\*\s", inside)
+    passed = re.compile(pattern.replace("{$XERSCOPE_PATH}", "p"))
+    static = ("static/css/all.min.css", "static/css/bulma.min.css", "static/webfonts/fa-solid-900.woff2")
+    for page in ("start?rd=%2Fp%2F", "callback?code=c&state=s", "sign_in", "sign_out?rd=/p/", *static):
+        assert passed.search(f"/p/oauth2/{page}"), page
+    for page in (
+        "auth",
+        "userinfo",
+        "static/x",
+        "static%2Fx",
+        "static/css/x%2F..%2F..%2F..%2Fauth",
+        "auth%2F..%2Fstatic%2Fx",
+        "x/%2e%2e/static/css/all.min.css",
+        "x%2F..%2Fsign_out",
+        "sign_out/x",
+        "sign_out%2Fx",
+        "startx",
+    ):
+        assert not passed.search(f"/p/oauth2/{page}"), page
+    proxied = inside[inside.index("reverse_proxy @oauth2 ") : inside.index("forward_auth ")]
+    for header in ("Authorization", "X-Auth-Request-*", "Gap-Auth"):
+        assert f"header_down -{header}\n" in proxied, header
+
+
+@pytest.mark.oracle("standard")
+def test_each_sign_in_opens_a_session_of_its_own():
+    """oauth2-proxy saves a new session under the ticket of the session cookie the callback carries (v7.15.6
+    pkg/sessions/persistence/manager.go, Save): a copy of that cookie would then open the new session."""
+    inside = _inside_the_prefix()
+    assert "@callback path /{$XERSCOPE_PATH}/oauth2/callback\n" in inside
+    assert 'request_header @callback Cookie "__Host-xerscope=[^;]*" ""\n' in inside
+    assert inside.index("request_header @callback") < inside.index("reverse_proxy @oauth2 ")
+
+
+@pytest.mark.oracle("standard")
+def test_the_session_is_held_by_the_server_in_a_store_only_oauth2_proxy_reaches():
+    """OWASP ASVS 5.0.0 7.4.1: a session the server holds ends for every copy of its cookie. The store has no
+    plain port, speaks TLS 1.3, writes nothing to a disk (a restart brings no ended session back) and has no
+    account but oauth2-proxy's (13.2.2: its keys and the four commands it needs)."""
+    flags = _flags("oauth2-proxy")
+    assert flags["session-store-type"] == "redis" and flags["redis-connection-url"] == "rediss://sessions:6379"
+    assert flags["redis-ca-path"] == "/pki/ca.crt" and "redis-insecure-skip-tls-verify" not in flags
+    store = _service((ROOT / "deploy" / "compose.yaml").read_text(), "sessions")
+    lines = store[store.index("command: [") : store.index("    user:")].split("\n")[1:-2]
+    items = [item for line in lines for item in re.findall(r'("[^"]*"|[^\s,"#]+),', line.split("#")[0])]
+    options = dict(zip(items[1::2], (item.strip('"') for item in items[2::2]), strict=True))
+    assert options["--port"] == "0" and options["--tls-protocols"] == "TLSv1.3"
+    assert options["--save"] == "" and options["--appendonly"] == "no"
+    assert options["--aclfile"] == "/run/secrets/sessions_acl" and "--requirepass" not in options
+    assert "ports:" not in store and "/data:" not in store.replace("- /data:uid", "")
+
+
+@pytest.mark.oracle("property")
+def test_the_sessions_script_writes_a_password_and_its_hash(tmp_path):
+    """sessions.sh: the password for oauth2-proxy, its SHA-256 for Valkey's one account, both mode 600."""
+    import os
+    import shutil
+    import stat
+    import subprocess
+
+    if not shutil.which("openssl") or not hasattr(os, "geteuid") or os.geteuid() != 0:
+        pytest.skip("sessions.sh needs openssl and root (it gives the files to the containers' account)")
+    (tmp_path / "secrets").mkdir()
+    shutil.copy(ROOT / "deploy" / "sessions.sh", tmp_path / "sessions.sh")
+    subprocess.run(["sh", "sessions.sh"], cwd=tmp_path, check=True, capture_output=True)
+    client, acl = tmp_path / "secrets" / "sessions_client", tmp_path / "secrets" / "sessions_acl"
+    password = re.fullmatch(r'redis_password = "([0-9a-f]{64})"\n', client.read_text()).group(1)
+    command = ["openssl", "dgst", "-sha256", "-r"]  # another program than the script's sha256sum
+    digest = subprocess.run(command, input=password.encode(), check=True, capture_output=True).stdout.decode()[:64]
+    rules = f"user oauth2 on #{digest} ~__Host-xerscope-* +get +set +del +ping"
+    assert acl.read_text() == f"user default off\n{rules}\n"
+    for path in (client, acl):
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600 and path.stat().st_uid == 65532
+
+
+@pytest.mark.oracle("standard")
+def test_pocket_id_s_session_ends_with_the_redirect_to_the_app():
+    """OWASP ASVS 5.0.0 7.4.1: signing out of the app does not reach Pocket ID, so its cookie is expired on the
+    answer that sends the reader back to the app. Without the app's name the match is never true, and nothing
+    would say so: compose refuses to start caddy-auth without it."""
+    caddy = (ROOT / "deploy" / "Caddyfile.auth").read_text()
+    rule = re.search(r"header /authorize \{\s*match header Location (\S+)\s*\+Set-Cookie \"([^\"]+)\"\s*\}", caddy)
+    assert rule.group(1) == "https://{$XERSCOPE_HOST}/*"
+    assert rule.group(2) == "__Host-access_token=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax"
+    assert rule.end() < caddy.index("reverse_proxy https://idp:1411")
+    service = _service((ROOT / "deploy" / "compose.yaml").read_text(), "caddy-auth")
+    assert "XERSCOPE_HOST: ${XERSCOPE_HOST:?" in service
+
+
+GUIDES = ("it-deployment-guide.md", "it-deployment-guide.fr.md")
+
+
+def _mounts(compose: str) -> set[tuple[str, str]]:
+    """(service, ``source:target``) for every volume of every service of a compose file, comments out."""
+    text = re.sub(r"(?m)(^|\s)#.*$", "", compose)
+    services = text[text.index("\nservices:") : text.index("\nvolumes:")] if "\nvolumes:" in text else text
+    found = set()
+    for service in re.findall(r"(?m)^  ([\w-]+):\s*$", services):
+        lists = re.findall(r"(?m)^    volumes:.*\n((?:^ {6,}.*\n|^\s*\n)+)", _service(services, service) + "\n")
+        block = "".join(lists)
+        found |= {(service, mount) for mount in re.findall(r"(?m)^\s+- (\S+?:/[^\s:]*)(?::ro)?\s*$", block)}
+        binds = re.findall(r"type: bind\s+source: (\S+)\s+target: (\S+)", block)
+        found |= {(service, f"{source}:{target}") for source, target in binds}
+    return found
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("guide", GUIDES)
+def test_each_it_guide_lists_every_mount_of_the_remote_stack(guide):
+    """An IT department reviews the host's folders from the guide's table of mounts: none may be missing."""
+    mounts = _mounts((ROOT / "deploy" / "compose.yaml").read_text())
+    assert ("caddy", "./caddy-data/app:/data") in mounts and ("pocket-id", "./pki/idp.key:/pki/idp.key") in mounts
+    rows = [
+        line
+        for line in (ROOT / "docs" / guide).read_text(encoding="utf-8").split("\n")
+        if "`deploy/compose.yaml`" in line
+    ]
+    missing = [
+        (service, mount)
+        for service, mount in sorted(mounts)
+        if not any(f"`{service}`" in row and f"`{mount}`" in row for row in rows)
+    ]
+    assert not missing, missing
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("guide", GUIDES)
+def test_no_it_guide_describes_the_shared_password(guide):
+    """ADR-0031 replaced basic_auth and its one login: nothing of them is left to read as current."""
+    text = (ROOT / "docs" / guide).read_text(encoding="utf-8")
+    assert not [word for word in ("basic_auth", "XERSCOPE_USER", "PASSWORD_HASH") if word in text]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("guide", "heading", "next_heading"),
+    [
+        ("it-deployment-guide.md", "### Remove the application", "\n## "),
+        ("it-deployment-guide.fr.md", "### Supprimer l'application", "\n## "),
+    ],
+)
+def test_removing_the_stack_names_every_volume_and_folder_it_writes(guide, heading, next_heading):
+    """What is left on a host after the removal holds keys and personal data."""
+    compose = (ROOT / "deploy" / "compose.yaml").read_text()
+    text = (ROOT / "docs" / guide).read_text(encoding="utf-8")
+    steps = text[text.index(heading) : text.index(next_heading, text.index(heading))]
+    volumes = re.findall(r"(?m)^  ([\w-]+):", compose[compose.index("\nvolumes:") : compose.index("\nsecrets:")])
+    assert set(volumes) == {"tailscale-state", "tailscale-auth-state", "issuer-keys"}
+    folders = ("secrets/", "pki/", "readers/", "pocket-id-data/", "caddy-data/", ".env")
+    missing = [name for name in [*volumes, *folders] if f"`{name}`" not in steps]
+    assert not missing, missing

@@ -26,8 +26,13 @@ DOWNLOAD_HELP = (
 )
 
 
-def source_raws(name: str, data: bytes | DiskFile) -> list[RawXer]:
-    """Return the XER tables of a source file: an XER as read; a P6 XML export, each of its baselines."""
+def source_raws(name: str, data: bytes | DiskFile | RawXer) -> list[RawXer]:
+    """Return the XER tables of a source file: an XER as read; a P6 XML export, each of its baselines.
+
+    Tables already read (a baseline kept for an earlier update) are returned as they are.
+    """
+    if isinstance(data, RawXer):
+        return [data]
     if is_pmxml(data):
         index = index_pmxml(data, name)  # one pass through the file for all its baselines
         return [read_pmxml_baseline(data, name, baseline.object_id, index) for baseline in index.baselines]

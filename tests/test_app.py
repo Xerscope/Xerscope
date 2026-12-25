@@ -191,9 +191,9 @@ def one_file_app(sample_dir, monkeypatch):
     "page, message",
     [
         ("views/changelog.py", "Load at least two XER files to compare them."),
-        ("views/forensics.py", "The half-step reading compares consecutive updates: load at least two."),
+        ("views/forensics.py", "Load at least two updates."),
         ("views/milestones.py", "The trend needs at least two updates."),
-        ("views/ppc.py", "PPC compares consecutive updates: load at least two."),
+        ("views/ppc.py", "Load at least two updates."),
     ],
 )
 def test_pages_comparing_updates_ask_for_two_and_show_nothing_else(one_file_app, page, message):
@@ -333,7 +333,8 @@ def test_the_gantt_keeps_the_driving_tasks_alone(tmp_path, monkeypatch, flagged,
     _ok(at)
     assert _drawn(at) == else_recalculated
     read = "flagged by P6" if flagged else "recalculated: P6 flagged none"
-    assert any(f"driving tasks in the project ({read})" in caption.value for caption in at.caption)
+    counted = "1 driving task" if len(else_recalculated) == 1 else f"{len(else_recalculated)} driving tasks"
+    assert any(caption.value.startswith(f"{counted} in the project ({read})") for caption in at.caption)
 
 
 @pytest.mark.oracle("property")
@@ -743,8 +744,8 @@ def test_earned_value_warns_when_a_wbs_computes_its_etc_with_a_performance_facto
     _ok(at)
     table = next(d.value for d in at.dataframe if "measure" in d.value.columns).set_index("measure")
     assert table.loc["ETC technique"].iloc[-1] == "PF = 1: 1 WBS · remaining units: 1 WBS"
-    warnings = [w.value for w in at.warning if "performance factor" in w.value]
-    assert len(warnings) == 1 and "1 WBS use a performance factor" in warnings[0] and "WPF" in warnings[0]
+    warnings = [text for text in notices(at.main, "warning") if "performance factor" in text]
+    assert len(warnings) == 1 and "1 WBS with a performance factor" in warnings[0] and "WPF" in warnings[0]
     assert "WREM" not in warnings[0]
 
 
@@ -890,10 +891,11 @@ def test_debug_says_which_scheduling_options_differ_between_the_update_and_its_b
 
     at = debug_page({"sched_retained_logic": "Y"})
     assert any(
-        w.value.startswith("Not the same in this update and in its baseline file: float_type. ") for w in at.warning
+        text.startswith("1 schedule option not as in the baseline") and "float_type. " in text
+        for text in notices(at.main, "warning")
     )
     at = debug_page({"sched_float_type": "FT_SS"})
-    assert not any("Not the same in this update" in w.value for w in at.warning)
+    assert not any("not as in the baseline" in w.value for w in at.warning)
     assert any("the same value applied for every option" in c.value for c in at.caption)
 
 
@@ -1378,7 +1380,7 @@ def test_debug_draws_without_the_baselines_of_an_export_that_cannot_be_read(tmp_
     (tmp_path / "export.xml").write_bytes(whole[: len(whole) // 2])
     at.switch_page("views/debug.py").run()
     _ok(at)
-    assert any(error.value.startswith("Baseline not read: export") for error in at.sidebar.error)
+    assert any("cannot be read" in text and "export" in text for text in notices(at.sidebar, "error"))
     assert not [d for d in at.dataframe if "updates_naming_it" in d.value.columns]
     found = next(d.value for d in at.dataframe if "version_before" in d.value.columns)
     assert found["found_by"].tolist() == ["not found", "not found"]
@@ -1403,7 +1405,7 @@ def test_an_export_that_cannot_be_read_is_said_in_the_sidebar_when_an_update_nam
     at.run()
     _ok(at)
     assert at.session_state["baseline"] is None
-    assert any(error.value.startswith("Baseline not read: export") for error in at.sidebar.error)
+    assert any("cannot be read" in text and "export" in text for text in notices(at.sidebar, "error"))
 
     baseline_box(at).set_value(BL_EACH)
     _ok(at)
@@ -1819,6 +1821,46 @@ def test_select_all_ticks_one_file_per_data_date_and_the_list_names_the_double(s
     files_done(at)
     _ok(at)
     assert not at.sidebar.error and files_line(at) == "Files · 2 files · 1 project"
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("by", ["upload", "folder"])
+def test_done_waits_when_no_listed_file_can_be_read(by, tmp_path, monkeypatch):
+    """Done closed the window with nothing read and no word: the only file is not an XER."""
+    for name in ("XERSCOPE_DATA", "XERSCOPE_BASELINE", "XERSCOPE_DATA_LOCKED"):
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / "notes.xer").write_text("not a schedule", encoding="utf-8")
+    if by == "folder":
+        monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
+    at = open_files(AppTest.from_file(APP, default_timeout=120).run())
+    if by == "upload":
+        files_upload(at).set_value([("notes.xer", b"not a schedule", "text/plain")]).run()
+    at.run()
+    _ok(at)
+    assert at.button(key="files_done").disabled
+    assert "No listed file can be read" in [caption.value for caption in at.caption]
+
+
+@pytest.mark.oracle("property")
+def test_the_first_screen_gives_a_way_to_the_demo_that_works(monkeypatch):
+    """It said to read the folder `data/sample`: a relative path is read from the app's own folder."""
+    monkeypatch.delenv("XERSCOPE_DATA", raising=False)
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    _ok(at)
+    (first,) = [info.value for info in at.info if "No files yet?" in info.value]
+    assert "upload the .xer files of `data/sample`" in first
+    assert "read the folder `data/sample`" not in first
+
+
+@pytest.mark.oracle("property")
+def test_the_first_screen_of_a_locked_server_does_not_say_to_upload(monkeypatch):
+    """The Files window of a locked server draws no upload field."""
+    monkeypatch.delenv("XERSCOPE_DATA", raising=False)
+    monkeypatch.setenv("XERSCOPE_DATA_LOCKED", "1")
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    _ok(at)
+    (first,) = [info.value for info in at.info if "Files line" in info.value]
+    assert "upload" not in first and "xerscope sample" not in first
 
 
 def test_select_all_skips_unreadable_files_and_their_box_cannot_be_ticked(sample_dir, tmp_path, monkeypatch):
@@ -2733,15 +2775,16 @@ def test_earned_value_tables_keep_their_filters_under_their_own_names(app):
 def test_ppc_tables_keep_their_filters_under_their_own_names(app):
     """Each table of the PPC page is drawn with a key: its column filters are kept in the session
     under that name, not under the file and line of the call. On the demo's last week only the
-    table of variances (24 rows) and the lookahead's (14: the weeks that reach 1, 2 and 4 updates
-    before) are long enough to carry filters: the weeks (7 rows), the commitments (4), the WBS (7)
+    table of variances (24 rows), the lookahead's (14: the weeks that reach 1, 2 and 4 updates
+    before) and what the baseline asks for (13) are long
+    enough to carry filters: the weeks (7 rows), the commitments (4), the WBS (7)
     and the tasks that progressed (4) are not, and no milestone was committed nor unplanned work
     started."""
     app.switch_page("views/ppc.py").run()
     _ok(app)
     inputs = [*app.text_input, *app.multiselect]
     filter_keys = [widget.key for widget in inputs if (widget.key or "").startswith("filter:")]
-    assert {key.split(":")[1] for key in filter_keys} == {"ppc_variances", "ppc_lookahead"}
+    assert {key.split(":")[1] for key in filter_keys} == {"ppc_variances", "ppc_lookahead", "ppc_asked"}
     assert len(filter_keys) == len(set(filter_keys))
 
 
@@ -3083,7 +3126,7 @@ def test_gantt_panel_drills_through_logic_table_by_update_constraints_and_chain(
     app.button(key="task_chain_show").click().run()
     _ok(app)
     focus = app.session_state["gantt_focus"]
-    assert focus["codes"][0] == "C3020" and predecessor in focus["codes"]
+    assert focus.tasks == ("C3020",) and predecessor in focus.linked
 
 
 def _logic_graph(app) -> dict:
@@ -3344,12 +3387,12 @@ def test_a_check_opens_the_gantt_on_its_tasks_and_the_audit_on_itself(app):
     opener.click().run()
     _ok(app)
     focus = app.session_state["gantt_focus"]
-    assert focus["label"].startswith(metric_id) and focus["codes"]
+    assert focus.label.startswith(metric_id) and focus.tasks
     assert app.session_state["snap_choice"] == app.session_state["health_snap"]
     app.switch_page("views/gantt.py").run()
     _ok(app)
     drawn = {r["id"] for r in _gantt_data(app)["rows"] if r["kind"] == "task"}
-    assert drawn == {f"a:{code}" for code in focus["codes"]}
+    assert drawn == {f"a:{code}" for code in focus.tasks}
     app.button(key="gantt_focus_clear").click().run()
     _ok(app)
     assert app.session_state["gantt_focus"] is None
@@ -3437,7 +3480,7 @@ def test_a_table_with_task_ids_offers_to_open_the_gantt(app):
     in the Gantt. AppTest cannot select a row: the offer is checked here, the click in a browser."""
     app.switch_page("views/milestones.py").run()
     _ok(app)
-    assert any(c.value.startswith("Select a row to open its task in the Gantt") for c in app.caption)
+    assert any(c.value.startswith("Select a row: a button then opens its task in the Gantt") for c in app.caption)
 
 
 @pytest.mark.oracle("property")
@@ -3455,7 +3498,7 @@ def test_the_open_in_gantt_button_opens_the_task_of_the_selected_row(monkeypatch
     for nothing_selected in (None, SimpleNamespace(selection=SimpleNamespace(rows=[]))):
         ui._open_in_gantt_button(nothing_selected, frame, "demo", opened.append)
     assert opened == ["A200"] and len(labels) == 1
-    assert captions == ["Select a row to open its task in the Gantt."] * 2
+    assert captions == ["Select a row: a button then opens its task in the Gantt."] * 2
 
 
 def test_debug_page_and_runtime_block_are_not_shown_on_a_locked_deployment(sample_dir, monkeypatch):
@@ -3852,3 +3895,51 @@ def test_tasks_lists_the_wbs_and_its_tasks_and_details_the_one_picked(app):
     app.button(key="tasks_previous").click().run()
     _ok(app)
     assert app.session_state["tasks_picked"] == "C3010"
+
+
+@pytest.mark.oracle("property")
+def test_the_help_of_category_names_categories_that_exist(app):
+    app.switch_page("views/changelog.py").run()
+    _ok(app)
+    shown = next(widget for widget in app.multiselect if widget.label == "Category")
+    named = re.search(r"\((.*)…", shown.help)[1].split(", ")
+    assert named and set(named) <= set(shown.options)
+
+
+@pytest.mark.oracle("property")
+def test_a_button_on_one_task_reads_in_the_singular(app):
+    app.switch_page("views/health.py").run()
+    _ok(app)
+    labels = [button.label for button in app.button]
+    assert "Show the 1 task in the Gantt" in labels and "Show the 1 tasks in the Gantt" not in labels
+    next(button for button in app.button if button.label == "Show the 1 task in the Gantt").click().run()
+    _ok(app)
+    shown = [_shown(text.value) for text in app.markdown if text.value.startswith("Showing the ")]
+    assert len(shown) == 1 and shown[0].startswith("Showing the **1** task of **")
+
+
+@pytest.mark.oracle("property")
+def test_the_debug_block_titles_count_one_task_in_the_singular(tmp_path, monkeypatch):
+    task = todo("A", expect_end_date="2026-03-04 17:00")
+    (tmp_path / "w1.xer").write_text(xer_text([task]), encoding="utf-8")
+    at = _run(tmp_path, monkeypatch)
+    at.switch_page("views/debug.py").run()
+    _ok(at)
+    titles = [block.label for block in at.expander]
+    assert "2 · Expected finish (1 task)" in titles
+    assert not [title for title in titles if re.search(r"\b1 (leveled )?(tasks|assignments)\b", title)]
+
+
+@pytest.mark.oracle("property")
+def test_the_columns_of_the_pace_and_of_the_export_have_labels():
+    frame = pd.DataFrame(columns=["es_gain_plan_d", "at_gain_plan_d", "wbs_sort", "clndr_id", "task_type", "type"])
+    labels = [column["label"] for column in ui.column_config(frame).values()]
+    assert labels == ["Plan days gained", "Plan days elapsed", "WBS sort order", "Calendar ID", "Type code", "Type"]
+
+
+@pytest.mark.oracle("property")
+def test_the_debug_blocks_are_in_the_order_of_their_numbers(app):
+    app.switch_page("views/debug.py").run()
+    _ok(app)
+    numbers = [int(found[1]) for block in app.expander if (found := re.match(r"(\d+) · ", block.label))]
+    assert numbers == sorted(numbers) and {11, 12, 13} <= set(numbers)

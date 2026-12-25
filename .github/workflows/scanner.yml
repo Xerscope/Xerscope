@@ -45,6 +45,8 @@ jobs:
           - ghcr.io/xerscope/xerscope-tailscale:latest
           - ghcr.io/xerscope/xerscope-oauth2-proxy:latest
           - ghcr.io/xerscope/xerscope-pocket-id:latest
+          # upstream's image, the digest deploy/compose.yaml pins (tests/test_docker.py keeps both the same)
+          - docker.io/valkey/valkey:9.2.2-alpine3.25@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

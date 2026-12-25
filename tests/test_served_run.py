@@ -218,11 +218,14 @@ def test_the_files_are_served_while_the_reader_is_signed_in_and_refused_after_si
         assert server.get(media, stranger)[0] == REFUSED
         again = idtoken.bearer(idtoken.claims(signed_in + 1))  # the passkey again: a new sign-in
         assert [server.get(path, again)[0] for path in ("/", media)] == [200, 200]  # the file was still there
+        # read before the stop: uvicorn 0.58.0 writes a traceback when it is stopped while a page is closing
+        assert "Traceback" not in server.log.read_text(encoding="utf-8")
     finally:
         for each in sockets:
             each.close()
         server.stop()
     log = server.log.read_text(encoding="utf-8")
     assert f"request refused: This session was ended. reader='{SUB}'" in log
-    assert token.split()[1] not in log and "ann@example.com" not in log and "Traceback" not in log
+    assert token.split()[1] not in log
+    assert "ann@example.com" not in log
     assert os.path.basename(media) not in log

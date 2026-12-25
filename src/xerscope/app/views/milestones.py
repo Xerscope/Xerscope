@@ -91,9 +91,11 @@ if asked is None:
     picked = _pick()
 else:
     picked = codes_to_follow(asked.rows, cap)
+    noun = "task" if len(asked.rows) == 1 else "tasks"  # not ``counted``: the count keeps its thousands separator
+    verb = "is" if len(picked) == 1 else "are"
     st.caption(
-        f"{len(picked)} of the {len(asked.rows):,} tasks asked for are followed: the milestones first, then the latest "
-        f"finishes, up to {cap}. Show all brings the picker back."
+        f"{len(picked)} of the {len(asked.rows):,} {noun} asked for {verb} followed: the milestones first, then the "
+        f"latest finishes, up to {cap}. Show all brings the picker back."
     )
 if not picked:
     st.info("Pick at least one milestone or task.")

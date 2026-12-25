@@ -31,7 +31,7 @@ def _sentences() -> list[tuple[str, str]]:
 def test_a_message_is_one_short_sentence_in_the_words_of_the_reader():
     """docs/refactor-front-plan.md, P18: at most 15 words, none of the tool's own; the cause goes under "Why"."""
     sentences = _sentences()
-    assert len(sentences) >= 15
+    assert len(sentences) >= 40
     own_words = ("fallback", "undecided", "probable", "block", "flag", "proj_id", "window's choice")
     wrong = [
         (where, text)

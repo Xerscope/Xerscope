@@ -1,6 +1,16 @@
+from functools import partial
+
 import pandas as pd
 import streamlit as st
 
+from xerscope.analysis.baseline_lookahead import (
+    ASKED_COLUMNS,
+    LOOKAHEAD_DAYS,
+    dates_asked_funnel,
+    given_count,
+    late_funnel,
+    lookahead_reading,
+)
 from xerscope.analysis.progress import (
     LOOKAHEAD_HORIZONS,
     VARIANCE_COLUMNS,
@@ -25,11 +35,13 @@ from xerscope.analysis.readings import KPI_FORMULAS
 from xerscope.analysis.wbs import tree
 from xerscope.app import ui
 from xerscope.app.ask_field import ask_sentence, asked_funnel
-from xerscope.app.baselines import baseline_for, baseline_for_checks
+from xerscope.app.baselines import baseline_for, baseline_for_checks, what_gives_a_baseline
 from xerscope.app.cache import memo, ppc_by_week
 from xerscope.app.code_picker import pick_code_filter
 from xerscope.app.downloads import csv_download, sources_of
-from xerscope.app.state import page_header, require_store
+from xerscope.app.session import counted
+from xerscope.app.sets import show_steps
+from xerscope.app.state import keep_picks, open_in_gantt, page_header, require_store, show_in_gantt
 from xerscope.viz.charts import PPC_TARGET, build_ppc
 
 COMMITMENT_COLUMNS = [
@@ -214,11 +226,70 @@ def show_renumbered(pairs: pd.DataFrame) -> None:
     if pairs.empty:
         return
     listed = ", ".join(f"{ui.md_text(a)} → {ui.md_text(b)}" for a, b in pairs.itertuples(index=False))
-    st.warning(
-        f"{len(pairs)} Task ID(s) changed since W−1 (same GUID or P6 task_id): each counts as deleted, its "
-        f"commitments out of the PPC, and new in W. {listed}",
-        icon=":material/warning:",
+    ui.notices(
+        [
+            ui.Notice(
+                f"{counted(len(pairs), 'Task ID')} changed since last week: their commitments leave the PPC.",
+                f"Same GUID or P6 task_id under a new Task ID: deleted in W−1, new in W. {listed}",
+            )
+        ]
     )
+
+
+def show_asked_by_baseline(store, snapshot, code_filter) -> None:
+    """Show what the baseline asks for in the four weeks after ``snapshot``, or why it cannot be read."""
+    ui.section("What the baseline asks for in the next four weeks")
+    baseline = baseline_for(snapshot)
+    if baseline is None:
+        ui.need(f"No baseline for this update. {what_gives_a_baseline(snapshot, store)}.")
+        return
+    if snapshot.data_date is None:
+        st.caption("This update has no status date: the four weeks cannot be placed.")
+        return
+    dates_asked = memo(("ppc_asked", snapshot.source, code_filter), dates_asked_funnel, snapshot, baseline, code_filter)
+    late = memo(("ppc_late", snapshot.source, code_filter), late_funnel, snapshot, baseline, code_filter)
+    _show_asked(dates_asked.rows[ASKED_COLUMNS], late, snapshot, baseline)
+
+
+def _show_asked(dates_asked: pd.DataFrame, late, snapshot, baseline) -> None:
+    until = snapshot.data_date + pd.Timedelta(days=LOOKAHEAD_DAYS)
+    st.info(ui.md_text(lookahead_reading(dates_asked, until)), icon=":material/event_upcoming:")
+    ui.kpis(_asked_cards(dates_asked))
+    ui.table(
+        late.rows,
+        columns=ASKED_COLUMNS,
+        max_height=ui.TABLE_LONG,
+        key="ppc_asked",
+        open_task=partial(open_in_gantt, snapshot=snapshot),
+        reading="ppc_asked",
+        overrides={"bl_date": st.column_config.DatetimeColumn("BL date", format="YYYY-MM-DD")},
+        empty="Every start and finish the baseline asks for is done or on its date.",
+    )
+    with st.expander("Population, step by step"):
+        open_tasks = partial(show_in_gantt, snapshot=snapshot)
+        show_steps(late, key="ppc_asked_funnel", label="Asked by the baseline", open_tasks=open_tasks)
+    csv_download(
+        dates_asked,
+        f"asked_by_baseline_{ui.stamp(snapshot.data_date)}.csv",
+        "Download what the baseline asks for (CSV)",
+        key="ppc_asked_csv",
+        sources=sources_of(snapshot, baseline=baseline),
+    )
+
+
+def _asked_cards(dates_asked: pd.DataFrame) -> list[tuple]:
+    starts, finishes = given_count(dates_asked, "Start"), given_count(dates_asked, "Finish")
+    given = "In the current schedule by the end of the four weeks, on time or late / asked for by the baseline"
+    return [
+        ("Finishes within 4 weeks", f"{finishes[0]} / {finishes[1]}", None, given),
+        ("Starts within 4 weeks", f"{starts[0]} / {starts[1]}", None, given),
+        (
+            "Already overdue",
+            int(dates_asked["overdue"].sum()),
+            None,
+            "Starts and finishes the baseline dated before, open",
+        ),
+    ]
 
 
 def show_progress_by_activity(progress: pd.DataFrame, previous, current) -> None:
@@ -260,7 +331,7 @@ top = st.container()
 if len(store) < 2:
     with top:
         page_header("PPC & weekly progress", store)
-    st.info("PPC compares consecutive updates: load at least two.")
+    ui.notices([ui.Notice("Load at least two updates.", "The PPC compares each update with the one before.", "info")])
     st.stop()
 
 ask_column, target_column, overdue_column, week_column = st.columns([2, 1, 1, 2], vertical_alignment="bottom")
@@ -274,18 +345,21 @@ target = target_column.number_input(
     "xerscope's default (`PPC_TARGET`); Last Planner System (PPC) sets no fixed target in the sources this "
     "repository names.",
 )
+# both set before their widget, not as its default: the way back from the Gantt sets the same keys
+st.session_state.setdefault("ppc_overdue", True)
 include_overdue = overdue_column.checkbox(
     "Include commitments late at W−1",
-    value=True,
     key="ppc_overdue",
     help="Checked: a start or finish forecast before W−1's status date and still not done is committed "
     "for the week. Unchecked: only those forecast after W−1's status date commit.",
 )
 week_labels = store.labels[1:]
+if st.session_state.get("ppc_week") not in week_labels:
+    st.session_state["ppc_week"] = week_labels[-1]
+keep_picks("ppc_overdue", "ppc_week")
 week = week_column.selectbox(
     "Week ending",
     week_labels,
-    index=len(week_labels) - 1,
     key="ppc_week",
     help="The update W whose commitments are read: what W−1 forecast to start or finish by W's status date, "
     "against what W reports done. Pick a week; the first update has no W−1.",
@@ -340,7 +414,7 @@ def show_scope_of_sentence(shown: pd.Series, whole: pd.Series) -> None:
         f"The week's figures below count the tasks the filters of Ask keep, read in W−1, where the commitments were "
         f"made: PPC W/W−1 {_pct(shown['ppc_week'])} ({shown['kept']} of {shown['committed']}) against "
         f"{_pct(whole['ppc_week'])} ({whole['kept']} of {whole['committed']}) without them. The chart of the weeks, "
-        "the lookahead and the unplanned work, absent from W−1, are not filtered.",
+        "the lookahead, what the baseline asks for and the unplanned work, absent from W−1, are not filtered.",
         icon=":material/filter_alt:",
     )
 
@@ -378,6 +452,7 @@ lookahead = memo(
     baseline=False,
 )
 show_lookahead(lookahead_of_week(lookahead, week_index), lookahead)
+show_asked_by_baseline(store, current, code_filter)
 show_renumbered(renumbered_tasks)
 show_commitments_and_wbs(commitments, wbs_progress, week_ppc)
 show_milestones_and_unplanned(milestones, unplanned)

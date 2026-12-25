@@ -216,6 +216,16 @@ def _numbered(values: pd.Series) -> list[str]:
     return [f"Value {number + 1}" for number in numbers]
 
 
+def _free_name(name: str, archive: zipfile.ZipFile) -> str:
+    """Return ``name``, numbered when ``archive`` holds it: two files of one project and date are both kept."""
+    taken, stem, number = set(archive.namelist()), name.removesuffix(".xer"), 2
+    if name not in taken:
+        return name
+    while f"{stem}_{number}.xer" in taken:
+        number += 1
+    return f"{stem}_{number}.xer"
+
+
 @dataclass
 class Anonymizer:
     """New codes and the text values to keep out, for one set of XER files (one session)."""
@@ -580,7 +590,7 @@ class Anonymizer:
         {"type", "status", "constraint", "reason", "check_id", "check", "check_status", "pred_type", "status_now",
          "differences", "previous", "now", "set", "pred_status", "succ_status",
          "id", "group", "result", "count", "target",
-         "alert", "link"}
+         "alert", "link", "due", "outlook"}
     )  # fmt: skip
 
     def _notes(self, notes: pd.Series) -> list[str]:
@@ -690,7 +700,7 @@ class Anonymizer:
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
             for raw, data_date in files:
-                archive.writestr(self.xer_name(raw, data_date), self.xer(raw))
+                archive.writestr(_free_name(self.xer_name(raw, data_date), archive), self.xer(raw))
         return buffer.getvalue()
 
     # --- diagnostic tables (Debug page) -------------------------------------------------------

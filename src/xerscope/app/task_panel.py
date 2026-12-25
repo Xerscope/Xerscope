@@ -56,16 +56,16 @@ def task_from_row_id(value: object) -> str | None:
     return value[len(ROW_PREFIX) :] or None
 
 
-def chain_request(task_code: str) -> tuple[str, int, bool] | None:
+def chain_request(named: str, prefix: str) -> tuple[str, int, bool] | None:
     """The chain of linked tasks the viewer asks to see in the Gantt: (direction, depth, driving only),
-    None until the button is pressed."""
+    None until the button is pressed. ``named``: what the chain starts from; ``prefix`` keeps two requests apart."""
     with st.container(horizontal=True, vertical_alignment="bottom", gap="small"):
         direction = st.segmented_control(
             "Chain",
             list(CHAIN_DIRECTIONS),
             default=BOTH,
             format_func=CHAIN_DIRECTIONS.__getitem__,
-            key="task_chain_direction",
+            key=f"{prefix}_direction",
             help="Which side of the task to follow: its predecessors, its successors, or each side.",
         )
         depth = st.number_input(
@@ -73,20 +73,20 @@ def chain_request(task_code: str) -> tuple[str, int, bool] | None:
             min_value=1,
             max_value=CHAIN_MAX_DEPTH,
             value=CHAIN_DEPTH,
-            key="task_chain_depth",
+            key=f"{prefix}_depth",
             help="How many relationships to follow from the task.",
         )
         driving_only = st.toggle(
             "Driving links only",
-            key="task_chain_driving",
+            key=f"{prefix}_driving",
             help="Follow only the links that set their successor's date (P6's Driving checkbox, recalculated "
             "by the CPM because the XER does not export it).",
         )
         asked = st.button(
             "Show the chain in the Gantt",
             icon=":material/account_tree:",
-            key="task_chain_show",
-            help=f"Draws only {ui.md_text(task_code)} and the tasks linked to it; Show all draws everything again.",
+            key=f"{prefix}_show",
+            help=f"Draws only {ui.md_text(named)} and the tasks linked to it; Show all draws everything again.",
         )
     return (direction or BOTH, int(depth), driving_only) if asked else None
 
@@ -95,7 +95,7 @@ def show_trail(store, trail: list[str], logic: pd.DataFrame, open_task: Callable
     """The table by update, one row per task and a column per status date: the tasks opened (the one shown
     last), then the predecessors and successors of the one shown, as each update links them (link type,
     driving), with P6's total and free float and the constraints. A blank cell: not in that update, or
-    not linked to the task there. Selecting a row opens its task."""
+    not linked to the task there. Selecting a row brings the button that opens its task."""
     opened = trail_by_update(store, trail).assign(role=OPENED, link_type=None, driving_link=None)
     neighbours = logic[logic["role"] != TASK]
     rows = pd.concat([opened, neighbours], ignore_index=True)

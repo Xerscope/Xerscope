@@ -1,4 +1,7 @@
-"""Command line: ``xerscope {app,info,check,recalc,standards,changelog,export,report,crosscheck,dalux,sample}``."""
+"""Command line of ``xerscope``.
+
+``xerscope {app,info,check,standards,recalc,changelog,export,report,crosscheck,pv-compare,dalux,sample,lexicon}``.
+"""
 
 from __future__ import annotations
 
@@ -188,7 +191,7 @@ def _baseline_read_once(path: str | None, update: Snapshot, read: dict[str, Base
 
 def _args_check(parser: argparse.ArgumentParser) -> None:
     _add_paths(parser)
-    parser.add_argument("--standard", default="P6", help="P6, DCMA or path to your .toml")
+    parser.add_argument("--standard", default="P6", help="P6, DCMA, DECM, INTEGRITY or the path to your .toml")
     parser.add_argument("--baseline", help="baseline .xer (or P6 XML) for BEI / missed / late checks")
     parser.add_argument(
         "--planned-baseline", action="store_true", help="no baseline file: use each file's planned dates (target_*)"
@@ -468,6 +471,20 @@ def _args_report(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--out", default="report.html", help="the HTML file to write (default report.html)")
 
 
+def _layout(spec: str):
+    """Return the report layout ``spec`` names, or reads from the .toml file it is the path of."""
+    from .report.layout import LAYOUT_NAMES, builtin_layout, loads_layout
+
+    if spec in LAYOUT_NAMES:
+        return builtin_layout(spec)
+    path = Path(spec)
+    if path.suffix.lower() == ".toml" and not path.exists():
+        fail(f"{spec}: no such file")
+    if path.is_dir() or not path.exists():  # not is_file(): a pipe holds a layout too
+        fail(f"unknown layout {spec!r}: use {', '.join(LAYOUT_NAMES)} or a .toml file")
+    return loads_layout(path.read_bytes(), path.name)
+
+
 def _report_month(store, wanted: str | None):
     """Return the month asked for, the last one by default; stop when the folder cannot give it."""
     from .report.month import months
@@ -491,12 +508,10 @@ def _cmd_report(args: argparse.Namespace) -> int:
     from .analysis import Baseline
     from .report.figures import check_results, gather
     from .report.html import render
-    from .report.layout import LAYOUT_NAMES, builtin_layout, loads_layout
     from .report.month import gather_month, reasons_unplaced
     from .store import SnapshotStore
 
-    path = Path(args.layout)
-    layout = builtin_layout(args.layout) if args.layout in LAYOUT_NAMES else loads_layout(path.read_bytes(), path.name)
+    layout = _layout(args.layout)
     store = SnapshotStore.from_folder(args.folder, project_code=args.project)
     if len(store) < 2:
         fail("a report compares two updates: the folder holds one")
@@ -793,6 +808,8 @@ def _cmd_lexicon(args: argparse.Namespace) -> int:
 
     if args.folder == "build":
         return _build_lexicon(args.source, args.out)
+    if args.folder and not Path(args.folder).expanduser().is_dir():
+        fail(f"{args.folder}: no such folder")
     lexicon, errors = query.load_lexicon(*([args.folder] if args.folder else []))
     for error in errors:
         print(f"error: {error}")
@@ -958,6 +975,10 @@ def _cmd_dalux(args: argparse.Namespace) -> int:
         fail("dalux: give the XLSX file to read, or --template FILE")
     if args.out and not args.xer:
         fail("dalux: --out writes the links to an update, give it with --xer")
+    if not Path(args.file).exists():
+        fail(f"{args.file}: no such file")
+    if Path(args.file).is_dir():
+        fail(f"{args.file}: is a folder, not a file")
     columns = load_columns(args.columns)
     export = read_dalux_export(args.file, columns)
     _print_dalux_counts(export)
