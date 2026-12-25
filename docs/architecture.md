@@ -538,7 +538,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `loading` reads `baseline_warnings`, `files_window`, `kept_baselines`, `reading`, `session`, `sign_in`, `ui` and
   `window_draft`;
   `downloads` reads `baseline_file` and `session`;
-  `sets` reads `downloads` and `ui`;
+  `sets` reads `downloads`, `session` and `ui`;
   `xer_columns` reads `table_filters`;
   `diagnostic` reads `expected_finish_forms`, `recalculation_departures`, `table_filters` and `xer_columns`;
   `state` reads `baseline_export`, `baseline_warnings`, `baseline_window`, `baselines`, `downloads`, `loading`,

@@ -54,7 +54,8 @@ def start_jvm():
         import jpype
         import mpxj  # noqa: F401  (registers the MPXJ jars with jpype)
     except ImportError as error:
-        raise RuntimeError("crosscheck needs the optional extra: uv sync --extra crosscheck") from error
+        # a ValueError: the command line answers it as a refusal (one sentence, exit code 2)
+        raise ValueError("crosscheck needs the optional extra: uv sync --extra crosscheck") from error
     if not jpype.isJVMStarted():
         # A newer org.mpxj.cpm build (tests/reference/mpxj_cpm.py) goes first on the classpath,
         # so its scheduler replaces the released one's, whatever was imported before.

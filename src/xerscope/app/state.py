@@ -35,6 +35,7 @@ from xerscope.app.session import (
     GANTT_ORIGIN,
     PAGE_SHOWN,
     SNAP_CHOICE,
+    data_locked,
 )
 from xerscope.app.window_draft import open_window
 from xerscope.store import SnapshotStore
@@ -235,6 +236,20 @@ def _page_title() -> str:
         return ""
 
 
+FIRST_SCREEN = (
+    "Load your weekly XER exports from the sidebar's Files line (upload or folder path).\n\n"
+    "No files yet? Generate a demo set with `uv run xerscope sample --out data/sample`, "
+    "then upload the .xer files of `data/sample` there."
+)
+# the Files window of a locked server draws no upload and no folder field
+FIRST_SCREEN_LOCKED = "Load the weekly XER exports of the server's data folder from the sidebar's Files line."
+
+
+def _first_screen() -> str:
+    """Return what the pages say while nothing is read."""
+    return FIRST_SCREEN_LOCKED if data_locked() else FIRST_SCREEN
+
+
 def require_store() -> SnapshotStore:
     """Return the series read, or show the empty state.
 
@@ -259,11 +274,7 @@ def require_store() -> SnapshotStore:
         if title:
             st.title(title)
         ui.show_read_errors(st)
-        st.info(
-            "Load your weekly XER exports from the sidebar's Files line (upload or folder path).\n\n"
-            "No files yet? Generate a demo set with `uv run xerscope sample --out data/sample`, "
-            "then read the folder `data/sample`."
-        )
+        st.info(_first_screen())
         st.stop()
     return store
 

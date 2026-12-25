@@ -184,7 +184,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "window_draft",
     },
     "downloads": {"baseline_file", "session"},
-    "sets": {"downloads", "ui"},
+    "sets": {"downloads", "session", "ui"},
     "xer_columns": {"table_filters"},
     "diagnostic": {"expected_finish_forms", "recalculation_departures", "table_filters", "xer_columns"},
     "state": {

@@ -178,7 +178,11 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "wbs_l1": ("WBS level 1", "text", ""),
     "wbs_name": ("WBS name", "text", ""),
     "type": ("Type", "text", HELP_TYPE),
-    "task_type": ("Type", "text", HELP_TYPE),
+    "task_type": ("Type code", "text", HELP_TYPE),
+    "wbs_sort": ("WBS sort order", "", ""),
+    "clndr_id": ("Calendar ID", "", ""),
+    "es_gain_plan_d": ("Plan days gained", "", ""),
+    "at_gain_plan_d": ("Plan days elapsed", "", ""),
     "status": ("Status", "text", "P6 status: Not started, In progress, Complete (TASK.status_code)."),
     "start": ("Start", "datetime", HELP_START),
     "finish": ("Finish", "datetime", HELP_START),
@@ -1208,7 +1212,7 @@ def _open_in_gantt_button(event, frame: pd.DataFrame, table_key: str, open_task:
     invitation to select one."""
     selected = event.selection.rows if event is not None and hasattr(event, "selection") else []
     if not selected:
-        st.caption("Select a row to open its task in the Gantt.")
+        st.caption("Select a row: a button then opens its task in the Gantt.")
         return
     code = str(frame.iloc[selected[0]]["task_code"])
     if st.button(

@@ -95,7 +95,7 @@ def show_trail(store, trail: list[str], logic: pd.DataFrame, open_task: Callable
     """The table by update, one row per task and a column per status date: the tasks opened (the one shown
     last), then the predecessors and successors of the one shown, as each update links them (link type,
     driving), with P6's total and free float and the constraints. A blank cell: not in that update, or
-    not linked to the task there. Selecting a row opens its task."""
+    not linked to the task there. Selecting a row brings the button that opens its task."""
     opened = trail_by_update(store, trail).assign(role=OPENED, link_type=None, driving_link=None)
     neighbours = logic[logic["role"] != TASK]
     rows = pd.concat([opened, neighbours], ignore_index=True)

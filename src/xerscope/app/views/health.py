@@ -51,6 +51,7 @@ from xerscope.app.downloads import (
 from xerscope.app.explanation_panel import metric_panel
 from xerscope.app.session import (
     SNAP_CHOICE,
+    counted,
 )
 from xerscope.app.sets import show_sets
 from xerscope.app.state import (
@@ -202,7 +203,7 @@ def show_links(result, flagged: pd.DataFrame, snapshot, standard) -> None:
     listed = selection_of(f"{metric.id} · {metric.name}", flagged)
     with st.container(horizontal=True, gap="small"):
         if listed.tasks and st.button(
-            f"Show the {len(listed.tasks)} tasks in the Gantt",
+            f"Show the {counted(len(listed.tasks), 'task')} in the Gantt",
             icon=":material/view_timeline:",
             key=f"gantt_{metric.id}",
             help="The Gantt filtered on the tasks this check lists, on this update",
@@ -548,7 +549,7 @@ if baseline is not None:
     missing = baseline.unbaselined(snapshot)
     if missing:
         st.caption(
-            f"{len(missing)} tasks are not in the baseline: "
+            f"{counted(len(missing), 'task')} {'is' if len(missing) == 1 else 'are'} not in the baseline: "
             f"{ui.md_text(', '.join(missing[:10]))}{'…' if len(missing) > 10 else ''}"
         )
 

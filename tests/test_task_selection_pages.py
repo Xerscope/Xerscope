@@ -47,7 +47,7 @@ def test_a_check_goes_to_the_gantt_gets_its_sequence_and_comes_back(app):
     drawn, highlighted = _drawn(app)
     assert highlighted and drawn == checked | highlighted and not checked & highlighted
     said = next(text.value for text in app.markdown if text.value.startswith("Showing the"))
-    assert f"**{len(checked)}** tasks" in said and f"**{len(highlighted)}** of their sequence" in said
+    assert f"**{len(checked)}** task" in said and f"**{len(highlighted)}** of their sequence" in said
 
     app.button(key="gantt_back").click().run()
     assert not app.exception
@@ -66,9 +66,10 @@ def test_a_step_picked_offers_the_tasks_it_left(monkeypatch, row, tasks):
     funnel = Funnel(pd.DataFrame({"task_code": ["A", "B", "C"]}))
     funnel.keep("not B", "xerscope", lambda rows: rows["task_code"] != "B")
     funnel.keep("only C", "xerscope", lambda rows: rows["task_code"] == "C")
-    opened = []
-    monkeypatch.setattr(sets.st, "button", lambda *_args, **_options: True)
+    opened, labels = [], []
+    monkeypatch.setattr(sets.st, "button", lambda label, **_options: not labels.append(label))
     event = SimpleNamespace(selection=SimpleNamespace(rows=[row]))
     sets.offer_step(event, funnel, "a check", opened.append, key="demo")
     assert [selection.tasks for selection in opened] == [tasks]
     assert opened[0].label.startswith("a check")
+    assert labels == [f"Show the {len(tasks)} {'task' if len(tasks) == 1 else 'tasks'} in the Gantt"]

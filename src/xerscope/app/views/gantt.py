@@ -35,7 +35,7 @@ from xerscope.app.downloads import (
     sources_of,
 )
 from xerscope.app.gantt_drawing import drawing_to_send, send_again
-from xerscope.app.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV, GANTT_ORIGIN
+from xerscope.app.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV, GANTT_ORIGIN, counted
 from xerscope.app.sets import show_steps
 from xerscope.app.state import (
     checks_rule,
@@ -312,7 +312,7 @@ def driving_codes() -> list[str]:
     level_of_effort = int(snapshot.by_code["is_loe"].reindex(codes).sum())
     read = "flagged by P6" if source == P6_FLAG else "recalculated: P6 flagged none"
     said = f", {level_of_effort} of them level of effort" if level_of_effort else ""
-    st.caption(f"{len(codes)} driving tasks in the project ({read}){said}.")
+    st.caption(f"{counted(len(codes), 'driving task')} in the project ({read}){said}.")
     return codes
 
 
@@ -357,8 +357,10 @@ if focus:
     tasks = tasks[tasks["task_code"].isin(focus.shown)]
     with st.container(horizontal=True, gap="small", vertical_alignment="center"):
         in_sequence = int(tasks["task_code"].isin(focus.linked).sum())
+        selected = len(tasks) - in_sequence
+        noun = "task" if selected == 1 else "tasks"  # not ``counted``: the count alone is bold
         and_sequence = f" and **{in_sequence}** of their sequence" if in_sequence else ""
-        st.markdown(f"Showing the **{len(tasks) - in_sequence}** tasks of **{ui.md_text(focus.label)}**{and_sequence}")
+        st.markdown(f"Showing the **{selected}** {noun} of **{ui.md_text(focus.label)}**{and_sequence}")
         if st.button(
             "Show all",
             icon=":material/close:",
@@ -375,7 +377,7 @@ filtering = len(tasks) < len(in_branch)  # every status ticked filters nothing: 
 
 
 if filtering:
-    st.caption(f"{len(tasks)} of {len(in_branch)} tasks drawn: the filters hide the others.")
+    st.caption(f"{len(tasks)} of {counted(len(in_branch), 'task')} drawn: the filters hide the others.")
 
 
 def logic_compared():
