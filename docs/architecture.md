@@ -279,6 +279,7 @@ and checks the code against it, both ways, so a change here must be made there t
   takes what compares an update with another, called with `(old, new)` or the `store`.
 - `app/` is to be foldered too (ADR-0049): `access`, `base`, `baseline`, `files`, `page`, `debug`, each importing
   only those before it; the pages (`views/`) and the two scripts Streamlit runs read them all.
+- `analysis/against_baseline/` takes what compares an update with its baseline, called with `(snapshot, baseline)`.
 - `xer/` imports only `config.py`; it knows nothing of the layers above.
 - `dalux/` imports nothing of xerscope: it reads a file format of its own and no schedule.
 - `store.py` imports `xer/` and `config.py`; `export.py` imports `store.py`, `config.py` and
@@ -502,9 +503,11 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `show_download`) and the sidebar switches they read (`anonymous_exports`, `costs_shown`).
 - **`ui.py`:** the shared look (the page header and its context banner are in `state.py`): the KPI
   readout (`kpis`; one line per figure, a change of zero drawn neutral), `table` with column filters on long tables
-  (`Settings.table_filter_min_rows`, read by `table`; `table_filters.py` reads the typed filter text), `chart` and its "How to read" popover, one column-label dictionary (`task_code` → "Activity ID", dates and units
-  formatted the same everywhere), status colours (red / amber / green reserved for status), the Gantt
+  (`Settings.table_filter_min_rows`, read by `table`; `table_filters.py` reads the typed filter text), `chart` and its "How to read" popover, status colours (red / amber / green reserved for status), the Gantt
   component (`GANTT`).
+- **`base/columns.py`:** `COLUMNS`, the one table of the columns the pages show: field name → label, kind (the format:
+  dates and units read the same everywhere) and help (`task_code` → "Task ID"). `ui.py` draws every table from it; a
+  new column goes there.
 - **`theme.py`:** `apply_style`, which sends `style.css` with the chart and status colours of
   `viz/charts.py` as CSS variables, and the font fallback.
 - **`gantt_drawing.py`:** what the browser holds of a Gantt, so that its rows and links are sent once per drawing.
@@ -528,7 +531,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `recalculation_departures`, `id_token`, `table_filters` and `theme` read no app module;
   `sign_in` reads `id_token`;
   `remote_server` reads `sign_in`;
-  `ui` reads `glossary`, `table_filters` and `theme`;
+  `base.__init__` and `base.columns` read no app module;
+  `ui` reads `base.columns`, `glossary`, `table_filters` and `theme`;
   `explanation_panel`, `task_panel`, `activity_details`, `xml_baselines`, `session` and `file_headers` read `ui`;
   `kept_baselines` reads `session`;
   `baseline_file` reads `file_headers`, `kept_baselines` and `session`;

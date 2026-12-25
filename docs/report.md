@@ -37,7 +37,7 @@ opens with its own first update.
 1. Write its function in `sections.py` (week) or `month_sections.py` (month): it takes the figures and returns a
    `Content`.
 2. Add it to `CONTENTS` or `MONTH_CONTENTS`, and its title to `WEEK_TITLES` or `MONTH_TITLES` in `layout.py`.
-3. For a new table, add its columns to `LABELS` (`html.py`) and `COLUMNS` (`app/ui.py`), and its key to `READINGS`
+3. For a new table, add its columns to `LABELS` (`html.py`) and `COLUMNS` (`app/base/columns.py`), and its key to `READINGS`
    (`analysis/explain.py`).
 4. A table that names tasks goes through `without_names` or `month_without_names`: add its field there.
 5. Add its test to `tests/test_report.py` or `tests/test_report_month.py`.

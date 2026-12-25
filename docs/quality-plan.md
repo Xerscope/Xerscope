@@ -111,8 +111,8 @@ and lists every module.
    name per concept). M. Open.
 2. `app/ui.py` → `app/ui/columns.py`, `format.py`, `tables.py`, `figures.py`, `runtime_table` to
    `diagnostic.py`; `ui.py` re-exports nothing, callers import the module they need. M. Open
-   (`app/ui.py` 985 lines; the theme and the table filters already left it for `app/theme.py` and
-   `app/table_filters.py`, #340).
+   (`app/ui.py` 749 lines; the theme and the table filters already left it for `app/theme.py` and
+   `app/table_filters.py`, #340, and the table of columns for `app/base/columns.py`, ADR-0049).
 3. `views/debug.py` and `views/gantt.py` as `show_<block>()` functions; `show_calculation` of
    Earned value split. S each. Open.
 4. `xer/model/` by P6 concern (dates and numbers, tasks, links, assignments, WBS, calendars,

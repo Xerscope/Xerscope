@@ -143,6 +143,12 @@ Tests: the `tests/test_*.py` files that import the module or a name from it, or 
 | `analysis/wbs.py` | `analysis` | WBS tree with roll-ups: every node summarises all activities below it. | `analysis.baseline`, `xer` | `analysis.ask.funnel`, `analysis.ask.vocab`, `app.ask_field`, `app.state`, `app.views.gantt`, `app.views.ppc`, `app.views.tasks`, `viz.gantt` | `test_analysis_and_viz.py`, `test_ask_proposals.py`, `test_code_types_blind.py`, `test_fuzz_ask.py`, `test_gantt_logic.py`, `test_query.py`, `test_shift_calendar.py`, `test_task_filters.py`, `test_viz.py`, `test_weekly.py` |
 | `analysis/week_by_week.py` | `analysis` | Each week read on the schedule that opens it: what that update asked of the week, what the next one earned. | `analysis.baseline`, `analysis.confidence`, `analysis.evm`, `analysis.schedule.ev_techniques`, `store`, `xer` | `app.views.earned_value` | `test_confidence.py`, `test_week_by_week.py` |
 
+### `analysis/against_baseline/`
+
+| Module | Layer | Role | Imports | Imported by | Tests |
+|---|---|---|---|---|---|
+| `analysis/against_baseline/__init__.py` | `analysis` | An update with its baseline. Its functions are called with ``(snapshot, baseline)`` (ADR-0049). |  |  |  |
+
 ### `analysis/ask/`
 
 | Module | Layer | Role | Imports | Imported by | Tests |
@@ -241,10 +247,17 @@ Tests: the `tests/test_*.py` files that import the module or a name from it, or 
 | `app/table_filters.py` | `app` | Read the text typed in a column filter, for a text, a number or a date column; no Streamlit. | `analysis.query`, `xer.model` | `app.diagnostic`, `app.ui`, `app.xer_columns` | `test_linear_time.py` |
 | `app/task_panel.py` | `app` | One activity: its P6 properties in the update shown, then its history across every update. | `analysis.activity_trail`, `analysis.progress`, `app.ui`, `viz.charts` | `app.views.gantt`, `app.views.tasks` | `test_task_panel.py` |
 | `app/theme.py` | `app` | The app's look: its style sheet, with the chart and status colours as CSS variables. | `viz.charts` | `app.streamlit_app`, `app.ui` | `test_analysis_and_viz.py`, `test_app.py`, `test_untrusted_text.py` |
-| `app/ui.py` | `app` | Shared presentation: KPI readout, labelled tables, status colours (the page header and its | `analysis.readings`, `app.glossary`, `app.table_filters`, `app.theme`, `config`, `viz`, `viz.charts` | `app.activity_details`, `app.ask_field`, `app.baseline_comparison`, `app.baseline_warnings`, `app.baseline_window`, `app.baselines`, `app.explanation_panel`, `app.file_headers`, `app.files_window`, `app.loading`, `app.session`, `app.sets`, `app.state`, `app.streamlit_app`, `app.task_panel`, `app.views.audit`, `app.views.changelog`, `app.views.debug`, `app.views.earned_value`, `app.views.export`, `app.views.forensics`, `app.views.gantt`, `app.views.health`, `app.views.messages`, `app.views.milestones`, `app.views.overview`, `app.views.ppc`, `app.views.report`, `app.views.sessions`, `app.views.site_items`, `app.views.tasks`, `app.window_draft`, `app.xml_baselines` | `test_analysis_and_viz.py`, `test_app.py`, `test_app_parity.py`, `test_baseline_per_page.py`, `test_glossary.py`, `test_linear_time.py`, `test_readings.py`, `test_report.py`, `test_table_contract.py`, `test_table_filters.py`, `test_window_validation.py` |
+| `app/ui.py` | `app` | Shared presentation: KPI readout, labelled tables, status colours (the page header and its | `analysis.readings`, `app.base.columns`, `app.glossary`, `app.table_filters`, `app.theme`, `config`, `viz`, `viz.charts` | `app.activity_details`, `app.ask_field`, `app.baseline_comparison`, `app.baseline_warnings`, `app.baseline_window`, `app.baselines`, `app.explanation_panel`, `app.file_headers`, `app.files_window`, `app.loading`, `app.session`, `app.sets`, `app.state`, `app.streamlit_app`, `app.task_panel`, `app.views.audit`, `app.views.changelog`, `app.views.debug`, `app.views.earned_value`, `app.views.export`, `app.views.forensics`, `app.views.gantt`, `app.views.health`, `app.views.messages`, `app.views.milestones`, `app.views.overview`, `app.views.ppc`, `app.views.report`, `app.views.sessions`, `app.views.site_items`, `app.views.tasks`, `app.window_draft`, `app.xml_baselines` | `test_analysis_and_viz.py`, `test_app.py`, `test_app_parity.py`, `test_baseline_per_page.py`, `test_glossary.py`, `test_linear_time.py`, `test_readings.py`, `test_report.py`, `test_table_contract.py`, `test_table_filters.py`, `test_window_validation.py` |
 | `app/window_draft.py` | `app` | The Files and Baseline windows' draft: everything Done would apply, in one object, and their shared foot. | `app.baseline_file`, `app.kept_baselines`, `app.session`, `app.ui`, `store` | `app.baseline_comparison`, `app.baseline_warnings`, `app.baseline_window`, `app.files_window`, `app.loading`, `app.state` | `test_app_cache.py`, `test_baseline_choice.py`, `test_window_draft.py`, `test_window_validation.py` |
 | `app/xer_columns.py` | `app` | Debug block 09: the columns an XER file carries, read as stored, whether xerscope reads them or not. | `app.table_filters`, `xer` | `app.diagnostic`, `app.views.debug` | `test_diagnostic.py` |
 | `app/xml_baselines.py` | `app` | The baselines a P6 XML baseline file holds, as the Debug page lists them. | `analysis.baseline`, `analysis.baseline_resolution`, `app.ui`, `store`, `xer`, `xer.model`, `xer.parser`, `xer.pmxml` | `app.baseline_export`, `app.baseline_window`, `app.views.debug` | `test_app.py`, `test_baseline_name.py`, `test_file_baseline.py` |
+
+### `app/base/`
+
+| Module | Layer | Role | Imports | Imported by | Tests |
+|---|---|---|---|---|---|
+| `app/base/__init__.py` | `app` | What every page and every folder of app/ draws with (ADR-0049). |  |  |  |
+| `app/base/columns.py` | `app` | The table of columns: the label, the kind and the help of every column a page shows, written once. |  | `app.ui` |  |
 
 ### `app/page/`
 
