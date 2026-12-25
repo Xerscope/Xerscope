@@ -27,14 +27,16 @@ own dictionary in the session, the chain of a task was built in the Gantt page, 
 funnel's step, `with_sequence(selection, links, …)` adds the tasks linked to it. One task is a selection of one.
 
 A table never knows the Gantt: it is handed the action, `open_task(task_code)` or `open_tasks(selection)`, as
-`ui.table` already was. `state.show_in_gantt` is that action. It records the page left and the widgets it named with
-`keep_picks`; the Gantt's Back button sets them again.
+`ui.table` already was. `ui.table` returns the rows selected, never their numbers: a filtered table numbers its rows
+again, and only it knows which ones it shows. `state.show_in_gantt` is that action. It records the page left and the
+widgets it named with `keep_picks`; the Gantt's Back button sets them again.
 
 ## Verification
 
 - `tests/test_task_selection.py`: on any funnel and any network, a step neither loses nor repeats a row, a sequence
   never changes the tasks selected, and a second sequence replaces the first.
-- `tests/test_task_selection_pages.py`: check, Gantt, sequence, and back on the same standard.
+- `tests/test_task_selection_pages.py`: check, Gantt, sequence, and back on the same standard; in a filtered table, the
+  step picked is the step shown, and a row filtered out is no longer selected.
 - `tests/test_architecture.py`: `app/sets.py` does not import `app/state.py`.
 
 ## Consequences
