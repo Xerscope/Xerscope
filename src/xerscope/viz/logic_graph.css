@@ -100,6 +100,12 @@ marker .changed { fill: var(--changed); }
 .by-update table { border-spacing: 0; font-size: 12.5px; }
 .by-update th { position: sticky; left: 0; padding: 3px 18px 3px 0; text-align: left; font-weight: 400; color: var(--secondary); background: var(--band); white-space: nowrap; cursor: help; }
 .by-update td { padding: 3px 18px 3px 0; white-space: nowrap; font-family: var(--st-code-font); font-size: 12px; }
+.by-update td button { min-width: 24px; min-height: 24px; margin-left: -7px; padding: 0 6px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--axis); border-radius: 4px; cursor: pointer; }
+.by-update td button:hover, .by-update td button[aria-expanded="true"] { border-color: var(--ink); }
+/* the relationships behind a count: in sight however far the updates are scrolled */
+.link-changes { position: sticky; left: 0; width: fit-content; }
+.link-changes:not(:empty) { padding-top: 8px; }
+.link-changes .quiet { color: var(--secondary); }
 .by-update td.head { color: var(--secondary); }
 .by-update td.on-path { box-shadow: inset 0 -2px 0 var(--path); }
 
