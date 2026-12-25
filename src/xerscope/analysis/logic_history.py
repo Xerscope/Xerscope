@@ -10,6 +10,7 @@ from __future__ import annotations
 import pandas as pd
 
 from ..store import SnapshotStore
+from .changelog import PairedLinks, PairLinks, links_by_pair, pairs_compared
 
 ABSENT, FIRST, SAME, CHANGED = "absent", "first", "same", "changed"
 # what a planner follows on a task from one update to the next: its dates, the work left, its float and
@@ -28,26 +29,28 @@ TASK_BY_UPDATE_COLS = [
     "links_added",
     "links_deleted",
     "links_changed",
+    "link_changes",
 ]
 
 
-def _links_by_update(store: SnapshotStore, task_code: str) -> dict[int, dict[tuple, float]]:
-    """Return, per update, the relationships with ``task_code`` at one end: (predecessor, successor, type) -> lag."""
+def _links_by_update(store: SnapshotStore, task_code: str) -> dict[int, PairedLinks]:
+    """Return, per update, the relationships with ``task_code`` at one end."""
     links = store.relationship_history
     links = links[(links["pred_code"] == task_code) | (links["succ_code"] == task_code)]
-    by_update: dict[int, dict[tuple, float]] = {}
-    for update, rows in links.groupby("snapshot_idx"):
-        keys = zip(rows["pred_code"], rows["succ_code"], rows["type"], strict=True)
-        by_update[int(update)] = dict(zip(keys, rows["lag_hr"].fillna(0.0), strict=True))
-    return by_update
+    return {int(update): links_by_pair(rows) for update, rows in links.groupby("snapshot_idx")}
 
 
-def _link_changes(before: dict[tuple, float], after: dict[tuple, float]) -> tuple[int, int, int]:
-    """Return how many relationships were added, deleted, and kept with another lag between two updates."""
-    added = len(after.keys() - before.keys())
-    deleted = len(before.keys() - after.keys())
-    changed = sum(1 for key in after.keys() & before.keys() if after[key] != before[key])
-    return added, deleted, changed
+def _link_changes(links: dict[int, PairedLinks], before: int, after: int) -> list[PairLinks]:
+    """Return the pairs whose relationships changed between two updates, as the changelog counts them."""
+    pairs = pairs_compared(links.get(before, {}), links.get(after, {}))
+    return [pair for pair in pairs if pair.change]
+
+
+def _link_counts(changes: list[PairLinks]) -> dict[str, int]:
+    """Return how many pairs were linked, unlinked, and kept with another type or lag."""
+    words = [pair.change for pair in changes]
+    added, deleted = words.count("added"), words.count("deleted")
+    return {"links_added": added, "links_deleted": deleted, "links_changed": len(words) - added - deleted}
 
 
 def _is_other(before: pd.Series, after: pd.Series) -> bool:
@@ -79,7 +82,8 @@ def task_by_update(store: SnapshotStore, task_code: str) -> pd.DataFrame:
 
     ``finish_variance_wd``: working days between the finish of the update before and this one, on the
     task's calendar in this update; negative when the finish went later; blank on the first row and
-    where a finish is missing. The link counts compare the task's relationships with the update before.
+    where a finish is missing. ``link_changes``: the task's relationships that changed since the update
+    before, one per pair of activities; the link counts are theirs, blank on the first row.
     """
     history = store.history[store.history["task_code"] == task_code].sort_values("snapshot_idx")
     history = history.drop_duplicates("snapshot_idx")  # a file that repeats the Task ID: its first row
@@ -88,13 +92,11 @@ def task_by_update(store: SnapshotStore, task_code: str) -> pd.DataFrame:
     before = None
     for row in history.to_dict("records"):
         update = int(row["snapshot_idx"])
-        counts: tuple[int | None, int | None, int | None] = (None, None, None)
-        if before is not None:
-            counts = _link_changes(links.get(int(before["snapshot_idx"]), {}), links.get(update, {}))
+        changes = [] if before is None else _link_changes(links, int(before["snapshot_idx"]), update)
         rows.append(
             {column: row[column] for column in TASK_BY_UPDATE_COLS if column in row}
-            | {"finish_variance_wd": _finish_variance_wd(store, before, row)}
-            | dict(zip(["links_added", "links_deleted", "links_changed"], counts, strict=True))
+            | {"finish_variance_wd": _finish_variance_wd(store, before, row), "link_changes": changes}
+            | ({} if before is None else _link_counts(changes))
         )
         before = row
     return pd.DataFrame(rows, columns=TASK_BY_UPDATE_COLS)
@@ -104,7 +106,7 @@ def change_by_update(store: SnapshotStore, task_codes: list[str]) -> dict[str, l
     """Return, for each task, one state per update of the series: ABSENT, FIRST, SAME or CHANGED.
 
     CHANGED: against the update before, a watched value differs (WATCHED) or a relationship of the task
-    was added, deleted or given another lag. FIRST: the task is there and was not in the update before.
+    was added, deleted or given another type or lag. FIRST: the task is there and was not in the update before.
     """
     wanted = store.history[store.history["task_code"].isin(task_codes)].drop_duplicates(["snapshot_idx", "task_code"])
     by_task = {code: rows.set_index("snapshot_idx") for code, rows in wanted.groupby("task_code")}
@@ -116,11 +118,11 @@ def change_by_update(store: SnapshotStore, task_codes: list[str]) -> dict[str, l
     return states
 
 
-def _state(rows: pd.DataFrame | None, links: dict[int, dict[tuple, float]], update: int) -> str:
+def _state(rows: pd.DataFrame | None, links: dict[int, PairedLinks], update: int) -> str:
     if rows is None or update not in rows.index:
         return ABSENT
     if update - 1 not in rows.index:
         return FIRST
     if _is_other(rows.loc[update - 1], rows.loc[update]):
         return CHANGED
-    return CHANGED if any(_link_changes(links.get(update - 1, {}), links.get(update, {}))) else SAME
+    return CHANGED if _link_changes(links, update - 1, update) else SAME

@@ -150,15 +150,16 @@ function tooltipOn(root, wordsOf) {
   return { tip, hide };
 }
 
-// --- the task from update to update: one column per update
-function historyTable(payload) {
-  const table = element("table");
+// --- the task from update to update: one column per update, and the relationships behind a count
+function historyOf(payload) {
+  const table = element("table"), detail = withAttributes(element("div", "link-changes"), { "aria-live": "polite" });
   const columns = payload.byUpdate;
   const line = (label, help, cells) => {
     const row = element("tr");
     const head = withTip(withAttributes(element("th", "", label), { scope: "row", tabindex: "0" }), help);
     row.append(head, ...cells.map(([text, tone]) => element("td", tone, text)));
     table.append(row);
+    return row;
   };
   const linksText = ([added, deleted, changed]) => {
     const parts = [added ? "+" + added : "", deleted ? "−" + deleted : "", changed ? "Δ" + changed : ""].filter(Boolean);
@@ -170,6 +171,23 @@ function historyTable(payload) {
   line("Remaining", TRACE_HELP.remaining, columns.map((column) => [column.remaining, ""]));
   line("Total float", TRACE_HELP.tf, columns.map((column) => [column.float, column.isNegative ? "loss" : ""]));
   line("Path", TRACE_HELP.path, columns.map((column) => [column.path, column.path === "longest path" ? "on-path" : ""]));
-  line("Relationships", TRACE_HELP.links, columns.map((column) => [linksText(column.links), ""]));
-  return table;
+  const relationships = line("Relationships", TRACE_HELP.links, columns.map(() => ["–", ""]));
+  columns.forEach((column, at) => {
+    if (!column.linkChanges.length) return;
+    const count = actionButton(linksText(column.links), () => showChanges(count, column));
+    const label = `${count.textContent}, relationships changed in the update of ${payload.updates[column.index]}`;
+    relationships.cells[at + 1].replaceChildren(withAttributes(count, { "aria-expanded": "false", "aria-label": label }));
+  });
+  // a second click on the same count closes its list
+  const showChanges = (count, column) => {
+    const isOpening = count.getAttribute("aria-expanded") === "false";
+    for (const other of relationships.querySelectorAll("button")) other.setAttribute("aria-expanded", "false");
+    detail.replaceChildren();
+    if (!isOpening) return;
+    count.setAttribute("aria-expanded", "true");
+    const lines = column.linkChanges.map((link) => [`${link.from} → ${link.to}`, `${link.label} · ${link.change}`]);
+    detail.append(element("div", "quiet", `Relationships changed in the update of ${payload.updates[column.index]}`), tipTable(lines));
+    detail.scrollIntoView({ block: "nearest" });
+  };
+  return [table, detail];
 }
