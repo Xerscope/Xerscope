@@ -1664,6 +1664,32 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Code** : `analysis/longest_path.py`, `path_commitments`, `path_churn`.
 - **Pour approfondir** : Formules 5.2.
 
+### Réductions de durée suivies
+
+- **Identifiant** : `duration_cuts` (`first_d`, `planned_d`, `cut_d`, `cut_hr`, `outcome`, `actual_d`) ;
+  `finish_without_cuts` (`date`, `shift_wd`) ; `uncut_durations_kept`.
+- **Affichage** : sur aucune page ; se lit depuis le code.
+- **Formule** : réduction = durée restante dans la première mise à jour où la tâche n'est pas
+  commencée − la même dans la dernière, au-delà de 1 minute. Durée réelle = heures ouvrées du début
+  réel à la fin réelle, ou à la Data Date pour une tâche en cours, moins le temps de suspension, sur
+  le calendrier de la tâche. Résultat : `to come` (à venir), `under way` (en cours),
+  `under way, already longer` (en cours, déjà plus longue que prévu), `kept` (tenue : réelle ≤
+  prévue), `lost` (perdue : réelle ≥ première), `partly kept` (tenue en partie) entre les deux,
+  `actual dates missing` (dates réelles manquantes) ; une minute de tolérance. Fin sans les
+  réductions à venir : la mise à jour recalculée avec chaque réduction `to come` rajoutée ;
+  `shift_wd` = −(jours ouvrés de la fin recalculée à cette fin), sur le calendrier du projet.
+- **Entonnoir** : activités de la dernière mise à jour → hors jalons, hors Level of Effort → non
+  commencées dans une mise à jour au moins → réduites de plus de 1 minute. À côté, les tâches ni
+  réduites ni allongées → terminées, avec leurs deux dates réelles → comptées : pas plus longues que
+  prévu.
+- **Cible et statut** : aucune.
+- **Prérequis** : deux mises à jour ; une seule ne contient aucune réduction.
+- **Source** : xerscope ; aide d'Oracle P6 EPPM 26, Durations Columns, et aide de P6 Professional 24,
+  Suspend or resume an activity's progress, pour la durée réelle.
+- **Code** : `analysis/updates/duration_cuts.py`, `duration_cuts`, `finish_without_cuts`,
+  `uncut_durations_kept`.
+- **Pour approfondir** : Formules 5.11.
+
 ## Valeur acquise et Earned Schedule
 
 L'Earned Value (EV, valeur acquise) est calculée en heures de main-d'œuvre par rapport à une

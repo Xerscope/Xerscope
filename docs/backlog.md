@@ -160,6 +160,8 @@ identical (234 differ).
       end activity pinned two days before its logic: the predecessor holds −16 h and is off the recalculated
       longest path). Whether P6 keeps that predecessor on its longest path is to be read in P6 before changing
       the number.
+- [ ] **Duration cuts followed** (`analysis/updates/duration_cuts.py`): suspended time is taken off the actual
+      duration on the word of the P6 Professional 24 help; not measured on version 26.
 - [ ] Not implemented: discipline to contract mapping, time impact analysis (MIP 3.7).
 ## Dalux exports
 

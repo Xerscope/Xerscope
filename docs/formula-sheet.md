@@ -1554,6 +1554,30 @@ Table 16. Steps of the half-step reading
 - **Code**: `analysis/longest_path.py`, `path_commitments`, `path_churn`.
 - **Deeper reading**: Formulas 5.2.
 
+### Duration cuts followed
+
+- **Identifier**: `duration_cuts` (`first_d`, `planned_d`, `cut_d`, `cut_hr`, `outcome`, `actual_d`);
+  `finish_without_cuts` (`date`, `shift_wd`); `uncut_durations_kept`.
+- **Shown**: on no page; read from the code.
+- **Formula**: cut = remaining duration in the first update where the task is not started − the same
+  in the last one, when over 1 minute. Actual duration = working hours from the actual start to the
+  actual finish, or to the data date while in progress, less the time suspended, on the task's
+  calendar. Outcome: `to come`, `under way`, `under way, already longer` (actual over planned),
+  `kept` (actual ≤ planned), `lost` (actual ≥ first), `partly kept` between, `actual dates missing`;
+  one minute of tolerance. Finish without the cuts to come: the update recalculated with every cut
+  `to come` added back; `shift_wd` = −(working days from the recalculated finish to it), on the
+  project calendar.
+- **Funnel**: activities of the last update → not milestone, not level of effort → not started in one
+  update at least → cut by more than 1 minute. Beside them, the tasks neither cut nor increased →
+  complete, with both actual dates → counted: no longer than planned.
+- **Target and status**: none.
+- **Needs**: two updates; one alone holds no cut.
+- **Source**: xerscope; Oracle P6 EPPM 26 help, Durations Columns, and P6 Professional 24 help,
+  Suspend or resume an activity's progress, for the actual duration.
+- **Code**: `analysis/updates/duration_cuts.py`, `duration_cuts`, `finish_without_cuts`,
+  `uncut_durations_kept`.
+- **Deeper reading**: Formulas 5.11.
+
 ## Earned value and Earned Schedule
 
 Earned value is computed in labour hours against a baseline, with cost figures beside it when the

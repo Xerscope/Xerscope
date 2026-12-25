@@ -837,6 +837,55 @@ Pinned by tests/test_delay_by_code.py: hand cases (parallel, chain, start-to-sta
 start constraint, milestone, several values, not attributed) and 60 seeded random networks whose injected delays
 must be found again, the expected values coming from a forward pass written in the test.
 
+### 5.11 Duration cuts followed (analysis/updates/duration_cuts.py)
+
+A recovery is often a list of remaining durations made shorter before the work starts. The changelog shows each
+cut in the week it is made; this reading follows it to its outcome. It is xerscope's own: no source defines it,
+so it gives counts and dates, no ratio, no score and no threshold (ADR-0041).
+
+| Quantity | Definition |
+|---|---|
+| updates | in the order of their status dates; the last one is the update read, the first one loaded is the reference |
+| population | the tasks of the update read, not started in at least one update; milestones, levels of effort and WBS summaries left out |
+| first, planned | remaining duration (`remain_drtn_hr_cnt`) in the first and in the last update where the task is not started. Before the start, "the remaining duration is the same as the planned duration" (Durations Columns, below) |
+| cut | first − planned, when over 1 minute. A cut undone since is no cut; a cut made in several steps is one |
+| actual duration | working hours, on the task's calendar, from the actual start to the actual finish, or to the status date while in progress, less the working hours suspended: from suspend to resume when both dates exist; while in progress, to the status date when the resume date is missing or later. Blank for work in progress in a file with no status date |
+| outcome, not started | `to come` |
+| outcome, in progress | `under way`; `under way, already longer` when the actual duration is over planned + 1 minute: whatever comes next, the cut is not kept |
+| outcome, complete | `kept`: actual ≤ planned + 1 minute; `lost`: actual ≥ first − 1 minute; `partly kept` between; `actual dates missing` when one is |
+| days | `first_d`, `planned_d`, `cut_d`, `actual_d`: hours / hours per day of the task's calendar in the update read. The outcome is decided in hours; `cut_hr` is the cut in hours, before the days are rounded |
+| order of the rows | to come; under way, already longer; under way; kept; partly kept; lost; actual dates missing; then the largest cut, then Activity ID |
+| finish without the cuts to come (`finish_without_cuts`) | finish of `cpm.schedule(extra_hours)` with the `cut_hr` of every cut `to come` added back to its remaining duration, one shortened by an expected finish included; `shift_wd` = `finish_move_wd` from the recalculated finish, days lost negative. No cut to come: the finish itself, 0.0 |
+| tasks not cut (`uncut_durations_kept`) | complete, both actual dates, first and planned 1 minute apart at most: how many have actual ≤ planned + 1 minute, and how many there are. Uncut tasks overrun too: the cuts kept are read beside them |
+
+Worked example (`test_a_cut_is_partly_kept_when_the_work_took_longer_than_planned_and_less_than_at_first`), 8 h a
+day, Monday to Friday: 80 h in the first update, 56 h in the second, not started in both: first 10 d, planned 7 d,
+cut 3 d. Worked from Monday 9 to Wednesday 18 February 2026, 17:00: 8 days, 64 h. 56 < 64 < 80: partly kept.
+
+Sources of the actual duration, and their versions:
+
+- Oracle, P6 EPPM 26 help, [Durations Columns](https://docs.oracle.com/cd/G48897_01/p6help/en/47223.htm):
+  "The total working time from the activity Actual Start date to the Actual Finish date for completed activities,
+  or the total working time from the Actual Start date to the data date for in-progress activities. The actual
+  working time is computed using the activity's calendar."
+- Oracle, P6 Professional 24 help,
+  [Suspend or resume an activity's progress](https://docs.oracle.com/cd/F88968_01/client_help/en_US/suspend_or_resume_an_activity_s_progress.htm):
+  "The amount of time an activity's progress is suspended is considered nonworktime". The page of version 26 could
+  not be read.
+
+Limits:
+
+- The actual duration is counted on the task's calendar, as P6 does, also for a Resource Dependent task whose
+  planned duration came from the calendars of its resources.
+- A cut made in the very week the work started is not seen: the update that would show it shows the task started.
+- An expected finish shortens a remaining duration by itself, and reads as a cut.
+- A task whose Activity ID changed starts a new history.
+- A stop nobody recorded counts as work.
+- "Kept" compares durations only: a task can keep its cut and finish late.
+- The engine's own limits (5.1, `engine_gap_wd`) apply to the finish without the cuts to come.
+
+Pinned by tests/test_duration_cuts.py, on schedules counted by hand.
+
 ## 6. CPM output compared with P6 (analysis/cpm.py `compare_with_stored`, `compare_assignments`)
 
 The engine recalculates early/late dates and floats as described in the module

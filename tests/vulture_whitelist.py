@@ -12,6 +12,7 @@ from xerscope.analysis.baseline_resolution import Resolution
 from xerscope.analysis.cpm import CptResult
 from xerscope.analysis.evm import evm_series
 from xerscope.analysis.schedule.event_fragnet import Event, with_event
+from xerscope.analysis.updates.duration_cuts import duration_cuts, finish_without_cuts, uncut_durations_kept
 from xerscope.app.downloads import anonymizers_built
 from xerscope.app.glossary import unknown_acronyms
 from xerscope.app.remote_server import app
@@ -47,4 +48,9 @@ _ = [
     edge_on_another_calendar,  # tests/test_scale_random_network.py: the activities of an open question
     settled_activities,  # tests/test_scale_random_network.py: the activities of a rule P6 settled
     ss_lead_from_held_start,  # tests/test_scale_random_network.py: the activities of an open question
+    # Duration cuts followed (analysis/updates/duration_cuts.py): read by tests/test_duration_cuts.py, until the
+    # section of the Delay analysis page that shows them.
+    duration_cuts,
+    finish_without_cuts,
+    uncut_durations_kept,
 ]
