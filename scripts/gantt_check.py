@@ -557,6 +557,33 @@ def trace_logic(gantt, check) -> None:
     check("Esc again gives the page back", root.get_by_role("button", name="Full screen", exact=True).count() == 1)
 
 
+def relationship_changes(gantt, check) -> None:
+    """Under History, the count of the relationships changed in an update opens their list, a second press closes
+    it: X4030's predecessor C3050 goes from SS+10d to FS in the seventh update, one relationship changed."""
+    page, trace = gantt.page, gantt.page.locator("#logic_graph")
+    gantt.press("Expand all")
+    gantt.root.locator(".gcol .row.task", has_text="X4030").first.click()
+    settle(page)
+    gantt.press("Open Trace Logic")
+    settle(page)
+    trace.locator(".history-button").click()
+    count, changes = trace.locator(".by-update td button"), trace.locator(".link-changes")
+    check(
+        f"X4030 has one update with a relationship changed ({count.all_inner_texts()})",
+        count.all_inner_texts() == ["Δ1"],
+    )
+    count.first.focus()
+    page.keyboard.press("Enter")
+    lines = changes.locator("tr").all_inner_texts()
+    check(f"the count opens what changed ({lines})", len(lines) == 1 and "SS+10d → FS · type changed" in lines[0])
+    box, view = changes.bounding_box(), page.viewport_size
+    check("the list is in the window", box["y"] + box["height"] <= view["height"] and box["x"] >= 0)
+    page.keyboard.press("Enter")
+    check("a second press closes the list", changes.inner_text() == "")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(500)
+
+
 def bar_on_two_lines(gantt, check) -> None:
     """The bar that wraps on a narrower page takes its second line from the page, not from the rows."""
     page, size = gantt.page, gantt.page.viewport_size
@@ -1006,6 +1033,7 @@ def run_suite(browser, address, theme, size, shots, check, only=None, units=1) -
         (rows_sent_once, (gantt, check)),
         (full_screen, (gantt, check)),
         (trace_logic, (gantt, check)),
+        (relationship_changes, (gantt, check)),
         (bar_on_two_lines, (gantt, check)),
         (menu_and_tabs, (gantt, check)),
         *([] if phone else [(scaled_pages, (gantt, check)), (scaled_gantt, (gantt, check))]),
