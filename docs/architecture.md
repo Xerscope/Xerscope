@@ -276,6 +276,8 @@ and checks the code against it, both ways, so a change here must be made there t
 
 - `analysis/` is to be foldered by what a calculation compares (ADR-0049): `schedule`, `updates`, `quality`,
   `against_baseline`, `site`, `ask`, each importing only those before it. A new module goes in its folder.
+- `app/` is to be foldered too (ADR-0049): `access`, `base`, `baseline`, `files`, `page`, `debug`, each importing
+  only those before it; the pages (`views/`) and the two scripts Streamlit runs read them all.
 - `xer/` imports only `config.py`; it knows nothing of the layers above.
 - `dalux/` imports nothing of xerscope: it reads a file format of its own and no schedule.
 - `store.py` imports `xer/` and `config.py`; `export.py` imports `store.py`, `config.py` and
