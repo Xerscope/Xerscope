@@ -1,3 +1,5 @@
+from functools import partial
+
 import pandas as pd
 import streamlit as st
 
@@ -39,7 +41,7 @@ from xerscope.app.code_picker import pick_code_filter
 from xerscope.app.downloads import csv_download, sources_of
 from xerscope.app.session import counted
 from xerscope.app.sets import show_steps
-from xerscope.app.state import page_header, require_store
+from xerscope.app.state import keep_picks, open_in_gantt, page_header, require_store, show_in_gantt
 from xerscope.viz.charts import PPC_TARGET, build_ppc
 
 COMMITMENT_COLUMNS = [
@@ -258,12 +260,14 @@ def _show_asked(dates_asked: pd.DataFrame, late, snapshot, baseline) -> None:
         columns=ASKED_COLUMNS,
         max_height=ui.TABLE_LONG,
         key="ppc_asked",
+        open_task=partial(open_in_gantt, snapshot=snapshot),
         reading="ppc_asked",
         overrides={"bl_date": st.column_config.DatetimeColumn("BL date", format="YYYY-MM-DD")},
         empty="Every start and finish the baseline asks for is done or on its date.",
     )
     with st.expander("Population, step by step"):
-        show_steps(late, key="ppc_asked_funnel")
+        open_tasks = partial(show_in_gantt, snapshot=snapshot)
+        show_steps(late, key="ppc_asked_funnel", label="Asked by the baseline", open_tasks=open_tasks)
     csv_download(
         dates_asked,
         f"asked_by_baseline_{ui.stamp(snapshot.data_date)}.csv",
@@ -341,18 +345,21 @@ target = target_column.number_input(
     "xerscope's default (`PPC_TARGET`); Last Planner System (PPC) sets no fixed target in the sources this "
     "repository names.",
 )
+# both set before their widget, not as its default: the way back from the Gantt sets the same keys
+st.session_state.setdefault("ppc_overdue", True)
 include_overdue = overdue_column.checkbox(
     "Include commitments late at W−1",
-    value=True,
     key="ppc_overdue",
     help="Checked: a start or finish forecast before W−1's status date and still not done is committed "
     "for the week. Unchecked: only those forecast after W−1's status date commit.",
 )
 week_labels = store.labels[1:]
+if st.session_state.get("ppc_week") not in week_labels:
+    st.session_state["ppc_week"] = week_labels[-1]
+keep_picks("ppc_overdue", "ppc_week")
 week = week_column.selectbox(
     "Week ending",
     week_labels,
-    index=len(week_labels) - 1,
     key="ppc_week",
     help="The update W whose commitments are read: what W−1 forecast to start or finish by W's status date, "
     "against what W reports done. Pick a week; the first update has no W−1.",

@@ -236,6 +236,7 @@ carry no pointer logic of their own.
 | `progress.py` | series → MTA trend (`milestone_trend`), PPC (`ppc_series`), look-ahead (`lookahead_series`: tasks anticipated and made ready), `missed_commitments` over the series, `past_late_dates` between two updates, date variances, progress delta | PPC = W-1 finish and start commitments, W outcome |
 | `wbs.py` | snapshot → WBS tree with roll-ups (`tree`, `rollup`; `ROOT`) | % complete weighted by hours, else duration |
 | `activity_trail.py` | one activity and the activities around it, for the Gantt's task panel: `linked_chain` (the Activity IDs reached through its relationships, upstream, downstream or both, N links deep, every link or the driving ones), `logic_by_update` (in each update, the activity and the activities linked to it up to N links, with level, link, driving flag, P6's floats and constraints), `trail_by_update` (floats and constraints of a list of activities by update), `constraint_history` (the changelog's constraint rows by update), `driving_flags` | driving = `cpm.Schedule.links`, recalculated: P6 does not export its Driving flag ([cpm.md](cpm.md), Driving relationships) |
+| `task_selection.py` | rows → `TaskSelection(label, tasks, linked)`, the one form in which tasks go from a page to another (`selection_of`, `left_after` a funnel's step, `with_sequence`) | ADR-0047 |
 | `logic_graph.py` | Trace Logic's graph: `logic_graph` (the activities linked to one activity in either of two updates, by level, with their changelog rows and links; every one of them, however many), `links_with_driving` (each link of the two updates, its change and whether it drives in each) | changes = the rows of `changelog.py` and its `links_compared`; nothing measured here |
 | `logic_history.py` | the series seen from one task: `task_by_update` (finish, finish variance in wd on its calendar, remaining duration, total float, path, relationships added, deleted or changed against the update before) and `change_by_update` (per task, the updates where a watched value or a relationship changed) | Trace Logic |
 | `relationship_changes.py` | two snapshots → `relationship_changes`: their links with the kind of change, the driving flags (recalculated, and on the dates P6 stored) and whether each runs on the longest path, and the activities that stayed on it, entered or left it | composes `changelog.links_compared`, `logic_graph.links_with_driving`, `longest_path.longest_path`; measures nothing |
@@ -537,7 +538,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `loading` reads `baseline_warnings`, `files_window`, `kept_baselines`, `reading`, `session`, `sign_in`, `ui` and
   `window_draft`;
   `downloads` reads `baseline_file` and `session`;
-  `sets` reads `downloads` and `ui`;
+  `sets` reads `downloads`, `session` and `ui`;
   `xer_columns` reads `table_filters`;
   `diagnostic` reads `expected_finish_forms`, `recalculation_departures`, `table_filters` and `xer_columns`;
   `state` reads `baseline_export`, `baseline_warnings`, `baseline_window`, `baselines`, `downloads`, `loading`,
@@ -764,6 +765,7 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_driving.py` | the driving flag of each relationship: hand cases on calendar C8, the rule on P6's stored dates against the recalculated ones (reference files, held-out corpus), and against P6's own relationship date `TASKPRED.aref` |
 | `test_logic_graph.py` | Trace Logic on hand-made networks: both updates' links and tasks, levels, driving in either update, every neighbour drawn, the wording and sign of a change, no HTML from the file |
 | `test_activity_trail.py` | the task panel's analyses on hand-made networks: chain depth and direction, driving only, loops, levels, floats and constraints by update, constraint history |
+| `test_task_selection.py`, `test_task_selection_pages.py` | the invariants of a selection on any funnel and network; from a check to the Gantt, its sequence, and back |
 | `test_report.py` | the report: layout file read back, a hand-counted week, the figures of the pages, escaping, anonymization, the page's edits, the command |
 | `test_report_month.py` | the monthly report: a hand-counted month read week by week, its bounds, the reasons of the changes, anonymization, the page's two drafts, `--month` |
 | `test_dalux_reader.py` | a Dalux export built in code (`xlsxkit.py`): columns by title, statuses, dates, rows left out, files refused |
