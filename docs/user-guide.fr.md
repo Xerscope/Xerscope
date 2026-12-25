@@ -958,8 +958,8 @@ télécharger les tables Power BI depuis l'application, procédez comme suit :
 
 1. Dans la barre latérale, décidez si les téléchargements sont anonymisés. **Anonymous exports**
    (Exports anonymes) est activé par défaut : les téléchargements portent de nouveaux Task ID et de
-   nouveaux noms, et le reste du texte est vidé. Les pages affichent toujours les données des
-   fichiers eux-mêmes.
+   nouveaux noms, gardent les mots de xerscope et de P6, et perdent tout autre texte. Les pages
+   affichent toujours les données des fichiers eux-mêmes.
 2. Sur la page **Export for Power BI** (Export pour Power BI), dans **Format**, choisissez `parquet`
    ou `csv`.
 3. Si **Anonymous exports** est activé, cliquez sur **Prepare anonymized downloads** (Préparer les
@@ -1388,10 +1388,13 @@ Quand **Anonymous exports** est activé, un téléchargement vient après
 | **Debug** | **Build diagnostic** (Construire le diagnostic), puis **Download diagnostic (.zip)** | `xerscope_diagnostic.zip` |
 
 Dans un téléchargement anonymisé, les Task ID, les codes WBS et les identifiants de projet sont
-renommés, et les noms sont reconstruits à partir des nouveaux codes. Les colonnes que xerscope écrit
-lui-même sont conservées, et tout autre texte du fichier est vidé. Les dates, les durées, les unités
-et la logique sont conservées. Les coûts sont écrits à 0. Les nouveaux codes sont les mêmes dans
-tous les téléchargements d'une session et changent avec la session.
+renommés, et les noms sont reconstruits à partir des nouveaux codes. Les mots qu'écrivent xerscope et P6
+(un type de modification, une étape, un statut, un type de contrainte) sont conservés, et tout autre texte
+du fichier est vidé. Dans le fichier du journal des modifications, une ligne qui compare des noms indique
+le type de modification et laisse `before` et `after` vides ; `field` ne nomme ni la ressource d'une
+affectation, ni les deux tâches d'une relation. Les dates, les durées, les unités et la logique sont
+conservées. Les coûts sont écrits à 0. Les nouveaux codes sont les mêmes dans tous les téléchargements
+d'une session et changent avec la session.
 
 #### Barre latérale
 
