@@ -535,7 +535,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `baseline_comparison` reads `baseline_file`, `baselines`, `kept_baselines`, `session`, `ui` and `window_draft`;
   `baseline_window` reads `baseline_comparison`, `baseline_export`, `baseline_file`, `baselines`, `session`, `sign_in`, `ui`,
   `window_draft` and `xml_baselines`;
-  `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `cache`, `kept_baselines`, `session`,
+  `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `kept_baselines`, `session`,
   `ui` and `window_draft`;
   `files_window` reads `baseline_window`, `file_headers`, `session`, `sign_in`, `ui` and `window_draft`;
   `loading` reads `baseline_warnings`, `files_window`, `kept_baselines`, `reading`, `session`, `sign_in`, `ui` and
@@ -550,8 +550,9 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `tests/test_architecture.py` compares that sentence with `APP_EDGES`, module by module. `ui` is the shared look
   any module may read. The baseline domain (`baseline_file`, `baseline_export`, `baselines`, `baseline_comparison`,
   `baseline_window`,
-  `baseline_warnings`) never reads `state`, `loading` or `downloads`; of the pages' machinery only
-  `baseline_warnings` reads `cache`. `xer_columns` reads `table_filters` for `as_dates`, so `pv-compare` loads
+  `baseline_warnings`) never reads the pages' machinery: `state`, `loading`, `downloads` or `cache`. What it
+  keeps between two runs it holds with `session.session_cache`, keyed on `data_identity`, as the baselines
+  are. `xer_columns` reads `table_filters` for `as_dates`, so `pv-compare` loads
   no Streamlit. `state` is read by the pages only. No module reads
   a page and no page reads another. A new module or a new edge is written here and in `APP_EDGES` in the
   same change. A module of a sub-package of `app/` (a folder with an `__init__.py`; `views/` has none) is

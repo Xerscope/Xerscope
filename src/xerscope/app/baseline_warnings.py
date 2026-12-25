@@ -35,10 +35,18 @@ from xerscope.app.baseline_file import (
     separate_items,
 )
 from xerscope.app.baseline_window import baseline_options, baseline_short_name, fallback_choices
-from xerscope.app.baselines import apply_fallback_choice, baseline_for, baseline_from_choice, kind_of
-from xerscope.app.cache import memo
+from xerscope.app.baselines import apply_fallback_choice, baseline_for, baseline_from_choice, data_identity, kind_of
 from xerscope.app.kept_baselines import keep_baselines
-from xerscope.app.session import BASELINE_ASKED, BASELINE_SET, BL_EACH, BL_FILE, BL_NONE, BL_PLANNED, counted
+from xerscope.app.session import (
+    BASELINE_ASKED,
+    BASELINE_SET,
+    BL_EACH,
+    BL_FILE,
+    BL_NONE,
+    BL_PLANNED,
+    counted,
+    session_cache,
+)
 from xerscope.app.window_draft import open_window
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
@@ -403,7 +411,7 @@ def _renumbered_notice(sidebar, store: SnapshotStore) -> list[ui.Notice]:
     blank (``xer/pmxml.py``, the XML and the XER encode it differently), so no task can be told renumbered
     against it, and nothing is said rather than a renumbering invented.
     """
-    found = memo(("renumbered",), _renumbered_counts, store)
+    found = _renumbered_counts(store)
     if not found:
         return []
     tasks = counted(sum(found.values()), "task")
@@ -420,10 +428,19 @@ def _renumbered_notice(sidebar, store: SnapshotStore) -> list[ui.Notice]:
 
 
 def _renumbered_counts(store: SnapshotStore) -> dict[str, int]:
-    """Return the renumbered tasks per update (file -> count), once per data set and baseline.
+    """Return the renumbered tasks per update (file -> count), counted once per data set and baseline.
 
-    The sidebar draws the notice on every rerun of every page, and the GUID match reads every update.
+    The sidebar draws the notice on every rerun of every page, and the GUID match reads every update. Held as
+    the baselines are (``session_cache``): the baseline modules do not read the pages' memo.
     """
+    cache = session_cache("_renumbered", data_identity())
+    if "counts" not in cache:
+        cache["counts"] = _renumbered_per_update(store)
+    return cache["counts"]
+
+
+def _renumbered_per_update(store: SnapshotStore) -> dict[str, int]:
+    """Return the tasks of each update that carry a baseline task's GUID under another Activity ID (file -> count)."""
     found = {}
     for snapshot in store:
         baseline = baseline_for(snapshot, link=False)
