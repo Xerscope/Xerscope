@@ -81,7 +81,8 @@ def add_terms(found: Terms, snapshot: Snapshot) -> None:
         for value in values:
             text = fold(value)
             words.update(w for w in re.findall(r"[a-z]+", text) if len(w) >= 3)
-            abbreviated.update(w for w in re.findall(r"([a-z]+)\.", text) if len(w) >= MIN_ABBREVIATION)
+            # only from the first letter of a run: tried at each letter, a long run with no dot takes quadratic time
+            abbreviated.update(w for w in re.findall(r"(?<![a-z])([a-z]+)\.", text) if len(w) >= MIN_ABBREVIATION)
 
 
 def variants(snapshots: Iterable[Snapshot]) -> dict[str, list[list[str]]]:

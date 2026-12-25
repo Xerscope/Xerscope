@@ -177,6 +177,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   `~/.streamlit/config.toml` no longer counts there: move its names to that variable (docs/it-deployment-guide.md).
 - Reader: an `.xer` made of one very long %F line, or of thousands of repeated ones, is read in time linear in its
   length (CWE-407); a 0.2 MB file could hold the app for 11 s. What is read, warned about or refused does not change.
+- Ask the schedule: a file holding a very long name no longer holds the page of the Ask field, every reader's with it:
+  its words are read in one pass (CWE-1333).
 
 ## [1.0.0-rc.1] - not tagged yet
 

@@ -6,6 +6,7 @@ Every text is synthetic. A bound is far above the linear cost and far below the 
 from __future__ import annotations
 
 import random
+import re
 import string
 import time
 from pathlib import Path
@@ -14,9 +15,12 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 from askkit import read
+from xerkit import snap, todo
 
 from xerscope.analysis import query
+from xerscope.analysis.ask import generated
 from xerscope.analysis.standards import loads_standard, parse_target
+from xerscope.analysis.task_filters import fold
 from xerscope.app import file_headers, table_filters, ui
 from xerscope.xer import XerError, parse_text
 from xerscope.xer.parser import _Reader
@@ -223,3 +227,29 @@ def test_a_second_field_line_keeps_the_rows_under_it_only_when_it_repeats_the_fi
     raw = parse_text(TASK_TABLE + "%F\ttask_id\n%R\t1\n" + second_field_line + "%R\t2\n%E\n")
     assert raw.table("TASK")["task_id"].tolist() == task_ids
     assert raw.warnings == warnings
+
+
+def test_a_long_name_without_a_dot_gives_its_words_at_once():
+    """Boundary on the length: no dot ends the 40,000 letters, so no abbreviation is ever found."""
+    snapshot = snap([todo("A", task_name="x" * 40_000)])
+    assert seconds(generated.add_terms, {}, snapshot) < 1.0
+
+
+@pytest.mark.parametrize(
+    ("name", "abbreviations"),
+    [
+        ("elec. works", {"elec"}),
+        ("a.b.c.", set()),  # one letter each, under MIN_ABBREVIATION (3)
+        ("install.test.", {"install", "test"}),
+        ("no. 12", set()),  # 2 letters, one under MIN_ABBREVIATION
+        ("béton arm. 2e", {"arm"}),  # exactly 3 letters
+        ("no dot", set()),
+        ("...", set()),
+        ("x1elec.", {"elec"}),  # the digit cuts the run
+    ],
+)
+def test_an_abbreviation_is_the_whole_run_of_letters_before_its_dot(name, abbreviations):
+    """Metamorphic: the search that starts again at each letter finds the same words, in quadratic time."""
+    found = generated.terms([snap([todo("A", task_name=name)])])
+    restarted = {word for word in re.findall(r"([a-z]+)\.", fold(name)) if len(word) >= generated.MIN_ABBREVIATION}
+    assert found["TASK.task_name"][1] == abbreviations == restarted
