@@ -590,7 +590,7 @@ class Anonymizer:
         {"type", "status", "constraint", "reason", "check_id", "check", "check_status", "pred_type", "status_now",
          "differences", "previous", "now", "set", "pred_status", "succ_status",
          "id", "group", "result", "count", "target",
-         "alert", "link"}
+         "alert", "link", "due", "outlook"}
     )  # fmt: skip
 
     def _notes(self, notes: pd.Series) -> list[str]:

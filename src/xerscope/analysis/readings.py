@@ -381,6 +381,10 @@ SECTION_CAPTIONS: dict[str, str] = {
         "TMR: share of what that earlier plan held for this week that was done. The sources measure one "
         "and two weeks ahead; four and eight are this project's reading."
     ),
+    "What the baseline asks for in the next four weeks": (
+        "The starts and finishes the baseline dates in the 28 days after this status date, and those it dates "
+        "before that are still open, beside P6's dates in this update. Milestones and LOE left out."
+    ),
     "Progress by task": "Tasks whose % complete, earned or actual hours moved this week.",
     "Start and finish variance": (
         "Per task, working days of its calendar between its date in an earlier update and now (reference "
@@ -1122,6 +1126,20 @@ READINGS: dict[str, Reading] = {
             "Last Planner: Hamzeh, Ballard & Tommelein 2012 (TA and TMR one and two weeks ahead; four and eight "
             "are xerscope's reading); docs/formulas.md §4"
         ),
+    ),
+    "ppc_asked": Reading(
+        how=(
+            "One row per start or finish the baseline dates by the end of the four weeks that the schedule gives late, "
+            "does not date or no longer holds, or that is overdue: the baseline's date, P6's in this update, the "
+            "working days between them (late negative), what the schedule gives and the total float. "
+            "The CSV also has those done and on time."
+        ),
+        meaning="The delay to come: what the plan still counts on and the schedule has already moved.",
+        conclude=(
+            "act first on the rows with no float left; a row with float left does not move the finish yet. A task "
+            '"Not in the update" was deleted: ask why, the baseline still counts its hours.'
+        ),
+        source="docs/formulas.md §4; the dates are P6's, the list is xerscope's.",
     ),
     "ppc_progress": Reading(
         how=(

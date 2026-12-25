@@ -562,6 +562,15 @@ beyond Week1") and two (Hamzeh et al. 2012); beyond, the reading is xerscope's. 
 the 2016 benchmark (TA = FG/ACEFG) contradicts its own definition of TA; the 2012 figure is
 followed. Pinned by tests/test_lookahead.py.
 
+**What the baseline asks for** (`dates_asked_funnel(update, baseline)`, `analysis/baseline_lookahead.py`, a `Funnel`: the page shows its steps): the starts
+and finishes the baseline dates in the 28 calendar days after the status date (that instant left out, the last one
+included), and those it dates on or before it that the update holds and has not done (`overdue`). Milestones and LOE
+are left out, as in the PPC. `forecast_now` is the update's Start / Finish; `baseline_wd` = −(working days from the
+baseline's date to it) on the activity's calendar, late negative; `outlook` says whether it is done, on time (on or
+before the baseline's date), late within the four weeks, after them, without a date or not in the update. "Given" =
+done, on time or late within the four weeks. The task named first is the late finish with the lowest total float, then
+the longest delay. The list is xerscope's: neither P6 nor the PAM defines it. Pinned by tests/test_baseline_lookahead.py.
+
 **Progress delta** (`progress_delta(prev, cur, baseline)`), per activity of either update:
 
 | Column | Formula |
