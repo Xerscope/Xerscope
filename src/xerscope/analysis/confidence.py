@@ -14,7 +14,8 @@ import numpy as np
 import pandas as pd
 
 from xerscope.analysis.baseline import Baseline
-from xerscope.analysis.evm import CodeFilter, earned, performance_pct
+from xerscope.analysis.evm import CodeFilter, earned
+from xerscope.analysis.schedule.ev_techniques import performance_pct
 from xerscope.xer import Snapshot
 
 SAME = "same"

@@ -6,7 +6,8 @@ import pytest
 from xerkit import active, done, snap, todo
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.evm import earned, ev_point, ev_technique
+from xerscope.analysis.evm import earned, ev_point
+from xerscope.analysis.schedule.ev_techniques import ev_technique
 
 DATES = {"early_start_date": "2026-03-02 08:00", "early_end_date": "2026-03-13 17:00", "target_work_qty": "80"}
 
@@ -109,7 +110,7 @@ def test_known_codes_keep_their_results(code, state, pct):
 @pytest.mark.oracle("characterization")
 def test_wbs_milestones_technique_earns_like_activity_and_is_listed_as_not_modelled():
     """EC_WBS_pct (WBS milestones) is not modelled: its activity earns on its own % complete (25 % of
-    80 h = 20 h, as EC_Cmp_pct) and is named in not_modelled (evm.py NOT_MODELLED_TECHNIQUES)."""
+    80 h = 20 h, as EC_Cmp_pct) and is named in not_modelled (schedule/ev_techniques.py NOT_MODELLED_TECHNIQUES)."""
     a = active("A", wbs_id="W1", target_work_qty="80", phys_complete_pct="25", complete_pct_type="CP_Phys")
     baseline = Baseline.from_snapshot(snap([todo("A", **DATES)]))
     update = snap([a], wbs=_wbs("EC_WBS_pct"))

@@ -13,7 +13,7 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-from .text import fold
+from ..task_filters import fold
 
 Lexicon = dict[str, tuple[str, ...]]  # folded word -> the other words of its group
 GENERATED, CURATED = "generated", "curated"  # the folders of XERSCOPE_LEXICON

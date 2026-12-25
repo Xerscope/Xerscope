@@ -44,10 +44,10 @@ before 1.0.0, which freezes them.
 ## Verification
 
 `tests/test_architecture.py`: `STILL_FLAT` lists each module not moved with the folder that waits for it, so a new
-module beside them fails; `AT_THE_ROOT` names the one module that stays there, which may read no folder;
-`IMPORTS_BACK` lists the two imports that go the wrong way (`task_filters` reads `ask.text.fold`, `progress` reads
-`evm.performance_pct`); `CROWDED` lists the folders over ten. Each list is compared exactly, so it can only shrink.
-In `app/`, `baseline_warnings` reading `cache` is the one import to turn.
+module beside them fails; `AT_THE_ROOT` names the one module that stays there, which may read no folder; no import
+may read a later folder (the two that did are turned: `fold` is in `task_filters`, `performance_pct` in
+`schedule/ev_techniques`); `CROWDED` lists the folders over ten. Each list is compared exactly, so it can only
+shrink. In `app/`, `baseline_warnings` reading `cache` is the one import to turn.
 
 ## Consequences
 
@@ -58,5 +58,5 @@ In `app/`, `baseline_warnings` reading `cache` is the one import to turn.
 
 ## References
 
-- `tests/test_architecture.py`: `ANALYSIS_FOLDERS`, `STILL_FLAT`, `AT_THE_ROOT`, `IMPORTS_BACK`, `CROWDED`.
+- `tests/test_architecture.py`: `ANALYSIS_FOLDERS`, `STILL_FLAT`, `AT_THE_ROOT`, `CROWDED`.
 - Related: ADR-0001 (layers), ADR-0010 (the funnel), ADR-0047 (one task selection).
