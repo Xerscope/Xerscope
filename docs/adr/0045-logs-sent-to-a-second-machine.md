@@ -42,6 +42,10 @@ For the transport:
   has no account there, and the firewall lets it reach one port.
 - While the logs machine is off, lines wait on the app's disk, up to 1 GB.
 - Five failed sign-ins, each within 10 minutes of the one before, send one mail. It holds no address and no email.
+- The logs travel in TLS 1.3 only.
+- A `problem` or `could not look` of the certificate check sends a mail, once a day at most; no `ok` of it by the third
+  day sends another, which
+  is also the alert that lines stopped arriving (ADR-0046, "Watching the certificates").
 - A day's file goes after 90 days, as Pocket ID's audit log.
 
 ## Privacy
@@ -55,9 +59,10 @@ new is collected and nothing leaves the house but the text of the alert, which n
 
 - the logs machine loses its power, 100 lines are written meanwhile: none is missing once it is back;
 - the app's machine restarts or loses its power during that time: two lines at most are missing;
-- four refusals send no mail, the fifth sends one, without the address;
+- four refusals send no mail, the fifth sends one, without the address, however long the address and the host are;
 - a sender with a certificate of the same authority and another name is refused;
-- a line break inside a message does not make a second line.
+- a line break inside a message does not make a second line;
+- TLS 1.2 is refused by the logs machine.
 
 Measured with it on 2026-12-24: 20 000 lines of 1 kB sent at once, all received in 10 s; about 11 MB of memory for the
 receiver. Not run yet: the real machines (backlog).
@@ -66,8 +71,14 @@ receiver. Not run yet: the real machines (backlog).
 
 - The two lines a restart may lose stay in the journal of the app's machine.
 - An intruder on the app's machine can still send false lines, stop sending, or fill the disk of the logs
-  machine. Lines already sent stay. No alert says that the lines stopped (backlog).
-- A request with headers over Docker's 16 kB per line is cut, and a refusal cut there is not counted.
+  machine. Lines already sent stay. Lines that stop arriving are told on the third day (`silence.sh`); an intruder who is root
+  there can forge the daily `ok`.
+- rsyslog cuts a line at 8 kB (its default `maxMessageSize`), and what a visitor writes comes before the status the mail
+  reads: a header of 9 kB kept a failed sign-in out of the mail (seen on 2026-12-24 with the real Caddy and Pocket ID). caddy-auth's
+  access log now holds no request header, 253 characters of the host and 1000 of the address; the browser, 300
+  characters, comes after the status.
+- Pocket ID also takes a sign-in at `/api/webauthn/login/%66inish`, which the mail's rule does not match: caddy-auth
+  answers 404 to an encoded address of the two sign-in calls.
 
 ## References
 

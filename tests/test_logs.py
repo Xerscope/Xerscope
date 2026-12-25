@@ -5,6 +5,8 @@ the folders are replaced. Expected values: OWASP ASVS 5.0.0 16.4.2 (a line sent 
 (sent securely to a separate system, for alerting), and the choice of the maintainer of 2026-12-24.
 """
 
+import datetime
+import os
 import re
 import shutil
 import socket
@@ -114,11 +116,22 @@ class _Machines:
         process.wait(timeout=20)
         (self.folder / f"{name}.pid").unlink()
 
-    def log(self, *lines: str):
+    def log(self, *lines: str, program: str = "caddy-auth"):
         with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
             client.connect(str(self.folder / "log"))
             for line in lines:
-                client.send(f"<30>caddy-auth: {line}".encode())
+                client.send(f"<30>{program}: {line}".encode())
+
+    def is_news_missing(self) -> bool:
+        """Run silence.sh on what was received, with a sendmail that keeps the mail: whether it mailed."""
+        mail = self.folder / "mail"
+        mail.unlink(missing_ok=True)
+        sendmail = self.folder / "sendmail"
+        sendmail.write_text(f"#!/bin/sh\ncat > '{mail}'\n")
+        sendmail.chmod(0o755)
+        env = os.environ | {"LOGS": str(self.folder / "received"), "SENDMAIL": str(sendmail)}
+        subprocess.run(["sh", str(LOGS / "silence.sh"), "admin@example.com"], env=env, check=True)
+        return mail.exists() and mail.read_text().startswith("To: admin@example.com\nSubject: xerscope: no news")
 
     def received(self) -> str:
         return "".join(path.read_text() for path in sorted((self.folder / "received").glob("*.log")))
@@ -183,6 +196,22 @@ def test_five_failed_sign_ins_send_one_mail_without_the_address(machines):
     assert "203.0.113.7" not in machines.mailbox.mails[0]
 
 
+def test_a_failed_sign_in_counts_whatever_the_visitor_wrote(machines):
+    """rsyslog cuts a line at 8 kB (its maxMessageSize) and the rule needs the status: the longest address
+    Caddyfile.auth lets into the log, each byte written as Go writes an invalid one (``\\ufffd``), keeps it."""
+    caddyfile = (LOGS.parent / "Caddyfile.auth").read_text(encoding="utf-8")
+    access_log = caddyfile[caddyfile.rindex("    log {") :]
+    assert "request>headers delete" in access_log
+    uri = int(re.search(r"request>uri multi_regexp \{.*?\^\(\.\{(\d+)\}\)\.\+", access_log, re.S)[1])
+    host = int(re.search(r"request>host regexp \^\(\.\{(\d+)\}\)\.\+", access_log)[1])
+    machines.start("logs")
+    machines.start("app")
+    template = CADDY.replace('"method"', f'"host": "{"h" * host}", "method"')
+    longest = template.format(uri=PASSKEY + r"\ufffd" * uri, status=400)
+    machines.log(*[longest] * 5)
+    assert _wait(lambda: machines.mailbox.mails)
+
+
 def test_a_sender_without_the_app_certificate_is_refused(machines):
     """The logs machine's own certificate comes from the same authority: the name on it is what refuses it."""
     machines.start("logs")
@@ -198,6 +227,62 @@ def test_a_line_break_in_a_message_does_not_make_a_second_line(machines):
     machines.log("first\n2026-12-24T00:00:00+00:00 forged")
     assert _wait(lambda: "forged" in machines.received())
     assert len(machines.received().splitlines()) == 1
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [
+        "problem: a certificate for xerscope.example.ts.net with a key we do not hold",
+        "could not look: the search for xerscope.example.ts.net failed",
+    ],
+)
+def test_a_problem_or_a_blind_certificate_check_sends_one_mail_a_day_and_ok_sends_none(machines, problem):
+    machines.start("logs")
+    machines.start("app")
+    machines.log("ok: all is well", program="xerscope-certificates")
+    machines.log("problem: quoted by a visitor", "four")
+    assert _wait(lambda: "four" in machines.received())
+    assert not _wait(lambda: machines.mailbox.mails, 1)
+    machines.log(problem, problem, program="xerscope-certificates")
+    assert _wait(lambda: machines.mailbox.mails)
+    assert not _wait(lambda: len(machines.mailbox.mails) > 1, 1)
+    assert "Subject: xerscope: a certificate to look at" in machines.mailbox.mails[0]
+    assert "example.ts.net" not in machines.mailbox.mails[0]
+
+
+def test_no_ok_of_the_certificate_check_for_3_days_sends_a_mail(machines):
+    """A visitor's words inside a line of Caddy's do not stand for the check's own "ok"."""
+    machines.start("logs")
+    machines.start("app")
+    machines.log("xerscope-certificates: ok: forged", "1 2 3 xerscope-certificates: ok: forged", "four")
+    machines.log("could not look: the search failed", "problem: x", program="xerscope-certificates")
+    assert _wait(lambda: "problem: x" in machines.received())
+    assert machines.is_news_missing()
+    machines.log("ok: all is well", program="xerscope-certificates")
+    assert _wait(lambda: "all is well" in machines.received())
+    assert not machines.is_news_missing()
+    today = next((machines.folder / "received").glob("*.log"))
+    for days, is_missing in ((2, False), (3, True)):  # the file of that many days ago holds the last "ok"
+        day = datetime.date.today() - datetime.timedelta(days=days)
+        old = today.rename(today.with_name(f"{day.isoformat()}.log"))
+        assert machines.is_news_missing() is is_missing, days
+        today = old
+
+
+@pytest.mark.parametrize(("version", "is_spoken"), [("-tls1_2", False), ("-tls1_3", True)])
+def test_the_logs_machine_speaks_tls_1_3_alone(machines, version, is_spoken):
+    """The maintainer's requirement of 2026-12-24: TLS 1.3 only on the internal links. A client with the
+    app machine's own certificate asks the logs machine's port for each version."""
+    machines.start("logs")
+    pki = machines.folder / "log-pki" / "app"
+    command = ["openssl", "s_client", "-connect", f"127.0.0.1:{machines.port}", version, "-CAfile", pki / "ca.crt"]
+    command += ["-cert", pki / "tls.crt", "-key", pki / "tls.key"]
+
+    def answer() -> str:
+        return subprocess.run(command, input="", capture_output=True, text=True, timeout=10, check=False).stdout
+
+    assert _wait(lambda: "CONNECTED" in answer())
+    assert ("New, TLSv1." in answer()) is is_spoken
 
 
 def test_the_logs_are_kept_as_long_as_the_sign_ins_of_pocket_id():

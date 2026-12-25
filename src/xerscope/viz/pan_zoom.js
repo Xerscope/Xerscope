@@ -1,4 +1,4 @@
-// A sheet larger than its view: dragged from anywhere, zoomed with the wheel; the arrow keys, + and − and 0
+// A sheet larger than its view: dragged from anywhere, zoomed with the wheel; the arrow keys, + and −
 // do the same from the keyboard (WCAG 2.1.1, 2.5.7). Put before the scripts that use it (viz/gantt.py:
 // component_assets).
 const LEAST_SCALE = 0.1, MOST_SCALE = 2, DRAG_PX = 5, KEY_PAN_PX = 60;

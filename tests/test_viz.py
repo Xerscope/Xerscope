@@ -560,10 +560,20 @@ def test_index_labels_leave_to_the_legend_what_is_in_brackets_unless_two_names_w
     names = {"spi": "SPI (labor units)", "spi_4w": "SPI (4 weeks)", "productivity": "EV / AC (baselined work)"}
     figure = build_index_trend(table, names)
     texts = {label.text for label in figure.layout.annotations}
-    assert {"SPI (labor units) 0.681", "SPI (4 weeks) 0.70", "EV / AC 0.76"} < texts
+    assert {"SPI (labor units) 0.681", "SPI (4 weeks) 0.70", "EV / AC 0.76"} == texts
     assert [trace.name for trace in figure.data] == list(names.values())  # the legend: the whole names
     # the labels are in the margin: the axis ends a day after the last point, no further
     assert pd.Timestamp(figure.layout.xaxis.range[1]) == pd.Timestamp("2026-03-03")
+
+
+@pytest.mark.oracle("property")
+def test_the_alert_threshold_is_a_line_with_no_figure_on_it():
+    """ "0.95" was written on the line, over the first point of an index that starts near it: the text above the
+    chart says it."""
+    table = pd.DataFrame({"data_date": pd.to_datetime(["2026-03-02", "2026-03-09"]), "spi_4w": [0.93, 0.91]})
+    figure = build_index_trend(table, {"spi_4w": "SPI (4 weeks)"})
+    assert [shape.y0 for shape in figure.layout.shapes] == [1.0, 0.95]
+    assert [label.text for label in figure.layout.annotations] == ["SPI 0.91"]
 
 
 @pytest.mark.oracle("property")

@@ -68,5 +68,5 @@ def test_the_files_window_refuses_a_folder_outside_the_root(tmp_path, monkeypatc
     assert file_boxes(at)
     folder_input(at).input(str(elsewhere)).run()
     assert not at.exception, [e.value for e in at.exception]
-    assert any("Folder outside" in e.value for e in at.error)
+    assert any("outside the one xerscope may read" in e.value for e in at.error)
     assert not file_boxes(at)

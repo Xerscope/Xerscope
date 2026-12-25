@@ -19,7 +19,7 @@ In scope:
   downloads anonymised by default (*Anonymous exports*);
 - the container image: non-root, read-only root filesystem; port 8501 published on
   127.0.0.1 only in `compose.yaml`, none in `deploy/`;
-- the remote stack in `deploy/`: Tailscale Funnel, Caddy's rate limits and secret URL prefix,
+- the remote stack in `deploy/`: Tailscale Funnel, the visitor's TLS ended in Caddy (ADR-0046), Caddy's rate limits and secret URL prefix,
   each reader's passkey sign-in (Pocket ID, oauth2-proxy, the readers file, the app's session
   limits and "My sessions", ADR-0031), TLS with the internal CA of `pki.sh` between the
   containers (docs/security.md, Connections), the route and PKCE filter in front of Pocket ID, the app's container without a route to the internet, the data locked

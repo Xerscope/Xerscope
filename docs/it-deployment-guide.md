@@ -10,8 +10,8 @@ planners.
 ## Purpose, audience and status
 
 xerscope reads weekly Primavera P6 schedule exports (`.xer`) and reports on them. It is delivered as
-a Python package, as a container image of its web app, as a Caddy reverse proxy image, and as two
-Compose files.
+a Python package, as container images (the web app, and the five components that stand in front of it in option C)
+and as two Compose files.
 
 You decide the sensitivity of the data, the zone, the accreditation (homologation) and the hardening
 of the host. The guide gives you facts that you can check in the repository, and it makes no claim
@@ -32,7 +32,7 @@ Table 1 lists the four ways to run the web app and what the project tests for ea
 |---|---|---|---|
 | A | A planner's workstation, `uv run xerscope app`, loopback only | Yes: the source tree and [`uv.lock`](../uv.lock) | The test suite runs in CI on Python 3.11 and 3.14 on each push to `main` and on each pull request. The packaged setting `address = "localhost"` keeps the app on the loopback interface |
 | B | The local image with [`compose.yaml`](../compose.yaml), published on the host's loopback, no authentication | Yes | [`tests/test_docker.py`](../tests/test_docker.py) pins the loopback publication, the non-root user, the build from the lockfile and the build context. The CI job `container` builds the image, starts it, reads `/_stcore/health` on port 8501 and reads a mounted folder |
-| C | The remote stack [`deploy/compose.yaml`](../deploy/compose.yaml): Tailscale Funnel, Caddy, the app | Yes | `tests/test_docker.py` pins the layout. The CI job `deploy` validates the Compose file, starts `tailscale` and `caddy` and checks Caddy's answers, "without the app and without a tailnet login" ([`tests.yml`](../.github/workflows/tests.yml)). No test exercises Funnel, the tailnet policy or the certificate |
+| C | The remote stack [`deploy/compose.yaml`](../deploy/compose.yaml): Tailscale Funnel and Caddy on two nodes, oauth2-proxy and its session store, Pocket ID, the app | Yes | `tests/test_docker.py` pins the layout. The CI job `deploy` runs the stack without the app and without a tailnet login, behind a TCP relay, with certificates from Pebble, Let's Encrypt's test server, and checks its answers ([`tests.yml`](../.github/workflows/tests.yml)). The workflow [`signed-in.yml`](../.github/workflows/signed-in.yml) signs a reader in with a passkey against the whole stack. No test exercises Funnel, the tailnet policy or the certificate of Let's Encrypt itself |
 | D | An internal server behind your own reverse proxy and authentication, without Tailscale | No | No |
 
 The Docker procedures of this guide combine the shipped files with standard Docker and Compose
@@ -40,7 +40,8 @@ commands. The project tests the properties named in table 1, not each procedure 
 
 ### Versions
 
-The guide describes the repository at commit `4a8eab2`. The package version is `1.0.0rc1`
+The guide describes the repository as it stood on 2026-12-24; where it and a linked file differ, the file is right.
+The package version is `1.0.0rc1`
 ([`pyproject.toml`](../pyproject.toml)), and [`CHANGELOG.md`](../CHANGELOG.md) lists what
 it holds; its git tag and image tag are written `v1.0.0-rc.1` and `1.0.0-rc.1`. The command line has no `--version` option and the app
 shows its version on no page.
@@ -58,7 +59,7 @@ never writes to an export and never connects to a P6 database.
 
 The web app is a Streamlit application started by the `xerscope app` command. The same package
 provides a command line (`check`, `export`, `sample`, `lexicon`, and eight other commands). The
-Caddy image and the Tailscale image belong to option C only.
+Caddy, Tailscale, oauth2-proxy, Valkey and Pocket ID images belong to option C only.
 
 Two kinds of people use a deployment. Planners open the pages in a browser. An administrator of the
 host installs the files, places the exports in a folder and holds the secrets. Everything runs on
@@ -84,11 +85,15 @@ Table 2 gives the details and the exceptions.
 | Place | What it holds | Lifetime |
 |---|---|---|
 | Session memory of the app | Uploaded bytes, parsed files, computed results (at most 128 cached results per session), anonymiser mappings (at most four sets) | The session. How long Streamlit keeps a session after the browser leaves is not set by xerscope |
-| Process memory of the app | The lexicon of the **Ask the schedule** field, read once per process. It holds no session data | The process |
+| Process memory of the app | The lexicon of the **Ask the schedule** field, read once per process; in option C, the list of sign-ins seen and ended (the reader's `sub`, times, browser) | The process |
 | Temporary directory | An uploaded file over 1 MB passes through a temporary file while it arrives, unnamed on Linux and deleted when read (Streamlit's upload handler, as its source reads). In both Compose files `/tmp` is a tmpfs, that is, memory | The upload |
 | Lexicon folder (option C) | `generated/variants.toml` and `generated/report.txt`, written by `lexicon-init`; the app writes nothing there | Replaced at each run |
-| Volume `tailscale-state` (option C) | The identity of the Tailscale node | Until the volume is removed |
-| Container logs | See [Logging](#logging) in this guide | Set by the Docker service |
+| Volumes `tailscale-state` and `tailscale-auth-state` (option C) | The identity of each of the two Tailscale nodes | Until the volume is removed |
+| Volume `issuer-keys` (option C) | Pocket ID's public keys, which the app checks ID tokens with | Written again at each start |
+| Folder `pocket-id-data/` (option C) | The readers' accounts (name, email), their passkeys' public halves, the audit log of sign-ins | Until deleted; the audit log 90 days |
+| Folders `secrets/`, `pki/`, `readers/` (option C) | Three secret values; the internal CA and the keys of the hops; the list of the readers' account identifiers | Until deleted |
+| Folder `caddy-data/` (option C) | The certificate, the private key and the ACME account of each public name | Across restarts, until the folder is deleted |
+| Container logs, and the logs machine if you set one up (option C) | See [Logging](#logging) in this guide | The Docker service's setting; 90 days on the logs machine |
 | Exports folder | Your files, mounted read-only (`:ro`) in both Compose files | Yours |
 
 Downloads are built in memory. xerscope uses no Streamlit data cache (`st.cache_data`,
@@ -117,9 +122,10 @@ rebuilt from the new codes, costs are set to 0, other text is emptied, and the h
 become `ANON`. A file that still holds an original value is refused instead of being handed out.
 Dates, durations, units and logic are unchanged.
 
-Any visitor can turn the switch off for a session, and no setting forces it. With the switch off,
-the tables export is named `<project code>_xerscope_<format>.zip`. One place keeps traces of
-visitors: Caddy's log keeps their IP address.
+Any reader can turn the switch off for a session, and no setting forces it. With the switch off,
+the tables export is named `<project code>_xerscope_<format>.zip`. In option C several places keep traces of
+readers: the logs of the two Caddys (IP address), Pocket ID's accounts and audit log (email, address, browser) and the
+app's list of sign-ins ([security.md](security.md)).
 
 For your register, two points follow from the shipped files. The purpose of the processing is left
 to the host: the software reads the exports and draws the reports named in the system summary, and
@@ -218,47 +224,38 @@ own. Each option is therefore defined by what stands between a browser and port 
 
 ### Components and images
 
-Table 7 is the component inventory. Digests are not copied here because Dependabot moves them: the
-`FROM` lines of [`Dockerfile`](../Dockerfile) and
-[`deploy/caddy/Dockerfile`](../deploy/caddy/Dockerfile) are the reference.
+Table 7 is the component inventory. Digests are not copied here because Dependabot moves them: the `FROM` lines of each
+Dockerfile are the reference.
 
 **Table 7.** Components and images
 
 | Component | Built from | Versions | Runs as | Content |
 |---|---|---|---|---|
-| App image `ghcr.io/xerscope/xerscope` (local tag `xerscope:latest`) | `Dockerfile`: build stages on `ghcr.io/astral-sh/uv:0.13.8-trixie-slim`, runtime on `gcr.io/distroless/cc-debian13:nonroot`, each pinned by digest | CPython 3.14 (minor only); Streamlit 1.67.0, pandas 3.1.1, plotly 7.1.0 and pyarrow 26.0.1, as locked in `uv.lock` | `USER nonroot`, uid and gid 65532 (the base's values, as the `Dockerfile` reads) | The interpreter, `/app/.venv`, an empty `/data`, one Debian fix (`zlib1g`). No shell, no package manager, no pip (as the `Dockerfile` reads) |
-| Caddy image `ghcr.io/xerscope/xerscope-caddy` | `deploy/caddy/Dockerfile`: `caddy:2.11.9-builder` and `caddy:2.11.9`, each pinned by digest | Caddy 2.11.9, `github.com/mholt/caddy-ratelimit` at commit `5625512f24f6`, `golang.org/x/net` replaced by v0.63.0, Go 1.27.4 | The image's default user. Root in the stock image: not established | Caddy and the `rate_limit` module. The `Caddyfile` and the secrets come at run time |
-| Tailscale image | Not built by the project | `tailscale/tailscale:v1.104.7`, pinned by tag, not by digest | The image's default user, root according to the Compose file's comment: not established | Tailscale's own |
+| App image `ghcr.io/xerscope/xerscope` (local tag `xerscope:latest`) | [`Dockerfile`](../Dockerfile): build on `ghcr.io/astral-sh/uv`, runtime on `gcr.io/distroless/cc-debian13:nonroot`, each pinned by digest | CPython 3.14 (minor only); Streamlit, pandas, plotly and pyarrow as locked in `uv.lock` | uid and gid 65532 | The interpreter, `/app/.venv`, an empty `/data`. No shell, no package manager (as the `Dockerfile` reads) |
+| Caddy image `xerscope-caddy` (both nodes) | [`deploy/caddy/Dockerfile`](../deploy/caddy/Dockerfile) | Caddy 2.11.9, the `caddy-ratelimit` module at one commit, a config adapter of the project (no TLS session tickets) | 65532 | Caddy and the two modules |
+| Tailscale image `xerscope-tailscale` (both nodes) | [`deploy/tailscale/Dockerfile`](../deploy/tailscale/Dockerfile): the release compiled again with a fixed Go and `golang.org/x/net` | Tailscale 1.106.6 | The base image's user (root), with no capability | Tailscale's own |
+| oauth2-proxy image `xerscope-oauth2-proxy` | [`deploy/oauth2-proxy/Dockerfile`](../deploy/oauth2-proxy/Dockerfile), the same way | 7.15.6 | 65532 | One binary |
+| Session store: the Valkey project's image `valkey/valkey` (Docker Hub), not built here | Pinned by digest in `deploy/compose.yaml` | 9.2.2 | 65532 | Valkey, a key and value store (BSD licence) |
+| Pocket ID image `xerscope-pocket-id` | [`deploy/pocket-id/Dockerfile`](../deploy/pocket-id/Dockerfile): the release compiled again, with a patch that refuses PKCE `plain` and refresh tokens | 2.19.3 | 65532 | Pocket ID, the identity provider |
 | Fonts | `src/xerscope/app/static/` | Hanken Grotesk, IBM Plex Sans and IBM Plex Mono, latin subsets | Served by the app | Four `.woff2` files and their licence texts |
 
-The published images are built for one architecture: the workflow has no `platforms:` key and no
-emulation step, so the architecture is that of the `ubuntu-latest` runner (`linux/amd64`).
+The published images are built for one architecture, `linux/amd64`. The support periods and end-of-life dates of the
+third-party components are not provided.
 
-The maintenance status of the third-party components is not provided. The files give the versions of
-Streamlit, pandas, plotly, pyarrow, Caddy and Tailscale, not their support period or their
-end-of-life date.
-
-Browser-side content is limited by construction. Fonts come from the app, the Gantt's JavaScript and
-style sheet are files of the package, and the repository adds no external script or link to the
-page. What Streamlit's own JavaScript asks a browser to fetch is not established.
+Browser-side content is limited by construction. Fonts come from the app, the Gantt's JavaScript and style sheet are
+files of the package, and the policy `Caddyfile` sets lets the browser load from the site only.
 
 ### Networks and volumes
 
-In option B, `compose.yaml` has no `networks:` key: Compose creates one project network for the
-single service, and the only publication is `"127.0.0.1:8501:8501"`.
+In option B, `compose.yaml` has no `networks:` key: Compose creates one project network for the single service, and the
+only publication is `"127.0.0.1:8501:8501"`.
 
-In option C, `deploy/compose.yaml` has no `ports:` key and declares two networks. The network
-`egress` is an ordinary bridge to which `tailscale` alone is attached; `caddy`, which shares the
-network namespace of `tailscale`, has the same way out. The network `internal` is declared
-`internal: true`, which gives it no gateway, and `xerscope` is attached to it only, with the alias
-`app`. The service `caddy` has no network of its own: `network_mode: service:tailscale` places it in
-the network namespace of `tailscale`, where it listens on `127.0.0.1:8080`. Because `tailscale` is
-attached to both networks, that container itself has a path to `app:8501`. The service
-`lexicon-init` has `network_mode: none`.
-
-The Compose file sets no project name. Started from a folder called `deploy`, the project is
-`deploy`, the networks are `deploy_egress` and `deploy_internal`, and the volume is
-`deploy_tailscale-state`. Table 8 lists every mount of the two Compose files.
+In option C, `deploy/compose.yaml` has no `ports:` key and declares four networks. `egress` is an ordinary bridge, for
+the two Tailscale nodes (and each Caddy, which shares its node's network namespace). `internal` has no gateway: the app's
+node, oauth2-proxy and the app. `identity` has no gateway either: the identity node, oauth2-proxy, Pocket ID and
+`issuer-keys`. `sessions` has no gateway: oauth2-proxy and its session store. The identity node never shares a network with the app. `lexicon-init` has `network_mode: none`. Table 8
+lists every mount of the two Compose files; the secrets of `deploy/secrets/` come on top, as Compose secrets under
+`/run/secrets`.
 
 **Table 8.** Mounts of the two Compose files
 
@@ -266,8 +263,26 @@ The Compose file sets no project name. Started from a folder called `deploy`, th
 |---|---|---|---|
 | `compose.yaml` | `xerscope` | `./exports:/data` | Read-only |
 | `deploy/compose.yaml` | `tailscale` | `tailscale-state:/var/lib/tailscale` (named volume) | Read-write |
-| `deploy/compose.yaml` | `tailscale` | `./tailscale-serve.json:/config/serve.json` | Read-only |
+| `deploy/compose.yaml` | `tailscale-auth` | `tailscale-auth-state:/var/lib/tailscale` (named volume) | Read-write |
+| `deploy/compose.yaml` | `tailscale`, `tailscale-auth` | `./tailscale-serve.json:/config/serve.json` | Read-only |
 | `deploy/compose.yaml` | `caddy` | `./Caddyfile:/etc/caddy/Caddyfile` | Read-only |
+| `deploy/compose.yaml` | `caddy-auth` | `./Caddyfile.auth:/etc/caddy/Caddyfile` | Read-only |
+| `deploy/compose.yaml` | `caddy` | `./caddy-data/app:/data` | Read-write |
+| `deploy/compose.yaml` | `caddy-auth` | `./caddy-data/auth:/data` | Read-write |
+| `deploy/compose.yaml` | `caddy`, `caddy-auth`, `oauth2-proxy`, `issuer-keys`, `sessions` | `./pki/ca.crt:/pki/ca.crt` | Read-only |
+| `deploy/compose.yaml` | `sessions` | `./pki/sessions.crt:/pki/sessions.crt` | Read-only |
+| `deploy/compose.yaml` | `sessions` | `./pki/sessions.key:/pki/sessions.key` | Read-only |
+| `deploy/compose.yaml` | `xerscope` | `./pki/app.crt:/pki/app.crt` | Read-only |
+| `deploy/compose.yaml` | `xerscope` | `./pki/app.key:/pki/app.key` | Read-only |
+| `deploy/compose.yaml` | `oauth2-proxy` | `./pki/oauth2.crt:/pki/oauth2.crt` | Read-only |
+| `deploy/compose.yaml` | `oauth2-proxy` | `./pki/oauth2.key:/pki/oauth2.key` | Read-only |
+| `deploy/compose.yaml` | `pocket-id` | `./pki/idp.crt:/pki/idp.crt` | Read-only |
+| `deploy/compose.yaml` | `pocket-id` | `./pki/idp.key:/pki/idp.key` | Read-only |
+| `deploy/compose.yaml` | `xerscope`, `oauth2-proxy` | `./readers:/readers` | Read-only |
+| `deploy/compose.yaml` | `pocket-id` | `${XERSCOPE_IDP_DATA:-./pocket-id-data}:/app/data` | Read-write |
+| `deploy/compose.yaml` | `issuer-keys` | `./issuer_keys.py:/issuer_keys.py` | Read-only |
+| `deploy/compose.yaml` | `issuer-keys` | `issuer-keys:/issuer` (named volume) | Read-write |
+| `deploy/compose.yaml` | `xerscope` | `issuer-keys:/issuer` | Read-only |
 | `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_EXPORTS:-../exports}:/data` | Read-only |
 | `deploy/compose.yaml` | `xerscope`, `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}:/lexicon` | Read-only |
 | `deploy/compose.yaml` | `lexicon-init` | `${XERSCOPE_LEXICON_DIR:-./lexicon}/generated:/lexicon/generated` | Read-write |
@@ -294,25 +309,34 @@ a deliberate choice; put authentication in front."
 
 ### Option C: the shipped remote stack
 
-Option C is a public Internet entry point relayed by a third-party service, protected by one shared
-login. A request for `https://xerscope.<tailnet>.ts.net/<XERSCOPE_PATH>/` reaches Tailscale Funnel,
-which relays it to the `tailscale` container. In that address, `<tailnet>` stands for the name of
-your tailnet and `<XERSCOPE_PATH>` for the value of that variable. TLS ends in tailscaled
-([`deploy/tailscale-serve.json`](../deploy/tailscale-serve.json)). The request then goes to Caddy
-over loopback and to the app over `internal`, both over TLS with certificates of
-[`deploy/pki.sh`](../deploy/pki.sh).
+Option C is a public Internet entry point relayed by a third-party service, where each reader signs in with their own
+passkey ([ADR-0031](adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md)). A request for
+`https://xerscope.<tailnet>.ts.net/<XERSCOPE_PATH>/` reaches Tailscale Funnel, which relays it to the `tailscale`
+container. tailscaled forwards the TCP stream unopened ([`deploy/tailscale-serve.json`](../deploy/tailscale-serve.json))
+to Caddy over loopback, behind a PROXY protocol header: TLS ends in Caddy, which gets the certificate of the public name
+from Let's Encrypt and holds its key in `caddy-data/` ([ADR-0046](adr/0046-the-visitors-tls-ends-in-caddy.md)). Caddy
+asks oauth2-proxy whether the visitor holds a session; without one, the visitor is sent to Pocket ID, which has a public
+name of its own (`xerscope-auth.<tailnet>.ts.net`, a second node and a second Caddy) and asks for the passkey with its
+PIN or biometric. Every hop from Caddy inwards is TLS with the certificates of [`deploy/pki.sh`](../deploy/pki.sh).
 
-[`deploy/Caddyfile`](../deploy/Caddyfile) answers 404 to every path outside the prefix, before any
-authentication. Inside the prefix it applies a rate limit, then `basic_auth`, then answers 404 on
-`/_stcore/metrics` and `/_stcore/agent/*`, then proxies to `app:8501`. The prefix exists because, as
-the file's comment says, scanners find every `*.ts.net` name from the public certificate logs. The
-app's service is locked (`XERSCOPE_DATA_LOCKED: "true"`): no folder field, no `.xer` upload, no
-Debug page unless you ask for it. For the step-by-step on a Linux host, see the
-[deployment guide](deploy.md).
+Both public names answer TLS 1.3 only, with no session ticket and an ECDSA P-384 key from their next issuance. A reader
+needs a current browser: at the least Chrome 70, Edge 79, Firefox 63 or Safari 14 (iOS 12.2)
+([caniuse](https://caniuse.com/tls1-3)).
 
-A sensitive organisation has to weigh this option against its own rules. No ANSSI or CNIL text cited
-in this guide addresses third-party tunnelling or relay services by name. Table 9 therefore pairs
-each property of the shipped stack with the nearest recommendation among the cited documents.
+That Tailscale cannot read the traffic rests on the configuration. tailscaled runs on your host, holds the node key and
+receives all of port 443: a modified or reconfigured tailscaled could get its own certificate for the name and end the
+TLS there. It would show in the public Certificate Transparency logs, which the daily check of
+[deploy.md](deploy.md) §12 reads.
+
+[`deploy/Caddyfile`](../deploy/Caddyfile) answers 404 to every path outside the prefix, before any sign-in: scanners find
+every `*.ts.net` name in the certificate logs. Inside it, a rate limit comes first, then the sign-in, then the app. The
+identity node answers 404 without its own secret entry. The app's service is locked (`XERSCOPE_DATA_LOCKED: "true"`):
+no folder field, no `.xer` upload, no Debug page unless you ask for it. For the step-by-step on a Linux host, see the
+[deployment guide](deploy.md); for who may do what, the keys, the logs and the limits, [security.md](security.md).
+
+A sensitive organisation has to weigh this option against its own rules. No ANSSI or CNIL text cited in this guide
+addresses third-party tunnelling or relay services by name. Table 9 pairs each property of the shipped stack that a
+reviewer has to weigh with the nearest recommendation among the cited documents.
 
 **Table 9.** Properties of option C and the nearest recommendations
 
@@ -320,15 +344,12 @@ each property of the shipped stack with the nearest recommendation among the cit
 |---|---|---|
 | The app is reachable from the Internet | ANSSI-PA-054, R40 "Ne pas exposer d'applications métiers directement sur Internet" | "Celles-ci ne doivent être accessibles qu'une fois le poste nomade connecté au VPN de l'entité." |
 | Visitors' devices are not authenticated: no client certificate | ANSSI-PA-054, R40- "Dégradé À défaut - Authentifier les postes nomades avec une fonction dédiée en cas d'exposition d'applications métiers sur Internet" | "avec un serveur intermédiaire reverse-proxy et une configuration stricte reposant sur mTLS (mutual TLS)." The wording comes from the paragraph that introduces R40- |
-| Inbound requests arrive over connections that the `tailscale` container opens outward, since no port is published | ANSSI-PA-066, R4 "Rendre incontournable la passerelle Internet sécurisée" | "Tout système d'information nécessitant une interconnexion avec Internet doit être protégé par une passerelle Internet sécurisée" |
-| The relay is operated by a third party. What it can observe is Tailscale's design: not established | ANSSI-PA-066, R15- "Évaluer rigoureusement les risques d'une offre non qualifiée par l'ANSSI pour les fonctions relais externalisées" | "l'analyse de risque doit être menée avec d'autant plus de rigueur et d'exhaustivité." |
-| One login and one password hash serve every reader: none is told apart in a log, none can be revoked alone | Guide d'hygiène informatique, measure 8; CNIL security guide, fiche 4 "Authentifier les utilisateurs" | "les comptes d'accès doivent être nominatifs."; "interdire les comptes partagés entre plusieurs utilisateurs." |
-| No multi-factor authentication, no session timeout, no lock-out; attempts are bounded only by the rate limit of 300 requests per minute per address | ANSSI-PG-078, R1 "Privilégier l'authentification multifacteur"; R10 "Limiter dans le temps le nombre de tentatives d'authentification"; R12 "Limiter la durée de validité d'une session authentifiée" | "Les secrets temporaires de sessions (comme des cookies par exemple) doivent avoir une durée de vie limitée." |
-| The channel is encrypted up to tailscaled, on your host, then by TLS again on each hop inside the stack | ReCyF (working document), 8.1-EI/EE | "(par exemple : VPN TLS ou IPSec, protocoles applicatifs chiffrés comme TLS, SSH, etc.)." |
+| Inbound requests arrive over connections that the Tailscale containers open outward, since no port is published | ANSSI-PA-066, R4 "Rendre incontournable la passerelle Internet sécurisée" | "Tout système d'information nécessitant une interconnexion avec Internet doit être protégé par une passerelle Internet sécurisée" |
+| The relay is operated by a third party. As shipped it forwards the visitor's TLS unopened: it sees the names, addresses, times and sizes. A modified or reconfigured tailscaled on the host could get its own certificate and read the traffic | ANSSI-PA-066, R15- "Évaluer rigoureusement les risques d'une offre non qualifiée par l'ANSSI pour les fonctions relais externalisées" | "l'analyse de risque doit être menée avec d'autant plus de rigueur et d'exhaustivité." |
+| The reverse proxy, the web app and the relay's daemon run on one physical machine | ANSSI-PA-066, p. 16, R11 and R12 | See [security.md](security.md), "One physical machine" |
 
-Two more properties have no counterpart in table 9. The hosts and ports that the `tailscale`
-container needs are not established by the files, and no proxy variable is set. A visitor who holds
-the login can turn off **Anonymous exports** and download plain tables.
+A reader can turn off **Anonymous exports** and download plain tables. The hosts and ports that the Tailscale containers
+need are not established by the files, and no proxy variable is set.
 
 ### Option D: an internal server behind your own reverse proxy
 
@@ -336,37 +357,29 @@ Option D is not shipped and not tested. It is your own integration, and you test
 holds no Compose file for it, and `tests/test_docker.py` pins the Funnel layout of
 `deploy/compose.yaml`.
 
-Three shipped parts can be reused unchanged. The app image listens on `0.0.0.0:8501` inside its
-container, and what reaches it is decided by the network it joins. The `xerscope` and `lexicon-init`
-service definitions of `deploy/compose.yaml` carry the lock, the upload limits, the memory and
-process limits and the `internal` network. The `xerscope-caddy` image holds Caddy and the rate-limit
-module only, so it can run another `Caddyfile`.
+Two shipped parts can be reused. The app image listens on `0.0.0.0:8501` inside its container, and what reaches it is
+decided by the network it joins. The `xerscope` service definition of `deploy/compose.yaml` carries the
+lock, the upload limits, the memory and process limits and the `internal` network; `lexicon-init` has memory and process
+limits and no network (`network_mode: none`).
 
-Three files would have to be adapted, each for a reason that the file itself shows:
-
-- `deploy/compose.yaml`: the `tailscale` service, its volume and the `egress` network no longer
-  apply. On `caddy`, `network_mode: service:tailscale` and `depends_on: [tailscale]` refer to that
-  service, so Caddy needs a network shared with `xerscope` and a way in.
-- `deploy/Caddyfile`: `default_bind 127.0.0.1` makes Caddy reachable from its own network namespace
-  only. The `tls` line makes Caddy serve TLS on `:8080`: your proxy has to use HTTPS and trust
-  `pki/ca.crt`.
-  `trusted_proxies static 127.0.0.1/32` names tailscaled: unless it names your proxy, the rate limit
-  and the log see one address for everybody. The `Strict-Transport-Security` header and the
-  `; Secure` added to cookies assume that visitors arrive over HTTPS.
-- `deploy/tailscale-serve.json`: no longer used.
+The `xerscope` service also sets `XERSCOPE_SIGN_IN: required`: it then shows no page unless the proxy passes the ID token
+of an OpenID Connect sign-in that the app can check (`XERSCOPE_ISSUER`, `XERSCOPE_OIDC_CLIENT_ID`, the public keys of
+`issuer-keys`, the readers file). Keep oauth2-proxy and its provider for that, or remove those lines and leave the sign-in
+to your proxy alone: the app then has no authentication of its own. The two Caddyfiles and the Tailscale services are
+written for Funnel: another entry point needs its own configuration.
 
 Whatever reverse proxy stands in front, the app needs five things from it:
 
 - WebSocket: the upgrade on `/_stcore/stream` passes.
-- `Host` header: it reaches the app unchanged. Streamlit 1.67.0 accepts the WebSocket when the host
-  of the `Origin` header equals the request's `Host`. Otherwise it accepts only localhost, the
-  server address, its own IP addresses or `server.corsAllowedOrigins`, which nothing sets.
-- Prefix: the app serves `/`. `STREAMLIT_SERVER_BASE_URL_PATH` is not set and a test forbids it, so
-  a proxy that publishes the app under a prefix strips the prefix and keeps the trailing slash.
-- TLS: the app has none. Streamlit marks its XSRF cookie `Secure` only when it holds the certificate
-  itself, which is why the shipped `Caddyfile` appends `; Secure`.
-- Authentication: the app has none. On an instance without Caddy, `/_stcore/metrics` and
-  `/_stcore/agent/openapi.json` answer 200 to anyone who reaches the port.
+- `Host` header: it reaches the app unchanged. Streamlit accepts the WebSocket when the host of the `Origin` header equals
+  the request's `Host`. Otherwise it accepts only localhost, the server address, its own IP addresses or
+  `server.corsAllowedOrigins`, which nothing sets.
+- Prefix: the app serves `/`. `STREAMLIT_SERVER_BASE_URL_PATH` is not set and a test forbids it, so a proxy that
+  publishes the app under a prefix strips the prefix and keeps the trailing slash.
+- TLS: in option C the app serves TLS itself (`STREAMLIT_SERVER_SSL_CERT_FILE`); without it, Streamlit does not mark its
+  XSRF cookie `Secure`, so the proxy has to.
+- Authentication: on an instance without it, `/_stcore/metrics` and `/_stcore/agent/openapi.json` answer 200 to anyone
+  who reaches the port.
 
 ## Flow matrix
 
@@ -414,20 +427,23 @@ Table 12 lists the flows of the remote stack.
 
 | When | Source | Destination | Port, protocol | Opened by | Purpose |
 |---|---|---|---|---|---|
-| Run | Any browser on the Internet | Tailscale's public endpoint for `xerscope.<tailnet>.ts.net` | 443, HTTPS | The visitor | The published URL |
-| Run | `tailscale` container | Tailscale's services | Not established by the files | tailscaled, through `egress` | Control plane and relays. The file's comment states that "the only outbound traffic is Tailscale's own" |
-| Run | tailscaled | Caddy, `127.0.0.1:8080` of the shared namespace | 8080, HTTPS | tailscaled | Requests relayed by Funnel |
-| Run | Caddy | `app:8501` on `internal` | 8501, HTTPS and WebSocket | Caddy | Authenticated requests |
-| Run | Health check inside the app container | `localhost` of the container | 8501, HTTPS | Docker, every 30 s | `GET /_stcore/health` |
+| Run | A reader's browser | Tailscale's public endpoint for `xerscope.<tailnet>.ts.net` and `xerscope-auth.<tailnet>.ts.net` | 443, HTTPS (TLS 1.3) | The reader | The app and the sign-in |
+| Run | `tailscale`, `tailscale-auth` | Tailscale's services | Not established by the files | tailscaled, through `egress` | Control plane and relays |
+| Run | Each tailscaled | Its Caddy, `127.0.0.1:8080` of the shared namespace | 8080, TCP (the reader's TLS, PROXY protocol) | tailscaled | Forwarded from Funnel, unopened |
+| Run | Both Caddys | Let's Encrypt: `acme-v02.api.letsencrypt.org`, `acme-staging-v02.api.letsencrypt.org` | 443, HTTPS | Caddy, through `egress` | Certificate orders and renewals; the staging host after a failed order |
+| Run | `caddy` | `oauth2:4443` on `internal` | 4443, HTTPS | Caddy | The session of each request, the sign-in pages |
+| Run | `oauth2-proxy` | `sessions:6379` on `sessions` | 6379, TLS 1.3 | oauth2-proxy | The readers' sessions |
+| Run | `caddy` | `app:8501` on `internal` | 8501, HTTPS and WebSocket | Caddy | Signed-in requests |
+| Run | `caddy-auth`, `oauth2-proxy`, `issuer-keys` | `idp:1411` on `identity` | 1411, HTTPS | Each of them | The sign-in pages, the code exchange and the sign-out, the public keys |
+| Run | Health check inside the app container | `localhost` of the container | 8501, HTTPS | Docker | `GET /_stcore/health` |
 | Run, at each start | App container | `checkip.amazonaws.com` | 80, then 443 | Streamlit | Attempted, and without a route: `internal` has no gateway |
+| Run, optional | The host | Your logs machine | 6514, RELP over TLS | rsyslog | Every log line ([deploy.md](deploy.md) §12) |
+| Run, once a day, optional | The host | `api.certspotter.com` | 443, HTTPS | The certificate check | The certificates logged for the two public names |
 | On demand | `lexicon-init` | None | None | None | `network_mode: none` |
-| Install, update | Docker host | `ghcr.io` | 443, HTTPS | `docker compose pull` | The app and Caddy images. A login is needed while the packages are private |
-| Install, update | Docker host | Docker Hub | 443, HTTPS | `docker compose pull`, `docker run` | `tailscale/tailscale:v1.104.7`, and the stock `caddy:2.11.9` when you hash a password with the documented command |
-| Install | Administrator's browser | Tailscale's admin console | 443, HTTPS | Administrator | Tailnet policy and auth key. Third-party service, not described by the files |
+| Install, update | Docker host | `ghcr.io`, or Docker Hub for its copy | 443, HTTPS | `docker compose pull` | The five images. A login is needed while the packages are private |
+| Install | Administrator's browser | Tailscale's admin console | 443, HTTPS | Administrator | Tailnet policy and two auth keys. Third-party service, not described by the files |
 
-Nothing listens on the host in option C: the file has no `ports:` key and no host network. The
-certificate of the public name is obtained by Tailscale. The remote deployment guide says that
-Tailscale asks Let's Encrypt for it on the first request: not established.
+Nothing listens on the host in option C: the file has no `ports:` key and no host network.
 
 ### Flows of option D
 
@@ -439,8 +455,11 @@ start-up request to `checkip.amazonaws.com`.
 
 At run time, every outbound flow of the app can be blocked on every option. A request to
 `checkip.amazonaws.com` fails without consequence: Streamlit ignores the error. In option C, the
-outbound flows of the `tailscale` container are the only ones the stack needs, and the files do not
-list them.
+stack needs two kinds of outbound flow, both through `egress`: those of the two Tailscale containers,
+which the files do not list, and outbound HTTPS (443) from each Caddy to Let's Encrypt:
+`acme-v02.api.letsencrypt.org`, and `acme-staging-v02.api.letsencrypt.org`, which Caddy tries after a
+failed order. Without this flow no certificate is issued at the first start, and none is renewed
+later.
 
 The app runs with no Internet access once its image is present. Building the image needs the
 Internet (table 11), so option B runs offline once `xerscope:latest` exists on the host. Option C as
@@ -452,82 +471,82 @@ This section lists every account, system user, secret and setting of the shipped
 
 ### Accounts and system users
 
-Table 13 lists the accounts. The app exposes no administration interface and the `Caddyfile` sets
-`admin off`: administration is access to the host, that is, to the Docker service, the files of the
-deployment and the exports folder.
+Table 13 lists the accounts. Caddy's admin API is off (`admin off`): administration is access to the host, that is, to
+the Docker service, the files of the deployment and the exports folder, and, in option C, Pocket ID's admin account. The
+app has no role: every reader sees every export ([security.md](security.md), "Who may do what").
 
 **Table 13.** Accounts and system users
 
 | Account | Where | Rights | Notes |
 |---|---|---|---|
-| Application accounts | None | None | The app has no login, no role and no user list |
-| Shared login of option C | `XERSCOPE_USER` and `XERSCOPE_PASSWORD_HASH`, read by Caddy's `basic_auth` | Every page of the app | One login for all readers |
-| App container user | `USER nonroot` (65532) in the image; `user: "${XERSCOPE_UID:-65532}:${XERSCOPE_GID:-65532}"` in option C | Reads the exports folder; `lexicon-init` writes `generated/` | The exports folder must be readable by that uid |
-| `caddy` container user | No `user:` key | The image's default user, with `NET_BIND_SERVICE` as its only capability | Root in the stock image: not established |
-| `tailscale` container user | No `user:` key | The image's default user, with no capability | Root according to the file's comment: not established |
+| Readers (option C) | Pocket ID, one account each, listed by `sub` in `readers/emails.txt` | Every page of the app | A passkey with its PIN or biometric; removed one by one |
+| Pocket ID administrator (option C) | Pocket ID, the first account | Adds and removes accounts, clients and API keys | A passkey; behind the identity node's secret entry |
+| Container users | `65532` for the app, both Caddys, oauth2-proxy, the session store, Pocket ID and `issuer-keys` | The app reads the exports folder; `lexicon-init` writes `generated/` | The app's uid can be changed (`XERSCOPE_UID`) |
+| Tailscale containers' user | No `user:` key | The image's default user (root), with no capability | |
 | Host account that runs Docker | Your host | Docker's own | Left to the host |
 | Tailnet administrator | Tailscale's admin console | Policy, keys, nodes | Third-party account, option C only |
 | Supplier account | None | None | The supplier needs no remote access and the shipped files open none |
 
 ### Authentication and sessions
 
-Options A and B have no authentication. In option C, the browser sends the login and the password
-with each request (HTTP basic authentication), and Caddy's `basic_auth` checks the password against
-a bcrypt hash. Caddy's configuration holds the hash, not the password. A request without the
-password receives 401: the CI job `deploy` asserts it. What a wrong password receives and whether
-the stored hash is salted are Caddy's behaviour: not established. The documented hash command uses
-`--algorithm bcrypt --bcrypt-cost 10`. Nothing in the files enforces a password length or
-composition. ANSSI-PG-078 distinguishes memory-hard derivation functions (R29) from iterative ones
-(R29-). The text names scrypt and Argon2 for the first and PBKDF2 for the second; it does not name
-bcrypt.
+Options A and B have no authentication. In option C, a reader signs in with a passkey: Pocket ID requires the device's
+PIN or biometric (two factors), e-mail is never a factor, sign-ups are off. oauth2-proxy runs the OpenID Connect
+sign-in (code flow, PKCE S256, nonce) and keeps the session in a `__Host-` cookie; Caddy asks it on every request; the
+app checks the ID token's signature itself and reads the readers file at every click and every HTTP request.
 
-The rate limit is 300 requests per minute per client address (`events 300`, `window 1m`,
-`ipv6_prefix 64`), applied before the password check, inside the prefix only. The 404 answers
-outside the prefix are not limited. A client over the limit receives 429 with `Retry-After`. There
-is no lock-out and no delay after wrong passwords. The shipped files provide no multi-factor
-authentication and no connection to an identity provider.
+- A session lasts 8 hours at most, and ends after 30 minutes without an action.
+- **Sign out** ends it, in every tab: the app refuses a copy of the cookie from then on.
+- A reader sees their sign-ins on **My sessions** and ends one or all others. Removing a reader's line locks them out at
+  once, open pages included.
+- Pocket ID's own session ends when it sends the reader back to the app.
 
-The app has no session timeout, no idle timeout, no log-out and no audit trail, and HTTP basic
-authentication has no log-out either. What a password change does to sessions that are already open
-is not established. Table 14 lists the browser-side protections and where each is set.
+What this does not close: a copy of the cookie of a session nobody signs out is good until it is 30 minutes idle or
+8 hours old; after a sign-out by the typed address, only a page the copy had already opened lives on, by the same limits;
+a copy of Pocket ID's cookie lives its 15 minutes ([ADR-0031](adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md)). Each Caddy lets an address make 300 requests a
+minute (`ipv6_prefix 64`), before any sign-in work, and Pocket ID 10 failed passkeys in a row, then 1 every 5 seconds. No
+account is ever locked. Table 14 lists the browser-side protections and where each is set.
 
 **Table 14.** Browser-side protections
 
 | Protection | Value | Set by |
 |---|---|---|
 | XSRF protection | `enableXsrfProtection = true`, `enableCORS = true` | Packaged Streamlit settings, every option |
-| XSRF cookie `_streamlit_xsrf` | `Path=/`, `SameSite=Lax`, no `HttpOnly` (the page's script reads it); `Secure` appended by `header >Set-Cookie (.*) "$1; Secure"` | Streamlit 1.67.0; `deploy/Caddyfile`, option C |
-| Framing and content | `Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'none'"` | `deploy/Caddyfile` |
-| HSTS | `Strict-Transport-Security "max-age=31536000; includeSubDomains"` | `deploy/Caddyfile` |
-| Other headers | `Referrer-Policy no-referrer`, `X-Content-Type-Options nosniff`, `Permissions-Policy "camera=(), microphone=(), geolocation=()"`, `header -Server`, `Connection close` except on a WebSocket handshake | `deploy/Caddyfile` |
+| Session cookie | `__Host-xerscope`: `Secure`, `HttpOnly`, `SameSite=Lax`. It is a ticket to a session the server holds: signing out ends every copy | oauth2-proxy and its session store, option C |
+| XSRF cookie `_streamlit_xsrf` | `Path=/`, `SameSite=Lax`, no `HttpOnly` (the page's script reads it), `Secure` | Streamlit; `deploy/Caddyfile`, option C |
+| Content and framing | A `Content-Security-Policy` that lets the browser load from the site only, `frame-ancestors 'self'` | `deploy/Caddyfile` |
+| Cross-site | A sign-out started by another site and a WebSocket from another origin get 403 | `deploy/Caddyfile` |
+| HSTS | `Strict-Transport-Security "max-age=31536000; includeSubDomains"` | `deploy/Caddyfile`, `deploy/Caddyfile.auth` |
+| Other headers | `Referrer-Policy no-referrer`, `X-Content-Type-Options nosniff`, `Permissions-Policy`, no `Server` | Both Caddyfiles |
 | Caching | `Cache-Control no-store` on `/`, `/index.html` and `/media/*` | `deploy/Caddyfile` |
 | Table export | `disableDataExport = true`, `toolbarMode = "viewer"` | Packaged Streamlit settings |
 | Error details | `STREAMLIT_CLIENT_SHOW_ERROR_DETAILS: none` | `deploy/compose.yaml` |
 
-No `X-Frame-Options` header is set. The headers of `deploy/Caddyfile` do not exist in options A and
-B, where the app answers directly and names itself in a `server: uvicorn` header.
+The headers of the Caddyfiles do not exist in options A and B, where the app answers directly and names itself in a
+`server: uvicorn` header.
 
 ### Secrets
 
-No default credential is shipped. [`deploy/.env.example`](../deploy/.env.example) holds placeholders
-only, and Compose stops when one of the three required values is missing. Table 15 lists the
-secrets.
+No default credential is shipped. [`deploy/.env.example`](../deploy/.env.example) holds placeholders only, and Compose
+stops when a required value is missing. Table 15 lists the secrets; [security.md](security.md) gives each one's renewal
+and what to do when it leaks.
 
 **Table 15.** Secrets
 
-| Secret | Placeholder in `.env.example` | Where it lives | Notes |
-|---|---|---|---|
-| `TS_AUTHKEY` | `tskey-auth-...` | `deploy/.env`; environment of `tailscale` | Read on the first start only (`TS_AUTH_ONCE: "true"`). Defaults to empty |
-| `XERSCOPE_USER` | `<login>` | `deploy/.env`; environment of `caddy` | Required |
-| `XERSCOPE_PASSWORD_HASH` | `'$2a$10$...'` | `deploy/.env`; environment of `caddy` | Required. Without the single quotes, Compose reads the `$` signs as variables and keeps `$2a$10` only |
-| `XERSCOPE_PATH` | `<random>` | `deploy/.env`; environment of `caddy` | Required. The secret URL prefix, no slash. `openssl rand -hex 12` prints 24 characters. Nothing validates the value, and it is also used as a regular expression in the log filters |
-| Node identity | None | Volume `tailscale-state` | Where the TLS certificate and its key live is not established |
-| Anonymisation key | None | Session memory, `secrets.token_bytes(32)` | One per session |
+| Secret | Where it lives | Notes |
+|---|---|---|
+| `TS_AUTHKEY`, `TS_AUTHKEY_AUTH` | `deploy/.env`; environment of the two Tailscale containers | Single use, read on the first start only; delete them afterwards |
+| `cookie_secret` | `deploy/secrets/`, mode 600 | Signs oauth2-proxy's session cookie |
+| `sessions_client`, `sessions_acl` | `deploy/secrets/`, mode 600 | The session store's password (`sh sessions.sh`), and its hash with the account's rights |
+| `idp_encryption_key` | `deploy/secrets/` | Pocket ID's private keys at rest |
+| `oidc_client_secret` | `deploy/secrets/` | oauth2-proxy to Pocket ID |
+| `pki/*.key` | `deploy/pki/` | TLS between the containers, 397 days |
+| Certificate keys and ACME accounts of the two public names | `deploy/caddy-data/` | Made by Caddy |
+| Node identities | Volumes `tailscale-state`, `tailscale-auth-state` | Whoever holds one takes the name |
+| `XERSCOPE_PATH`, `XERSCOPE_AUTH_PATH` | `deploy/.env`; environment of the two Caddys | Secret URL prefixes against scanners, not factors |
+| Anonymisation key | Session memory | One per session |
 
-The file `deploy/.env` holds those values in clear, and `.gitignore` keeps it out of git. Its
-protection is the permissions of the folder: left to the host. Caddy reads its three values when its
-container is created. The build context of the app image is `pyproject.toml`, `uv.lock`, `README.md`
-and `src/` only, so the image holds no export and no secret.
+`.gitignore` keeps these files out of git. Their protection is the permissions of the folder. The build context of the app
+image is `pyproject.toml`, `uv.lock`, `README.md` and `src/` only, so the image holds no export and no secret.
 
 ### Settings read by the app
 
@@ -558,28 +577,27 @@ image.
 
 ### Settings of option C
 
-Table 17 lists the 13 variables that `deploy/compose.yaml` reads from `deploy/.env`.
+Table 17 lists the variables that `deploy/compose.yaml` reads from `deploy/.env`.
 
 **Table 17.** Variables that `deploy/compose.yaml` reads from `deploy/.env`
 
 | Variable | Default | Effect |
 |---|---|---|
-| `TS_AUTHKEY`, `XERSCOPE_USER`, `XERSCOPE_PASSWORD_HASH`, `XERSCOPE_PATH` | See table 15 | Secrets |
+| `TS_AUTHKEY`, `TS_AUTHKEY_AUTH`, `XERSCOPE_PATH`, `XERSCOPE_AUTH_PATH` | See table 15 | Secrets |
+| `XERSCOPE_HOST`, `XERSCOPE_AUTH_HOST` | None: required | The two public names. Passkeys are bound to the second: never rename it |
+| `XERSCOPE_OIDC_CLIENT_ID` | None: required | The client created in Pocket ID |
 | `XERSCOPE_EXPORTS` | `../exports` | Host folder mounted read-only on `/data` |
-| `XERSCOPE_UID`, `XERSCOPE_GID` | `65532` | Account of the `xerscope` and `lexicon-init` containers, and owner of the app's tmpfs |
-| `XERSCOPE_IMAGE` | `ghcr.io/xerscope/xerscope:latest` | Image of `xerscope` and `lexicon-init` |
-| `XERSCOPE_CADDY_IMAGE` | `ghcr.io/xerscope/xerscope-caddy:latest` | Image of `caddy` |
+| `XERSCOPE_UID`, `XERSCOPE_GID` | `65532` | Account of the `xerscope` and `lexicon-init` containers |
+| `XERSCOPE_IMAGE`, `XERSCOPE_CADDY_IMAGE`, `XERSCOPE_TAILSCALE_IMAGE`, `XERSCOPE_OAUTH2_PROXY_IMAGE`, `XERSCOPE_POCKET_ID_IMAGE` | `ghcr.io/xerscope/...:latest` | The five images |
+| `XERSCOPE_SESSIONS_IMAGE` | `docker.io/valkey/valkey`, by digest | The session store: set it for a mirror of the same image |
 | `XERSCOPE_MEM_LIMIT` | `2g` | Memory limit of `xerscope` and of `lexicon-init` |
 | `XERSCOPE_LOAD_WORKERS` | `1` | See table 16 |
-| `XERSCOPE_LEXICON_DIR` | `./lexicon` | Host folder mounted on `/lexicon`. The mounts are unconditional, although `.env.example` calls the line optional |
+| `XERSCOPE_LEXICON_DIR` | `./lexicon` | Host folder mounted on `/lexicon`. The mounts are unconditional |
+| `XERSCOPE_IDP_DATA` | `./pocket-id-data` | Pocket ID's accounts and passkeys |
 | `XERSCOPE_DEBUG_PAGE` | Empty | See table 16 |
 
-Three settings are not reachable from `.env`: a baseline file named by `XERSCOPE_BASELINE` (a
-commented line of `deploy/compose.yaml`), the node's `hostname: xerscope`, and the rate limit
-(`events` in `deploy/Caddyfile`). The file also fixes `HOME: /home/nonroot` for the app, and for
-`tailscale` it sets `TS_USERSPACE: "true"`, `TS_STATE_DIR: /var/lib/tailscale`,
-`TS_SERVE_CONFIG: /config/serve.json`, `TS_EXTRA_ARGS: --advertise-tags=tag:xerscope` and
-`TS_NO_LOGS_NO_SUPPORT: "true"`, and no proxy variable.
+A baseline file named by `XERSCOPE_BASELINE` (a commented line of `deploy/compose.yaml`), the node names and the rate
+limit (`events` in the Caddyfiles) are not reachable from `.env`.
 
 ## Container hardening against ANSSI-FT-082
 
@@ -599,24 +617,24 @@ Table 18 gives the position of each file. The titles are the document's.
 |---|---|---|
 | R1 "Isoler les systèmes sensibles de fichiers de l'hôte" | Met: no `privileged:` key; the only mount is `./exports:/data:ro` | Met: no `privileged:` key; no mount of `/`, `/dev`, `/proc`, `/sys` or the Docker socket (table 8) |
 | R2 "Restreindre l'accès aux périphériques de l'hôte" | Not applicable: no `devices:` key | Not applicable: no `devices:` key; `TS_USERSPACE: "true"` needs no TUN device |
-| R3 "Interdire la connexion du conteneur au réseau bridge docker0" | Left to the host (Docker service). The service joins the project network that Compose creates | Left to the host. Every service names its networks, `network_mode: service:tailscale` or `network_mode: none` |
+| R3 "Interdire la connexion du conteneur au réseau bridge docker0" | Left to the host (Docker service). The service joins the project network that Compose creates | Left to the host. Every service names its networks, `network_mode: service:...` or `network_mode: none` |
 | R4 "Isoler l'interface réseau de l'hôte" | Met: no `network_mode: host` | Met: no host network (pinned by `tests/test_docker.py`) |
-| R5 "Créer un réseau dédié pour chaque connexion" | Met by Compose's default: no `networks:` key, so one project network serves the one service and its one published port | Partly met: `egress` and `internal` are dedicated, but `caddy` shares the network namespace of `tailscale`, so those two are not separated |
+| R5 "Créer un réseau dédié pour chaque connexion" | Met by Compose's default: no `networks:` key, so one project network serves the one service and its one published port | Partly met: `egress`, `internal`, `identity` and `sessions` are dedicated, but each Caddy shares the network namespace of its Tailscale node |
 | R6 "Dédier des namespaces PID, IPC et UTS pour chaque conteneur" | Met: no `pid:`, `ipc:` or `uts:` key | Met: no `pid:`, `ipc:` or `uts:` key |
 | R7 "Dédier un namespace USER ID pour chaque conteneur" | Left to the host (Docker service) | Left to the host; the uid that reads the exports folder changes under a remap |
 | R7+ "Restreindre la création des Namespace USER ID à l'utilisateur root" | Left to the host (kernel setting) | Left to the host |
 | R7- "Restreindre le partage du Namespace USER ID de l'hôte" | Not applicable: no `userns_mode:` key | Not applicable: no `userns_mode:` key |
-| R8 "Interdire l'utilisation des capabilities" | Met: `cap_drop: [ALL]` | Met for `tailscale`, `xerscope` and `lexicon-init`: `cap_drop: [ALL]`. Not met for `caddy`: see R8- |
-| R8- "Limiter l'utilisation des capabilities" | Not applicable | Used by `caddy`: `cap_drop: [ALL]` and `cap_add: [NET_BIND_SERVICE]`. The file's reason: the binary carries that file capability and the kernel refuses to run it with an empty bounding set. Caddy listens on 8080. The document's list of 19 "sensibles" capabilities does not hold `CAP_NET_BIND_SERVICE`; of that capability it says that the application "doit être configurée sur des ports non priviligiés", which Caddy is (8080) |
+| R8 "Interdire l'utilisation des capabilities" | Met: `cap_drop: [ALL]` | Met: `cap_drop: [ALL]` on every service, nothing added back |
+| R8- "Limiter l'utilisation des capabilities" | Not applicable | Not applicable |
 | R9 "Dédier les Control groups pour chaque conteneur" | Met: no `cgroup_parent:` key | Met: no `cgroup_parent:` key |
 | R10 "Limiter l'utilisation de la mémoire de l'hôte pour chaque conteneur" | Met: `mem_limit: ${XERSCOPE_MEM_LIMIT:-2g}`, `memswap_limit` equal to it (no swap) | Met: `mem_limit` on every service, `memswap_limit` equal to it (no swap) |
 | R11 "Limiter l'utilisation du CPU de l'hôte pour chaque conteneur" | Partly met: `cpu_shares: 512`, a weight that acts when the host is short of CPU. No quota: Docker refuses to start a container with one on a kernel without CFS bandwidth control | Partly met: `cpu_shares` on every service, the app's (512) below the sign-in's (1024). No quota, for the same reason |
-| R12 "Restreindre en lecture le système de fichiers racine de chaque conteneur" | Met: `read_only: true` | Met: `read_only: true` on the four services |
+| R12 "Restreindre en lecture le système de fichiers racine de chaque conteneur" | Met: `read_only: true` | Met: `read_only: true` on every service |
 | R12- "Limiter l'écriture de l'espace de stockage de chaque conteneur" | Not applicable: R12 is met | Not applicable |
 | R12- - "Limiter l'écriture de l'espace de stockage de l'ensemble des conteneurs" | Not applicable | Not applicable |
 | R13 "Créer un système de stockage pour les données non persistantes" | Met: tmpfs on `/tmp` (`mode=1777,size=256m`) and `/home/nonroot` (`mode=700,size=16m`), owned by 65532 | Met: each tmpfs has a size and a mode |
-| R14 "Créer un système de stockage pour les données persistantes ou partagées" | Met for the read-only part: `./exports:/data:ro`. No writable mount | Partly met: read-only mounts carry `:ro`. The writable ones (`tailscale-state`, `generated/`) carry no size limit |
-| R15 "Restreindre l'accès aux répertoires et aux fichiers sensibles" | Met by the mount list. File permissions: left to the host | Met by the mount list and by the uid of `XERSCOPE_UID`. Permissions on `deploy/.env`, the exports and the lexicon folder: left to the host |
+| R14 "Créer un système de stockage pour les données persistantes ou partagées" | Met for the read-only part: `./exports:/data:ro`. No writable mount | Partly met: read-only mounts carry `:ro`. The writable ones (the three volumes, `caddy-data/`, `pocket-id-data/`, `generated/`) carry no size limit |
+| R15 "Restreindre l'accès aux répertoires et aux fichiers sensibles" | Met by the mount list. File permissions: left to the host | Met by the mount list and by each account. Permissions on `deploy/.env`, `secrets/`, the exports and the lexicon folder: left to the host |
 | R16 "Exporter les journaux avec Docker" | Left to the host (Docker service). No `logging:` key | Left to the host. No `logging:` key, by choice stated in the file's header |
 | R16- "Exporter les journaux depuis l'intérieur du conteneur" | Not met: no exporter in the image | Not met: no exporter in any container |
 
@@ -635,16 +653,20 @@ Table 19 lists the limits that each service carries.
 
 | Service | Memory | Processes | CPU | tmpfs | Restart | Health check |
 |---|---|---|---|---|---|---|
-| `xerscope` (option B) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | `cpu_shares: 512` | `/tmp` (`mode=1777,size=256m`), `/home/nonroot` (`mode=700,size=16m`) | `unless-stopped` | The image's |
-| `tailscale` | `mem_limit: 256m` | `pids_limit: 128` | `cpu_shares: 1024` | `/tmp:mode=1777,size=16m`, `/var/run/tailscale:mode=755,size=1m` | `unless-stopped` | None |
-| `caddy` | `mem_limit: 256m` | `pids_limit: 128` | `cpu_shares: 1024` | `/tmp`, `/data`, `/config`, `size=16m` each | `unless-stopped` | None |
-| `xerscope` (option C) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | `cpu_shares: 512` | `/tmp` (`mode=1777,size=256m`), `/home/nonroot` (`mode=700,size=16m`) | `unless-stopped` | The image's |
-| `lexicon-init` | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 64` | `cpu_shares: 256` | None | `"no"` | Disabled |
+| `xerscope` (option B) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | `cpu_shares: 512` | `/tmp` (`size=256m`), `/home/nonroot` (`size=16m`) | `unless-stopped` | The image's |
+| `xerscope` (option C) | `${XERSCOPE_MEM_LIMIT:-2g}` | `pids_limit: 256` | `cpu_shares: 512` | The same | `unless-stopped` | Its own, over TLS |
+| `tailscale`, `tailscale-auth` | `256m` | `128` | `1024` | `/tmp`, `/var/run/tailscale` | `unless-stopped` | None |
+| `caddy`, `caddy-auth` | `256m` | `128` | `1024` | `/tmp`, `/config`, `size=16m` each | `unless-stopped` | None |
+| `oauth2-proxy` | `128m` | `64` | `1024` | None | `unless-stopped` | None |
+| `sessions` | `128m` | `32` | `1024` | `/data` (`size=1m`) | `unless-stopped` | None |
+| `pocket-id` | `256m` | `128` | `1024` | `/tmp` (`size=16m`) | `unless-stopped` | None |
+| `issuer-keys` | `128m` | `32` | `256` | None | `on-failure:5`; runs once at each start | Disabled |
+| `lexicon-init` | `${XERSCOPE_MEM_LIMIT:-2g}` | `64` | `256` | None | `"no"` | Disabled |
 
 The image's health check is
 `HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3`, a request to
-`http://127.0.0.1:8501/_stcore/health` made with the image's Python. The service `caddy` waits for
-`tailscale` to be started, not healthy (`depends_on: [tailscale]`).
+`http://127.0.0.1:8501/_stcore/health` made with the image's Python. `depends_on` waits for a service to be started, not
+healthy.
 
 The header of `deploy/compose.yaml` states that on a kernel without the memory and process cgroups,
 Docker drops the limit with a warning and the stack still starts. Its comments give one sizing
@@ -677,8 +699,8 @@ l'organisation ou officiels (de la distribution ou de d'un éditeur) doivent êt
 
 ### Registries and tags
 
-The workflow [`image.yml`](../.github/workflows/image.yml) publishes two images,
-`ghcr.io/xerscope/xerscope` and `ghcr.io/xerscope/xerscope-caddy`. It runs only as the last job
+The workflow [`image.yml`](../.github/workflows/image.yml) publishes five images under `ghcr.io/xerscope/`: `xerscope`,
+`xerscope-caddy`, `xerscope-tailscale`, `xerscope-oauth2-proxy` and `xerscope-pocket-id`. It runs only as the last job
 (`publish`) of the `tests` workflow, on a push to `main` or of a `v*` tag. It runs only when eight
 jobs succeeded: `lint`, `oracle-report`, `test`, `fitness`, `audit`, `crosscheck`, `container` and
 `deploy`. Table 20 lists the tag rules.
@@ -692,16 +714,13 @@ jobs succeeded: `lint`, `oracle-report`, `test`, `fitness`, `audit`, `crosscheck
 | `sha-<short>` | `type=sha` | Every build |
 
 A package on ghcr.io is private when first published, and the repository's own daily scan logs in to
-pull the two images. The visibility of the packages is a registry setting that the files do not
+pull the images. The visibility of the packages is a registry setting that the files do not
 show. A copy goes to Docker Hub only when the workflow's secret `DOCKERHUB_TOKEN` and variable
 `DOCKERHUB_IMAGE_OWNER` are set.
 
-In `deploy/compose.yaml`, the references of the app and Caddy images are the variables
-`XERSCOPE_IMAGE` and `XERSCOPE_CADDY_IMAGE`, so a reference to an internal registry needs no edit of
-the file. The Tailscale reference is a literal on the `image:` line of the `tailscale` service.
-`deploy/.env.example` documents the pinned form `tag@sha256:<digest>`. For the steps, see
-[Import the images into an internal registry](#import-the-images-into-an-internal-registry) in this
-guide.
+In `deploy/compose.yaml`, the references of the five images are variables (table 17), so a reference to an internal
+registry needs no edit of the file. `deploy/.env.example` documents the pinned form `tag@sha256:<digest>`. For the steps,
+see [Import the images into an internal registry](#import-the-images-into-an-internal-registry) in this guide.
 
 ### Provenance, SBOM and attestation
 
@@ -720,9 +739,9 @@ docker buildx imagetools inspect ghcr.io/xerscope/IMAGE_NAME@sha256:IMAGE_DIGEST
 docker buildx imagetools inspect ghcr.io/xerscope/IMAGE_NAME@sha256:IMAGE_DIGEST --format '{{json .SBOM}}'
 ```
 
-`IMAGE_NAME` is `xerscope` or `xerscope-caddy`, and `IMAGE_DIGEST` is the digest of the image, 64
+`IMAGE_NAME` is one of the five, and `IMAGE_DIGEST` is the digest of the image, 64
 hexadecimal characters. Whether the attestation verifies against a Docker Hub copy is not
-established. The Tailscale image has no attestation from this project, and its tag can be moved.
+established.
 
 ### Sources that a build draws on
 
@@ -732,13 +751,12 @@ Table 21 lists the upstream sources of a build from source and how each is pinne
 
 | Source | Used for | Pinning |
 |---|---|---|
-| `ghcr.io/astral-sh/uv:0.13.8-trixie-slim` | Build stages of the app image | Tag and digest |
-| `gcr.io/distroless/cc-debian13:nonroot` | Runtime stage of the app image | Tag and digest |
-| Debian archive | `OS_FIXES` (`zlib1g`) | `package=version`; the `Dockerfile` comment states that apt verifies the archive signature. A second comment states that the distroless base at its present digest ships the same fixed version, which makes the entry redundant |
-| uv's managed CPython | The interpreter | `PYTHON_VERSION=3.14`: the minor version only |
-| PyPI | The Python dependencies | Exact versions and sha256 hashes in `uv.lock`; both `uv sync` calls use `--locked` |
-| `caddy:2.11.9-builder`, `caddy:2.11.9` | Caddy image | Tag and digest |
-| Go modules | `caddy-ratelimit`, `golang.org/x/net` | One commit and one version. The build fails unless the binary records the expected versions and lists `http.handlers.rate_limit` |
+| `ghcr.io/astral-sh/uv`, `gcr.io/distroless/cc-debian13` | Build and runtime stages of the app image | Tag and digest |
+| Debian archive | `OS_FIXES`, empty at this date | `package=version` |
+| uv's managed CPython | The interpreter | The minor version only |
+| PyPI | The Python dependencies | Exact versions and sha256 hashes in `uv.lock`; `uv sync --locked` |
+| `caddy`, `tailscale`, `golang`, `oauth2-proxy`, `pocket-id`, `vite-plus` base images | The four other images | Tag and digest |
+| Go modules and the pages of Pocket ID | The compiled releases, `caddy-ratelimit` | One version or commit each, checked against Go's checksum database or the release's lock file; each build fails unless the binary records the expected versions |
 
 The patch level of CPython is not pinned, so two builds of the same commit can differ, and the
 reproducibility of the images is not established. The local image is built by `build: .` in
@@ -753,14 +771,14 @@ Table 22 lists the checks that run in the supplier's pipeline. They do not cover
 | Check | Scope | When | Blocking |
 |---|---|---|---|
 | Trivy (`.github/trivy/scan.sh`) | App image built from the commit | Job `container` | A HIGH or CRITICAL finding that has a fix fails the job and blocks the publication. A finding without a fix is listed only |
-| Trivy | Caddy image and the Tailscale image | Job `deploy`, every event | Same rule. Two dated exceptions for the Tailscale image: CVE-2026-78661 (`golang.org/x/net` v0.60.0), `expired_at: 2026-12-09`, and CVE-2026-124709 (OpenSSL, `libssl3` and `libcrypto3` 3.5.9-r0), `expired_at: 2026-12-17`. Before the scan, the job checks that the three Tailscale binaries hold no `golang.org/x/net/html` code and load no shared library |
-| Trivy | The two published `latest` images | [`scanner.yml`](../.github/workflows/scanner.yml), every day at 04:41 UTC | Does not gate a publication |
+| Trivy | The four other images and the session store's | Job `deploy`, every event | Same rule; no exception file |
+| Trivy | The five published `latest` images and the session store's pinned one | [`scanner.yml`](../.github/workflows/scanner.yml), every day | Does not gate a publication |
 | `pip-audit@2.10.1` (OSV and PyPI), `bandit@1.9.4 -r src -ll` | Locked dependencies, source | Job `audit`, every run of `tests` | Blocks the publication |
 | CodeQL, `security-and-quality` queries | Python sources | Push and pull request to `main`, Mondays at 05:17 UTC | Separate workflow |
 | Dependabot | Python, Actions, Docker, Compose | Weekly (daily for the Trivy image), seven-day cooldown | Proposes updates |
 
-Every action of the workflows is pinned by commit SHA. The `caddy-ratelimit` commit is bumped by
-hand: Dependabot does not read it. Nothing in either stack updates itself.
+Every action of the workflows is pinned by commit SHA. The versions compiled from source and the `caddy-ratelimit`
+commit are bumped by hand. Nothing in either stack updates itself.
 
 ### Supplier commitments
 
@@ -821,54 +839,37 @@ build.
 
 ### Install and start option C
 
-To run the remote stack, you need Docker with Compose, a tailnet whose policy grants Funnel to
-`tag:xerscope`, an auth key with that tag, and access to the three images. The policy and the key
-are created in Tailscale's admin console: the remote deployment guide describes them.
+To run the remote stack, you need Docker with Compose, `openssl`, a tailnet whose policy grants Funnel to `tag:xerscope`,
+two auth keys with that tag, and access to the five images and to the session store's on Docker Hub. Follow the [deployment guide](deploy.md), in this order:
+§3 (the internal CA with `sh pki.sh <app-uid>`, the `caddy-data/` folders, the files of `secrets/` with `sh sessions.sh`, the readers
+file, Pocket ID's folder, the two keys), §4 (the files on the host), §6 (`.env` and the first start), then §3 again for
+the administrator's passkey, the client of oauth2-proxy and the readers. Then:
 
-1. In the `deploy` folder, create the settings file:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-2. In `.env`, fill in `TS_AUTHKEY`, `XERSCOPE_USER`, `XERSCOPE_PASSWORD_HASH`, `XERSCOPE_PATH` and
-   `XERSCOPE_EXPORTS`. The comments of `.env.example` give the command that generates the hash and
-   the command that generates the prefix. Keep the single quotes around the hash.
-3. In `.env`, set `XERSCOPE_LEXICON_DIR` to an existing folder that holds `generated/` and `curated/`,
-   owned by the app's account. The mounts are unconditional, and what Docker
-   does with a missing folder is not established.
-4. Check that the settings are complete:
+1. Check that the settings are complete:
 
    ```bash
    docker compose config --quiet
    ```
 
-   A missing required value stops the command with a message such as
-   `required variable XERSCOPE_USER is missing a value: login for the password prompt`.
-5. Start the stack:
-
-   ```bash
-   docker compose up -d
-   ```
-
-6. Read the state of Funnel:
+2. Read the state of Funnel on both nodes:
 
    ```bash
    docker compose exec tailscale tailscale funnel status
+   docker compose exec tailscale-auth tailscale funnel status
    ```
 
-7. Open `https://xerscope.<tailnet>.ts.net/<XERSCOPE_PATH>/`, with the trailing slash. The browser
-   asks for the login and the password.
+3. Open `https://xerscope.<tailnet>.ts.net/<XERSCOPE_PATH>/`, with the trailing slash. The browser asks for your passkey.
+4. Set up the logs machine and the daily certificate check ([deploy.md](deploy.md) §12), if you keep them.
 
 ### Stop the app or change a setting
 
-To stop option B or C, run `docker compose down`. In option C the volume `tailscale-state` stays, so
-the node keeps its identity. To stop option A, press `Ctrl+C` in the terminal: Streamlit prints
+To stop option B or C, run `docker compose down`. In option C the volumes stay, so the two nodes keep their
+identities; every reader signs in again. To stop option A, press `Ctrl+C` in the terminal: Streamlit prints
 `Stopping...`, then Python prints a traceback that ends with `KeyboardInterrupt`.
 
-To change a setting or a secret of option C, edit `deploy/.env`, then run `docker compose up -d`
-again. Compose recreates the services whose configuration changed. After a change of
-`XERSCOPE_PATH`, the old URL answers 404.
+To change a setting of option C, edit `deploy/.env`, then run `docker compose up -d` again: Compose recreates the services
+whose configuration changed. After the change of a mounted file, a secret or a certificate, run
+`docker compose up -d --force-recreate`. After a change of `XERSCOPE_PATH`, correct the callback URL in Pocket ID too.
 
 ### Check the health
 
@@ -879,7 +880,8 @@ curl -fsS http://127.0.0.1:8501/_stcore/health
 ```
 
 The command prints `ok`. In option C no port is published: run `docker compose ps` and read the
-health state of the `xerscope` service. The services `caddy` and `tailscale` have no health check.
+health state of the `xerscope` service. The other services have no health check; `issuer-keys` shows `exited (0)`, its
+normal state.
 
 ### Update and roll back
 
@@ -887,28 +889,23 @@ Nothing updates itself. To update option A, update the source tree, run `uv sync
 restart the app. To update option B, update the source tree and run `docker compose up -d --build`
 again. To update option C, follow these steps in the `deploy` folder.
 
-1. Copy the lines `XERSCOPE_IMAGE` and `XERSCOPE_CADDY_IMAGE` of `.env` to a safe place. They are
-   your way back.
-2. In `.env`, set both lines to the build to run, pinned by digest, in the form
+1. Copy the five image lines of `.env` to a safe place. They are your way back.
+2. In `.env`, set the five lines to the build to run, pinned by digest, in the form
    `ghcr.io/xerscope/xerscope:IMAGE_TAG@sha256:IMAGE_DIGEST`.
-3. If the update changes `Caddyfile`, `compose.yaml` or `tailscale-serve.json`, copy the changed
-   files over yours, and add to `.env` any variable that `.env.example` gained.
-4. Pull the images:
+3. Copy the changed files of `deploy/` over yours (`compose.yaml`, both Caddyfiles, `tailscale-serve.json`,
+   `issuer_keys.py`, `pki.sh`, `sessions.sh`, `logs/`), and add to `.env` any variable that `.env.example` gained. Read
+   [`CHANGELOG.md`](../CHANGELOG.md) for what an update asks on the host: a stack without the session store also needs
+   `sh sessions.sh` and `sh pki.sh <app-uid>` ([deploy.md](deploy.md) §7).
+4. Pull the images, then recreate the containers. A plain `docker compose up -d` keeps a container whose mounted file
+   alone changed:
 
    ```bash
    docker compose pull
+   docker compose up -d --force-recreate
    ```
 
-5. Recreate the containers:
-
-   ```bash
-   docker compose up -d
-   ```
-
-   The node state stays in its volume and the URL does not change.
-
-To roll back, restore the two lines of step 1 and run `docker compose up -d` again. To change the
-Tailscale version, edit the `image:` line of the `tailscale` service.
+To roll back, restore the lines and the files of steps 1 and 3 and run `docker compose up -d --force-recreate`. A change of Pocket
+ID's major version needs its database restored from before the update.
 
 ### Import the images into an internal registry
 
@@ -929,53 +926,60 @@ are standard Docker commands.
    - `REGISTRY_HOST`: the host name of your registry
    - `IMAGE_TAG`: the tag that you give the copy
 
-2. Repeat step 1 for `ghcr.io/xerscope/xerscope-caddy`, and for `tailscale/tailscale:v1.104.7`,
-   which is referenced by tag.
-3. In `deploy/.env`, set `XERSCOPE_IMAGE` and `XERSCOPE_CADDY_IMAGE` to the references in your
-   registry.
-4. In `deploy/compose.yaml`, replace the `image:` value of the `tailscale` service with the
-   reference in your registry.
+2. Repeat step 1 for `xerscope-caddy`, `xerscope-tailscale`, `xerscope-oauth2-proxy`, `xerscope-pocket-id` and the
+   session store's image.
+3. In `deploy/.env`, set the six image variables (table 17) to the references in your registry.
 
 If the host reaches no registry, write each image to a file with `docker save`, carry the file, and
 load it with `docker load`.
 
 ### Back up and restore
 
-The app stores no schedule: for options A and B, back up your exports folder. For option C, follow
-these steps.
+The app stores no schedule: for options A and B, back up your exports folder. For option C, follow these steps, to
+storage that protects secrets (encrypted):
 
-1. Copy `deploy/.env` to a place that protects secrets.
-2. Copy `Caddyfile`, `compose.yaml` and `tailscale-serve.json` if you changed them.
-3. Copy the lexicon folder, and back up the exports folder with your own tools.
+1. Copy `deploy/.env`, and `compose.yaml`, both Caddyfiles and `tailscale-serve.json` if you changed them.
+2. As root, keeping owners and modes (`cp -a`), copy `secrets/`, `readers/`, `pocket-id-data/` (stop `pocket-id` first) and
+   `caddy-data/`. `pki/` can be made again with `pki.sh`. Without `pocket-id-data/` every reader enrols again; without
+   `secrets/idp_encryption_key` it cannot be read; without `caddy-data/` a restore orders new certificates, and Let's
+   Encrypt gives 5 per name per 7 days.
+3. Copy the lexicon folder, and back up the exports folder with your own tools. The logs machine has its own backup.
 
-To restore, put the files and the folders back where `.env` points, then start the stack. If the
-volume `tailscale-state` is lost, the stack starts as another node: set `TS_AUTHKEY` to a fresh key
-first.
+To restore, put the files and folders back, run `sh pki.sh <app-uid>`, then start the stack. If a Tailscale volume is
+lost, that node starts as another one: set its auth key to a fresh one first, and remove the old node in the console.
 
 ### Remove the application
 
 To remove option C and its data, follow these steps in the `deploy` folder.
 
-1. Stop the stack and delete its volume:
+1. Stop the stack and delete its volumes:
 
    ```bash
    docker compose down --volumes
    ```
 
-   Docker removes the containers, the two networks and the volume `tailscale-state`.
-2. Delete `deploy/.env`, which holds the secrets.
+   Docker removes the containers, the four networks and the volumes `tailscale-state`, `tailscale-auth-state` and
+   `issuer-keys`.
+2. Delete `.env`, `secrets/`, `pki/`, `readers/` and `pocket-id-data/`, which hold the secrets and the readers' data.
 3. Delete the lexicon folder. Its files hold words taken from the exports and the corrections that
    visitors clicked.
-4. Remove the three images from the host with `docker image rm`.
-5. In Tailscale's admin console, remove the node and revoke the key.
+4. Remove the six images from the host with `docker image rm`.
+5. In Tailscale's admin console, remove both nodes and revoke the keys.
 6. Delete or archive the exports folder according to your own rules.
+7. As root, delete `caddy-data/`, which holds the private keys of the two public names, and every backup.
+8. On the host, delete `/etc/cron.d/xerscope-certificates`, `/usr/local/sbin/xerscope-certificates` and
+   `/etc/rsyslog.d/90-xerscope-send.conf` with its certificates.
+9. Delete the logs machine. If you keep it, delete on it `/etc/cron.d/xerscope-silence`,
+   `/usr/local/sbin/xerscope-silence` and `/etc/rsyslog.d/90-xerscope-receive.conf`, or it mails every day that the
+   certificate check gives no news; then delete `/var/log/xerscope` according to your own rules.
 
 To remove option B, run `docker compose down`, remove the image `xerscope:latest`, and handle the
 `exports` folder. To remove option A, delete the source tree with its `.venv` folder.
 
 ## Logging
 
-This section states what each component writes. No shipped file sets a retention period.
+This section states what each component writes. The logs machine keeps lines 90 days, as Pocket ID keeps its audit log;
+nothing sets a period for the logs on the host.
 
 ### What each component writes
 
@@ -986,28 +990,27 @@ Docker service keeps the lines with its default driver.
 
 | Component | Lines | Fields and filters |
 |---|---|---|
-| App (xerscope's own code) | None | The app's code has no logging call |
+| App (xerscope's own code) | In option C: a sign-in first seen, a refusal and its reason, sessions ended | The reader's `sub` and sign-in time; no token |
 | App (Streamlit) | Start banner (`You can now view your Streamlit app in your browser.` and the URL lines), warnings, tracebacks of uncaught errors | Whether a traceback quotes a file name or a value is not established. In option C, tracebacks go to the log and not to the page |
-| Caddy, access log | One line per request, `output stdout`, `format filter` wrapping `console` | Path, status and visitor IP are kept. The prefix is replaced by `<prefix>` in the request URI, the `Referer` and the redirect `Location`. `Sec-Websocket-Protocol` (Streamlit's XSRF token and session id) and `Content-Disposition` (a download's file name) are deleted |
-| Caddy, default logger | Proxy errors, JSON | The prefix is replaced in the request URI and the `Referer`; `Sec-Websocket-Protocol` is deleted |
+| Both Caddys, access log | One line per request | Path, status and visitor's IP are kept; prefixes, codes, tokens, the session id, one-time sign-in codes and download names are masked or deleted |
+| Both Caddys, default logger | Proxy errors, certificate orders and failures | The same masks |
+| Pocket ID | Its audit log (90 days); warnings | Each sign-in and passkey change: email, address, browser |
+| oauth2-proxy | Each sign-in, accepted or refused; errors. Its request log is off | `sub`, user name, address |
+| Certificate check (optional) | One line a day | `ok`, `problem` or `could not look` |
 | tailscaled | Its own lines | `TS_NO_LOGS_NO_SUPPORT: "true"` is set so that no diagnostic log is sent to Tailscale. Content not established |
 | `lexicon-init` | Counts, source column names, and the folder path in one error message | No export name and no word. `generated/report.txt` names the files it skipped |
 
-The CI job `deploy` fails when the secret prefix reaches Caddy's log. The `Caddyfile` has no filter
-for the `Authorization` and `Cookie` request headers: what Caddy writes for them is Caddy's default
-behaviour: not established.
+The CI job `deploy` fails when a secret prefix, code or state reaches any container's log.
 
 ### What is not logged or configured
 
-No component records who did what. The app writes no event for a file read, a page opened or a
-download. Caddy's access log shows the status of each request, 401 included, and cannot tell two
-readers apart because the login is shared. Options A and B have no access log at all.
+No component records which files or pages a reader opened, or what they downloaded. Options A and B have no access log at
+all.
 
-Neither the `Dockerfile` nor the Compose files set `TZ` or a locale. The timestamps that xerscope's
-own code writes are in UTC. The time source of the timestamps is not provided: no shipped file
-configures a clock or its synchronisation, which is left to the host. Neither Compose file has a
-`logging:` key, so the size and the rotation of the logs are the Docker service's defaults. Export
-to another machine and the retention period are left to the host.
+Neither the `Dockerfile` nor the Compose files set `TZ` or a locale. The time source is not provided: no shipped file
+configures a clock or its synchronisation, which is left to the host. The procedure of [deploy.md](deploy.md) §12 sends
+every line of the host to a second machine, over TLS, which the host cannot read or change there, and mails on repeated
+failed sign-ins and on certificate problems. Without it, export and retention are left to the host.
 
 ## Known gaps and residual risks
 
@@ -1020,16 +1023,19 @@ action plan, not a commitment of the supplier.
 | Gap | Consequence | What the host can do |
 |---|---|---|
 | Option D is not shipped and not tested: the project's tests pin the Funnel layout and do not cover an adapted file | An internal deployment behind your proxy is your own integration | Build it from the reusable parts and test it |
-| No user management: one shared login in option C, none in A and B | No reader is told apart; none can be revoked alone | Authenticate in front of the app with your identity provider |
-| No session timeout, no log-out, no lock-out, no multi-factor authentication; the effect of a password change on open sessions is not established | A session lasts as long as the browser keeps it | Enforce them in your own proxy |
-| No audit trail; the app logs nothing | No record of who read or downloaded what | Log at your proxy; export container logs |
-| No test of the project exercises Funnel, the tailnet policy or the certificate | The entry point of option C is proven on your tailnet only | Test the published URL after each change of the stack |
+| No role: every reader of option C sees every export; options A and B have no authentication | Two groups with different schedules cannot be told apart inside one stack | Run two stacks; authenticate in front of A and B |
+| A copy of the session cookie of a session nobody signs out reads until 30 minutes idle or 8 hours, and a page a copy had open before a typed sign-out address lives by the same limits; a copy of Pocket ID's cookie lives 15 minutes | Who copies a cookie from a reader's device reads until then | Have readers use **Sign out**, which ends every copy; remove a reader's line to end at once; `docker compose restart sessions xerscope` ends every session and closes the pages already open |
+| No record of the files and pages opened or downloaded | No trail of who read what, beyond the sign-ins | Log at a proxy of your own if you need it |
+| No test of the project exercises Funnel, the tailnet policy or the real Let's Encrypt certificate (CI exercises issuance against Pebble) | The entry point of option C is proven on your tailnet only | Test the published URL after each change of the stack |
 | Option C is an Internet entry point relayed by a third party | The URL is reachable from any network, and the relay is outside your control | Rate the exposure in your risk analysis; compare with an internal entry point |
-| Outbound hosts and ports of the `tailscale` container are not established; no proxy variable is set | The flow matrix of option C cannot be closed from the files | Obtain them from Tailscale's documentation and test |
-| TLS versions and suites of option C are Tailscale's: not established. Between tailscaled, Caddy and the app, TLS uses the internal CA of [`deploy/pki.sh`](../deploy/pki.sh), valid 397 days | You do not choose the settings of the public side; past the expiry inside the stack, every page answers 502 | Terminate TLS on equipment that you control; run `pki.sh` again before the expiry ([deploy.md](deploy.md) §7) |
-| `caddy` shares the network namespace of `tailscale` | Those two containers are not separated at network level | Accept it, or redesign in option D |
-| The Tailscale image is pinned by tag; `tailscale` and `caddy` run as their image's default user | A moved tag changes the image; root inside two containers, with no capability or one | Pin a digest in your copy; rely on host hardening |
-| Two accepted findings in the Tailscale image: CVE-2026-78661, exception ending 2026-12-09, and CVE-2026-124709, exception ending 2026-12-17 | Two known vulnerabilities stay until a Tailscale release carries their fixes | Follow the exception file `deploy/tailscale.trivyignore.yaml` |
+| Outbound hosts and ports of the Tailscale containers are not established; no proxy variable is set | The flow matrix of option C cannot be closed from the files. An egress filter that opens Tailscale's flows only leaves the stack without a certificate | Obtain them from Tailscale's documentation and test; open Caddy's flow to Let's Encrypt too (table 12) |
+| The certificate of each public name comes from Let's Encrypt; the public side speaks TLS 1.3 only, without session tickets, which shuts out a proxy that inspects traffic in TLS 1.2. From Caddy inwards, TLS uses the internal CA of [`deploy/pki.sh`](../deploy/pki.sh), valid 397 days | The public side needs Let's Encrypt to reach the name; past the expiry inside the stack, every page answers 502; a failed renewal outside breaks the site | Run `pki.sh` again before the expiry ([deploy.md](deploy.md) §7); set up the daily check (§12) |
+| Between Caddy and the app, the app also answers TLS 1.2 (Streamlit has no setting for the oldest version) | That hop is not held to TLS 1.3 by the server; both ends negotiate it | Accept it: the network holds three containers and has no way out |
+| One physical machine for the relay, the reverse proxies and the services (ANSSI-PA-066 p. 16, R11, R12) | Whoever takes the host has everything | See [security.md](security.md), "One physical machine" |
+| A compromised tailscaled can give Caddy a false visitor address; no limit on simultaneous connections per address | Rate limits and logged addresses can be misled; a flood of connections is not bounded per address | Rate it in your risk analysis |
+| Nobody watches the logs machine; whoever is root on the host can forge the certificate check's "ok" | An alert can be silenced | Monitor the logs machine with your own tools |
+| Each Caddy shares the network namespace of its Tailscale node | Those two containers are not separated at network level | Accept it, or redesign in option D |
+| The Tailscale containers run as root, with no capability | A flaw in tailscaled meets root inside its container | Rely on host hardening |
 | Findings without a fix are listed, not blocking | An image can be published with known unfixed findings | Scan the images yourself before use |
 | No release exists; `latest` moves with `main`; package visibility not established | No stable version to name in a contract or a file | Pin by digest; ask the supplier for a tagged release |
 | No image signature; no job of the project runs the verification commands; SBOM content not established | Integrity rests on digests and on the attestation | Run the verification commands; record the results |
@@ -1037,19 +1043,18 @@ action plan, not a commitment of the supplier.
 | No CPU quota, a weight only (`cpu_shares`) | One container can use the CPU that the others leave free | Add `cpus:` in your copy of the Compose file if the kernel accepts it |
 | No test of the project measures the sizing figures; capacity per session not established | The default `2g` can be too small or too large | Measure with your own exports |
 | Option B is not locked; `/_stcore/metrics` answers on a direct instance | Anyone on the host's loopback reads everything | Keep it for one-person use |
-| **Anonymous exports** is not enforced | A visitor can download plain tables | Treat downloads as sensitive as the exports |
+| **Anonymous exports** is not enforced | A reader can download plain tables | Treat downloads as sensitive as the exports |
 | An upload over 1 MB passes through a temporary file (Streamlit's upload handler, as its source reads) | In option A, the file transits the system's temporary directory | Prefer the folder to the upload |
 | Streamlit requests `checkip.amazonaws.com` at each container start, and on a WebSocket handshake from a foreign origin | One outbound attempt at each start in options B and D, and on such a handshake in option A | Block it; the app runs without it |
 | Browser-side requests of Streamlit's JavaScript are not established | An external request from the page cannot be ruled out from the files | Watch the page in a browser behind your proxy |
-| Caddy's handling of `Authorization` and `Cookie` in its log is not established; tracebacks can quote values | Logs can hold more than the files show | Read a sample of the logs before you export them |
-| No `logging:` key, no exporter, no `TZ`, no time source configured | Logs stay on the host with the service's defaults, dated by the host's clock | Configure the Docker service's log driver and the clock synchronisation of the host |
+| Tracebacks of the app can quote values | Logs can hold more than the files show | Read a sample of the logs before you export them |
+| No `logging:` key, no `TZ`, no time source configured | Logs are dated by the host's clock | Configure the clock synchronisation of the host and the logs machine |
 | No test of the project runs with `--userns-remap`; no minimum Docker or Compose version stated | Host hardening can break the stack | Test on your hardened host |
 | No test of the project runs the Docker procedures of this guide from end to end, starts `lexicon-init` in its container or starts the stack without the `XERSCOPE_LEXICON_DIR` folder | A step can behave differently on your engine | Rehearse each procedure on a test host |
 | The content of the app image (no shell, no package manager, uid 65532) is stated as the `Dockerfile` reads | Those properties rest on the base image | Inspect the image that you pull or build |
-| No test of the project restores the stack; location of the TLS key not established | A restored stack can be a new node | Rehearse a restore |
+| No test of the project restores the stack | A restored stack can be a new node | Rehearse a restore |
 | Containers share the kernel of the host; neither Compose file sets a seccomp, AppArmor or SELinux option, and user namespace remapping is left to the host | Isolation between a container and the host rests on the kernel and on the Docker service's defaults | Harden the host and keep its kernel patched |
 | The maintenance status of the third-party components is not provided | A component can reach its end of support without notice from the supplier | Follow the support policy of each publisher |
-| Password policy not enforced; the documented hash cost is 10 | The strength of the login rests on the password you choose | Generate a long password |
 | Supplier commitments limited to `SECURITY.md`; the licence grants nothing | No fix delay, no notification, no end-of-support date | Settle them in a contract |
 
 ## References

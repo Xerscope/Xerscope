@@ -6,6 +6,8 @@ All notable changes to xerscope are recorded here. The format follows
 the public API (the CLI, the `xerscope` package, the standards TOML) changes in a way that breaks
 its users only with a new major version.
 
+For what the product does today, in plain words, read [What xerscope became in 2026](docs/whats-new.md).
+
 A release is a git tag `vX.Y.Z` (`vX.Y.Z-rc.N` for a candidate) on `main`, cut by the maintainer after the version and date
 below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xerscope/xerscope:X.Y.Z`
 `xerscope-caddy:X.Y.Z` and `xerscope-tailscale:X.Y.Z` with their provenance (docs/deploy.md §7).
@@ -14,6 +16,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Added
 
+- Audit and PPC & progress: a step of the population, picked in its table, opens the tasks it left in the Gantt.
+- Gantt: **Add their sequence** draws the tasks linked to those shown and highlights them; **Back to …** returns to the
+  page they came from, on the same standard, check or week.
 - Baseline window: **Compare the baselines before choosing** measures the latest update on each earlier update,
   the baseline its own file holds and the separate file picked (each baseline of a P6 XML export): BAC, PV, EV, SPI,
   status date and finish of each plan, and the one P6 names. It chooses nothing.
@@ -28,6 +33,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   time gap of the update on the old plan and on the new one.
 - Remote stack: the logs go to a second machine over TLS, kept 90 days, and repeated failed sign-ins send a mail
   (`deploy/logs/`, docs/deploy.md §12).
+- Remote stack: a daily check mails when a certificate is near its end or missing, when Certificate Transparency shows a
+  certificate of a public name whose key the stack never held, and when the check could not look, and on the third day
+  without an "ok", which also tells that the logs stopped arriving (`deploy/logs/certificates.py`, `silence.sh`, ADR-0046). **To do on an existing
+  stack**: the two cron lines of docs/deploy.md §12.
 - Earned value: how far each SPI can be trusted. The share of the hours on tasks that did not change, the range the SPI
   would have if the tasks added, deleted or given another budget were counted otherwise, and the list of these tasks.
   The SPI stays P6's.
@@ -36,10 +45,36 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   contents: an export written again under the same name, or deleted, changes no closed week. An update exported again
   keeps its baseline. Kept for the session, as long as the update stays ticked.
 
+- PPC & progress: what the baseline asks for in the next four weeks. The starts and finishes it dates in the 28 days
+  after the status date, and those overdue, beside P6's dates in the update: how many the schedule gives, which come
+  late, and the late finish with the least float to act on first.
+
 ### Changed
 
-- The messages on the baseline are one short sentence each, with what to do; a **Why** button gives the cause, the
-  files and the figures concerned.
+- Remote stack, sessions (OWASP ASVS 5.0.0 7.4.1): oauth2-proxy keeps the sessions on the server, in a new service
+  `sessions` (Valkey 9.2.2, in memory, TLS 1.3): signing out, with the button or by the address, ends every copy of the
+  session cookie. Its pages other than the sign-in's answer 404, matched on the address as sent, and none gives the
+  reader's name or ID token. Pocket ID's own session ends when it sends the reader to the app; oauth2-proxy's error page
+  works under the Content-Security-Policy and names no version. **To do on an existing stack**: docs/deploy.md §7,
+  "Adding the session store to an existing stack"; every reader signs in again.
+- Remote stack: the logs reach the second machine in TLS 1.3 only. Copy `send.conf` and `receive.conf` again.
+- Remote stack: to sign everybody out, `docker compose restart sessions xerscope`; the session store's restart alone
+  leaves the pages already open.
+- Remote stack: a visitor cannot keep a failed sign-in out of the alert mail with a long header or an encoded address, and
+  caddy-auth's log holds no request header but the browser's name. The identity node also answers 404 to Pocket ID's
+  sign-in from another device, which no reader uses.
+- Remote stack: oauth2-proxy's log no longer gets the secret prefix from an address it refuses as a redirect.
+- Remote stack: when a reader left in the middle of an answer of oauth2-proxy, Caddy's error log printed the secret
+  prefix (the `X-Forwarded-Uri` header). It is masked.
+- IT deployment guides (English and French): option C describes the stack as it is (passkeys, two nodes, five images,
+  its mounts, backup and removal) instead of the shared password it replaced.
+- Remote stack: the visitor's TLS session ends in Caddy, on both public names, no longer in tailscaled, which forwards
+  the bytes unopened and holds no key of them (ADR-0046). Caddy speaks HTTP/1.1 and TLS 1.3 only, gives no session
+  ticket and asks for P-384 certificate keys: a browser of before 2018-2020 no longer connects (docs/deploy.md §7). **To do on an existing stack**:
+  two folders, `caddy-data/app` and `caddy-data/auth`, then delete tailscaled's old keys (docs/deploy.md §7, "Moving the
+  end of TLS into Caddy").
+- The messages of the sidebar and of the pages are one short sentence each, with what to do; a **Why** button gives the
+  cause, the files and the figures concerned.
 - Earned value: SPI (4 weeks) follows a renumbered task when **Link renumbered tasks by GUID** is on.
 - Earned value: SPI (4 weeks) reads no baseline. Each update is true until the next one: a week is asked the work its
   opening update had left, at that update's own P6 dates, and earned what the next one reports. The figure is there
@@ -59,16 +94,42 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - `compose.yaml` caps the app at 2 GB of memory, without swap, 256 processes and 272 MB of temporary files.
   `XERSCOPE_MEM_LIMIT` raises the memory for a long series of large exports.
 
+### Fixed
+
+- Ask the schedule: the list of a negated word says what it filters ("Without successor", not "With a successor").
+- Ask the schedule: a sentence says when dates are left out because they leave no task, and only as few periods
+  as needed are left out: "starting in March finishing in May" keeps March when nothing finishes in May.
+- Ask the schedule: a sentence of many dates is answered in a second. Eight months in one sentence held the app for
+  minutes, every reader's with it.
+- Files window: Done waits, and says why, when no listed file can be read. It closed with nothing read.
+- First screen: it says to upload the demo files; the folder `data/sample` it told you to read is not found.
+  A server with locked data is not told to upload.
+- Baseline window: the help of **When a file has no baseline** says that a file or an update picked there serves
+  the latest update only.
+- `xerscope lexicon` refuses a folder that does not exist; it answered "0 group(s), 0 word(s)".
+- `report --layout` with an unknown name lists the names accepted, and says that a `.toml` file does not exist.
+- `dalux` says that a file does not exist, or that a folder is not a file.
+- `crosscheck` without its optional extra says the command that installs it, with exit code 2; it ended on a
+  Python traceback with exit code 1, the code of a finding.
+- `check --help` names the four built-in standards.
+- Delay analysis: "How to read" of the chart of the steps gives the steps and the order of the table.
+- Changelog: the help of **Category** says "Relationships", as the list does, not "Logic".
+- A count of one task reads in the singular in Schedule health, in the captions of the Gantt and of Milestone
+  trend, and in the titles of the Debug blocks: "1 task is not in the baseline", "Show the 1 task in the Gantt".
+- Earned value: the plan days gained and elapsed of the weeks of the pace have a label. Export for Power BI: so
+  have the WBS sort order and the calendar ID, and the two columns named "Type" no longer share that name. The
+  files downloaded keep their column names.
+- Tables: the line under them and their "How to read" say that selecting a row brings the button that opens the
+  task in the Gantt.
+- Debug: the blocks follow their numbers.
+
 ### Security
 
 - Remote stack: our build of Pocket ID refuses PKCE `plain` and an authorization request without a challenge, and
   accepts no refresh token (ASVS 10.4.6, 10.4.8; ADR-0031); the public identity node answers 404 on
   `/api/oidc/token`. A client you added yourself to this Pocket ID must use PKCE S256 and cannot refresh.
-  On the host: this and the next three entries are one update, in the order of docs/deploy.md §7, "Moving to TLS between
-  tailscaled and Caddy" (if `XERSCOPE_POCKET_ID_IMAGE` pins a digest, change it to the new one first).
-- Remote stack: tailscaled reaches each Caddy over TLS, checking a certificate of the internal CA; it was plain HTTP on
-  their shared loopback. **To update, copy the `deploy/` files and run `pki.sh` again** (docs/deploy.md §7, "Moving to
-  TLS between tailscaled and Caddy"). Caddy now speaks HTTP/1.1 only.
+  On the host: this and the next two entries are one update, in the order of docs/deploy.md §7, "Moving the end of TLS
+  into Caddy" (if `XERSCOPE_POCKET_ID_IMAGE` pins a digest, change it to the new one first).
 - Remote stack: a reader is named by the account's `sub`, never reassigned, not by their email (ASVS 10.5.2).
   **To update, add each reader's `sub` to `readers/emails.txt` before you replace `compose.yaml` and the images**,
   then delete the emails: the order is in `docs/deploy.md` §3. With emails only, nobody gets in.
@@ -557,6 +618,10 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 - Trace Logic, History: a relationship whose type changed (FS to SS) counts as one changed, as in the Gantt and the
   changelog, and no longer as one added and one deleted. A click on a count lists the relationships behind it.
+- Earned value: the "0.95" of the alert threshold is no longer written over the first point of an index; the sentence
+  above the chart gives it, highlighted.
+- A folder of updates that cannot be reached, or emptied of its files, is said in the sidebar; the page stopped on an
+  error. The updates come back when the folder answers.
 - Large screens scaled at 300 % (a 4K meeting room screen leaves 1280 x 600 px to the page): the title no longer
   covers the context line, no label is cut, the rows of the Gantt start higher, and the timeline keeps at least
   40 % of the width beside a task's sheet. Without scaling, the text pages stop at 1,800 px of width.

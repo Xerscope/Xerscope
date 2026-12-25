@@ -90,7 +90,7 @@ def test_health_and_earned_value_name_the_same_tasks(app, store):
     baseline_box(app).set_value(store.labels[0])
     app.switch_page("views/health.py").run()
     assert not app.exception
-    assert f"{len(expected)} tasks are not in the baseline: {', '.join(expected)}" in _captions(app)
+    assert f"{len(expected)} task is not in the baseline: {', '.join(expected)}" in _captions(app)
     app.switch_page("views/earned_value.py").run()
     assert not app.exception
     shown = [text for text in _captions(app) if text.startswith("Not in the baseline")]

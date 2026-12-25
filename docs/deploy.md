@@ -2,27 +2,34 @@
 
 Target: a few readers outside the home network, on laptops that can install nothing, reach
 `https://xerscope.<tailnet>.ts.net/<random>/`, each signing in with their own passkey
-(ADR-0031). The host publishes no port; everything goes out through Tailscale Funnel.
+(ADR-0031). The host publishes no port; visitors come in through Tailscale Funnel, and their TLS ends
+in Caddy: Tailscale forwards bytes it cannot read ([ADR-0046](adr/0046-the-visitors-tls-ends-in-caddy.md)).
+
+Both names answer TLS 1.3 only. A reader needs a current browser; at the least Chrome 70, Edge 79, Firefox 63 or
+Safari 14 (iOS 12.2), the first with TLS 1.3 ([caniuse](https://caniuse.com/tls1-3)). A company proxy that opens TLS
+must speak TLS 1.3 towards the name.
 
 ```
 GitHub Actions ──push──▶ ghcr.io/xerscope/xerscope:<tag>, xerscope-caddy:<tag>, xerscope-tailscale:<tag>, xerscope-oauth2-proxy:<tag>, xerscope-pocket-id:<tag> (public, no login)
                                    │ docker compose pull
       ┌──────────────────── project "xerscope" on the host ───────────────────────┐
-      │ tailscale (Funnel) ◀── https ── reader's browser ── https ──▶ tailscale-auth │
-      │   └─ TLS ─▶ caddy :8080 (rate_limit, forward_auth)       caddy-auth ─┘      │
-      │        ├─ TLS ─▶ oauth2-proxy (session, readers file) ─ TLS ─▶ pocket-id    │
-      │        └─ TLS ─▶ xerscope ─ <exports folder>:ro              (passkeys)     │
+      │ tailscale (Funnel) ◀─ https ── reader's browser ── https ─▶ tailscale-auth│
+      │   └─ TCP ─▶ caddy :8080 (TLS ends; limits, sign-in)     caddy-auth ◀┘     │
+      │        ├─ TLS ─▶ oauth2-proxy (readers file) ─ TLS ─▶ pocket-id           │
+      │        │            └─ TLS ─▶ sessions (Valkey, in memory)                 │
+      │        └─ TLS ─▶ xerscope ─ <exports folder>:ro              (passkeys)   │
       └───────────────────────────────────────────────────────────────────────────┘
 ```
 
-Seven containers. Tailscale runs twice (the app's node and the identity
-node). The five images are built here by
+Ten containers. Eight stay up: Tailscale and Caddy twice (the app's node and the identity node), the app,
+oauth2-proxy, its session store (`sessions`) and Pocket ID. `issuer-keys` runs once at each start, then stops; `lexicon-init` runs on demand only (§10),
+`up` leaves it out. Both run the app's image. The five images are built here by
 `.github/workflows/image.yml` (the last job, `publish`, of the `tests` workflow): the app, Caddy with the `rate_limit` module
 (`deploy/caddy/Dockerfile`; the stock caddy image has no such module), and Tailscale, oauth2-proxy and Pocket ID, each its pinned release with the binaries compiled
-again on a Go and a golang.org/x/net that carry the fixes the release lacks (`deploy/<name>/Dockerfile`). Each build is tagged `latest` (main), `sha-<short>` (its commit) and, from a git tag
+again on a Go and a golang.org/x/net that carry the fixes the release lacks (`deploy/<name>/Dockerfile`). The session store is
+the Valkey project's own image, pinned by digest in `compose.yaml` and pulled from Docker Hub (ADR-0031). Each build is tagged `latest` (main), `sha-<short>` (its commit) and, from a git tag
 `v1.0.0-rc.1`, `1.0.0-rc.1`; `latest` is the compose default for the first start, the host then runs a
-release tag or a digest (§7). A fourth, `lexicon-init`, runs the app's image on demand only,
-then exits: `up` leaves it out (§10).
+release tag or a digest (§7).
 
 ## 1. The host
 
@@ -72,9 +79,19 @@ asks oauth2-proxy on every request (ADR-0031).
 sh pki.sh <app-uid>     # XERSCOPE_UID, 65532 by default: writes pki/, the CA key deleted at the end
 ```
 
-Every hop between containers is TLS, each client trusting this CA only, except tailscaled: to renew the `ts.net` certificates it
-keeps the public roots and adds this CA to them ([security.md](security.md)). `openssl x509 -enddate -noout -in pki/app.crt` gives
-the expiry of all the certificates; before it, run the script again and recreate the stack.
+Every hop between containers is TLS, each client trusting this CA only ([security.md](security.md)).
+`openssl x509 -enddate -noout -in pki/app.crt` gives the expiry of the four certificates; before it, run the script again and
+recreate the stack. The certificates of the two public names are not among them: each Caddy orders its own from Let's Encrypt.
+
+**Their folders**, once, as root in the project folder:
+
+```bash
+mkdir -p caddy-data/app caddy-data/auth
+chown 65532 caddy-data/app caddy-data/auth && chmod 700 caddy-data/app caddy-data/auth
+```
+
+Each holds a certificate, its key and the ACME account: kept across restarts and updates, part of the backup. Let's Encrypt gives
+5 certificates per name per 7 days, so do not delete them to "start clean". Without the folder the stack does not start.
 
 **Three random values**, files in `secrets/` (never in `.env`: `docker inspect` prints variables):
 
@@ -84,6 +101,7 @@ openssl rand 32 > cookie_secret        # 32 raw bytes, no newline: oauth2-proxy'
 openssl rand -base64 32 > idp_encryption_key                  # Pocket ID encrypts its keys with it
 touch oidc_client_secret                                      # filled at step 3 of "First start" below
 chown 65532 * && chmod 600 *
+cd .. && sh sessions.sh      # the password of the session store: secrets/sessions_client and sessions_acl
 ```
 
 **Readers**: `readers/emails.txt`, one reader's `sub` per line: the identifier Pocket ID gave
@@ -233,7 +251,7 @@ Tailscale admin console:
   node): **Reusable: no, Ephemeral: no, Pre-authorized: yes, Tags: `tag:xerscope`**.
   Non-ephemeral so the nodes (and their URLs) survive restarts; the identity node's name is
   final, since passkeys are bound to it.
-- DNS → MagicDNS and HTTPS certificates **on**.
+- DNS → MagicDNS and HTTPS certificates **on**: Funnel needs it, and the names come from it. tailscaled asks for no certificate.
 
 A key or a prefix pasted anywhere else than the host (chat, ticket, screenshot) is burned:
 revoke the key, change the prefix.
@@ -247,6 +265,8 @@ The project folder (`/opt/xerscope`) is a copy of the `deploy/` folder of the re
 | `compose.yaml` | nothing |
 | `Caddyfile`, `Caddyfile.auth` | nothing (the prefix comes from the environment); readable by everyone (`chmod 644`, like `pki/ca.crt`): Caddy runs as uid 65532 |
 | `pki.sh` | nothing: run once a year (§3); `pki/` is what it writes |
+| `sessions.sh` | nothing: run once (§3); it writes two files of `secrets/` |
+| `caddy-data/` | create `app/` and `auth/` in it (§3); Caddy writes the rest |
 | `issuer_keys.py` | nothing: readable by everyone (`chmod 644`), the `issuer-keys` service runs it at each start |
 | `secrets/`, `readers/`, `pocket-id-data/` | create them (§3) |
 | `tailscale-serve.json` | nothing |
@@ -254,7 +274,7 @@ The project folder (`/opt/xerscope`) is a copy of the `deploy/` folder of the re
 | `.env.example` | nothing: the template of `.env` (§6) |
 | `tailscale/` | not used on the host: the Tailscale image is pulled (`xerscope-tailscale`), never built there |
 | `oauth2-proxy/`, `pocket-id/` | not used on the host: their images are pulled (`xerscope-oauth2-proxy`, `xerscope-pocket-id`), never built there |
-| `logs/` | the files that send the logs to a second machine (§12) |
+| `logs/` | the files that send the logs to a second machine, and the daily check of the certificates (§12) |
 | `lexicon/` | create it with `generated/` and `curated/` in it, owned by the app's account (§10) |
 
 Add a `.env` from `.env.example` (§6). A required variable left out stops the start with
@@ -349,17 +369,19 @@ Expected after ~40 s, in the log of each service:
    step missed) and no `permission denied` on `/var/lib/tailscale` (a host folder from an older
    compose: use the named volume, §11).
    Admin console → Machines → `xerscope`, tag `xerscope`, Funnel badge.
-3. `caddy`: `serving initial configuration`. Nothing listening on the host: `ss -ltn`
+3. `caddy`: `serving initial configuration`, then `certificate obtained successfully` for the public name. Nothing listening on the host: `ss -ltn`
    shows no 8080 nor 8501; the project's networks are Docker bridges only.
 4. `issuer-keys`: `issuer keys written to /issuer/jwks.json`, then *Exited (0)*: it runs once at each start, that is
    its normal state. `pocket-id`: `Server listening`; `oauth2-proxy`: `HTTPS: listening on [::]:4443`;
-   `caddy-auth`: `serving initial configuration`.
+   `sessions`: `Ready to accept connections tls`;
+   `caddy-auth`: the same two lines as `caddy`, for its name.
 5. From a phone on mobile data: `https://xerscope.<tailnet>.ts.net/<random>/` — trailing
    slash included (the page's relative asset URLs need it) → Pocket ID asks for the passkey →
    the app, a "Sign out" link in its sidebar. The same name without the prefix must answer 404.
 
-First certificate: Tailscale asks Let's Encrypt on the first HTTPS request, up to a
-minute of `connection reset` before the page comes up.
+First certificates: each Caddy orders its own from Let's Encrypt at the start, which checks the name through Funnel. Until it
+has it, the browser gets a TLS error. A failure is an `error` line in that Caddy's log and is tried again after 1, 2, 2, 5 then
+10 minutes and longer; nobody is told otherwise. If none comes, see "Moving the end of TLS into Caddy", "To go back" (§7).
 
 Once the node is up, the auth key has done its work (`TS_AUTH_ONCE`): delete the `TS_AUTHKEY`
 line from `.env`, recreate the stack, and revoke the key in the admin console (Settings
@@ -379,33 +401,53 @@ Nothing auto-updates: an update is a decision.
 | Want | Do |
 |---|---|
 | new app, Caddy, Tailscale, oauth2-proxy or Pocket ID build | the new digests in `.env` (next row), then `docker compose pull && docker compose up -d` (recreates from the new images; the node state is kept, the URL does not change) |
-| pin a build | `.env`: `XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:1.0.0-rc.1@sha256:<digest>` (and `XERSCOPE_CADDY_IMAGE`, `XERSCOPE_TAILSCALE_IMAGE`, `XERSCOPE_OAUTH2_PROXY_IMAGE`, `XERSCOPE_POCKET_ID_IMAGE`), `docker compose pull && docker compose up -d`; how to read the digest and bump it: below. Rollback = the previous digest, the same commands |
+| pin a build | `.env`: `XERSCOPE_IMAGE=ghcr.io/xerscope/xerscope:1.0.0-rc.1@sha256:<digest>` (and `XERSCOPE_CADDY_IMAGE`, `XERSCOPE_TAILSCALE_IMAGE`, `XERSCOPE_OAUTH2_PROXY_IMAGE`, `XERSCOPE_POCKET_ID_IMAGE`; the session store's is pinned in `compose.yaml`), `docker compose pull && docker compose up -d`; how to read the digest and bump it: below. Rollback = the previous digest, the same commands |
 | a new reader, a reader gone | §3 "Enrol a reader", "Remove a reader": nothing to recreate |
-| sign everybody out | a new `secrets/cookie_secret`, recreate the stack: every session cookie stops being valid |
+| sign everybody out | `docker compose restart sessions xerscope`: the sessions are in the store's memory alone; the app's restart closes the pages already open, which never ask the store again |
 | new `deploy/` files (a merged PR changed `Caddyfile`, `compose.yaml`, `issuer_keys.py` or `tailscale-serve.json`) | copy the changed files over the ones in the project folder, keep `.env`, add any new variable from `.env.example`, recreate the stack |
 | Pocket ID's signing key rotated | recreate the stack: `issuer-keys` copies the new public key, everybody signs in again |
 | certificates near expiry | `sh pki.sh <app-uid>` (§3), recreate the stack |
-| from a stack whose `tailscale-serve.json` says `http://127.0.0.1:8080` | TLS from tailscaled to Caddy: "Moving to TLS between tailscaled and Caddy", below |
+| from a stack whose `tailscale-serve.json` says `"HTTPS": true` | the visitor's TLS ends in Caddy: "Moving the end of TLS into Caddy", below |
 | new prefix | `.env` → `XERSCOPE_PATH`, recreate the stack; the old URL goes 404 at once |
 | new entry for Pocket ID | `.env` → `XERSCOPE_AUTH_PATH`, recreate the stack; old pass cookies and links stop working, readers see nothing (oauth2-proxy takes the new one) |
 | new Tailscale key | only for a new node: `docker compose down`, `docker volume rm xerscope_tailscale-state`, new key in `.env`, `docker compose up -d`; delete the old machine in the admin console |
 
-### Moving to TLS between tailscaled and Caddy
+### Adding the session store to an existing stack
 
-A `pki/` written before this change holds no certificate for the two Caddy, and `compose.yaml` mounts them. In the project
-folder, as root:
+oauth2-proxy keeps the sessions on the server (ADR-0031). A stack whose visitors' TLS still ends in tailscaled follows
+"Moving the end of TLS into Caddy", below, which does this too. Otherwise, in the project folder, as root: copy
+`compose.yaml`, `Caddyfile`, `Caddyfile.auth`, `pki.sh` and `sessions.sh` from `deploy/` over the old ones,
+`chmod 644 Caddyfile Caddyfile.auth`, run `sh sessions.sh` and `sh pki.sh <app-uid>` (a certificate for `sessions`), then
+`docker compose pull && docker compose up -d --force-recreate`. Every reader signs in again.
+
+Where a logs machine runs (§12), copy `logs/send.conf` to the app's machine and `logs/receive.conf` to the logs one again,
+put your addresses back in them, `systemctl restart rsyslog` on each, and set up the daily check of the certificates.
+
+### Moving the end of TLS into Caddy
+
+Such a stack ends the visitors' TLS in tailscaled. The names, the URL, the passkeys and `.env` do not change. In the project
+folder, as root, the app's node first:
 
 1. If `readers/emails.txt` still lists emails, add each reader's `sub` first (§3, "Moving a readers file from emails to
-   subs", step 1): the new `compose.yaml` and app read the `sub`, and with emails only nobody gets in. Then copy
-   `compose.yaml`, `Caddyfile`, `Caddyfile.auth`, `tailscale-serve.json` and `pki.sh` from `deploy/` over the old ones,
-   keeping `.env`; then `chmod 644 Caddyfile Caddyfile.auth`.
-2. `sh pki.sh <app-uid>` (the same uid as before): a new CA and all the certificates.
-3. `docker compose pull && docker compose up -d --force-recreate`. The node state is kept: same names, same URL, no new key.
-4. Open the app and sign in. If step 2 was missed, the two Caddy containers restart again and again, and
-   `docker compose logs caddy caddy-auth` shows `loading certificates: ... is a directory` (Docker creates a folder where
-   a mounted file is absent): run step 2, then step 3. If step 3 was missed, run it.
+   subs", step 1). Make the two `caddy-data/` folders (§3). Copy `compose.yaml`, `Caddyfile`, `Caddyfile.auth`,
+   `tailscale-serve.json`, `issuer_keys.py`, `pki.sh` and `sessions.sh` from `deploy/` over the old ones, then
+   `chmod 644 Caddyfile Caddyfile.auth issuer_keys.py`. If `secrets/sessions_client` is missing, run `sh sessions.sh`.
+   If `pki/` holds no `app.crt`, `oauth2.crt`, `idp.crt` or `sessions.crt`, run `sh pki.sh <app-uid>`. A logs machine
+   gets its new files too ("Adding the session store to an existing stack", above).
+2. `docker compose pull && docker compose up -d --force-recreate tailscale caddy`. Wait for `certificate obtained successfully`
+   in `docker compose logs caddy`.
+3. The same for the identity node: `docker compose up -d --force-recreate tailscale-auth caddy-auth`, its log.
+4. `docker compose up -d --force-recreate` for the rest, then sign in.
+5. **Delete tailscaled's old keys**, valid until their certificates expire:
+   `docker compose exec tailscale rm -r /var/lib/tailscale/certs` and the same on `tailscale-auth`; then
+   `rm -f pki/caddy.crt pki/caddy.key pki/caddy-auth.crt pki/caddy-auth.key`. Backups made before this still hold them.
 
-To go back, restore the old files and recreate the stack: the older `compose.yaml` ignores the two new certificates.
+**What a reader needs**: a browser that speaks TLS 1.3, which is Chrome 70, Edge 79, Firefox 63, Safari 14 or iOS 12.2, or later
+([caniuse.com/tls1-3](https://caniuse.com/tls1-3)). Internet Explorer cannot connect, nor can a reader behind a company proxy that
+inspects traffic in TLS 1.2 only: try the URL from that network first.
+
+**To go back**, restore the old `compose.yaml`, Caddyfiles, `tailscale-serve.json` and `pki.sh`, run `sh pki.sh <app-uid>` and
+recreate the stack. tailscaled asks for its own certificate again. Keep `caddy-data/`.
 
 ### Pinning and upgrading the image
 
@@ -506,21 +548,22 @@ pin a digest (§7).
 - [ ] Tailscale container: userspace networking (`TS_USERSPACE`: no TUN device, no route, no DNS change on the host, no capability) and no diagnostic logs sent to Tailscale (`TS_NO_LOGS_NO_SUPPORT`).
 - [ ] Tailnet policy: tagged nodes reach nothing (`grants` source `autogroup:member`, §3).
 - [ ] App and Caddy images pinned by digest (`:1.0.0-rc.1@sha256:…`, §7), not by `latest`; the build verified with `gh attestation verify`; the Dockerfiles' base images are pinned the same way (`Dockerfile`, `deploy/caddy/Dockerfile`).
-- [ ] Memory and PID caps on the nine containers, bounded tmpfs, read-only root filesystems; `docker compose up` prints no `does not support memory limit` (§7).
+- [ ] Memory and PID caps on the ten containers, bounded tmpfs, read-only root filesystems; `docker compose up` prints no `does not support memory limit` (§7).
 - [ ] `lexicon/` (§10): owned by the app's account, mode 700; read-only in the app; `generated/` written by `lexicon-init` only. `lexicon-init` is not started by `up` (profile `lexicon`, §10).
 - [ ] The visitor cannot type a folder path nor upload an XER (`XERSCOPE_DATA_LOCKED`), sees no traceback (§5) and no Debug page (`XERSCOPE_DEBUG_PAGE` unset). `XERSCOPE_DEBUG_PAGE=1`
   in `.env`, stack recreated, puts the page back for a diagnosis: it shows whoever holds the URL how the app
   read every loaded file (block 12, the server's runtime, stays hidden on this stack); remove the line
   and recreate the stack after.
-- [ ] Caddy answers every request, 404 and the redirect to sign in included, with `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy` (`default-src 'self'`: the browser loads scripts, styles, fonts and images from the app alone and connects to it alone, websocket included; `frame-ancestors 'self'`; `object-src 'none'`; `base-uri 'none'`), `Strict-Transport-Security` (with `includeSubDomains`) and `Permissions-Policy`, and `Connection: close` except on a WebSocket handshake (the CI job `deploy` runs the stack and checks them); no `Server` header except on the 401; `Set-Cookie` gets `Secure`; `/_stcore/metrics` and `/_stcore/agent/*` answer 404 after the sign-in; downloads (`/media/*`) and the page itself (`/`, `index.html`) carry `Cache-Control: no-store`: the visitor's browser keeps the public JS chunks, never a download nor the HTML shell (the schedule data travels on the websocket and is never cached).
-- [ ] Project folder readable by your account only (`.env`: keys in clear; `secrets/` and `pki/*.key` mode 600).
-- [ ] No `ports:` anywhere. `egress` network for the two tailscaled only; `internal` (Caddy, oauth2-proxy, the app) and `identity` (caddy-auth's node, oauth2-proxy, Pocket ID) have no gateway: the app reaches nothing, the LAN does not reach it, and the public identity node cannot reach it either.
-- [ ] Caddy: `admin off`, `default_bind 127.0.0.1`; the log keeps the visitor's IP (`trusted_proxies`, loopback only) and the path, with the prefix replaced by `<prefix>` in the request line, Referer and redirect in the access log, and in the request line and Referer in the error log (global `log` block); it drops Streamlit's XSRF token and session id (WebSocket subprotocol) and the downloaded file's name (the tables export carries the project code).
+- [ ] Caddy answers every request, 404 and the redirect to sign in included, with `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy` (`default-src 'self'`: the browser loads scripts, styles, fonts and images from the app alone and connects to it alone, websocket included; `frame-ancestors 'self'`; `object-src 'none'`; `base-uri 'none'`), `Strict-Transport-Security` (with `includeSubDomains`) and `Permissions-Policy` (the CI job `deploy` runs the stack and checks them); no `Server` header except on the 401; `Set-Cookie` gets `Secure`; `/_stcore/metrics` and `/_stcore/agent/*` answer 404 after the sign-in; downloads (`/media/*`) and the page itself (`/`, `index.html`) carry `Cache-Control: no-store`: the visitor's browser keeps the public JS chunks, never a download nor the HTML shell (the schedule data travels on the websocket and is never cached).
+- [ ] Project folder readable by your account only (`.env`: keys in clear; `secrets/` and `pki/*.key` mode 600; `caddy-data/app` and `auth` owned by 65532, mode 700).
+- [ ] No `ports:` anywhere. `egress` network for the two tailscaled (and each Caddy, in their namespace, which reaches Let's Encrypt through it) only; `internal` (Caddy, oauth2-proxy, the app), `identity` (caddy-auth's node, oauth2-proxy, Pocket ID) and `sessions` (oauth2-proxy, its store) have no gateway: the app reaches nothing, the LAN does not reach it, and the public identity node cannot reach it either.
+- [ ] Caddy: `admin off`, `default_bind 127.0.0.1`; a connection without tailscaled's PROXY protocol header is refused; the log keeps the visitor's IP (the one of that header) and the path, with the prefix replaced by `<prefix>` in the request line, Referer and redirect in the access log, and in the request line and Referer in the error log (global `log` block); it drops Streamlit's XSRF token and session id (WebSocket subprotocol) and the downloaded file's name (the tables export carries the project code).
 - [ ] Caddy answers 403 to a sign-out started by another site and to a WebSocket whose Origin is not `https://<XERSCOPE_HOST>`; signing out clears the site's cookies and storage; more than 30 uploads in ten minutes get 429, a body over 2 MB gets 413.
 - [ ] Caddy refuses with 429, before any sign-in work, a visitor over 300 requests a minute (on each node; per IPv4 address, per IPv6 /64; the CI job `deploy` checks both); the two Caddy containers run the `xerscope-caddy` image (§2 step 3: `list-modules` shows `rate_limit`).
-- [ ] One account per reader, passkeys only (Pocket ID: user verification required, sign-ups off, no email code); `readers/emails.txt` lists exactly the `sub` of the readers of the day; sessions last 8 h at most and end after 30 min without action (ADR-0031).
+- [ ] One account per reader, passkeys only (Pocket ID: user verification required, sign-ups off, no email code); `readers/emails.txt` lists exactly the `sub` of the readers of the day; sessions last 8 h at most and end after 30 min without action; `sh sessions.sh` was run once and sign-out ends a copy of the session cookie (ADR-0031).
 - [ ] caddy-auth answers 404 to any request without its entry (`XERSCOPE_AUTH_PATH`) or the pass cookie the entry sets; the entry is masked in both Caddys' logs.
-- [ ] caddy-auth answers 404 on the device flow, PAR, introspection and the email code, 405 on a POST to `/authorize`, 400 on an authorization request without PKCE S256, 404 on the token endpoint; Pocket ID itself refuses PKCE `plain` or none and any refresh token (the CI job `deploy` checks them).
+- [ ] caddy-auth answers 404 on the device flow, the sign-in from another device, PAR, introspection and the email code, 405 on a POST to `/authorize`, 400 on an authorization request without PKCE S256, 404 on the token endpoint; Pocket ID itself refuses PKCE `plain` or none and any refresh token (the CI job `deploy` checks them).
+- [ ] The visitor's TLS ends in Caddy: `tailscale-serve.json` says `TCPForward`, never `HTTPS` or `TerminateTLS`; `/var/lib/tailscale/certs` holds no file (absent or empty) in either Tailscale container.
 - [ ] Every hop inside the stack is TLS with the CA of `pki.sh`, valid for another month at least (`openssl x509 -enddate`).
 - [ ] The logs reach the second machine, and the app's machine cannot open a session there (§12, its four checks).
 - [ ] Review the logs now and then: Caddy's (one IP per reader, the paths you expect) and Pocket ID's audit log (Settings → Audit log: sign-ins, by reader, with IP and browser).
@@ -626,11 +669,16 @@ misused a value when read. The backlog says what would change that measurement.
 | the same, app log `XERSCOPE_ISSUER or XERSCOPE_OIDC_CLIENT_ID is not set` | a new image with an older `compose.yaml` | copy `compose.yaml` and `issuer_keys.py` from `deploy/` again (§7), recreate the stack |
 | a plain "Sign in again" page (403) on a reload | the app ended this sign-in (idle, 8 h, "My sessions", restart) while oauth2-proxy's cookie was still good | its "Sign in" link |
 | 403 from oauth2-proxy after the passkey, or sign-in loops back to Pocket ID | the reader's `sub` is not in `readers/emails.txt` (an email there counts for nothing), or a comma somewhere in the file stopped oauth2-proxy from reloading it | add the account's `sub` (§3); the app's log names the wrong lines |
-| 502 on every page, caddy log `x509: certificate signed by unknown authority` or `certificate has expired`, or tailscale log `tls: failed to verify certificate` | `pki/` from another run of `pki.sh`, or expired | `sh pki.sh <app-uid>`, recreate the stack (§3) |
+| 502 on every page, caddy log `x509: certificate signed by unknown authority` or `certificate has expired` | `pki/` from another run of `pki.sh`, or expired | `sh pki.sh <app-uid>`, recreate the stack (§3) |
+| the browser shows a TLS error, caddy log `could not get certificate` | Let's Encrypt did not reach the name (Funnel off for the tag, name not yet in DNS), or its limit of 5 a week is reached | read the reason in that line; Caddy tries again by itself |
+| the stack does not start: `bind source path does not exist: .../caddy-data/app` | the folder was not created | §3, "Their folders" |
+| caddy log `permission denied` under `/data/caddy` | the folder is not owned by 65532 | `chown 65532 caddy-data/app caddy-data/auth`, recreate the stack |
 | Pocket ID: `invalid redirect URI` | the client's callback URL differs from `https://<XERSCOPE_HOST>/<XERSCOPE_PATH>/oauth2/callback` | correct it in Pocket ID → OIDC clients |
 | the page stays blank, Caddy log `_stcore/stream` with `"status": 403` | `XERSCOPE_HOST` is not the name in the address bar: the WebSocket's Origin is compared with it | the node's name without `https://` or a slash, in lower case, in `.env`; recreate the stack |
 | 429, Caddy log `"status": 429` | over 300 requests a minute from one address (a crawler, a retry loop, or many people behind one company proxy; one first visit is ~125) | wait a minute; if it is real use, raise `events` in `deploy/Caddyfile`, recreate the stack |
 | caddy log `unrecognized directive: rate_limit` | the stock `caddy` image runs instead of `xerscope-caddy` | `compose.yaml` and `.env` (`XERSCOPE_CADDY_IMAGE`) as in `deploy/` |
+| caddy or caddy-auth restarts, log `unrecognized config adapter` | an `xerscope-caddy` image older than this `compose.yaml` | update the Caddy image (§7) |
+| one reader gets `ERR_SSL_VERSION_OR_CIPHER_MISMATCH`, `ERR_SSL_PROTOCOL_ERROR` or a like message, the others do not | a browser or a company proxy without TLS 1.3 | §7, "What a reader needs" |
 | app lists no file | `XERSCOPE_EXPORTS` path/case, or permission | §5 |
 | the app container restarts while files load (`docker compose ps`: a recent start) | the memory cap: the kernel killed it | load fewer weeks at once, or raise `XERSCOPE_MEM_LIMIT` in `.env` within the host's free RAM (§7), recreate the stack |
 | old node still listed in the admin console | state volume deleted | delete the stale machine there |
@@ -687,3 +735,42 @@ Then `systemctl restart docker rsyslog` and recreate the stack: a container keep
 4. From the app's machine, `ssh <logs-address>` gets no answer.
 
 Put this machine in the encrypted backup: without it, the logs are lost with the computer.
+
+### The daily check of the certificates
+
+`logs/certificates.py` (ADR-0046) runs once a day on the app's machine and writes one line to syslog, which the lines
+above carry to the logs machine: `ok`, `problem` (a certificate missing or near its end, or Certificate Transparency
+shows one for a public name whose key this stack never held) or `could not look` (the question could not be asked or
+its answer not trusted). It reads certificates, never a key. It needs `python3` and `openssl`, and a way out to
+`api.certspotter.com` over HTTPS.
+
+On the app's machine, as root, with your two names (`XERSCOPE_HOST` and `XERSCOPE_AUTH_HOST` of `.env`):
+
+```bash
+install -o root -g root -m 755 logs/certificates.py /usr/local/sbin/xerscope-certificates
+echo '23 5 * * * root /usr/local/sbin/xerscope-certificates /opt/xerscope xerscope.<tailnet>.ts.net xerscope-auth.<tailnet>.ts.net >/dev/null' \
+  > /etc/cron.d/xerscope-certificates
+/usr/local/sbin/xerscope-certificates /opt/xerscope xerscope.<tailnet>.ts.net xerscope-auth.<tailnet>.ts.net
+```
+
+The last line runs it once and prints what it logs. On the first run it may report certificates that are yours: those
+tailscaled obtained before the move to Caddy, or Caddy's earlier ones, until they expire. Check each in the search
+(its key, its names, its end), then accept it: add its key, the 64 characters of the line, to `caddy-data/known-keys`.
+Any other one was not asked for by this stack: treat the node key as taken (docs/security.md, Keys and secrets).
+
+Cert Spotter answers without an account "for personal or evaluation purposes"
+([its API](https://sslmate.com/help/reference/ct_search_api_v1)); an organisation takes the free account and puts its
+API key in `caddy-data/certspotter-token` (`chmod 600`).
+
+On the logs machine, the same day:
+
+```bash
+install -o root -g root -m 755 silence.sh /usr/local/sbin/xerscope-silence       # deploy/logs/silence.sh
+echo '41 7 * * * root /usr/local/sbin/xerscope-silence <admin@example.com>' > /etc/cron.d/xerscope-silence
+```
+
+`receive.conf` mails on `problem` and on `could not look`, once a day at most; `xerscope-silence` mails on the third day
+without an `ok`, whether the check no longer runs, cannot look, or the logs stopped arriving. Neither mail names a reader or the public names.
+
+Check it: the line of the run above is in `/var/log/xerscope/` on the logs machine; there,
+`/usr/local/sbin/xerscope-silence <admin@example.com>` sends nothing, and `LOGS=/nowhere` before it sends the mail.

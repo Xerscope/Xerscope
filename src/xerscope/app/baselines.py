@@ -78,7 +78,9 @@ def baseline_from_choice(sidebar, store: SnapshotStore, choice: str, basis: str,
         pointer = file_project(source) or held_baseline_id(source, store.latest.file_baseline.proj_id)
         snapshot = parsed_snapshot(*source, project_id=pointer)
     except XerError as exc:
-        sidebar.error(f"Baseline not read: {ui.md_text(exc)}")
+        ui.notices(
+            [ui.Notice("The baseline file cannot be read: no figure against it.", ui.md_text(exc), "error")], sidebar
+        )
         return None
     if is_pmxml(source[1]):
         sidebar.caption(f"P6 XML baseline {ui.md_text(snapshot.project_code)}")
@@ -280,6 +282,13 @@ def baseline_for(snapshot: Snapshot, link: bool | None = None) -> Baseline | Non
     if key not in cache:
         cache[key] = _built_baseline(snapshot, link)
     return cache[key]
+
+
+def what_gives_a_baseline(snapshot: Snapshot, store: SnapshotStore) -> str:
+    """Return what gives the update shown a baseline: the choice of the window serves the latest one alone."""
+    if snapshot.source == store.latest.source:
+        return "Choose a baseline from the sidebar's Baseline line"
+    return "An update before the latest is read on the one its file names: put the P6 XML export next to the files"
 
 
 def _built_baseline(snapshot: Snapshot, link: bool) -> Baseline | None:
