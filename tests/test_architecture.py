@@ -76,6 +76,106 @@ def test_layer_imports_match_the_architecture_doc():
     assert {source for source, target in cross if target.split(".")[0] == "app"} == {"cli"}
 
 
+# The folders of analysis/ (ADR-0049), named after what a calculation compares. Each imports only the ones before it.
+ANALYSIS_FOLDERS = ["schedule", "updates", "quality", "against_baseline", "site", "ask"]
+STILL_FLAT = {  # module not moved yet -> the folder that waits for it; an entry leaves with its module, none is added
+    "schedule": "baseline baseline_resolution cpm populations resource_placement task_filters wbs",
+    "updates": "activity_trail changelog forensics logic_graph logic_history longest_path progress "
+    "relationship_changes",
+    "quality": "audit checks dcma decm explain integrity p6 rules standards task_selection",
+    "against_baseline": "baseline_lookahead confidence delay_by_code earned_schedule_min_max ev_anomalies "
+    "ev_since_baseline evm variance_by_group week_by_week",
+    "site": "site_alerts site_links",
+}
+FOLDER_OF = {module: folder for folder, modules in STILL_FLAT.items() for module in modules.split()}
+AT_THE_ROOT = {"readings"}  # stays beside the facade: the texts of the pages (ADR-0043), which read no folder
+ENTRY_POINTS = {"query": "ask"}  # stays there too: what the rest of xerscope imports of its folder; it defines nothing
+IMPORTS_BACK = {
+    ("progress", "against_baseline"),
+    ("task_filters", "ask"),
+}  # (module, the later folder it reads), to correct before the modules move
+FOLDER_LIMIT = 10  # modules in one folder
+CROWDED = {
+    "analysis": 35,
+    "analysis/ask": 13,
+    "app": 36,
+    "app/views": 16,
+}  # folder over the limit -> its modules today: it only shrinks
+
+
+def analysis_folder(parts):
+    """The folder of a module of analysis/ from its path below it: where it is, where it is to go, or the one it is
+    the entry point of."""
+    if parts[0] in ANALYSIS_FOLDERS:
+        return parts[0]
+    return FOLDER_OF.get(parts[0]) or ENTRY_POINTS.get(parts[0])
+
+
+def is_of_an_entry_point(statement):
+    """True for what an entry point may hold: its docstring, an import, the list ``__all__``."""
+    if isinstance(statement, (ast.Import, ast.ImportFrom)):
+        return True
+    if isinstance(statement, ast.Expr):
+        return isinstance(statement.value, ast.Constant)
+    return isinstance(statement, ast.Assign) and ast.unparse(statement.targets[0]) == "__all__"
+
+
+def folder_rank(parts):
+    """The place of a module of analysis/ in the order of imports: its folder's, and -1 at the root (AT_THE_ROOT)."""
+    if parts[0] in AT_THE_ROOT:
+        return -1
+    folder = analysis_folder(parts)
+    assert folder, f"{'.'.join(parts)} is in no folder"
+    return ANALYSIS_FOLDERS.index(folder)
+
+
+def analysis_imports_back():
+    """(module, folder) for each import of analysis/ that reads a folder placed after the module's own."""
+    root = SRC / "analysis"
+    found = set()
+    for path in root.rglob("*.py"):
+        parts = path.relative_to(root).with_suffix("").parts
+        if parts == ("__init__",):  # the facade reads every folder
+            continue
+        own = folder_rank(parts)
+        for name in imports(path):
+            if name.startswith("xerscope.analysis."):
+                read = name.split(".")[2:]
+                if folder_rank(read) > own:
+                    found.add((parts[-1], analysis_folder(read)))
+    return found
+
+
+@pytest.mark.oracle("property")
+def test_a_module_of_analysis_goes_in_a_folder():
+    root = SRC / "analysis"
+    flat = {path.stem for path in root.iterdir() if path.suffix == ".py" or (path / "__init__.py").exists()}
+    assert flat - {"__init__", *ANALYSIS_FOLDERS} == set(FOLDER_OF) | AT_THE_ROOT | set(ENTRY_POINTS)
+
+
+@pytest.mark.oracle("property")
+def test_an_entry_point_of_a_folder_defines_nothing():
+    for module, folder in ENTRY_POINTS.items():
+        tree = ast.parse((SRC / "analysis" / f"{module}.py").read_text(encoding="utf-8"))
+        own = [ast.unparse(statement)[:60] for statement in tree.body if not is_of_an_entry_point(statement)]
+        assert own == [], f"analysis/{module}.py holds code of its own, which goes in {folder}/: {own}"
+
+
+@pytest.mark.oracle("property")
+def test_the_folders_of_analysis_import_one_way():
+    assert analysis_imports_back() == IMPORTS_BACK
+
+
+@pytest.mark.oracle("property")
+def test_a_folder_holds_at_most_ten_modules():
+    folders = {path.parent for path in SRC.rglob("*.py")}
+    counts = {
+        str(folder.relative_to(SRC)): len([path for path in folder.glob("*.py") if path.stem != "__init__"])
+        for folder in folders
+    }
+    assert {folder: count for folder, count in counts.items() if count > FOLDER_LIMIT} == CROWDED
+
+
 def is_private(name):  # one leading underscore; a dunder name is Python's own
     return name.startswith("_") and not name.startswith("__")
 
