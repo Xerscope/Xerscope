@@ -261,8 +261,8 @@ script's `KNOWN` list (Streamlit's own markup). `scripts/windows_check.py` (same
 group, no argument) replays the Files window scenarios in Chromium: the counter and the
 boxes ticked in the page must agree. The `windows` workflow runs it on each pull request
 that touches `src/xerscope/app/`, and gates nothing. The `signed-in` workflow (`scripts/signed_in.py`)
-signs in to the whole of `deploy/` with a passkey, on each pull request that touches it or the app, and
-on Mondays; it gates nothing either. `scripts/speed_check.py` (same group) times every page and the Gantt in
+signs in to the whole of `deploy/` with a passkey, then asks the services' side of two machines for a way out
+(`deploy/ci/no_way_out.sh`), on each pull request that touches it or the app, and on Mondays; it gates nothing either. `scripts/speed_check.py` (same group) times every page and the Gantt in
 Chromium on a project of over 3,000 activities; the `speed` workflow measures the base of a pull request that
 touches the app, then the pull request, on the same runner, and fails when a measure is slower than the
 script's allowance (30 % and 100 ms for a page, 30 % and 16 ms in the Gantt). `scripts/gantt_check.py` (same group,
