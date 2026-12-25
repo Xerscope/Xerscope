@@ -161,6 +161,17 @@ def test_the_first_to_act_on_is_the_lowest_float_not_the_longest_delay():
     )
 
 
+@pytest.mark.parametrize(("held", "said"), [((), "1 finish: {} it."), (("D",), "2 finishes: {} them all.")])
+def test_a_finish_late_within_the_four_weeks_is_named_when_all_are_given(held, said):
+    """C, due on 3 April, is there on the 10th: given within the four weeks, but 5 working days late."""
+    late = task("C", "04-06", "04-10", total_float_hr_cnt="-80")
+    asked = _asked([row for row in PLAN if row["task_code"] in ("C", *held)], [late, task("D", "03-30", "04-03")])
+    assert lookahead_reading(asked, pd.Timestamp("2026-04-10")) == (
+        f"By 10 Apr 2026 the baseline asks for {said.format('the current schedule gives')} "
+        "Act first on C: 5 working days late, -10 days of float."
+    )
+
+
 def test_the_reading_says_when_the_plan_is_held():
     asked = _asked([task("B", "03-30", "04-03")], [task("B", "03-30", "04-03")])
     assert lookahead_reading(asked, pd.Timestamp("2026-04-10")) == (

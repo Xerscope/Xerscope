@@ -108,10 +108,10 @@ def lookahead_reading(asked: pd.DataFrame, until: pd.Timestamp) -> str:
     given, wanted = given_count(asked, "Finish")
     if wanted == 0:
         return f"The baseline asks for no finish by {until:%d %b %Y}."
-    asks = f"By {until:%d %b %Y} the baseline asks for {wanted} finish{'es' if wanted > 1 else ''}"
-    if given == wanted:
-        return f"{asks}: the current schedule gives {'them all' if wanted > 1 else 'it'}."
-    counted = f"{asks}: the current schedule gives {given} of them."
+    finishes = "1 finish" if wanted == 1 else f"{wanted} finishes"
+    everything = "it" if wanted == 1 else "them all"
+    held = everything if given == wanted else f"{given} of them"
+    counted = f"By {until:%d %b %Y} the baseline asks for {finishes}: the current schedule gives {held}."
     is_late = (asked["due"] == "Finish") & (asked["baseline_wd"] < 0)
     late = asked[is_late].sort_values(["total_float_d", "baseline_wd"], kind="stable")
     if late.empty:
