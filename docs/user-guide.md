@@ -751,7 +751,9 @@ To filter the Gantt with a sentence, follow these steps on the same page; the **
 
 A word the file does not hold is named and left out; when a close word exists, a list offers it. A month without
 its year, such as `in May`, is the one nearest the data date, and its list offers the tasks that start in it,
-those active in it and those that finish in it.
+those active in it and those that finish in it. When the dates leave no task with the other words and dates of the
+sentence, they are left out, as few as can be, and a sentence under their list says so. This also applies to dates
+after `not`, when excluding them would leave no task.
 
 The field reads English and French. It combines words with `and`, `or`, `not` and parentheses,
 compares measures (`float < 10 d`) and reads dates (`starting next week`). The words that name
@@ -983,7 +985,7 @@ The following table lists every option. *Off* is the default of an option that t
 | `app` | `--standards STANDARDS` | None | Folder of standard `.toml` files. Passed as `XERSCOPE_STANDARDS`. |
 | `app` | `--port PORT` | `8501` | Port, an integer. |
 | `app` | `--host HOST` | `localhost` | Interface to listen on. `0.0.0.0` exposes the schedules to the network; no warning is shown at run time. |
-| `check` | `--standard STANDARD` | `P6` | `P6`, `DCMA`, `DECM` or `INTEGRITY` in any letter case, or the path of a `.toml` file. The help text names only P6 and DCMA. |
+| `check` | `--standard STANDARD` | `P6` | `P6`, `DCMA`, `DECM` or `INTEGRITY` in any letter case, or the path of a `.toml` file. |
 | `check` | `--baseline BASELINE` | None | One baseline file, an XER or a P6 XML export, for every update. |
 | `check` | `--planned-baseline` | Off | Measure each file against its own planned dates (`target_*`). |
 | `check` | `--baseline-in-file` | Off | Measure each file against the P6 Project Baseline it holds (`sum_base_proj_id`). Needs distinct file names. |
@@ -1104,8 +1106,8 @@ code of Streamlit.
 |---|---|---|
 | 0 | Done | Every command that ends normally, `recalc` with differences included. |
 | 1 | A finding | `check --fail-on` (stderr: `<n> result(s) with status error/fail`); `check --expect` (stderr: `<n> difference(s)`); a `crosscheck` difference; a `lexicon` file that does not load. |
-| 1 | A command that cannot do its work | `lexicon build` when `generated/` is missing or no file passes its check (stdout); `crosscheck` without its extra (a Python traceback). |
-| 2 | Input that cannot be used | A missing path, a file cut short or damaged, an unknown standard: one line `xerscope: <reason>` on stderr. A mistake in the command itself: the usage, then a line `xerscope: error: ...` or `xerscope <command>: error: ...`. `lexicon build` without `FOLDER` or `--out`: its usage on stdout. |
+| 1 | A command that cannot do its work | `lexicon build` when `generated/` is missing or no file passes its check (stdout). |
+| 2 | Input that cannot be used | A missing path, a file cut short or damaged, an unknown standard, `crosscheck` without its extra: one line `xerscope: <reason>` on stderr. A mistake in the command itself: the usage, then a line `xerscope: error: ...` or `xerscope <command>: error: ...`. `lexicon build` without `FOLDER` or `--out`: its usage on stdout. |
 
 ### Web app
 
@@ -1167,8 +1169,8 @@ The blocks of the **Debug** page are drawn in this order:
 - **9 · XER tables and planned value labor units**
 - **10 · PV against a P6 export**
 - **11 · Project settings (PROJECT, TASK.complete_pct_type)**
-- **13 · Calendar detail (CALENDAR.clndr_data, hours per time period)**
 - **12 · App runtime (where the theme and fonts come from)**
+- **13 · Calendar detail (CALENDAR.clndr_data, hours per time period)**
 - **14 · Ask vocabulary (variants generated per source column)**
 
 Block 12 is not drawn when the data is locked.
@@ -1250,7 +1252,7 @@ the project, the data date and the number of activities of each file.
 | Baseline | **Baseline .xer, or a P6 XML export with its baselines** | Empty | Takes one `.xer` or `.xml` file. Not drawn when the data is locked. |
 | Baseline | **Baseline read from the P6 XML export** | The baseline the latest update names, or the only one of the file | One entry per baseline of the export: code, id, name, status date and tasks. |
 | Baseline | **Project read from the baseline file** | The project chosen by rule | For a baseline XER of several projects. |
-| Both | **Done** | Not applicable | Applies the choices. Disabled while two uploads share a name, while no baseline is chosen for the files read, or while the separate baseline file is not given. |
+| Both | **Done** | Not applicable | Applies the choices. Disabled while two uploads share a name, while no listed file can be read, while no baseline is chosen for the files read, or while the separate baseline file is not given. |
 
 **Baseline of the latest update** offers the following entries, in this order:
 
@@ -1392,18 +1394,20 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 
 | Symptom | Cause | What to do |
 |---|---|---|
-| `xerscope: <path>: no such file or folder`, or `xerscope: [Errno 2] No such file or directory: '<path>'`; exit code 2 | A path given to a command does not exist. The `app` command does not check its paths and starts anyway. | Correct the path. |
+| `xerscope: <path>: no such file or folder` (`no such folder` from `lexicon`, `no such file` from `dalux` and from `report --layout` with a `.toml` path), or `xerscope: [Errno 2] No such file or directory: '<path>'`; exit code 2 | A path given to a command does not exist. The `app` command does not check its paths and starts anyway. | Correct the path. |
 | `xerscope: no .xer file in <folder>`; exit code 2 | The folder holds no file ending in `.xer`. Subfolders are not read. | Name the folder that holds the exports. |
 | `<file>: incomplete file, no %E end line (still being copied, or cut short)` | The export is not complete. | Wait for the copy to end, or export the file again. |
 | `<file>: not an XER file (no ERMHDR header, no tables)` | The file is not a P6 XER export. | Give a `.xer` file exported by P6. |
 | `xerscope: unknown standard '<name>': use DCMA, DECM, INTEGRITY, P6 or a .toml file` | `--standard` names neither a built-in standard nor an existing file. | Use one of the four identifiers, or the path of your `.toml` file. |
+| `xerscope: unknown layout '<name>': use <names> or a .toml file`; exit code 2 | `report --layout` names neither a built-in layout nor an existing file. | Use one of the names the message lists, or the path of your `.toml` file. |
+| `xerscope: <path>: is a folder, not a file`; exit code 2 | `dalux` was given a folder. | Give the XLSX file. |
 | `several files per status date, keep one per date: <date>: <files>` (in the app, it ends with `Untick the others.`) | Two files have the same data date. | Keep one file per data date. |
 | `<file>: project '<name>' not found (has [...])` | `--project` does not match a project short name of the file. The match is case-sensitive. | Use one of the names that the message lists. |
 | `xerscope: --baseline-in-file needs distinct file names` | Two files of two folders have the same name. | Rename one, or check the folders one at a time. |
 | `xerscope --version` prints the usage and an error | There is no `--version` option. | The version is 1.0.0rc1. |
 | `Port 8501 is not available`; exit code 1 | Another program, or another xerscope, uses the port. | Stop it, or start the app with `--port` and another number. |
 | After `Ctrl+C`, a Python `KeyboardInterrupt` traceback follows `Stopping...` | The `app` command does not catch the interrupt. | Nothing: the app has stopped. |
-| The **Files and baseline** window shows **Folder not found** | The folder does not exist, or you entered a relative path. A relative path is read from the app's own folder, so the path `data/sample` that the opening message suggests is not found. | Enter an absolute path or a path that starts with `~`. |
+| The **Files and baseline** window shows **Folder not found** | The folder does not exist, or you entered a relative path. A relative path is read from the app's own folder. | Enter an absolute path or a path that starts with `~`. |
 | `This folder is outside the one xerscope may read.` | The folder is not under the folder root: the `--data` folder when given, else your home directory. | Start the app with `--data` on that folder, or set `XERSCOPE_FOLDER_ROOT`. Do not set it to `/`. |
 | The **Files and baseline** window shows **No .xer file in that folder** | The folder holds no `.xer` file directly in it. | Enter the folder that holds the exports. |
 | A file reads `<file> — unreadable` in the **Files and baseline** window | The file cannot be read as an XER. Its tooltip gives the reason. | Export the file again. **Select all** skips it. |
@@ -1425,7 +1429,7 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | `xerscope: pv-compare: give --baseline BL.xer or --planned-baseline` | `pv-compare` needs a baseline. | Add one of the two options. |
 | `<csv>: column(s) not found for pv_hr; headers read: ... Name them with --column FIELD=HEADER.` | The P6 export names a column otherwise. | Add `--column` with the field and the header of your export. |
 | `<file>: invalid TOML: ...`, `unknown rule '<name>'`, `needs a [standard] table with id and name`, or `id 'P6' is a built-in standard's; give yours another id` | The standard file has a fault. | Correct the file. `uv run xerscope standards --rules` lists the rule names. |
-| `crosscheck` ends with a traceback and `RuntimeError: crosscheck needs the optional extra: uv sync --extra crosscheck` | The optional extra is not installed. | Run `uv sync --extra crosscheck`. Java must be on `PATH`: the automated tests use JDK 21 and 25. |
+| `xerscope: crosscheck needs the optional extra: uv sync --extra crosscheck`; exit code 2 | The optional extra is not installed. | Run `uv sync --extra crosscheck`. Java must be on `PATH`: the automated tests use JDK 21 and 25. |
 | `warning: MPXJ's released scheduler predates its out-of-sequence fix (#972); ...` | `crosscheck --cpm` runs without the pinned scheduler build. | Build it with `tests/reference/mpxj_cpm.py` and set `XERSCOPE_MPXJ_CPM_JAR` to its path. |
 | A test run skips tests with `mpxj missing: no Java runtime on PATH` | The tests that use MPXJ need Java. | Install a JDK (21 or later) if you need those tests. |
 | In the local Docker image, a baseline `.xer` placed in `exports/` is listed as an update | Every `.xer` file of the folder is listed. | Leave it unselected, or put it in `exports/baselines/`. |

@@ -34,7 +34,7 @@ from xerscope.app.downloads import (
     sources_of,
 )
 from xerscope.app.gantt_drawing import drawing_to_send, send_again
-from xerscope.app.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV
+from xerscope.app.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV, counted
 from xerscope.app.sets import show_steps
 from xerscope.app.state import (
     checks_rule,
@@ -310,7 +310,7 @@ def driving_codes() -> list[str]:
     level_of_effort = int(snapshot.by_code["is_loe"].reindex(codes).sum())
     read = "flagged by P6" if source == P6_FLAG else "recalculated: P6 flagged none"
     said = f", {level_of_effort} of them level of effort" if level_of_effort else ""
-    st.caption(f"{len(codes)} driving tasks in the project ({read}){said}.")
+    st.caption(f"{counted(len(codes), 'driving task')} in the project ({read}){said}.")
     return codes
 
 
@@ -330,7 +330,8 @@ focus = st.session_state.get(FOCUS_KEY)  # the tasks a check listed (Schedule he
 if focus:
     tasks = tasks[tasks["task_code"].isin(focus["codes"])]
     with st.container(horizontal=True, gap="small", vertical_alignment="center"):
-        st.markdown(f"Showing the **{len(tasks)}** tasks of **{ui.md_text(focus['label'])}**")
+        noun = "task" if len(tasks) == 1 else "tasks"  # not ``counted``: the count alone is bold
+        st.markdown(f"Showing the **{len(tasks)}** {noun} of **{ui.md_text(focus['label'])}**")
         if st.button(
             "Show all",
             icon=":material/close:",
@@ -344,7 +345,7 @@ filtering = len(tasks) < len(in_branch)  # every status ticked filters nothing: 
 
 
 if filtering:
-    st.caption(f"{len(tasks)} of {len(in_branch)} tasks drawn: the filters hide the others.")
+    st.caption(f"{len(tasks)} of {counted(len(in_branch), 'task')} drawn: the filters hide the others.")
 
 
 def logic_compared():

@@ -31,7 +31,7 @@ CEILINGS = {
     # pyproject.toml, ruff rule A (line 109): "a name never hides a Python built-in".
     "names hiding a Python builtin": 4,
     # Reading 5 (line 87): "No nested comprehension".
-    "comprehensions holding a comprehension": 20,
+    "comprehensions holding a comprehension": 18,
     # Reading 5 (line 87): "no chained conditional expression".
     "chained conditional expressions": 7,
     # Names 5 (line 102): "A yes/no function starts with `is_`, `has_` or `can_`."
