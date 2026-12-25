@@ -408,7 +408,9 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   are left to Streamlit's Plotly theme (`style.css` only fades the grid), so the charts
   follow a theme switch without a rerun. The series palette is a fixed
   categorical order, validated for colour-blind separation; status hues never decorate.
-  There is one y-axis per chart.
+  There is one y-axis per chart. The labels at the end of the lines stand in the right margin, stacked so that
+  none covers another (`_add_end_labels`); Plotly does neither, and the browser alone knows the plot's height:
+  the least it can be, on a phone, is a constant per chart.
 
 ## 7. `app/`: Streamlit
 

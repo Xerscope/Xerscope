@@ -736,7 +736,10 @@ de ce guide. Procédez comme suit sur la page **Earned value** :
      avec sa position ; **How to read** (Comment lire) donne la règle. **Include level of effort**
      (Inclure les Level of Effort) ajoute les tâches Level of Effort.
 4. Dans la section **S-curve** (Courbe en S), lisez PV, EV et AC dans le temps. **Show as % of BAC**
-   (Afficher en % du BAC) donne des pourcentages.
+   (Afficher en % du BAC) donne des pourcentages. Le bout des courbes donne l'**EAC** et le **BAC**, qui
+   compte les tâches de la Baseline présentes dans cette mise à jour. Dessous, **Performance indices by update**
+   (Indices de performance par mise à jour) termine chaque ligne par sa dernière valeur ; la légende donne le
+   nom entier.
    Le point de chaque mise à jour est lu par rapport à sa propre Baseline ; une mise à jour sans
    Baseline reste vide.
 5. Pour voir les chiffres de coût, cochez **Costs** dans la barre latérale. La page ajoute la carte
@@ -756,8 +759,11 @@ jour à l'autre. La tendance a besoin d'au moins deux mises à jour. Procédez c
    critiques en premier. Les boutons **Finish milestones** (Jalons de fin), **Critical milestones**
    (Jalons critiques) et **Clear** (Effacer) règlent la liste en un clic. Ou tapez les jalons dans **Ask the
    schedule**, par exemple « jalons de commissioning en mai » : la page en suit six au plus.
-2. Lisez le graphique, une ligne par jalon. Le dernier point est rouge quand le jalon est devenu
-   plus tardif dans la dernière mise à jour, et vert quand il est devenu plus précoce.
+2. Lisez le graphique, une ligne par jalon. Le dernier point est rouge quand le jalon est plus tardif
+   qu'à la première mise à jour, vert quand il est plus précoce, et gris quand il n'a pas bougé dans la
+   dernière. L'étiquette au bout de la ligne donne cette dérive, puis le mouvement de la dernière mise à jour :
+   `M9999 (-15.0 wd · last -2.0)` est 15 jours ouvrés plus tardif qu'à la première mise à jour, dont 2 dans la
+   dernière. Des jalons qui finissent le même jour ont chacun leur étiquette, l'une au-dessus de l'autre.
 3. Dans la section **Slippage** (Glissement), lisez le glissement de chaque jalon en jours ouvrés
    sur son propre calendrier. Une date plus tardive se lit en négatif. Avec une Baseline, **BL date**
    est la date du jalon dans celle-ci et **Against baseline (wd)** (Par rapport à la Baseline) les jours
@@ -827,12 +833,13 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    le Longest Path ; une barre hachurée est terminée ; un cadre rouge signale un Total Float négatif.
    Le chiffre après une barre est l'écart de fin par rapport à la mise à jour comparée, en jours
    ouvrés, négatif quand la fin recule. Trois listes au-dessus du graphique règlent la vue. **Rows**
-   (Lignes) : jusqu'où le WBS est déplié. **Relationships** (Relations) : celles qui sont tracées sur les
-   barres, **None** (Aucune), **Longest path**, **Driving (P6 dates)** (Directrices, dates P6), **Driving (recalculated)** (Directrices, recalculées) ou **Changed** (Modifiées :
-   ajoutées, supprimées, ou dont le type ou le lag a changé depuis la mise à jour comparée) ; en trait plein
-   si elles sont directrices, en tireté sinon (voir [Liens directeurs](#liens-directeurs-driving)). **Scale** (Échelle) : **Project** (Projet), **Quarter**
-   (Trimestre), **Month** (Mois) ou **Week** (Semaine), les trois dernières défilant latéralement quand le
-   projet est plus large, ou **Whole project, names only** (Projet entier, noms seuls). **Changes**
+   (Lignes) : jusqu'où le WBS est déplié. **Scale** (Échelle) : **Project** (Projet), **Quarter** (Trimestre),
+   **Month** (Mois) ou **Week** (Semaine), les trois dernières défilant latéralement quand le projet est plus
+   large, ou **Whole project, names only** (Projet entier, noms seuls). **Relationships** (Relations) : celles
+   qui sont tracées sur les barres, **None** (Aucune), **Longest path**, **Driving (P6 dates)** (Directrices,
+   dates P6), **Driving (recalculated)** (Directrices, recalculées) ou **Changed** (Modifiées : ajoutées,
+   supprimées, ou dont le type ou le lag a changé depuis la mise à jour comparée) ; en trait plein si elles sont
+   directrices, en tireté sinon (voir [Liens directeurs](#liens-directeurs-driving)). **Changes**
    (Modifications) liste ce qui a changé dans les relations. Pour redimensionner une colonne, faites glisser le
    bord gauche de son titre, ou atteignez ce bord avec `Tab` et utilisez les flèches ; un double-clic lui rend
    sa première largeur.
