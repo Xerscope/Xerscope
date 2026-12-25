@@ -95,6 +95,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   `XERSCOPE_MEM_LIMIT` raises the memory for a long series of large exports.
 - The DCMA 14-Point and DECM critical path tests (DCMA-12, 06A401a) share one recalculation per update instead of
   running it twice. No figure changes.
+- Debug no longer compares the assignment dates again after the Integrity checks did (INT-03): the table is kept with
+  the update. No figure changes.
 
 ### Fixed
 

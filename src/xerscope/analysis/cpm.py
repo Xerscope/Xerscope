@@ -74,7 +74,7 @@ from __future__ import annotations
 import math
 import re
 from collections import defaultdict, deque
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, fields, replace
 
 import pandas as pd
@@ -299,7 +299,7 @@ class Schedule:
     # (the critical path test, a what-if) does not need them and does not pay for them (empty)
     links: pd.DataFrame = field(default_factory=pd.DataFrame)
     # the plain recalculation (file options, no delay), the one cached on the snapshot: its
-    # comparison with the stored dates is cached too (compare_with_stored)
+    # comparisons with the stored dates are cached too (compare_with_stored, compare_assignments)
     plain: bool = False
 
     def copy(self) -> Schedule:
@@ -2328,14 +2328,25 @@ def compare_with_stored(snapshot: Snapshot, recomputed: Schedule | None = None) 
     table is cached on the snapshot, as ``schedule`` is: INT-01 and the Debug page share it. Each
     call returns its own copy.
     """
-    plain = schedule(snapshot) if recomputed is None else recomputed
-    if not plain.plain:
-        return _comparison(snapshot, plain)
-    cached = getattr(snapshot, "_xs_comparison", None)
-    if cached is None:
-        cached = _comparison(snapshot, plain)
-        object.__setattr__(snapshot, "_xs_comparison", cached)
-    return cached.copy()
+    return _shared_comparison(snapshot, recomputed, "_xs_comparison", _comparison)
+
+
+def _shared_comparison(
+    snapshot: Snapshot,
+    recomputed: Schedule | None,
+    attribute: str,
+    build_table: Callable[[Snapshot, Schedule], pd.DataFrame],
+) -> pd.DataFrame:
+    """The table ``build_table`` gives, the caller's own copy. Against the plain recalculation it is built once
+    and held on the snapshot under ``attribute``; against another one it is built afresh and not held."""
+    recalculation = schedule(snapshot) if recomputed is None else recomputed
+    if not recalculation.plain:
+        return build_table(snapshot, recalculation)
+    held = getattr(snapshot, attribute, None)
+    if held is None:
+        held = build_table(snapshot, recalculation)
+        object.__setattr__(snapshot, attribute, held)
+    return held.copy()
 
 
 def _comparison(snapshot: Snapshot, recomputed: Schedule) -> pd.DataFrame:
@@ -2387,8 +2398,16 @@ def _cmp_row(axis: TimeAxis, code, field_name, stored, value, hours: bool) -> di
 
 
 def compare_assignments(snapshot: Snapshot, recomputed: Schedule | None = None) -> pd.DataFrame:
-    """One row per (open assignment, date): TASKRSRC remaining early / late dates vs the CPM."""
-    recomputed = recomputed or schedule(snapshot)
+    """One row per (open assignment, date): TASKRSRC remaining early / late dates vs the CPM.
+
+    Against the plain recalculation the table is cached on the snapshot, as that of
+    ``compare_with_stored`` is: INT-03 and the Debug page share it. Each call returns its own copy.
+    """
+    return _shared_comparison(snapshot, recomputed, "_xs_assignment_comparison", _assignment_comparison)
+
+
+def _assignment_comparison(snapshot: Snapshot, recomputed: Schedule) -> pd.DataFrame:
+    """The table of ``compare_assignments``; its columns alone when no assignment is scheduled."""
     assignments = snapshot.assignments
     output_columns = ["taskrsrc_id", "task_code", "rsrc", "field", "stored", "computed", "gap_hr", "agree"]
     if assignments.empty or recomputed.assignments.empty:

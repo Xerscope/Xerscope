@@ -847,8 +847,8 @@ resource-dependent assignments, LOE, ALAP, Must Finish By, open-ends-critical op
 | `ff_hr` | `free_float_hr_cnt` | `round(computed − stored, 2) == 0` (compared; INT-01 leaves it out, `integrity.STORED_FIELDS`) |
 | assignment `restart`, `reend`, `rem_late_start`, `rem_late_end` | `TASKRSRC.restart_date`, `reend_date`, `rem_late_start_date`, `rem_late_end_date` | same timestamp |
 
-Rows: not complete, not LOE activities (`compare_with_stored`, cached on the snapshot for the
-plain recalculation); one row per assignment the recalculation schedules (`compare_assignments`);
+Rows: not complete, not LOE activities (`compare_with_stored`); one row per date of each assignment the
+recalculation schedules (`compare_assignments`); both cached on the snapshot for the plain recalculation;
 `gap_hr` for dates = working hours from stored to computed on the activity's calendar (0 with
 `agree = False` means the same working minute shown at a different clock time). Pinned by test_cpm.py (see §2.4) and
 `tests/test_p6_heldout.py`.

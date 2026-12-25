@@ -18,7 +18,7 @@ import pandas as pd
 import pytest
 from deadline import deadline
 from rulekit import STANDARDS, codes, run
-from xerkit import FM, SM, active, done, hours, snap, todo, with_second_project, xer_text
+from xerkit import FM, SM, active, done, hours, labour_assignment, snap, todo, with_second_project, xer_text
 
 from xerscope.analysis import cpm
 from xerscope.analysis.cpm import (
@@ -26,10 +26,12 @@ from xerscope.analysis.cpm import (
     CycleError,
     Schedule,
     ScheduleError,
+    compare_assignments,
     compare_with_stored,
     critical_path_test,
     schedule,
 )
+from xerscope.app.diagnostic import assignments_table
 from xerscope.xer import Snapshot, XerError, build_snapshot, parse_text
 
 T = pd.Timestamp
@@ -440,6 +442,94 @@ def test_a_refused_critical_path_test_is_given_again_alike():
     first, again = critical_path_test(s, 600), critical_path_test(s, 600)
     assert first.passed is False and again.passed is False
     assert first.note == again.note != ""
+
+
+def one_assignment_stored_a_day_late():
+    """A lasts 8 h from the data date (Monday 2026-03-02 08:00) and stands alone: A and its assignment run
+    08:00 to 17:00 that day, early and late alike. Three stored dates say so; the start is stored on Tuesday
+    08:00, one working day late: -8 h from stored to computed."""
+    stored_dates = {
+        "restart_date": "2026-03-03 08:00",
+        "reend_date": "2026-03-02 17:00",
+        "rem_late_start_date": "2026-03-02 08:00",
+        "rem_late_end_date": "2026-03-02 17:00",
+    }
+    return snap([todo("A", **hours(8))], assign=[labour_assignment("A", "R1", 8) | stored_dates])
+
+
+@pytest.fixture
+def axes_built(monkeypatch):
+    """One item per set of calendar axes built: a comparison table takes one, a recalculation another. A test
+    runs the recalculations it needs first, then ``clear()``: what it counts next are tables."""
+    built = []
+
+    class CountedAxes(cpm.CalendarAxes):
+        def __init__(self, *args):
+            built.append(args)
+            super().__init__(*args)
+
+    monkeypatch.setattr(cpm, "CalendarAxes", CountedAxes)
+    return built
+
+
+@pytest.mark.oracle("property")
+def test_int_03_and_debug_share_one_assignment_comparison(axes_built):
+    """State transition (nothing held, then held): Debug reads the table INT-03 had built. Both find the one
+    assignment, whose stored start is a day late."""
+    s = one_assignment_stored_a_day_late()
+    schedule(s)
+    axes_built.clear()
+    check = run(STANDARDS["INTEGRITY"], "INT-03", s)
+    differing = assignments_table(s)
+    assert (check.numerator, check.denominator) == (1, 1)
+    assert differing[["task_code", "differs"]].to_numpy().tolist() == [["A", "restart_date"]]
+    assert len(axes_built) == 1
+
+
+@pytest.mark.oracle("property")
+def test_mutating_an_assignment_comparison_does_not_change_the_held_one():
+    """State transition (held, edited by a caller, read again): each call gets its own copy."""
+    s = one_assignment_stored_a_day_late()
+    first = compare_assignments(s)
+    first.loc[0, "gap_hr"] = 999.0
+    assert compare_assignments(s)["gap_hr"].tolist() == [-8, 0, 0, 0]
+
+
+@pytest.mark.oracle("property")
+def test_only_the_comparison_with_the_plain_recalculation_is_held(axes_built):
+    """Equivalence classes on the recalculation: a delayed one is compared afresh each time, and leaves the
+    table of the plain one as it was."""
+    s = one_assignment_stored_a_day_late()
+    first = compare_assignments(s)
+    delayed = schedule(s, extra_hours={"A": 8})
+    axes_built.clear()
+    compare_assignments(s, delayed)
+    assert len(axes_built) == 1
+    compare_assignments(s, delayed)
+    assert len(axes_built) == 2
+    pd.testing.assert_frame_equal(compare_assignments(s), first)
+    assert len(axes_built) == 2
+
+
+@pytest.mark.oracle("property")
+def test_the_activity_and_the_assignment_comparisons_are_held_apart():
+    """State transition (one table held, the other asked): each call gives its own table, built or held."""
+    s = one_assignment_stored_a_day_late()
+    for _ in ("built", "held"):
+        assert set(compare_with_stored(s)["field"]) == {stored_name for _, stored_name in cpm.FIELDS}
+        assert set(compare_assignments(s)["field"]) == {stored_name for _, stored_name in cpm.ASSIGNMENT_FIELDS}
+
+
+@pytest.mark.oracle("property")
+def test_a_replaced_snapshot_compares_its_own_assignments(axes_built):
+    """State transition (held, replaced): the new snapshot holds nothing of the one it comes from."""
+    s = one_assignment_stored_a_day_late()
+    compare_assignments(s)
+    replaced = dataclasses.replace(s)
+    schedule(replaced)
+    axes_built.clear()
+    compare_assignments(replaced)
+    assert len(axes_built) == 1
 
 
 # --- degenerate inputs ---------------------------------------------------------------------------

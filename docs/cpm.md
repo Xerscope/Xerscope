@@ -495,11 +495,12 @@ never confuses it with a local activity that has the same Activity ID
 
 ## Performance
 
-The plain recalculation (file options, no delay) is cached on the snapshot, and so is
-its comparison with the stored dates (`compare_with_stored`): INT-01, INT-03, the other
-integrity checks, the critical path test and the app's views share them, and each call
-gets its own copy, so an edit by one caller never reaches the cache. The snapshot is
-immutable; an edited one is a new snapshot (`dataclasses.replace`) with an empty cache.
+The plain recalculation (file options, no delay) is cached on the snapshot, and so are its
+two comparisons with the stored dates, of the activities (`compare_with_stored`: INT-01,
+Debug) and of the assignments (`compare_assignments`: INT-03, Debug). The integrity
+checks, the critical path test and the app's views share them, and each call gets its own
+copy, so an edit by one caller never reaches the cache. The snapshot is immutable; an
+edited one is a new snapshot (`dataclasses.replace`) with an empty cache.
 The critical path test (`critical_path_test`) adds one more run per delay asked; its result
 is held on the snapshot too, per delay, so DCMA-12 and 06A401a, both at 600 working days,
 share that run.
