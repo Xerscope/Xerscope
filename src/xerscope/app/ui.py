@@ -531,6 +531,9 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "left": ("Left", "int", "Rows left after the step; the last step's left is the denominator."),
     "shift_wd": ("Shift (wd)", "signed", ""),
     "changes": ("Changes applied", "int", ""),
+    # what the baseline asks for in the next four weeks (analysis/baseline_lookahead.py)
+    "outlook": ("What the schedule gives", "text", "Where the update's date falls: on the baseline's, or after it."),
+    "overdue": ("Overdue", "bool", "The baseline dates it on or before the status date and it is still open."),
     # who carries the variance (analysis/variance_by_group.py)
     "work_part": ("Part of the work", "text", "WBS level 1, or value of the task code picked above the table."),
     "furthest_behind": ("Furthest behind", "text", "The task with the most hours missing."),
