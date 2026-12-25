@@ -32,7 +32,7 @@ Table 1 lists the four ways to run the web app and what the project tests for ea
 |---|---|---|---|
 | A | A planner's workstation, `uv run xerscope app`, loopback only | Yes: the source tree and [`uv.lock`](../uv.lock) | The test suite runs in CI on Python 3.11 and 3.14 on each push to `main` and on each pull request. The packaged setting `address = "localhost"` keeps the app on the loopback interface |
 | B | The local image with [`compose.yaml`](../compose.yaml), published on the host's loopback, no authentication | Yes | [`tests/test_docker.py`](../tests/test_docker.py) pins the loopback publication, the non-root user, the build from the lockfile and the build context. The CI job `container` builds the image, starts it, reads `/_stcore/health` on port 8501 and reads a mounted folder |
-| C | The remote stack [`deploy/compose.yaml`](../deploy/compose.yaml): Tailscale Funnel and Caddy on two nodes, oauth2-proxy and its session store, Pocket ID, the app | Yes | `tests/test_docker.py` pins the layout. The CI job `deploy` runs the stack without the app and without a tailnet login, behind a TCP relay, with certificates from Pebble, Let's Encrypt's test server, and checks its answers ([`tests.yml`](../.github/workflows/tests.yml)). The workflow [`signed-in.yml`](../.github/workflows/signed-in.yml) signs a reader in with a passkey against the whole stack. No test exercises Funnel, the tailnet policy or the certificate of Let's Encrypt itself |
+| C | The remote stack [`deploy/compose.yaml`](../deploy/compose.yaml): Tailscale Funnel and Caddy on two nodes, oauth2-proxy and its session store, Pocket ID, the app | Yes | `tests/test_docker.py` pins the layout. The CI job `deploy` runs the stack without the app and without a tailnet login, behind a TCP relay, with certificates from Pebble, Let's Encrypt's test server, and checks its answers ([`tests.yml`](../.github/workflows/tests.yml)). The workflow [`signed-in.yml`](../.github/workflows/signed-in.yml) signs a reader in with a passkey against the whole stack. It then starts the services of the two-machine layout alone and checks that they have no way out; no test of the project covers your firewall. No test exercises Funnel, the tailnet policy or the certificate of Let's Encrypt itself |
 | D | An internal server behind your own reverse proxy and authentication, without Tailscale | No | No |
 
 The Docker procedures of this guide combine the shipped files with standard Docker and Compose
@@ -253,7 +253,9 @@ only publication is `"127.0.0.1:8501:8501"`.
 In option C, `deploy/compose.yaml` has no `ports:` key and declares four networks. `egress` is an ordinary bridge, for
 the two Tailscale nodes (and each Caddy, which shares its node's network namespace). `internal` has no gateway: the app's
 node, oauth2-proxy and the app. `identity` has no gateway either: the identity node, oauth2-proxy, Pocket ID and
-`issuer-keys`. `sessions` has no gateway: oauth2-proxy and its session store. The identity node never shares a network with the app. `lexicon-init` has `network_mode: none`. Table 8
+`issuer-keys`. `sessions` has no gateway: oauth2-proxy and its session store. The identity node never shares a network with the app. `lexicon-init` has `network_mode: none`. On
+two machines, [`deploy/compose.services.yaml`](../deploy/compose.services.yaml) publishes three ports: `internal` and `identity` then have a gateway, without address
+translation, and the containers ask no outside DNS. Table 8
 lists every mount of the two Compose files; the secrets of `deploy/secrets/` come on top, as Compose secrets under
 `/run/secrets`.
 
@@ -346,10 +348,26 @@ reviewer has to weigh with the nearest recommendation among the cited documents.
 | Visitors' devices are not authenticated: no client certificate | ANSSI-PA-054, R40- "Dégradé À défaut - Authentifier les postes nomades avec une fonction dédiée en cas d'exposition d'applications métiers sur Internet" | "avec un serveur intermédiaire reverse-proxy et une configuration stricte reposant sur mTLS (mutual TLS)." The wording comes from the paragraph that introduces R40- |
 | Inbound requests arrive over connections that the Tailscale containers open outward, since no port is published | ANSSI-PA-066, R4 "Rendre incontournable la passerelle Internet sécurisée" | "Tout système d'information nécessitant une interconnexion avec Internet doit être protégé par une passerelle Internet sécurisée" |
 | The relay is operated by a third party. As shipped it forwards the visitor's TLS unopened: it sees the names, addresses, times and sizes. A modified or reconfigured tailscaled on the host could get its own certificate and read the traffic | ANSSI-PA-066, R15- "Évaluer rigoureusement les risques d'une offre non qualifiée par l'ANSSI pour les fonctions relais externalisées" | "l'analyse de risque doit être menée avec d'autant plus de rigueur et d'exhaustivité." |
-| The reverse proxy, the web app and the relay's daemon run on one physical machine | ANSSI-PA-066, p. 16, R11 and R12 | See [security.md](security.md), "One physical machine" |
+| The reverse proxy, the web app and the relay's daemon run on one physical machine, on two virtual machines too | ANSSI-PA-066, p. 17, R11, R12 and R13 | See [security.md](security.md), "One physical machine" |
 
 A reader can turn off **Anonymous exports** and download plain tables. The hosts and ports that the Tailscale containers
 need are not established by the files, and no proxy variable is set.
+
+### Option C on two virtual machines
+
+The same stack can run on two virtual machines with a firewall between them
+([ADR-0048](adr/0048-the-relay-and-the-services-on-two-machines.md)): the relay, which the Internet reaches (Tailscale and Caddy,
+[`deploy/compose.relay.yaml`](../deploy/compose.relay.yaml)), and the services, with the exports, the accounts and the secrets
+([`deploy/compose.services.yaml`](../deploy/compose.services.yaml)). `COMPOSE_FILE` in each machine's `.env` chooses the file. One machine stays the default.
+
+Whoever takes the relay then has no secret of the services, no account and no export file. They still read what the connected readers read, may
+use a login link or an administrator's session that passes through, and reach the app, oauth2-proxy and Pocket ID
+directly. One server, one hypervisor and one firewall remain, and with them the gap with R11, R12 and R13 of ANSSI-PA-066
+([security.md](security.md), "One physical machine").
+
+The firewall is yours, and the project cannot test it. The [deployment guide](deploy.md) §13 gives the zones, the flows, the
+checks to run on the real host, one of which is to turn the rule off and see the app become unreachable, and the move from one
+machine to two and back.
 
 ### Option D: an internal server behind your own reverse proxy
 
@@ -444,6 +462,14 @@ Table 12 lists the flows of the remote stack.
 | Install | Administrator's browser | Tailscale's admin console | 443, HTTPS | Administrator | Tailnet policy and two auth keys. Third-party service, not described by the files |
 
 Nothing listens on the host in option C: the file has no `ports:` key and no host network.
+
+On two virtual machines, the flows of table 12 change as follows ([deploy.md](deploy.md) §13):
+
+- The calls to `app:8501`, `oauth2:4443` and, from `caddy-auth`, `idp:1411` go from the relay to the services machine, which publishes
+  these three ports on its own address: TCP, HTTPS, from the relay's address only.
+- The flows to Tailscale, Let's Encrypt and `api.certspotter.com` leave from the relay. The services machine needs the
+  Internet for an update only: a rule opened by hand, then closed.
+- Both machines send their logs and ask your time server; the relay asks your DNS, the services machine during an update only.
 
 ### Flows of option D
 
@@ -595,6 +621,7 @@ Table 17 lists the variables that `deploy/compose.yaml` reads from `deploy/.env`
 | `XERSCOPE_LEXICON_DIR` | `./lexicon` | Host folder mounted on `/lexicon`. The mounts are unconditional |
 | `XERSCOPE_IDP_DATA` | `./pocket-id-data` | Pocket ID's accounts and passkeys |
 | `XERSCOPE_DEBUG_PAGE` | Empty | See table 16 |
+| `COMPOSE_FILE`, `XERSCOPE_SERVICES_ADDRESS`, `XERSCOPE_RELAY_ADDRESS` | Not set: one machine | On two machines: the file of this machine, and the two addresses ([deploy.md](deploy.md) §13) |
 
 A baseline file named by `XERSCOPE_BASELINE` (a commented line of `deploy/compose.yaml`), the node names and the rate
 limit (`events` in the Caddyfiles) are not reachable from `.env`.
@@ -892,7 +919,7 @@ again. To update option C, follow these steps in the `deploy` folder.
 1. Copy the five image lines of `.env` to a safe place. They are your way back.
 2. In `.env`, set the five lines to the build to run, pinned by digest, in the form
    `ghcr.io/xerscope/xerscope:IMAGE_TAG@sha256:IMAGE_DIGEST`.
-3. Copy the changed files of `deploy/` over yours (`compose.yaml`, both Caddyfiles, `tailscale-serve.json`,
+3. Copy the changed files of `deploy/` over yours (the Compose files, both Caddyfiles, `tailscale-serve.json`,
    `issuer_keys.py`, `pki.sh`, `sessions.sh`, `logs/`), and add to `.env` any variable that `.env.example` gained. Read
    [`CHANGELOG.md`](../CHANGELOG.md) for what an update asks on the host: a stack without the session store also needs
    `sh sessions.sh` and `sh pki.sh <app-uid>` ([deploy.md](deploy.md) §7).
@@ -950,7 +977,7 @@ lost, that node starts as another one: set its auth key to a fresh one first, an
 
 ### Remove the application
 
-To remove option C and its data, follow these steps in the `deploy` folder.
+To remove option C and its data, follow these steps in the `deploy` folder, on each machine if there are two.
 
 1. Stop the stack and delete its volumes:
 
@@ -1031,7 +1058,7 @@ action plan, not a commitment of the supplier.
 | Outbound hosts and ports of the Tailscale containers are not established; no proxy variable is set | The flow matrix of option C cannot be closed from the files. An egress filter that opens Tailscale's flows only leaves the stack without a certificate | Obtain them from Tailscale's documentation and test; open Caddy's flow to Let's Encrypt too (table 12) |
 | The certificate of each public name comes from Let's Encrypt; the public side speaks TLS 1.3 only, without session tickets, which shuts out a proxy that inspects traffic in TLS 1.2. From Caddy inwards, TLS uses the internal CA of [`deploy/pki.sh`](../deploy/pki.sh), valid 397 days | The public side needs Let's Encrypt to reach the name; past the expiry inside the stack, every page answers 502; a failed renewal outside breaks the site | Run `pki.sh` again before the expiry ([deploy.md](deploy.md) §7); set up the daily check (§12) |
 | Between Caddy and the app, the app also answers TLS 1.2 (Streamlit has no setting for the oldest version) | That hop is not held to TLS 1.3 by the server; both ends negotiate it | Accept it: the network holds three containers and has no way out |
-| One physical machine for the relay, the reverse proxies and the services (ANSSI-PA-066 p. 16, R11, R12) | Whoever takes the host has everything | See [security.md](security.md), "One physical machine" |
+| One physical machine for the relay, the reverse proxies and the services (ANSSI-PA-066 p. 17, R11, R12, R13) | Whoever takes the host has everything | Run the relay on a virtual machine of its own ([deploy.md](deploy.md) §13): it narrows the gap, it does not close it. See [security.md](security.md), "One physical machine" |
 | A compromised tailscaled can give Caddy a false visitor address; no limit on simultaneous connections per address | Rate limits and logged addresses can be misled; a flood of connections is not bounded per address | Rate it in your risk analysis |
 | Nobody watches the logs machine; whoever is root on the host can forge the certificate check's "ok" | An alert can be silenced | Monitor the logs machine with your own tools |
 | Each Caddy shares the network namespace of its Tailscale node | Those two containers are not separated at network level | Accept it, or redesign in option D |

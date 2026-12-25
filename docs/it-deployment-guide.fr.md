@@ -33,7 +33,7 @@ chacune.
 |---|---|---|---|
 | A | Le poste de travail d'un planificateur, `uv run xerscope app`, interface de bouclage uniquement | Oui : l'arborescence des sources et [`uv.lock`](../uv.lock) | La suite de tests s'exécute en intégration continue (CI) sur Python 3.11 et 3.14 à chaque poussée (push) sur `main` et à chaque demande de fusion (pull request). Le réglage `address = "localhost"` du paquet maintient l'application sur l'interface de bouclage |
 | B | L'image locale avec [`compose.yaml`](../compose.yaml), publiée sur l'interface de bouclage de l'hôte, sans authentification | Oui | [`tests/test_docker.py`](../tests/test_docker.py) fige la publication sur l'interface de bouclage, l'utilisateur non root, la construction à partir du fichier de verrouillage et le contexte de construction. La tâche (job) de CI `container` construit l'image, la démarre, lit `/_stcore/health` sur le port 8501 et lit un dossier monté |
-| C | La pile distante [`deploy/compose.yaml`](../deploy/compose.yaml) : Tailscale Funnel et Caddy sur deux nœuds, oauth2-proxy et son magasin de sessions, Pocket ID, l'application | Oui | `tests/test_docker.py` fige l'agencement. La tâche de CI `deploy` exécute la pile sans l'application et sans connexion à un tailnet, derrière un relais TCP, avec des certificats de Pebble, le serveur de test de Let's Encrypt, et vérifie ses réponses ([`tests.yml`](../.github/workflows/tests.yml)). Le workflow [`signed-in.yml`](../.github/workflows/signed-in.yml) connecte un lecteur avec une clé d'accès (passkey) sur la pile entière. Aucun test n'exerce Funnel, la politique du tailnet ou le certificat de Let's Encrypt lui-même |
+| C | La pile distante [`deploy/compose.yaml`](../deploy/compose.yaml) : Tailscale Funnel et Caddy sur deux nœuds, oauth2-proxy et son magasin de sessions, Pocket ID, l'application | Oui | `tests/test_docker.py` fige l'agencement. La tâche de CI `deploy` exécute la pile sans l'application et sans connexion à un tailnet, derrière un relais TCP, avec des certificats de Pebble, le serveur de test de Let's Encrypt, et vérifie ses réponses ([`tests.yml`](../.github/workflows/tests.yml)). Le workflow [`signed-in.yml`](../.github/workflows/signed-in.yml) connecte un lecteur avec une clé d'accès (passkey) sur la pile entière. Il démarre ensuite seuls les services de l'agencement sur deux machines et vérifie qu'ils n'ont aucune sortie ; aucun test du projet ne couvre votre pare-feu. Aucun test n'exerce Funnel, la politique du tailnet ou le certificat de Let's Encrypt lui-même |
 | D | Un serveur interne derrière votre propre mandataire inverse et votre propre authentification, sans Tailscale | Non | Non |
 
 Les procédures Docker de ce guide combinent les fichiers livrés avec des commandes Docker et Compose
@@ -271,7 +271,9 @@ Dans l'option C, `deploy/compose.yaml` n'a pas de clé `ports:` et déclare quat
 pour les deux nœuds Tailscale (et chaque Caddy, qui partage l'espace de noms réseau de son nœud). `internal` n'a pas de
 passerelle : le nœud de l'application, oauth2-proxy et l'application. `identity` n'en a pas non plus : le nœud
 d'identité, oauth2-proxy, Pocket ID et `issuer-keys`. `sessions` n'en a pas : oauth2-proxy et son magasin de sessions. Le nœud d'identité ne partage jamais un réseau avec l'application.
-`lexicon-init` a `network_mode: none`. Le tableau 8 liste chaque montage des deux fichiers Compose ; les secrets de
+`lexicon-init` a `network_mode: none`. Sur deux machines, [`deploy/compose.services.yaml`](../deploy/compose.services.yaml)
+publie trois ports : `internal` et `identity` ont alors une passerelle, sans traduction d'adresse, et les conteneurs
+n'interrogent aucun DNS extérieur. Le tableau 8 liste chaque montage des deux fichiers Compose ; les secrets de
 `deploy/secrets/` s'y ajoutent, comme secrets Compose sous `/run/secrets`.
 
 **Tableau 8.** Montages des deux fichiers Compose
@@ -371,11 +373,28 @@ pile livrée qu'un évaluateur doit peser à la recommandation la plus proche de
 | Les appareils des visiteurs ne sont pas authentifiés : pas de certificat client | ANSSI-PA-054, R40- « Dégradé À défaut - Authentifier les postes nomades avec une fonction dédiée en cas d'exposition d'applications métiers sur Internet » | « avec un serveur intermédiaire reverse-proxy et une configuration stricte reposant sur mTLS (mutual TLS). » L'énoncé vient du paragraphe qui introduit R40- |
 | Les requêtes entrantes arrivent par des connexions que les conteneurs Tailscale ouvrent vers l'extérieur, puisqu'aucun port n'est publié | ANSSI-PA-066, R4 « Rendre incontournable la passerelle Internet sécurisée » | « Tout système d'information nécessitant une interconnexion avec Internet doit être protégé par une passerelle Internet sécurisée » |
 | Le relais est exploité par un tiers. Tel que livré, il transmet le TLS du visiteur sans l'ouvrir : il voit les noms, les adresses, les heures et les volumes. Un tailscaled modifié ou reconfiguré sur l'hôte pourrait obtenir son propre certificat et lire le trafic | ANSSI-PA-066, R15- « Évaluer rigoureusement les risques d'une offre non qualifiée par l'ANSSI pour les fonctions relais externalisées » | « l'analyse de risque doit être menée avec d'autant plus de rigueur et d'exhaustivité. » |
-| Le mandataire inverse, l'application web et le démon du relais s'exécutent sur une seule machine physique | ANSSI-PA-066, p. 16, R11 et R12 | Voir [security.md](security.md), « One physical machine » (en anglais) |
+| Le mandataire inverse, l'application web et le démon du relais s'exécutent sur une seule machine physique, sur deux machines virtuelles aussi | ANSSI-PA-066, p. 17, R11, R12 et R13 | Voir [security.md](security.md), « One physical machine » (en anglais) |
 
 Un lecteur peut désactiver **Anonymous exports** et télécharger des tables non anonymisées. Les hôtes et les ports dont
 les conteneurs Tailscale ont besoin ne sont pas établis par les fichiers, et aucune variable de serveur mandataire n'est
 définie.
+
+### Option C sur deux machines virtuelles
+
+La même pile peut fonctionner sur deux machines virtuelles séparées par un pare-feu
+([ADR-0048](adr/0048-the-relay-and-the-services-on-two-machines.md), en anglais) : le relais, qu'Internet atteint (Tailscale
+et Caddy, [`deploy/compose.relay.yaml`](../deploy/compose.relay.yaml)), et les services, avec les exports, les comptes et les
+secrets ([`deploy/compose.services.yaml`](../deploy/compose.services.yaml)). `COMPOSE_FILE`, dans le `.env` de chaque machine,
+choisit le fichier. Une seule machine reste le choix par défaut.
+
+Qui prend le relais n'a alors ni secret des services, ni compte, ni fichier d'export. Il lit encore ce que lisent les
+lecteurs connectés, peut utiliser un lien de connexion ou une session d'administrateur qui passe par lui, et atteint
+directement l'application, oauth2-proxy et Pocket ID. Il reste un serveur, un hyperviseur et un pare-feu : l'écart avec R11,
+R12 et R13 d'ANSSI-PA-066 demeure ([security.md](security.md), « One physical machine », en anglais).
+
+Le pare-feu est le vôtre, et le projet ne peut pas le tester. Le [guide de déploiement](deploy.md) (en anglais), §13, donne
+les zones, les flux, les vérifications à faire sur l'hôte réel, dont celle qui coupe la règle et constate que l'application
+devient injoignable, et le passage d'une machine à deux, puis le retour.
 
 ### Option D : un serveur interne derrière votre propre mandataire inverse
 
@@ -471,7 +490,16 @@ Le tableau 12 liste les flux de la pile distante.
 | Installation, mise à jour | Hôte Docker | `ghcr.io`, ou Docker Hub pour sa copie | 443, HTTPS | `docker compose pull` | Les cinq images. Une connexion est nécessaire tant que les paquets sont privés |
 | Installation | Navigateur de l'administrateur | La console d'administration de Tailscale | 443, HTTPS | Administrateur | Politique du tailnet et deux clés d'authentification. Service tiers, non décrit par les fichiers |
 
-Rien n'écoute sur l'hôte dans l'option C : le fichier n'a ni clé `ports:` ni réseau d'hôte.
+Rien n'écoute sur l'hôte dans l'option C : le fichier n'a ni clé `ports:` ni réseau d'hôte.
+
+Sur deux machines virtuelles, les flux du tableau 12 changent ainsi ([deploy.md](deploy.md) §13, en anglais) :
+
+- Les appels à `app:8501`, `oauth2:4443` et, depuis `caddy-auth`, `idp:1411` vont du relais à la machine des services, qui
+  publie ces trois ports sur sa propre adresse : TCP, HTTPS, depuis la seule adresse du relais.
+- Les flux vers Tailscale, Let's Encrypt et `api.certspotter.com` partent du relais. La machine des services n'a besoin
+  d'Internet que pour une mise à jour : une règle ouverte à la main, puis refermée.
+- Les deux machines envoient leurs journaux et interrogent votre serveur de temps ; le relais interroge votre DNS, la machine
+  des services pendant une mise à jour seulement.
 
 ### Flux de l'option D
 
@@ -629,6 +657,7 @@ Le tableau 17 liste les variables que `deploy/compose.yaml` lit dans `deploy/.en
 | `XERSCOPE_LEXICON_DIR` | `./lexicon` | Dossier de l'hôte monté sur `/lexicon`. Les montages sont inconditionnels |
 | `XERSCOPE_IDP_DATA` | `./pocket-id-data` | Comptes et clés d'accès de Pocket ID |
 | `XERSCOPE_DEBUG_PAGE` | Vide | Voir tableau 16 |
+| `COMPOSE_FILE`, `XERSCOPE_SERVICES_ADDRESS`, `XERSCOPE_RELAY_ADDRESS` | Non définies : une seule machine | Sur deux machines : le fichier de cette machine, et les deux adresses ([deploy.md](deploy.md) §13) |
 
 Un fichier de référence désigné par `XERSCOPE_BASELINE` (une ligne commentée de `deploy/compose.yaml`), les noms des nœuds
 et la limite de débit (`events` dans les Caddyfile) ne sont pas accessibles depuis `.env`.
@@ -944,7 +973,7 @@ mettre à jour l'option C, suivez ces étapes dans le dossier `deploy`.
 1. Copiez les cinq lignes d'image de `.env` en lieu sûr. C'est votre chemin de retour.
 2. Dans `.env`, fixez les cinq lignes sur la construction à exécuter, épinglée par condensé, sous la forme
    `ghcr.io/xerscope/xerscope:IMAGE_TAG@sha256:IMAGE_DIGEST`.
-3. Copiez sur les vôtres les fichiers de `deploy/` qui ont changé (`compose.yaml`, les deux Caddyfile,
+3. Copiez sur les vôtres les fichiers de `deploy/` qui ont changé (les fichiers Compose, les deux Caddyfile,
    `tailscale-serve.json`, `issuer_keys.py`, `pki.sh`, `sessions.sh`, `logs/`), et ajoutez à `.env` toute variable que `.env.example` a
    gagnée. Lisez [`CHANGELOG.md`](../CHANGELOG.md) (en anglais) pour ce qu'une mise à jour demande sur l'hôte : une pile
    sans magasin de sessions demande aussi `sh sessions.sh` et `sh pki.sh <app-uid>` ([deploy.md](deploy.md) §7).
@@ -1004,7 +1033,7 @@ retirez l'ancien nœud dans la console.
 
 ### Supprimer l'application
 
-Pour supprimer l'option C et ses données, suivez ces étapes dans le dossier `deploy`.
+Pour supprimer l'option C et ses données, suivez ces étapes dans le dossier `deploy`, celui de chaque machine s'il y en a deux.
 
 1. Arrêtez la pile et supprimez ses volumes :
 
@@ -1088,7 +1117,7 @@ est un élément d'entrée pour votre plan d'action, non un engagement du fourni
 | Les hôtes et les ports sortants des conteneurs Tailscale ne sont pas établis. Aucune variable de serveur mandataire n'est définie | La matrice de flux de l'option C ne peut pas être close à partir des fichiers. Un filtrage sortant qui n'ouvre que les flux de Tailscale laisse la pile sans certificat | Obtenez-les dans la documentation de Tailscale et testez ; ouvrez aussi le flux de Caddy vers Let's Encrypt (tableau 12) |
 | Le certificat de chaque nom public vient de Let's Encrypt ; le côté public ne parle que TLS 1.3, sans ticket de session, ce qui écarte un proxy qui inspecte le trafic en TLS 1.2. À partir de Caddy, TLS utilise l'autorité de certification interne de [`deploy/pki.sh`](../deploy/pki.sh), valable 397 jours | Le côté public suppose que Let's Encrypt atteigne le nom. Passé l'expiration dans la pile, chaque page répond 502 ; un renouvellement en échec à l'extérieur coupe le site | Relancez `pki.sh` avant l'expiration ([deploy.md](deploy.md) §7) ; mettez en place la vérification quotidienne (§12) |
 | Entre Caddy et l'application, l'application répond aussi en TLS 1.2 (Streamlit n'a aucun réglage de version minimale) | Le serveur ne tient pas ce saut à TLS 1.3 ; les deux bouts le négocient | Acceptez-le : ce réseau réunit trois conteneurs et n'a aucune sortie |
-| Une seule machine physique pour le relais, les mandataires inverses et les services (ANSSI-PA-066 p. 16, R11, R12) | Qui prend l'hôte a tout | Voir [security.md](security.md), « One physical machine » (en anglais) |
+| Une seule machine physique pour le relais, les mandataires inverses et les services (ANSSI-PA-066 p. 17, R11, R12, R13) | Qui prend l'hôte a tout | Placez le relais sur une machine virtuelle à lui ([deploy.md](deploy.md) §13) : l'écart se réduit, il ne se ferme pas. Voir [security.md](security.md), « One physical machine » (en anglais) |
 | Un tailscaled compromis peut donner à Caddy une fausse adresse de visiteur ; aucune limite de connexions simultanées par adresse | Les limites de débit et les adresses journalisées peuvent être trompées ; un flot de connexions n'est pas borné par adresse | Cotez-le dans votre analyse de risque |
 | Personne ne surveille la machine des journaux ; qui est root sur l'hôte peut forger le « ok » de la vérification des certificats | Une alerte peut être réduite au silence | Surveillez la machine des journaux avec vos propres outils |
 | Chaque Caddy partage l'espace de noms réseau de son nœud Tailscale | Ces deux conteneurs ne sont pas séparés au niveau réseau | Acceptez-le, ou reprenez la conception dans l'option D |

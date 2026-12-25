@@ -101,7 +101,7 @@ look, and the third day without its "ok" sends a mail too (ADR-0046).
 | Caddy | oauth2-proxy, the app | TLS, the internal CA only. oauth2-proxy answers TLS 1.3 only; the app also answers 1.2 (no setting), and Caddy and it negotiate 1.3 |
 | oauth2-proxy | the session store, on a network of their own | TLS 1.3 only, the internal CA only, one account with a password |
 | caddy-auth, oauth2-proxy, issuer-keys (once at each start) | Pocket ID | TLS 1.3 only, the internal CA only |
-| The app's machine | the logs machine | RELP over TLS 1.3 only, each end's certificate checked (ADR-0045) |
+| The app's machine (on two machines, each with its own key) | the logs machine | RELP over TLS 1.3 only, each end's certificate checked (ADR-0045) |
 | tailscaled | Tailscale's servers | the node's control channel and relays |
 
 The ways out of the stack are tailscaled's and each Caddy's to Let's Encrypt, and, from the host and once a day, the
@@ -117,20 +117,32 @@ certificate and end the TLS on the host. It would show in Certificate Transparen
 files in `/var/lib/tailscale/certs`, which the [checklist of deploy.md](deploy.md) looks for.
 
 The app, oauth2-proxy, the session store and Pocket ID have no route to the internet. The app calls no other service.
+On two machines ([deploy.md](deploy.md) §13), Caddy's three hops, to the app, oauth2-proxy and Pocket ID, cross the firewall
+in the same TLS; the services know the relay by its address, not by a certificate.
 
 ## One physical machine (ANSSI-PA-066)
 
-The stack runs on one machine: tailscaled, both Caddys, the app, oauth2-proxy, the session store and Pocket ID are containers of one kernel.
-ANSSI-PA-066 v3 advises against a web server and its reverse proxy on one machine (p. 16), allows virtualisation only for
-services of the same security needs and exposure (R11), and recommends equipment dedicated to each zone (R12, p. 17).
-This deployment does not follow these.
+By default the stack runs on one machine: tailscaled, both Caddys, the app, oauth2-proxy, the session store and Pocket ID are
+containers of one kernel. ANSSI-PA-066 v3 advises against a web server and its reverse proxy on one machine (p. 17), allows
+virtualisation only for services of the same security needs and exposure (R11, p. 17), recommends equipment dedicated to each
+zone (R12, p. 17), and rules out one device for the inner and the outer firewall (R13, p. 20). No layout below follows them all.
 
-| Change | A kernel to escape between the relay and the services | A firewall between them | p. 16, R11, R12 | Hardware failure, hypervisor, side channels |
-|---|---|---|---|---|
-| None (as now) | the same kernel | no: Docker's networks | open | open |
-| Two virtual machines: the relay (tailscaled, both Caddys) and the services | yes | possible | open | open |
-| A second physical machine for the relay | yes | possible | closed for the relay | closed between the two; still no redundancy |
+| Layout | A kernel to escape between the relay and the services | A firewall between them | p. 17, R11, R12 | R13 | Hardware failure, hypervisor, side channels |
+|---|---|---|---|---|---|
+| One machine (the default) | the same kernel | no: Docker's networks | open | open | open |
+| Two virtual machines ([ADR-0048](adr/0048-the-relay-and-the-services-on-two-machines.md), [deploy.md](deploy.md) §13): the relay (tailscaled, both Caddys) and the services | yes | yes | open | open | open |
+| The same files on two physical machines | yes | yes | closed for the relay | open | closed between the two; still no redundancy |
 
-The maintainer chose the two virtual machines on 2026-12-24, as a partial step: they add a kernel and a firewall between
-the relay and the services, and leave p. 16, R11 and R12 open. This stack still runs on one machine: the hops have first to
-leave Docker's networks, the ports of the services published to the relay alone. Until then the gap stands as the table says.
+On two machines, whoever takes the relay has no secret of the services, no export file, no account: they cannot make a session
+nor sign an ID token. What stays open:
+
+- A hijacked relay reads what the connected readers read, since their TLS ends there, for as long as it is not found.
+- It may take a login link as it passes, or use an administrator's open session. After a hijack: new prefixes, the relay
+  built again with new keys, and a review of the accounts, the passkeys and the API keys in Pocket ID.
+- An ID token it saw stays good against the app after a sign-out made by the address alone: up to 8 hours after the
+  sign-in. The app's **Sign out** ends it at once.
+- It reaches the app, oauth2-proxy and Pocket ID themselves: a flaw in one of them that needs no sign-in is within its reach.
+- The services believe the visitors' addresses it gives: the limits per address do not bind it. A login code has 12
+  characters for that reason.
+- One server, one hypervisor, one firewall: whoever takes the server or the hypervisor has both machines, and a firewall
+  taken or misconfigured no longer separates them.

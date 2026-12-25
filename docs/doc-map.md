@@ -126,6 +126,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/deploy.md` | ↳ last paragraphs: no word kept, the language model measured | developer | explanation | `docs/explanation/ask-field.md` | merge: with docs/architecture.md, The Gantt "Ask" field (which sends the reader here for the figures) |
 | `docs/deploy.md` | 11. Troubleshooting | IT | how-to | `docs/how-to/troubleshoot-deployment.md` | move |
 | `docs/deploy.md` | 12. The logs machine | IT | how-to | `docs/how-to/send-logs-to-second-machine.md` | move |
+| `docs/deploy.md` | 13. Two virtual machines | IT | how-to | `docs/how-to/run-on-two-machines.md` | move |
 
 ### docs/report.md
 
