@@ -119,6 +119,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   files downloaded keep their column names.
 - Tables: the line under them and their "How to read" say that selecting a row brings the button that opens the
   task in the Gantt.
+- Tables that open a task in the Gantt: filtering one after selecting a row no longer stops the page.
 - Debug: the blocks follow their numbers.
 
 ### Security
