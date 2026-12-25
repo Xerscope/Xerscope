@@ -989,7 +989,7 @@ def _cmd_dalux(args: argparse.Namespace) -> int:
 
 def _latest_update(path: str, project: str | None) -> tuple[Snapshot, int]:
     """Return the update of latest status date among the files of ``path`` (a file or a folder), and their number."""
-    from .analysis.site_alerts import latest_update
+    from .analysis.site.site_alerts import latest_update
     from .store import SnapshotStore
 
     store = SnapshotStore.from_paths(_expand([path]), project)
@@ -1002,8 +1002,8 @@ def _latest_update(path: str, project: str | None) -> tuple[Snapshot, int]:
 
 def _print_dalux_alerts(export, names, args: argparse.Namespace) -> None:
     """Print the links and alerts of the items against the latest update; write them all to ``--out``."""
-    from .analysis.site_alerts import FINISHED_STILL_OPEN, OPEN_ON_PATH, by_activity, site_alerts
-    from .analysis.site_links import LINKED, NOT_LINKED, TO_CONFIRM
+    from .analysis.site.site_alerts import FINISHED_STILL_OPEN, OPEN_ON_PATH, by_activity, site_alerts
+    from .analysis.site.site_links import LINKED, NOT_LINKED, TO_CONFIRM
 
     snapshot, file_count = _latest_update(args.xer, args.project)
     found = site_alerts(snapshot, export.items, names, args.max_open_days, export.export_date)

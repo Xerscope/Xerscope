@@ -4,7 +4,7 @@ from functools import partial
 
 import streamlit as st
 
-from xerscope.analysis.site_alerts import (
+from xerscope.analysis.site.site_alerts import (
     FINISHED_STILL_OPEN,
     OPEN_ON_PATH,
     SiteAlerts,
@@ -12,7 +12,7 @@ from xerscope.analysis.site_alerts import (
     latest_update,
     site_alerts,
 )
-from xerscope.analysis.site_links import LINKED, NOT_LINKED, TO_CONFIRM
+from xerscope.analysis.site.site_links import LINKED, NOT_LINKED, TO_CONFIRM
 from xerscope.app import ui
 from xerscope.app.cache import memo
 from xerscope.app.downloads import csv_download, download_text
