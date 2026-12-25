@@ -14,6 +14,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Added
 
+- Audit and PPC & progress: a step of the population, picked in its table, opens the tasks it left in the Gantt.
+- Gantt: **Add their sequence** draws the tasks linked to those shown and highlights them; **Back to …** returns to the
+  page they came from, on the same standard, check or week.
 - Baseline window: **Compare the baselines before choosing** measures the latest update on each earlier update,
   the baseline its own file holds and the separate file picked (each baseline of a P6 XML export): BAC, PV, EV, SPI,
   status date and finish of each plan, and the one P6 names. It chooses nothing.
