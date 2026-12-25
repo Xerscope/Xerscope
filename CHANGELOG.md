@@ -179,6 +179,11 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   turned the app's own checks off without a word.
 - Pocket ID sees each visitor's own address. It saw one for everybody: a visitor who failed enough passkeys slowed
   every reader's sign-in, and its audit log told no one apart. oauth2-proxy no longer logs an address the visitor chose.
+- `xerscope app` on this computer and the container of `compose.yaml` open no session (the WebSocket a page runs on)
+  under any other host name than localhost, 127.0.0.1 or ::1, so that a web page cannot drive the app by DNS rebinding.
+  **To do** if you put a proxy in front or publish the port on the network: add the host name or the address your
+  readers type to `STREAMLIT_SERVER_ALLOWED_HOSTS`, or their pages no longer connect. A `server.allowedHosts` list in
+  `~/.streamlit/config.toml` no longer counts there: move its names to that variable (docs/it-deployment-guide.md).
 
 ## [1.0.0-rc.1] - not tagged yet
 

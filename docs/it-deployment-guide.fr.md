@@ -420,7 +420,8 @@ Quel que soit le mandataire inverse placé devant, l'application attend cinq cho
 - WebSocket : la mise à niveau sur `/_stcore/stream` passe.
 - En-tête `Host` : il parvient à l'application inchangé. Streamlit accepte le WebSocket quand l'hôte de l'en-tête
   `Origin` est égal au `Host` de la requête. Sinon il n'accepte que localhost, l'adresse du serveur, ses propres adresses
-  IP ou `server.corsAllowedOrigins`, que rien ne définit.
+  IP ou `server.corsAllowedOrigins`, que rien ne définit. Quand `STREAMLIT_SERVER_ALLOWED_HOSTS` est définie, il refuse
+  d'abord tout `Host` absent de cette liste : devant l'option A ou B, ajoutez-y le nom que saisissent vos lecteurs.
 - Préfixe : l'application sert `/`. `STREAMLIT_SERVER_BASE_URL_PATH` n'est pas défini et un test l'interdit : un
   mandataire qui publie l'application sous un préfixe retire le préfixe et garde la barre oblique finale.
 - TLS : dans l'option C, l'application sert elle-même TLS (`STREAMLIT_SERVER_SSL_CERT_FILE`) ; sans cela, Streamlit ne
@@ -633,10 +634,22 @@ Le tableau 16 liste les variables d'environnement que lit le code de l'applicati
 
 La commande `xerscope app` accepte aussi `--host` (par défaut `localhost` ; son aide indique que
 `0.0.0.0` « exposes your schedules to the network », c'est-à-dire expose vos plannings au réseau) et
-`--port` (par défaut 8501). Les réglages Streamlit du paquet ajoutent `maxUploadSize = 200` (Mo par
-fichier), que l'option C abaisse avec `STREAMLIT_SERVER_MAX_UPLOAD_SIZE: "1"` et
-`STREAMLIT_SERVER_MAX_WIDGET_STATE_SIZE: "1"`. Une autre variable, `XERSCOPE_MPXJ_CPM_JAR`, ne sert
-qu'à la commande `crosscheck`, qui ne peut pas s'exécuter dans l'image.
+`--port` (par défaut 8501).
+
+`STREAMLIT_SERVER_ALLOWED_HOSTS` liste les noms d'hôte sous lesquels Streamlit accepte le WebSocket d'une page, séparés
+par des espaces, sans port. Elle empêche le DNS rebinding : une page web dont le nom est amené à désigner `127.0.0.1`
+passerait sinon pour l'origine de l'application et pourrait lire les plannings. Avec `--host` à `localhost`, `127.0.0.1`
+ou `::1`, `xerscope app` lui donne la valeur `localhost 127.0.0.1 ::1`, sauf si la variable est déjà définie. La
+variable l'emporte sur le fichier `~/.streamlit/config.toml` : une liste `server.allowedHosts` écrite dans ce fichier ne
+compte plus, reportez ses noms dans la variable. `compose.yaml` définit la même liste : si vous publiez le port de
+l'option B au-delà de l'interface de bouclage, ajoutez les noms d'hôte ou l'adresse que saisissent vos lecteurs, sinon
+leurs pages ne se connectent jamais. Avec toute autre valeur de `--host`, rien ne la définit et Streamlit accepte tous
+les noms, sauf si `config.toml` contient une liste : donnez-lui ceux que saisissent vos lecteurs. Elle ne couvre pas les
+routes HTTP simples de Streamlit, qui répondent sous n'importe quel nom.
+
+Les réglages Streamlit du paquet ajoutent `maxUploadSize = 200` (Mo par fichier), que l'option C abaisse avec
+`STREAMLIT_SERVER_MAX_UPLOAD_SIZE: "1"` et `STREAMLIT_SERVER_MAX_WIDGET_STATE_SIZE: "1"`. Une autre variable,
+`XERSCOPE_MPXJ_CPM_JAR`, ne sert qu'à la commande `crosscheck`, qui ne peut pas s'exécuter dans l'image.
 
 ### Réglages de l'option C
 
