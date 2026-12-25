@@ -1,7 +1,7 @@
 """Move modules of src/xerscope into other packages, and rewrite everything that names them.
 
-    uv run python scripts/move_modules.py analysis.rain_days=analysis.site.rain_days \\
-        analysis.wind_days=analysis.site.wind_days --doc "analysis.site=An update with the site's items."
+    uv run python scripts/move_modules.py analysis.rain_days=analysis.weather.rain_days \\
+        analysis.wind_days=analysis.weather.wind_days --doc "analysis.weather=An update with the weather."
 
 Each ``old=new`` pair names a module or a package below ``xerscope``, before and after; it keeps its
 own name. The files move with ``git mv``, and what the script changed is staged, nothing is committed.
@@ -10,9 +10,9 @@ What follows a module:
 
 - the ``from`` imports of every Python file of src/, tests/ and scripts/, a relative import staying
   relative, and the relative imports of the moved module itself, counted from its new package;
-- in every tracked text file, its dotted name (``xerscope.analysis.rain_days``,
-  ``analysis.rain_days``) and its path (``analysis/rain_days.py``): a patched name, a rule of
-  the layers, a key of a baseline, a line of the documentation.
+- in every tracked text file, its dotted name (``analysis.rain_days``, with ``xerscope.`` before it or
+  not) and its path (``analysis/rain_days.py``): a patched name, a rule of the layers, a key of a
+  baseline, a line of the documentation.
 
 A heading that names the module changes with it, and the links to that heading follow.
 
@@ -20,6 +20,8 @@ What does not: the records of what was decided and released and the files that h
 (LEFT_ALONE). And what the script cannot decide, which it prints for a reader:
 a bare file name (``rain_days.py``: its folder is not said) and a moved module that reads
 ``__file__``.
+
+The modules named in this file and in its tests are made up, so that no move rewrites them.
 
 Afterwards: ruff (the order of the imports, the format), scripts/codemap.py, the lists of
 tests/test_architecture.py, then scripts/same_code.py, which proves that only the place changed.
@@ -88,7 +90,8 @@ def relative_module(package: tuple[str, ...], target: tuple[str, ...]) -> str:
 
 
 def import_origin(node: ast.ImportFrom, package: tuple[str, ...]) -> tuple[str, ...]:
-    """Where a ``from`` import takes its names, absolute: ``from ..xer import x`` in analysis is xerscope.xer."""
+    """Where a ``from`` import takes its names, absolute: xerscope.crane for ``from ..crane import x`` in the
+    package xerscope.yard."""
     above = package[: len(package) - node.level + 1] if node.level else ()
     return (*above, *(node.module.split(".") if node.module else ()))
 
@@ -199,12 +202,12 @@ def with_anchors(text: str, anchors: dict[str, str]) -> str:
 
 
 def module_path(name: str) -> str:
-    """The path, without suffix, of the dotted module or package ``name``: src/xerscope/analysis/evm."""
+    """The path, without suffix, of the dotted module or package ``name``: src/xerscope/rain_days."""
     return f"{SRC}/{name.replace('.', '/')}"
 
 
 def module_of(path: str) -> str:
-    """The dotted name of a Python file: xerscope.analysis.evm below src/, the bare file name elsewhere."""
+    """The dotted name of a Python file: xerscope.rain_days below src/, the bare file name elsewhere."""
     if path.startswith(f"{SRC}/{TOP}/"):
         return path.removeprefix(f"{SRC}/").removesuffix(".py").replace("/", ".")
     return Path(path).stem

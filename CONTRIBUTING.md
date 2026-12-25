@@ -232,7 +232,7 @@ request, or push again (or re-run the workflow) after adding it.
 package of `src/xerscope` and rewrites what names it: the `from` imports, a relative one staying
 relative, then its dotted name and its path in every tracked text file (a patched name in a test,
 a key of a baseline, a line of the documentation). `old` and `new` are dotted names below
-`xerscope` (`analysis.rain_days=analysis.site.rain_days`); `--doc package=docstring` gives
+`xerscope` (`analysis.rain_days=analysis.weather.rain_days`); `--doc package=docstring` gives
 the docstring of a package the move creates. The changelog, the decision records, the generated
 files and the golden files are left as they are. What the script cannot decide is printed for a
 reader: a file named without its folder, a moved module that reads `__file__`. It stages what it

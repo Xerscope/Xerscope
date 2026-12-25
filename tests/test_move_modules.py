@@ -189,15 +189,18 @@ def test_a_module_of_the_top_level_is_followed_by_its_full_name_only():
 
 
 @pytest.mark.oracle("property")
-def test_this_file_names_no_module_a_move_would_rewrite():
-    """A move rewrites the text files of the repository, this one included: its modules are made up, so
-    that what it expects stays as written whatever moves."""
-    source = Path(__file__).parents[1] / "src"
+@pytest.mark.parametrize("written", ["tests/test_move_modules.py", "scripts/move_modules.py"])
+def test_the_script_and_its_tests_name_no_module_a_move_would_rewrite(written):
+    """A move rewrites the text files of the repository, these two included: the modules they name are made
+    up, so that the script and what its tests expect stay as written whatever moves."""
+    repository = Path(__file__).parents[1]
+    source = repository / "src"
     files = {path.relative_to(source).with_suffix("").as_posix().replace("/", ".") for path in source.rglob("*.py")}
     modules = {name.removesuffix(".__init__") for name in files} - {"xerscope"}
     moves = {name: f"{name.rpartition('.')[0]}.elsewhere.{name.rpartition('.')[2]}" for name in modules}
-    text = Path(__file__).read_text(encoding="utf-8")
-    assert rewritten_text(text, moves) == text
+    before = (repository / written).read_text(encoding="utf-8").splitlines()
+    after = rewritten_text("\n".join(before), moves).splitlines()
+    assert [line for line, moved in zip(before, after, strict=True) if line != moved] == []
 
 
 # --- a whole repository -----------------------------------------------------------------------------
