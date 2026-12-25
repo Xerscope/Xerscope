@@ -490,7 +490,7 @@ READINGS: dict[str, Reading] = {
     "index_trend": Reading(
         how=(
             "x = status dates, y = a ratio; one line per index (SPI labour units, SPI 4 weeks, BEI DCMA, EV / AC, "
-            "and SPI cost when costs are on); a grey line at 1.0, a red dotted line at 0.95 labelled; end labels "
+            "and SPI cost when costs are on); a grey line at 1.0, a red dotted line at 0.95; end labels "
             "give the last value (three decimals for SPI, `charts.build_index_trend`)."
         ),
         meaning=(
@@ -1194,7 +1194,8 @@ READINGS: dict[str, Reading] = {
             "a row heading, or reach it with the Tab key, for what it means and every change. A click on a card "
             "traces that task, Previous task comes back, and the Gantt follows. Under History, the task from "
             "update to update: finish, finish variance against the update before (wd, negative when later), "
-            "remaining duration, total float, path, and relationships added, deleted or changed. Past 12 tasks, "
+            "remaining duration, total float, path, and relationships added, deleted or changed (type or lag), one "
+            "per pair of tasks; a click on a count lists them. Past 12 tasks, "
             "a level is folded into columns, the changed ones nearest the task, then the lowest total float; "
             "the heading counts them all."
         ),

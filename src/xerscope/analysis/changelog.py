@@ -14,6 +14,7 @@ is the working days elapsed between the two updates.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -332,10 +333,11 @@ def _assignment_changes(old: Snapshot, new: Snapshot, previous_all: pd.DataFrame
 
 
 Link = tuple[str, float, float]  # relationship type, lag in hours, lag in days
+PairedLinks = dict[tuple[str, str], set[Link]]  # (predecessor, successor) -> its links
 
 
 def _relationship_changes(old: Snapshot, new: Snapshot) -> list:
-    old_links, new_links = _links_by_pair(old.relationships), _links_by_pair(new.relationships)
+    old_links, new_links = links_by_pair(old.relationships), links_by_pair(new.relationships)
     changes = []
     for pair in sorted(set(new_links) - set(old_links)):
         changes.append(_relationship_change("added", pair, "", _links_label(new_links[pair])))
@@ -349,13 +351,28 @@ def _relationship_changes(old: Snapshot, new: Snapshot) -> list:
     return changes
 
 
-def links_compared(old: Snapshot, new: Snapshot) -> pd.DataFrame:
-    """Return one row per (predecessor, successor) pair linked in either update.
+class PairLinks(NamedTuple):
+    """The links of a (predecessor, successor) pair in two updates, as the changelog writes them.
 
-    ``before`` and ``after`` are the pair's links as the changelog writes them ("FS, SS+2d", "" when the
-    update has none); ``change`` is the changelog's word (added, deleted, type changed, lag changed), or "".
+    ``before`` and ``after``: "FS, SS+2d", "" when the update has none. ``change``: the changelog's word
+    (added, deleted, type changed, lag changed), or "".
     """
-    old_links, new_links = _links_by_pair(old.relationships), _links_by_pair(new.relationships)
+
+    pred_code: str
+    succ_code: str
+    before: str
+    after: str
+    change: str
+
+
+def links_compared(old: Snapshot, new: Snapshot) -> pd.DataFrame:
+    """Return one row (``PairLinks``) per pair of activities linked in either update."""
+    pairs = pairs_compared(links_by_pair(old.relationships), links_by_pair(new.relationships))
+    return pd.DataFrame(pairs, columns=list(PairLinks._fields))
+
+
+def pairs_compared(old_links: PairedLinks, new_links: PairedLinks) -> list[PairLinks]:
+    """Return every pair linked before or after, in order, with what changed in its links."""
     rows = []
     for pair in sorted(old_links.keys() | new_links.keys()):
         before, after = old_links.get(pair, set()), new_links.get(pair, set())
@@ -363,18 +380,19 @@ def links_compared(old: Snapshot, new: Snapshot) -> pd.DataFrame:
             change = _what_changed(before, after)
         else:
             change = "added" if after else "deleted"
-        rows.append((*pair, _links_label(before), _links_label(after), change))
-    return pd.DataFrame(rows, columns=["pred_code", "succ_code", "before", "after", "change"])
+        rows.append(PairLinks(*pair, _links_label(before), _links_label(after), change))
+    return rows
 
 
-def _links_by_pair(relationships: pd.DataFrame) -> dict[tuple[str, str], set[Link]]:
+def links_by_pair(relationships: pd.DataFrame) -> PairedLinks:
     """The links of each (predecessor, successor) pair: two activities may be tied more than once.
 
     A link is identified by its lag in hours (what P6 stores); the days are kept for display only,
     since they depend on the predecessor's calendar."""
-    pairs: dict[tuple[str, str], set[Link]] = {}
-    columns = ["pred_code", "succ_code", "type", "lag_hr", "lag_d"]
-    for predecessor, successor, link_type, lag_hr, lag_d in relationships[columns].itertuples(index=False):
+    pairs: PairedLinks = {}
+    # by column, not itertuples: Trace Logic calls this per task and per update, on a few rows each time
+    columns = [relationships[column] for column in ("pred_code", "succ_code", "type", "lag_hr", "lag_d")]
+    for predecessor, successor, link_type, lag_hr, lag_d in zip(*columns, strict=True):
         link = (link_type, round(float(lag_hr or 0), 2), round(float(lag_d or 0), 2))
         pairs.setdefault((predecessor, successor), set()).add(link)
     return pairs

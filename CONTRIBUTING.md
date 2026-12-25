@@ -235,9 +235,10 @@ a key of a baseline, a line of the documentation). `old` and `new` are dotted na
 `xerscope` (`analysis.rain_days=analysis.weather.rain_days`); `--doc package=docstring` gives
 the docstring of a package the move creates. The changelog, the decision records, the generated
 files and the golden files are left as they are. What the script cannot decide is printed for a
-reader: a file named without its folder, an old path followed by a dot and a name, a moved module
-that reads `__file__`. It stages what it changed and commits nothing; the same command on a later
-`main` makes the same move again, so a branch that waited is made anew instead of merged.
+reader: a file named without its folder, an old path followed by a dot and a name, an import kept
+in a string, a moved module that reads `__file__`. It stages what it changed and commits nothing;
+the same command on a later `main` makes the same move again, so a branch that waited is made anew
+instead of merged.
 
 **Code fitness.** `uv run python scripts/fitness.py --check tests/fitness_baseline.json`
 measures each module (maintainability index, cyclomatic and cognitive complexity,
@@ -267,7 +268,8 @@ touches the app, then the pull request, on the same runner, and fails when a mea
 script's allowance (30 % and 100 ms for a page, 30 % and 16 ms in the Gantt). `scripts/gantt_check.py` (same group,
 run by hand when `viz/gantt.js` or `gantt.css` change) measures the Gantt's four scales and its
 sideways scroll in Chromium, light and dark, on a desktop and a phone, and reads every page at the sizes a
-4K and a 1440p screen scaled at 300 % leave. `--units 120` runs it on a project of over 3,000 activities.
+4K and a 1440p screen scaled at 300 % leave, and the menu on a phone. `--units 120` runs it on a project of over
+3,000 activities.
 
 **Against P6 on your own file** (locally, never committed):
 `uv run xerscope check FILE.xer --standard P6 --expect p6-summary.csv` and

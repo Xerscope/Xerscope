@@ -53,6 +53,7 @@ With Docker, `docker compose up -d --build` serves the app on `http://localhost:
 
 | Guide | Read it for |
 |---|---|
+| [What xerscope became in 2026](docs/whats-new.md) ([français](docs/whats-new.fr.md)) | a first look: what the product does by theme, with an example each, what was compared with P6 and what is not established, the work month by month |
 | [User guide](docs/user-guide.md) ([français](docs/user-guide.fr.md)) | concepts (updates, baselines, standards, units), a first run on the demo series, one how-to per goal in the app and on the command line, the reference of every command, option, page and environment variable, troubleshooting, limits, glossary |
 | [IT deployment guide](docs/it-deployment-guide.md) ([français](docs/it-deployment-guide.fr.md)) | hosting on an internal server: data handled, architecture, flow matrix, accounts and secrets, container hardening against ANSSI-FT-082, origin and integrity of the images, procedures, logging, known gaps |
 | [Formula sheet](docs/formula-sheet.md) ([français](docs/formula-sheet.fr.md)) | every calculation in one entry: formula, unit and calendar, the funnel that cuts its population (start set, each step and its source, what is counted), target, source; funnel diagrams per standard |
