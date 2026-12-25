@@ -53,6 +53,7 @@ With Docker, `docker compose up -d --build` serves the app on `http://localhost:
 
 | Guide | Read it for |
 |---|---|
+| [What xerscope became in 2026](docs/whats-new.md) ([français](docs/whats-new.fr.md)) | a first look: what the product does by theme, with an example each, what was compared with P6 and what is not established, the work month by month |
 | [User guide](docs/user-guide.md) ([français](docs/user-guide.fr.md)) | concepts (updates, baselines, standards, units), a first run on the demo series, one how-to per goal in the app and on the command line, the reference of every command, option, page and environment variable, troubleshooting, limits, glossary |
 | [IT deployment guide](docs/it-deployment-guide.md) ([français](docs/it-deployment-guide.fr.md)) | hosting on an internal server: data handled, architecture, flow matrix, accounts and secrets, container hardening against ANSSI-FT-082, origin and integrity of the images, procedures, logging, known gaps |
 | [Formula sheet](docs/formula-sheet.md) ([français](docs/formula-sheet.fr.md)) | every calculation in one entry: formula, unit and calendar, the funnel that cuts its population (start set, each step and its source, what is counted), target, source; funnel diagrams per standard |
@@ -89,7 +90,7 @@ schedules, and any gap names a rule to fix.
   in with their own passkey: Pocket ID holds the accounts on a second Funnel node, oauth2-proxy
   the sessions (8 h at most, 30 min idle), and Caddy asks it on every request after limiting
   each visitor to 300 requests a minute (`deploy/caddy/Dockerfile`: Caddy with the
-  `caddy-ratelimit` module); every hop between containers is TLS (tailscaled, which dials Caddy, also trusts the public roots: docs/security.md). tailscaled runs in
+  `caddy-ratelimit` module); the visitor's TLS ends in Caddy, which holds the certificate of each public name, and tailscaled forwards bytes it cannot read; every hop between containers is TLS (docs/security.md). tailscaled runs in
   userspace (no TUN device, route or DNS change), no port is published, and the app's
   container has no route to the internet. Seven settings are required, as environment
   variables in `deploy/.env` (template: `deploy/.env.example`, which also lists the optional
@@ -109,7 +110,7 @@ schedules, and any gap names a rule to fix.
 
 ```bash
 cd deploy && cp .env.example .env    # the keys, the two names, the two secret paths, the OIDC client id, the exports
-sudo sh pki.sh 65532                  # the internal CA; secrets/, readers/, pocket-id-data/: docs/deploy.md §3
+sudo sh pki.sh 65532                  # the internal CA; secrets/, readers/, pocket-id-data/, caddy-data/: docs/deploy.md §3
 docker compose up -d
 docker compose exec tailscale tailscale funnel status
 ```

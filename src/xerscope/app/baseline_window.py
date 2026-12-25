@@ -84,6 +84,8 @@ def banner_kind(baseline: Baseline | None) -> str:
         return KIND_NONE
     if baseline.kind == KIND_IN_FILE:  # the checks read the file's own baseline whatever the window chose
         return baseline.kind
+    if baseline.kind == KIND_PICKED and baseline.found_by == BL_FILE:
+        return baseline.snapshot.source  # the file it was read from: an earlier update keeps its own
     if baseline.kind in (KIND_PICKED, KIND_PLANNED):
         return baseline_short_name(baseline.found_by)
     if baseline.kind == KIND_FALLBACK:
@@ -364,7 +366,8 @@ def _last_choice_field(draft: WindowDraft, options: list[str]) -> None:
         return
     if last.baseline == BL_FILE and (not last.file or last.file != separate_file_tag()):
         return  # another file under that choice now, or none: not what was chosen
-    st.caption(f"For {ui.fmt_date(last.data_date)} you chose {ui.md_text(_last_choice_text(last))}.")
+    chosen = ui.md_text(_last_choice_text(last))
+    st.caption(f"For {ui.fmt_date(last.data_date)} you chose {chosen}: that update keeps it.")
     st.button(
         "Use it again",
         key="bl_use_again",
@@ -396,8 +399,10 @@ def _fallback_fields(draft: WindowDraft, store: SnapshotStore, fallback_options:
         fallback_options,
         index=fallback_options.index(draft.baseline["bl_fallback"]),
         key=baseline_choice_key("bl_fallback"),
-        help="Applies update by update: an update uses the baseline of its own file when it has a usable "
-        "one, otherwise this. None: the checks that need a baseline are n/a for that update.",
+        help="Applies update by update, to one whose file has no usable baseline; an undecided update takes it only "
+        "once you set it to the fallback. Planned dates serve all of these; a file or an update picked here serves "
+        "only the latest update and the undecided ones so set. None: the checks that need a baseline are n/a for "
+        "that update.",
     )
     if st.session_state.get(BASELINE_SET):
         _undecided_fields(draft, store)

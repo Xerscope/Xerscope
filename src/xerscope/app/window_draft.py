@@ -25,6 +25,7 @@ import streamlit as st
 
 from xerscope.app import ui
 from xerscope.app.baseline_file import separate_file_tag
+from xerscope.app.kept_baselines import choose_again, forget_chosen
 from xerscope.app.session import (
     BASELINE_ASKED,
     BASELINE_SET,
@@ -47,6 +48,8 @@ from xerscope.store import SnapshotStore
 TO_CHOOSE = "Choose the baseline of the latest update, or None to measure without one"
 
 UNLOADS = "Tick a file: Done with none would unload the series"
+
+NOTHING_READABLE = "No listed file can be read"
 
 # The choices of the Baseline window, by the key the app reads (``session.baseline_choice_key`` names each one's
 # widget): Done copies each into the draft's ``baseline``.
@@ -80,7 +83,8 @@ class WindowDraft:
     each undecided update by file name; ``projects``: the project picked for each file read, by file name,
     against ``read_projects``, the one read; ``upload``: the baseline file uploaded in the window;
     ``uploads``: every file uploaded and listed, ticked or not; ``refused``: why each file listed cannot
-    be read or ticked, by (name, digest) (the Files window sets it); ``baseline_error``: the reason Done is blocked
+    be read or ticked, by (name, digest), and ``listed``: how many are listed (the Files window sets both);
+    ``baseline_error``: the reason Done is blocked
     when the separate baseline file in use cannot be read, blank when it can (the Baseline window sets it);
     ``folder``: the folder typed; ``files``: the choice of files Done would validate; ``start``: the
     choice the Files window lists when it draws afresh (what was validated, or ``files`` once the Baseline
@@ -95,6 +99,7 @@ class WindowDraft:
     upload: Any = None
     uploads: tuple = ()
     refused: dict[tuple[str, str], str] = field(default_factory=dict)
+    listed: int = 0
     baseline_error: str = ""
     folder: str = ""
     files: tuple | None = None
@@ -191,17 +196,24 @@ def _refused_ticked(draft: WindowDraft) -> list[str]:
     return [f"{ui.label_text(file[0])}: {draft.refused[file]}" for file in ticked if file in draft.refused]
 
 
+def _nothing_chosen(draft: WindowDraft, store: SnapshotStore | None) -> list[str]:
+    """Return why Done waits when no file is chosen, none when files are chosen or Done has nothing to lose."""
+    if draft.files is not None:
+        return []
+    if store is not None:
+        return [UNLOADS]
+    return [NOTHING_READABLE] if draft.listed and draft.listed == len(draft.refused) else []
+
+
 def problems(draft: WindowDraft, store: SnapshotStore | None) -> list[str]:
     """Return why Done is blocked, none when it can be pressed.
 
     Two uploads of one name (the series is read by name), no file ticked while a series is loaded (Done
-    would unload it), a file ticked that cannot be read or doubles the status date of another, a separate
-    baseline file in use that cannot be read, and the baseline of the series read not chosen yet (that of
-    other files is asked once they are read).
+    would unload it), no listed file that can be read, a file ticked that cannot be read or doubles the status
+    date of another, a separate baseline file in use that cannot be read, and the baseline of the series read
+    not chosen yet (that of other files is asked once they are read).
     """
-    reasons = []
-    if draft.files is None and store is not None:
-        reasons.append(UNLOADS)
+    reasons = _nothing_chosen(draft, store)
     if draft.files is not None and draft.files[0] == "upload":
         reasons += [f"{count} files named {name}" for name, count in repeated_names(draft.files[1]).items()]
     reasons += _refused_ticked(draft)
@@ -266,6 +278,8 @@ def apply(draft: WindowDraft) -> None:
     state = st.session_state
     is_chosen_now = _is_the_series_read(draft) or _is_baseline_changed(draft)
     state.update(draft.baseline)
+    before = state.get("bl_undecided", {})
+    forget_chosen({source for source, chosen in draft.undecided.items() if chosen != before.get(source)})
     state["bl_undecided"] = dict(draft.undecided)
     _apply_projects(draft)
     _hold_upload(draft)
@@ -277,6 +291,7 @@ def apply(draft: WindowDraft) -> None:
         state.pop("bl_file_project", None)
     elif draft.has_series:
         state[BASELINE_SET] = True
+        choose_again()
     state["files_source"] = draft.files
     close_window()
 

@@ -99,9 +99,14 @@ export default function (component) {
     ["driving", "driving"], ["other", "not driving"], ["seq", "sequence of the task picked"],
   ];
   const selectedTask = byId.has(payload.selected) && byId.get(payload.selected).kind === "task" ? payload.selected : null;
-  // the task picked with what drives it and what it drives: drawn in the accent, nothing else dimmed
-  const sequence = selectedTask ? sequenceOf(selectedTask, links) : new Set();
-  const isInSequence = (link) => stillDrives(link) && sequence.has(link.from) && sequence.has(link.to);
+  // the task picked with what drives it and what it drives: drawn in the accent, nothing else dimmed; with no
+  // task picked, the tasks the page sends as linked to those it shows
+  const sequence = selectedTask ? sequenceOf(selectedTask, links) : new Set(payload.sequence);
+  const isInSequence = (link) => {
+    if (!stillDrives(link)) return false;
+    if (!selectedTask) return sequence.has(link.from) || sequence.has(link.to);
+    return sequence.has(link.from) && sequence.has(link.to);
+  };
   const familyOf = (link) => (!link.change && isInSequence(link) ? "seq" : linkFamily(link));
 
   // --- view state ------------------------------------------------------------------------

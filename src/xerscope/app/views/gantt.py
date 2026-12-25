@@ -5,7 +5,7 @@ from uuid import uuid4
 import pandas as pd
 import streamlit as st
 
-from xerscope.analysis.activity_trail import linked_chain, logic_by_update
+from xerscope.analysis.activity_trail import logic_by_update
 from xerscope.analysis.changelog import changelog
 from xerscope.analysis.logic_graph import links_with_driving, logic_graph
 from xerscope.analysis.logic_history import change_by_update, task_by_update
@@ -18,6 +18,7 @@ from xerscope.analysis.relationship_changes import (
 )
 from xerscope.analysis.standards import builtin_standards
 from xerscope.analysis.task_filters import branch_tasks, dated_within, filtered_tasks
+from xerscope.analysis.task_selection import TaskSelection, with_sequence
 from xerscope.analysis.wbs import ROOT, path_to, rollup, subtree_ids
 from xerscope.app import sign_in, ui
 from xerscope.app.activity_details import logic, recalculated_links, show_card
@@ -34,11 +35,12 @@ from xerscope.app.downloads import (
     sources_of,
 )
 from xerscope.app.gantt_drawing import drawing_to_send, send_again
-from xerscope.app.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV
+from xerscope.app.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV, GANTT_ORIGIN, counted
 from xerscope.app.sets import show_steps
 from xerscope.app.state import (
     checks_rule,
     compare_picker,
+    go_to,
     page_header,
     require_store,
     snapshot_picker,
@@ -73,7 +75,7 @@ TRAIL_MAX_LEVELS = 6
 TABS_KEY = "gantt_task_tabs"
 GRAPH_KEY = "gantt_logic_graph"
 GRAPH_SINCE_KEY = "gantt_logic_since"  # the label of the update the explorer compares with
-FOCUS_KEY = "gantt_focus"  # {"codes": [...], "label": "P6-01 · Logic"} set by Schedule health; None otherwise
+FOCUS_KEY = "gantt_focus"  # the TaskSelection a page sends (state.show_in_gantt); None: every task
 COMPARE_KEY = "gantt_cmp"
 P6_ONLY, P6_ELSE_RECALCULATED = "P6 only", "P6, else recalculated"  # where the driving tasks are read
 ANY_DATE = "Any date"
@@ -310,7 +312,7 @@ def driving_codes() -> list[str]:
     level_of_effort = int(snapshot.by_code["is_loe"].reindex(codes).sum())
     read = "flagged by P6" if source == P6_FLAG else "recalculated: P6 flagged none"
     said = f", {level_of_effort} of them level of effort" if level_of_effort else ""
-    st.caption(f"{len(codes)} driving tasks in the project ({read}){said}.")
+    st.caption(f"{counted(len(codes), 'driving task')} in the project ({read}){said}.")
     return codes
 
 
@@ -326,25 +328,56 @@ with answer_box:
     ask_funnel = asked_funnel(asked, "gantt", tasks, snapshot, nodes, baseline)  # "late" reads the page's baseline
 if ask_funnel is not None:
     tasks = ask_funnel.rows
-focus = st.session_state.get(FOCUS_KEY)  # the tasks a check listed (Schedule health)
+
+
+def show_chain(selection: TaskSelection, prefix: str) -> None:
+    """The chain controls; asked, the Gantt draws ``selection`` and its sequence alone, the sequence highlighted."""
+    asked = chain_request(selection.label, prefix)
+    if asked is None:
+        return
+    direction, depth, driving_only = asked
+    links = recalculated_links(snapshot)
+    if links is None:  # no recalculation: every link is followed, none is known to drive
+        links = snapshot.relationships.assign(driving=False)
+    st.session_state[FOCUS_KEY] = with_sequence(selection, links, direction, depth, driving_only)
+    st.rerun(scope="app")
+
+
+origin = st.session_state.get(GANTT_ORIGIN)
+if origin and st.button(
+    f"Back to {origin['title']}",
+    icon=":material/arrow_back:",
+    key="gantt_back",
+    type="tertiary",
+    help="Returns to the page that opened the Gantt, on the same standard, check or week.",
+):
+    go_to(origin["page"], **origin["picks"], **{GANTT_ORIGIN: None})
+focus = st.session_state.get(FOCUS_KEY)
 if focus:
-    tasks = tasks[tasks["task_code"].isin(focus["codes"])]
+    tasks = tasks[tasks["task_code"].isin(focus.shown)]
     with st.container(horizontal=True, gap="small", vertical_alignment="center"):
-        st.markdown(f"Showing the **{len(tasks)}** tasks of **{ui.md_text(focus['label'])}**")
+        in_sequence = int(tasks["task_code"].isin(focus.linked).sum())
+        selected = len(tasks) - in_sequence
+        noun = "task" if selected == 1 else "tasks"  # not ``counted``: the count alone is bold
+        and_sequence = f" and **{in_sequence}** of their sequence" if in_sequence else ""
+        st.markdown(f"Showing the **{selected}** {noun} of **{ui.md_text(focus.label)}**{and_sequence}")
         if st.button(
             "Show all",
             icon=":material/close:",
             key="gantt_focus_clear",
             type="tertiary",
-            help="Drops the focus a Schedule health check set (its listed tasks) and draws the whole branch again.",
+            help="Drops the tasks another page sent and draws the whole branch again.",
         ):
             st.session_state[FOCUS_KEY] = None
             st.rerun()
+    with st.expander("Add their sequence", icon=":material/account_tree:"):
+        show_chain(focus, prefix="selection_chain")
+sequence = [f"a:{task_code}" for task_code in focus.linked] if focus else []
 filtering = len(tasks) < len(in_branch)  # every status ticked filters nothing: the outline stays closed
 
 
 if filtering:
-    st.caption(f"{len(tasks)} of {len(in_branch)} tasks drawn: the filters hide the others.")
+    st.caption(f"{len(tasks)} of {counted(len(in_branch), 'task')} drawn: the filters hide the others.")
 
 
 def logic_compared():
@@ -477,6 +510,7 @@ def show_chart(picked: str | None, shown: str | None) -> None:
             task=sheet_of(shown),
             open_ids=open_row_ids(rows, nodes, branch_ids, current, picked_wbs_id, filtering),  # type: ignore[arg-type]
             selected=f"a:{picked}" if picked else f"w:{current}",
+            sequence=sequence,
             compare_label=compare_label or "",
             height=GANTT_HEIGHT,
             open_epoch=epoch,
@@ -647,21 +681,6 @@ def show_explorer(task_code: str, settings) -> None:
     )
 
 
-def show_chain(task_code: str) -> None:
-    """The chain controls; asked, the Gantt draws the chain alone (the focus a Schedule health check sets)."""
-    asked = chain_request(task_code)
-    if asked is None:
-        return
-    direction, depth, driving_only = asked
-    links = recalculated_links(snapshot)
-    if links is None:  # no recalculation: every link is followed, none is known to drive
-        links = snapshot.relationships.assign(driving=False)
-    codes = linked_chain(links, task_code, direction, depth, driving_only)
-    which = "driving links" if driving_only else "links"
-    st.session_state[FOCUS_KEY] = {"codes": codes, "label": f"{task_code} · {direction}, {depth} {which} deep"}
-    st.rerun(scope="app")
-
-
 def show_details(task_code: str) -> None:
     """The task shown under the chart: its card and logic, its history, its neighbours' floats and
     constraints, one tab each. The two tabs that read the logic of every update are written once open: each
@@ -674,7 +693,7 @@ def show_details(task_code: str) -> None:
     show_explorer(task_code, settings)
     with card:
         show_card(snapshot, task_code, open_task=open_from_panel)
-        show_chain(task_code)
+        show_chain(TaskSelection(task_code, (task_code,)), prefix="task_chain")
     if history.open:
         with history:
             show_history(store, task_code, neighbours_by_update(task_code))

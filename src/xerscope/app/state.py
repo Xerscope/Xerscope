@@ -9,6 +9,7 @@ import streamlit as st
 
 from xerscope.analysis import Baseline, Standard, discover_standards
 from xerscope.analysis.baseline import DEFAULT_EV_BASIS, KIND_CHOSEN, KIND_IN_FILE, KIND_PROBABLE, last_updated
+from xerscope.analysis.task_selection import TaskSelection
 from xerscope.analysis.wbs import ROOT
 from xerscope.app import ui
 from xerscope.app.baseline_export import is_undecided
@@ -31,7 +32,10 @@ from xerscope.app.session import (
     COMPARE_NONE,
     COMPARE_PREV,
     EV_BASIS_LABEL,
+    GANTT_ORIGIN,
+    PAGE_SHOWN,
     SNAP_CHOICE,
+    data_locked,
 )
 from xerscope.app.window_draft import open_window
 from xerscope.store import SnapshotStore
@@ -149,7 +153,7 @@ def _why_no_baseline(snapshot: Snapshot, name: str) -> list[ui.Notice]:
     named = snapshot.file_baseline
     why = (
         f"{name}: the baseline picked in the window applies to the latest update only. An earlier one is read "
-        "against the baseline it had."
+        "against the baseline picked when it was the latest, else the one its file names."
     )
     sentence = "This update names no baseline in P6, and none was picked for it."
     if named.proj_id in set(snapshot.file_projects["proj_id"]):
@@ -232,6 +236,20 @@ def _page_title() -> str:
         return ""
 
 
+FIRST_SCREEN = (
+    "Load your weekly XER exports from the sidebar's Files line (upload or folder path).\n\n"
+    "No files yet? Generate a demo set with `uv run xerscope sample --out data/sample`, "
+    "then upload the .xer files of `data/sample` there."
+)
+# the Files window of a locked server draws no upload and no folder field
+FIRST_SCREEN_LOCKED = "Load the weekly XER exports of the server's data folder from the sidebar's Files line."
+
+
+def _first_screen() -> str:
+    """Return what the pages say while nothing is read."""
+    return FIRST_SCREEN_LOCKED if data_locked() else FIRST_SCREEN
+
+
 def require_store() -> SnapshotStore:
     """Return the series read, or show the empty state.
 
@@ -240,32 +258,23 @@ def require_store() -> SnapshotStore:
     store = st.session_state.get("store")
     job: LoadJob | None = st.session_state.get("_load_job")
     if store is None and job is not None:
-        st.info(
-            f"Reading {len(job.items)} updates… The page draws once the whole series is read "
-            "(progress in the sidebar).",
-            icon=":material/hourglass_top:",
-        )
+        sentence = f"Reading {len(job.items)} updates… Progress in the sidebar."
+        ui.notices([ui.Notice(sentence, "The page draws once every file is read.", "info")])
         st.stop()
     if store is not None and not st.session_state.get(BASELINE_SET):
         title = _page_title()
         if title:
             st.title(title)
-        st.info(
-            f"{files_and_projects_label(store)} read. Choose the baseline in the Baseline window "
-            "(the sidebar's Baseline line opens it again), then Done: the pages are computed once, against it.",
-            icon=":material/rule:",
-        )
+        sentence = f"{files_and_projects_label(store)} read. Choose the baseline, then Done."
+        why = "The sidebar's Baseline line opens the window again. The pages are computed once, against that baseline."
+        ui.notices([ui.Notice(sentence, why, "info")])
         st.stop()
     if store is None:
         title = _page_title()
         if title:
             st.title(title)
         ui.show_read_errors(st)
-        st.info(
-            "Load your weekly XER exports from the sidebar's Files line (upload or folder path).\n\n"
-            "No files yet? Generate a demo set with `uv run xerscope sample --out data/sample`, "
-            "then read the folder `data/sample`."
-        )
+        st.info(_first_screen())
         st.stop()
     return store
 
@@ -305,16 +314,34 @@ def go_to(page: str, **state) -> None:
     st.switch_page(f"views/{page}.py")
 
 
-def open_in_gantt(task_code: str, snapshot: Snapshot | None = None) -> None:
-    """Open the Gantt on ``task_code`` (its card and history under the chart).
+def keep_picks(*keys: str) -> None:
+    """Name the widgets of the page shown to set again when the Gantt leads back to it.
 
-    On ``snapshot``'s update when given, the whole project in view and no filter. Passed to
-    ``ui.table(open_task=...)``.
+    Streamlit forgets the widgets of a page left.
     """
-    state = {"gantt_task": task_code, "gantt_node": ROOT, "gantt_focus": None}
+    st.session_state[PAGE_SHOWN]["keys"] = keys
+
+
+def _leave_for_gantt(snapshot: Snapshot | None, **state) -> None:
+    """Open the Gantt, on ``snapshot``'s update when given, with the page left and its picks to come back to."""
     if snapshot is not None:
         state[SNAP_CHOICE] = snapshot.label
-    go_to("gantt", **state)
+    left = st.session_state[PAGE_SHOWN]
+    picks = {key: st.session_state[key] for key in left["keys"] if key in st.session_state}
+    go_to("gantt", **state, **{GANTT_ORIGIN: {"page": left["page"], "title": left["title"], "picks": picks}})
+
+
+def open_in_gantt(task_code: str, snapshot: Snapshot | None = None) -> None:
+    """Open the Gantt on ``task_code`` (its card and history under the chart), the whole project in view, no filter.
+
+    Passed to ``ui.table(open_task=...)``.
+    """
+    _leave_for_gantt(snapshot, gantt_task=task_code, gantt_node=ROOT, gantt_focus=None)
+
+
+def show_in_gantt(selection: TaskSelection, snapshot: Snapshot | None = None) -> None:
+    """Open the Gantt on the tasks of ``selection`` alone, its sequence highlighted."""
+    _leave_for_gantt(snapshot, gantt_task=None, gantt_node=ROOT, gantt_focus=selection)
 
 
 def compare_picker(store: SnapshotStore, current: Snapshot, key: str = "cmp") -> tuple[pd.DataFrame | None, str]:

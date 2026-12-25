@@ -4,6 +4,8 @@ Cut by ``analysis.audit.split`` from what the rule returned, never rebuilt here.
 the widget keys apart when several checks are shown on one page.
 """
 
+from collections.abc import Callable
+
 import pandas as pd
 import streamlit as st
 
@@ -17,9 +19,11 @@ from xerscope.analysis.audit import (
     step_sources,
 )
 from xerscope.analysis.explain import noun
-from xerscope.analysis.populations import STEP_SOURCES
+from xerscope.analysis.populations import STEP_SOURCES, Funnel
+from xerscope.analysis.task_selection import TaskSelection, left_after, selection_of
 from xerscope.app import ui
 from xerscope.app.downloads import csv_download
+from xerscope.app.session import counted
 
 
 def source_text(key: str, own_source: str = "") -> str:
@@ -48,13 +52,47 @@ def show_set(frame: pd.DataFrame, title: str, filename: str, key: str, sources: 
     csv_download(frame, filename, "Download CSV", key=f"dl_{key}", sources=sources)
 
 
-def show_steps(funnel, key: str) -> None:
-    """A funnel's steps as a table, each step with the text it follows.
+def show_steps(
+    funnel: Funnel,
+    key: str,
+    *,
+    label: str = "",
+    open_tasks: Callable[[TaskSelection], None] | None = None,
+    rows: pd.DataFrame | None = None,
+    own_source: str = "",
+) -> None:
+    """A funnel's steps as a table, each step with the text it follows; ``key`` keeps two tables apart.
 
-    Used by the Gantt Ask field and by the longest path of Delay analysis; ``key`` keeps two tables apart.
+    With ``open_tasks`` (state.show_in_gantt), a step picked opens the tasks it left, named ``label``. ``rows``:
+    the table when it says more than the steps (an Audit check's count).
     """
-    ui.table(pd.DataFrame(step_rows(funnel)), raw_labels=True, key=key, reading="funnel")
-    st.caption(source_caption(funnel))
+    shown = pd.DataFrame(step_rows(funnel)) if rows is None else rows
+    on_select = "ignore" if open_tasks is None else "rerun"
+    event = ui.table(
+        shown, raw_labels=True, key=key, reading="funnel", on_select=on_select, selection_mode="single-row"
+    )
+    if funnel.steps:
+        st.caption(source_caption(funnel, own_source))
+    if open_tasks is not None:
+        offer_step(event, funnel, label, open_tasks, key=key)
+
+
+def offer_step(event, funnel: Funnel, label: str, open_tasks: Callable[[TaskSelection], None], key: str) -> None:
+    """A button handing the tasks left by the step picked to ``open_tasks``, or how to pick one."""
+    picked = event.selection.rows if event is not None else []
+    if not picked or picked[0] > len(funnel.steps):  # the row after the steps is the check's count
+        st.caption("Select a step: a button then opens the tasks it left in the Gantt.")
+        return
+    position = picked[0] - 1  # row 0 is the start
+    step = funnel.steps[position].label if position >= 0 else "start"
+    selection = selection_of(f"{label} · {step}", left_after(funnel, position))
+    if st.button(
+        f"Show the {counted(len(selection.tasks), 'task')} in the Gantt",
+        icon=":material/view_timeline:",
+        key=f"{key}:open",
+        help="The Gantt on the tasks this step left, in the update shown. Use it to read their dates and sequence.",
+    ):
+        open_tasks(selection)
 
 
 def show_removed(result, snapshot, sources: list[str]) -> None:
@@ -82,19 +120,19 @@ def show_removed(result, snapshot, sources: list[str]) -> None:
     )
 
 
-def show_funnel(result, snapshot, sources: list[str]) -> None:
+def show_funnel(result, snapshot, sources: list[str], open_tasks: Callable[[TaskSelection], None]) -> None:
     """How the denominator was cut from the file, step by step, each step with the text it follows."""
     if result.funnel is None:
         return
     st.markdown("**Population, step by step**")
-    ui.table(
-        funnel_table(result.funnel, result.numerator),
-        raw_labels=True,
-        key="funnel",
-        reading="funnel",
+    show_steps(
+        result.funnel,
+        "funnel",
+        label=f"{result.metric.id} · {result.metric.name}",
+        open_tasks=open_tasks,
+        rows=funnel_table(result.funnel, result.numerator),
+        own_source=result.metric.source,
     )
-    if result.funnel.steps:
-        st.caption(source_caption(result.funnel, result.metric.source))
     show_removed(result, snapshot, sources)
 
 

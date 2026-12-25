@@ -178,7 +178,11 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "wbs_l1": ("WBS level 1", "text", ""),
     "wbs_name": ("WBS name", "text", ""),
     "type": ("Type", "text", HELP_TYPE),
-    "task_type": ("Type", "text", HELP_TYPE),
+    "task_type": ("Type code", "text", HELP_TYPE),
+    "wbs_sort": ("WBS sort order", "", ""),
+    "clndr_id": ("Calendar ID", "", ""),
+    "es_gain_plan_d": ("Plan days gained", "", ""),
+    "at_gain_plan_d": ("Plan days elapsed", "", ""),
     "status": ("Status", "text", "P6 status: Not started, In progress, Complete (TASK.status_code)."),
     "start": ("Start", "datetime", HELP_START),
     "finish": ("Finish", "datetime", HELP_START),
@@ -527,6 +531,9 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "left": ("Left", "int", "Rows left after the step; the last step's left is the denominator."),
     "shift_wd": ("Shift (wd)", "signed", ""),
     "changes": ("Changes applied", "int", ""),
+    # what the baseline asks for in the next four weeks (analysis/baseline_lookahead.py)
+    "outlook": ("What the schedule gives", "text", "Where the update's date falls: on the baseline's, or after it."),
+    "overdue": ("Overdue", "bool", "The baseline dates it on or before the status date and it is still open."),
     # who carries the variance (analysis/variance_by_group.py)
     "work_part": ("Part of the work", "text", "WBS level 1, or value of the task code picked above the table."),
     "furthest_behind": ("Furthest behind", "text", "The task with the most hours missing."),
@@ -907,16 +914,11 @@ def section(title: str, caption: str = "") -> None:
 
 
 # Message boxes, one rule for every page. info: a choice the user still has to make, or a page that does
-# not apply (need). warning: a result is shown but is to be read with care (caveat). error: nothing can
+# not apply (need). warning: a result is shown but is to be read with care (``notices``). error: nothing can
 # be shown, and the page stops (st.error where it stops).
 def need(text: str) -> None:
     """Show ``text`` as the choice still to make, or the reason the page does not apply."""
     st.info(text)
-
-
-def caveat(text: str) -> None:
-    """Show ``text`` as the care to take in reading the result under it."""
-    st.warning(text)
 
 
 @dataclass(frozen=True)
@@ -1210,7 +1212,7 @@ def _open_in_gantt_button(event, frame: pd.DataFrame, table_key: str, open_task:
     invitation to select one."""
     selected = event.selection.rows if event is not None and hasattr(event, "selection") else []
     if not selected:
-        st.caption("Select a row to open its task in the Gantt.")
+        st.caption("Select a row: a button then opens its task in the Gantt.")
         return
     code = str(frame.iloc[selected[0]]["task_code"])
     if st.button(

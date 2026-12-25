@@ -117,6 +117,70 @@ def test_critical_reads_the_same_tasks_on_every_page(app, page, field):
     assert app.button(key=f"{field}_ask_apply").label == "Show 1 task"
 
 
+@pytest.mark.parametrize(
+    ("sentence", "shown"),
+    [
+        ("without successor", "Without successor · 4"),  # A, C, M1, M2: B to C is the only link
+        ("no predecessor", "Without predecessor · 4"),
+        ("not critical", "Not critical · 4"),  # B alone has a negative total float
+        ("sans successeur", "Without successor · 4"),
+        ("non critique", "Not critical · 4"),
+        ("sauf rebar", 'Not: Name contains "rebar" · 4'),
+        ("not (critical or milestones)", "Not critical · 2"),  # A and C
+        ("not (civ and rebar)", "Not together: Discipline: CIV · 4"),  # all but the one CIV rebar task
+    ],
+)
+def test_the_list_of_a_negated_word_says_what_it_filters(app, sentence, shown):
+    app.switch_page("views/tasks.py").run()
+    app.text_input(key="tasks_ask").set_value(sentence).run()
+    assert not app.exception, [error.value for error in app.exception]
+    lists = [box for box in app.selectbox if box.key.startswith("tasks_ask_slot:")]
+    assert lists[0].options[0] == shown
+
+
+def test_a_period_let_go_is_said(app):
+    app.switch_page("views/tasks.py").run()
+    app.text_input(key="tasks_ask").set_value("civ in May").run()  # every task is in March 2026
+    assert not app.exception, [error.value for error in app.exception]
+    assert app.button(key="tasks_ask_apply").label == "Show 3 tasks"  # A, B, M1: the period is let go
+    said = "No task falls in these dates with the other filters: the dates are left out."
+    assert said in [caption.value for caption in app.caption]
+    app.text_input(key="tasks_ask").set_value("civ in March").run()
+    assert said not in [caption.value for caption in app.caption]
+
+
+NO_TASK = "No task falls in these dates with the other filters: the dates are left out."
+NONE_LEFT = "With the other filters, excluding these dates leaves no task: the dates are left out."
+
+
+def test_a_negated_period_let_go_is_not_said_to_hold_no_task(app):
+    app.switch_page("views/tasks.py").run()
+    app.text_input(key="tasks_ask").set_value("civ not in March").run()  # every CIV task falls in March
+    assert not app.exception, [error.value for error in app.exception]
+    captions = [caption.value for caption in app.caption]
+    assert NONE_LEFT in captions and NO_TASK not in captions
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "civ starting in March finishing in May",
+        "civ starting in May finishing in March",
+        "starting in March finishing in May",
+        "starting in May finishing in March",
+    ],
+)
+def test_only_the_period_that_holds_no_task_is_let_go(app, sentence):
+    app.switch_page("views/tasks.py").run()
+    app.text_input(key="tasks_ask").set_value(sentence).run()
+    assert not app.exception, [error.value for error in app.exception]
+    boxes = [box for box in app.selectbox if box.key.startswith("tasks_ask_slot:") and box.label == "Dates"]
+    picked = {"May" if "/05/2026" in box.options[0] else "March": box.value for box in boxes}
+    assert picked["May"] == "(left out)" and picked["March"] != "(left out)"
+    assert [caption.value for caption in app.caption].count(NO_TASK) == 1
+    assert app.button(key="tasks_ask_apply").label != "Show 0 tasks"
+
+
 def test_the_lists_of_the_checks_follow_the_sentence_and_their_results_do_not(app):
     app.switch_page("views/health.py").run()
     titles = [expander.label for expander in app.expander]
@@ -136,3 +200,9 @@ def _flagged(at: AppTest) -> dict[str, pd.DataFrame]:
     return {
         table.key: table.value for table in at.dataframe if str(table.key).startswith("flag_") and not table.value.empty
     }
+
+
+def test_the_trend_says_one_task_asked_for_in_the_singular(app):
+    app.switch_page("views/milestones.py").run()
+    _ask(app, "mta", "rebar")
+    assert any(caption.value.startswith("1 of the 1 task asked for is followed") for caption in app.caption)

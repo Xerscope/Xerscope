@@ -17,6 +17,7 @@ from xerscope.analysis import query
 from xerscope.app import sign_in, ui
 from xerscope.app.baseline_warnings import apply_baseline_choice
 from xerscope.app.files_window import draw_window, most_recent_first
+from xerscope.app.kept_baselines import keep_only_loaded
 from xerscope.app.reading import read_update, read_updates, store_of
 from xerscope.app.session import (
     BASELINE_ASKED,
@@ -221,7 +222,7 @@ def _chosen_items() -> tuple[tuple, list[tuple[str, bytes]] | None, list[str]]:
 
     Their contents when they changed since the last run (None: unchanged, or nothing chosen when the
     signature is empty), and a message per file ticked that is no longer in the folder (moved or replaced
-    on the share between two runs).
+    on the share between two runs), one for them all when the folder itself does not answer.
     """
     source = st.session_state.get("files_source")
     if source is None:
@@ -236,7 +237,10 @@ def _chosen_items() -> tuple[tuple, list[tuple[str, bytes]] | None, list[str]]:
     root = folder_under_root(folder)
     if root is None:
         return (), None, []
-    listed = {path.name: path for path in xer_files(root)} if root.is_dir() else {}
+    if not root.is_dir():
+        unread = counted(len(names), "file")
+        return ("folder", str(root)), [], [f"The folder of the updates cannot be reached: {unread} not read"]
+    listed = {path.name: path for path in xer_files(root)}
     previous = st.session_state.get("signature") or ()
     # the bytes of a file whose digest did not change are those already held: not read again
     held = dict(st.session_state.get("items") or []) if previous[:2] == ("folder", str(root)) else {}
@@ -341,7 +345,8 @@ def load_series(on_file: Callable[[int, int, str | None], None]) -> SnapshotStor
         st.session_state.update(store=None, signature=signature, items=items, errors=gone, _load_job=job)
     elif items is not None:
         count = len(items)
-        on_file(0, count, None)
+        if count:
+            on_file(0, count, None)
         store, errors = _build(items, on_file=lambda index, name: on_file(index, count, name))
         st.session_state.update(store=store, signature=signature, errors=[*gone, *errors], items=items, _load_job=None)
         _keep_parsed(items)
@@ -355,6 +360,8 @@ def load_series(on_file: Callable[[int, int, str | None], None]) -> SnapshotStor
     store: SnapshotStore | None = st.session_state.get("store")
     if store is not None:
         store = _apply_file_choices(store)
+    if store or not signature:  # no update read of the files chosen: still being read, or the folder is out of reach
+        keep_only_loaded(store)
     return store
 
 

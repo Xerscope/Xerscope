@@ -1,6 +1,6 @@
-# Behind Tailscale Funnel: the visitor's TLS is terminated by tailscaled, which dials this Caddy over
-# TLS again (certificate of pki.sh), on a port that exists solely inside the shared container network
-# namespace; Caddy only authenticates and proxies.
+# Behind Tailscale Funnel: the visitor's TLS ends here. tailscaled hands Caddy the raw TCP stream on a port
+# that exists solely inside the shared container network namespace, and holds no key of the public name
+# (ADR-0046); Caddy terminates TLS, authenticates and proxies.
 # XERSCOPE_PATH is the secret URL prefix (no slashes): the app lives at /<prefix>/, every
 # other path answers 404 before authentication. Scanners find every *.ts.net name within
 # seconds from the public certificate logs; the prefix keeps them off the sign-in.
@@ -18,7 +18,7 @@
 # it after the project code). Caddy logs Cookie and Authorization as REDACTED by itself.
 {
     admin off
-    auto_https off
+    auto_https disable_redirects   # certificates managed, no port 80
     default_bind 127.0.0.1
     log {                                       # default logger: proxy errors (http.log.error.*) print the
         format filter {                         # request too; the site's log block filters access logs only
@@ -28,30 +28,60 @@
                 regexp ([?&](code|state)=)[^&]* ${1}REDACTED
             }
             request>headers>Referer regexp {$XERSCOPE_PATH} <prefix>
+            request>headers>X-Forwarded-Uri multi_regexp {   # the address Caddy hands oauth2-proxy, printed when its
+                regexp {$XERSCOPE_PATH} <prefix>             # answer is cut off: a reader who leaves mid-download
+                regexp ([?&](code|state)=)[^&]* ${1}REDACTED
+            }
             request>headers>Sec-Websocket-Protocol delete
         }
     }
     servers {
-        trusted_proxies static 127.0.0.1/32     # tailscaled proxies from loopback: log the visitor's IP
-        # HTTP/1.1 only. Over HTTP/2 the "Connection: close" below becomes a GOAWAY, and tailscaled answers
-        # 502 to requests it is sending; HTTP/3 would open a UDP port and advertise it to the visitor (Alt-Svc)
+        # tailscaled forwards the visitor's bytes without opening them, behind a PROXY protocol header that gives
+        # the visitor's address: a connection without one is refused. No "allow" line: it makes the header optional.
+        # The loopback bind says who can connect; {client_ip} is the address of the header
+        listener_wrappers {
+            proxy_protocol {
+                timeout 5s
+                fallback_policy require
+            }
+            tls
+        }
+        timeouts {          # Caddy faces the visitor: a silent one is dropped
+            read_header 10s
+            idle 1m
+        }
+        # HTTP/1.1 only: the WebSocket origin check reads the Upgrade header, which HTTP/2 does not send;
+        # HTTP/3 would advertise a UDP port that Funnel does not carry (Alt-Svc)
         protocols h1
     }
 }
 
-:8080 {   # no host here: a host in the site address also filters the Host header
-    tls /pki/caddy.crt /pki/caddy.key   # tailscaled dials https://localhost:8080 (ASVS 12.3.3)
+# The certificate of the public name, held here: the visitor's TLS session ends in this Caddy (ADR-0046).
+# The first address names the certificate, the second keeps every Host accepted (no host filter).
+https://{$XERSCOPE_HOST}:8080, https://:8080 {
+    tls {
+        protocols tls1.3   # TLS 1.2 and before refused; the key exchange is hybrid post-quantum when the browser has it
+        key_type p384
+        # written out: for a *.ts.net name with no issuer Caddy asks tailscaled for the certificate
+        # (modules/caddyhttp/autohttps.go, isTailscaleDomain), and tailscaled would hold the key again
+        issuer acme {
+            dir {$XERSCOPE_ACME_DIRECTORY:https://acme-v02.api.letsencrypt.org/directory}   # set by CI only
+            disable_http_challenge       # port 80 is not reachable: tls-alpn-01 on the port Caddy listens on,
+            alt_tlsalpn_port 8080        # which is where the public 443 arrives
+        }
+    }
     header {                             # every response, 404 and 401 included
         Referrer-Policy no-referrer      # a link the page opens never carries the URL, i.e. the secret prefix
         X-Content-Type-Options nosniff   # a response is read as the type it declares, never guessed
         # the browser loads and contacts this site only: scripts, styles, fonts, images, the websocket
         # (connect-src 'self' covers wss to the same host). blob: the Gantt component Streamlit loads as a
         # module; the sha256 is Streamlit's one inline script (window.prerenderReady, tests/test_docker.py
-        # pins it to the installed version); styles stay inline (emotion, CSS-in-JS: injection of a style,
+        # pins it to the installed version); the second one is the inline script of oauth2-proxy's error page, which
+        # unfolds the message of a refusal (deploy/oauth2-proxy/Dockerfile checks it at build); styles stay inline (emotion, CSS-in-JS: injection of a style,
         # not of code); no other site can frame the app; no plug-in content, no <base>
         # no 'wasm-unsafe-eval': Streamlit 1.67's protobuf module tries a WebAssembly helper, the browser
         # refuses it and the module falls back to plain JavaScript; every page renders the same
-        Content-Security-Policy "default-src 'self'; connect-src 'self'; script-src 'self' blob: 'sha256-THxz9J9+wf7rhwR2YkXJoSZ13UCmYyC+3lNDv2+8ugA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
+        Content-Security-Policy "default-src 'self'; connect-src 'self'; script-src 'self' blob: 'sha256-THxz9J9+wf7rhwR2YkXJoSZ13UCmYyC+3lNDv2+8ugA=' 'sha256-iSYegxzDyHTUnoy2QuvcGAH0Tb/CyB9ZY22CqSvyhAs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
         # the browser never tries the name over plain HTTP, nor a sub-domain of it: one answered in clear
         # by someone on the network could set a cookie for this name before the visit
         Strict-Transport-Security "max-age=31536000; includeSubDomains"
@@ -60,17 +90,13 @@
     header -Via      # Caddy's reverse_proxy adds "Via: 2.0 Caddy" to the visitor's response
     header -Server   # neither Caddy nor uvicorn names itself; a deletion is deferred, so it stays out of
                      # the block above, which must also reach the redirect to sign in (an error path)
-    @not_upgrade not header_regexp Connection (?i)upgrade   # tailscaled keeps its connections to Caddy open
-    header @not_upgrade Connection close   # and reuses them for the next visitor: closed after each response,
-                     # none is left for a smuggled request to land on. A WebSocket handshake (Streamlit's
-                     # /_stcore/stream) must answer "Connection: Upgrade", so it is left alone
     redir /{$XERSCOPE_PATH} /{$XERSCOPE_PATH}/ 308   # the page's relative asset URLs need the trailing slash
     handle /{$XERSCOPE_PATH}/* {     # handle, not route, at this level: Caddy runs handle before route,
         route {                      # and the catch-all handle below would take every request; route
                                      # inside: the directives run in the order written here
             rate_limit {                     # first: a client over the limit gets 429 before any sign-in work
                 zone per_visitor {
-                    key {client_ip}          # the visitor (trusted_proxies), not tailscaled's 127.0.0.1
+                    key {client_ip}          # the visitor (PROXY header), not tailscaled's 127.0.0.1
                     ipv6_prefix 64           # one bucket per IPv6 /64, which a single client can cycle through
                     events 300               # every request counts: a first visit with a cold cache fetches
                     window 1m                # ~125 JS chunks within 20 s, each later page ~15
@@ -86,12 +112,12 @@
                     window 10m
                 }
             }
-            # oauth2-proxy logs the visitor's address as this Caddy read it (trusted_proxies), never the
+            # oauth2-proxy logs the visitor's address as this Caddy read it (PROXY header), never the
             # client's own copy of these two headers (ASVS 15.3.4)
             request_header X-Real-IP {client_ip}
             request_header -X-Request-Id
-            # oauth2-proxy's own pages (--proxy-prefix=/<prefix>/oauth2): start, callback, sign_out. The prefix
-            # is kept: oauth2-proxy builds its redirect URLs from it
+            # oauth2-proxy's own pages (--proxy-prefix=/<prefix>/oauth2), listed below. The prefix is kept:
+            # oauth2-proxy builds its redirect URLs from it
             # a sign-out another site starts (a link, a form) is refused: the browser says where a request comes
             # from. Before the header line below, or this 403 would clear the reader's cookies too (ASVS 3.5.3)
             @sign_out path /{$XERSCOPE_PATH}/oauth2/sign_out
@@ -103,9 +129,27 @@
             respond @sign_out_from_elsewhere 403
             # signing out leaves nothing of the app in the browser (ASVS 14.3.1); ">": after the upstream's headers
             header @sign_out >Clear-Site-Data `"cache", "cookies", "storage"`
-            @oauth2 path /{$XERSCOPE_PATH}/oauth2/*
+            # oauth2-proxy's pages a browser needs, matched on the address as it was sent: Caddy's own "path" decodes
+            # and cleans it, oauth2-proxy routes on the encoded one, so /oauth2/static%2Fx is a page of its catch-all
+            # (ADR-0031). Every other address under the prefix's oauth2/ answers 404; forward_auth dials it directly
+            @oauth2 vars_regexp {http.request.orig_uri} ^/{$XERSCOPE_PATH}/oauth2/(start|callback|sign_in|sign_out|static/css/(bulma|all)\.min\.css|static/webfonts/fa-solid-900\.woff2)(\?.*)?$
+            @oauth2_closed {
+                path /{$XERSCOPE_PATH}/oauth2/*
+                not vars_regexp {http.request.orig_uri} ^/{$XERSCOPE_PATH}/oauth2/(start|callback|sign_in|sign_out|static/css/(bulma|all)\.min\.css|static/webfonts/fa-solid-900\.woff2)(\?.*)?$
+            }
+            respond @oauth2_closed 404
+            # a sign-in always opens a session of its own: oauth2-proxy would save it under the ticket of a session
+            # cookie that came with the callback, and give a copy of that cookie the new session
+            @callback path /{$XERSCOPE_PATH}/oauth2/callback
+            request_header @callback Cookie "__Host-xerscope=[^;]*" ""
             reverse_proxy @oauth2 https://oauth2:4443 {
-                header_up X-Forwarded-Uri {http.request.orig_uri}   # never the client's (CVE-2026-76835)
+                # never the client's (CVE-2026-76835), nor the address asked: oauth2-proxy logs in clear a redirect it
+                # refuses, and that address holds the secret prefix. It sends the reader to the same place either way
+                header_up X-Forwarded-Uri /
+                # no page of oauth2-proxy gives a visitor who the reader is or their ID token, whatever it answers
+                header_down -Authorization
+                header_down -X-Auth-Request-*
+                header_down -Gap-Auth
                 transport http {
                     tls_trust_pool file /pki/ca.crt   # the internal CA only, not the system's
                 }
@@ -121,8 +165,13 @@
                 }
                 @needs_sign_in status 401
                 handle_response @needs_sign_in {
+                    # the reader comes back to the page asked, if its address is a plain one: names that start with a
+                    # letter, a digit or "_", one "/" between them, as every page of the app. oauth2-proxy would refuse,
+                    # and log with the prefix, some of the others ("//", "/../"): they lead to the app's root.
                     # escaped: a "&" or "#" typed in the path stays in rd, it adds no parameter (ASVS 1.2.2)
-                    redir * /{$XERSCOPE_PATH}/oauth2/start?rd={http.request.uri.path_escaped} 302
+                    @plain vars_regexp {http.request.uri.path} ^(/\w[^/\\]*)+/?$
+                    redir @plain /{$XERSCOPE_PATH}/oauth2/start?rd={http.request.uri.path_escaped} 302
+                    redir * /{$XERSCOPE_PATH}/oauth2/start?rd=/{$XERSCOPE_PATH}/ 302
                 }
             }
             # the page's WebSocket opens from the page itself only (ASVS 4.4.2): Streamlit also accepts localhost
@@ -143,7 +192,7 @@
             header @page >Cache-Control no-store   # never kept: a reload after an update gets the new chunk names, and
                                                    # no HTML of the app stays on a shared computer's disk (the JS chunks do)
             header >Set-Cookie (.*) "$1; Secure"   # Streamlit marks its XSRF cookie Secure only when the browser's
-                                                   # connection is its own TLS; here tailscaled holds the certificate
+                                                   # connection is its own TLS; here the visitor's TLS ends in Caddy
             @unused path /_stcore/metrics /_stcore/agent/*   # the app's session counters and the description of its
             respond @unused 404                              # agent API (off): the page asks for neither. After
                                                              # forward_auth: without a session, the sign-in first
