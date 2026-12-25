@@ -333,7 +333,8 @@ def test_the_gantt_keeps_the_driving_tasks_alone(tmp_path, monkeypatch, flagged,
     _ok(at)
     assert _drawn(at) == else_recalculated
     read = "flagged by P6" if flagged else "recalculated: P6 flagged none"
-    assert any(f"driving tasks in the project ({read})" in caption.value for caption in at.caption)
+    counted = "1 driving task" if len(else_recalculated) == 1 else f"{len(else_recalculated)} driving tasks"
+    assert any(caption.value.startswith(f"{counted} in the project ({read})") for caption in at.caption)
 
 
 @pytest.mark.oracle("property")
@@ -1820,6 +1821,46 @@ def test_select_all_ticks_one_file_per_data_date_and_the_list_names_the_double(s
     files_done(at)
     _ok(at)
     assert not at.sidebar.error and files_line(at) == "Files · 2 files · 1 project"
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("by", ["upload", "folder"])
+def test_done_waits_when_no_listed_file_can_be_read(by, tmp_path, monkeypatch):
+    """Done closed the window with nothing read and no word: the only file is not an XER."""
+    for name in ("XERSCOPE_DATA", "XERSCOPE_BASELINE", "XERSCOPE_DATA_LOCKED"):
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / "notes.xer").write_text("not a schedule", encoding="utf-8")
+    if by == "folder":
+        monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
+    at = open_files(AppTest.from_file(APP, default_timeout=120).run())
+    if by == "upload":
+        files_upload(at).set_value([("notes.xer", b"not a schedule", "text/plain")]).run()
+    at.run()
+    _ok(at)
+    assert at.button(key="files_done").disabled
+    assert "No listed file can be read" in [caption.value for caption in at.caption]
+
+
+@pytest.mark.oracle("property")
+def test_the_first_screen_gives_a_way_to_the_demo_that_works(monkeypatch):
+    """It said to read the folder `data/sample`: a relative path is read from the app's own folder."""
+    monkeypatch.delenv("XERSCOPE_DATA", raising=False)
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    _ok(at)
+    (first,) = [info.value for info in at.info if "No files yet?" in info.value]
+    assert "upload the .xer files of `data/sample`" in first
+    assert "read the folder `data/sample`" not in first
+
+
+@pytest.mark.oracle("property")
+def test_the_first_screen_of_a_locked_server_does_not_say_to_upload(monkeypatch):
+    """The Files window of a locked server draws no upload field."""
+    monkeypatch.delenv("XERSCOPE_DATA", raising=False)
+    monkeypatch.setenv("XERSCOPE_DATA_LOCKED", "1")
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    _ok(at)
+    (first,) = [info.value for info in at.info if "Files line" in info.value]
+    assert "upload" not in first and "xerscope sample" not in first
 
 
 def test_select_all_skips_unreadable_files_and_their_box_cannot_be_ticked(sample_dir, tmp_path, monkeypatch):
@@ -3438,7 +3479,7 @@ def test_a_table_with_task_ids_offers_to_open_the_gantt(app):
     in the Gantt. AppTest cannot select a row: the offer is checked here, the click in a browser."""
     app.switch_page("views/milestones.py").run()
     _ok(app)
-    assert any(c.value.startswith("Select a row to open its task in the Gantt") for c in app.caption)
+    assert any(c.value.startswith("Select a row: a button then opens its task in the Gantt") for c in app.caption)
 
 
 @pytest.mark.oracle("property")
@@ -3456,7 +3497,7 @@ def test_the_open_in_gantt_button_opens_the_task_of_the_selected_row(monkeypatch
     for nothing_selected in (None, SimpleNamespace(selection=SimpleNamespace(rows=[]))):
         ui._open_in_gantt_button(nothing_selected, frame, "demo", opened.append)
     assert opened == ["A200"] and len(labels) == 1
-    assert captions == ["Select a row to open its task in the Gantt."] * 2
+    assert captions == ["Select a row: a button then opens its task in the Gantt."] * 2
 
 
 def test_debug_page_and_runtime_block_are_not_shown_on_a_locked_deployment(sample_dir, monkeypatch):
@@ -3853,3 +3894,51 @@ def test_tasks_lists_the_wbs_and_its_tasks_and_details_the_one_picked(app):
     app.button(key="tasks_previous").click().run()
     _ok(app)
     assert app.session_state["tasks_picked"] == "C3010"
+
+
+@pytest.mark.oracle("property")
+def test_the_help_of_category_names_categories_that_exist(app):
+    app.switch_page("views/changelog.py").run()
+    _ok(app)
+    shown = next(widget for widget in app.multiselect if widget.label == "Category")
+    named = re.search(r"\((.*)…", shown.help)[1].split(", ")
+    assert named and set(named) <= set(shown.options)
+
+
+@pytest.mark.oracle("property")
+def test_a_button_on_one_task_reads_in_the_singular(app):
+    app.switch_page("views/health.py").run()
+    _ok(app)
+    labels = [button.label for button in app.button]
+    assert "Show the 1 task in the Gantt" in labels and "Show the 1 tasks in the Gantt" not in labels
+    next(button for button in app.button if button.label == "Show the 1 task in the Gantt").click().run()
+    _ok(app)
+    shown = [_shown(text.value) for text in app.markdown if text.value.startswith("Showing the ")]
+    assert len(shown) == 1 and shown[0].startswith("Showing the **1** task of **")
+
+
+@pytest.mark.oracle("property")
+def test_the_debug_block_titles_count_one_task_in_the_singular(tmp_path, monkeypatch):
+    task = todo("A", expect_end_date="2026-03-04 17:00")
+    (tmp_path / "w1.xer").write_text(xer_text([task]), encoding="utf-8")
+    at = _run(tmp_path, monkeypatch)
+    at.switch_page("views/debug.py").run()
+    _ok(at)
+    titles = [block.label for block in at.expander]
+    assert "2 · Expected finish (1 task)" in titles
+    assert not [title for title in titles if re.search(r"\b1 (leveled )?(tasks|assignments)\b", title)]
+
+
+@pytest.mark.oracle("property")
+def test_the_columns_of_the_pace_and_of_the_export_have_labels():
+    frame = pd.DataFrame(columns=["es_gain_plan_d", "at_gain_plan_d", "wbs_sort", "clndr_id", "task_type", "type"])
+    labels = [column["label"] for column in ui.column_config(frame).values()]
+    assert labels == ["Plan days gained", "Plan days elapsed", "WBS sort order", "Calendar ID", "Type code", "Type"]
+
+
+@pytest.mark.oracle("property")
+def test_the_debug_blocks_are_in_the_order_of_their_numbers(app):
+    app.switch_page("views/debug.py").run()
+    _ok(app)
+    numbers = [int(found[1]) for block in app.expander if (found := re.match(r"(\d+) · ", block.label))]
+    assert numbers == sorted(numbers) and {11, 12, 13} <= set(numbers)
