@@ -123,6 +123,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   task in the Gantt.
 - Tables that open a task in the Gantt: filtering one after selecting a row no longer stops the page.
 - Debug: the blocks follow their numbers.
+- CI: a test that never ends is stopped after ten minutes and named, and the weekly mutation run has the time to finish.
 
 ### Security
 

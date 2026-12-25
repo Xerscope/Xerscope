@@ -17,7 +17,8 @@ nothing measured how much of a module the tests protect, nor stopped that share 
 down (commit message).
 
 A full mutation run is long: the first full run on GitHub took 94 minutes for 2,378 mutants
-(`acf280e`). Two mutants of the calendar blob parser looped while growing a list without end;
+(`acf280e`). The modules now give 2,983 mutants, about 210 minutes: 2,143 of them took 150 on
+24 December 2026. Two mutants of the calendar blob parser looped while growing a list without end;
 mutmut limits a mutant's CPU time, not its memory, and the first run ended on a runner
 shutdown (`174f22f`).
 
@@ -66,7 +67,7 @@ because the baseline holds its counts and the exit-code mapping is its own.
 **The workflow.** `.github/workflows/mutation.yml` runs on `workflow_dispatch` and on
 `schedule` (`cron: "47 5 * * 1"`, every Monday), never on a pull request or a push. It is a
 separate workflow so it does not gate the image publish (every job of `tests.yml` does). One
-job, `timeout-minutes: 150`, Python 3.13 (the baseline's): `uv sync --locked`, then
+job, `timeout-minutes: 300`, Python 3.13 (the baseline's): `uv sync --locked`, then
 `ulimit -v 4000000` (about 4 GB of address space per process) before `uv run mutmut run`, so a
 mutant that allocates without end ends on a `MemoryError`, counted as killed; then
 `uv run python scripts/mutation.py --markdown "$GITHUB_STEP_SUMMARY" --check
@@ -80,7 +81,7 @@ Positive:
 - The share of each module's mutants the fast tests kill can only go up; a weaker test suite
   turns the Monday run red.
 - The job summary lists the counts on every run, green or red.
-- A runaway mutant costs one `MemoryError`, not a lost runner; a stuck run stops at 150
+- A runaway mutant costs one `MemoryError`, not a lost runner; a stuck run stops at 300
   minutes instead of GitHub's six-hour default.
 
 Negative:
@@ -101,7 +102,7 @@ Follow-ups: none recorded in [docs/backlog.md](../backlog.md).
   `::test_module_of_the_baseline_not_measured_fails`, `::test_unchecked_mutants_fail`,
   `::test_new_module_is_listed_not_checked`, `::test_check_exit_code`,
   `::test_the_mutation_job_runs_weekly_or_by_hand_and_caps_the_memory_of_a_mutant` (only
-  `workflow_dispatch` and a Monday `schedule`; a `timeout-minutes` above 94 and at most 180;
+  `workflow_dispatch` and a Monday `schedule`; a `timeout-minutes` above 210 and under GitHub's own 360;
   `ulimit -v` right before `uv run mutmut run`; the check against the baseline after it;
   `mutmut` absent from `tests.yml`).
 - CI: `.github/workflows/mutation.yml` job `mutation`. `tests/test_mutation.py` itself runs in
