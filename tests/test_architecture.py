@@ -16,7 +16,8 @@ LAYERS = {  # layer -> exactly what it imports from the other layers
     "dalux": set(),  # reads its own file format: imports nothing of xerscope
     "store": {"xer", "config"},
     "export": {"store", "config", "csv_safe"},
-    "anonymize": {"xer", "export"},
+    "own_words": {"xer"},
+    "anonymize": {"xer", "export", "own_words"},
     "analysis": {"xer", "store", "dalux.P6Names", "dalux.matching_text"},
     "viz": {"config", "analysis.wbs.ROOT"},
     "report": {"store", "xer", "analysis", "viz"},

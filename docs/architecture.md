@@ -279,7 +279,8 @@ and checks the code against it, both ways, so a change here must be made there t
 - `xer/` imports only `config.py`; it knows nothing of the layers above.
 - `dalux/` imports nothing of xerscope: it reads a file format of its own and no schedule.
 - `store.py` imports `xer/` and `config.py`; `export.py` imports `store.py`, `config.py` and
-  `csv_safe.py`; `anonymize.py` imports `xer/` and `export.py`. `csv_safe.py` imports nothing of xerscope.
+  `csv_safe.py`; `own_words.py` imports `xer/`; `anonymize.py` imports `xer/`, `export.py` and `own_words.py`.
+  `csv_safe.py` imports nothing of xerscope.
 - `analysis/` imports `xer/`, `store.py` and, from `dalux/`, `P6Names` and `matching_text` only; never `viz/`, `app/` or `verify/`.
 - `viz/` imports `config.py` and, from `analysis/wbs.py`, the constant `ROOT` only: it draws
   frames, it does not compute schedule results.
@@ -336,6 +337,9 @@ Outside `analysis/`:
   output field is compared with the text values of the files read before it is handed out
   (`Anonymizer.leaks`; a match is refused, `LeakError`). The
   key and the mappings live in the session only.
+- `own_words.py`: the closed list of the words xerscope and P6 write in a table, which an anonymised table keeps.
+  A cell is read by value, in the changelog by the category and the field of its row too: a date or a number stays
+  where xerscope knows it is one, and a name of the schedule that reads like a word, a number or a date is emptied.
 
 ### `verify/`: independent checks, strongest source first
 

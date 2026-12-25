@@ -123,6 +123,12 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   task in the Gantt.
 - Tables that open a task in the Gantt: filtering one after selecting a row no longer stops the page.
 - Debug: the blocks follow their numbers.
+- Anonymised downloads keep the words xerscope and P6 write: the category, the change, the field, before, after
+  and the unit in the changelog, the step and how the finish is held in Delay analysis, the category in the Gantt,
+  the EV technique, the P6 codes of the Power BI tables. They came out empty. A name of the schedule is still emptied,
+  even one that reads like one of these words, a number or a date.
+- Anonymised downloads: a text that another program than P6 wrote in place of an activity type, a status or a
+  constraint type no longer leaves in the tables.
 
 ### Security
 

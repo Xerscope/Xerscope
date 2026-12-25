@@ -118,7 +118,8 @@ data as "toute information se rapportant à une personne physique identifiée ou
 The pages always show the files' own data. The sidebar switch **Anonymous exports** is on by default
 and changes downloads only. With the switch on, Task IDs, WBS, project, resource, role and OBS codes
 become `X<kind><hex>` codes derived with HMAC-SHA256 under a key drawn for the session. Names are
-rebuilt from the new codes, costs are set to 0, other text is emptied, and the header's user fields
+rebuilt from the new codes, costs are set to 0, any text but the words of xerscope and P6 is
+emptied, and the header's user fields
 become `ANON`. A file that still holds an original value is refused instead of being handed out.
 Dates, durations, units and logic are unchanged.
 
