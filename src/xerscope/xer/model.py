@@ -600,9 +600,10 @@ UDF_TYPE_COLUMNS = {"label": "udf_type_label", "table_name": "table_name", "data
 @dataclass(frozen=True)
 class Snapshot:
     """One parsed file, read-only once built. Analyses cache their results on it (``by_code``,
-    the CPM's ``_xs_schedule`` / ``_xs_comparison``, written with ``object.__setattr__``), so a
-    changed snapshot is a new one: ``dataclasses.replace(snapshot, tasks=...)`` starts with an
-    empty cache, an in-place edit of a table would not (docs/cpm.md, Performance)."""
+    the CPM's ``_xs_schedule`` / ``_xs_comparison`` / ``_xs_critical_path_tests``, written with
+    ``object.__setattr__``), so a changed snapshot is a new one:
+    ``dataclasses.replace(snapshot, tasks=...)`` starts with an empty cache, an in-place edit of
+    a table would not (docs/cpm.md, Performance)."""
 
     source: str
     project_id: str

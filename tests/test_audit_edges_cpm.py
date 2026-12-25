@@ -18,8 +18,9 @@ import pandas as pd
 import pytest
 from deadline import deadline
 from rulekit import STANDARDS, codes, run
-from xerkit import SM, active, done, hours, snap, todo, with_second_project, xer_text
+from xerkit import FM, SM, active, done, hours, snap, todo, with_second_project, xer_text
 
+from xerscope.analysis import cpm
 from xerscope.analysis.cpm import (
     RESULT_COLS,
     CycleError,
@@ -359,6 +360,86 @@ def test_a_replaced_snapshot_starts_with_an_empty_cache():
     schedule(s)
     fresh = dataclasses.replace(s)
     assert "_xs_schedule" not in fresh.__dict__ and "by_code" not in fresh.__dict__
+
+
+PLAIN_FINISH: dict = {}
+HELD_FINISH = {"cstr_type": "CS_MANDFIN", "cstr_date": "2026-03-27 17:00"}  # absorbs any delay of A
+
+
+def two_tasks_then_a_finish(finish: dict):
+    """A -> B -> Z: two activities of 10 wd (80 h, 8 h calendar), then the finish milestone Z with the
+    fields of ``finish``."""
+    return snap([todo("A"), todo("B"), todo("Z", **FM, **finish)], [("A", "B", "FS", 0), ("B", "Z", "FS", 0)])
+
+
+@pytest.fixture
+def delayed_runs(monkeypatch):
+    """The delays (Activity ID -> hours) of each delayed recalculation run by the test, in order."""
+    delays = []
+    recalculate = cpm._schedule
+
+    def recorded(snapshot, extra_hours, *args, **kwargs):
+        if extra_hours:
+            delays.append(extra_hours)
+        return recalculate(snapshot, extra_hours, *args, **kwargs)
+
+    monkeypatch.setattr(cpm, "_schedule", recorded)
+    return delays
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("finish", "status"), [(PLAIN_FINISH, "pass"), (HELD_FINISH, "fail")])
+def test_dcma_12_and_06a401a_share_one_delayed_recalculation(delayed_runs, finish, status):
+    """State transition (nothing held, then held): both checks delay A by 600 wd, so the second one reads the
+    result of the first. A alone reaches Z, unless Z's mandatory finish stops the delay."""
+    s = two_tasks_then_a_finish(finish)
+    dcma = run(STANDARDS["DCMA"], "DCMA-12", s)
+    decm = run(STANDARDS["DECM"], "06A401a", s)
+    assert delayed_runs == [{"A": 4800.0}]  # 600 wd x 8 h, once
+    assert dcma.status == decm.status == status
+    assert dcma.note == decm.note and "A" in dcma.note
+
+
+@pytest.mark.oracle("property")
+def test_each_delay_has_its_own_critical_path_test(delayed_runs):
+    """Equivalence classes on the delay asked: another delay is computed, one already asked is not.
+    One calendar and no constraint: the finish moves by the whole delay, 600 wd x 8 h or 10 wd x 8 h."""
+    s = two_tasks_then_a_finish(PLAIN_FINISH)
+    shifts_hr = [critical_path_test(s, delay_days).shift_h for delay_days in (600, 10, 600)]
+    assert shifts_hr == [4800.0, 80.0, 4800.0]
+    assert delayed_runs == [{"A": 4800.0}, {"A": 80.0}]
+
+
+@pytest.mark.oracle("property")
+def test_mutating_a_critical_path_test_does_not_change_the_held_result():
+    """State transition (held, edited by a caller, read again): each call gets its own copy, rows included."""
+    s = two_tasks_then_a_finish(HELD_FINISH)
+    first = critical_path_test(s, 600)
+    first.blocking[0]["task_code"] = "edited by a caller"
+    first.blocking.append({"task_code": "added by a caller"})
+    first.passed = True
+    again = critical_path_test(s, 600)
+    assert [row["task_code"] for row in again.blocking] == ["Z"]  # the one mandatory date
+    assert again.passed is False
+
+
+@pytest.mark.oracle("property")
+def test_a_replaced_snapshot_runs_its_own_critical_path_test(delayed_runs):
+    """State transition (held, replaced): the new snapshot holds nothing of the one it comes from."""
+    s = two_tasks_then_a_finish(PLAIN_FINISH)
+    critical_path_test(s, 600)
+    critical_path_test(dataclasses.replace(s), 600)
+    assert delayed_runs == [{"A": 4800.0}, {"A": 4800.0}]
+
+
+@pytest.mark.oracle("property")
+def test_a_refused_critical_path_test_is_given_again_alike():
+    """Equivalence class of the files the engine refuses (a loop): the second call fails as the first,
+    and neither raises. It guards what is returned, not whether the failure is held."""
+    s = snap([todo("A"), todo("B")], [("A", "B", "FS", 0), ("B", "A", "FS", 0)])
+    first, again = critical_path_test(s, 600), critical_path_test(s, 600)
+    assert first.passed is False and again.passed is False
+    assert first.note == again.note != ""
 
 
 # --- degenerate inputs ---------------------------------------------------------------------------

@@ -500,4 +500,6 @@ its comparison with the stored dates (`compare_with_stored`): INT-01, INT-03, th
 integrity checks, the critical path test and the app's views share them, and each call
 gets its own copy, so an edit by one caller never reaches the cache. The snapshot is
 immutable; an edited one is a new snapshot (`dataclasses.replace`) with an empty cache.
-The critical path test adds one more run.
+The critical path test (`critical_path_test`) adds one more run per delay asked; its result
+is held on the snapshot too, per delay, so DCMA-12 and 06A401a, both at 600 working days,
+share that run.

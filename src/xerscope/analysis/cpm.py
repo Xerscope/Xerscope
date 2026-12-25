@@ -2427,6 +2427,9 @@ class CptResult:
     shift_h: float = 0.0
     blocking: list[dict] = field(default_factory=list)
 
+    def copy(self) -> CptResult:
+        return replace(self, blocking=[dict(row) for row in self.blocking])
+
 
 def _schedule_failure(error: ScheduleError, delayed: str | None = None) -> CptResult:
     return CptResult(False, str(error), delayed)
@@ -2620,6 +2623,22 @@ def _what_stops_the_delay(snapshot: Snapshot, outcome: _DelayOutcome) -> tuple[l
 
 
 def critical_path_test(snapshot: Snapshot, delay_days: float) -> CptResult:
+    """Tell whether a delay of ``delay_days`` on the first open activity of the critical path reaches the finish.
+
+    ``delay_days`` are working days of the delayed activity's calendar. The result, a failure
+    included, is held on the snapshot per delay, as ``schedule`` holds the plain recalculation:
+    DCMA-12 and 06A401a share one delayed recalculation. Each call returns its own copy.
+    """
+    results = getattr(snapshot, "_xs_critical_path_tests", None)
+    if results is None:
+        results = {}
+        object.__setattr__(snapshot, "_xs_critical_path_tests", results)
+    if delay_days not in results:
+        results[delay_days] = _critical_path_result(snapshot, delay_days)
+    return results[delay_days].copy()
+
+
+def _critical_path_result(snapshot: Snapshot, delay_days: float) -> CptResult:
     """Add ``delay_days`` to the first open activity of the critical path; the delay must reach the finish.
 
     The finish is measured on the project's end points (activities that no activity other than a

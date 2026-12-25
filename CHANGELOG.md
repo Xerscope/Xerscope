@@ -84,6 +84,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   want of a baseline.
 - `compose.yaml` caps the app at 2 GB of memory, without swap, 256 processes and 272 MB of temporary files.
   `XERSCOPE_MEM_LIMIT` raises the memory for a long series of large exports.
+- The DCMA 14-Point and DECM critical path tests (DCMA-12, 06A401a) share one recalculation per update instead of
+  running it twice. No figure changes.
 
 ### Fixed
 
