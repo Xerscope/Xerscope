@@ -108,6 +108,7 @@ def _task_columns(task: pd.DataFrame | None) -> list[dict]:
                 "isNegative": bool(pd.notna(row["total_float_d"]) and row["total_float_d"] < 0),
                 "path": _path_text(row["on_longest_path"], row["is_critical"]),
                 "links": [0 if count is None or pd.isna(count) else int(count) for count in counts],
+                "linkChanges": [_link_words(pair) | {"change": pair.change} for pair in row["link_changes"]],
             }
         )
     return columns
@@ -286,21 +287,25 @@ def _tone(change) -> str:
     return ""
 
 
-def _link(link) -> dict:
-    """Return one link: its label, "before → after" when it changed, and whether it drives.
-
-    The driving flag is the newer update's, the older one's when the link is deleted.
-    """
+def _link_words(link) -> dict:
+    """Return the ends of a link, what became of it, and its label, "before → after" when it changed."""
     state = {"": "unchanged", "added": "added", "deleted": "deleted"}.get(link.change, "changed")
     label = f"{link.before} → {link.after}" if state == "changed" else link.after or link.before
-    drives = link.driving_before if state == "deleted" else link.driving
     return {
         "from": link.pred_code,
         "to": link.succ_code,
         "state": state,
         "label": {"added": "+ ", "deleted": "− "}.get(state, "") + label,
+    }
+
+
+def _link(link) -> dict:
+    """Return one link with whether it drives: in the newer update, in the older one when it is deleted."""
+    words = _link_words(link)
+    drives = link.driving_before if words["state"] == "deleted" else link.driving
+    return words | {
         "driving": bool(drives),
-        "drivingChange": _driving_change(link) if state in ("unchanged", "changed") else "",
+        "drivingChange": _driving_change(link) if words["state"] in ("unchanged", "changed") else "",
     }
 
 

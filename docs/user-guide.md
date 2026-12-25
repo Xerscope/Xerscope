@@ -634,7 +634,9 @@ this guide. Follow these steps on the **Earned value** page:
    - **The tasks behind ESmin and ESmax** lists every task with its position; **How to read**
      gives the rule. **Include level of effort** adds the level of effort tasks.
 4. In the **S-curve** section, read PV, EV and AC over time. **Show as % of BAC** gives
-   percentages.
+   percentages. The end of the curves gives the **EAC** and the **BAC**, which counts the baseline tasks of this
+   update. Under it, **Performance indices by update** ends each line with its last value; the legend gives the
+   whole name.
    Each update's point is read against its own baseline; an update without one is left blank.
 5. To see cost figures, select **Costs** in the sidebar. The page adds the **SPI** card and the
    cost rows and columns.
@@ -651,8 +653,11 @@ needs at least two updates. Follow these steps on the **Milestone trend** page:
    starts on the finish milestones of the latest update, critical first; the **Finish
    milestones**, **Critical milestones** and **Clear** buttons set the list in one click. Or type the milestones
    in **Ask the schedule**, for example "commissioning milestones in May": the page follows six of them at most.
-2. Read the chart, one line per milestone. The last point is red when the milestone moved later
-   in the last update and green when it moved earlier.
+2. Read the chart, one line per milestone. The last point is red when the milestone is later than at
+   the first update, green when it is earlier, and grey when it did not move in the last update. The label
+   at the end of the line gives that drift, then the move in the last update: `M9999 (-15.0 wd · last -2.0)` is
+   15 working days later than at the first update, 2 of them in the last one. Milestones that finish on the
+   same day have a label each, one above the other.
 3. In the **Slippage** section, read the slip of each milestone in working days on its own
    calendar. A later date reads negative. With a baseline, **BL date** is the milestone's date in it
    and **Against baseline (wd)** the working days from it. When the baseline was made again, **Against
@@ -714,11 +719,12 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
 3. Read the bars: the full part is the work done; an amber line under a bar marks the longest
    path; a hatched bar is complete; a red frame is a negative total float. The figure after a bar
    is its finish variance against the update compared with, in working days, negative when later.
-   Three lists above the chart set the view. **Rows**: how far the WBS is open. **Relationships**: which ones
-   are drawn over the bars, **None**, **Longest path**, **Driving (P6 dates)**, **Driving (recalculated)** or **Changed** (added, deleted, or with
-   another type or lag since the update compared with); solid when driving, dashed when not (see [Driving relationships](#driving-relationships)). **Scale**:
-   **Project**, **Quarter**, **Month** or **Week** (the last three scroll sideways when the project is wider),
-   or **Whole project, names only**. **Changes** lists what changed in the relationships.
+   Three lists above the chart set the view. **Rows**: how far the WBS is open. **Scale**: **Project**,
+   **Quarter**, **Month** or **Week** (the last three scroll sideways when the project is wider), or **Whole
+   project, names only**. **Relationships**: which ones are drawn over the bars, **None**, **Longest path**,
+   **Driving (P6 dates)**, **Driving (recalculated)** or **Changed** (added, deleted, or with another type or
+   lag since the update compared with); solid when driving, dashed when not (see [Driving
+   relationships](#driving-relationships)). **Changes** lists what changed in the relationships.
    To resize a column, drag the left edge of its title, or reach the edge with `Tab` and press the arrow keys;
    a double click gives its first width back.
 4. Click an activity in the chart. It is drawn in blue with the chain that drives it and the
@@ -730,8 +736,10 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
    to move, turn the wheel or press `+` and `-` to zoom, **Fit** to see it all. The two **Levels** counters, **before** and
    **after**, follow the chain up to six levels. Click a card to trace that activity, and **Previous task** to
    come back. Each relationship carries its type, its lag and its change; the strip on a card has one cell per
-   update, full where the activity changed. **History** reads the activity from update to update. **Back to
-   the Gantt** or `Esc` closes it.
+   update, full where the activity changed. **History** reads the activity from update to update: its
+   dates, its float, and how many relationships were added (`+`), deleted (`−`) or changed (`Δ`). A
+   relationship that goes from FS to SS is one changed, as in the Gantt; click the count to see which:
+   `C3050 → X4030 SS+10d → FS · type changed`. **Back to the Gantt** or `Esc` closes it.
 6. **Full screen** gives the chart the whole window; Trace Logic opens over it. `Esc` closes one layer at a
    time.
 7. Below the chart, the tabs give the activity's identity, status, dates, constraints, resources and logic

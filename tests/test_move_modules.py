@@ -425,6 +425,33 @@ def test_an_old_path_left_is_reported_whole_and_only_for_the_module():
 
 
 @pytest.mark.oracle("property")
+def test_an_import_kept_in_a_text_is_reported(repository):
+    """Code in a string, run elsewhere: no rule rewrites it, and the tests may never run it."""
+    source = 'SLOWED = """\nfrom xerscope.yard import fence, gate_alerts\n"""\nfrom xerscope.yard import gate_links\n'
+    (repository / "tests/test_slowed.py").write_text(source, encoding="utf-8")
+    subprocess.run(["git", "-C", str(repository), "add", "-A"], check=True)
+
+    report = move(repository, GATE, {"xerscope.yard.gate": "What stands at the gate."})
+
+    assert report.old_paths == ["tests/test_slowed.py:2: from xerscope.yard import fence, gate_alerts"]
+
+
+@pytest.mark.oracle("property")
+def test_only_an_import_of_the_module_itself_is_reported():
+    moves = {**GATE, "xerscope.crane": "xerscope.yard.crane"}
+    text = (
+        "`from xerscope import crane` then `from xerscope.yard import gate_links`\n"
+        "from xerscope.yard import gate_links_page, old_gate_links\n"
+        "from xerscope.yards import gate_links\n"
+        "from xerscope.port import crane\n"
+    )
+    assert old_paths(moves, {"docs/user-guide.md": text}) == [
+        "docs/user-guide.md:1: from xerscope import crane",
+        "docs/user-guide.md:1: from xerscope.yard import gate_links",
+    ]
+
+
+@pytest.mark.oracle("property")
 def test_what_is_left_to_a_reader_is_printed_under_its_reason():
     report = Report(
         moved=["src/xerscope/yard/gate/gate_alerts.py"],

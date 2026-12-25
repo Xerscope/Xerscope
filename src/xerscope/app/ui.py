@@ -1142,8 +1142,8 @@ def table(
     reading: str | None = None,
     empty: str | None = None,
     **kwargs,
-):
-    """A labelled, formatted dataframe; height follows the rows up to ``max_height``.
+) -> pd.DataFrame:
+    """A labelled, formatted dataframe, height following the rows up to ``max_height``; returns the rows selected in it.
 
     ``status`` names a pass/fail column to show as coloured labels; ``raw_labels`` keeps the
     column names as headers (see ``column_config``). A table longer than
@@ -1158,7 +1158,7 @@ def table(
     reading_popover(reading)
     if empty is not None and frame.empty:
         st.caption(empty)
-        return None
+        return frame
     frame = shown_columns(frame, columns)
     config = column_config(frame, overrides, raw_labels)
     if len(frame) > DEFAULT_SETTINGS.table_filter_min_rows:
@@ -1174,9 +1174,11 @@ def table(
         kwargs.update(on_select=_picked_row(frame, key, pick_task), selection_mode="single-row")
     data = status_style(frame, status) if status else frame
     event = st.dataframe(data, column_config=config, key=key, **kwargs)
-    if open_task is not None and linked:
+    if kwargs.get("on_select", "ignore") == "ignore":
+        event = None  # a table that is only read: what st.dataframe returns holds no selection
+    if linked:
         _open_in_gantt_button(event, frame, key, open_task)
-    return event
+    return _rows_selected(event, frame)
 
 
 def shown_columns(frame: pd.DataFrame, columns: Iterable[str] | None) -> pd.DataFrame:
@@ -1190,6 +1192,16 @@ def caption_why_empty(frame: pd.DataFrame, reason: str) -> None:
     """Under a grid kept although it has no row, because its header is the information: ``reason`` it is empty."""
     if frame.empty:
         st.caption(reason)
+
+
+def _rows_selected(event, shown: pd.DataFrame) -> pd.DataFrame:
+    """The rows of ``shown``, the table after its filters, that the viewer selected; none without an ``event``.
+
+    The widget keeps the number of a row selected when a filter, or another update, leaves fewer rows: a number past
+    the last row selects nothing, as on the screen.
+    """
+    numbers = event.selection.rows if event is not None else []
+    return shown.iloc[[number for number in numbers if number < len(shown)]]
 
 
 def _picked_row(frame: pd.DataFrame, table_key: str, pick_task: Callable[[str], None]) -> Callable[[], None]:
@@ -1210,11 +1222,11 @@ def _picked_row(frame: pd.DataFrame, table_key: str, pick_task: Callable[[str], 
 def _open_in_gantt_button(event, frame: pd.DataFrame, table_key: str, open_task: Callable[[str], None]) -> None:
     """Under a table with selectable rows: a button opening the Gantt on the row selected, or the
     invitation to select one."""
-    selected = event.selection.rows if event is not None and hasattr(event, "selection") else []
-    if not selected:
+    selected = _rows_selected(event, frame)
+    if selected.empty:
         st.caption("Select a row: a button then opens its task in the Gantt.")
         return
-    code = str(frame.iloc[selected[0]]["task_code"])
+    code = str(selected.iloc[0]["task_code"])
     if st.button(
         f"Open {md_text(code)} in the Gantt",
         icon=":material/view_timeline:",
