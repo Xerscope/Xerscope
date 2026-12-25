@@ -40,6 +40,7 @@ from xerscope.app.loading import (
     lexicon_and_errors,
 )
 from xerscope.app.session import (
+    counted,
     data_locked,
 )
 from xerscope.app.state import (
@@ -103,17 +104,20 @@ try:
         p6_standard,
     )
 except ScheduleError as exc:
-    st.error(f"Cannot schedule this file: {ui.md_text(exc)}", icon=":material/block:")
+    ui.notices([ui.Notice("This file cannot be scheduled.", ui.md_text(exc), "error")])
     st.stop()
 
 with st.expander("1 · Scheduling options (SCHEDOPTIONS, PROJECT)", expanded=True, key="debug_options"):
     options = frames["01_options"]
     defaulted = options[options["origin"] == diagnostic.DEFAULTED]
     if not defaulted.empty:
-        st.warning(
-            "Blank in the file, default applied: " + ", ".join(defaulted["option"]) + ". "
-            "Check the Schedule Options dialog in P6 before comparing dates.",
-            icon=":material/warning:",
+        ui.notices(
+            [
+                ui.Notice(
+                    f"{counted(len(defaulted), 'schedule option')} blank in the file: a default is used.",
+                    f"{', '.join(defaulted['option'])}. Check P6's Schedule Options dialog before comparing dates.",
+                )
+            ]
         )
     table(options, key="debug_01_options")
     if baseline is not None and not baseline.is_planned and baseline.snapshot is not snapshot:
@@ -122,10 +126,13 @@ with st.expander("1 · Scheduling options (SCHEDOPTIONS, PROJECT)", expanded=Tru
         if differing.empty:
             st.caption("Against the baseline file: the same value applied for every option.")
         else:
-            st.warning(
-                "Not the same in this update and in its baseline file: " + ", ".join(differing) + ". "
-                "Dates and floats of two files scheduled with different options do not compare.",
-                icon=":material/warning:",
+            ui.notices(
+                [
+                    ui.Notice(
+                        f"{counted(len(differing), 'schedule option')} not as in the baseline: do not compare dates.",
+                        f"{', '.join(differing)}. Dates and floats scheduled with other options do not compare.",
+                    )
+                ]
             )
         table(compared, key="debug_01_options_vs_baseline")
     st.caption(
@@ -511,12 +518,12 @@ with st.expander("10 · PV against a P6 export", key="debug_pv_p6"):
                 )
                 p6_frames = diagnostic.pv_p6_frames(comparison)
                 if any(notes.values()):
-                    st.warning(
-                        f"Set aside: {notes['rows_without_id']} rows without Activity ID, "
+                    why = (
+                        f"{notes['rows_without_id']} rows without Activity ID, "
                         f"{notes['duplicate_ids']} repeated Activity IDs (first kept), "
-                        f"{notes['unreadable_values']} unreadable numbers (counted as 0).",
-                        icon=":material/warning:",
+                        f"{notes['unreadable_values']} unreadable numbers (counted as 0)."
                     )
+                    ui.notices([ui.Notice("Some rows or numbers of the P6 table are not used.", why)])
                 st.caption(
                     "Totals by group (all = matched + only P6 + only xerscope; the next two cut across them). "
                     "P6 total - export rows: the total typed above less the PV of the export's rows."

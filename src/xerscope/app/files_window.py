@@ -136,7 +136,8 @@ def _folder_boxes(draft: WindowDraft, folder: str, chosen: tuple[str, ...]) -> t
     """
     root = folder_under_root(folder)
     if root is None:
-        st.error(f"Folder outside {folder_root()}: set XERSCOPE_FOLDER_ROOT to read another tree")
+        why = f"xerscope reads under {ui.md_text(folder_root())} only: set XERSCOPE_FOLDER_ROOT to read another tree."
+        ui.notices([ui.Notice("This folder is outside the one xerscope may read.", why, "error")])
         return ()
     files = xer_files(root) if root.is_dir() else []
     if not files:

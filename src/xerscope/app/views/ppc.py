@@ -29,6 +29,7 @@ from xerscope.app.baselines import baseline_for, baseline_for_checks
 from xerscope.app.cache import memo, ppc_by_week
 from xerscope.app.code_picker import pick_code_filter
 from xerscope.app.downloads import csv_download, sources_of
+from xerscope.app.session import counted
 from xerscope.app.state import page_header, require_store
 from xerscope.viz.charts import PPC_TARGET, build_ppc
 
@@ -214,10 +215,13 @@ def show_renumbered(pairs: pd.DataFrame) -> None:
     if pairs.empty:
         return
     listed = ", ".join(f"{ui.md_text(a)} → {ui.md_text(b)}" for a, b in pairs.itertuples(index=False))
-    st.warning(
-        f"{len(pairs)} Task ID(s) changed since W−1 (same GUID or P6 task_id): each counts as deleted, its "
-        f"commitments out of the PPC, and new in W. {listed}",
-        icon=":material/warning:",
+    ui.notices(
+        [
+            ui.Notice(
+                f"{counted(len(pairs), 'Task ID')} changed since last week: their commitments leave the PPC.",
+                f"Same GUID or P6 task_id under a new Task ID: deleted in W−1, new in W. {listed}",
+            )
+        ]
     )
 
 
@@ -260,7 +264,7 @@ top = st.container()
 if len(store) < 2:
     with top:
         page_header("PPC & weekly progress", store)
-    st.info("PPC compares consecutive updates: load at least two.")
+    ui.notices([ui.Notice("Load at least two updates.", "The PPC compares each update with the one before.", "info")])
     st.stop()
 
 ask_column, target_column, overdue_column, week_column = st.columns([2, 1, 1, 2], vertical_alignment="bottom")

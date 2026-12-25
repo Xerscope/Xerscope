@@ -191,9 +191,9 @@ def one_file_app(sample_dir, monkeypatch):
     "page, message",
     [
         ("views/changelog.py", "Load at least two XER files to compare them."),
-        ("views/forensics.py", "The half-step reading compares consecutive updates: load at least two."),
+        ("views/forensics.py", "Load at least two updates."),
         ("views/milestones.py", "The trend needs at least two updates."),
-        ("views/ppc.py", "PPC compares consecutive updates: load at least two."),
+        ("views/ppc.py", "Load at least two updates."),
     ],
 )
 def test_pages_comparing_updates_ask_for_two_and_show_nothing_else(one_file_app, page, message):
@@ -743,8 +743,8 @@ def test_earned_value_warns_when_a_wbs_computes_its_etc_with_a_performance_facto
     _ok(at)
     table = next(d.value for d in at.dataframe if "measure" in d.value.columns).set_index("measure")
     assert table.loc["ETC technique"].iloc[-1] == "PF = 1: 1 WBS · remaining units: 1 WBS"
-    warnings = [w.value for w in at.warning if "performance factor" in w.value]
-    assert len(warnings) == 1 and "1 WBS use a performance factor" in warnings[0] and "WPF" in warnings[0]
+    warnings = [text for text in notices(at.main, "warning") if "performance factor" in text]
+    assert len(warnings) == 1 and "1 WBS with a performance factor" in warnings[0] and "WPF" in warnings[0]
     assert "WREM" not in warnings[0]
 
 
@@ -890,10 +890,11 @@ def test_debug_says_which_scheduling_options_differ_between_the_update_and_its_b
 
     at = debug_page({"sched_retained_logic": "Y"})
     assert any(
-        w.value.startswith("Not the same in this update and in its baseline file: float_type. ") for w in at.warning
+        text.startswith("1 schedule option not as in the baseline") and "float_type. " in text
+        for text in notices(at.main, "warning")
     )
     at = debug_page({"sched_float_type": "FT_SS"})
-    assert not any("Not the same in this update" in w.value for w in at.warning)
+    assert not any("not as in the baseline" in w.value for w in at.warning)
     assert any("the same value applied for every option" in c.value for c in at.caption)
 
 
@@ -1378,7 +1379,7 @@ def test_debug_draws_without_the_baselines_of_an_export_that_cannot_be_read(tmp_
     (tmp_path / "export.xml").write_bytes(whole[: len(whole) // 2])
     at.switch_page("views/debug.py").run()
     _ok(at)
-    assert any(error.value.startswith("Baseline not read: export") for error in at.sidebar.error)
+    assert any("cannot be read" in text and "export" in text for text in notices(at.sidebar, "error"))
     assert not [d for d in at.dataframe if "updates_naming_it" in d.value.columns]
     found = next(d.value for d in at.dataframe if "version_before" in d.value.columns)
     assert found["found_by"].tolist() == ["not found", "not found"]
@@ -1403,7 +1404,7 @@ def test_an_export_that_cannot_be_read_is_said_in_the_sidebar_when_an_update_nam
     at.run()
     _ok(at)
     assert at.session_state["baseline"] is None
-    assert any(error.value.startswith("Baseline not read: export") for error in at.sidebar.error)
+    assert any("cannot be read" in text and "export" in text for text in notices(at.sidebar, "error"))
 
     baseline_box(at).set_value(BL_EACH)
     _ok(at)

@@ -410,8 +410,8 @@ Pour lire les huit fichiers dans l'application, procédez comme suit :
 5. Cliquez sur **Done**. Les fichiers sont lus, et la progression s'affiche dans la barre latérale.
    Puis la fenêtre revient d'elle-même, cette fois avec sa seule section **Baseline** :
    rien n'est choisi sous **Baseline of the latest update** (Baseline de la dernière mise à jour).
-   La page indique « 8 files · 1 project read. Choose the baseline in the window (the sidebar's
-   Baseline line opens it again), then Done: the pages are computed once, against it. »
+   La page indique « 8 files · 1 project read. Choose the baseline, then
+   Done. » La ligne Baseline de la barre latérale rouvre la fenêtre.
 6. Choisissez `2026-08-31 · PRJ-ALPHA_2026-08-31.xer`, la première mise à jour, puis cliquez de
    nouveau sur **Done**. La page **Overview** s'affiche. La
    barre latérale affiche **Files · 8 files · 1 project** et **Baseline · update 2026-08-31**. Sous
@@ -693,7 +693,7 @@ Procédez comme suit sur la page **Delay analysis** (Analyse des retards) :
    bouge pas alors que la fin avant replanification continue de glisser est un retard absorbé par la
    replanification.
 
-Si la page avertit que xerscope ne recalcule pas la fin que P6 a enregistrée dans le fichier, ne
+Si la page dit que la fin recalculée n'est pas celle de P6 (« The recalculated finish is not P6's »), ne
 lisez les déplacements qu'à titre indicatif.
 
 ### Suivre la valeur acquise
@@ -1552,15 +1552,15 @@ cités tels que l'outil les affiche. Une partie entre chevrons représente un no
 | `Port 8501 is not available` ; code de sortie 1 | Un autre programme, ou un autre xerscope, utilise le port. | Arrêtez-le, ou démarrez l'application avec `--port` et un autre numéro. |
 | Après `Ctrl+C`, une trace d'appels Python `KeyboardInterrupt` suit `Stopping...` | La commande `app` n'intercepte pas l'interruption. | Rien : l'application est arrêtée. |
 | La fenêtre **Files and baseline** affiche **Folder not found** (Dossier introuvable) | Le dossier n'existe pas, ou vous avez saisi un chemin relatif. Un chemin relatif est lu à partir du dossier de l'application elle-même, si bien que le chemin `data/sample` que suggère le message d'ouverture est introuvable. | Saisissez un chemin absolu ou un chemin qui commence par `~`. |
-| `Folder outside <root>: set XERSCOPE_FOLDER_ROOT to read another tree` | Le dossier n'est pas sous la racine des dossiers : le dossier `--data` quand il est donné, sinon votre répertoire personnel. | Démarrez l'application avec `--data` sur ce dossier, ou définissez `XERSCOPE_FOLDER_ROOT`. Ne lui donnez pas la valeur `/`. |
+| `This folder is outside the one xerscope may read.` | Le dossier n'est pas sous la racine des dossiers : le dossier `--data` quand il est donné, sinon votre répertoire personnel. | Démarrez l'application avec `--data` sur ce dossier, ou définissez `XERSCOPE_FOLDER_ROOT`. Ne lui donnez pas la valeur `/`. |
 | La fenêtre **Files and baseline** affiche **No .xer file in that folder** (Aucun fichier .xer dans ce dossier) | Le dossier ne contient directement aucun fichier `.xer`. | Saisissez le dossier qui contient les exports. |
 | Un fichier indique `<file> — unreadable` dans la fenêtre **Files and baseline** | Le fichier ne peut pas être lu comme un XER. Son info-bulle en donne la raison. | Exportez de nouveau le fichier. **Select all** l'ignore. |
 | `<file>: no status date (PROJECT.last_recalc_date); the file is skipped` | Le fichier ne porte pas de Data Date. | Exportez de nouveau le projet une fois qu'il a une Data Date. |
 | `N files named <name>: untick all but one` ; **Done** est désactivé | Deux fichiers téléversés portent le même nom. | Décochez-les tous sauf un. |
-| Chaque page affiche `N files · K projects read. Choose the baseline in the window (...), then Done` | Les fichiers sont lus et la Baseline n'est pas encore confirmée. | Cliquez sur la ligne **Baseline** de la barre latérale, puis sur **Done**. |
+| Chaque page affiche `N files · K projects read. Choose the baseline, then Done.` | Les fichiers sont lus et la Baseline n'est pas encore confirmée. | Cliquez sur la ligne **Baseline** de la barre latérale, puis sur **Done**. |
 | La barre latérale affiche **Baseline · file missing** (Baseline · fichier manquant) | Le chemin `--baseline` n'existe pas. | Redémarrez avec le bon chemin, ou choisissez une autre Baseline dans la fenêtre. |
-| `Baseline not read: <file>: N baselines and none named as the Project Baseline: ...` | L'export P6 XML contient plusieurs Baselines et n'en désigne aucune comme Project Baseline. Sur la ligne de commande, la même raison s'accompagne du code de sortie 2. | Dans l'application, choisissez **Baseline in each file (P6 Project Baseline)** : chaque mise à jour est alors rapprochée de la Baseline qu'elle nomme. |
-| `Baseline not read: <file>: not an XER file (no ERMHDR header, no tables)` | Un fichier `.xml` du dossier n'est pas un export P6 XML. | Choisissez un autre fichier dans **Baseline file in the folder**. |
+| `The baseline file cannot be read: no figure against it.` ; **Why** indique `<file>: N baselines and none named as the Project Baseline: ...` | L'export P6 XML contient plusieurs Baselines et n'en désigne aucune comme Project Baseline. Sur la ligne de commande, la même raison s'accompagne du code de sortie 2. | Dans l'application, choisissez **Baseline in each file (P6 Project Baseline)** : chaque mise à jour est alors rapprochée de la Baseline qu'elle nomme. |
+| `The baseline file cannot be read: no figure against it.` ; **Why** indique `<file>: not an XER file (no ERMHDR header, no tables)` | Un fichier `.xml` du dossier n'est pas un export P6 XML. | Choisissez un autre fichier dans **Baseline file in the folder**. |
 | `<xml>: no baseline in this P6 XML export (tick them under Baselines to Export)` | L'export a été fait sans ses Baselines. | Exportez de nouveau depuis P6 avec les Baselines. |
 | Des contrôles affichent `n/a` avec la note `needs a baseline` ; **Earned value** indique « Choose a baseline from the sidebar's Baseline line (...) » | Aucune Baseline n'est choisie, ou le fichier de la mise à jour n'en a pas. | Choisissez une Baseline dans la fenêtre, ou donnez `--baseline`, `--planned-baseline` ou `--baseline-in-file` à `check`. |
 | Trois contrôles DECM affichent `n/a` avec la note `needs an update 28 days older` | 06A504a, 06A504b et 06A506c ont besoin d'une mise à jour datée d'au moins 28 jours avant celle qui est contrôlée. | Chargez les mises à jour antérieures. Sur une série hebdomadaire, les contrôles sont calculés à partir de la cinquième mise à jour. |

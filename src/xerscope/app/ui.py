@@ -907,16 +907,11 @@ def section(title: str, caption: str = "") -> None:
 
 
 # Message boxes, one rule for every page. info: a choice the user still has to make, or a page that does
-# not apply (need). warning: a result is shown but is to be read with care (caveat). error: nothing can
+# not apply (need). warning: a result is shown but is to be read with care (``notices``). error: nothing can
 # be shown, and the page stops (st.error where it stops).
 def need(text: str) -> None:
     """Show ``text`` as the choice still to make, or the reason the page does not apply."""
     st.info(text)
-
-
-def caveat(text: str) -> None:
-    """Show ``text`` as the care to take in reading the result under it."""
-    st.warning(text)
 
 
 @dataclass(frozen=True)

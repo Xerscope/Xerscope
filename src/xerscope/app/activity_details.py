@@ -212,11 +212,8 @@ def show_card(snapshot, task_code: str, open_task: Callable[[str], None] | None 
 
 
 def _warn_repeated(task_code: str, count: int) -> None:
-    st.warning(
-        f"Task ID {ui.md_text(task_code)} is on {count} rows of this update: no card is drawn, "
-        "a Task ID names one task of a project.",
-        icon=":material/warning:",
-    )
+    sentence = f"Task ID {ui.md_text(task_code)} is on {count} rows of this update: no card is drawn."
+    ui.notices([ui.Notice(sentence, "A Task ID names one task of a project.")])
 
 
 def show_resources(snapshot, task_code: str) -> None:
