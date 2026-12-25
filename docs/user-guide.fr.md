@@ -855,8 +855,11 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    **after** (après), suivent la chaîne jusqu'à six niveaux. Cliquez sur une carte pour suivre cette
    activité, et sur **Previous task** (Activité précédente) pour revenir. Chaque relation porte son type, son
    lag et son changement ; la frise d'une carte a une case par mise à jour, pleine quand l'activité a
-   changé. **History** (Historique) donne l'activité d'une mise à jour à l'autre. **Back to the Gantt**
-   (Retour au Gantt) ou `Échap` ferme la vue.
+   changé. **History** (Historique) donne l'activité d'une mise à jour à l'autre : ses dates, sa
+   marge, et combien de relations ont été ajoutées (`+`), supprimées (`−`) ou modifiées (`Δ`). Une relation
+   qui passe de FS à SS compte pour une modifiée, comme dans le Gantt ; cliquez sur le nombre pour voir
+   laquelle : `C3050 → X4030 SS+10d → FS · type changed`. **Back to the Gantt** (Retour au Gantt) ou `Échap`
+   ferme la vue.
 6. **Full screen** (Plein écran) donne toute la fenêtre au graphique ; Trace Logic s'ouvre par-dessus.
    `Échap` ferme une couche à la fois.
 7. Sous le graphique, les onglets donnent l'identité, le statut, les dates, les contraintes, les ressources et

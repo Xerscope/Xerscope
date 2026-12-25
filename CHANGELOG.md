@@ -616,6 +616,8 @@ reports are kept outside the repository; what remains open is in `docs/quality-p
 
 ### Fixed
 
+- Trace Logic, History: a relationship whose type changed (FS to SS) counts as one changed, as in the Gantt and the
+  changelog, and no longer as one added and one deleted. A click on a count lists the relationships behind it.
 - Earned value: the "0.95" of the alert threshold is no longer written over the first point of an index; the sentence
   above the chart gives it, highlighted.
 - A folder of updates that cannot be reached, or emptied of its files, is said in the sidebar; the page stopped on an

@@ -19,7 +19,7 @@ const TRACE_HELP = {
   remaining: "Remaining duration: the working days left to do in that update.",
   tf: "Total float in that update, in working days. A float that shrinks from update to update is used up by slippage.",
   path: "Longest path: the task carries P6's Longest Path flag in that update (it drives the project finish). Critical: it is critical by the project's critical path type without being on the longest path.",
-  links: "Relationships of the task against the update before: + added, − deleted, Δ kept with another lag.",
+  links: "Relationships of the task against the update before: + added, − deleted, Δ kept with another type or lag. Click a count for the list.",
 };
 const UPDATE_STATES = {
   absent: "the task is not in this update",
