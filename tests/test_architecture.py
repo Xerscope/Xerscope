@@ -86,10 +86,10 @@ STILL_FLAT = {  # module not moved yet -> the folder that waits for it; an entry
     "against_baseline": "baseline_lookahead confidence delay_by_code earned_schedule_min_max ev_anomalies "
     "ev_since_baseline evm variance_by_group week_by_week",
     "site": "site_alerts site_links",
-    "ask": "query",
 }
 FOLDER_OF = {module: folder for folder, modules in STILL_FLAT.items() for module in modules.split()}
 AT_THE_ROOT = {"readings"}  # stays beside the facade: the texts of the pages (ADR-0043), which read no folder
+ENTRY_POINTS = {"query": "ask"}  # stays there too: what the rest of xerscope imports of its folder; it defines nothing
 IMPORTS_BACK = {
     ("progress", "against_baseline"),
     ("task_filters", "ask"),
@@ -104,8 +104,20 @@ CROWDED = {
 
 
 def analysis_folder(parts):
-    """The folder of a module of analysis/ from its path below it: where it is, else where it is to go."""
-    return parts[0] if parts[0] in ANALYSIS_FOLDERS else FOLDER_OF.get(parts[0])
+    """The folder of a module of analysis/ from its path below it: where it is, where it is to go, or the one it is
+    the entry point of."""
+    if parts[0] in ANALYSIS_FOLDERS:
+        return parts[0]
+    return FOLDER_OF.get(parts[0]) or ENTRY_POINTS.get(parts[0])
+
+
+def is_of_an_entry_point(statement):
+    """True for what an entry point may hold: its docstring, an import, the list ``__all__``."""
+    if isinstance(statement, (ast.Import, ast.ImportFrom)):
+        return True
+    if isinstance(statement, ast.Expr):
+        return isinstance(statement.value, ast.Constant)
+    return isinstance(statement, ast.Assign) and ast.unparse(statement.targets[0]) == "__all__"
 
 
 def folder_rank(parts):
@@ -138,7 +150,15 @@ def analysis_imports_back():
 def test_a_module_of_analysis_goes_in_a_folder():
     root = SRC / "analysis"
     flat = {path.stem for path in root.iterdir() if path.suffix == ".py" or (path / "__init__.py").exists()}
-    assert flat - {"__init__", *ANALYSIS_FOLDERS} == set(FOLDER_OF) | AT_THE_ROOT
+    assert flat - {"__init__", *ANALYSIS_FOLDERS} == set(FOLDER_OF) | AT_THE_ROOT | set(ENTRY_POINTS)
+
+
+@pytest.mark.oracle("property")
+def test_an_entry_point_of_a_folder_defines_nothing():
+    for module, folder in ENTRY_POINTS.items():
+        tree = ast.parse((SRC / "analysis" / f"{module}.py").read_text(encoding="utf-8"))
+        own = [ast.unparse(statement)[:60] for statement in tree.body if not is_of_an_entry_point(statement)]
+        assert own == [], f"analysis/{module}.py holds code of its own, which goes in {folder}/: {own}"
 
 
 @pytest.mark.oracle("property")
