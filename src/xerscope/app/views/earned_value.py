@@ -55,7 +55,7 @@ from xerscope.analysis.readings import (
 from xerscope.analysis.variance_by_group import WBS_LEVEL_1, group_of_tasks, variance_by_group, variance_reading
 from xerscope.analysis.week_by_week import tasks_of_the_weeks, weeks_on_their_schedule
 from xerscope.app import ui
-from xerscope.app.baselines import baseline_for, baseline_for_checks
+from xerscope.app.baselines import baseline_for, baseline_for_checks, what_gives_a_baseline
 from xerscope.app.cache import (
     memo,
     metric_result,
@@ -193,7 +193,7 @@ def show_confidence(tasks: pd.DataFrame, key: str, index: str) -> None:
     share = confidence_pct(tasks)
     if share is None:
         return
-    show = ui.caveat if share < CONFIDENCE_LOW_BELOW else st.caption
+    show = st.warning if share < CONFIDENCE_LOW_BELOW else st.caption
     show(confidence_reading(tasks, index))
     changed = changed_tasks(tasks)
     if changed.empty:
@@ -222,19 +222,19 @@ def window_text(window: pd.Series | None) -> str:
     return text + "."
 
 
-def copied_lag_text(lagging: int, behind_hr: float) -> str | None:
+def copied_lag_notice(lagging: int, behind_hr: float) -> ui.Notice | None:
     """Why the plan reached and the forecasts may carry a lag the baseline made.
 
     Tasks already started and past their planned finish when the baseline was copied; None without any.
     """
     if lagging == 0:
         return None
-    return (
-        f"{lagging} task{'s' if lagging > 1 else ''} in progress {'were' if lagging > 1 else 'was'} already past "
-        f"the baseline finish when the baseline was copied, {behind_hr:,.0f} h behind. P6 stops moving the planned "
-        "dates of a task once it has started: a baseline copied from a project under way keeps that lag, and the "
-        "plan reached, the time gap, the TSPI and the forecast finishes carry it from the copy on. The week after "
-        "such a copy reads a catch-up as pace."
+    return ui.Notice(
+        f"The baseline was already {behind_hr:,.0f} h late when copied: the forecasts keep that lag.",
+        f"{counted(lagging, 'task')} in progress {'were' if lagging > 1 else 'was'} past the baseline finish then. "
+        "P6 stops moving the planned dates of a task once it has started, so the plan reached, the time gap, "
+        "the TSPI and the forecast finishes carry that lag from the copy on. The week after such a copy reads a "
+        "catch-up as pace.",
     )
 
 
@@ -273,10 +273,13 @@ def show_anomalies(anomalies: pd.DataFrame) -> None:
     if anomalies.empty:
         return
     count = anomalies["data_date"].nunique()
-    st.warning(
-        f"{counted(count, 'update')} up to this one {'has' if count == 1 else 'have'} earned and actual hours that do "
-        "not add up: CPI, EV / AC and the weekly gains of these weeks are to be read with care.",
-        icon=":material/warning:",
+    ui.notices(
+        [
+            ui.Notice(
+                f"Earned and actual hours do not add up in {counted(count, 'update')}: see the list below.",
+                "Read with care the CPI, the EV / AC and the weekly gains of these weeks.",
+            )
+        ]
     )
     with st.expander("The hours that do not add up", icon=":material/table_rows:"):
         ui.table(anomalies, key="ev_anomalies", reading="ev_anomalies")
@@ -353,9 +356,9 @@ def show_earned_schedule(
         against_p6,
     )
     st.info(reading, icon=":material/schedule:")
-    lag_text = copied_lag_text(*lag)
-    if lag_text is not None:
-        st.warning(lag_text, icon=":material/warning:")
+    lag_notice = copied_lag_notice(*lag)
+    if lag_notice is not None:
+        ui.notices([lag_notice])
     if not weeks.empty:
         with st.expander("The weeks of the pace (4 weeks)", icon=":material/table_rows:"):
             ui.table(weeks, key="ev_window_weeks", reading="ev_window_weeks")
@@ -509,10 +512,14 @@ def show_calculation(row: pd.Series, baseline, snapshot, point, costs: bool) -> 
             overrides={"this update": st.column_config.TextColumn(ui.stamp(snapshot.data_date))},  # the date it holds
         )
         if not with_pf.empty:
-            st.warning(
-                f"ETC / EAC computed as remaining hours; {len(with_pf)} WBS use a performance factor: "
-                + ", ".join(f"{ui.md_text(item.wbs_code)} ({item.etc_technique})" for item in with_pf.itertuples()),
-                icon=":material/warning:",
+            listed = ", ".join(f"{ui.md_text(item.wbs_code)} ({item.etc_technique})" for item in with_pf.itertuples())
+            ui.notices(
+                [
+                    ui.Notice(
+                        f"ETC and EAC may differ from P6's on {len(with_pf)} WBS with a performance factor.",
+                        f"They are the remaining hours here; P6 applies the factor of: {listed}.",
+                    )
+                ]
             )
         curves = point.not_modelled_cost if costs else []
         if curves:
@@ -523,13 +530,6 @@ def show_calculation(row: pd.Series, baseline, snapshot, point, costs: bool) -> 
             "BEI is a count, not hours: completed tasks / tasks due by the status date "
             "(see Schedule health for the list)."
         )
-
-
-def _what_measures(snapshot, store) -> str:
-    """Return what gives the update shown a baseline: the choice of the window serves the latest one alone."""
-    if snapshot.source == store.latest.source:
-        return "Choose a baseline from the sidebar's Baseline line"
-    return "An update before the latest is read on the one its file names: put the P6 XML export next to the files"
 
 
 def own_baselines_text(series: pd.DataFrame, is_planned: bool) -> str:
@@ -746,12 +746,16 @@ changed_weeks = memo(
 if baseline is None:
     if not last_weeks.empty:
         show_last_four_weeks(last_weeks, changed_weeks)
-    ui.need(f"No baseline for this update. {_what_measures(snapshot, store)}, or show another update.")
+    ui.need(f"No baseline for this update. {what_gives_a_baseline(snapshot, store)}, or show another update.")
     st.stop()
 if baseline.bac_hours <= 0:
-    st.warning(
-        f"The baseline ({ui.md_text(baseline.label)}) has no budgeted labor hours, so there is nothing to earn. "
-        "Export the BL with resource assignments (TASK.target_work_qty / TASKRSRC)."
+    ui.notices(
+        [
+            ui.Notice(
+                "The baseline has no labor hours: nothing to earn.",
+                f"{ui.md_text(baseline.label)}: export it with its resources (TASK.target_work_qty, TASKRSRC).",
+            )
+        ]
     )
     st.stop()
 
@@ -762,7 +766,7 @@ if code_filter is not None:
         "count only the tasks of the values picked, read in each update."
     )
     if part_baseline.bac_hours <= 0:
-        st.info("The tasks of the values picked hold no budgeted labor hours in the baseline: nothing to earn.")
+        ui.notices([ui.Notice("The tasks picked have no labor hours in the baseline: nothing to earn.", "", "info")])
         st.stop()
 
 # which baseline: its label alone is not unique (two baselines of one P6 XML export with the same data

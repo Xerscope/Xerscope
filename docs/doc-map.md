@@ -167,6 +167,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/security.md` | What is logged (16.1.1, 16.2.3) | IT | reference | `docs/reference/security.md` | move |
 | `docs/security.md` | Limits (2.1.3, 6.1.1, 15.1.3) | IT | reference | `docs/reference/security.md` | move |
 | `docs/security.md` | Connections (12.3.3, 13.1.1) | IT | reference | `docs/reference/security.md` | move |
+| `docs/security.md` | One physical machine (ANSSI-PA-066) | IT | explanation | `docs/reference/security.md` | move |
 
 ### docs/engineering-standards.md
 
@@ -972,6 +973,8 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | The app verifies the ID token (2026-12-24) | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
 | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | Gaps after this record (ASVS 5.0.0, Level 2) | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
 | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | References | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
+| `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | oauth2-proxy and a copied cookie (2026-12-24) | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
+| `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | Pocket ID's session ends at the redirect (2026-12-24) | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
 
 ### docs/adr/0032-archive-with-project-key-and-movement-journal.md
 
@@ -1417,7 +1420,6 @@ These statements are listed, not corrected. Read in full or nearly: README.md, C
 | Document | It says | Code | The code does |
 |---|---|---|---|
 | `docs/user-guide.md:317`, `docs/user-guide.md:938`, `docs/user-guide.fr.md:370`, `docs/user-guide.fr.md:1072` | The command line has 14 commands | `src/xerscope/cli.py:1035`, `src/xerscope/cli.py:1049` | `xerscope --help` lists 13, and so does the table of the guide |
-| `docs/user-guide.md:356`, `docs/user-guide.md:1407`, `docs/user-guide.fr.md:411` | The message reads "Choose the baseline in the window" | `src/xerscope/app/state.py:254` | The message reads "Choose the baseline in the Baseline window" |
 | `docs/user-guide.md:1021`, `docs/user-guide.fr.md:1156` | The option table, which holds every option, gives `sample` only `--out` and `--weeks` | `src/xerscope/cli.py:756` | `sample` also takes `--units` |
 | `docs/user-guide.md:1024`, `docs/user-guide.fr.md:1159` | `--project` belongs to seven commands, `dalux` not among them | `src/xerscope/cli.py:943` | `dalux` takes `--project` too |
 | `docs/user-guide.md:1468`, `docs/user-guide.fr.md:1623` | "xerscope has no login" | `src/xerscope/app/sign_in.py:303`, `deploy/compose.yaml:177` | The remote stack requires a signed-in reader (the sentence holds for a local run only) |

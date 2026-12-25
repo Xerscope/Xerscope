@@ -25,6 +25,8 @@ from xerscope.xer import Snapshot
 
 PER_ROW = 3  # lists side by side
 LEFT_OUT = "(left out)"  # the option of a word that filters nothing
+NO_TASK_IN_PERIOD = "No task falls in these dates with the other filters: the dates are left out."
+NONE_OUTSIDE_PERIOD = "With the other filters, excluding these dates leaves no task: the dates are left out."
 
 
 def ask_sentence(column, page: str) -> str:
@@ -146,10 +148,16 @@ def _show_slot(
         f"Not found: “{word}”. Did you mean" if slot.is_guess else word,
         options,
         key=key,
-        format_func=lambda label: f"{label} · {counts[None if label == LEFT_OUT else label]:,}",
+        format_func=lambda label: (
+            f"{label} · {counts[None]:,}"
+            if label == LEFT_OUT
+            else f"{query.said_in_list(slot, label, population.vocab)} · {counts[label]:,}"
+        ),
         on_change=keep_pick,
         help="What this word may mean in this schedule, with the tasks shown if you pick it. Type to search the list.",
     )
+    if query.is_period(slot) and picks[slot.at] is None and not any(counts[label] for label in readings):
+        column.caption(NONE_OUTSIDE_PERIOD if slot.is_negated else NO_TASK_IN_PERIOD)
 
 
 def _show_outcome(funnel: Funnel, held: dict, page: str) -> None:

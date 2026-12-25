@@ -355,8 +355,7 @@ To read the eight files in the app, follow these steps:
 5. Click **Done**. The files are read, with the progress in the sidebar. Then the window comes
    back by itself, this time with its **Baseline** section only: nothing is chosen
    under **Baseline of the latest update**. The page says "8 files · 1 project
-   read. Choose the baseline in the window (the sidebar's Baseline line opens it again), then
-   Done: the pages are computed once, against it."
+   read. Choose the baseline, then Done." The sidebar's Baseline line opens the window again.
 6. Choose `2026-08-31 · PRJ-ALPHA_2026-08-31.xer`, the first update, then click **Done** again. The **Overview** page is drawn. The sidebar shows
    **Files · 8 files · 1 project** and **Baseline · update 2026-08-31**. Under the page title,
    one line sums up what is read:
@@ -486,7 +485,9 @@ the activities that each check found. To read the checks in the app, follow thes
    has one row per check.
 2. In the **Detail by check** section, click a check. Its panel gives what the check measures,
    its calculation, its population, its source and the items it found.
-   **Show the N tasks in the Gantt** opens those activities in the schedule. To read the items of one trade or
+   **Show the N tasks in the Gantt** opens those activities in the schedule. On Audit and PPC & progress, pick a step of
+   **Population, step by step** to open the tasks it left. In the Gantt, **Add their sequence** highlights the tasks
+   linked to them, and **Back to …** returns to the page you left. To read the items of one trade or
    one area, type it in **Ask the schedule** above the checks: the lists follow, the results and the downloads
    stay those of the whole schedule.
 3. To see a check over time, go to **Trend across updates**, click **Compute the trend on the N
@@ -599,8 +600,7 @@ steps on the **Delay analysis** page:
    series: a finish shown that holds still while the
    finish before replanning keeps slipping is a delay absorbed by replanning.
 
-If the page warns that xerscope does not recalculate the finish P6 stored in the file, read the
-shifts as indications only.
+If the page says that the recalculated finish is not P6's, read the shifts as indications only.
 
 ### Follow earned value
 
@@ -634,7 +634,9 @@ this guide. Follow these steps on the **Earned value** page:
    - **The tasks behind ESmin and ESmax** lists every task with its position; **How to read**
      gives the rule. **Include level of effort** adds the level of effort tasks.
 4. In the **S-curve** section, read PV, EV and AC over time. **Show as % of BAC** gives
-   percentages.
+   percentages. The end of the curves gives the **EAC** and the **BAC**, which counts the baseline tasks of this
+   update. Under it, **Performance indices by update** ends each line with its last value; the legend gives the
+   whole name.
    Each update's point is read against its own baseline; an update without one is left blank.
 5. To see cost figures, select **Costs** in the sidebar. The page adds the **SPI** card and the
    cost rows and columns.
@@ -651,8 +653,11 @@ needs at least two updates. Follow these steps on the **Milestone trend** page:
    starts on the finish milestones of the latest update, critical first; the **Finish
    milestones**, **Critical milestones** and **Clear** buttons set the list in one click. Or type the milestones
    in **Ask the schedule**, for example "commissioning milestones in May": the page follows six of them at most.
-2. Read the chart, one line per milestone. The last point is red when the milestone moved later
-   in the last update and green when it moved earlier.
+2. Read the chart, one line per milestone. The last point is red when the milestone is later than at
+   the first update, green when it is earlier, and grey when it did not move in the last update. The label
+   at the end of the line gives that drift, then the move in the last update: `M9999 (-15.0 wd · last -2.0)` is
+   15 working days later than at the first update, 2 of them in the last one. Milestones that finish on the
+   same day have a label each, one above the other.
 3. In the **Slippage** section, read the slip of each milestone in working days on its own
    calendar. A later date reads negative. With a baseline, **BL date** is the milestone's date in it
    and **Against baseline (wd)** the working days from it. When the baseline was made again, **Against
@@ -679,6 +684,9 @@ progress** page:
    **Milestones committed** and **Unplanned work** are listed apart, outside the counts. In the
    **Start and finish variance** section, read how each activity's dates moved against W−1 and
    W−2.
+6. In **What the baseline asks for in the next four weeks**, read the starts and finishes the plan
+   counts on and the schedule already gives late. Begin with the task named: it is the late finish
+   with the least float. A baseline is needed.
 
 ### Build a weekly or monthly report
 
@@ -711,11 +719,12 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
 3. Read the bars: the full part is the work done; an amber line under a bar marks the longest
    path; a hatched bar is complete; a red frame is a negative total float. The figure after a bar
    is its finish variance against the update compared with, in working days, negative when later.
-   Three lists above the chart set the view. **Rows**: how far the WBS is open. **Relationships**: which ones
-   are drawn over the bars, **None**, **Longest path**, **Driving (P6 dates)**, **Driving (recalculated)** or **Changed** (added, deleted, or with
-   another type or lag since the update compared with); solid when driving, dashed when not (see [Driving relationships](#driving-relationships)). **Scale**:
-   **Project**, **Quarter**, **Month** or **Week** (the last three scroll sideways when the project is wider),
-   or **Whole project, names only**. **Changes** lists what changed in the relationships.
+   Three lists above the chart set the view. **Rows**: how far the WBS is open. **Scale**: **Project**,
+   **Quarter**, **Month** or **Week** (the last three scroll sideways when the project is wider), or **Whole
+   project, names only**. **Relationships**: which ones are drawn over the bars, **None**, **Longest path**,
+   **Driving (P6 dates)**, **Driving (recalculated)** or **Changed** (added, deleted, or with another type or
+   lag since the update compared with); solid when driving, dashed when not (see [Driving
+   relationships](#driving-relationships)). **Changes** lists what changed in the relationships.
    To resize a column, drag the left edge of its title, or reach the edge with `Tab` and press the arrow keys;
    a double click gives its first width back.
 4. Click an activity in the chart. It is drawn in blue with the chain that drives it and the
@@ -750,7 +759,9 @@ To filter the Gantt with a sentence, follow these steps on the same page; the **
 
 A word the file does not hold is named and left out; when a close word exists, a list offers it. A month without
 its year, such as `in May`, is the one nearest the data date, and its list offers the tasks that start in it,
-those active in it and those that finish in it.
+those active in it and those that finish in it. When the dates leave no task with the other words and dates of the
+sentence, they are left out, as few as can be, and a sentence under their list says so. This also applies to dates
+after `not`, when excluding them would leave no task.
 
 The field reads English and French. It combines words with `and`, `or`, `not` and parentheses,
 compares measures (`float < 10 d`) and reads dates (`starting next week`). The words that name
@@ -982,7 +993,7 @@ The following table lists every option. *Off* is the default of an option that t
 | `app` | `--standards STANDARDS` | None | Folder of standard `.toml` files. Passed as `XERSCOPE_STANDARDS`. |
 | `app` | `--port PORT` | `8501` | Port, an integer. |
 | `app` | `--host HOST` | `localhost` | Interface to listen on. `0.0.0.0` exposes the schedules to the network; no warning is shown at run time. |
-| `check` | `--standard STANDARD` | `P6` | `P6`, `DCMA`, `DECM` or `INTEGRITY` in any letter case, or the path of a `.toml` file. The help text names only P6 and DCMA. |
+| `check` | `--standard STANDARD` | `P6` | `P6`, `DCMA`, `DECM` or `INTEGRITY` in any letter case, or the path of a `.toml` file. |
 | `check` | `--baseline BASELINE` | None | One baseline file, an XER or a P6 XML export, for every update. |
 | `check` | `--planned-baseline` | Off | Measure each file against its own planned dates (`target_*`). |
 | `check` | `--baseline-in-file` | Off | Measure each file against the P6 Project Baseline it holds (`sum_base_proj_id`). Needs distinct file names. |
@@ -1103,8 +1114,8 @@ code of Streamlit.
 |---|---|---|
 | 0 | Done | Every command that ends normally, `recalc` with differences included. |
 | 1 | A finding | `check --fail-on` (stderr: `<n> result(s) with status error/fail`); `check --expect` (stderr: `<n> difference(s)`); a `crosscheck` difference; a `lexicon` file that does not load. |
-| 1 | A command that cannot do its work | `lexicon build` when `generated/` is missing or no file passes its check (stdout); `crosscheck` without its extra (a Python traceback). |
-| 2 | Input that cannot be used | A missing path, a file cut short or damaged, an unknown standard: one line `xerscope: <reason>` on stderr. A mistake in the command itself: the usage, then a line `xerscope: error: ...` or `xerscope <command>: error: ...`. `lexicon build` without `FOLDER` or `--out`: its usage on stdout. |
+| 1 | A command that cannot do its work | `lexicon build` when `generated/` is missing or no file passes its check (stdout). |
+| 2 | Input that cannot be used | A missing path, a file cut short or damaged, an unknown standard, `crosscheck` without its extra: one line `xerscope: <reason>` on stderr. A mistake in the command itself: the usage, then a line `xerscope: error: ...` or `xerscope <command>: error: ...`. `lexicon build` without `FOLDER` or `--out`: its usage on stdout. |
 
 ### Web app
 
@@ -1130,7 +1141,7 @@ that have one; it starts on the latest update.
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Ask the schedule**, **Category**, **Change**, **Search**; **Every week, side by side**. |
 | Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
 | Progress | **Earned value** | Shared | The cards; the **confidence in the SPI** (the share of the hours on tasks that did not change, and the range of the SPI otherwise); **The last 4 weeks** (each week on its own schedule, no baseline); the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the pace (4 weeks)**; **Earned hours by task**. |
-| Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Ask the schedule**; **Percent plan complete by week**; **Lookahead reliability**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
+| Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Ask the schedule**; **Percent plan complete by week**; **Lookahead reliability**; **What the baseline asks for in the next four weeks**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
 | Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
 | Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Ask the schedule** and **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
 | Quality | **Audit** | Shared | **Standard**, **Check**; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**); **Calculation**; **Sets**; **Calculation sheet: population, fields, sources, worked example** (P6 standard only); **Settings: how to change this check for good**. |
@@ -1166,8 +1177,8 @@ The blocks of the **Debug** page are drawn in this order:
 - **9 · XER tables and planned value labor units**
 - **10 · PV against a P6 export**
 - **11 · Project settings (PROJECT, TASK.complete_pct_type)**
-- **13 · Calendar detail (CALENDAR.clndr_data, hours per time period)**
 - **12 · App runtime (where the theme and fonts come from)**
+- **13 · Calendar detail (CALENDAR.clndr_data, hours per time period)**
 - **14 · Ask vocabulary (variants generated per source column)**
 
 Block 12 is not drawn when the data is locked.
@@ -1194,6 +1205,7 @@ ends with " · anonymized".
 | **Earned value** | **Download CSV** | `earned_<date>.csv` |
 | **Earned value** | **Download deleted tasks (CSV)** | `earned_deleted_<date>.csv` |
 | **PPC & progress** | **Download CSV** | `progress_<date>.csv` |
+| **PPC & progress** | **Download what the baseline asks for (CSV)** | `asked_by_baseline_<date>.csv` |
 | **PPC & progress** | **Download variances (CSV)** | `variances_<date>.csv` |
 | **Report** | **Download the report (HTML)** | `schedule_report_<week or month>_<date>.html` |
 | **Report** | **Save my draft (.toml)**, **Save the layout (.toml)** | The sections with your texts, or the sections alone |
@@ -1248,7 +1260,7 @@ the project, the data date and the number of activities of each file.
 | Baseline | **Baseline .xer, or a P6 XML export with its baselines** | Empty | Takes one `.xer` or `.xml` file. Not drawn when the data is locked. |
 | Baseline | **Baseline read from the P6 XML export** | The baseline the latest update names, or the only one of the file | One entry per baseline of the export: code, id, name, status date and tasks. |
 | Baseline | **Project read from the baseline file** | The project chosen by rule | For a baseline XER of several projects. |
-| Both | **Done** | Not applicable | Applies the choices. Disabled while two uploads share a name, while no baseline is chosen for the files read, or while the separate baseline file is not given. |
+| Both | **Done** | Not applicable | Applies the choices. Disabled while two uploads share a name, while no listed file can be read, while no baseline is chosen for the files read, or while the separate baseline file is not given. |
 
 **Baseline of the latest update** offers the following entries, in this order:
 
@@ -1390,27 +1402,29 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 
 | Symptom | Cause | What to do |
 |---|---|---|
-| `xerscope: <path>: no such file or folder`, or `xerscope: [Errno 2] No such file or directory: '<path>'`; exit code 2 | A path given to a command does not exist. The `app` command does not check its paths and starts anyway. | Correct the path. |
+| `xerscope: <path>: no such file or folder` (`no such folder` from `lexicon`, `no such file` from `dalux` and from `report --layout` with a `.toml` path), or `xerscope: [Errno 2] No such file or directory: '<path>'`; exit code 2 | A path given to a command does not exist. The `app` command does not check its paths and starts anyway. | Correct the path. |
 | `xerscope: no .xer file in <folder>`; exit code 2 | The folder holds no file ending in `.xer`. Subfolders are not read. | Name the folder that holds the exports. |
 | `<file>: incomplete file, no %E end line (still being copied, or cut short)` | The export is not complete. | Wait for the copy to end, or export the file again. |
 | `<file>: not an XER file (no ERMHDR header, no tables)` | The file is not a P6 XER export. | Give a `.xer` file exported by P6. |
 | `xerscope: unknown standard '<name>': use DCMA, DECM, INTEGRITY, P6 or a .toml file` | `--standard` names neither a built-in standard nor an existing file. | Use one of the four identifiers, or the path of your `.toml` file. |
+| `xerscope: unknown layout '<name>': use <names> or a .toml file`; exit code 2 | `report --layout` names neither a built-in layout nor an existing file. | Use one of the names the message lists, or the path of your `.toml` file. |
+| `xerscope: <path>: is a folder, not a file`; exit code 2 | `dalux` was given a folder. | Give the XLSX file. |
 | `several files per status date, keep one per date: <date>: <files>` (in the app, it ends with `Untick the others.`) | Two files have the same data date. | Keep one file per data date. |
 | `<file>: project '<name>' not found (has [...])` | `--project` does not match a project short name of the file. The match is case-sensitive. | Use one of the names that the message lists. |
 | `xerscope: --baseline-in-file needs distinct file names` | Two files of two folders have the same name. | Rename one, or check the folders one at a time. |
 | `xerscope --version` prints the usage and an error | There is no `--version` option. | The version is 1.0.0rc1. |
 | `Port 8501 is not available`; exit code 1 | Another program, or another xerscope, uses the port. | Stop it, or start the app with `--port` and another number. |
 | After `Ctrl+C`, a Python `KeyboardInterrupt` traceback follows `Stopping...` | The `app` command does not catch the interrupt. | Nothing: the app has stopped. |
-| The **Files and baseline** window shows **Folder not found** | The folder does not exist, or you entered a relative path. A relative path is read from the app's own folder, so the path `data/sample` that the opening message suggests is not found. | Enter an absolute path or a path that starts with `~`. |
-| `Folder outside <root>: set XERSCOPE_FOLDER_ROOT to read another tree` | The folder is not under the folder root: the `--data` folder when given, else your home directory. | Start the app with `--data` on that folder, or set `XERSCOPE_FOLDER_ROOT`. Do not set it to `/`. |
+| The **Files and baseline** window shows **Folder not found** | The folder does not exist, or you entered a relative path. A relative path is read from the app's own folder. | Enter an absolute path or a path that starts with `~`. |
+| `This folder is outside the one xerscope may read.` | The folder is not under the folder root: the `--data` folder when given, else your home directory. | Start the app with `--data` on that folder, or set `XERSCOPE_FOLDER_ROOT`. Do not set it to `/`. |
 | The **Files and baseline** window shows **No .xer file in that folder** | The folder holds no `.xer` file directly in it. | Enter the folder that holds the exports. |
 | A file reads `<file> — unreadable` in the **Files and baseline** window | The file cannot be read as an XER. Its tooltip gives the reason. | Export the file again. **Select all** skips it. |
 | `<file>: no status date (PROJECT.last_recalc_date); the file is skipped` | The file carries no data date. | Export the project again once it has a data date. |
 | `N files named <name>: untick all but one`; **Done** is disabled | Two uploaded files have the same name. | Clear the checkbox of all but one. |
-| Every page shows `N files · K projects read. Choose the baseline in the window (...), then Done` | The files are read and the baseline is not confirmed yet. | Click the sidebar's **Baseline** line, then **Done**. |
+| Every page shows `N files · K projects read. Choose the baseline, then Done.` | The files are read and the baseline is not confirmed yet. | Click the sidebar's **Baseline** line, then **Done**. |
 | The sidebar shows **Baseline · file missing** | The `--baseline` path does not exist. | Restart with the right path, or choose another baseline in the window. |
-| `Baseline not read: <file>: N baselines and none named as the Project Baseline: ...` | The P6 XML export holds several baselines and names none as the Project Baseline. On the command line the same reason comes with exit code 2. | In the app, choose **Baseline in each file (P6 Project Baseline)**: each update is then looked for by the baseline it names. |
-| `Baseline not read: <file>: not an XER file (no ERMHDR header, no tables)` | An `.xml` file of the folder is not a P6 XML export. | Choose another file in **Baseline file in the folder**. |
+| `The baseline file cannot be read: no figure against it.`; **Why** reads `<file>: N baselines and none named as the Project Baseline: ...` | The P6 XML export holds several baselines and names none as the Project Baseline. On the command line the same reason comes with exit code 2. | In the app, choose **Baseline in each file (P6 Project Baseline)**: each update is then looked for by the baseline it names. |
+| `The baseline file cannot be read: no figure against it.`; **Why** reads `<file>: not an XER file (no ERMHDR header, no tables)` | An `.xml` file of the folder is not a P6 XML export. | Choose another file in **Baseline file in the folder**. |
 | `<xml>: no baseline in this P6 XML export (tick them under Baselines to Export)` | The export was made without its baselines. | Export again from P6 with the baselines. |
 | Checks read `n/a` with the note `needs a baseline`; **Earned value** says "Choose a baseline from the sidebar's Baseline line (...)" | No baseline is chosen, or the update's file has none. | Choose a baseline in the window, or give `--baseline`, `--planned-baseline` or `--baseline-in-file` to `check`. |
 | Three DECM checks read `n/a` with the note `needs an update 28 days older` | 06A504a, 06A504b and 06A506c need an update dated at least 28 days before the one checked. | Load the earlier updates. On a weekly series the checks are computed from the fifth update. |
@@ -1423,7 +1437,7 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | `xerscope: pv-compare: give --baseline BL.xer or --planned-baseline` | `pv-compare` needs a baseline. | Add one of the two options. |
 | `<csv>: column(s) not found for pv_hr; headers read: ... Name them with --column FIELD=HEADER.` | The P6 export names a column otherwise. | Add `--column` with the field and the header of your export. |
 | `<file>: invalid TOML: ...`, `unknown rule '<name>'`, `needs a [standard] table with id and name`, or `id 'P6' is a built-in standard's; give yours another id` | The standard file has a fault. | Correct the file. `uv run xerscope standards --rules` lists the rule names. |
-| `crosscheck` ends with a traceback and `RuntimeError: crosscheck needs the optional extra: uv sync --extra crosscheck` | The optional extra is not installed. | Run `uv sync --extra crosscheck`. Java must be on `PATH`: the automated tests use JDK 21 and 25. |
+| `xerscope: crosscheck needs the optional extra: uv sync --extra crosscheck`; exit code 2 | The optional extra is not installed. | Run `uv sync --extra crosscheck`. Java must be on `PATH`: the automated tests use JDK 21 and 25. |
 | `warning: MPXJ's released scheduler predates its out-of-sequence fix (#972); ...` | `crosscheck --cpm` runs without the pinned scheduler build. | Build it with `tests/reference/mpxj_cpm.py` and set `XERSCOPE_MPXJ_CPM_JAR` to its path. |
 | A test run skips tests with `mpxj missing: no Java runtime on PATH` | The tests that use MPXJ need Java. | Install a JDK (21 or later) if you need those tests. |
 | In the local Docker image, a baseline `.xer` placed in `exports/` is listed as an update | Every `.xer` file of the folder is listed. | Leave it unselected, or put it in `exports/baselines/`. |

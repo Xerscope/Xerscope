@@ -19,7 +19,7 @@ Page colours and font follow the theme in the browser (gantt.css, --st-* variabl
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from importlib.resources import files
 
 import numpy as np
@@ -283,6 +283,7 @@ def gantt_data(
     timescale: str = "month",
     open_ids: set[str] | None = None,
     selected: str | None = None,
+    sequence: Collection[str] = (),
     compare_label: str = "",
     height: int = 640,
     open_epoch: int = 0,
@@ -299,13 +300,13 @@ def gantt_data(
     ``links``, ``path``: ``analysis.relationship_changes.RelationshipChanges`` (no link drawn without them);
     ``logic_since``: the update they are compared with; ``task``: ``task_sheet.task_sheet`` of the one picked;
     ``logic_request``: not 0 when the links are awaited; the chart asks for them once (trigger "logic").
+    ``sequence``: the row ids highlighted until a task is picked.
     ``height``: the most the component takes; the browser then fits the rows it draws. ``open_ids``: the rows
     drawn open (default: the top one); ``open_epoch`` changes when the page computes them again, and the
     browser drops the ones it kept. ``span`` (start, finish) gives ``projectWindow``, the window of every
     ``timescale`` (``TIMESCALES``, drawn at the browser's density); another raises ``ValueError``.
     ``columns``: the grid's, after the name (default ``GRID_COLUMNS``).
-    ``timeline`` False draws the grid alone (the Tasks page); ``level_bands`` shades each WBS row by its
-    level, as P6's Activities view.
+    ``timeline`` False draws the grid alone; ``level_bands`` shades each WBS row by its level, as P6.
     """
     if path is not None:
         mark_path(rows, path)
@@ -330,6 +331,7 @@ def gantt_data(
         "categories": CATEGORY_ORDER,
         "open": sorted(open_rows),
         "selected": selected,
+        "sequence": list(sequence),
         "compareLabel": compare_label,
         "height": fitted_height(rows, set(open_rows), height),
         "maxHeight": height,

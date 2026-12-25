@@ -5,6 +5,7 @@
 #
 # cp .env.example .env, fill it in, then from this folder:
 #   sh pki.sh <app-uid>          (once a year: the internal CA, docs/deploy.md §3)
+#   sh sessions.sh               (once: the password of the session store, docs/deploy.md §3)
 #   docker compose up -d
 #   docker compose exec tailscale tailscale funnel status
 # docker compose run --rm lexicon-init   (on demand: the Ask variants, docs/deploy.md §10)
@@ -17,11 +18,12 @@
 #   XERSCOPE_EXPORTS (the folder of the .xer files, e.g. /srv/xerscope/exports); optional
 #   XERSCOPE_MEM_LIMIT (the app's memory cap, default 2g), XERSCOPE_UID and XERSCOPE_GID (the
 #   account the app runs as, default 65532), XERSCOPE_IMAGE, XERSCOPE_CADDY_IMAGE,
-#   XERSCOPE_TAILSCALE_IMAGE, XERSCOPE_OAUTH2_PROXY_IMAGE and XERSCOPE_POCKET_ID_IMAGE (the builds
-#   to run: a release tag or a digest, docs/deploy.md §7; the :latest defaults move with main),
+#   XERSCOPE_TAILSCALE_IMAGE, XERSCOPE_OAUTH2_PROXY_IMAGE, XERSCOPE_POCKET_ID_IMAGE and
+#   XERSCOPE_SESSIONS_IMAGE (the builds to run: a release tag or a digest, docs/deploy.md §7; the :latest defaults move with main),
 #   XERSCOPE_LEXICON_DIR (the Ask lexicon folder, default ./lexicon, docs/deploy.md
 #   §10), XERSCOPE_IDP_DATA (Pocket ID's database folder, default ./pocket-id-data, owned by
-#   65532). Files next to this one, never in the repository: secrets/ (three random values),
+#   65532). Files next to this one, never in the repository: secrets/ (three random values and
+#   sessions.sh's two files),
 #   pki/ (pki.sh), readers/emails.txt (one reader's sub per line: who may sign in), caddy-data/app and
 #   caddy-data/auth (owner 65532, mode 700: each Caddy's certificate, its key and its ACME account).
 # Limits keep the stack from starving the host: a memory and a PID cap per container (on a
@@ -263,25 +265,72 @@ services:
       - --tls-key-file=/pki/oauth2.key
       - --tls-min-version=TLS1.3
       - --show-debug-on-error=false
+      - --footer=-                                  # no footer: the default one prints the version (ASVS 13.4.6)
       - --request-logging=false                     # Caddy logs requests, masked; this one would print the prefix,
                                                     # the callback's code and state (ASVS 16.2.5)
-    secrets: [oidc_client_secret, cookie_secret]
+      # the session is held by the server, the cookie is its ticket: signing out deletes it, and a copy of the
+      # cookie opens nothing (ASVS 7.4.1, ADR-0031)
+      - --session-store-type=redis
+      - --redis-connection-url=rediss://sessions:6379
+      - --redis-username=oauth2
+      - --redis-ca-path=/pki/ca.crt
+      - --config=/run/secrets/sessions_client       # its password (sessions.sh), kept out of this file
+    secrets: [oidc_client_secret, cookie_secret, sessions_client]
     volumes:
       - ./pki/ca.crt:/pki/ca.crt:ro
       - ./pki/oauth2.crt:/pki/oauth2.crt:ro
       - ./pki/oauth2.key:/pki/oauth2.key:ro
       - ./readers:/readers:ro
-    networks:                                       # the only service on both internal networks
+    networks:                                       # the only service on the three internal networks
       internal:
         aliases: [oauth2]
       identity: {}
-    depends_on: [pocket-id]
+      sessions: {}
+    depends_on: [pocket-id, sessions]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 128m
     memswap_limit: 128m
     pids_limit: 64
+    cpu_shares: 1024
+    restart: unless-stopped
+
+  sessions:                                         # the readers' sessions of oauth2-proxy (ADR-0031), in memory only:
+                                                    # a restart ends every session and brings no ended one back; the app's
+                                                    # restart, too, closes the pages already open
+    image: ${XERSCOPE_SESSIONS_IMAGE:-docker.io/valkey/valkey:9.2.2-alpine3.25@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c}
+    command: [
+      valkey-server,
+      --port, "0",                                  # no plain port
+      --tls-port, "6379",
+      --tls-protocols, TLSv1.3,
+      --tls-cert-file, /pki/sessions.crt,
+      --tls-key-file, /pki/sessions.key,
+      --tls-ca-cert-file, /pki/ca.crt,
+      --tls-auth-clients, "no",                     # oauth2-proxy v7.15.6 sends no client certificate: the password
+      --aclfile, /run/secrets/sessions_acl,         # one account, the four commands it needs, on its own keys
+      --save, "",                                   # no snapshot and no append file: nothing reaches a disk
+      --appendonly, "no",
+      --maxmemory, 64mb,
+      --maxmemory-policy, noeviction,               # full: a new sign-in fails, no session is dropped for it
+    ]
+    user: "65532:65532"
+    secrets: [sessions_acl]
+    volumes:
+      - ./pki/ca.crt:/pki/ca.crt:ro
+      - ./pki/sessions.crt:/pki/sessions.crt:ro
+      - ./pki/sessions.key:/pki/sessions.key:ro
+    networks:                                       # oauth2-proxy only
+      sessions: {}
+    read_only: true
+    tmpfs:
+      - /data:uid=65532,gid=65532,mode=700,size=1m   # the image's working folder, which stays empty
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    memswap_limit: 128m
+    pids_limit: 32
     cpu_shares: 1024
     restart: unless-stopped
 
@@ -368,6 +417,8 @@ services:
       XERSCOPE_PATH: ${XERSCOPE_PATH:?secret URL prefix, e.g. openssl rand -hex 12}   # masked in its log: every
                                                     # authorization request names it (redirect_uri)
       XERSCOPE_AUTH_HOST: ${XERSCOPE_AUTH_HOST:?the identity node, xerscope-auth.<tailnet>.ts.net}   # its certificate
+      XERSCOPE_HOST: ${XERSCOPE_HOST:?the app node, xerscope.<tailnet>.ts.net}   # the redirect that ends Pocket ID's
+                                                    # session; empty, it would never match and nothing would say so
     volumes:
       - ./Caddyfile.auth:/etc/caddy/Caddyfile:ro
       - ./pki/ca.crt:/pki/ca.crt:ro
@@ -402,6 +453,10 @@ secrets:                                            # files next to this one, mo
     file: ./secrets/cookie_secret                   # openssl rand 32: 32 raw bytes, no newline (an AES-256 key)
   idp_encryption_key:
     file: ./secrets/idp_encryption_key              # openssl rand -base64 32
+  sessions_acl:
+    file: ./secrets/sessions_acl                    # sh sessions.sh: the hash of the password, and what it may do
+  sessions_client:
+    file: ./secrets/sessions_client                 # sh sessions.sh: the password, as a line of oauth2-proxy's settings
 
 networks:
   egress: {}                                      # ordinary bridge: tailscaled reaches the control plane
@@ -416,3 +471,5 @@ networks:
     ipam:
       config:
         - subnet: 172.30.32.0/24                    # fixed, for caddy-auth's trusted address
+  sessions:                                         # oauth2-proxy and its session store
+    internal: true
