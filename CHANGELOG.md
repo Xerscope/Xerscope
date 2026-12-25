@@ -131,6 +131,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   last activities are followed only by a WBS summary.
 - Delay analysis: a resource-dependent task on plan no longer reads as late at the progress step and early at the
   durations step; the slip by task code follows.
+- Filtering or searching a table while one of its rows is selected no longer stops the page, and no longer offers to
+  open another task in the Gantt: the selection is dropped when the rows change.
 
 ### Security
 
