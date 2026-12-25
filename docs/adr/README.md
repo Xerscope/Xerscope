@@ -59,6 +59,7 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0023](0023-csv-formula-injection-neutralised.md) | Every CSV neutralised against formula injection (CWE-1236) | Accepted | 2026-11-09 |
 | [ADR-0033](0033-slip-by-activity-code.md) | The slip due to progress read by activity code: own delays replayed alone and together, the overlap shown and not shared out | Proposed | 2026-12-21 |
 | [ADR-0034](0034-report-as-layout-plus-figures.md) | The report is a layout file plus the figures of a period, edited in native widgets | Proposed | 2026-12-22 |
+| [ADR-0057](0057-an-event-is-typed-and-not-kept.md) | An event is typed to calculate its effect, and not kept | Proposed | 2026-12-25 |
 
 ### Deployment and supply chain
 

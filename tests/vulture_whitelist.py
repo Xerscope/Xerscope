@@ -11,6 +11,7 @@ from xml.parsers.expat import XMLParserType
 from xerscope.analysis.baseline_resolution import Resolution
 from xerscope.analysis.cpm import CptResult
 from xerscope.analysis.evm import evm_series
+from xerscope.analysis.schedule.event_fragnet import Event, with_event
 from xerscope.app.downloads import anonymizers_built
 from xerscope.app.glossary import unknown_acronyms
 from xerscope.app.remote_server import app
@@ -38,6 +39,9 @@ _ = [
     anonymizers_built,  # tests/test_app.py, tests/test_downloads.py: the anonymizers held in the session
     evm_series,  # tests/test_evm_weekly.py and others: every update on one baseline, what the app's series is held to
     unknown_acronyms,  # tests/test_glossary.py: acronyms of a page text missing from the glossary
+    # An event inserted in a plan (ADR-0057): only the tests read these two until the calculation of its impact does.
+    with_event,  # tests/test_event_fragnet_blind.py
+    Event.without_duration,  # tests/test_event_fragnet_blind.py
     # The comparisons with MPXJ the tests run and the command line does not (crosscheck.py).
     driving_crosscheck,  # tests/test_crosscheck_mpxj.py
     edge_on_another_calendar,  # tests/test_scale_random_network.py: the activities of an open question
