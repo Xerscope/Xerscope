@@ -568,7 +568,7 @@ def show_charts(
 
     ui.section(
         "Performance indices by update",
-        f"1.00 = on plan; the dotted line marks {INDEX_ALERT:g}, the usual alert threshold.",
+        f"1.00 = on plan; the dotted line marks :red-background[**{INDEX_ALERT:g}**], the usual alert threshold.",
     )
     indices = {
         "spi": "SPI (labor units)",
