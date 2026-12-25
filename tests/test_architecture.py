@@ -90,10 +90,6 @@ STILL_FLAT = {  # module not moved yet -> the folder that waits for it; an entry
 FOLDER_OF = {module: folder for folder, modules in STILL_FLAT.items() for module in modules.split()}
 AT_THE_ROOT = {"readings"}  # stays beside the facade: the texts of the pages (ADR-0043), which read no folder
 ENTRY_POINTS = {"query": "ask"}  # stays there too: what the rest of xerscope imports of its folder; it defines nothing
-IMPORTS_BACK = {
-    ("progress", "against_baseline"),
-    ("task_filters", "ask"),
-}  # (module, the later folder it reads), to correct before the modules move
 FOLDER_LIMIT = 10  # modules in one folder
 CROWDED = {
     "analysis": 35,
@@ -163,7 +159,7 @@ def test_an_entry_point_of_a_folder_defines_nothing():
 
 @pytest.mark.oracle("property")
 def test_the_folders_of_analysis_import_one_way():
-    assert analysis_imports_back() == IMPORTS_BACK
+    assert analysis_imports_back() == set()
 
 
 @pytest.mark.oracle("property")

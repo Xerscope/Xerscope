@@ -49,20 +49,19 @@ before 1.0.0, which freezes them.
 
 `tests/test_architecture.py`: `STILL_FLAT` lists each module not moved with the folder that waits for it, so a new
 module beside them fails; `AT_THE_ROOT` and `ENTRY_POINTS` name the two modules that stay there: the first may read no
-folder, the second may hold nothing but imports;
-`IMPORTS_BACK` lists the two imports that go the wrong way (`task_filters` reads `ask.text.fold`, `progress` reads
-`evm.performance_pct`); `CROWDED` lists the folders over ten. Each list is compared exactly, so it can only shrink.
-In `app/`, `baseline_warnings` reading `cache` is the one import to turn.
+folder, the second may hold nothing but imports; no import may read a later folder (the two that did are turned:
+`fold` is in `task_filters`, `performance_pct` in `schedule/ev_techniques`); `CROWDED` lists the folders over ten. Each
+list is compared exactly, so it can only shrink. In `app/`, `baseline_warnings` reading `cache` is the one import to
+turn.
 
 ## Consequences
 
 - The folder says which arguments a function takes; one whose arguments disagree is in the wrong folder.
 - A module that would read a later folder has to be placed in it, or the function it needs moved down.
 - `docs/structure-proposal.md` stands for the split of `xer/model.py`, `cli.py` and `explain.py`; its tree of
-  `analysis/` does not.
+  `analysis/` and `app/` does not.
 
 ## References
 
-- `tests/test_architecture.py`: `ANALYSIS_FOLDERS`, `STILL_FLAT`, `AT_THE_ROOT`, `ENTRY_POINTS`, `IMPORTS_BACK`,
-  `CROWDED`.
+- `tests/test_architecture.py`: `ANALYSIS_FOLDERS`, `STILL_FLAT`, `AT_THE_ROOT`, `ENTRY_POINTS`, `CROWDED`.
 - Related: ADR-0001 (layers), ADR-0010 (the funnel), ADR-0047 (one task selection).

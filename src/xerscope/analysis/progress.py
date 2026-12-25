@@ -29,6 +29,7 @@ from ..store import SnapshotStore
 from ..xer import Snapshot
 from .baseline import RENUMBERED_COLUMNS, Baseline
 from .baseline import renumbered as renumbered_by_guid
+from .schedule.ev_techniques import performance_pct
 from .task_filters import CodeFilter
 
 # --- milestone trend -----------------------------------------------------------------------
@@ -585,8 +586,6 @@ def progress_delta(previous: Snapshot, current: Snapshot, baseline=None) -> pd.D
     in % complete. A baseline without labour hours (``bac_hours`` 0) weighs nothing: read as no
     baseline.
     """
-    from .evm import performance_pct
-
     before = previous.by_code
     after = current.by_code
     columns = ["task_name", "wbs_code", "wbs_l1", "status", "labor_budget_hr", "labor_actual_hr"]

@@ -10,6 +10,7 @@ caller's column (``viz.gantt.categorise`` reads the settings, which this layer d
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -17,9 +18,14 @@ from datetime import date
 import pandas as pd
 
 from ..xer import Snapshot
-from .ask.text import fold
 
 LABEL_SEPARATOR = " · "  # between the path and the description of a code value's label
+
+
+def fold(text) -> str:
+    """Lower-case without accents, for matching: "Béton" gives "beton"."""
+    text = "" if text is None or (not isinstance(text, str) and pd.isna(text)) else str(text)
+    return "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
 
 
 def search_mask(frame: pd.DataFrame, columns: Sequence[str], text: str) -> pd.Series:

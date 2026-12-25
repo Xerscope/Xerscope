@@ -1653,7 +1653,7 @@ flowchart TD
 - **Needs**: a baseline.
 - **Source**: P6, Earned Value Labor Units = baseline labour units × Performance % Complete;
   `PROJWBS.ev_compute_type`.
-- **Code**: `analysis/evm.py`, `performance_pct`, `earned`.
+- **Code**: `analysis/schedule/ev_techniques.py`, `performance_pct`; `analysis/evm.py`, `earned`.
 - **Deeper reading**: Formulas 3.
 - **Open point**: the technique WBS milestones and any unknown code fall back on the activity
   percent complete and are listed; only `EC_Cmp_pct` has been read in P6 exports (Formulas 7;
