@@ -143,8 +143,8 @@ uvx vulture@2.16.0 src tests/vulture_whitelist.py  # no dead code: prints nothin
 
 The versions are the ones `.github/workflows/tests.yml` pins (jobs `lint` and `audit`); CI
 also runs the suite in parallel (`uv run pytest -rs -n auto --dist loadfile`) with
-`HYPOTHESIS_PROFILE=ci` (1000 examples per fuzz property instead of 200), the fitness
-check below, `pip-audit` on the lock file, the MPXJ crosscheck on Windows with Java 21 and
+`HYPOTHESIS_PROFILE=ci` (1000 examples per fuzz property instead of 200; a test still running after
+ten minutes is stopped and named), the fitness check below, `pip-audit` on the lock file, the MPXJ crosscheck on Windows with Java 21 and
 25, the image build and scan (on a pull request, only when it touches the `Dockerfile`, the
 lock, `pyproject.toml`, `src/` or the Trivy pin), and the `deploy/` stack. The `test` job ends
 with a CLI smoke test (`xerscope sample`, `info`, `export`); the crosscheck job also runs
