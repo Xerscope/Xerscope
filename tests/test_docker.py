@@ -19,6 +19,15 @@ def test_compose_publishes_on_loopback_only():
     assert ":/data:ro" in compose and "read_only: true" in compose and "cap_drop: [ALL]" in compose
 
 
+@pytest.mark.oracle("standard")
+def test_the_local_container_answers_under_the_names_of_its_host_only():
+    """OWASP ASVS 5.0.0 4.4.2: a list of origins, against DNS rebinding. The image listens on 0.0.0.0, so
+    `xerscope app` sets no list there: the compose file does. The file is read, the container is not run."""
+    app = _service((ROOT / "compose.yaml").read_text(encoding="utf-8"), "xerscope")
+    hosts = re.search(r'^      STREAMLIT_SERVER_ALLOWED_HOSTS: "([^"]+)"', app, re.M)
+    assert hosts and hosts.group(1).split() == ["localhost", "127.0.0.1", "::1"]
+
+
 def test_image_runs_as_nonroot_from_the_lockfile():
     df = (ROOT / "Dockerfile").read_text()
     assert "distroless/cc-debian13:nonroot" in df and "USER nonroot" in df

@@ -373,7 +373,8 @@ Whatever reverse proxy stands in front, the app needs five things from it:
 - WebSocket: the upgrade on `/_stcore/stream` passes.
 - `Host` header: it reaches the app unchanged. Streamlit accepts the WebSocket when the host of the `Origin` header equals
   the request's `Host`. Otherwise it accepts only localhost, the server address, its own IP addresses or
-  `server.corsAllowedOrigins`, which nothing sets.
+  `server.corsAllowedOrigins`, which nothing sets. When `STREAMLIT_SERVER_ALLOWED_HOSTS` is set, it first refuses every
+  `Host` outside that list: in front of option A or B, add the name that your readers type.
 - Prefix: the app serves `/`. `STREAMLIT_SERVER_BASE_URL_PATH` is not set and a test forbids it, so a proxy that
   publishes the app under a prefix strips the prefix and keeps the trailing slash.
 - TLS: in option C the app serves TLS itself (`STREAMLIT_SERVER_SSL_CERT_FILE`); without it, Streamlit does not mark its
@@ -569,8 +570,19 @@ Table 16 lists the environment variables that the app's code reads.
 | `XERSCOPE_SYNC_LOAD`, `XERSCOPE_STRICT_READINGS` | Unset | Used by the tests only |
 
 The command `xerscope app` also takes `--host` (default `localhost`; its help says that `0.0.0.0`
-"exposes your schedules to the network") and `--port` (default 8501). The packaged Streamlit
-settings add `maxUploadSize = 200` (MB per file), which option C lowers with
+"exposes your schedules to the network") and `--port` (default 8501).
+
+`STREAMLIT_SERVER_ALLOWED_HOSTS` lists the host names under which Streamlit accepts the WebSocket of a page, separated
+by spaces, without a port. It stops DNS rebinding: a web page whose name is made to resolve to `127.0.0.1` would
+otherwise count as the app's own origin and could read the schedules. With `--host` at `localhost`, `127.0.0.1` or `::1`,
+`xerscope app` sets it to `localhost 127.0.0.1 ::1` unless the variable is already set. The variable wins over the file
+`~/.streamlit/config.toml`: a `server.allowedHosts` list written there no longer counts, so put its names in the variable.
+`compose.yaml` sets the same list: if you publish the port of option B beyond the loopback, add the host names or the
+address that your readers type, or their pages never connect. With any other `--host` nothing sets it, and Streamlit
+accepts every name unless `config.toml` holds a list: set it to the names that your readers type. It does not cover
+Streamlit's plain HTTP routes, which answer under any name.
+
+The packaged Streamlit settings add `maxUploadSize = 200` (MB per file), which option C lowers with
 `STREAMLIT_SERVER_MAX_UPLOAD_SIZE: "1"` and `STREAMLIT_SERVER_MAX_WIDGET_STATE_SIZE: "1"`. A further
 variable, `XERSCOPE_MPXJ_CPM_JAR`, serves the `crosscheck` command only, which cannot run in the
 image.
