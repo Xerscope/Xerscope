@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import pandas as pd
 import plotly.graph_objects as go
 
+from ..analysis.baseline import KIND_NONE, KIND_TEXT
 from ..viz.charts import INDEX_ALERT, PPC_TARGET, build_finish_trend, build_ppc
 from .figures import Figures
 
@@ -77,6 +78,11 @@ def format_index(value: float | None) -> str:
     return "–" if value is None else f"{value:.2f}"
 
 
+def why_no_spi(baseline_kind: str) -> str:
+    """Return the words under an SPI card without a value: no baseline, or no PV at the status date."""
+    return "no baseline" if baseline_kind == KIND_TEXT[KIND_NONE] else "no labor units planned to date"
+
+
 def _ppc_words(figures: Figures) -> str:
     week = figures.ppc.iloc[-1]
     if not week["committed"]:
@@ -112,7 +118,9 @@ def headline(figures: Figures) -> list[tuple[str, str, str]]:
         (
             "SPI (labor units)",
             format_index(figures.spi),
-            f"{format_index(figures.spi_before)} before" if figures.spi is not None else "no baseline",
+            f"{format_index(figures.spi_before)} before"
+            if figures.spi is not None
+            else why_no_spi(figures.baseline_kind),
         ),
     ]
 

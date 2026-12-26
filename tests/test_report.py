@@ -5,6 +5,7 @@ rest, each figure compared with the analysis the other pages show.
 """
 
 import re
+from dataclasses import replace
 
 import pandas as pd
 import pytest
@@ -47,9 +48,12 @@ def forecast(start: str, end: str) -> dict[str, str]:
     return dict(early_start_date=first, early_end_date=last, restart_date=first, reend_date=last)
 
 
-def report_files() -> dict[str, bytes]:
-    """Two updates a week apart: M (5 d, then E 5 d) has 4 d left where 0 were planned."""
-    raft, cables = dict(task_name="Pour <b>raft</b>"), dict(task_name="Pull cables")
+def report_files(first_status: str = "2026-03-02 08:00", **work: str) -> dict[str, bytes]:
+    """Two updates a week apart: M (5 d, then E 5 d) has 4 d left where 0 were planned.
+
+    ``work``: labor unit columns given to both tasks; without them there is no SPI. ``first_status``: the
+    status date of the first update; on 02 Mar at 08:00 nothing is planned yet, so it has no SPI."""
+    raft, cables = dict(task_name="Pour <b>raft</b>", **work), dict(task_name="Pull cables", **work)
     plan = [
         todo("M", **hours(40), **forecast("02", "06"), **raft),
         todo("E", **hours(40), **forecast("09", "13"), **cables),
@@ -61,7 +65,7 @@ def report_files() -> dict[str, bytes]:
     ]
     links = [("M", "E", "FS", 0)]
     return {
-        "KRAKEN_w1.xer": xer_text(plan, links, codes=CODES).encode(),
+        "KRAKEN_w1.xer": xer_text(plan, links, codes=CODES, data_date=first_status).encode(),
         "KRAKEN_w2.xer": xer_text(late, links, codes=CODES, data_date="2026-03-09 08:00").encode(),
     }
 
@@ -354,3 +358,141 @@ def test_the_anonymized_report_refuses_a_text_that_names_the_schedule(page):
     fetched = built(page)
     assert fetched.data is None and "1 of your titles or comments" in fetched.refused
     assert "Pull cables" not in fetched.refused
+
+
+# --- what the SPI is measured against --------------------------------------------------------------------
+
+# the words the app gives each kind of baseline (ADR-0018; the sidebar's)
+KIND_WORDS = {
+    "in file": "the baseline of its file",
+    "exact": "the baseline it names, from the export",
+    "probable": "an uncertain baseline",
+    "chosen": "a baseline chosen in the window",
+    "fallback": "the fallback",
+    "picked": "the baseline picked for it",
+}
+
+
+def context_of(page: str) -> str:
+    """The line under the title of a report."""
+    return re.search(r'<p class="context">(.*?)<br>', page).group(1)
+
+
+def both_pages(folder, anonymous, baseline_of) -> tuple[str, str]:
+    """The weekly report with each update measured against ``baseline_of(store, update)``: named, anonymised."""
+    store = SnapshotStore.from_folder(folder)
+    chosen = {update.source: baseline_of(store, update) for update in store}
+    figures = gather(store, check_results(store, chosen[store.latest.source]), lambda u: chosen[u.source], None)
+    layout = builtin_layout("weekly")
+    return render(layout, figures), render(layout, without_names(figures, anonymous.frame))
+
+
+WORK = dict(target_work_qty="40", remain_work_qty="40")
+
+
+def written(out, files: dict[str, bytes]):
+    for name, data in files.items():
+        (out / name).write_bytes(data)
+    return out
+
+
+@pytest.fixture(scope="module")
+def worked_folder(tmp_path_factory):
+    """``folder`` with 40 budgeted labor hours on each task and a first status date of 04 Mar, so that both
+    updates have an SPI."""
+    return written(tmp_path_factory.mktemp("report_worked"), report_files("2026-03-04 08:00", **WORK))
+
+
+@pytest.fixture(scope="module")
+def unstarted_folder(tmp_path_factory):
+    """As ``worked_folder``, the first status date on 02 Mar, when nothing is planned yet: no SPI before."""
+    return written(tmp_path_factory.mktemp("report_unstarted"), report_files(**WORK))
+
+
+def of_first(folder, kind: str) -> Baseline:
+    """A baseline of ``kind``, built from the first of the two updates."""
+    return replace(Baseline.from_snapshot(SnapshotStore.from_folder(folder).first), kind=kind)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("kind", "words"), list(KIND_WORDS.items()))
+def test_the_report_says_how_its_baseline_relates_to_the_update(folder, anonymous, kind, words):
+    """A probable figure must not read as an exact one (ADR-0019: marked on every page and download).
+    Anonymised, the kind stays and the baseline's name goes."""
+    against = of_first(folder, kind)
+    named, hidden = both_pages(folder, anonymous, lambda store, update: against)
+    assert f"baseline: {against.label} ({words})" in context_of(named)
+    assert f"baseline: {words}" in context_of(hidden)
+    assert "KRAKEN" not in context_of(hidden)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("kind", "words"), [("planned", "its planned dates"), ("fallback", "the fallback, its planned dates")]
+)
+def test_the_report_says_that_its_baseline_is_the_planned_dates(folder, anonymous, kind, words):
+    named, hidden = both_pages(
+        folder, anonymous, lambda store, update: replace(Baseline.planned(store.first), kind=kind)
+    )
+    assert f"({words})" in context_of(named) and f"baseline: {words}" in context_of(hidden)
+    assert "KRAKEN" not in context_of(hidden)
+
+
+@pytest.mark.oracle("property")
+def test_the_report_says_when_there_is_no_baseline(folder, anonymous):
+    for page in both_pages(folder, anonymous, lambda store, update: None):
+        assert "no baseline" in context_of(page)
+        assert "SPI of earlier updates" not in page
+
+
+@pytest.mark.oracle("property")
+def test_a_baseline_of_the_command_line_has_its_label_alone(folder, anonymous):
+    against = of_first(folder, "")
+    named, _ = both_pages(folder, anonymous, lambda store, update: against)
+    assert context_of(named).endswith(f"baseline: {against.label}")
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("kind", ["probable", "chosen", "fallback"])
+def test_the_report_says_when_the_spi_before_is_on_a_doubtful_baseline(worked_folder, anonymous, kind):
+    """The SPI "before" is read on the baseline of the update compared with, of 04 Mar 2026."""
+    before, latest = of_first(worked_folder, kind), of_first(worked_folder, "exact")
+    pages = both_pages(worked_folder, anonymous, lambda store, update: before if update is store.first else latest)
+    for page in pages:
+        assert "–" not in " ".join(spi_card(page))
+        assert f"SPI of earlier updates: {KIND_WORDS[kind]} (04 Mar 2026)" in context_of(page)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("before", "latest"), [("exact", "exact"), ("in file", "probable"), ("probable", None)])
+def test_the_report_adds_nothing_on_a_sound_or_unprinted_earlier_spi(worked_folder, anonymous, before, latest):
+    """An exact or in-file baseline needs no word; without a baseline for the latest update no SPI is printed."""
+    chosen = (of_first(worked_folder, before), None if latest is None else of_first(worked_folder, latest))
+    pages = both_pages(
+        worked_folder, anonymous, lambda store, update: chosen[0] if update is store.first else chosen[1]
+    )
+    assert not any("SPI of earlier updates" in page for page in pages)
+
+
+def spi_card(page: str) -> tuple[str, str]:
+    """The value of the SPI card of a report and the words under it."""
+    return re.search(r"<span>SPI \(labor units\)</span><b>(.*?)</b><span>(.*?)</span>", page).groups()
+
+
+@pytest.mark.oracle("property")
+def test_the_report_says_nothing_of_an_spi_before_it_does_not_print(unstarted_folder, anonymous):
+    """Nothing is planned at the first status date: the card reads "– before", so there is no earlier SPI."""
+    before, latest = of_first(unstarted_folder, "fallback"), of_first(unstarted_folder, "exact")
+    pages = both_pages(unstarted_folder, anonymous, lambda store, update: before if update is store.first else latest)
+    for page in pages:
+        assert spi_card(page)[1] == "– before"
+        assert "SPI of earlier updates" not in page
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("kind", "words"), [("fallback", "no labor units planned to date"), (None, "no baseline")])
+def test_the_spi_card_says_why_there_is_no_spi(folder, anonymous, kind, words):
+    """EV / PV without a PV: the tasks have no labor units. "no baseline" is for a report that has none."""
+    against = None if kind is None else of_first(folder, kind)
+    for page in both_pages(folder, anonymous, lambda store, update: against):
+        assert spi_card(page) == ("–", words)

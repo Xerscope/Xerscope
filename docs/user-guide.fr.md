@@ -824,6 +824,25 @@ l'application suivie de `/report`. La commande `xerscope report` est inchangée.
 Rien n'est gardé quand la page est fermée : utilisez **Save my draft (.toml)** pour reprendre plus tard. Le fichier
 de modèle et les seuils sont dans [docs/report.md](report.md) (en anglais).
 
+La ligne sous le titre dit contre quoi le SPI est mesuré. La Baseline est le plan auquel le travail est comparé.
+La ligne donne son nom, puis son lien avec la mise à jour (le fichier P6 d'une date de situation) :
+
+- **the baseline of its file** : la Baseline enregistrée dans le fichier P6 de la mise à jour ;
+- **the baseline it names, from the export** : celle que la mise à jour désigne dans P6, lue dans un export P6 à part ;
+- **the baseline picked for it** : choisie à la main par l'auteur du rapport ;
+- **an uncertain baseline** : déduite par xerscope ; ce n'est peut-être pas celle que la mise à jour désigne ;
+- **a baseline chosen in the window** : l'auteur l'a choisie parmi plusieurs possibles ;
+- **the fallback** : une Baseline de remplacement, fixée par l'auteur pour un fichier qui n'en a pas d'utilisable ;
+- **its planned dates** : pas de Baseline, seulement les dates planifiées de la mise à jour, où un début en retard
+  ne se voit pas (**the fallback, its planned dates** quand elles servent de remplacement) ;
+- **no baseline** : rien à quoi comparer, donc pas de SPI.
+
+Elle ajoute **SPI of earlier updates** (SPI des mises à jour antérieures) quand un SPI antérieur affiché est mesuré
+contre une Baseline incertaine ou choisie, la Baseline de remplacement ou des dates planifiées. Un rapport
+anonymisé garde ces mots et retire le nom de la Baseline. Un SPI affiché **–** avec **no labor units planned to
+date** (aucune heure de main-d'œuvre prévue à cette date) a bien une Baseline, qui ne demande encore aucune heure
+à cette date.
+
 ### Explorer le Gantt et interroger le planning
 
 Utilisez ce guide pour examiner une mise à jour sous forme de Gantt regroupé par WBS, et pour le
@@ -1779,7 +1798,8 @@ La liste suivante donne les termes de ce guide. Les termes de P6 conservent l'or
   une fois lue.
 - **SPI**, **SV** : *schedule performance index* (indice de performance des délais), EV sur PV ;
   *schedule variance* (écart de délais), EV moins PV. **SPI(t)** et **TSPI** sont les indices
-  d'Earned Schedule, en temps au lieu d'heures.
+  d'Earned Schedule, en temps au lieu d'heures. Une fois toutes les heures planifiées acquises,
+  SPI(t) garde sa valeur à la dernière fin réelle.
 - **Standard** (standard) : une liste de contrôles avec leurs cibles, intégrée ou écrite en TOML.
 - **TA**, **TMR** : Tasks Anticipated (tâches anticipées) et Tasks Made Ready (tâches rendues
   prêtes), les mesures de lookahead du PPC.

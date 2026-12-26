@@ -61,6 +61,17 @@ def schedule_of(tasks: list[dict], percents: dict[str, int], data_date: str):
     return earned_schedule(update, baseline)
 
 
+def done(task: dict, finish: str) -> dict:
+    """``task`` complete with the actual finish ``finish``."""
+    return {**progressed(task, 100), "act_end_date": finish}
+
+
+def schedule_at(planned_tasks: list[dict], update_tasks: list[dict], data_date: str):
+    """The Earned Schedule of an update holding ``update_tasks``, against the plan of ``planned_tasks``."""
+    baseline = Baseline.from_snapshot(snap(planned_tasks, data_date="2026-03-02 08:00"))
+    return earned_schedule(snap(update_tasks, data_date=data_date), baseline)
+
+
 def in_days(minutes: int) -> float:
     return minutes / DAY_MIN
 
@@ -100,11 +111,71 @@ def test_all_earned_on_a_saturday_the_earned_schedule_is_the_planned_duration():
 def test_finished_late_the_last_index_is_the_planned_duration_over_the_actual_time():
     """A and B done on Friday 03-20 17:00, a week after the plan: ES = PD = 10 wd, AT = 15 wd, SPI(t) = 2/3
     and SV(t) = -5 wd: the delay stays measured at the end, where EV / PV is back to 1 (Lipke)."""
-    schedule = schedule_of([A, B], {"A": 100, "B": 100}, "2026-03-20 17:00")
+    schedule = schedule_at([A, B], [progressed(A, 100), done(B, "2026-03-20 17:00")], "2026-03-20 17:00")
     assert in_days(schedule.es_min) == 10.0
     assert in_days(schedule.at_min) == 15.0
     assert in_days(schedule.sv_min) == -5.0
     assert schedule.spi_t == pytest.approx(2 / 3)
+
+
+@pytest.mark.parametrize("status_date", ["2026-03-20 17:00", "2026-04-24 17:00"])
+@pytest.mark.parametrize(
+    ("b_finish", "at_days", "spi_t", "sv_days"),
+    [
+        ("2026-03-13 17:00", 10.0, 1.0, 0.0),
+        ("2026-03-11 17:00", 8.0, 1.25, 2.0),
+        ("2026-03-20 17:00", 15.0, 2 / 3, -5.0),
+    ],
+)
+def test_finished_work_keeps_the_index_of_its_last_actual_finish(b_finish, at_days, spi_t, sv_days, status_date):
+    """Every hour is earned: AT is read at the last actual finish (Lipke and Henderson, "Earned Schedule: An
+    Emerging Enhancement to EVM", Table 1: at completion PD / SPI(t) is the actual duration). PD = 10 wd. B done
+    on Friday 03-13 (on plan), Wednesday 03-11 (2 wd early), Friday 03-20 (5 wd late): AT = 10, 8, 15 wd, the
+    same at a status date of 03-20 and of 04-24."""
+    schedule = schedule_at([A, B], [progressed(A, 100), done(B, b_finish)], status_date)
+    assert in_days(schedule.es_min) == 10.0
+    assert in_days(schedule.at_min) == at_days
+    assert in_days(schedule.sv_min) == sv_days
+    assert schedule.spi_t == pytest.approx(spi_t)
+
+
+@pytest.mark.parametrize(
+    ("status_date", "at_days", "spi_t"), [("2026-03-13 17:00", 10.0, 0.75), ("2026-03-20 17:00", 15.0, 0.5)]
+)
+def test_while_work_is_left_the_actual_time_runs_to_the_status_date(status_date, at_days, spi_t):
+    """A done, B at 50 %: ES = 7.5 wd, and AT is the status date although A has finished: 7.5 / 10, then
+    7.5 / 15."""
+    schedule = schedule_of([A, B], {"A": 100, "B": 50}, status_date)
+    assert in_days(schedule.at_min) == at_days
+    assert schedule.spi_t == spi_t
+
+
+def test_a_task_at_100_percent_without_actual_finish_keeps_the_actual_time_at_the_status_date():
+    """B earns all its hours but is still in progress, without actual finish: the finish of the work is not
+    known, so AT = 15 wd (status date 03-20) and SPI(t) = 10 / 15, not 10 / 5 read at A's finish."""
+    open_b = {**progressed(B, 100), "status_code": "TK_Active", "act_end_date": ""}
+    schedule = schedule_at([A, B], [progressed(A, 100), open_b], "2026-03-20 17:00")
+    assert in_days(schedule.es_min) == 10.0
+    assert in_days(schedule.at_min) == 15.0
+    assert schedule.spi_t == pytest.approx(2 / 3)
+
+
+def test_work_finished_before_its_plan_starts_has_a_time_variance_and_no_index():
+    """B planned in week 3 (PD = 5 wd), done on 03-06: AT = -5 wd (03-09 to 03-13 before the plan starts). An
+    index on a negative time says nothing; SV(t) = 5 - (-5) = +10 wd."""
+    early = {**done(B_WEEK_3, "2026-03-06 17:00"), "act_start_date": "2026-03-02 08:00"}
+    schedule = schedule_at([B_WEEK_3], [early], "2026-03-20 17:00")
+    assert in_days(schedule.at_min) == -5.0
+    assert in_days(schedule.sv_min) == 10.0
+    assert schedule.spi_t is None
+
+
+def test_an_actual_finish_after_the_status_date_does_not_move_the_actual_time_past_it():
+    """All earned at a status date of Wednesday 03-11 12:00 with B's finish written 03-13: AT = 7.5 wd, the
+    status date, SPI(t) = 10 / 7.5."""
+    schedule = schedule_at([A, B], [progressed(A, 100), done(B, "2026-03-13 17:00")], "2026-03-11 12:00")
+    assert in_days(schedule.at_min) == 7.5
+    assert schedule.spi_t == pytest.approx(10 / 7.5)
 
 
 def test_while_the_plan_asks_for_no_hours_the_status_date_is_the_earned_schedule():
