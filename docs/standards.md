@@ -221,7 +221,7 @@ answer; DECM's status date is P6's data date.
 | 06A212a | Out of sequence | FS (S.AS\|S.FS) < P.FF, SS (S.AS\|S.FS) < P.FS, FF (S.AF\|S.FF) < P.FF, SF (S.AF\|S.FF) < P.FS | X = 0 |
 | 06A401a | Critical path test | longest path, +600 wd moves the finish | pass |
 | 06A501a | Missing baseline dates | without baseline start or finish / all (summaries excluded) | ≤ 5 % |
-| 06A504a / b | Actual start / finish changed | differs, by calendar day, from the latest update at least 28 days older (`status_period_days`) / with that actual | ≤ 10 % |
+| 06A504a / b | Actual start / finish changed | differs, by calendar day, from the latest update at least 28 days older (`status_period_days`) / with that actual in that earlier update | ≤ 10 % |
 | 06A505a | In progress without actual start | % complete > 0 or status in progress, no actual start / with that progress | ≤ 5 % |
 | 06A505b | Complete without actual finish | 100 % or status complete, no actual finish / with that completion | ≤ 5 % |
 | 06A506a | Actual dates after the status date | actual start or finish after the data date / with an actual start | ≤ 5 % |

@@ -135,13 +135,13 @@ flowchart LR
   population -.-> rest
 ```
 
-Un entonnoir part d'un ensemble de lignes : les activités de la mise à jour, ses relations, ou les
-activités de la Baseline. Chaque étape conserve les lignes qui remplissent une condition et cite le
-texte que suit cette condition. Les lignes qui restent après la dernière étape forment la
-population, qui est le dénominateur d'un contrôle. Les lignes comptées forment le numérateur. La
-page **Audit** affiche les étapes sous **Population, step by step** (Population, étape par étape),
-et les lignes dans trois onglets : **Counted** (Comptés), **Checked, not counted** (Vérifiés, non
-comptés) et **Excluded** (Exclus).
+Un entonnoir part d'un ensemble de lignes : les activités de la mise à jour, ses relations, les
+activités de la Baseline, ou celles d'une mise à jour antérieure. Chaque étape conserve les lignes
+qui remplissent une condition et cite le texte que suit cette condition. Les lignes qui restent
+après la dernière étape forment la population, qui est le dénominateur d'un contrôle. Les lignes
+comptées forment le numérateur. La page **Audit** affiche les étapes sous **Population, step by
+step** (Population, étape par étape), et les lignes dans trois onglets : **Counted** (Comptés),
+**Checked, not counted** (Vérifiés, non comptés) et **Excluded** (Exclus).
 
 Cette fiche écrit un entonnoir sur une ligne :
 
@@ -611,12 +611,13 @@ flowchart LR
   n6["relations (39)"]
   n7["into a task [model] (39)"]
   n8["predecessor not complete [DECM 8.0] (26)"]
-  n9["with that actual date in either update [DECM 8.0] (11)"]
-  n10["with that actual date in either update [DECM 8.0] (7)"]
+  n9["with that actual date in the earlier update [DECM 8.0] (8)"]
+  n10["with that actual date in the earlier update [DECM 8.0] (3)"]
   n11["progress reported [DECM 8.0] (11)"]
   n12["completion reported [DECM 8.0] (7)"]
   n13["with an actual start [DECM 8.0] (11)"]
   n14["in the earlier update [DECM 8.0] (21)"]
+  n15["activités de la mise à jour antérieure (29)"]
   c0(["06A204b, 06A211a"])
   c1(["06A205a, 06A209a, 06A506b"])
   c2(["06A208a"])
@@ -639,8 +640,9 @@ flowchart LR
   root --> n6
   n6 --> n7
   n7 --> n8
-  n0 --> n9
-  n0 --> n10
+  root --> n15
+  n15 --> n9
+  n15 --> n10
   n0 --> n11
   n0 --> n12
   n0 --> n13
@@ -662,7 +664,7 @@ flowchart LR
 
 Légende des libellés d'étape qui n'ont pas encore été traduits : `WBS summary` (synthèse WBS),
 `level of effort` (Level of Effort), `predecessor not complete` (prédécesseur non terminé),
-`with that actual date in either update` (avec cette date réelle dans l'une ou l'autre mise à jour),
+`with that actual date in the earlier update` (avec cette date réelle dans la mise à jour antérieure),
 `progress reported` (avancement déclaré), `completion reported` (achèvement déclaré),
 `with an actual start` (avec un début réel), `in the earlier update` (présente dans la mise à jour
 antérieure).
@@ -688,10 +690,12 @@ démonstration.
   population (26) → comptées (0) ; résultat de démonstration 0.00, pass
 - 06A401a : la chaîne de DCMA-12 ; pas d'objet `Funnel` ; résultat de démonstration 1.00, pass
 - 06A501a : activités (30) → population (30) → comptées (1) ; résultat de démonstration 3.33, pass
-- 06A504a : activités (30) → with that actual date in either update [DECM 8.0] (11) → population
-  (11) → comptées (0) ; résultat de démonstration 0.00, pass
-- 06A504b : activités (30) → with that actual date in either update [DECM 8.0] (7) → population (7)
-  → comptées (1) ; résultat de démonstration 14.29, fail
+- 06A504a : activités de la mise à jour antérieure (29) →
+  with that actual date in the earlier update [DECM 8.0] (8) → population (8) → comptées (0) ;
+  résultat de démonstration 0.00, pass
+- 06A504b : activités de la mise à jour antérieure (29) →
+  with that actual date in the earlier update [DECM 8.0] (3) → population (3) → comptées (1) ;
+  résultat de démonstration 33.33, fail
 - 06A505a : activités (30) → progress reported [DECM 8.0] (11) → population (11) → comptées (0) ;
   résultat de démonstration 0.00, pass
 - 06A505b : activités (30) → completion reported [DECM 8.0] (7) → population (7) → comptées (0) ;
@@ -705,10 +709,11 @@ démonstration.
   0.00, pass
 
 L'ensemble de départ `TASK rows` (lignes TASK) de 06A208a contient les lignes de synthèse WBS que
-tous les autres ensembles de départ écartent. La série de démonstration n'en a aucune. L'étape
-`with that actual date in either update` de 06A504a et 06A504b conserve les activités qui ont la
-date dans cette mise à jour, et celles des deux mises à jour qui ont la date dans la mise à jour
-antérieure.
+tous les autres ensembles de départ écartent. La série de démonstration n'en a aucune. 06A504a et
+06A504b partent des activités de la mise à jour antérieure (la plus récente qui précède celle-ci d'au
+moins 28 jours), et non de celles de cette mise à jour. Leur étape
+`with that actual date in the earlier update` conserve les activités qui y ont la date, y compris
+celles supprimées depuis.
 
 ### Points ouverts des contrôles DECM
 
@@ -725,8 +730,9 @@ associés.
 - 06A401a : la fiche compare le chemin critique au chemin que donne une méthode par contrainte. La
   règle exécute le test de glissement de DCMA-12, une approximation et non la méthode de la fiche
   (Backlog, DECM).
-- 06A504a et 06A504b : le dénominateur est l'union des deux mises à jour. Celui de la fiche est
-  l'ensemble des activités qui ont la date dans la mise à jour antérieure (Backlog, DECM).
+- 06A504a et 06A504b : les fiches ne disent pas si une activité supprimée depuis la mise à jour
+  antérieure est modifiée. Elle reste au dénominateur, pas au numérateur, et la note la compte
+  (docstring de la règle).
 - 06A505a : le « in progress » de la fiche est un pourcentage de valeur acquise supérieur à 0 et
   inférieur à 100, et son numérateur compte aussi une fin réelle. La règle retient une activité
   commencée ou un pourcentage d'avancement supérieur à 0, et le seul début réel (Backlog, DECM).

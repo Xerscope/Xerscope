@@ -103,6 +103,11 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- DECM 06A504a and 06A504b (actual starts and finishes changed) divide by the tasks that had the date in the earlier
+  update, those deleted since included, as the v8.0 sheets ask (block 10 step 1). They divided by those of both
+  updates, so the percentage rises when tasks started or finished in between. The tasks listed as checked are those of
+  the earlier update, as they were there: the population says so, and the note names that update and says how many of
+  its tasks were deleted since.
 - User guides (English and French): corrected against the app. **Files** and **Baseline** are two windows, the command
   line has 13 commands, and the tables of options, downloads, Debug blocks and shortcuts are complete. A separate baseline
   file serves the latest update only.

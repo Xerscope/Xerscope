@@ -159,6 +159,15 @@ def _status_period_notes(params: dict) -> list[str]:
     return [f"Compared with the latest update at least {params['status_period_days']:g} days older."]
 
 
+def _changed_date_notes(reported: str) -> Callable[[dict], list[str]]:
+    """The update compared with, then the tasks checked: those ``reported`` ("started", "finished") in it."""
+    checked = (
+        f"Checked = the tasks {reported} in that earlier update: a task {reported} since is excluded, one deleted "
+        "since is still checked. Those not counted are listed with the status and dates they had there."
+    )
+    return lambda params: [*_status_period_notes(params), checked]
+
+
 def _riding_notes(params: dict) -> list[str]:
     return [
         *_status_period_notes(params),
@@ -190,8 +199,8 @@ NOTES: dict[str, Callable[[dict], list[str]]] = {
     "decm_06a211a_high_float": _limit_note("total float", "limit_days", "days"),
     "dcma_12_critical_path_test": _slip_notes,
     "decm_06a401a_critical_path_test": _slip_notes,
-    "decm_06a504a_actual_starts_changed": _status_period_notes,
-    "decm_06a504b_actual_finishes_changed": _status_period_notes,
+    "decm_06a504a_actual_starts_changed": _changed_date_notes("started"),
+    "decm_06a504b_actual_finishes_changed": _changed_date_notes("finished"),
     "decm_06a506c_riding_status_date": _riding_notes,
     "relationship_type": _relationship_type_notes,
     "no_resource": _no_resource_notes,
