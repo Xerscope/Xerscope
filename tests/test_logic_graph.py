@@ -13,8 +13,8 @@ import pandas as pd
 import pytest
 from xerkit import hours, snap, todo
 
-from xerscope.analysis.changelog import changelog, links_compared
-from xerscope.analysis.logic_graph import LogicGraph, links_with_driving, logic_graph
+from xerscope.analysis.updates.changelog import changelog, links_compared
+from xerscope.analysis.updates.logic_graph import LogicGraph, links_with_driving, logic_graph
 from xerscope.viz import logic_graph_assets, logic_graph_data
 
 FIRST, SECOND = "2026-03-02 08:00", "2026-03-09 08:00"

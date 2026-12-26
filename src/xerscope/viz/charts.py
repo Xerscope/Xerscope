@@ -535,7 +535,7 @@ def _widen_dates(update_axis, low, high) -> None:
 
 
 # How each kind of line of the float chart is drawn: the task, then the neighbours picked (the roles of
-# analysis.activity_trail.logic_by_update, written here as text: viz does not import that module).
+# analysis.updates.activity_trail.logic_by_update, written here as text: viz does not import that module).
 LOGIC_DASH = {"task": "solid", "predecessor": "dot", "successor": "dash"}
 LOGIC_ROLE = {"task": "task", "predecessor": "pred", "successor": "succ"}
 NOT_DRIVING_OPACITY = 0.35  # a point whose link does not drive, still readable on both themes
@@ -837,7 +837,7 @@ def build_metric_trend(
 
 
 def build_half_step(steps: pd.DataFrame) -> go.Figure:
-    """Shift of the project finish at each step of a half-step reading (analysis/forensics.py).
+    """Shift of the project finish at each step of a half-step reading (analysis/updates/forensics.py).
 
     One bar per step after the as-scheduled row: working days lost (negative, critical colour) or
     gained (positive, good colour), the finish once the step is applied in the hover.
@@ -863,7 +863,7 @@ def build_half_step(steps: pd.DataFrame) -> go.Figure:
 
 
 def build_slip_trend(series: pd.DataFrame) -> go.Figure:
-    """Finish shown and finish before replanning per update (analysis/forensics.py ``half_step_series``).
+    """Finish shown and finish before replanning per update (analysis/updates/forensics.py ``half_step_series``).
 
     Two lines, as ``build_activity_dates`` draws an activity's: the recalculated finish of each update,
     and where the previous update's plan lands with that update's progress alone. A gap between them,

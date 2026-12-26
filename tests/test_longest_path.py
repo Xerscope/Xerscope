@@ -1,4 +1,4 @@
-"""Longest path of each update and what entered or left it (analysis/longest_path.py): hand cases.
+"""Longest path of each update and what entered or left it (analysis/updates/longest_path.py): hand cases.
 
 Source: AACE RP 29R-03 (rev. April 25, 2011) 3.4.E.9 (the longest path identifies the controlling
 chain) and SVP 2.3.B.6 (the changes that change the longest path, update by update).
@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 from xerkit import active, done, hours, snap, todo
 
-from xerscope.analysis.longest_path import (
+from xerscope.analysis.updates.longest_path import (
     DELETED,
     ENTERED,
     FINISHED,

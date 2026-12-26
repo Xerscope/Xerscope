@@ -15,7 +15,7 @@ from xerkit import FM, active, clndr_data, done, hours, snap, todo
 
 from xerscope.analysis import Baseline
 from xerscope.analysis.against_baseline.evm import schedule_pct
-from xerscope.analysis.progress import committed, milestone_slips, milestone_trend, ppc_series
+from xerscope.analysis.updates.progress import committed, milestone_slips, milestone_trend, ppc_series
 from xerscope.app.diagnostic import p6_export_columns, p6_export_frame, read_p6_export
 from xerscope.store import SnapshotStore
 from xerscope.xer.model import to_datetime

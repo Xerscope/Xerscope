@@ -20,7 +20,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/activity_trail.py": {
+    "analysis/updates/activity_trail.py": {
       "mi": 58.2,
       "mi_rank": "A",
       "cc_max": 4,
@@ -200,7 +200,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/changelog.py": {
+    "analysis/updates/changelog.py": {
       "mi": 32.2,
       "mi_rank": "A",
       "cc_max": 8,
@@ -270,7 +270,7 @@
       "clones": 0,
       "near_clones": 5
     },
-    "analysis/delay_by_code.py": {
+    "analysis/updates/delay_by_code.py": {
       "mi": 52.0,
       "mi_rank": "A",
       "cc_max": 7,
@@ -320,7 +320,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/forensics.py": {
+    "analysis/updates/forensics.py": {
       "mi": 50.9,
       "mi_rank": "A",
       "cc_max": 5,
@@ -340,7 +340,7 @@
       "clones": 0,
       "near_clones": 2
     },
-    "analysis/logic_graph.py": {
+    "analysis/updates/logic_graph.py": {
       "mi": 60.3,
       "mi_rank": "A",
       "cc_max": 9,
@@ -350,7 +350,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/logic_history.py": {
+    "analysis/updates/logic_history.py": {
       "mi": 61.8,
       "mi_rank": "A",
       "cc_max": 7,
@@ -360,7 +360,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/longest_path.py": {
+    "analysis/updates/longest_path.py": {
       "mi": 62.7,
       "mi_rank": "A",
       "cc_max": 5,
@@ -400,7 +400,7 @@
       "clones": 4,
       "near_clones": 2
     },
-    "analysis/progress.py": {
+    "analysis/updates/progress.py": {
       "mi": 42.8,
       "mi_rank": "A",
       "cc_max": 5,
@@ -420,7 +420,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/relationship_changes.py": {
+    "analysis/updates/relationship_changes.py": {
       "mi": 75.1,
       "mi_rank": "A",
       "cc_max": 4,

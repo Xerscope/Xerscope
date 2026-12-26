@@ -297,7 +297,7 @@ def gantt_data(
 ) -> dict:
     """The component's data: rows, links, window and options, all plain JSON values.
 
-    ``links``, ``path``: ``analysis.relationship_changes.RelationshipChanges`` (no link drawn without them);
+    ``links``, ``path``: ``analysis.updates.relationship_changes.RelationshipChanges`` (no link drawn without them);
     ``logic_since``: the update they are compared with; ``task``: ``task_sheet.task_sheet`` of the one picked;
     ``logic_request``: not 0 when the links are awaited; the chart asks for them once (trigger "logic").
     ``sequence``: the row ids highlighted until a task is picked.

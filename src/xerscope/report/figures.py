@@ -12,18 +12,6 @@ import pandas as pd
 
 from ..analysis import AnalysisContext, Baseline, builtin_standards, run_standard, standard_score
 from ..analysis.against_baseline.evm import BaselineOf, evm_series_on_own_baselines
-from ..analysis.changelog import RETROACTIVE_ACTUALS, category_totals, changelog
-from ..analysis.changelog import summary as change_summary
-from ..analysis.delay_by_code import DelayByCode, delay_by_code
-from ..analysis.forensics import HalfStep, half_step, longest_path_float_d
-from ..analysis.longest_path import STAYED, change_counts, due_soon, path_changes
-from ..analysis.progress import (
-    committed,
-    finish_shift_since_first,
-    milestone_slips,
-    milestone_trend,
-    ppc_series,
-)
 from ..analysis.quality.checks import CheckResult
 from ..analysis.schedule.baseline import (
     KIND_CHOSEN,
@@ -34,6 +22,18 @@ from ..analysis.schedule.baseline import (
     KIND_TEXT,
 )
 from ..analysis.schedule.cpm import ScheduleError
+from ..analysis.updates.changelog import RETROACTIVE_ACTUALS, category_totals, changelog
+from ..analysis.updates.changelog import summary as change_summary
+from ..analysis.updates.delay_by_code import DelayByCode, delay_by_code
+from ..analysis.updates.forensics import HalfStep, half_step, longest_path_float_d
+from ..analysis.updates.longest_path import STAYED, change_counts, due_soon, path_changes
+from ..analysis.updates.progress import (
+    committed,
+    finish_shift_since_first,
+    milestone_slips,
+    milestone_trend,
+    ppc_series,
+)
 from ..store import SnapshotStore
 from ..xer import Snapshot
 

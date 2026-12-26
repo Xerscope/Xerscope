@@ -643,7 +643,7 @@ READINGS: dict[str, Reading] = {
         ),
         meaning=(
             "the earlier update is rescheduled with this update's changes one kind at a time "
-            "(analysis/forensics.py); each bar is what that kind did to the finish."
+            "(analysis/updates/forensics.py); each bar is what that kind did to the finish."
         ),
         conclude=(
             "a progress bar deeper than the period (warning `HalfStep.is_slip_beyond_period`) points to a revision "
@@ -1153,7 +1153,7 @@ READINGS: dict[str, Reading] = {
             "Per task, wd of its calendar between its date in W−1 / W−2 and now (reference − current): negative = "
             "later."
         ),
-        source="xerscope (`analysis/progress.py`)",
+        source="xerscope (`analysis/updates/progress.py`)",
     ),
     "gantt_tasks": Reading(
         how=(

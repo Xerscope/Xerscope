@@ -21,8 +21,8 @@ from xerkit import DD, done, todo, xer_text
 
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_standard
 from xerscope.analysis.against_baseline.evm import evm_series
-from xerscope.analysis.progress import ppc_series
 from xerscope.analysis.schedule.cpm import compare_with_stored
+from xerscope.analysis.updates.progress import ppc_series
 from xerscope.anonymize import Anonymizer, LeakError
 from xerscope.store import SnapshotStore
 from xerscope.xer import build_snapshot, load_snapshot

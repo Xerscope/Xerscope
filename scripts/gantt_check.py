@@ -723,7 +723,7 @@ def menu_and_tabs(gantt, check) -> None:
 SLOW_S = 3
 SLOWED = f"""
 import time
-from xerscope.analysis import relationship_changes
+from xerscope.analysis.updates import relationship_changes
 
 computed = relationship_changes.relationship_changes
 

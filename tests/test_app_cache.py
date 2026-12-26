@@ -337,7 +337,7 @@ def test_health_trend_is_computed_on_request_once_and_keeps_numbers_only(app, st
 @pytest.mark.oracle("property")
 def test_each_pair_of_updates_is_read_once_for_the_picked_pair_and_the_series(app, store, monkeypatch):
     """The picked pair is not read again by the series, nor a pair of the series once it is picked."""
-    from xerscope.analysis import forensics
+    from xerscope.analysis.updates import forensics
 
     pairs = []
     original = forensics.half_step
@@ -358,7 +358,7 @@ def test_each_pair_of_updates_is_read_once_for_the_picked_pair_and_the_series(ap
 @pytest.mark.oracle("property")
 def test_half_step_series_is_computed_on_request_once(app, monkeypatch):
     """The page opens on the picked pair alone; the series, one reading per pair of updates, waits for its button."""
-    from xerscope.analysis import forensics
+    from xerscope.analysis.updates import forensics
 
     calls = []
     original = forensics.half_step_series
@@ -465,7 +465,7 @@ def test_ppc_reads_the_week_once_and_again_for_the_other_reading_of_late_commitm
     """The week's milestone commitments and unplanned work are computed once however often the page
     is drawn; unticking "Include commitments late at W-1" recomputes the commitments, which read
     it, and not the unplanned work, which does not. What is kept is what a fresh calculation gives."""
-    from xerscope.analysis import progress
+    from xerscope.analysis.updates import progress
 
     calls = Counter()
 

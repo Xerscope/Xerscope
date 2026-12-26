@@ -14,8 +14,8 @@ from xerscope.analysis.against_baseline.evm import (
     weekly_gains,
     window_weeks,
 )
-from xerscope.analysis.forensics import engine_gap_wd
 from xerscope.analysis.schedule.cpm import ScheduleError
+from xerscope.analysis.updates.forensics import engine_gap_wd
 from xerscope.app import diagnostic, ui, xml_baselines
 from xerscope.app.baseline_export import (
     baseline_export,

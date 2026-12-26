@@ -45,12 +45,12 @@ def logic_graph_data(
     layers: tuple[int, int] = (1, 1),
     previous: str = "",
 ) -> dict:
-    """Return the component's data, all plain JSON values, from the fields of ``analysis.logic_graph.LogicGraph``.
+    """Return the component's data, plain JSON values, from the fields of ``analysis.updates.logic_graph.LogicGraph``.
 
     ``since``: the date of the update compared with, "" when there is none. ``by_update``: the series seen
-    from the task, ``{"updates": status dates, "states": analysis.logic_history.change_by_update, "task":
-    analysis.logic_history.task_by_update}``; without it the cards have no cell per update and there is no history.
-    ``layers``: the links followed before and after the task, as the steppers show them. ``previous``: the
+    from the task, ``{"updates": status dates, "states": analysis.updates.logic_history.change_by_update, "task":
+    analysis.updates.logic_history.task_by_update}``; without it the cards have no cell per update and there is no
+    history. ``layers``: the links followed before and after the task, as the steppers show them. ``previous``: the
     name of the task traced before this one, "" for the first.
     """
     by_update = by_update or {"updates": [], "states": {}, "task": None}

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from ..xer import Snapshot
+from ...xer import Snapshot
 from .logic_graph import links_with_driving
 from .longest_path import longest_path
 

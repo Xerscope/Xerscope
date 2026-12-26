@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 from xerkit import hours, snap, todo
 
-from xerscope.analysis.activity_trail import (
+from xerscope.analysis.updates.activity_trail import (
     BOTH,
     DOWNSTREAM,
     UPSTREAM,

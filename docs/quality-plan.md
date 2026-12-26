@@ -21,7 +21,7 @@ times on one-element arrays; the pages then run it many times.
 
 | Id | Where | Defect | Fix | Status |
 |---|---|---|---|---|
-| ANALYSIS-01 | `analysis/forensics.py:445` | `finish_case` reads a completed activity carrying a Mandatory Finish as what holds the project finish | exclude completed activities before the constraint test; failing-before test | Done in 1078784, refined in 0ba043f (a Mandatory Finish holds the finish only when it carries the project's early finish, read before a Must Finish By) (#344) |
+| ANALYSIS-01 | `analysis/updates/forensics.py:445` | `finish_case` reads a completed activity carrying a Mandatory Finish as what holds the project finish | exclude completed activities before the constraint test; failing-before test | Done in 1078784, refined in 0ba043f (a Mandatory Finish holds the finish only when it carries the project's early finish, read before a Must Finish By) (#344) |
 | APP-01 | `app/cache.py:116` | the Overview score job is keyed on standard ids: a standard re-uploaded under the same id is never scored and the fragment polls every second for ever | key on the standards' content digest; stop polling on a settled error | Done in 578339b (#344): keyed on each standard as written (`_score_identity`), errors settled (`score_errors`) |
 | APP-02 / FEAT-12 | `app/baseline_warnings.py:310` | "no task is linked" and "n tasks linked by GUID" drawn together; the GUID warning fires with nothing renumbered | one line per update, warning only when renumbered tasks stay unlinked (P18 appendix H) | Done in 79dd286 (#344); the reason documented for a P6 XML baseline (no GUID) in 62e4059 (#347) |
 | APP-03 | `app/views/gantt.py:202` | two "Did you mean" buttons share a key when a WBS node and a resource carry the same label: the page stops | key on kind + label | Done in c12e07b (#344) |
@@ -62,7 +62,7 @@ Risks to decide with the maintainer, same form:
 3. **PERF-06 / ANALYSIS-05** DCMA-12 and 06A401a share one 600-day critical path test per update
    (one `memo` on the snapshot). About −30 s per scored update at scale. S. Open: each rule calls
    `rules.critical_path_output`, which runs `cpm.critical_path_test` again.
-4. **PERF-07** `analysis/changelog.py:56`: `Series.map` instead of `.loc` per change row
+4. **PERF-07** `analysis/updates/changelog.py:56`: `Series.map` instead of `.loc` per change row
    (5.6 s → 1.0 s on 58 000 activities), the rest of `_to_frame` vectorised. S.
    Done: every kind of change is read by column (30 000 synthetic activities, 84 000 changes: 5.9 s → 1.4 s,
    same table); `tests/test_weekly.py` holds the number of table lookups.
@@ -118,8 +118,7 @@ and lists every module.
    options, baseline pointers, header), `__init__` re-exporting the 15 pinned names. L, after the
    calendar change (Q2.1), which has landed. Open.
 5. `cli/` package, the lexicon build service to `analysis/ask/build.py`. M. Open.
-6. `analysis/` sub-packages (checks machinery, weekly series, baseline) once the engine session's
-   work merges, with it. L. Open.
+6. `analysis/` sub-packages. L. Done, foldered by what a calculation compares (ADR-0049).
 7. Tests: `tests/app/test_<page>.py` from `test_app.py` (3 127 lines at the audit, 3 198 now),
    fixtures once in `conftest.py`, one module-scoped app per page file (154 launches at the
    audit). M. Open.

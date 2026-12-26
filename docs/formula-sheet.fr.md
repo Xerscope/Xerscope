@@ -358,10 +358,10 @@ Tableau 9. Documents associés
 | Formules 2.5 | [Formules, règles pour un standard d'entreprise](formulas.md#25-rules-for-a-company-standard-only-analysisqualityrulespy-listed-by-xerscope-standards---rules) |
 | Formules 2.6 | [Formules, règles du chemin critique](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmpy-critical_path_test) |
 | Formules 3 | [Formules, valeur acquise](formulas.md#3-earned-value-analysisschedulebaselinepy-analysisagainst_baselineevmpy) |
-| Formules 4 | [Formules, avancement](formulas.md#4-progress-analysisprogresspy-storepy) |
-| Formules 5 | [Formules, journal des modifications](formulas.md#5-changelog-analysischangelogpy) |
-| Formules 5.1 | [Formules, lecture d'une semaine par demi-pas (half-step)](formulas.md#51-half-step-reading-of-a-week-analysisforensicspy) |
-| Formules 5.2 | [Formules, Longest Path de chaque mise à jour](formulas.md#52-longest-path-of-each-update-analysislongest_pathpy) |
+| Formules 4 | [Formules, avancement](formulas.md#4-progress-analysisupdatesprogresspy-storepy) |
+| Formules 5 | [Formules, journal des modifications](formulas.md#5-changelog-analysisupdateschangelogpy) |
+| Formules 5.1 | [Formules, lecture d'une semaine par demi-pas (half-step)](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensicspy) |
+| Formules 5.2 | [Formules, Longest Path de chaque mise à jour](formulas.md#52-longest-path-of-each-update-analysisupdateslongest_pathpy) |
 | Formules 5.3 | [Formules, là où le recalcul s'écarte du fichier](formulas.md#53-where-the-recalculation-departs-from-the-file-apprecalculation_departurespy-debug-block-3) |
 | Formules 6 | [Formules, sortie du CPM (Critical Path Method, méthode du chemin critique) comparée à P6](formulas.md#6-cpm-output-compared-with-p6-analysisschedulecpmpy-compare_with_stored-compare_assignments) |
 | Formules 7 | [Formules, limites connues](formulas.md#7-known-limits) |
@@ -1383,7 +1383,7 @@ l'analyse des retards.
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour.
 - **Source** : xerscope.
-- **Code** : `analysis/changelog.py`, `changelog`.
+- **Code** : `analysis/updates/changelog.py`, `changelog`.
 - **Pour approfondir** : Formules 5.
 
 Le tableau 15 donne la condition de chaque ligne ainsi que l'unité et le calendrier de son `delta`.
@@ -1434,7 +1434,7 @@ Tableau 15. Lignes du journal des modifications
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour.
 - **Source** : xerscope.
-- **Code** : `analysis/changelog.py`, `summary`, `category_totals`, `headline_counts`,
+- **Code** : `analysis/updates/changelog.py`, `summary`, `category_totals`, `headline_counts`,
   `forecast_finish`.
 - **Pour approfondir** : Formules 5.
 
@@ -1450,7 +1450,7 @@ Tableau 15. Lignes du journal des modifications
 - **Cible et statut** : aucune.
 - **Prérequis** : au moins deux mises à jour.
 - **Source** : xerscope.
-- **Code** : `analysis/changelog.py`, `weekly_change_counts`, `weekly_change_matrix`.
+- **Code** : `analysis/updates/changelog.py`, `weekly_change_counts`, `weekly_change_matrix`.
 - **Pour approfondir** : Formules 5.
 
 ## Analyse des retards
@@ -1516,7 +1516,7 @@ Tableau 16. Étapes de la lecture par demi-pas
   calculer garde sa ligne dans la série avec `not read:` suivi de la raison.
 - **Source** : AACE RP 29R-03, MIP 3.4, 3.4.K.4 ; xerscope pour l'ordre des étapes et pour les
   champs que la pratique recommandée ne nomme pas.
-- **Code** : `analysis/forensics.py`, `half_step`, `half_step_series`.
+- **Code** : `analysis/updates/forensics.py`, `half_step`, `half_step_series`.
 - **Pour approfondir** : Formules 5.1.
 - **Point ouvert** : l'ordre dans lequel les types de révision sont appliqués, et l'étape qui reçoit
   les options de calcul, sont des conventions qu'aucune source ne tranche (Formules 5.1).
@@ -1536,7 +1536,7 @@ Tableau 16. Étapes de la lecture par demi-pas
   et quand le glissement dépasse la période.
 - **Prérequis** : deux mises à jour.
 - **Source** : AACE RP 29R-03, 3.4.K.4.f et 3.4.K.4.g.
-- **Code** : `analysis/forensics.py`, `half_step`, `HalfStep.is_slip_beyond_period`.
+- **Code** : `analysis/updates/forensics.py`, `half_step`, `HalfStep.is_slip_beyond_period`.
 - **Pour approfondir** : Formules 5.1.
 
 ### Écart du moteur
@@ -1553,7 +1553,7 @@ Tableau 16. Étapes de la lecture par demi-pas
   quand l'écart n'est pas 0.
 - **Prérequis** : une mise à jour.
 - **Source** : xerscope.
-- **Code** : `analysis/forensics.py`, `engine_gap_wd`.
+- **Code** : `analysis/updates/forensics.py`, `engine_gap_wd`.
 - **Pour approfondir** : Formules 5.1.
 
 ### Cas de fin
@@ -1571,7 +1571,7 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Cible et statut** : aucune.
 - **Prérequis** : une mise à jour.
 - **Source** : aide d'Oracle P6 pour les trois cas ; xerscope pour l'ordre dans lequel ils sont lus.
-- **Code** : `analysis/forensics.py`, `finish_case`.
+- **Code** : `analysis/updates/forensics.py`, `finish_case`.
 - **Pour approfondir** : Formules 5.1.
 
 ### Float du Longest Path
@@ -1587,7 +1587,7 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Cible et statut** : aucune.
 - **Prérequis** : une mise à jour.
 - **Source** : xerscope.
-- **Code** : `analysis/forensics.py`, `longest_path_float_d`.
+- **Code** : `analysis/updates/forensics.py`, `longest_path_float_d`.
 - **Pour approfondir** : Formules 5.1.
 
 ### Révisions par horizon
@@ -1609,7 +1609,7 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Prérequis** : deux mises à jour.
 - **Source** : xerscope ; le lookahead, vu comme l'horizon où le travail est rendu prêt à être
   exécuté, suit le Last Planner System, et aucune source ne fixe de seuil sur cette part.
-- **Code** : `analysis/forensics.py`, `revisions_by_horizon`.
+- **Code** : `analysis/updates/forensics.py`, `revisions_by_horizon`.
 - **Pour approfondir** : Formules 5.1.
 
 ### Longest Path d'une mise à jour
@@ -1627,7 +1627,7 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Cible et statut** : aucune.
 - **Prérequis** : une mise à jour.
 - **Source** : AACE RP 29R-03, 3.4.E.9.
-- **Code** : `analysis/longest_path.py`, `longest_path_funnel`.
+- **Code** : `analysis/updates/longest_path.py`, `longest_path_funnel`.
 - **Pour approfondir** : Formules 5.2.
 
 ### Changements du Longest Path et stabilité
@@ -1649,7 +1649,7 @@ Tableau 16. Étapes de la lecture par demi-pas
   n'est encore ouverte.
 - **Prérequis** : deux mises à jour.
 - **Source** : AACE RP 29R-03, SVP 2.3.B.6 ; xerscope pour le ratio de stabilité.
-- **Code** : `analysis/longest_path.py`, `path_changes`, `path_churn`.
+- **Code** : `analysis/updates/longest_path.py`, `path_changes`, `path_churn`.
 - **Pour approfondir** : Formules 5.2.
 
 ### PPC sur le Longest Path
@@ -1666,7 +1666,7 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Cible et statut** : aucune ; vide quand rien n'a été engagé sur le chemin.
 - **Prérequis** : deux mises à jour.
 - **Source** : xerscope ; le PPC lui-même suit le Last Planner System.
-- **Code** : `analysis/longest_path.py`, `path_commitments`, `path_churn`.
+- **Code** : `analysis/updates/longest_path.py`, `path_commitments`, `path_churn`.
 - **Pour approfondir** : Formules 5.2.
 
 ## Valeur acquise et Earned Schedule
@@ -2146,7 +2146,7 @@ d'une mise à jour à la suivante.
 - **Prérequis** : au moins deux mises à jour pour le graphique.
 - **Source** : xerscope ; le graphique est une analyse de tendance des jalons (milestone trend
   analysis).
-- **Code** : `analysis/progress.py`, `milestone_codes`, `milestone_trend`, `plotted_trend`.
+- **Code** : `analysis/updates/progress.py`, `milestone_codes`, `milestone_trend`, `plotted_trend`.
 - **Pour approfondir** : Formules 4.
 
 ### Glissement d'un jalon
@@ -2164,7 +2164,7 @@ d'une mise à jour à la suivante.
 - **Cible et statut** : aucune.
 - **Prérequis** : la série.
 - **Source** : xerscope.
-- **Code** : `analysis/progress.py`, `milestone_slips`.
+- **Code** : `analysis/updates/progress.py`, `milestone_slips`.
 - **Pour approfondir** : Formules 4.
 
 ## PPC et avancement
@@ -2216,7 +2216,7 @@ flowchart TD
 - **Prérequis** : deux mises à jour consécutives ; sans Data Date dans W rien n'engage.
 - **Source** : Last Planner System pour les engagements de fin ; xerscope pour les engagements de
   début.
-- **Code** : `analysis/progress.py`, `committed`.
+- **Code** : `analysis/updates/progress.py`, `committed`.
 - **Pour approfondir** : Formules 4.
 
 ### Pourcentage du plan réalisé
@@ -2240,7 +2240,7 @@ flowchart TD
   travail ouvert, et quand des Activity ID ont changé.
 - **Source** : Last Planner System, PPC = réalisé / planifié, pour PPC Finish ; xerscope pour PPC
   Start et PPC W/W−1.
-- **Code** : `analysis/progress.py`, `ppc_series`, `percent_kept`.
+- **Code** : `analysis/updates/progress.py`, `ppc_series`, `percent_kept`.
 - **Pour approfondir** : Formules 4.
 
 ### Jalons engagés et travail non planifié
@@ -2258,7 +2258,7 @@ flowchart TD
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour consécutives.
 - **Source** : xerscope.
-- **Code** : `analysis/progress.py`, `committed_milestones`, `unplanned_work`.
+- **Code** : `analysis/updates/progress.py`, `committed_milestones`, `unplanned_work`.
 - **Pour approfondir** : Formules 4.
 
 ### Fiabilité du lookahead
@@ -2280,7 +2280,7 @@ flowchart TD
 - **Prérequis** : n + 2 mises à jour pour l'horizon n.
 - **Source** : Hamzeh, Ballard et Tommelein (2012), Tasks Anticipated et Tasks Made Ready ; xerscope
   pour les horizons de 4 et 8 mises à jour et pour l'engagement pris comme unité.
-- **Code** : `analysis/progress.py`, `planned_for_week`, `lookahead_series`.
+- **Code** : `analysis/updates/progress.py`, `planned_for_week`, `lookahead_series`.
 - **Pour approfondir** : Formules 4.
 
 ### Avancement par activité
@@ -2298,7 +2298,7 @@ flowchart TD
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour consécutives ; la Baseline change les pondérations.
 - **Source** : xerscope.
-- **Code** : `analysis/progress.py`, `progress_delta`, `progressed_tasks`.
+- **Code** : `analysis/updates/progress.py`, `progress_delta`, `progressed_tasks`.
 - **Pour approfondir** : Formules 4.
 
 ### Avancement par WBS et avancement du projet
@@ -2316,7 +2316,7 @@ flowchart TD
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour consécutives.
 - **Source** : xerscope.
-- **Code** : `analysis/progress.py`, `rollup_delta`, `project_progress`.
+- **Code** : `analysis/updates/progress.py`, `rollup_delta`, `project_progress`.
 - **Pour approfondir** : Formules 4.
 
 ### Écart de début et de fin
@@ -2334,7 +2334,7 @@ flowchart TD
 - **Cible et statut** : aucune.
 - **Prérequis** : une mise à jour antérieure pour les colonnes W−1, deux pour les colonnes W−2.
 - **Source** : xerscope ; l'aide d'Oracle ne nomme aucun calendrier pour un écart.
-- **Code** : `analysis/progress.py`, `date_variances`, `moved_variances`.
+- **Code** : `analysis/updates/progress.py`, `date_variances`, `moved_variances`.
 - **Pour approfondir** : Formules 1.1 à 1.4 ; Formules 4.
 
 ## Chiffres des pages Overview et Gantt
@@ -2361,7 +2361,7 @@ mise à jour de comparaison.
 - **Source** : P6, le Finish le plus tardif des activités ; xerscope pour les déplacements et leur
   calendrier.
 - **Code** : `xer/model.py`, `_project_finish` ; `store.py`, `SnapshotStore.summary` ;
-  `analysis/progress.py`, `finish_shift_since_first`.
+  `analysis/updates/progress.py`, `finish_shift_since_first`.
 - **Pour approfondir** : Formules 4.
 
 ### Décomptes d'une mise à jour
@@ -2450,7 +2450,7 @@ mise à jour de comparaison.
 - **Cible et statut** : aucune.
 - **Prérequis** : une mise à jour de comparaison ; vide sans elle.
 - **Source** : xerscope.
-- **Code** : `viz/gantt.py`, `_compare_columns` ; `analysis/progress.py`, `activity_finish_shift`.
+- **Code** : `viz/gantt.py`, `_compare_columns` ; `analysis/updates/progress.py`, `activity_finish_shift`.
 - **Pour approfondir** : Formules 1.1 à 1.4.
 
 ## Ask

@@ -24,9 +24,9 @@ from test_report import built, labelled, ran, ticks
 from xerkit import MON_FRI_8H, active, done, hours, snap, todo, xer_text
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.forensics import half_step
-from xerscope.analysis.longest_path import next_lowest_float, open_path
-from xerscope.analysis.progress import missed_commitments, past_late_dates
+from xerscope.analysis.updates.forensics import half_step
+from xerscope.analysis.updates.longest_path import next_lowest_float, open_path
+from xerscope.analysis.updates.progress import missed_commitments, past_late_dates
 from xerscope.anonymize import Anonymizer
 from xerscope.cli import main
 from xerscope.report.figures import check_results

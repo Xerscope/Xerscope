@@ -3,7 +3,8 @@ from functools import partial
 import pandas as pd
 import streamlit as st
 
-from xerscope.analysis.changelog import (
+from xerscope.analysis.schedule.task_filters import rows_of_tasks, search_mask
+from xerscope.analysis.updates.changelog import (
     category_totals,
     changelog,
     forecast_finish,
@@ -12,7 +13,6 @@ from xerscope.analysis.changelog import (
     weekly_change_counts,
     weekly_change_matrix,
 )
-from xerscope.analysis.schedule.task_filters import rows_of_tasks, search_mask
 from xerscope.app import ui
 from xerscope.app.ask_field import asked_of_update
 from xerscope.app.baselines import baseline_for_checks

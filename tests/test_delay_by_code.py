@@ -1,4 +1,4 @@
-"""Slip due to progress by activity code (analysis/delay_by_code.py): hand cases, known delays, the page.
+"""Slip due to progress by activity code (analysis/updates/delay_by_code.py): hand cases, known delays, the page.
 
 Calendar C8 (Mon-Fri 8 h, Friday 3 April 2026 off), earlier status date Monday 2 March 2026 08:00.
 Shifts are working days, days lost negative. The expected values are computed by hand, or by
@@ -14,7 +14,7 @@ from streamlit.testing.v1 import AppTest
 from test_page_golden import APP
 from xerkit import SM, active, done, hours, labour_assignment, snap, todo, xer_text
 
-from xerscope.analysis.delay_by_code import NO_VALUE, delay_by_code
+from xerscope.analysis.updates.delay_by_code import NO_VALUE, delay_by_code
 
 TWO_WEEKS_LATER = "2026-03-16 08:00"
 M_CIV_E_ELEC = [("M", "Discipline", "CIV"), ("E", "Discipline", "ELEC")]
