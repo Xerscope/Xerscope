@@ -198,7 +198,8 @@ what it computed with what the file stores. The engine applies the following:
 - the four relationship types, with lag on the calendar that the project's option designates
   (the successor's by default);
 - SS lag of a started predecessor, as the project's option says: from its early start, less the
-  lag already expired since its actual start, or from its actual start with the full lag;
+  lag already expired since its actual start, or from its actual start with the full lag; the time
+  the predecessor sat suspended does not count as expired;
 - the nine constraint types, primary and secondary;
 - Retained Logic, Progress Override or Actual Dates, and expected finish dates;
 - resource-dependent activities on their resources' calendars, with driving assignments and
@@ -1489,7 +1490,7 @@ midnight counts no work, with a note.
 
 That the result equals P6's is not something the code proves. It is measured against schedules
 computed by P6 Professional 23.12.1, with a floor per reference set that the tests enforce; the
-lowest floor is 98.2% of stored values reproduced. For the conventions that no reference file
+lowest floor is 99.0% of stored values reproduced. For the conventions that no reference file
 settles, see [docs/cpm.md](cpm.md#conventions-no-reference-file-settles).
 
 Earned value has the following limits, detailed in

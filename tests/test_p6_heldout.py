@@ -17,6 +17,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 from conftest import P6_CORPUS_HINT, missing
+from test_p6_corpus_score import _set_folder
 
 pytestmark = pytest.mark.oracle("p6")
 
@@ -32,27 +33,27 @@ FLOORS = {
     "H7": 1.000,
     "H8": 0.999,
     "H9": 1.000,
-    "H10": 0.982,
+    "H10": 0.998,
     "H11": 1.000,
     "H12": 1.000,
-    "H13": 0.995,
+    "H13": 1.000,
     "H14": 0.996,
     "H15": 0.998,
-    "H16": 0.984,
-    "H17": 0.992,
+    "H16": 1.000,
+    "H17": 0.997,
     "H18": 0.998,
-    "H19": 0.996,
+    "H19": 0.999,
     "H20": 0.997,
     "H21": 1.000,
-    "H22": 0.998,
+    "H22": 0.999,
     "H23": 0.997,
-    "H24": 0.985,
-    "H25": 0.998,
-    "H26": 0.991,
-    "H27": 0.993,
-    "H28": 0.994,
-    "H29": 0.992,
-    "H30": 0.995,
+    "H24": 0.990,
+    "H25": 0.999,
+    "H26": 0.998,
+    "H27": 0.999,
+    "H28": 0.997,
+    "H29": 0.998,
+    "H30": 0.997,
 }
 
 DATES = ["early_start", "early_finish", "late_start", "late_finish"]
@@ -109,12 +110,36 @@ def test_a_value_is_the_same_only_to_the_instant_or_within_a_hundredth(value, ot
     assert same_value(value, other) is expected
 
 
+def test_a_value_moved_apart_is_scored_as_disagreeing(tmp_path):
+    """In the score of a set, a total float row agrees exactly when P6's and xerscope's hours are within 0.01
+    of each other, and a date row when the instants are equal (written here, not read from the comparison).
+    The set is the hand one of tests/test_p6_corpus_score.py with B's late finish and total float, as "P6"
+    gives them, moved by 2 h, so the check is not vacuous.
+    """
+    set_folder = _set_folder(tmp_path)
+    results = pd.read_csv(set_folder / "p6-results.csv")
+    results.loc[results["task_code"] == "B", ["late_finish", "total_float_hr"]] = ["2026-03-04 10:00", 2]
+    results.to_csv(set_folder / "p6-results.csv", index=False)
+
+    from xerscope.crosscheck import p6_heldout_score
+
+    d = p6_heldout_score(set_folder)
+    floats = d[d["field"] == "total_float_hr"]
+    apart = (floats["p6"].astype(float) - floats["xerscope"].astype(float)).abs() >= 0.01
+    assert apart.sum() == 1
+    assert (floats["agree"] == ~apart).all(), floats[floats["agree"] == apart][["case", "p6", "xerscope"]]
+    dates = d[d["field"].isin(["late_start", "late_finish"])]
+    differ = pd.to_datetime(dates["p6"]) != pd.to_datetime(dates["xerscope"])
+    assert differ.sum() == 1
+    assert (dates["agree"] == ~differ).all(), dates[dates["agree"] == differ][["case", "p6", "xerscope"]]
+
+
 @pytest.mark.usefixtures("corpus")
-@pytest.mark.parametrize("name", ["H10", "H16", "H24"])
+@pytest.mark.parametrize("name", ["H10", "H24"])
 def test_the_agreement_with_p6_is_false_wherever_the_values_are_apart(name):
-    """In the score of a held-out set, a total float row agrees exactly when P6's and xerscope's hours are
-    within 0.01 of each other, and a date row when the instants are equal (written here, not read from the
-    comparison). Each of these sets holds rows that differ, so the check is not vacuous."""
+    """The same rule of the score on real rows. Each of these sets holds rows that differ, so the check is not
+    vacuous.
+    """
     d = _score(name)
     floats = d[d["field"] == "total_float_hr"].dropna(subset=["p6", "xerscope"])
     apart = (floats["p6"].astype(float) - floats["xerscope"].astype(float)).abs() >= 0.01
@@ -225,8 +250,11 @@ PINNED = {
         ("H24", "H24-12", "A1180", "late_finish"),
         ("H25", "H25-02", "A1460", "late_start"),
     ],
-    "resource-dependent work under a Mandatory Start: pinned on the span its resources give": [
-        ("H29", "H29-05", "A1710", "late_start")
+    "resource-dependent work under a start constraint: pinned on the span of its early placement": [
+        ("H29", "H29-05", "A1710", "late_start"),
+        ("H16", "H16-04", "A1320", "late_finish"),
+        ("H24", "H24-10", "A1130", "total_float_hr"),
+        ("H10", "H10-07", "A1290", "late_start"),
     ],
     "As Late As Possible resource-dependent work: slid back, off-hours start moved on": [
         ("H23", "H23-05", "A1060", "early_start"),
@@ -324,6 +352,20 @@ PINNED = {
         ("H15", "H15-09", "A1110", "early_start"),
     ],
     "suspended work resumes on its resume date": [("H8", "H8-07", "A1020", "early_start")],
+    "suspended time is not elapsed SS / SF lag": [
+        ("H13", "H13-03", "A1200", "early_start"),
+        ("H13", "H13-10", "A1280", "early_start"),
+        ("H27", "H27-07", "A1240", "early_start"),
+        # SS +24 h on the 24-hour calendar, 10 h elapsed: the data date, 11 Aug 08:00, + 14 h
+        ("H26", "H26-09", "A1220", "early_start"),
+    ],
+    # H13-03 A1130 SS +40 h, late start = its successor's; H13-10 A1200 SS +40 h, 24 h before its successor's
+    "backward pass: suspended time counts as elapsed SS lag": [
+        ("H13", "H13-03", "A1130", "late_start"),
+        ("H13", "H13-03", "A1130", "late_finish"),
+        ("H13", "H13-10", "A1200", "late_start"),
+        ("H13", "H13-10", "A1200", "late_finish"),
+    ],
     "LOE late dates from its links' late dates": [
         ("H8", "H8-01", "A1160", "late_finish"),
         ("H8", "H8-01", "A1160", "total_float_hr"),

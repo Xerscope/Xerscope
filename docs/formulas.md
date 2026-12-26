@@ -695,9 +695,9 @@ snapshot each), so the replanning is read by kind. The baseline is not read.
 
 | Step | Carries from the later update (activities in both updates unless stated) | Changelog categories counted |
 |---|---|---|
-| progress | status date; `status_code`, actual dates, suspend / resume, `phys_complete_pct`, the external early start / late finish bounds; `remain_drtn_hr_cnt` of the activities started in the later update whose remaining duration decreased (3.4.K.4.b: actual start, actual finish, increased percent complete, decreased remaining duration) | Progress |
+| progress | status date; `status_code`, actual dates, suspend / resume, `phys_complete_pct`, the external early start / late finish bounds; `remain_drtn_hr_cnt` of the activities started in the later update whose remaining duration decreased (3.4.K.4.b: actual start, actual finish, increased percent complete, decreased remaining duration), with the resource assignments of those activities | Progress |
 | scope | activities added (their TASK rows, the links and assignments that reach them), deleted (taken out with theirs), `task_type` | Scope, Tasks: type changed |
-| durations | `target_drtn_hr_cnt`, `expect_end_date`, every other `remain_drtn_hr_cnt` that changed (an increase, or a change on work not started: non-progress revisions, 3.4.K.4), the resource assignments | Durations, Resources |
+| durations | `target_drtn_hr_cnt`, `expect_end_date`, every other `remain_drtn_hr_cnt` that changed (an increase, or a change on work not started: non-progress revisions, 3.4.K.4), the resource assignments of every activity but those whose decreased remaining duration went with progress | Durations, Resources |
 | logic | every relationship of the later update (the scope step brought those that reach an added activity; the rest are the links between activities of both updates and the links to other projects) | Relationships |
 | constraints | `cstr_type`, `cstr_date`, `cstr_type2`, `cstr_date2`, the project's Must Finish By | Constraints |
 | calendars and options | `clndr_id`, the calendar definitions, the scheduling options, the planned start | Calendars, Options, Tasks: calendar changed |
@@ -736,12 +736,19 @@ assignments). Conventions no source settles (stated on the page): the order in w
 revision are applied, and the scheduling options, which the RP does not list, read with the
 calendars.
 
+The assignments go with the remaining duration because on Resource Dependent work they give it: "The
+activity's duration is determined by the availability of resources to work on the activity" (Oracle P6
+Professional 24 help, Resource dependent activity). Limit: a crew or a rate changed the week the
+activity progressed reads as progress, as the remaining duration it gives already does; the changelog
+row of that change is still counted at the durations step.
+
 Pinned by tests/test_forensics.py: a week without change moves nothing (property); a 2 wd delay
 absorbed by a 2 wd cut reads −2 at progress and +2 at durations with the finish unmoved; one hand
 case per step; every kind of change at once sums to the recalculated move with residual 0
 (property); the three finish cases; the float under a Must Finish By (P6); the demo series has no
 residual (characterization); a remaining duration increased on started work is a revision, not
-progress (3.4.K.4); the period bound of 3.4.K.4.g; a step counts only the changes it carries; the
+progress (3.4.K.4); resource-dependent work on plan, late, increased or at another rate reads at the
+step its remaining duration does, as its Task Dependent twin; the period bound of 3.4.K.4.g; a step counts only the changes it carries; the
 revisions of a week split at a 6-week lookahead (durations 2 / 2, logic 0 / 1, all 60 % beyond).
 
 **What this reading rests on, measured (Nov 2026, held-out P6 corpus, 359 schedules).** The reading

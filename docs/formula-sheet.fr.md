@@ -1480,9 +1480,9 @@ Tableau 16. Étapes de la lecture par demi-pas
 
 | Étape | Reporté depuis la mise à jour postérieure | Lignes du journal des modifications comptées |
 |---|---|---|
-| progress (avancement) | la Data Date ; le statut, les dates réelles, les dates de suspension et de reprise, `phys_complete_pct`, les bornes de dates externes ; la durée restante des activités commencées dans la mise à jour postérieure dont la durée restante a diminué | Progress |
+| progress (avancement) | la Data Date ; le statut, les dates réelles, les dates de suspension et de reprise, `phys_complete_pct`, les bornes de dates externes ; la durée restante des activités commencées dans la mise à jour postérieure dont la durée restante a diminué, avec leurs affectations de ressources | Progress |
 | scope (périmètre) | les activités ajoutées, avec les relations et les affectations qui les atteignent ; les activités supprimées, retirées avec les leurs ; les types d'activité | Scope ; Tasks, type changed |
-| durations (durées) | `target_drtn_hr_cnt`, `expect_end_date`, toute autre durée restante qui a changé, les affectations de ressources | Durations, Resources |
+| durations (durées) | `target_drtn_hr_cnt`, `expect_end_date`, toute autre durée restante qui a changé, les affectations de ressources des autres activités | Durations, Resources |
 | logic (logique) | toutes les relations de la mise à jour postérieure | Relationships |
 | constraints (contraintes) | les types et les dates de contrainte, et le Must Finish By du projet | Constraints |
 | calendars and options (calendriers et options) | `clndr_id`, les définitions des calendriers, les options de calcul, le début planifié | Calendars, Options ; Tasks, calendar changed |

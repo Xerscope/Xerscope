@@ -36,8 +36,8 @@ against the other:
    H30), frozen before P6 scheduled them, P6's early and late dates and floats read back after F9
    (`tests/reference/fetch_p6_heldout.py`, scored through `crosscheck.p6_heldout_score` by
    `tests/test_p6_heldout.py` and `xerscope crosscheck --p6`). `FLOORS` holds each set's share of
-   values identical to P6 at the last measurement (lowest: H10, 0.982) and fails on any drop;
-   `PINNED` names the corpus activity each rule of the engine was taken from (67 rules, 136
+   values identical to P6 at the last measurement (lowest: H24, 0.990) and fails on any drop;
+   `PINNED` names the corpus activity each rule of the engine was taken from (69 rules, 147
    witnesses), so a regression on one rule is named rather than averaged away.
 2. **Real P6 exports** with stored dates, compared to the minute (`tests/test_cpm.py`: dates,
    floats, longest path flag, LOE dates, assignment dates).

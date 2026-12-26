@@ -10,8 +10,8 @@ Rules, as stated in the probes:
 - As Late As Possible work with no work left runs forward from its bound, at the activity calendar's
   next opening;
 - a Mandatory Start on resource-dependent work pins a late finish: the date's opening plus the span,
-  on the activity calendar, of the work placed forward from the date on its resources' calendars;
-  the assignments run back from it.
+  on the activity calendar, of the work's early placement; the assignments run back from it
+  (tests/test_cpm_resource_start_pin.py).
 The expected values below are hand calculations from those rules, not P6 readings.
 
 Data date Monday 2026-03-02 08:00. C8 = Mon-Fri 08:00-12:00 / 13:00-17:00; C10 = Mon-Fri 08:00-18:00.
@@ -36,7 +36,7 @@ def frame_of(tasks, links=(), resources=(), assignments=()):
 
 def test_a_mandatory_start_pins_the_span_of_the_work_on_its_resources():
     """T on C8, 16 h left, 20 h of work on a resource of C10, Mandatory Start Wed 4 Mar 08:00; Z (C8, 80 h)
-    ends the project Fri 13 Mar 17:00. Forward from the date on C10: Wed 10 h, Thu 10 h: Thu 18:00, a
+    ends the project Fri 13 Mar 17:00. The early placement, from the date on C10: Wed 10 h, Thu 10 h: Thu 18:00, a
     span on C8 of Wed 08:00 to Thu 17:00 = 16 h. The pin's late finish: Wed 08:00 + 16 h on C8 = Thu
     17:00. The assignment runs back 20 h on C10 from its last close at or before it, Thu 17:00: Thu
     9 h, Wed 10 h, Tue 1 h: late start Tue 17:00."""
