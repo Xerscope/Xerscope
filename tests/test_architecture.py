@@ -309,9 +309,58 @@ BASELINE_DOMAIN = {
 }
 
 
+# The folders of app/ (ADR-0049). Each imports only the ones before it; the pages and the scripts read them all.
+APP_FOLDERS = ["access", "base", "baseline", "files", "page", "debug"]
+APP_STILL_FLAT = {  # module not moved yet -> the folder that waits for it; an entry leaves with its module
+    "access": "id_token sign_in",
+    "base": "code_picker file_headers glossary reading session table_filters theme ui xer_columns",
+    "baseline": "baseline_comparison baseline_export baseline_file baseline_warnings baseline_window baselines "
+    "kept_baselines window_draft xml_baselines",
+    "files": "files_window loading",
+    "page": "activity_details ask_field cache downloads explanation_panel gantt_drawing sets state task_panel",
+    "debug": "diagnostic expected_finish_forms recalculation_departures",
+}
+APP_FOLDER_OF = {module: folder for folder, modules in APP_STILL_FLAT.items() for module in modules.split()}
+APP_SCRIPTS = {"streamlit_app", "remote_server"}  # what Streamlit runs: they stay at the root
+
+
 def subpackages():
     """The sub-packages of app/: its folders that hold an ``__init__.py`` (``views`` holds none)."""
     return {path.parent.name for path in APP.glob("*/__init__.py")}
+
+
+def app_rank(module):
+    """The place of a module of app/, named as in APP_EDGES, in the order of imports: its folder's (where it is,
+    else where it is to go), and after them all for a script."""
+    if module in APP_SCRIPTS:
+        return len(APP_FOLDERS)
+    folder = module.split(".")[0] if "." in module else APP_FOLDER_OF[module]
+    return APP_FOLDERS.index(folder)
+
+
+@pytest.mark.oracle("property")
+def test_a_module_of_app_goes_in_a_folder():
+    flat = {path.stem for path in APP.glob("*.py")} - {"__init__"}
+    assert flat == set(APP_FOLDER_OF) | APP_SCRIPTS
+    assert len(APP_FOLDER_OF) == sum(len(modules.split()) for modules in APP_STILL_FLAT.values())  # one folder each
+    assert subpackages() <= set(APP_FOLDERS)
+
+
+@pytest.mark.oracle("property")
+def test_a_folder_of_app_holds_no_code_of_its_own():
+    """Its ``__init__`` is its docstring alone: the graph of imports below leaves it out."""
+    for folder in subpackages():
+        body = ast.parse((APP / folder / "__init__.py").read_text(encoding="utf-8")).body
+        assert [type(statement) for statement in body] == [ast.Expr], f"app/{folder}/__init__.py"
+
+
+@pytest.mark.oracle("property")
+def test_the_folders_of_app_import_one_way():
+    """On the imports written in APP_EDGES, which the test below holds equal to the code's."""
+    back = {
+        (module, read) for module, reads in APP_EDGES.items() for read in reads if app_rank(read) > app_rank(module)
+    }
+    assert back == set()
 
 
 def app_module(name, packages):
@@ -342,18 +391,19 @@ def app_imports(path, packages=frozenset()):
 
 def test_every_form_of_an_import_of_an_app_module_is_read():
     """The reader behind the graph below, one line per form Python allows. The first form is the one
-    the reader missed until 2026-11-22: 22 imports of ``ui`` were invisible to the graph."""
+    the reader missed until 2026-11-22: 22 imports of ``ui`` were invisible to the graph. The names are
+    invented: a module that moves leaves them alone."""
     source = "\n".join(
         [
-            "from xerscope.app import ui, theme",
-            "from xerscope.app.session import counted",
-            "import xerscope.app.cache",
-            "from .downloads import show_download",
+            "from xerscope.app import dial, gauge",
+            "from xerscope.app.lamp import lit",
+            "import xerscope.app.meter",
+            "from .needle import turned",
             "from xerscope.analysis import cpm",
         ]
     )
     names = imported_names(source, ["xerscope", "app"])
-    assert app_modules(names) == {"ui", "theme", "session", "cache", "downloads"}
+    assert app_modules(names) == {"dial", "gauge", "lamp", "meter", "needle"}
 
 
 def test_an_import_from_an_app_sub_package_reads_as_its_dotted_module():
@@ -382,7 +432,8 @@ def test_the_app_modules_import_one_way_and_the_pages_read_each_name_from_its_mo
     domain reading none of the pages' machinery (state, loading, downloads, cache); state.py imported by
     the pages only; no module importing a page and no page importing another; no cycle."""
     packages = subpackages()
-    modules = [*APP.glob("*.py"), *(path for package in packages for path in (APP / package).glob("*.py"))]
+    in_folders = [path for package in packages for path in (APP / package).glob("*.py") if path.stem != "__init__"]
+    modules = [*APP.glob("*.py"), *in_folders]
     graph = {module_key(path): app_imports(path, packages) for path in modules}
     assert set(graph) == set(APP_EDGES), sorted(set(graph) ^ set(APP_EDGES))
     for module, allowed in APP_EDGES.items():
@@ -391,8 +442,10 @@ def test_the_app_modules_import_one_way_and_the_pages_read_each_name_from_its_mo
     pages = {path.stem: app_imports(path) for path in (APP / "views").glob("*.py")}
     assert not {module for module, targets in graph.items() if "views" in targets}
     assert not {page for page, targets in pages.items() if "views" in targets}
+    machinery = {"state", "loading", "downloads", "cache"}
+    assert machinery <= set(graph)  # a name a move left behind would empty the two rules below
     for module in BASELINE_DOMAIN:
-        assert not graph[module] & {"state", "loading", "downloads", "cache"}, module
+        assert not graph[module] & machinery, module
     importers_of_state = {module for module, targets in graph.items() if "state" in targets}
     assert importers_of_state <= {"streamlit_app"}, sorted(
         importers_of_state

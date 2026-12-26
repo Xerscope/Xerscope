@@ -16,6 +16,7 @@ from move_modules import (  # noqa: E402
     rewritten_imports,
     rewritten_text,
     summary,
+    with_anchors,
 )
 
 GATE = {
@@ -391,6 +392,15 @@ def test_a_module_does_not_take_the_place_of_another(repository):
     with pytest.raises(MoveError, match="already"):
         move(repository, GATE, {})
     assert contents(repository) == before
+
+
+@pytest.mark.oracle("property")
+def test_a_link_follows_its_own_heading_and_its_repeats_only():
+    """GitHub numbers the repeats of a heading -1, -2; an anchor that only begins alike is another heading's."""
+    text = "[1](#2-alerts) [2](f.md#2-alerts-1) [3](f.md#2-alerts-by-yard) [4](#2-alertsyard) [5](#2-alerts_old)"
+    assert with_anchors(text, {"2-alerts": "2-bells"}) == (
+        "[1](#2-bells) [2](f.md#2-bells-1) [3](f.md#2-alerts-by-yard) [4](#2-alertsyard) [5](#2-alerts_old)"
+    )
 
 
 @pytest.mark.oracle("property")
