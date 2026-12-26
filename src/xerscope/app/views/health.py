@@ -35,7 +35,7 @@ from xerscope.app.base.session import (
     SNAP_CHOICE,
     counted,
 )
-from xerscope.app.baselines import (
+from xerscope.app.baseline.baselines import (
     baseline_for_checks,
     data_identity,
 )

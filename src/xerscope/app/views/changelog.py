@@ -15,7 +15,7 @@ from xerscope.analysis.updates.changelog import (
 )
 from xerscope.app.ask_field import asked_of_update
 from xerscope.app.base import ui
-from xerscope.app.baselines import baseline_for_checks
+from xerscope.app.baseline.baselines import baseline_for_checks
 from xerscope.app.cache import memo
 from xerscope.app.downloads import csv_download, sources_of
 from xerscope.app.state import open_in_gantt, page_header, require_store

@@ -32,7 +32,7 @@ _ = [
     # Result fields read by the tests on purpose: the contract the tests pin, not read by the app.
     CptResult.shift_h,  # tests/test_cpm.py, tests/test_reference.py
     Resolution.is_exact,  # tests/test_baseline_resolution.py
-    # A field shown by the Debug page through dataclasses.fields(XmlBaseline) (app/xml_baselines.py).
+    # A field shown by the Debug page through dataclasses.fields(XmlBaseline) (app/baseline/xml_baselines.py).
     XmlBaseline.original_project_id,
     # Test-support helpers kept in src/ beside the state they read.
     anonymizers_built,  # tests/test_app.py, tests/test_downloads.py: the anonymizers held in the session

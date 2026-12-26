@@ -530,7 +530,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/baseline_export.py": {
+    "app/baseline/baseline_export.py": {
       "mi": 58.3,
       "mi_rank": "A",
       "cc_max": 7,
@@ -540,7 +540,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/baseline_file.py": {
+    "app/baseline/baseline_file.py": {
       "mi": 60.8,
       "mi_rank": "A",
       "cc_max": 12,
@@ -550,7 +550,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/baseline_warnings.py": {
+    "app/baseline/baseline_warnings.py": {
       "mi": 42.1,
       "mi_rank": "A",
       "cc_max": 14,
@@ -560,7 +560,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/baseline_window.py": {
+    "app/baseline/baseline_window.py": {
       "mi": 39.8,
       "mi_rank": "A",
       "cc_max": 12,
@@ -570,7 +570,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/baselines.py": {
+    "app/baseline/baselines.py": {
       "mi": 46.6,
       "mi_rank": "A",
       "cc_max": 10,
@@ -950,7 +950,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/window_draft.py": {
+    "app/baseline/window_draft.py": {
       "mi": 53.3,
       "mi_rank": "A",
       "cc_max": 9,
@@ -970,7 +970,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/xml_baselines.py": {
+    "app/baseline/xml_baselines.py": {
       "mi": 44.6,
       "mi_rank": "A",
       "cc_max": 12,

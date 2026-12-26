@@ -26,10 +26,11 @@ from xerscope.app.base.session import (
     SNAP_CHOICE,
     data_locked,
 )
-from xerscope.app.baseline_export import is_undecided
-from xerscope.app.baseline_warnings import MATCH_WARN_BELOW
-from xerscope.app.baseline_window import banner_kind
-from xerscope.app.baselines import baseline_for, baseline_for_checks, kind_of
+from xerscope.app.baseline.baseline_export import is_undecided
+from xerscope.app.baseline.baseline_warnings import MATCH_WARN_BELOW
+from xerscope.app.baseline.baseline_window import banner_kind
+from xerscope.app.baseline.baselines import baseline_for, baseline_for_checks, kind_of
+from xerscope.app.baseline.window_draft import open_window
 from xerscope.app.downloads import (
     costs_shown,
 )
@@ -37,7 +38,6 @@ from xerscope.app.loading import (
     LoadJob,
     files_and_projects_label,
 )
-from xerscope.app.window_draft import open_window
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 

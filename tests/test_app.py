@@ -45,10 +45,10 @@ from xerscope.analysis.updates.progress import ppc_of_week, ppc_series
 from xerscope.app.base import theme, ui
 from xerscope.app.base.session import BL_EACH, BL_FILE, BL_PLANNED
 from xerscope.app.base.theme import font_fallback_css
-from xerscope.app.baseline_file import picked_folder_baseline
+from xerscope.app.baseline.baseline_file import picked_folder_baseline
+from xerscope.app.baseline.xml_baselines import with_names
 from xerscope.app.diagnostic import baseline_pointers
 from xerscope.app.downloads import anonymizers_built
-from xerscope.app.xml_baselines import with_names
 from xerscope.csv_safe import csv_safe
 from xerscope.store import SnapshotStore
 from xerscope.viz.gantt import CHROME_PX, ROW_PX
@@ -1286,7 +1286,7 @@ def test_a_folder_baseline_file_no_longer_in_the_folder_is_not_read(tmp_path, mo
 def test_downloads_read_the_folder_baseline_file_by_a_name_of_the_folder_only(tmp_path, monkeypatch):
     """What an anonymized download is built from (``baseline_items``): the export picked in the folder;
     nothing for a name that is not one of the folder's files, whatever path it spells."""
-    from xerscope.app.baseline_file import baseline_items
+    from xerscope.app.baseline.baseline_file import baseline_items
 
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
     monkeypatch.setenv("XERSCOPE_DATA_LOCKED", "true")

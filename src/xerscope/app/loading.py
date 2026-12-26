@@ -29,10 +29,10 @@ from xerscope.app.base.session import (
     parsed_snapshot,
     picked_project_by_file,
 )
-from xerscope.app.baseline_warnings import apply_baseline_choice
+from xerscope.app.baseline.baseline_warnings import apply_baseline_choice
+from xerscope.app.baseline.kept_baselines import keep_only_loaded
+from xerscope.app.baseline.window_draft import open_window
 from xerscope.app.files_window import draw_window, most_recent_first
-from xerscope.app.kept_baselines import keep_only_loaded
-from xerscope.app.window_draft import open_window
 from xerscope.store import DuplicateDataDate, SnapshotStore
 from xerscope.xer import Snapshot, xer_files
 

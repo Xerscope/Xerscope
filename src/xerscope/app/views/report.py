@@ -11,7 +11,7 @@ import streamlit as st
 from xerscope.analysis import builtin_standards
 from xerscope.anonymize import Anonymizer, LeakError
 from xerscope.app.base import ui
-from xerscope.app.baselines import baseline_for, data_identity
+from xerscope.app.baseline.baselines import baseline_for, data_identity
 from xerscope.app.cache import memo, standard_results
 from xerscope.app.downloads import anonymous_exports, built_download, download, downloads_ready
 from xerscope.app.state import baseline_warnings, checks_rule, page_header, require_store, snapshot_picker

@@ -13,7 +13,7 @@ import streamlit as st
 from xerscope.analysis import Baseline
 from xerscope.anonymize import Anonymizer, LeakError
 from xerscope.app.base.session import ANONYMISED, PREPARE_LABEL
-from xerscope.app.baseline_file import baseline_files_tag, baseline_items
+from xerscope.app.baseline.baseline_file import baseline_files_tag, baseline_items
 from xerscope.export import csv_bytes
 from xerscope.xer import RawXer, Snapshot, is_pmxml
 from xerscope.xer.parser import parse_bytes

@@ -26,7 +26,7 @@ from xerscope.app.ask_field import ask_sentence, asked_funnel, asks_for_level_of
 from xerscope.app.base import ui
 from xerscope.app.base.code_picker import pick_activity_code
 from xerscope.app.base.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV, GANTT_ORIGIN, counted
-from xerscope.app.baselines import baseline_for_checks
+from xerscope.app.baseline.baselines import baseline_for_checks
 from xerscope.app.cache import (
     memo,
     metric_result,

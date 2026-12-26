@@ -25,10 +25,10 @@ from conftest import (
 from streamlit.testing.v1 import AppTest
 
 import xerscope
-from xerscope.app import baseline_window, window_draft
 from xerscope.app.base import ui
 from xerscope.app.base.session import BL_EACH, BL_FILE, BL_PLANNED
-from xerscope.app.window_draft import WindowDraft, problems
+from xerscope.app.baseline import baseline_window, window_draft
+from xerscope.app.baseline.window_draft import WindowDraft, problems
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
 GARBAGE = b"not an xer at all\n"
@@ -243,7 +243,7 @@ def test_the_baseline_line_names_the_fallback_only_when_the_window_offers_it(fol
 
 @pytest.mark.oracle("property")
 def test_the_baseline_line_has_no_fallback_in_its_help_without_the_per_file_option(folder, monkeypatch):
-    from xerscope.app import baseline_warnings
+    from xerscope.app.baseline import baseline_warnings
 
     monkeypatch.setattr(baseline_warnings, "baseline_options", lambda *args: ([BL_PLANNED], BL_PLANNED))
     at = read_folder(AppTest.from_file(APP, default_timeout=120).run(), 2)

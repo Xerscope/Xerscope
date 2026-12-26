@@ -1408,7 +1408,7 @@ These items are in the documents bound for `docs/archive/`, are not done in the 
 | `question`, structure proposal | `docs/structure-proposal.md:419` | Move the shared helpers of `rules.py` to their own module? | `src/xerscope/analysis/quality/rules.py:844` | `docs/backlog.md:283` (Structure) |
 | `question`, structure proposal | `docs/structure-proposal.md:420` | Do `app/widgets/`, `app/sidebar/` and a split of `ui.py`? | `src/xerscope/app/base/ui.py:67` | `docs/backlog.md:283` (Structure) |
 | `question`, structure proposal | `docs/structure-proposal.md:421` | Sort `tests/` into sub-folders? | `tests/conftest.py:40` | `docs/backlog.md:283` (Structure) |
-| `question`, structure proposal | `docs/structure-proposal.md:425` | Keep the prefix in names inside sub-packages? | `src/xerscope/app/baseline_file.py:1` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:425` | Keep the prefix in names inside sub-packages? | `src/xerscope/app/baseline/baseline_file.py:1` | `docs/backlog.md:283` (Structure) |
 | `question`, structure proposal | `docs/structure-proposal.md:426` | Take `critical_path_test` out of `cpm.py`? | `src/xerscope/analysis/schedule/cpm.py:2615` | `docs/backlog.md:283` (Structure) |
 | `question`, structure proposal | `docs/structure-proposal.md:427` | Add `cli/__main__.py` when `cli` becomes a package? | `src/xerscope/cli.py:1045` | `docs/backlog.md:283` (Structure) |
 

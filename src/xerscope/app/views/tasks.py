@@ -20,7 +20,7 @@ from xerscope.app.access import sign_in
 from xerscope.app.activity_details import show_activity_details
 from xerscope.app.ask_field import ask_sentence, asked_funnel
 from xerscope.app.base import ui
-from xerscope.app.baselines import baseline_for_checks
+from xerscope.app.baseline.baselines import baseline_for_checks
 from xerscope.app.cache import memo
 from xerscope.app.gantt_drawing import drawing_to_send, send_again
 from xerscope.app.state import page_header, require_store, snapshot_picker

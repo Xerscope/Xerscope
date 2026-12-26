@@ -32,8 +32,8 @@ from xerscope.app.base.session import (
     folder_under_root,
     project_list_key,
 )
-from xerscope.app.baseline_window import baseline_dialog
-from xerscope.app.window_draft import WindowDraft, collect_widgets, draw_foot, repeated_names
+from xerscope.app.baseline.baseline_window import baseline_dialog
+from xerscope.app.baseline.window_draft import WindowDraft, collect_widgets, draw_foot, repeated_names
 from xerscope.store import SnapshotStore
 from xerscope.xer import FileHeader, Snapshot, XerError, baseline_copies, xer_files
 from xerscope.xer.model import HEADER_TABLES, project_counts_text, read_header

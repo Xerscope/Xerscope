@@ -253,8 +253,9 @@ def test_empty_store_is_refused_or_consistent():
 @pytest.fixture
 def session(monkeypatch):
     """The session modules talking to a plain dict instead of st.session_state (no Streamlit runtime)."""
-    from xerscope.app import baseline_export, baseline_file, baselines, cache
+    from xerscope.app import cache
     from xerscope.app.base import session
+    from xerscope.app.baseline import baseline_export, baseline_file, baselines
 
     fake = types.SimpleNamespace(session_state={})
     for module in (baselines, baseline_export, baseline_file, cache, session):
@@ -316,8 +317,9 @@ def test_no_process_wide_cache_in_the_split_modules():
     """The same, in the modules the baseline domain and the caches were split into: two sessions never share."""
     import inspect
 
-    from xerscope.app import baseline_export, baseline_file, baseline_warnings, baseline_window, baselines, cache
+    from xerscope.app import cache
     from xerscope.app.base import session
+    from xerscope.app.baseline import baseline_export, baseline_file, baseline_warnings, baseline_window, baselines
 
     for module in (baselines, baseline_file, baseline_export, baseline_window, baseline_warnings, cache, session):
         source = inspect.getsource(module)

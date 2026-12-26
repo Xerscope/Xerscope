@@ -15,9 +15,10 @@ import xerscope
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, health_history
 from xerscope.analysis.quality.checks import run_metric
 from xerscope.analysis.schedule import baseline as analysis_baseline
-from xerscope.app import baseline_file, baseline_warnings, cache, diagnostic, loading
+from xerscope.app import cache, diagnostic, loading
 from xerscope.app.base import session
 from xerscope.app.base.session import BL_EACH, BL_PLANNED
+from xerscope.app.baseline import baseline_file, baseline_warnings
 from xerscope.store import SnapshotStore
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
@@ -742,7 +743,7 @@ def test_the_score_cards_stop_polling_once_a_standard_settled_in_error(sample_di
 def _missed_tasks_script():
     import streamlit as st
 
-    from xerscope.app.baselines import data_identity
+    from xerscope.app.baseline.baselines import data_identity
     from xerscope.app.cache import metric_result
 
     store = st.session_state["store"]
@@ -860,7 +861,7 @@ def _upload_script():
     import streamlit as st
 
     from xerscope.app.base.session import baseline_upload_key, content_sha256
-    from xerscope.app.window_draft import apply, collect_widgets, draft_from_session
+    from xerscope.app.baseline.window_draft import apply, collect_widgets, draft_from_session
 
     data = st.session_state["contents"]
     st.session_state[baseline_upload_key()] = types.SimpleNamespace(name="bl.xer", getvalue=lambda: data)

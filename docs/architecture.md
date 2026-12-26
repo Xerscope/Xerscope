@@ -181,7 +181,7 @@ A separate baseline file may be a P6 XML export (`xer/pmxml.py`: its `BaselinePr
 to the XER tables `build_snapshot` reads; durations and units in hours, percentages x 100, calendar periods
 ending a minute later than the XML's last working minute). `load_snapshot(..., project_id=)` names the
 baseline. In the per-file mode the export is read for every update whose file holds none
-(`analysis/schedule/baseline_resolution.py`, applied by `app/baselines.py` `_resolved_baseline`): the baseline the update names when
+(`analysis/schedule/baseline_resolution.py`, applied by `app/baseline/baselines.py` `_resolved_baseline`): the baseline the update names when
 the export holds it (exact), else the loaded update whose project the update names, else the baseline the
 versions of the export created just before and after the update's project both hold (`content_digest`); the
 last two are "probable", their `source` says so and every page, warning and download repeats it. An undecided
@@ -208,7 +208,7 @@ Health and Audit panels print it under the check, and the exported notes (summar
 read, the data date of the update shown, where the baseline the page reads comes from (in file,
 fallback, planned dates, a loaded update, a separate file, none) and the rule that picked it, the EV basis, costs on or off, and the count of files and projects; its
 help reads "Baseline used for <update>: <source>" and why the rule applies, and pressing it opens the Files window. The baseline is
-read per page (`app/baselines.py`): Health, Audit and the Gantt read the one assigned in the update's file when
+read per page (`app/baseline/baselines.py`): Health, Audit and the Gantt read the one assigned in the update's file when
 it holds one, else the window's choice (`baseline_for_checks`: P6 Check Schedule and the DCMA items are defined
 on it); Earned value reads the update's own (`baseline_for`), P6's Planned Value of the week, and its series
 each update against its own (`evm.evm_series_on_own_baselines`), blank without one. A baseline picked in the
@@ -424,27 +424,27 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   own (the CSP refuses an inline script), shuts it once an entry is picked. The Debug page is left out on a
   locked deployment (`XERSCOPE_DATA_LOCKED`) unless `XERSCOPE_DEBUG_PAGE=1` (`session.debug_page`). It
   keeps the app out of the file-reading worker processes (`__mp_main__`).
-- **`baselines.py`:** which baseline each update is measured against, as the session chose it:
+- **`baseline/baselines.py`:** which baseline each update is measured against, as the session chose it:
   `baseline_for` (cached per data set), `baseline_for_checks`, the paths that build the `Baseline` of one update (its file's,
   the one resolved from the export, `_resolved_baseline`, the one chosen for an undecided update, the fallback, the planned
   dates, the one picked for the latest update), each setting `kind` and `found_by`; `kind_of`, the one
   classifier; `data_identity` and `_baseline_identity` for the cache keys. Draws nothing.
-- **`baseline_file.py`:** the separate baseline file: picked in the folder (the P6 XML exports next to the
+- **`baseline/baseline_file.py`:** the separate baseline file: picked in the folder (the P6 XML exports next to the
   updates, and every file of its `baselines` subfolder), uploaded, or named by
   `XERSCOPE_BASELINE`; `baseline_items` and `baseline_files_tag` for the downloads and the cache keys.
-- **`baseline_export.py`:** the P6 XML export in use: its index, what the resolution reads of it
+- **`baseline/baseline_export.py`:** the P6 XML export in use: its index, what the resolution reads of it
   (`export_contents`), the resolution of each update (`resolution_of`, cached for the series), the
   baselines read from it (`_export_baseline`, one read per baseline and basis) and the candidates of an
   undecided update (`is_undecided`, `candidates`, `suggestion`).
-- **`baseline_comparison.py`:** the latest update measured on each baseline at hand, in the Baseline window, before
+- **`baseline/baseline_comparison.py`:** the latest update measured on each baseline at hand, in the Baseline window, before
   one is chosen; on demand
-- **`baseline_window.py`:** the Baseline window (`baseline_dialog`, shortcut B): the choices it offers and their names
+- **`baseline/baseline_window.py`:** the Baseline window (`baseline_dialog`, shortcut B): the choices it offers and their names
   (`baseline_options`, `baseline_short_name`, `banner_kind`), the fallback and the choice of each undecided
   update, the per-file table, the option "Link renumbered tasks by GUID".
-- **`baseline_warnings.py`:** the sidebar's Baseline line (`apply_baseline_choice`; shortcut B) and what the sidebar says
+- **`baseline/baseline_warnings.py`:** the sidebar's Baseline line (`apply_baseline_choice`; shortcut B) and what the sidebar says
   about the baseline in use: probable or chosen baselines, undecided updates, pointers not used, a series
   that mixes sources, the Project Baselines the files name but do not hold, the renumbered tasks.
-- **`xml_baselines.py`:** the baselines a P6 XML export holds, held against the baseline each update names
+- **`baseline/xml_baselines.py`:** the baselines a P6 XML export holds, held against the baseline each update names
   (`xml_baselines_table`, `resolution_table`, `baseline_per_file`), for the window and the Debug page.
 - **`cache.py`:** the session's caches of what the pages compute: `memo` (keyed on `data_identity`,
   at most `MEMO_SIZE` entries), `metric_result` and the standard results, `ScoreJob` (`score_job`).
@@ -456,9 +456,9 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`files_window.py`:** the Files window (`st.dialog` "Files", shortcut F): the file listing, uploads and the
   project read from each file; `draw_window` shows it or the Baseline window, whichever `window_section` names.
   `most_recent_first` orders the files to read, latest status date first.
-- **`kept_baselines.py`:** the baseline picked for each update and its file, kept when a newer update is read; the
+- **`baseline/kept_baselines.py`:** the baseline picked for each update and its file, kept when a newer update is read; the
   anonymised downloads cover these files (`baseline_file.baseline_items`).
-- **`window_draft.py`:** the one draft both windows draw from and the one `apply`: nothing applies before Done
+- **`baseline/window_draft.py`:** the one draft both windows draw from and the one `apply`: nothing applies before Done
   (Ctrl+Enter), which reads the files and sets the baseline choice; Esc cancels and drops the draft. Each
   window's foot (`draw_foot`) holds the reasons Done is blocked (`problems`), a link to the other window
   (`switch_window`: the draft is kept, every widget takes a key new to the opening) and Done. One window is
@@ -533,41 +533,43 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `access.sign_in` reads `access.id_token`;
   `remote_server` reads `access.sign_in`;
   `base.ui` reads `base.glossary`, `base.table_filters` and `base.theme`;
-  `explanation_panel`, `task_panel`, `activity_details`, `xml_baselines`, `base.session` and `base.file_headers` read
-  `base.ui`;
-  `kept_baselines` reads `base.session`;
-  `baseline_file` reads `base.file_headers`, `kept_baselines` and `base.session`;
-  `baseline_export` reads `baseline_file`, `base.session` and `xml_baselines`;
-  `baselines` reads `baseline_export`, `baseline_file`, `kept_baselines`, `base.session` and `base.ui`;
-  `cache` reads `baselines`;
+  `explanation_panel`, `task_panel`, `activity_details`, `baseline.xml_baselines`, `base.session` and
+  `base.file_headers` read `base.ui`;
+  `baseline.kept_baselines` reads `base.session`;
+  `baseline.baseline_file` reads `base.file_headers`, `baseline.kept_baselines` and `base.session`;
+  `baseline.baseline_export` reads `baseline.baseline_file`, `base.session` and `baseline.xml_baselines`;
+  `baseline.baselines` reads `baseline.baseline_export`, `baseline.baseline_file`, `baseline.kept_baselines`,
+  `base.session` and `base.ui`;
+  `cache` reads `baseline.baselines`;
   `ask_field` reads `cache`, `loading` and `base.ui`;
-  `window_draft` reads `baseline_file`, `kept_baselines`, `base.session` and `base.ui`;
-  `baseline_comparison` reads `baseline_file`, `baselines`, `kept_baselines`, `base.session`, `base.ui` and
-  `window_draft`;
-  `baseline_window` reads `baseline_comparison`, `baseline_export`, `baseline_file`, `baselines`, `base.session`,
-  `access.sign_in`, `base.ui`, `window_draft` and `xml_baselines`;
-  `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `kept_baselines`,
-  `base.session`, `base.ui` and `window_draft`;
-  `files_window` reads `baseline_window`, `base.file_headers`, `base.session`, `access.sign_in`, `base.ui` and
-  `window_draft`;
-  `loading` reads `baseline_warnings`, `files_window`, `kept_baselines`, `base.reading`, `base.session`,
-  `access.sign_in`, `base.ui` and `window_draft`;
-  `downloads` reads `baseline_file` and `base.session`;
+  `baseline.window_draft` reads `baseline.baseline_file`, `baseline.kept_baselines`, `base.session` and `base.ui`;
+  `baseline.baseline_comparison` reads `baseline.baseline_file`, `baseline.baselines`, `baseline.kept_baselines`,
+  `base.session`, `base.ui` and `baseline.window_draft`;
+  `baseline.baseline_window` reads `baseline.baseline_comparison`, `baseline.baseline_export`,
+  `baseline.baseline_file`, `baseline.baselines`, `base.session`, `access.sign_in`, `base.ui`, `baseline.window_draft`
+  and `baseline.xml_baselines`;
+  `baseline.baseline_warnings` reads `baseline.baseline_export`, `baseline.baseline_file`, `baseline.baseline_window`,
+  `baseline.baselines`, `baseline.kept_baselines`, `base.session`, `base.ui` and `baseline.window_draft`;
+  `files_window` reads `baseline.baseline_window`, `base.file_headers`, `base.session`, `access.sign_in`, `base.ui`
+  and `baseline.window_draft`;
+  `loading` reads `baseline.baseline_warnings`, `files_window`, `baseline.kept_baselines`, `base.reading`,
+  `base.session`, `access.sign_in`, `base.ui` and `baseline.window_draft`;
+  `downloads` reads `baseline.baseline_file` and `base.session`;
   `sets` reads `downloads`, `base.session` and `base.ui`;
   `base.xer_columns` reads `base.table_filters`;
   `diagnostic` reads `expected_finish_forms`, `recalculation_departures`, `base.table_filters` and `base.xer_columns`;
-  `state` reads `baseline_export`, `baseline_warnings`, `baseline_window`, `baselines`, `downloads`, `loading`,
-  `base.session`, `base.ui` and `window_draft`;
+  `state` reads `baseline.baseline_export`, `baseline.baseline_warnings`, `baseline.baseline_window`,
+  `baseline.baselines`, `downloads`, `loading`, `base.session`, `base.ui` and `baseline.window_draft`;
   `streamlit_app` reads `loading`, `base.session`, `access.sign_in`, `base.theme` and `base.ui`.
   `tests/test_architecture.py` compares that sentence with `APP_EDGES`, module by module. `base.ui` is the shared look
-  any module may read. The baseline domain (`baseline_file`, `baseline_export`, `baselines`, `baseline_comparison`,
-  `baseline_window`, `baseline_warnings`) never reads the pages' machinery: `state`, `loading`, `downloads` or
-  `cache`. What it keeps between two runs it holds with `session.session_cache`, keyed on `data_identity`, as the
-  baselines are. `base.xer_columns` reads `base.table_filters` for `as_dates`, so `pv-compare` loads no Streamlit.
-  `state` is read by the pages only. No module reads a page and no page reads another. A new module or a new edge is
-  written here and in `APP_EDGES` in the same change. A module of a sub-package of `app/` (a folder with an
-  `__init__.py`; `views/` has none) is named with its package, `baseline.baselines`; the test reads every form of
-  import, relative included.
+  any module may read. The baseline domain (`baseline.baseline_file`, `baseline.baseline_export`,
+  `baseline.baselines`, `baseline.baseline_comparison`, `baseline.baseline_window`, `baseline.baseline_warnings`)
+  never reads the pages' machinery: `state`, `loading`, `downloads` or `cache`. What it keeps between two runs it
+  holds with `session.session_cache`, keyed on `data_identity`, as the baselines are. `base.xer_columns` reads
+  `base.table_filters` for `as_dates`, so `pv-compare` loads no Streamlit. `state` is read by the pages only. No
+  module reads a page and no page reads another. A new module or a new edge is written here and in `APP_EDGES` in the
+  same change. A module of a sub-package of `app/` (a folder with an `__init__.py`; `views/` has none) is named with
+  its package, `baseline.baselines`; the test reads every form of import, relative included.
 - **`.streamlit/config.toml`:** the light and dark themes (warm neutrals, petrol accent) and server settings
   (localhost only). `xerscope app` runs Streamlit from the app folder, so it applies
   wherever the command is started.
