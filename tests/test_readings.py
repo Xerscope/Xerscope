@@ -19,7 +19,7 @@ import plotly.graph_objects as go
 import pytest
 from conftest import read_folder
 from streamlit.testing.v1 import AppTest
-from test_page_golden import APP, PAGES
+from test_page_golden import APP, PAGES, page_file
 
 import xerscope
 from xerscope.analysis.forensics import STEP_NAMES
@@ -166,7 +166,7 @@ def pages(sample_dir):
         elements = {}
         for current_page in PAGES:
             tables[current_page] = []
-            app.switch_page(f"views/{current_page}.py").run()
+            app.switch_page(page_file(current_page)).run()
             assert not app.exception, (current_page, [error.value for error in app.exception])
             elements[current_page] = list(app.main)
         yield elements, tables

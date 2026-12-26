@@ -48,6 +48,11 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - PPC & progress: what the baseline asks for in the next four weeks. The starts and finishes it dates in the 28 days
   after the status date, and those overdue, beside P6's dates in the update: how many the schedule gives, which come
   late, and the late finish with the least float to act on first.
+- Finishes to come, a page under Progress: the finishes the plan asks for in the next 4, 8 and 13 weeks, beside the most
+  the site ever finished in as much working time, its average and the busiest window of the baseline. After the counts, a
+  word says whether the site held as many before, or the baseline planned it; the page lists its limits. No score and no
+  threshold (GAO-16-89G p. 144 and NDIA PASEG v6.1 10.4.8 for the comparison with the past rate; the words are
+  xerscope's, ADR-0052).
 
 ### Changed
 

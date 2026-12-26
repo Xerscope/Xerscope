@@ -75,7 +75,7 @@ Tableau 1. Ce que lit chaque famille de chiffres
 | Analyse des retards | deux mises à jour, leur journal des modifications et leur recalcul ; la série pour le tableau de toutes les mises à jour | Analyse des retards |
 | Valeur acquise et Earned Schedule (méthode du délai acquis) | une mise à jour et sa Baseline ; la série pour les gains hebdomadaires | Valeur acquise et Earned Schedule |
 | Tendance des jalons | la série | Tendance des jalons |
-| PPC (Percent Plan Complete, pourcentage du plan réalisé) et avancement | deux mises à jour consécutives ; des mises à jour antérieures pour le lookahead (horizon à court terme) ; la Baseline pour les heures acquises | PPC et avancement |
+| PPC (Percent Plan Complete, pourcentage du plan réalisé) et avancement | deux mises à jour consécutives ; des mises à jour antérieures pour le lookahead (horizon à court terme) ; la Baseline pour les heures acquises ; une mise à jour et sa Baseline pour les fins à venir | PPC et avancement |
 | Chiffres de la page Overview | la série | Chiffres des pages Overview et Gantt |
 | Chiffres du Gantt et champ Ask (Interroger) | une mise à jour, sa Baseline et une mise à jour de comparaison | Chiffres des pages Overview et Gantt, Ask |
 
@@ -2349,6 +2349,36 @@ flowchart TD
 - **Source** : xerscope ; l'aide d'Oracle ne nomme aucun calendrier pour un écart.
 - **Code** : `analysis/progress.py`, `date_variances`, `moved_variances`.
 - **Pour approfondir** : Formules 1.1 à 1.4 ; Formules 4.
+
+### Fins à venir
+
+- **Identifiant** : `pace_of_project` : `asked`, `already_due`, `asked_not_in_baseline`,
+  `last_window`, `average`, `best`, `baseline_most`, `asked_ratio`, `pace_reading`.
+- **Affichage** : page **Finishes to come** (Fins à venir), la phrase et la section **The whole
+  project** (Le projet entier) ; téléchargement **Download CSV** (Télécharger le CSV).
+- **Formule** : pour chaque fenêtre de 4, 8 et 13 semaines calendaires après la Data Date, `asked`
+  est le nombre d'activités non terminées dont le Finish tombe au plus tard à sa fin. `best` est le
+  plus grand nombre de fins réelles dans une fenêtre passée de même temps ouvré sur le calendrier du
+  projet, `baseline_most` le plus grand nombre de fins de la Baseline dans une telle fenêtre, sur
+  toute la Baseline. `average` est terminées × temps ouvré de la fenêtre / temps ouvré depuis le
+  premier début réel, et `asked_ratio` est `asked` / `average`.
+- **Entonnoir** : activités de la mise à jour (30) → hors jalons et Level of Effort (25) → non
+  terminées (19) → comptées : Finish dans les 4 semaines (5). Sur les 25, 5 sont finies au plus tard
+  à la Data Date et 1 a une fin réelle plus tardive, que la page compte à part.
+- **Cible et statut** : aucune ; `pace_reading` est un mot, pas un statut. `Held before` (déjà tenu)
+  quand `asked` ne dépasse pas `best`, `Planned, never held` (prévu, jamais tenu) quand il ne
+  dépasse pas `baseline_most`, `Never held, nor planned` (ni tenu, ni prévu) au-dessus des deux. La
+  démonstration donne 5 demandées, 4 au mieux et 7 dans la Baseline, et affiche `Too early to
+  compare` (trop tôt pour comparer) : 49 wd d'historique, et deux fois la fenêtre font 56.
+- **Prérequis** : une mise à jour avec une Data Date ; une Baseline pour `baseline_most` et
+  `asked_not_in_baseline`, vides sans elle. Sans Baseline, plus que `best` donne `Never held`
+  (jamais tenu). Une comparaison demande un historique de deux fois la fenêtre, et dix fins
+  demandées et dix faites.
+- **Source** : GAO-16-89G, page 144, et NDIA PASEG v6.1, 10.4.8, pour la comparaison avec la
+  moyenne ; xerscope pour la meilleure fenêtre, le plus de la Baseline, les mots et leurs limites.
+- **Code** : `analysis/against_baseline/pace.py`, `pace_of_project`, `pace_reading` ;
+  `analysis/schedule/finish_windows.py`.
+- **Pour approfondir** : Formules 4.
 
 ## Chiffres des pages Overview et Gantt
 

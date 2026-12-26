@@ -396,6 +396,11 @@ SECTION_CAPTIONS: dict[str, str] = {
         "Tasks absent from W−1 with an actual start on or before this status date: done outside W−1's "
         "plan, out of the PPC counts."
     ),
+    # progress/pace
+    "The whole project": (
+        "The finishes this update asks for in the next 4, 8 and 13 weeks, beside what the site finished in as much "
+        "working time and the busiest window of the baseline. Milestones and LOE left out."
+    ),
     # report
     "1. Start from a layout": "Your comments are kept when you change layout.",
     "2. Choose the sections": "Tick what the report prints. Up and Down change the order.",
@@ -434,6 +439,28 @@ OWN_BASELINE = (
     "PV, EV, SPI and the Earned Schedule of an update are computed against its own baseline, the one in force at "
     "its status date, as P6 computes its Planned Value. A baseline is made again in the life of a project: two "
     "updates on two baselines are not one trend, and an update without a baseline at hand is left blank."
+)
+
+# What the page Finishes to come does not say, one limit per line of its list.
+PACE_LIMITS = (
+    '"Held before" is not "feasible": the best window may be other work (design, procurement), a crew that has left, '
+    "or many old finishes typed on one date.",
+    '"Never held" is not "impossible": a second crew holds what one crew could not. The page says what to prove, not '
+    "what will happen.",
+    '"Planned, never held" is often a normal ramp: a site that grows also passes its best so far.',
+    '"Never held, nor planned" by one finish is one finish: the two numbers stand side by side, no margin is applied.',
+    "Work added, split finer or renumbered since the baseline adds finishes the baseline does not hold: the column Not "
+    "in the baseline counts them.",
+    'A baseline made again recently already holds the wave: it then reads "Planned, never held".',
+    "The average runs from the first actual start: one task started long before the others lowers it.",
+    "Finishes are not equal: a trade that closes many short tasks counts more than one that closes a few long ones.",
+    "The past is read from the actual dates of the update shown: a date rewritten or a task deleted changes it.",
+    "A window is measured on the project calendar; the dates are P6's, each on its task's own calendar. A finish dated "
+    "in the time off right after the status date (a Saturday, after a Friday evening) is asked, but no window of equal "
+    "working time that starts there holds it: with such finishes, even a plan kept to the day can read "
+    '"Never held, nor planned".',
+    "The limits of ten finishes and two windows of history, and the words, are xerscope's: no source gives them.",
+    "Nothing published shows that using this reading shortens a project.",
 )
 
 FUNNEL_READING = Reading(
@@ -1140,6 +1167,29 @@ READINGS: dict[str, Reading] = {
             '"Not in the update" was deleted: ask why, the baseline still counts its hours.'
         ),
         source="docs/formulas.md §4; the dates are P6's, the list is xerscope's.",
+    ),
+    "pace_windows": Reading(
+        how=(
+            "One row per window to come. Asked: the open tasks this update forecasts to finish in it. Last window, "
+            "Average, Best so far: the finishes made in windows of as much working time of the project calendar, so a "
+            "shutdown to come shortens the past windows too. Baseline's most: the busiest window of the whole "
+            "baseline. Asked / average is blank with less history than twice the window."
+        ),
+        meaning=(
+            "Held before: the site already finished as many. Planned, never held: more than it ever did, no more than "
+            "the baseline planned at its busiest, often a normal ramp. Never held, nor planned: more than both. "
+            "Never held: no baseline to tell a ramp from a wave. The two Too ... to compare: the site has less history "
+            "than twice the window, or fewer than ten finishes were asked or made."
+        ),
+        conclude=(
+            "for a window never held, ask what will be different: a second crew, another sequence, a later date. When "
+            "it was not planned either, look first at the finishes that are not in the baseline."
+        ),
+        source=(
+            "GAO-16-89G p. 144 and NDIA PASEG v6.1 10.4.8 for the comparison with the average; the best window, the "
+            "baseline's most, the limits of ten finishes and two windows and the words are xerscope's "
+            "(docs/formulas.md §4)."
+        ),
     ),
     "ppc_progress": Reading(
         how=(

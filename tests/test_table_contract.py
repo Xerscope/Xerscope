@@ -18,7 +18,7 @@ import pandas as pd
 import pytest
 from conftest import read_folder
 from streamlit.testing.v1 import AppTest
-from test_page_golden import APP, PAGES
+from test_page_golden import APP, PAGES, page_file
 
 from xerscope.app import ui
 
@@ -77,7 +77,7 @@ def pages(sample_dir):
         app = read_folder(AppTest.from_file(APP, default_timeout=180).run())
         visited = {}
         for page in PAGES:
-            app.switch_page(f"views/{page}.py").run()
+            app.switch_page(page_file(page)).run()
             assert not app.exception, (page, [error.value for error in app.exception])
             visited[page] = app.main
         yield visited, app

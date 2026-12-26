@@ -513,4 +513,45 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "within the lookahead": ("Within the lookahead", "int", ""),
     "beyond the lookahead": ("Beyond the lookahead", "int", ""),
     "beyond_pct": ("Share beyond", "pct", ""),
+    # the finishes the next weeks ask for (analysis/against_baseline/pace.py)
+    "weeks": ("Weeks", "int", "Calendar weeks from the status date."),
+    "until": (
+        "Until",
+        "date",
+        "End of the window: the status date plus its weeks, at the same hour, that instant in it.",
+    ),
+    "window_wd": ("Working days (wd)", "d1", "Working days of the project calendar in the window."),
+    "asked": ("Asked", "int", "Open tasks this update forecasts to finish in the window, those already due included."),
+    "already_due": ("Already due", "int", "Of the finishes asked, those dated on or before the status date."),
+    "asked_not_in_baseline": (
+        "Not in the baseline",
+        "int",
+        "Of the finishes asked, those of tasks the baseline does not hold: added, split or renumbered since.",
+    ),
+    "last_window": ("Last window", "int", "Finishes made in as much working time, up to the status date."),
+    "average": (
+        "Average",
+        "d1",
+        "Finishes made x working time of the window / working time since the first actual start. Blank with less "
+        "history than twice the window.",
+    ),
+    "best": ("Best so far", "int", "The most finishes made in any past window of as much working time."),
+    "baseline_most": (
+        "Baseline's most",
+        "int",
+        "The most finishes the baseline plans in any window of as much working time, over the whole plan.",
+    ),
+    "asked_ratio": (
+        "Asked / average",
+        "d2",
+        "2.00: twice the average so far (GAO-16-89G p. 144). No threshold is set.",
+    ),
+    "pace_reading": (
+        "Reading",
+        "text",
+        "What is asked against the best so far, then against the baseline's most. The words are xerscope's.",
+    ),
+    "finished": ("Finished", "int", "Tasks complete with an actual finish on or before the status date."),
+    "open_tasks": ("Open tasks", "int", "Tasks not complete, whatever their forecast finish."),
+    "history_wd": ("History (wd)", "d1", "Working days of the project calendar since the first actual start."),
 }

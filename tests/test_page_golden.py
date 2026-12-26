@@ -31,10 +31,17 @@ pytestmark = pytest.mark.oracle("characterization")
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
 GOLDEN = Path(__file__).parent / "golden" / "pages.json"
 PAGES = ["overview", "gantt", "tasks", "health", "audit", "changelog", "forensics", "earned_value",
-         "milestones", "ppc", "site_items", "report", "export", "messages", "debug"]  # fmt: skip
+         "milestones", "ppc", "pace", "site_items", "report", "export", "messages", "debug"]  # fmt: skip
 TEXTS = {"title", "header", "subheader", "caption", "markdown", "info", "warning", "error", "success", "code"}
 CHOICES = {"selectbox", "multiselect", "toggle", "checkbox", "text_input", "button_group"}
+VIEWS = Path(APP).parent / "views"
 LAYOUT = {"column", "flex_container", "empty"}  # hold or reserve a place, show nothing themselves
+
+
+def page_file(page: str) -> str:
+    """The path ``switch_page`` takes for a page named by its file name, whichever folder of ``views/`` holds it."""
+    (path,) = VIEWS.rglob(f"{page}.py")
+    return str(path.relative_to(VIEWS.parent))
 
 
 def is_reading(element) -> bool:
@@ -81,7 +88,7 @@ def pages(sample_dir):
         app = read_folder(AppTest.from_file(APP, default_timeout=180).run())
         observed = {"sidebar": shown(app.sidebar)}
         for page in PAGES:
-            app.switch_page(f"views/{page}.py").run()
+            app.switch_page(page_file(page)).run()
             assert not app.exception, (page, [e.value for e in app.exception])
             observed[page] = shown(app.main)
         yield observed

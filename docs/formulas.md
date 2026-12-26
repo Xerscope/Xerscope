@@ -571,6 +571,45 @@ before the baseline's date), late within the four weeks, after them, without a d
 done, on time or late within the four weeks. The task named first is the late finish with the lowest total float, then
 the longest delay. The list is xerscope's: neither P6 nor the PAM defines it. Pinned by tests/test_baseline_lookahead.py.
 
+**Finishes to come** (`pace_of_project(update, baseline)`, `analysis/against_baseline/pace.py`; [ADR-0052](adr/0052-finishes-asked-beside-the-most-ever-done.md)): the
+finishes the update asks for in the next n = 4, 8 and 13 weeks, beside those the site made in as much working time.
+Population, in the update and in the baseline: `discrete_tasks`, milestones and LOE left out (PASEG v6.1, 10.4.8). Clock
+(`analysis/schedule/finish_windows.py`): the working minutes of the project calendar from the status date D, negative before it.
+`until` = D + 7n calendar days, as a P6 filter "Finish is on or before"; W = the working minutes from D to `until`. A
+past window (x − W, x] holds the same W, so a shutdown to come shortens it. A finish made: complete, `act_end_date <= D`.
+`asked` goes by date, the windows by working time: a finish in the time off right after D is asked, but stands at 0, the
+start that (0, W] leaves out. `asked` can then pass `baseline_most` in a plan kept to the day.
+
+| Column | Formula |
+|---|---|
+| `asked` | activities not complete with `finish <= until`, those already due included |
+| `already_due` | of these, `finish <= D` |
+| `asked_not_in_baseline` | of `asked`, the Activity IDs the baseline does not hold: added, split or renumbered since |
+| `last_window` | finishes made in (D − W, D] |
+| `average` | `finished × W / history`, `history` = working minutes from the first actual start (on or before D) to D; blank while `history < 2 W` |
+| `best` | the most finishes made in any past window (`most_in_window`: the fullest one always ends on a finish) |
+| `baseline_most` | the same maximum on `bl_finish`, over the whole baseline; blank, with `asked_not_in_baseline`, without a baseline or with the planned dates of the update itself |
+| `asked_ratio` | `asked / average` (GAO-16-89G p. 144: 30 asked where 15 were done is 2); blank when the average is blank or 0 |
+| `window_wd`, `history_wd` | working days of W and of `history` on the project calendar |
+| `finished`, `open_tasks` | finishes made; activities not complete |
+
+`pace_reading` is the first line that applies:
+
+| Condition | Word |
+|---|---|
+| `asked` = 0 | Nothing asked |
+| W = 0 | No working day |
+| `asked <= best` | Held before |
+| `history < 2 W` | Too early to compare |
+| `asked` or `finished` under 10 | Too few to compare |
+| no baseline to read | Never held |
+| `asked <= baseline_most` | Planned, never held |
+| otherwise | Never held, nor planned |
+
+The page counts apart, under the table, the open activities without a finish and the complete ones without an actual
+finish on or before D (`left_out_note`). GAO and PASEG ask for the comparison with the past rate; the best window, the
+baseline's most, the words and the two limits (`HISTORY_WINDOWS`, `LEAST_FINISHES`) are xerscope's. Pinned by tests/test_pace.py.
+
 **Progress delta** (`progress_delta(prev, cur, baseline)`), per activity of either update:
 
 | Column | Formula |

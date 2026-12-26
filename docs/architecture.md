@@ -152,6 +152,7 @@ Week-over-week analysis becomes a groupby; Plotly and Power BI read the same fra
 | `baseline.py` | BL snapshot (or planned dates) → frame `bl_start, bl_finish, bl_labor_hr…` | shared by BEI, missed, late, PV |
 | `ev_since_baseline.py` | an update + its baseline → the hours and plan time gained since the baseline was made; an update + several baselines → what each gives | SPI and SPI(t) since the baseline, the comparison of an undecided update's candidates |
 | `baseline_lookahead.py` | an update + its baseline → the starts and finishes the plan asks for in the next four weeks, with the update's dates | the delay to come, on PPC & progress |
+| `against_baseline/pace.py`, `schedule/finish_windows.py` | an update + its baseline → the finishes asked in the next 4, 8 and 13 weeks, beside the best past window of as much working time, the average and the baseline's busiest window (`pace_of_project`), with a word and a sentence | Finishes to come; the second module counts finishes over windows of equal working time on one update alone ([formulas.md](formulas.md) 4, [ADR-0052](adr/0052-finishes-asked-beside-the-most-ever-done.md)) |
 | `variance_by_group.py` | `earned` + the group of each activity (WBS level 1 or a P6 activity code) → BAC, PV, EV, SV and SPI per group | who carries the SV of the page; the groups add up to it |
 | `week_by_week.py` | two consecutive updates → per task, the hours the week was asked by the first and those the second reports (`work_of_the_week`), summed per week | SPI (4 weeks): the chain of the updates, no baseline |
 | `confidence.py` | two schedules + the hours planned and earned between them → per task, what changed; the share of hours no change touches, the range of the SPI | the confidence line of the two SPIs, the tasks that changed |
@@ -631,10 +632,10 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `Anonymizer.zip_frames` hands them out with the codes of the anonymised extract (dates
   unchanged, cost figures 0 as in the extract).
 - **Pages:** one file per page in `views/` (`overview`, `gantt`, `tasks`, `health`, `audit`, `changelog`,
-  `forensics` for Delay analysis, `earned_value`, `milestones`, `ppc`, `site_items`, `report`, `export`, `messages`,
-  `debug`). A new page goes in the folder of its menu section, `views/progress/` for one of Progress; it is opened by its
-  file name (`state.go_to`), which no other page has. Pages compose analyses and figures; the Plotly figures are built
-  in `viz/`. `messages` lists `SnapshotStore.messages`; Overview
+  `forensics` for Delay analysis, `earned_value`, `milestones`, `ppc`, `progress/pace` for Finishes to come,
+  `site_items`, `report`, `export`, `messages`, `debug`). A new page goes in the folder of its menu section,
+  `views/progress/` for one of Progress; it is opened by its file name (`state.go_to`), which no other page has. Pages
+  compose analyses and figures; the Plotly figures are built in `viz/`. `messages` lists `SnapshotStore.messages`; Overview
   counts them in one line linked to it, and the sidebar (`loading.draw_sidebar`) shows the count from every page.
   What several pages read of one update is in `cache.py`: `project_point` (Overview, Gantt), `ppc_by_week`
   (Overview, PPC). Overview's "To look at" says the PPC and the SPI in the report's words (`report/sections.py`,
@@ -793,6 +794,7 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_duration_cuts.py` | the duration cuts followed: each outcome at its boundary, suspended time, what is no cut, the finish without the cuts to come, the tasks not cut |
 | `test_delay_by_code.py` | the slip by activity code: one hand case per kind of delay, random networks with known delays, the page |
 | `test_baseline_lookahead.py` | what the baseline asks for in the next four weeks: hand-dated tasks, the bounds of the 28 days, the page with and without a baseline |
+| `test_pace.py` | the finishes to come: the published ratios of GAO and Gabai et al., the bounds of the windows and of the guards, each word, relations that hold on any schedule, the page with and without a baseline |
 | `test_variance_by_group.py` | the SV by code value and by WBS level 1: a hand-counted week, the sums, the anonymised export, the page |
 | `test_week_by_week.py` | the weeks of the chain: hand-counted plans, a remaining start, a delay, the demo's last week, the page without a baseline |
 | `test_confidence.py` | the confidence in an SPI and its range: hand-counted weeks and baseline, a renumbered task, the page |
