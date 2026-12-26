@@ -3,7 +3,8 @@
 Target: a few readers outside the home network, on laptops that can install nothing, reach
 `https://xerscope.<tailnet>.ts.net/<random>/`, each signing in with their own passkey
 (ADR-0031). The host publishes no port; visitors come in through Tailscale Funnel, and their TLS ends
-in Caddy: Tailscale forwards bytes it cannot read ([ADR-0046](adr/0046-the-visitors-tls-ends-in-caddy.md)).
+in Caddy: Tailscale forwards bytes it cannot read ([ADR-0046](adr/0046-the-visitors-tls-ends-in-caddy.md)). The guide
+describes one machine; §13 says what changes on two, a firewall between them.
 
 Both names answer TLS 1.3 only. A reader needs a current browser; at the least Chrome 70, Edge 79, Firefox 63 or
 Safari 14 (iOS 12.2), the first with TLS 1.3 ([caniuse](https://caniuse.com/tls1-3)). A company proxy that opens TLS
@@ -261,6 +262,7 @@ The project folder (`/opt/xerscope`) is a copy of the `deploy/` folder of the re
 | On the host | Edit |
 |---|---|
 | `compose.yaml` | nothing |
+| `compose.relay.yaml`, `compose.services.yaml` | nothing: used on two machines only (§13) |
 | `Caddyfile`, `Caddyfile.auth` | nothing (the prefix comes from the environment); readable by everyone (`chmod 644`, like `pki/ca.crt`): Caddy runs as uid 65532 |
 | `pki.sh` | nothing: run once a year (§3); `pki/` is what it writes |
 | `sessions.sh` | nothing: run once (§3); it writes two files of `secrets/` |
@@ -554,7 +556,7 @@ pin a digest (§7).
   and recreate the stack after.
 - [ ] Caddy answers every request, 404 and the redirect to sign in included, with `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy` (`default-src 'self'`: the browser loads scripts, styles, fonts and images from the app alone and connects to it alone, websocket included; `frame-ancestors 'self'`; `object-src 'none'`; `base-uri 'none'`), `Strict-Transport-Security` (with `includeSubDomains`) and `Permissions-Policy` (the CI job `deploy` runs the stack and checks them); no `Server` header except on the 401; `Set-Cookie` gets `Secure`; `/_stcore/metrics` and `/_stcore/agent/*` answer 404 after the sign-in; downloads (`/media/*`) and the page itself (`/`, `index.html`) carry `Cache-Control: no-store`: the visitor's browser keeps the public JS chunks, never a download nor the HTML shell (the schedule data travels on the websocket and is never cached).
 - [ ] Project folder readable by your account only (`.env`: keys in clear; `secrets/` and `pki/*.key` mode 600; `caddy-data/app` and `auth` owned by 65532, mode 700).
-- [ ] No `ports:` anywhere. `egress` network for the two tailscaled (and each Caddy, in their namespace, which reaches Let's Encrypt through it) only; `internal` (Caddy, oauth2-proxy, the app), `identity` (caddy-auth's node, oauth2-proxy, Pocket ID) and `sessions` (oauth2-proxy, its store) have no gateway: the app reaches nothing, the LAN does not reach it, and the public identity node cannot reach it either.
+- [ ] On one machine, no `ports:` anywhere (on two, the checks of §13 done on the real host). `egress` network for the two tailscaled (and each Caddy, in their namespace, which reaches Let's Encrypt through it) only; `internal` (Caddy, oauth2-proxy, the app), `identity` (caddy-auth's node, oauth2-proxy, Pocket ID) and `sessions` (oauth2-proxy, its store) have no gateway: the app reaches nothing, the LAN does not reach it, and the public identity node cannot reach it either.
 - [ ] Caddy: `admin off`, `default_bind 127.0.0.1`; a connection without tailscaled's PROXY protocol header is refused; the log keeps the visitor's IP (the one of that header) and the path, with the prefix replaced by `<prefix>` in the request line, Referer and redirect in the access log, and in the request line and Referer in the error log (global `log` block); it drops Streamlit's XSRF token and session id (WebSocket subprotocol) and the downloaded file's name (the tables export carries the project code).
 - [ ] Caddy answers 403 to a sign-out started by another site and to a WebSocket whose Origin is not `https://<XERSCOPE_HOST>`; signing out clears the site's cookies and storage; more than 30 uploads in ten minutes get 429, a body over 2 MB gets 413.
 - [ ] Caddy refuses with 429, before any sign-in work, a visitor over 300 requests a minute (on each node; per IPv4 address, per IPv6 /64; the CI job `deploy` checks both); the two Caddy containers run the `xerscope-caddy` image (§2 step 3: `list-modules` shows `rate_limit`).
@@ -772,3 +774,132 @@ without an `ok`, whether the check no longer runs, cannot look, or the logs stop
 
 Check it: the line of the run above is in `/var/log/xerscope/` on the logs machine; there,
 `/usr/local/sbin/xerscope-silence <admin@example.com>` sends nothing, and `LOGS=/nowhere` before it sends the mail.
+
+## 13. Two virtual machines
+
+Optional ([ADR-0048](adr/0048-the-relay-and-the-services-on-two-machines.md)): what the Internet reaches on one virtual
+machine, everything it protects on another, the firewall between them. One machine stays the default, and the sections above
+hold for both layouts but for what follows. What this closes, and what stays open: [security.md](security.md), "One
+physical machine".
+
+| | The relay | The services machine |
+|---|---|---|
+| `COMPOSE_FILE` in `.env` | `compose.relay.yaml` | `compose.services.yaml` |
+| Runs | Tailscale and Caddy, twice | the app, oauth2-proxy, its session store, Pocket ID, `issuer-keys`, `lexicon-init` |
+| Holds | the two Tailscale nodes, `caddy-data/`, `pki/ca.crt` | `secrets/`, `readers/`, `pocket-id-data/`, `pki/`, `lexicon/`, the exports |
+| Publishes | nothing | 8501 (the app), 4443 (oauth2-proxy), 1411 (Pocket ID), on its own address |
+
+### The zones and the firewall
+
+- Each machine is in a zone of its own: a virtual switch, or a VLAN up to the firewall, and one network card per machine. Two
+  subnets on one switch are not two zones: the machines would talk without the firewall.
+- The firewall is the only machine in both zones. The hypervisor has no address in either, routes nothing between them, and
+  shares no folder, disk or clipboard with them; its administration is on a network neither reaches.
+- Both machines have a fixed address: the rules, Docker's published ports and what the services believe rest on it.
+
+The firewall lets these flows pass and refuses the rest, IPv6 included, with a line in its log:
+
+| From | To | Port |
+|---|---|---|
+| `<relay-address>` | `<services-address>` | TCP 8501, 4443, 1411 |
+| `<relay-address>` | the Internet, never a private address | TCP 443: Tailscale, Let's Encrypt, the images, Cert Spotter |
+| `<relay-address>` | the firewall, as DNS and time server | 53; UDP 123 |
+| `<services-address>` | the firewall, as time server | UDP 123 |
+| `<relay-address>`, `<services-address>` | `<logs-address>` (§12) | TCP 6514 |
+| `<admin-address>` | the two machines, the logs machine | TCP 22 |
+| `<services-address>` | the Internet, and the firewall's DNS | TCP 80 and 443; 53: opened by hand for an update, then closed |
+| `<relay-address>` | the Internet | TCP 80, if its system's updates need it: the same |
+
+Name the services machine by its address, never "any" nor its whole zone: its containers leave with addresses of their own
+(172.x), so the rule opened for an update does not let them out. Tailscale asks for TCP 443 to any address; UDP makes it
+faster and is optional ([its firewall page](https://tailscale.com/kb/1082/firewall-ports)).
+
+On the two machines, a local firewall too: refuse what comes in, but SSH from your computer.
+
+```bash
+ufw default deny incoming && ufw allow from <admin-address> to any port 22 proto tcp && ufw enable
+```
+
+On the services machine this also keeps the containers from the machine's own programs, SSH first: no other rule does. It does not
+filter the three ports: what Docker publishes bypasses `ufw`
+([Docker's page](https://docs.docker.com/engine/network/packet-filtering-firewalls/#docker-and-ufw)). The firewall between
+the machines does.
+
+### The files
+
+Both machines get the project folder of §4, and the same `.env` (§6) but for these lines:
+
+```
+COMPOSE_FILE=compose.relay.yaml              # compose.services.yaml on the services machine
+XERSCOPE_SERVICES_ADDRESS=<services-address>
+XERSCOPE_RELAY_ADDRESS=<relay-address>       # the one address the services believe about a visitor
+```
+
+`TS_AUTHKEY` and `TS_AUTHKEY_AUTH` go into the relay's alone. Then `docker compose config --quiet` on each prints nothing.
+
+1. On the services machine, §3 except `caddy-data/`: `pki.sh`, the secrets, the readers, Pocket ID's folder.
+2. On the relay, `caddy-data/app` and `caddy-data/auth` (§3), and `pki/ca.crt` copied from the services machine
+   (`chmod 644`): this file only, it is public. Never a `.key`, `secrets/` nor `readers/`.
+3. Start the services, then the relay (§6).
+
+What changes in the life of the stack:
+
+| When | Do |
+|---|---|
+| Once a year, `pki.sh` (§7) | on the services machine, then copy the new `pki/ca.crt` to the relay and recreate the stack on both: until then every page answers 502 |
+| An update (§7) | Caddy's and Tailscale's images on the relay, the others on the services machine: there, open the rule for updates, `docker compose pull`, close it, `docker compose up -d` |
+| The logs (§12) | on the logs machine `sh certs.sh relay` instead of `sh certs.sh`: `log-pki/app/` goes to the services machine, `log-pki/relay/` to the relay. The rest of §12 on both |
+| The daily check of the certificates (§12) | on the relay alone: the public certificates are there, and `pki/ca.crt` ends the same day as the others. The mail of the third day then says that the relay went silent; nothing says it of the services machine |
+
+### Check it on the real host
+
+CI proves that the services have no way out on one machine; it cannot prove your firewall. Do this before any secret is copied,
+and again after a change of the hypervisor's network or of the firewall. On the relay, as root:
+
+| Command | Expected |
+|---|---|
+| `arping -c 3 -I <card> <firewall-address>` | answers: the test works |
+| `arping -c 3 -I <card> <services-address>` | no answer: no common network |
+| `ip route get <services-address>` | `via <firewall-address>` |
+| `ping -6 -c 3 ff02::1%<card>` | the relay and the firewall at most |
+
+The same four on the services machine, with the relay's address. Then, once the services run:
+
+1. From the relay, `curl -sS --max-time 5 https://<services-address>:8501/` ends on a certificate error: the app answers.
+2. **Turn off the firewall's rule for the three ports** and clear its states. The same command must end on a timeout: the app
+   must become unreachable. If it still answers, the traffic does not cross the firewall and the two machines protect
+   nothing: stop there. Turn the rule on again.
+3. From the relay, `curl -sS --max-time 5 telnet://<services-address>:22` ends without an answer, with a line in the firewall's log.
+4. With the rule for updates open, on the services machine:
+
+   ```bash
+   call() { docker compose exec xerscope /app/.venv/bin/python -c "import socket; socket.create_connection(('$1', $2), 5)"; }
+   call <outside-address> 443                # an error: no way out
+   call <services-address> 22                # an error: ufw keeps the machine's own SSH from the containers
+   call oauth2 4443                          # nothing printed: the command works
+   ```
+
+5. The visit: sign in, open a page, sign out. The firewall's log holds no refusal of the relay towards the services.
+
+### Moving from one machine to two, and back
+
+Two new machines, the old one stopped and kept: nothing to undo if it goes wrong. The names, the addresses readers use and
+their passkeys do not change; the site is closed meanwhile.
+
+1. Build both machines, the zones and the rules; do the first checks above.
+2. On both, the project folder and `.env`; no Tailscale key. `docker compose pull`. On the services machine: `sh pki.sh <app-uid>`,
+   a new `secrets/cookie_secret`, `sh sessions.sh` (§3). On the relay: `pki/ca.crt`, and `caddy-data/app` and `caddy-data/auth`, empty.
+3. On the relay, `docker compose create`: it makes the two Tailscale volumes, empty, and starts nothing.
+4. On the old machine, `docker compose down`, and leave it down: **never run both**, they are the same two Tailscale nodes.
+5. Copy from the old one, as root, owners and modes kept (`rsync -a --numeric-ids`), through your computer:
+   - to the services machine: `readers/`, `pocket-id-data/`, `lexicon/`, the exports, `secrets/idp_encryption_key`,
+     `secrets/oidc_client_secret`;
+   - to the relay: `caddy-data/` (Let's Encrypt gives 5 certificates a week), and the content of the volumes
+     `xerscope_tailscale-state` and `xerscope_tailscale-auth-state`: the folder that
+     `docker volume inspect <volume> --format '{{.Mountpoint}}'` gives on each machine.
+6. Start the services, then the relay. Do the checks above, then those of §12: a line of each machine in the logs.
+7. After a week, destroy the old machine's disk: it holds every secret of both.
+
+**Back**, while the old machine is kept: `docker compose down` on both, then start the old one, as it was. An account, a passkey or a
+reader added since is lost, unless `pocket-id-data/` and `readers/` are copied back first. Later: one machine again is `compose.yaml` on the services
+machine (`COMPOSE_FILE` removed), with the relay's `caddy-data/`, volumes and flows, and the relay stopped.

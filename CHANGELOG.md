@@ -37,7 +37,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   Internet reaches, and the services, with the exports, the accounts and the secrets. `compose.relay.yaml` and
   `compose.services.yaml`, chosen by `COMPOSE_FILE` in `.env`; `sh certs.sh relay` for the logs of the second
   (ADR-0048). One machine stays the default and changes nothing. CI starts the services alone and checks that they have
-  no way out.
+  no way out. `docs/deploy.md` §13 has the zones, the flows, the checks on the real host, the move and the way back.
 - Remote stack: a daily check mails when a certificate is near its end or missing, when Certificate Transparency shows a
   certificate of a public name whose key the stack never held, and when the check could not look, and on the third day
   without an "ok", which also tells that the logs stopped arriving (`deploy/logs/certificates.py`, `silence.sh`, ADR-0046). **To do on an existing
