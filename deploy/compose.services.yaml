@@ -1,0 +1,49 @@
+# The services, on two machines (ADR-0048): the app, the sign-in, the data and the secrets. Each service is the one of
+# compose.yaml. In this machine's .env: COMPOSE_FILE=compose.services.yaml
+# Three ports, for the relay only. The firewall between the two machines says so: Docker's ports bypass ufw.
+
+# Docker answers the names of this file itself and passes any other to the DNS of the machine, in the machine's name:
+# a delay when that is refused, a way out when it is not. In a container nothing answers here: refused at once.
+x-dns: &no-name-outside [127.0.0.1]
+
+services:
+  xerscope:
+    extends: {file: compose.yaml, service: xerscope}
+    dns: *no-name-outside
+    ports: ["${XERSCOPE_SERVICES_ADDRESS:?this machine, ADR-0048}:8501:8501"]
+  oauth2-proxy:
+    extends: {file: compose.yaml, service: oauth2-proxy}   # believes XERSCOPE_RELAY_ADDRESS
+    dns: *no-name-outside
+    ports: ["${XERSCOPE_SERVICES_ADDRESS}:4443:4443"]
+  pocket-id:
+    extends: {file: compose.yaml, service: pocket-id}
+    dns: *no-name-outside
+    environment:
+      TRUST_PROXY: ${XERSCOPE_RELAY_ADDRESS:?the relay, ADR-0048}/32
+    ports: ["${XERSCOPE_SERVICES_ADDRESS}:1411:1411"]
+  sessions:
+    extends: {file: compose.yaml, service: sessions}
+  issuer-keys:
+    extends: {file: compose.yaml, service: issuer-keys}
+    dns: *no-name-outside
+  lexicon-init:
+    extends: {file: compose.yaml, service: lexicon-init}
+
+volumes:
+  issuer-keys: {}
+
+secrets:
+  oidc_client_secret: {file: ./secrets/oidc_client_secret}
+  cookie_secret: {file: ./secrets/cookie_secret}
+  idp_encryption_key: {file: ./secrets/idp_encryption_key}
+  sessions_acl: {file: ./secrets/sessions_acl}
+  sessions_client: {file: ./secrets/sessions_client}
+
+# `internal: true` publishes no port. The two networks below are ordinary ones without address translation: what a
+# container sends out keeps its own address, to which nothing outside answers and which no rule of the firewall names.
+x-reachable: &reachable
+  driver_opts: {com.docker.network.bridge.enable_ip_masquerade: "false"}
+networks:
+  internal: *reachable
+  identity: *reachable
+  sessions: {internal: true}

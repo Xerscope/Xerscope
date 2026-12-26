@@ -16,6 +16,7 @@ from move_modules import (  # noqa: E402
     rewritten_imports,
     rewritten_text,
     summary,
+    with_anchors,
 )
 
 GATE = {
@@ -394,6 +395,15 @@ def test_a_module_does_not_take_the_place_of_another(repository):
 
 
 @pytest.mark.oracle("property")
+def test_a_link_follows_its_own_heading_and_its_repeats_only():
+    """GitHub numbers the repeats of a heading -1, -2; an anchor that only begins alike is another heading's."""
+    text = "[1](#2-alerts) [2](f.md#2-alerts-1) [3](f.md#2-alerts-by-yard) [4](#2-alertsyard) [5](#2-alerts_old)"
+    assert with_anchors(text, {"2-alerts": "2-bells"}) == (
+        "[1](#2-bells) [2](f.md#2-bells-1) [3](f.md#2-alerts-by-yard) [4](#2-alertsyard) [5](#2-alerts_old)"
+    )
+
+
+@pytest.mark.oracle("property")
 def test_what_the_script_cannot_decide_is_reported(repository):
     guide = "Open gate_alerts.py, then `gate_links.py`.\nSee yard/gate_alerts.py: `yard/gate_alerts.alerts` counts.\n"
     (repository / "docs/user-guide.md").write_text(guide, encoding="utf-8")
@@ -421,6 +431,33 @@ def test_an_old_path_left_is_reported_whole_and_only_for_the_module():
     assert old_paths(moves, {"docs/user-guide.md": text}) == [
         "docs/user-guide.md:1: yard/gate_links.LINKED",
         "docs/user-guide.md:1: xerscope/crane.NAMES",
+    ]
+
+
+@pytest.mark.oracle("property")
+def test_an_import_kept_in_a_text_is_reported(repository):
+    """Code in a string, run elsewhere: no rule rewrites it, and the tests may never run it."""
+    source = 'SLOWED = """\nfrom xerscope.yard import fence, gate_alerts\n"""\nfrom xerscope.yard import gate_links\n'
+    (repository / "tests/test_slowed.py").write_text(source, encoding="utf-8")
+    subprocess.run(["git", "-C", str(repository), "add", "-A"], check=True)
+
+    report = move(repository, GATE, {"xerscope.yard.gate": "What stands at the gate."})
+
+    assert report.old_paths == ["tests/test_slowed.py:2: from xerscope.yard import fence, gate_alerts"]
+
+
+@pytest.mark.oracle("property")
+def test_only_an_import_of_the_module_itself_is_reported():
+    moves = {**GATE, "xerscope.crane": "xerscope.yard.crane"}
+    text = (
+        "`from xerscope import crane` then `from xerscope.yard import gate_links`\n"
+        "from xerscope.yard import gate_links_page, old_gate_links\n"
+        "from xerscope.yards import gate_links\n"
+        "from xerscope.port import crane\n"
+    )
+    assert old_paths(moves, {"docs/user-guide.md": text}) == [
+        "docs/user-guide.md:1: from xerscope import crane",
+        "docs/user-guide.md:1: from xerscope.yard import gate_links",
     ]
 
 

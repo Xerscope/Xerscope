@@ -143,8 +143,8 @@ uvx vulture@2.16.0 src tests/vulture_whitelist.py  # no dead code: prints nothin
 
 The versions are the ones `.github/workflows/tests.yml` pins (jobs `lint` and `audit`); CI
 also runs the suite in parallel (`uv run pytest -rs -n auto --dist loadfile`) with
-`HYPOTHESIS_PROFILE=ci` (1000 examples per fuzz property instead of 200), the fitness
-check below, `pip-audit` on the lock file, the MPXJ crosscheck on Windows with Java 21 and
+`HYPOTHESIS_PROFILE=ci` (1000 examples per fuzz property instead of 200; a test still running after
+ten minutes is stopped and named), the fitness check below, `pip-audit` on the lock file, the MPXJ crosscheck on Windows with Java 21 and
 25, the image build and scan (on a pull request, only when it touches the `Dockerfile`, the
 lock, `pyproject.toml`, `src/` or the Trivy pin), and the `deploy/` stack. The `test` job ends
 with a CLI smoke test (`xerscope sample`, `info`, `export`); the crosscheck job also runs
@@ -235,9 +235,10 @@ a key of a baseline, a line of the documentation). `old` and `new` are dotted na
 `xerscope` (`analysis.rain_days=analysis.weather.rain_days`); `--doc package=docstring` gives
 the docstring of a package the move creates. The changelog, the decision records, the generated
 files and the golden files are left as they are. What the script cannot decide is printed for a
-reader: a file named without its folder, an old path followed by a dot and a name, a moved module
-that reads `__file__`. It stages what it changed and commits nothing; the same command on a later
-`main` makes the same move again, so a branch that waited is made anew instead of merged.
+reader: a file named without its folder, an old path followed by a dot and a name, an import kept
+in a string, a moved module that reads `__file__`. It stages what it changed and commits nothing;
+the same command on a later `main` makes the same move again, so a branch that waited is made anew
+instead of merged.
 
 **Code fitness.** `uv run python scripts/fitness.py --check tests/fitness_baseline.json`
 measures each module (maintainability index, cyclomatic and cognitive complexity,
@@ -260,8 +261,8 @@ script's `KNOWN` list (Streamlit's own markup). `scripts/windows_check.py` (same
 group, no argument) replays the Files window scenarios in Chromium: the counter and the
 boxes ticked in the page must agree. The `windows` workflow runs it on each pull request
 that touches `src/xerscope/app/`, and gates nothing. The `signed-in` workflow (`scripts/signed_in.py`)
-signs in to the whole of `deploy/` with a passkey, on each pull request that touches it or the app, and
-on Mondays; it gates nothing either. `scripts/speed_check.py` (same group) times every page and the Gantt in
+signs in to the whole of `deploy/` with a passkey, then asks the services' side of two machines for a way out
+(`deploy/ci/no_way_out.sh`), on each pull request that touches it or the app, and on Mondays; it gates nothing either. `scripts/speed_check.py` (same group) times every page and the Gantt in
 Chromium on a project of over 3,000 activities; the `speed` workflow measures the base of a pull request that
 touches the app, then the pull request, on the same runner, and fails when a measure is slower than the
 script's allowance (30 % and 100 ms for a page, 30 % and 16 ms in the Gantt). `scripts/gantt_check.py` (same group,

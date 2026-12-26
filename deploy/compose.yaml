@@ -3,6 +3,9 @@
 # browser, each reader signing in with their own passkey (ADR-0031). For a Linux host with
 # Docker Compose (docs/deploy.md).
 #
+# One machine, the default. On two, the relay and the services: compose.relay.yaml and compose.services.yaml, which
+# take each service from this file (ADR-0048).
+#
 # cp .env.example .env, fill it in, then from this folder:
 #   sh pki.sh <app-uid>          (once a year: the internal CA, docs/deploy.md §3)
 #   sh sessions.sh               (once: the password of the session store, docs/deploy.md §3)
@@ -244,7 +247,8 @@ services:
       - --redirect-url=https://${XERSCOPE_HOST:?the app node, xerscope.<tailnet>.ts.net}/${XERSCOPE_PATH}/oauth2/callback
       - --proxy-prefix=/${XERSCOPE_PATH}/oauth2
       - --reverse-proxy=true
-      - --trusted-proxy-ip=172.30.31.10/32          # Caddy (tailscale's address); unset, every address (CVE-2026-76835)
+      # Caddy: tailscale's address, or the relay's on two machines (ADR-0048); unset, every address (CVE-2026-76835)
+      - --trusted-proxy-ip=${XERSCOPE_RELAY_ADDRESS:-172.30.31.10}/32
       - --upstream=static://202                     # auth only: Caddy proxies the app itself
       - --skip-provider-button=true
       - --oidc-email-claim=sub                      # the readers file lists subs, never reassigned (ASVS 10.5.2)

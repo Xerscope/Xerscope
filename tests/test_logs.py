@@ -220,6 +220,22 @@ def test_a_sender_without_the_app_certificate_is_refused(machines):
     assert not _wait(lambda: "intruder" in machines.received(), 4)
 
 
+def test_the_relay_sends_its_logs_with_a_key_of_its_own(machines):
+    """On two machines (ADR-0048) both write to the same receiver, its settings unchanged. No key is copied from one to
+    the other, and on one machine no second key is made."""
+    pki = machines.folder / "log-pki"
+    assert {folder.name for folder in pki.iterdir()} == {"app", "logs"}
+    subprocess.run(["sh", "certs.sh", "relay"], cwd=machines.folder, check=True, capture_output=True)
+    assert {folder.name for folder in pki.iterdir()} == {"app", "logs", "relay"}
+    assert (pki / "relay" / "tls.key").read_text() != (pki / "app" / "tls.key").read_text()
+    machines.start("logs")
+    for sender in ("app", "relay"):
+        machines.start("app", pki=sender)
+        machines.log(f"from-{sender}")
+        assert _wait(lambda line=f"from-{sender}": line in machines.received()), sender
+        machines.stop("app")
+
+
 def test_a_line_break_in_a_message_does_not_make_a_second_line(machines):
     """ASVS 16.4.1: a sender cannot write a line that looks like another one's."""
     machines.start("logs")

@@ -19,8 +19,9 @@ A heading that names the module changes with it, and the links to that heading f
 What does not: the records of what was decided and released and the files that hold computed values
 (LEFT_ALONE). And what the script cannot decide, which it prints for a reader:
 a bare file name (``rain_days.py``: its folder is not said), an old path followed by a dot and a name
-(``analysis/rain_days.count``: a file beside the module is written like it) and a moved module that
-reads ``__file__``.
+(``analysis/rain_days.count``: a file beside the module is written like it), an import kept in a string
+or in an example (code run elsewhere, which the tests may never run) and a moved module that reads
+``__file__``.
 
 The modules named in this file and in its tests are made up, so that no move rewrites them.
 
@@ -201,7 +202,7 @@ def moved_anchors(before: str, after: str) -> dict[str, str]:
 def with_anchors(text: str, anchors: dict[str, str]) -> str:
     """``text`` with each link to a renamed heading following it (and to its repeats, numbered -1, -2 by GitHub)."""
     for old, new in anchors.items():
-        text = text.replace(f"#{old}", f"#{new}")
+        text = re.sub(rf"#{re.escape(old)}(?=(?:-\d+)?(?![\w-]))", f"#{new}", text)
     return text
 
 
@@ -318,11 +319,16 @@ def bare_names(moves: dict[str, str], texts: dict[str, str]) -> list[str]:
 def old_paths(moves: dict[str, str], texts: dict[str, str]) -> list[str]:
     """ "path:line: what is written" where ``texts``, rewritten, still give a moved module its old path.
 
-    The form the rules leave: the path, then a dot and a name (``yard/gate_alerts.alerts``), which a file beside the
-    module is written like (``yard/gate_alerts.css``).
+    Two forms the rules leave: the path, then a dot and a name (``yard/gate_alerts.alerts``), which a file beside the
+    module is written like (``yard/gate_alerts.css``); an import that is no statement of its file (``from xerscope.yard
+    import gate_alerts`` in a string, in an example of the documentation).
     """
     paths = [as_written(old, new)[0].replace(".", "/") for old, new in moves.items()]
-    left = re.compile(rf"(?<![\w.-])(?:{'|'.join(map(re.escape, paths))})(?![\w/-])[\w.]*")
+    forms = [rf"(?<![\w.-])(?:{'|'.join(map(re.escape, paths))})(?![\w/-])[\w.]*"]
+    for old in moves:
+        package, _, name = old.rpartition(".")
+        forms.append(rf"\bfrom {re.escape(package)} import [\w, ]*\b{re.escape(name)}\b")
+    left = re.compile("|".join(forms))
     return [found for path in sorted(texts) for found in lines_matching(left, path, texts[path])]
 
 

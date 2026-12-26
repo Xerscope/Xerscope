@@ -270,6 +270,8 @@ identical (234 differ).
       app lives as long: Pocket ID v2 keeps no list of its access tokens (ADR-0031, 7.4.1). Read again with v3.
 - [ ] Verify on the new host: the logs machine (docs/deploy.md §12, ADR-0045), its four checks. Until then ASVS
       16.4.3 is open.
+- [ ] Verify on the new host, if on two machines (docs/deploy.md §13, ADR-0048): the checks of the real firewall, its rule
+      turned off included, a first certificate through the real Funnel, and a line of each machine in the logs.
 - [ ] Verify on the new host: the daily certificate check (docs/deploy.md §12): its first line, a mail from
       `xerscope-silence`, and how long Cert Spotter takes to show a renewed certificate (not measured).
 - [ ] Nobody watches the logs machine itself, and whoever is root on the app's machine can write the check's daily "ok"

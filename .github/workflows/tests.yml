@@ -70,6 +70,7 @@ jobs:
         os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["windows-latest", "ubuntu-latest"]' || '["ubuntu-latest"]') }}
         python: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["3.11", "3.13", "3.14"]' || '["3.11", "3.14"]') }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45  # the longest run took 22 minutes; without a limit a stuck run holds its runner for 6 hours
     env:
       XERSCOPE_REQUIRE: reference,p6-corpus
       # The fuzz tests draw 1000 examples per property instead of 200 (tests/conftest.py): about
@@ -95,8 +96,11 @@ jobs:
           uv run python tests/reference/fetch_p6_heldout.py
       # One process per core, a whole test file per process: the files share nothing, and the app
       # tests keep the app their file starts once (module fixtures).
+      # A test still running after ten minutes is stuck: its process prints where it waits and ends, the
+      # report names the test, and the other files are run to their end. The process is not replaced: the
+      # new one would run the same test again.
       - name: Tests (parser, model, CPM against P6, checks, app pages)
-        run: uv run pytest -rs -n auto --dist loadfile
+        run: uv run pytest -rs -n auto --dist loadfile --durations=10 --max-worker-restart=0 -o faulthandler_timeout=600 -o faulthandler_exit_on_timeout=true
       - name: CLI smoke test
         run: |
           uv run xerscope sample --out data/sample

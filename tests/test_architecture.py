@@ -16,7 +16,8 @@ LAYERS = {  # layer -> exactly what it imports from the other layers
     "dalux": set(),  # reads its own file format: imports nothing of xerscope
     "store": {"xer", "config"},
     "export": {"store", "config", "csv_safe"},
-    "anonymize": {"xer", "export"},
+    "own_words": {"xer"},
+    "anonymize": {"xer", "export", "own_words"},
     "analysis": {"xer", "store", "dalux.P6Names", "dalux.matching_text"},
     "viz": {"config", "analysis.wbs.ROOT"},
     "report": {"store", "xer", "analysis", "viz"},
@@ -165,7 +166,7 @@ def test_the_folders_of_analysis_import_one_way():
 def test_a_folder_holds_at_most_ten_modules():
     folders = {path.parent for path in SRC.rglob("*.py")}
     counts = {
-        str(folder.relative_to(SRC)): len([path for path in folder.glob("*.py") if path.stem != "__init__"])
+        folder.relative_to(SRC).as_posix(): len([path for path in folder.glob("*.py") if path.stem != "__init__"])
         for folder in folders
     }
     assert {folder: count for folder, count in counts.items() if count > FOLDER_LIMIT} == CROWDED
@@ -349,6 +350,14 @@ def test_a_module_of_app_goes_in_a_folder():
 
 
 @pytest.mark.oracle("property")
+def test_a_folder_of_app_holds_no_code_of_its_own():
+    """Its ``__init__`` is its docstring alone: the graph of imports below leaves it out."""
+    for folder in subpackages():
+        body = ast.parse((APP / folder / "__init__.py").read_text(encoding="utf-8")).body
+        assert [type(statement) for statement in body] == [ast.Expr], f"app/{folder}/__init__.py"
+
+
+@pytest.mark.oracle("property")
 def test_the_folders_of_app_import_one_way():
     """On the imports written in APP_EDGES, which the test below holds equal to the code's."""
     back = {
@@ -385,18 +394,19 @@ def app_imports(path, packages=frozenset()):
 
 def test_every_form_of_an_import_of_an_app_module_is_read():
     """The reader behind the graph below, one line per form Python allows. The first form is the one
-    the reader missed until 2026-11-22: 22 imports of ``ui`` were invisible to the graph."""
+    the reader missed until 2026-11-22: 22 imports of ``ui`` were invisible to the graph. The names are
+    invented: a module that moves leaves them alone."""
     source = "\n".join(
         [
-            "from xerscope.app import ui, theme",
-            "from xerscope.app.session import counted",
-            "import xerscope.app.cache",
-            "from .downloads import show_download",
+            "from xerscope.app import dial, gauge",
+            "from xerscope.app.lamp import lit",
+            "import xerscope.app.meter",
+            "from .needle import turned",
             "from xerscope.analysis import cpm",
         ]
     )
     names = imported_names(source, ["xerscope", "app"])
-    assert app_modules(names) == {"ui", "theme", "session", "cache", "downloads"}
+    assert app_modules(names) == {"dial", "gauge", "lamp", "meter", "needle"}
 
 
 def test_an_import_from_an_app_sub_package_reads_as_its_dotted_module():
@@ -425,7 +435,8 @@ def test_the_app_modules_import_one_way_and_the_pages_read_each_name_from_its_mo
     domain reading none of the pages' machinery (state, loading, downloads, cache); state.py imported by
     the pages only; no module importing a page and no page importing another; no cycle."""
     packages = subpackages()
-    modules = [*APP.glob("*.py"), *(path for package in packages for path in (APP / package).glob("*.py"))]
+    in_folders = [path for package in packages for path in (APP / package).glob("*.py") if path.stem != "__init__"]
+    modules = [*APP.glob("*.py"), *in_folders]
     graph = {module_key(path): app_imports(path, packages) for path in modules}
     assert set(graph) == set(APP_EDGES), sorted(set(graph) ^ set(APP_EDGES))
     for module, allowed in APP_EDGES.items():
@@ -434,8 +445,10 @@ def test_the_app_modules_import_one_way_and_the_pages_read_each_name_from_its_mo
     pages = {path.stem: app_imports(path) for path in (APP / "views").rglob("*.py")}
     assert not {module for module, targets in graph.items() if "views" in targets}
     assert not {page for page, targets in pages.items() if "views" in targets}
+    machinery = {"state", "loading", "downloads", "cache"}
+    assert machinery <= set(graph)  # a name a move left behind would empty the two rules below
     for module in BASELINE_DOMAIN:
-        assert not graph[module] & {"state", "loading", "downloads", "cache"}, module
+        assert not graph[module] & machinery, module
     importers_of_state = {module for module, targets in graph.items() if "state" in targets}
     assert importers_of_state <= {"streamlit_app"}, sorted(
         importers_of_state

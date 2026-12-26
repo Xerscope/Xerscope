@@ -68,7 +68,7 @@ reader's computer only. Funnel stays.
 - Caddy reaches Let's Encrypt: a second way out of the stack.
 - A renewal that keeps failing is a line in Caddy's log: the daily check below tells it.
 - ECH would hide the server name; it needs a DNS record in `ts.net`, which is not ours (12.1.5, level 3, open).
-- One physical machine holds the reverse proxy, the web application and tailscaled. ANSSI-PA-066 (p. 16) advises against
+- One physical machine holds the reverse proxy, the web application and tailscaled. ANSSI-PA-066 (p. 17) advises against
   a web server and a reverse proxy on one machine, and R11 asks that virtualised services on one machine have the same
   needs and exposure. Accepted: this deployment is one machine, its containers are not a physical separation, and whoever
   takes the host has everything. What Caddy does give is the protocol break by a relay we control (R8).
