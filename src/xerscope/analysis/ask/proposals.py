@@ -266,10 +266,14 @@ def _name_slots(said: list[str], typed: str, used: set[int], names: Names) -> li
 
 
 def _readings(words: list[str], names: Names) -> tuple[Reading, ...]:
-    """Return what ``words`` may mean; after a small word, also what the words mean without it ("the design")."""
+    """Return what ``words`` may mean; after a small word, also what the words mean without it ("the design").
+
+    Not after "phase", "lot" or "partie": the number alone is another thing ("lot 12" is not the valve 12).
+    """
     found = names.readings(" ".join(words))
     rest = " ".join(words[1:])
-    if words[0] in STOP and not _says_nothing(rest) and tuple(words) not in names.vocab.ids:
+    is_prefixed = words[0] in STOP and words[0] not in NUMBERED and tuple(words) not in names.vocab.ids
+    if is_prefixed and not _says_nothing(rest):
         known = {reading.label for reading in found}
         found += [reading for reading in names.readings(rest) if reading.label not in known]
     return tuple(found)

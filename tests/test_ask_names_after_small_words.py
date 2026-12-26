@@ -13,7 +13,7 @@ import time
 
 import pytest
 from askkit import kept, read
-from xerkit import snap, todo
+from xerkit import done, snap, todo
 
 from xerscope.analysis import query, wbs
 from xerscope.viz import categorise
@@ -222,3 +222,39 @@ def test_a_run_of_small_words_that_are_names_is_answered_quickly():
     start = time.process_time()
     query.propose("de " * 100, vocab, nodes)
     assert time.process_time() - start < 1.0
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("lot 12 terminé", set()), ("phase 10 terminé", set()), ("lot 12", {"T1"}), ("phase 10", {"T2"})],
+)
+def test_the_number_of_a_phase_or_a_lot_is_never_read_on_its_own(text, expected):
+    """Error guessing: nothing is complete in "Lot 12" nor "Phase 10"; "Valve 12" and "Valve 10" are not theirs."""
+    rows = [
+        todo("T1", task_name="Weld", wbs_id="2"),
+        todo("T2", task_name="Paint", wbs_id="3"),
+        done("T3", task_name="Valve 12", wbs_id="4"),
+        done("T4", task_name="Valve 10", wbs_id="4"),
+    ]
+    snapshot = snap(rows, wbs=branches("Lot 12", "Phase 10", "Rest"))
+    tasks = snapshot.activities.assign(category=categorise(snapshot.activities))
+    assert kept(text, snapshot, tasks=tasks) == expected
+
+
+def test_a_lot_is_found_however_the_file_spells_it():
+    """Equivalence class: "Lot-3" is "lot 3"; "lot", "phase" and "partie" need no written form before a number."""
+    assert kept("lot 3", snap([todo("T1", wbs_id="2"), todo("T2")], wbs=branches("Lot-3"))) == {"T1"}
+
+
+def test_an_activity_id_after_a_small_word_is_said_apart():
+    """Decision table: "100" is an Activity ID, so "lot 100" reads it, as for a name that begins otherwise."""
+    snapshot = snap([todo("100"), todo("T1", wbs_id="2")], wbs=branches("Lot 100"))
+    assert kept("lot 100", snapshot) == {"100"}
+
+
+def test_an_activity_id_offers_no_reading_without_its_prefix():
+    """Error guessing: "1000" alone would keep other tasks than the activity "A-1000" said."""
+    snapshot = snap([todo("A-1000"), todo("B-1000")])
+    nodes = wbs.tree(snapshot)
+    [slot] = query.propose("A-1000", query.vocabulary(snapshot, nodes), nodes).slots
+    assert [reading.label for reading in slot.readings] == ["Activity ID: A-1000"]
