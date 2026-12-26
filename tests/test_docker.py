@@ -1216,7 +1216,8 @@ def test_oauth2_proxy_trusts_caddy_alone_and_pocket_id_caddy_auth_alone():
     compose = (ROOT / "deploy" / "compose.yaml").read_text()
     caddy_address = re.search(r"ipv4_address: (\S+)", _service(compose, "tailscale")).group(1)
     caddy_auth_address = re.search(r"ipv4_address: (\S+)", _service(compose, "tailscale-auth")).group(1)
-    assert _flags("oauth2-proxy")["trusted-proxy-ip"] == f"{caddy_address}/32"
+    # XERSCOPE_RELAY_ADDRESS: the relay's, on two machines only (ADR-0048, tests/test_two_machines.py)
+    assert _flags("oauth2-proxy")["trusted-proxy-ip"] == f"${{XERSCOPE_RELAY_ADDRESS:-{caddy_address}}}/32"
     assert re.search(rf"TRUST_PROXY: {re.escape(caddy_auth_address)}/32\s", _service(compose, "pocket-id"))
     import ipaddress
 
@@ -1377,11 +1378,42 @@ def test_pocket_id_is_built_to_refuse_plain_pkce_and_refresh_tokens(tmp_path):
     assert "python3 ../scripts/idp_refusals.py --ca pki/ca.crt" in workflow
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="the build's script runs with Linux's sh and sed")
+@pytest.mark.oracle("standard")
+def test_pocket_id_is_built_to_make_every_login_code_twelve_characters_long(tmp_path):
+    """ASVS 6.3.1: the length of a code holds where the limit per address does not (ADR-0048). The image's patch of
+    service.go, run as the Dockerfile writes it, before the compilation; the build stops unless the line to change is
+    there exactly once."""
+    df = (ROOT / "deploy" / "pocket-id" / "Dockerfile").read_text()
+    patch = re.search(r"^RUN (set -e; f=internal/onetimeaccess/service\.go.*?)\n(?=RUN )", df, re.M | re.S)
+    assert patch.start() < df.index("go build")
+    source = tmp_path / "internal" / "onetimeaccess" / "service.go"
+    source.parent.mkdir(parents=True)
+
+    def build(*lines: str) -> int:
+        source.write_text("".join(f"\t{line}\n" for line in lines), encoding="utf-8")
+        script = patch.group(1).replace("\\\n", "")
+        return subprocess.run(["sh", "-c", script], cwd=tmp_path, capture_output=True, check=False).returncode
+
+    # the three lengths as v2.19.3 writes them
+    short, long, device = (
+        f"{name:<36}= {n}" for name, n in (("shortTokenLength", 6), ("longTokenLength", 12), ("deviceTokenLength", 16))
+    )
+    assert build(short, long, device) == 0
+    assert re.findall(r"(\w+)TokenLength\s+= (\d+)", source.read_text(encoding="utf-8")) == [
+        ("short", "12"),
+        ("long", "12"),
+        ("device", "16"),
+    ]
+    assert build(long, device) != 0 and build(short, short, long) != 0
+    assert build(short.replace("6", "8"), long, device) != 0
+
+
 def test_caddy_auth_refuses_a_one_time_code_shorter_than_twelve():
-    """Pocket ID v2.19.3 makes a 6-character code for a TTL of 15 minutes or less (onetimeaccess/service.go):
-    about 3e10 guesses (56^6), and its own limit is per address (6 a minute). Every code this stack creates has 12, so
-    caddy-auth refuses any other at both paths that take one; the admin's call that creates a code
-    (/api/users/<id>/one-time-access-token) is not one of them."""
+    """The release of Pocket ID v2.19.3 makes a 6-character code for a TTL of 15 minutes or less
+    (onetimeaccess/service.go): about 3e10 guesses (56^6), and its own limit is per address (6 a minute). Every code
+    of our build has 12, so caddy-auth refuses any other at both paths that take one; the admin's call that creates a
+    code (/api/users/<id>/one-time-access-token) is not one of them."""
     auth = (ROOT / "deploy" / "Caddyfile.auth").read_text()
     block = re.search(r"@code_not_long \{(.*?)\n        \}", auth, re.S).group(1)
     assert re.search(r"^\s+path /lc/\* /api/one-time-access-token/\*$", block, re.M)

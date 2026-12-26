@@ -33,6 +33,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   time gap of the update on the old plan and on the new one.
 - Remote stack: the logs go to a second machine over TLS, kept 90 days, and repeated failed sign-ins send a mail
   (`deploy/logs/`, docs/deploy.md §12).
+- Remote stack: it may run on two virtual machines, the firewall between them: the relay (Tailscale and Caddy), which the
+  Internet reaches, and the services, with the exports, the accounts and the secrets. `compose.relay.yaml` and
+  `compose.services.yaml`, chosen by `COMPOSE_FILE` in `.env`; `sh certs.sh relay` for the logs of the second
+  (ADR-0048). One machine stays the default and changes nothing.
 - Remote stack: a daily check mails when a certificate is near its end or missing, when Certificate Transparency shows a
   certificate of a public name whose key the stack never held, and when the check could not look, and on the third day
   without an "ok", which also tells that the logs stopped arriving (`deploy/logs/certificates.py`, `silence.sh`, ADR-0046). **To do on an existing
@@ -57,6 +61,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   reader's name or ID token. Pocket ID's own session ends when it sends the reader to the app; oauth2-proxy's error page
   works under the Content-Security-Policy and names no version. **To do on an existing stack**: docs/deploy.md §7,
   "Adding the session store to an existing stack"; every reader signs in again.
+- Remote stack: a one-time login code of Pocket ID has 12 characters whatever its duration; the release makes 6 for 15
+  minutes or less (`deploy/pocket-id/Dockerfile`, ADR-0048).
 - Remote stack: the logs reach the second machine in TLS 1.3 only. Copy `send.conf` and `receive.conf` again.
 - Remote stack: to sign everybody out, `docker compose restart sessions xerscope`; the session store's restart alone
   leaves the pages already open.

@@ -204,10 +204,8 @@ A script calls the API with the cookie itself (`-H "Cookie: __Host-xerscope-pass
    the app refuses an ID token without one and shows it on "My sessions"; it identifies nobody),
    then add them to the group `xerscope-readers`; add the account's `sub` to `readers/emails.txt`.
 2. Call the reader to confirm it is them, then create a one-time login code of **20 minutes**
-   (the admin page's shortest choice is one hour; the API takes any duration). Not 15 minutes or
-   less: Pocket ID v2.19.3 then makes a 6-character code (`onetimeaccess/service.go`), and with
-   sign-in by email off its code page waits for 12 characters, so "Submit" stays greyed and the
-   link does nothing, without an error. A 20-minute code has 12 characters:
+   (the admin page's shortest choice is one hour; the API takes any duration). It has 12 characters
+   whatever its duration (`deploy/pocket-id/Dockerfile`), the only length caddy-auth lets through:
 
    ```bash
    curl -s -X POST -H "X-API-Key: <api-key>" -H "Content-Type: application/json" -d '{"ttl": 1200}' \
