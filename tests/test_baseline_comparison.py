@@ -16,7 +16,7 @@ from test_evm_weekly import FRIDAYS, PLAN_1, PLAN_2, PROGRESS, plan, tasks_at
 from xerkit import snap, xer_text
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.ev_since_baseline import compared_baselines, comparison_reading
+from xerscope.analysis.against_baseline.ev_since_baseline import compared_baselines, comparison_reading
 from xerscope.app.session import BL_FILE
 
 pytestmark = pytest.mark.oracle("standard")

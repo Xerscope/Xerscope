@@ -14,7 +14,7 @@ from test_earned_schedule import DAY_MIN, planned, progressed
 from xerkit import snap
 
 from xerscope.analysis import Baseline, builtin_standards
-from xerscope.analysis.evm import (
+from xerscope.analysis.against_baseline.evm import (
     bei_series,
     earned_schedule,
     ev_point,

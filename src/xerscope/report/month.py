@@ -16,9 +16,9 @@ from dataclasses import dataclass, replace
 import pandas as pd
 
 from ..analysis import Baseline
+from ..analysis.against_baseline.evm import BaselineOf, evm_series_on_own_baselines, forecast_curve, pv_curve
 from ..analysis.changelog import RETROACTIVE_ACTUALS, plan_changes
 from ..analysis.delay_by_code import delay_by_code
-from ..analysis.evm import BaselineOf, evm_series_on_own_baselines, forecast_curve, pv_curve
 from ..analysis.forensics import half_step_series
 from ..analysis.longest_path import STAYED, due_soon, next_lowest_float, open_path, path_changes
 from ..analysis.progress import (

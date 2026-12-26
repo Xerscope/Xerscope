@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis import query
-from xerscope.analysis.evm import (
+from xerscope.analysis.against_baseline.evm import (
     baseline_changes,
     earned_schedule,
     schedule_gap_by_status,

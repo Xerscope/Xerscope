@@ -14,7 +14,7 @@ from test_app import APP
 from xerkit import FM, snap, todo, xer_text
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.baseline_lookahead import dates_asked_funnel, given_count, lookahead_reading
+from xerscope.analysis.against_baseline.baseline_lookahead import dates_asked_funnel, given_count, lookahead_reading
 from xerscope.app.session import BL_NONE
 
 pytestmark = pytest.mark.oracle("standard")

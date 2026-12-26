@@ -100,7 +100,7 @@ def test_a_check_that_reads_a_baseline_names_it_in_the_results_table():
     import dataclasses
 
     from xerscope.analysis import AnalysisContext, builtin_standards, run_standard
-    from xerscope.analysis.checks import summary_frame
+    from xerscope.analysis.quality.checks import summary_frame
     from xerscope.analysis.schedule.baseline import KIND_PROBABLE, Baseline
 
     update = load_snapshot(two_projects().encode(), name="two.xer")

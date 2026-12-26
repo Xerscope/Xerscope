@@ -47,10 +47,10 @@ Security rows state the rule, never a gap in it. Gaps are reported privately (SE
 | DOM-02 | Each metric names its source in the TOML `source` field and in the docstring of its function. | CONTRIBUTING.md rule 2; ADR-0009 | `standards/*.toml`, checks | `tests/test_standards_conformity.py` |
 | DOM-03 | Identity is `task_code` (Activity ID), never `task_id`. | ADR-0003 | model, analyses, pages | Review |
 | DOM-04 | Durations and floats are stored in hours; `_d` columns are working days of the activity's own calendar. | ADR-0004 | model, analyses | `tests/test_calendar_and_standards.py`; `tests/test_model.py` |
-| DOM-05 | A difference between standards is a TOML parameter, never an `if standard == ...` branch. | ADR-0009; CONTRIBUTING.md | `analysis/rules.py`, `standards/` | `tests/test_custom_standard_equals_p6.py`; Review |
+| DOM-05 | A difference between standards is a TOML parameter, never an `if standard == ...` branch. | ADR-0009; CONTRIBUTING.md | `analysis/quality/rules.py`, `standards/` | `tests/test_custom_standard_equals_p6.py`; Review |
 | DOM-06 | Every number is traced: named population, formula, explanation. | ADR-0010 | analyses, pages | `tests/test_explain.py` |
 | DOM-07 | The CPM engine is the project's own and is held to P6 on the held-out corpus and crosschecked with MPXJ. | ADR-0007 | `analysis/schedule/cpm.py`, `xer/calendar.py` | `tests/test_p6_heldout.py`; `tests/test_crosscheck_mpxj.py`; `tests.yml:crosscheck` |
-| DOM-08 | Earned value follows EIA-748 terms; Earned Schedule (Lipke) is an extension, not an EVMS metric. | `docs/formulas.md` | `analysis/evm.py` | `tests/test_earned_schedule.py`; `tests/test_evm_weekly.py` |
+| DOM-08 | Earned value follows EIA-748 terms; Earned Schedule (Lipke) is an extension, not an EVMS metric. | `docs/formulas.md` | `analysis/against_baseline/evm.py` | `tests/test_earned_schedule.py`; `tests/test_evm_weekly.py` |
 
 Open questions (2026-12-14), each to be settled by the reading named:
 

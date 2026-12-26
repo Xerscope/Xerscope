@@ -5,7 +5,7 @@ viz, structure, performance at scale, shipped features driven as a planner, cli 
 tests and documentation), every bug claim reproduced by a second reviewer before it is listed here.
 Method unchanged: Problem / Options / Choice / Verification written and agreed before code; one PR
 per item, 400 lines at most, byte-identical moves proved by `scripts/same_code.py`; no exception
-marker added to pass a check. `analysis/schedule/cpm.py` and `analysis/evm.py` belong to the engine session:
+marker added to pass a check. `analysis/schedule/cpm.py` and `analysis/against_baseline/evm.py` belong to the engine session:
 their items are handed over, not done here.
 
 Each item carries its status: **Done** (the commit, and the pull request that merged it),
@@ -140,7 +140,7 @@ normal two-project file, readings and helps carrying stale `file.py:line` coordi
 03, 05, 09, 10, 11, 13, 14, 15).
 
 Partial: the GUID warning is fixed (APP-02 / FEAT-12, Q1). The rest is open: "Pick one in the
-sidebar" is still on Schedule health, and readings in `analysis/explain.py` still cite
+sidebar" is still on Schedule health, and readings in `analysis/quality/explain.py` still cite
 `charts.py:` and `explain.py:` lines.
 
 ## Q5 — Demo and tests that see the features (TOOLS-07, L)

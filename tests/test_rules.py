@@ -124,7 +124,7 @@ def test_dcma_01_counts_a_link_to_another_project_as_logic():
 
 def test_missing_logic_keeps_exemptions_and_dangling_for_custom_standards():
     """The parameters DCMA-01 no longer uses stay available (custom-template.toml CUS-01)."""
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     r = RULES["missing_logic"].fn(
         AnalysisContext(LOGIC),
@@ -149,7 +149,7 @@ def test_missing_logic_dangling_start_ignores_a_started_task():
     """With dangling=True a task whose only predecessor is FF has a dangling start (no FS/SS predecessor), unless it
     has started: its start is an actual date. S and N both follow P by FF only; S has started, N has not. P has no
     predecessor and Z no successor, both exempt as the project start and finish."""
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     s = snap(
         [todo("P"), active("S"), todo("N"), todo("Z")],
@@ -169,7 +169,7 @@ def test_missing_logic_dangling_start_ignores_a_started_task():
 
 def test_dangling_start_and_finish_rule():
     # Not a P6 Professional 24 check (EPPM only): kept as a rule for your own standard.
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     def dangling(s, end):
         return sorted(RULES["dangling"].fn(AnalysisContext(s), end=end).flagged["task_code"])
@@ -194,7 +194,7 @@ def test_p6_01_external_link_passes_only_its_own_end():
 
 
 def test_external_link_counts_only_when_the_option_says_so():
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     s = snap([todo("A"), todo("B")], [("A", "B", "FS", 0), ("X9", "A", "FS", 0, "2")])
     r = RULES["missing_logic"].fn(AnalysisContext(s), exclude=[], external_passes=False)
@@ -426,8 +426,8 @@ def test_p6_06_and_14_say_how_many_tasks_have_no_total_float():
 def test_the_x_threshold_is_the_same_in_p6_toml_and_in_the_rules():
     """352 h is written in p6.toml (the value used) and as the rules' default (check_schedule.LARGE_HOURS,
     used when a standard sets no x): one cannot move without the other."""
-    from xerscope.analysis.p6.check_schedule import LARGE_HOURS
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.p6.check_schedule import LARGE_HOURS
+    from xerscope.analysis.quality.rules import RULES
 
     for metric_id in ("P6-04", "P6-05", "P6-06"):
         metric = P6[metric_id]
@@ -1192,7 +1192,7 @@ def test_cpli_with_must_finish_by_ignores_the_baseline():
 
 
 def test_broken_rule_reports_error_not_crash(monkeypatch):
-    from xerscope.analysis import rules
+    from xerscope.analysis.quality import rules
 
     def boom(_context, **_):
         raise RuntimeError("kaput")
@@ -1562,7 +1562,7 @@ def test_the_generic_late_rule_gives_the_variance_with_p6s_sign():
     A: baseline finish Mon 2026-03-02 17:00, finish Fri 2026-03-13 17:00, 8 h days:
     Tue 3 to Fri 6 (4 days) + Mon 9 to Fri 13 (5 days) = 9 working days = 72 h.
     Tolerance 40 h: late, variance -9.0. Tolerance 72 h: not later by more than 72 h, not late."""
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     bl = Baseline.from_snapshot(snap([todo("A", early_end_date="2026-03-02 17:00")]))
     now = snap([todo("A", early_end_date="2026-03-13 17:00")])
@@ -1940,7 +1940,7 @@ def test_decm_riding_the_status_date():
 
 
 def test_decm_riding_the_status_date_takes_the_status_period_as_a_parameter():
-    from xerscope.analysis.audit import with_settings
+    from xerscope.analysis.quality.audit import with_settings
     from xerscope.store import SnapshotStore
 
     # Two weekly updates: R's forecast start is the data date in both. The 28-day default has no earlier
@@ -2390,7 +2390,7 @@ def test_dcma_11_timestamp_grain_reads_the_finish_as_stored():
     the stored finish: 17:00 against a 12:00 baseline the same day is after; with "day" it is not after
     by date, and only the working-time variance makes it missed."""
     from xerscope.analysis import AnalysisContext
-    from xerscope.analysis.dcma.fourteen_point import dcma_11_missed_tasks
+    from xerscope.analysis.quality.dcma.fourteen_point import dcma_11_missed_tasks
 
     st = "2026-02-02 08:00"
     s = snap(
@@ -2426,7 +2426,7 @@ def test_single_project_start_and_finish_pass_one_task_only():
     Hand count: S1 and S2 both start on the earliest date with no predecessor, so neither is the
     single first task and both are flagged; F1 finishes last alone and passes. ``project_start``
     (the lenient exemption) passes both S1 and S2."""
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     s = snap(
         [
@@ -2456,7 +2456,7 @@ def test_single_project_start_and_finish_pass_one_task_only():
 def test_single_project_start_passes_the_only_earliest_task():
     """One task alone on the earliest start: it is the single first task and passes; the later
     open start is flagged. Symmetric for the finish: F1 and F2 both end last, both flagged."""
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     s = snap(
         [
@@ -2483,7 +2483,7 @@ def test_float_between_two_bounds_includes_both_bounds():
     ``op = "between"`` flags a float within [value, value_max], bounds included (ISO 29119-4
     boundary values: -1, 0, 20, 21 working days of an 8 h day, so -8, 0, 160, 168 hours).
     Hand count: 0 and 20 d in, -1 and 21 d out -> 2 / 4."""
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     s = snap(
         [
@@ -2503,7 +2503,7 @@ def test_float_between_two_bounds_includes_both_bounds():
 def test_float_between_with_bounds_reversed_is_refused_on_load():
     """``value_max`` below ``value`` would flag nothing and pass silently: refused when the standard
     is read, with the metric named."""
-    from xerscope.analysis.standards import loads_standard
+    from xerscope.analysis.quality.standards import loads_standard
 
     text = """
 [standard]
@@ -2531,7 +2531,7 @@ def test_relationship_type_with_zero_lag_counts_the_type_and_the_lag_together():
     of the type and its lag is zero (blank = 0; a lead is not zero). Hand count on 6 links: A->B FS 0,
     B->C FS 0, C->D FS blank, D->E FS 8 h, B->E FS -4 h, A->E SS 0. Type alone: 5 / 6; type and zero
     lag: 3 / 6."""
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     s = snap(
         [todo("A"), todo("B"), todo("C"), todo("D"), todo("E")],
@@ -2555,7 +2555,7 @@ def test_relationship_type_with_zero_lag_counts_the_type_and_the_lag_together():
 def test_relationship_type_can_list_the_links_of_the_type():
     """For a forbidden type ("no Start-Finish"), the list to read is the links of that type, not
     the others: ``listed = "of_type"`` lists them; the counts do not change."""
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     s = snap([todo("A"), todo("B"), todo("C")], [("A", "B", "SF", 0), ("B", "C", "FS", 0)])
     of_type = RULES["relationship_type"].fn(AnalysisContext(s), type="SF", links="all", listed="of_type")
@@ -2566,7 +2566,7 @@ def test_relationship_type_can_list_the_links_of_the_type():
 
 @pytest.mark.oracle("standard")
 def test_relationship_type_refuses_an_unknown_listed_value_on_load():
-    from xerscope.analysis.standards import loads_standard
+    from xerscope.analysis.quality.standards import loads_standard
 
     text = """
 [standard]
@@ -2594,7 +2594,7 @@ def test_no_resource_can_require_budgeted_labour_units():
     assignment. Hand count on 4 tasks: L labour 80 h, M material only (5 units), Z labour
     assignment of 0 h, N nothing; milestone MS excluded. Any assignment: N without -> 1 / 4.
     Labour units: M, N, Z without -> 3 / 4. An expense does not count as labour."""
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     s = snap(
         [todo("L"), todo("M"), todo("Z"), todo("N"), todo("MS", task_type="TT_FinMile", target_drtn_hr_cnt="0")],
@@ -2626,7 +2626,7 @@ def test_on_data_date_flags_a_start_or_finish_on_the_status_date_day():
     02/03 08:00; F forecast finish 02/03 17:00; A actual finish 02/03 12:00 (complete); O starts
     03/03; B started 23/02, finishes 13/03. By day: S, F, A -> 3 / 5; completed excluded: S, F -> 2 / 4.
     By timestamp (08:00 exactly): S alone."""
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     s = snap(
         [
@@ -2652,7 +2652,7 @@ def test_on_data_date_flags_a_start_or_finish_on_the_status_date_day():
 
 @pytest.mark.oracle("standard")
 def test_on_data_date_without_a_status_date_is_not_applicable():
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     s = snap([todo("A")], data_date="")
     r = RULES["on_data_date"].fn(AnalysisContext(s))
@@ -2673,7 +2673,7 @@ def test_lag_limit_as_a_share_of_the_project_working_hours():
     A->D lead -5 h not. 1 / 3. Lag 8.5 h on A->C instead: 2 / 3 (boundary just above).
     The data date is a week after the planned start: the hours run from the planned start, not
     from the data date (which would give 40 h)."""
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     tasks = [todo("A"), todo("B"), todo("C"), todo("D")]
     a_week_in = {"data_date": "2026-03-09 08:00", "project": {"plan_start_date": "2026-03-02 08:00"}}
@@ -2692,7 +2692,7 @@ def test_lag_limit_as_a_share_of_the_project_working_hours():
 def test_lag_share_of_the_project_without_dates_is_not_applicable():
     """No planned start (no PROJECT dates at all): the project has no working hours, the metric is
     n/a with a note, never a comparison against NaN."""
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     s = snap([todo("A"), todo("B")], [("A", "B", "FS", 9)], data_date="")
     assert s.project_work_hours() != s.project_work_hours()  # NaN
@@ -2715,7 +2715,7 @@ def test_custom_duration_rule_on_baseline_durations_names_the_baseline_it_reads(
     result carries no baseline in its note and no "against" name. field="original" does not read it."""
     import dataclasses
 
-    from xerscope.analysis.checks import uses_baseline
+    from xerscope.analysis.quality.checks import uses_baseline
 
     on_baseline = dataclasses.replace(DCMA["DCMA-08"], rule="duration", params={"field": "baseline"})
     on_original = dataclasses.replace(on_baseline, params={"field": "original"})

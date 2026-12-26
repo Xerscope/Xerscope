@@ -8,7 +8,7 @@ import pytest
 from xerkit import active, snap, todo
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.earned_schedule_min_max import earned_schedule_min_max
+from xerscope.analysis.against_baseline.earned_schedule_min_max import earned_schedule_min_max
 
 WEEK_ONE = dict(target_start_date="2026-03-02 08:00", target_end_date="2026-03-06 17:00", target_drtn_hr_cnt="40")
 WEEK_TWO = dict(target_start_date="2026-03-09 08:00", target_end_date="2026-03-13 17:00", target_drtn_hr_cnt="40")

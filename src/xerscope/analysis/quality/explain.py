@@ -18,11 +18,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from ..xer import Snapshot
-from ..xer.model import CONSTRAINT
+from ...xer import Snapshot
+from ...xer.model import CONSTRAINT
+from ..schedule.populations import EXCLUSIONS
 from .checks import CheckResult, fmt_value
 from .rules import EXEMPT, RULES, Rule
-from .schedule.populations import EXCLUSIONS
 
 LINKS_TEXT = {
     "all": "all relationships",

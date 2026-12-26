@@ -14,7 +14,7 @@ from streamlit.testing.v1 import AppTest
 from xerkit import todo, xer_text
 
 import xerscope
-from xerscope.analysis.checks import run_standard
+from xerscope.analysis.quality.checks import run_standard
 from xerscope.app import cache, loading
 from xerscope.app.files_window import most_recent_first
 
@@ -308,7 +308,7 @@ def test_a_score_job_cancelled_during_a_standard_runs_none_of_its_other_checks(m
         checks_run.append(metric)
         job.cancelled = True  # replaced while this check runs
 
-    monkeypatch.setattr("xerscope.analysis.checks.run_metric", run_metric)
+    monkeypatch.setattr("xerscope.analysis.quality.checks.run_metric", run_metric)
     job.run()
     assert len(checks_run) == 1
     assert job.results == {}

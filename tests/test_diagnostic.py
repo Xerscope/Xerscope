@@ -241,7 +241,7 @@ def test_pv_labor_check_by_assignment_against_by_activity():
     E, 40 h the week before, one assignment Wed 02-25 to Fri 03-06 (24 + 16 = 40 of 64 h elapsed = 0.625
       -> 25) against the activity's 40 (complete by its dates): gap -15."""
     from xerscope.analysis import Baseline
-    from xerscope.analysis.evm import pv_labor_check
+    from xerscope.analysis.against_baseline.evm import pv_labor_check
 
     week_before = dict(early_start_date="2026-02-23 08:00", early_end_date="2026-02-27 17:00")
     next_week = dict(early_start_date="2026-03-09 08:00", early_end_date="2026-03-13 17:00")
@@ -276,7 +276,7 @@ def test_pv_labor_check_by_assignment_against_by_activity():
 
 def test_pv_labor_check_equals_the_activity_value_without_assignments():
     from xerscope.analysis import Baseline
-    from xerscope.analysis.evm import pv_labor_check
+    from xerscope.analysis.against_baseline.evm import pv_labor_check
 
     tasks = [todo("B", **WEEK, target_work_qty="40")]
     totals, _ = pv_labor_check(snap(tasks, data_date=WED), Baseline.from_snapshot(snap(tasks)))
@@ -295,7 +295,7 @@ def test_pv_labor_check_variants_calendar_time_and_end_of_the_data_date():
     End of the data date's day (Thu 00:00), working time: Mon to Wed, 24 of 40 h -> 24; calendar
     time: 64 of 105 h -> 40 x 64 / 105."""
     from xerscope.analysis import Baseline
-    from xerscope.analysis.evm import pv_labor_check
+    from xerscope.analysis.against_baseline.evm import pv_labor_check
 
     tasks = [todo("B", **WEEK, target_work_qty="40")]
     totals, _ = pv_labor_check(snap(tasks, data_date=WED), Baseline.from_snapshot(snap(tasks)))
@@ -713,7 +713,7 @@ def test_pv_labor_check_states_its_basis_and_population():
     """Block 9: baseline B and D (40 h each), the update holds B only: PV over 1 of 2 baseline activities,
     1 deleted, on the default EV basis."""
     from xerscope.analysis import Baseline
-    from xerscope.analysis.evm import pv_labor_check
+    from xerscope.analysis.against_baseline.evm import pv_labor_check
 
     baseline = Baseline.from_snapshot(snap([todo("B", **WEEK, target_work_qty="40"), todo("D", **WEEK)]))
     totals, _ = pv_labor_check(snap([todo("B", **WEEK)], data_date=WED), baseline)

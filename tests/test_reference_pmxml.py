@@ -16,7 +16,7 @@ import re
 import pandas as pd
 import pytest
 
-from xerscope.analysis.evm import ev_point
+from xerscope.analysis.against_baseline.evm import ev_point
 from xerscope.analysis.schedule.baseline import Baseline
 from xerscope.xer import load_snapshot
 

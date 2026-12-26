@@ -19,7 +19,7 @@ from rulekit import codes
 from xerkit import SM, active, done, snap, todo
 
 from xerscope.analysis import AnalysisContext, builtin_standards, run_metric
-from xerscope.analysis.standards import loads_standard
+from xerscope.analysis.quality.standards import loads_standard
 
 P6 = builtin_standards()["P6"]
 

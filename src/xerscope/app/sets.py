@@ -1,6 +1,6 @@
 """The sets behind a check, as the Audit page and Schedule health show them.
 
-Cut by ``analysis.audit.split`` from what the rule returned, never rebuilt here. ``prefix`` keeps
+Cut by ``analysis.quality.audit.split`` from what the rule returned, never rebuilt here. ``prefix`` keeps
 the widget keys apart when several checks are shown on one page.
 """
 
@@ -9,7 +9,7 @@ from collections.abc import Callable
 import pandas as pd
 import streamlit as st
 
-from xerscope.analysis.audit import (
+from xerscope.analysis.quality.audit import (
     counted_count,
     funnel_table,
     removed_set,
@@ -18,9 +18,9 @@ from xerscope.analysis.audit import (
     step_rows,
     step_sources,
 )
-from xerscope.analysis.explain import noun
+from xerscope.analysis.quality.explain import noun
+from xerscope.analysis.quality.task_selection import TaskSelection, left_after, selection_of
 from xerscope.analysis.schedule.populations import STEP_SOURCES, Funnel
-from xerscope.analysis.task_selection import TaskSelection, left_after, selection_of
 from xerscope.app import ui
 from xerscope.app.downloads import csv_download
 from xerscope.app.session import counted

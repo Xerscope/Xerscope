@@ -25,7 +25,7 @@ from streamlit.testing.v1 import AppTest
 
 import xerscope
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_standard
-from xerscope.analysis.standards import load_standard
+from xerscope.analysis.quality.standards import load_standard
 from xerscope.cli import main
 from xerscope.xer import load_snapshot
 

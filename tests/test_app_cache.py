@@ -13,7 +13,7 @@ from streamlit.testing.v1 import AppTest
 
 import xerscope
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, health_history
-from xerscope.analysis.checks import run_metric
+from xerscope.analysis.quality.checks import run_metric
 from xerscope.analysis.schedule import baseline as analysis_baseline
 from xerscope.app import baseline_file, baseline_warnings, cache, diagnostic, loading, session
 from xerscope.app.session import BL_EACH, BL_PLANNED
@@ -259,7 +259,7 @@ def test_audit_computes_a_check_with_other_settings_once(app, store, monkeypatch
     """P6-04 audited with the target < 3% instead of < 5%: computed when the target is typed, not
     again when the page is redrawn for the rows a step removed. What is kept is what a fresh
     calculation gives."""
-    from xerscope.analysis import checks
+    from xerscope.analysis.quality import checks
 
     audited_runs = []
     original = checks.run_metric
@@ -382,7 +382,7 @@ def test_half_step_series_is_computed_on_request_once(app, monkeypatch):
 
 
 def test_another_ev_basis_reruns_the_checks_and_the_sets_are_those_of_a_fresh_calculation(app, store, runs, downloads):
-    from xerscope.analysis.audit import sets_long
+    from xerscope.analysis.quality.audit import sets_long
     from xerscope.export import csv_bytes
 
     app.sidebar.toggle(key="anon_exports").set_value(False).run()

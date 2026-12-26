@@ -20,7 +20,7 @@ from conftest import REFERENCE_HINT, missing
 from xerkit import DD, done, todo, xer_text
 
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_standard
-from xerscope.analysis.evm import evm_series
+from xerscope.analysis.against_baseline.evm import evm_series
 from xerscope.analysis.progress import ppc_series
 from xerscope.analysis.schedule.cpm import compare_with_stored
 from xerscope.anonymize import Anonymizer, LeakError
@@ -551,7 +551,7 @@ def _two_weeks():
 
 def _anonymous_outputs(anonymizer, raw, baseline=None):
     """The anonymised XER, Debug zip, check summary (notes with the baseline) and flagged lists of ``raw``."""
-    from xerscope.analysis.checks import results_frame
+    from xerscope.analysis.quality.checks import results_frame
     from xerscope.app.diagnostic import diagnostic_frames
 
     texts = [anonymizer.xer(raw).decode()]
@@ -658,8 +658,8 @@ def test_an_error_message_naming_a_calendar_leaves_with_the_name_hidden(monkeypa
     and hides the name."""
     from dataclasses import replace
 
-    from xerscope.analysis.checks import results_frame, run_metric
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.checks import results_frame, run_metric
+    from xerscope.analysis.quality.rules import RULES
 
     raw = _named_file()
     metric = STANDARDS["P6"].metrics[0]

@@ -47,7 +47,7 @@ import pytest
 from xerkit import CALENDAR_IDS, FM, SM, clndr_data, snap
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.earned_schedule_min_max import earned_schedule_min_max
+from xerscope.analysis.against_baseline.earned_schedule_min_max import earned_schedule_min_max
 from xerscope.xer import Snapshot
 from xerscope.xer.calendar import WorkCalendar
 

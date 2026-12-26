@@ -1,7 +1,7 @@
 """Schedule analysis: rules, standards (TOML profiles) and the analyses built on them."""
 
-from . import dcma, decm, integrity, p6  # noqa: F401 - registers the one-function-per-check rules
-from .checks import (
+from .quality import dcma, decm, integrity, p6  # noqa: F401 - registers the one-function-per-check rules
+from .quality.checks import (
     AnalysisContext,
     CheckResult,
     compare_counts,
@@ -11,9 +11,8 @@ from .checks import (
     run_standard,
     standard_score,
 )
-from .rules import RULES
-from .schedule.baseline import Baseline
-from .standards import (
+from .quality.rules import RULES
+from .quality.standards import (
     Metric,
     Standard,
     builtin_standards,
@@ -22,6 +21,7 @@ from .standards import (
     loads_standard,
     template_text,
 )
+from .schedule.baseline import Baseline
 
 __all__ = [
     "RULES",

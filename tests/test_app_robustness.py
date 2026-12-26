@@ -11,7 +11,7 @@ from xerkit import FM, snap, todo
 
 import xerscope
 from xerscope.analysis import Baseline
-from xerscope.analysis.explain import explain
+from xerscope.analysis.quality.explain import explain
 from xerscope.xer import xer_files
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
@@ -209,7 +209,7 @@ def test_a_check_that_errors_is_counted_as_an_error_not_as_not_applicable(app, m
     from dataclasses import replace
 
     from xerscope.analysis import builtin_standards
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     def boom(context, **params):
         raise ValueError("rule failed")

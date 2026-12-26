@@ -13,7 +13,7 @@ from conftest import read_folder
 from streamlit.testing.v1 import AppTest
 
 import xerscope
-from xerscope.analysis.audit import funnel_table, step_rows
+from xerscope.analysis.quality.audit import funnel_table, step_rows
 from xerscope.analysis.schedule.populations import Funnel
 from xerscope.app import sets, ui
 

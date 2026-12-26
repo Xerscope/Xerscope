@@ -6,7 +6,7 @@
     "no_tests": 0,
     "unchecked": 0
   },
-  "src/xerscope/analysis/standards.py": {
+  "src/xerscope/analysis/quality/standards.py": {
     "mutants": 406,
     "killed": 262,
     "survived": 144,

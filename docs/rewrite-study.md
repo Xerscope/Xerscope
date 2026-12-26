@@ -248,7 +248,7 @@ PR 7. They are a separate decision and outside this study's PR count.
 
 `xer/parser.py`, `xer/model.py` (including `_select_project`, `clndr_data` parsed as today: the raw
 export is kept, so no second written form of a calendar is needed), `xer/calendar.py`,
-`analysis/schedule/cpm.py`, `analysis/rules.py`, the standards TOML, `analysis/changelog.py` (called, not
+`analysis/schedule/cpm.py`, `analysis/quality/rules.py`, the standards TOML, `analysis/changelog.py` (called, not
 changed), `export.py`, `anonymize.py`, every page's computation. `SnapshotStore` keeps its contract;
 only where its snapshots come from changes.
 

@@ -5,8 +5,7 @@ import pytest
 from xerkit import FM, SM, active, done, snap, todo
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.changelog import changelog, summary
-from xerscope.analysis.evm import (
+from xerscope.analysis.against_baseline.evm import (
     earned,
     etc_settings,
     etc_technique,
@@ -19,6 +18,7 @@ from xerscope.analysis.evm import (
     schedule_pct,
     uses_pf,
 )
+from xerscope.analysis.changelog import changelog, summary
 from xerscope.analysis.progress import (
     VARIANCE_COLUMNS,
     committed,
@@ -206,7 +206,7 @@ def test_ev_point_gives_the_variance_at_completion_and_the_actual_hours_of_basel
     EAC = 60 + 70 = 130; VAC = 100 - 130 = -30 (overrun); actual hours of baselined work =
     60 - 10 = 50; EV per hour of baselined work = 40 / 50 = 0.8. The row of the series carries
     the same two values."""
-    from xerscope.analysis.evm import EvPoint
+    from xerscope.analysis.against_baseline.evm import EvPoint
 
     point = EvPoint(pd.Timestamp("2026-03-04 08:00"), 100.0, 50.0, 40.0, 60.0, 70.0, ["X"], ac_unbaselined_hr=10.0)
     assert (point.eac_hr, point.vac_hr, point.ac_baselined_hr) == (130.0, -30.0, 50.0)
@@ -225,7 +225,7 @@ def test_update_and_previous_rows_and_the_change_between_them():
     the other row of 03-09: ev_pct 12 - 0 = 12; spi has no change, 03-02 has none.
     03-16: the one before is the last row of 03-09: ev_pct 30 - 12 = 18, spi 1.1 - 0.8 = 0.3.
     A value missing in the update itself gives no change."""
-    from xerscope.analysis.evm import change_since_previous, update_and_previous
+    from xerscope.analysis.against_baseline.evm import change_since_previous, update_and_previous
 
     dates = pd.to_datetime(["2026-03-02", "2026-03-09", "2026-03-09", "2026-03-16"])
     series = pd.DataFrame({"data_date": dates, "ev_pct": [0.0, 10.0, 12.0, 30.0], "spi": [None, 0.5, 0.8, 1.1]})
@@ -250,7 +250,7 @@ def test_priced_assignments_and_wbs_on_a_performance_factor():
     """Three assignments: a cost of 5000, a cost of 0, no cost written: one carries a cost.
     Five WBS elements: remaining units, PF = 1, PF = 1/CPI, nothing stored, a PF code with a
     leading blank: the three PF ones use a performance factor."""
-    from xerscope.analysis.evm import priced_assignment_count, settings_using_pf
+    from xerscope.analysis.against_baseline.evm import priced_assignment_count, settings_using_pf
 
     assign = [
         dict(task_code="A", rsrc_id="R1", rsrc_type="RT_Labor", target_qty="40", target_cost="5000"),
@@ -1409,7 +1409,7 @@ def test_ev_basis_rejects_unknown_values():
 
 def test_bei_series_one_row_per_update_p6_and_dcma(store):
     from xerscope.analysis import builtin_standards
-    from xerscope.analysis.evm import bei_series
+    from xerscope.analysis.against_baseline.evm import bei_series
 
     std = builtin_standards()
     bei = {k: next(m for m in std[k].metrics if m.name == "BEI") for k in ("P6", "DCMA")}
@@ -1436,7 +1436,7 @@ def test_bei_series_one_row_per_update_p6_and_dcma(store):
 
 def test_health_wide_has_one_row_per_check_and_one_column_per_update(store):
     from xerscope.analysis import builtin_standards, health_history
-    from xerscope.analysis.checks import health_wide
+    from xerscope.analysis.quality.checks import health_wide
 
     std = builtin_standards()["P6"]
     wide = health_wide(health_history(store, std, Baseline.planned), std)

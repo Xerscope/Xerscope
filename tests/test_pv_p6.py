@@ -9,7 +9,7 @@ import pytest
 from xerkit import active, snap, todo
 
 from xerscope.analysis import Baseline, builtin_standards
-from xerscope.analysis.evm import pv_p6_comparison
+from xerscope.analysis.against_baseline.evm import pv_p6_comparison
 from xerscope.app.diagnostic import (
     compare_p6_export,
     diagnostic_frames,

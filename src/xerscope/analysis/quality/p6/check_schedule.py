@@ -8,15 +8,8 @@ from __future__ import annotations
 
 import operator
 
-from ...xer.model import CONSTRAINT, forecast_dates
-from ..rules import (
-    RuleOutput,
-    late_output,
-    link_funnel,
-    rule,
-    share_of_type,
-)
-from ..schedule.populations import (
+from ....xer.model import CONSTRAINT, forecast_dates
+from ...schedule.populations import (
     Funnel,
     activity_funnel,
     actual_after,
@@ -34,6 +27,13 @@ from ..schedule.populations import (
     predecessors_ahead,
     with_baseline,
     without,
+)
+from ..rules import (
+    RuleOutput,
+    late_output,
+    link_funnel,
+    rule,
+    share_of_type,
 )
 
 P6_HARD_CONSTRAINTS = ["CS_MANDSTART", "CS_MSO", "CS_MANDFIN", "CS_MEO"]

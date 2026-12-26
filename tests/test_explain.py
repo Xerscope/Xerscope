@@ -5,9 +5,9 @@ from dataclasses import replace
 import pytest
 
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_metric, run_standard
-from xerscope.analysis.explain import explain, fmt_value
-from xerscope.analysis.rules import RULES
-from xerscope.analysis.standards import loads_standard, template_text
+from xerscope.analysis.quality.explain import explain, fmt_value
+from xerscope.analysis.quality.rules import RULES
+from xerscope.analysis.quality.standards import loads_standard, template_text
 
 
 @pytest.fixture(scope="module")
@@ -108,8 +108,8 @@ def test_changed_actual_dates_say_the_tasks_checked_are_those_of_the_earlier_upd
 
 
 def test_link_rules_word_exclusions_on_the_successor():
-    from xerscope.analysis.explain import _population
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.explain import _population
+    from xerscope.analysis.quality.rules import RULES
 
     lines = _population(RULES["lag"], {"exclude": ["loe", "milestones"], "links": "succ_incomplete"})
     assert "Relationships whose successor is excluded: level of effort, milestones." in lines
@@ -128,7 +128,7 @@ def test_rules_that_flag_relationships_declare_links(results):
 
 
 def test_explain_tables_match_registry():
-    from xerscope.analysis.rules import EXEMPT, RULES
+    from xerscope.analysis.quality.rules import EXEMPT, RULES
     from xerscope.analysis.schedule.populations import EXCLUSIONS
 
     # the CPLI (ratio) and critical path test (pass/fail) rules have no numerator/denominator/flagged
@@ -147,7 +147,7 @@ def test_every_exemption_has_a_mask():
     """An EXEMPT key without its mask in _exempt_masks would only fail when a standard uses it."""
     from xerkit import snap, todo
 
-    from xerscope.analysis.rules import EXEMPT, _exempt_masks
+    from xerscope.analysis.quality.rules import EXEMPT, _exempt_masks
 
     pop = snap([todo("A")]).activities
     assert set(_exempt_masks(pop, set(), set())) == set(EXEMPT)
@@ -165,7 +165,7 @@ def test_critical_definition_says_the_critical_path_type_the_counts_use(project,
     """The Overview's "Critical tasks" help: the rule model.py applies to is_critical."""
     from xerkit import snap, todo
 
-    from xerscope.analysis.explain import critical_definition
+    from xerscope.analysis.quality.explain import critical_definition
 
     said = critical_definition(snap([todo("A")], project=project), default_days=0.0)
     assert said == f"Open tasks (LOE and milestones included) {text}"

@@ -1,7 +1,7 @@
 """A custom standard of generic rules, set like each P6 Check Schedule check, against that check.
 
-What this file proves, check by check: the generic rule of ``analysis/rules.py`` with the parameters
-``CUSTOM`` gives (read off the code of ``analysis/p6/check_schedule.py``) returns what the P6 check
+What this file proves, check by check: the generic rule of ``analysis/quality/rules.py`` with the parameters
+``CUSTOM`` gives (read off the code of ``analysis/quality/p6/check_schedule.py``) returns what the P6 check
 returns, on the same snapshot: status, numerator, denominator, value, the flagged tasks (or links) and
 the rows of the population behind the denominator. The expected values are the P6 check's own output,
 not numbers written here. Cases: the 8 files of the demo series (baseline = first file) and schedules
@@ -31,7 +31,7 @@ from rulekit import codes, links
 from xerkit import FM, SECONDARY_CONSTRAINTS, SM, active, done, hours, snap, todo, with_second_project, xer_text
 
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_metric
-from xerscope.analysis.standards import loads_standard
+from xerscope.analysis.quality.standards import loads_standard
 from xerscope.xer import build_snapshot, parse_text
 
 P6 = builtin_standards()["P6"]

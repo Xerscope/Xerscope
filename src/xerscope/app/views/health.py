@@ -12,8 +12,8 @@ from xerscope.analysis import (
     results_frame,
     template_text,
 )
-from xerscope.analysis.audit import by_check, sets_long
-from xerscope.analysis.checks import (
+from xerscope.analysis.quality.audit import by_check, sets_long
+from xerscope.analysis.quality.checks import (
     checked_counts,
     flagged_trail,
     health_wide,
@@ -24,10 +24,10 @@ from xerscope.analysis.checks import (
     status_counts,
     summary_frame,
 )
-from xerscope.analysis.explain import explain, noun
-from xerscope.analysis.rules import ACTIVITY_COLS, LINK_COLS
+from xerscope.analysis.quality.explain import explain, noun
+from xerscope.analysis.quality.rules import ACTIVITY_COLS, LINK_COLS
+from xerscope.analysis.quality.task_selection import selection_of
 from xerscope.analysis.schedule.task_filters import rows_of_tasks
-from xerscope.analysis.task_selection import selection_of
 from xerscope.app import sign_in, ui
 from xerscope.app.ask_field import asked_of_update
 from xerscope.app.baselines import (

@@ -3,7 +3,7 @@ from functools import partial
 import pandas as pd
 import streamlit as st
 
-from xerscope.analysis.baseline_lookahead import (
+from xerscope.analysis.against_baseline.baseline_lookahead import (
     ASKED_COLUMNS,
     LOOKAHEAD_DAYS,
     dates_asked_funnel,
