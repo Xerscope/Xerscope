@@ -142,6 +142,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - CI: a test that never ends is stopped after ten minutes and named, and the weekly mutation run has the time to finish.
 - Delay analysis: a resource-dependent task on plan no longer reads as late at the progress step and early at the
   durations step; the slip by task code follows.
+- Recalculated dates and floats: an SS or SF lag out of work that was suspended no longer counts the suspension as
+  elapsed. The successors start when P6 Professional 23.12.1 starts them, later than before, and their floats follow
+  (P6 probes and held-out corpus; P6 26.8 not measured).
 
 ### Security
 

@@ -14,8 +14,9 @@ Forward pass (early dates), in topological order, for each open activity:
   project default)
 - SS / SF lag of a started predecessor, option "Calculate start-to-start lag from": Early
   Start (default) = the predecessor's remaining early start + the lag not yet expired
-  (expired = working time from its actual start to the data date); Actual Start = its
-  actual start + the full lag (a finished predecessor's too)
+  (expired = working time from its actual start to the data date, less the time it sat
+  suspended); Actual Start = its actual start + the full lag (a finished predecessor's
+  too) + the time it sat suspended (``lag_with_suspension``)
 - constraints: start on / on or after -> start >= date; finish on / on or after -> finish
   >= date; a primary mandatory start / finish pins the date whatever the logic, except that
   the early dates never fall before the data date; in the second slot it bounds as a start
@@ -39,16 +40,17 @@ Forward pass (early dates), in topological order, for each open activity:
   forward from there (``rsrc_early``)
 
 Backward pass (late dates), in reverse order: the same relationships mirrored (an SS/SF
-lag that has partly expired in the forward pass is shortened the same way), started
-from the project's "must finish by" date when it has one (else the latest early
-finish), open ends there too (or at their own early finish if the project makes open
-ends critical), and no late finish after it; a finished successor passes back the late
-date its own successors give it, less the full FS / FF lag or the unexpired SS / SF lag
-(nothing between two finished activities); under Progress Override FS / SS links into a
-started successor bind nothing (its start is an actual), FF / SF links still do; start on
-/ on or before -> late start <= date; finish on / on or before -> late finish <= date;
-mandatory dates pinned. Under Actual Dates, a started successor bounds its predecessors
-by its actual dates (out-of-sequence progress gives negative float, as Oracle warns).
+lag that has partly expired in the forward pass is shortened the same way, but the time
+a predecessor sat suspended counts as expired here), started from the project's "must
+finish by" date when it has one (else the latest early finish), open ends there too (or
+at their own early finish if the project makes open ends critical), and no late finish
+after it; a finished successor passes back the late date its own successors give it,
+less the full FS / FF lag or the unexpired SS / SF lag (nothing between two finished
+activities); under Progress Override FS / SS links into a started successor bind nothing
+(its start is an actual), FF / SF links still do; start on / on or before -> late start
+<= date; finish on / on or before -> late finish <= date; mandatory dates pinned. Under
+Actual Dates, a started successor bounds its predecessors by its actual dates
+(out-of-sequence progress gives negative float, as Oracle warns).
 
 Float, in working hours of the activity's calendar: total = late - early finish (P6
 option "finish float", default), or start, or the smaller of the two (``FLOAT_TYPE``);
@@ -544,7 +546,7 @@ class Recalculation:
         input_columns = [
             "task_type", "status_code", "clndr_id", "remain_drtn_hr_cnt", "act_start_date", "act_end_date",
             "cstr_type", "cstr_date", "cstr_type2", "cstr_date2", "expect_end_date",
-            "external_early_start_date", "external_late_end_date", "resume_date",
+            "external_early_start_date", "external_late_end_date", "suspend_date", "resume_date",
         ]  # fmt: skip
         self.inputs = self.activities[[column for column in input_columns if column in self.activities]].to_dict(
             "index"
@@ -906,9 +908,12 @@ class Recalculation:
         self, code: str, predecessor: str, link_type: str, lag: float, link_axis: TimeAxis
     ) -> pd.Timestamp:
         """Bound a finished predecessor gives under Retained Logic: the date it carries, plus the part of
-        a positive lag not yet expired since its actual finish (FS, FF) or start (SS, SF)."""
+        a positive lag not yet expired since its actual finish (FS, FF) or start (SS, SF), the time it sat
+        suspended left out (``lag_with_suspension``; P6 23.12.1, probes ZZ-CPP-SPLR, -SPLN S8; 26.8 not measured)."""
         if self.status[code] == "TK_Complete":
             return self.carry[predecessor]
+        if link_type in ("SS", "SF"):
+            lag = self.lag_with_suspension(predecessor, link_axis, lag)
         measured_from = self.inputs[predecessor].get("act_end_date" if link_type in ("FS", "FF") else "act_start_date")
         has_actual = measured_from is not None and pd.notna(measured_from)
         unexpired_lag = lag
@@ -925,11 +930,37 @@ class Recalculation:
     def unexpired(self, predecessor: str, link_axis: TimeAxis, lag: float) -> float:
         """Minutes of a lag counted from the start of ``predecessor`` still to run after the data date:
         the lag of an SS / SF link out of it, or of one of its assignments without a rate. The whole
-        lag when the activity is not under way; a lead is left as it is."""
+        lag when the activity is not under way; a lead is left as it is. A suspension counts as elapsed:
+        the early dates ask for ``lag_with_suspension``, the backward pass for the lag as it is."""
         actual_start = self.inputs[predecessor].get("act_start_date")
         if self.status[predecessor] != "TK_Active" or lag <= 0 or actual_start is None or pd.isna(actual_start):
             return lag
         return max(0.0, lag - max(0, link_axis.between(actual_start, self.data_date)))
+
+    def suspended_minutes(self, code: str, link_axis: TimeAxis, measured_from: pd.Timestamp) -> int:
+        """Working minutes ``code`` sat suspended between ``measured_from`` and the data date: from its
+        suspend date to its resume date, or to the data date when it has none."""
+        suspend_date = self.inputs[code].get("suspend_date")
+        if pd.isna(suspend_date):
+            return 0
+        resume_date = self.inputs[code].get("resume_date")
+        suspended_from = max(suspend_date, measured_from)
+        suspended_to = self.data_date if pd.isna(resume_date) else min(resume_date, self.data_date)
+        return link_axis.between(suspended_from, suspended_to) if suspended_from < suspended_to else 0
+
+    def lag_with_suspension(self, predecessor: str, link_axis: TimeAxis, lag: float) -> float:
+        """Minutes an SS / SF lag takes from the actual start of ``predecessor``, for the early dates: the
+        lag, longer by the time the predecessor sat suspended before the data date, which is not elapsed lag.
+
+        P6 23.12.1: probes ZZ-CPP-SPLR, -SPLO, -SPLN; corpus H13-03 A1200, H27-07 A1240. 26.8 not measured.
+        The backward pass counts the suspension as elapsed (H13-03 A1130, H13-10 A1200). A lead, a lag of 0
+        and any lag under Actual Dates are left as they are.
+        """
+        actual_start = self.inputs[predecessor].get("act_start_date")
+        has_started = self.status[predecessor] != "TK_NotStart" and pd.notna(actual_start)
+        if not has_started or lag <= 0 or self.options.progressed == "actual_dates":
+            return lag
+        return lag + self.suspended_minutes(predecessor, link_axis, actual_start)
 
     def start_link(self, predecessor: str, link_axis: TimeAxis, lag: float) -> tuple[pd.Timestamp, float]:
         """Instant an SS/SF link from ``p`` is measured from, and the lag to add.
@@ -938,11 +969,13 @@ class Recalculation:
         the predecessor's internal early start plus the lag not yet expired, expired =
         working time from its actual start to the data date; Actual Start = from its
         actual start (successor >= data date + remaining lag). Under Actual Dates the
-        option is disabled: actual start.
+        option is disabled: actual start. The time ``p`` sat suspended is not expired lag
+        (``lag_with_suspension``; P6 23.12.1, 26.8 not measured).
         """
         actual_start = self.inputs[predecessor].get("act_start_date")
         if self.status[predecessor] == "TK_NotStart" or actual_start is None or pd.isna(actual_start):
             return self.remaining_start[predecessor], lag
+        lag_from_actual_start = self.lag_with_suspension(predecessor, link_axis, lag)
         if (
             self.status[predecessor] == "TK_Active"
             and self.options.lag_from_early_start
@@ -955,8 +988,8 @@ class Recalculation:
             measured_from = (
                 self.data_date if self.options.progressed == "progress_override" else self.remaining_start[predecessor]
             )
-            return measured_from, self.unexpired(predecessor, link_axis, lag)
-        return actual_start, lag
+            return measured_from, self.unexpired(predecessor, link_axis, lag_from_actual_start)
+        return actual_start, lag_from_actual_start
 
     # --- forward pass --------------------------------------------------------------------------
     def forward(self) -> None:
@@ -1383,11 +1416,15 @@ class Recalculation:
         )
 
     def successor_limit(self, code, successor, link_type: str, lag: float, late: bool) -> pd.Timestamp:
-        """Latest date one binding link allows: the successor's date the link reads, less the lag."""
+        """Latest date one binding link allows: the successor's date the link reads, less the lag. Against
+        early dates (free float, As Late As Possible) an SS / SF lag is the one the forward pass laid, the time
+        ``code`` sat suspended left out (P6 23.12.1, probes ZZ-CPP-SPLR, -SPLN P1; 26.8 not measured)."""
         if late and self.retain and self.status[successor] == "TK_Complete":
             return self.carried_late_limit(code, successor, link_type, lag)
         successor_start, successor_finish = self.successor_dates(successor, late)
         link_axis = self.lag_axis(code, successor)
+        if not late and link_type in ("SS", "SF"):
+            lag = self.lag_with_suspension(code, link_axis, lag)
         read_date = successor_start if link_type in ("FS", "SS") else successor_finish
         return self.shift(link_axis, read_date, -self.lag_to_take_back(code, link_type, lag, link_axis))
 

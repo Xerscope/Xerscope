@@ -56,7 +56,7 @@ in, as coded (the `source` strings in `decm.toml` still call it unsaid).
 ## CPM: where the engine still differs from P6 23.12
 
 Measured by `tests/test_p6_heldout.py` (`xerscope crosscheck --p6`): 54,726 values, 99.6 %
-identical (234 differ).
+identical (197 differ).
 
 - [ ] **Resource-dependent work**: 99.3 % of its 12,858 values (`cpm.py rsrc_early`,
       `place_late`, `analysis/resource_placement.py`). What still differs lies mostly on the
@@ -64,9 +64,12 @@ identical (234 differ).
       under Retained Logic at 98.8 to 99.2 % (H10-07 A1160, H26-09 A1200); early dates at 99.6 to
       99.9 % (H24-01 A1170, started, Retained Logic, FT_Min, differs on its early dates too).
 - [ ] **Task-dependent work**: 99.7 % of its 41,868 values; the differences gather in H29,
-      H16, H10, H24 and H27, mostly late dates and total float (H10-07 A1110 to A1280: late
+      H16, H10 and H24, mostly late dates and total float (H10-07 A1110 to A1280: late
       dates two hours later than P6's, on a chain that also holds resource-dependent work;
-      H16-04, H27-07). The deciding factor is not found.
+      H16-04). The deciding factor is not found.
+- [ ] **SS / SF lag out of suspended work, shapes not measured** (`cpm.py lag_with_suspension`):
+      under Actual Dates, and into a level of effort, the suspension still counts as elapsed.
+      A P6 schedule of each, with the early dates of the successor, would settle them.
 - [ ] **Total float under FT_Start, FT_Total and FT_Min**: 8 activities have P6's four dates
       and another total float. 7 are resource-dependent, under FT_Start (H27-04 A1220, H29-03
       A1470, H29-04 A1440, H29-05 A1560, H30-05 A1550) and FT_Total (H30-06 A1450, H30-07

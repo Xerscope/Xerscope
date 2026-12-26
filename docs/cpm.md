@@ -61,7 +61,7 @@ counts as six values that differ.
 
 Dates agree on the same clock time, floats within 0.01 h. `FLOORS` in the test holds each
 set's share (every set at 0.982 or more, H10 the lowest) and fails on any drop; `PINNED`
-names the corpus activity each rule of the engine was taken from (67 rules, 136
+names the corpus activity each rule of the engine was taken from (69 rules, 144
 witnesses), so a regression on one rule is named rather than averaged away. Rules taken
 from the corpus include: float-type codes; an SF link from a started predecessor applies;
 the expected finish stands in for start + remaining (remaining 0 when it falls before the
@@ -73,7 +73,8 @@ finished successor pass back in full (FS / FF) or unexpired (SS / SF); under Pro
 Override the start of work under way is an actual (FS / SS links to and from it bind
 nothing, FF / SF links still do) and an SS from a started predecessor is measured from
 the data date; an external early start still binds work under way; suspended work
-resumes on its resume date; a constraint of the wrong kind on a milestone is ignored;
+resumes on its resume date, and the time a predecessor sat suspended is not elapsed SS / SF
+lag for the early dates; a constraint of the wrong kind on a milestone is ignored;
 LOE late dates follow their links' late dates; resource-dependent work takes its bounds
 on the activity calendar and places each driving assignment from there (early and late),
 with the expected finish measured on the resource calendar; "make open-ended activities
@@ -224,7 +225,7 @@ work before either.
 - **Lag calendar:** lags are added on the calendar the project names.
 - **SS / SF lag of a started predecessor** (Oracle, "Calculate start-to-start lag from"):
   - *Early Start* (default): expired lag = working time from the predecessor's actual
-    start to the data date; successor bound = the predecessor's remaining early start +
+    start to the data date, less the time it sat suspended (below); successor bound = the predecessor's remaining early start +
     the lag not yet expired. Under Progress Override it is measured from the data date
     (H17-10 A1270).
   - *Actual Start*: bound = actual start + lag, i.e. the data date plus the remaining lag
@@ -232,8 +233,16 @@ work before either.
     option is disabled: actual start.
   - The two differ when the predecessor is itself held back (retained logic): Early Start
     then pushes the successor further.
-  - Backward pass: the same shortened lag (MPXJ does the same); a lead from started work
-    is dropped.
+  - *Suspension* (`lag_with_suspension`): the time the predecessor sat suspended before the
+    data date is not expired lag: from its suspend date to its resume date, or to the data
+    date when it has none. The early dates, the free float and the As Late As Possible slide
+    leave it out, for a finished predecessor too; under *Actual Start* the bound comes later
+    by as much, i.e. the data date plus the lag left. Measured on P6 23.12.1 (public probes
+    `susp-lag-rb-break-2026-10-18` of the corpus repository; corpus H13-03 A1200, H27-07
+    A1240), not on 26.8. Left as they were, not measured: Actual Dates, and an LOE fed by a
+    suspended predecessor.
+  - Backward pass: the same shortened lag (MPXJ does the same), except that a suspension
+    counts as expired there (H13-03 A1130, H13-10 A1200); a lead from started work is dropped.
 - **SF from a started predecessor** applies, from the predecessor's remaining early start
   plus the unexpired lag (corpus H1-08 A1240; MPXJ binds nothing, `P6_SETTLED`). Under
   Progress Override an SF from work under way binds nothing (H10-02 A1250).

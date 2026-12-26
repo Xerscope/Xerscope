@@ -100,7 +100,7 @@ Positive:
   option the engine models, including those MPXJ does not.
 - The app and the container need no Java runtime.
 - A difference is fixable in xerscope and is pinned by a corpus witness once fixed
-  (`PINNED` in `tests/test_p6_heldout.py`: 67 rules, 136 witnesses).
+  (`PINNED` in `tests/test_p6_heldout.py`: 69 rules, 144 witnesses).
 
 Negative:
 

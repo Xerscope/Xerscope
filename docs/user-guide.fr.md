@@ -235,7 +235,7 @@ les éléments suivants :
   du successeur par défaut) ;
 - le Lag SS d'un prédécesseur commencé, selon l'option du projet : à partir de son début au plus
   tôt, moins le Lag déjà écoulé depuis son début réel, ou à partir de son début réel avec le Lag
-  entier ;
+  entier ; le temps pendant lequel le prédécesseur est resté suspendu ne compte pas comme écoulé ;
 - les neuf types de contrainte, primaires et secondaires ;
 - Retained Logic (logique conservée), Progress Override (priorité à l'avancement) ou Actual Dates
   (dates réelles), et les dates Expected Finish ;

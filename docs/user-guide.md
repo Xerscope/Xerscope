@@ -198,7 +198,8 @@ what it computed with what the file stores. The engine applies the following:
 - the four relationship types, with lag on the calendar that the project's option designates
   (the successor's by default);
 - SS lag of a started predecessor, as the project's option says: from its early start, less the
-  lag already expired since its actual start, or from its actual start with the full lag;
+  lag already expired since its actual start, or from its actual start with the full lag; the time
+  the predecessor sat suspended does not count as expired;
 - the nine constraint types, primary and secondary;
 - Retained Logic, Progress Override or Actual Dates, and expected finish dates;
 - resource-dependent activities on their resources' calendars, with driving assignments and
