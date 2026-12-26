@@ -639,13 +639,14 @@ La commande `xerscope app` accepte aussi `--host` (par défaut `localhost` ; so
 `STREAMLIT_SERVER_ALLOWED_HOSTS` liste les noms d'hôte sous lesquels Streamlit accepte le WebSocket d'une page, séparés
 par des espaces, sans port. Elle empêche le DNS rebinding : une page web dont le nom est amené à désigner `127.0.0.1`
 passerait sinon pour l'origine de l'application et pourrait lire les plannings. Avec `--host` à `localhost`, `127.0.0.1`
-ou `::1`, `xerscope app` lui donne la valeur `localhost 127.0.0.1 ::1`, sauf si la variable est déjà définie. La
-variable l'emporte sur le fichier `~/.streamlit/config.toml` : une liste `server.allowedHosts` écrite dans ce fichier ne
-compte plus, reportez ses noms dans la variable. `compose.yaml` définit la même liste : si vous publiez le port de
-l'option B au-delà de l'interface de bouclage, ajoutez les noms d'hôte ou l'adresse que saisissent vos lecteurs, sinon
-leurs pages ne se connectent jamais. Avec toute autre valeur de `--host`, rien ne la définit et Streamlit accepte tous
-les noms, sauf si `config.toml` contient une liste : donnez-lui ceux que saisissent vos lecteurs. Elle ne couvre pas les
-routes HTTP simples de Streamlit, qui répondent sous n'importe quel nom.
+ou `::1`, `xerscope app` lui donne la valeur `localhost 127.0.0.1 ::1`, sauf si la variable est déjà définie. Votre
+valeur remplace ces trois noms : gardez-y ceux qui servent encore. La variable l'emporte sur le fichier
+`~/.streamlit/config.toml` : une liste `server.allowedHosts` écrite dans ce fichier ne compte plus, reportez ses noms
+dans la variable. `compose.yaml` définit la même liste : si vous publiez le port de l'option B au-delà de l'interface de
+bouclage, ajoutez les noms d'hôte ou l'adresse que saisissent vos lecteurs, sinon leurs pages ne se connectent jamais.
+Avec toute autre valeur de `--host`, rien ne la définit et Streamlit accepte tous les noms, sauf si `config.toml`
+contient une liste : donnez-lui ceux que saisissent vos lecteurs. Elle ne couvre pas les routes HTTP simples de
+Streamlit, qui répondent sous n'importe quel nom.
 
 Les réglages Streamlit du paquet ajoutent `maxUploadSize = 200` (Mo par fichier), que l'option C abaisse avec
 `STREAMLIT_SERVER_MAX_UPLOAD_SIZE: "1"` et `STREAMLIT_SERVER_MAX_WIDGET_STATE_SIZE: "1"`. Une autre variable,

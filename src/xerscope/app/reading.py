@@ -38,8 +38,9 @@ def worker_count(files: int) -> int:
 
 def error_text(name: str, exc: Exception) -> str:
     """The sidebar line of a file that could not be read: the message, named by the file once (an
-    XerError names it already)."""
-    text = str(exc)
+    XerError names it already). An error without a message gives its cause: memory, else the type's name."""
+    cause_without_message = "not enough memory to read the file" if isinstance(exc, MemoryError) else type(exc).__name__
+    text = str(exc) or cause_without_message
     return text if text.startswith(f"{name}:") else f"{name}: {text}"
 
 

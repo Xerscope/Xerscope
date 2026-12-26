@@ -1,6 +1,7 @@
 """The files read on worker processes (app/reading.py): same snapshots as one after the other, an
 unreadable file reported without stopping the others, and a stop that drops the files not started."""
 
+import functools
 import sys
 import types
 from concurrent.futures import Future
@@ -152,6 +153,34 @@ def test_no_file_is_lost_when_a_worker_cannot_hand_it_back(monkeypatch, on_worke
     assert on_workers == from_the_pool
     assert sorted(results) == [name for name, _ in files]
     assert [name for name, snapshot in results.items() if isinstance(snapshot, str)] == []
+
+
+def _out_of_memory_on_the_third(data, name, project_id):
+    """Parse as ``load_snapshot`` does, but raise a ``MemoryError`` without text on w2.xer."""
+    if name == "w2.xer":
+        raise MemoryError
+    return load_snapshot(data, name=name, project_id=project_id)
+
+
+@pytest.mark.oracle("property")
+def test_a_file_the_memory_cannot_hold_says_so(monkeypatch):
+    """The third result cannot be handed back, then the read in the thread runs out of memory too: the line of that
+    file gives the cause, where ``str(MemoryError())`` is empty."""
+    files = [(f"w{week}.xer", xer_text([todo("A1")]).encode("cp1252")) for week in range(5)]
+    monkeypatch.setenv("XERSCOPE_LOAD_WORKERS", "2")
+    monkeypatch.setattr("os.cpu_count", lambda: 2)
+    monkeypatch.setattr(PoolWithOneFailure, "error", MemoryError(), raising=False)
+    monkeypatch.setattr(reading, "ProcessPoolExecutor", PoolWithOneFailure)
+    monkeypatch.setattr(reading, "as_completed", iter)
+    monkeypatch.setattr(reading, "read_update", functools.partial(read_update, parse=_out_of_memory_on_the_third))
+    results = {name: result for name, result, _ in read_updates(files, {})}
+    assert results["w2.xer"] == "w2.xer: not enough memory to read the file"
+    assert [name for name, result in results.items() if isinstance(result, str)] == ["w2.xer"]
+
+
+@pytest.mark.oracle("property")
+def test_an_error_without_text_is_named_by_its_type():
+    assert reading.error_text("a.xer", RecursionError()) == "a.xer: RecursionError"
 
 
 def test_the_parse_cache_entries_name_the_file_and_its_content(items):
