@@ -1,6 +1,6 @@
 """`xerscope recalc --report`: differences grouped by the shape of the activity."""
 
-from xerscope.analysis.cpm import compare_with_stored
+from xerscope.analysis.schedule.cpm import compare_with_stored
 from xerscope.verify.shapes import difference_report, shapes
 from xerscope.xer import load_snapshot
 

@@ -144,19 +144,19 @@ Week-over-week analysis becomes a groupby; Plotly and Power BI read the same fra
 | Module | Input → output | Notes |
 |---|---|---|
 | `p6/check_schedule.py`, `dcma/fourteen_point.py`, `decm/schedule_metrics.py`, `integrity.py` | context → `RuleOutput(flagged, numerator, denominator, value)` | the built-in standards: one explicit function per check (`p6_01_logic`, `dcma_06_high_float`, `decm_06a211a_high_float`, `int_01_recalculated`…), its docstring quoting the source |
-| `populations.py` | snapshot → named, sourced population steps (`EXCLUSIONS`, `Funnel`) and the other building blocks (with a predecessor, into open work…) | the one vocabulary of exclusions (complete, LOE, milestones…) that every standard's checks and the parameterised rules use |
+| `schedule/populations.py` | snapshot → named, sourced population steps (`EXCLUSIONS`, `Funnel`) and the other building blocks (with a predecessor, into open work…) | the one vocabulary of exclusions (complete, LOE, milestones…) that every standard's checks and the parameterised rules use |
 | `rules.py` | the `@rule` registry (`RULES`); `AnalysisContext` + parameters → `RuleOutput` | parameterised rules (`exclude`, `links`, `op`, `value`, `unit`…) for your own standard, and helpers shared with the explicit checks |
 | `standards.py` | TOML → `Standard(metrics)` (`load_standard`, `builtin_standards`, `discover_standards`, `template_text`) | validated on load (rule, parameter names, population keywords, target syntax) |
 | `checks.py` | standard + `AnalysisContext` (defined in `rules.py`) → `CheckResult` per metric (`run_metric`, `run_standard`); `standard_score`; `health_history` over the series; `compare_counts` against a P6 summary | a failing rule returns status "error", never crashes the page |
 | `audit.py` | `CheckResult` → the three sets behind its count (`split`, `sets_long`); a metric → the same metric with other settings (`with_settings`) and its `[[metric]]` table (`toml_block`) | cuts what the rule returned, recomputes nothing; read by the Audit and Schedule health pages |
-| `baseline.py` | BL snapshot (or planned dates) → frame `bl_start, bl_finish, bl_labor_hr…` | shared by BEI, missed, late, PV |
+| `schedule/baseline.py` | BL snapshot (or planned dates) → frame `bl_start, bl_finish, bl_labor_hr…` | shared by BEI, missed, late, PV |
 | `ev_since_baseline.py` | an update + its baseline → the hours and plan time gained since the baseline was made; an update + several baselines → what each gives | SPI and SPI(t) since the baseline, the comparison of an undecided update's candidates |
 | `baseline_lookahead.py` | an update + its baseline → the starts and finishes the plan asks for in the next four weeks, with the update's dates | the delay to come, on PPC & progress |
 | `variance_by_group.py` | `earned` + the group of each activity (WBS level 1 or a P6 activity code) → BAC, PV, EV, SV and SPI per group | who carries the SV of the page; the groups add up to it |
 | `week_by_week.py` | two consecutive updates → per task, the hours the week was asked by the first and those the second reports (`work_of_the_week`), summed per week | SPI (4 weeks): the chain of the updates, no baseline |
 | `confidence.py` | two schedules + the hours planned and earned between them → per task, what changed; the share of hours no change touches, the range of the SPI | the confidence line of the two SPIs, the tasks that changed |
 | `ev_anomalies.py` | `evm_series` → one row per anomaly | the hours that do not add up (GAO-20-195G ch. 19) |
-| `baseline_resolution.py` | an update's Project Baseline pointer + the P6 XML export + the loaded updates → `Resolution` (`resolution`, `resolutions`) | which baseline an update is measured against when its file does not hold the one it names (below) |
+| `schedule/baseline_resolution.py` | an update's Project Baseline pointer + the P6 XML export + the loaded updates → `Resolution` (`resolution`, `resolutions`) | which baseline an update is measured against when its file does not hold the one it names (below) |
 
 **Baseline sources.** A baseline is one of: a separate XER, a loaded update, the planned dates of each update
 (`Baseline.planned`), or the project the file itself names as the P6 Project Baseline. For the last,
@@ -169,7 +169,7 @@ same file that owns activities and, when its `orig_proj_id` is filled, names the
 copied from) and `Baseline.from_snapshot` gives its dates (BL Project Start / Finish: its planned
 dates on the earned value basis "planned dates", else its current dates, actual > remaining > early). It is named as P6's Maintain Baselines names it: the baseline project's name (the
 `wbs_name` of its project node, P6's default "<project name> - B1"), then its Project ID; the Project ID
-alone when the file holds no project node (`analysis.baseline.baseline_name`; Oracle P6 help, Create a
+alone when the file holds no project node (`analysis.schedule.baseline.baseline_name`; Oracle P6 help, Create a
 baseline and Maintain Baselines dialog box). An update whose `use_project_baseline_flag` is N measures
 earned value against each user's primary baseline in P6 (Project Details > Settings), which the file does
 not carry: the sidebar says so in one line and xerscope reads the project baseline. The sidebar choice "Baseline in each file" is the default when a ticked file has one; a file
@@ -181,7 +181,7 @@ A separate baseline file may be a P6 XML export (`xer/pmxml.py`: its `BaselinePr
 to the XER tables `build_snapshot` reads; durations and units in hours, percentages x 100, calendar periods
 ending a minute later than the XML's last working minute). `load_snapshot(..., project_id=)` names the
 baseline. In the per-file mode the export is read for every update whose file holds none
-(`analysis/baseline_resolution.py`, applied by `app/baselines.py` `_resolved_baseline`): the baseline the update names when
+(`analysis/schedule/baseline_resolution.py`, applied by `app/baselines.py` `_resolved_baseline`): the baseline the update names when
 the export holds it (exact), else the loaded update whose project the update names, else the baseline the
 versions of the export created just before and after the update's project both hold (`content_digest`); the
 last two are "probable", their `source` says so and every page, warning and download repeats it. An undecided
@@ -191,7 +191,7 @@ window's Baseline section gets a choice for it (`bl_undecided`: one of the candi
 baseline. The candidates are those of the versions around the project and of the versions of the update's own status
 date added after it (`undecided_candidates`); the one all of these last hold is suggested, never applied without the
 user (`suggested_candidate`), and the window gives on demand the SPI of the update on each (`measures_by_baseline`). `Baseline.kind` says how the baseline relates to
-its update (`analysis.baseline.KIND_*`: in file, exact, probable, chosen, fallback, planned, series) and
+its update (`analysis.schedule.baseline.KIND_*`: in file, exact, probable, chosen, fallback, planned, series) and
 `found_by` what found it; every path that builds a Baseline in the app sets both, and `baselines.kind_of` is the
 one classifier the banner, the sidebar and the Debug page read. A baseline of the export that cannot be read leaves its
 update without one and is named in the sidebar (`_export_read_errors`). The Baseline section of the window
@@ -225,8 +225,8 @@ carry no pointer logic of their own.
 
 | Module | Input → output | Notes |
 |---|---|---|
-| `cpm.py` | snapshot → `Schedule` (`schedule`): early/late dates, floats, longest path, `rem_override_hr` (remaining set by an expected finish), assignment dates; `compare_with_stored`, `compare_assignments`; `critical_path_test` | see [cpm.md](cpm.md) |
-| `resource_placement.py` | the driving assignments of one activity, its time axis and bounds → dates (`place_forward`, `place_backward`, `assignment_late_dates`) | pure functions the CPM engine calls for resource-dependent work; the rules and their corpus sources are given where `cpm.py` calls them |
+| `schedule/cpm.py` | snapshot → `Schedule` (`schedule`): early/late dates, floats, longest path, `rem_override_hr` (remaining set by an expected finish), assignment dates; `compare_with_stored`, `compare_assignments`; `critical_path_test` | see [cpm.md](cpm.md) |
+| `schedule/resource_placement.py` | the driving assignments of one activity, its time axis and bounds → dates (`place_forward`, `place_backward`, `assignment_late_dates`) | pure functions the CPM engine calls for resource-dependent work; the rules and their corpus sources are given where `cpm.py` calls them |
 | `changelog.py` | two snapshots → one row per change (`changelog`); the changes made to the plan over a series (`plan_changes`: dates and floats the calculation moves left out); `summary`, `category_totals`, `weekly_change_matrix` over the series | dates and durations in working days |
 | `forensics.py` | two snapshots → `HalfStep` (`half_step`: the finish of the earlier one rescheduled with the later one's changes applied one `Step` at a time), `finish_case`, `longest_path_float_d`, `engine_gap_wd`, `revisions_by_horizon` (`Settings.lookahead_weeks`); `half_step_series` over the series | AACE RP 29R-03 MIP 3.4 (half-stepped update analysis); reads `changelog` for the kinds of change and `cpm.schedule` on derived snapshots (`dataclasses.replace`); the baseline is not read ([formulas.md](formulas.md) 5.1) |
 | `delay_by_code.py` | two snapshots and a P6 activity code type → `DelayByCode` (`delay_by_code`: the slip due to progress by code value, alone and together, the overlap, the part not attributed, the activities off plan); `own_delays` | xerscope's reading of the half-step; replays each delay with `cpm.schedule` on a derived snapshot ([formulas.md](formulas.md) 5.4, [ADR-0033](adr/0033-slip-by-activity-code.md)) |
@@ -235,13 +235,13 @@ carry no pointer logic of their own.
 | `evm.py` | baseline + series → PV curve (`pv_curve`), EV/AC/SPI per update (`evm_series`), Earned Schedule (`earned_schedule`), four weeks' window (`moving_window`, `spi_by_window`), BEI series (`bei_series`), forecast curve | labour units as P6: PV = BL × Schedule % Complete (exact working time), EV = BL × Performance % Complete (WBS EV technique); cost: BAC from `target_cost`, PV per assignment, EV = BAC × Performance %, SPI = EV cost / PV cost; `pv_p6_comparison` holds PV against a P6 Activities export |
 | `earned_schedule_min_max.py` | an update and its baseline → `EarnedScheduleMinMax` (`earned_schedule_min_max`: ESmin, ESmax, the activity that sets each, the two forecast finishes, the activities behind them) | Ballesteros-Pérez et al. 2019, equations (1) to (5); each activity on its own baseline calendar, the project figures on the update's project calendar (`evm.date_after`); ADR-0041 |
 | `progress.py` | series → MTA trend (`milestone_trend`), PPC (`ppc_series`), look-ahead (`lookahead_series`: tasks anticipated and made ready), `missed_commitments` over the series, `past_late_dates` between two updates, date variances, progress delta | PPC = W-1 finish and start commitments, W outcome |
-| `wbs.py` | snapshot → WBS tree with roll-ups (`tree`, `rollup`; `ROOT`) | % complete weighted by hours, else duration |
+| `schedule/wbs.py` | snapshot → WBS tree with roll-ups (`tree`, `rollup`; `ROOT`) | % complete weighted by hours, else duration |
 | `activity_trail.py` | one activity and the activities around it, for the Gantt's task panel: `linked_chain` (the Activity IDs reached through its relationships, upstream, downstream or both, N links deep, every link or the driving ones), `logic_by_update` (in each update, the activity and the activities linked to it up to N links, with level, link, driving flag, P6's floats and constraints), `trail_by_update` (floats and constraints of a list of activities by update), `constraint_history` (the changelog's constraint rows by update), `driving_flags` | driving = `cpm.Schedule.links`, recalculated: P6 does not export its Driving flag ([cpm.md](cpm.md), Driving relationships) |
 | `task_selection.py` | rows → `TaskSelection(label, tasks, linked)`, the one form in which tasks go from a page to another (`selection_of`, `left_after` a funnel's step, `with_sequence`) | ADR-0047 |
 | `logic_graph.py` | Trace Logic's graph: `logic_graph` (the activities linked to one activity in either of two updates, by level, with their changelog rows and links; every one of them, however many), `links_with_driving` (each link of the two updates, its change and whether it drives in each) | changes = the rows of `changelog.py` and its `links_compared`; nothing measured here |
 | `logic_history.py` | the series seen from one task: `task_by_update` (finish, finish variance in wd on its calendar, remaining duration, total float, path, relationships added, deleted or changed against the update before, counted and listed by pair of activities with `changelog.pairs_compared`) and `change_by_update` (per task, the updates where a watched value or a relationship changed) | Trace Logic |
 | `relationship_changes.py` | two snapshots → `relationship_changes`: their links with the kind of change, the driving flags (recalculated, and on the dates P6 stored) and whether each runs on the longest path, and the activities that stayed on it, entered or left it | composes `changelog.links_compared`, `logic_graph.links_with_driving`, `longest_path.longest_path`; measures nothing |
-| `task_filters.py` | snapshot + filters → the tasks kept (`branch_tasks`, `filtered_tasks`, `CodeFilter`) | the Gantt page's filters (WBS branch, status, float category, text, activity code) and the activity code filter of the PPC and Earned value pages |
+| `schedule/task_filters.py` | snapshot + filters → the tasks kept (`branch_tasks`, `filtered_tasks`, `CodeFilter`) | the Gantt page's filters (WBS branch, status, float category, text, activity code) and the activity code filter of the PPC and Earned value pages |
 | `site/site_links.py` | snapshot + Dalux items + `P6Names` → one row per item: linked, to confirm or not linked, with the candidate activities (`site_links`) | same room and same lot, read as P6 activity codes; no likeness, nothing chosen among several ([ADR-0036](adr/0036-dalux-items-linked-by-room-and-lot-codes.md)) |
 | `site/site_alerts.py` | latest update + Dalux items → the rows of `site_links` with `alert` and `note` (`site_alerts`) | DX-01: open item, finished activity; DX-02: item open for more than 14 days, activity on the longest path; xerscope's readings, in no score ([ADR-0037](adr/0037-dalux-alerts-on-the-latest-update-only.md)) |
 | `explain.py` | `CheckResult` → formula, verdict, population, effective parameters, source (`explain`); what `is_critical` counts in an update (`critical_definition`) | read-only account of a result, shown under every check in the app |
@@ -284,13 +284,13 @@ and checks the code against it, both ways, so a change here must be made there t
   `csv_safe.py`; `own_words.py` imports `xer/`; `anonymize.py` imports `xer/`, `export.py` and `own_words.py`.
   `csv_safe.py` imports nothing of xerscope.
 - `analysis/` imports `xer/`, `store.py` and, from `dalux/`, `P6Names` and `matching_text` only; never `viz/`, `app/` or `verify/`.
-- `viz/` imports `config.py` and, from `analysis/wbs.py`, the constant `ROOT` only: it draws
+- `viz/` imports `config.py` and, from `analysis/schedule/wbs.py`, the constant `ROOT` only: it draws
   frames, it does not compute schedule results.
 - `report/` imports `store.py`, `xer/`, `analysis/` and `viz/`: it gathers their results into one file and calculates
   no schedule result ([report.md](report.md)).
-- `verify/` imports `xer/`, `analysis/cpm.py` and `config.py`; `crosscheck.py` imports `verify/` only
+- `verify/` imports `xer/`, `analysis/schedule/cpm.py` and `config.py`; `crosscheck.py` imports `verify/` only
   and re-exports its MPXJ and P6-corpus entry points. Nothing in the app depends on it.
-- `sample.py` imports `xer/`, `analysis/cpm.py`, `config.py` and `sample_units.py`, which imports nothing.
+- `sample.py` imports `xer/`, `analysis/schedule/cpm.py`, `config.py` and `sample_units.py`, which imports nothing.
 - `app/` imports `xer/`, `store.py`, `analysis/`, `viz/`, `export.py`, `anonymize.py`, `report/`, `dalux/` and `config.py`, and is imported
   by nothing but Streamlit and `cli.py`. Pages
   compose analyses and figures (some computation still sits in the views: see

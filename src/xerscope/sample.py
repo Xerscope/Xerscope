@@ -217,7 +217,7 @@ def _early_dates(activities: dict[str, Activity], links, data_day: int) -> dict[
     """Early start ("es") and finish ("ef") of every activity, in whole days from ``data_day``.
 
     A forward pass only: it says what can start in the week simulated and fixes the planned dates.
-    The late dates, the floats and the Longest Path of a file come from ``analysis.cpm``
+    The late dates, the floats and the Longest Path of a file come from ``analysis.schedule.cpm``
     (``_store_p6_dates``).
     """
     order = _topo(activities, links)
@@ -460,10 +460,10 @@ def _store_p6_dates(path: Path, tables: dict, export: date) -> None:
     """Replace the simulation's dates by the validated P6-style CPM, as P6 would store them.
 
     The day-based forward pass above drives the week-by-week progress; what the files carry
-    (early/late dates, float, remaining dates) is recalculated with analysis.cpm, so the
+    (early/late dates, float, remaining dates) is recalculated with analysis.schedule.cpm, so the
     demo passes the same integrity check a real P6 export does.
     """
-    from .analysis.cpm import schedule
+    from .analysis.schedule.cpm import schedule
     from .xer import load_snapshot
 
     recomputed = schedule(load_snapshot(path))

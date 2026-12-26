@@ -311,7 +311,7 @@ def test_by_check_cuts_the_long_table_without_losing_a_row(store):
 def _funnel():
     """Five tasks A to E. "not complete" (Oracle 101248) removes A and B: 3 left. "has hours"
     (model) removes none: 3 left. "in the report" (R1) removes C: 2 left."""
-    from xerscope.analysis.populations import Funnel
+    from xerscope.analysis.schedule.populations import Funnel
 
     rows = pd.DataFrame({"task_code": list("ABCDE"), "task_name": list("abcde"), "scratch": range(5)})
     funnel = Funnel(rows)
@@ -350,7 +350,7 @@ def test_removed_set_shows_tasks_or_links_in_their_standard_columns():
     """The first step removed tasks A and B: "activities", their ID and name, the scratch column
     left out. A step that removed the link P -> S: "relationships", its two ends and type."""
     from xerscope.analysis.audit import removed_set, removing_steps
-    from xerscope.analysis.populations import Step
+    from xerscope.analysis.schedule.populations import Step
 
     subject, tasks = removed_set(removing_steps(_funnel())[0])
     assert subject == "activities" and tasks.columns.tolist() == ["task_code", "task_name"]

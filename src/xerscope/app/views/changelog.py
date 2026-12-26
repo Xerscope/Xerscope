@@ -12,7 +12,7 @@ from xerscope.analysis.changelog import (
     weekly_change_counts,
     weekly_change_matrix,
 )
-from xerscope.analysis.task_filters import rows_of_tasks, search_mask
+from xerscope.analysis.schedule.task_filters import rows_of_tasks, search_mask
 from xerscope.app import ui
 from xerscope.app.ask_field import asked_of_update
 from xerscope.app.baselines import baseline_for_checks

@@ -20,8 +20,8 @@ from dataclasses import dataclass
 import pandas as pd
 
 from .checks import CheckResult
-from .populations import ACTIVITY_COLS, LINK_COLS, Funnel, Step, flagged_activities, flagged_relationships
 from .rules import ALLOWED, RULES, Names
+from .schedule.populations import ACTIVITY_COLS, LINK_COLS, Funnel, Step, flagged_activities, flagged_relationships
 from .standards import Metric, parse_target
 
 LINK_KEY = ["pred_code", "succ_code", "type"]

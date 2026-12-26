@@ -16,8 +16,8 @@ import re
 import pandas as pd
 import pytest
 
-from xerscope.analysis.baseline import Baseline
 from xerscope.analysis.evm import ev_point
+from xerscope.analysis.schedule.baseline import Baseline
 from xerscope.xer import load_snapshot
 
 pytestmark = pytest.mark.oracle("p6")

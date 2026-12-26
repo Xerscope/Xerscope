@@ -20,9 +20,9 @@ from conftest import REFERENCE_HINT, missing
 from xerkit import DD, done, todo, xer_text
 
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_standard
-from xerscope.analysis.cpm import compare_with_stored
 from xerscope.analysis.evm import evm_series
 from xerscope.analysis.progress import ppc_series
+from xerscope.analysis.schedule.cpm import compare_with_stored
 from xerscope.anonymize import Anonymizer, LeakError
 from xerscope.store import SnapshotStore
 from xerscope.xer import build_snapshot, load_snapshot
@@ -570,7 +570,7 @@ def _anonymous_outputs(anonymizer, raw, baseline=None):
 
 
 def test_no_original_project_id_is_left_in_any_anonymous_output():
-    from xerscope.analysis.baseline import baseline_in_file
+    from xerscope.analysis.schedule.baseline import baseline_in_file
 
     week1, week2, text1 = _two_weeks()
     anonymizer = Anonymizer.from_raws([week1, week2])

@@ -243,7 +243,7 @@ def test_critical_defaults_to_zero_float_when_project_is_silent():
 def test_lag_days_use_the_predecessor_calendar_whatever_the_lag_calendar(setting):
     """Oracle (Schedule Options): "Lag entered in a unit other than hours is converted to
     hours based on the predecessor activity's calendar." The lag calendar option only
-    decides where the CPM counts the lag (analysis/cpm.py)."""
+    decides where the CPM counts the lag (analysis/schedule/cpm.py)."""
     lag_days = 30 / 8  # pred A on C8
     xer = _xer(
         {},

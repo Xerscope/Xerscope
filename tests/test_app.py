@@ -341,7 +341,7 @@ def test_the_gantt_keeps_the_driving_tasks_alone(tmp_path, monkeypatch, flagged,
 def test_the_gantt_opens_without_a_cpm_pass_and_computes_the_driving_links_when_asked(app, monkeypatch):
     """The page's first run draws the chart without its links and schedules no update; the run the chart
     then asks for (trigger "logic", stored as gantt_logic_asked) gives the driving flags and the path."""
-    from xerscope.analysis import cpm
+    from xerscope.analysis.schedule import cpm
 
     passes = []
     scheduled = cpm._schedule
@@ -2362,7 +2362,7 @@ def _probe_script():
 @pytest.mark.parametrize("change", ["other_file", "none", "planned", "ev_basis"])
 def test_memo_recomputes_when_the_baseline_changes(store, change):
     """The cache key carries the baseline's identity: a page need not add it by hand."""
-    from xerscope.analysis.baseline import Baseline
+    from xerscope.analysis.schedule.baseline import Baseline
     from xerscope.app.session import BL_PLANNED
 
     first, second = store.labels[:2]
@@ -2408,7 +2408,7 @@ def test_debug_block_4_follows_an_uploaded_standard_with_the_builtin_id(app):
 
 def test_memo_recomputes_for_a_baseline_file_of_other_content(store):
     """Same name, same budget, other bytes (dates moved): not served from the cache."""
-    from xerscope.analysis.baseline import Baseline
+    from xerscope.analysis.schedule.baseline import Baseline
 
     baseline = Baseline.from_snapshot(store.by_label(store.labels[0]), "budgeted_planned")
     at = AppTest.from_function(_probe_script, default_timeout=120)
@@ -2819,7 +2819,7 @@ def test_step_sources_read_the_same_under_the_ask_field_and_on_the_audit_page(ap
     """The line under a population's steps names each source once: its key alone when the source is
     a web page (the address is in docs/standards.md, Sources), its text otherwise. The Ask field's
     steps follow "ask" (a text); P6-04's on the Audit page follow Oracle's pages 101248 and 46282."""
-    from xerscope.analysis.populations import STEP_SOURCES
+    from xerscope.analysis.schedule.populations import STEP_SOURCES
 
     app.switch_page("views/gantt.py").run()
     _ask(app, "critical")
@@ -3803,7 +3803,7 @@ def test_overview_counts_a_period_across_midnight_as_a_limit_listed_on_messages(
 def test_funnel_caption_names_the_standard_source_behind_an_exclusion_of_your_own():
     """An exclusion set in a company standard's TOML follows no Oracle or DCMA page: its step is sourced
     "xerscope", and the caption then names the standard's own ``source`` text, when it has one."""
-    from xerscope.analysis.populations import Funnel, Step
+    from xerscope.analysis.schedule.populations import Funnel, Step
     from xerscope.app.sets import source_caption
 
     funnel = Funnel(pd.DataFrame(), steps=[Step("not complete", "xerscope", pd.DataFrame(), 0)])

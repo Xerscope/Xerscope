@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from xerscope.analysis.task_filters import CodeFilter, code_value_labels, matching_code_ids
+from xerscope.analysis.schedule.task_filters import CodeFilter, code_value_labels, matching_code_ids
 from xerscope.xer.model import Snapshot
 
 

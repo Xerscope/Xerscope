@@ -21,7 +21,7 @@ import pytest
 from conftest import REFERENCE_HINT, missing
 from xerkit import FM, SECONDARY_CONSTRAINTS, SM, active, done, hours, snap, todo
 
-from xerscope.analysis.cpm import (
+from xerscope.analysis.schedule.cpm import (
     FIELDS,
     CycleError,
     _cmp_row,
@@ -502,7 +502,7 @@ def test_export_version_and_product_are_kept_on_the_options():
     "version,collapses", [("23.12", True), ("25.12", True), ("26.5", False), ("", True), ("x", True)]
 )
 def test_collapse_threshold(version, collapses):
-    from xerscope.analysis.cpm import collapses_early_expected_finish
+    from xerscope.analysis.schedule.cpm import collapses_early_expected_finish
 
     assert collapses_early_expected_finish(version) is collapses
 
@@ -784,7 +784,7 @@ def test_loe_late_start_follows_the_late_date_a_finished_predecessor_passes_back
 @pytest.fixture
 def comparisons(monkeypatch):
     """How many times the comparison table is built."""
-    from xerscope.analysis import cpm
+    from xerscope.analysis.schedule import cpm
 
     calls = []
     original = cpm._comparison
@@ -804,7 +804,7 @@ def _stored_snapshot():
 @pytest.mark.oracle("property")
 def test_comparison_reads_whole_columns_never_one_cell_at_a_time(monkeypatch):
     """One ``.at`` per value was 6.4 s of the 8.6 s of INT-01 on 30 000 activities (PERF-04, docs/quality-plan.md)."""
-    from xerscope.analysis import cpm
+    from xerscope.analysis.schedule import cpm
 
     snapshot = _stored_snapshot()
     recomputed = schedule(snapshot)
@@ -842,7 +842,7 @@ def test_comparison_of_another_snapshot_is_its_own(comparisons):
 
 
 def test_comparison_against_another_recalculation_is_not_cached(comparisons):
-    from xerscope.analysis.cpm import Options
+    from xerscope.analysis.schedule.cpm import Options
 
     s = _stored_snapshot()
     compare_with_stored(s)

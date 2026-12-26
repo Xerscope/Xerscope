@@ -17,7 +17,6 @@ from xerkit import FM, MON_FRI_8H, active, clndr_data, done, snap, todo
 
 from xerscope.analysis import forensics
 from xerscope.analysis.changelog import changelog
-from xerscope.analysis.cpm import LINK_COLUMNS, NOT_READ, CycleError, has_same_inputs, schedule
 from xerscope.analysis.forensics import (
     AS_SCHEDULED,
     BEYOND_LOOKAHEAD,
@@ -34,6 +33,7 @@ from xerscope.analysis.forensics import (
     longest_path_float_d,
     revisions_by_horizon,
 )
+from xerscope.analysis.schedule.cpm import LINK_COLUMNS, NOT_READ, CycleError, has_same_inputs, schedule
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot, build_snapshot, read_xer
 

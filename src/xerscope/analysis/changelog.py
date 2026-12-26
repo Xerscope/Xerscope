@@ -22,7 +22,7 @@ import pandas as pd
 from ..store import SnapshotStore
 from ..xer import Snapshot
 from ..xer.model import SCHEDULE_OPTIONS
-from .populations import joined_sorted
+from .schedule.populations import joined_sorted
 
 CATEGORIES = [
     "Project",

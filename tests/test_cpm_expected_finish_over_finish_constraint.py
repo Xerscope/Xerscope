@@ -30,7 +30,7 @@ import pandas as pd
 import pytest
 from xerkit import hours, snap, todo
 
-from xerscope.analysis.cpm import schedule
+from xerscope.analysis.schedule.cpm import schedule
 from xerscope.xer.calendar import TimeAxis
 
 pytestmark = pytest.mark.oracle("p6")
@@ -86,7 +86,7 @@ def test_an_expected_finish_equal_to_the_finish_bound_still_sets_the_remaining_w
     08:00 to Thursday 5 Mar 17:00 on C8 (Mon-Fri 08:00-12:00 / 13:00-17:00) is 3 working
     days = 24 h = 1440 minutes, against a base duration of 40 h (2400 minutes) that is kept
     when the expected finish does not apply."""
-    from xerscope.analysis.resource_placement import Assignment, is_expected_finish_applied, sized_minutes
+    from xerscope.analysis.schedule.resource_placement import Assignment, is_expected_finish_applied, sized_minutes
 
     start = pd.Timestamp("2026-03-03 08:00")
     thursday = pd.Timestamp("2026-03-05 17:00")

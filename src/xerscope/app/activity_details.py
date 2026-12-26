@@ -14,7 +14,7 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis.activity_trail import constraint_text, driving_flags
-from xerscope.analysis.cpm import ScheduleError, schedule
+from xerscope.analysis.schedule.cpm import ScheduleError, schedule
 from xerscope.app import ui
 from xerscope.config import DATETIME_FMT
 from xerscope.xer.model import PCT_COMPLETE_TYPE, RSRC_TYPE, TASK_TYPE

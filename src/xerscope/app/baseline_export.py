@@ -7,8 +7,8 @@ import functools
 import streamlit as st
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.baseline import DEFAULT_EV_BASIS
-from xerscope.analysis.baseline_resolution import (
+from xerscope.analysis.schedule.baseline import DEFAULT_EV_BASIS
+from xerscope.analysis.schedule.baseline_resolution import (
     UNDECIDED,
     Export,
     Resolution,
@@ -95,7 +95,7 @@ def is_named_in_export(source: tuple[str, bytes | DiskFile] | None, pointer: str
 
 
 def resolution_of(snapshot: Snapshot) -> Resolution | None:
-    """Return what ``analysis.baseline_resolution`` finds for an update of the series read; None outside it.
+    """Return what ``analysis.schedule.baseline_resolution`` finds for an update of the series read; None outside it.
 
     Found once for the series, its projects and the export in use.
     """

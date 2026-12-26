@@ -19,7 +19,7 @@ from xerscope.analysis.audit import (
     step_sources,
 )
 from xerscope.analysis.explain import noun
-from xerscope.analysis.populations import STEP_SOURCES, Funnel
+from xerscope.analysis.schedule.populations import STEP_SOURCES, Funnel
 from xerscope.analysis.task_selection import TaskSelection, left_after, selection_of
 from xerscope.app import ui
 from xerscope.app.downloads import csv_download

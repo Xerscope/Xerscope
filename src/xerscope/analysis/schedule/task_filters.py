@@ -17,7 +17,7 @@ from datetime import date
 
 import pandas as pd
 
-from ..xer import Snapshot
+from ...xer import Snapshot
 
 LABEL_SEPARATOR = " · "  # between the path and the description of a code value's label
 

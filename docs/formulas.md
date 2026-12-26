@@ -276,7 +276,7 @@ float and duration thresholds in working days of the activity's calendar.
 
 ### 2.4 Integrity (`standards/integrity.toml`, standard id `INTEGRITY`)
 
-Source string: "xerscope: analysis/cpm.py, validated against P6-scheduled exports; Oracle P6 EPPM 26 help, Schedule Project Log". INT-02 and INT-04..08 mirror the log P6 writes at each F9 (section per check in `docs/standards.md`).
+Source string: "xerscope: analysis/schedule/cpm.py, validated against P6-scheduled exports; Oracle P6 EPPM 26 help, Schedule Project Log". INT-02 and INT-04..08 mirror the log P6 writes at each F9 (section per check in `docs/standards.md`).
 
 | Id | Name | Population | Found | Unit | Target | Tests |
 |---|---|---|---|---|---|---|
@@ -334,7 +334,7 @@ the project calendar when it is less than the delay); on failure it names a dela
 without FS or FF successor, the open activities with a mandatory constraint, and the expected
 finishes that absorbed the delay (`_what_stops_the_delay`).
 
-## 3. Earned value (analysis/baseline.py, analysis/evm.py)
+## 3. Earned value (analysis/schedule/baseline.py, analysis/evm.py)
 
 Units: labour hours, and cost for the rows marked cost. Baseline = a designated XER (`Baseline.from_snapshot`), the project the file names
 as its P6 Project Baseline (`PROJECT.sum_base_proj_id` of the analysed project, built as a snapshot and
@@ -629,7 +629,7 @@ and the latest update. Other
 complete), not started, critical, relationships; `pct_complete_count = round(100 ×
 complete / activities, 1)`. Pinned by test_store.py::test_summary_tracks_slip.
 
-**WBS roll-up** (analysis/wbs.py `rollup`), per WBS node (project node left out) over every
+**WBS roll-up** (analysis/schedule/wbs.py `rollup`), per WBS node (project node left out) over every
 activity below it, plus a project row (`wbs_id = "__project__"`, depth 0):
 `pct_complete = Σ labor_budget_hr × pct_complete / Σ labor_budget_hr` when the node's
 budget hours > 0 (`weight = hours`), else `Σ original_d × pct_complete / Σ original_d`
@@ -772,7 +772,7 @@ contemporaneous critical path of each time slice.
 | `path_churn` row | per update after the first: `on_path` = stayed + entered, `stayed`, `entered`, `left_finished`, `left_open`, `left_deleted`, `stability = stayed / (stayed + left_open)` (finished and deleted work could not stay; blank when nothing could), `path_source` of the later update, both sources when they differ |
 | `path_commitments(old, new)` | the rows of `progress.committed(old, new)` (section 4, PPC) whose activity is on the longest path of `old`, the update that made the commitment, and still in `new` |
 | `ppc_week`, `path_committed`, `path_kept`, `ppc_path` (in `path_churn`) | `ppc_week = 100 × kept / committed` over every commitment still in the later update, as the PPC page; the same over `path_commitments`; blank when nothing was committed. PPC counts every commitment alike; Hamzeh and Emdanat ("Last Planner System: the need for new metrics", IGLC) note it does not account for the criticality of a task. Restricting it to the longest path is xerscope's reading, not a published metric |
-| population (`longest_path_funnel`) | a funnel of `analysis/populations.py`: every activity, `not complete`, `on the longest path (<source>)`; the page shows its steps and what each removed |
+| population (`longest_path_funnel`) | a funnel of `analysis/schedule/populations.py`: every activity, `not complete`, `on the longest path (<source>)`; the page shows its steps and what each removed |
 
 Pinned by tests/test_longest_path.py: the flagged path, open work only (P6); the recalculated path
 when nothing is flagged; one change per activity, in reading order, with its floats; the churn of
@@ -782,7 +782,7 @@ commitments of which four on the path, two kept (PPC 66.7 %, on the path 50 %).
 ### 5.3 Where the recalculation departs from the file (app/recalculation_departures.py, Debug block 3)
 
 For the reading of 5.1, whose shifts are the recalculation's when `engine_gap_wd` is not 0.
-The population is a funnel of `analysis/populations.py` (`departure_funnel`: not complete, not level
+The population is a funnel of `analysis/schedule/populations.py` (`departure_funnel`: not complete, not level
 of effort, with a stored early date, one not the recalculated one, no predecessor in the same case),
 and Debug shows its steps and what each removed.
 `departures`: the unfinished activities with a stored early start or early finish the recalculation
@@ -830,7 +830,7 @@ Pinned by tests/test_delay_by_code.py: hand cases (parallel, chain, start-to-sta
 start constraint, milestone, several values, not attributed) and 60 seeded random networks whose injected delays
 must be found again, the expected values coming from a forward pass written in the test.
 
-## 6. CPM output compared with P6 (analysis/cpm.py `compare_with_stored`, `compare_assignments`)
+## 6. CPM output compared with P6 (analysis/schedule/cpm.py `compare_with_stored`, `compare_assignments`)
 
 The engine recalculates early/late dates and floats as described in the module
 docstring of `cpm.py` (forward and backward pass to the minute on each activity's

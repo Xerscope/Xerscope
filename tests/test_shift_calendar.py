@@ -19,7 +19,7 @@ from xerscope.analysis.progress import (
     milestone_slips,
     milestone_trend,
 )
-from xerscope.analysis.wbs import ROOT, rollup
+from xerscope.analysis.schedule.wbs import ROOT, rollup
 from xerscope.store import SnapshotStore
 from xerscope.viz import categorise, gantt_rows
 

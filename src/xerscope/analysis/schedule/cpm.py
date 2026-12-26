@@ -80,8 +80,8 @@ from dataclasses import dataclass, field, fields, replace
 import pandas as pd
 from pandas.errors import OutOfBoundsDatetime
 
-from ..xer import Snapshot
-from ..xer.calendar import TimeAxis, WorkCalendar
+from ...xer import Snapshot
+from ...xer.calendar import TimeAxis, WorkCalendar
 from .resource_placement import (
     Assignment,
     finish_run_from,

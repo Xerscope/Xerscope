@@ -8,7 +8,7 @@ from functools import partial
 import streamlit as st
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.baseline import (
+from xerscope.analysis.schedule.baseline import (
     DEFAULT_EV_BASIS,
     EV_BASES,
     KIND_CHOSEN,
@@ -67,7 +67,7 @@ def _describe_baseline(sidebar, store: SnapshotStore, baseline: Baseline) -> lis
     return []
 
 
-KIND_TEXT = {  # how the sidebar names each kind of baseline (``analysis.baseline.KIND_*``)
+KIND_TEXT = {  # how the sidebar names each kind of baseline (``analysis.schedule.baseline.KIND_*``)
     KIND_IN_FILE: "the baseline of its file",
     KIND_EXACT: "the baseline it names, from the export",
     KIND_PROBABLE: "an uncertain baseline",

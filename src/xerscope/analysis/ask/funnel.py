@@ -8,9 +8,9 @@ from dataclasses import dataclass
 import pandas as pd
 
 from ...xer import Snapshot
-from ..baseline import Baseline
-from ..populations import Funnel
-from ..task_filters import fold
+from ..schedule.baseline import Baseline
+from ..schedule.populations import Funnel
+from ..schedule.task_filters import fold
 from .grammar import And, Expr, Not, Or
 
 
@@ -54,7 +54,7 @@ def all_words(rows: pd.DataFrame, words: list[str]) -> pd.Series:
 
 
 def _wbs(rows: pd.DataFrame, value, context: Context) -> pd.Series:
-    from ..wbs import subtree_ids
+    from ..schedule.wbs import subtree_ids
 
     if context.nodes is None or value not in set(context.nodes["wbs_id"]):
         return rows["wbs_id"] == value
@@ -106,7 +106,7 @@ def _constrained(rows: pd.DataFrame, value, context: Context) -> pd.Series:
     """Any primary or secondary constraint, or P6 Professional's hard / soft set (101248) with a
     start constraint ignored once started, as P6-02 and P6-03 count."""
     from ..p6.check_schedule import P6_HARD_CONSTRAINTS, SOFT_CONSTRAINTS
-    from ..populations import constrained_by
+    from ..schedule.populations import constrained_by
 
     if value == "any":
         return rows["cstr_type"].fillna("").astype(str).ne("") | rows["cstr_type2"].fillna("").astype(str).ne("")
@@ -129,7 +129,7 @@ def _late(rows: pd.DataFrame, value, context: Context) -> pd.Series:
 
 def _linked(rows: pd.DataFrame, value, context: Context) -> pd.Series:
     """A predecessor (pred) or successor (succ) in the project, or in another project (as P6-01)."""
-    from ..populations import has_predecessor_in_project, has_successor_in_project
+    from ..schedule.populations import has_predecessor_in_project, has_successor_in_project
 
     if value == "pred":
         return has_predecessor_in_project(context.snapshot, rows) | rows["has_external_pred"].astype(bool)

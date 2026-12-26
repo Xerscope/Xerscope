@@ -110,8 +110,8 @@ def test_rules_that_flag_relationships_declare_links(results):
 
 
 def test_explain_tables_match_registry():
-    from xerscope.analysis.populations import EXCLUSIONS
     from xerscope.analysis.rules import EXEMPT, RULES
+    from xerscope.analysis.schedule.populations import EXCLUSIONS
 
     # the CPLI (ratio) and critical path test (pass/fail) rules have no numerator/denominator/flagged
     # list to word; explain() falls back to defaults for them.

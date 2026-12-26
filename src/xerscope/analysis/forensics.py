@@ -9,7 +9,7 @@ and the two add up to the move between the updates (3.4.K.4.d to f). The time sl
 analysis of the SCL Delay and Disruption Protocol, 2nd edition (February 2017), 11.6(c), also
 reads the critical delay from one update to the next, without this split. Here the non-progress
 revisions are applied one kind at a time as well, in ``STEPS`` order, each step a derived
-snapshot the CPM engine (``analysis.cpm.schedule``)
+snapshot the CPM engine (``analysis.schedule.cpm.schedule``)
 recalculates, so the replanning is read by kind. The baseline is not read: the two updates are.
 
 What is progress and what is a revision follows 3.4.K.4: progress is the actual start, the actual
@@ -50,8 +50,8 @@ import pandas as pd
 from ..store import SnapshotStore
 from ..xer import Snapshot
 from .changelog import changelog
-from .cpm import Schedule, ScheduleError, has_same_inputs, schedule
-from .populations import has_successor_in_project, without
+from .schedule.cpm import Schedule, ScheduleError, has_same_inputs, schedule
+from .schedule.populations import has_successor_in_project, without
 
 PROGRESS_COLUMNS = [
     "status_code",

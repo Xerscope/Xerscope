@@ -26,7 +26,7 @@ from collections.abc import Set as AbstractSet
 from pathlib import Path
 
 from ...xer import Snapshot
-from ..task_filters import fold
+from ..schedule.task_filters import fold
 from .lexicon import Lexicon, json_quote, lexicon_from_groups, tables, words_of
 
 MIN_ABBREVIATION = 3  # letters of an abbreviation ("Mec.")

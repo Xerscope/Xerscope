@@ -150,7 +150,7 @@ The number in parentheses is the count of rows left on the latest update of the 
 funnel line of a check ends with the demo result: the value as `xerscope check` prints it in its
 `actual` column, and the status.
 
-The 56 checks of the four built-in standards carry a `Funnel` object (`analysis/populations.py`),
+The 56 checks of the four built-in standards carry a `Funnel` object (`analysis/schedule/populations.py`),
 except DCMA-12, DCMA-13, 06A401a and INT-03. The longest path of an update, the recalculation
 departures and the Ask field carry one too. For every other number, the funnel line of its entry
 describes the population as the code cuts it.
@@ -279,7 +279,7 @@ decimals in the `actual` column.
 
 A baseline is a designated XER file (`Baseline.from_snapshot`) or the planned dates of the update
 itself (`Baseline.planned`). Its activities are matched to the update by Activity ID. Table 8 gives
-the baseline columns the formulas read (`analysis/baseline.py`).
+the baseline columns the formulas read (`analysis/schedule/baseline.py`).
 
 Table 8. Baseline columns
 
@@ -341,13 +341,13 @@ Table 9. Related documents
 | Formulas 2.4 | [Formulas, Integrity](formulas.md#24-integrity-standardsintegritytoml-standard-id-integrity) |
 | Formulas 2.5 | [Formulas, rules for a company standard](formulas.md#25-rules-for-a-company-standard-only-analysisrulespy-listed-by-xerscope-standards---rules) |
 | Formulas 2.6 | [Formulas, critical path rules](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmpy-critical_path_test) |
-| Formulas 3 | [Formulas, earned value](formulas.md#3-earned-value-analysisbaselinepy-analysisevmpy) |
+| Formulas 3 | [Formulas, earned value](formulas.md#3-earned-value-analysisschedulebaselinepy-analysisevmpy) |
 | Formulas 4 | [Formulas, progress](formulas.md#4-progress-analysisprogresspy-storepy) |
 | Formulas 5 | [Formulas, changelog](formulas.md#5-changelog-analysischangelogpy) |
 | Formulas 5.1 | [Formulas, half-step reading of a week](formulas.md#51-half-step-reading-of-a-week-analysisforensicspy) |
 | Formulas 5.2 | [Formulas, longest path of each update](formulas.md#52-longest-path-of-each-update-analysislongest_pathpy) |
 | Formulas 5.3 | [Formulas, where the recalculation departs from the file](formulas.md#53-where-the-recalculation-departs-from-the-file-apprecalculation_departurespy-debug-block-3) |
-| Formulas 6 | [Formulas, CPM output compared with P6](formulas.md#6-cpm-output-compared-with-p6-analysiscpmpy-compare_with_stored-compare_assignments) |
+| Formulas 6 | [Formulas, CPM output compared with P6](formulas.md#6-cpm-output-compared-with-p6-analysisschedulecpmpy-compare_with_stored-compare_assignments) |
 | Formulas 7 | [Formulas, known limits](formulas.md#7-known-limits) |
 | Standards | [Standards in xerscope](standards.md): one section per standard, the comparison of the standards and the sources |
 | Standards, sources | [Standards, sources](standards.md#sources): the Oracle pages, the DECM sheets, PAM 200.1 and report R1 |
@@ -1202,7 +1202,7 @@ flowchart TD
 - **Needs**: one update.
 - **Source**: Oracle P6 scheduling rules, validated against P6 output; xerscope for the conventions
   no reference settles.
-- **Code**: `analysis/cpm.py`, `schedule`.
+- **Code**: `analysis/schedule/cpm.py`, `schedule`.
 - **Deeper reading**: CPM.
 - **Open point**: resource leveling, multiple float paths and relationships to projects that are
   not in the file are not modelled (CPM, section "Not modelled"; CPM, conventions).
@@ -1227,7 +1227,7 @@ flowchart TD
 - **Needs**: one update that P6 has scheduled; a file without stored dates prints
   `no stored dates to compare (never scheduled in P6?)`.
 - **Source**: xerscope.
-- **Code**: `analysis/cpm.py`, `compare_with_stored`.
+- **Code**: `analysis/schedule/cpm.py`, `compare_with_stored`.
 - **Deeper reading**: Formulas 6.
 
 ### Assignment dates compared with the recalculation
@@ -1244,7 +1244,7 @@ flowchart TD
 - **Target and status**: none here; INT-03 sets it.
 - **Needs**: one update with resource assignments.
 - **Source**: xerscope.
-- **Code**: `analysis/cpm.py`, `compare_assignments`.
+- **Code**: `analysis/schedule/cpm.py`, `compare_assignments`.
 - **Deeper reading**: Formulas 6.
 
 ### Recalculation departures
@@ -1614,7 +1614,7 @@ flowchart TD
 - **Source**: P6 totals its earned value fields over the activities of the current project (P6
   Professional 25, How data is summarized); the earned value basis follows the Earned Value tab of
   the P6 admin preferences.
-- **Code**: `analysis/evm.py`, `earned`, `ev_point`; `analysis/baseline.py`, `Baseline`.
+- **Code**: `analysis/evm.py`, `earned`, `ev_point`; `analysis/schedule/baseline.py`, `Baseline`.
 - **Deeper reading**: Formulas 3.
 
 ### Schedule percent and planned value
@@ -1737,7 +1737,7 @@ Table 17. Performance percent by earned value technique
 - **Source**: P6 Professional 26 help, glossary: Budget At Completion, Planned Value Cost, Earned
   Value Cost, Schedule Performance Index.
 - **Code**: `analysis/evm.py`, `planned_value_cost`, `earned`, `EvPoint.spi_cost`;
-  `analysis/baseline.py`, `_with_costs`.
+  `analysis/schedule/baseline.py`, `_with_costs`.
 - **Deeper reading**: Formulas 3.
 - **Open point**: the date difference of the planned value cost is taken in working time, which
   is assumed and not verified (`evm.PV_COST_WORKING_TIME`); resource curves are not modelled and
@@ -2238,7 +2238,7 @@ a comparison update.
 - **Target and status**: none.
 - **Needs**: a baseline for the variance; without one it is blank.
 - **Source**: xerscope; the percent complete of a node is not a P6 field.
-- **Code**: `analysis/wbs.py`, `rollup`.
+- **Code**: `analysis/schedule/wbs.py`, `rollup`.
 - **Deeper reading**: Formulas 4; Formulas 7.
 
 ### Float category of the Gantt

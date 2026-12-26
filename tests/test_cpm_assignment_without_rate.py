@@ -22,7 +22,7 @@ import pandas as pd
 import pytest
 from xerkit import active, hours, labour_assignment, snap, todo
 
-from xerscope.analysis.cpm import schedule
+from xerscope.analysis.schedule.cpm import schedule
 
 pytestmark = pytest.mark.oracle("p6")
 

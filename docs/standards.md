@@ -188,7 +188,7 @@ error (no such file, unreadable XER or CSV, invalid standard), reported as one
 (`PROJECT.sum_base_proj_id`, `Snapshot.file_baseline`), the project baseline Check Schedule reads for
 Late Activities and BEI (101248, P6 Professional 25 help). A file without a usable one falls back on
 `--baseline` or `--planned-baseline`, else none. It is the app's "Baseline in each file"
-(`analysis.baseline.baseline_in_file`, shared by both).
+(`analysis.schedule.baseline.baseline_in_file`, shared by both).
 
 On the Schedule health page, "Compare with a P6 Check Schedule report" does the same on the
 update and baseline picked there: type the report's counts or upload that CSV; lines left empty are
@@ -340,7 +340,7 @@ reproduce yet. The Schedule health page prints this text above the results.
 |---|---|---|---|---|
 | INT-01 | stored early/late dates and total float = a P6-exact recalculation; the note gives the latest early finish stored and recalculated, and the activities with external dates | Scheduling Results: "Latest Early Finish Date"; Exceptions: "Activities with external dates" | [99351](https://docs.oracle.com/cd/G48897_01/p6help/en/99351.htm), [99352](https://docs.oracle.com/cd/G48897_01/p6help/en/99352.htm) | <= 0% |
 | INT-02 | started activities whose FS predecessor is not complete or SS predecessor not started at the data date (same reading as P6-15; FF and SF not listed) | Warnings: "Out of sequence activities" | [99350](https://docs.oracle.com/cd/G48897_01/p6help/en/99350.htm); link types calibrated on a P6 Check Schedule report | info |
-| INT-03 | stored resource-assignment remaining dates = the recalculation | none (xerscope) | `analysis/cpm.py` | <= 0% |
+| INT-03 | stored resource-assignment remaining dates = the recalculation | none (xerscope) | `analysis/schedule/cpm.py` | <= 0% |
 | INT-04 | activities on a relationship loop (not those downstream of it) | Errors: "Activities that have invalid relationship loops" | [99374](https://docs.oracle.com/cd/G48897_01/p6help/en/99374.htm) | <= 0 |
 | INT-05 | activities with no predecessor or no successor, unfiltered (P6-01 applies the Check Schedule exclusions) | Warnings: "Activities without predecessors", "Activities without successors" | [99350](https://docs.oracle.com/cd/G48897_01/p6help/en/99350.htm) | info |
 | INT-06 | activities with an actual start or finish after the data date, unfiltered (P6-10b / 06A506a apply exclusions) | Warnings: "Activities with actual date later than data date" | [99350](https://docs.oracle.com/cd/G48897_01/p6help/en/99350.htm) | <= 0 |

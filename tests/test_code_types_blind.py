@@ -32,7 +32,7 @@ import pytest
 from xerkit import _table, snap, todo, xer_text
 
 from xerscope.analysis import query
-from xerscope.analysis.wbs import tree
+from xerscope.analysis.schedule.wbs import tree
 from xerscope.app.activity_details import card_sections
 from xerscope.xer import Snapshot, build_snapshot, parse_text
 

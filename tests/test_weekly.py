@@ -38,7 +38,7 @@ from xerscope.analysis.progress import (
     rollup_delta,
 )
 from xerscope.analysis.schedule.ev_techniques import ev_technique
-from xerscope.analysis.wbs import ROOT, rollup, subtree_ids
+from xerscope.analysis.schedule.wbs import ROOT, rollup, subtree_ids
 from xerscope.store import SnapshotStore
 
 # --- changelog -------------------------------------------------------------------------------

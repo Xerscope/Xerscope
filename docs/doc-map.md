@@ -194,10 +194,10 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/formulas.md` | (introduction) | planner, developer | reference | `docs/reference/formulas.md` | move |
 | `docs/formulas.md` | 1. Conventions | planner, developer | reference | `docs/reference/formulas.md` | move |
 | `docs/formulas.md` | 2. Standards | planner, developer | reference | `docs/reference/formulas.md` | move |
-| `docs/formulas.md` | 3. Earned value (analysis/baseline.py, analysis/evm.py) | planner, developer | reference | `docs/reference/formulas.md` | move |
+| `docs/formulas.md` | 3. Earned value (analysis/schedule/baseline.py, analysis/evm.py) | planner, developer | reference | `docs/reference/formulas.md` | move |
 | `docs/formulas.md` | 4. Progress (analysis/progress.py, store.py) | planner, developer | reference | `docs/reference/formulas.md` | move |
 | `docs/formulas.md` | 5. Changelog (analysis/changelog.py) | planner, developer | reference | `docs/reference/formulas.md` | move |
-| `docs/formulas.md` | 6. CPM output compared with P6 (analysis/cpm.py `compare_with_stored`, `compare_assignments`) | planner, developer | reference | `docs/reference/formulas.md` | move |
+| `docs/formulas.md` | 6. CPM output compared with P6 (analysis/schedule/cpm.py `compare_with_stored`, `compare_assignments`) | planner, developer | reference | `docs/reference/formulas.md` | move |
 | `docs/formulas.md` | 7. Known limits | planner, developer | reference | `docs/reference/formulas.md` | move |
 
 ### docs/formula-sheet.md
@@ -1379,7 +1379,7 @@ These items are in the documents bound for `docs/archive/`, are not done in the 
 | PERF-10: weekly commitments recomputed | `docs/quality-plan.md:69` | `missed_commitments`, `ppc_series` and `lookahead_series` each call `committed` on the same weeks | `src/xerscope/analysis/progress.py:204`, `src/xerscope/analysis/progress.py:404` | none |
 | PERF-08, maintainer's call: standards scored when the Overview is drawn | `docs/quality-plan.md:71` | With background jobs on, the score job starts by itself | `src/xerscope/app/views/overview.py:206` | none (`question`) |
 | PERF-11: Debug block 14 computed while closed | `docs/quality-plan.md:75` | The variants are generated inside an expander that does not stop the run | `src/xerscope/app/views/debug.py:606` | none |
-| PERF-03, PERF-05, PERF-12, ANALYSIS-11: engine performance | `docs/quality-plan.md:84` | `compare_assignments` is not cached; `progress.py` imports `performance_pct` inside a function; the cost of the engine's result and of `weekly_gains` was not measured again | `src/xerscope/analysis/integrity.py:323`, `src/xerscope/app/diagnostic.py:349`, `src/xerscope/analysis/progress.py:588`, `src/xerscope/analysis/cpm.py:2155`, `src/xerscope/analysis/evm.py:1068` | none |
+| PERF-03, PERF-05, PERF-12, ANALYSIS-11: engine performance | `docs/quality-plan.md:84` | `compare_assignments` is not cached; `progress.py` imports `performance_pct` inside a function; the cost of the engine's result and of `weekly_gains` was not measured again | `src/xerscope/analysis/integrity.py:323`, `src/xerscope/app/diagnostic.py:349`, `src/xerscope/analysis/progress.py:588`, `src/xerscope/analysis/schedule/cpm.py:2155`, `src/xerscope/analysis/evm.py:1068` | none |
 | TST-15: call counts that bound each fixed page | `docs/quality-plan.md:93` | Some pages have counts; none bounds `cpm.schedule` or `to_datetime` | `tests/test_app_cache.py:447` | none |
 | Q3, structure option B: package splits | `docs/quality-plan.md:97`, `docs/structure-proposal.md:11`, `docs/structure-proposal.md:331` | `app/baseline/` and `app/files/`, `ui` sub-package, `views/debug` and `views/gantt` as functions, `xer/model` split, `cli` package, `analysis` sub-packages, test files per page | `src/xerscope/xer/model.py:601`, `src/xerscope/cli.py:1045`, `src/xerscope/app/ui.py:67` | `docs/backlog.md:283` (Structure: complexity and duplications only) |
 | Structure: serialisers in the Power BI module | `docs/structure-proposal.md:17` | `anonymize` imports `csv_bytes` and `zip_frames` from `export` | `src/xerscope/anonymize.py:53` | `docs/backlog.md:283` (Structure) |
@@ -1409,7 +1409,7 @@ These items are in the documents bound for `docs/archive/`, are not done in the 
 | `question`, structure proposal | `docs/structure-proposal.md:420` | Do `app/widgets/`, `app/sidebar/` and a split of `ui.py`? | `src/xerscope/app/ui.py:67` | `docs/backlog.md:283` (Structure) |
 | `question`, structure proposal | `docs/structure-proposal.md:421` | Sort `tests/` into sub-folders? | `tests/conftest.py:40` | `docs/backlog.md:283` (Structure) |
 | `question`, structure proposal | `docs/structure-proposal.md:425` | Keep the prefix in names inside sub-packages? | `src/xerscope/app/baseline_file.py:1` | `docs/backlog.md:283` (Structure) |
-| `question`, structure proposal | `docs/structure-proposal.md:426` | Take `critical_path_test` out of `cpm.py`? | `src/xerscope/analysis/cpm.py:2615` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:426` | Take `critical_path_test` out of `cpm.py`? | `src/xerscope/analysis/schedule/cpm.py:2615` | `docs/backlog.md:283` (Structure) |
 | `question`, structure proposal | `docs/structure-proposal.md:427` | Add `cli/__main__.py` when `cli` becomes a package? | `src/xerscope/cli.py:1045` | `docs/backlog.md:283` (Structure) |
 
 ## Statements that contradict the code

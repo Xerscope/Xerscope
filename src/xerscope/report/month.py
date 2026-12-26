@@ -17,7 +17,6 @@ import pandas as pd
 
 from ..analysis import Baseline
 from ..analysis.changelog import RETROACTIVE_ACTUALS, plan_changes
-from ..analysis.cpm import ScheduleError
 from ..analysis.delay_by_code import delay_by_code
 from ..analysis.evm import BaselineOf, evm_series_on_own_baselines, forecast_curve, pv_curve
 from ..analysis.forensics import half_step_series
@@ -31,6 +30,7 @@ from ..analysis.progress import (
     past_late_dates,
     ppc_series,
 )
+from ..analysis.schedule.cpm import ScheduleError
 from ..store import SnapshotStore
 from ..xer import Snapshot
 from .figures import Results, quality_table, renamed_tasks

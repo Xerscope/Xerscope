@@ -8,9 +8,9 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis import Baseline, Standard, discover_standards
-from xerscope.analysis.baseline import DEFAULT_EV_BASIS, KIND_CHOSEN, KIND_IN_FILE, KIND_PROBABLE, last_updated
+from xerscope.analysis.schedule.baseline import DEFAULT_EV_BASIS, KIND_CHOSEN, KIND_IN_FILE, KIND_PROBABLE, last_updated
+from xerscope.analysis.schedule.wbs import ROOT
 from xerscope.analysis.task_selection import TaskSelection
-from xerscope.analysis.wbs import ROOT
 from xerscope.app import ui
 from xerscope.app.baseline_export import is_undecided
 from xerscope.app.baseline_warnings import MATCH_WARN_BELOW

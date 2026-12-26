@@ -11,7 +11,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from xerscope.analysis.activity_trail import BOTH, DOWNSTREAM, UPSTREAM, linked_chain
-from xerscope.analysis.populations import Funnel
+from xerscope.analysis.schedule.populations import Funnel
 from xerscope.analysis.task_selection import TaskSelection, left_after, selection_of, with_sequence
 
 pytestmark = pytest.mark.oracle("property")

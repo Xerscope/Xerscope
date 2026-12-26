@@ -20,7 +20,7 @@ float to the assignments' late start: Mon 08:00 -> Thu 10:00 = 10 + 20 + 2 = 32 
 import pytest
 from xerkit import active, hours, labour_assignment, snap, todo
 
-from xerscope.analysis.cpm import schedule
+from xerscope.analysis.schedule.cpm import schedule
 
 pytestmark = pytest.mark.oracle("p6")
 

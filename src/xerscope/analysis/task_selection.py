@@ -12,7 +12,7 @@ import pandas as pd
 
 from .activity_trail import linked_chain
 from .checks import flagged_codes
-from .populations import Funnel
+from .schedule.populations import Funnel
 
 
 @dataclass(frozen=True)

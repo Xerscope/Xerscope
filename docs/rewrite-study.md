@@ -78,7 +78,7 @@ refused (`DuplicateDataDate`), but at ingest instead of at load.
 | Idempotent re-import | An update is identified by (project_key, sha256 of the export). Ingesting the same digest again changes nothing. A different export for an existing (project_key, data_date) is refused unless an operator records a replacement. The pairs on each side of it (W-1 to W, W to W+1) are then rebuilt, and no other pair is touched. |
 | Late update | Inserting an update B between A and C replaces pair (A, C) with (A, B) and (B, C). |
 | Deletions | An activity gone from W is already a `Scope / deleted` row. Removing an update removes its two pairs and builds the bridging pair. Purging a project removes its `raw/`, `updates/`, `journal/` and catalogue rows, and the command lists what it removed. |
-| Renamed codes | Rows keep the `task_code` each file had. A renumbering is recorded beside the journal, in a `renumbering` table (`old_code`, `new_code`, the pair, found by GUID through `analysis/baseline.py:renumbered`, or by `task_id` within one database through `analysis/progress.py:renumbered`). History is never rewritten. A query may follow the chain. |
+| Renamed codes | Rows keep the `task_code` each file had. A renumbering is recorded beside the journal, in a `renumbering` table (`old_code`, `new_code`, the pair, found by GUID through `analysis/schedule/baseline.py:renumbered`, or by `task_id` within one database through `analysis/progress.py:renumbered`). History is never rewritten. A query may follow the chain. |
 | Equality | The journal rows of a pair equal `changelog(old, new)` for that pair, row for row, ordering included. |
 
 Out of scope: a new metric, or any change to what `changelog` reports.
@@ -248,7 +248,7 @@ PR 7. They are a separate decision and outside this study's PR count.
 
 `xer/parser.py`, `xer/model.py` (including `_select_project`, `clndr_data` parsed as today: the raw
 export is kept, so no second written form of a calendar is needed), `xer/calendar.py`,
-`analysis/cpm.py`, `analysis/rules.py`, the standards TOML, `analysis/changelog.py` (called, not
+`analysis/schedule/cpm.py`, `analysis/rules.py`, the standards TOML, `analysis/changelog.py` (called, not
 changed), `export.py`, `anonymize.py`, every page's computation. `SnapshotStore` keeps its contract;
 only where its snapshots come from changes.
 

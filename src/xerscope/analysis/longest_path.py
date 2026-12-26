@@ -10,7 +10,7 @@ slice.
 The longest path of an update is the one P6 stored in the file (``TASK.driving_path_flag``, the
 Longest Path column of P6), open work only: finished work is no longer driving anything. A file
 without one flagged activity (never scheduled, or exported without the field) takes the
-recalculated longest path (``analysis.cpm.schedule``), and ``source`` says which was read.
+recalculated longest path (``analysis.schedule.cpm.schedule``), and ``source`` says which was read.
 
 Between two updates an activity of the earlier path either stays, is finished (it left because it
 was done), or is still open and no longer on the path: the path switched away from it, which is
@@ -23,9 +23,9 @@ import pandas as pd
 
 from ..store import SnapshotStore
 from ..xer import Snapshot
-from .cpm import ScheduleError, schedule
-from .populations import Funnel, activity_funnel, flagged_activities
 from .progress import committed, kept_count, percent_kept
+from .schedule.cpm import ScheduleError, schedule
+from .schedule.populations import Funnel, activity_funnel, flagged_activities
 
 P6_FLAG = "P6 longest path"
 RECALCULATED = "recalculated"
@@ -71,7 +71,7 @@ def longest_path_funnel(snapshot: Snapshot) -> tuple[Funnel, str]:
     """Funnel of the longest path of ``snapshot``, step by step, and where the path was read.
 
     Every activity, less the completed ones, then those on the path: the steps and what each
-    removed are the funnel's, as for the checks (``analysis.populations``).
+    removed are the funnel's, as for the checks (``analysis.schedule.populations``).
     """
     flags, source = _path_flags(snapshot)
     funnel = activity_funnel(snapshot).exclude("complete", "AACE 29R-03")

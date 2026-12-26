@@ -1,4 +1,4 @@
-# The CPM engine (`analysis/cpm.py`)
+# The CPM engine (`analysis/schedule/cpm.py`)
 
 `schedule(snapshot)` recomputes every activity's early and late dates, total and free
 float, longest path and resource-assignment dates the way Primavera P6 Professional
@@ -7,7 +7,7 @@ progress, assignments and scheduling options stored in the XER. It returns a `Sc
 one row per activity (`es`, `ef`, `remaining_start`, `ls`, `lf`, `tf_hr`, `ff_hr`,
 `resource_dependent`, `longest_path`, `rem_override_hr`, the remaining hours an expected
 finish set), the recalculated finish, the options read, the warnings and the assignment
-dates. Resource-dependent placement is in `analysis/resource_placement.py` (pure
+dates. Resource-dependent placement is in `analysis/schedule/resource_placement.py` (pure
 functions the engine calls).
 
 It serves:

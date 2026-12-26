@@ -3,7 +3,7 @@
 What this file fixes, on two small schedules built by hand:
 
 - ``missing_logic``: one funnel step per key of ``exclude``, in the order given, labelled as ``EXCLUSIONS``
-  (analysis/populations.py) labels it; ``funnel.rows`` is the population ``checked``; set like P6-01 it shows
+  (analysis/schedule/populations.py) labels it; ``funnel.rows`` is the population ``checked``; set like P6-01 it shows
   the funnel of P6-01 (steps, labels, rows left, tasks removed).
 - ``dangling``: the same for ``end = "finish"``; for ``end = "start"`` a last step takes the started tasks out.
 
@@ -212,7 +212,7 @@ def test_missing_logic_funnel_has_one_step_per_exclusion_in_the_order_given(
 ):
     """One funnel step per key of ``exclude``, in the order given, labelled as EXCLUSIONS labels it; the
     population is the tasks left (``funnel.rows`` is ``checked``). Source: the contract of ``exclude``
-    (``missing_logic`` docstring; labels of ``EXCLUSIONS``, analysis/populations.py); the order of the steps is
+    (``missing_logic`` docstring; labels of ``EXCLUSIONS``, analysis/schedule/populations.py); the order of the steps is
     a contract of the rule, not a text of P6 or DCMA.
 
     Same eight tasks as above. DONE_MS is both completed and a milestone, so the key that comes first takes it:

@@ -150,7 +150,7 @@ def test_float_type_codes_read_as_p6_does(corpus):
     float, ``FT_SS`` (the code the Schedule Options dialog writes for "Start Float") the
     start float, ``FT_Min`` the smaller; ``FT_Start``, an imported code P6 keeps, comes out
     as the finish float most of the time. The engine's FLOAT_TYPE table must say the same."""
-    from xerscope.analysis.cpm import FLOAT_TYPE, CalendarAxes, axis_date_range
+    from xerscope.analysis.schedule.cpm import FLOAT_TYPE, CalendarAxes, axis_date_range
     from xerscope.xer import load_snapshot
 
     hits: dict[str, dict[str, int]] = {}
