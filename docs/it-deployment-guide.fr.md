@@ -313,7 +313,7 @@ WebSocket (handshake) dont l'`Origin` n'est ni l'hôte de la requête ni localho
 1.67.0 à interroger `checkip.amazonaws.com` (port 80, puis 443) pour comparer l'origine aux adresses
 de la machine. La requête ne transporte aucune donnée de planning, et la négociation est refusée.
 Rien ne sépare l'application des autres processus du poste de travail. Le champ de dossier de la
-fenêtre **Files and baseline** (Fichiers et Baseline) lit n'importe quel dossier situé sous une
+fenêtre **Files** (Fichiers) lit n'importe quel dossier situé sous une
 racine : `XERSCOPE_FOLDER_ROOT`, sinon le dossier que désigne `XERSCOPE_DATA`, sinon le
 répertoire personnel. Cette option convient à un planificateur sur une machine et ne vous donne
 aucune maîtrise centralisée.

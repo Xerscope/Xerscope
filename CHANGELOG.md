@@ -96,6 +96,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- User guides (English and French): corrected against the app. **Files** and **Baseline** are two windows, the command
+  line has 13 commands, and the tables of options, downloads, Debug blocks and shortcuts are complete. A separate baseline
+  file serves the latest update only.
 - Ask the schedule: the list of a negated word says what it filters ("Without successor", not "With a successor").
 - Ask the schedule: a sentence says when dates are left out because they leave no task, and only as few periods
   as needed are left out: "starting in March finishing in May" keeps March when nothing finishes in May.

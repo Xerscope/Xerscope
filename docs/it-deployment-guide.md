@@ -295,7 +295,7 @@ The planner runs the package from a checkout. With its default host, `xerscope a
 the request's host nor localhost makes Streamlit 1.67.0 request `checkip.amazonaws.com` (port 80,
 then 443) to compare the origin with the machine's addresses. The request carries no schedule data,
 and the handshake is refused. Nothing separates the app from the other processes of the workstation.
-The folder field of the **Files and baseline** window reads any folder under one root:
+The folder field of the **Files** window reads any folder under one root:
 `XERSCOPE_FOLDER_ROOT`, else the folder `XERSCOPE_DATA` names, else the home directory. This option
 suits one planner on one machine and gives you no central control.
 
