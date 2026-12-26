@@ -9,6 +9,8 @@ total float, so is critical. A-10001 and B-1000 hold the digits of A-1000 and ar
 
 from __future__ import annotations
 
+import time
+
 import pytest
 from askkit import kept, read
 from xerkit import snap, todo
@@ -135,3 +137,88 @@ def test_all_before_a_name_asks_for_all_of_them(text):
     nodes = [NODES[0], *({**NODES[1], "wbs_id": wbs_id, "wbs_name": name} for wbs_id, name in branches)]
     snapshot = snap([todo("T1", wbs_id="2"), todo("T2", wbs_id="3")], wbs=nodes)
     assert kept(text, snapshot) == {"T1", "T2"}
+
+
+def branches(*names: str) -> list[dict]:
+    """Return ``NODES``' project node and a child per name, "2" onwards; the name is also its code."""
+    children = [
+        {**NODES[1], "wbs_id": str(i), "wbs_short_name": n, "wbs_name": n} for i, n in enumerate(names, start=2)
+    ]
+    return [NODES[0], *children]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("the design review", {"T2"}), ("the site fence", {"T4"}), ("the design", {"T1"}), ("A-1000 pump", {"A-1000"})],
+)
+def test_a_longer_name_that_starts_one_word_later_wins(text, expected):
+    """Error guessing: "The Design" does not take the word "design" from "design review"; a written ID stays whole."""
+    tasks = [
+        todo("T1", task_name="Drawings", wbs_id="2"),
+        todo("T2", task_name="Design review", wbs_id="4"),
+        todo("T3", task_name="Fence", wbs_id="3"),
+        todo("T4", task_name="Site fence", wbs_id="4"),
+        todo("A-1000", task_name="Valve pump", wbs_id="4"),
+        todo("T5", task_name="1000 pump", wbs_id="4"),
+    ]
+    assert kept(text, snap(tasks, wbs=branches("The Design", "The Site", "Rest"))) == expected
+
+
+@pytest.mark.parametrize("place", ["branch", "code value", "resource"])
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        ("à 5 jours", "A-5"),
+        ("marge a 5 jours", "A-5"),
+        ("float a 5 days", "A-5"),
+        ("à 5", "A 5"),
+        ("de 5 jours", "DE-5"),
+    ],
+)
+def test_a_preposition_before_a_number_is_not_the_start_of_a_name(text, name, place):
+    """Every place a file holds a name: "a 5" is the name "A-5" only as the file writes it."""
+    where = {
+        "branch": {"wbs": branches(name)},
+        "code value": {"codes": [("T1", "Stage", name)]},
+        "resource": {"resources": [{"rsrc_id": "R1", "rsrc_short_name": name, "rsrc_name": name}], "rsrc": ["T1"]},
+    }[place]
+    snapshot = snap([todo("T1", wbs_id="2"), todo("T2")], **where)
+    vocab = query.vocabulary(snapshot, wbs.tree(snapshot))
+    assert not [label for label in read(text, vocab).labels if name in label]
+    assert kept(name.lower(), snapshot) == {"T1"}  # written as the file writes it
+
+
+@pytest.mark.parametrize("text", ["compare A-10001 à 1000", "compare A-10001 a 1000", "XA-1000 a 1000"])
+def test_a_written_id_is_not_found_inside_another_word(text):
+    """Boundary: no letter or digit touches the ID on either side."""
+    snapshot = snap([todo("A-1000"), todo("A-10001")])
+    labels = read(text, query.vocabulary(snapshot, wbs.tree(snapshot))).labels
+    assert "Activity ID: A-1000" not in labels
+
+
+def test_the_readings_without_the_small_word_stay_offered_after_the_whole_name():
+    """The reader can pick what "the design" meant before the branch "The Design" was looked up."""
+    snapshot = snap([todo("T1", task_name="Design review", wbs_id="2")], wbs=branches("The Design"))
+    nodes = wbs.tree(snapshot)
+    [slot] = query.propose("the design", query.vocabulary(snapshot, nodes), nodes).slots
+    assert [reading.label for reading in slot.readings] == [
+        "WBS: The Design",
+        'WBS name contains "design"',
+        'Name contains "design"',
+    ]
+
+
+def test_an_id_that_holds_another_is_read_whole_whatever_its_prefix():
+    """Error guessing: "100" is an Activity ID too, and "EL-100" is not that one."""
+    snapshot = snap([todo("EL-100"), todo("100")])
+    assert read("EL-100", query.vocabulary(snapshot, wbs.tree(snapshot))).labels == ("Activity ID: EL-100",)
+
+
+def test_a_run_of_small_words_that_are_names_is_answered_quickly():
+    """Hostile end: branches "de de" to "de de de de de de" and a sentence of 100 "de" (bound: test_linear_time.py)."""
+    snapshot = snap([todo("T1", wbs_id="2")], wbs=branches(*(" ".join(["de"] * size) for size in range(2, 7))))
+    nodes = wbs.tree(snapshot)
+    vocab = query.vocabulary(snapshot, nodes)
+    start = time.process_time()
+    query.propose("de " * 100, vocab, nodes)
+    assert time.process_time() - start < 1.0

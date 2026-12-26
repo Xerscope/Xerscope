@@ -48,6 +48,8 @@ class Names:
             for called in (value, name, f"{code_type} {value}")  # "zone B2"
         )
         self.resources_called = _index((i, called) for i, names in vocab.resources.items() for called in names)
+        # stem -> the whole names said so, as the file writes them
+        self.written = _index((called, called) for called in _whole_names(self.branches, vocab))
         self.spelt: list[str] | None = None  # every word of the file and of the lexicon (close_to)
         # the columns whose variants ("mec." for "mechanical") are read in each place
         self.places: list[tuple[tuple[str, ...], Callable[[str], Iterator[Reading]]]] = [
@@ -79,10 +81,9 @@ class Names:
         name = self.branches[wbs_id][1]
         return f"{above[1]} › {name}" if above else f"{name} (top level)"
 
-    def is_whole_name(self, name: str) -> bool:
-        """Return whether ``name`` is a whole WBS code or name, code value or resource, not a part of one."""
-        indexes = (self.nodes_called, self.codes_called, self.resources_called)
-        return any(_stem(name) in index for index in indexes)
+    def whole_names(self, name: str) -> list[str]:
+        """Return the WBS codes and names, code values and resources ``name`` says whole, as the file writes them."""
+        return self.written.get(_stem(name), [])
 
     def holds_an_activity_id(self, words: list[str]) -> bool:
         """Return whether some of ``words``, not all, are an Activity ID: they are then said apart."""
@@ -149,6 +150,16 @@ class Names:
         if words and all(words):
             atoms = tuple(Atom("word", word) for word in words)
             yield Reading(f'Name contains "{spelling}"', atoms[0] if len(atoms) == 1 else And(atoms))
+
+
+def _whole_names(branches: dict[str, tuple[str, str]], vocab: Vocabulary) -> Iterator[str]:
+    """Return every WBS code and name, code value and resource name of the file."""
+    for code, name in branches.values():
+        yield from (code, name)
+    for code_type, value, name in vocab.codes.values():
+        yield from (value, name, f"{code_type} {value}")
+    for names in vocab.resources.values():
+        yield from names
 
 
 def _code_and_name(label: str) -> tuple[str, str]:

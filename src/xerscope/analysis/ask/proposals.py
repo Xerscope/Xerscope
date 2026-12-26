@@ -12,6 +12,7 @@ A word merely close to one of the file has readings, but none is picked for the 
 from __future__ import annotations
 
 import itertools
+import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, replace
 
@@ -20,7 +21,6 @@ import pandas as pd
 from ...xer import Snapshot
 from ..baseline import Baseline
 from ..populations import Funnel, as_flag
-from ..task_filters import fold
 from .funnel import Context, mask
 from .grammar import ANCHORS, FACETS, PHRASES_OF_SIZE, TABLE, UNKNOWN, And, Atom, Expr, Not, Or
 from .labels import say_label
@@ -36,6 +36,7 @@ LET_GO = 16  # sets of periods tried without at most, before trying without any 
 LONGEST_NAME = 6  # words of a name looked up as one
 # "all zones" asks for every zone, not for a branch called "All Zones": no name begins with these
 QUANTIFIERS = frozenset(["all", "every", "any", "tout", "toute", "tous", "toutes"])
+NUMBERED = frozenset(["phase", "lot", "partie"])  # "lot 3" is a name; "a 5" and "de 10" only as the file writes them
 # what a planner writes around the names: it filters nothing
 FILLER = frozenset(
     [
@@ -104,7 +105,7 @@ def propose(text: str, vocab: Vocabulary, nodes: pd.DataFrame) -> Asked:
     operators = [item for item in items if item[1] != "x"]
     if any(is_period(slot) for slot in slots.values()):  # "the starts of ... in May": said by the dates' list
         used = used | {at for at, word in enumerate(said) if _names_a_date(word)}
-    named, unread = _names_read(said, fold(text[:MAX_CHARS]), used, operators, Names(vocab, nodes))
+    named, unread = _names_read(said, text[:MAX_CHARS].casefold(), used, operators, Names(vocab, nodes))
     slots |= {slot.at: slot for slot in named}
     places: list[Item] = [(at, "x", at) for at in slots] + [(slot.at, "u", slot.word) for slot in unread]
     joined = tuple(sorted(operators + places, key=lambda item: item[0]))
@@ -259,9 +260,19 @@ def _name_slots(said: list[str], typed: str, used: set[int], names: Names) -> li
         size = 1 if at in used else _longest_name(said, typed, at, used, names)
         name = " ".join(said[at : at + size])
         if at not in used and not _says_nothing(name):
-            slots.append(Slot(at, name, tuple(names.readings(name))))
+            slots.append(Slot(at, name, _readings(said[at : at + size], names)))
         at += size
     return slots
+
+
+def _readings(words: list[str], names: Names) -> tuple[Reading, ...]:
+    """Return what ``words`` may mean; after a small word, also what the words mean without it ("the design")."""
+    found = names.readings(" ".join(words))
+    rest = " ".join(words[1:])
+    if words[0] in STOP and not _says_nothing(rest) and tuple(words) not in names.vocab.ids:
+        known = {reading.label for reading in found}
+        found += [reading for reading in names.readings(rest) if reading.label not in known]
+    return tuple(found)
 
 
 def _misspelt_name(slot: Slot, names: Names) -> Slot | None:
@@ -272,27 +283,51 @@ def _misspelt_name(slot: Slot, names: Names) -> Slot | None:
 
 
 def _longest_name(said: list[str], typed: str, at: int, used: set[int], names: Names) -> int:
-    """How many words from ``at`` the file holds as one name, 1 when it holds none."""
-    for size in range(min(LONGEST_NAME, len(said) - at), 1, -1):
-        if not used & set(range(at, at + size)) and _is_one_name(said[at : at + size], typed, names):
-            return size
-    return 1
+    """How many words from ``at`` the file holds as one name, 1 when it holds none.
+
+    A name that begins with a small word gives way to one as long that starts a word later: "the design review" is
+    "design review", not the branch "The Design". An Activity ID never gives way.
+    """
+    sizes = [
+        size
+        for size in range(min(LONGEST_NAME, len(said) - at), 1, -1)
+        if not used & set(range(at, at + size)) and _is_one_name(said[at : at + size], typed, names)
+    ]
+    if not sizes or said[at] not in STOP:
+        return max(sizes, default=1)
+    later = _longest_name(said, typed, at + 1, used, names)  # once: a run of small words stays quick to read
+    return next((size for size in sizes if size > later or tuple(said[at : at + size]) in names.vocab.ids), 1)
 
 
 def _is_one_name(words: list[str], typed: str, names: Names) -> bool:
-    """Return whether ``words`` are looked up together.
-
-    An Activity ID is, whole. Words that begin with a small word ("phase 2") are only when they are a whole name of
-    the file: else the small word is passed over ("the design" is the word "design"). An ID that begins with one
-    ("A-1000") is written as the file writes it in ``typed``, the folded sentence: "à 1000" is not that activity.
-    """
-    code = names.vocab.ids.get(tuple(words))
-    if code is not None and (words[0] not in STOP or fold(code) in typed):
+    """Return whether ``words`` are looked up together. ``typed``: the sentence in lower case, accents kept."""
+    if words[0] in STOP:
+        return _is_one_name_after_a_small_word(words, typed, names)
+    if tuple(words) in names.vocab.ids:
         return True
-    name = " ".join(words)
-    if words[0] in STOP and (words[0] in QUANTIFIERS or not names.is_whole_name(name)):
+    return not names.holds_an_activity_id(words) and bool(names.readings(" ".join(words)))
+
+
+def _is_one_name_after_a_small_word(words: list[str], typed: str, names: Names) -> bool:
+    """Return whether ``words``, the first a small word, are an Activity ID or a whole name of the file.
+
+    Else the small word is passed over ("the design" is the word "design"). An ID is written as the file writes
+    it ("à 1000" is not "A-1000"), and so is a name followed by a number, but for "phase 2", "lot 3".
+    """
+    if words[0] in QUANTIFIERS:
         return False
-    return not names.holds_an_activity_id(words) and bool(names.readings(name))
+    code = names.vocab.ids.get(tuple(words))
+    if code is not None and _is_written(code, typed):
+        return True
+    whole = names.whole_names(" ".join(words))
+    if words[0] not in NUMBERED and words[1][0].isdigit():
+        whole = [name for name in whole if _is_written(name, typed)]
+    return bool(whole) and not names.holds_an_activity_id(words)
+
+
+def _is_written(name: str, typed: str) -> bool:
+    """Return whether ``typed`` holds ``name`` as it is, no letter or digit touching it."""
+    return re.search(rf"(?<!\w){re.escape(name.casefold())}(?!\w)", typed) is not None
 
 
 def _says_nothing(word: str) -> bool:
