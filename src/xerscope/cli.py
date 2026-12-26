@@ -81,6 +81,11 @@ def _cmd_app(args: argparse.Namespace) -> int:
     # The start of the app for the sign-in (app/sign_in.py), taken here because Streamlit imports
     # that module only at the first page run, after the first reader signed in.
     env["XERSCOPE_STARTED"] = str(int(time.time()))
+    # Without this list Streamlit accepts a WebSocket under any host name, so a web page whose name is made to
+    # resolve to 127.0.0.1 (DNS rebinding) could drive the app. Streamlit splits the variable on spaces.
+    names_of_this_computer = ("localhost", "127.0.0.1", "::1")
+    if args.host in names_of_this_computer:
+        env.setdefault("STREAMLIT_SERVER_ALLOWED_HOSTS", " ".join(names_of_this_computer))
     # with a sign-in, the same app behind a check of every HTTP request (app/remote_server.py)
     script = REMOTE_APP_PATH if env.get("XERSCOPE_SIGN_IN", "").strip() else APP_PATH
     cmd = [
