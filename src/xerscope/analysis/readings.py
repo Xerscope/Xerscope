@@ -758,7 +758,7 @@ READINGS: dict[str, Reading] = {
     ),
     "sheet_settings": Reading(
         how="setting, now, default, accepts: the `[[metric]]` values to paste into a standard file.",
-        source="`analysis/audit.settings_table`",
+        source="`analysis/quality/audit.settings_table`",
     ),
     "check_sets": Reading(
         how=f"The three sets behind a count; nothing is recomputed (`audit.split`). {CHECKS_BASELINE}",

@@ -1,4 +1,4 @@
-"""Tunable defaults. Thresholds that come from a standard live in analysis/standards.py."""
+"""Tunable defaults. Thresholds that come from a standard live in analysis/quality/standards.py."""
 
 from dataclasses import dataclass
 

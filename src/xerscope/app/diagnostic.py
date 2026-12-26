@@ -18,7 +18,6 @@ from pathlib import Path
 
 import pandas as pd
 
-from xerscope.analysis.audit import step_rows
 from xerscope.analysis.evm import (
     PV_P6_OPTIONAL,
     PV_P6_REQUIRED,
@@ -29,7 +28,9 @@ from xerscope.analysis.evm import (
     pv_labor_check,
     pv_p6_comparison,
 )
-from xerscope.analysis.rules import RULES
+from xerscope.analysis.quality.audit import step_rows
+from xerscope.analysis.quality.rules import RULES
+from xerscope.analysis.quality.standards import Standard, builtin_standards
 from xerscope.analysis.schedule.baseline import KIND_FALLBACK, RENUMBERED_COLUMNS, Baseline, renumbered
 from xerscope.analysis.schedule.cpm import (
     ASSIGNMENT_FIELDS,
@@ -39,7 +40,6 @@ from xerscope.analysis.schedule.cpm import (
     compare_with_stored,
     schedule,
 )
-from xerscope.analysis.standards import Standard, builtin_standards
 from xerscope.app.expected_finish_forms import expected_finish_forms
 from xerscope.app.recalculation_departures import departure_forms, departure_funnel, departures
 from xerscope.app.table_filters import as_dates

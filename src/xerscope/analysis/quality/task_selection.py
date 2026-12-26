@@ -10,9 +10,9 @@ from dataclasses import dataclass, replace
 
 import pandas as pd
 
-from .activity_trail import linked_chain
+from ..activity_trail import linked_chain
+from ..schedule.populations import Funnel
 from .checks import flagged_codes
-from .schedule.populations import Funnel
 
 
 @dataclass(frozen=True)

@@ -2394,7 +2394,7 @@ def test_debug_block_4_follows_an_uploaded_standard_with_the_builtin_id(app):
     """A session standard that takes a built-in id replaces it (state.standards): Debug must show it."""
     import dataclasses
 
-    from xerscope.analysis.standards import builtin_standards
+    from xerscope.analysis.quality.standards import builtin_standards
 
     app.switch_page("views/debug.py").run()
     _ok(app)
@@ -2425,7 +2425,7 @@ def test_memo_recomputes_for_a_baseline_file_of_other_content(store):
 
 def test_uploading_a_standard_with_a_builtin_id_is_refused(app):
     """A built-in id is not replaceable from the page: the upload is rejected and not kept."""
-    from xerscope.analysis.standards import template_text
+    from xerscope.analysis.quality.standards import template_text
 
     app.switch_page("views/health.py").run()
     text = template_text().replace('id = "CUSTOM"', 'id = "P6"', 1)
@@ -2573,7 +2573,7 @@ def test_a_lexicon_uploaded_as_a_standard_never_reaches_the_ask_field(app):
     """The only upload of the locked app is a standard (.toml); the Ask field reads the folder
     XERSCOPE_LEXICON names and nothing else. A lexicon file is not a standard: refused. A standard
     carrying lexicon tables is a standard: its groups are not read as trade words."""
-    from xerscope.analysis.standards import template_text
+    from xerscope.analysis.quality.standards import template_text
 
     group = '\n[[group]]\nwords = ["qwfp", "CIV", "Civil works"]\n'
     app.switch_page("views/health.py").run()
@@ -2661,7 +2661,7 @@ def _sets_files(at, downloads, suffix=""):
 @pytest.mark.parametrize("standard_id", ["P6", "DCMA", "DECM", "INTEGRITY"])
 def test_health_all_sets_file_counts_each_check_as_the_check_does(app, store, downloads, standard_id):
     """Plain export: per check, `counted` rows = numerator, `counted` + `checked` rows = denominator."""
-    from xerscope.analysis.audit import split
+    from xerscope.analysis.quality.audit import split
 
     snapshot, results = _open_health(app, store, standard_id, anonymous=False)
     long, archive = _sets_files(app, downloads)
@@ -3286,7 +3286,7 @@ def test_score_cards_not_computed_show_a_short_value(app):
 def test_score_cards_include_a_standard_of_the_standards_folder(sample_dir, tmp_path, monkeypatch):
     """A standard read from XERSCOPE_STANDARDS gets its score card beside the four built-in ones,
     with the standard's name; the Schedule health and Audit pages already list it."""
-    from xerscope.analysis.standards import template_text
+    from xerscope.analysis.quality.standards import template_text
 
     (tmp_path / "mine.toml").write_text(template_text(), encoding="utf-8")  # id CUSTOM, "My standard"
     monkeypatch.setenv("XERSCOPE_DATA", str(sample_dir))
@@ -3588,7 +3588,7 @@ def test_the_audit_settings_are_read_as_text_not_as_dates(app):
 @pytest.fixture
 def float_audit(sample_dir, tmp_path, monkeypatch):
     """The Audit page on CUS-06 of the template standard: rule "float", op ">", 30 days, target <= 10%."""
-    from xerscope.analysis.standards import template_text
+    from xerscope.analysis.quality.standards import template_text
 
     (tmp_path / "mine.toml").write_text(template_text(), encoding="utf-8")
     monkeypatch.setenv("XERSCOPE_DATA", str(sample_dir))
@@ -3816,7 +3816,7 @@ def test_funnel_caption_names_the_standard_source_behind_an_exclusion_of_your_ow
 def test_uploaded_standard_is_in_the_picker_on_the_run_that_loads_it(app):
     """The picker sits above the upload box: the standard just uploaded is read before the picker is
     drawn, so it is listed at once, not on the next rerun."""
-    from xerscope.analysis.standards import template_text
+    from xerscope.analysis.quality.standards import template_text
 
     app.switch_page("views/health.py").run()
     app.file_uploader(key="std_upload").set_value(("mine.toml", template_text().encode(), "application/toml")).run()

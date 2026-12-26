@@ -155,10 +155,10 @@ src/xerscope/
 ├── store.py        snapshots → weekly history frames
 ├── analysis/       schedule/ (one update alone: populations.py, baseline.py, baseline_resolution.py,
 │                   cpm.py + resource_placement.py, wbs.py, task_filters.py), site/ (Dalux items),
-│                   p6/ dcma/ decm/ integrity.py (one function per check), rules.py (registry,
-│                   parameterised rules for your own standard), standards.py, checks.py, explain.py,
-│                   audit.py, longest_path.py, forensics.py, changelog.py, evm.py, progress.py,
-│                   query.py + ask/ (the Ask field)
+│                   quality/ (an update with a standard: p6/ dcma/ decm/ integrity.py, one function
+│                   per check; rules.py, the registry and the rules for your own standard;
+│                   standards.py, checks.py, explain.py, audit.py), longest_path.py, forensics.py,
+│                   changelog.py, evm.py, progress.py, query.py + ask/ (the Ask field)
 ├── standards/      p6, decm, dcma, integrity, custom-template (.toml)
 ├── sheets/         calculation sheets shown by Audit, one per check (P6/<id>.md: the P6 standard)
 ├── viz/            Plotly figures (S-curve, indices, MTA, PPC) and the WBS Gantt (HTML/JS/CSS)

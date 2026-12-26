@@ -170,7 +170,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/audit.py": {
+    "analysis/quality/audit.py": {
       "mi": 39.9,
       "mi_rank": "A",
       "cc_max": 10,
@@ -210,7 +210,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/checks.py": {
+    "analysis/quality/checks.py": {
       "mi": 40.7,
       "mi_rank": "A",
       "cc_max": 8,
@@ -230,7 +230,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/dcma/__init__.py": {
+    "analysis/quality/dcma/__init__.py": {
       "mi": 100.0,
       "mi_rank": "A",
       "cc_max": 0,
@@ -240,7 +240,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/dcma/fourteen_point.py": {
+    "analysis/quality/dcma/fourteen_point.py": {
       "mi": 53.7,
       "mi_rank": "A",
       "cc_max": 10,
@@ -250,7 +250,7 @@
       "clones": 2,
       "near_clones": 18
     },
-    "analysis/decm/__init__.py": {
+    "analysis/quality/decm/__init__.py": {
       "mi": 100.0,
       "mi_rank": "A",
       "cc_max": 0,
@@ -260,7 +260,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/decm/schedule_metrics.py": {
+    "analysis/quality/decm/schedule_metrics.py": {
       "mi": 53.0,
       "mi_rank": "A",
       "cc_max": 7,
@@ -310,7 +310,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/explain.py": {
+    "analysis/quality/explain.py": {
       "mi": 23.4,
       "mi_rank": "A",
       "cc_max": 12,
@@ -330,7 +330,7 @@
       "clones": 0,
       "near_clones": 2
     },
-    "analysis/integrity.py": {
+    "analysis/quality/integrity.py": {
       "mi": 53.3,
       "mi_rank": "A",
       "cc_max": 7,
@@ -370,7 +370,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/p6/__init__.py": {
+    "analysis/quality/p6/__init__.py": {
       "mi": 100.0,
       "mi_rank": "A",
       "cc_max": 0,
@@ -380,7 +380,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/p6/check_schedule.py": {
+    "analysis/quality/p6/check_schedule.py": {
       "mi": 56.4,
       "mi_rank": "A",
       "cc_max": 4,
@@ -440,7 +440,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/rules.py": {
+    "analysis/quality/rules.py": {
       "mi": 34.5,
       "mi_rank": "A",
       "cc_max": 11,
@@ -470,7 +470,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/standards.py": {
+    "analysis/quality/standards.py": {
       "mi": 40.9,
       "mi_rank": "A",
       "cc_max": 14,

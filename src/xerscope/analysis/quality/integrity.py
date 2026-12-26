@@ -8,9 +8,8 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .rules import RuleOutput, link_funnel, rule
-from .schedule.cpm import ScheduleError, compare_assignments, compare_with_stored, loop_members, schedule
-from .schedule.populations import (
+from ..schedule.cpm import ScheduleError, compare_assignments, compare_with_stored, loop_members, schedule
+from ..schedule.populations import (
     Funnel,
     activity_funnel,
     actual_after,
@@ -23,6 +22,7 @@ from .schedule.populations import (
     open_end_reason,
     predecessors_ahead,
 )
+from .rules import RuleOutput, link_funnel, rule
 
 STORED_FIELDS = ["early_start_date", "early_end_date", "late_start_date", "late_end_date", "total_float_hr_cnt"]
 

@@ -16,7 +16,7 @@ import pytest
 from askkit import read
 
 from xerscope.analysis import query
-from xerscope.analysis.standards import loads_standard, parse_target
+from xerscope.analysis.quality.standards import loads_standard, parse_target
 from xerscope.app import file_headers, table_filters, ui
 
 pytestmark = pytest.mark.oracle("property")

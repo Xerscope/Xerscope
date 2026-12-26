@@ -105,7 +105,7 @@ the finish driver's float on the project's `hours_per_day`, and its margin witho
 in project working days (PAM 200.1 §3.1.2.3 gives "days" without a calendar): a convention that does
 not follow the end activity's own calendar.
 
-### 1.5 Targets and statuses (analysis/standards.py, analysis/checks.py)
+### 1.5 Targets and statuses (analysis/quality/standards.py, analysis/quality/checks.py)
 
 | Target text | Comparator | Threshold | Metric unit |
 |---|---|---|---|
@@ -137,7 +137,7 @@ for review (`RuleOutput.status`, DCMA-13 on the planned dates baseline); else `p
 `comparator(round(value, 6), threshold)` holds, else `fail`. So `<= 0%` and `<= 0` pass
 only when the numerator is 0.
 
-### 1.6 Standard score (analysis/checks.py `standard_score`)
+### 1.6 Standard score (analysis/quality/checks.py `standard_score`)
 
 `score = criteria in pass / (criteria in pass + criteria in fail)`, with the number of fail and their
 ids: card `67 %`, detail `3 evaluated · 1 fail: T-02` (`StandardScore.value`, `.detail`). A criterion is one metric, or the metrics that share an
@@ -289,7 +289,7 @@ Source string: "xerscope: analysis/schedule/cpm.py, validated against P6-schedul
 | INT-07 | Unsatisfied constraints | not complete, not LOE, with a dated constraint among Start on (or before, or after), Finish on (or before, or after), Mandatory start, Mandatory finish; start constraints of started activities excluded | recalculated `es` / `ef` not on the required side of `cstr_date` / `cstr_date2`, measured in working time of the activity's calendar (on or before: `<=`; on or after: `>=`; on, mandatory: `==`), so a date in non-working time is the start of the next working period. Unconfirmed against a P6 log | count (denominator = constrained) | info | test_unsatisfied_constraint_is_a_constraint_the_recalculated_date_misses |
 | INT-08 | Unsatisfied relationships | relationships between two scheduled non-LOE activities of the file, lag >= 0, whose successor end (start for FS / SS, finish for FF / SF) has no actual date | FS: successor start < predecessor finish; SS: successor start < predecessor start; FF: successor finish < predecessor finish; SF: successor finish < predecessor start; successor at its recalculated early date, predecessor at its actual date else its recalculated early date; lag not added. A P6 Professional 26.8 log lists no out-of-sequence link here (test_p6_checksched.py) | count (denominator = relationships checked) | info | test_unsatisfied_relationship_is_a_link_the_successor_dates_break |
 
-### 2.5 Rules for a company standard only (`analysis/rules.py`, listed by `xerscope standards --rules`)
+### 2.5 Rules for a company standard only (`analysis/quality/rules.py`, listed by `xerscope standards --rules`)
 
 | Rule | Population | Found | Unit | Source | Test |
 |---|---|---|---|---|---|

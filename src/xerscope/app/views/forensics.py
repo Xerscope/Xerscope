@@ -83,7 +83,7 @@ def show_engine_gap(read, old, new) -> None:
 
 
 def show_kpis(read, new) -> None:
-    """Readout of the week; the formulas are those of analysis/explain.py."""
+    """Readout of the week; the formulas are those of analysis/quality/explain.py."""
     float_d = longest_path_float_d(new)
     ui.kpis(
         [

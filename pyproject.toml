@@ -94,14 +94,14 @@ filterwarnings = [
 
 [tool.mutmut]
 # The modules whose mutation score is kept in tests/mutation_baseline.json (scripts/mutation.py).
-# mutmut leaves decorated functions alone: the @rule checks of analysis/p6 and analysis/dcma are
+# mutmut leaves decorated functions alone: the @rule checks of analysis/quality/p6 and analysis/quality/dcma are
 # out of its reach, so their modules are not listed.
 # Only the mutated files are copied by default: the rest of the package is copied as it is,
 # and docs/ because a test reads docs/standards.md.
 source_paths = [
     "src/xerscope/analysis/progress.py",
     "src/xerscope/xer/calendar.py",
-    "src/xerscope/analysis/standards.py",
+    "src/xerscope/analysis/quality/standards.py",
 ]
 also_copy = ["src", "docs"]
 # The test files that exercise these modules and run in seconds. A mutant only a slow suite
@@ -167,22 +167,22 @@ convention = "pep257"
 "src/xerscope/analysis/ask/parser.py" = ["D205", "D209", "D401"]
 "src/xerscope/analysis/ask/text.py" = ["D102", "D103", "D107", "D205", "D209", "D401"]
 "src/xerscope/analysis/ask/vocab.py" = ["D205", "D209", "D401", "D403"]
-"src/xerscope/analysis/audit.py" = ["D101", "D103", "D205", "D209", "D401"]
+"src/xerscope/analysis/quality/audit.py" = ["D101", "D103", "D205", "D209", "D401"]
 "src/xerscope/analysis/schedule/baseline.py" = ["D101", "D102", "D205", "D209", "D401"]
 "src/xerscope/analysis/changelog.py" = ["D103", "D205", "D209", "D401"]
-"src/xerscope/analysis/checks.py" = ["D101", "D102", "D103", "D205", "D209", "D401", "D403"]
+"src/xerscope/analysis/quality/checks.py" = ["D101", "D102", "D103", "D205", "D209", "D401", "D403"]
 "src/xerscope/analysis/schedule/cpm.py" = ["D101", "D102", "D103", "D105", "D107", "D205", "D209", "D401"]
-"src/xerscope/analysis/dcma/fourteen_point.py" = ["D205", "D209", "D401"]
-"src/xerscope/analysis/decm/schedule_metrics.py" = ["D205", "D400", "D401"]
+"src/xerscope/analysis/quality/dcma/fourteen_point.py" = ["D205", "D209", "D401"]
+"src/xerscope/analysis/quality/decm/schedule_metrics.py" = ["D205", "D400", "D401"]
 "src/xerscope/analysis/evm.py" = ["D101", "D102", "D205", "D209", "D401"]
-"src/xerscope/analysis/explain.py" = ["D101", "D103", "D205", "D209", "D401"]
-"src/xerscope/analysis/integrity.py" = ["D205", "D400", "D401"]
-"src/xerscope/analysis/p6/check_schedule.py" = ["D205", "D209", "D401"]
+"src/xerscope/analysis/quality/explain.py" = ["D101", "D103", "D205", "D209", "D401"]
+"src/xerscope/analysis/quality/integrity.py" = ["D205", "D400", "D401"]
+"src/xerscope/analysis/quality/p6/check_schedule.py" = ["D205", "D209", "D401"]
 "src/xerscope/analysis/schedule/populations.py" = ["D101", "D102", "D105", "D205", "D209", "D401"]
 "src/xerscope/analysis/progress.py" = ["D103", "D205", "D209"]
 "src/xerscope/analysis/query.py" = ["D205", "D209", "D401"]
-"src/xerscope/analysis/rules.py" = ["D101", "D102", "D103", "D205", "D209", "D400", "D401"]
-"src/xerscope/analysis/standards.py" = ["D101", "D102", "D103", "D105", "D205", "D209", "D401"]
+"src/xerscope/analysis/quality/rules.py" = ["D101", "D102", "D103", "D205", "D209", "D400", "D401"]
+"src/xerscope/analysis/quality/standards.py" = ["D101", "D102", "D103", "D105", "D205", "D209", "D401"]
 "src/xerscope/anonymize.py" = ["D102", "D103", "D205", "D209", "D401"]
 "src/xerscope/app/__init__.py" = ["D104"]
 "src/xerscope/app/diagnostic.py" = ["D103", "D205", "D209", "D400", "D401"]

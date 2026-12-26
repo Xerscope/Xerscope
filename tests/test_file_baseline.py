@@ -961,7 +961,7 @@ def test_a_result_names_the_baseline_it_was_computed_on():
     from rulekit import STANDARDS, run
 
     from xerscope.analysis import Baseline
-    from xerscope.analysis.explain import explain
+    from xerscope.analysis.quality.explain import explain
 
     raw = parse_text(two_projects(), source="two.xer")
     snapshot = build_snapshot(raw)
@@ -982,7 +982,7 @@ def test_the_exports_carry_the_baseline_of_the_result():
     from rulekit import STANDARDS
 
     from xerscope.analysis import AnalysisContext, Baseline, run_standard
-    from xerscope.analysis.audit import sets_long
+    from xerscope.analysis.quality.audit import sets_long
 
     raw = parse_text(two_projects(), source="two.xer")
     snapshot = build_snapshot(raw)

@@ -257,7 +257,7 @@ Tableau 6. Grandeurs lues dans le fichier
 ### Cibles et statuts
 
 Le tableau 7 donne les formes que prend une cible dans un fichier de standard
-(`analysis/standards.py`).
+(`analysis/quality/standards.py`).
 
 Tableau 7. Cibles
 
@@ -349,13 +349,13 @@ Tableau 9. Documents associés
 | Libellé | Document et section |
 |---|---|
 | Formules 1.1 à 1.4 | [Formules, conventions](formulas.md#1-conventions) (en anglais) |
-| Formules 1.5 | [Formules, cibles et statuts](formulas.md#15-targets-and-statuses-analysisstandardspy-analysischeckspy) |
-| Formules 1.6 | [Formules, score d'un standard](formulas.md#16-standard-score-analysischeckspy-standard_score) |
+| Formules 1.5 | [Formules, cibles et statuts](formulas.md#15-targets-and-statuses-analysisqualitystandardspy-analysisqualitycheckspy) |
+| Formules 1.6 | [Formules, score d'un standard](formulas.md#16-standard-score-analysisqualitycheckspy-standard_score) |
 | Formules 2.1 | [Formules, P6 Check Schedule](formulas.md#21-p6-check-schedule-standardsp6toml-standard-id-p6) |
 | Formules 2.2 | [Formules, DCMA DECM v8.0](formulas.md#22-dcma-decm-v80-guideline-6-standardsdecmtoml-standard-id-decm) |
 | Formules 2.3 | [Formules, DCMA 14-Point](formulas.md#23-dcma-14-point-standardsdcmatoml-standard-id-dcma) |
 | Formules 2.4 | [Formules, Integrity](formulas.md#24-integrity-standardsintegritytoml-standard-id-integrity) |
-| Formules 2.5 | [Formules, règles pour un standard d'entreprise](formulas.md#25-rules-for-a-company-standard-only-analysisrulespy-listed-by-xerscope-standards---rules) |
+| Formules 2.5 | [Formules, règles pour un standard d'entreprise](formulas.md#25-rules-for-a-company-standard-only-analysisqualityrulespy-listed-by-xerscope-standards---rules) |
 | Formules 2.6 | [Formules, règles du chemin critique](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmpy-critical_path_test) |
 | Formules 3 | [Formules, valeur acquise](formulas.md#3-earned-value-analysisschedulebaselinepy-analysisevmpy) |
 | Formules 4 | [Formules, avancement](formulas.md#4-progress-analysisprogresspy-storepy) |
@@ -378,7 +378,7 @@ Tableau 9. Documents associés
 ## P6 Check Schedule
 
 Le standard `P6` (`standards/p6.toml`, nom `P6 Check Schedule`) contient 18 contrôles, à raison
-d'une fonction par contrôle dans `analysis/p6/check_schedule.py`. L'application les affiche sur la
+d'une fonction par contrôle dans `analysis/quality/p6/check_schedule.py`. L'application les affiche sur la
 page **Schedule health** (Santé du planning) : tableau des résultats, **Detail by check** (Détail
 par contrôle), **Trend across updates** (Tendance au fil des mises à jour). Elle les affiche un par
 un sur la page **Audit**. La commande est `xerscope check FILE --standard P6`.
@@ -559,7 +559,7 @@ associés.
 ## DCMA DECM v8.0
 
 Le standard `DECM` (`standards/decm.toml`, nom `DCMA DECM v8.0 (schedule)`) contient 16 contrôles du
-Guideline 6, à raison d'une fonction par contrôle dans `analysis/decm/schedule_metrics.py`.
+Guideline 6, à raison d'une fonction par contrôle dans `analysis/quality/decm/schedule_metrics.py`.
 L'application les affiche sur les pages **Schedule health** et **Audit**. La commande est
 `xerscope check FILE --standard DECM`.
 
@@ -745,7 +745,7 @@ associés.
 ## DCMA 14-Point
 
 Le standard `DCMA` (`standards/dcma.toml`, nom `DCMA 14-Point`) contient 14 contrôles, à raison
-d'une fonction par contrôle dans `analysis/dcma/fourteen_point.py`. L'application les affiche sur
+d'une fonction par contrôle dans `analysis/quality/dcma/fourteen_point.py`. L'application les affiche sur
 les pages **Schedule health** et **Audit**. La commande est `xerscope check FILE --standard DCMA`.
 
 La source est DCMA-EA PAM 200.1 (octobre 2012), citée par section. Les limites de Lag sont en heures
@@ -972,7 +972,7 @@ associés.
 ## Integrity
 
 Le standard `INTEGRITY` (`standards/integrity.toml`, nom `Integrity`) contient huit contrôles, à
-raison d'une fonction par contrôle dans `analysis/integrity.py`. L'application les affiche sur les
+raison d'une fonction par contrôle dans `analysis/quality/integrity.py`. L'application les affiche sur les
 pages **Schedule health** et **Audit**. La commande est `xerscope check FILE --standard INTEGRITY`.
 
 Integrity n'est pas un standard publié. INT-01 et INT-03 comparent le fichier au recalcul décrit
@@ -1100,7 +1100,7 @@ associés.
 
 ## Règles pour un standard personnalisé
 
-Un standard personnalisé est un fichier TOML qui choisit des règles de `analysis/rules.py` par leur
+Un standard personnalisé est un fichier TOML qui choisit des règles de `analysis/quality/rules.py` par leur
 nom et donne à chacune ses paramètres et sa cible. Les 12 règles paramétrées tirent la population de
 leurs paramètres : `exclude` liste des clés du tableau 5, à raison d'une étape d'entonnoir par clé
 dans l'ordre donné, chaque étape citant le jeton `xerscope`. Une règle sur les relations part des
@@ -1211,7 +1211,7 @@ flowchart LR
 - **Prérequis** : les résultats des contrôles. Un contrôle qui est `n/a` faute de Baseline sort des
   deux termes. Deux scores calculés avec et sans Baseline ne se comparent donc pas.
 - **Source** : xerscope. Aucun standard publié ne définit de score pour un planning.
-- **Code** : `analysis/checks.py`, `standard_score`.
+- **Code** : `analysis/quality/checks.py`, `standard_score`.
 - **Pour approfondir** : Formules 1.6.
 
 ### Décomptes des contrôles par statut
@@ -1227,7 +1227,7 @@ flowchart LR
 - **Cible et statut** : aucune.
 - **Prérequis** : les résultats des contrôles.
 - **Source** : xerscope.
-- **Code** : `analysis/checks.py`, `status_counts`.
+- **Code** : `analysis/quality/checks.py`, `status_counts`.
 - **Pour approfondir** : Formules 1.5.
 
 ## Recalcul
@@ -2393,7 +2393,7 @@ mise à jour de comparaison.
 - **Prérequis** : une mise à jour.
 - **Source** : P6, la définition des activités critiques du projet (`PROJECT.critical_path_type`,
   `critical_drtn_hr_cnt`).
-- **Code** : `xer/model.py`, `_task_frame` ; `analysis/explain.py`, `critical_definition`.
+- **Code** : `xer/model.py`, `_task_frame` ; `analysis/quality/explain.py`, `critical_definition`.
 - **Pour approfondir** : Formules 1.1 à 1.4.
 
 ### Consolidation par WBS

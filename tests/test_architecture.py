@@ -82,7 +82,6 @@ ANALYSIS_FOLDERS = ["schedule", "updates", "quality", "against_baseline", "site"
 STILL_FLAT = {  # module not moved yet -> the folder that waits for it; an entry leaves with its module, none is added
     "updates": "activity_trail changelog forensics logic_graph logic_history longest_path progress "
     "relationship_changes",
-    "quality": "audit checks dcma decm explain integrity p6 rules standards task_selection",
     "against_baseline": "baseline_lookahead confidence delay_by_code earned_schedule_min_max ev_anomalies "
     "ev_since_baseline evm variance_by_group week_by_week",
 }
@@ -91,7 +90,7 @@ AT_THE_ROOT = {"readings"}  # stays beside the facade: the texts of the pages (A
 ENTRY_POINTS = {"query": "ask"}  # stays there too: what the rest of xerscope imports of its folder; it defines nothing
 FOLDER_LIMIT = 10  # modules in one folder
 CROWDED = {
-    "analysis": 26,
+    "analysis": 19,
     "analysis/ask": 13,
     "app": 36,
     "app/views": 16,

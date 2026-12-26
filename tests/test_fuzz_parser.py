@@ -30,7 +30,7 @@ from pmxmlkit import activity, baseline, pmxml_bytes
 from xerkit import clndr_data, xer_text
 
 from xerscope.analysis import loads_standard, template_text
-from xerscope.analysis.standards import Standard
+from xerscope.analysis.quality.standards import Standard
 from xerscope.xer import Snapshot, build_snapshot
 from xerscope.xer.parser import RawXer, XerError, parse_bytes
 from xerscope.xer.pmxml import read_pmxml_baseline

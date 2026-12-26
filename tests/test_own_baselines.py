@@ -15,10 +15,10 @@ from test_evm_weekly import FRIDAYS, PLAN_1, series, two_plans
 from xerkit import snap
 
 from xerscope.analysis import Baseline, builtin_standards
-from xerscope.analysis.checks import run_standard, standard_score
 from xerscope.analysis.ev_anomalies import ev_anomalies
 from xerscope.analysis.evm import evm_series, evm_series_on_own_baselines, update_and_previous
-from xerscope.analysis.rules import AnalysisContext
+from xerscope.analysis.quality.checks import run_standard, standard_score
+from xerscope.analysis.quality.rules import AnalysisContext
 from xerscope.report.figures import quality_table
 
 pytestmark = pytest.mark.oracle("standard")

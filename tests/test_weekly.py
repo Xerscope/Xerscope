@@ -1436,7 +1436,7 @@ def test_bei_series_one_row_per_update_p6_and_dcma(store):
 
 def test_health_wide_has_one_row_per_check_and_one_column_per_update(store):
     from xerscope.analysis import builtin_standards, health_history
-    from xerscope.analysis.checks import health_wide
+    from xerscope.analysis.quality.checks import health_wide
 
     std = builtin_standards()["P6"]
     wide = health_wide(health_history(store, std, Baseline.planned), std)

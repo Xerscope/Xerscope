@@ -153,7 +153,7 @@ def test_long_durations_are_the_p6_check_schedule_set(store):
 
 @pytest.mark.oracle("property")
 def test_constraints_open_ends_and_longest_path(store):
-    from xerscope.analysis.p6.check_schedule import P6_HARD_CONSTRAINTS, SOFT_CONSTRAINTS
+    from xerscope.analysis.quality.p6.check_schedule import P6_HARD_CONSTRAINTS, SOFT_CONSTRAINTS
     from xerscope.analysis.schedule.populations import (
         constrained_by,
         has_predecessor_in_project,

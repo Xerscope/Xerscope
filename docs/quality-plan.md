@@ -140,7 +140,7 @@ normal two-project file, readings and helps carrying stale `file.py:line` coordi
 03, 05, 09, 10, 11, 13, 14, 15).
 
 Partial: the GUID warning is fixed (APP-02 / FEAT-12, Q1). The rest is open: "Pick one in the
-sidebar" is still on Schedule health, and readings in `analysis/explain.py` still cite
+sidebar" is still on Schedule health, and readings in `analysis/quality/explain.py` still cite
 `charts.py:` and `explain.py:` lines.
 
 ## Q5 — Demo and tests that see the features (TOOLS-07, L)

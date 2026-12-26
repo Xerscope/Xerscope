@@ -197,7 +197,7 @@ def test_linking_renames_the_tasks_of_the_baseline_file_too_so_the_checks_counti
     """Baseline A and B; update A and B2 (B's GUID), both complete. P6 renumbers the baseline with the
     activity ("Renumber Selected Activities in Baselines"), so its task list holds B2, not B: P6-13 counts
     2 completed / 2 baseline tasks, none gone; the BEI whose due tasks are counted in the baseline finds 2."""
-    from xerscope.analysis.rules import RULES, AnalysisContext
+    from xerscope.analysis.quality.rules import RULES, AnalysisContext
 
     done = dict(act_start_date="2026-03-02 08:00", act_end_date="2026-03-03 17:00", status_code="TK_Complete")
     baseline = Baseline.from_snapshot(snap([todo("A", guid="g1", **WEEK), todo("B", guid="g2", **WEEK)]))

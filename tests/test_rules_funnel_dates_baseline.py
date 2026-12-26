@@ -16,7 +16,8 @@ import pytest
 from rulekit import codes
 from xerkit import SM, active, done, snap, todo
 
-from xerscope.analysis import AnalysisContext, Baseline, rules
+from xerscope.analysis import AnalysisContext, Baseline
+from xerscope.analysis.quality import rules
 from xerscope.analysis.schedule.populations import EXCLUSIONS
 
 DUE_BY_THE_STATUS_DATE = "due by the status date"

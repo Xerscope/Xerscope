@@ -10,6 +10,8 @@ from xerscope.analysis.changelog import changelog
 from xerscope.analysis.logic_graph import links_with_driving, logic_graph
 from xerscope.analysis.logic_history import change_by_update, task_by_update
 from xerscope.analysis.longest_path import P6_FLAG, UNKNOWN, driving_tasks
+from xerscope.analysis.quality.standards import builtin_standards
+from xerscope.analysis.quality.task_selection import TaskSelection, with_sequence
 from xerscope.analysis.readings import KPI_FORMULAS
 from xerscope.analysis.relationship_changes import (
     RelationshipChanges,
@@ -18,8 +20,6 @@ from xerscope.analysis.relationship_changes import (
 )
 from xerscope.analysis.schedule.task_filters import branch_tasks, dated_within, filtered_tasks
 from xerscope.analysis.schedule.wbs import ROOT, path_to, rollup, subtree_ids
-from xerscope.analysis.standards import builtin_standards
-from xerscope.analysis.task_selection import TaskSelection, with_sequence
 from xerscope.app import sign_in, ui
 from xerscope.app.activity_details import logic, recalculated_links, show_card
 from xerscope.app.ask_field import ask_sentence, asked_funnel, asks_for_level_of_effort

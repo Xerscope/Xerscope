@@ -20,9 +20,9 @@ from xerkit import DD, done, todo, xer_text
 
 from xerscope import cli
 from xerscope.analysis import AnalysisContext, Baseline, run_metric, run_standard
-from xerscope.analysis.explain import explain
-from xerscope.analysis.rules import RULES
-from xerscope.analysis.standards import Standard, discover_standards, load_standard, loads_standard
+from xerscope.analysis.quality.explain import explain
+from xerscope.analysis.quality.rules import RULES
+from xerscope.analysis.quality.standards import Standard, discover_standards, load_standard, loads_standard
 from xerscope.anonymize import Anonymizer
 from xerscope.export import write_tables, zip_tables
 from xerscope.store import DuplicateDataDate, SnapshotStore

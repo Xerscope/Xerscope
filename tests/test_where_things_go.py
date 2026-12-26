@@ -28,7 +28,7 @@ TWO_FILE_JOINS_ON_TASK_ID = {
 # down: the division moves to ``calendar.hours_to_days``, which rounds the same way everywhere.
 MAX_BARE_DIVISIONS = {
     "analysis/schedule/cpm.py": 1,
-    "analysis/dcma/fourteen_point.py": 1,
+    "analysis/quality/dcma/fourteen_point.py": 1,
     "analysis/evm.py": 1,
     "analysis/forensics.py": 1,
 }
@@ -95,7 +95,9 @@ def branches_on_a_standard():
 @pytest.mark.oracle("property")
 def test_no_code_branches_on_the_identity_of_a_standard():
     found = branches_on_a_standard()
-    assert not found, f"a rule for one standard is a parameterised @rule in analysis/rules.py, not a branch: {found}"
+    assert not found, (
+        f"a rule for one standard is a parameterised @rule in analysis/quality/rules.py, not a branch: {found}"
+    )
 
 
 def text_constants(node):

@@ -299,7 +299,7 @@ identical (79 differ).
 ## Structure (only once the above is done, at constant output)
 
 - [ ] Complexity hotspots still above 10 (`ruff check src --select C901`): `_code_items` 15
-      (`analysis/ask/lexer.py`), `_parse_metric` 12 (`analysis/standards.py`).
+      (`analysis/ask/lexer.py`), `_parse_metric` 12 (`analysis/quality/standards.py`).
 - [ ] Duplications: `set_index("task_code")` in 18 places where `Snapshot.by_code` could
       serve; three changelog row builders (`_change`, `assignment_change` inside
       `_assignment_changes`, `_relationship_change`).

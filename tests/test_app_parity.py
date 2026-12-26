@@ -17,10 +17,10 @@ from xerkit import done, hours, snap, todo, xer_text
 
 import xerscope
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_standard
-from xerscope.analysis.checks import results_frame, run_metric
 from xerscope.analysis.evm import bei_series, evm_series, evm_series_on_own_baselines
-from xerscope.analysis.explain import fmt_value
 from xerscope.analysis.progress import ppc_series
+from xerscope.analysis.quality.checks import results_frame, run_metric
+from xerscope.analysis.quality.explain import fmt_value
 from xerscope.app import ui
 from xerscope.app.session import BL_NONE, BL_PLANNED
 from xerscope.app.ui import md_text, status_label
@@ -302,7 +302,7 @@ def _shown_sets(app) -> dict[str, int]:
 def test_audit_page_equals_run_metric_for_every_check(app, store, standard_id):
     """Every check of every standard on the latest update, first update as baseline: the value, the
     counts and the size of each set shown are those of run_metric and audit.split."""
-    from xerscope.analysis.audit import split
+    from xerscope.analysis.quality.audit import split
 
     baseline_box(app).set_value(store.labels[0])
     _run(app)
@@ -330,7 +330,7 @@ def test_audit_page_equals_run_metric_for_every_check(app, store, standard_id):
 def test_audit_settings_rerun_the_check_and_leave_schedule_health_alone(app, store):
     """x = 100 h on P6-06: the Audit column is run_metric with that parameter; Schedule health and the
     standard keep x = 352 h; Reset brings the standard back."""
-    from xerscope.analysis.audit import with_settings
+    from xerscope.analysis.quality.audit import with_settings
 
     baseline_box(app).set_value(store.labels[0])
     _run(app)
@@ -369,7 +369,7 @@ def test_audit_settings_rerun_the_check_and_leave_schedule_health_alone(app, sto
 
 def test_audit_page_shows_the_calculation_sheet_of_a_p6_check(app):
     """The sheet shown is the file's text (the P6-04 sheet names its field and x)."""
-    from xerscope.analysis.audit import sheet
+    from xerscope.analysis.quality.audit import sheet
 
     _open_audit(app, "P6", "P6-04")
     expected = sheet("P6", STANDARDS["P6"]["P6-04"])

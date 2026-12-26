@@ -56,11 +56,11 @@ import pandas as pd
 from ..store import SnapshotStore
 from ..xer import Snapshot
 from ..xer.calendar import TimeAxis, WorkCalendar, union_of
-from .checks import AnalysisContext, CheckResult, run_metric
+from .quality.checks import AnalysisContext, CheckResult, run_metric
+from .quality.standards import Metric
 from .schedule.baseline import Baseline, is_same_plan, relinked, restricted
 from .schedule.ev_techniques import NOT_MODELLED_TECHNIQUES, ev_technique, performance_pct
 from .schedule.task_filters import CodeFilter
-from .standards import Metric
 
 # Planned Value Cost spreads an assignment over the date difference of the P6 glossary: working
 # time of the assignment's calendar (assumed, no P6 output settles it) or calendar time (False).

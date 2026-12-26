@@ -5,7 +5,7 @@ import pytest
 from xerkit import snap, todo
 
 from xerscope.analysis import AnalysisContext, CheckResult, Metric, loads_standard, run_standard, standard_score
-from xerscope.analysis.checks import (
+from xerscope.analysis.quality.checks import (
     compare_counts,
     flagged_codes,
     flagged_trail,

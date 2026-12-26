@@ -105,7 +105,7 @@ def _dated(rows: pd.DataFrame, value, context: Context) -> pd.Series:
 def _constrained(rows: pd.DataFrame, value, context: Context) -> pd.Series:
     """Any primary or secondary constraint, or P6 Professional's hard / soft set (101248) with a
     start constraint ignored once started, as P6-02 and P6-03 count."""
-    from ..p6.check_schedule import P6_HARD_CONSTRAINTS, SOFT_CONSTRAINTS
+    from ..quality.p6.check_schedule import P6_HARD_CONSTRAINTS, SOFT_CONSTRAINTS
     from ..schedule.populations import constrained_by
 
     if value == "any":

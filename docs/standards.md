@@ -4,8 +4,8 @@ Built in: **P6 Check Schedule** (P6 Professional 24), **DCMA DECM v8.0** (its sc
 metrics, 21 Aug 2025), **DCMA 14-Point** (legacy, still the common screen),
 **Integrity** (does the file match a P6-exact recalculation) and **your own standard**.
 All are TOML files (`src/xerscope/standards/`). The four built-in ones name one explicit
-function per check (`analysis/p6/`, `dcma/`, `decm/`, `integrity.py`) and the TOML only gives
-each its target; your own standard picks parameterised rules from `analysis/rules.py` and sets
+function per check (`analysis/quality/p6/`, `dcma/`, `decm/`, `integrity.py`) and the TOML only gives
+each its target; your own standard picks parameterised rules from `analysis/quality/rules.py` and sets
 their parameters, population and target.
 
 GAO-16-89G and NDIA PASEG v6.1 are out of scope for now (notes at the end).
@@ -72,7 +72,7 @@ Invalid Progress Dates is one check of the dialog but two lines of the report (b
 date, each with its own target, P6 Professional 26.8): P6-10a and P6-10b.
 P6-15 to P6-17 (out of sequence, dangling start, dangling finish) are not in 101248; they
 are written from R1 alone, and their open points are marked `UNRESOLVED` in the
-rule docstrings (`analysis/p6/check_schedule.py`). Among them: P6-16 and P6-17 read the
+rule docstrings (`analysis/quality/p6/check_schedule.py`). Among them: P6-16 and P6-17 read the
 relationships the project holds (`Snapshot.relationships`), not the external-link flags P6-01 reads
 (46291). A predecessor in a project that is not in the file is dropped by the model, so it neither
 makes a task dangling nor drives it; a successor in another project belongs to that project's
@@ -192,7 +192,7 @@ Late Activities and BEI (101248, P6 Professional 25 help). A file without a usab
 
 On the Schedule health page, "Compare with a P6 Check Schedule report" does the same on the
 update and baseline picked there: type the report's counts or upload that CSV; lines left empty are
-not compared (`compare_counts` in `analysis/checks.py`, shared with `check --expect`). Nothing typed
+not compared (`compare_counts` in `analysis/quality/checks.py`, shared with `check --expect`). Nothing typed
 or uploaded is kept on the server.
 
 The Schedule health page shows the same results as `xerscope check` when both read the same

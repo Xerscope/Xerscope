@@ -293,7 +293,7 @@ def test_overlapping_periods_count_once():
 def test_threshold_defaults_of_the_rules_equal_the_standard_files():
     """A threshold lives in the standard file and as the rule's default; the two never disagree, and
     every built-in metric states each threshold its rule takes, so the explanation shows 'standard'."""
-    from xerscope.analysis.rules import RULES
+    from xerscope.analysis.quality.rules import RULES
 
     checked = 0
     for standard in builtin_standards().values():

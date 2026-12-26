@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_standard
-from xerscope.analysis.rules import RULES
+from xerscope.analysis.quality.rules import RULES
 from xerscope.analysis.schedule.populations import EXCLUSIONS
 
 DOCS = Path(__file__).parents[1] / "docs" / "standards.md"

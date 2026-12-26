@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 
 from ...xer.pmxml import CONSTRAINT_TYPE
-from ..p6.check_schedule import P6_HARD_CONSTRAINTS
+from ..quality.p6.check_schedule import P6_HARD_CONSTRAINTS
 from .grammar import And, Atom, Expr, Not, Or
 from .vocab import Vocabulary
 
