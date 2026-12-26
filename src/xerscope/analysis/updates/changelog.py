@@ -19,10 +19,10 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
-from ..store import SnapshotStore
-from ..xer import Snapshot
-from ..xer.model import SCHEDULE_OPTIONS
-from .schedule.populations import joined_sorted
+from ...store import SnapshotStore
+from ...xer import Snapshot
+from ...xer.model import SCHEDULE_OPTIONS
+from ..schedule.populations import joined_sorted
 
 CATEGORIES = [
     "Project",

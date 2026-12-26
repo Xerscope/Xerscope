@@ -21,11 +21,11 @@ from __future__ import annotations
 
 import pandas as pd
 
-from ..store import SnapshotStore
-from ..xer import Snapshot
+from ...store import SnapshotStore
+from ...xer import Snapshot
+from ..schedule.cpm import ScheduleError, schedule
+from ..schedule.populations import Funnel, activity_funnel, flagged_activities
 from .progress import committed, kept_count, percent_kept
-from .schedule.cpm import ScheduleError, schedule
-from .schedule.populations import Funnel, activity_funnel, flagged_activities
 
 P6_FLAG = "P6 longest path"
 RECALCULATED = "recalculated"

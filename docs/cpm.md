@@ -21,8 +21,8 @@ It serves:
 - **The critical path test** (DCMA-12, DECM 06A401a): delay the first open activity of the
   longest path by 600 working days (`slip_days` in the standard), reschedule, check the
   finish moves (`critical_path_test`, below).
-- **The longest path** (`analysis/longest_path.py`), the forensic comparisons
-  (`analysis/forensics.py`) and the recalculation views of the app.
+- **The longest path** (`analysis/updates/longest_path.py`), the forensic comparisons
+  (`analysis/updates/forensics.py`) and the recalculation views of the app.
 
 ```bash
 uv run xerscope recalc week42.xer                    # stored values reproduced per field, first differences

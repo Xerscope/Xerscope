@@ -1,7 +1,7 @@
 """The Debug tables of where the recalculation first departs from the dates P6 stored.
 
 The Delay analysis page reads the recalculated finish, so it is worth what the recalculation is
-worth on the file (``analysis.forensics.engine_gap_wd``). When the two finishes differ, most of
+worth on the file (``analysis.updates.forensics.engine_gap_wd``). When the two finishes differ, most of
 the activities whose dates differ only follow an activity upstream: these tables keep the
 activities where the difference starts, and count them by the form the scheduling rules key on.
 Its own module: ``app/diagnostic.py`` is at the edge of the maintainability rank A.

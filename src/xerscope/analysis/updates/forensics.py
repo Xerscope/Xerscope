@@ -49,11 +49,11 @@ from dataclasses import dataclass, replace
 
 import pandas as pd
 
-from ..store import SnapshotStore
-from ..xer import Snapshot
+from ...store import SnapshotStore
+from ...xer import Snapshot
+from ..schedule.cpm import Schedule, ScheduleError, has_same_inputs, schedule
+from ..schedule.populations import has_successor_in_project, without
 from .changelog import changelog
-from .schedule.cpm import Schedule, ScheduleError, has_same_inputs, schedule
-from .schedule.populations import has_successor_in_project, without
 
 PROGRESS_COLUMNS = [
     "status_code",

@@ -162,7 +162,7 @@ identical (79 differ).
 
 ## Delay analysis
 
-- [ ] **Slip by activity code** (`analysis/delay_by_code.py`): codes only; a discipline kept in a user
+- [ ] **Slip by activity code** (`analysis/updates/delay_by_code.py`): codes only; a discipline kept in a user
       defined field needs the UDF value read per activity (`xer/model.py` counts them, no more).
 - [ ] **Project complete before the status date**: the recalculated finish is the status date, not the last
       actual finish, so the half-step's slip holds the days between the two

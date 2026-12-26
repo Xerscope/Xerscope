@@ -7,7 +7,7 @@
 - ``trail_by_update``: total float, free float and constraints of a list of activities in each
   update, as P6 stored them.
 - ``constraint_history``: every change of an activity's constraints from one update to the next,
-  the rows of the changelog (``analysis.changelog.constraint_changes``).
+  the rows of the changelog (``analysis.updates.changelog.constraint_changes``).
 - ``logic_by_update``: in each update, the activity and its direct predecessors and successors as
   that update links them, with floats, constraints and whether each link drives.
 """
@@ -19,10 +19,10 @@ from typing import Any
 
 import pandas as pd
 
-from ..store import SnapshotStore
-from ..xer.model import CONSTRAINT
+from ...store import SnapshotStore
+from ...xer.model import CONSTRAINT
+from ..schedule.cpm import ScheduleError, driving_on_p6_dates, schedule
 from .changelog import constraint_changes
-from .schedule.cpm import ScheduleError, driving_on_p6_dates, schedule
 
 UPSTREAM = "upstream"
 DOWNSTREAM = "downstream"

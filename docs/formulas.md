@@ -511,7 +511,7 @@ Limits:
 
 Pinned by `tests/test_earned_schedule_min_max_blind.py` and `tests/test_earned_schedule_min_max.py`.
 
-## 4. Progress (analysis/progress.py, store.py)
+## 4. Progress (analysis/updates/progress.py, store.py)
 
 **PPC** (`committed`, `ppc_series`), for each consecutive pair W-1 → W of the series
 (sorted by data date, then source name): two kinds of commitment, read on the activities of W-1
@@ -641,7 +641,7 @@ since the baseline does not count, `outside_bl` counts them); `budget_hr`, `actu
 `remaining_hr` sums. Pinned by
 test_wbs_rollup_hours_weighting_and_tree.
 
-## 5. Changelog (analysis/changelog.py)
+## 5. Changelog (analysis/updates/changelog.py)
 
 Two updates of one project, activities matched by `task_code` (first row per code).
 `before` / `after` are display strings; `delta` is numeric with `unit`. Sign of `delta`: a start, a
@@ -681,7 +681,7 @@ test_changelog_project_rows_and_summary, test_identical_files_have_no_changes,
 test_changelog_lists_assignment_changes, test_changelog_lists_a_scheduling_option_and_a_must_finish_by_that_changed,
 test_changelog_lists_a_calendar_whose_working_time_changed.
 
-### 5.1 Half-step reading of a week (analysis/forensics.py)
+### 5.1 Half-step reading of a week (analysis/updates/forensics.py)
 
 AACE RP 29R-03, Forensic Schedule Analysis (rev. April 25, 2011), MIP 3.4 "Observational / Dynamic /
 Contemporaneous Split", the bifurcated or half-stepped update analysis (3.4.K.4): the earlier update is
@@ -763,7 +763,7 @@ are not read because links carried one kind at a time close a loop neither sched
 (`half_step_series` keeps the row, with the reason). No P6 output exists for a half-step schedule:
 the progress step has no oracle beyond the hand cases and the sum rule of 3.4.K.4.f.
 
-### 5.2 Longest path of each update (analysis/longest_path.py)
+### 5.2 Longest path of each update (analysis/updates/longest_path.py)
 
 AACE RP 29R-03 (rev. April 25, 2011) 3.4.E.9 ("use both the longest path and the least float criteria
 to identify the controlling chain of activities") and SVP 2.3.B.6 ("for each update, identify all
@@ -801,7 +801,7 @@ counted by form, with no Activity ID and no date, for a diagnostic that can be s
 tests/test_diagnostic.py: test_departures_keep_the_activities_where_the_recalculation_first_differs,
 test_departure_forms_are_in_the_anonymous_diagnostic_without_codes_or_dates.
 
-### 5.4 Slip due to progress by activity code (analysis/delay_by_code.py)
+### 5.4 Slip due to progress by activity code (analysis/updates/delay_by_code.py)
 
 Reads the `slip_wd` of 5.1 by value of a P6 activity code (a discipline, a contractor). xerscope's own
 reading: AACE RP 29R-03 gives the half-step (MIP 3.4), not this split, and its section 4.2

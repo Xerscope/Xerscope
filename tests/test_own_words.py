@@ -18,10 +18,10 @@ from xerkit import MON_FRI_8H, MON_FRI_10H, ROOT_WBS, active, done, labour_assig
 
 import xerscope
 from xerscope import own_words
-from xerscope.analysis import changelog as changelog_module
-from xerscope.analysis import forensics, longest_path
-from xerscope.analysis.changelog import CATEGORIES, changelog
 from xerscope.analysis.schedule.ev_techniques import EV_TECHNIQUES, ev_technique
+from xerscope.analysis.updates import changelog as changelog_module
+from xerscope.analysis.updates import forensics, longest_path
+from xerscope.analysis.updates.changelog import CATEGORIES, changelog
 from xerscope.anonymize import Anonymizer, LeakError
 from xerscope.viz.gantt import CATEGORY_ORDER
 from xerscope.xer import build_snapshot

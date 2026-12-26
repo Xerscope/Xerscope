@@ -23,8 +23,8 @@ import pandas as pd
 import pytest
 from xerkit import _table, active, done, snap, todo, xer_text
 
-from xerscope.analysis import progress
 from xerscope.analysis.schedule.task_filters import CodeFilter
+from xerscope.analysis.updates import progress
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot, build_snapshot, parse_text
 

@@ -18,8 +18,10 @@ from xerscope.analysis.against_baseline.evm import (
     schedule_pct,
     uses_pf,
 )
-from xerscope.analysis.changelog import changelog, summary
-from xerscope.analysis.progress import (
+from xerscope.analysis.schedule.ev_techniques import ev_technique
+from xerscope.analysis.schedule.wbs import ROOT, rollup, subtree_ids
+from xerscope.analysis.updates.changelog import changelog, summary
+from xerscope.analysis.updates.progress import (
     VARIANCE_COLUMNS,
     committed,
     date_variances,
@@ -37,8 +39,6 @@ from xerscope.analysis.progress import (
     renumbered,
     rollup_delta,
 )
-from xerscope.analysis.schedule.ev_techniques import ev_technique
-from xerscope.analysis.schedule.wbs import ROOT, rollup, subtree_ids
 from xerscope.store import SnapshotStore
 
 # --- changelog -------------------------------------------------------------------------------
@@ -1450,7 +1450,7 @@ def test_health_wide_has_one_row_per_check_and_one_column_per_update(store):
 
 
 def test_category_totals_sums_counts_and_lists_kinds(store):
-    from xerscope.analysis.changelog import category_totals
+    from xerscope.analysis.updates.changelog import category_totals
 
     out = category_totals(summary(changelog(store[0], store[1])))
     assert out["category"].astype(str).tolist() == ["Progress", "Dates", "Float"]
@@ -1472,7 +1472,7 @@ def test_headline_counts_read_each_count_in_its_own_category_and_kinds():
     retroactive actuals 1 + 2 + 3 + 4 = 10: actual dates changed or removed, not the 9 tasks
     started nor the 11 changes of % complete.
     became critical 2: not the 12 changes of total float nor the 13 tasks no longer critical."""
-    from xerscope.analysis.changelog import headline_counts
+    from xerscope.analysis.updates.changelog import headline_counts
 
     rows = [
         ("Scope", "added", 2),
@@ -1511,7 +1511,7 @@ def test_forecast_finish_reads_the_project_row_of_the_log(store):
     """The finish and its shift come from the "forecast finish" project row: not from the status
     date row above it, not from a task whose finish moved. An empty finish (the newer update has
     none) reads None; a shift the log could not compute (no finish in the older update) reads None."""
-    from xerscope.analysis.changelog import COLS, forecast_finish
+    from xerscope.analysis.updates.changelog import COLS, forecast_finish
 
     def log_with(after, delta):
         rows = [
@@ -1552,7 +1552,7 @@ def test_forecast_finish_reads_the_project_row_of_the_log(store):
 
 
 def test_weekly_change_matrix_counts_per_category_kind_and_week(store):
-    from xerscope.analysis.changelog import weekly_change_counts, weekly_change_matrix
+    from xerscope.analysis.updates.changelog import weekly_change_counts, weekly_change_matrix
 
     matrix = weekly_change_matrix(weekly_change_counts(store))
     assert list(matrix.columns) == ["category", "change", *(f"{s.data_date:%Y-%m-%d}" for s in list(store)[1:])]
@@ -1564,7 +1564,7 @@ def test_weekly_change_matrix_counts_per_category_kind_and_week(store):
 
 
 def test_forecast_finish_shift_since_first_update_in_working_days(store):
-    from xerscope.analysis.progress import finish_shift_since_first
+    from xerscope.analysis.updates.progress import finish_shift_since_first
 
     assert finish_shift_since_first(store) == -15.0  # the forecast finish went 15 working days later
     assert finish_shift_since_first(SnapshotStore([store.first])) is None

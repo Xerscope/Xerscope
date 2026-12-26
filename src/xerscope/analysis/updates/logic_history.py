@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from ..store import SnapshotStore
+from ...store import SnapshotStore
 from .changelog import PairedLinks, PairLinks, links_by_pair, pairs_compared
 
 ABSENT, FIRST, SAME, CHANGED = "absent", "first", "same", "changed"

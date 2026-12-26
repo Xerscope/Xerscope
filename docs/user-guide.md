@@ -590,7 +590,7 @@ uv run xerscope changelog data/sample/PRJ-ALPHA_2026-10-12.xer data/sample/PRJ-A
 Use this guide to see what moved the project finish between an update and the one before it. The
 page needs at least two updates and does not read the baseline. The page names its method: AACE
 RP 29R-03 MIP 3.4, contemporaneous split (half-stepped update analysis). For the method, see
-[docs/formulas.md](formulas.md#51-half-step-reading-of-a-week-analysisforensicspy). Follow these
+[docs/formulas.md](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensicspy). Follow these
 steps on the **Delay analysis** page:
 
 1. In **Update**, choose an update after the first one.

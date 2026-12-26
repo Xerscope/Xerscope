@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 from xerkit import hours, snap, todo
 
-from xerscope.analysis.logic_history import ABSENT, CHANGED, FIRST, SAME, change_by_update, task_by_update
+from xerscope.analysis.updates.logic_history import ABSENT, CHANGED, FIRST, SAME, change_by_update, task_by_update
 from xerscope.store import SnapshotStore
 from xerscope.viz import logic_graph_data
 from xerscope.viz.logic_graph import _task_columns
@@ -142,8 +142,8 @@ def test_the_history_writes_the_variance_with_its_sign_and_its_tone(store):
 
 @pytest.mark.oracle("property")
 def test_the_payload_carries_the_strip_of_each_card_and_the_layers(store):
-    from xerscope.analysis.changelog import changelog
-    from xerscope.analysis.logic_graph import links_with_driving, logic_graph
+    from xerscope.analysis.updates.changelog import changelog
+    from xerscope.analysis.updates.logic_graph import links_with_driving, logic_graph
 
     old, new = store[1], store[2]
     graph = logic_graph(old, new, links_with_driving(old, new), changelog(old, new), "B", 2, False, 0)

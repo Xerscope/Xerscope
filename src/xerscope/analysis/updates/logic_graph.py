@@ -2,7 +2,7 @@
 
 The nodes are the activities linked to one activity in either update, the edges their relationships,
 so a deleted link or activity is still drawn. Every change is a row of the changelog
-(``analysis.changelog``): nothing is measured here. The Gantt's Trace Logic draws the result
+(``analysis.updates.changelog``): nothing is measured here. The Gantt's Trace Logic draws the result
 (``viz.logic_graph``).
 """
 
@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from ..xer.model import Snapshot
+from ...xer.model import Snapshot
 from .activity_trail import driving_flags, driving_flags_on_p6_dates
 from .changelog import links_compared
 

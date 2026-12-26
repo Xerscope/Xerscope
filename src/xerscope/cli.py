@@ -431,7 +431,7 @@ def _args_changelog(parser: argparse.ArgumentParser) -> None:
 
 
 def _cmd_changelog(args: argparse.Namespace) -> int:
-    from .analysis.changelog import changelog, summary
+    from .analysis.updates.changelog import changelog, summary
     from .xer import load_snapshot
 
     old, new = load_snapshot(args.old, args.project), load_snapshot(args.new, args.project)

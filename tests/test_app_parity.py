@@ -18,9 +18,9 @@ from xerkit import done, hours, snap, todo, xer_text
 import xerscope
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_standard
 from xerscope.analysis.against_baseline.evm import bei_series, evm_series, evm_series_on_own_baselines
-from xerscope.analysis.progress import ppc_series
 from xerscope.analysis.quality.checks import results_frame, run_metric
 from xerscope.analysis.quality.explain import fmt_value
+from xerscope.analysis.updates.progress import ppc_series
 from xerscope.app import ui
 from xerscope.app.session import BL_NONE, BL_PLANNED
 from xerscope.app.ui import md_text, status_label

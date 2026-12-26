@@ -484,7 +484,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "d0",
         "Tasks Made Ready: the share of what the earlier plan held for the week that was kept.",
     ),
-    # Delay analysis (analysis/forensics.py, analysis/longest_path.py)
+    # Delay analysis (analysis/updates/forensics.py, analysis/updates/longest_path.py)
     # the Report page's own columns
     "alert_subject": ("Subject", "text", "What the alert is about."),
     "alert_message": ("What the figures say", "wider", "The figure that crossed a threshold, and what it means."),
@@ -544,7 +544,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "Lowest total float among the tasks behind: at zero or below, the hours missing threaten the finish.",
     ),
     "tasks_behind": ("Tasks behind", "int", "Those that earned fewer hours than planned at the status date."),
-    # Delay analysis by activity code (analysis/delay_by_code.py)
+    # Delay analysis by activity code (analysis/updates/delay_by_code.py)
     "code_value": ("Code value", "text", "Value of the task code picked, as the earlier update assigns it."),
     "delayed_tasks": ("Tasks off plan", "int", "Tasks of this value that lost or gained time by themselves."),
     "alone_wd": (

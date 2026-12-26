@@ -17,11 +17,12 @@ import pandas as pd
 
 from ..analysis import Baseline
 from ..analysis.against_baseline.evm import BaselineOf, evm_series_on_own_baselines, forecast_curve, pv_curve
-from ..analysis.changelog import RETROACTIVE_ACTUALS, plan_changes
-from ..analysis.delay_by_code import delay_by_code
-from ..analysis.forensics import half_step_series
-from ..analysis.longest_path import STAYED, due_soon, next_lowest_float, open_path, path_changes
-from ..analysis.progress import (
+from ..analysis.schedule.cpm import ScheduleError
+from ..analysis.updates.changelog import RETROACTIVE_ACTUALS, plan_changes
+from ..analysis.updates.delay_by_code import delay_by_code
+from ..analysis.updates.forensics import half_step_series
+from ..analysis.updates.longest_path import STAYED, due_soon, next_lowest_float, open_path, path_changes
+from ..analysis.updates.progress import (
     baseline_date_and_gap,
     finish_shift_since_first,
     milestone_slips,
@@ -30,7 +31,6 @@ from ..analysis.progress import (
     past_late_dates,
     ppc_series,
 )
-from ..analysis.schedule.cpm import ScheduleError
 from ..store import SnapshotStore
 from ..xer import Snapshot
 from .figures import (

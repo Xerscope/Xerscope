@@ -23,7 +23,7 @@ def drawn_links(rows: list[dict], links: pd.DataFrame) -> list[list]:
     """Return the links between two activities of ``rows``, for the component.
 
     Each is ``[predecessor row id, successor row id, type, label, change, flags, notes]``. A pair tied twice
-    (SS and FF) gives one line each. ``links``: ``analysis.relationship_changes.RelationshipChanges.links``.
+    (SS and FF) gives one line each. ``links``: ``analysis.updates.relationship_changes.RelationshipChanges.links``.
     """
     row_ids = {row["id"] for row in rows}
     drawn = []

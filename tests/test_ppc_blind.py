@@ -18,7 +18,7 @@ import pandas as pd
 import pytest
 from xerkit import FM, SM, active, done, snap, todo
 
-from xerscope.analysis import progress
+from xerscope.analysis.updates import progress
 from xerscope.store import SnapshotStore
 
 DD_W1 = "2026-03-02 08:00"  # Monday, data date of W-1

@@ -40,8 +40,8 @@ from xerkit import active, hours, todo, with_second_project, xer_text
 import xerscope
 from xerscope.analysis import Baseline
 from xerscope.analysis.against_baseline.evm import earned, evm_series, evm_series_on_own_baselines
-from xerscope.analysis.changelog import category_totals, changelog, summary
-from xerscope.analysis.progress import ppc_of_week, ppc_series
+from xerscope.analysis.updates.changelog import category_totals, changelog, summary
+from xerscope.analysis.updates.progress import ppc_of_week, ppc_series
 from xerscope.app import theme, ui
 from xerscope.app.baseline_file import picked_folder_baseline
 from xerscope.app.diagnostic import baseline_pointers
@@ -132,7 +132,7 @@ def test_widget_keys_do_not_show_the_folder_path(sample_dir, monkeypatch):
 def test_milestone_trend_starts_on_finish_milestones_and_keeps_the_picks(app, store):
     """The page opens on the finish milestones of the latest update (critical first, at most six);
     Clear empties it; a pick survives a visit to another page."""
-    from xerscope.analysis.progress import milestone_codes
+    from xerscope.analysis.updates.progress import milestone_codes
 
     app.switch_page("views/milestones.py").run()
     _ok(app)
@@ -370,7 +370,7 @@ def test_the_gantt_opens_without_a_cpm_pass_and_computes_the_driving_links_when_
 def test_a_run_stopped_while_the_gantt_computes_its_links_is_taken_up_by_the_next(app, monkeypatch):
     """A click elsewhere stops the run the chart asked for: the next run still owes the links, without the chart
     asking again; and each drawing without links carries a new request number, so that the chart can ask again."""
-    from xerscope.analysis import relationship_changes
+    from xerscope.analysis.updates import relationship_changes
 
     compared = relationship_changes.relationship_changes
 
@@ -3046,7 +3046,7 @@ def _open_task_tab(app, name: str) -> None:
 @pytest.mark.oracle("property")
 def test_a_task_picked_schedules_no_other_update_until_its_history_is_opened(app, monkeypatch):
     """The first click took 5 s on 3,243 tasks: the logic of all eight updates, for tabs that were shut."""
-    from xerscope.analysis import activity_trail
+    from xerscope.analysis.updates import activity_trail
 
     asked = []
     read = activity_trail.logic_by_update

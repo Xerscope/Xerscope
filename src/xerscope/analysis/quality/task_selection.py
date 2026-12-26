@@ -10,8 +10,8 @@ from dataclasses import dataclass, replace
 
 import pandas as pd
 
-from ..activity_trail import linked_chain
 from ..schedule.populations import Funnel
+from ..updates.activity_trail import linked_chain
 from .checks import flagged_codes
 
 

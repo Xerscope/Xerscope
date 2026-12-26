@@ -99,7 +99,7 @@ filterwarnings = [
 # Only the mutated files are copied by default: the rest of the package is copied as it is,
 # and docs/ because a test reads docs/standards.md.
 source_paths = [
-    "src/xerscope/analysis/progress.py",
+    "src/xerscope/analysis/updates/progress.py",
     "src/xerscope/xer/calendar.py",
     "src/xerscope/analysis/quality/standards.py",
 ]
@@ -169,7 +169,7 @@ convention = "pep257"
 "src/xerscope/analysis/ask/vocab.py" = ["D205", "D209", "D401", "D403"]
 "src/xerscope/analysis/quality/audit.py" = ["D101", "D103", "D205", "D209", "D401"]
 "src/xerscope/analysis/schedule/baseline.py" = ["D101", "D102", "D205", "D209", "D401"]
-"src/xerscope/analysis/changelog.py" = ["D103", "D205", "D209", "D401"]
+"src/xerscope/analysis/updates/changelog.py" = ["D103", "D205", "D209", "D401"]
 "src/xerscope/analysis/quality/checks.py" = ["D101", "D102", "D103", "D205", "D209", "D401", "D403"]
 "src/xerscope/analysis/schedule/cpm.py" = ["D101", "D102", "D103", "D105", "D107", "D205", "D209", "D401"]
 "src/xerscope/analysis/quality/dcma/fourteen_point.py" = ["D205", "D209", "D401"]
@@ -179,7 +179,7 @@ convention = "pep257"
 "src/xerscope/analysis/quality/integrity.py" = ["D205", "D400", "D401"]
 "src/xerscope/analysis/quality/p6/check_schedule.py" = ["D205", "D209", "D401"]
 "src/xerscope/analysis/schedule/populations.py" = ["D101", "D102", "D105", "D205", "D209", "D401"]
-"src/xerscope/analysis/progress.py" = ["D103", "D205", "D209"]
+"src/xerscope/analysis/updates/progress.py" = ["D103", "D205", "D209"]
 "src/xerscope/analysis/query.py" = ["D205", "D209", "D401"]
 "src/xerscope/analysis/quality/rules.py" = ["D101", "D102", "D103", "D205", "D209", "D400", "D401"]
 "src/xerscope/analysis/quality/standards.py" = ["D101", "D102", "D103", "D105", "D205", "D209", "D401"]

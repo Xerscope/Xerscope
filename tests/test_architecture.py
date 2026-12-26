@@ -79,16 +79,10 @@ def test_layer_imports_match_the_architecture_doc():
 
 # The folders of analysis/ (ADR-0049), named after what a calculation compares. Each imports only the ones before it.
 ANALYSIS_FOLDERS = ["schedule", "updates", "quality", "against_baseline", "site", "ask"]
-STILL_FLAT = {  # module not moved yet -> the folder that waits for it; an entry leaves with its module, none is added
-    "updates": "activity_trail changelog delay_by_code forensics logic_graph logic_history longest_path progress "
-    "relationship_changes",
-}
-FOLDER_OF = {module: folder for folder, modules in STILL_FLAT.items() for module in modules.split()}
-AT_THE_ROOT = {"readings"}  # stays beside the facade: the texts of the pages (ADR-0043), which read no folder
-ENTRY_POINTS = {"query": "ask"}  # stays there too: what the rest of xerscope imports of its folder; it defines nothing
+AT_THE_ROOT = {"readings"}  # beside the facade: the texts of the pages (ADR-0043), which read no folder
+ENTRY_POINTS = {"query": "ask"}  # there too: what the rest of xerscope imports of its folder; it defines nothing
 FOLDER_LIMIT = 10  # modules in one folder
 CROWDED = {
-    "analysis": 11,
     "analysis/ask": 13,
     "app": 36,
     "app/views": 16,
@@ -96,11 +90,8 @@ CROWDED = {
 
 
 def analysis_folder(parts):
-    """The folder of a module of analysis/ from its path below it: where it is, where it is to go, or the one it is
-    the entry point of."""
-    if parts[0] in ANALYSIS_FOLDERS:
-        return parts[0]
-    return FOLDER_OF.get(parts[0]) or ENTRY_POINTS.get(parts[0])
+    """The folder of a module of analysis/ from its path below it: where it is, or the one it is the entry point of."""
+    return parts[0] if parts[0] in ANALYSIS_FOLDERS else ENTRY_POINTS.get(parts[0])
 
 
 def is_of_an_entry_point(statement):
@@ -142,7 +133,7 @@ def analysis_imports_back():
 def test_a_module_of_analysis_goes_in_a_folder():
     root = SRC / "analysis"
     flat = {path.stem for path in root.iterdir() if path.suffix == ".py" or (path / "__init__.py").exists()}
-    assert flat - {"__init__", *ANALYSIS_FOLDERS} == set(FOLDER_OF) | AT_THE_ROOT | set(ENTRY_POINTS)
+    assert flat == {"__init__", *ANALYSIS_FOLDERS, *AT_THE_ROOT, *ENTRY_POINTS}
 
 
 @pytest.mark.oracle("property")

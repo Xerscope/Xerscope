@@ -1,5 +1,5 @@
 {
-  "src/xerscope/analysis/progress.py": {
+  "src/xerscope/analysis/updates/progress.py": {
     "mutants": 1382,
     "killed": 1200,
     "survived": 182,
