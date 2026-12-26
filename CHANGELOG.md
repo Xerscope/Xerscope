@@ -103,6 +103,19 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- Weekly and monthly reports: the line under the title says how the baseline of the SPI relates to the update
+  (uncertain, chosen, fallback, planned dates, none...), for the latest update and for an earlier one whose SPI is
+  shown on a doubtful plan. It gave a probable baseline the words of an exact one, and an anonymised report named
+  none.
+  An SPI card without a value says "no baseline" only when there is none.
+- Earned value: SPI(t) and SV(t) of finished work stay at their value on the last actual finish (planned duration /
+  actual duration, Lipke) instead of falling with every later update, and the weeks after completion no longer lower
+  the pace. Work finished before its plan starts shows no SPI(t).
+- DECM 06A504a and 06A504b (actual starts and finishes changed) divide by the tasks that had the date in the earlier
+  update, those deleted since included, as the v8.0 sheets ask (block 10 step 1). They divided by those of both
+  updates, so the percentage rises when tasks started or finished in between. The tasks listed as checked are those of
+  the earlier update, as they were there: the population says so, and the note names that update and says how many of
+  its tasks were deleted since. The checks read n/a when nothing was dated in the earlier update.
 - User guides (English and French): corrected against the app. **Files** and **Baseline** are two windows, the command
   line has 13 commands, and the tables of options, downloads, Debug blocks and shortcuts are complete. A separate baseline
   file serves the latest update only.

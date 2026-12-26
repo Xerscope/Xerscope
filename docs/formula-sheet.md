@@ -133,12 +133,12 @@ flowchart LR
   population -.-> rest
 ```
 
-A funnel starts from a set of rows: the activities of the update, its relationships, or the
-activities of the baseline. Each step keeps the rows that meet one condition and cites the text the
-condition follows. The rows left after the last step are the population, which is the denominator
-of a check. The rows counted are the numerator. The **Audit** page shows the steps under
-**Population, step by step**, and the rows on three tabs: **Counted**, **Checked, not counted** and
-**Excluded**.
+A funnel starts from a set of rows: the activities of the update, its relationships, the activities
+of the baseline, or those of an earlier update. Each step keeps the rows that meet one condition and
+cites the text the condition follows. The rows left after the last step are the population, which is
+the denominator of a check. The rows counted are the numerator. The **Audit** page shows the steps
+under **Population, step by step**, and the rows on three tabs: **Counted**, **Checked, not counted**
+and **Excluded**.
 
 This sheet writes a funnel on one line:
 
@@ -582,12 +582,13 @@ flowchart LR
   n6["relationships (39)"]
   n7["into a task [model] (39)"]
   n8["predecessor not complete [DECM 8.0] (26)"]
-  n9["with that actual date in either update [DECM 8.0] (11)"]
-  n10["with that actual date in either update [DECM 8.0] (7)"]
+  n9["with that actual date in the earlier update [DECM 8.0] (8)"]
+  n10["with that actual date in the earlier update [DECM 8.0] (3)"]
   n11["progress reported [DECM 8.0] (11)"]
   n12["completion reported [DECM 8.0] (7)"]
   n13["with an actual start [DECM 8.0] (11)"]
   n14["in the earlier update [DECM 8.0] (21)"]
+  n15["activities of the earlier update (29)"]
   c0(["06A204b, 06A211a"])
   c1(["06A205a, 06A209a, 06A506b"])
   c2(["06A208a"])
@@ -610,8 +611,9 @@ flowchart LR
   root --> n6
   n6 --> n7
   n7 --> n8
-  n0 --> n9
-  n0 --> n10
+  root --> n15
+  n15 --> n9
+  n15 --> n10
   n0 --> n11
   n0 --> n12
   n0 --> n13
@@ -651,10 +653,10 @@ The following lines give the same chains check by check, with the demo counts.
   → population (26) → counted (0); demo result 0.00, pass
 - 06A401a: the chain of DCMA-12; no `Funnel` object; demo result 1.00, pass
 - 06A501a: activities (30) → population (30) → counted (1); demo result 3.33, pass
-- 06A504a: activities (30) → with that actual date in either update [DECM 8.0] (11) → population
-  (11) → counted (0); demo result 0.00, pass
-- 06A504b: activities (30) → with that actual date in either update [DECM 8.0] (7) → population (7)
-  → counted (1); demo result 14.29, fail
+- 06A504a: activities of the earlier update (29) → with that actual date in the earlier update
+  [DECM 8.0] (8) → population (8) → counted (0); demo result 0.00, pass
+- 06A504b: activities of the earlier update (29) → with that actual date in the earlier update
+  [DECM 8.0] (3) → population (3) → counted (1); demo result 33.33, fail
 - 06A505a: activities (30) → progress reported [DECM 8.0] (11) → population (11) → counted (0); demo
   result 0.00, pass
 - 06A505b: activities (30) → completion reported [DECM 8.0] (7) → population (7) → counted (0); demo
@@ -667,9 +669,9 @@ The following lines give the same chains check by check, with the demo counts.
   the earlier update [DECM 8.0] (21) → population (21) → counted (0); demo result 0.00, pass
 
 The start set `TASK rows` of 06A208a holds the WBS summary rows that every other start set leaves
-out; the demo series has none. The step `with that actual date in either update` of 06A504a and
-06A504b keeps the activities with the date in this update, and those of both updates with the date
-in the earlier one.
+out; the demo series has none. 06A504a and 06A504b start from the activities of the earlier update,
+the latest at least 28 days older, not from those of this one. Their step `with that actual date in
+the earlier update` keeps the activities with the date there, those deleted since included.
 
 ### Open points of the DECM checks
 
@@ -682,8 +684,8 @@ The following readings are marked as unresolved in the code or in the related do
 - 06A212a: a level of effort predecessor is kept, the sheet not setting it apart (rule docstring).
 - 06A401a: the sheet compares the critical path with the path a constraint method gives; the rule
   runs the slip test of DCMA-12, an approximation and not the sheet's method (Backlog, DECM).
-- 06A504a and 06A504b: the denominator is the union of both updates; the sheet's is the activities
-  with the date in the earlier one (Backlog, DECM).
+- 06A504a and 06A504b: the sheets do not say whether an activity deleted since the earlier update is
+  changed; it stays in the denominator, not in the numerator, and the note counts it (rule docstring).
 - 06A505a: the sheet's "in progress" is an earned value percent above 0 and below 100, and its
   numerator also counts an actual finish; the rule takes started or percent complete above 0, and
   the actual start only (Backlog, DECM).
@@ -1822,6 +1824,10 @@ flowchart TD
   Where the plan asks for no hours over a stretch that holds the EV, ES takes the data date when
   it lies in the stretch, else the nearer end. Once every hour is earned, ES = PD. A duration in
   plan days is its minutes / 60 / the hours per day of the update's project calendar.
+- **Actual time of finished work**: once every hour is earned, Lipke gives AT = the actual
+  duration; which finish ends it is xerscope's reading: the last actual finish of the activities
+  with baseline hours, never after the data date, the data date while one of them has none (a
+  zero-hour finish milestone still open does not hold it back), and no SPI(t) when AT <= 0.
 - **Funnel**: baseline activities in the update (29) → with EV basis hours (22) → with both EV
   dates (22) → population: measured (22). The demo reads PD 190 plan days, AT 49, ES 38, plan
   reached 2026-10-08 and planned finish 2027-03-08.
@@ -1840,7 +1846,9 @@ flowchart TD
   card **TSPI (planned finish)**.
 - **Shown**: **Earned value** page, section **Earned Schedule**, for SPI(t), the time gap and
   TSPI; **Debug** page, block 9, for SV(t) in plan days (`sv_t_plan_d`).
-- **Formula**: SV(t) = ES − AT, in plan time, negative when behind. SPI(t) = ES / AT. Time gap =
+- **Formula**: SV(t) = ES − AT, in plan time, negative when behind. SPI(t) = ES / AT, none when
+  AT is not above zero (work finished before its plan starts). Once every hour is earned, both keep
+  their value on the last actual finish. Time gap =
   `es_date` − data date, in calendar days; none once ES = PD. TSPI = (PD − ES) / (PD − AT); none
   once ES is at least PD or AT is at least PD.
 - **Funnel**: the measured activities of the Earned Schedule (22). The demo reads SV(t) −11 plan
@@ -1889,7 +1897,8 @@ flowchart TD
 - **Shown**: **Earned value** page, section **Earned Schedule**, expander **The weeks of the pace (4 weeks)**.
 - **Formula**: a week is a pair of consecutive updates. Its gains are EV, PV, ES and AT of the
   closing update minus those of the opening update, both read on the baseline of the opening
-  update. The window holds the weeks from the latest update dated at least 28 days before the data
+  update; AT gained is the time between the two instants AT is read at, so a week opened after
+  completion gains none and has no pace. The window holds the weeks from the latest update dated at least 28 days before the data
   date. Pace (4 weeks) = Σ ES gained /
   Σ AT gained over the window. Pace (all updates) is the same ratio over every week that holds the
   four gains.

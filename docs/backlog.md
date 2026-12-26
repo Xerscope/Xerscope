@@ -40,8 +40,6 @@ in, as coded (the `source` strings in `decm.toml` still call it unsaid).
 - [ ] **06A401a**: the sheet compares the constraint-method critical path with the
       contractor's critical path; the code runs the delay-injection test (`cpm.py`
       `critical_path_test`).
-- [ ] **06A504a / b**: the sheet's denominator is the activities with an actual date in
-      the previous month's IMS; the code uses the union of both months.
 - [ ] **06A505a**: the sheet's "in progress" is EV % > 0 and < 100, and X also counts an
       actual finish; the code takes started or % > 0, actual start only.
 - [ ] **06A506c**: the sheet does not exclude LOE; the code does.

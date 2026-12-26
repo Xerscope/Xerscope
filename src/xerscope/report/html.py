@@ -7,6 +7,7 @@ from importlib import resources
 
 import pandas as pd
 
+from ..analysis.baseline import KIND_NONE, KIND_TEXT
 from .figures import Figures
 from .layout import Layout, Section
 from .month import MonthFigures
@@ -169,6 +170,21 @@ def _headline(period: Period, figures: AnyFigures) -> str:
     return f'<div class="headline">{"".join(cards)}</div>'
 
 
+def _baseline_line(figures: AnyFigures) -> str:
+    """Say what the SPI is measured against: the baseline's label and kind, one alone, or that there is none."""
+    label, kind = figures.baseline, figures.baseline_kind
+    if kind == KIND_TEXT[KIND_NONE]:
+        return kind
+    named = f"{label} ({kind})" if label and kind else label or kind
+    return f"baseline: {named}" if named else ""
+
+
+def _earlier_baselines_line(figures: AnyFigures) -> str:
+    """Say which earlier SPI is read on a doubtful baseline or on planned dates; empty when none is."""
+    found = "; ".join(f"{words} ({', '.join(map(format_date, dates))})" for words, dates in figures.earlier_baselines)
+    return f"SPI of earlier updates: {found}" if found else ""
+
+
 def _context(figures: AnyFigures) -> str:
     before = figures.start_date if isinstance(figures, MonthFigures) else figures.previous_date
     parts = [
@@ -176,7 +192,8 @@ def _context(figures: AnyFigures) -> str:
         f"{figures.month:%B %Y}" if isinstance(figures, MonthFigures) else "",
         f"status date {format_date(figures.data_date)}",
         f"compared with {format_date(before)}",
-        f"baseline: {figures.baseline}" if figures.baseline else "",
+        _baseline_line(figures),
+        _earlier_baselines_line(figures),
     ]
     return " · ".join(escape(part) for part in parts if part)
 

@@ -12,13 +12,10 @@ from xerscope.analysis.baseline import (
     DEFAULT_EV_BASIS,
     EV_BASES,
     KIND_CHOSEN,
-    KIND_EXACT,
     KIND_FALLBACK,
-    KIND_IN_FILE,
     KIND_NONE,
-    KIND_PICKED,
-    KIND_PLANNED,
     KIND_PROBABLE,
+    KIND_TEXT,
     absent_project_baselines,
     other_project_baselines,
     project_codes,
@@ -65,18 +62,6 @@ def _describe_baseline(sidebar, store: SnapshotStore, baseline: Baseline) -> lis
             )
         ]
     return []
-
-
-KIND_TEXT = {  # how the sidebar names each kind of baseline (``analysis.baseline.KIND_*``)
-    KIND_IN_FILE: "the baseline of its file",
-    KIND_EXACT: "the baseline it names, from the export",
-    KIND_PROBABLE: "an uncertain baseline",
-    KIND_CHOSEN: "a baseline chosen in the window",
-    KIND_FALLBACK: "the fallback",
-    KIND_PLANNED: "its planned dates",
-    KIND_PICKED: "the baseline picked for it",
-    KIND_NONE: "no baseline",
-}
 
 
 def _kinds(store: SnapshotStore) -> dict[str, str]:

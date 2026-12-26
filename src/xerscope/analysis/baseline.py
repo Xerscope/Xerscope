@@ -52,6 +52,16 @@ KIND_FALLBACK = "fallback"  # the window's "When a file has no baseline"
 KIND_PLANNED = "planned"  # the planned dates (target_*) of the update itself
 KIND_PICKED = "picked"  # picked in the window for the latest update: a separate file or a loaded update
 KIND_NONE = "none"
+KIND_TEXT = {  # how the app and the reports name each kind
+    KIND_IN_FILE: "the baseline of its file",
+    KIND_EXACT: "the baseline it names, from the export",
+    KIND_PROBABLE: "an uncertain baseline",
+    KIND_CHOSEN: "a baseline chosen in the window",
+    KIND_FALLBACK: "the fallback",
+    KIND_PLANNED: "its planned dates",
+    KIND_PICKED: "the baseline picked for it",
+    KIND_NONE: "no baseline",
+}
 
 
 def _baseline_dates(activities: pd.DataFrame, ev_basis: str) -> tuple[pd.Series, pd.Series]:
