@@ -79,6 +79,11 @@ class Names:
         name = self.branches[wbs_id][1]
         return f"{above[1]} › {name}" if above else f"{name} (top level)"
 
+    def is_whole_name(self, name: str) -> bool:
+        """Return whether ``name`` is a whole WBS code or name, code value or resource, not a part of one."""
+        indexes = (self.nodes_called, self.codes_called, self.resources_called)
+        return any(_stem(name) in index for index in indexes)
+
     def holds_an_activity_id(self, words: list[str]) -> bool:
         """Return whether some of ``words``, not all, are an Activity ID: they are then said apart."""
         spans = ((start, end) for start in range(len(words)) for end in range(start + 1, len(words) + 1))

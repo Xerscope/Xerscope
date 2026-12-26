@@ -20,6 +20,7 @@ import pandas as pd
 from ...xer import Snapshot
 from ..baseline import Baseline
 from ..populations import Funnel, as_flag
+from ..task_filters import fold
 from .funnel import Context, mask
 from .grammar import ANCHORS, FACETS, PHRASES_OF_SIZE, TABLE, UNKNOWN, And, Atom, Expr, Not, Or
 from .labels import say_label
@@ -33,6 +34,8 @@ LIKELY = 4  # readings of one word tried when looking for the choices that give 
 TRIES = 64  # choices of one reading per word tried at most with the same periods: all those of three words
 LET_GO = 16  # sets of periods tried without at most, before trying without any period
 LONGEST_NAME = 6  # words of a name looked up as one
+# "all zones" asks for every zone, not for a branch called "All Zones": no name begins with these
+QUANTIFIERS = frozenset(["all", "every", "any", "tout", "toute", "tous", "toutes"])
 # what a planner writes around the names: it filters nothing
 FILLER = frozenset(
     [
@@ -101,7 +104,7 @@ def propose(text: str, vocab: Vocabulary, nodes: pd.DataFrame) -> Asked:
     operators = [item for item in items if item[1] != "x"]
     if any(is_period(slot) for slot in slots.values()):  # "the starts of ... in May": said by the dates' list
         used = used | {at for at, word in enumerate(said) if _names_a_date(word)}
-    named, unread = _names_read(said, used, operators, Names(vocab, nodes))
+    named, unread = _names_read(said, fold(text[:MAX_CHARS]), used, operators, Names(vocab, nodes))
     slots |= {slot.at: slot for slot in named}
     places: list[Item] = [(at, "x", at) for at in slots] + [(slot.at, "u", slot.word) for slot in unread]
     joined = tuple(sorted(operators + places, key=lambda item: item[0]))
@@ -231,11 +234,13 @@ def _misspelt_phrase(slot: Slot, said: list[str], operators: list[Item], vocab: 
     return None
 
 
-def _names_read(said: list[str], used: set[int], operators: list[Item], names: Names) -> tuple[list[Slot], list[Slot]]:
+def _names_read(
+    said: list[str], typed: str, used: set[int], operators: list[Item], names: Names
+) -> tuple[list[Slot], list[Slot]]:
     """Return the names the grammar does not read: those the file holds or nearly, and those it does not."""
     named: list[Slot] = []
     unread: list[Slot] = []
-    for slot in _name_slots(said, used, names):
+    for slot in _name_slots(said, typed, used, names):
         found = slot if slot.readings else None
         if found is None and len(unread) < MAX_FUZZY:
             found = _misspelt_phrase(slot, said, operators, names.vocab) or _misspelt_name(slot, names)
@@ -246,12 +251,12 @@ def _names_read(said: list[str], used: set[int], operators: list[Item], names: N
     return named, unread
 
 
-def _name_slots(said: list[str], used: set[int], names: Names) -> list[Slot]:
+def _name_slots(said: list[str], typed: str, used: set[int], names: Names) -> list[Slot]:
     """Return a slot for each name the grammar does not read, without a reading when the file does not hold it."""
     slots = []
     at = 0
     while at < len(said):
-        size = 1 if at in used else _longest_name(said, at, used, names)
+        size = 1 if at in used else _longest_name(said, typed, at, used, names)
         name = " ".join(said[at : at + size])
         if at not in used and not _says_nothing(name):
             slots.append(Slot(at, name, tuple(names.readings(name))))
@@ -266,14 +271,28 @@ def _misspelt_name(slot: Slot, names: Names) -> Slot | None:
     return Slot(slot.at, slot.word, tuple(readings), is_guess=True) if readings else None
 
 
-def _longest_name(said: list[str], at: int, used: set[int], names: Names) -> int:
+def _longest_name(said: list[str], typed: str, at: int, used: set[int], names: Names) -> int:
     """How many words from ``at`` the file holds as one name, 1 when it holds none."""
     for size in range(min(LONGEST_NAME, len(said) - at), 1, -1):
-        words = said[at : at + size]
-        is_free = not used & set(range(at, at + size)) and said[at] not in STOP
-        if is_free and not names.holds_an_activity_id(words) and names.readings(" ".join(words)):
+        if not used & set(range(at, at + size)) and _is_one_name(said[at : at + size], typed, names):
             return size
     return 1
+
+
+def _is_one_name(words: list[str], typed: str, names: Names) -> bool:
+    """Return whether ``words`` are looked up together.
+
+    An Activity ID is, whole. Words that begin with a small word ("phase 2") are only when they are a whole name of
+    the file: else the small word is passed over ("the design" is the word "design"). An ID that begins with one
+    ("A-1000") is written as the file writes it in ``typed``, the folded sentence: "à 1000" is not that activity.
+    """
+    code = names.vocab.ids.get(tuple(words))
+    if code is not None and (words[0] not in STOP or fold(code) in typed):
+        return True
+    name = " ".join(words)
+    if words[0] in STOP and (words[0] in QUANTIFIERS or not names.is_whole_name(name)):
+        return False
+    return not names.holds_an_activity_id(words) and bool(names.readings(name))
 
 
 def _says_nothing(word: str) -> bool:
