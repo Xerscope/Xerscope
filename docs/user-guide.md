@@ -491,10 +491,10 @@ the activities that each check found. To read the checks in the app, follow thes
    has one row per check.
 2. In the **Detail by check** section, click a check. Its panel gives what the check measures,
    its calculation, its population, its source and the items it found.
-   **Show the N tasks in the Gantt** opens those activities in the schedule. On Audit and PPC & progress, pick a step of
-   **Population, step by step** to open the tasks it left. In the Gantt, **Add their sequence** highlights the tasks
-   linked to them, and **Back to …** returns to the page you left. To read the items of one trade or
-   one area, type it in **Ask the schedule** above the checks: the lists follow, the results and the downloads
+   **Show the N tasks in the Gantt** opens those activities in the schedule. On Audit, PPC & progress and Finishes to
+   come, pick a step of **Population, step by step** to open the tasks it left. In the Gantt, **Add their sequence**
+   highlights the tasks linked to them, and **Back to …** returns to the page you left. To read the items of one trade
+   or one area, type it in **Ask the schedule** above the checks: the lists follow, the results and the downloads
    stay those of the whole schedule.
 3. To see a check over time, go to **Trend across updates**, click **Compute the trend on the N
    updates**, then choose the check in **Check**.
@@ -714,7 +714,10 @@ Follow these steps on the **Finishes to come** page:
    **By part of the work**, read the first rows: the parts asked for more than they ever did. *Never held, nor planned*:
    read **Not in the baseline** before you call the trade, since work added may explain the gap. *Planned, never held* is
    a ramp the plan always asked for, not a wave: ask whether the crews are ready.
-6. Before you accept a window never held, ask what will be different: a second crew, a new sequence, a later date.
+6. In **The tasks asked for**, choose the **Part of the work** to read its tasks, those already due first. To see them
+   in the Gantt, open **Population, step by step** and select the last step; **Back to Finishes to come** returns to the
+   same part.
+7. Before you accept a window never held, ask what will be different: a second crew, a new sequence, a later date.
 
 "Held before" is not "feasible": the best window may have been other work or another crew. **What this page does not say**
 lists the limits.
@@ -1180,7 +1183,7 @@ that have one; it starts on the latest update.
 | Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
 | Progress | **Earned value** | Shared | The cards; the **confidence in the SPI** (the share of the hours on tasks that did not change, and the range of the SPI otherwise); **The last 4 weeks** (each week on its own schedule, no baseline); the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the pace (4 weeks)**; **Earned hours by task**. |
 | Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Ask the schedule**; **Percent plan complete by week**; **Lookahead reliability**; **What the baseline asks for in the next four weeks**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
-| Progress | **Finishes to come** | Shared | A sentence on the next 4 weeks; **The whole project**: the finishes asked in the next 4, 8 and 13 weeks, the last window, the average and the best so far in as much working time, the busiest window of the baseline, and **Reading**; **By part of the work**: the same over one window, by WBS level 1 or by a task code (**Read by**, **Window**), the parts asked for more than they ever did first; **What this page does not say**. |
+| Progress | **Finishes to come** | Shared | A sentence on the next 4 weeks; **The whole project**: the finishes asked in the next 4, 8 and 13 weeks, the last window, the average and the best so far in as much working time, the busiest window of the baseline, and **Reading**; **By part of the work**: the same over one window, by WBS level 1 or by a task code (**Read by**, **Window**), the parts asked for more than they ever did first; **The tasks asked for**: the tasks of the project or of one part (**Part of the work**), step by step; **What this page does not say**. |
 | Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
 | Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Ask the schedule** and **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
 | Quality | **Audit** | Shared | **Standard**, **Check**; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**); **Calculation**; **Sets**; **Calculation sheet: population, fields, sources, worked example** (P6 standard only); **Settings: how to change this check for good**. |
@@ -1251,6 +1254,7 @@ ends with " · anonymized".
 | **PPC & progress** | **Download variances (CSV)** | `variances_<date>.csv` |
 | **Finishes to come** | **Download CSV** | `finishes_to_come_<date>.csv` |
 | **Finishes to come** | **Download the parts (CSV)** | `finishes_to_come_by_part_<date>.csv` |
+| **Finishes to come** | **Download the tasks (CSV)** | `finishes_to_come_tasks_<date>.csv` |
 | **Site items** | **Download every item (CSV)** | `site_items_<date>.csv` |
 | **Site items** | **Column file to edit** | `dalux.toml`, never anonymised |
 | **Report** | **Download the report (HTML)** | `schedule_report_<week\|month>_<date>.html` |

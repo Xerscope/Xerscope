@@ -2195,7 +2195,8 @@ flowchart TD
   `average`, `best`, `baseline_most`, `asked_ratio`, `pace_reading`.
 - **Shown**: **Finishes to come** page, the sentence and section **The whole project**; section **By
   part of the work** for the same columns by WBS level 1 or by task code; downloads **Download CSV**
-  and **Download the parts (CSV)**.
+  and **Download the parts (CSV)**. Section **The tasks asked for** lists the tasks `asked` counts,
+  with its steps and **Download the tasks (CSV)**.
 - **Formula**: for each window of 4, 8 and 13 calendar weeks after the data date, `asked` is the
   number of open activities with Finish on or before its end. `best` is the most actual finishes
   in any past window with the same working time on the project calendar, `baseline_most` the most
@@ -2215,6 +2216,7 @@ flowchart TD
 - **Source**: GAO-16-89G, page 144, and NDIA PASEG v6.1, 10.4.8, for the comparison with the
   average; xerscope for the best window, the baseline's most, the words and their limits.
 - **Code**: `analysis/against_baseline/pace.py`, `pace_of_project`, `pace_by_part`, `pace_reading`;
+  `analysis/against_baseline/asked_finishes.py`, `finishes_asked_funnel`;
   `analysis/schedule/finish_windows.py`.
 - **Deeper reading**: Formulas 4.
 

@@ -623,6 +623,13 @@ Never held, nor planned; Never held; Planned, never held; Too few to compare; To
 working day; Nothing asked; under one word, `asked − best` from the largest, then the name. Gabai et al. (2026) read the
 capability of "each phase"; the parts and their order are xerscope's. Pinned by tests/test_pace_by_part.py.
 
+*The tasks asked for* (`finishes_asked_funnel(update, weeks, part)`, `analysis/against_baseline/asked_finishes.py`): the
+tasks `asked` counts, over one window, for the project or one part (`WorkPart`: a grouping and one of its values).
+Steps: in the part, when one is picked; not milestone; not level of effort; not complete; with a finish date; due by
+`until`, that instant in. Each step names the tasks it removed; those left are as many as `asked` of the same row.
+`due_before` = `finish <= D`, the tasks `already_due` counts. Order: `finish`, then the Activity ID, so those already due
+come first. The steps and the order are xerscope's. Pinned by tests/test_asked_finishes.py.
+
 **Progress delta** (`progress_delta(prev, cur, baseline)`), per activity of either update:
 
 | Column | Formula |

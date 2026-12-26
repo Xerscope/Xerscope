@@ -567,7 +567,7 @@ l'application, procédez comme suit sur la page **Schedule health** :
 2. Dans la section **Detail by check**, cliquez sur un contrôle. Son panneau donne ce que mesure le
    contrôle, son calcul, sa population, sa source et les éléments qu'il a trouvés.
    **Show the N tasks in the Gantt** (Afficher les N tâches dans le Gantt) ouvre ces activités dans
-   le planning. Dans Audit et PPC & progress, choisissez une étape de
+   le planning. Dans Audit, PPC & progress et Finishes to come, choisissez une étape de
    **Population, step by step** pour ouvrir les tâches qu'elle a gardées. Dans le Gantt, **Add their sequence** surligne
    les tâches qui leur sont liées, et **Back to …** ramène à la page quittée. Pour lire les éléments
    d'un métier ou d'une zone, tapez-le dans **Ask the schedule** au-dessus des contrôles : les listes suivent, les
@@ -826,7 +826,11 @@ d'activités que le chantier n'en a jamais fait. Procédez comme suit sur la pag
    lignes : les parties à qui l'on demande plus que jamais. *Never held, nor planned* : lisez **Not in the baseline**
    avant d'appeler le corps de métier, car du travail ajouté peut expliquer l'écart. *Planned, never held* est une montée
    en charge que le plan a toujours demandée, pas une vague de retard : demandez si les équipes sont prêtes.
-6. Avant d'accepter une fenêtre jamais tenue, demandez ce qui va changer : une deuxième équipe, un autre enchaînement,
+6. Dans **The tasks asked for** (Les tâches demandées), choisissez **Part of the work** (Partie des travaux) pour
+   lire ses tâches, celles déjà dues en premier. Pour les voir dans le Gantt, ouvrez **Population, step by step**
+   (Population, étape par étape) et sélectionnez la dernière étape ; **Back to Finishes to come** ramène à la même
+   partie.
+7. Avant d'accepter une fenêtre jamais tenue, demandez ce qui va changer : une deuxième équipe, un autre enchaînement,
    une date plus tardive.
 
 « Held before » ne veut pas dire « faisable » : la meilleure fenêtre a pu être un autre travail ou une autre équipe.
@@ -1329,7 +1333,7 @@ autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 | Changes | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path** ; **Slip by task code** (Glissement par code de tâche) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |
 | Progress | **Earned value** | Partagée | Les cartes ; la **confiance dans le SPI** (la part des heures portées par des tâches inchangées, et la fourchette du SPI sinon) ; **The last 4 weeks** (Les 4 dernières semaines : chaque semaine lue sur son propre planning, sans Baseline) ; les chiffres d'Earned Schedule ; **Earned Schedule min-max** avec **Include level of effort** (désactivé) ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the pace (4 weeks)** (Les semaines du rythme sur 4 semaines) ; **Earned hours by task**. |
 | Progress | **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Ask the schedule** ; **Percent plan complete by week** (PPC par semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **What the baseline asks for in the next four weeks** (Ce que la baseline demande sur les quatre prochaines semaines) ; **Commitments** ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
-| Progress | **Finishes to come** (Fins à venir) | Partagée | Une phrase sur les 4 prochaines semaines ; **The whole project** (Le projet entier) : les fins demandées sur les 4, 8 et 13 prochaines semaines, la dernière fenêtre, la moyenne et le mieux jusqu'ici en autant de temps ouvré, la fenêtre la plus chargée de la Baseline, et **Reading** (Lecture) ; **By part of the work** (Par partie des travaux) : la même lecture sur une fenêtre, par WBS de niveau 1 ou par code d'activité (**Read by**, **Window**), les parties à qui l'on demande plus que jamais en premier ; **What this page does not say** (Ce que cette page ne dit pas). |
+| Progress | **Finishes to come** (Fins à venir) | Partagée | Une phrase sur les 4 prochaines semaines ; **The whole project** (Le projet entier) : les fins demandées sur les 4, 8 et 13 prochaines semaines, la dernière fenêtre, la moyenne et le mieux jusqu'ici en autant de temps ouvré, la fenêtre la plus chargée de la Baseline, et **Reading** (Lecture) ; **By part of the work** (Par partie des travaux) : la même lecture sur une fenêtre, par WBS de niveau 1 ou par code d'activité (**Read by**, **Window**), les parties à qui l'on demande plus que jamais en premier ; **The tasks asked for** (Les tâches demandées) : les tâches du projet ou d'une partie (**Part of the work**), étape par étape ; **What this page does not say** (Ce que cette page ne dit pas). |
 | Progress | **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes d'activité de local et de lot, jamais par ressemblance. |
 | Quality | **Schedule health** | Partagée | **Standard** (démarre sur P6 Check Schedule), **Failed checks only** (Contrôles en échec uniquement) ; cartes de score et de décompte ; **Results** ; **Show the sets of** (Afficher les ensembles de) ; **Detail by check** avec **Ask the schedule** et **Expand all** ; **Trend across updates** ; **Compare with a P6 Check Schedule report** ; **Use your own standard**. |
 | Quality | **Audit** | Partagée | **Standard**, **Check** ; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**) ; **Calculation** (Calcul) ; **Sets** ; **Calculation sheet: population, fields, sources, worked example** (standard P6 uniquement) ; **Settings: how to change this check for good**. |
@@ -1407,6 +1411,7 @@ Quand **Anonymous exports** est activé, un téléchargement vient après
 | **PPC & progress** | **Download variances (CSV)** (Télécharger les écarts) | `variances_<date>.csv` |
 | **Finishes to come** | **Download CSV** | `finishes_to_come_<date>.csv` |
 | **Finishes to come** | **Download the parts (CSV)** (Télécharger les parties) | `finishes_to_come_by_part_<date>.csv` |
+| **Finishes to come** | **Download the tasks (CSV)** (Télécharger les tâches) | `finishes_to_come_tasks_<date>.csv` |
 | **Site items** | **Download every item (CSV)** (Télécharger chaque point) | `site_items_<date>.csv` |
 | **Site items** | **Column file to edit** (Fichier de colonnes à modifier) | `dalux.toml`, jamais anonymisé |
 | **Report** | **Download the report (HTML)** (Télécharger le rapport) | `schedule_report_<week\|month>_<date>.html` |

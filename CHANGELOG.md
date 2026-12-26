@@ -63,6 +63,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   makes up for one that must double. The CSV of the parts says what they are split by, and the anonymised CSVs of the
   page keep the words of the comparison (Gabai et al. 2026 for a pace read phase by phase; the parts and their order are
   xerscope's).
+- Finishes to come: the tasks the plan asks to finish in the window, for the whole project or one part of the work
+  (**Part of the work**), those already due first, in a table, in the Gantt and as a CSV. The steps say what was left
+  out (NDIA PASEG v6.1, 10.4.8, for milestones and level of effort); the list and its order are xerscope's.
 
 ### Changed
 

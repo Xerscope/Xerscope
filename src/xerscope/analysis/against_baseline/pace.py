@@ -106,14 +106,15 @@ def pace_by_part(snapshot: Snapshot, baseline: Baseline | None, grouping: str, w
 
 def _part_of_task(snapshot: Snapshot, baseline: Baseline | None, grouping: str) -> pd.Series:
     """Return the part of each Activity ID: the update's, or the baseline file's for a task the update lacks."""
-    parts_now = _parts_in_file(snapshot, grouping)
+    parts_now = parts_in_file(snapshot, grouping)
     if baseline is None:
         return parts_now
-    parts_planned = _parts_in_file(baseline.snapshot, grouping)
+    parts_planned = parts_in_file(baseline.snapshot, grouping)
     return pd.concat([parts_now, parts_planned[~parts_planned.index.isin(parts_now.index)]])
 
 
-def _parts_in_file(snapshot: Snapshot, grouping: str) -> pd.Series:
+def parts_in_file(snapshot: Snapshot, grouping: str) -> pd.Series:
+    """Return the part of each Activity ID of ``snapshot``, ``NO_VALUE`` for a task the grouping does not name."""
     return group_of_tasks(snapshot, grouping).reindex(snapshot.by_code.index).fillna(NO_VALUE)
 
 

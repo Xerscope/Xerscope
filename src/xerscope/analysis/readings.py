@@ -405,6 +405,10 @@ SECTION_CAPTIONS: dict[str, str] = {
         "The same comparison for each WBS level 1, or each value of the task code picked in Read by, over the window "
         "picked. The parts asked for more than they ever did come first."
     ),
+    "The tasks asked for": (
+        "The tasks behind the number asked in the window picked, for the whole project or one part of the table above, "
+        "by finish: those already due come first."
+    ),
     # report
     "1. Start from a layout": "Your comments are kept when you change layout.",
     "2. Choose the sections": "Tick what the report prints. Up and Down change the order.",
@@ -1217,6 +1221,21 @@ READINGS: dict[str, Reading] = {
         source=(
             "Gabai et al. 2026 (IGLC 34) for a pace read phase by phase; the parts, their order and the words are "
             "xerscope's (docs/formulas.md §4)."
+        ),
+    ),
+    "pace_asked": Reading(
+        how=(
+            "One row per open task this update forecasts to finish by the end of the window, milestones and LOE left "
+            "out: as many rows as Asked in the tables above. Already due: the finish is on or before the status date. "
+            "Population, step by step says what was left out, and opens the tasks in the Gantt."
+        ),
+        conclude=(
+            "go through the list with the trade, the tasks already due first: they are open and need a new date. Then "
+            "act on those with no float left; a delay on a task with float does not move the finish yet."
+        ),
+        source=(
+            "NDIA PASEG v6.1 10.4.8 for leaving out milestones and LOE; the dates are P6's, the list is xerscope's "
+            "(docs/formulas.md §4)."
         ),
     ),
     "ppc_progress": Reading(

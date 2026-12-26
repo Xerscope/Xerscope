@@ -1,7 +1,10 @@
 """Finishes to come: what the plan asks of the next weeks, beside the most the site ever finished in as much time."""
 
+from functools import partial
+
 import streamlit as st
 
+from xerscope.analysis.against_baseline.asked_finishes import WorkPart, finishes_asked_funnel
 from xerscope.analysis.against_baseline.pace import (
     WINDOWS_WEEKS,
     left_out_note,
@@ -15,11 +18,13 @@ from xerscope.app import ui
 from xerscope.app.baselines import baseline_for, what_gives_a_baseline
 from xerscope.app.cache import memo
 from xerscope.app.downloads import csv_download, sources_of
-from xerscope.app.state import keep_picks, page_header, require_store, snapshot_picker
+from xerscope.app.sets import show_steps
+from xerscope.app.state import keep_picks, open_in_gantt, page_header, require_store, show_in_gantt, snapshot_picker
 
 # The three counts first, then the word that compares them, in view on a narrow screen. The CSV keeps the frame's order.
 SHOWN = ["weeks", "until", "asked", "best", "baseline_most", "pace_reading", "average", "asked_ratio", "last_window",
          "asked_not_in_baseline", "already_due", "window_wd", "finished", "open_tasks", "history_wd"]  # fmt: skip
+WHOLE_PROJECT = "The whole project"
 SHOWN_BY_PART = ["work_part", *(column for column in SHOWN if column not in ("weeks", "until", "window_wd"))]
 
 
@@ -37,7 +42,7 @@ def show_whole_project(snapshot, baseline) -> None:
     """Show the sentence on the next four weeks, then the table of the three windows, its note and its CSV."""
     rows = memo(("pace_windows", snapshot.source), pace_of_project, snapshot, baseline)
     st.info(ui.md_text(pace_sentence(rows)), icon=":material/speed:")
-    ui.section("The whole project")
+    ui.section(WHOLE_PROJECT)
     ui.table(rows, key="pace_windows", columns=SHOWN, reading="pace_windows")
     note = left_out_note(snapshot)
     if note:
@@ -76,9 +81,8 @@ def window_picker() -> int:
     return weeks or WINDOWS_WEEKS[0]
 
 
-def show_by_part(snapshot, baseline, grouping: str, weeks: int) -> None:
-    """Show the same comparison for each part of the work, the parts to call first, and its CSV."""
-    rows = memo(("pace_parts", snapshot.source, grouping, weeks), pace_by_part, snapshot, baseline, grouping, weeks)
+def show_by_part(rows, snapshot, baseline, grouping: str, weeks: int) -> None:
+    """Show the same comparison for each part of the work (``pace_by_part``), the parts to call first, and its CSV."""
     ui.section("By part of the work")
     ui.table(
         rows,
@@ -93,6 +97,52 @@ def show_by_part(snapshot, baseline, grouping: str, weeks: int) -> None:
         "Download the parts (CSV)",
         key="pace_parts_csv",
         sources=sources_of(snapshot, baseline=baseline),
+    )
+
+
+def part_picker(parts: list[str], grouping: str) -> WorkPart | None:
+    """Return the part of the work whose tasks are listed, None for the whole project.
+
+    Streamlit puts the first option, the whole project, in place of a part that another grouping or update lacks.
+    """
+    value = st.selectbox(
+        "Part of the work",
+        [WHOLE_PROJECT, *parts],
+        key="pace_part",
+        help="Whose tasks the list below holds: the whole project, or one row of By part of the work. Pick the part to "
+        "discuss with its trade.",
+    )
+    return None if value == WHOLE_PROJECT else WorkPart(grouping, value)
+
+
+def show_tasks_asked(snapshot, weeks: int, part: WorkPart | None) -> None:
+    """Show the tasks behind the number asked, how they were counted, the way to the Gantt, and their CSV."""
+    whose = WHOLE_PROJECT if part is None else part.value
+    key = ("pace_asked", snapshot.source, weeks, part)
+    funnel = memo(key, finishes_asked_funnel, snapshot, weeks, part, baseline=False)
+    ui.table(
+        funnel.rows,
+        key="pace_asked",
+        max_height=ui.TABLE_LONG,
+        open_task=partial(open_in_gantt, snapshot=snapshot),
+        reading="pace_asked",
+        empty=f"{ui.md_text(whose)}: no open task is forecast to finish in the next {weeks} weeks, milestones and "
+        "level of effort left out.",
+    )
+    with st.expander("Population, step by step"):
+        show_steps(
+            funnel,
+            # a part adds a first step: under one key, the row selected for the project would name another step
+            key="pace_asked_funnel" if part is None else "pace_asked_part_funnel",
+            label=f"Finishes asked, {WHOLE_PROJECT.lower() if part is None else part.value}",
+            open_tasks=partial(show_in_gantt, snapshot=snapshot),
+        )
+    csv_download(
+        funnel.rows,
+        f"finishes_to_come_tasks_{ui.stamp(snapshot.data_date)}.csv",
+        "Download the tasks (CSV)",
+        key="pace_asked_csv",
+        sources=sources_of(snapshot),
     )
 
 
@@ -119,9 +169,12 @@ with grouping_column:
     grouping = grouping_picker(snapshot)
 with window_column:
     weeks = window_picker()
-keep_picks("pace_grouping", "pace_weeks")
+keep_picks("pace_grouping", "pace_weeks", "pace_part")
 show_missing_baseline(store, snapshot, baseline)
 show_whole_project(snapshot, baseline)
-show_by_part(snapshot, baseline, grouping, weeks)
+parts = memo(("pace_parts", snapshot.source, grouping, weeks), pace_by_part, snapshot, baseline, grouping, weeks)
+show_by_part(parts, snapshot, baseline, grouping, weeks)
+ui.section("The tasks asked for")
+show_tasks_asked(snapshot, weeks, part_picker(parts["work_part"].tolist(), grouping))
 with st.expander("What this page does not say"):
     st.markdown("\n".join(f"- {limit}" for limit in PACE_LIMITS))

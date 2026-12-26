@@ -554,4 +554,5 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "finished": ("Finished", "int", "Tasks complete with an actual finish on or before the status date."),
     "open_tasks": ("Open tasks", "int", "Tasks not complete, whatever their forecast finish."),
     "history_wd": ("History (wd)", "d1", "Working days of the project calendar since the first actual start."),
+    "due_before": ("Already due", "bool", "The finish is dated on or before the status date, and the task is open."),
 }
