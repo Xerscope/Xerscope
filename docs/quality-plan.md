@@ -107,7 +107,7 @@ and lists every module.
    `baseline_warnings`, `xml_baselines`; `baseline_resolution` is in `analysis/`) and
    `app/files/` (files_window, loading split into load_job, lexicon, sidebar); `APP_EDGES` keyed
    on the package. The 46 private names imported across modules lose their underscore first (one
-   name per concept). M. Open.
+   name per concept). M. The folders and the keys are done (ADR-0049); the split of loading is open.
 2. `app/base/ui.py` → `app/base/ui/columns.py`, `format.py`, `tables.py`, `figures.py`, `runtime_table` to
    `diagnostic.py`; `ui.py` re-exports nothing, callers import the module they need. M. Open
    (`app/base/ui.py` 985 lines; the theme and the table filters already left it for `app/base/theme.py` and
