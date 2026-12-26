@@ -87,7 +87,7 @@ and the date. The tag push runs `tests`; its `publish` job publishes `:X.Y.Z` ne
 Nothing but a tag on `main` publishes a version; publishing again is re-running the `tests` run of
 that commit.
 
-**What does not gate.** `mutation.yml` (about an hour and a half) and `accessibility.yml`
+**What does not gate.** `mutation.yml` (about three hours and a half) and `accessibility.yml`
 (a browser) are separate workflows, weekly and by hand, and `windows.yml` (a browser, on a pull request
 that touches the app) and `signed-in.yml` (a browser too, on a pull request that touches the stack or the
 app, and weekly): every job of `tests.yml` gates the

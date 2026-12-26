@@ -157,6 +157,18 @@ def test_runs_on_main_are_never_cancelled_by_the_next_push():
 
 
 @pytest.mark.oracle("property")
+def test_a_stuck_test_is_named_and_the_test_job_ends():
+    """pytest ends the process of a test still running after ten minutes and its report names the test; a process
+    put in its place would run the same test again. The limit of the job is for what sticks outside a test."""
+    workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    job = workflow[workflow.index("\n  test:\n") : workflow.index("\n  fitness:\n")]
+    a_test = int(re.search(r"-o faulthandler_timeout=(\d+) -o faulthandler_exit_on_timeout=true\n", job).group(1))
+    whole_job = int(re.search(r"^    timeout-minutes: (\d+)", job, re.M).group(1))
+    assert "--max-worker-restart=0" in job
+    assert 22 + a_test / 60 < whole_job < 360  # the longest run took 22 minutes; GitHub's own limit is 360
+
+
+@pytest.mark.oracle("property")
 def test_attribution_reads_the_branch_name_from_the_environment():
     """A merge commit writes the branch name into its subject on main: the attribution workflow
     checks it. The name is chosen by the pull request's author, so it reaches the shell as an

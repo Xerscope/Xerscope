@@ -410,8 +410,9 @@ def draw_sidebar(store: SnapshotStore | None, files_line: DeltaGenerator) -> Non
             "Anonymous exports",
             value=True,
             key="anon_exports",
-            help="Downloads (CSV, Power BI, Debug) carry new Task IDs and names, other text emptied, "
-            "as in the anonymized XER extract. The pages always show the files' own data.",
+            help="Downloads (CSV, Power BI, Debug) carry the new Task IDs and names of the anonymized XER extract. "
+            "They keep xerscope's own words, P6's, dates and quantities; any other text is emptied. "
+            "The pages always show the files' own data.",
         )
         sidebar.checkbox(
             "Costs",

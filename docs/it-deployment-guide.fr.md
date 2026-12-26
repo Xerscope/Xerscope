@@ -128,7 +128,8 @@ Les pages affichent toujours les données des fichiers eux-mêmes. Le bouton bas
 que les téléchargements. Lorsqu'il est activé, les Task ID (identifiants d'activité) et les codes de
 WBS, de projet, de ressource, de rôle et d'OBS deviennent des codes `X<kind><hex>` dérivés par
 HMAC-SHA256 avec une clé tirée pour la session. Les noms sont reconstruits à partir des nouveaux
-codes, les coûts sont mis à 0, les autres textes sont vidés et les champs utilisateur de l'en-tête
+codes, les coûts sont mis à 0, les textes autres que les mots de xerscope et de P6
+sont vidés et les champs utilisateur de l'en-tête
 deviennent `ANON`. Un fichier qui contient encore une valeur d'origine est refusé au lieu d'être
 remis. Les dates, les durées, les unités et la logique restent inchangées.
 
@@ -312,7 +313,7 @@ WebSocket (handshake) dont l'`Origin` n'est ni l'hôte de la requête ni localho
 1.67.0 à interroger `checkip.amazonaws.com` (port 80, puis 443) pour comparer l'origine aux adresses
 de la machine. La requête ne transporte aucune donnée de planning, et la négociation est refusée.
 Rien ne sépare l'application des autres processus du poste de travail. Le champ de dossier de la
-fenêtre **Files and baseline** (Fichiers et Baseline) lit n'importe quel dossier situé sous une
+fenêtre **Files** (Fichiers) lit n'importe quel dossier situé sous une
 racine : `XERSCOPE_FOLDER_ROOT`, sinon le dossier que désigne `XERSCOPE_DATA`, sinon le
 répertoire personnel. Cette option convient à un planificateur sur une machine et ne vous donne
 aucune maîtrise centralisée.

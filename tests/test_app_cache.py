@@ -432,9 +432,9 @@ def test_pages_that_read_no_baseline_are_not_recomputed_for_another(app, store, 
     app.switch_page(f"views/{page}.py").run()
 
     def entries():
-        # the sidebar's renumbered notice follows the baseline on every page; so do, on Percent plan complete, the
-        # progress of the activities, measured against it, and what it asks for in the next four weeks
-        reading_it = {"renumbered", "ppc_progress", "ppc_asked", "ppc_late"}
+        # on Percent plan complete the progress of the activities is measured against the baseline, as is what it
+        # asks for in the next four weeks (the sidebar's renumbered notice follows it too, outside the memo)
+        reading_it = {"ppc_progress", "ppc_asked", "ppc_late"}
         return {key for key in app.session_state["_memo"] if reading_it.isdisjoint(key)}
 
     before = entries()
