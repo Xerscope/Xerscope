@@ -15,7 +15,7 @@ import hashlib
 import multiprocessing
 import os
 from collections.abc import Callable, Iterable, Iterator
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import Future, ProcessPoolExecutor, as_completed
 from concurrent.futures.process import BrokenProcessPool
 
 from xerscope.store import DuplicateDataDate, SnapshotStore
@@ -23,6 +23,7 @@ from xerscope.xer import Snapshot, load_snapshot
 
 DEFAULT_WORKERS = 2  # each process holds the file it reads: about 1.1 GB for a 40 MB export
 WORKERS_VARIABLE = "XERSCOPE_LOAD_WORKERS"  # set to 1 to read in the calling thread
+POOL_FAILURES = (OSError, BrokenProcessPool, RuntimeError)  # no process allowed, a worker killed for memory
 
 
 def worker_count(files: int) -> int:
@@ -37,8 +38,9 @@ def worker_count(files: int) -> int:
 
 def error_text(name: str, exc: Exception) -> str:
     """The sidebar line of a file that could not be read: the message, named by the file once (an
-    XerError names it already)."""
-    text = str(exc)
+    XerError names it already). An error without a message gives its cause: memory, else the type's name."""
+    cause_without_message = "not enough memory to read the file" if isinstance(exc, MemoryError) else type(exc).__name__
+    text = str(exc) or cause_without_message
     return text if text.startswith(f"{name}:") else f"{name}: {text}"
 
 
@@ -80,13 +82,25 @@ def store_of(results: Iterable[tuple[str, Snapshot | str]]) -> tuple[SnapshotSto
         return None, [*errors, f"{exc}. Untick the others."]
 
 
+def _handed_back(future: Future) -> list[tuple[str, Snapshot | str, dict]]:
+    """What ``read_update`` gave on a worker, alone in a list; empty when that file's result could not be handed
+    back (no memory left to pickle the snapshot). Raises ``POOL_FAILURES``, which concern every file left."""
+    try:
+        return [future.result()]
+    except POOL_FAILURES:
+        raise
+    except Exception:  # noqa: BLE001 - read again by the caller, which names the error if there is one
+        return []
+
+
 def _read_on_workers(
     items: list[tuple[str, bytes]], choices: dict[str, str], workers: int, stopped: Callable[[], bool]
 ) -> Iterator[tuple[str, Snapshot | str, dict]]:
     """``read_update`` for every file on ``workers`` processes, as each finishes.
 
-    Ends early, with files unread, when ``stopped()`` or when the pool cannot start or breaks (no process
-    allowed, a worker killed for memory): ``read_updates`` then reads here the files not yielded.
+    Ends early, with files unread, when ``stopped()`` or when the pool cannot start or breaks
+    (``POOL_FAILURES``); leaves out a file a worker could not hand back. ``read_updates`` then reads here the
+    files not yielded.
     """
     pool = None
     try:
@@ -95,8 +109,8 @@ def _read_on_workers(
         for future in as_completed(futures):
             if stopped():
                 return
-            yield future.result()
-    except (OSError, BrokenProcessPool, RuntimeError):
+            yield from _handed_back(future)
+    except POOL_FAILURES:
         pass  # the caller reads what is left
     finally:
         if pool is not None:
@@ -108,9 +122,9 @@ def read_updates(
 ) -> Iterator[tuple[str, Snapshot | str, dict]]:
     """``read_update`` for every file, as each finishes: on worker processes when there is more than
     one file and more than one worker, else one after the other here. A pool that cannot start or
-    breaks (no process allowed, a worker killed for memory) falls back to reading here. Once
-    ``stopped()`` (another choice of files replaced this one), the files not started are dropped and
-    the reading ends after the files under way."""
+    breaks (no process allowed, a worker killed for memory) falls back to reading here, as does a file
+    whose worker could not hand it back. Once ``stopped()`` (another choice of files replaced this one),
+    the files not started are dropped and the reading ends after the files under way."""
     done: set[str] = set()
     workers = worker_count(len(items))
     if workers > 1:

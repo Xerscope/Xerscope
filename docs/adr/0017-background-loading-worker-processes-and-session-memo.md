@@ -57,6 +57,11 @@ its session ended (`5a2db20`).
 - A pool that cannot start or breaks (`OSError`, `BrokenProcessPool`, `RuntimeError`: no process
   allowed, a worker killed for memory) ends the pool; `read_updates` then reads the files not yet
   yielded in the thread. `XERSCOPE_LOAD_WORKERS=1` reads every file in the thread.
+- Any other error of a worker concerns one file: its result could not be handed back (`MemoryError` while the
+  snapshot is pickled; "If the call raised an exception, this method will raise the same exception", Python 3.13,
+  `Future.result`). The pool goes on and `read_updates` reads that file in the thread (`reading._handed_back`).
+- A file the thread never reached, whatever ended it, is named among the files not read (`loading._collect`): the
+  series shown is complete, or says which update it lacks.
 - Measured (`reading.py` docstring, `25a0ba9`): ten 3.8 MB updates in 3.3 s one after the other,
   1.6 s on four processes, process start included. Two is the most the NAS deployment stays stable
   with, each process holding the file it reads (`ba98b86`); `deploy/compose.yaml` sets
@@ -144,11 +149,14 @@ Negative:
 - `tests/test_reading.py::test_worker_count_follows_the_variable_and_never_exceeds_the_files`,
   `::test_worker_count_never_exceeds_two`, `::test_an_unusable_variable_falls_back_to_the_default`,
   `::test_every_file_is_read_as_one_after_the_other`, `::test_a_stop_drops_the_files_not_started`,
-  `::test_a_worker_does_not_run_the_app_script`, `::test_an_unreadable_file_is_named_and_the_others_load`.
+  `::test_a_worker_does_not_run_the_app_script`, `::test_an_unreadable_file_is_named_and_the_others_load`,
+  `::test_no_file_is_lost_when_a_worker_cannot_hand_it_back`.
 - `tests/test_app_background.py::test_the_pages_wait_for_the_whole_series_then_draw_once`,
   `::test_a_new_choice_of_files_stops_the_reading_and_forgets_the_previous_series`,
   `::test_a_standard_finished_while_the_overview_is_shown_fills_its_card_without_an_app_rerun`,
   `::test_both_load_paths_give_the_same_errors_for_the_same_bad_files`,
+  `::test_a_file_the_reading_never_reached_is_named`,
+  `::test_an_unread_file_is_read_once_unticked_then_ticked_again`,
   `::test_a_score_job_cancelled_during_a_standard_runs_none_of_its_other_checks`.
 - `tests/test_app_cache.py::test_metric_result_runs_once_then_again_for_any_other_input`,
   `::test_metric_result_is_run_again_for_another_ev_basis`,

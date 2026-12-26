@@ -14,7 +14,10 @@ In scope:
   session's memory and never saved by xerscope's own code (while a file over 1 MB arrives,
   Streamlit's upload handler passes it through a temporary file of the system's temporary
   directory, deleted once read), a folder typed in the Files window read only under
-  `XERSCOPE_FOLDER_ROOT`;
+  `XERSCOPE_FOLDER_ROOT`, and no session opened under another host name than `localhost`, `127.0.0.1` or
+  `::1`, so that a web page cannot reach the app by DNS rebinding (`STREAMLIT_SERVER_ALLOWED_HOSTS`, set by
+  `xerscope app` when it listens on this computer only and by `compose.yaml`; it covers the WebSocket the pages
+  run on, not Streamlit's plain HTTP routes; with any other `--host`, the list is yours to set);
 - what leaves the app: every CSV neutralised against formula injection (`csv_safe.py`),
   downloads anonymised by default (*Anonymous exports*);
 - the container image: non-root, read-only root filesystem; port 8501 published on

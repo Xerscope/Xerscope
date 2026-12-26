@@ -210,6 +210,35 @@ def test_app_stays_on_localhost_and_uses_the_packaged_theme(monkeypatch, sample_
     assert seen["env"]["XERSCOPE_DATA"] == str(sample_dir.resolve())
 
 
+THIS_COMPUTER = "localhost 127.0.0.1 ::1"
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("host", "set_by_the_user", "handed_to_streamlit"),
+    [
+        ("localhost", None, THIS_COMPUTER),
+        ("127.0.0.1", None, THIS_COMPUTER),
+        ("::1", None, THIS_COMPUTER),
+        ("0.0.0.0", None, None),  # the names a network reaches the app by are not known here
+        ("localhost", "planning.example", "planning.example"),
+        ("127.0.0.1", "planning.example", "planning.example"),
+        ("::1", "planning.example", "planning.example"),
+        ("0.0.0.0", "planning.example", "planning.example"),
+    ],
+)
+def test_app_on_this_computer_names_the_hosts_it_answers_to(monkeypatch, host, set_by_the_user, handed_to_streamlit):
+    """Decision table, --host by a list already set. OWASP ASVS 5.0.0 4.4.2: the Origin of the WebSocket handshake is
+    checked against a list; Streamlit's `server.allowedHosts` is that list, empty (any host) by default."""
+    monkeypatch.delenv("STREAMLIT_SERVER_ALLOWED_HOSTS", raising=False)
+    if set_by_the_user:
+        monkeypatch.setenv("STREAMLIT_SERVER_ALLOWED_HOSTS", set_by_the_user)
+    seen = {}
+    monkeypatch.setattr(cli.subprocess, "call", lambda command, env, cwd: seen.update(env))
+    cli.main(["app", "--host", host])
+    assert seen.get("STREAMLIT_SERVER_ALLOWED_HOSTS") == handed_to_streamlit
+
+
 @pytest.mark.oracle("property")
 @pytest.mark.parametrize(
     ("statuses", "fail_on", "exit_code"),
