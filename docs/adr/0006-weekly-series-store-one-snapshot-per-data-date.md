@@ -92,7 +92,7 @@ Positive:
 - Week-over-week analysis is a `groupby` on `task_code` across `snapshot_idx`; Plotly and Power BI
   read the frames as they are.
 - The key of every history is unambiguous: a series can never hold two updates for one status date.
-- The project read from each file, and why, is visible: the app's Files and baseline window shows
+- The project read from each file, and why, is visible: the app's Files window shows
   it per file and the full `selection()` table under "Selection details" (`app/files_window.py`).
 
 Negative:
