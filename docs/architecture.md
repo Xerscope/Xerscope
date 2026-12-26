@@ -242,8 +242,8 @@ carry no pointer logic of their own.
 | `logic_history.py` | the series seen from one task: `task_by_update` (finish, finish variance in wd on its calendar, remaining duration, total float, path, relationships added, deleted or changed against the update before, counted and listed by pair of activities with `changelog.pairs_compared`) and `change_by_update` (per task, the updates where a watched value or a relationship changed) | Trace Logic |
 | `relationship_changes.py` | two snapshots → `relationship_changes`: their links with the kind of change, the driving flags (recalculated, and on the dates P6 stored) and whether each runs on the longest path, and the activities that stayed on it, entered or left it | composes `changelog.links_compared`, `logic_graph.links_with_driving`, `longest_path.longest_path`; measures nothing |
 | `task_filters.py` | snapshot + filters → the tasks kept (`branch_tasks`, `filtered_tasks`, `CodeFilter`) | the Gantt page's filters (WBS branch, status, float category, text, activity code) and the activity code filter of the PPC and Earned value pages |
-| `site_links.py` | snapshot + Dalux items + `P6Names` → one row per item: linked, to confirm or not linked, with the candidate activities (`site_links`) | same room and same lot, read as P6 activity codes; no likeness, nothing chosen among several ([ADR-0036](adr/0036-dalux-items-linked-by-room-and-lot-codes.md)) |
-| `site_alerts.py` | latest update + Dalux items → the rows of `site_links` with `alert` and `note` (`site_alerts`) | DX-01: open item, finished activity; DX-02: item open for more than 14 days, activity on the longest path; xerscope's readings, in no score ([ADR-0037](adr/0037-dalux-alerts-on-the-latest-update-only.md)) |
+| `site/site_links.py` | snapshot + Dalux items + `P6Names` → one row per item: linked, to confirm or not linked, with the candidate activities (`site_links`) | same room and same lot, read as P6 activity codes; no likeness, nothing chosen among several ([ADR-0036](adr/0036-dalux-items-linked-by-room-and-lot-codes.md)) |
+| `site/site_alerts.py` | latest update + Dalux items → the rows of `site_links` with `alert` and `note` (`site_alerts`) | DX-01: open item, finished activity; DX-02: item open for more than 14 days, activity on the longest path; xerscope's readings, in no score ([ADR-0037](adr/0037-dalux-alerts-on-the-latest-update-only.md)) |
 | `explain.py` | `CheckResult` → formula, verdict, population, effective parameters, source (`explain`); what `is_critical` counts in an update (`critical_definition`) | read-only account of a result, shown under every check in the app |
 | `readings.py` | `KPI_FORMULAS`: how the figure of each card is computed, by standard; `KPI_HELP`: what a card says, by its label; `SECTION_CAPTIONS`: the line under a section heading, by its title; `READINGS`: the "How to read" text of each chart and table; the figures of a section put into one paragraph: `schedule_reading` and `p6_finish_reading` (Earned Schedule), `es_min_max_reading` (Earned Schedule min-max), `baseline_change_text` (a new baseline) | texts only, nothing computed, no import from the package; the formulas and the help of `ui.kpis`, the captions of `ui.section`, the popover of `ui.chart` and `ui.table`, the Earned value page |
 | `query.py` + `ask/` | a sentence ("critical not started in civil works") → `Asked`: for each word, the filters it may mean in this schedule (`propose`), the likeliest ones (`likeliest`), and the funnel of those the reader picks (`funnel_of`) | proposes filters and lets the reader pick, computes nothing; `query.py` is the one entry point the rest of xerscope imports, the grammar lives in `ask/` (below, "The Gantt "Ask" field") |
@@ -316,7 +316,7 @@ Outside `analysis/`:
   (`columns.toml`, or a copy of it): which title holds which field, which statuses are open, the date
   formats; a wrong key is refused by name (`DaluxError`). `reader.py`: `read_dalux_export` finds the header
   row by its titles, keeps the mapped columns only, and says in `DaluxExport.warnings` what it left out or
-  could not read. `analysis/site_links.py` ties the items to activities; the `dalux` command prints counts.
+  could not read. `analysis/site/site_links.py` ties the items to activities; the `dalux` command prints counts.
 - `sample.py`: the demo series generator (`generate`), with the findings it plants week by week;
   `sample_units.py` repeats the project by process unit (`--units 120`: over 3,000 activities).
 - `anonymize.py`: anonymised copies of the loaded XER files and of every table the app hands
@@ -635,7 +635,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `milestones`, `health`); `task_filters.rows_of_tasks` keeps their rows, a relationship by either end.
 - **Site items:** a Dalux export and the column file, uploaded, against the latest update only: the alerts, the
   items not judged, the rooms and lots no task carries. The same functions as `xerscope dalux --xer`
-  (`dalux/`, `analysis/site_alerts.py`). The two files and the limit in days stay in the session while other
+  (`dalux/`, `analysis/site/site_alerts.py`). The two files and the limit in days stay in the session while other
   pages are visited. The CSV holds no subject; anonymous, it loses the rooms, the lots and the numbers too.
 - **`activity_details.py`:** one task in one update, as P6's Activity Details shows it: its card
   (P6 properties), resource assignments, and relationships (predecessors on the left, successors

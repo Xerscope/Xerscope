@@ -86,14 +86,13 @@ STILL_FLAT = {  # module not moved yet -> the folder that waits for it; an entry
     "quality": "audit checks dcma decm explain integrity p6 rules standards task_selection",
     "against_baseline": "baseline_lookahead confidence delay_by_code earned_schedule_min_max ev_anomalies "
     "ev_since_baseline evm variance_by_group week_by_week",
-    "site": "site_alerts site_links",
 }
 FOLDER_OF = {module: folder for folder, modules in STILL_FLAT.items() for module in modules.split()}
 AT_THE_ROOT = {"readings"}  # stays beside the facade: the texts of the pages (ADR-0043), which read no folder
 ENTRY_POINTS = {"query": "ask"}  # stays there too: what the rest of xerscope imports of its folder; it defines nothing
 FOLDER_LIMIT = 10  # modules in one folder
 CROWDED = {
-    "analysis": 35,
+    "analysis": 33,
     "analysis/ask": 13,
     "app": 36,
     "app/views": 16,
