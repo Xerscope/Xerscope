@@ -133,3 +133,17 @@ def test_a_row_selected_then_filtered_out_is_no_longer_selected(monkeypatch):
     page.text_input(key="filter:tasks:task_code").set_value("T03").run()
     assert not page.exception
     assert not page.button
+
+
+def test_a_step_picked_on_one_check_is_not_picked_on_another(app):
+    """Both population tables of the Audit page are the grid "funnel". AppTest has no browser: the selection of the
+    second row is written in the session, where Streamlit keeps the one the browser sends."""
+    app.switch_page("views/audit.py").run()
+    app.selectbox(key="audit_check:P6").set_value("P6-01").run()
+    grid = next(table for table in app.dataframe if (table.key or "").split(":")[0] == "funnel")
+    app.session_state[grid.key] = {"selection": {"rows": [1], "columns": [], "cells": []}}
+    app.run()
+    assert "funnel:open" in {button.key for button in app.button}
+    app.selectbox(key="audit_check:P6").set_value("P6-04").run()
+    assert not app.exception
+    assert "funnel:open" not in {button.key for button in app.button}

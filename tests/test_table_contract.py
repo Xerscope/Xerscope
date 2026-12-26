@@ -11,6 +11,7 @@
 
 import json
 import re
+import sys
 from itertools import chain
 from types import SimpleNamespace
 
@@ -226,6 +227,13 @@ def _table_with_an_action_script():
 
     tasks = pd.DataFrame({"task_code": [f"A{number:02d}0" for number in range(1, 13)], "total_float_d": range(1, 13)})
     ui.table(tasks, key="t_tasks", open_task=lambda task_code: None)
+
+
+@pytest.fixture(autouse=True)
+def main_module_kept(monkeypatch):
+    """AppTest installs its script as ``__main__`` and leaves it there, a temporary file: a later test whose worker
+    processes start by ``spawn`` (tests/test_reading.py) then gets none."""
+    monkeypatch.setitem(sys.modules, "__main__", sys.modules["__main__"])
 
 
 def app_with_row_selected(position: int) -> AppTest:

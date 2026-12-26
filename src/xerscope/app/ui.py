@@ -1168,18 +1168,14 @@ def table(
     kwargs.setdefault("height", table_height(len(frame), max_height))
     kwargs.setdefault("width", "stretch")
     kwargs.setdefault("placeholder", MISSING)  # st.dataframe writes "None" for a missing number or date
-    grid_key = key
     linked = open_task is not None and "task_code" in frame.columns and not frame.empty
     if linked:
-        grid_key = _grid_key(key, frame)
         kwargs.update(on_select="rerun", selection_mode="single-row")
     elif pick_task is not None and "task_code" in frame.columns and not frame.empty:
-        grid_key = _grid_key(key, frame)
-        kwargs.update(on_select=_picked_row(frame, grid_key, pick_task), selection_mode="single-row")
+        picked = _picked_row(frame, _grid_key(key, frame), pick_task)
+        kwargs.update(on_select=picked, selection_mode="single-row")
     data = status_style(frame, status) if status else frame
-    event = st.dataframe(data, column_config=config, key=grid_key, **kwargs)
-    if kwargs.get("on_select", "ignore") == "ignore":
-        event = None  # a table that is only read: what st.dataframe returns holds no selection
+    event = _drawn_grid(data, frame, key, column_config=config, **kwargs)
     if linked:
         _open_in_gantt_button(event, frame, key, open_task)
     return _rows_selected(event, frame)
@@ -1208,14 +1204,25 @@ def _rows_selected(event, shown: pd.DataFrame) -> pd.DataFrame:
     return shown.iloc[[number for number in numbers if number < len(shown)]]
 
 
+def _drawn_grid(data, frame: pd.DataFrame, table_key: str, **kwargs):
+    """Draw the grid of ``frame`` and return its selection event, None for a table that is only read (what
+    ``st.dataframe`` returns then holds no selection). A selectable grid has the key of ``_grid_key``."""
+    if kwargs.get("on_select", "ignore") == "ignore":
+        st.dataframe(data, key=table_key, **kwargs)
+        return None
+    return st.dataframe(data, key=_grid_key(table_key, frame), **kwargs)
+
+
 def _grid_key(table_key: str, frame: pd.DataFrame) -> str:
-    """Key of a grid with selectable rows: ``table_key``, then a digest of the Task IDs in the order shown.
+    """Key of a grid with selectable rows: ``table_key``, then a digest of the Task IDs in the order shown, or of the
+    whole table when it has none (the steps of a population).
 
     Streamlit 1.69 keeps the number of the selected row under the grid's key when the rows change
     (``elements/arrow.py``: "selections can become orphaned when the data changes"), and that number then names
-    another task, or none. Under a key of their own, other rows start with no selection.
+    another row, or none. Under a key of their own, other rows start with no selection.
     """
-    digest = hashlib.sha256("\n".join(frame["task_code"].astype(str)).encode()).hexdigest()
+    rows = frame["task_code"] if "task_code" in frame.columns else frame
+    digest = hashlib.sha256(rows.to_csv(index=False).encode()).hexdigest()
     return f"{table_key}:{digest[:12]}"
 
 
