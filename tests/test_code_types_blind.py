@@ -33,7 +33,7 @@ from xerkit import _table, snap, todo, xer_text
 
 from xerscope.analysis import query
 from xerscope.analysis.schedule.wbs import tree
-from xerscope.app.activity_details import card_sections
+from xerscope.app.page.activity_details import card_sections
 from xerscope.xer import Snapshot, build_snapshot, parse_text
 
 GLOBAL_P1, PROJECT_P1, GLOBAL_P2 = "7001", "7002", "7003"

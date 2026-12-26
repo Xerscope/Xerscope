@@ -247,15 +247,15 @@ def test_empty_store_is_refused_or_consistent():
         SnapshotStore(iter(()))
 
 
-# --- app/state: per-session caches -------------------------------------------------------------
+# --- app/page/state: per-session caches -------------------------------------------------------------
 
 
 @pytest.fixture
 def session(monkeypatch):
     """The session modules talking to a plain dict instead of st.session_state (no Streamlit runtime)."""
-    from xerscope.app import cache
     from xerscope.app.base import session
     from xerscope.app.baseline import baseline_export, baseline_file, baselines
+    from xerscope.app.page import cache
 
     fake = types.SimpleNamespace(session_state={})
     for module in (baselines, baseline_export, baseline_file, cache, session):
@@ -264,7 +264,7 @@ def session(monkeypatch):
 
 
 def test_memo_is_bounded_and_evicts_least_recently_used(session):
-    from xerscope.app.cache import MEMO_SIZE, memo
+    from xerscope.app.page.cache import MEMO_SIZE, memo
 
     for i in range(300):
         memo(("k", i), lambda i=i: i)
@@ -301,7 +301,7 @@ def test_no_process_wide_cache_in_state_module():
     """Two sessions never share: no st.cache_data / cache_resource, no module-level dict that grows."""
     import inspect
 
-    from xerscope.app import state
+    from xerscope.app.page import state
 
     source = inspect.getsource(state)
     assert "cache_data" not in source and "cache_resource" not in source
@@ -317,9 +317,9 @@ def test_no_process_wide_cache_in_the_split_modules():
     """The same, in the modules the baseline domain and the caches were split into: two sessions never share."""
     import inspect
 
-    from xerscope.app import cache
     from xerscope.app.base import session
     from xerscope.app.baseline import baseline_export, baseline_file, baseline_warnings, baseline_window, baselines
+    from xerscope.app.page import cache
 
     for module in (baselines, baseline_file, baseline_export, baseline_window, baseline_warnings, cache, session):
         source = inspect.getsource(module)

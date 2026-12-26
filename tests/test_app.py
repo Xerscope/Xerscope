@@ -48,7 +48,7 @@ from xerscope.app.base.theme import font_fallback_css
 from xerscope.app.baseline.baseline_file import picked_folder_baseline
 from xerscope.app.baseline.xml_baselines import with_names
 from xerscope.app.diagnostic import baseline_pointers
-from xerscope.app.downloads import anonymizers_built
+from xerscope.app.page.downloads import anonymizers_built
 from xerscope.csv_safe import csv_safe
 from xerscope.store import SnapshotStore
 from xerscope.viz.gantt import CHROME_PX, ROW_PX
@@ -2353,7 +2353,7 @@ def _memo_runs(at) -> int:
 def _probe_script():
     import streamlit as st
 
-    from xerscope.app.cache import memo
+    from xerscope.app.page.cache import memo
 
     runs = st.session_state.setdefault("runs", [])
     memo(("probe",), lambda: runs.append(1))
@@ -3804,7 +3804,7 @@ def test_funnel_caption_names_the_standard_source_behind_an_exclusion_of_your_ow
     """An exclusion set in a company standard's TOML follows no Oracle or DCMA page: its step is sourced
     "xerscope", and the caption then names the standard's own ``source`` text, when it has one."""
     from xerscope.analysis.schedule.populations import Funnel, Step
-    from xerscope.app.sets import source_caption
+    from xerscope.app.page.sets import source_caption
 
     funnel = Funnel(pd.DataFrame(), steps=[Step("not complete", "xerscope", pd.DataFrame(), 0)])
     assert _shown(source_caption(funnel, "Internal procedure XYZ rev. A")) == "xerscope: Internal procedure XYZ rev. A"

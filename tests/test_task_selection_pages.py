@@ -15,8 +15,8 @@ from streamlit.testing.v1 import AppTest
 import xerscope
 from xerscope.analysis.quality.audit import funnel_table, step_rows
 from xerscope.analysis.schedule.populations import Funnel
-from xerscope.app import sets
 from xerscope.app.base import ui
+from xerscope.app.page import sets
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
 
@@ -95,7 +95,7 @@ TWELVE_TASKS_LEFT_ONE_BY_ONE = """
 import pandas as pd
 import streamlit as st
 from xerscope.analysis.schedule.populations import Funnel
-from xerscope.app import sets
+from xerscope.app.page import sets
 
 codes = [f"T{number:02}" for number in range(1, 13)]
 funnel = Funnel(pd.DataFrame({"task_code": codes}))

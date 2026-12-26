@@ -150,7 +150,7 @@ dialog (101248, Invalid Progress Dates) that P6 Professional 26.8 prints on two 
 score counts 17 criteria for 18 metrics; the other built-in standards have one metric per item of
 their source. The function reads the
 `status` of results already computed (§1.5) and recomputes no check: the app takes them from
-`app/cache.py` `metric_result`, the per-session entry Schedule health, Audit and Earned value share, so a
+`app/page/cache.py` `metric_result`, the per-session entry Schedule health, Audit and Earned value share, so a
 score shown on Overview or Schedule health costs no calculation once Schedule health has run.
 
 This is a xerscope convention. No DCMA, Oracle P6 or Acumen source defines a global score for a

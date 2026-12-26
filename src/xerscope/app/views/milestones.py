@@ -11,11 +11,11 @@ from xerscope.analysis.updates.progress import (
     milestones_against_baseline,
     plotted_trend,
 )
-from xerscope.app.ask_field import asked_of_update
 from xerscope.app.base import ui
 from xerscope.app.baseline.baselines import baseline_for, baseline_for_checks
-from xerscope.app.cache import memo
-from xerscope.app.state import open_in_gantt, page_header, require_store
+from xerscope.app.page.ask_field import asked_of_update
+from xerscope.app.page.cache import memo
+from xerscope.app.page.state import open_in_gantt, page_header, require_store
 from xerscope.viz.charts import SERIES, build_mta
 
 store = require_store()

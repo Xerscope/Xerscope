@@ -52,8 +52,8 @@ def test_an_anonymizer_is_not_served_for_a_baseline_file_replaced_under_the_same
     under the same name is other text, so the anonymizer of the old one does not serve it."""
     from xerkit import todo, xer_text
 
-    from xerscope.app import downloads
     from xerscope.app.base import session
+    from xerscope.app.page import downloads
 
     monkeypatch.delenv("XERSCOPE_DATA_LOCKED", raising=False)
     update = xer_text([todo("A1")]).encode()
@@ -284,7 +284,7 @@ def test_a_check_note_holding_an_activity_id_is_shown_literally_in_the_calculati
     assert result.status == status and LINK_ID in result.note
 
     def page(result, explanation):
-        from xerscope.app.explanation_panel import show_calculation
+        from xerscope.app.page.explanation_panel import show_calculation
 
         show_calculation(result, explanation)
 

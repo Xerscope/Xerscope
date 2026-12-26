@@ -53,11 +53,11 @@ before touching `analysis/schedule/cpm.py` or `xer/calendar.py`, and
    `has_…` helpers), so its steps and what each removed can be shown and debugged; a table
    of activities takes `flagged_activities` and its standard columns; a column is labelled
    and formatted once in `app/base/ui.py` (`COLUMNS`), never renamed in a page; a funnel is shown
-   with `app/sets.py`; a P6 name comes from `xer/model.py`. On a page: the update is picked
+   with `app/page/sets.py`; a P6 name comes from `xer/model.py`. On a page: the update is picked
    with `state.snapshot_picker` (one choice for the session), figures go through `ui.kpis`
    with their formulas and their fixed help in `analysis/readings.py` (`KPI_FORMULAS`, `KPI_HELP`), a section
    heading through `ui.section` with its caption there (`SECTION_CAPTIONS`), tables through `ui.table`,
-   downloads through `downloads.csv_download` (`app/downloads.py`); a chart is built from the helpers of
+   downloads through `downloads.csv_download` (`app/page/downloads.py`); a chart is built from the helpers of
    `viz/charts.py` (`_line`, `_with_house_style`, `_widen_dates`, `SERIES`, `STATUS`). A
    filter written by hand where a named step exists, or a second copy of a helper, is a
    defect of the change even when its numbers are right; so is a chart or a table that

@@ -314,9 +314,9 @@ def test_a_rerun_reads_the_xml_baselines_from_the_session(tmp_path, monkeypatch)
     from streamlit.testing.v1 import AppTest
 
     import xerscope
-    from xerscope.app import downloads
     from xerscope.app.base import session
     from xerscope.app.base.session import BL_EACH, BL_FILE
+    from xerscope.app.page import downloads
 
     data = tmp_path / "updates"
     data.mkdir()
@@ -457,8 +457,8 @@ def test_a_file_cut_short_is_a_xer_error():
 
 def _count_index_passes(monkeypatch) -> list[str]:
     """Each pass ``index_pmxml`` makes through a file from now on adds the file's name to the list."""
-    from xerscope.app import downloads
     from xerscope.app.base import session
+    from xerscope.app.page import downloads
 
     passes: list[str] = []
     indexed = pmxml.index_pmxml
@@ -522,7 +522,7 @@ def test_a_session_goes_through_the_p6_xml_baseline_file_once(tmp_path, monkeypa
 
 
 def test_the_anonymizer_reads_every_baseline_of_the_export_from_one_index(monkeypatch):
-    from xerscope.app.downloads import source_raws
+    from xerscope.app.page.downloads import source_raws
 
     passes = _count_index_passes(monkeypatch)
     raws = source_raws("export.xml", TWO)

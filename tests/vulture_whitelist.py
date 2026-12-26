@@ -12,7 +12,7 @@ from xerscope.analysis.against_baseline.evm import evm_series
 from xerscope.analysis.schedule.baseline_resolution import Resolution
 from xerscope.analysis.schedule.cpm import CptResult
 from xerscope.app.base.glossary import unknown_acronyms
-from xerscope.app.downloads import anonymizers_built
+from xerscope.app.page.downloads import anonymizers_built
 from xerscope.app.remote_server import app
 from xerscope.crosscheck import (
     driving_crosscheck,

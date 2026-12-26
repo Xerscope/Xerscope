@@ -12,9 +12,9 @@ from xerscope.analysis import builtin_standards
 from xerscope.anonymize import Anonymizer, LeakError
 from xerscope.app.base import ui
 from xerscope.app.baseline.baselines import baseline_for, data_identity
-from xerscope.app.cache import memo, standard_results
-from xerscope.app.downloads import anonymous_exports, built_download, download, downloads_ready
-from xerscope.app.state import baseline_warnings, checks_rule, page_header, require_store, snapshot_picker
+from xerscope.app.page.cache import memo, standard_results
+from xerscope.app.page.downloads import anonymous_exports, built_download, download, downloads_ready
+from xerscope.app.page.state import baseline_warnings, checks_rule, page_header, require_store, snapshot_picker
 from xerscope.report.figures import Results, gather
 from xerscope.report.html import AnyFigures, render
 from xerscope.report.layout import BUILTIN, MAX_SECTIONS, TEXT, Layout, builtin_layout, dumps_layout, loads_layout

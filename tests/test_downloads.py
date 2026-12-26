@@ -14,8 +14,8 @@ from xerkit import todo, xer_text
 
 from xerscope import export
 from xerscope.anonymize import LeakError
-from xerscope.app import downloads
-from xerscope.app.downloads import anonymizer, anonymizers_built, downloads_ready, fetch, held, hold
+from xerscope.app.page import downloads
+from xerscope.app.page.downloads import anonymizer, anonymizers_built, downloads_ready, fetch, held, hold
 
 NAMES = {"A": "Pump house", "B": "Boiler room"}
 

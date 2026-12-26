@@ -390,7 +390,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   run by node in `tests/test_gantt_logic.py`. The page draws the chart without its links first
   (`relationships_awaited`: no CPM pass); once on screen the
   chart sends the trigger `logic` and the run it causes computes them (`views/gantt.py: logic_options`). The rows
-  and the links are sent once per drawing: a pick sends the sheet and the row picked alone (`app/gantt_drawing.py`, for the Gantt and Tasks pages), and a
+  and the links are sent once per drawing: a pick sends the sheet and the row picked alone (`app/page/gantt_drawing.py`, for the Gantt and Tasks pages), and a
   browser that has not got the drawing asks for it (trigger `missing`). What the viewer picks (rows shown, families hidden, list of
   changes, scale) stays in the browser; only a row id or a WBS id comes back.
   The animations are the browser's own (Web Animations API), none under `prefers-reduced-motion`.
@@ -446,7 +446,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   that mixes sources, the Project Baselines the files name but do not hold, the renumbered tasks.
 - **`baseline/xml_baselines.py`:** the baselines a P6 XML export holds, held against the baseline each update names
   (`xml_baselines_table`, `resolution_table`, `baseline_per_file`), for the window and the Debug page.
-- **`cache.py`:** the session's caches of what the pages compute: `memo` (keyed on `data_identity`,
+- **`page/cache.py`:** the session's caches of what the pages compute: `memo` (keyed on `data_identity`,
   at most `MEMO_SIZE` entries), `metric_result` and the standard results, `ScoreJob` (`score_job`).
 - **`base/session.py`:** read by the baseline domain, the windows and the pages; it reads `ui` only (for
   `fmt_date`, in the sidebar's data-date period `data_date_period`): the session-state keys, the window's modes (`BL_*`) and drafts, the parse cache (`parsed_snapshot`, `cached_pmxml_index`),
@@ -483,12 +483,12 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   files, and keeps in the parse cache only the files of the new series.
 - **`base/reading.py`:** reading the chosen files on worker processes (`read_updates`, `read_update`,
   `worker_count`, `store_of`); imports no Streamlit.
-- **`state.py`:** the page-level pieces only: the context banner and page header (`context_banner`,
+- **`page/state.py`:** the page-level pieces only: the context banner and page header (`context_banner`,
   `page_header`, `checks_rule` and the `BASELINE_RULES` it names), `baseline_warnings`, the pickers
   (`snapshot_picker`, `compare_picker`), `require_store`, `standards` (built-in, `XERSCOPE_STANDARDS`,
   uploaded), `go_to` / `open_in_gantt`. Every other name a page reads comes from its defining module, which
   `tests/test_architecture.py` guards (the app's import edges, written in the test and under Import edges below; the baseline domain
-  reads none of the pages' machinery; `state.py` is imported by the pages only; no cycle). One update for
+  reads none of the pages' machinery; `page/state.py` is imported by the pages only; no cycle). One update for
   the session: `snapshot_picker` writes the choice to `snap_choice`, every page's picker starts
   from it; `go_to` / `open_in_gantt` write the session then switch page (a check's tasks to the
   Gantt, a table row to the Gantt, a check to the Audit). The cache (`memo`) keys every entry on the files, the
@@ -501,25 +501,25 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `tests/test_app_cache.py::test_metric_result_is_run_again_for_another_ev_basis`). Series over every update (the health trend, computed on request,
   and the BEI series) reuse the entries there and keep only their numbers. A built download
   (Schedule health's sets, the Debug zip) is offered again only for the same `data_identity`.
-- **`downloads.py`:** the anonymised downloads: the anonymisers of the session (`anonymizer`), the
+- **`page/downloads.py`:** the anonymised downloads: the anonymisers of the session (`anonymizer`), the
   held bytes (`hold`, `held`, `build_and_hold`), the download buttons (`download`, `csv_download`,
   `show_download`) and the sidebar switches they read (`anonymous_exports`, `costs_shown`).
-- **`base/ui.py`:** the shared look (the page header and its context banner are in `state.py`): the KPI
+- **`base/ui.py`:** the shared look (the page header and its context banner are in `page/state.py`): the KPI
   readout (`kpis`; one line per figure, a change of zero drawn neutral), `table` with column filters on long tables
   (`Settings.table_filter_min_rows`, read by `table`; `base/table_filters.py` reads the typed filter text), `chart` and its "How to read" popover, one column-label dictionary (`task_code` → "Activity ID", dates and units
   formatted the same everywhere), status colours (red / amber / green reserved for status), the Gantt
   component (`GANTT`).
 - **`base/theme.py`:** `apply_style`, which sends `style.css` with the chart and status colours of
   `viz/charts.py` as CSS variables, and the font fallback.
-- **`gantt_drawing.py`:** what the browser holds of a Gantt, so that its rows and links are sent once per drawing.
+- **`page/gantt_drawing.py`:** what the browser holds of a Gantt, so that its rows and links are sent once per drawing.
 - **`base/glossary.py`:** the acronyms shown on the pages (full name, definition, source): the help of each
   column or card whose label holds one, and the Glossary expander under each page.
 - **`base/table_filters.py`:** reads the text typed in a column filter, for a text, a number or a date
   column (`keep_mask`); no Streamlit.
 - **`base/code_picker.py`:** the two widgets that pick a P6 activity code, its type then its values.
-- **`explanation_panel.py`:** the explanation of a check as Health and Audit show it
+- **`page/explanation_panel.py`:** the explanation of a check as Health and Audit show it
   (`metric_panel`, `show_calculation`, `show_method`).
-- **`sets.py`:** the sets behind a check and the population step by step (`show_sets`, `show_steps`),
+- **`page/sets.py`:** the sets behind a check and the population step by step (`show_sets`, `show_steps`),
   shared by Schedule health, Audit and the Gantt's Ask field.
 - **`diagnostic.py`:** the tables of the Debug page (below), built from the existing results; with
   **`expected_finish_forms.py`** and **`recalculation_departures.py`** (the expected finishes by form,
@@ -528,20 +528,20 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   for block 15, every field of one file held in the session read by the parser alone (`file_fields_of`).
 - **Import edges** (`APP_EDGES` in `tests/test_architecture.py`: one entry per module of `app/`, its edges
   compared exactly, every import form read). Each module reads exactly these modules of `app/`:
-  `__init__`, `base.code_picker`, `expected_finish_forms`, `gantt_drawing`, `base.glossary`, `base.reading`,
+  `__init__`, `base.code_picker`, `expected_finish_forms`, `page.gantt_drawing`, `base.glossary`, `base.reading`,
   `recalculation_departures`, `access.id_token`, `base.table_filters` and `base.theme` read no app module;
   `access.sign_in` reads `access.id_token`;
   `remote_server` reads `access.sign_in`;
   `base.ui` reads `base.glossary`, `base.table_filters` and `base.theme`;
-  `explanation_panel`, `task_panel`, `activity_details`, `baseline.xml_baselines`, `base.session` and
+  `page.explanation_panel`, `page.task_panel`, `page.activity_details`, `baseline.xml_baselines`, `base.session` and
   `base.file_headers` read `base.ui`;
   `baseline.kept_baselines` reads `base.session`;
   `baseline.baseline_file` reads `base.file_headers`, `baseline.kept_baselines` and `base.session`;
   `baseline.baseline_export` reads `baseline.baseline_file`, `base.session` and `baseline.xml_baselines`;
   `baseline.baselines` reads `baseline.baseline_export`, `baseline.baseline_file`, `baseline.kept_baselines`,
   `base.session` and `base.ui`;
-  `cache` reads `baseline.baselines`;
-  `ask_field` reads `cache`, `files.loading` and `base.ui`;
+  `page.cache` reads `baseline.baselines`;
+  `page.ask_field` reads `page.cache`, `files.loading` and `base.ui`;
   `baseline.window_draft` reads `baseline.baseline_file`, `baseline.kept_baselines`, `base.session` and `base.ui`;
   `baseline.baseline_comparison` reads `baseline.baseline_file`, `baseline.baselines`, `baseline.kept_baselines`,
   `base.session`, `base.ui` and `baseline.window_draft`;
@@ -554,22 +554,22 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `base.ui` and `baseline.window_draft`;
   `files.loading` reads `baseline.baseline_warnings`, `files.files_window`, `baseline.kept_baselines`, `base.reading`,
   `base.session`, `access.sign_in`, `base.ui` and `baseline.window_draft`;
-  `downloads` reads `baseline.baseline_file` and `base.session`;
-  `sets` reads `downloads`, `base.session` and `base.ui`;
+  `page.downloads` reads `baseline.baseline_file` and `base.session`;
+  `page.sets` reads `page.downloads`, `base.session` and `base.ui`;
   `base.xer_columns` reads `base.table_filters`;
   `diagnostic` reads `expected_finish_forms`, `recalculation_departures`, `base.table_filters` and `base.xer_columns`;
-  `state` reads `baseline.baseline_export`, `baseline.baseline_warnings`, `baseline.baseline_window`,
-  `baseline.baselines`, `downloads`, `files.loading`, `base.session`, `base.ui` and `baseline.window_draft`;
+  `page.state` reads `baseline.baseline_export`, `baseline.baseline_warnings`, `baseline.baseline_window`,
+  `baseline.baselines`, `page.downloads`, `files.loading`, `base.session`, `base.ui` and `baseline.window_draft`;
   `streamlit_app` reads `files.loading`, `base.session`, `access.sign_in`, `base.theme` and `base.ui`.
   `tests/test_architecture.py` compares that sentence with `APP_EDGES`, module by module. `base.ui` is the shared look
   any module may read. The baseline domain (`baseline.baseline_file`, `baseline.baseline_export`,
   `baseline.baselines`, `baseline.baseline_comparison`, `baseline.baseline_window`, `baseline.baseline_warnings`)
-  never reads the pages' machinery: `state`, `files.loading`, `downloads` or `cache`. What it keeps between two runs
-  it holds with `session.session_cache`, keyed on `data_identity`, as the baselines are. `base.xer_columns` reads
-  `base.table_filters` for `as_dates`, so `pv-compare` loads no Streamlit. `state` is read by the pages only. No
-  module reads a page and no page reads another. A new module or a new edge is written here and in `APP_EDGES` in the
-  same change. A module of a sub-package of `app/` (a folder with an `__init__.py`; `views/` has none) is named with
-  its package, `baseline.baselines`; the test reads every form of import, relative included.
+  never reads the pages' machinery: `page.state`, `files.loading`, `page.downloads` or `page.cache`. What it keeps
+  between two runs it holds with `session.session_cache`, keyed on `data_identity`, as the baselines are.
+  `base.xer_columns` reads `base.table_filters` for `as_dates`, so `pv-compare` loads no Streamlit. `page.state` is
+  read by the pages only. No module reads a page and no page reads another. A new module or a new edge is written here
+  and in `APP_EDGES` in the same change. A module of a sub-package of `app/` (a folder with an `__init__.py`; `views/`
+  has none) is named with its package, `baseline.baselines`; the test reads every form of import, relative included.
 - **`.streamlit/config.toml`:** the light and dark themes (warm neutrals, petrol accent) and server settings
   (localhost only). `xerscope app` runs Streamlit from the app folder, so it applies
   wherever the command is started.
@@ -587,7 +587,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   Excluded tables, or its note when it has no rows; "Prepare all sets" builds, on click,
   `audit.sets_long` (one row per item of every check: `check_id`, `set`, `note`, the item's
   fields, `pred_*` / `succ_*` fields of a relationship's two activities) as one CSV and as one
-  CSV per check in a zip. Both read the sets `audit.split` cuts; `app/sets.py` is the display
+  CSV per check in a zip. Both read the sets `audit.split` cuts; `app/page/sets.py` is the display
   shared with the Audit page.
 - **Audit:** one check at a time: the standard's result beside the same check re-run with
   the target and parameters set on the page (`analysis/quality/audit.py` `with_settings`, validated
@@ -636,7 +636,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `forensics` for Delay analysis, `earned_value`, `milestones`, `ppc`, `site_items`, `report`, `export`, `messages`,
   `debug`). Pages compose   analyses and figures; the Plotly figures are built in `viz/`. `messages` lists `SnapshotStore.messages`; Overview
   counts them in one line linked to it, and the sidebar (`loading.draw_sidebar`) shows the count from every page.
-  What several pages read of one update is in `cache.py`: `project_point` (Overview, Gantt), `ppc_by_week`
+  What several pages read of one update is in `page/cache.py`: `project_point` (Overview, Gantt), `ppc_by_week`
   (Overview, PPC). Overview's "To look at" says the PPC and the SPI in the report's words (`report/sections.py`,
   `performance_alerts`), and recalculates nothing: what moved the finish is left to Delay analysis.
   `ask_field.asked_of_update` puts the Ask field on the pages that list tasks without redrawing them (`changelog`,
@@ -645,7 +645,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   items not judged, the rooms and lots no task carries. The same functions as `xerscope dalux --xer`
   (`dalux/`, `analysis/site/site_alerts.py`). The two files and the limit in days stay in the session while other
   pages are visited. The CSV holds no subject; anonymous, it loses the rooms, the lots and the numbers too.
-- **`activity_details.py`:** one task in one update, as P6's Activity Details shows it: its card
+- **`page/activity_details.py`:** one task in one update, as P6's Activity Details shows it: its card
   (P6 properties), resource assignments, and relationships (predecessors on the left, successors
   on the right, the driving flag of each link recalculated by the CPM); as one block under the
   Gantt (`show_card`) or as P6's tabs General, Status, Resources, Relationships, Constraints on
@@ -654,7 +654,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   Gantt's component without its timeline (`viz.gantt_data`: `ACTIVITIES_COLUMNS`, level bands); a
   click on a task details it below with `activity_details`, and buttons step to the task before and
   after it in the tree. `ask_field` filters the tree, as on the Gantt. A pick runs the tree and the details alone (a fragment), and sends no row again.
-- **`task_panel.py`:** the Gantt's panel around one task (its card from `activity_details`) and its
+- **`page/task_panel.py`:** the Gantt's panel around one task (its card from `activity_details`) and its
   history across updates. Opened under the Gantt for the activity picked there
   (`task_from_row_id` accepts an `a:` row id only, and the page only an activity the chart
   draws), or from a row of the panel. Trace Logic takes the page over
@@ -712,7 +712,7 @@ sentence ─▶ keyword grammar + the file's labels ─▶ a list per word ─�
   file or of the grammar is offered as a guess ("Not found: “commisioning”. Did you mean"), never applied by itself.
 - **The output is a `populations.Funnel`** (`funnel_of`): one named step per pick, source `ask`, so the caption
   (`funnel_line`) reads "30 → Critical 18 → Not started 14" and the "Population, step by step" table is the one every
-  check shows (`app/sets.py`). `app/ask_field.py` draws the lists; the page applies the funnel once the
+  check shows (`app/page/sets.py`). `app/page/ask_field.py` draws the lists; the page applies the funnel once the
   reader clicks **Show n tasks**.
 - **No model is deployed.** Nothing in `src/` reaches the network (`tests/test_docker.py`).
 

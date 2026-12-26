@@ -15,9 +15,9 @@ from xerkit import todo, xer_text
 
 import xerscope
 from xerscope.analysis.quality.checks import run_standard
-from xerscope.app import cache
 from xerscope.app.files import loading
 from xerscope.app.files.files_window import most_recent_first
+from xerscope.app.page import cache
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
 
@@ -297,7 +297,7 @@ def test_a_score_job_cancelled_during_a_standard_runs_none_of_its_other_checks(m
     from xerkit import snap
 
     from xerscope.analysis import builtin_standards
-    from xerscope.app import cache
+    from xerscope.app.page import cache
     from xerscope.store import SnapshotStore
 
     snapshot = snap([{"task_code": "A1"}])
