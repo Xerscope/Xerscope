@@ -7,7 +7,7 @@ from pmxmlkit import NAMESPACE, _fields, activity, baseline, calendar
 from xerkit import snap, todo
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.evm import ev_point
+from xerscope.analysis.against_baseline.evm import ev_point
 from xerscope.analysis.schedule.baseline import EV_BASES, content_digest
 from xerscope.analysis.schedule.baseline_resolution import (
     IN_EXPORT,

@@ -334,7 +334,7 @@ the project calendar when it is less than the delay); on failure it names a dela
 without FS or FF successor, the open activities with a mandatory constraint, and the expected
 finishes that absorbed the delay (`_what_stops_the_delay`).
 
-## 3. Earned value (analysis/schedule/baseline.py, analysis/evm.py)
+## 3. Earned value (analysis/schedule/baseline.py, analysis/against_baseline/evm.py)
 
 Units: labour hours, and cost for the rows marked cost. Baseline = a designated XER (`Baseline.from_snapshot`), the project the file names
 as its P6 Project Baseline (`PROJECT.sum_base_proj_id` of the analysed project, built as a snapshot and
@@ -407,13 +407,13 @@ one of them works); a plan day = the hours per day of the update's project calen
 | `finish_at(pace)` | status date + `(PD − ES) / pace` minutes of plan time (Lipke, IEAC(t) = AT + (PD − ES) / PF(t)); none without ES, once ES = PD, or without a pace above 0 |
 | `weekly_gains` | per update after the first, both ends read on the baseline of the opening update (the plan in force during the week), the time gains from date to date on its plan time: `ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min` (the time elapsed between the two instants AT is read at: none for a week opened after completion, negative when a finish dated before the week opened is reported, and then no pace); `baseline_changed` when the closing update names another plan |
 | `moving_window`, `gain_ratio` | the weeks from the last update dated at least 28 days before the data date, summed; pace = Σ ES gained / Σ AT gained; `gains_since_first` the same over every week with all four gains (pace, all updates) |
-| `weeks_on_their_schedule` (`analysis/week_by_week.py`), SPI (4 weeks) | no baseline: per task both updates hold, asked = budgeted hours × (1 − Performance %) of the opening update × the share, in working time, of its remaining start (`restart_date`, else `start`; not before the status date) to its `finish` elapsed at the closing status date (all of it when the finish has gone by); earned = budgeted hours × the rise of Performance %. SPI (4 weeks) = Σ earned / Σ asked over the weeks since the last update dated at least 28 days before (`weeks_in_window`, `spi_by_window`, `spi_4w`). P6 has no such figure: it is xerscope's sum of P6 fields. Pinned by `tests/test_week_by_week.py` |
-| `confidence_pct`, `spi_range` (`analysis/confidence.py`) | how far an SPI is to be trusted when tasks changed between the two schedules; the SPI itself stays P6's (budget of the plan compared against, a task added earns nothing, one deleted is left out). Each task weighs the largest of its hours planned and earned, at either budget; confidence = weight of the tasks held by both with the same budget / total weight: a share of hours, not a probability. The range is the lowest and highest SPI over the ways of counting: a changed budget at the old hours, at the new ones or left out; a task added left out or its hours earned; a task deleted left out or planned and not done. xerscope's, no standard gives it. Pinned by `tests/test_confidence.py` |
+| `weeks_on_their_schedule` (`analysis/against_baseline/week_by_week.py`), SPI (4 weeks) | no baseline: per task both updates hold, asked = budgeted hours × (1 − Performance %) of the opening update × the share, in working time, of its remaining start (`restart_date`, else `start`; not before the status date) to its `finish` elapsed at the closing status date (all of it when the finish has gone by); earned = budgeted hours × the rise of Performance %. SPI (4 weeks) = Σ earned / Σ asked over the weeks since the last update dated at least 28 days before (`weeks_in_window`, `spi_by_window`, `spi_4w`). P6 has no such figure: it is xerscope's sum of P6 fields. Pinned by `tests/test_week_by_week.py` |
+| `confidence_pct`, `spi_range` (`analysis/against_baseline/confidence.py`) | how far an SPI is to be trusted when tasks changed between the two schedules; the SPI itself stays P6's (budget of the plan compared against, a task added earns nothing, one deleted is left out). Each task weighs the largest of its hours planned and earned, at either budget; confidence = weight of the tasks held by both with the same budget / total weight: a share of hours, not a probability. The range is the lowest and highest SPI over the ways of counting: a changed budget at the old hours, at the new ones or left out; a task added left out or its hours earned; a task deleted left out or planned and not done. xerscope's, no standard gives it. Pinned by `tests/test_confidence.py` |
 | `baseline_changes` | per update whose baseline is another plan than the last one read (other tasks, dates, hours or costs, `is_same_plan`; updates without a baseline or on planned dates are passed over; under a task code, a change of its tasks): `gap_calendar_d` on the old and the new plan, `absorbed_d` = new − old, BAC of each, activities added and removed |
-| `gains_since_baseline` (`analysis/ev_since_baseline.py`) | EV, PV, ES and AT of the update less their values at the status date of the baseline's own project, measured on itself (its % complete is the progress it was copied with), on the tasks the update holds at both ends. SPI since the baseline = `(EV − EV₀) / (PV − PV₀)` (DCMA PAM 200.1 §3.1.2.1, written for an over target baseline; applied here to any baseline made under way); SPI(t) since the baseline = `(ES − ES₀) / (AT − AT₀)` (xerscope: the same differences in plan time; Lipke restarts AT and PD at a re-plan). None with planned dates, with a baseline dated on or after the update, or when nothing was planned nor earned at that date. The cumulative SPI and SPI(t) are unchanged |
+| `gains_since_baseline` (`analysis/against_baseline/ev_since_baseline.py`) | EV, PV, ES and AT of the update less their values at the status date of the baseline's own project, measured on itself (its % complete is the progress it was copied with), on the tasks the update holds at both ends. SPI since the baseline = `(EV − EV₀) / (PV − PV₀)` (DCMA PAM 200.1 §3.1.2.1, written for an over target baseline; applied here to any baseline made under way); SPI(t) since the baseline = `(ES − ES₀) / (AT − AT₀)` (xerscope: the same differences in plan time; Lipke restarts AT and PD at a re-plan). None with planned dates, with a baseline dated on or after the update, or when nothing was planned nor earned at that date. The cumulative SPI and SPI(t) are unchanged |
 | `copied_lag` | in-progress activities that the baseline's own project had already started, with an EV finish before the baseline's status date, and their PV − EV (a baseline copied from a project under way) |
 | `schedule_gap_by_status` | EV − PV of the measured activities by status: count, BL hours, PV, EV, hours ahead and behind |
-| `variance_by_group` (`analysis/variance_by_group.py`) | EV − PV of the baseline tasks the update holds, summed by WBS level 1 or by value of a P6 activity code (several values: "CIV + ELEC"; none: "(no value)"; on the project node: "(project level)"), with BAC, PV, EV, SPI = EV / PV, the tasks behind, their lowest total float and the one with the most hours missing; the groups add up to the SV of `ev_point`. Pinned by `tests/test_variance_by_group.py` |
+| `variance_by_group` (`analysis/against_baseline/variance_by_group.py`) | EV − PV of the baseline tasks the update holds, summed by WBS level 1 or by value of a P6 activity code (several values: "CIV + ELEC"; none: "(no value)"; on the project node: "(project level)"), with BAC, PV, EV, SPI = EV / PV, the tasks behind, their lowest total float and the one with the most hours missing; the groups add up to the SV of `ev_point`. Pinned by `tests/test_variance_by_group.py` |
 
 The Earned value page shows SPI (4 weeks); plan reached, time gap and SPI(t); pace (4 weeks) and pace (all
 updates); planned finish, P6's forecast finish, the forecast finishes (pace so far, 4 weeks, all updates, and the
@@ -422,13 +422,13 @@ so far (`pace_held`) is SPI(t), or SPI(t) since the baseline when there is one: 
 `baseline_changes` is marked on the index chart and told under it. Pinned by `tests/test_earned_schedule.py`,
 `tests/test_ev_since_baseline.py` and `tests/test_baseline_moves.py`.
 
-**Anomalies** (`analysis/ev_anomalies.py`; GAO-20-195G chapter 19, "Validate the Data"; DOE EVMSIH 2.0, 16.A.3), read
+**Anomalies** (`analysis/against_baseline/ev_anomalies.py`; GAO-20-195G chapter 19, "Validate the Data"; DOE EVMSIH 2.0, 16.A.3), read
 between one update and the next, the first from the start of the project: actual hours fell; earned hours fell;
 earned hours without actual hours; actual hours without earned hours; earned hours without planned hours (told at the
 update it begins at). A move under 0.01 h is rounding. GAO's "unusually large performance swings" are not flagged: it
 gives no threshold. Pinned by `tests/test_ev_anomalies.py`.
 
-### 3.1 Earned Schedule min and max (analysis/earned_schedule_min_max.py)
+### 3.1 Earned Schedule min and max (analysis/against_baseline/earned_schedule_min_max.py)
 
 One source, applied alone: Ballesteros-Pérez, Sanz-Ablanedo, Mora-Melià, González-Cruz, Fuentes-Bargues and
 Pellicer, "Earned Schedule min-max: Two new EVM metrics for monitoring and controlling projects",
@@ -562,7 +562,7 @@ beyond Week1") and two (Hamzeh et al. 2012); beyond, the reading is xerscope's. 
 the 2016 benchmark (TA = FG/ACEFG) contradicts its own definition of TA; the 2012 figure is
 followed. Pinned by tests/test_lookahead.py.
 
-**What the baseline asks for** (`dates_asked_funnel(update, baseline)`, `analysis/baseline_lookahead.py`, a `Funnel`: the page shows its steps): the starts
+**What the baseline asks for** (`dates_asked_funnel(update, baseline)`, `analysis/against_baseline/baseline_lookahead.py`, a `Funnel`: the page shows its steps): the starts
 and finishes the baseline dates in the 28 calendar days after the status date (that instant left out, the last one
 included), and those it dates on or before it that the update holds and has not done (`overdue`). Milestones and LOE
 are left out, as in the PPC. `forecast_now` is the update's Start / Finish; `baseline_wd` = −(working days from the

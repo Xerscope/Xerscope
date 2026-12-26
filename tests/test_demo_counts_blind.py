@@ -7,7 +7,7 @@ import pytest
 from rulekit import codes, counts, run_on_store
 
 from xerscope.analysis import Baseline, builtin_standards
-from xerscope.analysis.evm import bei_series
+from xerscope.analysis.against_baseline.evm import bei_series
 
 pytestmark = pytest.mark.oracle("standard")
 

@@ -280,7 +280,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/ev_anomalies.py": {
+    "analysis/against_baseline/ev_anomalies.py": {
       "mi": 84.4,
       "mi_rank": "A",
       "cc_max": 2,
@@ -290,7 +290,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/ev_since_baseline.py": {
+    "analysis/against_baseline/ev_since_baseline.py": {
       "mi": 80.4,
       "mi_rank": "A",
       "cc_max": 7,
@@ -300,7 +300,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/evm.py": {
+    "analysis/against_baseline/evm.py": {
       "mi": 21.9,
       "mi_rank": "A",
       "cc_max": 10,

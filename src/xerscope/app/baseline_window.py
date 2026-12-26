@@ -9,7 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.ev_since_baseline import measures_by_baseline
+from xerscope.analysis.against_baseline.ev_since_baseline import measures_by_baseline
 from xerscope.analysis.schedule.baseline import (
     EV_BASES,
     KIND_FALLBACK,

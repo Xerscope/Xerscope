@@ -10,7 +10,7 @@ from pmxmlkit import activity, baseline, pmxml_bytes
 from xerkit import snap, todo
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.evm import ev_point
+from xerscope.analysis.against_baseline.evm import ev_point
 from xerscope.xer import XerError, build_snapshot, is_pmxml, load_snapshot, pmxml
 from xerscope.xer.pmxml import DiskFile, index_pmxml, read_pmxml_baseline
 

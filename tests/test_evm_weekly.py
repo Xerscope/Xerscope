@@ -22,7 +22,7 @@ from test_earned_schedule import DAY_MIN, A, B, done, planned, progressed
 from xerkit import snap
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.evm import (
+from xerscope.analysis.against_baseline.evm import (
     baseline_changes,
     copied_lag,
     earned_schedule,

@@ -14,8 +14,8 @@ from test_earned_schedule import DAY_MIN, planned, progressed
 from xerkit import snap
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.ev_since_baseline import gains_since_baseline, measures_by_baseline
-from xerscope.analysis.evm import ev_point
+from xerscope.analysis.against_baseline.ev_since_baseline import gains_since_baseline, measures_by_baseline
+from xerscope.analysis.against_baseline.evm import ev_point
 
 pytestmark = pytest.mark.oracle("standard")
 

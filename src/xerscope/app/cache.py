@@ -9,7 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis import AnalysisContext, Baseline, Standard
-from xerscope.analysis.evm import EvPoint, ev_point
+from xerscope.analysis.against_baseline.evm import EvPoint, ev_point
 from xerscope.analysis.progress import ppc_series
 from xerscope.analysis.quality.checks import CheckResult, run_metric, run_standard
 from xerscope.analysis.quality.standards import Metric

@@ -18,7 +18,7 @@ from test_ev_contracts import SHAPES, random_update
 from xerkit import snap
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.evm import earned_schedule, ev_point, schedule_gap_by_status
+from xerscope.analysis.against_baseline.evm import earned_schedule, ev_point, schedule_gap_by_status
 from xerscope.xer.calendar import WorkCalendar, union_of
 
 pytestmark = pytest.mark.oracle("standard")

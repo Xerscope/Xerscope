@@ -39,8 +39,8 @@ from xerkit import active, hours, todo, with_second_project, xer_text
 
 import xerscope
 from xerscope.analysis import Baseline
+from xerscope.analysis.against_baseline.evm import earned, evm_series, evm_series_on_own_baselines
 from xerscope.analysis.changelog import category_totals, changelog, summary
-from xerscope.analysis.evm import earned, evm_series, evm_series_on_own_baselines
 from xerscope.analysis.progress import ppc_of_week, ppc_series
 from xerscope.app import theme, ui
 from xerscope.app.baseline_file import picked_folder_baseline
@@ -3249,7 +3249,7 @@ def test_debug_block_10_compares_a_p6_export_and_keeps_the_activity_list_out_of_
     import io
     import zipfile
 
-    from xerscope.analysis.evm import earned
+    from xerscope.analysis.against_baseline.evm import earned
 
     app.switch_page("views/debug.py").run()
     values = earned(app.session_state["store"].latest, app.session_state["baseline"])

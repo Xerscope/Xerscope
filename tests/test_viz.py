@@ -625,7 +625,7 @@ def test_scurve_pv_and_forecast_at_the_data_date_are_the_kpis():
     24 h remaining. By hand: PV at Wed 08:00 = Mon + Tue = 16 h (Wed 00:00 too), 24 h at Thu 00:00;
     the forecast starts from AC = 8 h at the data date. Each trace point is the value at its instant."""
     from xerscope.analysis import Baseline
-    from xerscope.analysis.evm import evm_series, forecast_curve, pv_curve
+    from xerscope.analysis.against_baseline.evm import evm_series, forecast_curve, pv_curve
     from xerscope.store import SnapshotStore
 
     week = {"early_start_date": "2026-03-02 08:00", "early_end_date": "2026-03-06 17:00", "target_work_qty": "40"}
@@ -648,7 +648,7 @@ def test_scurve_percent_of_bac_is_each_update_s_own_as_in_the_kpis():
     """Baseline A and D, 40 h each; u1 holds both, u2 only A (D deleted), A half done. By hand: BAC
     80 h then 40 h; EV at u2 = 20 h = 50 % of its BAC (the KPI), not 25 % of the first update's."""
     from xerscope.analysis import Baseline
-    from xerscope.analysis.evm import evm_series, pv_curve
+    from xerscope.analysis.against_baseline.evm import evm_series, pv_curve
     from xerscope.store import SnapshotStore
 
     week = {"early_start_date": "2026-03-02 08:00", "early_end_date": "2026-03-06 17:00", "target_work_qty": "40"}

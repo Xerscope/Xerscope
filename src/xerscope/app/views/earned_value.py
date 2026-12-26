@@ -4,17 +4,17 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis import builtin_standards
-from xerscope.analysis.confidence import (
+from xerscope.analysis.against_baseline.confidence import (
     CONFIDENCE_LOW_BELOW,
     changed_tasks,
     confidence_pct,
     confidence_reading,
     tasks_since_baseline,
 )
-from xerscope.analysis.earned_schedule_min_max import EarnedScheduleMinMax, earned_schedule_min_max
-from xerscope.analysis.ev_anomalies import ev_anomalies
-from xerscope.analysis.ev_since_baseline import gains_since_baseline, pace_held
-from xerscope.analysis.evm import (
+from xerscope.analysis.against_baseline.earned_schedule_min_max import EarnedScheduleMinMax, earned_schedule_min_max
+from xerscope.analysis.against_baseline.ev_anomalies import ev_anomalies
+from xerscope.analysis.against_baseline.ev_since_baseline import gains_since_baseline, pace_held
+from xerscope.analysis.against_baseline.evm import (
     EarnedSchedule,
     baseline_changes,
     bei_series,
@@ -41,6 +41,13 @@ from xerscope.analysis.evm import (
     weeks_in_window,
     window_weeks,
 )
+from xerscope.analysis.against_baseline.variance_by_group import (
+    WBS_LEVEL_1,
+    group_of_tasks,
+    variance_by_group,
+    variance_reading,
+)
+from xerscope.analysis.against_baseline.week_by_week import tasks_of_the_weeks, weeks_on_their_schedule
 from xerscope.analysis.readings import (
     ES_MIN_MAX_CLOCK,
     ES_MIN_MAX_STARTED_BASELINE,
@@ -52,8 +59,6 @@ from xerscope.analysis.readings import (
     schedule_reading,
 )
 from xerscope.analysis.schedule.baseline import EV_BASES
-from xerscope.analysis.variance_by_group import WBS_LEVEL_1, group_of_tasks, variance_by_group, variance_reading
-from xerscope.analysis.week_by_week import tasks_of_the_weeks, weeks_on_their_schedule
 from xerscope.app import ui
 from xerscope.app.baselines import baseline_for, baseline_for_checks, what_gives_a_baseline
 from xerscope.app.cache import (
@@ -679,7 +684,7 @@ def show_es_min_max_reading(result: EarnedScheduleMinMax) -> None:
 def show_earned_schedule_min_max(snapshot, baseline, cache_key: tuple) -> None:
     """Show ESmin and ESmax, the finishes they forecast and the tasks behind them.
 
-    (analysis/earned_schedule_min_max.py)
+    (analysis/against_baseline/earned_schedule_min_max.py)
     """
     ui.section("Earned Schedule min-max")
     include_level_of_effort = st.toggle(

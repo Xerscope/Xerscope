@@ -17,7 +17,7 @@ from xerkit import done, hours, snap, todo, xer_text
 
 import xerscope
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_standard
-from xerscope.analysis.evm import bei_series, evm_series, evm_series_on_own_baselines
+from xerscope.analysis.against_baseline.evm import bei_series, evm_series, evm_series_on_own_baselines
 from xerscope.analysis.progress import ppc_series
 from xerscope.analysis.quality.checks import results_frame, run_metric
 from xerscope.analysis.quality.explain import fmt_value
@@ -504,7 +504,7 @@ def test_earned_value_table_csv_and_chart_total_the_kpi_population(tmp_path, mon
 def test_earned_value_captions_list_what_ev_point_reports(tmp_path, monkeypatch):
     """a: A and M (WBS on EV technique "WBS milestones"), D; b: A, M and N (D deleted, N new). The page's
     "not modelled" and "not in the baseline" captions name ev_point's lists for b: M, and N."""
-    from xerscope.analysis.evm import ev_point
+    from xerscope.analysis.against_baseline.evm import ev_point
 
     wbs = [{"wbs_id": "W1", "proj_id": "1", "wbs_short_name": "W1", "wbs_name": "W1", "proj_node_flag": "N",
             "parent_wbs_id": "", "seq_num": "1", "ev_compute_type": "EC_WBS_Mile"}]  # fmt: skip

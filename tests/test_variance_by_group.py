@@ -19,8 +19,13 @@ from test_evm_code_filter import DISCIPLINE, PLAN, WEEK_1, WEEK_2, end_of_week_2
 from xerkit import xer_text
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.evm import earned, ev_point
-from xerscope.analysis.variance_by_group import WBS_LEVEL_1, group_of_tasks, variance_by_group, variance_reading
+from xerscope.analysis.against_baseline.evm import earned, ev_point
+from xerscope.analysis.against_baseline.variance_by_group import (
+    WBS_LEVEL_1,
+    group_of_tasks,
+    variance_by_group,
+    variance_reading,
+)
 from xerscope.anonymize import Anonymizer
 
 pytestmark = pytest.mark.oracle("standard")

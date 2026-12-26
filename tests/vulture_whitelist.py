@@ -8,7 +8,7 @@ A new entry names its reason; an entry whose name is gone is removed.
 
 from xml.parsers.expat import XMLParserType
 
-from xerscope.analysis.evm import evm_series
+from xerscope.analysis.against_baseline.evm import evm_series
 from xerscope.analysis.schedule.baseline_resolution import Resolution
 from xerscope.analysis.schedule.cpm import CptResult
 from xerscope.app.downloads import anonymizers_built

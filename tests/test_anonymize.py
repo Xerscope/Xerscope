@@ -20,7 +20,7 @@ from conftest import REFERENCE_HINT, missing
 from xerkit import DD, done, todo, xer_text
 
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_standard
-from xerscope.analysis.evm import evm_series
+from xerscope.analysis.against_baseline.evm import evm_series
 from xerscope.analysis.progress import ppc_series
 from xerscope.analysis.schedule.cpm import compare_with_stored
 from xerscope.anonymize import Anonymizer, LeakError

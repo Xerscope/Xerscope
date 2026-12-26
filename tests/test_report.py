@@ -15,7 +15,7 @@ from test_page_golden import APP
 from xerkit import active, hours, snap, todo, xer_text
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.evm import evm_series
+from xerscope.analysis.against_baseline.evm import evm_series
 from xerscope.analysis.forensics import half_step
 from xerscope.analysis.longest_path import due_soon
 from xerscope.anonymize import Anonymizer

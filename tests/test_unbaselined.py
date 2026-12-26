@@ -13,7 +13,7 @@ from xerkit import snap, todo
 
 import xerscope
 from xerscope.analysis import Baseline, builtin_standards
-from xerscope.analysis.evm import ev_point
+from xerscope.analysis.against_baseline.evm import ev_point
 from xerscope.app.diagnostic import baseline_table
 
 DECM = builtin_standards()["DECM"]
@@ -43,7 +43,7 @@ def test_no_surface_recomputes_the_set():
     """The set difference with ``baseline.frame.index`` is written once, in Baseline.unbaselined."""
     src = Path(xerscope.__file__).parent
     found = []
-    for path in sorted([*src.joinpath("app").rglob("*.py"), src / "analysis" / "evm.py"]):
+    for path in sorted([*src.joinpath("app").rglob("*.py"), src / "analysis" / "against_baseline" / "evm.py"]):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         owner = {
             id(inner): function.name

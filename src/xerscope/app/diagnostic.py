@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from xerscope.analysis.evm import (
+from xerscope.analysis.against_baseline.evm import (
     PV_P6_OPTIONAL,
     PV_P6_REQUIRED,
     PV_P6_TOLERANCE_HR,

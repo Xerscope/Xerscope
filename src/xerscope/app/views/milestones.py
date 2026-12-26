@@ -2,7 +2,7 @@ from functools import partial
 
 import streamlit as st
 
-from xerscope.analysis.evm import plan_before
+from xerscope.analysis.against_baseline.evm import plan_before
 from xerscope.analysis.progress import (
     codes_to_follow,
     milestone_codes,

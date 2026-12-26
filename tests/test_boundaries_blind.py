@@ -9,7 +9,7 @@ from rulekit import STANDARDS, codes, counts, links, run
 from xerkit import DD, FM, MON_FRI_8H, active, done, snap, todo
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.evm import ev_point, pv_curve
+from xerscope.analysis.against_baseline.evm import ev_point, pv_curve
 from xerscope.xer.calendar import WorkCalendar
 
 pytestmark = pytest.mark.oracle("standard")
