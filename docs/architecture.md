@@ -534,11 +534,11 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   for block 15, every field of one file held in the session read by the parser alone (`file_fields_of`).
 - **Import edges** (`APP_EDGES` in `tests/test_architecture.py`: one entry per module of `app/`, its edges
   compared exactly, every import form read). Each module reads exactly these modules of `app/`:
-  `__init__`, `code_picker`, `expected_finish_forms`, `gantt_drawing`, `glossary`, `page.__init__`, `reading`,
+  `__init__`, `code_picker`, `expected_finish_forms`, `gantt_drawing`, `glossary`, `reading`,
   `recalculation_departures`, `id_token`, `table_filters` and `theme` read no app module;
   `sign_in` reads `id_token`;
   `remote_server` reads `sign_in`;
-  `base.__init__` and `base.columns` read no app module;
+  `base.columns` reads no app module;
   `ui` reads `base.columns`, `glossary`, `table_filters` and `theme`;
   `explanation_panel`, `task_panel`, `activity_details`, `xml_baselines`, `session` and `file_headers` read `ui`;
   `kept_baselines` reads `session`;

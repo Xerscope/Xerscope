@@ -223,13 +223,11 @@ def test_no_module_takes_a_private_name_of_another():
 APP = Path(__file__).resolve().parents[1] / "src" / "xerscope" / "app"
 APP_EDGES = {  # module -> exactly the app modules it imports
     "__init__": set(),
-    "base.__init__": set(),
     "base.columns": set(),
     "code_picker": set(),
     "expected_finish_forms": set(),
     "gantt_drawing": set(),
     "glossary": set(),
-    "page.__init__": set(),
     "reading": set(),
     "recalculation_departures": set(),
     "table_filters": set(),
