@@ -262,7 +262,6 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "baseline_file",
         "baseline_window",
         "baselines",
-        "cache",
         "kept_baselines",
         "session",
         "ui",
@@ -393,7 +392,7 @@ def test_the_app_modules_import_one_way_and_the_pages_read_each_name_from_its_mo
     assert not {module for module, targets in graph.items() if "views" in targets}
     assert not {page for page, targets in pages.items() if "views" in targets}
     for module in BASELINE_DOMAIN:
-        assert not graph[module] & {"state", "loading", "downloads", "cache"} - APP_EDGES[module], module
+        assert not graph[module] & {"state", "loading", "downloads", "cache"}, module
     importers_of_state = {module for module, targets in graph.items() if "state" in targets}
     assert importers_of_state <= {"streamlit_app"}, sorted(
         importers_of_state

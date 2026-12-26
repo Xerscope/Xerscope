@@ -51,8 +51,8 @@ before 1.0.0, which freezes them.
 module beside them fails; `AT_THE_ROOT` and `ENTRY_POINTS` name the two modules that stay there: the first may read no
 folder, the second may hold nothing but imports; no import may read a later folder (the two that did are turned:
 `fold` is in `task_filters`, `performance_pct` in `schedule/ev_techniques`); `CROWDED` lists the folders over ten. Each
-list is compared exactly, so it can only shrink. In `app/`, `baseline_warnings` reading `cache` is the one import to
-turn.
+list is compared exactly, so it can only shrink. In `app/`, `baseline_warnings` read `cache`, the one import that
+went the wrong way: it now keeps its count with `session_cache`, as the baselines are kept.
 
 ## Consequences
 
