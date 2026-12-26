@@ -118,7 +118,8 @@ def test_the_services_believe_the_relay_alone_about_a_visitor():
 
 def test_no_service_has_a_way_out():
     """A network that publishes a port has a gateway: without address translation nothing outside answers what a
-    container sends, and no name is passed on to the machine's DNS."""
+    container sends, and no name is passed on to the machine's DNS. The signed-in workflow asks the same of a running
+    stack (deploy/ci/no_way_out.sh)."""
     stack = _stack(PROTECTED)
     reachable = {name for name, network in stack["networks"].items() if not network.get("internal")}
     assert reachable == {"internal", "identity"}
@@ -128,6 +129,8 @@ def test_no_service_has_a_way_out():
     for name, service in stack["services"].items():
         if reachable & set(service.get("networks") or {}):
             assert service["dns"] == ["127.0.0.1"], name
+    workflow = (DEPLOY.parent / ".github" / "workflows" / "signed-in.yml").read_text(encoding="utf-8")
+    assert re.search(r"^\s+sh ci/no_way_out\.sh ", workflow, re.M)
 
 
 @pytest.mark.parametrize(

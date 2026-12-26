@@ -67,7 +67,9 @@ How the services publish a port and keep no way out. Docker publishes no port of
 - On the same day, from the relay's place and without a reader's session: Pocket ID's API, the token endpoint,
   oauth2-proxy's pages and the app's pages, files and uploads all refused.
 - With the firewall wide open, the app reaches no address outside, while an ordinary container beside it does; with
-  address translation back on, the app does too.
+  address translation back on, the app does too. The workflow `signed-in` asks this of the services' side alone, on the
+  runner, with an outside name, Pocket ID and the session store (`deploy/ci/no_way_out.sh`): 10 calls, six that must pass and
+  four that must not. It cannot prove the firewall between two machines: turning its rule off on the real host does.
 
 Not tried: Tailscale and Funnel in this layout, so a first certificate through the real Funnel; a real hypervisor and firewall;
 the mail and the daily checks (cron, Cert Spotter with the real names) from two machines; IPv6; an older Docker or Compose.
