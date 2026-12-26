@@ -37,7 +37,8 @@ class Names:
         self.lexicon = {_stem(word): others for word, others in {**GLOSSARY, **vocab.lexicon}.items()}
         self.parents = dict(zip(nodes["wbs_id"], nodes["parent"], strict=True))
         self.branches = {wbs_id: _code_and_name(label) for wbs_id, label in vocab.wbs.items() if wbs_id in self.parents}
-        self.words = {_stem(word): word for word in vocab.words}
+        # the shorter of a word and its plural comes last and stays: the search inside the names finds both with it
+        self.words = {_stem(word): word for word in sorted(vocab.words, reverse=True)}
         # stem -> what it names, drawn once: a sentence looks its words up, it never reads every label
         self.nodes_called = _index((i, called) for i, (code, name) in self.branches.items() for called in (code, name))
         self.nodes_holding = _index((i, word) for i, (_, name) in self.branches.items() for word in _words(name))
