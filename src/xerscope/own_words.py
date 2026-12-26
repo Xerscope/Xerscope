@@ -102,6 +102,10 @@ STEPS = (
 FINISH_CASES = ("last task", "must finish by", "mandatory finish")
 EV_TECHNIQUES = ("activity", "0/100", "50/50", "custom", "wbs_milestones", "unknown")
 CHECK_STATUSES = ("pass", "fail", "info", "n/a", "error")
+PACE_READINGS = (  # analysis/against_baseline/pace.py
+    "Nothing asked", "No working day", "Held before", "Too early to compare", "Too few to compare",
+    "Never held", "Planned, never held", "Never held, nor planned",
+)  # fmt: skip
 
 # Columns of the other tables that hold nothing but these words.
 OWN_COLUMNS = {
@@ -118,6 +122,7 @@ OWN_COLUMNS = {
     "task_type": _one_of(*TASK_TYPE),
     "complete_pct_type": _one_of(*PCT_COMPLETE_TYPE),
     "rsrc_type": _one_of(*RSRC_TYPE),
+    "pace_reading": _one_of(*PACE_READINGS),
 }
 _STATUS = (*STATUS, *STATUS.values())
 # Columns naming a P6 enumeration, by P6's code or name: the model writes a code it does not know as the file does, so

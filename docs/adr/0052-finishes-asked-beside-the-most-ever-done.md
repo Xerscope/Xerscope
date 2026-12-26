@@ -56,11 +56,20 @@ as a description of the file's past, the words "Never held, nor planned" include
 - no score and no verdict: no pass or fail, no colour, no threshold on the ratio;
 - nothing of it in the monthly report nor in the Power BI export.
 
+By part of the work, over one window, the same comparison is made on the tasks of each WBS level 1 or of each value of a
+task code. A baseline task counts in the part the update gives it, so that a task recoded since is planned and asked in
+the same part; one deleted since counts in the part the baseline's file gives it, so that a deletion does not lower what
+was planned. The parts asked for more than they ever did come first, the unplanned ones before the planned ramps. Gabai
+et al. read a capability phase by phase; these parts, the place of a baseline task and the order are xerscope's
+(docs/formulas.md 4).
+
 ## Consequences
 
 - "Held before" is no green light: the best window may be other work, a crew that has left, or finishes typed on one date.
 - "Nor planned" can come from work added, split or renumbered since the baseline: the column beside it counts them.
 - A baseline made again after the delay already holds the wave, and reads "Planned".
+- Parts are matched by name. After a WBS or a code value is renamed, the baseline's tasks deleted since count in no part
+  shown, and the new name can read "nor planned" where the whole project reads "Planned". The page says it.
 - `asked` goes by date, as a P6 filter does, the windows by working time. A finish in the time off right after the status
   date (a Saturday, after a Friday evening) is asked, but no window that starts there holds it: with such finishes, a
   plan kept to the day can read "nor planned". The page says it.
@@ -74,8 +83,9 @@ as a description of the file's past, the words "Never held, nor planned" include
 `tests/test_pace.py`: GAO's 30 against 15 and Gabai's 116 against 35 on hand-built schedules; the bounds of the windows,
 of the guards and of each word; a shutdown; relations (every task twice, every date a week later, a plan kept to the
 day never reads "nor planned" when nothing finishes on a day off); the finishes of a day off right after the status
-date, which break that relation; the page with and without a baseline. No P6 report computes these figures: no comparison
-with P6 exists.
+date, which break that relation; the page with and without a baseline. `tests/test_pace_by_part.py`: each part against
+its own past, the part of a baseline task deleted, recoded or renamed with its WBS since, the order of the parts, the
+counts that add up to the project's, the page. No P6 report computes these figures: no comparison with P6 exists.
 
 ## References
 

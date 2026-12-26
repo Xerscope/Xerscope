@@ -610,6 +610,19 @@ The page counts apart, under the table, the open activities without a finish and
 finish on or before D (`left_out_note`). GAO and PASEG ask for the comparison with the past rate; the best window, the
 baseline's most, the words and the two limits (`HISTORY_WINDOWS`, `LEAST_FINISHES`) are xerscope's. Pinned by tests/test_pace.py.
 
+*By part of the work* (`pace_by_part(update, baseline, grouping, weeks)`): the same columns and words for each part,
+over one window. The part of a task is its group in the update (`group_of_tasks`: the WBS level 1, or the value of a
+task code; several values are named together, "CIV + ELE", and none is "(no value)"). A task of the baseline counts in
+the part it has in the update; one the update no longer holds, in the part the baseline's file gives it. Parts are
+matched by name: after a WBS or a code value is renamed, the baseline's tasks deleted since stay under the old name and
+count in no part shown, so `baseline_most` of the new one can be too low. Every count, the first actual start and the
+baseline's busiest window are those of the part; W is the project's. A part has a row when the update holds an open or a
+finished task of it; with a baseline, a part it lacks has a `baseline_most` of 0. The counts of the parts add up to the
+project's; `best` and `baseline_most` do not, since the parts need not peak in the same weeks. Order (`PARTS_ORDER`):
+Never held, nor planned; Never held; Planned, never held; Too few to compare; Too early to compare; Held before; No
+working day; Nothing asked; under one word, `asked − best` from the largest, then the name. Gabai et al. (2026) read the
+capability of "each phase"; the parts and their order are xerscope's. Pinned by tests/test_pace_by_part.py.
+
 **Progress delta** (`progress_delta(prev, cur, baseline)`), per activity of either update:
 
 | Column | Formula |

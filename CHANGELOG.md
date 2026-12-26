@@ -58,6 +58,11 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   word says whether the site held as many before, or the baseline planned it; the page lists its limits. No score and no
   threshold (GAO-16-89G p. 144 and NDIA PASEG v6.1 10.4.8 for the comparison with the past rate; the words are
   xerscope's, ADR-0052).
+- Finishes to come: the same comparison by WBS level 1 or by a task code (**Read by**), over the next 4, 8 or 13 weeks
+  (**Window**), the parts asked for more than they ever did first. The total hides the trade to call: a part that ends
+  makes up for one that must double. The CSV of the parts says what they are split by, and the anonymised CSVs of the
+  page keep the words of the comparison (Gabai et al. 2026 for a pace read phase by phase; the parts and their order are
+  xerscope's).
 
 ### Changed
 

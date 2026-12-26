@@ -1,8 +1,9 @@
 """The finishes the plan asks for in the next weeks, beside the most the site ever finished in as much working time.
 
 GAO-16-89G p. 144 compares the finishes forecast with the average finished so far; NDIA PASEG v6.1, 10.4.8, compares
-historical with forecast completion rates to find a wave of work pushed forward. The best window so far, the busiest
-window of the baseline, the two guards and the words are xerscope's (docs/adr/0052).
+historical with forecast completion rates to find a wave of work pushed forward. Gabai et al. (2026), IGLC 34, read the
+capability "of each phase": hence the same figures part by part. The best window so far, the busiest window of the
+baseline, the two guards, the words, the parts and their order are xerscope's (docs/adr/0052).
 """
 
 from __future__ import annotations
@@ -14,7 +15,9 @@ import pandas as pd
 
 from ...xer import Snapshot
 from ..baseline import Baseline
+from ..delay_by_code import NO_VALUE
 from ..schedule.finish_windows import discrete_tasks, finish_positions, most_in_window, window_length
+from ..variance_by_group import group_of_tasks
 
 WINDOWS_WEEKS = (4, 8, 13)
 # The two guards. No source gives them: they only silence a comparison, never raise one. They define the words, which
@@ -31,14 +34,21 @@ NEVER_HELD = "Never held"
 PLANNED_NEVER_HELD = "Planned, never held"
 NEVER_HELD_NOR_PLANNED = "Never held, nor planned"
 
+# The parts of the work come in this order: those asked for more than they ever did first, those asked nothing last.
+PARTS_ORDER = [NEVER_HELD_NOR_PLANNED, NEVER_HELD, PLANNED_NEVER_HELD, TOO_FEW, TOO_EARLY, HELD_BEFORE, NO_WORKING_DAY,
+               NOTHING_ASKED]  # fmt: skip
+PART_COLUMNS = [
+    "work_part", "asked", "already_due", "asked_not_in_baseline", "last_window", "average", "best", "baseline_most",
+    "asked_ratio", "pace_reading", "finished", "open_tasks", "history_wd",
+]  # fmt: skip
+
 
 class _Record(NamedTuple):
-    """What the windows of one update are counted on; positions in working minutes from its status date."""
+    """What the windows are counted on, by Activity ID; positions in working minutes from the status date."""
 
-    open_tasks: pd.DataFrame
+    open_finishes: pd.Series  # forecast finish of each open task, blank without one
+    starts: pd.Series  # actual starts on or before the status date
     finishes: pd.Series  # positions of the finishes made
-    history: int  # working minutes since the first actual start
-    history_wd: float
     planned: pd.Series | None  # positions of the baseline finishes, None without a baseline to read
     baseline_codes: pd.Index
 
@@ -76,18 +86,70 @@ def pace_of_project(
     return pd.DataFrame([_window_row(snapshot, record, weeks) for weeks in windows])
 
 
+def pace_by_part(snapshot: Snapshot, baseline: Baseline | None, grouping: str, weeks: int) -> pd.DataFrame:
+    """Return one row per part of the work for the next ``weeks``, the parts asked for more than they ever did first.
+
+    ``grouping``: ``WBS_LEVEL_1`` or a task code type of the update (``group_of_tasks``). The columns are those of
+    ``pace_of_project``, each counted on the tasks of the part alone, its first actual start included; the window is the
+    project's. A part has a row when the update holds an open or a finished task of it. Under one word, the furthest
+    above its best comes first.
+    """
+    record = _record(snapshot, baseline)
+    part_of_task = _part_of_task(snapshot, baseline, grouping)
+    counted_codes = record.open_finishes.index.union(record.finishes.index)
+    rows = [
+        {"work_part": part, **_window_row(snapshot, _record_of_part(record, part_of_task, part), weeks)}
+        for part in part_of_task.loc[counted_codes].unique()
+    ]
+    return _in_calling_order(pd.DataFrame(rows, columns=PART_COLUMNS))
+
+
+def _part_of_task(snapshot: Snapshot, baseline: Baseline | None, grouping: str) -> pd.Series:
+    """Return the part of each Activity ID: the update's, or the baseline file's for a task the update lacks."""
+    parts_now = _parts_in_file(snapshot, grouping)
+    if baseline is None:
+        return parts_now
+    parts_planned = _parts_in_file(baseline.snapshot, grouping)
+    return pd.concat([parts_now, parts_planned[~parts_planned.index.isin(parts_now.index)]])
+
+
+def _parts_in_file(snapshot: Snapshot, grouping: str) -> pd.Series:
+    return group_of_tasks(snapshot, grouping).reindex(snapshot.by_code.index).fillna(NO_VALUE)
+
+
+def _record_of_part(record: _Record, part_of_task: pd.Series, part: str) -> _Record:
+    codes = part_of_task.index[part_of_task == part]
+    return record._replace(
+        open_finishes=_of_codes(record.open_finishes, codes),
+        starts=_of_codes(record.starts, codes),
+        finishes=_of_codes(record.finishes, codes),
+        planned=None if record.planned is None else _of_codes(record.planned, codes),
+    )
+
+
+def _of_codes(values: pd.Series, codes: pd.Index) -> pd.Series:
+    return values[values.index.isin(codes)]
+
+
+def _in_calling_order(parts: pd.DataFrame) -> pd.DataFrame:
+    """Return ``parts`` by the place of their word in ``PARTS_ORDER``, then furthest above its best, then by name."""
+    sort_keys = parts.assign(
+        word_place=parts["pace_reading"].map(PARTS_ORDER.index), above_best=parts["asked"] - parts["best"]
+    )
+    ordered = sort_keys.sort_values(
+        ["word_place", "above_best", "work_part"], ascending=[True, False, True], ignore_index=True
+    )
+    return ordered[PART_COLUMNS]
+
+
 def _record(snapshot: Snapshot, baseline: Baseline | None) -> _Record:
     tasks = discrete_tasks(snapshot.by_code)
     starts = tasks["act_start_date"]
-    first_start = starts[starts <= snapshot.data_date].min()
-    has_started = pd.notna(first_start)
-    calendar = snapshot.calendar()
     is_read = baseline is not None and not baseline.is_planned
     return _Record(
-        open_tasks=tasks[~tasks["is_complete"]],
+        open_finishes=tasks.loc[~tasks["is_complete"], "finish"],
+        starts=starts[starts <= snapshot.data_date],
         finishes=finish_positions(snapshot, tasks.loc[_is_finished(tasks, snapshot), "act_end_date"]),
-        history=calendar.axis().between(first_start, snapshot.data_date) if has_started else 0,
-        history_wd=calendar.working_days(first_start, snapshot.data_date) if has_started else 0.0,
         planned=_planned_finishes(snapshot, baseline) if is_read else None,
         baseline_codes=baseline.frame.index if is_read else pd.Index([]),
     )
@@ -108,30 +170,42 @@ def _planned_finishes(snapshot: Snapshot, baseline: Baseline) -> pd.Series:
 def _window_row(snapshot: Snapshot, record: _Record, weeks: int) -> dict:
     until = snapshot.data_date + pd.Timedelta(weeks=weeks)
     length = window_length(snapshot, weeks)
-    asked_tasks = record.open_tasks[record.open_tasks["finish"] <= until]
-    asked, finished = len(asked_tasks), len(record.finishes)
+    history, history_wd = _history(snapshot, record.starts)
+    asked_finishes = record.open_finishes[record.open_finishes <= until]
+    asked, finished = len(asked_finishes), len(record.finishes)
     best = most_in_window(record.finishes, length)
-    average = _average(finished, length, record.history)
+    average = _average(finished, length, history)
     has_baseline = record.planned is not None
     baseline_most = most_in_window(record.planned, length) if has_baseline else None
-    not_in_baseline = int((~asked_tasks.index.isin(record.baseline_codes)).sum())
+    not_in_baseline = int((~asked_finishes.index.isin(record.baseline_codes)).sum())
     return {
         "weeks": weeks,
         "until": until,
         "window_wd": snapshot.calendar().working_days(snapshot.data_date, until),
         "asked": asked,
-        "already_due": int((asked_tasks["finish"] <= snapshot.data_date).sum()),
+        "already_due": int((asked_finishes <= snapshot.data_date).sum()),
         "asked_not_in_baseline": not_in_baseline if has_baseline else math.nan,
         "last_window": int((record.finishes > -length).sum()),
         "average": average,
         "best": best,
         "baseline_most": baseline_most if has_baseline else math.nan,
         "asked_ratio": asked / average if average > 0 else math.nan,
-        "pace_reading": pace_reading(asked, best, finished, record.history, length, baseline_most),
+        "pace_reading": pace_reading(asked, best, finished, history, length, baseline_most),
         "finished": finished,
-        "open_tasks": len(record.open_tasks),
-        "history_wd": record.history_wd,
+        "open_tasks": len(record.open_finishes),
+        "history_wd": history_wd,
     }
+
+
+def _history(snapshot: Snapshot, starts: pd.Series) -> tuple[int, float]:
+    """Return the working minutes and the working days from the first of ``starts`` to the status date, 0 for none."""
+    if starts.empty:
+        return 0, 0.0
+    first_start, calendar = starts.min(), snapshot.calendar()
+    return (
+        calendar.axis().between(first_start, snapshot.data_date),
+        calendar.working_days(first_start, snapshot.data_date),
+    )
 
 
 def _average(finished: int, length: int, history: int) -> float:

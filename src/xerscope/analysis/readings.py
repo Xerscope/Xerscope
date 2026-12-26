@@ -401,6 +401,10 @@ SECTION_CAPTIONS: dict[str, str] = {
         "The finishes this update asks for in the next 4, 8 and 13 weeks, beside what the site finished in as much "
         "working time and the busiest window of the baseline. Milestones and LOE left out."
     ),
+    "By part of the work": (
+        "The same comparison for each WBS level 1, or each value of the task code picked in Read by, over the window "
+        "picked. The parts asked for more than they ever did come first."
+    ),
     # report
     "1. Start from a layout": "Your comments are kept when you change layout.",
     "2. Choose the sections": "Tick what the report prints. Up and Down change the order.",
@@ -452,6 +456,9 @@ PACE_LIMITS = (
     "Work added, split finer or renumbered since the baseline adds finishes the baseline does not hold: the column Not "
     "in the baseline counts them.",
     'A baseline made again recently already holds the wave: it then reads "Planned, never held".',
+    "A WBS or a code value renamed since the baseline is another part: the baseline's tasks deleted since stay under "
+    'the old name and count in no part shown. The part can then read "Never held, nor planned" though the baseline had '
+    "planned it: read the whole project too.",
     "The average runs from the first actual start: one task started long before the others lowers it.",
     "Finishes are not equal: a trade that closes many short tasks counts more than one that closes a few long ones.",
     "The past is read from the actual dates of the update shown: a date rewritten or a task deleted changes it.",
@@ -1189,6 +1196,27 @@ READINGS: dict[str, Reading] = {
             "GAO-16-89G p. 144 and NDIA PASEG v6.1 10.4.8 for the comparison with the average; the best window, the "
             "baseline's most, the limits of ten finishes and two windows and the words are xerscope's "
             "(docs/formulas.md §4)."
+        ),
+    ),
+    "pace_parts": Reading(
+        how=(
+            "One row per part of the work, each compared with its own past and its own share of the baseline, over the "
+            "window picked. A task of the baseline counts in the part it has in this update, or in the baseline's file "
+            "when it was deleted since. By word: never held first, nothing asked last; under one word, the part "
+            "furthest above its best comes first."
+        ),
+        meaning=(
+            "The total hides the trade to call: a part that ends makes up for one that must double. The words are "
+            "those of the table above. The best windows of the parts need not be the same weeks, so they do not add "
+            "up to the project's."
+        ),
+        conclude=(
+            "for the first rows, read Not in the baseline before you call the trade: work added since may explain the "
+            "gap. Planned, never held is a ramp the plan always asked for: ask whether the crews are ready."
+        ),
+        source=(
+            "Gabai et al. 2026 (IGLC 34) for a pace read phase by phase; the parts, their order and the words are "
+            "xerscope's (docs/formulas.md §4)."
         ),
     ),
     "ppc_progress": Reading(

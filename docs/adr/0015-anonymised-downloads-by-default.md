@@ -76,8 +76,8 @@ by `[hidden]`.
 P6 say of a row. It stays, from a closed list, and only where the whole cell is on it:
 
 - `OWN_COLUMNS`: the words each of the columns xerscope writes may hold (the changelog's category, change and unit, the
-  Gantt's category, the step, the finish case and the path source of Delay analysis, the EV technique, P6's codes of
-  constraint, activity, % complete and resource types).
+  Gantt's category, the step, the finish case and the path source of Delay analysis, the EV technique, the
+  reading of Finishes to come, P6's codes of constraint, activity, % complete and resource types).
 - `CHANGELOG`: `field`, `before` and `after` mix words, dates, numbers and names in one column. The category and the
   field of the row say which: `before` and `after` keep a date, a number or a word where xerscope compares one (a
   start, a duration, a status, a constraint and its date, a link type and its lag, a P6 scheduling option), and nothing

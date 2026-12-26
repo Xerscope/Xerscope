@@ -2355,7 +2355,9 @@ flowchart TD
 - **Identifiant** : `pace_of_project` : `asked`, `already_due`, `asked_not_in_baseline`,
   `last_window`, `average`, `best`, `baseline_most`, `asked_ratio`, `pace_reading`.
 - **Affichage** : page **Finishes to come** (Fins à venir), la phrase et la section **The whole
-  project** (Le projet entier) ; téléchargement **Download CSV** (Télécharger le CSV).
+  project** (Le projet entier) ; section **By part of the work** (Par partie des travaux) pour les
+  mêmes colonnes par WBS de niveau 1 ou par code d'activité ; téléchargements **Download CSV**
+  (Télécharger le CSV) et **Download the parts (CSV)** (Télécharger les parties).
 - **Formule** : pour chaque fenêtre de 4, 8 et 13 semaines calendaires après la Data Date, `asked`
   est le nombre d'activités non terminées dont le Finish tombe au plus tard à sa fin. `best` est le
   plus grand nombre de fins réelles dans une fenêtre passée de même temps ouvré sur le calendrier du
@@ -2376,7 +2378,8 @@ flowchart TD
   demandées et dix faites.
 - **Source** : GAO-16-89G, page 144, et NDIA PASEG v6.1, 10.4.8, pour la comparaison avec la
   moyenne ; xerscope pour la meilleure fenêtre, le plus de la Baseline, les mots et leurs limites.
-- **Code** : `analysis/against_baseline/pace.py`, `pace_of_project`, `pace_reading` ;
+- **Code** : `analysis/against_baseline/pace.py`, `pace_of_project`, `pace_by_part`,
+  `pace_reading` ;
   `analysis/schedule/finish_windows.py`.
 - **Pour approfondir** : Formules 4.
 
