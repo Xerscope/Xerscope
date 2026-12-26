@@ -1222,7 +1222,7 @@ def _grid_key(table_key: str, frame: pd.DataFrame) -> str:
     another row, or none. Under a key of their own, other rows start with no selection.
     """
     rows = frame["task_code"] if "task_code" in frame.columns else frame
-    digest = hashlib.sha256(rows.to_csv(index=False).encode()).hexdigest()
+    digest = hashlib.sha256(repr(rows.to_numpy().tolist()).encode()).hexdigest()
     return f"{table_key}:{digest[:12]}"
 
 
