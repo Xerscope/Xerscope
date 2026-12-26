@@ -1779,7 +1779,8 @@ La liste suivante donne les termes de ce guide. Les termes de P6 conservent l'or
   une fois lue.
 - **SPI**, **SV** : *schedule performance index* (indice de performance des délais), EV sur PV ;
   *schedule variance* (écart de délais), EV moins PV. **SPI(t)** et **TSPI** sont les indices
-  d'Earned Schedule, en temps au lieu d'heures.
+  d'Earned Schedule, en temps au lieu d'heures. Une fois toutes les heures planifiées acquises,
+  SPI(t) garde sa valeur à la dernière fin réelle.
 - **Standard** (standard) : une liste de contrôles avec leurs cibles, intégrée ou écrite en TOML.
 - **TA**, **TMR** : Tasks Anticipated (tâches anticipées) et Tasks Made Ready (tâches rendues
   prêtes), les mesures de lookahead du PPC.

@@ -103,6 +103,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- Earned value: SPI(t) and SV(t) of finished work stay at their value on the last actual finish (planned duration /
+  actual duration, Lipke) instead of falling with every later update, and the weeks after completion no longer lower
+  the pace. Work finished before its plan starts shows no SPI(t).
 - DECM 06A504a and 06A504b (actual starts and finishes changed) divide by the tasks that had the date in the earlier
   update, those deleted since included, as the v8.0 sheets ask (block 10 step 1). They divided by those of both
   updates, so the percentage rises when tasks started or finished in between. The tasks listed as checked are those of

@@ -1819,7 +1819,9 @@ flowchart TD
   `ev_left_out_hr`.
 - **Formula**: the measured activities are the baseline activities of the update with EV basis
   hours and both EV dates. The plan start and the plan finish are their first and last EV dates.
-  PD is the plan time from the plan start to the plan finish, AT to the data date, and ES to the
+  PD is the plan time from the plan start to the plan finish, AT to the data date (once every
+  hour is earned, to the last actual finish of the measured activities, if each has one and never
+  after the data date), and ES to the
   instant at which the PV curve of the measured activities reaches the EV, read to the minute.
   Where the plan asks for no hours over a stretch that holds the EV, ES takes the data date when
   it lies in the stretch, else the nearer end. Once every hour is earned, ES = PD. A duration in
@@ -1842,7 +1844,9 @@ flowchart TD
   card **TSPI (planned finish)**.
 - **Shown**: **Earned value** page, section **Earned Schedule**, for SPI(t), the time gap and
   TSPI; **Debug** page, block 9, for SV(t) in plan days (`sv_t_plan_d`).
-- **Formula**: SV(t) = ES − AT, in plan time, negative when behind. SPI(t) = ES / AT. Time gap =
+- **Formula**: SV(t) = ES − AT, in plan time, negative when behind. SPI(t) = ES / AT, none when
+  AT is not above zero (work finished before its plan starts). Once every hour is earned, both keep
+  their value on the last actual finish. Time gap =
   `es_date` − data date, in calendar days; none once ES = PD. TSPI = (PD − ES) / (PD − AT); none
   once ES is at least PD or AT is at least PD.
 - **Funnel**: the measured activities of the Earned Schedule (22). The demo reads SV(t) −11 plan
@@ -1891,7 +1895,8 @@ flowchart TD
 - **Shown**: **Earned value** page, section **Earned Schedule**, expander **The weeks of the pace (4 weeks)**.
 - **Formula**: a week is a pair of consecutive updates. Its gains are EV, PV, ES and AT of the
   closing update minus those of the opening update, both read on the baseline of the opening
-  update. The window holds the weeks from the latest update dated at least 28 days before the data
+  update; AT gained is the time between the two instants AT is read at, so a week opened after
+  completion gains none and has no pace. The window holds the weeks from the latest update dated at least 28 days before the data
   date. Pace (4 weeks) = Σ ES gained /
   Σ AT gained over the window. Pace (all updates) is the same ratio over every week that holds the
   four gains.

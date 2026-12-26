@@ -226,7 +226,7 @@ KPI_HELP: dict[str, str] = {
     ),
     "SPI(t)": (
         "Earned schedule / actual time; 1.00 = on plan. Unlike SPI it does not come back to 1 at the end "
-        "of a late project."
+        "of a late project. Once every planned hour is earned, it stays at its value on the last actual finish."
     ),
     "Pace (4 weeks)": "Plan time gained / time elapsed over the same weeks: 1.00 = the plan's pace.",
     "Pace (all updates)": (

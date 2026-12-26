@@ -779,11 +779,12 @@ class EarnedSchedule:
     at which the PV equals the EV. Lipke's ES = C + (EV - PV_C) / (PV_C+1 - PV_C) per period; here the PV
     curve is read to the minute, the same value wherever the PV is linear within a period.
 
-    Durations are minutes of plan time from the plan start (the first EV date): AT to the status date, PD
-    to the last EV date, ES to that instant. Plan time is when at least one of the baseline calendars of the
-    activities measured works (``union_of``): a weekend worked by one crew counts, a shutdown of every
-    calendar does not. A plan day is the project calendar's hours per day. The activities measured are
-    those of ``ev_point`` with hours and both EV dates: the PV read at the status date is ``ev_point``'s.
+    Durations are minutes of plan time from the plan start (the first EV date): AT to ``at_date``, PD
+    to the last EV date, ES to that instant. ``at_date``: the status date, or once every hour is earned
+    the last actual finish (``_at_completion``). Plan time is when at least one baseline calendar of the
+    tasks measured works (``union_of``): a weekend worked by one crew counts, a shutdown of every one
+    does not. A plan day is the project calendar's hours per day. The tasks measured are those of
+    ``ev_point`` with hours and both EV dates: the PV read at the status date is ``ev_point``'s.
     ``note`` says why no ES is computed (``es_min`` is then None).
     """
 
@@ -799,6 +800,7 @@ class EarnedSchedule:
     hours_per_day: float  # of the project calendar: the length of a plan day
     note: str = ""
     status_date: pd.Timestamp | None = None
+    at_date: pd.Timestamp | None = None  # the instant AT is read at
     es_date: pd.Timestamp | None = None  # the instant of the plan reached: the ES as a date
     plan_time: WorkCalendar | None = None  # when at least one calendar of the tasks measured works
 
@@ -812,8 +814,10 @@ class EarnedSchedule:
 
     @property
     def spi_t(self) -> float | None:
-        """SPI(t) = ES / AT."""
-        return self.es_min / self.at_min if self.es_min is not None and self.at_min else None
+        """SPI(t) = ES / AT. None while AT is not above zero: work finished before its plan starts."""
+        if self.es_min is None or self.at_min is None or self.at_min <= 0:
+            return None
+        return self.es_min / self.at_min
 
     @property
     def gap_calendar_d(self) -> float | None:
@@ -913,6 +917,18 @@ def _plan_time(baseline_snapshot: Snapshot, frame: pd.DataFrame, hours_per_day: 
     return union_of([baseline_snapshot.calendar(calendar_id) for calendar_id in calendar_ids], hours_per_day)
 
 
+def _at_completion(result: EarnedSchedule, snapshot: Snapshot, codes: pd.Index, axis: TimeAxis) -> EarnedSchedule:
+    """``result``, its AT read at the last actual finish of the activities ``codes`` once every hour is earned
+    (ES = PD), never after the status date (Lipke and Henderson, "Earned Schedule: An Emerging Enhancement to
+    EVM", Table 1: at completion PD / SPI(t) is the actual duration). Unchanged while hours are left, or while
+    one of them has no actual finish: the finish of the work is then not known."""
+    finishes = snapshot.by_code.loc[codes, "act_end_date"]
+    if result.es_min != result.pd_min or finishes.isna().any():
+        return result
+    at_date = min(finishes.max(), snapshot.data_date)
+    return replace(result, at_date=at_date, at_min=axis.work(at_date) - axis.work(result.plan_start))
+
+
 def earned_schedule(snapshot: Snapshot, baseline: Baseline) -> EarnedSchedule:
     """ES, AT and PD of ``snapshot`` against ``baseline`` (see ``EarnedSchedule``).
 
@@ -950,7 +966,13 @@ def earned_schedule(snapshot: Snapshot, baseline: Baseline) -> EarnedSchedule:
     pd_min = axis.work(plan_finish) - axis.work(plan_start)
     at_min = axis.work(snapshot.data_date) - axis.work(plan_start)
     result = replace(
-        result, plan_start=plan_start, plan_finish=plan_finish, pd_min=pd_min, at_min=at_min, plan_time=plan_time
+        result,
+        plan_start=plan_start,
+        plan_finish=plan_finish,
+        pd_min=pd_min,
+        at_min=at_min,
+        at_date=snapshot.data_date,
+        plan_time=plan_time,
     )
     if snapshot.data_date < plan_start:
         return replace(result, note=BEFORE_THE_PLAN)
@@ -959,7 +981,8 @@ def earned_schedule(snapshot: Snapshot, baseline: Baseline) -> EarnedSchedule:
     reached, last_held = sorted(pd.Timestamp(minute * MINUTE_NS) for minute in minutes)
     low, high = axis.work(reached) - axis.work(plan_start), axis.work(last_held) - axis.work(plan_start)
     es_date = min(max(snapshot.data_date, reached), last_held)
-    return replace(result, es_min=min(max(at_min, low), high), es_date=es_date)
+    result = replace(result, es_min=min(max(at_min, low), high), es_date=es_date)
+    return _at_completion(result, snapshot, measured.index, axis)
 
 
 def schedule_gap_by_status(snapshot: Snapshot, baseline: Baseline) -> pd.DataFrame:
@@ -1002,11 +1025,15 @@ def time_gains(opening: EarnedSchedule, closing: EarnedSchedule) -> tuple[float,
 
     Read from date to date: ``es_min`` and ``at_min`` count from the first baseline task each update still
     holds, an origin that moves when that task is deleted. Missing where either end has no value.
+
+    The time elapsed runs between the instants AT is read at (``at_date``): a week opened after completion
+    elapses none. It is negative when the closing update reports a finish dated before the opening's, so that
+    the weeks add up to the time really taken; ``gain_ratio`` then gives no pace for that week.
     """
     if opening.plan_time is None or closing.plan_time is None:
         return float("nan"), float("nan")
     axis = opening.plan_time.axis()
-    elapsed = float(axis.work(closing.status_date) - axis.work(opening.status_date))
+    elapsed = float(axis.work(closing.at_date) - axis.work(opening.at_date))
     if opening.es_date is None or closing.es_date is None:
         return float("nan"), elapsed
     return float(axis.work(closing.es_date) - axis.work(opening.es_date)), elapsed

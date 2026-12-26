@@ -1589,7 +1589,8 @@ The following list gives the terms of this guide. P6 terms keep P6's spelling.
 - **Series**, **update**, **snapshot**: the updates of one project, ordered by data date; one
   `.xer` export of the schedule at one data date; an update once it is read.
 - **SPI**, **SV**: schedule performance index (EV over PV); schedule variance (EV minus PV).
-  **SPI(t)** and **TSPI** are the Earned Schedule indices, in time instead of hours.
+  **SPI(t)** and **TSPI** are the Earned Schedule indices, in time instead of hours. Once every
+  planned hour is earned, SPI(t) stays at its value on the last actual finish.
 - **Standard**: a list of checks with their targets, built in or written in TOML.
 - **TA**, **TMR**: Tasks Anticipated and Tasks Made Ready, the lookahead measures of PPC.
 - **TF**: total float.

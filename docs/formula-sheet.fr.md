@@ -1959,7 +1959,8 @@ flowchart TD
 - **Formule** : les activités mesurées sont les activités de la Baseline de la mise à jour qui ont
   des heures de la base EV et les deux dates EV. Le début du plan et la fin du plan sont leur
   première et leur dernière date EV. PD est le temps de plan du début du plan à la fin du plan, AT
-  celui jusqu'à la Data Date, et ES celui jusqu'à l'instant où la courbe de PV des activités
+  celui jusqu'à la Data Date (une fois toutes les heures acquises, jusqu'à la dernière fin réelle
+  des activités mesurées, si chacune en a une et jamais après la Data Date), et ES celui jusqu'à l'instant où la courbe de PV des activités
   mesurées atteint l'EV, lu à la minute près. Là où le plan ne demande aucune heure sur un
   intervalle qui contient l'EV, ES prend la Data Date quand elle se trouve dans l'intervalle, sinon
   l'extrémité la plus proche. Une fois toutes les heures acquises, ES = PD. Une durée en jours de
@@ -1982,7 +1983,9 @@ flowchart TD
   (Écart en temps) ; `tspi`, carte **TSPI (planned finish)** (TSPI, fin planifiée).
 - **Affichage** : page **Earned value**, section **Earned Schedule**, pour SPI(t), l'écart en temps
   et TSPI ; page **Debug**, bloc 9, pour SV(t) en jours de plan (`sv_t_plan_d`).
-- **Formule** : SV(t) = ES − AT, en temps de plan, négatif en cas de retard. SPI(t) = ES / AT. Écart
+- **Formule** : SV(t) = ES − AT, en temps de plan, négatif en cas de retard. SPI(t) = ES / AT, aucune
+  valeur quand AT n'est pas supérieur à zéro (travail terminé avant le début de son plan). Une fois
+  toutes les heures acquises, les deux gardent leur valeur à la dernière fin réelle. Écart
   en temps = `es_date` − Data Date, en jours calendaires ; aucune valeur une fois ES = PD. TSPI =
   (PD − ES) / (PD − AT) ; aucune valeur une fois que ES atteint au moins PD ou que AT atteint au
   moins PD.
@@ -2036,7 +2039,8 @@ flowchart TD
   **The weeks of the pace (4 weeks)** (Les semaines du rythme sur 4 semaines).
 - **Formule** : une semaine est une paire de mises à jour consécutives. Ses gains sont l'EV, la PV,
   l'ES et l'AT de la mise à jour de clôture moins ceux de la mise à jour d'ouverture, tous lus sur
-  la Baseline de la mise à jour d'ouverture. La fenêtre contient les semaines à partir de la mise à
+  la Baseline de la mise à jour d'ouverture ; l'AT gagné est le temps entre les deux instants
+  auxquels AT est lu : une semaine ouverte après l'achèvement n'en gagne aucun et n'a pas de rythme. La fenêtre contient les semaines à partir de la mise à
   jour la plus récente datée d'au moins 28 jours avant la Data Date. Pace (4 weeks) = Σ ES gagné / Σ AT gagné sur la fenêtre. Pace (all
   updates) est le même ratio sur toutes les semaines qui contiennent les quatre gains.
 - **Entonnoir** : mises à jour (8) → paires consécutives : semaines (7) → à partir de la mise à jour

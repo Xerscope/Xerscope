@@ -18,7 +18,7 @@ from dataclasses import replace
 
 import pandas as pd
 import pytest
-from test_earned_schedule import DAY_MIN, planned, progressed
+from test_earned_schedule import DAY_MIN, A, B, done, planned, progressed
 from xerkit import snap
 
 from xerscope.analysis import Baseline
@@ -286,3 +286,44 @@ def test_a_week_gains_the_time_elapsed_when_the_first_baseline_task_leaves_the_u
     week = weekly_gains(SnapshotStore([opening, closing]), lambda update: baseline).iloc[0]
     assert week["at_gain_min"] == 5 * DAY_MIN
     assert week["es_gain_min"] == 2.5 * DAY_MIN
+
+
+def weeks_of_a_then_b(updates: list[tuple[list[dict], str]]) -> pd.DataFrame:
+    """``weekly_gains`` of ``updates`` (tasks, status date), all read on the plan of A then B."""
+    baseline = Baseline.from_snapshot(snap([A, B], data_date="2026-03-02 08:00"))
+    store = SnapshotStore([snap(tasks, data_date=data_date) for tasks, data_date in updates])
+    return weekly_gains(store, lambda update: baseline)
+
+
+def test_a_week_opened_after_completion_elapses_no_time_and_gains_none():
+    """Updates of 03-13 (A done, B at 50 %: ES 7.5 wd, AT 10 wd), 03-20 and 03-27 (B done on Wednesday 03-18
+    12:00: ES 10 wd, AT 12.5 wd). Week 1 gains 2.5 wd in 2.5 wd elapsed; week 2 gains 0 in 0 and has no pace;
+    the pace since the first update is 2.5 / 2.5 = 1.0 (AT of finished work is its actual duration, Lipke and
+    Henderson, Table 1)."""
+    finished = [progressed(A, 100), done(B, "2026-03-18 12:00")]
+    weeks = weeks_of_a_then_b(
+        [
+            ([progressed(A, 100), progressed(B, 50)], "2026-03-13 17:00"),
+            (finished, "2026-03-20 17:00"),
+            (finished, "2026-03-27 17:00"),
+        ]
+    )
+    assert list(weeks["es_gain_min"] / DAY_MIN) == [2.5, 0.0]
+    assert list(weeks["at_gain_min"] / DAY_MIN) == [2.5, 0.0]
+    assert gain_ratio(weeks.iloc[1], "es_gain_min", "at_gain_min") is None
+    since_first = gains_since_first(weeks, pd.Timestamp("2026-03-27 17:00"))
+    assert gain_ratio(since_first, "es_gain_min", "at_gain_min") == 1.0
+
+
+def test_a_finish_reported_late_takes_back_the_time_and_the_week_has_no_pace():
+    """B at 50 % on 03-13 (AT 10 wd), then reported done on Wednesday 03-11 17:00 (AT 8 wd): 2.5 wd gained,
+    -2 wd elapsed, so that the weeks add up to the time really taken, and no pace for that week."""
+    weeks = weeks_of_a_then_b(
+        [
+            ([progressed(A, 100), progressed(B, 50)], "2026-03-13 17:00"),
+            ([progressed(A, 100), done(B, "2026-03-11 17:00")], "2026-03-20 17:00"),
+        ]
+    )
+    assert weeks["es_gain_min"].iloc[0] / DAY_MIN == 2.5
+    assert weeks["at_gain_min"].iloc[0] / DAY_MIN == -2.0
+    assert gain_ratio(weeks.iloc[0], "es_gain_min", "at_gain_min") is None
