@@ -1,4 +1,4 @@
-"""A reader's sign-in on the remote stack (app/sign_in.py, ADR-0031).
+"""A reader's sign-in on the remote stack (app/access/sign_in.py, ADR-0031).
 
 Expected values come from the text of OWASP ASVS 5.0.0 (tag v5.0.0) and the limits ADR-0031 sets:
 7.3.1 an inactivity timeout (30 min), 7.3.2 an absolute lifetime (8 h), 7.4.2 / 7.4.5 a reader
@@ -19,9 +19,9 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from xerscope import cli
-from xerscope.app import sign_in
+from xerscope.app.access import sign_in
 
-APP = str(Path(sign_in.__file__).with_name("streamlit_app.py"))
+APP = str(Path(sign_in.__file__).parents[1] / "streamlit_app.py")
 HOUR = 3600
 MINUTE = 60
 
@@ -285,7 +285,7 @@ def _fragments_of(source: str) -> dict[str, str]:
 def test_every_fragment_and_dialog_of_the_app_checks_the_reader_first():
     """ASVS 5.0.0 7.3.1, 7.3.2, 7.4.2, 7.4.3, 7.4.5 (ADR-0031): every rerun checks the reader, a part
     rerun alone included. The two polls go through ``polled``: checked, not counted as an action."""
-    app = Path(sign_in.__file__).parent
+    app = Path(sign_in.__file__).parents[1]
     found = {}
     for path in sorted(app.rglob("*.py")):
         module = ".".join(path.relative_to(app).with_suffix("").parts)
@@ -698,6 +698,6 @@ def test_only_a_sign_in_changes_what_xerscope_app_runs(monkeypatch, setting, scr
         monkeypatch.setenv("XERSCOPE_SIGN_IN", setting)
     assert cli.main(["app"]) == 0
     ((command, cwd),) = launched
-    app = Path(sign_in.__file__).parent
+    app = Path(sign_in.__file__).parents[1]
     assert command[1:5] == ["-m", "streamlit", "run", str(app / script)]
     assert cwd == app

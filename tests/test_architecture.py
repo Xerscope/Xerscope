@@ -84,7 +84,7 @@ ENTRY_POINTS = {"query": "ask"}  # there too: what the rest of xerscope imports 
 FOLDER_LIMIT = 10  # modules in one folder
 CROWDED = {
     "analysis/ask": 13,
-    "app": 36,
+    "app": 34,
     "app/views": 16,
 }  # folder over the limit -> its modules today: it only shrinks
 
@@ -239,7 +239,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "baseline_file",
         "baselines",
         "session",
-        "sign_in",
+        "access.sign_in",
         "ui",
         "window_draft",
         "xml_baselines",
@@ -254,14 +254,14 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "ui",
         "window_draft",
     },
-    "files_window": {"baseline_window", "file_headers", "session", "sign_in", "ui", "window_draft"},
+    "files_window": {"baseline_window", "file_headers", "session", "access.sign_in", "ui", "window_draft"},
     "loading": {
         "baseline_warnings",
         "files_window",
         "kept_baselines",
         "reading",
         "session",
-        "sign_in",
+        "access.sign_in",
         "ui",
         "window_draft",
     },
@@ -280,10 +280,10 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "ui",
         "window_draft",
     },
-    "id_token": set(),  # the ID token of the remote stack verified (ADR-0031)
-    "remote_server": {"sign_in"},  # the server of the remote stack (ADR-0031): each HTTP request checked
-    "sign_in": {"id_token"},  # the reader of the remote stack (ADR-0031): readers file, limits
-    "streamlit_app": {"loading", "session", "sign_in", "theme", "ui"},
+    "access.id_token": set(),  # the ID token of the remote stack verified (ADR-0031)
+    "remote_server": {"access.sign_in"},  # the server of the remote stack (ADR-0031): each HTTP request checked
+    "access.sign_in": {"access.id_token"},  # the reader of the remote stack (ADR-0031): readers file, limits
+    "streamlit_app": {"loading", "session", "access.sign_in", "theme", "ui"},
 }
 BASELINE_DOMAIN = {
     "kept_baselines",
@@ -299,7 +299,6 @@ BASELINE_DOMAIN = {
 # The folders of app/ (ADR-0049). Each imports only the ones before it; the pages and the scripts read them all.
 APP_FOLDERS = ["access", "base", "baseline", "files", "page", "debug"]
 APP_STILL_FLAT = {  # module not moved yet -> the folder that waits for it; an entry leaves with its module
-    "access": "id_token sign_in",
     "base": "code_picker file_headers glossary reading session table_filters theme ui xer_columns",
     "baseline": "baseline_comparison baseline_export baseline_file baseline_warnings baseline_window baselines "
     "kept_baselines window_draft xml_baselines",

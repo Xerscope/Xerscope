@@ -22,7 +22,8 @@ def main() -> None:
     # Allow `streamlit run src/xerscope/app/streamlit_app.py` without installing the package.
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-    from xerscope.app import sign_in, ui
+    from xerscope.app import ui
+    from xerscope.app.access import sign_in
     from xerscope.app.loading import sidebar_loader
     from xerscope.app.session import debug_page, set_page_shown
     from xerscope.app.theme import apply_style

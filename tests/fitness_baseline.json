@@ -720,7 +720,7 @@
       "clones": 0,
       "near_clones": 1
     },
-    "app/sign_in.py": {
+    "app/access/sign_in.py": {
       "mi": 51.4,
       "mi_rank": "A",
       "cc_max": 9,

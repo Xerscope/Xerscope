@@ -45,7 +45,7 @@ from starlette.datastructures import Headers
 from starlette.responses import HTMLResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from xerscope.app.id_token import Refused, issuer_from_environment, verified_claims
+from xerscope.app.access.id_token import Refused, issuer_from_environment, verified_claims
 from xerscope.config import DEFAULT_SETTINGS
 
 # When `xerscope app` launched the server (cli._cmd_app), not when Streamlit first imported this

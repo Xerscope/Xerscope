@@ -528,10 +528,10 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   for block 15, every field of one file held in the session read by the parser alone (`file_fields_of`).
 - **Import edges** (`APP_EDGES` in `tests/test_architecture.py`: one entry per module of `app/`, its edges
   compared exactly, every import form read). Each module reads exactly these modules of `app/`:
-  `__init__`, `code_picker`, `expected_finish_forms`, `gantt_drawing`, `glossary`, `reading`, `recalculation_departures`,
-  `id_token`, `table_filters` and `theme` read no app module;
-  `sign_in` reads `id_token`;
-  `remote_server` reads `sign_in`;
+  `__init__`, `code_picker`, `expected_finish_forms`, `gantt_drawing`, `glossary`, `reading`,
+  `recalculation_departures`, `access.id_token`, `table_filters` and `theme` read no app module;
+  `access.sign_in` reads `access.id_token`;
+  `remote_server` reads `access.sign_in`;
   `ui` reads `glossary`, `table_filters` and `theme`;
   `explanation_panel`, `task_panel`, `activity_details`, `xml_baselines`, `session` and `file_headers` read `ui`;
   `kept_baselines` reads `session`;
@@ -542,30 +542,28 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `ask_field` reads `cache`, `loading` and `ui`;
   `window_draft` reads `baseline_file`, `kept_baselines`, `session` and `ui`;
   `baseline_comparison` reads `baseline_file`, `baselines`, `kept_baselines`, `session`, `ui` and `window_draft`;
-  `baseline_window` reads `baseline_comparison`, `baseline_export`, `baseline_file`, `baselines`, `session`, `sign_in`, `ui`,
-  `window_draft` and `xml_baselines`;
-  `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `kept_baselines`, `session`,
-  `ui` and `window_draft`;
-  `files_window` reads `baseline_window`, `file_headers`, `session`, `sign_in`, `ui` and `window_draft`;
-  `loading` reads `baseline_warnings`, `files_window`, `kept_baselines`, `reading`, `session`, `sign_in`, `ui` and
-  `window_draft`;
+  `baseline_window` reads `baseline_comparison`, `baseline_export`, `baseline_file`, `baselines`, `session`,
+  `access.sign_in`, `ui`, `window_draft` and `xml_baselines`;
+  `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `kept_baselines`,
+  `session`, `ui` and `window_draft`;
+  `files_window` reads `baseline_window`, `file_headers`, `session`, `access.sign_in`, `ui` and `window_draft`;
+  `loading` reads `baseline_warnings`, `files_window`, `kept_baselines`, `reading`, `session`, `access.sign_in`, `ui`
+  and `window_draft`;
   `downloads` reads `baseline_file` and `session`;
   `sets` reads `downloads`, `session` and `ui`;
   `xer_columns` reads `table_filters`;
   `diagnostic` reads `expected_finish_forms`, `recalculation_departures`, `table_filters` and `xer_columns`;
   `state` reads `baseline_export`, `baseline_warnings`, `baseline_window`, `baselines`, `downloads`, `loading`,
   `session`, `ui` and `window_draft`;
-  `streamlit_app` reads `loading`, `session`, `sign_in`, `theme` and `ui`.
-  `tests/test_architecture.py` compares that sentence with `APP_EDGES`, module by module. `ui` is the shared look
-  any module may read. The baseline domain (`baseline_file`, `baseline_export`, `baselines`, `baseline_comparison`,
-  `baseline_window`,
-  `baseline_warnings`) never reads the pages' machinery: `state`, `loading`, `downloads` or `cache`. What it
-  keeps between two runs it holds with `session.session_cache`, keyed on `data_identity`, as the baselines
-  are. `xer_columns` reads `table_filters` for `as_dates`, so `pv-compare` loads
-  no Streamlit. `state` is read by the pages only. No module reads
-  a page and no page reads another. A new module or a new edge is written here and in `APP_EDGES` in the
-  same change. A module of a sub-package of `app/` (a folder with an `__init__.py`; `views/` has none) is
-  named with its package, `baseline.baselines`; the test reads every form of import, relative included.
+  `streamlit_app` reads `loading`, `session`, `access.sign_in`, `theme` and `ui`.
+  `tests/test_architecture.py` compares that sentence with `APP_EDGES`, module by module. `ui` is the shared look any
+  module may read. The baseline domain (`baseline_file`, `baseline_export`, `baselines`, `baseline_comparison`,
+  `baseline_window`, `baseline_warnings`) never reads the pages' machinery: `state`, `loading`, `downloads` or
+  `cache`. What it keeps between two runs it holds with `session.session_cache`, keyed on `data_identity`, as the
+  baselines are. `xer_columns` reads `table_filters` for `as_dates`, so `pv-compare` loads no Streamlit. `state` is
+  read by the pages only. No module reads a page and no page reads another. A new module or a new edge is written here
+  and in `APP_EDGES` in the same change. A module of a sub-package of `app/` (a folder with an `__init__.py`; `views/`
+  has none) is named with its package, `baseline.baselines`; the test reads every form of import, relative included.
 - **`.streamlit/config.toml`:** the light and dark themes (warm neutrals, petrol accent) and server settings
   (localhost only). `xerscope app` runs Streamlit from the app folder, so it applies
   wherever the command is started.

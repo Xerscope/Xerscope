@@ -1,4 +1,4 @@
-"""Copy Pocket ID's public keys to the file the app checks ID tokens with (app/id_token.py, ADR-0031).
+"""Copy Pocket ID's public keys to the file the app checks ID tokens with (app/access/id_token.py, ADR-0031).
 
 The app has no route to Pocket ID, by design, and nothing in the xerscope package opens a connection. The
 issuer-keys service of compose.yaml has that route, and no other: it runs this file, on its own, at each start of

@@ -19,7 +19,8 @@ from xerscope.analysis.schedule.baseline import (
     KIND_PLANNED,
 )
 from xerscope.analysis.schedule.baseline_resolution import NOT_FOUND, Export
-from xerscope.app import sign_in, ui
+from xerscope.app import ui
+from xerscope.app.access import sign_in
 from xerscope.app.baseline_comparison import comparison_fields
 from xerscope.app.baseline_export import (
     baseline_export,

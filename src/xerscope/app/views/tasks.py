@@ -16,7 +16,8 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis.schedule.wbs import ROOT, rollup
-from xerscope.app import sign_in, ui
+from xerscope.app import ui
+from xerscope.app.access import sign_in
 from xerscope.app.activity_details import show_activity_details
 from xerscope.app.ask_field import ask_sentence, asked_funnel
 from xerscope.app.baselines import baseline_for_checks

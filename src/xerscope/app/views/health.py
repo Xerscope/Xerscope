@@ -28,7 +28,8 @@ from xerscope.analysis.quality.explain import explain, noun
 from xerscope.analysis.quality.rules import ACTIVITY_COLS, LINK_COLS
 from xerscope.analysis.quality.task_selection import selection_of
 from xerscope.analysis.schedule.task_filters import rows_of_tasks
-from xerscope.app import sign_in, ui
+from xerscope.app import ui
+from xerscope.app.access import sign_in
 from xerscope.app.ask_field import asked_of_update
 from xerscope.app.baselines import (
     baseline_for_checks,

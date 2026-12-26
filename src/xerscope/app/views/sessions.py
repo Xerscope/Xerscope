@@ -11,7 +11,8 @@ from datetime import UTC, datetime
 
 import streamlit as st
 
-from xerscope.app import sign_in, ui
+from xerscope.app import ui
+from xerscope.app.access import sign_in
 
 
 def _when(seconds: float) -> str:

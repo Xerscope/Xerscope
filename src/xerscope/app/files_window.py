@@ -7,7 +7,8 @@ import hashlib
 import pandas as pd
 import streamlit as st
 
-from xerscope.app import sign_in, ui
+from xerscope.app import ui
+from xerscope.app.access import sign_in
 from xerscope.app.baseline_window import baseline_dialog
 from xerscope.app.file_headers import (
     first_of_each_date,

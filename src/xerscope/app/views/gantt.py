@@ -20,7 +20,8 @@ from xerscope.analysis.updates.relationship_changes import (
     relationship_changes,
     relationships_awaited,
 )
-from xerscope.app import sign_in, ui
+from xerscope.app import ui
+from xerscope.app.access import sign_in
 from xerscope.app.activity_details import logic, recalculated_links, show_card
 from xerscope.app.ask_field import ask_sentence, asked_funnel, asks_for_level_of_effort
 from xerscope.app.baselines import baseline_for_checks
