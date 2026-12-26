@@ -16,7 +16,8 @@ LAYERS = {  # layer -> exactly what it imports from the other layers
     "dalux": set(),  # reads its own file format: imports nothing of xerscope
     "store": {"xer", "config"},
     "export": {"store", "config", "csv_safe"},
-    "anonymize": {"xer", "export"},
+    "own_words": {"xer"},
+    "anonymize": {"xer", "export", "own_words"},
     "analysis": {"xer", "store", "dalux.P6Names", "dalux.matching_text"},
     "viz": {"config", "analysis.wbs.ROOT"},
     "report": {"store", "xer", "analysis", "viz"},
@@ -165,7 +166,7 @@ def test_the_folders_of_analysis_import_one_way():
 def test_a_folder_holds_at_most_ten_modules():
     folders = {path.parent for path in SRC.rglob("*.py")}
     counts = {
-        str(folder.relative_to(SRC)): len([path for path in folder.glob("*.py") if path.stem != "__init__"])
+        folder.relative_to(SRC).as_posix(): len([path for path in folder.glob("*.py") if path.stem != "__init__"])
         for folder in folders
     }
     assert {folder: count for folder, count in counts.items() if count > FOLDER_LIMIT} == CROWDED

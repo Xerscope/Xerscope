@@ -56,7 +56,7 @@ a link from the local activity: the successor waited for the wrong predecessor.
 - **Renumbered tasks, by explicit choice.** `analysis/baseline.py::renumbered(old, new)` finds the
   tasks of an update that carry the GUID (`TASK.guid`) of a baseline task under another Activity
   ID, the old ID gone from the update and the new one absent from the baseline; blank GUIDs and
-  GUIDs held by several tasks of a file are left out. The Files and baseline window's option
+  GUIDs held by several tasks of a file are left out. The Baseline window's option
   "Link renumbered tasks by GUID" (session key `guid_link`, off by default) measures those tasks
   against the baseline task under their new ID (`baseline.relinked`), as P6 does when
   "Renumber Selected Activities in Baselines" was ticked. Off, they count as deleted and new, as
