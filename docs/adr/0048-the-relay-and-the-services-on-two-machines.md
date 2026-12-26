@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Accepted |
 | Date | 2026-12-25 |
 | Scope | `deploy/compose.relay.yaml`, `deploy/compose.services.yaml` (new), one value of `deploy/compose.yaml`, `deploy/pocket-id/Dockerfile`, `deploy/logs/certs.sh` |
 | Sources | ANSSI-PA-066 v3.0 (2020-06-19), p. 17 and 20, R5, R11, R12, R13; OWASP ASVS 5.0.0 6.3.1, 13.2.1, 13.2.4; Docker's documentation, "Packet filtering and firewalls" and "Bridge network driver"; the maintainer's decisions of 2026-12-24 and 2026-12-25 |
