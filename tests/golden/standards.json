@@ -2299,20 +2299,20 @@
     "value": null
    },
    "DECM/06A504a": {
-    "denominator": 9,
+    "denominator": 0,
     "flagged": [],
     "note": null,
     "numerator": 0,
-    "status": "pass",
-    "value": 0.0
+    "status": "n/a",
+    "value": null
    },
    "DECM/06A504b": {
-    "denominator": 4,
+    "denominator": 0,
     "flagged": [],
     "note": null,
     "numerator": 0,
-    "status": "pass",
-    "value": 0.0
+    "status": "n/a",
+    "value": null
    },
    "DECM/06A505a": {
     "denominator": 9,
@@ -2822,7 +2822,7 @@
     "value": null
    },
    "DECM/06A504a": {
-    "denominator": 9,
+    "denominator": 5,
     "flagged": [],
     "note": null,
     "numerator": 0,
@@ -2830,7 +2830,7 @@
     "value": 0.0
    },
    "DECM/06A504b": {
-    "denominator": 5,
+    "denominator": 2,
     "flagged": [],
     "note": null,
     "numerator": 0,
@@ -3356,7 +3356,7 @@
     "value": null
    },
    "DECM/06A504a": {
-    "denominator": 10,
+    "denominator": 5,
     "flagged": [],
     "note": null,
     "numerator": 0,
@@ -3364,14 +3364,14 @@
     "value": 0.0
    },
    "DECM/06A504b": {
-    "denominator": 6,
+    "denominator": 2,
     "flagged": [
      "C3010"
     ],
     "note": null,
     "numerator": 1,
     "status": "fail",
-    "value": 16.666667
+    "value": 50.0
    },
    "DECM/06A505a": {
     "denominator": 10,
@@ -3902,7 +3902,7 @@
     "value": null
    },
    "DECM/06A504a": {
-    "denominator": 11,
+    "denominator": 8,
     "flagged": [],
     "note": null,
     "numerator": 0,
@@ -3910,14 +3910,14 @@
     "value": 0.0
    },
    "DECM/06A504b": {
-    "denominator": 7,
+    "denominator": 3,
     "flagged": [
      "C3010"
     ],
     "note": null,
     "numerator": 1,
     "status": "fail",
-    "value": 14.285714
+    "value": 33.333333
    },
    "DECM/06A505a": {
     "denominator": 11,
@@ -6619,20 +6619,20 @@
     "value": 3.333333
    },
    "DECM/06A504a": {
-    "denominator": 9,
+    "denominator": 0,
     "flagged": [],
     "note": null,
     "numerator": 0,
-    "status": "pass",
-    "value": 0.0
+    "status": "n/a",
+    "value": null
    },
    "DECM/06A504b": {
-    "denominator": 4,
+    "denominator": 0,
     "flagged": [],
     "note": null,
     "numerator": 0,
-    "status": "pass",
-    "value": 0.0
+    "status": "n/a",
+    "value": null
    },
    "DECM/06A505a": {
     "denominator": 9,
@@ -7181,7 +7181,7 @@
     "value": 3.333333
    },
    "DECM/06A504a": {
-    "denominator": 9,
+    "denominator": 5,
     "flagged": [],
     "note": null,
     "numerator": 0,
@@ -7189,7 +7189,7 @@
     "value": 0.0
    },
    "DECM/06A504b": {
-    "denominator": 5,
+    "denominator": 2,
     "flagged": [],
     "note": null,
     "numerator": 0,
@@ -7756,7 +7756,7 @@
     "value": 3.333333
    },
    "DECM/06A504a": {
-    "denominator": 10,
+    "denominator": 5,
     "flagged": [],
     "note": null,
     "numerator": 0,
@@ -7764,14 +7764,14 @@
     "value": 0.0
    },
    "DECM/06A504b": {
-    "denominator": 6,
+    "denominator": 2,
     "flagged": [
      "C3010"
     ],
     "note": null,
     "numerator": 1,
     "status": "fail",
-    "value": 16.666667
+    "value": 50.0
    },
    "DECM/06A505a": {
     "denominator": 10,
@@ -8346,7 +8346,7 @@
     "value": 3.333333
    },
    "DECM/06A504a": {
-    "denominator": 11,
+    "denominator": 8,
     "flagged": [],
     "note": null,
     "numerator": 0,
@@ -8354,14 +8354,14 @@
     "value": 0.0
    },
    "DECM/06A504b": {
-    "denominator": 7,
+    "denominator": 3,
     "flagged": [
      "C3010"
     ],
     "note": null,
     "numerator": 1,
     "status": "fail",
-    "value": 14.285714
+    "value": 33.333333
    },
    "DECM/06A505a": {
     "denominator": 11,
@@ -11083,20 +11083,20 @@
     "value": 0.0
    },
    "DECM/06A504a": {
-    "denominator": 9,
+    "denominator": 0,
     "flagged": [],
     "note": null,
     "numerator": 0,
-    "status": "pass",
-    "value": 0.0
+    "status": "n/a",
+    "value": null
    },
    "DECM/06A504b": {
-    "denominator": 4,
+    "denominator": 0,
     "flagged": [],
     "note": null,
     "numerator": 0,
-    "status": "pass",
-    "value": 0.0
+    "status": "n/a",
+    "value": null
    },
    "DECM/06A505a": {
     "denominator": 9,
@@ -11642,7 +11642,7 @@
     "value": 0.0
    },
    "DECM/06A504a": {
-    "denominator": 9,
+    "denominator": 5,
     "flagged": [],
     "note": null,
     "numerator": 0,
@@ -11650,7 +11650,7 @@
     "value": 0.0
    },
    "DECM/06A504b": {
-    "denominator": 5,
+    "denominator": 2,
     "flagged": [],
     "note": null,
     "numerator": 0,
@@ -12214,7 +12214,7 @@
     "value": 0.0
    },
    "DECM/06A504a": {
-    "denominator": 10,
+    "denominator": 5,
     "flagged": [],
     "note": null,
     "numerator": 0,
@@ -12222,14 +12222,14 @@
     "value": 0.0
    },
    "DECM/06A504b": {
-    "denominator": 6,
+    "denominator": 2,
     "flagged": [
      "C3010"
     ],
     "note": null,
     "numerator": 1,
     "status": "fail",
-    "value": 16.666667
+    "value": 50.0
    },
    "DECM/06A505a": {
     "denominator": 10,
@@ -12801,7 +12801,7 @@
     "value": 0.0
    },
    "DECM/06A504a": {
-    "denominator": 11,
+    "denominator": 8,
     "flagged": [],
     "note": null,
     "numerator": 0,
@@ -12809,14 +12809,14 @@
     "value": 0.0
    },
    "DECM/06A504b": {
-    "denominator": 7,
+    "denominator": 3,
     "flagged": [
      "C3010"
     ],
     "note": null,
     "numerator": 1,
     "status": "fail",
-    "value": 14.285714
+    "value": 33.333333
    },
    "DECM/06A505a": {
     "denominator": 11,

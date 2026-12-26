@@ -114,7 +114,7 @@ description = "Actual start different from the previous update's"
 rule = "decm_06a504a_actual_starts_changed"
 params = { status_period_days = 28 }  # calendar days between the two updates compared
 target = "<= 10%"
-source = "06A504a: X/Y <= 10%, Y = tasks with an actual start; compared with the update one status period (28 days) earlier, by calendar day"
+source = "06A504a: X/Y <= 10%, Y = tasks with an actual start in the previous update, the latest at least one status period (28 days) older (block 10 step 1); dates compared by calendar day. UNRESOLVED: a task deleted since stays in Y and not in X, the sheet does not say"
 
 [[metric]]
 id = "06A504b"
@@ -124,7 +124,7 @@ description = "Actual finish different from the previous update's"
 rule = "decm_06a504b_actual_finishes_changed"
 params = { status_period_days = 28 }  # calendar days between the two updates compared
 target = "<= 10%"
-source = "06A504b: X/Y <= 10%, Y = tasks with an actual finish; compared with the update one status period (28 days) earlier, by calendar day"
+source = "06A504b: X/Y <= 10%, Y = tasks with an actual finish in the previous update, the latest at least one status period (28 days) older (block 10 step 1); dates compared by calendar day. UNRESOLVED: a task deleted since stays in Y and not in X, the sheet does not say"
 
 [[metric]]
 id = "06A505a"

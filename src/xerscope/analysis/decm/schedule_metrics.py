@@ -303,11 +303,20 @@ def decm_06a501a_missing_baseline(context) -> RuleOutput:
     return RuleOutput(flagged_activities(flagged), len(flagged), len(tasks), note=note, checked=tasks, funnel=funnel)
 
 
+def _earlier_tasks_note(previous, checked: int, deleted: int) -> str:
+    """The update the tasks checked come from, and how many are gone since; empty when no task is checked."""
+    if not checked:
+        return ""
+    note = f"checked: tasks of the update of {previous.data_date:%Y-%m-%d}"
+    return f"{note}, {deleted} of them deleted since" if deleted else note
+
+
 def _actual_date_changed(context, column: str, status_period_days: float) -> RuleOutput:
     """Tasks whose actual date differs, by calendar day, from the one the update a status period older reported.
 
-    X = tasks whose date differs from (or was removed since) the earlier one; Y = tasks with
-    that date in either update, so a removed date counts on both sides and the share never exceeds 100 %.
+    Y = tasks with that date in the earlier update (v8.0 block 10 step 1: "in the previous month IMS"); X = those
+    of them whose date is another day, or blank, in this one. UNRESOLVED: a task deleted since has no date to
+    compare; the sheet does not say whether it is changed. It stays in Y, not in X, and the note counts them.
     """
     previous = _update_a_period_ago(context, status_period_days)
     if previous is None:
@@ -319,21 +328,21 @@ def _actual_date_changed(context, column: str, status_period_days: float) -> Rul
     changed = list(common[has_changed])
     flagged = now.loc[changed].reset_index()
     shown = flagged_activities(flagged, previous=[before[code] for code in changed], now=flagged.get(column))
-    dated = set(now.index[now[column].notna()]) | set(common)
-    funnel = Funnel(now.reset_index().sort_values("task_code")).keep(
-        "with that actual date in either update", "DECM 8.0", lambda rows: rows["task_code"].isin(dated)
+    funnel = activity_funnel(previous).keep(
+        "with that actual date in the earlier update", "DECM 8.0", lambda rows: rows[column].notna()
     )
     checked = funnel.rows
-    return RuleOutput(shown, len(flagged), len(checked), checked=checked, funnel=funnel)
+    note = _earlier_tasks_note(previous, checked=len(checked), deleted=len(before) - len(common))
+    return RuleOutput(shown, len(flagged), len(checked), note=note, checked=checked, funnel=funnel)
 
 
 @rule("decm_06a504a_actual_starts_changed", "%")
 def decm_06a504a_actual_starts_changed(context, status_period_days: float = STATUS_PERIOD_DAYS) -> RuleOutput:
     """Actual date changed since the previous update.
-    Counts: changed / with that actual date
+    Counts: changed / with that actual date in the earlier update
 
-    06A504a: X/Y <= 10%, Y = tasks with an actual start; compared with the update one status period
-    earlier
+    06A504a: X/Y <= 10%, Y = tasks with an actual start in the update one status period earlier
+    (block 10 step 1). UNRESOLVED: a task deleted since stays in Y and not in X
     """
     return _actual_date_changed(context, "act_start_date", status_period_days)
 
@@ -341,10 +350,10 @@ def decm_06a504a_actual_starts_changed(context, status_period_days: float = STAT
 @rule("decm_06a504b_actual_finishes_changed", "%")
 def decm_06a504b_actual_finishes_changed(context, status_period_days: float = STATUS_PERIOD_DAYS) -> RuleOutput:
     """Actual date changed since the previous update.
-    Counts: changed / with that actual date
+    Counts: changed / with that actual date in the earlier update
 
-    06A504b: X/Y <= 10%, Y = tasks with an actual finish; compared with the update one status period
-    earlier
+    06A504b: X/Y <= 10%, Y = tasks with an actual finish in the update one status period earlier
+    (block 10 step 1). UNRESOLVED: a task deleted since stays in Y and not in X
     """
     return _actual_date_changed(context, "act_end_date", status_period_days)
 

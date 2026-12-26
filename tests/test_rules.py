@@ -4,6 +4,8 @@ The cases target where P6 and DCMA disagree, since that is where a wrong populat
 or exemption would silently shift a result.
 """
 
+import re
+
 import pandas as pd
 import pytest
 from rulekit import STANDARDS, codes, counts, links, run
@@ -1793,6 +1795,111 @@ def test_decm_actuals_changed_needs_the_previous_update():
     assert run_metric(DECM["06A504a"], AnalysisContext(week, SnapshotStore([w1, week]))).status == "n/a"  # 7 days
 
 
+def one_month_later(metric_id, before, now):
+    """``metric_id`` on the update of 30 March, ``now``, compared with the one of 2 March, ``before``."""
+    from xerscope.store import SnapshotStore
+
+    store = SnapshotStore([snap(before), snap(now, data_date="2026-03-30 08:00")])
+    return run_metric(DECM[metric_id], AnalysisContext(store[1], store))
+
+
+def dated(metric_id, code, day):
+    """An activity whose actual start (06A504a) or actual finish (06A504b) is ``day``."""
+    if metric_id == "06A504a":
+        return active(code, act_start_date=f"{day} 08:00")
+    return done(code, act_start_date="2026-02-09 08:00", act_end_date=f"{day} 17:00")
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("metric_id", ["06A504a", "06A504b"])
+def test_actuals_changed_divides_by_the_activities_dated_in_the_earlier_update(metric_id):
+    """06A504a v8.0 block 10 step 1: "Identify and count the total number of tasks/activities & milestones with
+    an actual start date in the previous month IMS; this is the denominator (Y)"; 06A504b says the same of the
+    actual finish. Block 7: "X/Y <= 10%".
+
+    Partition "dated since". Dated in the earlier month: A and B, Y = 2. A's date moves by one day, B's does not:
+    X = 1. N0 to N7 get their date on 16 March, after the earlier month: not in Y. 1 / 2 = 50 %, over 10 %."""
+    since = [f"N{i}" for i in range(8)]
+    before = [dated(metric_id, "A", "2026-02-25"), dated(metric_id, "B", "2026-02-25"), *map(todo, since)]
+    now = [
+        dated(metric_id, "A", "2026-02-26"),
+        dated(metric_id, "B", "2026-02-25"),
+        *(dated(metric_id, code, "2026-03-16") for code in since),
+    ]
+    found = one_month_later(metric_id, before, now)
+    assert (counts(found), found.value, found.status, codes(found)) == ((1, 2), 50.0, "fail", ["A"])
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("metric_id", ["06A504a", "06A504b"])
+def test_actuals_changed_keeps_a_deleted_activity_in_the_denominator(metric_id):
+    """06A504a / b v8.0 block 10 step 1: Y is counted in "the previous month's IMS".
+
+    Partition "deleted since". A and B are dated in the earlier month: Y = 2, though B is gone from this one."""
+    before = [dated(metric_id, "A", "2026-02-25"), dated(metric_id, "B", "2026-02-25")]
+    found = one_month_later(metric_id, before, [dated(metric_id, "A", "2026-02-25")])
+    assert found.denominator == 2
+
+
+@pytest.mark.oracle("characterization")
+@pytest.mark.parametrize("metric_id", ["06A504a", "06A504b"])
+def test_actuals_changed_notes_a_deleted_activity_and_does_not_count_it_as_changed(metric_id):
+    """UNRESOLVED: 06A504a / b v8.0 block 10 step 2 compares the date "from the current month's IMS", and a deleted
+    activity has none; the sheet does not say whether it is changed. Convention kept here: not in X, and the note
+    says how many there are.
+
+    Partition "deleted since". A keeps its date, B is deleted: X = 0, 0 / 2 passes, and the note holds the count 1."""
+    before = [dated(metric_id, "A", "2026-02-25"), dated(metric_id, "B", "2026-02-25")]
+    found = one_month_later(metric_id, before, [dated(metric_id, "A", "2026-02-25")])
+    assert (found.numerator, found.status, codes(found)) == (0, "pass", [])
+    assert re.search(r"\b1\b", found.note), found.note
+
+
+@pytest.mark.oracle("characterization")
+@pytest.mark.parametrize("metric_id", ["06A504a", "06A504b"])
+def test_actuals_changed_notes_the_update_whose_tasks_are_checked(metric_id):
+    """The note goes with the sets in the exports: it says the ``checked`` rows are those of the update of 2 March.
+
+    Decision table: nothing deleted, the update alone; B deleted, the update and the count 1; nothing dated in the
+    earlier update, no rows to place: "nothing to check"."""
+    a, b = dated(metric_id, "A", "2026-02-25"), dated(metric_id, "B", "2026-02-25")
+    assert one_month_later(metric_id, [a, b], [a, b]).note == "checked: tasks of the update of 2026-03-02"
+    deleted = one_month_later(metric_id, [a, b], [a])
+    assert deleted.note == "checked: tasks of the update of 2026-03-02, 1 of them deleted since"
+    assert one_month_later(metric_id, [todo("A")], [a]).note == "nothing to check"
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("metric_id", ["06A504a", "06A504b"])
+def test_actuals_changed_is_na_when_nothing_was_dated_in_the_earlier_update(metric_id):
+    """06A504a / b v8.0 block 10 step 1: Y is counted in "the previous month's IMS".
+
+    Partition "nothing dated earlier". A gets its date after the earlier month: Y = 0, X/Y has no value."""
+    found = one_month_later(metric_id, [todo("A")], [dated(metric_id, "A", "2026-03-16")])
+    assert (counts(found), found.status) == ((0, 0), "n/a")
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("metric_id", ["06A504a", "06A504b"])
+@pytest.mark.parametrize(("changed", "share_pct", "status"), [(1, 10.0, "pass"), (2, 20.0, "fail")])
+def test_actuals_changed_passes_at_ten_percent_of_the_earlier_update(metric_id, changed, share_pct, status):
+    """06A504a / b v8.0 block 7: "X/Y <= 10%"; block 10 step 1: Y is counted in "the previous month's IMS".
+
+    Boundary value. Ten activities dated in the earlier month: Y = 10. One changed, 1 / 10 = 10 %, on the
+    threshold: pass. Two changed, 2 / 10 = 20 %: fail. Ten more dated since are not in Y (with them the shares
+    would read 5 % and 10 %, both passing)."""
+    earlier = [f"E{i}" for i in range(10)]
+    since = [f"N{i}" for i in range(10)]
+    before = [*(dated(metric_id, code, "2026-02-25") for code in earlier), *map(todo, since)]
+    now = [
+        *(dated(metric_id, code, "2026-02-26") for code in earlier[:changed]),
+        *(dated(metric_id, code, "2026-02-25") for code in earlier[changed:]),
+        *(dated(metric_id, code, "2026-03-16") for code in since),
+    ]
+    found = one_month_later(metric_id, before, now)
+    assert (counts(found), found.value, found.status) == ((changed, 10), share_pct, status)
+
+
 def test_decm_06a506b_counts_incomplete_tasks_only():
     """06A506b v8.0, block 6: "X = Count of incomplete tasks/activities & milestones with either forecast
     start or" "forecast finish on or before the status date"; block 9: "Incomplete tasks/activities or
@@ -2036,7 +2143,7 @@ def test_decm_06a204b_own_baseline_reads_planned_starts():
 
 
 def test_actuals_changed_counts_a_removed_date_on_both_sides():
-    """A loses its actual start, B's moves: 2 of the 2 activities dated in either update
+    """A loses its actual start, B's moves: 2 of the 2 activities dated in the earlier update
     (the share was 200 % when the denominator counted only today's dates)."""
     from xerkit import active, todo
 

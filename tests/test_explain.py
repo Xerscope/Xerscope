@@ -89,6 +89,24 @@ def test_parameters_show_standard_and_defaults(results, store):
     assert {origin for _name, _value, origin in lines} == {"standard", "default"}
 
 
+@pytest.mark.oracle("characterization")
+@pytest.mark.parametrize(("metric_id", "reported"), [("06A504a", "started"), ("06A504b", "finished")])
+def test_changed_actual_dates_say_the_tasks_checked_are_those_of_the_earlier_update(results, metric_id, reported):
+    """The sets list rows of an update a month older: the population says so before the reader opens them.
+
+    Decision table: 06A504a says "started", 06A504b "finished"; 06A506c, whose population is the update shown,
+    keeps the 28 days sentence and says nothing of the kind."""
+    population = {r.metric.id: explain(r).population for r in results if r.metric.id in (metric_id, "06A506c")}
+    compared = "Compared with the latest update at least 28 days older."
+    checked = (
+        f"Checked = the tasks {reported} in that earlier update: a task {reported} since is excluded, one deleted "
+        "since is still checked. Those not counted are listed with the status and dates they had there."
+    )
+    assert population[metric_id][-2:] == [compared, checked]
+    assert compared in population["06A506c"]
+    assert not any("earlier update" in line for line in population["06A506c"])
+
+
 def test_link_rules_word_exclusions_on_the_successor():
     from xerscope.analysis.explain import _population
     from xerscope.analysis.rules import RULES
