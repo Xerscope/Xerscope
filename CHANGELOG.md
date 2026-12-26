@@ -66,6 +66,11 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Finishes to come: the tasks the plan asks to finish in the window, for the whole project or one part of the work
   (**Part of the work**), those already due first, in a table, in the Gantt and as a CSV. The steps say what was left
   out (NDIA PASEG v6.1, 10.4.8, for milestones and level of effort); the list and its order are xerscope's.
+- `xerscope recovery FILE`: the working days each driving task, lag or date holds the finish of one update, or of a
+  milestone (`--milestone ID`), each found by recalculating the schedule without it; the lag after a complete task
+  counts while it runs. This is the critical path drag, by its published definition; P6 has no such field. The days of
+  two rows do not add up. The command says when some rows can be missing: before work placed by the calendars of its
+  resources, or before an expected finish that a link puts aside. `--out` writes the table.
 
 ### Changed
 

@@ -10,7 +10,7 @@ from pathlib import Path
 import asklex
 import pandas as pd
 import pytest
-from xerkit import ROOT_WBS, todo, xer_text
+from xerkit import FM, ROOT_WBS, hours, labour_assignment, todo, with_second_project, xer_text
 
 from xerscope import cli
 from xerscope.analysis import builtin_standards, compare_counts, query
@@ -631,3 +631,134 @@ def test_check_help_names_every_built_in_standard(capsys):
 def test_the_head_of_the_module_names_every_command():
     listed = re.search(r"\{(.*)\}", cli.__doc__)[1].split(",")
     assert listed == list(cli.COMMANDS)
+
+
+def recovery_file(folder: Path) -> Path:
+    """The example of van den Berg, "Drag and Drag Cost: What Your Schedule Isn't Telling You", on a seven-day calendar
+    from 2 March 2026: Fit out (A, 25 d) beside B (15 d) then C (6 d), both before Hand over (D, 10 d)."""
+    durations = {"A": 25, "B": 15, "C": 6, "D": 10}
+    names = {"A": "Fit out", "D": "Hand over"}
+    tasks = [
+        todo(code, clndr_id="C7D", task_name=names.get(code, code), **hours(8 * days))
+        for code, days in durations.items()
+    ]
+    links = [("A", "D", "FS", 0), ("B", "C", "FS", 0), ("C", "D", "FS", 0)]
+    path = folder / "a.xer"
+    path.write_text(xer_text(tasks, links, project={"clndr_id": "C7D"}))
+    return path
+
+
+@pytest.mark.oracle("standard")
+def test_recovery_prints_the_finish_the_counts_and_the_days_each_task_holds(capsys, tmp_path):
+    """Published example: "The Project takes 25 + 10 = 35 days", day 35 from 2 March = 5 April; "Drag of A: 35 − 31 = 4
+    days"; "Drag of D: 35 − 25 = 10 days". B and C do not drive: two driving tasks, two rows, most days first."""
+    lines = run(capsys, "recovery", recovery_file(tmp_path)).splitlines()
+    assert "Finish recalculated: 2026-04-05" in lines
+    assert "2 driving tasks with work left, 0 lags and 0 dates lead to it; 2 win days alone." in lines
+    rows = [" ".join(line.split()) for line in lines if "Remaining duration" in line]
+    assert rows == [
+        "duration D Hand over Remaining duration 10.0 10.0",
+        "duration A Fit out Remaining duration 25.0 4.0",
+    ]
+
+
+@pytest.mark.oracle("property")
+def test_recovery_prints_a_lag_with_the_task_it_comes_after(capsys, tmp_path):
+    """Lay (A, 5 d), 5 d to dry, Paint (B, 5 d), weekdays from 2 March: 15 d, finish 20 March. Each of the three holds
+    5 d; a lag is read with its predecessor, and its size is that of the lag."""
+    path = tmp_path / "lag.xer"
+    tasks = [todo("A", task_name="Lay", **hours(40)), todo("B", task_name="Paint", **hours(40))]
+    path.write_text(xer_text(tasks, [("A", "B", "FS", 40)]))
+    lines = [" ".join(line.split()) for line in run(capsys, "recovery", path).splitlines()]
+    assert "2 driving tasks with work left, 1 lag and 0 dates lead to it; 3 win days alone." in lines
+    assert "lag B Paint Lag FS after A 5.0 5.0" in lines
+
+
+@pytest.mark.oracle("standard")
+def test_recovery_reads_the_finish_of_the_milestone_asked(capsys, tmp_path):
+    """Same example, the finish of A in place of the project's: A ends on day 25 = 26 March. Nothing runs beside it
+    towards that finish, so all its 25 d are won when it is set to 0."""
+    lines = run(capsys, "recovery", recovery_file(tmp_path), "--milestone", "A").splitlines()
+    assert "Finish recalculated: 2026-03-26" in lines
+    rows = [" ".join(line.split()) for line in lines if "Remaining duration" in line]
+    assert rows == ["duration A Fit out Remaining duration 25.0 25.0"]
+
+
+@pytest.mark.oracle("standard")
+def test_recovery_writes_the_table_where_out_says(capsys, tmp_path):
+    """--out: the columns of the table and its two rows, D 10 d won of 10, A 4 of 25 (same published example)."""
+    dest = tmp_path / "days.csv"
+    run(capsys, "recovery", recovery_file(tmp_path), "--out", dest)
+    table = pd.read_csv(dest)
+    assert list(table.columns) == ["kind", "task_code", "task_name", "what", "pred_code", "size_d", "won_wd"]
+    assert table[["task_code", "size_d", "won_wd"]].values.tolist() == [["D", 10, 10], ["A", 25, 4]]
+
+
+@pytest.mark.oracle("property")
+def test_recovery_refuses_an_unknown_milestone_in_one_line(capsys, tmp_path):
+    """Invalid partition of --milestone: exit code 2 and one line on stderr that names the Activity ID."""
+    assert stops("recovery", str(recovery_file(tmp_path)), "--milestone", "NOPE")
+    assert capsys.readouterr().err.splitlines() == ["xerscope: no open task NOPE in this update"]
+
+
+@pytest.mark.oracle("property")
+def test_recovery_warns_of_tasks_placed_by_their_resources_only_when_there_are_some(capsys, tmp_path):
+    """Decision table on the driving tasks: one resource-dependent (10 d of a resource on its own calendar), or none.
+    The count then ends with a sentence that gives their number and what the table can miss."""
+    resource = {"rsrc_id": "R1", "rsrc_short_name": "R1", "rsrc_type": "RT_Labor", "clndr_id": "C8"}
+    path = tmp_path / "resource.xer"
+    path.write_text(
+        xer_text(
+            [todo("A", task_type="TT_Rsrc", **hours(80))],
+            resources=[resource],
+            assign=[labour_assignment("A", "R1", 80)],
+        )
+    )
+    said = " ".join(run(capsys, "recovery", path).split())
+    assert "1 driving task with work left" in said
+    assert "1 of them depends on the calendars of its resources" in said
+    assert "can win days not listed here." in said
+    assert "not listed here" not in run(capsys, "recovery", recovery_file(tmp_path))
+
+
+@pytest.mark.oracle("property")
+def test_recovery_says_how_many_of_the_driving_tasks_win_days_alone(capsys, tmp_path):
+    """Two equal chains: A (5 d), then B and C (5 d each), then D (5 d). Four tasks lead to the finish; B at 0 leaves C
+    on the same day, and the reverse, so two win days alone."""
+    path = tmp_path / "chains.xer"
+    links = [("A", "B", "FS", 0), ("A", "C", "FS", 0), ("B", "D", "FS", 0), ("C", "D", "FS", 0)]
+    path.write_text(xer_text([todo(code, **hours(40)) for code in "ABCD"], links))
+    said = run(capsys, "recovery", path)
+    assert "4 driving tasks with work left, 0 lags and 0 dates lead to it; 2 win days alone." in said
+
+
+@pytest.mark.oracle("property")
+def test_recovery_reads_the_project_asked(capsys, tmp_path):
+    """Partition of --project, a file with two projects: T, the example of van den Berg (finish 5 April), and OTHER, one
+    task of 10 d from 2 March on weekdays (finish 13 March)."""
+    path = recovery_file(tmp_path)
+    path.write_text(with_second_project(path.read_text(), "OTHER", ["Z"], "2026-03-02 08:00"))
+    assert "Finish recalculated: 2026-04-05" in run(capsys, "recovery", path, "--project", "T")
+    assert "Finish recalculated: 2026-03-13" in run(capsys, "recovery", path, "--project", "OTHER")
+
+
+@pytest.mark.oracle("property")
+def test_recovery_warns_when_a_link_puts_an_expected_finish_aside(capsys, tmp_path):
+    """A (10 d) and B (12 d, expected finish 4 March), A-B FF: the link, on 13 March, puts the expected finish aside.
+    Without A it would apply: a task the table does not list wins days, and the count says so."""
+    tasks = [todo("A", **hours(80)), todo("B", expect_end_date="2026-03-04 17:00", **hours(96))]
+    path = tmp_path / "expected.xer"
+    path.write_text(xer_text(tasks, [("A", "B", "FF", 0)], sched={"sched_use_expect_end_flag": "Y"}))
+    said = " ".join(run(capsys, "recovery", path).split())
+    assert "1 of them has an expected finish that a link puts aside" in said
+    assert "can win days not listed here." in said
+
+
+@pytest.mark.oracle("property")
+def test_recovery_refuses_a_milestone_that_is_as_late_as_possible_in_one_line(capsys, tmp_path):
+    """Invalid partition of --milestone: exit code 2 and one line on stderr that says what the milestone is."""
+    path = tmp_path / "late.xer"
+    path.write_text(xer_text([todo("A", **hours(40)), todo("M", cstr_type="CS_ALAP", **FM)], [("A", "M", "FS", 0)]))
+    assert stops("recovery", str(path), "--milestone", "M")
+    (line,) = capsys.readouterr().err.splitlines()
+    assert line.startswith("xerscope: M is As Late As Possible")

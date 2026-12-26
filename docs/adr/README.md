@@ -87,6 +87,7 @@ A technical change presented as Problem / Options / Choice / Verification (CONTR
 | [ADR-0048](0048-the-relay-and-the-services-on-two-machines.md) | The relay and the services may run on two virtual machines, the firewall between them | Accepted | 2026-12-25 |
 | [ADR-0049](0049-analysis-foldered-by-what-is-compared.md) | The modules of analysis are foldered by what they compare | Accepted | 2026-12-23 |
 | [ADR-0052](0052-finishes-asked-beside-the-most-ever-done.md) | The finishes a plan asks for are read beside the most the site ever finished, and beside the baseline's busiest window | Accepted | 2026-12-25 |
+| [ADR-0053](0053-critical-path-drag-by-recalculation-recovery-by-minimum-cut.md) | Critical path drag by recalculation, recovery by minimum cut | Accepted | 2026-12-25 |
 
 ## Pending
 

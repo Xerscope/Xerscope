@@ -163,6 +163,20 @@ identical (234 differ).
 - [ ] **Duration cuts followed** (`analysis/updates/duration_cuts.py`): suspended time is taken off the actual
       duration on the word of the P6 Professional 24 help; not measured on version 26.
 - [ ] Not implemented: discipline to contract mapping, time impact analysis (MIP 3.7).
+- [ ] **Days held by one task, with resource-dependent work** (`driving_network.py`): work placed by the calendars of its
+      resources can start after everything that holds it, and what comes before it can then win days that `xerscope
+      recovery` does not list. On the held-out P6 corpus, 9 of the 806 durations, lags and constraints that win days in
+      the 189 files with such work on the driving network (at most 7.1 days, H29-03 A1020); none in the 172 others. The
+      command says when such work leads to the finish. To look at first: the opening of each driving assignment as a bound
+      of its own. Two of the 9 (H25-05 A1290, A1340) are tasks with a Mandatory Finish and an expected finish: at 0 the
+      expected finish goes, and the mandatory date applies again.
+- [ ] **Days held by one task before an expected finish put aside** (`driving_network.py`): a finish link later than an
+      expected finish puts it aside, and holds nothing when the task ends after the link's date too. Without that link
+      the expected finish applies: A 10 d, B 12 d expected on day 3, A-B FF, finish on day 12; A at 0 wins 9 days and
+      has no row. The command says when a driving task is in this case. It would take a second look at each such task:
+      the changes that every finish link into it passes by. No row missing for this in the 172 files above without
+      resource-dependent work.
+
 ## Dalux exports
 
 - [ ] **Titles and statuses read on no real export.** `dalux/columns.toml` marks three titles as provisional

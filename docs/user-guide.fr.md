@@ -1143,6 +1143,7 @@ d'une commande. Certaines options y figurent sans description.
 | `check` | Exécuter un standard | `paths` : un ou plusieurs fichiers ou dossiers |
 | `standards` | Lister les standards et les règles, ou afficher le modèle | Aucun |
 | `recalc` | Recalculer comme P6 et comparer avec les dates enregistrées | `paths` : un ou plusieurs fichiers ou dossiers |
+| `recovery` | Lister, pour chaque tâche, Lag ou date qui mène à la fin, les jours dont elle la retarde | `path` : un fichier, la mise à jour |
 | `changelog` | Lister ce qui a changé entre deux fichiers | `old`, puis `new` : deux fichiers |
 | `report` | Écrire le rapport hebdomadaire ou mensuel en un fichier HTML | `folder` : le dossier des mises à jour |
 | `export` | Écrire les tables Power BI | `folder` : un dossier |
@@ -1192,6 +1193,8 @@ ne prend pas de valeur.
 | `recalc` | `--out OUT` | Aucune | Écrit les dates et le Float recalculés de chaque activité dans ce CSV. Avec plusieurs fichiers, un CSV par fichier, nommé `<file name without extension>_<name given>`. |
 | `recalc` | `--report` | Désactivée | Regroupe les différences par forme d'activité. |
 | `recalc` | `--show SHOW` | `20` | Nombre de lignes de différences à afficher, pour les activités puis de nouveau pour les affectations. |
+| `recovery` | `--milestone ID` | La fin du projet | Lit à la place la fin de cette tâche non terminée, par son Activity ID. Un Level of Effort est refusé : il n'a pas de fin à lui. Une tâche As Late As Possible aussi : ce qui la suit fixe sa fin. |
+| `recovery` | `--out OUT` | Aucune | Écrit le tableau dans ce CSV, une ligne par tâche, Lag ou date qui gagne des jours. |
 | `changelog` | `--out OUT` | Aucune | Écrit chaque modification dans ce CSV, une ligne chacune. |
 | `report` | `--layout LAYOUT` | `weekly` | `weekly`, `management`, `delay`, `monthly`, `monthly_short`, `monthly_delay`, ou un `.toml` enregistré depuis la page **Report**. |
 | `report` | `--month YYYY-MM` | Le dernier mois | Mois du rapport, avec un modèle mensuel uniquement. |
@@ -1221,7 +1224,7 @@ ne prend pas de valeur.
 | `sample` | `--units UNITS` | `1` | Nombre d'unités de procédé du projet. Avec 120, plus de 3 000 activités. |
 | `lexicon` | `--word WORD` | Aucune | Affiche les mots lus comme celui-ci. |
 | `lexicon` | `--out OUT` | Aucune | Avec `build` : le dossier du lexique. Son sous-dossier `generated` doit exister. |
-| `info`, `check`, `recalc`, `changelog`, `report`, `export`, `pv-compare`, `dalux` | `--project PROJECT` | Choisi par règle | Nom court du projet (`PROJECT.proj_short_name`), exact et sensible à la casse, pour les fichiers qui contiennent plusieurs projets. `changelog` l'applique aux deux fichiers, `pv-compare` à la mise à jour. |
+| `info`, `check`, `recalc`, `recovery`, `changelog`, `report`, `export`, `pv-compare`, `dalux` | `--project PROJECT` | Choisi par règle | Nom court du projet (`PROJECT.proj_short_name`), exact et sensible à la casse, pour les fichiers qui contiennent plusieurs projets. `changelog` l'applique aux deux fichiers, `pv-compare` à la mise à jour. |
 
 Quand plusieurs options de Baseline de `check` sont données, la première qui existe l'emporte pour
 chaque mise à jour : la Baseline dans le fichier, puis le fichier `--baseline`, puis les dates
@@ -1241,6 +1244,7 @@ Le tableau suivant indique ce que chaque commande affiche sur la sortie standard
 | `check` | Par mise à jour, une ligne de titre `<standard name> · <file> · data date YYYY-MM-DD · baseline <label or none>`, puis un tableau : `id`, `check`, `target`, `actual` (deux décimales, sans unité), `found`, `total`, `status`. Un contrôle auquel manque sa Baseline ou sa mise à jour antérieure affiche `NaN`, `<NA>`, `<NA>` et `n/a`. Un contrôle dont la population est vide affiche `NaN`, `0`, `0` et `n/a`. Avec `--expect` : la comparaison, puis `all counts match` ou, sur stderr, `<n> difference(s)`. | Avec `--out` : un CSV avec les colonnes `file`, `data_date`, `id`, `group`, `check`, `description`, `target`, `result`, `count`, `actual`, `found`, `total`, `status`, `note`, annoncé par `written <path>`. Avec `--flagged` : les fichiers CSV des éléments trouvés. |
 | `standards` | Chaque standard intégré sous la forme `<id> <name> (<n> metrics)`, puis une ligne par contrôle avec son identifiant, son nom, sa cible et sa règle. | Avec `--template FILE` : le modèle, annoncé par `written <FILE>`. |
 | `recalc` | Par fichier : une ligne de titre avec le nombre d'activités, la Data Date et la fin recalculée ; une ligne par champ, `<identical> / <compared> identical`, pour `early_end_date`, `early_start_date`, `free_float_hr_cnt`, `late_end_date`, `late_start_date` et `total_float_hr_cnt` ; un tableau des différences (`task_code`, `field`, `stored`, `computed`, `gap_hr`, `agree`) ; la ligne des affectations ; les avertissements. | Avec `--out` : un CSV des valeurs recalculées, et non de la comparaison, avec les colonnes `task_code`, `status_code`, `es`, `ef`, `remaining_start`, `ls`, `lf`, `tf_hr`, `ff_hr`, `resource_dependent`, `longest_path`, `rem_override_hr`, `task_name`. |
+| `recovery` | La fin recalculée ; combien de tâches, de Lags et de dates mènent à cette fin, et combien gagnent des jours à eux seuls ; puis une ligne pour chacun de ces derniers : `kind`, `task_code`, `task_name`, `what` (la durée restante, le Lag ou la contrainte), `size_d` et `won_wd`, les jours ouvrés dont la fin avance quand on le retire. Les lignes ne s'additionnent pas. Le décompte signale quand des lignes peuvent manquer : avant un travail placé par les calendriers de ses ressources, ou avant une Expected Finish qu'un lien écarte. | Avec `--out` : un CSV avec les colonnes `kind`, `task_code`, `task_name`, `what`, `pred_code`, `size_d`, `won_wd`, annoncé par `written <path>`. Les noms ne sont pas anonymisés. |
 | `changelog` | Un tableau : `category`, `change`, `count`. Les catégories sont Project, Scope, Tasks, Durations, Relationships, Progress, Dates, Float, Constraints, Resources, Calendars et Options. | Avec `--out` : un CSV avec les colonnes `category`, `change`, `task_code`, `task_name`, `wbs_code`, `field`, `before`, `after`, `delta`, `unit`, annoncé par `written <file> (<n> changes)`. |
 | `report` | `written <file>`. | Le rapport, un fichier HTML qui s'ouvre hors ligne. Les noms ne sont pas anonymisés. |
 | `export` | Les quatre chemins écrits. | `dim_snapshot`, `fact_activity`, `fact_relationship` et `fact_assignment`, avec l'extension du format. Les tables ne sont pas anonymisées. |

@@ -1,6 +1,7 @@
 """Command line of ``xerscope``.
 
-``xerscope {app,info,check,standards,recalc,changelog,export,report,crosscheck,pv-compare,dalux,sample,lexicon}``.
+The commands, in the order of ``xerscope --help``:
+``{app,info,check,standards,recalc,recovery,changelog,export,report,crosscheck,pv-compare,dalux,sample,lexicon}``.
 """
 
 from __future__ import annotations
@@ -421,6 +422,68 @@ def _print_stored_assignment_dates(comparison, show: int) -> None:
     wrong = stored[~stored["agree"]]
     if len(wrong):
         print(wrong.head(show).to_string(index=False))
+
+
+def _args_recovery(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("path", help="the update to read (.xer)")
+    _add_project(parser)
+    parser.add_argument("--milestone", metavar="ID", help="the finish of this task in place of the project finish")
+    _add_out(parser, "write the table to this CSV")
+
+
+def _cmd_recovery(args: argparse.Namespace) -> int:
+    from .analysis.schedule.recovery.finish_levers import finish_levers
+    from .xer import load_snapshot
+
+    levers = finish_levers(load_snapshot(args.path, args.project), args.milestone)
+    print(f"Finish recalculated: {_when(levers.finish)}")
+    print(_what_leads_to_the_finish(levers))
+    if not levers.table.empty:
+        # a lag is read with its predecessor: "Lag FS after A1000"
+        what = (levers.table["what"] + " " + levers.table["pred_code"]).str.rstrip()
+        print(levers.table.assign(what=what).drop(columns="pred_code").to_string(index=False, na_rep=""))
+    if args.out:
+        _write_csv(levers.table, args.out)
+        print(f"\nwritten {args.out}")
+    return 0
+
+
+def _what_leads_to_the_finish(levers) -> str:
+    """How many tasks, lags and dates lead to the finish, how many win days alone, and what the table can miss."""
+    tasks, lags, dates = levers.driving["duration"], levers.driving["lag"], levers.driving["constraint"]
+    winning = len(levers.table)
+    said = (
+        f"{tasks} driving {_word(tasks, 'task')} with work left, {lags} {_word(lags, 'lag')} and "
+        f"{dates} {_word(dates, 'date')} lead to it; {winning} {_word(winning, 'wins', 'win')} days alone."
+    )
+    return " ".join([said, *_what_the_table_can_miss(levers)])
+
+
+def _what_the_table_can_miss(levers) -> list[str]:
+    """One sentence per kind of driving task before which a change can win days and have no row."""
+    reasons = [
+        (
+            levers.resource_dependent,
+            "depends on the calendars of its resources",
+            "depend on the calendars of their resources",
+        ),
+        (
+            levers.expected_finish_put_aside,
+            "has an expected finish that a link puts aside",
+            "have an expected finish that a link puts aside",
+        ),
+    ]
+    return [
+        f"{count} of them {_word(count, one, several)}: "
+        f"a task before {_word(count, 'it', 'them')} can win days not listed here."
+        for count, one, several in reasons
+        if count
+    ]
+
+
+def _word(count: int, singular: str, plural: str | None = None) -> str:
+    """The word that goes with a count; the plural adds an s unless given."""
+    return singular if count == 1 else plural or f"{singular}s"
 
 
 def _args_changelog(parser: argparse.ArgumentParser) -> None:
@@ -1056,6 +1119,7 @@ COMMANDS = {
     "check": ("run a standard (P6, DCMA or a .toml) on XER files", _args_check, _cmd_check),
     "standards": ("list standards and rules, or print the template", _args_standards, _cmd_standards),
     "recalc": ("reschedule like P6 and compare with the dates stored in the file", _args_recalc, _cmd_recalc),
+    "recovery": ("the days each driving task, lag or date holds the finish", _args_recovery, _cmd_recovery),
     "changelog": ("what changed between two XER files", _args_changelog, _cmd_changelog),
     "export": ("write BI tables (Power BI star schema)", _args_export, _cmd_export),
     "report": ("write the report of the latest update (HTML, prints to PDF)", _args_report, _cmd_report),

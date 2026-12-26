@@ -896,6 +896,47 @@ Pinned by tests/test_delay_by_code.py: hand cases (parallel, chain, start-to-sta
 start constraint, milestone, several values, not attributed) and 60 seeded random networks whose injected delays
 must be found again, the expected values coming from a forward pass written in the test.
 
+### 5.7 Days held by one task (analysis/schedule/recovery/finish_levers.py)
+
+The critical path drag, by its definition: "Set the activity's remaining duration to zero, reschedule, and see how far
+the Project finish moves. That movement is the drag" (J. van den Berg, "Drag and Drag Cost: What Your Schedule Isn't
+Telling You", 2026). Wikipedia ("Critical path drag") counts constraints as well: "the amount of time that an activity or
+constraint on the critical path is adding to the project duration". P6 has no such field; the lag is read the same way.
+Decision and options: [ADR-0053](adr/0053-critical-path-drag-by-recalculation-recovery-by-minimum-cut.md). Printed by
+`xerscope recovery`.
+
+| Quantity | Definition |
+|---|---|
+| `finish` | project finish of the forward pass on the options of the file, or early finish of the milestone asked; not the finish P6 stored. A milestone that is As Late As Possible is refused: what comes after it sets its finish, in the backward pass, and the network walked back does not describe it |
+| driving network | walked back from what finishes last: each open task is a start and a finish, joined by its duration and by what gives each its date in the forward pass: a link, the status date, a resume date, an external early start, a constraint, an expected finish. Under Retained Logic a complete task passes on the date its open predecessors give. An end from which nothing leads to the finish is left out: what comes before an expected finish does not move it |
+| `driving` | the candidates of that network: open tasks with work left (milestones and levels of effort left out), lags above 0 that move the date their link gives, dated constraints that hold an end. A lag from or to a complete task is one while part of it is still to run, or while it waits for open work; the lag between two complete tasks is not read |
+| `won_wd` | working days of the project calendar from the finish recalculated without the candidate to `finish`, two decimals: remaining duration at 0 (no units left on its assignments, no expected finish), lag at 0, or constraint removed. Rows at 0 or below are not listed |
+| `size_d` | remaining duration the engine runs (an expected finish may set it; the longest driving assignment of resource-dependent work), or the lag as written in the file, in days of the task's calendar; empty for a constraint |
+
+Only a candidate that every way through the network takes is recalculated. When one way avoids it, no date, duration
+or lag has changed along that way; its last finish is not earlier, so the candidate wins nothing. Two
+exceptions are in the limits below: an expected finish that a finish link puts aside, and a task with both an expected
+finish and a Mandatory Finish.
+
+Worked example (`test_the_days_held_are_those_of_the_worked_example_of_van_den_berg`): A 25 d beside B 15 d then C 6 d,
+both before D 10 d. The finish is day 35. A at 0: 21 + 10 = 31, 4 won. D at 0: 25, 10 won. B and C are not driving.
+
+Limits:
+
+- The days of two rows do not add up: once one is taken, another chain can lead.
+- The most one change can give, not a target: a task is not brought to 0 on site.
+- Work placed by the calendars of its resources can start after everything that holds it: a task, a lag or a date before
+  it can win days that are not listed. The command says how many such tasks lead to the finish
+  ([backlog.md](backlog.md), Delay analysis, for what was measured).
+- An expected finish is put aside when a finish link gives a later date: the task runs its own remaining duration, and can
+  end after that date too. The link then holds nothing, but without it the expected finish applies and the task has
+  another duration. A 10 d, B 12 d expected on day 3, A-B FF: the finish is day 12 and only B leads to it; A at 0
+  brings it to day 3, 9 days that are not listed. The command says how many driving tasks have such an expected finish.
+- A task at 0 loses its expected finish; when it also has a Mandatory Finish, that date applies again and can bring the
+  finish forward. The row is missing when another chain avoids the task, or when the expected finish leaves it no work.
+- The engine's own limits (section 6) apply, and no P6 output exists for this reading: the same edit in P6, then F9,
+  gives the finish to compare.
+
 ### 5.11 Duration cuts followed (analysis/updates/duration_cuts.py)
 
 A recovery is often a list of remaining durations made shorter before the work starts. The changelog shows each

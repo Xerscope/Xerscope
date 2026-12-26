@@ -997,6 +997,7 @@ of a command; some options are listed there without a description.
 | `check` | Run a standard | `paths`: one or more files or folders |
 | `standards` | List standards and rules, or print the template | None |
 | `recalc` | Reschedule like P6 and compare with the stored dates | `paths`: one or more files or folders |
+| `recovery` | List the days each driving task, lag or date holds the finish | `path`: one file, the update |
 | `changelog` | List what changed between two files | `old`, then `new`: two files |
 | `report` | Write the weekly or monthly report as one HTML file | `folder`: the folder of the updates |
 | `export` | Write the Power BI tables | `folder`: one folder |
@@ -1045,6 +1046,8 @@ The following table lists every option. *Off* is the default of an option that t
 | `recalc` | `--out OUT` | None | Write the recalculated dates and float of every activity to this CSV. With several files, one CSV per file, named `<file name without extension>_<name given>`. |
 | `recalc` | `--report` | Off | Group the differences by activity shape. |
 | `recalc` | `--show SHOW` | `20` | Number of difference lines to print, for activities and again for assignments. |
+| `recovery` | `--milestone ID` | The project finish | Read the finish of this open task instead, by its Activity ID. A Level of Effort is refused: it has no finish of its own. So is a task that is As Late As Possible: what comes after it sets its finish. |
+| `recovery` | `--out OUT` | None | Write the table to this CSV, one row per task, lag or date that wins days. |
 | `changelog` | `--out OUT` | None | Write every change to this CSV, one row each. |
 | `report` | `--layout LAYOUT` | `weekly` | `weekly`, `management`, `delay`, `monthly`, `monthly_short`, `monthly_delay`, or a `.toml` saved from the **Report** page. |
 | `report` | `--month YYYY-MM` | The last month | Month to report, with a monthly layout only. |
@@ -1074,7 +1077,7 @@ The following table lists every option. *Off* is the default of an option that t
 | `sample` | `--units UNITS` | `1` | Number of process units in the project. With 120, more than 3,000 activities. |
 | `lexicon` | `--word WORD` | None | Print the words read as this one. |
 | `lexicon` | `--out OUT` | None | With `build`: the lexicon folder. Its `generated` subfolder must exist. |
-| `info`, `check`, `recalc`, `changelog`, `report`, `export`, `pv-compare`, `dalux` | `--project PROJECT` | Chosen by rule | Project short name (`PROJECT.proj_short_name`), exact and case-sensitive, for files that hold several projects. `changelog` applies it to both files, `pv-compare` to the update. |
+| `info`, `check`, `recalc`, `recovery`, `changelog`, `report`, `export`, `pv-compare`, `dalux` | `--project PROJECT` | Chosen by rule | Project short name (`PROJECT.proj_short_name`), exact and case-sensitive, for files that hold several projects. `changelog` applies it to both files, `pv-compare` to the update. |
 
 When several baseline options of `check` are given, the first that exists wins for each update:
 the baseline in the file, then the `--baseline` file, then the planned dates, else none. The
@@ -1093,6 +1096,7 @@ The following table says what each command prints on standard output and what it
 | `check` | Per update, a title line `<standard name> · <file> · data date YYYY-MM-DD · baseline <label or none>`, then a table: `id`, `check`, `target`, `actual` (two decimals, no unit), `found`, `total`, `status`. A check that lacks its baseline or its earlier update prints `NaN`, `<NA>`, `<NA>` and `n/a`; a check with an empty population prints `NaN`, `0`, `0` and `n/a`. With `--expect`: the comparison, then `all counts match` or, on stderr, `<n> difference(s)`. | With `--out`: a CSV with the columns `file`, `data_date`, `id`, `group`, `check`, `description`, `target`, `result`, `count`, `actual`, `found`, `total`, `status`, `note`, announced by `written <path>`. With `--flagged`: the CSV files of the items found. |
 | `standards` | Each built-in standard as `<id> <name> (<n> metrics)`, then one line per check with its id, name, target and rule. | With `--template FILE`: the template, announced by `written <FILE>`. |
 | `recalc` | Per file: a title line with the number of activities, the data date and the recalculated finish; one line per field, `<identical> / <compared> identical`, for `early_end_date`, `early_start_date`, `free_float_hr_cnt`, `late_end_date`, `late_start_date` and `total_float_hr_cnt`; a table of the differences (`task_code`, `field`, `stored`, `computed`, `gap_hr`, `agree`); the assignments line; the warnings. | With `--out`: a CSV of the recalculated values, not of the comparison, with the columns `task_code`, `status_code`, `es`, `ef`, `remaining_start`, `ls`, `lf`, `tf_hr`, `ff_hr`, `resource_dependent`, `longest_path`, `rem_override_hr`, `task_name`. |
+| `recovery` | The recalculated finish; how many driving tasks, lags and dates lead to it and how many win days alone; then one line for each of these: `kind`, `task_code`, `task_name`, `what` (the remaining duration, the lag or the constraint), `size_d` and `won_wd`, the working days the finish comes forward when it is taken away. The rows do not add up. The count says when some rows can be missing: before work placed by the calendars of its resources, or before an expected finish that a link puts aside. | With `--out`: a CSV with the columns `kind`, `task_code`, `task_name`, `what`, `pred_code`, `size_d`, `won_wd`, announced by `written <path>`. Names are not anonymised. |
 | `changelog` | A table: `category`, `change`, `count`. The categories are Project, Scope, Tasks, Durations, Relationships, Progress, Dates, Float, Constraints, Resources, Calendars and Options. | With `--out`: a CSV with the columns `category`, `change`, `task_code`, `task_name`, `wbs_code`, `field`, `before`, `after`, `delta`, `unit`, announced by `written <file> (<n> changes)`. |
 | `report` | `written <file>`. | The report, one HTML file that opens offline. Names are not anonymised. |
 | `export` | The four paths written. | `dim_snapshot`, `fact_activity`, `fact_relationship` and `fact_assignment`, with the extension of the format. The tables are not anonymised. |
