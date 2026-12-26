@@ -16,8 +16,8 @@ from xerscope.analysis.schedule.baseline_resolution import (
     suggested_candidate,
     undecided_candidates,
 )
+from xerscope.app.base.session import cached_pmxml_index, content_sha256, parsed_snapshot
 from xerscope.app.baseline_file import separate_items
-from xerscope.app.session import cached_pmxml_index, content_sha256, parsed_snapshot
 from xerscope.app.xml_baselines import export_of, same_date_versions
 from xerscope.xer import Snapshot, XerError, is_pmxml
 from xerscope.xer.pmxml import DiskFile, PmxmlIndex

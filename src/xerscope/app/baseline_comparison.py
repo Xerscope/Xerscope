@@ -10,11 +10,11 @@ import streamlit as st
 from xerscope.analysis import Baseline
 from xerscope.analysis.against_baseline.ev_since_baseline import compared_baselines, comparison_reading
 from xerscope.analysis.schedule.baseline import relinked
-from xerscope.app import ui
+from xerscope.app.base import ui
+from xerscope.app.base.session import BASELINE_SCOPE, cached_pmxml_index, content_sha256, parsed_snapshot, session_cache
 from xerscope.app.baseline_file import drafted_baseline_file
 from xerscope.app.baselines import baseline_held_by_file, data_identity
 from xerscope.app.kept_baselines import kept_by_update
-from xerscope.app.session import BASELINE_SCOPE, cached_pmxml_index, content_sha256, parsed_snapshot, session_cache
 from xerscope.app.window_draft import WindowDraft
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot, XerError, is_pmxml

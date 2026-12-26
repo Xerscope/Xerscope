@@ -5,7 +5,7 @@ localhost binding) applies whatever the Streamlit version (1.66 also reads it ne
 script). Debug, block 12, shows what was read.
 
 Streamlit installs this script as the ``__main__`` module of each run. A file-reading worker
-(``app/reading.py``, start method ``spawn``) runs the parent's ``__main__`` file again, as
+(``app/base/reading.py``, start method ``spawn``) runs the parent's ``__main__`` file again, as
 "__mp_main__", before its first task; the guard at the bottom keeps the app, and Streamlit, out of
 the workers (Python documentation, multiprocessing, "Safe importing of main module").
 """
@@ -22,11 +22,11 @@ def main() -> None:
     # Allow `streamlit run src/xerscope/app/streamlit_app.py` without installing the package.
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-    from xerscope.app import ui
     from xerscope.app.access import sign_in
+    from xerscope.app.base import ui
+    from xerscope.app.base.session import debug_page, set_page_shown
+    from xerscope.app.base.theme import apply_style
     from xerscope.app.loading import sidebar_loader
-    from xerscope.app.session import debug_page, set_page_shown
-    from xerscope.app.theme import apply_style
 
     # an emoji favicon is a data: URL the browser builds; a :material/ icon is fetched from fonts.gstatic.com,
     # the one request the page would send outside the site (deploy/Caddyfile forbids it)

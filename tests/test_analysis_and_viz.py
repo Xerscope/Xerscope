@@ -20,8 +20,8 @@ from xerscope.analysis.readings import READINGS
 from xerscope.analysis.schedule.wbs import rollup
 from xerscope.analysis.updates.activity_trail import logic_by_update
 from xerscope.analysis.updates.relationship_changes import relationship_changes
-from xerscope.app import theme as app_theme
-from xerscope.app import ui
+from xerscope.app.base import theme as app_theme
+from xerscope.app.base import ui
 from xerscope.viz import categorise, gantt_assets, gantt_data, gantt_rows
 from xerscope.viz.charts import (
     ACCENT,
@@ -262,7 +262,7 @@ def test_captions_reach_wcag_aa_on_every_background():
     """WCAG 2.2 SC 1.4.3, 4.5:1. A caption is the theme's text at the opacity style.css gives it. At
     Streamlit's own 60 % the light theme falls short on two surfaces: 4.45 on a panel (#F7F5F1) and
     4.43 on the sidebar (#F4F1EC), measured in the browser on the sidebar's baseline line."""
-    css = (Path(xerscope.__file__).parent / "app" / "style.css").read_text(encoding="utf-8")
+    css = (Path(xerscope.__file__).parent / "app" / "base" / "style.css").read_text(encoding="utf-8")
     share = float(re.search(r'^\[data-testid="stCaptionContainer"\] \{ opacity: ([\d.]+); \}$', css, re.M).group(1))
     # the caption that holds a link fades its text alone, by the same share
     assert f"color-mix(in srgb, currentColor {share:.0%}, transparent)" in css
@@ -287,7 +287,7 @@ def test_the_outline_of_a_field_reaches_3_to_1_on_every_background():
     (measured in the browser on the Audit page), so a field at rest read as part of the page.
     style.css outlines the fields with the text colour at a share of its own for each theme; the
     outline is drawn over the field's fill and read against what surrounds it."""
-    css = (Path(xerscope.__file__).parent / "app" / "style.css").read_text(encoding="utf-8")
+    css = (Path(xerscope.__file__).parent / "app" / "base" / "style.css").read_text(encoding="utf-8")
     mixed = r"color-mix\(in srgb, currentColor (\d+)%, transparent\)"
     shares = re.search(rf"^  --xs-field: light-dark\({mixed}, {mixed}\);$", css, re.M).groups()
     for (mode, theme), share in zip(_themes().items(), shares, strict=True):  # light, then dark
@@ -306,7 +306,7 @@ def test_a_text_button_under_the_pointer_takes_the_accent_not_the_primary_colour
     """WCAG 2.2 SC 1.4.3. Streamlit colours the text of a text-only button with primaryColor under the
     pointer; the dark theme's primaryColor is for white text on it (3.6:1 on the sidebar, 3.4:1 on the
     page). style.css gives it the accent, which reads on every surface of each theme."""
-    css = (Path(xerscope.__file__).parent / "app" / "style.css").read_text(encoding="utf-8")
+    css = (Path(xerscope.__file__).parent / "app" / "base" / "style.css").read_text(encoding="utf-8")
     states = [f'[data-testid="stBaseButton-tertiary"]:{state}' for state in ("hover", "focus-visible", "active")]
     assert ",\n".join(states) + " { color: var(--accent); }\n" in css
     for mode, theme in _themes().items():

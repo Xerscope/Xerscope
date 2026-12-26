@@ -11,7 +11,7 @@ import streamlit as st
 from xerscope.viz.charts import ACCENT, SERIES, STATUS
 
 STYLE = Path(__file__).parent / "style.css"
-STATIC = Path(__file__).parent / "static"
+STATIC = Path(__file__).parents[1] / "static"
 # The theme's fonts (.streamlit/config.toml, [[theme.fontFaces]]): (family, weights, file in app/static/).
 FONT_FILES = [
     ("Hanken Grotesk", "100 900", "HankenGrotesk-latin-wght.woff2"),

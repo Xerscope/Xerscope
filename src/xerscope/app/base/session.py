@@ -8,7 +8,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from xerscope.app import ui
+from xerscope.app.base import ui
 from xerscope.store import SnapshotStore
 from xerscope.xer import XER_SUFFIXES, Snapshot, is_pmxml, load_snapshot
 from xerscope.xer.pmxml import DiskFile, PmxmlIndex, index_pmxml

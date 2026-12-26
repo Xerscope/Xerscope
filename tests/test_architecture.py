@@ -84,7 +84,7 @@ ENTRY_POINTS = {"query": "ask"}  # there too: what the rest of xerscope imports 
 FOLDER_LIMIT = 10  # modules in one folder
 CROWDED = {
     "analysis/ask": 13,
-    "app": 34,
+    "app": 25,
     "app/views": 16,
 }  # folder over the limit -> its modules today: it only shrinks
 
@@ -210,37 +210,37 @@ def test_no_module_takes_a_private_name_of_another():
 APP = Path(__file__).resolve().parents[1] / "src" / "xerscope" / "app"
 APP_EDGES = {  # module -> exactly the app modules it imports
     "__init__": set(),
-    "code_picker": set(),
+    "base.code_picker": set(),
     "expected_finish_forms": set(),
     "gantt_drawing": set(),
-    "glossary": set(),
-    "reading": set(),
+    "base.glossary": set(),
+    "base.reading": set(),
     "recalculation_departures": set(),
-    "table_filters": set(),
-    "theme": set(),
-    "ui": {"glossary", "table_filters", "theme"},
-    "explanation_panel": {"ui"},
-    "task_panel": {"ui"},
-    "activity_details": {"ui"},
-    "xml_baselines": {"ui"},
-    "session": {"ui"},
-    "file_headers": {"ui"},
-    "kept_baselines": {"session"},
-    "baseline_file": {"file_headers", "kept_baselines", "session"},
-    "baseline_export": {"baseline_file", "session", "xml_baselines"},
-    "baselines": {"baseline_export", "baseline_file", "kept_baselines", "session", "ui"},
+    "base.table_filters": set(),
+    "base.theme": set(),
+    "base.ui": {"base.glossary", "base.table_filters", "base.theme"},
+    "explanation_panel": {"base.ui"},
+    "task_panel": {"base.ui"},
+    "activity_details": {"base.ui"},
+    "xml_baselines": {"base.ui"},
+    "base.session": {"base.ui"},
+    "base.file_headers": {"base.ui"},
+    "kept_baselines": {"base.session"},
+    "baseline_file": {"base.file_headers", "kept_baselines", "base.session"},
+    "baseline_export": {"baseline_file", "base.session", "xml_baselines"},
+    "baselines": {"baseline_export", "baseline_file", "kept_baselines", "base.session", "base.ui"},
     "cache": {"baselines"},
-    "ask_field": {"cache", "loading", "ui"},
-    "window_draft": {"baseline_file", "kept_baselines", "session", "ui"},
-    "baseline_comparison": {"baseline_file", "baselines", "kept_baselines", "session", "ui", "window_draft"},
+    "ask_field": {"cache", "loading", "base.ui"},
+    "window_draft": {"baseline_file", "kept_baselines", "base.session", "base.ui"},
+    "baseline_comparison": {"baseline_file", "baselines", "kept_baselines", "base.session", "base.ui", "window_draft"},
     "baseline_window": {
         "baseline_comparison",
         "baseline_export",
         "baseline_file",
         "baselines",
-        "session",
+        "base.session",
         "access.sign_in",
-        "ui",
+        "base.ui",
         "window_draft",
         "xml_baselines",
     },
@@ -250,25 +250,32 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "baseline_window",
         "baselines",
         "kept_baselines",
-        "session",
-        "ui",
+        "base.session",
+        "base.ui",
         "window_draft",
     },
-    "files_window": {"baseline_window", "file_headers", "session", "access.sign_in", "ui", "window_draft"},
+    "files_window": {
+        "baseline_window",
+        "base.file_headers",
+        "base.session",
+        "access.sign_in",
+        "base.ui",
+        "window_draft",
+    },
     "loading": {
         "baseline_warnings",
         "files_window",
         "kept_baselines",
-        "reading",
-        "session",
+        "base.reading",
+        "base.session",
         "access.sign_in",
-        "ui",
+        "base.ui",
         "window_draft",
     },
-    "downloads": {"baseline_file", "session"},
-    "sets": {"downloads", "session", "ui"},
-    "xer_columns": {"table_filters"},
-    "diagnostic": {"expected_finish_forms", "recalculation_departures", "table_filters", "xer_columns"},
+    "downloads": {"baseline_file", "base.session"},
+    "sets": {"downloads", "base.session", "base.ui"},
+    "base.xer_columns": {"base.table_filters"},
+    "diagnostic": {"expected_finish_forms", "recalculation_departures", "base.table_filters", "base.xer_columns"},
     "state": {
         "baseline_export",
         "baseline_warnings",
@@ -276,14 +283,14 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "baselines",
         "downloads",
         "loading",
-        "session",
-        "ui",
+        "base.session",
+        "base.ui",
         "window_draft",
     },
     "access.id_token": set(),  # the ID token of the remote stack verified (ADR-0031)
     "remote_server": {"access.sign_in"},  # the server of the remote stack (ADR-0031): each HTTP request checked
     "access.sign_in": {"access.id_token"},  # the reader of the remote stack (ADR-0031): readers file, limits
-    "streamlit_app": {"loading", "session", "access.sign_in", "theme", "ui"},
+    "streamlit_app": {"loading", "base.session", "access.sign_in", "base.theme", "base.ui"},
 }
 BASELINE_DOMAIN = {
     "kept_baselines",
@@ -299,7 +306,6 @@ BASELINE_DOMAIN = {
 # The folders of app/ (ADR-0049). Each imports only the ones before it; the pages and the scripts read them all.
 APP_FOLDERS = ["access", "base", "baseline", "files", "page", "debug"]
 APP_STILL_FLAT = {  # module not moved yet -> the folder that waits for it; an entry leaves with its module
-    "base": "code_picker file_headers glossary reading session table_filters theme ui xer_columns",
     "baseline": "baseline_comparison baseline_export baseline_file baseline_warnings baseline_window baselines "
     "kept_baselines window_draft xml_baselines",
     "files": "files_window loading",
@@ -350,8 +356,8 @@ def test_the_folders_of_app_import_one_way():
 
 
 def app_module(name, packages):
-    """The app module an absolute imported name lies in, dotted below app/: ``xerscope.app.ui.table``
-    gives ``ui``; ``xerscope.app.baseline.baselines.kind_of`` gives ``baseline.baselines`` when
+    """The app module an absolute imported name lies in, dotted below app/: ``xerscope.app.streamlit_app.main``
+    gives ``streamlit_app``; ``xerscope.app.baseline.baselines.kind_of`` gives ``baseline.baselines`` when
     ``baseline`` is one of ``packages``."""
     parts = name.split(".")[2:]
     if parts[0] in packages and len(parts) > 1:
@@ -365,13 +371,13 @@ def app_modules(names, packages=frozenset()):
 
 
 def module_key(path):
-    """A module of app/ as APP_EDGES names it: ``ui``, or ``baseline.baselines`` in a sub-package."""
+    """A module of app/ as APP_EDGES names it: ``streamlit_app``, or ``baseline.baselines`` in a sub-package."""
     return ".".join(path.relative_to(APP).with_suffix("").parts)
 
 
 def app_imports(path, packages=frozenset()):
     """The app modules ``path`` imports, in every form (``from xerscope.app import ui``,
-    ``from xerscope.app.ui import table``, ``import xerscope.app.ui``, relative), itself left out."""
+    ``from xerscope.app.base.ui import table``, ``import xerscope.app.base.ui``, relative), itself left out."""
     return app_modules(imports(path), packages) - {module_key(path)}
 
 

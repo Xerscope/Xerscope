@@ -19,9 +19,9 @@ import plotly.graph_objects as go
 # (except "info", used as a label background only) and NEUTRAL reaches 3:1 against the light
 # and the dark page backgrounds (WCAG 2.2 SC 1.4.11), so a chart need not be redrawn when the
 # viewer switches theme. Text, grid and axes are left to Streamlit's Plotly theme, which the
-# browser applies live (app/style.css only fades the grid). STATUS is reserved for
+# browser applies live (app/base/style.css only fades the grid). STATUS is reserved for
 # meaning (critical / warning / pass / complete / info / muted, the grey of a check that does
-# not apply, and the check statuses in app/ui.py) and never decorates; SERIES is the categorical
+# not apply, and the check statuses in app/base/ui.py) and never decorates; SERIES is the categorical
 # palette for lines and keeps clear of those hues: azure, copper, teal, brass, orchid, violet. Order
 # checked with the data-viz palette validator, light (#ffffff) and dark (#070b14) surfaces: adjacent
 # pairs >= 8 CVD delta E (worst 12.6) and >= 15 normal-vision delta E (worst 16.0); the first three
@@ -36,9 +36,9 @@ STATUS = {
     "muted": "#5b6b82",
 }
 NEUTRAL = "#7b8794"  # reference lines: data date, reporting line, index 1.0
-# Decoration (app/style.css, through CSS light-dark()), one per theme: the theme's linkColor.
+# Decoration (app/base/style.css, through CSS light-dark()), one per theme: the theme's linkColor.
 ACCENT = {"light": "#2456d6", "dark": "#7fa8ff"}
-# The theme's textColor, for the hover text (app/ui.py: chart): Streamlit's Plotly theme fades it.
+# The theme's textColor, for the hover text (app/base/ui.py: chart): Streamlit's Plotly theme fades it.
 TEXT = {"light": "#15171a", "dark": "#eceef0"}
 MIN_DATE_SPAN = pd.Timedelta(days=14)  # a date axis narrower than this is widened by DATE_PAD each side
 DATE_PAD = pd.Timedelta(days=7)

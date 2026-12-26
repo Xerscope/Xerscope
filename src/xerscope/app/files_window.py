@@ -7,17 +7,16 @@ import hashlib
 import pandas as pd
 import streamlit as st
 
-from xerscope.app import ui
 from xerscope.app.access import sign_in
-from xerscope.app.baseline_window import baseline_dialog
-from xerscope.app.file_headers import (
+from xerscope.app.base import ui
+from xerscope.app.base.file_headers import (
     first_of_each_date,
     header_of,
     refusal_reasons,
     settle_ticks,
     upload_header,
 )
-from xerscope.app.session import (
+from xerscope.app.base.session import (
     DRAFT_KEY,
     FILES_SCOPE,
     FILES_UPLOAD_SCOPE,
@@ -33,6 +32,7 @@ from xerscope.app.session import (
     folder_under_root,
     project_list_key,
 )
+from xerscope.app.baseline_window import baseline_dialog
 from xerscope.app.window_draft import WindowDraft, collect_widgets, draw_foot, repeated_names
 from xerscope.store import SnapshotStore
 from xerscope.xer import FileHeader, Snapshot, XerError, baseline_copies, xer_files

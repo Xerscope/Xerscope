@@ -52,7 +52,8 @@ def test_an_anonymizer_is_not_served_for_a_baseline_file_replaced_under_the_same
     under the same name is other text, so the anonymizer of the old one does not serve it."""
     from xerkit import todo, xer_text
 
-    from xerscope.app import downloads, session
+    from xerscope.app import downloads
+    from xerscope.app.base import session
 
     monkeypatch.delenv("XERSCOPE_DATA_LOCKED", raising=False)
     update = xer_text([todo("A1")]).encode()

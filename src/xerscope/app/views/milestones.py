@@ -11,8 +11,8 @@ from xerscope.analysis.updates.progress import (
     milestones_against_baseline,
     plotted_trend,
 )
-from xerscope.app import ui
 from xerscope.app.ask_field import asked_of_update
+from xerscope.app.base import ui
 from xerscope.app.baselines import baseline_for, baseline_for_checks
 from xerscope.app.cache import memo
 from xerscope.app.state import open_in_gantt, page_header, require_store

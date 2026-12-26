@@ -3,7 +3,7 @@
 import pandas as pd
 import streamlit as st
 
-from xerscope.app import ui
+from xerscope.app.base import ui
 
 
 def show_calculation(result, explanation) -> None:

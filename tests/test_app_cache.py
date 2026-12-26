@@ -15,8 +15,9 @@ import xerscope
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, health_history
 from xerscope.analysis.quality.checks import run_metric
 from xerscope.analysis.schedule import baseline as analysis_baseline
-from xerscope.app import baseline_file, baseline_warnings, cache, diagnostic, loading, session
-from xerscope.app.session import BL_EACH, BL_PLANNED
+from xerscope.app import baseline_file, baseline_warnings, cache, diagnostic, loading
+from xerscope.app.base import session
+from xerscope.app.base.session import BL_EACH, BL_PLANNED
 from xerscope.store import SnapshotStore
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
@@ -858,7 +859,7 @@ def _upload_script():
 
     import streamlit as st
 
-    from xerscope.app.session import baseline_upload_key, content_sha256
+    from xerscope.app.base.session import baseline_upload_key, content_sha256
     from xerscope.app.window_draft import apply, collect_widgets, draft_from_session
 
     data = st.session_state["contents"]

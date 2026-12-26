@@ -306,7 +306,7 @@ Outside `analysis/`:
   `default_hours_per_day` (8, when a calendar is missing; read by `xer/calendar.py` and `xer/model.py`),
   `critical_float_days` (0, the critical threshold when the file sets none; `xer/model.py`),
   `near_critical_float_days` (10, Gantt colours only; `viz/gantt.py`), `table_filter_min_rows` (10, app
-  tables with more rows get column filters; `app/ui.py`) and `lookahead_weeks` (6, the Delay analysis
+  tables with more rows get column filters; `app/base/ui.py`) and `lookahead_weeks` (6, the Delay analysis
   page). Also `DATE_FMT` and `DATETIME_FMT`. The analyses read the derived columns.
 - `export.py`: the Power BI star schema (`export_tables`: `dim_snapshot`, `fact_activity`,
   `fact_relationship`, `fact_assignment`; written as Parquet or CSV by `write_tables`, also zipped by
@@ -365,7 +365,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   (`categorise`: critical, near critical within `Settings.near_critical_float_days`, normal, complete),
   comparison dates and finish shifts; `gantt_data` hands them, with the options and, when asked, the
   relationships between the activities drawn, to a
-  Streamlit component (`app/ui.py: GANTT`, `st.components.v2`) mounted in the page; `gantt_assets`
+  Streamlit component (`app/base/ui.py: GANTT`, `st.components.v2`) mounted in the page; `gantt_assets`
   joins `gantt.js` and `gantt.css` with the parts both components share (`component_assets`, below). Three options serve the Tasks page with the same
   component: `columns` (the grid's columns after the name, `GRID_COLUMNS` by default,
   `ACTIVITIES_COLUMNS` there), `timeline=False` (the grid alone, the page's width) and
@@ -407,8 +407,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   updates, the finish trend, the half-step and slip charts of the Delay analysis (`build_*`), and the
   app's colours (`STATUS`, `SERIES`, `NEUTRAL`), one set for both themes, each mark >= 3:1 on
   the light and the dark background: the Gantt bars and the check-status labels in
-  `app/ui.py` derive from them. `ACCENT` (decoration in `style.css`) is the one colour set
-  per theme, the theme's link colour, applied through CSS `light-dark()` (`app/theme.py`). Text, grid and axes
+  `app/base/ui.py` derive from them. `ACCENT` (decoration in `style.css`) is the one colour set
+  per theme, the theme's link colour, applied through CSS `light-dark()` (`app/base/theme.py`). Text, grid and axes
   are left to Streamlit's Plotly theme (`style.css` only fades the grid), so the charts
   follow a theme switch without a rerun. The series palette is a fixed
   categorical order, validated for colour-blind separation; status hues never decorate.
@@ -420,7 +420,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 
 - **`streamlit_app.py`:** declares the pages in six sections (`st.navigation`, ADR-0040): Overview, Schedule,
   Changes, Progress, Quality, Reports. `ui.page_menu` draws them in the sidebar and `ui.section_tabs` the pages
-  of the section shown, above the page. On a phone the menu covers the page: `page_menu.js`, a component of its
+  of the section shown, above the page. On a phone the menu covers the page: `base/page_menu.js`, a component of its
   own (the CSP refuses an inline script), shuts it once an entry is picked. The Debug page is left out on a
   locked deployment (`XERSCOPE_DATA_LOCKED`) unless `XERSCOPE_DEBUG_PAGE=1` (`session.debug_page`). It
   keeps the app out of the file-reading worker processes (`__mp_main__`).
@@ -448,7 +448,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   (`xml_baselines_table`, `resolution_table`, `baseline_per_file`), for the window and the Debug page.
 - **`cache.py`:** the session's caches of what the pages compute: `memo` (keyed on `data_identity`,
   at most `MEMO_SIZE` entries), `metric_result` and the standard results, `ScoreJob` (`score_job`).
-- **`session.py`:** read by the baseline domain, the windows and the pages; it reads `ui` only (for
+- **`base/session.py`:** read by the baseline domain, the windows and the pages; it reads `ui` only (for
   `fmt_date`, in the sidebar's data-date period `data_date_period`): the session-state keys, the window's modes (`BL_*`) and drafts, the parse cache (`parsed_snapshot`, `cached_pmxml_index`),
   the digests, `session_cache`, the locked deployment (`data_locked`, `debug_page`) and the folder root
   (`folder_root`, `folder_under_root`: a folder typed in the window is read only under
@@ -468,7 +468,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   the background jobs and the Ask field's lexicon (`lexicon`, `file_variants`).
   Two threads (`background_jobs`, off
   with `XERSCOPE_SYNC_LOAD=1`, which the tests set): on Done `LoadJob` hands every file to
-  `app/reading.py`, which reads them on worker processes, two unless set (`DEFAULT_WORKERS`; `spawn`, no Streamlit imported;
+  `app/base/reading.py`, which reads them on worker processes, two unless set (`DEFAULT_WORKERS`; `spawn`, no Streamlit imported;
   `XERSCOPE_LOAD_WORKERS`, 1 reads in the thread; a pool that fails, or a file a worker cannot hand back,
   falls back to that; a file never read is named among the errors). The pages
   wait and draw once on the complete series: `_poll_load`, a fragment, redraws only the progress bar
@@ -481,7 +481,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   collects what they produced. A new choice of files cancels both jobs (files not started are not
   read, checks not started are not computed), drops the memo and the baselines read from the
   files, and keeps in the parse cache only the files of the new series.
-- **`reading.py`:** reading the chosen files on worker processes (`read_updates`, `read_update`,
+- **`base/reading.py`:** reading the chosen files on worker processes (`read_updates`, `read_update`,
   `worker_count`, `store_of`); imports no Streamlit.
 - **`state.py`:** the page-level pieces only: the context banner and page header (`context_banner`,
   `page_header`, `checks_rule` and the `BASELINE_RULES` it names), `baseline_warnings`, the pickers
@@ -504,19 +504,19 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`downloads.py`:** the anonymised downloads: the anonymisers of the session (`anonymizer`), the
   held bytes (`hold`, `held`, `build_and_hold`), the download buttons (`download`, `csv_download`,
   `show_download`) and the sidebar switches they read (`anonymous_exports`, `costs_shown`).
-- **`ui.py`:** the shared look (the page header and its context banner are in `state.py`): the KPI
+- **`base/ui.py`:** the shared look (the page header and its context banner are in `state.py`): the KPI
   readout (`kpis`; one line per figure, a change of zero drawn neutral), `table` with column filters on long tables
-  (`Settings.table_filter_min_rows`, read by `table`; `table_filters.py` reads the typed filter text), `chart` and its "How to read" popover, one column-label dictionary (`task_code` → "Activity ID", dates and units
+  (`Settings.table_filter_min_rows`, read by `table`; `base/table_filters.py` reads the typed filter text), `chart` and its "How to read" popover, one column-label dictionary (`task_code` → "Activity ID", dates and units
   formatted the same everywhere), status colours (red / amber / green reserved for status), the Gantt
   component (`GANTT`).
-- **`theme.py`:** `apply_style`, which sends `style.css` with the chart and status colours of
+- **`base/theme.py`:** `apply_style`, which sends `style.css` with the chart and status colours of
   `viz/charts.py` as CSS variables, and the font fallback.
 - **`gantt_drawing.py`:** what the browser holds of a Gantt, so that its rows and links are sent once per drawing.
-- **`glossary.py`:** the acronyms shown on the pages (full name, definition, source): the help of each
+- **`base/glossary.py`:** the acronyms shown on the pages (full name, definition, source): the help of each
   column or card whose label holds one, and the Glossary expander under each page.
-- **`table_filters.py`:** reads the text typed in a column filter, for a text, a number or a date
+- **`base/table_filters.py`:** reads the text typed in a column filter, for a text, a number or a date
   column (`keep_mask`); no Streamlit.
-- **`code_picker.py`:** the two widgets that pick a P6 activity code, its type then its values.
+- **`base/code_picker.py`:** the two widgets that pick a P6 activity code, its type then its values.
 - **`explanation_panel.py`:** the explanation of a check as Health and Audit show it
   (`metric_panel`, `show_calculation`, `show_method`).
 - **`sets.py`:** the sets behind a check and the population step by step (`show_sets`, `show_steps`),
@@ -524,53 +524,57 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`diagnostic.py`:** the tables of the Debug page (below), built from the existing results; with
   **`expected_finish_forms.py`** and **`recalculation_departures.py`** (the expected finishes by form,
   and where the recalculation first departs from the dates P6 stored, [formulas.md](formulas.md) 5.3),
-  split out to keep it readable; **`xer_columns.py`** lists the columns the file carries (block 9) and,
+  split out to keep it readable; **`base/xer_columns.py`** lists the columns the file carries (block 9) and,
   for block 15, every field of one file held in the session read by the parser alone (`file_fields_of`).
 - **Import edges** (`APP_EDGES` in `tests/test_architecture.py`: one entry per module of `app/`, its edges
   compared exactly, every import form read). Each module reads exactly these modules of `app/`:
-  `__init__`, `code_picker`, `expected_finish_forms`, `gantt_drawing`, `glossary`, `reading`,
-  `recalculation_departures`, `access.id_token`, `table_filters` and `theme` read no app module;
+  `__init__`, `base.code_picker`, `expected_finish_forms`, `gantt_drawing`, `base.glossary`, `base.reading`,
+  `recalculation_departures`, `access.id_token`, `base.table_filters` and `base.theme` read no app module;
   `access.sign_in` reads `access.id_token`;
   `remote_server` reads `access.sign_in`;
-  `ui` reads `glossary`, `table_filters` and `theme`;
-  `explanation_panel`, `task_panel`, `activity_details`, `xml_baselines`, `session` and `file_headers` read `ui`;
-  `kept_baselines` reads `session`;
-  `baseline_file` reads `file_headers`, `kept_baselines` and `session`;
-  `baseline_export` reads `baseline_file`, `session` and `xml_baselines`;
-  `baselines` reads `baseline_export`, `baseline_file`, `kept_baselines`, `session` and `ui`;
+  `base.ui` reads `base.glossary`, `base.table_filters` and `base.theme`;
+  `explanation_panel`, `task_panel`, `activity_details`, `xml_baselines`, `base.session` and `base.file_headers` read
+  `base.ui`;
+  `kept_baselines` reads `base.session`;
+  `baseline_file` reads `base.file_headers`, `kept_baselines` and `base.session`;
+  `baseline_export` reads `baseline_file`, `base.session` and `xml_baselines`;
+  `baselines` reads `baseline_export`, `baseline_file`, `kept_baselines`, `base.session` and `base.ui`;
   `cache` reads `baselines`;
-  `ask_field` reads `cache`, `loading` and `ui`;
-  `window_draft` reads `baseline_file`, `kept_baselines`, `session` and `ui`;
-  `baseline_comparison` reads `baseline_file`, `baselines`, `kept_baselines`, `session`, `ui` and `window_draft`;
-  `baseline_window` reads `baseline_comparison`, `baseline_export`, `baseline_file`, `baselines`, `session`,
-  `access.sign_in`, `ui`, `window_draft` and `xml_baselines`;
+  `ask_field` reads `cache`, `loading` and `base.ui`;
+  `window_draft` reads `baseline_file`, `kept_baselines`, `base.session` and `base.ui`;
+  `baseline_comparison` reads `baseline_file`, `baselines`, `kept_baselines`, `base.session`, `base.ui` and
+  `window_draft`;
+  `baseline_window` reads `baseline_comparison`, `baseline_export`, `baseline_file`, `baselines`, `base.session`,
+  `access.sign_in`, `base.ui`, `window_draft` and `xml_baselines`;
   `baseline_warnings` reads `baseline_export`, `baseline_file`, `baseline_window`, `baselines`, `kept_baselines`,
-  `session`, `ui` and `window_draft`;
-  `files_window` reads `baseline_window`, `file_headers`, `session`, `access.sign_in`, `ui` and `window_draft`;
-  `loading` reads `baseline_warnings`, `files_window`, `kept_baselines`, `reading`, `session`, `access.sign_in`, `ui`
-  and `window_draft`;
-  `downloads` reads `baseline_file` and `session`;
-  `sets` reads `downloads`, `session` and `ui`;
-  `xer_columns` reads `table_filters`;
-  `diagnostic` reads `expected_finish_forms`, `recalculation_departures`, `table_filters` and `xer_columns`;
+  `base.session`, `base.ui` and `window_draft`;
+  `files_window` reads `baseline_window`, `base.file_headers`, `base.session`, `access.sign_in`, `base.ui` and
+  `window_draft`;
+  `loading` reads `baseline_warnings`, `files_window`, `kept_baselines`, `base.reading`, `base.session`,
+  `access.sign_in`, `base.ui` and `window_draft`;
+  `downloads` reads `baseline_file` and `base.session`;
+  `sets` reads `downloads`, `base.session` and `base.ui`;
+  `base.xer_columns` reads `base.table_filters`;
+  `diagnostic` reads `expected_finish_forms`, `recalculation_departures`, `base.table_filters` and `base.xer_columns`;
   `state` reads `baseline_export`, `baseline_warnings`, `baseline_window`, `baselines`, `downloads`, `loading`,
-  `session`, `ui` and `window_draft`;
-  `streamlit_app` reads `loading`, `session`, `access.sign_in`, `theme` and `ui`.
-  `tests/test_architecture.py` compares that sentence with `APP_EDGES`, module by module. `ui` is the shared look any
-  module may read. The baseline domain (`baseline_file`, `baseline_export`, `baselines`, `baseline_comparison`,
+  `base.session`, `base.ui` and `window_draft`;
+  `streamlit_app` reads `loading`, `base.session`, `access.sign_in`, `base.theme` and `base.ui`.
+  `tests/test_architecture.py` compares that sentence with `APP_EDGES`, module by module. `base.ui` is the shared look
+  any module may read. The baseline domain (`baseline_file`, `baseline_export`, `baselines`, `baseline_comparison`,
   `baseline_window`, `baseline_warnings`) never reads the pages' machinery: `state`, `loading`, `downloads` or
   `cache`. What it keeps between two runs it holds with `session.session_cache`, keyed on `data_identity`, as the
-  baselines are. `xer_columns` reads `table_filters` for `as_dates`, so `pv-compare` loads no Streamlit. `state` is
-  read by the pages only. No module reads a page and no page reads another. A new module or a new edge is written here
-  and in `APP_EDGES` in the same change. A module of a sub-package of `app/` (a folder with an `__init__.py`; `views/`
-  has none) is named with its package, `baseline.baselines`; the test reads every form of import, relative included.
+  baselines are. `base.xer_columns` reads `base.table_filters` for `as_dates`, so `pv-compare` loads no Streamlit.
+  `state` is read by the pages only. No module reads a page and no page reads another. A new module or a new edge is
+  written here and in `APP_EDGES` in the same change. A module of a sub-package of `app/` (a folder with an
+  `__init__.py`; `views/` has none) is named with its package, `baseline.baselines`; the test reads every form of
+  import, relative included.
 - **`.streamlit/config.toml`:** the light and dark themes (warm neutrals, petrol accent) and server settings
   (localhost only). `xerscope app` runs Streamlit from the app folder, so it applies
   wherever the command is started.
 - **`static/`:** the fonts the theme loads (Hanken Grotesk for titles and figures, IBM Plex Sans
   for text, IBM Plex Mono for codes and labels; woff2, latin subset, SIL OFL 1.1 with their licences), served by the app itself
   (`enableStaticServing`).
-- **`style.css`:** what the theme cannot set (the KPI readout, the activity card under the Gantt, the milestone picker's tags in
+- **`base/style.css`:** what the theme cannot set (the KPI readout, the activity card under the Gantt, the milestone picker's tags in
   their line colour), sent by `theme.apply_style()` with the colours of `viz/charts.py`.
 - **Schedule health:** a summary row per check, then one panel per check: what it measures,
   the calculation with its numbers (`analysis/quality/explain.py`), the population (exclusions),
@@ -611,7 +615,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   the Earned Value settings of the WBS (block 8), the XER tables and the planned value labour units (block 9;
   with every column of every table and the rows holding a value in it, `Snapshot.xer_columns`, and the TASK
   date columns and those named `base_*` / `bl_*` with their XER data map v26 label and date range,
-  `app/xer_columns.py`),
+  `app/base/xer_columns.py`),
   the planned value against a P6 Activities export (block 10, as `xerscope pv-compare`),
   and block 11, the project settings of every project of the file (`PROJECT_SETTING_COLUMNS`, carried by
   the same `Snapshot.file_projects` rows, `absent` for a column the file lacks; of

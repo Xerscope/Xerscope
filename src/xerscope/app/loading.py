@@ -14,13 +14,10 @@ import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 
 from xerscope.analysis import query
-from xerscope.app import ui
 from xerscope.app.access import sign_in
-from xerscope.app.baseline_warnings import apply_baseline_choice
-from xerscope.app.files_window import draw_window, most_recent_first
-from xerscope.app.kept_baselines import keep_only_loaded
-from xerscope.app.reading import read_update, read_updates, store_of
-from xerscope.app.session import (
+from xerscope.app.base import ui
+from xerscope.app.base.reading import read_update, read_updates, store_of
+from xerscope.app.base.session import (
     BASELINE_ASKED,
     BASELINE_SET,
     WINDOW_BASELINE,
@@ -32,6 +29,9 @@ from xerscope.app.session import (
     parsed_snapshot,
     picked_project_by_file,
 )
+from xerscope.app.baseline_warnings import apply_baseline_choice
+from xerscope.app.files_window import draw_window, most_recent_first
+from xerscope.app.kept_baselines import keep_only_loaded
 from xerscope.app.window_draft import open_window
 from xerscope.store import DuplicateDataDate, SnapshotStore
 from xerscope.xer import Snapshot, xer_files

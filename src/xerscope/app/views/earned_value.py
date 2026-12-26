@@ -59,19 +59,19 @@ from xerscope.analysis.readings import (
     schedule_reading,
 )
 from xerscope.analysis.schedule.baseline import EV_BASES
-from xerscope.app import ui
+from xerscope.app.base import ui
+from xerscope.app.base.code_picker import pick_code_filter
+from xerscope.app.base.session import counted
 from xerscope.app.baselines import baseline_for, baseline_for_checks, what_gives_a_baseline
 from xerscope.app.cache import (
     memo,
     metric_result,
 )
-from xerscope.app.code_picker import pick_code_filter
 from xerscope.app.downloads import (
     costs_shown,
     csv_download,
     sources_of,
 )
-from xerscope.app.session import counted
 from xerscope.app.state import (
     baseline_warnings,
     checks_rule,

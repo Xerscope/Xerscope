@@ -9,7 +9,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from xerscope.app import ui
+from xerscope.app.base import ui
 from xerscope.xer import FileHeader, XerError, load_header
 from xerscope.xer.model import HEADER_TABLES, INCOMPLETE, read_header
 from xerscope.xer.parser import parse_bytes

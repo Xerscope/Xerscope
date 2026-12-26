@@ -145,7 +145,7 @@ def test_raw_html_reaches_a_page_from_the_known_calls_only():
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "html":
                 calls.add(path.relative_to(SOURCE).as_posix())
             assert not (isinstance(node, ast.keyword) and node.arg == "unsafe_allow_html"), path
-    assert calls == {"app/theme.py", "app/activity_details.py"}
+    assert calls == {"app/base/theme.py", "app/activity_details.py"}
 
 
 @pytest.mark.oracle("property")

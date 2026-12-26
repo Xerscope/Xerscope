@@ -25,7 +25,7 @@ from conftest import (
 from streamlit.testing.v1 import AppTest
 
 import xerscope
-from xerscope.app.session import BL_FILE
+from xerscope.app.base.session import BL_FILE
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
 

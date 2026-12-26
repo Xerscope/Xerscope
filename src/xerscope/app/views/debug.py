@@ -16,7 +16,14 @@ from xerscope.analysis.against_baseline.evm import (
 )
 from xerscope.analysis.schedule.cpm import ScheduleError
 from xerscope.analysis.updates.forensics import engine_gap_wd
-from xerscope.app import diagnostic, ui, xml_baselines
+from xerscope.app import diagnostic, xml_baselines
+from xerscope.app.base import ui
+from xerscope.app.base.code_picker import pick_code_filter
+from xerscope.app.base.session import (
+    counted,
+    data_locked,
+)
+from xerscope.app.base.xer_columns import file_fields_of
 from xerscope.app.baseline_export import (
     baseline_export,
     export_contents,
@@ -29,7 +36,6 @@ from xerscope.app.baselines import (
 from xerscope.app.cache import (
     memo,
 )
-from xerscope.app.code_picker import pick_code_filter
 from xerscope.app.downloads import (
     anonymous_exports,
     built_download,
@@ -39,17 +45,12 @@ from xerscope.app.downloads import (
 from xerscope.app.loading import (
     lexicon_and_errors,
 )
-from xerscope.app.session import (
-    counted,
-    data_locked,
-)
 from xerscope.app.state import (
     page_header,
     require_store,
     snapshot_picker,
     standards,
 )
-from xerscope.app.xer_columns import file_fields_of
 from xerscope.export import zip_frames
 
 store = require_store()

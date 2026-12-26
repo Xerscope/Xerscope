@@ -25,8 +25,9 @@ from conftest import (
 from streamlit.testing.v1 import AppTest
 
 import xerscope
-from xerscope.app import baseline_window, ui, window_draft
-from xerscope.app.session import BL_EACH, BL_FILE, BL_PLANNED
+from xerscope.app import baseline_window, window_draft
+from xerscope.app.base import ui
+from xerscope.app.base.session import BL_EACH, BL_FILE, BL_PLANNED
 from xerscope.app.window_draft import WindowDraft, problems
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
@@ -272,7 +273,7 @@ def test_a_label_reads_its_file_name_plainly_where_markdown_cannot_mistake_it(na
 
 @pytest.mark.oracle("property")
 def test_the_style_sheet_rings_a_focused_checkbox_and_hides_done_s_badge_on_a_phone():
-    css = (Path(xerscope.__file__).parent / "app" / "style.css").read_text(encoding="utf-8")
+    css = (Path(xerscope.__file__).parent / "app" / "base" / "style.css").read_text(encoding="utf-8")
     assert '[data-testid="stCheckbox"] label:has(input:focus-visible)' in css
     phone = css.split("@media (max-width: 640px)", 1)[1].split("\n}", 1)[0]
     assert ".st-key-files_done button kbd" in phone

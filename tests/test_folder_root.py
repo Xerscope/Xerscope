@@ -1,4 +1,4 @@
-"""A folder typed in the Files window is read only under the folder root (app/session.py).
+"""A folder typed in the Files window is read only under the folder root (app/base/session.py).
 
 The root is XERSCOPE_FOLDER_ROOT, else the folder of XERSCOPE_DATA, else the home directory. A folder
 outside it is refused with a message, never listed, never read.
@@ -12,7 +12,7 @@ from conftest import file_boxes, folder_input, open_files
 from streamlit.testing.v1 import AppTest
 
 import xerscope
-from xerscope.app import session
+from xerscope.app.base import session
 from xerscope.sample import generate
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
@@ -44,7 +44,7 @@ def test_a_folder_under_the_root_is_accepted_and_one_outside_or_climbing_out_is_
 
 
 def test_a_link_inside_the_root_is_followed_before_the_check(tmp_path, monkeypatch):
-    """app/session.py folder_under_root resolves links (realpath, not abspath): a link under the root that
+    """app/base/session.py folder_under_root resolves links (realpath, not abspath): a link under the root that
     points outside is refused, one that points inside is read as its target."""
     root, outside = tmp_path / "root", tmp_path / "elsewhere"
     (root / "exports").mkdir(parents=True)

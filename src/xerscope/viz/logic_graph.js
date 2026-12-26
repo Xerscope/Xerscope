@@ -1,4 +1,4 @@
-// Trace Logic, a Streamlit component (app/ui.py: LOGIC_GRAPH) drawn from the data of viz/logic_graph.py:
+// Trace Logic, a Streamlit component (app/base/ui.py: LOGIC_GRAPH) drawn from the data of viz/logic_graph.py:
 // logic_graph_data. It takes the whole page (page_cover.js) when the Gantt asks for it (trace_request.js):
 // the task between the levels of its predecessors and successors. A click on a card traces that task: the page
 // picks it, in the Gantt too, and sends its data. Schedule text (Task IDs and names) comes from the XER file:

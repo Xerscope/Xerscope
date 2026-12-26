@@ -23,7 +23,7 @@ from xerscope.analysis.updates.activity_trail import (
     trail_by_update,
 )
 from xerscope.analysis.updates.progress import activity_finish_shift
-from xerscope.app import ui
+from xerscope.app.base import ui
 from xerscope.viz.charts import build_activity_history, link_text
 
 ROW_PREFIX = "a:"  # Gantt row id of an activity (viz/gantt.py); "w:" is a WBS row

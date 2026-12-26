@@ -590,7 +590,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/code_picker.py": {
+    "app/base/code_picker.py": {
       "mi": 82.3,
       "mi_rank": "A",
       "cc_max": 4,
@@ -640,7 +640,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/file_headers.py": {
+    "app/base/file_headers.py": {
       "mi": 61.6,
       "mi_rank": "A",
       "cc_max": 10,
@@ -660,7 +660,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/glossary.py": {
+    "app/base/glossary.py": {
       "mi": 77.2,
       "mi_rank": "A",
       "cc_max": 3,
@@ -680,7 +680,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/reading.py": {
+    "app/base/reading.py": {
       "mi": 67.7,
       "mi_rank": "A",
       "cc_max": 6,
@@ -700,7 +700,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/session.py": {
+    "app/base/session.py": {
       "mi": 60.7,
       "mi_rank": "A",
       "cc_max": 4,
@@ -750,7 +750,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/table_filters.py": {
+    "app/base/table_filters.py": {
       "mi": 69.1,
       "mi_rank": "A",
       "cc_max": 3,
@@ -770,7 +770,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/theme.py": {
+    "app/base/theme.py": {
       "mi": 80.2,
       "mi_rank": "A",
       "cc_max": 5,
@@ -780,7 +780,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/ui.py": {
+    "app/base/ui.py": {
       "mi": 22.4,
       "mi_rank": "A",
       "cc_max": 13,
@@ -960,7 +960,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/xer_columns.py": {
+    "app/base/xer_columns.py": {
       "mi": 72.4,
       "mi_rank": "A",
       "cc_max": 5,

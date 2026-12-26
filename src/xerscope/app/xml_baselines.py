@@ -26,7 +26,7 @@ from xerscope.analysis.schedule.baseline_resolution import (
     resolutions,
     versions_of_the_same_date,
 )
-from xerscope.app import ui
+from xerscope.app.base import ui
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot, load_snapshot
 from xerscope.xer.model import FileBaseline

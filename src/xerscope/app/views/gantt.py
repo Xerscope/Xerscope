@@ -20,23 +20,23 @@ from xerscope.analysis.updates.relationship_changes import (
     relationship_changes,
     relationships_awaited,
 )
-from xerscope.app import ui
 from xerscope.app.access import sign_in
 from xerscope.app.activity_details import logic, recalculated_links, show_card
 from xerscope.app.ask_field import ask_sentence, asked_funnel, asks_for_level_of_effort
+from xerscope.app.base import ui
+from xerscope.app.base.code_picker import pick_activity_code
+from xerscope.app.base.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV, GANTT_ORIGIN, counted
 from xerscope.app.baselines import baseline_for_checks
 from xerscope.app.cache import (
     memo,
     metric_result,
     project_point,
 )
-from xerscope.app.code_picker import pick_activity_code
 from xerscope.app.downloads import (
     csv_download,
     sources_of,
 )
 from xerscope.app.gantt_drawing import drawing_to_send, send_again
-from xerscope.app.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV, GANTT_ORIGIN, counted
 from xerscope.app.sets import show_steps
 from xerscope.app.state import (
     checks_rule,

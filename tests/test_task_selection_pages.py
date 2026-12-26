@@ -15,7 +15,8 @@ from streamlit.testing.v1 import AppTest
 import xerscope
 from xerscope.analysis.quality.audit import funnel_table, step_rows
 from xerscope.analysis.schedule.populations import Funnel
-from xerscope.app import sets, ui
+from xerscope.app import sets
+from xerscope.app.base import ui
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
 
@@ -118,7 +119,7 @@ def test_a_step_picked_in_a_filtered_table_is_the_step_shown(monkeypatch):
 
 TWELVE_TASKS_TO_OPEN = """
 import pandas as pd
-from xerscope.app import ui
+from xerscope.app.base import ui
 
 ui.table(pd.DataFrame({"task_code": [f"T{number:02}" for number in range(1, 13)]}), key="tasks", open_task=print)
 """

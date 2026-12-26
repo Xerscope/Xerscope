@@ -24,9 +24,9 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis.readings import KPI_HELP, READINGS, SECTION_CAPTIONS
-from xerscope.app.glossary import GLOSSARY, spelled_out
-from xerscope.app.table_filters import FILTER_HINT, FILTER_RULE, as_dates, keep_mask
-from xerscope.app.theme import STYLE, theme_loaded
+from xerscope.app.base.glossary import GLOSSARY, spelled_out
+from xerscope.app.base.table_filters import FILTER_HINT, FILTER_RULE, as_dates, keep_mask
+from xerscope.app.base.theme import STYLE, theme_loaded
 from xerscope.config import DEFAULT_SETTINGS
 from xerscope.viz import gantt_assets, logic_graph_assets
 from xerscope.viz.charts import STATUS, TEXT
@@ -79,7 +79,7 @@ def runtime_table() -> pd.DataFrame:
         ("server.enableStaticServing (fonts folder)", str(st.get_option("server.enableStaticServing"))),
         ("Fonts inlined as fallback", "no" if theme_loaded() else "yes"),
         ("Style sheet", f"{STYLE} ({STYLE.stat().st_size} bytes)"),
-        ("Package", str(Path(__file__).resolve().parents[1])),
+        ("Package", str(Path(__file__).resolve().parents[2])),
         ("Streamlit", st_module.__version__),
         ("Python", platform.python_version()),
     ]

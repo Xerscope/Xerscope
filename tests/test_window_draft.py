@@ -31,8 +31,8 @@ from streamlit.testing.v1 import AppTest
 from xerkit import with_second_project, xer_text
 
 import xerscope
-from xerscope.app import session
-from xerscope.app.session import BL_FILE, BL_PLANNED
+from xerscope.app.base import session
+from xerscope.app.base.session import BL_FILE, BL_PLANNED
 from xerscope.app.window_draft import UNLOADS, WindowDraft, problems
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
