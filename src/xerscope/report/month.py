@@ -252,6 +252,14 @@ def _progress(store: SnapshotStore, baseline_for: BaselineOf) -> pd.DataFrame:
     return evm_series_on_own_baselines(store, baseline_for).dropna(subset=["bac_hr"]).reset_index(drop=True)
 
 
+def _with_spi(updates: list[Snapshot], progress: pd.DataFrame | None) -> list[Snapshot]:
+    """Return the ``updates`` whose SPI the month prints: those with a value in ``progress``."""
+    if progress is None:
+        return []
+    printed = set(progress.dropna(subset=["spi"])["data_date"])
+    return [update for update in updates if update.data_date in printed]
+
+
 def gather_month(
     store: SnapshotStore, results: Results, baseline_for: BaselineOf, code_type: str | None, span: Span
 ) -> MonthFigures:
@@ -263,6 +271,7 @@ def gather_month(
     until_end, month = _between(store, 0, span.end), _between(store, span.start, span.end)
     old, new = month.first, month.latest
     baseline = baseline_for(new)
+    progress = None if baseline is None else _progress(until_end, baseline_for)
     charted = _weeks(_between(store, min(span.start, max(0, span.end + 1 - CHARTED_UPDATES)), span.end))
     by_code, unattributed_wd = _by_code(month, code_type)
     moves = path_changes(old, new)
@@ -274,7 +283,7 @@ def gather_month(
         data_date=new.data_date,
         baseline="" if baseline is None else baseline.label,
         baseline_kind=baseline_kind(baseline),
-        earlier_baselines=() if baseline is None else earlier_baselines(list(month)[:-1], baseline_for),
+        earlier_baselines=earlier_baselines(_with_spi(list(month)[:-1], progress), baseline_for),
         finish=new.finish_date,
         finish_shift_wd=finish_shift_since_first(month),
         since_first_wd=finish_shift_since_first(until_end),
@@ -285,7 +294,7 @@ def gather_month(
         by_code=by_code,
         unattributed_wd=unattributed_wd,
         milestones=_milestones(until_end, month, baseline),
-        progress=None if baseline is None else _progress(until_end, baseline_for),
+        progress=progress,
         planned_curve=None if baseline is None else pv_curve(baseline, new),
         forecast=forecast_curve(new),
         ppc=ppc_series(until_end).tail(len(month) - 1).reset_index(drop=True),

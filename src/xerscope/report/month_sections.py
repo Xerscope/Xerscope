@@ -20,6 +20,7 @@ from .sections import (
     format_percent,
     format_wd,
     in_words,
+    why_no_spi,
 )
 
 LARGE_RAISE_D = 5  # a remaining duration raised by this many days in a week is an alert: a working week
@@ -71,7 +72,11 @@ def headline(figures: MonthFigures) -> list[tuple[str, str, str]]:
         ("Forecast finish", format_date(figures.finish), format_wd(figures.finish_shift_wd) + " this month"),
         ("Longest path float", "–" if pd.isna(float_d) else f"{float_d:.1f} wd", "negative: a date set is missed"),
         ("PPC of the month", format_percent(_month_ppc(figures)), f"{kept} of {committed} commitments"),
-        ("SPI (labor units)", format_index(now), "no baseline" if now is None else f"{format_index(before)} before"),
+        (
+            "SPI (labor units)",
+            format_index(now),
+            why_no_spi(figures.baseline_kind) if now is None else f"{format_index(before)} before",
+        ),
     ]
 
 

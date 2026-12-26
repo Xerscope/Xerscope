@@ -51,7 +51,8 @@ class Figures:
     """What the sections print.
 
     ``read`` and ``by_code`` are None when the period cannot be recalculated, or is not read by code;
-    ``unread`` then says why. ``spi`` / ``spi_before``: None without a baseline. ``baseline``: the label of the
+    ``unread`` then says why. ``spi`` / ``spi_before``: None without a baseline
+    or without labor units planned to date. ``baseline``: the label of the
     latest update's, which names files and projects; ``baseline_kind``: how it relates to the update, in words
     that name nothing; ``earlier_baselines``: the same for the SPI before, when its baseline is doubtful.
     """
@@ -204,7 +205,7 @@ def gather(store: SnapshotStore, results: Results, baseline_for: BaselineOf, cod
         first_date=store.first.data_date,
         baseline="" if baseline is None else baseline.label,
         baseline_kind=baseline_kind(baseline),
-        earlier_baselines=() if spi is None else earlier_baselines([old], baseline_for),
+        earlier_baselines=() if None in (spi, spi_before) else earlier_baselines([old], baseline_for),
         updates=store.summary,
         since_first_wd=finish_shift_since_first(store),
         path_counts=change_counts(moves),

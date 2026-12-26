@@ -712,11 +712,22 @@ and opens at the address of the app followed by `/report`. The command `xerscope
 Nothing is kept when the page is closed: use **Save my draft (.toml)** to continue later. The layout file and the
 thresholds are in [docs/report.md](report.md).
 
-The line under the title says what the SPI is measured against: the baseline and how it relates to the update
-(**the baseline it names, from the export**, **an uncertain baseline**, **a baseline chosen in the window**,
-**the fallback**, **its planned dates**), or **no baseline**. It adds **SPI of earlier updates** when an earlier one
-shown is measured against an uncertain or chosen baseline, the fallback or its planned dates. An anonymised report
-keeps these words and drops the baseline's name.
+The line under the title says what the SPI is measured against. The baseline is the plan the work is compared
+with. The line gives its name, then how it relates to the update (the P6 file of one status date):
+
+- **the baseline of its file**: the one saved inside the update's own P6 file;
+- **the baseline it names, from the export**: the one the update names in P6, read from a separate P6 export;
+- **the baseline picked for it**: selected by hand by the report's author;
+- **an uncertain baseline**: deduced by xerscope; it may not be the one the update names;
+- **a baseline chosen in the window**: the author chose it among several possible ones;
+- **the fallback**: a substitute the author set for a file without a usable baseline;
+- **its planned dates**: no baseline, only the update's own planned dates, where a late start does not show
+  (**the fallback, its planned dates** when they are the substitute);
+- **no baseline**: nothing to compare with, so no SPI.
+
+It adds **SPI of earlier updates** when an earlier SPI shown is measured against an uncertain or chosen baseline,
+the fallback or planned dates. An anonymised report keeps these words and drops the baseline's name. An SPI shown
+as **–** with **no labor units planned to date** has a baseline, which asks for no hours yet at that date.
 
 ### Explore the Gantt and ask the schedule
 

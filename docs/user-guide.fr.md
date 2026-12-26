@@ -824,13 +824,24 @@ l'application suivie de `/report`. La commande `xerscope report` est inchangée.
 Rien n'est gardé quand la page est fermée : utilisez **Save my draft (.toml)** pour reprendre plus tard. Le fichier
 de modèle et les seuils sont dans [docs/report.md](report.md) (en anglais).
 
-La ligne sous le titre dit contre quoi le SPI est mesuré : la Baseline et son lien avec la mise à jour
-(**the baseline it names, from the export**, la Baseline qu'elle nomme, lue dans l'export ; **an uncertain
-baseline**, une Baseline incertaine ; **a baseline chosen in the window**, choisie dans la fenêtre ; **the fallback**,
-la Baseline de repli ; **its planned dates**, ses dates planifiées), ou **no baseline** (aucune). Elle ajoute
-**SPI of earlier updates** (SPI des mises à jour antérieures) quand l'une de celles affichées est mesurée contre une
-Baseline incertaine ou choisie, la Baseline de repli ou ses dates planifiées. Un rapport anonymisé garde ces mots et
-retire le nom de la Baseline.
+La ligne sous le titre dit contre quoi le SPI est mesuré. La Baseline est le plan auquel le travail est comparé.
+La ligne donne son nom, puis son lien avec la mise à jour (le fichier P6 d'une date de situation) :
+
+- **the baseline of its file** : la Baseline enregistrée dans le fichier P6 de la mise à jour ;
+- **the baseline it names, from the export** : celle que la mise à jour désigne dans P6, lue dans un export P6 à part ;
+- **the baseline picked for it** : choisie à la main par l'auteur du rapport ;
+- **an uncertain baseline** : déduite par xerscope ; ce n'est peut-être pas celle que la mise à jour désigne ;
+- **a baseline chosen in the window** : l'auteur l'a choisie parmi plusieurs possibles ;
+- **the fallback** : une Baseline de remplacement, fixée par l'auteur pour un fichier qui n'en a pas d'utilisable ;
+- **its planned dates** : pas de Baseline, seulement les dates planifiées de la mise à jour, où un début en retard
+  ne se voit pas (**the fallback, its planned dates** quand elles servent de remplacement) ;
+- **no baseline** : rien à quoi comparer, donc pas de SPI.
+
+Elle ajoute **SPI of earlier updates** (SPI des mises à jour antérieures) quand un SPI antérieur affiché est mesuré
+contre une Baseline incertaine ou choisie, la Baseline de remplacement ou des dates planifiées. Un rapport
+anonymisé garde ces mots et retire le nom de la Baseline. Un SPI affiché **–** avec **no labor units planned to
+date** (aucune heure de main-d'œuvre prévue à cette date) a bien une Baseline, qui ne demande encore aucune heure
+à cette date.
 
 ### Explorer le Gantt et interroger le planning
 

@@ -34,7 +34,7 @@ from xerscope.report.html import ROW_LIMIT, _table, render
 from xerscope.report.layout import builtin_layout, dumps_layout, loads_layout
 from xerscope.report.month import change_names, gather_month, month_without_names, months, reasons_unplaced
 from xerscope.report.month_sections import MONTH_CONTENTS, headline, summary_sentences
-from xerscope.report.sections import Table, format_date
+from xerscope.report.sections import Table
 from xerscope.store import SnapshotStore
 from xerscope.xer import build_snapshot
 from xerscope.xer.parser import parse_bytes
@@ -49,8 +49,10 @@ def dates(start: str, end: str) -> dict[str, str]:
     return dict(early_start_date=first, early_end_date=last, restart_date=first, reend_date=last)
 
 
-def month_files() -> dict[str, bytes]:
-    pour, pull, test = dict(task_name="Pour raft"), dict(task_name="Pull cables"), dict(task_name="Test panels")
+def month_files(**work: str) -> dict[str, bytes]:
+    """The four updates of the module's docstring; ``work``: labor unit columns given to every task, without
+    which no update has an SPI."""
+    pour, pull, test = (dict(task_name=name, **work) for name in ("Pour raft", "Pull cables", "Test panels"))
     poured = done("A", act_start_date="2026-03-02 08:00", act_end_date="2026-03-06 17:00", **pour)
     pulling = dict(act_start_date="2026-03-09 08:00", target_drtn_hr_cnt="120", **pull)
     updates = {
@@ -459,25 +461,44 @@ def test_the_command_says_how_many_reasons_it_left_out(folder, tmp_path, capsys)
     assert "1 reason not printed" in capsys.readouterr().err and "Old draft" not in out.read_text(encoding="utf-8")
 
 
+def measured_month(folder_of_files, files: dict[str, bytes], kinds: list[str]):
+    """The month of ``files``, its four updates measured on the first one's plan, each under its own kind."""
+    for name, data in files.items():
+        (folder_of_files / name).write_bytes(data)
+    store = SnapshotStore.from_folder(folder_of_files)
+    span, against = months(store)[-1], Baseline.from_snapshot(store.first)
+    chosen = {update.source: replace(against, kind=kind) for update, kind in zip(store, kinds, strict=True)}
+    results = check_results(store, chosen[store.latest.source], span.start, span.end)
+    return gather_month(store, results, lambda update: chosen[update.source], None, span)
+
+
 @pytest.mark.oracle("property")
-def test_the_month_says_what_its_spi_is_measured_against(store):
-    """The latest update on a probable baseline, the one that opens the month on the fallback (ADR-0019:
-    probable kinds are marked in every download): both are said, the second with its status date, and the
-    anonymised month keeps the words and no name."""
-    span = months(store)[-1]
-    against = Baseline.from_snapshot(store.first)
-    probable, fallback = replace(against, kind="probable"), replace(against, kind="fallback")
-    exact = replace(against, kind="exact")
-    chosen = {store[span.start].source: fallback, store[span.end].source: probable}
-    results = check_results(store, probable, span.start, span.end)
-    figures = gather_month(store, results, lambda update: chosen.get(update.source, exact), None, span)
-    opened = format_date(store[span.start].data_date)
-    anonymous = Anonymizer.from_raws(
-        (parse_bytes(data, source=name) for name, data in month_files().items()), key=b"k" * 32
-    )
+def test_the_month_says_what_its_spi_is_measured_against(tmp_path):
+    """The latest update on a probable baseline, those of 27 February and 9 March on the fallback (ADR-0019:
+    probable kinds are marked in every download). Both are said; of the earlier ones only 9 March: nothing is
+    planned on 27 February, so no SPI of that date is printed. The anonymised month keeps the words and no name."""
+    files = month_files(target_work_qty="40", remain_work_qty="40")
+    figures = measured_month(tmp_path, files, ["fallback", "fallback", "exact", "probable"])
+    anonymous = Anonymizer.from_raws((parse_bytes(data, source=name) for name, data in files.items()), key=b"k" * 32)
     hidden = month_without_names(figures, anonymous.frame)
     named_page, hidden_page = (render(builtin_layout("monthly"), each) for each in (figures, hidden))
-    assert f"baseline: {against.label} (an uncertain baseline)" in named_page
-    assert "baseline: an uncertain baseline" in hidden_page and against.label not in hidden_page
+    label = "BL 2026-02-27 · KRAKEN_2026-02-27.xer"
+    assert f"baseline: {label} (an uncertain baseline)" in named_page
+    assert "baseline: an uncertain baseline" in hidden_page and label not in hidden_page
     for page in (named_page, hidden_page):
-        assert f"SPI of earlier updates: the fallback ({opened})" in page
+        assert "SPI of earlier updates: the fallback (09 Mar 2026)" in page
+
+
+@pytest.mark.oracle("property")
+def test_a_month_without_labor_units_says_why_and_nothing_of_earlier_spi(tmp_path):
+    """No update has an SPI: the card gives the cause, the baseline being there, and no earlier SPI is named."""
+    figures = measured_month(tmp_path, month_files(), ["fallback"] * 4)
+    page = render(builtin_layout("monthly"), figures)
+    assert "<span>SPI (labor units)</span><b>–</b><span>no labor units planned to date</span>" in page
+    assert "SPI of earlier updates" not in page
+
+
+@pytest.mark.oracle("property")
+def test_a_month_without_baseline_says_so_under_its_spi(store):
+    page = render(builtin_layout("monthly"), read(store, baseline=False))
+    assert "<span>SPI (labor units)</span><b>–</b><span>no baseline</span>" in page
