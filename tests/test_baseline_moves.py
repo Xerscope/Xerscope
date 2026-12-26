@@ -20,7 +20,7 @@ from xerscope.analysis.ev_since_baseline import pace_held
 from xerscope.analysis.evm import baseline_changes, earned_schedule, plan_before
 from xerscope.analysis.progress import milestone_slips, milestone_trend, milestones_against_baseline
 from xerscope.analysis.readings import baseline_change_text, p6_finish_reading
-from xerscope.analysis.task_filters import CodeFilter
+from xerscope.analysis.schedule.task_filters import CodeFilter
 from xerscope.app.session import BL_EACH, BL_PLANNED
 from xerscope.store import SnapshotStore
 from xerscope.viz.charts import build_index_trend

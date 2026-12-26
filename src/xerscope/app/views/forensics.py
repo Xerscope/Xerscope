@@ -4,7 +4,6 @@ from functools import partial
 
 import streamlit as st
 
-from xerscope.analysis.cpm import ScheduleError
 from xerscope.analysis.delay_by_code import delay_by_code
 from xerscope.analysis.forensics import (
     LAST_ACTIVITY,
@@ -28,6 +27,7 @@ from xerscope.analysis.longest_path import (
 )
 from xerscope.analysis.progress import kept_count
 from xerscope.analysis.readings import KPI_FORMULAS
+from xerscope.analysis.schedule.cpm import ScheduleError
 from xerscope.app import ui
 from xerscope.app.cache import (
     memo,

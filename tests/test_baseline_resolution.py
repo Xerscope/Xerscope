@@ -7,8 +7,9 @@ from pmxmlkit import NAMESPACE, _fields, activity, baseline, calendar
 from xerkit import snap, todo
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.baseline import EV_BASES, content_digest
-from xerscope.analysis.baseline_resolution import (
+from xerscope.analysis.evm import ev_point
+from xerscope.analysis.schedule.baseline import EV_BASES, content_digest
+from xerscope.analysis.schedule.baseline_resolution import (
     IN_EXPORT,
     IN_FILE,
     LOADED_UPDATE,
@@ -24,7 +25,6 @@ from xerscope.analysis.baseline_resolution import (
     versions_around,
     versions_of_the_same_date,
 )
-from xerscope.analysis.evm import ev_point
 from xerscope.xer import load_snapshot
 
 # An export of five versions of one project, each with its Project Baseline. Baselines 101, 201 and 301
@@ -256,7 +256,7 @@ def test_an_update_naming_its_own_project_is_not_measured_against_a_loaded_updat
     """resolutions() docstring: a pointer to an update's own project names the update itself, so
     that project is not among the updates it can be measured against. Update A (project 150)
     points to 150 and finds nothing; update B (project 300) points to 150, a loaded update."""
-    from xerscope.analysis.baseline_resolution import resolutions
+    from xerscope.analysis.schedule.baseline_resolution import resolutions
 
     own = _update_pointing_to("a.xer", "150", "150")
     other = _update_pointing_to("b.xer", "300", "150")

@@ -28,8 +28,8 @@ import pytest
 from xerkit import snap
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.baseline import EV_BASES
 from xerscope.analysis.evm import earned, ev_point, pv_curve
+from xerscope.analysis.schedule.baseline import EV_BASES
 
 pytestmark = pytest.mark.oracle("property")
 

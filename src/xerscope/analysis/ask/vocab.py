@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 import pandas as pd
 
 from ...xer import Snapshot
-from ..wbs import ROOT
+from ..schedule.wbs import ROOT
 from .lexicon import Lexicon
 from .text import tokens, words_of
 
@@ -45,7 +45,7 @@ def vocabulary(
     lexicon: Lexicon | None = None,
     variants: Mapping[str, Lexicon] | None = None,
 ) -> Vocabulary:
-    """The names of ``snapshot``; ``nodes`` is ``analysis.wbs.tree`` (``wbs_id``, ``wbs_code``, ``wbs_name``),
+    """The names of ``snapshot``; ``nodes`` is ``analysis.schedule.wbs.tree`` (``wbs_id``, ``wbs_code``, ``wbs_name``),
     ``snapshot.wbs`` when not given. The project node and the synthetic root are left out.
     ``lexicon``: the company's trade words (``load_lexicon``), none by default. ``variants``: the
     groups of each source column (``generated.lexicons``)."""

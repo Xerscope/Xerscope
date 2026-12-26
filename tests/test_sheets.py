@@ -86,7 +86,7 @@ def p6_results(store):
 def test_the_rule_the_sheet_and_the_standard_name_the_same_steps(p6_results, metric_id):
     """Each population step of the rule is listed in the sheet in the same order with the same
     source; the source is named in the metric's `source` in p6.toml and linked from the sheet."""
-    from xerscope.analysis.populations import STEP_SOURCES
+    from xerscope.analysis.schedule.populations import STEP_SOURCES
 
     result = p6_results[metric_id]
     metric = result.metric

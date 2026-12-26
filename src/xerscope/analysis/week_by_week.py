@@ -11,9 +11,9 @@ from dataclasses import replace
 
 import pandas as pd
 
-from xerscope.analysis.baseline import renumbered
 from xerscope.analysis.confidence import ADDED, REBUDGETED, compared_tasks
 from xerscope.analysis.evm import CodeFilter, elapsed_share
+from xerscope.analysis.schedule.baseline import renumbered
 from xerscope.analysis.schedule.ev_techniques import performance_pct
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot

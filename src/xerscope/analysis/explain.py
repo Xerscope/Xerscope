@@ -21,8 +21,8 @@ from dataclasses import dataclass, field
 from ..xer import Snapshot
 from ..xer.model import CONSTRAINT
 from .checks import CheckResult, fmt_value
-from .populations import EXCLUSIONS
 from .rules import EXEMPT, RULES, Rule
+from .schedule.populations import EXCLUSIONS
 
 LINKS_TEXT = {
     "all": "all relationships",

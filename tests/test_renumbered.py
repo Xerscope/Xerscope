@@ -6,8 +6,8 @@ from conftest import notices, widget_named
 from xerkit import snap, todo
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.baseline import relinked, renumbered
 from xerscope.analysis.evm import ev_point
+from xerscope.analysis.schedule.baseline import relinked, renumbered
 
 WEEK = {"early_start_date": "2026-03-02 08:00", "early_end_date": "2026-03-13 17:00", "target_work_qty": "80"}
 

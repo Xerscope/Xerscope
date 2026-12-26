@@ -57,7 +57,7 @@ Measured by `tests/test_p6_heldout.py` (`xerscope crosscheck --p6`): 54,726 valu
 identical (79 differ).
 
 - [ ] **Resource-dependent work**: 99.8 % of its 12,858 values (`cpm.py rsrc_early`,
-      `place_late`, `analysis/resource_placement.py`). What differs lies mostly in H30 and H29,
+      `place_late`, `analysis/schedule/resource_placement.py`). What differs lies mostly in H30 and H29,
       early dates and total float (H24-01 A1170, started, Retained Logic, FT_Min; H26-09 A1200).
 - [ ] **Task-dependent work**: 99.9 % of its 41,868 values; the differences gather in H24
       (H24-01 A1110, H24-05 A1150 and A1440), then H14, H5 and H23, mostly late dates and total

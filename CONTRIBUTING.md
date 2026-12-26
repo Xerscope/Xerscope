@@ -22,7 +22,7 @@ instead (`missing` in `tests/conftest.py`). A fourth name, `witness`, is set by 
 P6 witness reports (Verification), which CI never has.
 
 Read [docs/architecture.md](docs/architecture.md) first. Read [docs/cpm.md](docs/cpm.md)
-before touching `analysis/cpm.py` or `xer/calendar.py`, and
+before touching `analysis/schedule/cpm.py` or `xer/calendar.py`, and
 [docs/standards.md](docs/standards.md) before touching a check or a standard.
 
 ## Rules
@@ -49,7 +49,7 @@ before touching `analysis/cpm.py` or `xer/calendar.py`, and
    dependency without a reason stated in the pull request.
 5. **Read what exists before writing.** Before the first line of a change, read the modules
    it will sit beside and search the code base for what it needs: a population is built
-   with `analysis/populations.py` (`activity_funnel`, `EXCLUSIONS`, `Funnel.keep`, the
+   with `analysis/schedule/populations.py` (`activity_funnel`, `EXCLUSIONS`, `Funnel.keep`, the
    `has_…` helpers), so its steps and what each removed can be shown and debugged; a table
    of activities takes `flagged_activities` and its standard columns; a column is labelled
    and formatted once in `app/ui.py` (`COLUMNS`), never renamed in a page; a funnel is shown

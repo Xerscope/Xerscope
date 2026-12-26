@@ -8,7 +8,7 @@ import pandas as pd
 
 from xerscope.analysis import query
 from xerscope.analysis.ask.grammar import Expr
-from xerscope.analysis.wbs import tree
+from xerscope.analysis.schedule.wbs import tree
 
 
 @dataclass(frozen=True)

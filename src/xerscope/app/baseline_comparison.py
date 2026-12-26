@@ -8,8 +8,8 @@ from functools import partial
 import streamlit as st
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.baseline import relinked
 from xerscope.analysis.ev_since_baseline import compared_baselines, comparison_reading
+from xerscope.analysis.schedule.baseline import relinked
 from xerscope.app import ui
 from xerscope.app.baseline_file import drafted_baseline_file
 from xerscope.app.baselines import baseline_held_by_file, data_identity

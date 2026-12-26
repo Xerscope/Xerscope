@@ -1,7 +1,7 @@
 """Placing resource-dependent work on its assignments' calendars (CPM engine).
 
 Pure functions: they receive the driving assignments of one activity, the activity's time axis and
-its bounds, and return dates; they keep no state. ``analysis/cpm.py`` computes the bounds, calls them
+its bounds, and return dates; they keep no state. ``analysis/schedule/cpm.py`` computes the bounds, calls them
 and records what they return. The rules each one follows, and their sources in the P6 corpus, are
 given where the engine calls them (``Recalculation.rsrc_early``, ``Recalculation.place_late``).
 """
@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from ..xer.calendar import TimeAxis
+from ...xer.calendar import TimeAxis
 
 AssignmentDates = dict[str, tuple[pd.Timestamp, pd.Timestamp]]  # taskrsrc_id -> start, finish
 

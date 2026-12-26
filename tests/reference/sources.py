@@ -65,7 +65,7 @@ FILES: dict[str, tuple[str, str]] = {
         "53d7ba3ca743110d65d853cfd18900cba697b47bf6107da5d53438dbe995991b",
     ),
     # Real P6 exports, scheduled by P6 (all early/late dates and floats stored): the ground
-    # truth for analysis/cpm.py. Hotel: P6 6.0, 4,217 activities, 7,586 links (FS/SS/FF/SF),
+    # truth for analysis/schedule/cpm.py. Hotel: P6 6.0, 4,217 activities, 7,586 links (FS/SS/FF/SF),
     # 11 calendars with holidays, ALAP, must-finish-by. Terminal: P6 5.0, 66 activities, SNLT.
     "p6viewer/Hotel Project.xer": (
         f"{_P6VIEWER}/Hotel%20Project.xer",

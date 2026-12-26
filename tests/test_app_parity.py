@@ -213,7 +213,7 @@ def test_overview_kpis_equal_store_summary(app, store):
 def test_debug_page_shows_the_options_comparisons_and_targets_as_computed(app, store):
     """Block 1 = ``Options.from_snapshot``, block 3 = the rows of ``compare_with_stored`` that
     disagree, block 4 = the targets of standards/p6.toml, on the latest update."""
-    from xerscope.analysis.cpm import Options, compare_with_stored
+    from xerscope.analysis.schedule.cpm import Options, compare_with_stored
 
     app.switch_page("views/debug.py")
     _run(app)

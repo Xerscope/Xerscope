@@ -37,7 +37,7 @@ import pandas as pd
 import pytest
 from xerkit import FM, active, done, hours, snap, todo
 
-from xerscope.analysis.cpm import schedule
+from xerscope.analysis.schedule.cpm import schedule
 
 DATA_DATE = "2026-12-09 08:00"
 ACTUAL_START = "2026-11-30 08:00"

@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import pandas as pd
 
-from xerscope.analysis.cpm import compare_with_stored, schedule
-from xerscope.analysis.populations import Funnel, activity_funnel
+from xerscope.analysis.schedule.cpm import compare_with_stored, schedule
+from xerscope.analysis.schedule.populations import Funnel, activity_funnel
 from xerscope.xer.model import Snapshot, constraints_label
 
 EARLY_FIELDS = ["early_start_date", "early_end_date"]
@@ -33,7 +33,7 @@ def _early_comparison(snapshot: Snapshot) -> pd.DataFrame:
 
 
 def departure_funnel(snapshot: Snapshot) -> Funnel:
-    """Funnel of ``departures``, step by step, as the checks build theirs (``analysis.populations``).
+    """Funnel of ``departures``, step by step, as the checks build theirs (``analysis.schedule.populations``).
 
     Every activity; not complete and not level of effort (the recalculation compares no other);
     with a stored early date; one of them not the recalculated one; no predecessor in that case.

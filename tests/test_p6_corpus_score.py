@@ -55,7 +55,7 @@ def _set_folder(tmp_path, with_wbs_summary: bool = False):
 
 def _lose_activity(monkeypatch, task_code: str) -> None:
     """Make xerscope's recalculation drop one activity from its results."""
-    from xerscope.analysis import cpm
+    from xerscope.analysis.schedule import cpm
 
     schedule = cpm.schedule
 

@@ -15,8 +15,8 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from xerscope.analysis import query
-from xerscope.analysis import wbs as wbs_tree
 from xerscope.analysis.ask.grammar import TABLE
+from xerscope.analysis.schedule import wbs as wbs_tree
 from xerscope.viz import categorise
 
 PHRASES = sorted({" ".join(words) for words in TABLE})

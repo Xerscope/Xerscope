@@ -26,7 +26,7 @@ from xerscope.analysis.checks import (
 )
 from xerscope.analysis.explain import explain, noun
 from xerscope.analysis.rules import ACTIVITY_COLS, LINK_COLS
-from xerscope.analysis.task_filters import rows_of_tasks
+from xerscope.analysis.schedule.task_filters import rows_of_tasks
 from xerscope.analysis.task_selection import selection_of
 from xerscope.app import sign_in, ui
 from xerscope.app.ask_field import asked_of_update

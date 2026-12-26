@@ -16,7 +16,7 @@ import pandas as pd
 import pytest
 from xerkit import FM, clndr_data, hours, labour_assignment, snap, todo
 
-from xerscope.analysis.cpm import schedule
+from xerscope.analysis.schedule.cpm import schedule
 
 DATA_DATE = "2026-03-02 08:00"  # Monday
 

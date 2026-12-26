@@ -1331,7 +1331,7 @@ def _scheduling_options(inputs: _BuildInputs) -> dict:
         "progressed": progressed,
         "critical_path_type": project_row["critical_path_type"] or "CT_TotFloat",
         "critical_float_hr": None if pd.isna(critical_hours) else float(critical_hours),
-        "sched": schedule_row,  # the raw SCHEDOPTIONS row: read by analysis.cpm
+        "sched": schedule_row,  # the raw SCHEDOPTIONS row: read by analysis.schedule.cpm
         # ERMHDR: P6 version and product that wrote the file ("" when the header leaves them out)
         "export": {"version": _header_field(inputs.raw.header, 0), "product": _header_field(inputs.raw.header, 6)},
         # the raw PROJECT fields the three values above come from: "" when the file leaves them blank
@@ -1500,7 +1500,7 @@ def _relationships(inputs: _BuildInputs) -> tuple[pd.DataFrame, set, set, int]:
     )
     # Lag hours -> days. Oracle: "Lag entered in a unit other than hours is converted
     # to hours based on the predecessor activity's calendar", whatever calendar the lag
-    # is then scheduled on (that one is the CPM's business, analysis/cpm.py).
+    # is then scheduled on (that one is the CPM's business, analysis/schedule/cpm.py).
     lag_hours_per_day = relationships["pred_task_id"].map(hours_per_day_by_id)
     relationships["lag_d"] = hours_to_days(
         relationships["lag_hr"], lag_hours_per_day.astype(float).fillna(default_hours)

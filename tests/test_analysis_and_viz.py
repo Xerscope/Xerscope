@@ -19,7 +19,7 @@ from xerscope.analysis import Baseline, health_history
 from xerscope.analysis.activity_trail import logic_by_update
 from xerscope.analysis.readings import READINGS
 from xerscope.analysis.relationship_changes import relationship_changes
-from xerscope.analysis.wbs import rollup
+from xerscope.analysis.schedule.wbs import rollup
 from xerscope.app import theme as app_theme
 from xerscope.app import ui
 from xerscope.viz import categorise, gantt_assets, gantt_data, gantt_rows

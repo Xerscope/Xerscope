@@ -12,7 +12,7 @@ from dataclasses import dataclass
 import pandas as pd
 import plotly.graph_objects as go
 
-from ..analysis.baseline import KIND_NONE, KIND_TEXT
+from ..analysis.schedule.baseline import KIND_NONE, KIND_TEXT
 from ..viz.charts import INDEX_ALERT, PPC_TARGET, build_finish_trend, build_ppc
 from .figures import Figures
 

@@ -15,7 +15,7 @@ from uuid import uuid4
 import pandas as pd
 import streamlit as st
 
-from xerscope.analysis.wbs import ROOT, rollup
+from xerscope.analysis.schedule.wbs import ROOT, rollup
 from xerscope.app import sign_in, ui
 from xerscope.app.activity_details import show_activity_details
 from xerscope.app.ask_field import ask_sentence, asked_funnel

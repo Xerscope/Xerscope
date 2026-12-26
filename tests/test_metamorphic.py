@@ -25,7 +25,7 @@ from test_cpm_properties import random_network
 from xerkit import CONSTRAINT_TYPES, snap
 
 from xerscope.analysis import AnalysisContext, Baseline, run_metric
-from xerscope.analysis.cpm import schedule
+from xerscope.analysis.schedule.cpm import schedule
 
 pytestmark = pytest.mark.oracle("property")
 

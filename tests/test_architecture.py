@@ -19,11 +19,11 @@ LAYERS = {  # layer -> exactly what it imports from the other layers
     "own_words": {"xer"},
     "anonymize": {"xer", "export", "own_words"},
     "analysis": {"xer", "store", "dalux.P6Names", "dalux.matching_text"},
-    "viz": {"config", "analysis.wbs.ROOT"},
+    "viz": {"config", "analysis.schedule.wbs.ROOT"},
     "report": {"store", "xer", "analysis", "viz"},
-    "verify": {"xer", "analysis.cpm", "config"},
+    "verify": {"xer", "analysis.schedule.cpm", "config"},
     "crosscheck": {"verify"},
-    "sample": {"xer", "analysis.cpm", "config", "sample_units"},
+    "sample": {"xer", "analysis.schedule.cpm", "config", "sample_units"},
     "sample_units": set(),
     "app": {"xer", "store", "analysis", "viz", "export", "anonymize", "report", "dalux", "config"},
     "cli": {
@@ -80,7 +80,6 @@ def test_layer_imports_match_the_architecture_doc():
 # The folders of analysis/ (ADR-0049), named after what a calculation compares. Each imports only the ones before it.
 ANALYSIS_FOLDERS = ["schedule", "updates", "quality", "against_baseline", "site", "ask"]
 STILL_FLAT = {  # module not moved yet -> the folder that waits for it; an entry leaves with its module, none is added
-    "schedule": "baseline baseline_resolution cpm populations resource_placement task_filters wbs",
     "updates": "activity_trail changelog forensics logic_graph logic_history longest_path progress "
     "relationship_changes",
     "quality": "audit checks dcma decm explain integrity p6 rules standards task_selection",
@@ -92,7 +91,7 @@ AT_THE_ROOT = {"readings"}  # stays beside the facade: the texts of the pages (A
 ENTRY_POINTS = {"query": "ask"}  # stays there too: what the rest of xerscope imports of its folder; it defines nothing
 FOLDER_LIMIT = 10  # modules in one folder
 CROWDED = {
-    "analysis": 33,
+    "analysis": 26,
     "analysis/ask": 13,
     "app": 36,
     "app/views": 16,

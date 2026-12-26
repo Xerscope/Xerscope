@@ -7,7 +7,7 @@ from importlib import resources
 
 import pandas as pd
 
-from ..analysis.baseline import KIND_NONE, KIND_TEXT
+from ..analysis.schedule.baseline import KIND_NONE, KIND_TEXT
 from .figures import Figures
 from .layout import Layout, Section
 from .month import MonthFigures

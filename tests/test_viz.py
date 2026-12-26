@@ -11,7 +11,7 @@ import pytest
 from xerkit import snap, todo
 
 from xerscope.analysis.relationship_changes import relationship_changes
-from xerscope.analysis.wbs import rollup
+from xerscope.analysis.schedule.wbs import rollup
 from xerscope.viz import build_finish_trend, categorise, gantt_assets, gantt_data, gantt_rows
 from xerscope.viz import gantt as gantt_module
 from xerscope.viz.charts import (

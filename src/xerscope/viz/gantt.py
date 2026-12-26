@@ -25,7 +25,7 @@ from importlib.resources import files
 import numpy as np
 import pandas as pd
 
-from ..analysis.wbs import ROOT
+from ..analysis.schedule.wbs import ROOT
 from ..config import DEFAULT_SETTINGS, Settings
 from .gantt_logic import LINK_COLOURS, drawn_links, mark_path
 
@@ -138,7 +138,7 @@ def _compare_columns(activities: pd.DataFrame, compare: pd.DataFrame | None, sna
 
 
 def _wbs_row(node, top: str, top_depth: int, shown: set[str]) -> dict:
-    """The row of one WBS node (a roll-up row of ``analysis.wbs.rollup``) for the component."""
+    """The row of one WBS node (a roll-up row of ``analysis.schedule.wbs.rollup``) for the component."""
     parent = None if node.wbs_id == top else (node.parent if node.depth > 1 else ROOT)
     return {
         "id": f"w:{node.wbs_id}",
@@ -202,7 +202,7 @@ def gantt_rows(
 ) -> list[dict]:
     """One row per WBS node, each followed by its own activities, in P6 order.
 
-    ``nodes`` is analysis.wbs.rollup output for the branch to draw, its first row the
+    ``nodes`` is analysis.schedule.wbs.rollup output for the branch to draw, its first row the
     branch's top node; ``tasks`` the activities to draw, with a ``category`` column.
     Activities on a node outside ``nodes`` go under the top node. ``keep_empty`` False
     drops WBS rows with no activity below them (a filter is on). WBS rows carry the

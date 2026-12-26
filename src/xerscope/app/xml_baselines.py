@@ -2,7 +2,7 @@
 
 They are held against the baseline each update names (PROJECT.sum_base_proj_id is the ObjectId of a
 BaselineProject of the export), and the baseline each update would be measured against is looked for
-among them (``analysis.baseline_resolution``).
+among them (``analysis.schedule.baseline_resolution``).
 """
 
 from __future__ import annotations
@@ -12,8 +12,8 @@ from collections.abc import Callable, Iterable
 
 import pandas as pd
 
-from xerscope.analysis.baseline import KIND_NONE, Baseline, content_digest, last_updated, named_with_id
-from xerscope.analysis.baseline_resolution import (
+from xerscope.analysis.schedule.baseline import KIND_NONE, Baseline, content_digest, last_updated, named_with_id
+from xerscope.analysis.schedule.baseline_resolution import (
     IN_EXPORT,
     IN_FILE,
     LOADED_UPDATE,
@@ -231,7 +231,7 @@ def _same_date_columns(store: SnapshotStore, update: Snapshot, found: Resolution
 def resolution_table(store: SnapshotStore, export: Export | None, index: PmxmlIndex | None = None) -> pd.DataFrame:
     """Return one row per update, by status date: the baseline it would be measured against.
 
-    ``found_by``: what finds it (``analysis.baseline_resolution``). ``baseline``: its id in the file
+    ``found_by``: what finds it (``analysis.schedule.baseline_resolution``). ``baseline``: its id in the file
     or in the export, or the project of a loaded update. ``version_before`` / ``version_after``: the
     projects of the export created around the update's, when they were looked at. With the ``index``
     of the export, the versions of the update's own status date (``_same_date_columns``).
@@ -360,7 +360,7 @@ def baseline_used_table(
 ) -> pd.DataFrame:
     """Return one row per update: the baseline its pages are measured against, by its P6 name and Project ID.
 
-    ``baselines``: the baseline of each update, in the same order. ``kind``: ``analysis.baseline.KIND_*``;
+    ``baselines``: the baseline of each update, in the same order. ``kind``: ``analysis.schedule.baseline.KIND_*``;
     ``found_by``: what found it; ``last_update``: P6's Last Update Date of the baseline project, when the
     file gives one (``last_updated``). ``anonymous``: no file name, baseline name or source.
     """

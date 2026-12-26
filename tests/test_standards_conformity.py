@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_standard
-from xerscope.analysis.populations import EXCLUSIONS
 from xerscope.analysis.rules import RULES
+from xerscope.analysis.schedule.populations import EXCLUSIONS
 
 DOCS = Path(__file__).parents[1] / "docs" / "standards.md"
 NO_POPULATION = {"DCMA-12", "DCMA-13", "INT-03"}  # pass/fail, ratio and assignment checks: no activity funnel

@@ -89,7 +89,7 @@ def contracts():
     def layer(module):
         return module.split(".")[1]
 
-    def allowed(rule):  # 'analysis.wbs.ROOT' allows the module xerscope.analysis.wbs
+    def allowed(rule):  # 'analysis.schedule.wbs.ROOT' allows the module xerscope.analysis.schedule.wbs
         parts = ["xerscope", *rule.split(".")]
         module = next(m for k in range(len(parts), 1, -1) if (m := ".".join(parts[:k])) in modules)
         return {m for m in modules if m == module or m.startswith(f"{module}.")}

@@ -23,7 +23,7 @@ import pytest
 from conftest import P6_CORPUS_HINT, REFERENCE_HINT, missing
 from xerkit import FM, done, hours, snap, todo
 
-from xerscope.analysis import cpm
+from xerscope.analysis.schedule import cpm
 from xerscope.xer import Snapshot, build_snapshot, load_snapshot
 from xerscope.xer.parser import read_xer
 

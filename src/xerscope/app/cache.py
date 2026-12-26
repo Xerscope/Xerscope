@@ -12,8 +12,8 @@ from xerscope.analysis import AnalysisContext, Baseline, Standard
 from xerscope.analysis.checks import CheckResult, run_metric, run_standard
 from xerscope.analysis.evm import EvPoint, ev_point
 from xerscope.analysis.progress import ppc_series
+from xerscope.analysis.schedule.task_filters import CodeFilter
 from xerscope.analysis.standards import Metric
-from xerscope.analysis.task_filters import CodeFilter
 from xerscope.app.baselines import baseline_for, baseline_for_checks, data_identity, snapshot_identity
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot

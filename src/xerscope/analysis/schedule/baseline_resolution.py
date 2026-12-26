@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..xer import Snapshot
+    from ...xer import Snapshot
 
 IN_FILE = "in its file"
 IN_EXPORT = "in the export, by id"

@@ -11,18 +11,9 @@ from dataclasses import dataclass, replace
 import pandas as pd
 
 from ..analysis import AnalysisContext, Baseline, builtin_standards, run_standard, standard_score
-from ..analysis.baseline import (
-    KIND_CHOSEN,
-    KIND_FALLBACK,
-    KIND_NONE,
-    KIND_PLANNED,
-    KIND_PROBABLE,
-    KIND_TEXT,
-)
 from ..analysis.changelog import RETROACTIVE_ACTUALS, category_totals, changelog
 from ..analysis.changelog import summary as change_summary
 from ..analysis.checks import CheckResult
-from ..analysis.cpm import ScheduleError
 from ..analysis.delay_by_code import DelayByCode, delay_by_code
 from ..analysis.evm import BaselineOf, evm_series_on_own_baselines
 from ..analysis.forensics import HalfStep, half_step, longest_path_float_d
@@ -34,6 +25,15 @@ from ..analysis.progress import (
     milestone_trend,
     ppc_series,
 )
+from ..analysis.schedule.baseline import (
+    KIND_CHOSEN,
+    KIND_FALLBACK,
+    KIND_NONE,
+    KIND_PLANNED,
+    KIND_PROBABLE,
+    KIND_TEXT,
+)
+from ..analysis.schedule.cpm import ScheduleError
 from ..store import SnapshotStore
 from ..xer import Snapshot
 

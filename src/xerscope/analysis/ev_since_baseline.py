@@ -17,8 +17,8 @@ from dataclasses import dataclass
 import pandas as pd
 
 from ..xer import Snapshot
-from .baseline import Baseline, restricted
 from .evm import EarnedSchedule, earned_schedule, ev_point, gain_ratio, time_gains
+from .schedule.baseline import Baseline, restricted
 
 MEASURE_COLUMNS = ["baseline", "tasks_held", "bac_hr", "pv_hr", "ev_hr", "spi"]
 

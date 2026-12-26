@@ -27,10 +27,10 @@ import pandas as pd
 
 from ..store import SnapshotStore
 from ..xer import Snapshot
-from .baseline import RENUMBERED_COLUMNS, Baseline
-from .baseline import renumbered as renumbered_by_guid
+from .schedule.baseline import RENUMBERED_COLUMNS, Baseline
+from .schedule.baseline import renumbered as renumbered_by_guid
 from .schedule.ev_techniques import performance_pct
-from .task_filters import CodeFilter
+from .schedule.task_filters import CodeFilter
 
 # --- milestone trend -----------------------------------------------------------------------
 

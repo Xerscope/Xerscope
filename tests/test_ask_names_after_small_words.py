@@ -15,7 +15,8 @@ import pytest
 from askkit import kept, read
 from xerkit import done, snap, todo
 
-from xerscope.analysis import query, wbs
+from xerscope.analysis import query
+from xerscope.analysis.schedule import wbs
 from xerscope.viz import categorise
 
 pytestmark = pytest.mark.oracle("property")

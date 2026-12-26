@@ -180,7 +180,7 @@ def test_a_derived_calendar_inherits_the_holidays_of_its_base():
 def test_a_derived_calendar_moves_the_cpm_dates():
     """16 h from Thu 2 April 08:00 on a calendar whose base has Good Friday off: P6's holiday,
     so the finish is Mon 6 April 17:00 (MPXJ gives the same, tests/test_crosscheck_mpxj.py)."""
-    from xerscope.analysis.cpm import schedule
+    from xerscope.analysis.schedule.cpm import schedule
 
     week = clndr_data(range(2, 7), [("08:00", "12:00"), ("13:00", "17:00")])  # no exception of its own
     derived = {**DERIVED, "base_clndr_id": CALENDAR_IDS["C8"], "clndr_data": week}

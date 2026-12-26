@@ -13,8 +13,8 @@ from streamlit.testing.v1 import AppTest
 
 import xerscope
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, health_history
-from xerscope.analysis import baseline as analysis_baseline
 from xerscope.analysis.checks import run_metric
+from xerscope.analysis.schedule import baseline as analysis_baseline
 from xerscope.app import baseline_file, baseline_warnings, cache, diagnostic, loading, session
 from xerscope.app.session import BL_EACH, BL_PLANNED
 from xerscope.store import SnapshotStore
@@ -755,7 +755,7 @@ def test_ticking_the_guid_link_gives_the_checks_of_the_linked_baseline():
     A's baseline row (2). The cached result follows the option, as a fresh calculation does."""
     from xerkit import snap, todo
 
-    from xerscope.analysis.baseline import relinked
+    from xerscope.analysis.schedule.baseline import relinked
 
     week = {"target_start_date": "2026-03-02 08:00", "target_end_date": "2026-03-06 17:00"}
     finished = {**week, "act_start_date": "2026-03-02 08:00", "act_end_date": "2026-03-06 17:00"}

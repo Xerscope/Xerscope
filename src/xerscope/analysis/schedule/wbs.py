@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from ..xer import Snapshot
+from ...xer import Snapshot
 from .baseline import Baseline
 
 

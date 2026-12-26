@@ -367,7 +367,7 @@ def test_dates_that_hold_together_are_not_called_inconsistent(duration, lag):
     21138.0), so the lag case cannot fail today; it guards the same rounding."""
     from xerkit import snap as build
 
-    from xerscope.analysis.cpm import schedule
+    from xerscope.analysis.schedule.cpm import schedule
     from xerscope.crosscheck import mpxj_inconsistent
 
     snap = build(
@@ -769,7 +769,7 @@ def test_the_p6_comparison_exits_1_on_a_disagreement(tmp_path, monkeypatch, caps
 def test_dates_equal_to_xerscope_under_a_mandatory_date_or_an_expected_finish_hold_together(placed_by, sched):
     """A (40 h) FS B (16 h), B placed by a date rather than by A. xerscope's own dates, given as MPXJ's, are
     no contradiction of MPXJ. No Java needed."""
-    from xerscope.analysis.cpm import schedule
+    from xerscope.analysis.schedule.cpm import schedule
     from xerscope.verify.mpxj_cpm import mpxj_inconsistent
 
     tasks = [todo("A", **hours(40)), todo("B", **hours(16), **placed_by)]

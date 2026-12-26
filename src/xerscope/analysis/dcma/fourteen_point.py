@@ -13,7 +13,8 @@ import pandas as pd
 
 from ...xer.calendar import hours_to_days
 from ...xer.model import CONSTRAINT, HARD_CONSTRAINTS
-from ..populations import (
+from ..rules import RuleOutput, bei_from_snapshot, critical_path_output, link_funnel, rule, share_of_type
+from ..schedule.populations import (
     Funnel,
     activity_funnel,
     actual_after,
@@ -31,7 +32,6 @@ from ..populations import (
     open_end_reason,
     with_baseline,
 )
-from ..rules import RuleOutput, bei_from_snapshot, critical_path_output, link_funnel, rule, share_of_type
 
 DCMA_HIGH_DAYS = 44  # PAM 200.1 §4.6 and §4.8: "two months" of work, in working days of the activity's calendar
 # The pamphlet gives no slip length (§4.12); 600 working days is xerscope's choice.

@@ -27,8 +27,8 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 import pandas as pd
 
-from ..xer import Snapshot, XerError, load_snapshot
-from ..xer.model import to_number
+from ...xer import Snapshot, XerError, load_snapshot
+from ...xer.model import to_number
 
 EV_COLS = ["ev_start", "ev_finish", "ev_labor_hr"]  # what earned value spreads; no schedule check reads them
 ASSIGNMENT_COST_COLS = ["task_code", "cost", "start", "finish", "clndr_id", "curve", "labor", "labor_hr"]

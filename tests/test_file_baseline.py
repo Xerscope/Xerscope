@@ -19,7 +19,7 @@ from conftest import (
 from file_projects import BASELINE_DATE, two_projects
 
 from xerscope.analysis import builtin_standards
-from xerscope.analysis.baseline import KIND_EXACT, KIND_NONE, KIND_PROBABLE
+from xerscope.analysis.schedule.baseline import KIND_EXACT, KIND_NONE, KIND_PROBABLE
 from xerscope.anonymize import Anonymizer
 from xerscope.app.diagnostic import (
     ANALYSED,
@@ -384,7 +384,7 @@ def test_the_window_table_names_what_each_update_is_measured_against(tmp_path):
     """The export of ``_series_and_export`` with baseline 201 unreadable: a nothing (undecided: 201, around
     it, cannot be compared with 101), b nothing (201 cannot be read), c nothing (undecided), d the baseline
     it names. With a fallback, b takes it; a and c, undecided, take nothing until chosen; d keeps its own."""
-    from xerscope.analysis.baseline_resolution import IN_EXPORT, SAME_GENERATION, resolutions
+    from xerscope.analysis.schedule.baseline_resolution import IN_EXPORT, SAME_GENERATION, resolutions
     from xerscope.app.xml_baselines import baseline_per_file, export_of
     from xerscope.xer.pmxml import index_pmxml
 
@@ -444,7 +444,7 @@ def test_the_window_table_words_a_baseline_held_by_its_file_and_one_found_in_a_l
     """Wording of xml_baselines._measured_against: an update whose file holds its baseline is "<code>, in
     its file", whatever the resolution, the fallback or the window's choice say; a baseline found in a
     loaded update is "probable: baseline <id> of a loaded update" (not "of the export")."""
-    from xerscope.analysis.baseline_resolution import IN_EXPORT, IN_FILE, LOADED_UPDATE, Resolution
+    from xerscope.analysis.schedule.baseline_resolution import IN_EXPORT, IN_FILE, LOADED_UPDATE, Resolution
     from xerscope.app.xml_baselines import baseline_per_file
 
     (tmp_path / "own.xer").write_text(two_projects(data_date="2026-03-02 08:00"))  # names BL, which it holds
@@ -624,7 +624,7 @@ def test_each_baseline_of_the_export_is_read_once_for_the_pages_and_the_debug_ta
     from streamlit.testing.v1 import AppTest
 
     import xerscope
-    from xerscope.analysis.baseline_resolution import IN_EXPORT, SAME_GENERATION, UNDECIDED
+    from xerscope.analysis.schedule.baseline_resolution import IN_EXPORT, SAME_GENERATION, UNDECIDED
     from xerscope.app.session import BL_EACH
     from xerscope.xer.pmxml import read_pmxml_baseline
 

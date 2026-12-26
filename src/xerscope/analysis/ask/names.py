@@ -32,7 +32,7 @@ class Names:
     """Where the file holds a name: the WBS, the activity codes, the resources, the task names."""
 
     def __init__(self, vocab: Vocabulary, nodes: pd.DataFrame):
-        """Index the labels of ``vocab``; ``nodes`` is the WBS tree of the update shown (``analysis.wbs.tree``)."""
+        """Index the labels of ``vocab``; ``nodes`` is the WBS tree of the update (``analysis.schedule.wbs.tree``)."""
         self.vocab = vocab
         self.lexicon = {_stem(word): others for word, others in {**GLOSSARY, **vocab.lexicon}.items()}
         self.parents = dict(zip(nodes["wbs_id"], nodes["parent"], strict=True))

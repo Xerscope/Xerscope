@@ -2,7 +2,7 @@
 
 - ``linked_chain``: the activities reached from one activity through its relationships, upstream,
   downstream or both, a number of links deep; through every relationship or the driving ones only
-  (``analysis.cpm.Schedule.links``: P6's Driving column, recalculated because the XER does not
+  (``analysis.schedule.cpm.Schedule.links``: P6's Driving column, recalculated because the XER does not
   export it).
 - ``trail_by_update``: total float, free float and constraints of a list of activities in each
   update, as P6 stored them.
@@ -22,7 +22,7 @@ import pandas as pd
 from ..store import SnapshotStore
 from ..xer.model import CONSTRAINT
 from .changelog import constraint_changes
-from .cpm import ScheduleError, driving_on_p6_dates, schedule
+from .schedule.cpm import ScheduleError, driving_on_p6_dates, schedule
 
 UPSTREAM = "upstream"
 DOWNSTREAM = "downstream"

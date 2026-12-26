@@ -6,7 +6,6 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis import query
-from xerscope.analysis.cpm import ScheduleError
 from xerscope.analysis.evm import (
     baseline_changes,
     earned_schedule,
@@ -16,6 +15,7 @@ from xerscope.analysis.evm import (
     window_weeks,
 )
 from xerscope.analysis.forensics import engine_gap_wd
+from xerscope.analysis.schedule.cpm import ScheduleError
 from xerscope.app import diagnostic, ui, xml_baselines
 from xerscope.app.baseline_export import (
     baseline_export,

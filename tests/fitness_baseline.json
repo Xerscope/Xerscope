@@ -180,7 +180,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/baseline.py": {
+    "analysis/schedule/baseline.py": {
       "mi": 51.5,
       "mi_rank": "A",
       "cc_max": 5,
@@ -190,7 +190,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/baseline_resolution.py": {
+    "analysis/schedule/baseline_resolution.py": {
       "mi": 59.4,
       "mi_rank": "A",
       "cc_max": 10,
@@ -220,7 +220,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/cpm.py": {
+    "analysis/schedule/cpm.py": {
       "mi": 0.0,
       "mi_rank": "C",
       "cc_max": 12,
@@ -390,7 +390,7 @@
       "clones": 4,
       "near_clones": 27
     },
-    "analysis/populations.py": {
+    "analysis/schedule/populations.py": {
       "mi": 53.0,
       "mi_rank": "A",
       "cc_max": 4,
@@ -430,7 +430,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/resource_placement.py": {
+    "analysis/schedule/resource_placement.py": {
       "mi": 48.0,
       "mi_rank": "A",
       "cc_max": 14,
@@ -480,7 +480,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/task_filters.py": {
+    "analysis/schedule/task_filters.py": {
       "mi": 67.0,
       "mi_rank": "A",
       "cc_max": 6,
@@ -490,7 +490,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "analysis/wbs.py": {
+    "analysis/schedule/wbs.py": {
       "mi": 60.0,
       "mi_rank": "A",
       "cc_max": 7,

@@ -8,7 +8,7 @@ the baseline project's own, PROJWBS.wbs_name of its project node ("Project Node"
 import pytest
 from file_projects import two_projects
 
-from xerscope.analysis.baseline import baseline_in_file, other_project_baselines, project_codes
+from xerscope.analysis.schedule.baseline import baseline_in_file, other_project_baselines, project_codes
 from xerscope.xer import load_snapshot
 
 pytestmark = pytest.mark.oracle("standard")
@@ -100,8 +100,8 @@ def test_a_check_that_reads_a_baseline_names_it_in_the_results_table():
     import dataclasses
 
     from xerscope.analysis import AnalysisContext, builtin_standards, run_standard
-    from xerscope.analysis.baseline import KIND_PROBABLE, Baseline
     from xerscope.analysis.checks import summary_frame
+    from xerscope.analysis.schedule.baseline import KIND_PROBABLE, Baseline
 
     update = load_snapshot(two_projects().encode(), name="two.xer")
     baseline = dataclasses.replace(_baseline(_with_project_nodes(two_projects())), kind=KIND_PROBABLE)

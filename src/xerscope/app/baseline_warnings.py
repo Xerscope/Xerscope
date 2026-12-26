@@ -8,7 +8,7 @@ from functools import partial
 import streamlit as st
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.baseline import (
+from xerscope.analysis.schedule.baseline import (
     DEFAULT_EV_BASIS,
     EV_BASES,
     KIND_CHOSEN,
