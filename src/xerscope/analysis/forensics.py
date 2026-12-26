@@ -17,14 +17,16 @@ finish, an increased percent complete and a decreased remaining duration (3.4.K.
 revisions are activities added or deleted, logic links and lags, constraints, original durations,
 a remaining duration increased or changed without a change in percent complete, calendar and
 holiday assignments. Hence the remaining duration of an activity started in the later update
-belongs to progress when it decreased, and to the durations step otherwise.
+belongs to progress when it decreased, and to the durations step otherwise. Its resource assignments
+go with it: on Resource Dependent work the remaining duration is their remaining work.
 
 Conventions no source settles, set here and stated on the page: the order in which the kinds of
 revision are applied (scope, durations, logic, constraints, calendars and options); and where the
 P6 fields the RP does not name go: suspend and resume dates and the external bounds of links to
-other projects with progress, the expected finish and the resource assignments with durations, the
-scheduling options with the calendars. The percent complete is carried with progress but is not
-an input of the recalculation.
+other projects with progress, the resource assignments of the activities that progressed with
+progress (a crew or a rate changed the same week included) and the others with durations, the
+expected finish with durations, the scheduling options with the calendars. The percent complete is
+carried with progress but is not an input of the recalculation.
 
 ``residual_wd`` records the move the steps do not account for (a change the changelog does not
 see): 0 when every step is applied. 3.4.K.4.g: a progress variance larger than the period itself
@@ -125,15 +127,33 @@ def _remaining_decreased_on_started(derivation: _Derivation) -> pd.Index:
     return common[started & decreased]
 
 
+def _with_assignments_of_new(before: Snapshot, derivation: _Derivation, codes) -> pd.DataFrame:
+    """Return the assignments of ``before``, those of the activities ``codes`` read from the later update.
+
+    The table itself when they are the same: rows moved to the end would have the engine run again for nothing.
+    """
+    later = derivation.new.assignments
+    is_replaced = before.assignments["task_code"].isin(codes)
+    replaced = before.assignments[is_replaced].reset_index(drop=True)
+    carried = later[later["task_code"].isin(codes)].reset_index(drop=True)
+    if carried.equals(replaced):
+        return before.assignments
+    return pd.concat([before.assignments[~is_replaced], carried], ignore_index=True)
+
+
 def _apply_progress(derivation: _Derivation, before: Snapshot) -> Snapshot:
     """Carry the progress data of the later update onto the earlier plan, at the later status date.
 
-    3.4.K.4.b: actual start, actual finish, percent complete, decreased remaining duration.
+    3.4.K.4.b: actual start, actual finish, percent complete, decreased remaining duration. The
+    assignments of the activities whose remaining duration decreased come with it: "The activity's
+    duration is determined by the availability of resources to work on the activity" (Oracle P6
+    Professional 24 help, Resource dependent activity).
     """
     tasks = _with_columns_of_new(before.tasks, derivation, derivation.common, PROGRESS_COLUMNS)
     progressed = _remaining_decreased_on_started(derivation)
     tasks = _with_columns_of_new(tasks, derivation, progressed, ["remain_drtn_hr_cnt"])
-    return replace(before, tasks=tasks, data_date=derivation.new.data_date)
+    assignments = _with_assignments_of_new(before, derivation, progressed)
+    return replace(before, tasks=tasks, assignments=assignments, data_date=derivation.new.data_date)
 
 
 def progressed(old: Snapshot, new: Snapshot) -> Snapshot:
@@ -167,14 +187,12 @@ def _apply_durations(derivation: _Derivation, before: Snapshot) -> Snapshot:
 
     Original durations, expected finishes, every remaining duration the progress step left (an
     increase, or a change on work not started: revisions under 3.4.K.4), and the resource
-    assignments (their remaining units drive resource-dependent work).
+    assignments of the same activities (their remaining units drive resource-dependent work).
     """
     tasks = _with_columns_of_new(before.tasks, derivation, derivation.common, DURATION_COLUMNS)
     revised = pd.Index(derivation.common).difference(_remaining_decreased_on_started(derivation))
     tasks = _with_columns_of_new(tasks, derivation, revised, ["remain_drtn_hr_cnt"])
-    kept = before.assignments[~before.assignments["task_code"].isin(derivation.common)]
-    replanned = derivation.new.assignments[derivation.new.assignments["task_code"].isin(derivation.common)]
-    return replace(before, tasks=tasks, assignments=pd.concat([kept, replanned], ignore_index=True))
+    return replace(before, tasks=tasks, assignments=_with_assignments_of_new(before, derivation, revised))
 
 
 def _apply_logic(derivation: _Derivation, before: Snapshot) -> Snapshot:
