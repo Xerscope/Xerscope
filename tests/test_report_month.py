@@ -34,7 +34,7 @@ from xerscope.report.html import ROW_LIMIT, _table, render
 from xerscope.report.layout import builtin_layout, dumps_layout, loads_layout
 from xerscope.report.month import change_names, gather_month, month_without_names, months, reasons_unplaced
 from xerscope.report.month_sections import MONTH_CONTENTS, headline, summary_sentences
-from xerscope.report.sections import Table
+from xerscope.report.sections import Table, format_date
 from xerscope.store import SnapshotStore
 from xerscope.xer import build_snapshot
 from xerscope.xer.parser import parse_bytes
@@ -457,3 +457,27 @@ def test_the_command_says_how_many_reasons_it_left_out(folder, tmp_path, capsys)
     out = tmp_path / "m.html"
     assert main(["report", str(folder), "--layout", str(draft), "--out", str(out)]) == 0
     assert "1 reason not printed" in capsys.readouterr().err and "Old draft" not in out.read_text(encoding="utf-8")
+
+
+@pytest.mark.oracle("property")
+def test_the_month_says_what_its_spi_is_measured_against(store):
+    """The latest update on a probable baseline, the one that opens the month on the fallback (ADR-0019:
+    probable kinds are marked in every download): both are said, the second with its status date, and the
+    anonymised month keeps the words and no name."""
+    span = months(store)[-1]
+    against = Baseline.from_snapshot(store.first)
+    probable, fallback = replace(against, kind="probable"), replace(against, kind="fallback")
+    exact = replace(against, kind="exact")
+    chosen = {store[span.start].source: fallback, store[span.end].source: probable}
+    results = check_results(store, probable, span.start, span.end)
+    figures = gather_month(store, results, lambda update: chosen.get(update.source, exact), None, span)
+    opened = format_date(store[span.start].data_date)
+    anonymous = Anonymizer.from_raws(
+        (parse_bytes(data, source=name) for name, data in month_files().items()), key=b"k" * 32
+    )
+    hidden = month_without_names(figures, anonymous.frame)
+    named_page, hidden_page = (render(builtin_layout("monthly"), each) for each in (figures, hidden))
+    assert f"baseline: {against.label} (an uncertain baseline)" in named_page
+    assert "baseline: an uncertain baseline" in hidden_page and against.label not in hidden_page
+    for page in (named_page, hidden_page):
+        assert f"SPI of earlier updates: the fallback ({opened})" in page

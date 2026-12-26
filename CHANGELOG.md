@@ -103,6 +103,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- Weekly and monthly reports: the line under the title says how the baseline of the SPI relates to the update
+  (uncertain, chosen, fallback, planned dates, none...), for the latest update and for an earlier one whose SPI is
+  shown on a doubtful plan. It gave a probable baseline the words of an exact one, and an anonymised report named
+  none.
 - Earned value: SPI(t) and SV(t) of finished work stay at their value on the last actual finish (planned duration /
   actual duration, Lipke) instead of falling with every later update, and the weeks after completion no longer lower
   the pace. Work finished before its plan starts shows no SPI(t).

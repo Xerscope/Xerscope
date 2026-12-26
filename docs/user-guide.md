@@ -712,6 +712,12 @@ and opens at the address of the app followed by `/report`. The command `xerscope
 Nothing is kept when the page is closed: use **Save my draft (.toml)** to continue later. The layout file and the
 thresholds are in [docs/report.md](report.md).
 
+The line under the title says what the SPI is measured against: the baseline and how it relates to the update
+(**the baseline it names, from the export**, **an uncertain baseline**, **a baseline chosen in the window**,
+**the fallback**, **its planned dates**), or **no baseline**. It adds **SPI of earlier updates** when an earlier one
+shown is measured against an uncertain or chosen baseline, the fallback or its planned dates. An anonymised report
+keeps these words and drops the baseline's name.
+
 ### Explore the Gantt and ask the schedule
 
 Use this guide to look at one update as a Gantt grouped by WBS, and to filter it with a

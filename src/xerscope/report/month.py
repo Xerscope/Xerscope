@@ -33,7 +33,14 @@ from ..analysis.progress import (
 )
 from ..store import SnapshotStore
 from ..xer import Snapshot
-from .figures import Results, quality_table, renamed_tasks
+from .figures import (
+    EarlierBaselines,
+    Results,
+    baseline_kind,
+    earlier_baselines,
+    quality_table,
+    renamed_tasks,
+)
 
 DAYS_AHEAD = 31  # calendar days the "Next month" section looks ahead
 NEXT_TASKS = 6  # tasks listed under "Next lowest float"
@@ -65,6 +72,8 @@ class MonthFigures:
     start_date: pd.Timestamp
     data_date: pd.Timestamp
     baseline: str
+    baseline_kind: str
+    earlier_baselines: EarlierBaselines
     finish: pd.Timestamp
     finish_shift_wd: float | None
     since_first_wd: float | None
@@ -264,6 +273,8 @@ def gather_month(
         start_date=old.data_date,
         data_date=new.data_date,
         baseline="" if baseline is None else baseline.label,
+        baseline_kind=baseline_kind(baseline),
+        earlier_baselines=() if baseline is None else earlier_baselines(list(month)[:-1], baseline_for),
         finish=new.finish_date,
         finish_shift_wd=finish_shift_since_first(month),
         since_first_wd=finish_shift_since_first(until_end),

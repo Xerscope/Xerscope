@@ -824,6 +824,14 @@ l'application suivie de `/report`. La commande `xerscope report` est inchangée.
 Rien n'est gardé quand la page est fermée : utilisez **Save my draft (.toml)** pour reprendre plus tard. Le fichier
 de modèle et les seuils sont dans [docs/report.md](report.md) (en anglais).
 
+La ligne sous le titre dit contre quoi le SPI est mesuré : la Baseline et son lien avec la mise à jour
+(**the baseline it names, from the export**, la Baseline qu'elle nomme, lue dans l'export ; **an uncertain
+baseline**, une Baseline incertaine ; **a baseline chosen in the window**, choisie dans la fenêtre ; **the fallback**,
+la Baseline de repli ; **its planned dates**, ses dates planifiées), ou **no baseline** (aucune). Elle ajoute
+**SPI of earlier updates** (SPI des mises à jour antérieures) quand l'une de celles affichées est mesurée contre une
+Baseline incertaine ou choisie, la Baseline de repli ou ses dates planifiées. Un rapport anonymisé garde ces mots et
+retire le nom de la Baseline.
+
 ### Explorer le Gantt et interroger le planning
 
 Utilisez ce guide pour examiner une mise à jour sous forme de Gantt regroupé par WBS, et pour le

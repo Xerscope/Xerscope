@@ -5,12 +5,20 @@ Nothing is calculated here that a page does not already show; ``gather`` only ca
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 
 import pandas as pd
 
 from ..analysis import AnalysisContext, Baseline, builtin_standards, run_standard, standard_score
+from ..analysis.baseline import (
+    KIND_CHOSEN,
+    KIND_FALLBACK,
+    KIND_NONE,
+    KIND_PLANNED,
+    KIND_PROBABLE,
+    KIND_TEXT,
+)
 from ..analysis.changelog import RETROACTIVE_ACTUALS, category_totals, changelog
 from ..analysis.changelog import summary as change_summary
 from ..analysis.checks import CheckResult
@@ -33,6 +41,9 @@ DAYS_AHEAD = 14  # calendar days the "Next two weeks" section looks ahead
 IDENTITY = ["task_code", "task_name"]  # the columns of a report table that name a task
 
 Results = Mapping[str, tuple[list[CheckResult], list[CheckResult]]]  # standard -> its checks now, and before
+DOUBTFUL_KINDS = (KIND_PROBABLE, KIND_CHOSEN, KIND_FALLBACK)  # not the baseline the update names
+# words of earlier baselines -> the status dates of the updates measured against them
+EarlierBaselines = tuple[tuple[str, tuple[pd.Timestamp, ...]], ...]
 
 
 @dataclass(frozen=True)
@@ -40,7 +51,9 @@ class Figures:
     """What the sections print.
 
     ``read`` and ``by_code`` are None when the period cannot be recalculated, or is not read by code;
-    ``unread`` then says why. ``spi`` / ``spi_before``: None without a baseline.
+    ``unread`` then says why. ``spi`` / ``spi_before``: None without a baseline. ``baseline``: the label of the
+    latest update's, which names files and projects; ``baseline_kind``: how it relates to the update, in words
+    that name nothing; ``earlier_baselines``: the same for the SPI before, when its baseline is doubtful.
     """
 
     project: str
@@ -49,6 +62,8 @@ class Figures:
     previous_date: pd.Timestamp
     first_date: pd.Timestamp
     baseline: str
+    baseline_kind: str
+    earlier_baselines: EarlierBaselines
     updates: pd.DataFrame  # SnapshotStore.summary
     since_first_wd: float | None
     path_float_d: float | None
@@ -80,6 +95,34 @@ def _spi(store: SnapshotStore, baseline_for: BaselineOf) -> tuple[float | None, 
         return None, None
     before, now = last_two["spi"].tolist()
     return _ratio(now), _ratio(before)
+
+
+def baseline_kind(baseline: Baseline | None) -> str:
+    """Return how ``baseline`` relates to its update, in the app's words; "" for one built outside the app.
+
+    The planned dates of an update are said whatever chose them: a late start does not show in them.
+    """
+    if baseline is None:
+        return KIND_TEXT[KIND_NONE]
+    words = [KIND_TEXT.get(baseline.kind, "")]
+    if baseline.is_planned and baseline.kind != KIND_PLANNED:
+        words.append(KIND_TEXT[KIND_PLANNED])
+    return ", ".join(filter(None, words))
+
+
+def is_doubtful(baseline: Baseline | None) -> bool:
+    """Tell whether ``baseline`` is not the one its update names, or is only its planned dates."""
+    return baseline is not None and (baseline.kind in DOUBTFUL_KINDS or baseline.is_planned)
+
+
+def earlier_baselines(updates: Iterable[Snapshot], baseline_for: BaselineOf) -> EarlierBaselines:
+    """Return the ``updates`` measured against a doubtful baseline or their planned dates, by its words."""
+    dates: dict[str, list[pd.Timestamp]] = {}
+    for update in updates:
+        baseline = baseline_for(update)
+        if is_doubtful(baseline):
+            dates.setdefault(baseline_kind(baseline), []).append(update.data_date)
+    return tuple((words, tuple(found)) for words, found in dates.items())
 
 
 def _named(result_id: str, names: dict[str, str]) -> str:
@@ -160,6 +203,8 @@ def gather(store: SnapshotStore, results: Results, baseline_for: BaselineOf, cod
         previous_date=old.data_date,
         first_date=store.first.data_date,
         baseline="" if baseline is None else baseline.label,
+        baseline_kind=baseline_kind(baseline),
+        earlier_baselines=() if spi is None else earlier_baselines([old], baseline_for),
         updates=store.summary,
         since_first_wd=finish_shift_since_first(store),
         path_counts=change_counts(moves),

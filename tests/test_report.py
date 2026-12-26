@@ -5,6 +5,7 @@ rest, each figure compared with the analysis the other pages show.
 """
 
 import re
+from dataclasses import replace
 
 import pandas as pd
 import pytest
@@ -47,9 +48,11 @@ def forecast(start: str, end: str) -> dict[str, str]:
     return dict(early_start_date=first, early_end_date=last, restart_date=first, reend_date=last)
 
 
-def report_files() -> dict[str, bytes]:
-    """Two updates a week apart: M (5 d, then E 5 d) has 4 d left where 0 were planned."""
-    raft, cables = dict(task_name="Pour <b>raft</b>"), dict(task_name="Pull cables")
+def report_files(**work: str) -> dict[str, bytes]:
+    """Two updates a week apart: M (5 d, then E 5 d) has 4 d left where 0 were planned.
+
+    ``work``: labor unit columns given to both tasks; without them there is no SPI."""
+    raft, cables = dict(task_name="Pour <b>raft</b>", **work), dict(task_name="Pull cables", **work)
     plan = [
         todo("M", **hours(40), **forecast("02", "06"), **raft),
         todo("E", **hours(40), **forecast("09", "13"), **cables),
@@ -354,3 +357,104 @@ def test_the_anonymized_report_refuses_a_text_that_names_the_schedule(page):
     fetched = built(page)
     assert fetched.data is None and "1 of your titles or comments" in fetched.refused
     assert "Pull cables" not in fetched.refused
+
+
+# --- what the SPI is measured against --------------------------------------------------------------------
+
+# the words the app gives each kind of baseline (ADR-0018; the sidebar's)
+KIND_WORDS = {
+    "in file": "the baseline of its file",
+    "exact": "the baseline it names, from the export",
+    "probable": "an uncertain baseline",
+    "chosen": "a baseline chosen in the window",
+    "fallback": "the fallback",
+    "picked": "the baseline picked for it",
+}
+
+
+def context_of(page: str) -> str:
+    """The line under the title of a report."""
+    return re.search(r'<p class="context">(.*?)<br>', page).group(1)
+
+
+def both_pages(folder, anonymous, baseline_of) -> tuple[str, str]:
+    """The weekly report with each update measured against ``baseline_of(store, update)``: named, anonymised."""
+    store = SnapshotStore.from_folder(folder)
+    chosen = {update.source: baseline_of(store, update) for update in store}
+    figures = gather(store, check_results(store, chosen[store.latest.source]), lambda u: chosen[u.source], None)
+    layout = builtin_layout("weekly")
+    return render(layout, figures), render(layout, without_names(figures, anonymous.frame))
+
+
+@pytest.fixture(scope="module")
+def worked_folder(tmp_path_factory):
+    """``folder`` with 40 budgeted labor hours on each task, so that both updates have an SPI."""
+    out = tmp_path_factory.mktemp("report_worked")
+    for name, data in report_files(target_work_qty="40", remain_work_qty="40").items():
+        (out / name).write_bytes(data)
+    return out
+
+
+def of_first(folder, kind: str) -> Baseline:
+    """A baseline of ``kind``, built from the first of the two updates."""
+    return replace(Baseline.from_snapshot(SnapshotStore.from_folder(folder).first), kind=kind)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("kind", "words"), list(KIND_WORDS.items()))
+def test_the_report_says_how_its_baseline_relates_to_the_update(folder, anonymous, kind, words):
+    """A probable figure must not read as an exact one (ADR-0019: marked on every page and download).
+    Anonymised, the kind stays and the baseline's name goes."""
+    against = of_first(folder, kind)
+    named, hidden = both_pages(folder, anonymous, lambda store, update: against)
+    assert f"baseline: {against.label} ({words})" in context_of(named)
+    assert f"baseline: {words}" in context_of(hidden)
+    assert "KRAKEN" not in context_of(hidden)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("kind", "words"), [("planned", "its planned dates"), ("fallback", "the fallback, its planned dates")]
+)
+def test_the_report_says_that_its_baseline_is_the_planned_dates(folder, anonymous, kind, words):
+    named, hidden = both_pages(
+        folder, anonymous, lambda store, update: replace(Baseline.planned(store.first), kind=kind)
+    )
+    assert f"({words})" in context_of(named) and f"baseline: {words}" in context_of(hidden)
+    assert "KRAKEN" not in context_of(hidden)
+
+
+@pytest.mark.oracle("property")
+def test_the_report_says_when_there_is_no_baseline(folder, anonymous):
+    for page in both_pages(folder, anonymous, lambda store, update: None):
+        assert "no baseline" in context_of(page)
+        assert "SPI of earlier updates" not in page
+
+
+@pytest.mark.oracle("property")
+def test_a_baseline_of_the_command_line_has_its_label_alone(folder, anonymous):
+    against = of_first(folder, "")
+    named, _ = both_pages(folder, anonymous, lambda store, update: against)
+    assert context_of(named).endswith(f"baseline: {against.label}")
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("kind", ["probable", "chosen", "fallback"])
+def test_the_report_says_when_the_spi_before_is_on_a_doubtful_baseline(worked_folder, anonymous, kind):
+    """The SPI "before" is read on the baseline of the update compared with, of 02 Mar 2026."""
+    before, latest = of_first(worked_folder, kind), of_first(worked_folder, "exact")
+    pages = both_pages(worked_folder, anonymous, lambda store, update: before if update is store.first else latest)
+    for page in pages:
+        assert "<span>SPI (labor units)</span><b>–</b>" not in page
+        assert f"SPI of earlier updates: {KIND_WORDS[kind]} (02 Mar 2026)" in context_of(page)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("before", "latest"), [("exact", "exact"), ("in file", "probable"), ("probable", None)])
+def test_the_report_adds_nothing_on_a_sound_or_unprinted_earlier_spi(worked_folder, anonymous, before, latest):
+    """An exact or in-file baseline needs no word; without a baseline for the latest update no SPI is printed."""
+    chosen = (of_first(worked_folder, before), None if latest is None else of_first(worked_folder, latest))
+    pages = both_pages(
+        worked_folder, anonymous, lambda store, update: chosen[0] if update is store.first else chosen[1]
+    )
+    assert not any("SPI of earlier updates" in page for page in pages)
