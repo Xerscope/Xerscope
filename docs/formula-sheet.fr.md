@@ -1959,12 +1959,16 @@ flowchart TD
 - **Formule** : les activités mesurées sont les activités de la Baseline de la mise à jour qui ont
   des heures de la base EV et les deux dates EV. Le début du plan et la fin du plan sont leur
   première et leur dernière date EV. PD est le temps de plan du début du plan à la fin du plan, AT
-  celui jusqu'à la Data Date (une fois toutes les heures acquises, jusqu'à la dernière fin réelle
-  des activités mesurées, si chacune en a une et jamais après la Data Date), et ES celui jusqu'à l'instant où la courbe de PV des activités
+  celui jusqu'à la Data Date, et ES celui jusqu'à l'instant où la courbe de PV des activités
   mesurées atteint l'EV, lu à la minute près. Là où le plan ne demande aucune heure sur un
   intervalle qui contient l'EV, ES prend la Data Date quand elle se trouve dans l'intervalle, sinon
   l'extrémité la plus proche. Une fois toutes les heures acquises, ES = PD. Une durée en jours de
   plan vaut ses minutes / 60 / les heures par jour du calendrier du projet de la mise à jour.
+- **Temps réel d'un travail terminé** : une fois toutes les heures acquises, Lipke donne AT = la
+  durée réelle ; la fin qui la clôt est une lecture de xerscope : la dernière fin réelle des
+  activités qui ont des heures dans la Baseline, jamais après la Data Date, la Data Date tant que
+  l'une d'elles n'en a pas (un jalon de fin à zéro heure encore ouvert ne la retient pas), et aucun
+  SPI(t) quand AT <= 0.
 - **Entonnoir** : activités de la Baseline présentes dans la mise à jour (29) → avec des heures de
   la base EV (22) → avec les deux dates EV (22) → population : mesurées (22). La démonstration donne
   PD 190 jours de plan, AT 49, ES 38, plan atteint le 2026-10-08 et fin planifiée le 2027-03-08.

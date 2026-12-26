@@ -918,10 +918,13 @@ def _plan_time(baseline_snapshot: Snapshot, frame: pd.DataFrame, hours_per_day: 
 
 
 def _at_completion(result: EarnedSchedule, snapshot: Snapshot, codes: pd.Index, axis: TimeAxis) -> EarnedSchedule:
-    """``result``, its AT read at the last actual finish of the activities ``codes`` once every hour is earned
-    (ES = PD), never after the status date (Lipke and Henderson, "Earned Schedule: An Emerging Enhancement to
-    EVM", Table 1: at completion PD / SPI(t) is the actual duration). Unchanged while hours are left, or while
-    one of them has no actual finish: the finish of the work is then not known."""
+    """``result``, with AT read at an actual finish once every hour is earned (ES = PD), never after the status date.
+
+    Lipke gives AT = the actual duration at completion (Lipke and Henderson, "Earned Schedule: An Emerging
+    Enhancement to EVM", Table 1); which finish ends it is xerscope's reading: the last actual finish of
+    ``codes``, the activities with baseline hours, the status date while one of them has none (no SPI(t) when
+    AT <= 0: ``spi_t``). A zero-hour finish milestone still open is not one of them and does not hold it back.
+    """
     finishes = snapshot.by_code.loc[codes, "act_end_date"]
     if result.es_min != result.pd_min or finishes.isna().any():
         return result

@@ -1819,13 +1819,15 @@ flowchart TD
   `ev_left_out_hr`.
 - **Formula**: the measured activities are the baseline activities of the update with EV basis
   hours and both EV dates. The plan start and the plan finish are their first and last EV dates.
-  PD is the plan time from the plan start to the plan finish, AT to the data date (once every
-  hour is earned, to the last actual finish of the measured activities, if each has one and never
-  after the data date), and ES to the
+  PD is the plan time from the plan start to the plan finish, AT to the data date, and ES to the
   instant at which the PV curve of the measured activities reaches the EV, read to the minute.
   Where the plan asks for no hours over a stretch that holds the EV, ES takes the data date when
   it lies in the stretch, else the nearer end. Once every hour is earned, ES = PD. A duration in
   plan days is its minutes / 60 / the hours per day of the update's project calendar.
+- **Actual time of finished work**: once every hour is earned, Lipke gives AT = the actual
+  duration; which finish ends it is xerscope's reading: the last actual finish of the activities
+  with baseline hours, never after the data date, the data date while one of them has none (a
+  zero-hour finish milestone still open does not hold it back), and no SPI(t) when AT <= 0.
 - **Funnel**: baseline activities in the update (29) → with EV basis hours (22) → with both EV
   dates (22) → population: measured (22). The demo reads PD 190 plan days, AT 49, ES 38, plan
   reached 2026-10-08 and planned finish 2027-03-08.
