@@ -1,4 +1,4 @@
-"""Alerts of the open Dalux items against one update (analysis/site_alerts.py).
+"""Alerts of the open Dalux items against one update (analysis/site/site_alerts.py).
 
 Hand cases on schedules built in code. The rules are the maintainer's (docs/adr/0037): the creation
 date and not the deadline, 14 calendar days by default, the latest update only.
@@ -9,7 +9,7 @@ import pytest
 from xerkit import done, snap, todo, xer_text
 from xlsxkit import xlsx_bytes
 
-from xerscope.analysis.site_alerts import FINISHED, RAISED_AFTER, RAISED_BEFORE, by_activity, site_alerts
+from xerscope.analysis.site.site_alerts import FINISHED, RAISED_AFTER, RAISED_BEFORE, by_activity, site_alerts
 from xerscope.anonymize import Anonymizer
 from xerscope.cli import main
 from xerscope.config import DEFAULT_SETTINGS

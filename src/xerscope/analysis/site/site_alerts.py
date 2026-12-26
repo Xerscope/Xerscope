@@ -17,10 +17,10 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from ..dalux import P6Names
-from ..store import SnapshotStore
-from ..xer import Snapshot
-from .longest_path import UNKNOWN, longest_path
+from ...dalux import P6Names
+from ...store import SnapshotStore
+from ...xer import Snapshot
+from ..longest_path import UNKNOWN, longest_path
 from .site_links import NOT_LINKED, site_links
 
 FINISHED_STILL_OPEN, OPEN_ON_PATH = "DX-01", "DX-02"
