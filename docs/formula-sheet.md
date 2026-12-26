@@ -2195,14 +2195,16 @@ flowchart TD
   `average`, `best`, `baseline_most`, `asked_ratio`, `pace_reading`.
 - **Shown**: **Finishes to come** page, the sentence and section **The whole project**; section **By
   part of the work** for the same columns by WBS level 1 or by task code; downloads **Download CSV**
-  and **Download the parts (CSV)**. Section **The tasks asked for** lists the tasks `asked` counts,
-  with its steps and **Download the tasks (CSV)**.
+  and **Download the parts (CSV)**. Section **What past updates promised** gives, per earlier update,
+  `finished_then`, `asked`, `done` and `kept_pct`, with **Download the promises (CSV)**. Section **The
+  tasks asked for** lists the tasks `asked` counts, with its steps and **Download the tasks (CSV)**.
 - **Formula**: for each window of 4, 8 and 13 calendar weeks after the data date, `asked` is the
   number of open activities with Finish on or before its end. `best` is the most actual finishes
   in any past window with the same working time on the project calendar, `baseline_most` the most
   baseline finishes in any such window of the whole baseline. `average` is finished × working time
   of the window / working time since the first actual start, and `asked_ratio` is `asked` /
-  `average`.
+  `average`. For an earlier update, `done` is the number of actual finishes this update dates in that
+  update's window, and `kept_pct` = 100 × `done` / `asked`: two counts, not a PPC.
 - **Funnel**: activities of the update (30) → not milestones, not level of effort (25) → open (19)
   → counted: Finish within 4 weeks (5). Of the 25, 5 are finished on or before the data date and 1
   has a later actual finish, which the page counts apart.
@@ -2217,6 +2219,7 @@ flowchart TD
   average; xerscope for the best window, the baseline's most, the words and their limits.
 - **Code**: `analysis/against_baseline/pace.py`, `pace_of_project`, `pace_by_part`, `pace_reading`;
   `analysis/against_baseline/asked_finishes.py`, `finishes_asked_funnel`;
+  `analysis/against_baseline/past_promises.py`, `past_promises`, `promise_curves`;
   `analysis/schedule/finish_windows.py`.
 - **Deeper reading**: Formulas 4.
 

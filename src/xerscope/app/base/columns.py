@@ -555,4 +555,17 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "open_tasks": ("Open tasks", "int", "Tasks not complete, whatever their forecast finish."),
     "history_wd": ("History (wd)", "d1", "Working days of the project calendar since the first actual start."),
     "due_before": ("Already due", "bool", "The finish is dated on or before the status date, and the task is open."),
+    # what each past update asked for, and what came of it (analysis/against_baseline/past_promises.py)
+    "finished_then": ("Finished then", "int", "Tasks finished on or before that update's status date, as it said."),
+    "done": (
+        "Done since",
+        "int",
+        "Tasks the update shown says finished after that status date and by the end of the window, asked for or not. "
+        "Blank while the window is not over.",
+    ),
+    "kept_pct": (
+        "Done / asked",
+        "pct",
+        "100 x done since / asked. Over 100 % when tasks nobody had asked for were finished too.",
+    ),
 }

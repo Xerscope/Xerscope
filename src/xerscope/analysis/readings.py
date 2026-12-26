@@ -405,6 +405,10 @@ SECTION_CAPTIONS: dict[str, str] = {
         "The same comparison for each WBS level 1, or each value of the task code picked in Read by, over the window "
         "picked. The parts asked for more than they ever did come first."
     ),
+    "What past updates promised": (
+        "What each earlier update asked of its next weeks, over what the site then finished, for the window and the "
+        "part picked. A finish reported late was asked and is not counted as done since: it lowers the share."
+    ),
     "The tasks asked for": (
         "The tasks behind the number asked in the window picked, for the whole project or one part of the table above, "
         "by finish: those already due come first."
@@ -1222,6 +1226,38 @@ READINGS: dict[str, Reading] = {
             "Gabai et al. 2026 (IGLC 34) for a pace read phase by phase; the parts, their order and the words are "
             "xerscope's (docs/formulas.md §4)."
         ),
+    ),
+    "pace_promises": Reading(
+        how=(
+            "The thick line adds up the finishes made. Each thin line is what one earlier update asked for, from its "
+            "status date to the end of its window: it starts on the finishes made then, and those already due stand at "
+            "that date. Dashed: what this update asks for. Dotted: the baseline. At most eight earlier updates are "
+            "drawn, the first and the latest among them; the table under the chart holds them all."
+        ),
+        meaning=(
+            "A thin line above the thick one asked for more than the site then finished. A promise that leaves the "
+            "line of the finishes with the same slope each month was never kept."
+        ),
+        conclude="when the dashed line climbs as the thin ones did, ask what is different before you accept it.",
+        source=(
+            "NDIA PASEG v6.1 10.4.8 for the cumulative forecast finishes; the past forecasts kept beside it, the share "
+            "and the eight lines are xerscope's (docs/formulas.md §4)."
+        ),
+    ),
+    "pace_promises_table": Reading(
+        how=(
+            "One row per earlier update, oldest first. Asked: the open tasks it forecast to finish by the end of its "
+            "window. Done since: the tasks this update says finished in that window, blank while it is not over. "
+            "Asked is blank when that update did not hold the code of the part picked. A WBS or a code value renamed "
+            "since that update is another part: the update then reads 0 asked under the new name, whatever it asked "
+            "under the old one."
+        ),
+        meaning=(
+            "Done / asked compares two counts. It is not a PPC, which follows the tasks promised one by one: a finish "
+            "nobody had asked for counts too, so it can pass 100 %."
+        ),
+        conclude="when a share is low, look first for finishes reported late, then ask what held the others back.",
+        source="xerscope (docs/formulas.md §4).",
     ),
     "pace_asked": Reading(
         how=(

@@ -154,6 +154,7 @@ Week-over-week analysis becomes a groupby; Plotly and Power BI read the same fra
 | `baseline_lookahead.py` | an update + its baseline → the starts and finishes the plan asks for in the next four weeks, with the update's dates | the delay to come, on PPC & progress |
 | `against_baseline/pace.py`, `schedule/finish_windows.py` | an update + its baseline → the finishes asked in the next 4, 8 and 13 weeks, beside the best past window of as much working time, the average and the baseline's busiest window (`pace_of_project`), with a word and a sentence; the same by WBS level 1 or task code over one window (`pace_by_part`) | Finishes to come; the second module counts finishes over windows of equal working time on one update alone ([formulas.md](formulas.md) 4, [ADR-0052](adr/0052-finishes-asked-beside-the-most-ever-done.md)) |
 | `against_baseline/asked_finishes.py` | an update, a window and a part of the work → the tasks the number asked counts, step by step (`finishes_asked_funnel`, `WorkPart`) | the list, its steps and its way to the Gantt on Finishes to come |
+| `against_baseline/past_promises.py` | the series, an update, a window and a part of the work → what each earlier update asked of its next weeks and what the update shown says was finished in them (`past_promises`), the cumulative curves (`promise_curves`) and a sentence | What past updates promised, on Finishes to come; it reads several updates and forecasts nothing |
 | `variance_by_group.py` | `earned` + the group of each activity (WBS level 1 or a P6 activity code) → BAC, PV, EV, SV and SPI per group | who carries the SV of the page; the groups add up to it |
 | `week_by_week.py` | two consecutive updates → per task, the hours the week was asked by the first and those the second reports (`work_of_the_week`), summed per week | SPI (4 weeks): the chain of the updates, no baseline |
 | `confidence.py` | two schedules + the hours planned and earned between them → per task, what changed; the share of hours no change touches, the range of the SPI | the confidence line of the two SPIs, the tasks that changed |
@@ -413,7 +414,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
 - **`task_sheet.py`, `dates.py`:** the sheet of the task picked, all it waits for and all it drives, and the
   dates as both components write them.
 - **`charts.py`:** S-curve, indices, MTA, PPC, metric trend, an activity's dates and float across
-  updates, the finish trend, the half-step and slip charts of the Delay analysis (`build_*`), and the
+  updates, the finish trend, the half-step and slip charts of the Delay analysis, the finishes promised by the past
+  updates (faint on purpose: a table under the chart holds their figures) (`build_*`), and the
   app's colours (`STATUS`, `SERIES`, `NEUTRAL`), one set for both themes, each mark >= 3:1 on
   the light and the dark background: the Gantt bars and the check-status labels in
   `app/ui.py` derive from them. `ACCENT` (decoration in `style.css`) is the one colour set
@@ -806,6 +808,7 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `test_pace.py` | the finishes to come: the published ratios of GAO and Gabai et al., the bounds of the windows and of the guards, each word, relations that hold on any schedule, the page with and without a baseline |
 | `test_pace_by_part.py` | the same by part of the work: each trade against its own past, the part of a baseline task deleted, recoded or renamed with its WBS since, the order of the parts, the counts that add up to the project's, the two controls and the CSV of the page |
 | `test_asked_finishes.py` | the tasks behind the number asked: what each step leaves out, the order and those already due, the part of each task, as many tasks as the number asked on every row and window, the page to the Gantt and back |
+| `test_past_promises.py` | the past promises: sites that keep all, half or more than what is asked, the two ends of a window to the minute, a finish reported late, a part, a file without its code and a part renamed since, the curves, the chart, the page |
 | `test_variance_by_group.py` | the SV by code value and by WBS level 1: a hand-counted week, the sums, the anonymised export, the page |
 | `test_week_by_week.py` | the weeks of the chain: hand-counted plans, a remaining start, a delay, the demo's last week, the page without a baseline |
 | `test_confidence.py` | the confidence in an SPI and its range: hand-counted weeks and baseline, a renumbered task, the page |

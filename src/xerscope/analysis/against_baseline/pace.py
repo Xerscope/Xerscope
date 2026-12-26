@@ -95,7 +95,7 @@ def pace_by_part(snapshot: Snapshot, baseline: Baseline | None, grouping: str, w
     above its best comes first.
     """
     record = _record(snapshot, baseline)
-    part_of_task = _part_of_task(snapshot, baseline, grouping)
+    part_of_task = parts_with_baseline(snapshot, baseline, grouping)
     counted_codes = record.open_finishes.index.union(record.finishes.index)
     rows = [
         {"work_part": part, **_window_row(snapshot, _record_of_part(record, part_of_task, part), weeks)}
@@ -104,7 +104,7 @@ def pace_by_part(snapshot: Snapshot, baseline: Baseline | None, grouping: str, w
     return _in_calling_order(pd.DataFrame(rows, columns=PART_COLUMNS))
 
 
-def _part_of_task(snapshot: Snapshot, baseline: Baseline | None, grouping: str) -> pd.Series:
+def parts_with_baseline(snapshot: Snapshot, baseline: Baseline | None, grouping: str) -> pd.Series:
     """Return the part of each Activity ID: the update's, or the baseline file's for a task the update lacks."""
     parts_now = parts_in_file(snapshot, grouping)
     if baseline is None:
@@ -150,10 +150,16 @@ def _record(snapshot: Snapshot, baseline: Baseline | None) -> _Record:
     return _Record(
         open_finishes=tasks.loc[~tasks["is_complete"], "finish"],
         starts=starts[starts <= snapshot.data_date],
-        finishes=finish_positions(snapshot, tasks.loc[_is_finished(tasks, snapshot), "act_end_date"]),
-        planned=_planned_finishes(snapshot, baseline) if is_read else None,
+        finishes=finish_positions(snapshot, finishes_made(snapshot)),
+        planned=finish_positions(snapshot, planned_finishes(baseline)) if is_read else None,
         baseline_codes=baseline.frame.index if is_read else pd.Index([]),
     )
+
+
+def finishes_made(snapshot: Snapshot) -> pd.Series:
+    """Return the actual finish of each task complete on or before the status date, milestones and LOE left out."""
+    tasks = discrete_tasks(snapshot.by_code)
+    return tasks.loc[_is_finished(tasks, snapshot), "act_end_date"]
 
 
 def _is_finished(tasks: pd.DataFrame, snapshot: Snapshot) -> pd.Series:
@@ -161,11 +167,11 @@ def _is_finished(tasks: pd.DataFrame, snapshot: Snapshot) -> pd.Series:
     return tasks["is_complete"] & (tasks["act_end_date"] <= snapshot.data_date)
 
 
-def _planned_finishes(snapshot: Snapshot, baseline: Baseline) -> pd.Series:
-    """Return the positions of every baseline finish, on the clock of ``snapshot``."""
+def planned_finishes(baseline: Baseline) -> pd.Series:
+    """Return the baseline finish of each task of ``baseline``, milestones and level of effort left out."""
     planned_tasks = discrete_tasks(baseline.snapshot.by_code)
     planned = baseline.frame["bl_finish"]
-    return finish_positions(snapshot, planned[planned.index.isin(planned_tasks.index)])
+    return planned[planned.index.isin(planned_tasks.index)]
 
 
 def _window_row(snapshot: Snapshot, record: _Record, weeks: int) -> dict:
@@ -226,7 +232,7 @@ def pace_sentence(rows: pd.DataFrame) -> str:
         return f"The project calendar has no working day in the next {row['weeks']} weeks."
     average = "" if pd.isna(row["average"]) else f", its average {row['average']:.0f}"
     return (
-        f"The next {row['weeks']} weeks ask for {_counted(row['asked'], 'finish', 'finishes')}. The most the site "
+        f"The next {row['weeks']} weeks ask for {counted(row['asked'], 'finish', 'finishes')}. The most the site "
         f"finished in as much working time is {row['best']}{average}. {_verdict(row)}"
     )
 
@@ -237,7 +243,7 @@ def _verdict(row: pd.Series) -> str:
     if word == TOO_EARLY:
         # rounded apart, so that 39.96 days never read as the 40 needed
         history, needed = math.floor(row["history_wd"]), math.ceil(HISTORY_WINDOWS * row["window_wd"])
-        return f"{TOO_EARLY}: {_counted(history, 'working day', 'working days')} of history, {needed} are needed."
+        return f"{TOO_EARLY}: {counted(history, 'working day', 'working days')} of history, {needed} are needed."
     if word == TOO_FEW:
         return f"{TOO_FEW}: ten finishes are needed on each side."
     if word == NEVER_HELD:
@@ -265,12 +271,13 @@ def left_out_note(snapshot: Snapshot) -> str:
     unusable = int((tasks["is_complete"] & ~_is_finished(tasks, snapshot)).sum())
     parts = []
     if undated:
-        parts.append(f"{_counted(undated, 'open task', 'open tasks')} without a finish")
+        parts.append(f"{counted(undated, 'open task', 'open tasks')} without a finish")
     if unusable:
-        complete = _counted(unusable, "complete task", "complete tasks")
+        complete = counted(unusable, "complete task", "complete tasks")
         parts.append(f"{complete} without an actual finish on or before the status date")
     return f"Left out of the counts: {'; '.join(parts)}." if parts else ""
 
 
-def _counted(count: int, singular: str, plural: str) -> str:
+def counted(count: int, singular: str, plural: str) -> str:
+    """Return ``count`` with its noun, in the plural unless it is 1."""
     return f"{count} {singular if count == 1 else plural}"

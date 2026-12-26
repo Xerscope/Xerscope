@@ -12,6 +12,7 @@ from xerscope.analysis.against_baseline.pace import (
     pace_of_project,
     pace_sentence,
 )
+from xerscope.analysis.against_baseline.past_promises import past_promises, promise_curves, promises_sentence
 from xerscope.analysis.readings import PACE_LIMITS
 from xerscope.analysis.variance_by_group import WBS_LEVEL_1
 from xerscope.app import ui
@@ -20,6 +21,7 @@ from xerscope.app.cache import memo
 from xerscope.app.downloads import csv_download, sources_of
 from xerscope.app.sets import show_steps
 from xerscope.app.state import keep_picks, open_in_gantt, page_header, require_store, show_in_gantt, snapshot_picker
+from xerscope.viz.charts import build_finishes_promised
 
 # The three counts first, then the word that compares them, in view on a narrow screen. The CSV keeps the frame's order.
 SHOWN = ["weeks", "until", "asked", "best", "baseline_most", "pace_reading", "average", "asked_ratio", "last_window",
@@ -101,7 +103,7 @@ def show_by_part(rows, snapshot, baseline, grouping: str, weeks: int) -> None:
 
 
 def part_picker(parts: list[str], grouping: str) -> WorkPart | None:
-    """Return the part of the work whose tasks are listed, None for the whole project.
+    """Return the part of the work the promises and the tasks below are read for, None for the whole project.
 
     Streamlit puts the first option, the whole project, in place of a part that another grouping or update lacks.
     """
@@ -109,10 +111,34 @@ def part_picker(parts: list[str], grouping: str) -> WorkPart | None:
         "Part of the work",
         [WHOLE_PROJECT, *parts],
         key="pace_part",
-        help="Whose tasks the list below holds: the whole project, or one row of By part of the work. Pick the part to "
-        "discuss with its trade.",
+        help="Whose past promises and tasks the two sections below hold: the whole project, or one row of By part of "
+        "the work. Pick the part to discuss with its trade.",
     )
     return None if value == WHOLE_PROJECT else WorkPart(grouping, value)
+
+
+def show_past_promises(store, snapshot, baseline, weeks: int, part: WorkPart | None) -> None:
+    """Show what the earlier updates asked of their next weeks, over what was then finished, and its CSV."""
+    ui.section("What past updates promised")
+    promises = memo(
+        ("pace_promises", snapshot.source, weeks, part), past_promises, store, snapshot, weeks, part, baseline=False
+    )
+    if promises.empty:
+        ui.need("Load an earlier update to see what it promised.")
+        return
+    st.markdown(ui.md_text(promises_sentence(promises)))
+    key = ("pace_promise_curves", snapshot.source, weeks, part)
+    curves = memo(key, promise_curves, store, snapshot, baseline, weeks, part)
+    ui.chart(build_finishes_promised(curves, snapshot.data_date), key="pace_promise_curves")
+    ui.table(promises, key="pace_promises", reading="pace_promises_table")
+    earlier = [update for update in store if update.data_date in set(promises["data_date"])]
+    csv_download(
+        promises,
+        f"finishes_to_come_promises_{ui.stamp(snapshot.data_date)}.csv",
+        "Download the promises (CSV)",
+        key="pace_promises_csv",
+        sources=sources_of(*earlier, snapshot),
+    )
 
 
 def show_tasks_asked(snapshot, weeks: int, part: WorkPart | None) -> None:
@@ -174,7 +200,9 @@ show_missing_baseline(store, snapshot, baseline)
 show_whole_project(snapshot, baseline)
 parts = memo(("pace_parts", snapshot.source, grouping, weeks), pace_by_part, snapshot, baseline, grouping, weeks)
 show_by_part(parts, snapshot, baseline, grouping, weeks)
+part = part_picker(parts["work_part"].tolist(), grouping)
+show_past_promises(store, snapshot, baseline, weeks, part)
 ui.section("The tasks asked for")
-show_tasks_asked(snapshot, weeks, part_picker(parts["work_part"].tolist(), grouping))
+show_tasks_asked(snapshot, weeks, part)
 with st.expander("What this page does not say"):
     st.markdown("\n".join(f"- {limit}" for limit in PACE_LIMITS))

@@ -630,6 +630,37 @@ Steps: in the part, when one is picked; not milestone; not level of effort; not 
 `due_before` = `finish <= D`, the tasks `already_due` counts. Order: `finish`, then the Activity ID, so those already due
 come first. The steps and the order are xerscope's. Pinned by tests/test_asked_finishes.py.
 
+*What past updates promised* (`past_promises(store, update, weeks, part)`,
+`analysis/against_baseline/past_promises.py`): one row per update j dated before the one shown, Dj its status date; one
+without a status date is left out. Milestones and LOE are out of every count.
+
+| Column | Formula |
+|---|---|
+| `until` | Dj + 7 × weeks days, to the minute |
+| `finished_then` | finishes made in j: complete, `act_end_date <= Dj` |
+| `asked` | the number of rows of `finishes_asked_funnel(j, weeks, part)`: what the page said the day j was the last update |
+| `done` | tasks of the update shown, complete, with `Dj < act_end_date <= until`; blank while `until` is after its status date |
+| `kept_pct` | `100 × done / asked`; blank when `asked` is 0 or either is blank |
+
+The part of a task is read in j for `asked` and `finished_then`, in the update shown for `done`: a task recoded since is
+asked of one part and done by another. Without the task code in j, `asked` and `finished_then` are blank, not 0. A WBS
+or a code value renamed since that update is another part: the update then reads 0 asked under the new name, whatever it
+asked under the old one. No rename is guessed; the page says it.
+
+This is no PPC: a PPC follows the tasks promised one by one, `kept_pct` compares two counts over weeks. It can pass
+100 %, since a finish nobody had asked for counts in `done`: a task added since, one forecast later, or one j already
+gave a finish after Dj. A finish reported late (open in j, given later an actual finish on or before Dj) is in `asked`
+and not in `done`: it lowers the share, and the page says it.
+
+The chart (`promise_curves`) adds up finishes, one point per day with a finish, held until the next. PASEG v6.1, 10.4.8:
+"Forecast Finish (Cumulative) – Cumulative actual finishes plus the total number of tasks with Forecast Finish on or
+prior to the end of each status period." A promise starts at (Dj, `finished_then`), where the finishes already due stand
+too, and ends at (`until`, `finished_then + asked`). The baseline stops at the end of the weeks to come; it is not drawn
+from the planned dates of the update itself. At most eight past updates are drawn (`PROMISES_DRAWN`): the first, the
+latest and six evenly spaced, the index rounded. The past forecasts kept beside the curve, the share and the eight are
+xerscope's. No average of the shares is made, and no correction of the promise to come: that would be a forecast, with
+nothing to calibrate it. Pinned by tests/test_past_promises.py.
+
 **Progress delta** (`progress_delta(prev, cur, baseline)`), per activity of either update:
 
 | Column | Formula |

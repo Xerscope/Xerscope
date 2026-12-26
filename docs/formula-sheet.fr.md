@@ -2357,15 +2357,19 @@ flowchart TD
 - **Affichage** : page **Finishes to come** (Fins à venir), la phrase et la section **The whole
   project** (Le projet entier) ; section **By part of the work** (Par partie des travaux) pour les
   mêmes colonnes par WBS de niveau 1 ou par code d'activité ; téléchargements **Download CSV**
-  (Télécharger le CSV) et **Download the parts (CSV)** (Télécharger les parties). La section **The
-  tasks asked for** (Les tâches demandées) liste les activités que `asked` compte, avec ses étapes et
-  **Download the tasks (CSV)** (Télécharger les tâches).
+  (Télécharger le CSV) et **Download the parts (CSV)** (Télécharger les parties). La section **What past
+  updates promised** (Ce que les mises à jour passées ont promis) donne, par mise à jour précédente,
+  `finished_then`, `asked`, `done` et `kept_pct`, avec **Download the promises (CSV)** (Télécharger les
+  promesses). La section **The tasks asked for** (Les tâches demandées) liste les activités que `asked`
+  compte, avec ses étapes et **Download the tasks (CSV)** (Télécharger les tâches).
 - **Formule** : pour chaque fenêtre de 4, 8 et 13 semaines calendaires après la Data Date, `asked`
   est le nombre d'activités non terminées dont le Finish tombe au plus tard à sa fin. `best` est le
   plus grand nombre de fins réelles dans une fenêtre passée de même temps ouvré sur le calendrier du
   projet, `baseline_most` le plus grand nombre de fins de la Baseline dans une telle fenêtre, sur
   toute la Baseline. `average` est terminées × temps ouvré de la fenêtre / temps ouvré depuis le
-  premier début réel, et `asked_ratio` est `asked` / `average`.
+  premier début réel, et `asked_ratio` est `asked` / `average`. Pour une mise à jour précédente, `done`
+  est le nombre de fins réelles que cette mise à jour date dans la fenêtre de l'autre, et `kept_pct` =
+  100 × `done` / `asked` : deux comptes, pas un PPC.
 - **Entonnoir** : activités de la mise à jour (30) → hors jalons et Level of Effort (25) → non
   terminées (19) → comptées : Finish dans les 4 semaines (5). Sur les 25, 5 sont finies au plus tard
   à la Data Date et 1 a une fin réelle plus tardive, que la page compte à part.
@@ -2382,6 +2386,7 @@ flowchart TD
   moyenne ; xerscope pour la meilleure fenêtre, le plus de la Baseline, les mots et leurs limites.
 - **Code** : `analysis/against_baseline/pace.py`, `pace_of_project`, `pace_by_part`,
   `pace_reading` ; `analysis/against_baseline/asked_finishes.py`, `finishes_asked_funnel` ;
+  `analysis/against_baseline/past_promises.py`, `past_promises`, `promise_curves` ;
   `analysis/schedule/finish_windows.py`.
 - **Pour approfondir** : Formules 4.
 

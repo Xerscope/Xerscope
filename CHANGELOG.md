@@ -71,6 +71,12 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   counts while it runs. This is the critical path drag, by its published definition; P6 has no such field. The days of
   two rows do not add up. The command says when some rows can be missing: before work placed by the calendars of its
   resources, or before an expected finish that a link puts aside. `--out` writes the table.
+- Finishes to come: what each past update asked for in its next weeks, over what the site then finished (**What past
+  updates promised**), for the whole project or one part of the work: a sentence on the last promise that is over, the
+  cumulative finishes with up to eight past promises drawn over them, and the figures of every update in a table and a
+  CSV. The share done / asked compares two counts and is no PPC; a finish reported late lowers it, and a part renamed
+  since an update reads as asked of nothing by it (NDIA PASEG v6.1, 10.4.8, for the cumulative forecast; the past
+  forecasts kept beside it are xerscope's).
 
 ### Changed
 
