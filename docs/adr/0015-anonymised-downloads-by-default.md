@@ -4,7 +4,7 @@
 |---|---|
 | Status | Accepted |
 | Date | 2026-11-03 (`fa33a37`, "Anonymised downloads: flagged lists and an XER extract", #37); the sidebar switch, on by default, and the per-session HMAC key the same day (`06db1af`, "UI/anon toggle", #56); codes redrawn when they spell an original on 2026-11-05 (`17eb135`, #113); project ids renewed on 2026-11-08 (`533a8e0`, #154) |
-| Scope | `src/xerscope/anonymize.py`, `src/xerscope/app/downloads.py`, `src/xerscope/app/loading.py` (sidebar switch), `src/xerscope/app/views/export.py`, `src/xerscope/app/views/debug.py`, `src/xerscope/app/diagnostic.py`, `src/xerscope/cli.py` |
+| Scope | `src/xerscope/anonymize.py`, `src/xerscope/own_words.py`, `src/xerscope/app/downloads.py`, `src/xerscope/app/loading.py` (sidebar switch), `src/xerscope/app/views/export.py`, `src/xerscope/app/views/debug.py`, `src/xerscope/app/diagnostic.py`, `src/xerscope/cli.py` |
 | Sources | Oracle, "XER Import/Export Data Map Guide (Project)", P6 23 (column meanings of the allowlist, cited in the module docstring); [docs/architecture.md](../architecture.md), "Outside `analysis/`" (`anonymize.py`); [CONTRIBUTING.md](../../CONTRIBUTING.md), "Readable code" (Before / after, `Anonymizer.table`); commits `fa33a37`, `06db1af`, `17eb135`, `533a8e0` |
 
 ## Context
@@ -70,12 +70,38 @@ In the tables the app shows (`Anonymizer.frame`), code columns (`task_code`, `pr
 `succ_code`), WBS paths, Activity ID lists written by rules (`drives`, `lagged_from`,
 `ahead_of`) and project ids are renamed, name columns rebuilt from the new codes, the `note`
 column renamed (Activity IDs, file names, `proj_id N`) with any other original value replaced
-by `[hidden]`; any other text column outside `SAFE_TEXT` is emptied and named.
+by `[hidden]`.
+
+**xerscope's own words, by value** (`own_words.py`). A table also holds text that no schedule wrote: what xerscope and
+P6 say of a row. It stays, from a closed list, and only where the whole cell is on it:
+
+- `OWN_COLUMNS`: the words each of the columns xerscope writes may hold (the changelog's category, change and unit, the
+  Gantt's category, the step, the finish case and the path source of Delay analysis, the EV technique, P6's codes of
+  constraint, activity, % complete and resource types).
+- `CHANGELOG`: `field`, `before` and `after` mix words, dates, numbers and names in one column. The category and the
+  field of the row say which: `before` and `after` keep a date, a number or a word where xerscope compares one (a
+  start, a duration, a status, a constraint and its date, a link type and its lag, a P6 scheduling option), and nothing
+  where it compares names (a task renamed, added, deleted, moved to another WBS or calendar, a calendar's definition).
+  `field` keeps the fields of the list; it is emptied when it names a resource, two linked tasks or a calendar.
+- `P6_NAMES`: a P6 enumeration in the columns `status`, `type`, `constraint` and their like. The model shows a code it
+  does not know as the file writes it, so an exporter other than P6 can put any text there: it is emptied.
+- `SAFE_TEXT`: sentences and labels of the rules and the checks (`reason`, `check`, `target`…), written as they are.
+  They copy no text of the schedule; the leak check reads them.
+
+So a name is never kept for what it looks like. A task called "Complete", "12" or "2026-05-01" stands in a row whose
+values are names. Outside the changelog, a number or a date stays in a column typed as one, or inside a sentence
+xerscope writes; a text column holding one is emptied, since a building number, a WBS code of digits or an id of the P6
+database looks the same. What the user picked to share
+out the variance (`split_by`) is emptied even when it is "WBS level 1": a task code can bear that name.
+
+Any other text column is emptied. A column that loses a value is named (`Report.emptied_columns`).
 
 **Leak check before anything leaves.** Every field and column name of an output is compared
 with every text value of the originals that was not kept, searched for those values inside it,
 for every original code anywhere, and for the source file names and their stems
-(`Anonymizer.leaks`); one match and the output is refused (`LeakError`, shown on the page).
+(`Anonymizer.leaks`); one match and the output is refused (`LeakError`, shown on the page). The cells of the columns of
+`OWN_COLUMNS` and `CHANGELOG` are not searched, only their names: each cell is already one of the words of the list, and
+a file with an activity code value "Critical" or "Progress" would otherwise refuse every Gantt or changelog.
 
 **Key and mappings.** One key per session, `secrets.token_bytes(32)` (`_anon_key` in the
 session); an anonymiser is built on request for the files a download reads (`sources_of`:
@@ -99,8 +125,13 @@ Positive:
 - Lists, Power BI tables, diagnostic and extract of one session share the same new codes.
 - A new P6 column is safe by default: emptied and named until someone adds it to `KEEP`.
 
+- The changelog and the half-step file say what changed, by how much and at which step, without a name.
+
 Negative:
 
+- A word added to a page is emptied in its anonymised download until it is listed in `own_words.py`;
+  `tests/test_own_words.py` fails meanwhile.
+- The anonymised changelog does not say which resource an assignment is of, nor the predecessor of a relationship.
 - Building an anonymiser reads the files again (a spinner on first use per set of files).
 - Codes differ between sessions (new key), so two downloads of different sessions cannot be
   joined; this is the intended limit of the key.
@@ -122,6 +153,10 @@ Follow-ups: none recorded in [docs/backlog.md](../backlog.md).
   `::test_flagged_csv_matches_check_on_the_anonymised_file`,
   `::test_no_original_project_id_is_left_in_any_anonymous_output`,
   `::test_a_new_project_id_equal_to_an_original_is_drawn_again`, and the other tests of the file.
+- `tests/test_own_words.py`: the anonymised changelog of two updates that hold every kind of change, under names that are
+  words of the list, numbers and dates; the list against the modules that write the words; every download of the pages
+  on the demo renamed with numbers and dates, compared column by column with its plain table (what is emptied is
+  listed exactly, no name is left).
 - `tests/test_anonymous_file_names.py` (no file name in the diagnostic, the Power BI tables,
   the Schedule health lists, the changelog, earned hours and progress CSVs, the XER extract).
 - `tests/test_downloads.py::test_switch_off_gives_the_plain_bytes_and_builds_no_anonymizer`,
@@ -140,6 +175,7 @@ Follow-ups: none recorded in [docs/backlog.md](../backlog.md).
   `PROJECT_ID_COLUMN`, `WIDTH`, `DRAWS`, `CALENDAR_WORDS`, `HIDDEN`, `Report`, `LeakError`,
   `CodeClash`, `Anonymizer` (`from_raws`, `code`, `project_id`, `guid`, `table`, `xer`, `frame`,
   `csv`, `zip_xers`, `zip_frames`, `leaks`).
+- `src/xerscope/own_words.py`: `OWN_COLUMNS`, `CHANGELOG`, `CHANGELOG_OTHER_FIELD`, `P6_NAMES`, `own_cells`, `p6_names`.
 - `src/xerscope/app/downloads.py`: `anonymous_exports`, `anonymizer`, `fetch`, `sources_of`;
   `src/xerscope/app/loading.py` (the "Anonymous exports" toggle).
 - [docs/architecture.md](../architecture.md), "Outside `analysis/`" (`anonymize.py`) and §7
