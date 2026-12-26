@@ -3,9 +3,12 @@ unreadable file reported without stopping the others, and a stop that drops the 
 
 import sys
 import types
+from concurrent.futures import Future
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 import pytest
+from xerkit import todo, xer_text
 
 import xerscope
 from xerscope.app import reading
@@ -100,6 +103,55 @@ def test_a_stop_drops_the_files_not_started(items, monkeypatch, workers, on_work
         read.append(name)
     assert len(read) == 1
     assert len(on_workers) == (1 if workers == "2" else 0)  # the pool path ran, and stopped after one
+
+
+class PoolWithOneFailure:
+    """Stand for the process pool: each file read at once, but the third future raises ``error``."""
+
+    error: Exception
+
+    def __init__(self, *_, **__):
+        self.submitted = 0
+
+    def submit(self, function, *arguments):
+        self.submitted += 1
+        future = Future()
+        if self.submitted == 3:
+            future.set_exception(self.error)
+        else:
+            future.set_result(function(*arguments))
+        return future
+
+    def shutdown(self, **_):
+        """Nothing to stop: no process was started."""
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("error", "from_the_pool"),
+    [
+        (MemoryError(), ["w0.xer", "w1.xer", "w3.xer", "w4.xer"]),
+        (TypeError("cannot pickle"), ["w0.xer", "w1.xer", "w3.xer", "w4.xer"]),
+        (BrokenProcessPool(), ["w0.xer", "w1.xer"]),
+        (OSError(), ["w0.xer", "w1.xer"]),
+        (RuntimeError(), ["w0.xer", "w1.xer"]),
+    ],
+    ids=lambda value: type(value).__name__ if isinstance(value, Exception) else None,
+)
+def test_no_file_is_lost_when_a_worker_cannot_hand_it_back(monkeypatch, on_workers, error, from_the_pool):
+    """Decision table on what the third of five futures raises ("If the call raised an exception, this method will
+    raise the same exception", Python 3.13, Future.result). A snapshot that cannot be pickled back concerns that
+    file alone: only it is read here. A pool that fails ends there: the third file and the next two are read here."""
+    files = [(f"w{week}.xer", xer_text([todo("A1")]).encode("cp1252")) for week in range(5)]
+    monkeypatch.setenv("XERSCOPE_LOAD_WORKERS", "2")
+    monkeypatch.setattr("os.cpu_count", lambda: 2)
+    monkeypatch.setattr(PoolWithOneFailure, "error", error, raising=False)
+    monkeypatch.setattr(reading, "ProcessPoolExecutor", PoolWithOneFailure)
+    monkeypatch.setattr(reading, "as_completed", iter)  # the files finish in the order they were handed out
+    results = {name: snapshot for name, snapshot, _ in read_updates(files, {})}
+    assert on_workers == from_the_pool
+    assert sorted(results) == [name for name, _ in files]
+    assert [name for name, snapshot in results.items() if isinstance(snapshot, str)] == []
 
 
 def test_the_parse_cache_entries_name_the_file_and_its_content(items):

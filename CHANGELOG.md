@@ -142,6 +142,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - CI: a test that never ends is stopped after ten minutes and named, and the weekly mutation run has the time to finish.
 - Filtering or searching a table while one of its rows is selected no longer stops the page, and no longer offers to
   open another task in the Gantt: the selection is dropped when the rows change.
+- An update whose reading process runs out of memory is read again by the app itself, or named among the files not
+  read; it used to leave the series without a message. A file the app never reached is named with what brings it back:
+  untick it and press Done, then tick it and press Done again.
 
 ### Security
 

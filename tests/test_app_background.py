@@ -11,10 +11,11 @@ import pytest
 import streamlit as st
 from conftest import file_boxes, files_done, open_files, read_folder
 from streamlit.testing.v1 import AppTest
+from xerkit import todo, xer_text
 
 import xerscope
 from xerscope.analysis.checks import run_standard
-from xerscope.app import cache
+from xerscope.app import cache, loading
 from xerscope.app.files_window import most_recent_first
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
@@ -219,6 +220,74 @@ def test_both_load_paths_give_the_same_errors_for_the_same_bad_files(sample_dir,
         "junk.xer: not an XER file (no ERMHDR header, no tables)",
     ]
     assert len(at.session_state["store"]) == 2
+
+
+def _weekly_files(count: int) -> list[tuple[str, bytes]]:
+    """Return ``count`` updates of one task, a week apart, named w0.xer, w1.xer…"""
+    dates = pd.date_range("2026-03-02 08:00", periods=count, freq="7D")
+    return [
+        (f"w{week}.xer", xer_text([todo("A1")], data_date=f"{date:%Y-%m-%d %H:%M}").encode("cp1252"))
+        for week, date in enumerate(dates)
+    ]
+
+
+def _load_in_the_thread(session: dict, files: list[tuple[str, bytes]]):
+    """Return the store of ``files`` chosen in ``session``: read in the thread, then collected by the next run."""
+    session["files_source"] = ("upload", files)
+    loading.load_series(lambda index, count, name: None)
+    job = session["_load_job"]
+    if job is not None:  # None: the thread was quick, the same run collected it
+        job.thread.join(timeout=300)
+    return loading.load_series(lambda index, count, name: None)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+@pytest.mark.parametrize("read_before_it_dies", [2, 0])
+def test_a_file_the_reading_never_reached_is_named(monkeypatch, read_before_it_dies):
+    """State transition (reading, thread dead) and its boundary, no file read: the files chosen are the files
+    shown and the files named, 5 = 2 + 3 and 5 = 0 + 5. A series short of an update passed for the complete one."""
+    monkeypatch.delenv("XERSCOPE_SYNC_LOAD", raising=False)
+    monkeypatch.setenv("XERSCOPE_LOAD_WORKERS", "1")
+    session = {}
+    monkeypatch.setattr(st, "session_state", session)
+    files = _weekly_files(5)
+    read_updates = loading.read_updates
+
+    def reader_that_dies(items, choices, stopped):
+        yield from read_updates(items[:read_before_it_dies], choices, stopped)
+        raise MemoryError
+
+    monkeypatch.setattr(loading, "read_updates", reader_that_dies)
+    store = _load_in_the_thread(session, files)
+    shown = [snapshot.source for snapshot in store or ()]
+    named = [error.partition(": not read; ")[0] for error in session["errors"]]
+    assert (len(shown), len(named)) == (read_before_it_dies, 5 - read_before_it_dies)
+    assert sorted([*shown, *named]) == [name for name, _ in files]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_an_unread_file_is_read_once_unticked_then_ticked_again(monkeypatch):
+    """State transition (unread, unticked, read): the message says what brings the file back, and it does. Done on
+    the same files would not: a choice that did not change is not read again."""
+    monkeypatch.delenv("XERSCOPE_SYNC_LOAD", raising=False)
+    session = {}
+    monkeypatch.setattr(st, "session_state", session)
+    files = _weekly_files(3)
+
+    def reader_that_dies(*_):
+        raise MemoryError
+
+    with monkeypatch.context() as failing:
+        failing.setattr(loading, "read_updates", reader_that_dies)
+        _load_in_the_thread(session, files)
+    advice = "not read; untick it and press Done, then tick it and press Done again"
+    assert sorted(session["errors"]) == [f"{name}: {advice}" for name, _ in files]
+    assert _load_in_the_thread(session, files) is None  # Done again on the same choice
+    _load_in_the_thread(session, files[:2])
+    assert [snapshot.source for snapshot in _load_in_the_thread(session, files)] == [name for name, _ in files]
+    assert session["errors"] == []
 
 
 def test_a_score_job_cancelled_during_a_standard_runs_none_of_its_other_checks(monkeypatch):
