@@ -1,4 +1,4 @@
-"""Linking the items of a Dalux export to the activities of an update (analysis/site_links.py).
+"""Linking the items of a Dalux export to the activities of an update (analysis/site/site_links.py).
 
 Schedules are built in code; the expected activities are read off the codes each test writes. The rules
 are the maintainer's (2026-12-21, docs/adr/0036): room and lot are P6 activity codes, the lots sit at
@@ -10,7 +10,7 @@ import pytest
 from xerkit import done, snap, todo
 from xlsxkit import xlsx_bytes
 
-from xerscope.analysis.site_links import site_links
+from xerscope.analysis.site.site_links import site_links
 from xerscope.cli import main
 from xerscope.dalux import DaluxError, loads_columns
 

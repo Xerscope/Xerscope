@@ -118,7 +118,8 @@ data as "toute information se rapportant à une personne physique identifiée ou
 The pages always show the files' own data. The sidebar switch **Anonymous exports** is on by default
 and changes downloads only. With the switch on, Task IDs, WBS, project, resource, role and OBS codes
 become `X<kind><hex>` codes derived with HMAC-SHA256 under a key drawn for the session. Names are
-rebuilt from the new codes, costs are set to 0, other text is emptied, and the header's user fields
+rebuilt from the new codes, costs are set to 0, any text but the words of xerscope and P6 is
+emptied, and the header's user fields
 become `ANON`. A file that still holds an original value is refused instead of being handed out.
 Dates, durations, units and logic are unchanged.
 
@@ -294,7 +295,7 @@ The planner runs the package from a checkout. With its default host, `xerscope a
 the request's host nor localhost makes Streamlit 1.67.0 request `checkip.amazonaws.com` (port 80,
 then 443) to compare the origin with the machine's addresses. The request carries no schedule data,
 and the handshake is refused. Nothing separates the app from the other processes of the workstation.
-The folder field of the **Files and baseline** window reads any folder under one root:
+The folder field of the **Files** window reads any folder under one root:
 `XERSCOPE_FOLDER_ROOT`, else the folder `XERSCOPE_DATA` names, else the home directory. This option
 suits one planner on one machine and gives you no central control.
 

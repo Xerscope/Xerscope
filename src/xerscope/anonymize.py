@@ -45,12 +45,13 @@ import io
 import re
 import secrets
 import zipfile
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Set
 from dataclasses import dataclass, field
 
 import pandas as pd
 
 from .export import csv_bytes, zip_frames
+from .own_words import P6_NAMES, own_cells, p6_names
 from .xer.parser import RawXer
 
 _KEEP_COLUMNS = {
@@ -208,6 +209,11 @@ class CodeClash(LeakError):
 
 # A value of a P6 activity code can name a company: numbered, so that the rows are still told apart.
 CODE_VALUE_COLUMNS = frozenset({"code_value", "work_part"})
+
+
+def _has_text(values: pd.Series) -> bool:
+    is_text = values.dtype == object or pd.api.types.is_string_dtype(values)
+    return is_text and bool(values.map(lambda value: isinstance(value, str)).any())
 
 
 def _numbered(values: pd.Series) -> list[str]:
@@ -583,12 +589,13 @@ class Anonymizer:
         "bl_name": "task_code",
     }
     WBS_CODE_COLUMNS = frozenset({"wbs_code", "pred_wbs_code", "succ_wbs_code"})
-    # columns xerscope writes itself (statuses, P6 enumerations, rule reasons, check names)
     # lists of Activity IDs a rule writes: "B2, C3" (drives, lagged_from) or "B2 (FS), C3 (SS)" (ahead_of)
     CODE_LIST_COLUMNS = frozenset({"drives", "lagged_from", "ahead_of", "furthest_behind"})
+    # sentences and labels of the rules and the checks, which copy no text of the schedule: written as they are, and
+    # searched. Every other word xerscope or P6 writes is kept by value (own_words.py)
     SAFE_TEXT = frozenset(
-        {"type", "status", "constraint", "reason", "check_id", "check", "check_status", "pred_type", "status_now",
-         "differences", "previous", "now", "set", "pred_status", "succ_status",
+        {"reason", "check_id", "check", "check_status",
+         "differences", "previous", "now", "set",
          "id", "group", "result", "count", "target",
          "alert", "link", "due", "outlook"}
     )  # fmt: skip
@@ -645,17 +652,32 @@ class Anonymizer:
         return None
 
     def frame(self, frame: pd.DataFrame) -> pd.DataFrame:
-        """A table of activities or relationships with new codes and names; other text emptied."""
+        """A table of activities or relationships with new codes and names. The words, dates and numbers xerscope
+        writes stay, by value (``own_words``); other text is emptied.
+
+        A column left with nothing but those words is not searched for the originals: an activity code value
+        "Critical" would refuse every Gantt. Its name still is. The P6 enumerations are searched as the file
+        writes them, before a text that is none of P6's is emptied."""
         out = frame.copy()
+        own = self._only_words(frame, lambda column: own_cells(column, frame))
         for column in frame.columns:
-            new_values = self._frame_column(column, frame[column])
+            new_values = own[column] if column in own else self._frame_column(column, frame[column])
             if new_values is not None:
                 out[column] = new_values
         for column in MONEY_COLUMNS & set(out.columns):
             out[column] = [self._zeroed(value) for value in out[column]]
         self._name_activities(out)
-        self._refuse_frame_leaks(out, "table")
-        return out
+        self._refuse_frame_leaks(out, "table", own_columns=own.keys())
+        return out.assign(**self._only_words(out, lambda column: p6_names(column, out[column])))
+
+    def _only_words(self, frame: pd.DataFrame, read: Callable[[str], list | None]) -> dict[str, list]:
+        """The text columns of ``frame`` that ``read`` knows, as it writes them; one that lost a value is reported."""
+        words = {column: read(column) for column in frame.columns if _has_text(frame[column])}
+        known = {column: cells for column, cells in words.items() if cells is not None}
+        for column, cells in known.items():
+            if any(new == "" and old != "" for new, old in zip(cells, frame[column], strict=True)):
+                self.report.emptied_columns.add(f"table.{column}")
+        return known
 
     def _name_activities(self, out: pd.DataFrame) -> None:
         """Each name column of ``out`` written from its code column, already renamed: "Activity <new code>"."""
@@ -677,13 +699,10 @@ class Anonymizer:
             return [self._new_wbs_path(value) for value in values]
         if column in self.CODE_LIST_COLUMNS:
             return [self._code_list(value) for value in values]
-        holds_text = values.dtype == object or pd.api.types.is_string_dtype(values)
-        if column in self.SAFE_TEXT or not holds_text:
-            return None
-        if values.map(lambda value: isinstance(value, str)).any():
-            self.report.emptied_columns.add(f"table.{column}")
-            return ""
-        return None
+        if column in self.SAFE_TEXT or column in P6_NAMES or not _has_text(values):
+            return None  # P6_NAMES: read by ``frame`` once searched
+        self.report.emptied_columns.add(f"table.{column}")
+        return ""
 
     def _new_code(self, kind: str, original: object) -> str:
         """The new code of an original already read; "" for any other value: nothing is drawn here."""
@@ -726,10 +745,17 @@ class Anonymizer:
             if is_project_id_column(column) or column in PROJECT_ID_LIST_COLUMNS:
                 out[column] = [self._project_ids(value) for value in out[column]]
 
-    def _refuse_frame_leaks(self, out: pd.DataFrame, where: str, own_text: frozenset[str] = frozenset()) -> None:
+    def _refuse_frame_leaks(
+        self,
+        out: pd.DataFrame,
+        where: str,
+        own_text: frozenset[str] = frozenset(),
+        own_columns: Set[str] = frozenset(),
+    ) -> None:
         """``_refuse_leaks`` on the column names and every cell of ``out``. A column name or a cell that
-        is one of ``own_text`` is not searched: xerscope writes it the same whatever the files hold."""
-        cells = (str(value) for value in out.astype(str).to_numpy().ravel())
+        is one of ``own_text`` is not searched: xerscope writes it the same whatever the files hold. Nor are the
+        cells of ``own_columns``, already read one by one against the words of ``own_words``."""
+        cells = (str(value) for value in out.drop(columns=list(own_columns)).astype(str).to_numpy().ravel())
         texts = [text for text in (*map(str, out.columns), *cells) if text not in own_text]
         self._refuse_leaks(texts, where)
 

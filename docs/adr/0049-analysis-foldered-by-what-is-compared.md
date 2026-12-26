@@ -32,7 +32,9 @@ and nothing stops the next module from being added beside them.
 | `ask/` | a sentence with an update | as today |
 
 Each folder imports only those above it in this table. A folder holds ten modules at most. `app/views/` follows the
-menu; `app/` gets `access/` (sign-in), `base/`, `baseline/`, `files/`, `page/` and `debug/`.
+menu; `app/` gets `access/` (sign-in), `base/`, `baseline/`, `files/`, `page/` and `debug/`, each importing only
+those before it. `streamlit_app.py` and `remote_server.py`, the two scripts Streamlit runs, stay at the root of
+`app/`: the second opens the first by a path beside its own.
 
 Two modules stay at the root, beside the facade:
 
@@ -51,8 +53,10 @@ before 1.0.0, which freezes them.
 module beside them fails; `AT_THE_ROOT` and `ENTRY_POINTS` name the two modules that stay there: the first may read no
 folder, the second may hold nothing but imports; no import may read a later folder (the two that did are turned:
 `fold` is in `task_filters`, `performance_pct` in `schedule/ev_techniques`); `CROWDED` lists the folders over ten. Each
-list is compared exactly, so it can only shrink. In `app/`, `baseline_warnings` reading `cache` is the one import to
-turn.
+list is compared exactly, so it can only shrink. In `app/`, `baseline_warnings` read `cache`, the one import that
+went the wrong way: it now keeps its count with `session_cache`, as the baselines are kept. `APP_STILL_FLAT` lists
+each module of `app/` with the folder that waits for it, `APP_SCRIPTS` the two that stay; the order of the folders is
+checked on `APP_EDGES`, which another test holds equal to the imports of the code.
 
 ## Consequences
 
@@ -63,5 +67,6 @@ turn.
 
 ## References
 
-- `tests/test_architecture.py`: `ANALYSIS_FOLDERS`, `STILL_FLAT`, `AT_THE_ROOT`, `ENTRY_POINTS`, `CROWDED`.
+- `tests/test_architecture.py`: `ANALYSIS_FOLDERS`, `STILL_FLAT`, `AT_THE_ROOT`, `ENTRY_POINTS`, `CROWDED`;
+  `APP_FOLDERS`, `APP_STILL_FLAT`, `APP_SCRIPTS`.
 - Related: ADR-0001 (layers), ADR-0010 (the funnel), ADR-0047 (one task selection).

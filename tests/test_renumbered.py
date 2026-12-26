@@ -112,6 +112,23 @@ def test_the_sidebar_names_renumbered_tasks_and_the_option_links_them(tmp_path, 
     assert renumbering == ["1 task renumbered since the baseline, matched by GUID."]
 
 
+@pytest.mark.oracle("property")
+def test_the_renumbered_warning_follows_the_baseline_chosen(tmp_path, monkeypatch):
+    """Against the first update, B2 of b.xer is its B renumbered: one warning. Against each file's own planned
+    dates there is no other file to match, so the warning goes; back on the first update, it returns."""
+    from xerscope.app.session import BL_PLANNED
+
+    at = _app(tmp_path, monkeypatch)
+    first_update = at.session_state["bl_choice"]
+    assert first_update != BL_PLANNED and len(_guid_warnings(at)) == 1
+    at.session_state["bl_choice"] = BL_PLANNED
+    at.run()
+    assert not at.exception and not _guid_warnings(at)
+    at.session_state["bl_choice"] = first_update
+    at.run()
+    assert not at.exception and len(_guid_warnings(at)) == 1
+
+
 def test_no_guid_warning_when_nothing_is_renumbered(tmp_path, monkeypatch):
     from pathlib import Path
 

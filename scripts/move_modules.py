@@ -202,7 +202,7 @@ def moved_anchors(before: str, after: str) -> dict[str, str]:
 def with_anchors(text: str, anchors: dict[str, str]) -> str:
     """``text`` with each link to a renamed heading following it (and to its repeats, numbered -1, -2 by GitHub)."""
     for old, new in anchors.items():
-        text = text.replace(f"#{old}", f"#{new}")
+        text = re.sub(rf"#{re.escape(old)}(?=(?:-\d+)?(?![\w-]))", f"#{new}", text)
     return text
 
 

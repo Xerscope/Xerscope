@@ -1419,10 +1419,6 @@ These statements are listed, not corrected. Read in full or nearly: README.md, C
 
 | Document | It says | Code | The code does |
 |---|---|---|---|
-| `docs/user-guide.md:317`, `docs/user-guide.md:938`, `docs/user-guide.fr.md:370`, `docs/user-guide.fr.md:1072` | The command line has 14 commands | `src/xerscope/cli.py:1035`, `src/xerscope/cli.py:1049` | `xerscope --help` lists 13, and so does the table of the guide |
-| `docs/user-guide.md:1021`, `docs/user-guide.fr.md:1156` | The option table, which holds every option, gives `sample` only `--out` and `--weeks` | `src/xerscope/cli.py:756` | `sample` also takes `--units` |
-| `docs/user-guide.md:1024`, `docs/user-guide.fr.md:1159` | `--project` belongs to seven commands, `dalux` not among them | `src/xerscope/cli.py:943` | `dalux` takes `--project` too |
-| `docs/user-guide.md:1468`, `docs/user-guide.fr.md:1623` | "xerscope has no login" | `src/xerscope/app/sign_in.py:303`, `deploy/compose.yaml:177` | The remote stack requires a signed-in reader (the sentence holds for a local run only) |
 | `docs/report.md:40` | `READINGS` is in `analysis/explain.py` | `src/xerscope/analysis/readings.py:467` | `READINGS` is in `analysis/readings.py` |
 | `docs/architecture.md:740` | `tests/ask/` holds `dev.toml`, `heldout.toml` and `cases.toml` | `tests/golden/ask.json:1` | No `tests/ask/` folder; the Ask sentences are in `tests/golden/ask.json` |
 | `docs/deploy.md:247` | A standard of your own "is read at each start" | `src/xerscope/app/state.py:212` | The folder is read again each time a page asks for the standards (the user guide says so) |
