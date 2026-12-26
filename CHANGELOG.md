@@ -145,6 +145,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Recalculated dates and floats: an SS or SF lag out of work that was suspended no longer counts the suspension as
   elapsed. The successors start when P6 Professional 23.12.1 starts them, later than before, and their floats follow
   (P6 probes and held-out corpus; P6 26.8 not measured).
+- Resource-dependent work under a Mandatory Start, a Start On or a Start On or Before has P6 Professional 23.12.1's
+  late dates and total float again when its resources work other hours than the activity. A file exported by P6 26
+  keeps the former reading.
 
 ### Security
 

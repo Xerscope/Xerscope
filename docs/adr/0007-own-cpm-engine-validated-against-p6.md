@@ -100,7 +100,7 @@ Positive:
   option the engine models, including those MPXJ does not.
 - The app and the container need no Java runtime.
 - A difference is fixable in xerscope and is pinned by a corpus witness once fixed
-  (`PINNED` in `tests/test_p6_heldout.py`: 69 rules, 144 witnesses).
+  (`PINNED` in `tests/test_p6_heldout.py`: 69 rules, 147 witnesses).
 
 Negative:
 
@@ -110,14 +110,14 @@ Negative:
 - The held-out corpus is synthetic and scheduled by P6 23.12; shapes it never draws are untested.
 
 Follow-ups: [docs/backlog.md](../backlog.md), "CPM: where the engine still differs from P6
-23.12" (resource-dependent late side, task-dependent sets H10 / H16 / H24 / H27 / H29, rules
+23.12" (resource-dependent values, task-dependent sets H24 / H14 / H5 / H23, rules
 observed not explained, sub-minute rounding), and "Proof: get an oracle for what has none"
 (weekly exports after F9 checked with `xerscope recalc --report`).
 
 ## Verification
 
 - `tests/test_p6_heldout.py::test_share_of_values_identical_to_p6_never_drops` (one `FLOORS`
-  entry per set H1 to H30, lowest 0.982),
+  entry per set H1 to H30, lowest 0.990),
   `::test_rule_reproduces_p6_on_its_corpus_witness` (`PINNED`),
   `::test_float_type_codes_read_as_p6_does`, `::test_total_float_agrees_wherever_the_four_dates_do`.
 - `tests/test_cpm.py::test_recalculation_reproduces_the_stored_dates_to_the_minute`,

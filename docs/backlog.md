@@ -55,18 +55,20 @@ in, as coded (the `source` strings in `decm.toml` still call it unsaid).
 
 ## CPM: where the engine still differs from P6 23.12
 
-Measured by `tests/test_p6_heldout.py` (`xerscope crosscheck --p6`): 54,726 values, 99.6 %
-identical (197 differ).
+Measured by `tests/test_p6_heldout.py` (`xerscope crosscheck --p6`): 54,726 values, 99.9 %
+identical (79 differ).
 
-- [ ] **Resource-dependent work**: 99.3 % of its 12,858 values (`cpm.py rsrc_early`,
-      `place_late`, `analysis/resource_placement.py`). What still differs lies mostly on the
-      late side: late dates and total float of unstarted work at 97.9 to 98.9 %, of started work
-      under Retained Logic at 98.8 to 99.2 % (H10-07 A1160, H26-09 A1200); early dates at 99.6 to
-      99.9 % (H24-01 A1170, started, Retained Logic, FT_Min, differs on its early dates too).
-- [ ] **Task-dependent work**: 99.7 % of its 41,868 values; the differences gather in H29,
-      H16, H10 and H24, mostly late dates and total float (H10-07 A1110 to A1280: late
-      dates two hours later than P6's, on a chain that also holds resource-dependent work;
-      H16-04). The deciding factor is not found.
+- [ ] **Resource-dependent work**: 99.8 % of its 12,858 values (`cpm.py rsrc_early`,
+      `place_late`, `analysis/resource_placement.py`). What differs lies mostly in H30 and H29,
+      early dates and total float (H24-01 A1170, started, Retained Logic, FT_Min; H26-09 A1200).
+- [ ] **Task-dependent work**: 99.9 % of its 41,868 values; the differences gather in H24
+      (H24-01 A1110, H24-05 A1150 and A1440), then H14, H5 and H23, mostly late dates and total
+      float. The deciding factor is not found.
+- [ ] **Start constraint on resource-dependent work under P6 26** (`cpm.py pinned_span`): the
+      span of the early placement is measured on P6 23.12.1 only (one probe, MXR, reads alike on
+      26.8, indicative). A file exported by P6 26 keeps the former reading. A P6 26.8 schedule of
+      such work, its resource's week unlike the activity's, under a Start On, a Start On or Before
+      and a Mandatory Start, would settle it.
 - [ ] **SS / SF lag out of suspended work, shapes not measured** (`cpm.py lag_with_suspension`):
       under Actual Dates, and into a level of effort, the suspension still counts as elapsed.
       A P6 schedule of each, with the early dates of the successor, would settle them.

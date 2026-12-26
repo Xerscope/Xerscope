@@ -51,17 +51,17 @@ resource-dependent work, under every scheduling option.
 | Scope | Values | Identical to P6 |
 |---|---|---|
 | H1–H7: task-dependent work, every option, no LOE | 9,444 | 99.9 % |
-| task-dependent work, all 30 sets | 41,868 | 99.7 % |
-| resource-dependent work (P6's import sizing laid over the case) | 12,858 | 99.3 % |
-| all | 54,726 | 99.6 % |
+| task-dependent work, all 30 sets | 41,868 | 99.9 % |
+| resource-dependent work (P6's import sizing laid over the case) | 12,858 | 99.8 % |
+| all | 54,726 | 99.9 % |
 
 P6's results for WBS summary activities (200 activities, 1,200 values, sets H8–H30) are not
 scored: xerscope schedules no WBS summary. Any other activity P6 scheduled and xerscope did not
 counts as six values that differ.
 
 Dates agree on the same clock time, floats within 0.01 h. `FLOORS` in the test holds each
-set's share (every set at 0.982 or more, H10 the lowest) and fails on any drop; `PINNED`
-names the corpus activity each rule of the engine was taken from (69 rules, 144
+set's share (every set at 0.990 or more, H24 the lowest) and fails on any drop; `PINNED`
+names the corpus activity each rule of the engine was taken from (69 rules, 147
 witnesses), so a regression on one rule is named rather than averaged away. Rules taken
 from the corpus include: float-type codes; an SF link from a started predecessor applies;
 the expected finish stands in for start + remaining (remaining 0 when it falls before the
@@ -186,6 +186,7 @@ SCHEDOPTIONS row for the project is scheduled with P6's defaults, with a warning
 | Calculate multiple float paths | `enable_multiple_longest_path_calc` | no (see Not modelled) |
 | Must finish by (`must_finish_by`) | `PROJECT.plan_end_date` | none |
 | (export version, `collapse_early_expected_finish`) | ERMHDR major version: below 26 or absent, an expected finish earlier than the early start brings the remaining to 0; 26 and above, it is ignored (Snapping) | below 26 |
+| (export version, `pin_start_on_early_placement`) | ERMHDR major version: below 26 or absent, a start constraint on resource-dependent work pins the span of its early placement (backward pass); 26 and above, the former reading | below 26 |
 
 Lag entered in days is converted to hours on the **predecessor's** calendar (Oracle),
 whatever calendar the lag is then scheduled on: `relationships.lag_d` uses it.
@@ -304,6 +305,7 @@ work before either.
 | Progress Override, started successor | FS / SS links to it bind nothing (its start is an actual, H5-06 A1030); FF / SF still do (H3-03 A1030) |
 | Start on / Start on or before | start ≤ date |
 | Finish on / Finish on or before | finish ≤ date |
+| Start on, Start on or before, Mandatory start on resource-dependent work not started | the late finish is pinned instead: the date's next opening on the activity calendar plus the span, on that calendar, of the early dates the successors follow (under an expected finish, the second placement), the stored remaining duration when there is no work to place; the assignments run back from it; the earliest of several late finishes wins (H16-04 A1320, H24-10 A1130; probes QE4, RE1, MX1). P6 23.12.1, observed, not explained. A file exported by P6 26 or later keeps the former reading, not measured there: Start on and Start on or before bound the late start, and a Mandatory start pins the span of the work placed forward from the date, the stored remaining duration under an expected finish |
 | Mandatory (primary slot, work not started) | the date, capped by the project's late finish (the float then goes negative; H12-09 A1330); a second constraint of the same end that is tighter still holds (H23-08 A1220), and under a Mandatory Start a finish date in the second slot too (H26-08 A1280); with an expected finish in force the Mandatory Finish no longer pins: the late finish is the lesser of the successors' bound and the date (H23-03 A1210, H25-05 A1150) |
 | work under way | no mandatory date bounds its late dates (H3-02 A1050); a Start On or Before, Mandatory Start or Mandatory Finish in either slot drops both constraints from the backward pass; otherwise its finish constraints hold |
 | Actual Dates option | a started successor bounds its predecessors by its *actual* dates: out-of-sequence progress gives the predecessor negative float, growing each period it stays open (Oracle warns of exactly this) |
@@ -414,7 +416,7 @@ Each rule below is pinned by a real file (`_early`, `_late`, `expected_finish`):
 
 - **Resource-dependent activity:** bounds are taken on the activity's calendar, the
   float is measured on it; each assignment is placed on its resource calendar from the
-  activity's start. The corpus agrees with 99.3 % of the values; this is the engine's
+  activity's start. The corpus agrees with 99.8 % of the values; this is the engine's
   largest open area (docs/backlog.md).
 - **Start float vs finish float:** equal on task-dependent work (in P6 too); they differ
   on resource-dependent work only, where the float-type option decides.
