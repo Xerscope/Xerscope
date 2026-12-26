@@ -64,6 +64,14 @@ identical (79 differ).
 - [ ] **Task-dependent work**: 99.9 % of its 41,868 values; the differences gather in H24
       (H24-01 A1110, H24-05 A1150 and A1440), then H14, H5 and H23, mostly late dates and total
       float. The deciding factor is not found.
+- [ ] **Expected finish that leaves no working time, on work with assignments** (`cpm.py
+      expected_finish`): for a file exported before P6 26, xerscope brings the remaining
+      duration to 0 whether or not the activity has assignments. MPXJ keeps the remaining
+      duration, and the corpus repository reports the same of P6 23.12.1 on assigned work (its
+      CHANGELOG v2.9.53 at the pinned commit; the P6 rows are not published). No row of the
+      held-out corpus or of its probes tells the two readings apart, and Oracle's help does not
+      say. A P6 schedule of an assigned and an unassigned activity, each with an expected finish
+      before the data date, would settle it.
 - [ ] **Start constraint on resource-dependent work under P6 26** (`cpm.py pinned_span`): the
       span of the early placement is measured on P6 23.12.1 only (one probe, MXR, reads alike on
       26.8, indicative). A file exported by P6 26 keeps the former reading. A P6 26.8 schedule of
