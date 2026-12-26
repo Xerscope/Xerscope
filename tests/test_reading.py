@@ -61,7 +61,11 @@ def test_an_unusable_variable_falls_back_to_the_default(monkeypatch, asked):
 @pytest.fixture
 def on_workers(monkeypatch):
     """The names ``_read_on_workers`` yielded: the files that went through a worker process. The serial
-    loop of ``read_updates`` reads the others in the calling process and is not counted."""
+    loop of ``read_updates`` reads the others in the calling process and is not counted.
+
+    ``__main__`` is an empty module here: AppTest leaves its script there, and a worker started by ``spawn`` would run
+    that script again and die."""
+    monkeypatch.setitem(sys.modules, "__main__", types.ModuleType("__main__"))
     names = []
     real = reading._read_on_workers
 

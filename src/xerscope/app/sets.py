@@ -131,7 +131,7 @@ def show_funnel(result, snapshot, sources: list[str], open_tasks: Callable[[Task
     st.markdown("**Population, step by step**")
     show_steps(
         result.funnel,
-        "funnel",
+        f"funnel:{result.metric.id}",
         label=f"{result.metric.id} · {result.metric.name}",
         open_tasks=open_tasks,
         rows=funnel_table(result.funnel, result.numerator),

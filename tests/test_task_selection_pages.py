@@ -135,15 +135,22 @@ def test_a_row_selected_then_filtered_out_is_no_longer_selected(monkeypatch):
     assert not page.button
 
 
-def test_a_step_picked_on_one_check_is_not_picked_on_another(app):
-    """Both population tables of the Audit page are the grid "funnel". AppTest has no browser: the selection of the
-    second row is written in the session, where Streamlit keeps the one the browser sends."""
+def _has_a_step_picked(app) -> bool:
+    return any((button.key or "").startswith("funnel:") for button in app.button)
+
+
+@pytest.mark.parametrize(("standard", "picked", "other"), [("P6", "P6-01", "P6-04"), ("DCMA", "DCMA-01", "DCMA-08")])
+def test_a_step_picked_on_one_check_is_not_picked_on_another(app, standard, picked, other):
+    """The population tables of DCMA-01 and DCMA-08 are equal on the demo series, those of P6-01 and P6-04 are not.
+    AppTest has no browser: the selection of the second row is written in the session, where Streamlit keeps the one
+    the browser sends."""
     app.switch_page("views/audit.py").run()
-    app.selectbox(key="audit_check:P6").set_value("P6-01").run()
-    grid = next(table for table in app.dataframe if (table.key or "").split(":")[0] == "funnel")
+    app.segmented_control(key="audit_std").set_value(standard).run()
+    app.selectbox(key=f"audit_check:{standard}").set_value(picked).run()
+    grid = next(table for table in app.dataframe if (table.key or "").startswith("funnel:"))
     app.session_state[grid.key] = {"selection": {"rows": [1], "columns": [], "cells": []}}
     app.run()
-    assert "funnel:open" in {button.key for button in app.button}
-    app.selectbox(key="audit_check:P6").set_value("P6-04").run()
+    assert _has_a_step_picked(app)
+    app.selectbox(key=f"audit_check:{standard}").set_value(other).run()
     assert not app.exception
-    assert "funnel:open" not in {button.key for button in app.button}
+    assert not _has_a_step_picked(app)
