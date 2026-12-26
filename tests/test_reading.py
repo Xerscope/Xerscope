@@ -1,11 +1,15 @@
 """The files read on worker processes (app/reading.py): same snapshots as one after the other, an
 unreadable file reported without stopping the others, and a stop that drops the files not started."""
 
+import functools
 import sys
 import types
+from concurrent.futures import Future
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 import pytest
+from xerkit import todo, xer_text
 
 import xerscope
 from xerscope.app import reading
@@ -57,7 +61,11 @@ def test_an_unusable_variable_falls_back_to_the_default(monkeypatch, asked):
 @pytest.fixture
 def on_workers(monkeypatch):
     """The names ``_read_on_workers`` yielded: the files that went through a worker process. The serial
-    loop of ``read_updates`` reads the others in the calling process and is not counted."""
+    loop of ``read_updates`` reads the others in the calling process and is not counted.
+
+    ``__main__`` is an empty module here: AppTest leaves its script there, and a worker started by ``spawn`` would run
+    that script again and die."""
+    monkeypatch.setitem(sys.modules, "__main__", types.ModuleType("__main__"))
     names = []
     real = reading._read_on_workers
 
@@ -100,6 +108,83 @@ def test_a_stop_drops_the_files_not_started(items, monkeypatch, workers, on_work
         read.append(name)
     assert len(read) == 1
     assert len(on_workers) == (1 if workers == "2" else 0)  # the pool path ran, and stopped after one
+
+
+class PoolWithOneFailure:
+    """Stand for the process pool: each file read at once, but the third future raises ``error``."""
+
+    error: Exception
+
+    def __init__(self, *_, **__):
+        self.submitted = 0
+
+    def submit(self, function, *arguments):
+        self.submitted += 1
+        future = Future()
+        if self.submitted == 3:
+            future.set_exception(self.error)
+        else:
+            future.set_result(function(*arguments))
+        return future
+
+    def shutdown(self, **_):
+        """Nothing to stop: no process was started."""
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("error", "from_the_pool"),
+    [
+        (MemoryError(), ["w0.xer", "w1.xer", "w3.xer", "w4.xer"]),
+        (TypeError("cannot pickle"), ["w0.xer", "w1.xer", "w3.xer", "w4.xer"]),
+        (BrokenProcessPool(), ["w0.xer", "w1.xer"]),
+        (OSError(), ["w0.xer", "w1.xer"]),
+        (RuntimeError(), ["w0.xer", "w1.xer"]),
+    ],
+    ids=lambda value: type(value).__name__ if isinstance(value, Exception) else None,
+)
+def test_no_file_is_lost_when_a_worker_cannot_hand_it_back(monkeypatch, on_workers, error, from_the_pool):
+    """Decision table on what the third of five futures raises ("If the call raised an exception, this method will
+    raise the same exception", Python 3.13, Future.result). A snapshot that cannot be pickled back concerns that
+    file alone: only it is read here. A pool that fails ends there: the third file and the next two are read here."""
+    files = [(f"w{week}.xer", xer_text([todo("A1")]).encode("cp1252")) for week in range(5)]
+    monkeypatch.setenv("XERSCOPE_LOAD_WORKERS", "2")
+    monkeypatch.setattr("os.cpu_count", lambda: 2)
+    monkeypatch.setattr(PoolWithOneFailure, "error", error, raising=False)
+    monkeypatch.setattr(reading, "ProcessPoolExecutor", PoolWithOneFailure)
+    monkeypatch.setattr(reading, "as_completed", iter)  # the files finish in the order they were handed out
+    results = {name: snapshot for name, snapshot, _ in read_updates(files, {})}
+    assert on_workers == from_the_pool
+    assert sorted(results) == [name for name, _ in files]
+    assert [name for name, snapshot in results.items() if isinstance(snapshot, str)] == []
+
+
+def _out_of_memory_on_the_third(data, name, project_id):
+    """Parse as ``load_snapshot`` does, but raise a ``MemoryError`` without text on w2.xer."""
+    if name == "w2.xer":
+        raise MemoryError
+    return load_snapshot(data, name=name, project_id=project_id)
+
+
+@pytest.mark.oracle("property")
+def test_a_file_the_memory_cannot_hold_says_so(monkeypatch):
+    """The third result cannot be handed back, then the read in the thread runs out of memory too: the line of that
+    file gives the cause, where ``str(MemoryError())`` is empty."""
+    files = [(f"w{week}.xer", xer_text([todo("A1")]).encode("cp1252")) for week in range(5)]
+    monkeypatch.setenv("XERSCOPE_LOAD_WORKERS", "2")
+    monkeypatch.setattr("os.cpu_count", lambda: 2)
+    monkeypatch.setattr(PoolWithOneFailure, "error", MemoryError(), raising=False)
+    monkeypatch.setattr(reading, "ProcessPoolExecutor", PoolWithOneFailure)
+    monkeypatch.setattr(reading, "as_completed", iter)
+    monkeypatch.setattr(reading, "read_update", functools.partial(read_update, parse=_out_of_memory_on_the_third))
+    results = {name: result for name, result, _ in read_updates(files, {})}
+    assert results["w2.xer"] == "w2.xer: not enough memory to read the file"
+    assert [name for name, result in results.items() if isinstance(result, str)] == ["w2.xer"]
+
+
+@pytest.mark.oracle("property")
+def test_an_error_without_text_is_named_by_its_type():
+    assert reading.error_text("a.xer", RecursionError()) == "a.xer: RecursionError"
 
 
 def test_the_parse_cache_entries_name_the_file_and_its_content(items):

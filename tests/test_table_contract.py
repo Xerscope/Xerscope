@@ -5,12 +5,14 @@
 - empty tables: a page never draws a bare empty grid; the Debug page keeps every grid, its header being the
   information, and writes under each empty one why it is empty;
 - ``ui.table(empty=...)``: the page's sentence replaces the grid of a frame without a row;
+- a selected row: its selection goes when the rows of the table change, and stays while they are the same;
 - the Gantt task picker writes "Task ID · name" as ``ui.code_label`` does.
 """
 
 import json
 import re
 from itertools import chain
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -209,3 +211,119 @@ def test_the_task_picker_of_the_gantt_writes_the_task_id_and_its_name(pages, sto
     expected = [f"{code} · {name}" for code, name in zip(tasks["task_code"], tasks["task_name"], strict=True)]
     options = next(box for box in app.selectbox if box.label == "Task").options
     assert len(options) > 20 and set(options) <= set(expected)  # the page's default filters leave some out
+
+
+# A row selected, then other rows. The table is written by hand: Task IDs A010 to A120 with 1 to 12 days of float,
+# so position 1 is A020 and position 8 is A090. AppTest has no browser: the selection is written in the session,
+# where Streamlit keeps the one the browser sends.
+INVITATION = "Select a row: a button then opens its task in the Gantt."
+
+
+def _table_with_an_action_script():
+    import pandas as pd
+
+    from xerscope.app import ui
+
+    tasks = pd.DataFrame({"task_code": [f"A{number:02d}0" for number in range(1, 13)], "total_float_d": range(1, 13)})
+    ui.table(tasks, key="t_tasks", open_task=lambda task_code: None)
+
+
+def app_with_row_selected(position: int) -> AppTest:
+    """The table of twelve tasks, drawn once, then again with the row at ``position`` selected."""
+    app = AppTest.from_function(_table_with_an_action_script, default_timeout=60).run()
+    app.session_state[app.dataframe[0].key] = {"selection": {"rows": [position], "columns": [], "cells": []}}
+    return app.run()
+
+
+def filter_floats(app: AppTest, typed: str) -> AppTest:
+    return app.text_input(key="filter:t_tasks:total_float_d").set_value(typed).run()
+
+
+def open_buttons(app: AppTest) -> list[str]:
+    return [button.label for button in app.button if button.label.startswith("Open ")]
+
+
+def has_invitation(app: AppTest) -> bool:
+    return INVITATION in [caption.value for caption in app.caption]
+
+
+@pytest.mark.oracle("property")
+def test_the_key_of_a_selectable_grid_changes_with_its_task_ids_and_their_order_only():
+    """Equivalence classes of the Task IDs: the same, one less, two swapped."""
+
+    def grid_key(*task_codes: str) -> str:
+        return ui._grid_key("t_tasks", pd.DataFrame({"task_code": task_codes}))
+
+    first = grid_key("A010", "A020", "A030")
+    assert first.startswith("t_tasks:")
+    assert grid_key("A010", "A020", "A030") == first
+    assert grid_key("A010", "A020") != first
+    assert grid_key("A020", "A010", "A030") != first
+    other_column = pd.DataFrame({"task_code": ["A010", "A020", "A030"], "total_float_d": [7, 8, 9]})
+    assert ui._grid_key("t_tasks", other_column) == first
+
+
+@pytest.mark.oracle("property")
+def test_a_filter_that_leaves_fewer_rows_than_the_one_selected_drops_the_selection():
+    """State transition: A090 selected, then three rows left (A010 to A030)."""
+    app = app_with_row_selected(8)
+    assert open_buttons(app) == ["Open A090 in the Gantt"]
+    filter_floats(app, "<=3")
+    assert not app.exception
+    assert len(app.dataframe[0].value) == 3
+    assert open_buttons(app) == [] and has_invitation(app)
+
+
+@pytest.mark.oracle("property")
+def test_a_filter_that_puts_another_task_at_the_row_selected_offers_no_task():
+    """State transition: A020 selected, then A040 to A120: the row at the same position is A050, which nobody picked."""
+    app = app_with_row_selected(1)
+    filter_floats(app, ">=4")
+    assert not app.exception
+    assert app.dataframe[0].value["task_code"].iloc[1] == "A050"
+    assert open_buttons(app) == [] and has_invitation(app)
+
+
+@pytest.mark.oracle("property")
+def test_a_selected_row_stays_selected_while_the_rows_are_the_same():
+    """State transition: two more runs on the same rows, the second with a filter that keeps them all."""
+    app = app_with_row_selected(1)
+    assert open_buttons(app.run()) == ["Open A020 in the Gantt"]
+    assert open_buttons(filter_floats(app, ">=1")) == ["Open A020 in the Gantt"]
+
+
+@pytest.mark.oracle("property")
+def test_a_row_number_past_the_last_row_opens_no_task(monkeypatch):
+    """Boundary: of three rows, number 2 is the last and number 3 is past it."""
+    tasks = pd.DataFrame({"task_code": ["A010", "A020", "A030"]})
+    labels, captions = [], []
+    monkeypatch.setattr(ui.st, "button", lambda label, **kwargs: labels.append(label))
+    monkeypatch.setattr(ui.st, "caption", captions.append)
+    for number in (2, 3):
+        ui._open_in_gantt_button(SimpleNamespace(selection=SimpleNamespace(rows=[number])), tasks, "t_tasks", print)
+    assert labels == ["Open A030 in the Gantt"]
+    assert captions == [INVITATION]
+
+
+@pytest.mark.oracle("property")
+def test_a_row_picked_hands_over_its_task_id_from_the_grid_of_these_rows(monkeypatch):
+    """Example: ``pick_task`` reads the selection under the key the grid was drawn with."""
+    drawn, picked, session = {}, [], {}
+    monkeypatch.setattr(ui.st, "dataframe", lambda data, **kwargs: drawn.update(kwargs))
+    monkeypatch.setattr(ui.st, "session_state", session)
+    tasks = pd.DataFrame({"task_code": ["A010", "A020", "A030"]})
+    ui.table(tasks, key="t_tasks", pick_task=picked.append)
+    assert drawn["key"] == ui._grid_key("t_tasks", tasks)
+    session[drawn["key"]] = SimpleNamespace(selection=SimpleNamespace(rows=[1]))
+    drawn["on_select"]()
+    assert picked == ["A020"]
+
+
+@pytest.mark.oracle("property")
+def test_a_table_whose_rows_cannot_be_selected_keeps_the_key_it_is_given(monkeypatch):
+    keys = []
+    monkeypatch.setattr(ui.st, "dataframe", lambda data, **kwargs: keys.append(kwargs["key"]))
+    ui.table(pd.DataFrame({"task_code": ["A010"]}), key="t_tasks")
+    ui.table(pd.DataFrame({"task_code": []}), key="t_empty", open_task=print)
+    ui.table(pd.DataFrame({"wbs_name": ["Civil"]}), key="t_wbs", open_task=print)
+    assert keys == ["t_tasks", "t_empty", "t_wbs"]

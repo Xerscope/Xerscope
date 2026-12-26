@@ -196,9 +196,14 @@ def _start_load(items: list[tuple[str, bytes]]) -> LoadJob:
 
 
 def _collect(job: LoadJob) -> tuple[SnapshotStore | None, list[str]]:
-    """Return the store of the files read so far, in the order of the series, and the errors met."""
+    """Return the store of the files read, in the order of the series, and the errors met.
+
+    A file the thread never reached (it died before) is named among them: a series short of an update would
+    pass for the complete one. Done on the same files reads nothing, so the message says to untick the file first.
+    """
     st.session_state.setdefault("_parsed", {}).update(job.cache)
-    return store_of((name, job.results[name]) for name, _ in job.items if name in job.results)
+    unread = "not read; untick it and press Done, then tick it and press Done again"
+    return store_of((name, job.results.get(name, f"{name}: {unread}")) for name, _ in job.items)
 
 
 @st.fragment(run_every=1.0)
