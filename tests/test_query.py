@@ -9,9 +9,10 @@ from askkit import funnel, kept, read
 from asklex import LEXICON
 from xerkit import SM, active, done, snap, todo
 
-from xerscope.analysis import query, wbs
+from xerscope.analysis import query
 from xerscope.analysis.ask.grammar import CATEGORY_PHRASES, TABLE, Atom
 from xerscope.analysis.query import Vocabulary
+from xerscope.analysis.schedule import wbs
 from xerscope.viz import categorise
 from xerscope.viz.gantt import CATEGORY_ORDER
 from xerscope.xer.model import STATUS
@@ -153,7 +154,11 @@ def test_long_durations_are_the_p6_check_schedule_set(store):
 @pytest.mark.oracle("property")
 def test_constraints_open_ends_and_longest_path(store):
     from xerscope.analysis.p6.check_schedule import P6_HARD_CONSTRAINTS, SOFT_CONSTRAINTS
-    from xerscope.analysis.populations import constrained_by, has_predecessor_in_project, has_successor_in_project
+    from xerscope.analysis.schedule.populations import (
+        constrained_by,
+        has_predecessor_in_project,
+        has_successor_in_project,
+    )
 
     snapshot, _, tasks, _ = _demo(store)
     soft = set(tasks.loc[constrained_by(tasks, SOFT_CONSTRAINTS, ignore_started_starts=True), "task_code"])
@@ -216,7 +221,7 @@ def test_late_is_p6_late_activities_and_negative_float_is_its_own_set(store):
     "Marge négative" is total float < 0 (P6-14). Critical is a third set."""
     from rulekit import codes, run_on_store
 
-    from xerscope.analysis.baseline import Baseline
+    from xerscope.analysis.schedule.baseline import Baseline
 
     snapshot, nodes, tasks, vocab = _demo(store)
     first = Baseline.from_snapshot(store.first)

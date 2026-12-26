@@ -49,7 +49,7 @@ Security rows state the rule, never a gap in it. Gaps are reported privately (SE
 | DOM-04 | Durations and floats are stored in hours; `_d` columns are working days of the activity's own calendar. | ADR-0004 | model, analyses | `tests/test_calendar_and_standards.py`; `tests/test_model.py` |
 | DOM-05 | A difference between standards is a TOML parameter, never an `if standard == ...` branch. | ADR-0009; CONTRIBUTING.md | `analysis/rules.py`, `standards/` | `tests/test_custom_standard_equals_p6.py`; Review |
 | DOM-06 | Every number is traced: named population, formula, explanation. | ADR-0010 | analyses, pages | `tests/test_explain.py` |
-| DOM-07 | The CPM engine is the project's own and is held to P6 on the held-out corpus and crosschecked with MPXJ. | ADR-0007 | `analysis/cpm.py`, `xer/calendar.py` | `tests/test_p6_heldout.py`; `tests/test_crosscheck_mpxj.py`; `tests.yml:crosscheck` |
+| DOM-07 | The CPM engine is the project's own and is held to P6 on the held-out corpus and crosschecked with MPXJ. | ADR-0007 | `analysis/schedule/cpm.py`, `xer/calendar.py` | `tests/test_p6_heldout.py`; `tests/test_crosscheck_mpxj.py`; `tests.yml:crosscheck` |
 | DOM-08 | Earned value follows EIA-748 terms; Earned Schedule (Lipke) is an extension, not an EVMS metric. | `docs/formulas.md` | `analysis/evm.py` | `tests/test_earned_schedule.py`; `tests/test_evm_weekly.py` |
 
 Open questions (2026-12-14), each to be settled by the reading named:
@@ -96,7 +96,7 @@ Open questions (2026-12-14), each to be settled by the reading named:
 | TST-01 | Test design names its ISO/IEC/IEEE 29119-4 technique (partitions, boundary values, decision tables, state transitions, metamorphic relations). | CONTRIBUTING.md | `tests/` | Review |
 | TST-02 | Missing evidence fails in CI instead of skipping. | ADR-0008; CONTRIBUTING.md, Setup | `tests/` | `tests/test_docker.py::test_ci_cannot_pass_by_skipping_its_evidence` |
 | TST-03 | Every built-in standard and every page has a golden; a refactor moves none. | ADR-0011 | `tests/golden/` | `tests/test_characterization.py`; `tests/test_page_golden.py` |
-| TST-04 | The XER boundary is fuzzed; the engine has property tests. | ADR-0002, ADR-0007 | `xer/`, `analysis/cpm.py` | `tests/test_fuzz_parser.py`; `tests/test_cpm_properties.py` |
+| TST-04 | The XER boundary is fuzzed; the engine has property tests. | ADR-0002, ADR-0007 | `xer/`, `analysis/schedule/cpm.py` | `tests/test_fuzz_parser.py`; `tests/test_cpm_properties.py` |
 | TST-05 | Mutation score per module never drops. | ADR-0013 | modules in `tests/mutation_baseline.json` | `mutation.yml:mutation`; `scripts/mutation.py`; `tests/test_mutation.py` |
 | TST-06 | No real schedule in a test: files are built in code or downloaded, checksum-pinned and never vendored. | ADR-0014 | `tests/` | `tests.yml:lint` (no tracked `.xer`, `.parquet`, `.csv`, `.xls(x)`); `tests/reference/sources.py` |
 | TST-07 | A bug fix starts with the test that reproduces it, red before the fix. | CONTRIBUTING.md | `tests/` | `values.yml:value-justification` for moved values; Review |

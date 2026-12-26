@@ -2,7 +2,7 @@
 
 import pytest
 
-from xerscope.analysis.cpm import schedule
+from xerscope.analysis.schedule.cpm import schedule
 from xerscope.sample import generate
 from xerscope.xer import load_snapshot
 

@@ -910,7 +910,7 @@ def test_critical_path_test_delays_the_lowest_activity_id_among_the_tasks_starti
     """Two open tasks of the longest path start together on Mon 2: the start-to-start driver and the task
     it drives. The lowest Activity ID is delayed, so the same network passes or fails with the names:
     the task whose finish ends the project (pass), or the driver nothing follows (fail)."""
-    from xerscope.analysis.cpm import critical_path_test
+    from xerscope.analysis.schedule.cpm import critical_path_test
 
     for driver, driven, passed in (("A2", "A1", True), ("A1", "A2", False)):
         tasks = [todo(driver, **hours(8)), todo(driven, **hours(40)), todo("Z", **FM)]
@@ -923,7 +923,7 @@ def test_critical_path_test_never_delays_a_start_milestone():
     """A start milestone heads the longest path and starts on Mon 2 with B, the first task after it. It has
     the lowest Activity ID, but a milestone has no duration to stretch: the first open task, B, is the one
     delayed."""
-    from xerscope.analysis.cpm import critical_path_test
+    from xerscope.analysis.schedule.cpm import critical_path_test
 
     tasks = [todo("A0", **SM), todo("B", **hours(40)), todo("Z", **FM)]
     r = critical_path_test(snap(tasks, [("A0", "B", "FS", 0), ("B", "Z", "FS", 0)]), 600)

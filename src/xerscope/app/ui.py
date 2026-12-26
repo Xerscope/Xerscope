@@ -202,7 +202,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "Original duration in the baseline's file, days of the task's calendar.",
     ),
     "bl_total_float_d": ("BL total float (wd)", "d1", "Total float stored in the baseline's file."),
-    "ev_start": ("EV start", "datetime", ""),  # the EV basis dates (analysis/baseline.py EV_BASES)
+    "ev_start": ("EV start", "datetime", ""),  # the EV basis dates (analysis/schedule/baseline.py EV_BASES)
     "ev_finish": ("EV finish", "datetime", ""),
     "act_start_date": ("Actual start", "datetime", HELP_ACT_START_DATE),
     "act_end_date": ("Actual finish", "datetime", HELP_ACT_START_DATE),

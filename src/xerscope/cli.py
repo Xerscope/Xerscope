@@ -224,7 +224,7 @@ def _cmd_check(args: argparse.Namespace) -> int:
     import pandas as pd
 
     from .analysis import AnalysisContext, Baseline, results_frame, run_standard
-    from .analysis.baseline import baseline_in_file
+    from .analysis.schedule.baseline import baseline_in_file
     from .store import SnapshotStore
 
     standard = _standard(args.standard)
@@ -356,7 +356,7 @@ def _args_recalc(parser: argparse.ArgumentParser) -> None:
 
 
 def _cmd_recalc(args: argparse.Namespace) -> int:
-    from .analysis.cpm import compare_assignments, compare_with_stored, schedule
+    from .analysis.schedule.cpm import compare_assignments, compare_with_stored, schedule
     from .xer import load_snapshot
 
     paths = _expand(args.paths)

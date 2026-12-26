@@ -163,7 +163,7 @@ def test_dcma_matches_stated_result(metric_id, xl):
 
 def test_critical_path_test_delays_the_same_activity_as_xerlock(xl):
     """xerlock tests/test_cpm_sample.py: +600 wd on MEP-020 moves MS-030 2026-09-08 -> 2028-12-27."""
-    from xerscope.analysis.cpm import critical_path_test
+    from xerscope.analysis.schedule.cpm import critical_path_test
 
     s, _ = xl
     r = critical_path_test(s, 600)

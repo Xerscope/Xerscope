@@ -14,7 +14,7 @@ from streamlit.testing.v1 import AppTest
 
 import xerscope
 from xerscope.analysis.audit import funnel_table, step_rows
-from xerscope.analysis.populations import Funnel
+from xerscope.analysis.schedule.populations import Funnel
 from xerscope.app import sets, ui
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
@@ -93,7 +93,7 @@ def test_a_table_that_is_only_read_has_no_row_selected():
 TWELVE_TASKS_LEFT_ONE_BY_ONE = """
 import pandas as pd
 import streamlit as st
-from xerscope.analysis.populations import Funnel
+from xerscope.analysis.schedule.populations import Funnel
 from xerscope.app import sets
 
 codes = [f"T{number:02}" for number in range(1, 13)]

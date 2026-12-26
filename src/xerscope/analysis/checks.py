@@ -19,9 +19,9 @@ import pandas as pd
 
 from ..store import SnapshotStore
 from ..xer import Snapshot
-from .baseline import Baseline, measured_against
-from .populations import Funnel
 from .rules import RULES, AnalysisContext
+from .schedule.baseline import Baseline, measured_against
+from .schedule.populations import Funnel
 from .standards import Metric, Standard
 
 Status = Literal["pass", "fail", "info", "n/a", "error"]

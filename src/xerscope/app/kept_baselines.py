@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 
 import streamlit as st
 
-from xerscope.analysis.baseline import (
+from xerscope.analysis.schedule.baseline import (
     KIND_CHOSEN,
     KIND_EXACT,
     KIND_FALLBACK,

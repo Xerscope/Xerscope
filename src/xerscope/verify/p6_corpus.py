@@ -130,7 +130,7 @@ def p6_heldout_score(set_dir: str | Path, overlay: bool = True) -> pd.DataFrame:
 def _case_rows(set_dir: Path, case: str, p6_activities: pd.DataFrame, overlay: bool) -> list[dict[str, Any]]:
     """One case scheduled by xerscope and compared with what P6 gave for it; a single "error"
     row when the case cannot be scheduled."""
-    from ..analysis.cpm import CycleError, schedule
+    from ..analysis.schedule.cpm import CycleError, schedule
     from ..xer import build_snapshot, read_xer
 
     raw = read_xer(set_dir / "cases" / f"{case}.xer")

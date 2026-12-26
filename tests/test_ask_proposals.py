@@ -19,7 +19,7 @@ import pytest
 from xerkit import ROOT_WBS, snap, todo
 
 from xerscope.analysis import query
-from xerscope.analysis.wbs import tree
+from xerscope.analysis.schedule.wbs import tree
 
 pytestmark = pytest.mark.oracle("property")
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from xerscope.analysis.cpm import compare_with_stored
+from xerscope.analysis.schedule.cpm import compare_with_stored
 from xerscope.xer.model import Snapshot, constraints_label
 
 EXPECTED_FINISH_FORM = [

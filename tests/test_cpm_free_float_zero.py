@@ -33,7 +33,7 @@ Hand calculation, one line per case:
 import pytest
 from xerkit import active, hours, snap, todo
 
-from xerscope.analysis.cpm import schedule
+from xerscope.analysis.schedule.cpm import schedule
 
 pytestmark = pytest.mark.oracle("p6")
 

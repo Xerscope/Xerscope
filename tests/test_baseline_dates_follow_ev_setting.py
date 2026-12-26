@@ -15,7 +15,7 @@ import pandas as pd
 import pytest
 from xerkit import active, done, snap, todo
 
-from xerscope.analysis.baseline import Baseline
+from xerscope.analysis.schedule.baseline import Baseline
 
 pytestmark = pytest.mark.oracle("standard")
 

@@ -14,8 +14,9 @@ import pandas as pd
 
 from ...xer.calendar import hours_to_days
 from ...xer.model import CONSTRAINT
-from ..baseline import Baseline
-from ..populations import (
+from ..rules import RuleOutput, critical_path_output, rule
+from ..schedule.baseline import Baseline
+from ..schedule.populations import (
     Funnel,
     activity_funnel,
     actual_after,
@@ -29,7 +30,6 @@ from ..populations import (
     joined_sorted,
     with_baseline,
 )
-from ..rules import RuleOutput, critical_path_output, rule
 
 DECM_HARD_CONSTRAINTS = ["CS_MANDSTART", "CS_MANDFIN"]  # Primavera's hard constraints
 # Defaults of the parameters below; decm.toml repeats each with its DECM v8.0 metric.

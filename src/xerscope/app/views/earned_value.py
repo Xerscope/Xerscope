@@ -4,7 +4,6 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis import builtin_standards
-from xerscope.analysis.baseline import EV_BASES
 from xerscope.analysis.confidence import (
     CONFIDENCE_LOW_BELOW,
     changed_tasks,
@@ -52,6 +51,7 @@ from xerscope.analysis.readings import (
     p6_finish_reading,
     schedule_reading,
 )
+from xerscope.analysis.schedule.baseline import EV_BASES
 from xerscope.analysis.variance_by_group import WBS_LEVEL_1, group_of_tasks, variance_by_group, variance_reading
 from xerscope.analysis.week_by_week import tasks_of_the_weeks, weeks_on_their_schedule
 from xerscope.app import ui

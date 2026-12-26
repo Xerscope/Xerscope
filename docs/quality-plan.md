@@ -5,7 +5,7 @@ viz, structure, performance at scale, shipped features driven as a planner, cli 
 tests and documentation), every bug claim reproduced by a second reviewer before it is listed here.
 Method unchanged: Problem / Options / Choice / Verification written and agreed before code; one PR
 per item, 400 lines at most, byte-identical moves proved by `scripts/same_code.py`; no exception
-marker added to pass a check. `analysis/cpm.py` and `analysis/evm.py` belong to the engine session:
+marker added to pass a check. `analysis/schedule/cpm.py` and `analysis/evm.py` belong to the engine session:
 their items are handed over, not done here.
 
 Each item carries its status: **Done** (the commit, and the pull request that merged it),

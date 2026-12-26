@@ -1,8 +1,8 @@
 """The rules ``invalid_dates``, ``late_vs_baseline`` and ``bei`` show their population step by step.
 
 ``RuleOutput.funnel`` of each rule: one step per key of ``exclude`` in the order given, labelled as ``EXCLUSIONS``
-(analysis/populations.py) labels it, so no label is written here; ``funnel.rows`` is the population ``checked``.
-``bei`` adds a last step, "due by the status date", whose rows left are the denominator.
+(analysis/schedule/populations.py) labels it, so no label is written here; ``funnel.rows`` is the population
+``checked``. ``bei`` adds a last step, "due by the status date", whose rows left are the denominator.
 
 The counts (flagged / checked) are written by hand in each test and are the ones the rules gave before they
 returned a funnel: only ``funnel is not None`` can fail. The cases where the funnel stays ``None`` (``started``
@@ -17,7 +17,7 @@ from rulekit import codes
 from xerkit import SM, active, done, snap, todo
 
 from xerscope.analysis import AnalysisContext, Baseline, rules
-from xerscope.analysis.populations import EXCLUSIONS
+from xerscope.analysis.schedule.populations import EXCLUSIONS
 
 DUE_BY_THE_STATUS_DATE = "due by the status date"
 WITHOUT_STATUS_DATE = {"last_recalc_date": "", "plan_start_date": ""}

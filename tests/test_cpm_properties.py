@@ -27,7 +27,7 @@ import pandas as pd
 import pytest
 from xerkit import CALENDAR_IDS, CONSTRAINT_TYPES, snap
 
-from xerscope.analysis.cpm import LATE_LIKE, MANDATORY, START_LIKE, CalendarAxes, axis_date_range, schedule
+from xerscope.analysis.schedule.cpm import LATE_LIKE, MANDATORY, START_LIKE, CalendarAxes, axis_date_range, schedule
 
 TYPES = ["FS", "FS", "FS", "SS", "FF", "SF"]
 SEEDS = range(60)

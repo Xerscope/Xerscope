@@ -156,7 +156,7 @@ contrôle se termine par le résultat de démonstration : la valeur telle que `
 l'affiche dans sa colonne `actual`, et le statut.
 
 Les 56 contrôles des quatre standards intégrés portent un objet `Funnel`
-(`analysis/populations.py`), sauf DCMA-12, DCMA-13, 06A401a et INT-03. Le Longest Path (chemin le
+(`analysis/schedule/populations.py`), sauf DCMA-12, DCMA-13, 06A401a et INT-03. Le Longest Path (chemin le
 plus long) d'une mise à jour, les divergences du recalcul et le champ Ask en portent un aussi. Pour
 tout autre chiffre, la ligne d'entonnoir de son entrée décrit la population telle que le code la
 découpe. Dans les lignes d'entonnoir et les schémas, une étape d'un objet `Funnel` garde le libellé
@@ -291,7 +291,7 @@ valeur avec deux décimales dans la colonne `actual`.
 Une Baseline est un fichier XER désigné (`Baseline.from_snapshot`) ou les dates planifiées de la
 mise à jour elle-même (`Baseline.planned`). Ses activités sont rapprochées de celles de la mise à
 jour par Activity ID. Le tableau 8 donne les colonnes de Baseline que lisent les formules
-(`analysis/baseline.py`).
+(`analysis/schedule/baseline.py`).
 
 Tableau 8. Colonnes de Baseline
 
@@ -357,13 +357,13 @@ Tableau 9. Documents associés
 | Formules 2.4 | [Formules, Integrity](formulas.md#24-integrity-standardsintegritytoml-standard-id-integrity) |
 | Formules 2.5 | [Formules, règles pour un standard d'entreprise](formulas.md#25-rules-for-a-company-standard-only-analysisrulespy-listed-by-xerscope-standards---rules) |
 | Formules 2.6 | [Formules, règles du chemin critique](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmpy-critical_path_test) |
-| Formules 3 | [Formules, valeur acquise](formulas.md#3-earned-value-analysisbaselinepy-analysisevmpy) |
+| Formules 3 | [Formules, valeur acquise](formulas.md#3-earned-value-analysisschedulebaselinepy-analysisevmpy) |
 | Formules 4 | [Formules, avancement](formulas.md#4-progress-analysisprogresspy-storepy) |
 | Formules 5 | [Formules, journal des modifications](formulas.md#5-changelog-analysischangelogpy) |
 | Formules 5.1 | [Formules, lecture d'une semaine par demi-pas (half-step)](formulas.md#51-half-step-reading-of-a-week-analysisforensicspy) |
 | Formules 5.2 | [Formules, Longest Path de chaque mise à jour](formulas.md#52-longest-path-of-each-update-analysislongest_pathpy) |
 | Formules 5.3 | [Formules, là où le recalcul s'écarte du fichier](formulas.md#53-where-the-recalculation-departs-from-the-file-apprecalculation_departurespy-debug-block-3) |
-| Formules 6 | [Formules, sortie du CPM (Critical Path Method, méthode du chemin critique) comparée à P6](formulas.md#6-cpm-output-compared-with-p6-analysiscpmpy-compare_with_stored-compare_assignments) |
+| Formules 6 | [Formules, sortie du CPM (Critical Path Method, méthode du chemin critique) comparée à P6](formulas.md#6-cpm-output-compared-with-p6-analysisschedulecpmpy-compare_with_stored-compare_assignments) |
 | Formules 7 | [Formules, limites connues](formulas.md#7-known-limits) |
 | Standards | [Les standards dans xerscope](standards.md) (en anglais) : une section par standard, la comparaison des standards et les sources |
 | Standards, sources | [Standards, sources](standards.md#sources) : les pages Oracle, les fiches DECM, PAM 200.1 et le rapport R1 |
@@ -1290,7 +1290,7 @@ prédécesseur dans le même cas).
 - **Prérequis** : une mise à jour.
 - **Source** : règles de calcul d'Oracle P6, validées par rapport à des sorties de P6 ; xerscope
   pour les conventions qu'aucune référence ne tranche.
-- **Code** : `analysis/cpm.py`, `schedule`.
+- **Code** : `analysis/schedule/cpm.py`, `schedule`.
 - **Pour approfondir** : CPM.
 - **Point ouvert** : le nivellement des ressources, les Multiple Float Paths (chemins de Float
   multiples) et les relations vers des projets absents du fichier ne sont pas modélisés (CPM,
@@ -1317,7 +1317,7 @@ prédécesseur dans le même cas).
 - **Prérequis** : une mise à jour que P6 a calculée ; un fichier sans dates enregistrées affiche
   `no stored dates to compare (never scheduled in P6?)`.
 - **Source** : xerscope.
-- **Code** : `analysis/cpm.py`, `compare_with_stored`.
+- **Code** : `analysis/schedule/cpm.py`, `compare_with_stored`.
 - **Pour approfondir** : Formules 6.
 
 ### Dates d'affectation comparées au recalcul
@@ -1334,7 +1334,7 @@ prédécesseur dans le même cas).
 - **Cible et statut** : aucune ici ; INT-03 la fixe.
 - **Prérequis** : une mise à jour avec des affectations de ressources.
 - **Source** : xerscope.
-- **Code** : `analysis/cpm.py`, `compare_assignments`.
+- **Code** : `analysis/schedule/cpm.py`, `compare_assignments`.
 - **Pour approfondir** : Formules 6.
 
 ### Divergences du recalcul
@@ -1725,7 +1725,7 @@ flowchart TD
 - **Source** : P6 totalise ses champs de valeur acquise sur les activités du projet courant (P6
   Professional 25, How data is summarized) ; la base de valeur acquise suit l'onglet Earned Value
   des préférences d'administration de P6.
-- **Code** : `analysis/evm.py`, `earned`, `ev_point` ; `analysis/baseline.py`, `Baseline`.
+- **Code** : `analysis/evm.py`, `earned`, `ev_point` ; `analysis/schedule/baseline.py`, `Baseline`.
 - **Pour approfondir** : Formules 3.
 
 ### Schedule % Complete et valeur planifiée
@@ -1868,7 +1868,7 @@ Tableau 17. Performance % Complete par technique de valeur acquise
 - **Source** : aide de P6 Professional 26, glossaire : Budget At Completion, Planned Value Cost,
   Earned Value Cost, Schedule Performance Index.
 - **Code** : `analysis/evm.py`, `planned_value_cost`, `earned`, `EvPoint.spi_cost` ;
-  `analysis/baseline.py`, `_with_costs`.
+  `analysis/schedule/baseline.py`, `_with_costs`.
 - **Pour approfondir** : Formules 3.
 - **Point ouvert** : la différence de dates du coût de la valeur planifiée est prise en temps de
   travail, ce qui est supposé et non vérifié (`evm.PV_COST_WORKING_TIME`) ; les courbes de
@@ -2401,7 +2401,7 @@ mise à jour de comparaison.
 - **Cible et statut** : aucune.
 - **Prérequis** : une Baseline pour l'écart ; sans Baseline il est vide.
 - **Source** : xerscope ; le pourcentage d'avancement d'un nœud n'est pas un champ de P6.
-- **Code** : `analysis/wbs.py`, `rollup`.
+- **Code** : `analysis/schedule/wbs.py`, `rollup`.
 - **Pour approfondir** : Formules 4 ; Formules 7.
 
 ### Catégorie de Float du Gantt

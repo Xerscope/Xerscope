@@ -18,8 +18,8 @@ from dataclasses import dataclass, replace
 import pandas as pd
 
 from ...xer import Snapshot
-from ..baseline import Baseline
-from ..populations import Funnel, as_flag
+from ..schedule.baseline import Baseline
+from ..schedule.populations import Funnel, as_flag
 from .funnel import Context, mask
 from .grammar import ANCHORS, FACETS, PHRASES_OF_SIZE, TABLE, UNKNOWN, And, Atom, Expr, Not, Or
 from .labels import say_label
@@ -87,7 +87,7 @@ class Population:
 
     tasks: pd.DataFrame
     snapshot: Snapshot
-    nodes: pd.DataFrame  # analysis.wbs.tree
+    nodes: pd.DataFrame  # analysis.schedule.wbs.tree
     baseline: Baseline | None
     vocab: Vocabulary
 

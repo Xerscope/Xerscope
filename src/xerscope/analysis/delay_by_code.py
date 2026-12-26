@@ -30,8 +30,8 @@ from dataclasses import dataclass, field, replace
 import pandas as pd
 
 from ..xer import Snapshot
-from .cpm import Schedule, schedule
 from .forensics import finish_move_wd, progressed
+from .schedule.cpm import Schedule, schedule
 
 NO_VALUE = "(no value)"
 WAIT_SUFFIX = "~wait"  # Activity ID of the wait inserted before a late starter

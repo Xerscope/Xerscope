@@ -9,9 +9,16 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.analysis import Baseline
-from xerscope.analysis.baseline import EV_BASES, KIND_FALLBACK, KIND_IN_FILE, KIND_NONE, KIND_PICKED, KIND_PLANNED
-from xerscope.analysis.baseline_resolution import NOT_FOUND, Export
 from xerscope.analysis.ev_since_baseline import measures_by_baseline
+from xerscope.analysis.schedule.baseline import (
+    EV_BASES,
+    KIND_FALLBACK,
+    KIND_IN_FILE,
+    KIND_NONE,
+    KIND_PICKED,
+    KIND_PLANNED,
+)
+from xerscope.analysis.schedule.baseline_resolution import NOT_FOUND, Export
 from xerscope.app import sign_in, ui
 from xerscope.app.baseline_comparison import comparison_fields
 from xerscope.app.baseline_export import (

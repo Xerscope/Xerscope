@@ -6,7 +6,7 @@
 id = "INTEGRITY"
 name = "Integrity"
 description = "Integrity answers one question before any other standard is read: are the dates in this file the ones P6 would produce from its own logic? INT-01 and INT-03 recalculate the schedule and compare; INT-02 and INT-04..08 reproduce the warnings, errors and exceptions of the P6 scheduling log (P6 EPPM 26 help, Schedule Project Log). A failure means: reschedule in P6 (F9) and read its log, or a P6 rule xerscope does not reproduce yet."
-source = "xerscope: analysis/cpm.py, validated against P6-scheduled exports; Oracle P6 EPPM 26 help, Schedule Project Log (https://docs.oracle.com/cd/G48897_01/p6help/en/99374.htm)"
+source = "xerscope: analysis/schedule/cpm.py, validated against P6-scheduled exports; Oracle P6 EPPM 26 help, Schedule Project Log (https://docs.oracle.com/cd/G48897_01/p6help/en/99374.htm)"
 
 [[metric]]
 id = "INT-01"
@@ -30,7 +30,7 @@ name = "Assignments recalculated"
 description = "Open resource assignments whose stored remaining early/late dates differ from a recalculation"
 rule = "int_03_assignments_recalculated"
 target = "<= 0%"
-source = "xerscope's own check, no external source: the stored remaining early/late dates of open resource assignments compared with the recalculation of analysis/cpm.py"
+source = "xerscope's own check, no external source: the stored remaining early/late dates of open resource assignments compared with the recalculation of analysis/schedule/cpm.py"
 
 [[metric]]
 id = "INT-04"

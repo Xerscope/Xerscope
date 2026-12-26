@@ -59,7 +59,7 @@ Measured by `tests/test_p6_heldout.py` (`xerscope crosscheck --p6`): 54,726 valu
 identical (234 differ).
 
 - [ ] **Resource-dependent work**: 99.3 % of its 12,858 values (`cpm.py rsrc_early`,
-      `place_late`, `analysis/resource_placement.py`). What still differs lies mostly on the
+      `place_late`, `analysis/schedule/resource_placement.py`). What still differs lies mostly on the
       late side: late dates and total float of unstarted work at 97.9 to 98.9 %, of started work
       under Retained Logic at 98.8 to 99.2 % (H10-07 A1160, H26-09 A1200); early dates at 99.6 to
       99.9 % (H24-01 A1170, started, Retained Logic, FT_Min, differs on its early dates too).

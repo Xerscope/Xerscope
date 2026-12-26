@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 from xerkit import FM, SM, clndr_data, done, labour_assignment, todo, xer_text
 
-from xerscope.analysis.cpm import schedule
+from xerscope.analysis.schedule.cpm import schedule
 from xerscope.store import SnapshotStore
 from xerscope.xer import build_snapshot, parse_text
 

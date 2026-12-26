@@ -13,7 +13,7 @@ Fri 17:00 and the next Mon 08:00 are the same working instant: no working minute
 import pandas as pd
 from xerkit import FM, hours, snap, todo
 
-from xerscope.analysis.cpm import schedule
+from xerscope.analysis.schedule.cpm import schedule
 
 T = pd.Timestamp
 

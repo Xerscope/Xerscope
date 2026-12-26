@@ -18,7 +18,7 @@ import pandas as pd
 
 from ...dalux import P6Names, matching_text
 from ...xer import Snapshot
-from ..populations import without
+from ..schedule.populations import without
 
 LINKED, TO_CONFIRM, NOT_LINKED = "linked", "to confirm", "not linked"
 NO_WORK = ("milestones", "loe")  # an item is about work done in a room, which these do not hold

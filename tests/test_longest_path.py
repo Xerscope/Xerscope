@@ -138,7 +138,7 @@ def test_a_week_between_a_flagged_and_an_unflagged_file_names_both_sources():
 @pytest.mark.oracle("standard")
 def test_the_population_of_the_path_is_a_funnel_whose_steps_can_be_read():
     """Four activities: one complete (removed by "not complete"), one open off the path (removed by
-    the path step), two left. The steps are those of analysis.populations, as for a check."""
+    the path step), two left. The steps are those of analysis.schedule.populations, as for a check."""
     snapshot = snap([todo("A", **ON_PATH), todo("B", **ON_PATH), todo("C"), done("D", **ON_PATH)])
     funnel, source = longest_path_funnel(snapshot)
     steps = [(step.label, len(step.removed), step.left) for step in funnel.steps]

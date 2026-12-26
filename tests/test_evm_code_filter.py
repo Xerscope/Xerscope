@@ -14,7 +14,6 @@ from test_earned_schedule import DAY_MIN, planned, progressed
 from xerkit import snap
 
 from xerscope.analysis import Baseline, builtin_standards
-from xerscope.analysis.baseline import restricted
 from xerscope.analysis.evm import (
     bei_series,
     earned_schedule,
@@ -23,7 +22,8 @@ from xerscope.analysis.evm import (
     schedule_gap_by_status,
     update_and_baseline_of_code,
 )
-from xerscope.analysis.task_filters import CodeFilter
+from xerscope.analysis.schedule.baseline import restricted
+from xerscope.analysis.schedule.task_filters import CodeFilter
 from xerscope.store import SnapshotStore
 
 pytestmark = pytest.mark.oracle("standard")
