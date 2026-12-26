@@ -5,8 +5,8 @@ resource-dependent work not started, the late finish is the date's next opening 
 span, on that calendar, of the work's first early placement; the assignments run back from it. Observed, not
 explained: the rule is the one P6's values of the held-out corpus follow (``PINNED`` in
 ``tests/test_p6_heldout.py``), and the public probes ZZ-CPP-QE4 (``h28-causes-2026-10-20``), -RE1
-(``round18-2026-10-20``) and -MX1 (``round23-2026-10-21``) of the same corpus. A file exported by P6 26 or later
-keeps the former pin: the rule is not measured there.
+(``round18-2026-10-20``) and -MX1 (``round23-2026-10-21``) of the same corpus. P6 26.8 is not measured; the rule
+applies to every version.
 
 The networks of the probes are rebuilt here with their values as P6 printed them; the others are hand
 calculations from the rule. C8 = Mon-Fri 08:00-12:00 / 13:00-17:00; C7D = every day 08:00-16:00.
@@ -77,15 +77,16 @@ def test_a_resource_on_the_activity_calendar_gives_the_late_dates_of_task_depend
     assert late_dates(constrained_work(cstr_type, "C8")) == late_dates(constrained_work(cstr_type, "C8", "TT_Task"))
 
 
-@pytest.mark.oracle("characterization")
-def test_a_file_exported_by_p6_26_keeps_the_former_pin():
-    """The rule is not measured on P6 26: the Start On or Before bounds the late start, Fri 6 08:00, and the 24 h
-    run forward from it on C7D to Sun 8 16:00, which is Fri 6 16:00 once run back from the activity calendar.
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("version", ["23.12", "26.8"])
+def test_the_pin_is_the_same_whatever_version_exported_the_file(version):
+    """No P6 26.8 reading exists, so the engine holds no second rule: the Start On or Before hand case gives the
+    same late dates and float for both export versions.
     """
-    assert late_dates(constrained_work("CS_MSOB", header="26.8\t2026-03-02")) == (
-        pd.Timestamp("2026-03-04 08:00"),
-        pd.Timestamp("2026-03-06 16:00"),
-        16,
+    assert late_dates(constrained_work("CS_MSOB", header=f"{version}\t2026-03-02")) == (
+        pd.Timestamp("2026-03-08 08:00"),
+        pd.Timestamp("2026-03-10 16:00"),
+        32,
     )
 
 

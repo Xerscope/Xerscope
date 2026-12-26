@@ -238,14 +238,9 @@ FLOAT_TYPE = {"FT_FF": "finish", "FT_SS": "start", "FT_Min": "min", "FT_Start": 
 KEEP_EARLY_EXPECTED_FINISH_FROM = 26
 
 
-def is_export_before_p6_26(version: str) -> bool:
-    """True for an ERMHDR version below 26, and for an absent or unreadable one."""
+def collapses_early_expected_finish(version: str) -> bool:
     match = re.match(r"\s*(\d+)", version or "")
     return match is None or int(match.group(1)) < KEEP_EARLY_EXPECTED_FINISH_FROM
-
-
-def collapses_early_expected_finish(version: str) -> bool:
-    return is_export_before_p6_26(version)
 
 
 @dataclass(frozen=True)
@@ -265,9 +260,6 @@ class Options:
     # An expected finish earlier than the early start brings the remaining duration to 0
     # (False: the stored remaining is kept and the expected finish is ignored for that activity)
     collapse_early_expected_finish: bool = True
-    # A start constraint on resource-dependent work pins the span of its early placement (False: P6 26,
-    # where that is not measured; see resource_pin_finish)
-    pin_start_on_early_placement: bool = True
 
     def __post_init__(self):
         if self.progressed not in PROGRESSED:
@@ -292,7 +284,6 @@ class Options:
             must_finish_by=snapshot.options.get("must_finish_by"),
             honor_external=(sched_options.get("sched_outer_depend_type") or "SD_Both") == "SD_Both",
             collapse_early_expected_finish=collapses_early_expected_finish(export_version),
-            pin_start_on_early_placement=is_export_before_p6_26(export_version),
         )
 
 
@@ -1597,39 +1588,22 @@ class Recalculation:
 
     def is_start_pinned_by_constraint(self, code) -> bool:
         """True where a Start On or Start On or Before pins a late finish instead of bounding the late start."""
-        is_placed_task = code in self.followed_span and self.kind(code) == "task"
-        return is_placed_task and self.options.pin_start_on_early_placement
+        return code in self.followed_span and self.kind(code) == "task"
 
     def resource_pin_finish(self, code, pinned_start: pd.Timestamp) -> pd.Timestamp:
         """Late finish a Mandatory Start, a Start On or a Start On or Before pins on resource-dependent
-        work: its assignments then run back from it (``place_backward``). It is the date's next opening
-        on the activity calendar plus ``pinned_span``.
+        work: the date's next opening on the activity calendar plus the span, on that calendar, of the
+        early dates the successors follow (``first_placement``: under an expected finish on work not
+        started, the second placement), or the stored remaining duration when the work has no placement.
+        The assignments then run back from it (``place_backward``).
+
+        Observed on P6 23.12.1, not explained: corpus H16-04 A1320, H24-10 A1130; probes QE4, RE1,
+        MX1. 26.8 not measured.
         """
         axis = self.cal_ax[code]
         opening = axis.snap_start(pinned_start)
-        span = self.pinned_span(code, opening)
+        span = self.followed_span.get(code, self.dur_min(code))
         return axis.add(opening, span, finish=True) if span > 0 else opening
-
-    def pinned_span(self, code, opening: pd.Timestamp) -> float:
-        """Working minutes a pin runs on the activity calendar: the span of the early dates the successors
-        follow (``first_placement``: under an expected finish on work not started, the second placement);
-        the stored remaining duration when the work has no placement.
-
-        P6 23.12.1, observed, not explained: corpus H16-04 A1320, H24-10 A1130; probes QE4, RE1, MX1.
-        26.8 not measured (MXR reads alike, indicative): a P6 26 export keeps the former span, the
-        work placed forward from the date, the stored remaining with an expected finish or no work
-        (probes ZZ-CPP-LC1, -MM1, -MX1, -XNR; corpus H29-05 A1710), and only a Mandatory Start pins.
-        """
-        if self.options.pin_start_on_early_placement:
-            return self.followed_span.get(code, self.dur_min(code))
-        axis = self.cal_ax[code]
-        driving = self.driving(code)
-        durations = {assignment.taskrsrc_id: self.assignment_minutes.get(
-            assignment.taskrsrc_id, self.base_minutes(code, assignment)) for assignment in driving}  # fmt: skip
-        if any(minutes > 0 for minutes in durations.values()) and not self.has_expected_finish(code):
-            placed = place_forward(axis, driving, durations, opening, None, None)
-            return axis.between(placed.start, placed.finish)
-        return self.dur_min(code)
 
     def bounds_of_what_follows(self, code, end_anchor: pd.Timestamp) -> tuple[list, list]:
         """Bounds the successors give, the project end and the late date a link to another project gives."""

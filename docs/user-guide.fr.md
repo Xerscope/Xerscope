@@ -1648,7 +1648,7 @@ compte aucun travail, avec une note.
 
 Que le résultat soit égal à celui de P6, le code ne le prouve pas. Cette égalité est mesurée par
 rapport à des plannings calculés par P6 Professional 23.12.1, avec un plancher par jeu de référence
-que les tests imposent. Le plancher le plus bas est de 98,2 % des valeurs enregistrées reproduites.
+que les tests imposent. Le plancher le plus bas est de 99,0 % des valeurs enregistrées reproduites.
 Pour les conventions qu'aucun fichier de référence ne tranche, consultez
 [docs/cpm.md](cpm.md#conventions-no-reference-file-settles) (en anglais).
 

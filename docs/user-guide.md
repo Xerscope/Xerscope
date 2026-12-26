@@ -1490,7 +1490,7 @@ midnight counts no work, with a note.
 
 That the result equals P6's is not something the code proves. It is measured against schedules
 computed by P6 Professional 23.12.1, with a floor per reference set that the tests enforce; the
-lowest floor is 98.2% of stored values reproduced. For the conventions that no reference file
+lowest floor is 99.0% of stored values reproduced. For the conventions that no reference file
 settles, see [docs/cpm.md](cpm.md#conventions-no-reference-file-settles).
 
 Earned value has the following limits, detailed in

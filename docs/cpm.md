@@ -186,7 +186,6 @@ SCHEDOPTIONS row for the project is scheduled with P6's defaults, with a warning
 | Calculate multiple float paths | `enable_multiple_longest_path_calc` | no (see Not modelled) |
 | Must finish by (`must_finish_by`) | `PROJECT.plan_end_date` | none |
 | (export version, `collapse_early_expected_finish`) | ERMHDR major version: below 26 or absent, an expected finish earlier than the early start brings the remaining to 0; 26 and above, it is ignored (Snapping) | below 26 |
-| (export version, `pin_start_on_early_placement`) | ERMHDR major version: below 26 or absent, a start constraint on resource-dependent work pins the span of its early placement (backward pass); 26 and above, the former reading | below 26 |
 
 Lag entered in days is converted to hours on the **predecessor's** calendar (Oracle),
 whatever calendar the lag is then scheduled on: `relationships.lag_d` uses it.
@@ -305,7 +304,7 @@ work before either.
 | Progress Override, started successor | FS / SS links to it bind nothing (its start is an actual, H5-06 A1030); FF / SF still do (H3-03 A1030) |
 | Start on / Start on or before | start ≤ date |
 | Finish on / Finish on or before | finish ≤ date |
-| Start on, Start on or before, Mandatory start on resource-dependent work not started | the late finish is pinned instead: the date's next opening on the activity calendar plus the span, on that calendar, of the early dates the successors follow (under an expected finish, the second placement), the stored remaining duration when there is no work to place; the assignments run back from it; the earliest of several late finishes wins (H16-04 A1320, H24-10 A1130; probes QE4, RE1, MX1). P6 23.12.1, observed, not explained. A file exported by P6 26 or later keeps the former reading, not measured there: Start on and Start on or before bound the late start, and a Mandatory start pins the span of the work placed forward from the date, the stored remaining duration under an expected finish |
+| Start on, Start on or before, Mandatory start on resource-dependent work not started | the late finish is pinned instead: the date's next opening on the activity calendar plus the span, on that calendar, of the early dates the successors follow (under an expected finish, the second placement); the assignments run back from it; the earliest of several late finishes wins. With no work to place, a Mandatory start pins the stored remaining duration, while Start on and Start on or before still bound the late start (H16-04 A1320, H24-10 A1130; probes QE4, RE1, MX1). Observed on P6 23.12.1, not explained; 26.8 not measured |
 | Mandatory (primary slot, work not started) | the date, capped by the project's late finish (the float then goes negative; H12-09 A1330); a second constraint of the same end that is tighter still holds (H23-08 A1220), and under a Mandatory Start a finish date in the second slot too (H26-08 A1280); with an expected finish in force the Mandatory Finish no longer pins: the late finish is the lesser of the successors' bound and the date (H23-03 A1210, H25-05 A1150) |
 | work under way | no mandatory date bounds its late dates (H3-02 A1050); a Start On or Before, Mandatory Start or Mandatory Finish in either slot drops both constraints from the backward pass; otherwise its finish constraints hold |
 | Actual Dates option | a started successor bounds its predecessors by its *actual* dates: out-of-sequence progress gives the predecessor negative float, growing each period it stays open (Oracle warns of exactly this) |
@@ -409,7 +408,7 @@ Each rule below is pinned by a real file (`_early`, `_late`, `expected_finish`):
 | finish milestone, early | kept as is if working time or a period edge, else next working time | Hotel: 16:00 right after its predecessor |
 | finish milestone, late | a period end | Hotel |
 | task with no remaining duration (not a milestone) | early dates at a period start, late dates at a period end: the evening before an FS successor's 08:00 late start | P6 Professional 24 export (three open activities, FS successors); SS / FF / SF bounds unverified |
-| expected finish earlier than the early start (task-dependent, no FF / SF predecessor, no ALAP) | ERMHDR major version < 26 (or absent): remaining brought to 0, EF = ES; ≥ 26: expected finish ignored, EF = ES + the stored remaining (`Options.collapse_early_expected_finish`, `KEEP_EARLY_EXPECTED_FINISH_FROM`) | < 26: P6 23.12 corpus, H1-02 A1170 (94 of 94 cases). ≥ 26: 26.x project exports (26.5 / 26.8, Project Management Cloud), 112 cases over 14 updates, all FS lag 0, no ALAP; source level observed. 24 / 25 unverified |
+| expected finish earlier than the early start (task-dependent, no FF / SF predecessor, no ALAP) | ERMHDR major version < 26 (or absent): remaining brought to 0, EF = ES; ≥ 26: expected finish ignored, EF = ES + the stored remaining (`Options.collapse_early_expected_finish`, `KEEP_EARLY_EXPECTED_FINISH_FROM`) | < 26: P6 23.12 corpus, H1-02 A1170 (94 of 94 cases). ≥ 26: 26.x project exports (26.5 / 26.8, Project Management Cloud), 112 cases over 14 updates, all FS lag 0, no ALAP; source level observed. 24 / 25 unverified. Below 26 on work with assignments: not settled (Conventions no reference file settles) |
 | expected finish off the activity's calendar (a holiday, a weekend, after hours) or on a period start | the expected finish ends the previous working period before the remaining is derived from it (08:00 -> 17:00 the day before); an FF bound is compared with it in working time | 26.x project exports: 4 activities on 2 calendars (finish 31 Dec in a Christmas break stored 24 Dec 17:00; 17:48 stored 17:00); source level observed |
 
 ## Conventions no reference file settles
@@ -418,6 +417,13 @@ Each rule below is pinned by a real file (`_early`, `_late`, `expected_finish`):
   float is measured on it; each assignment is placed on its resource calendar from the
   activity's start. The corpus agrees with 99.8 % of the values; this is the engine's
   largest open area (docs/backlog.md).
+- **Suspended SS / SF lag and the start pin on resource-dependent work under P6 26.8:** both
+  rules are observed on P6 23.12.1 and applied to every version; 26.8 is not measured. For the
+  pin, the probe ZZ-CPP-QE4 after F9 in 26.8 would settle it: R's late finish is 14:00 with the
+  rule, 15:00 if the constraint only bounded the late start.
+- **Expected finish that leaves no working time, on task-dependent work with assignments:** for a
+  file exported before P6 26 the remaining duration goes to 0, with assignments or without.
+  MPXJ keeps it, and no held-out or probe row tells the two apart (docs/backlog.md).
 - **Start float vs finish float:** equal on task-dependent work (in P6 too); they differ
   on resource-dependent work only, where the float-type option decides.
 - **LOE dates:** Oracle's and Boyle's descriptions, confirmed by the P6 20.12 export for

@@ -110,7 +110,7 @@ def test_a_value_is_the_same_only_to_the_instant_or_within_a_hundredth(value, ot
     assert same_value(value, other) is expected
 
 
-def test_the_agreement_with_p6_is_false_wherever_the_values_are_apart(tmp_path):
+def test_a_value_moved_apart_is_scored_as_disagreeing(tmp_path):
     """In the score of a set, a total float row agrees exactly when P6's and xerscope's hours are within 0.01
     of each other, and a date row when the instants are equal (written here, not read from the comparison).
     The set is the hand one of tests/test_p6_corpus_score.py with B's late finish and total float, as "P6"
@@ -131,6 +131,23 @@ def test_the_agreement_with_p6_is_false_wherever_the_values_are_apart(tmp_path):
     dates = d[d["field"].isin(["late_start", "late_finish"])]
     differ = pd.to_datetime(dates["p6"]) != pd.to_datetime(dates["xerscope"])
     assert differ.sum() == 1
+    assert (dates["agree"] == ~differ).all(), dates[dates["agree"] == differ][["case", "p6", "xerscope"]]
+
+
+@pytest.mark.usefixtures("corpus")
+@pytest.mark.parametrize("name", ["H10", "H24"])
+def test_the_agreement_with_p6_is_false_wherever_the_values_are_apart(name):
+    """The same rule of the score on real rows. Each of these sets holds rows that differ, so the check is not
+    vacuous.
+    """
+    d = _score(name)
+    floats = d[d["field"] == "total_float_hr"].dropna(subset=["p6", "xerscope"])
+    apart = (floats["p6"].astype(float) - floats["xerscope"].astype(float)).abs() >= 0.01
+    assert apart.any()
+    assert (floats["agree"] == ~apart).all(), floats[floats["agree"] == apart][["case", "p6", "xerscope"]]
+    dates = d[d["field"].isin(["late_start", "late_finish"])].dropna(subset=["p6", "xerscope"])
+    differ = pd.to_datetime(dates["p6"]) != pd.to_datetime(dates["xerscope"])
+    assert differ.any()
     assert (dates["agree"] == ~differ).all(), dates[dates["agree"] == differ][["case", "p6", "xerscope"]]
 
 

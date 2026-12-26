@@ -66,20 +66,21 @@ identical (79 differ).
       float. The deciding factor is not found.
 - [ ] **Expected finish that leaves no working time, on work with assignments** (`cpm.py
       expected_finish`): for a file exported before P6 26, xerscope brings the remaining
-      duration to 0 whether or not the activity has assignments. MPXJ keeps the remaining
+      duration of task-dependent work to 0, with assignments or without. MPXJ keeps the remaining
       duration, and the corpus repository reports the same of P6 23.12.1 on assigned work (its
       CHANGELOG v2.9.53 at the pinned commit; the P6 rows are not published). No row of the
       held-out corpus or of its probes tells the two readings apart, and Oracle's help does not
       say. A P6 schedule of an assigned and an unassigned activity, each with an expected finish
       before the data date, would settle it.
-- [ ] **Start constraint on resource-dependent work under P6 26** (`cpm.py pinned_span`): the
-      span of the early placement is measured on P6 23.12.1 only (one probe, MXR, reads alike on
-      26.8, indicative). A file exported by P6 26 keeps the former reading. A P6 26.8 schedule of
-      such work, its resource's week unlike the activity's, under a Start On, a Start On or Before
-      and a Mandatory Start, would settle it.
+- [ ] **Start constraint on resource-dependent work under P6 26.8** (`cpm.py
+      resource_pin_finish`): the rule is observed on P6 23.12.1 and applied to every version;
+      26.8 is not measured. Smallest reading: the probe ZZ-CPP-QE4 after F9 in 26.8, where R's
+      late finish is 14:00 with the rule and 15:00 if the constraint only bounded the late start.
 - [ ] **SS / SF lag out of suspended work, shapes not measured** (`cpm.py lag_with_suspension`):
-      under Actual Dates, and into a level of effort, the suspension still counts as elapsed.
-      A P6 schedule of each, with the early dates of the successor, would settle them.
+      under Actual Dates, into a level of effort, and on the lag of an assignment without a rate
+      (`cpm.py assignment_of`), the suspension still counts as elapsed. P6 26.8 is measured on no
+      shape of this rule. A P6 schedule of each, with the early dates that follow the lag, would
+      settle them.
 - [ ] **Total float under FT_Start, FT_Total and FT_Min**: 8 activities have P6's four dates
       and another total float. 7 are resource-dependent, under FT_Start (H27-04 A1220, H29-03
       A1470, H29-04 A1440, H29-05 A1560, H30-05 A1550) and FT_Total (H30-06 A1450, H30-07
