@@ -103,6 +103,11 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- Ask the schedule: a branch, a code or a resource whose name begins with a small word such as "Phase", "Lot",
+  "Partie" or "A" is found ("critical phase 2"), and an Activity ID such as A-1000, written as in the file, keeps
+  that task alone. "à 5 jours" is not the branch or code "A-5".
+- Ask the schedule: a word gives the same tasks each time the app starts. A word found in the names in the singular
+  and in the plural could give the tasks of one form only.
 - User guides (English and French): corrected against the app. **Files** and **Baseline** are two windows, the command
   line has 13 commands, and the tables of options, downloads, Debug blocks and shortcuts are complete. A separate baseline
   file serves the latest update only.
