@@ -34,7 +34,7 @@ from xerscope.app.baseline.window_draft import open_window
 from xerscope.app.downloads import (
     costs_shown,
 )
-from xerscope.app.loading import (
+from xerscope.app.files.loading import (
     LoadJob,
     files_and_projects_label,
 )

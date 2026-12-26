@@ -453,7 +453,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   the digests, `session_cache`, the locked deployment (`data_locked`, `debug_page`) and the folder root
   (`folder_root`, `folder_under_root`: a folder typed in the window is read only under
   `XERSCOPE_FOLDER_ROOT`, else the folder of `XERSCOPE_DATA`, else the home directory).
-- **`files_window.py`:** the Files window (`st.dialog` "Files", shortcut F): the file listing, uploads and the
+- **`files/files_window.py`:** the Files window (`st.dialog` "Files", shortcut F): the file listing, uploads and the
   project read from each file; `draw_window` shows it or the Baseline window, whichever `window_section` names.
   `most_recent_first` orders the files to read, latest status date first.
 - **`baseline/kept_baselines.py`:** the baseline picked for each update and its file, kept when a newer update is read; the
@@ -463,7 +463,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   window's foot (`draw_foot`) holds the reasons Done is blocked (`problems`), a link to the other window
   (`switch_window`: the draft is kept, every widget takes a key new to the opening) and Done. One window is
   open at a time.
-- **`loading.py`:** reading the series into the session: the sidebar loader (`sidebar_loader`,
+- **`files/loading.py`:** reading the series into the session: the sidebar loader (`sidebar_loader`,
   `draw_sidebar`: the Files line, shortcut F, the errors, the pickers and the switches), `load_series`,
   the background jobs and the Ask field's lexicon (`lexicon`, `file_variants`).
   Two threads (`background_jobs`, off
@@ -541,7 +541,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `baseline.baselines` reads `baseline.baseline_export`, `baseline.baseline_file`, `baseline.kept_baselines`,
   `base.session` and `base.ui`;
   `cache` reads `baseline.baselines`;
-  `ask_field` reads `cache`, `loading` and `base.ui`;
+  `ask_field` reads `cache`, `files.loading` and `base.ui`;
   `baseline.window_draft` reads `baseline.baseline_file`, `baseline.kept_baselines`, `base.session` and `base.ui`;
   `baseline.baseline_comparison` reads `baseline.baseline_file`, `baseline.baselines`, `baseline.kept_baselines`,
   `base.session`, `base.ui` and `baseline.window_draft`;
@@ -550,22 +550,22 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   and `baseline.xml_baselines`;
   `baseline.baseline_warnings` reads `baseline.baseline_export`, `baseline.baseline_file`, `baseline.baseline_window`,
   `baseline.baselines`, `baseline.kept_baselines`, `base.session`, `base.ui` and `baseline.window_draft`;
-  `files_window` reads `baseline.baseline_window`, `base.file_headers`, `base.session`, `access.sign_in`, `base.ui`
-  and `baseline.window_draft`;
-  `loading` reads `baseline.baseline_warnings`, `files_window`, `baseline.kept_baselines`, `base.reading`,
+  `files.files_window` reads `baseline.baseline_window`, `base.file_headers`, `base.session`, `access.sign_in`,
+  `base.ui` and `baseline.window_draft`;
+  `files.loading` reads `baseline.baseline_warnings`, `files.files_window`, `baseline.kept_baselines`, `base.reading`,
   `base.session`, `access.sign_in`, `base.ui` and `baseline.window_draft`;
   `downloads` reads `baseline.baseline_file` and `base.session`;
   `sets` reads `downloads`, `base.session` and `base.ui`;
   `base.xer_columns` reads `base.table_filters`;
   `diagnostic` reads `expected_finish_forms`, `recalculation_departures`, `base.table_filters` and `base.xer_columns`;
   `state` reads `baseline.baseline_export`, `baseline.baseline_warnings`, `baseline.baseline_window`,
-  `baseline.baselines`, `downloads`, `loading`, `base.session`, `base.ui` and `baseline.window_draft`;
-  `streamlit_app` reads `loading`, `base.session`, `access.sign_in`, `base.theme` and `base.ui`.
+  `baseline.baselines`, `downloads`, `files.loading`, `base.session`, `base.ui` and `baseline.window_draft`;
+  `streamlit_app` reads `files.loading`, `base.session`, `access.sign_in`, `base.theme` and `base.ui`.
   `tests/test_architecture.py` compares that sentence with `APP_EDGES`, module by module. `base.ui` is the shared look
   any module may read. The baseline domain (`baseline.baseline_file`, `baseline.baseline_export`,
   `baseline.baselines`, `baseline.baseline_comparison`, `baseline.baseline_window`, `baseline.baseline_warnings`)
-  never reads the pages' machinery: `state`, `loading`, `downloads` or `cache`. What it keeps between two runs it
-  holds with `session.session_cache`, keyed on `data_identity`, as the baselines are. `base.xer_columns` reads
+  never reads the pages' machinery: `state`, `files.loading`, `downloads` or `cache`. What it keeps between two runs
+  it holds with `session.session_cache`, keyed on `data_identity`, as the baselines are. `base.xer_columns` reads
   `base.table_filters` for `as_dates`, so `pv-compare` loads no Streamlit. `state` is read by the pages only. No
   module reads a page and no page reads another. A new module or a new edge is written here and in `APP_EDGES` in the
   same change. A module of a sub-package of `app/` (a folder with an `__init__.py`; `views/` has none) is named with

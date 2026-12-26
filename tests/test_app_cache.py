@@ -15,10 +15,11 @@ import xerscope
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, health_history
 from xerscope.analysis.quality.checks import run_metric
 from xerscope.analysis.schedule import baseline as analysis_baseline
-from xerscope.app import cache, diagnostic, loading
+from xerscope.app import cache, diagnostic
 from xerscope.app.base import session
 from xerscope.app.base.session import BL_EACH, BL_PLANNED
 from xerscope.app.baseline import baseline_file, baseline_warnings
+from xerscope.app.files import loading
 from xerscope.store import SnapshotStore
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")

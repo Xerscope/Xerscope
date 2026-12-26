@@ -84,7 +84,7 @@ ENTRY_POINTS = {"query": "ask"}  # there too: what the rest of xerscope imports 
 FOLDER_LIMIT = 10  # modules in one folder
 CROWDED = {
     "analysis/ask": 13,
-    "app": 16,
+    "app": 14,
     "app/views": 16,
 }  # folder over the limit -> its modules today: it only shrinks
 
@@ -236,7 +236,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "base.ui",
     },
     "cache": {"baseline.baselines"},
-    "ask_field": {"cache", "loading", "base.ui"},
+    "ask_field": {"cache", "files.loading", "base.ui"},
     "baseline.window_draft": {"baseline.baseline_file", "baseline.kept_baselines", "base.session", "base.ui"},
     "baseline.baseline_comparison": {
         "baseline.baseline_file",
@@ -267,7 +267,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "base.ui",
         "baseline.window_draft",
     },
-    "files_window": {
+    "files.files_window": {
         "baseline.baseline_window",
         "base.file_headers",
         "base.session",
@@ -275,9 +275,9 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "base.ui",
         "baseline.window_draft",
     },
-    "loading": {
+    "files.loading": {
         "baseline.baseline_warnings",
-        "files_window",
+        "files.files_window",
         "baseline.kept_baselines",
         "base.reading",
         "base.session",
@@ -295,7 +295,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "baseline.baseline_window",
         "baseline.baselines",
         "downloads",
-        "loading",
+        "files.loading",
         "base.session",
         "base.ui",
         "baseline.window_draft",
@@ -303,7 +303,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
     "access.id_token": set(),  # the ID token of the remote stack verified (ADR-0031)
     "remote_server": {"access.sign_in"},  # the server of the remote stack (ADR-0031): each HTTP request checked
     "access.sign_in": {"access.id_token"},  # the reader of the remote stack (ADR-0031): readers file, limits
-    "streamlit_app": {"loading", "base.session", "access.sign_in", "base.theme", "base.ui"},
+    "streamlit_app": {"files.loading", "base.session", "access.sign_in", "base.theme", "base.ui"},
 }
 BASELINE_DOMAIN = {
     "baseline.kept_baselines",
@@ -319,7 +319,6 @@ BASELINE_DOMAIN = {
 # The folders of app/ (ADR-0049). Each imports only the ones before it; the pages and the scripts read them all.
 APP_FOLDERS = ["access", "base", "baseline", "files", "page", "debug"]
 APP_STILL_FLAT = {  # module not moved yet -> the folder that waits for it; an entry leaves with its module
-    "files": "files_window loading",
     "page": "activity_details ask_field cache downloads explanation_panel gantt_drawing sets state task_panel",
     "debug": "diagnostic expected_finish_forms recalculation_departures",
 }
@@ -445,7 +444,7 @@ def test_the_app_modules_import_one_way_and_the_pages_read_each_name_from_its_mo
     pages = {path.stem: app_imports(path) for path in (APP / "views").glob("*.py")}
     assert not {module for module, targets in graph.items() if "views" in targets}
     assert not {page for page, targets in pages.items() if "views" in targets}
-    machinery = {"state", "loading", "downloads", "cache"}
+    machinery = {"state", "files.loading", "downloads", "cache"}
     assert machinery <= set(graph)  # a name a move left behind would empty the two rules below
     for module in BASELINE_DOMAIN:
         assert not graph[module] & machinery, module

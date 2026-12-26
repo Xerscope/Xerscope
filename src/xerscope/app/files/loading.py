@@ -32,7 +32,7 @@ from xerscope.app.base.session import (
 from xerscope.app.baseline.baseline_warnings import apply_baseline_choice
 from xerscope.app.baseline.kept_baselines import keep_only_loaded
 from xerscope.app.baseline.window_draft import open_window
-from xerscope.app.files_window import draw_window, most_recent_first
+from xerscope.app.files.files_window import draw_window, most_recent_first
 from xerscope.store import DuplicateDataDate, SnapshotStore
 from xerscope.xer import Snapshot, xer_files
 

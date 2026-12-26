@@ -2439,7 +2439,7 @@ def test_uploading_a_standard_with_a_builtin_id_is_refused(app):
 @pytest.fixture
 def lexicon_root(tmp_path, monkeypatch):
     """XERSCOPE_LEXICON with its three folders; the app's cached reads start and end empty."""
-    from xerscope.app import loading
+    from xerscope.app.files import loading
 
     for folder in ("generated", "curated"):
         (tmp_path / folder).mkdir()
@@ -2550,7 +2550,7 @@ def test_debug_names_a_curated_file_not_utf8_or_misshaped_and_the_gantt_still_re
 
 
 def test_generated_variants_are_read_less_the_curated_refusals(lexicon_root):
-    from xerscope.app import loading
+    from xerscope.app.files import loading
 
     (lexicon_root / "generated" / "variants.toml").write_text(
         '[[group]]\ncolumn = "PROJWBS.wbs_name"\nwords = ["fondation", "fondations"]\n'

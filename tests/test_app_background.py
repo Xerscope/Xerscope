@@ -15,8 +15,9 @@ from xerkit import todo, xer_text
 
 import xerscope
 from xerscope.analysis.quality.checks import run_standard
-from xerscope.app import cache, loading
-from xerscope.app.files_window import most_recent_first
+from xerscope.app import cache
+from xerscope.app.files import loading
+from xerscope.app.files.files_window import most_recent_first
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
 

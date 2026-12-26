@@ -26,8 +26,9 @@ from xerscope.analysis.quality.standards import (
     builtin_standards,
     loads_standard,
 )
-from xerscope.app import ask_field, loading
+from xerscope.app import ask_field
 from xerscope.app.access import sign_in
+from xerscope.app.files import loading
 from xerscope.viz.charts import build_activity_float, build_finish_trend
 
 SOURCE = Path(xerscope.__file__).parent

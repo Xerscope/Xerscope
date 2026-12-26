@@ -1,10 +1,10 @@
-"""load_series (app/loading.py) without AppTest: the session is a dict standing in for st.session_state,
+"""load_series (app/files/loading.py) without AppTest: the session is a dict standing in for st.session_state,
 the files are two of the demo series, read in the call (XERSCOPE_SYNC_LOAD, set by conftest)."""
 
 import pytest
 import streamlit as st
 
-from xerscope.app.loading import load_series
+from xerscope.app.files.loading import load_series
 from xerscope.store import SnapshotStore
 
 

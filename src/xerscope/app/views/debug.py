@@ -43,7 +43,7 @@ from xerscope.app.downloads import (
     csv_download,
     sources_of,
 )
-from xerscope.app.loading import (
+from xerscope.app.files.loading import (
     lexicon_and_errors,
 )
 from xerscope.app.state import (
