@@ -14,7 +14,7 @@ from xerkit import snap, todo
 import xerscope
 from xerscope.analysis import Baseline, builtin_standards
 from xerscope.analysis.against_baseline.evm import ev_point
-from xerscope.app.diagnostic import baseline_table
+from xerscope.app.debug.diagnostic import baseline_table
 
 DECM = builtin_standards()["DECM"]
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")

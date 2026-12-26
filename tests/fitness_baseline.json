@@ -600,7 +600,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/diagnostic.py": {
+    "app/debug/diagnostic.py": {
       "mi": 19.7,
       "mi_rank": "A",
       "cc_max": 13,
@@ -620,7 +620,7 @@
       "clones": 0,
       "near_clones": 2
     },
-    "app/expected_finish_forms.py": {
+    "app/debug/expected_finish_forms.py": {
       "mi": 77.5,
       "mi_rank": "A",
       "cc_max": 5,
@@ -690,7 +690,7 @@
       "clones": 0,
       "near_clones": 0
     },
-    "app/recalculation_departures.py": {
+    "app/debug/recalculation_departures.py": {
       "mi": 79.0,
       "mi_rank": "A",
       "cc_max": 3,

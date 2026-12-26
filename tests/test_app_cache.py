@@ -15,10 +15,10 @@ import xerscope
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, health_history
 from xerscope.analysis.quality.checks import run_metric
 from xerscope.analysis.schedule import baseline as analysis_baseline
-from xerscope.app import diagnostic
 from xerscope.app.base import session
 from xerscope.app.base.session import BL_EACH, BL_PLANNED
 from xerscope.app.baseline import baseline_file, baseline_warnings
+from xerscope.app.debug import diagnostic
 from xerscope.app.files import loading
 from xerscope.app.page import cache
 from xerscope.store import SnapshotStore

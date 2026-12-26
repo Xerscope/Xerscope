@@ -567,7 +567,7 @@ def _p6_export_columns(p6_csv: str, raw, named: list[str]) -> dict:
     """The column of the P6 export holding each field, those ``--column FIELD=HEADER`` names first.
 
     Stops when a named field is unknown or a required one has no column."""
-    from .app import diagnostic
+    from .app.debug import diagnostic
 
     chosen = {}
     for item in named:
@@ -591,7 +591,7 @@ def _cmd_pv_compare(args: argparse.Namespace) -> int:
     """Block 10 of the diagnostic from the disk: PV and EV labour units of the update against a P6
     Activities export, nothing kept. Four tables without code or name, and the activities in gap."""
     from .analysis import Baseline
-    from .app import diagnostic
+    from .app.debug import diagnostic
     from .xer import load_snapshot
 
     snapshot = load_snapshot(args.path, args.project)

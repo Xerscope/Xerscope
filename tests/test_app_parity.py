@@ -240,7 +240,7 @@ def test_debug_page_shows_the_options_comparisons_and_targets_as_computed(app, s
 def test_recalculation_table_lists_the_activity_whose_stored_date_differs():
     """INT-01. A stored early finish 03-03 17:00 against the CPM's 03-02 17:00 (8 h from the data
     date, Monday 03-02 08:00) differs; B stores the dates the CPM gives, so it is not listed."""
-    from xerscope.app.diagnostic import recalculation_table
+    from xerscope.app.debug.diagnostic import recalculation_table
 
     snapshot = snap(
         [

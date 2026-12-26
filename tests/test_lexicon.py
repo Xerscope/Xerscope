@@ -21,7 +21,7 @@ OFF_LEXICON = {
 
 # P6's names (Oracle P6 Professional help, XER data map, Activities export columns), kept as P6 writes them
 P6_NAMES = {
-    "diagnostic.py": [
+    "debug/diagnostic.py": [
         "Ignore in-progress activities",
         "Ignore activities with soft constraints",
         "Ignore activities with hard constraints",

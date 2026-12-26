@@ -297,7 +297,7 @@ and checks the code against it, both ways, so a change here must be made there t
   [backlog.md](backlog.md), Structure).
 - `cli.py` is the entry point: it imports `xer/`, `store.py`, `analysis/`, `export.py`, `report/`, `sample.py`,
   `verify/` (`recalc --report`), `crosscheck.py`, `dalux/`, `config.py`
-  and, of `app/`, `app/diagnostic.py` only (`pv-compare` reads the same frames as the Debug page). It
+  and, of `app/`, `app/debug/diagnostic.py` only (`pv-compare` reads the same frames as the Debug page). It
   does not import `viz/`.
 
 Outside `analysis/`:
@@ -521,15 +521,16 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   (`metric_panel`, `show_calculation`, `show_method`).
 - **`page/sets.py`:** the sets behind a check and the population step by step (`show_sets`, `show_steps`),
   shared by Schedule health, Audit and the Gantt's Ask field.
-- **`diagnostic.py`:** the tables of the Debug page (below), built from the existing results; with
-  **`expected_finish_forms.py`** and **`recalculation_departures.py`** (the expected finishes by form,
+- **`debug/diagnostic.py`:** the tables of the Debug page (below), built from the existing results; with
+  **`debug/expected_finish_forms.py`** and **`debug/recalculation_departures.py`** (the expected finishes by form,
   and where the recalculation first departs from the dates P6 stored, [formulas.md](formulas.md) 5.3),
   split out to keep it readable; **`base/xer_columns.py`** lists the columns the file carries (block 9) and,
   for block 15, every field of one file held in the session read by the parser alone (`file_fields_of`).
 - **Import edges** (`APP_EDGES` in `tests/test_architecture.py`: one entry per module of `app/`, its edges
   compared exactly, every import form read). Each module reads exactly these modules of `app/`:
-  `__init__`, `base.code_picker`, `expected_finish_forms`, `page.gantt_drawing`, `base.glossary`, `base.reading`,
-  `recalculation_departures`, `access.id_token`, `base.table_filters` and `base.theme` read no app module;
+  `__init__`, `base.code_picker`, `debug.expected_finish_forms`, `page.gantt_drawing`, `base.glossary`,
+  `base.reading`, `debug.recalculation_departures`, `access.id_token`, `base.table_filters` and `base.theme` read no
+  app module;
   `access.sign_in` reads `access.id_token`;
   `remote_server` reads `access.sign_in`;
   `base.ui` reads `base.glossary`, `base.table_filters` and `base.theme`;
@@ -557,7 +558,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `page.downloads` reads `baseline.baseline_file` and `base.session`;
   `page.sets` reads `page.downloads`, `base.session` and `base.ui`;
   `base.xer_columns` reads `base.table_filters`;
-  `diagnostic` reads `expected_finish_forms`, `recalculation_departures`, `base.table_filters` and `base.xer_columns`;
+  `debug.diagnostic` reads `debug.expected_finish_forms`, `debug.recalculation_departures`, `base.table_filters` and
+  `base.xer_columns`;
   `page.state` reads `baseline.baseline_export`, `baseline.baseline_warnings`, `baseline.baseline_window`,
   `baseline.baselines`, `page.downloads`, `files.loading`, `base.session`, `base.ui` and `baseline.window_draft`;
   `streamlit_app` reads `files.loading`, `base.session`, `access.sign_in`, `base.theme` and `base.ui`.
@@ -629,7 +631,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `clndr_data` periods add up to, the periods of each weekday, and each dated exception with what it does
   to the weekday it replaces (non-working day, working day on a non-working weekday, other hours).
   Block 14 lists the Ask field's variants generated per source column.
-  `app/diagnostic.py` builds the tables from the existing results; with anonymous exports on,
+  `app/debug/diagnostic.py` builds the tables from the existing results; with anonymous exports on,
   `Anonymizer.zip_frames` hands them out with the codes of the anonymised extract (dates
   unchanged, cost figures 0 as in the extract).
 - **Pages:** one file per page in `views/` (`overview`, `gantt`, `tasks`, `health`, `audit`, `changelog`,

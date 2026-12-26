@@ -36,7 +36,7 @@ LAYERS = {  # layer -> exactly what it imports from the other layers
         "verify",
         "crosscheck",
         "dalux",
-        "app.diagnostic",
+        "app.debug.diagnostic",
         "config",
     },
 }
@@ -210,11 +210,11 @@ APP = Path(__file__).resolve().parents[1] / "src" / "xerscope" / "app"
 APP_EDGES = {  # module -> exactly the app modules it imports
     "__init__": set(),
     "base.code_picker": set(),
-    "expected_finish_forms": set(),
+    "debug.expected_finish_forms": set(),
     "page.gantt_drawing": set(),
     "base.glossary": set(),
     "base.reading": set(),
-    "recalculation_departures": set(),
+    "debug.recalculation_departures": set(),
     "base.table_filters": set(),
     "base.theme": set(),
     "base.ui": {"base.glossary", "base.table_filters", "base.theme"},
@@ -287,7 +287,12 @@ APP_EDGES = {  # module -> exactly the app modules it imports
     "page.downloads": {"baseline.baseline_file", "base.session"},
     "page.sets": {"page.downloads", "base.session", "base.ui"},
     "base.xer_columns": {"base.table_filters"},
-    "diagnostic": {"expected_finish_forms", "recalculation_departures", "base.table_filters", "base.xer_columns"},
+    "debug.diagnostic": {
+        "debug.expected_finish_forms",
+        "debug.recalculation_departures",
+        "base.table_filters",
+        "base.xer_columns",
+    },
     "page.state": {
         "baseline.baseline_export",
         "baseline.baseline_warnings",
@@ -317,10 +322,6 @@ BASELINE_DOMAIN = {
 
 # The folders of app/ (ADR-0049). Each imports only the ones before it; the pages and the scripts read them all.
 APP_FOLDERS = ["access", "base", "baseline", "files", "page", "debug"]
-APP_STILL_FLAT = {  # module not moved yet -> the folder that waits for it; an entry leaves with its module
-    "debug": "diagnostic expected_finish_forms recalculation_departures",
-}
-APP_FOLDER_OF = {module: folder for folder, modules in APP_STILL_FLAT.items() for module in modules.split()}
 APP_SCRIPTS = {"streamlit_app", "remote_server"}  # what Streamlit runs: they stay at the root
 
 
@@ -330,20 +331,15 @@ def subpackages():
 
 
 def app_rank(module):
-    """The place of a module of app/, named as in APP_EDGES, in the order of imports: its folder's (where it is,
-    else where it is to go), and after them all for a script."""
-    if module in APP_SCRIPTS:
-        return len(APP_FOLDERS)
-    folder = module.split(".")[0] if "." in module else APP_FOLDER_OF[module]
-    return APP_FOLDERS.index(folder)
+    """The place of a module of app/, named as in APP_EDGES, in the order of imports: its folder's, and after them
+    all for a script."""
+    return len(APP_FOLDERS) if module in APP_SCRIPTS else APP_FOLDERS.index(module.split(".")[0])
 
 
 @pytest.mark.oracle("property")
 def test_a_module_of_app_goes_in_a_folder():
-    flat = {path.stem for path in APP.glob("*.py")} - {"__init__"}
-    assert flat == set(APP_FOLDER_OF) | APP_SCRIPTS
-    assert len(APP_FOLDER_OF) == sum(len(modules.split()) for modules in APP_STILL_FLAT.values())  # one folder each
-    assert subpackages() <= set(APP_FOLDERS)
+    assert {path.stem for path in APP.glob("*.py")} == {"__init__"} | APP_SCRIPTS
+    assert subpackages() == set(APP_FOLDERS)
 
 
 @pytest.mark.oracle("property")

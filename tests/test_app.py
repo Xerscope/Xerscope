@@ -47,7 +47,7 @@ from xerscope.app.base.session import BL_EACH, BL_FILE, BL_PLANNED
 from xerscope.app.base.theme import font_fallback_css
 from xerscope.app.baseline.baseline_file import picked_folder_baseline
 from xerscope.app.baseline.xml_baselines import with_names
-from xerscope.app.diagnostic import baseline_pointers
+from xerscope.app.debug.diagnostic import baseline_pointers
 from xerscope.app.page.downloads import anonymizers_built
 from xerscope.csv_safe import csv_safe
 from xerscope.store import SnapshotStore
@@ -2124,7 +2124,7 @@ def _assert_anonymised(tables: dict, store, anonymous) -> None:
 
 
 def test_debug_diagnostic_leaves_the_app_anonymised(app, store, downloads):
-    from xerscope.app.diagnostic import diagnostic_frames
+    from xerscope.app.debug.diagnostic import diagnostic_frames
 
     tables = _debug_zip(app, downloads)
     assert set(tables) == {f"{name}.csv" for name in diagnostic_frames(store.latest, None, _p6())} | {

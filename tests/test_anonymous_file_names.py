@@ -16,7 +16,7 @@ from xerscope.analysis.against_baseline.evm import earned
 from xerscope.analysis.updates.changelog import changelog
 from xerscope.analysis.updates.progress import progress_delta
 from xerscope.anonymize import Anonymizer, LeakError
-from xerscope.app.diagnostic import diagnostic_frames
+from xerscope.app.debug.diagnostic import diagnostic_frames
 from xerscope.export import zip_tables
 from xerscope.store import SnapshotStore
 from xerscope.xer import load_snapshot

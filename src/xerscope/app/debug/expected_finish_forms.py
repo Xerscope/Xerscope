@@ -2,7 +2,7 @@
 
 The forms are what the scheduling rules key on (status, type, constraints, a date after the primary
 constraint, a date off the working time, a finish-to-finish or start-to-finish predecessor). Its own
-module: ``app/diagnostic.py`` is at the edge of the maintainability rank A.
+module: ``app/debug/diagnostic.py`` is at the edge of the maintainability rank A.
 """
 
 from __future__ import annotations

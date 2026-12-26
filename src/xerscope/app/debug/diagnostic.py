@@ -47,8 +47,8 @@ from xerscope.app.base.xer_columns import (
     task_date_columns_table,
     xer_columns_table,
 )
-from xerscope.app.expected_finish_forms import expected_finish_forms
-from xerscope.app.recalculation_departures import departure_forms, departure_funnel, departures
+from xerscope.app.debug.expected_finish_forms import expected_finish_forms
+from xerscope.app.debug.recalculation_departures import departure_forms, departure_funnel, departures
 from xerscope.config import DEFAULT_SETTINGS
 from xerscope.xer.calendar import Intervals
 from xerscope.xer.model import (

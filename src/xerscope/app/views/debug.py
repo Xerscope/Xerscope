@@ -16,7 +16,6 @@ from xerscope.analysis.against_baseline.evm import (
 )
 from xerscope.analysis.schedule.cpm import ScheduleError
 from xerscope.analysis.updates.forensics import engine_gap_wd
-from xerscope.app import diagnostic
 from xerscope.app.base import ui
 from xerscope.app.base.code_picker import pick_code_filter
 from xerscope.app.base.session import (
@@ -34,6 +33,7 @@ from xerscope.app.baseline.baselines import (
     data_identity,
     snapshot_identity,
 )
+from xerscope.app.debug import diagnostic
 from xerscope.app.files.loading import (
     lexicon_and_errors,
 )

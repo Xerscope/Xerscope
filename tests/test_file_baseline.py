@@ -21,7 +21,7 @@ from file_projects import BASELINE_DATE, two_projects
 from xerscope.analysis import builtin_standards
 from xerscope.analysis.schedule.baseline import KIND_EXACT, KIND_NONE, KIND_PROBABLE
 from xerscope.anonymize import Anonymizer
-from xerscope.app.diagnostic import (
+from xerscope.app.debug.diagnostic import (
     ANALYSED,
     BASELINE_OF_ANALYSED,
     baseline_pointers,

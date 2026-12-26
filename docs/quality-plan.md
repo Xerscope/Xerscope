@@ -88,7 +88,7 @@ recomputes `earned` 40 times), ANALYSIS-11 (hidden import of `evm.performance_pc
 `progress.py`). PERF-04 is done: `_comparison` reads whole columns (30 000 synthetic activities:
 6.4 s → 0.4 s, same table). ANALYSIS-11 is done: `performance_pct` is in `analysis/schedule/ev_techniques.py`,
 which `progress.py` and `evm.py` both import at the top. Open, the three others: `compare_assignments` is
-called uncached by `integrity.py` and `app/diagnostic.py`.
+called uncached by `integrity.py` and `app/debug/diagnostic.py`.
 
 A test bounds each fixed page (TST-15): call counts of `cpm.schedule`, `committed`, `to_datetime`
 on the demo in `tests/test_app_cache.py`, failing before each fix. Open: no such count in
