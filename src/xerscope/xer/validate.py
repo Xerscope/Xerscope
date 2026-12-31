@@ -28,6 +28,7 @@ keeps a link of an unknown type with its code.
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 from datetime import date, timedelta
 
 import numpy as np
@@ -244,24 +245,38 @@ def _is_closed_for_years(work_calendar: WorkCalendar) -> bool:
 
 def _closure_start_of_each(work_calendar: WorkCalendar, days_off: list[date]) -> list[date]:
     """Return, for each of the sorted ``days_off``, the day off its closure began with."""
+    worked_exceptions = _sorted_working_exceptions(work_calendar)
     closure_starts = []
     previous = closure_start = None
     for day in days_off:
-        if previous is None or _has_work_between(work_calendar, previous, day):
+        if previous is None or _has_work_between(work_calendar, worked_exceptions, previous, day):
             closure_start = day
         closure_starts.append(closure_start)
         previous = day
     return closure_starts
 
 
-def _has_work_between(work_calendar: WorkCalendar, after: date, before: date) -> bool:
+def _sorted_working_exceptions(work_calendar: WorkCalendar) -> list[date]:
+    """Return the exception dates that hold work, the earliest first."""
+    return sorted(day for day, periods in work_calendar.exceptions.items() if periods)
+
+
+def _has_work_between(work_calendar: WorkCalendar, worked_exceptions: list[date], after: date, before: date) -> bool:
     """Tell whether work lies between two days off with no other between them.
 
-    Only the first week after ``after`` is looked at, where the standard week shows each of its days: a working
-    exception further on is not seen.
+    A working day of the standard week shows in the first week after ``after``; further on, only a working
+    exception can add work.
     """
     offsets = range(1, min((before - after).days, 8))
-    return any(work_calendar.periods(after + timedelta(days=offset)) for offset in offsets)
+    if any(work_calendar.periods(after + timedelta(days=offset)) for offset in offsets):
+        return True
+    return _has_day_between(worked_exceptions, after, before)
+
+
+def _has_day_between(days: list[date], after: date, before: date) -> bool:
+    """Tell whether one of the sorted ``days`` lies after ``after`` and before ``before``."""
+    later = bisect_right(days, after)
+    return later < len(days) and days[later] < before
 
 
 def bounded_time_axes(calendars: list[WorkCalendar], first: date, last: date, source: str) -> None:

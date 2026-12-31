@@ -10,7 +10,7 @@ from __future__ import annotations
 import gc
 import sys
 import tracemalloc
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -31,7 +31,7 @@ from xerscope.xer.calendar import (
     periods_between,
 )
 from xerscope.xer.model import HEADER_TABLES, projects_text, to_datetime, to_number
-from xerscope.xer.validate import bounded_time_axes
+from xerscope.xer.validate import bounded_time_axes, refuse_closed_calendars
 
 T = pd.Timestamp
 HEAD = "ERMHDR\t23.12\t2026-03-02\n"
@@ -1014,3 +1014,13 @@ def test_the_load_and_the_axes_read_one_period_limit(monkeypatch):
     monkeypatch.setattr(calendar_module.time_axis, "MAX_AXIS_PERIODS", 19)
     with pytest.raises(XerError, match="hold 20 working periods.*more than 19"):
         bounded_time_axes([cal], date(2026, 3, 2), date(2026, 3, 15), "t.xer")
+
+
+@pytest.mark.oracle("property")
+def test_a_calendar_working_through_exceptions_only_is_not_closed():
+    """An empty standard week, a day off every 400 days for 30 rounds (32 years) and a day worked 100 days after
+    each: no stretch without work is longer than 400 days, far under 20 years."""
+    days_off = [date(2000, 1, 1) + timedelta(days=400 * i) for i in range(30)]
+    exceptions = dict.fromkeys(days_off, ()) | {day + timedelta(days=100): ((480, 960),) for day in days_off}
+    cal = WorkCalendar("X", "X", 8, ((),) * 7, exceptions)
+    refuse_closed_calendars({"X": cal}, "t.xer")
