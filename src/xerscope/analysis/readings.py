@@ -1210,7 +1210,7 @@ READINGS: dict[str, Reading] = {
             "Per task, wd of its calendar between its date in W−1 / W−2 and now (reference − current): negative = "
             "later."
         ),
-        source="xerscope (`analysis/updates/progress.py`)",
+        source="xerscope (`analysis/updates/progress/`)",
     ),
     "gantt_tasks": Reading(
         how=(

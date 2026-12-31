@@ -99,7 +99,7 @@ filterwarnings = [
 # Only the mutated files are copied by default: the rest of the package is copied as it is,
 # and docs/ because a test reads docs/standards.md.
 source_paths = [
-    "src/xerscope/analysis/updates/progress.py",
+    "src/xerscope/analysis/updates/progress/",
     "src/xerscope/xer/calendar/",
     "src/xerscope/analysis/quality/standards.py",
 ]
@@ -180,7 +180,6 @@ convention = "pep257"
 "src/xerscope/analysis/quality/integrity.py" = ["D205", "D400", "D401"]
 "src/xerscope/analysis/quality/p6/check_schedule.py" = ["D205", "D209", "D401"]
 "src/xerscope/analysis/schedule/populations.py" = ["D101", "D102", "D105", "D205", "D209", "D401"]
-"src/xerscope/analysis/updates/progress.py" = ["D103", "D205", "D209"]
 "src/xerscope/analysis/query.py" = ["D205", "D209", "D401"]
 "src/xerscope/analysis/quality/rules.py" = ["D101", "D102", "D103", "D205", "D209", "D400", "D401"]
 "src/xerscope/analysis/quality/standards.py" = ["D101", "D102", "D103", "D105", "D205", "D209", "D401"]

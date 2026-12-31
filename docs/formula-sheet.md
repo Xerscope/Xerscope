@@ -343,7 +343,7 @@ Table 9. Related documents
 | Formulas 2.5 | [Formulas, rules for a company standard](formulas.md#25-rules-for-a-company-standard-only-analysisqualityrulespy-listed-by-xerscope-standards---rules) |
 | Formulas 2.6 | [Formulas, critical path rules](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmcritical_path_testpy) |
 | Formulas 3 | [Formulas, earned value](formulas.md#3-earned-value-analysisschedulebaselinepy-analysisagainst_baselineevmpy) |
-| Formulas 4 | [Formulas, progress](formulas.md#4-progress-analysisupdatesprogresspy-storepy) |
+| Formulas 4 | [Formulas, progress](formulas.md#4-progress-analysisupdatesprogress-storepy) |
 | Formulas 5 | [Formulas, changelog](formulas.md#5-changelog-analysisupdateschangelogpy) |
 | Formulas 5.1 | [Formulas, half-step reading of a week](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensicspy) |
 | Formulas 5.2 | [Formulas, longest path of each update](formulas.md#52-longest-path-of-each-update-analysisupdateslongest_pathpy) |
@@ -2079,7 +2079,7 @@ one update to the next.
 - **Target and status**: none.
 - **Needs**: at least two updates for the chart.
 - **Source**: xerscope; the chart is a milestone trend analysis.
-- **Code**: `analysis/updates/progress.py`, `milestone_codes`, `milestone_trend`, `plotted_trend`.
+- **Code**: `analysis/updates/progress/`, `milestone_codes`, `milestone_trend`, `plotted_trend`.
 - **Deeper reading**: Formulas 4.
 
 ### Slip of a milestone
@@ -2101,7 +2101,7 @@ one update to the next.
 - **Target and status**: none.
 - **Needs**: the series.
 - **Source**: xerscope.
-- **Code**: `analysis/updates/progress.py`, `milestone_slips`, `milestones_against_baseline`;
+- **Code**: `analysis/updates/progress/`, `milestone_slips`, `milestones_against_baseline`;
   `analysis/against_baseline/evm.py`, `plan_before`.
 - **Deeper reading**: Formulas 4.
 
@@ -2152,7 +2152,7 @@ flowchart TD
 - **Target and status**: none.
 - **Needs**: two consecutive updates; without a data date in W nothing commits.
 - **Source**: Last Planner System for the finish commitments; xerscope for the start commitments.
-- **Code**: `analysis/updates/progress.py`, `committed`.
+- **Code**: `analysis/updates/progress/`, `committed`.
 - **Deeper reading**: Formulas 4.
 
 ### Percent plan complete
@@ -2174,7 +2174,7 @@ flowchart TD
   changed.
 - **Source**: Last Planner System, PPC = completed / planned, for PPC Finish; xerscope for PPC
   Start and PPC W/W−1.
-- **Code**: `analysis/updates/progress.py`, `ppc_series`, `ppc_counts`, `percent_kept`.
+- **Code**: `analysis/updates/progress/`, `ppc_series`, `ppc_counts`, `percent_kept`.
 - **Deeper reading**: Formulas 4.
 
 ### Milestones committed and unplanned work
@@ -2191,7 +2191,7 @@ flowchart TD
 - **Target and status**: none.
 - **Needs**: two consecutive updates.
 - **Source**: xerscope.
-- **Code**: `analysis/updates/progress.py`, `committed_milestones`, `unplanned_work`.
+- **Code**: `analysis/updates/progress/`, `committed_milestones`, `unplanned_work`.
 - **Deeper reading**: Formulas 4.
 
 ### Lookahead reliability
@@ -2212,7 +2212,7 @@ flowchart TD
 - **Needs**: n + 2 updates for the horizon n.
 - **Source**: Hamzeh, Ballard and Tommelein (2012), Tasks Anticipated and Tasks Made Ready;
   xerscope for the horizons of 4 and 8 updates and for the commitment as the unit.
-- **Code**: `analysis/updates/progress.py`, `planned_for_week`, `lookahead_series`.
+- **Code**: `analysis/updates/progress/`, `planned_for_week`, `lookahead_series`.
 - **Deeper reading**: Formulas 4.
 
 ### What the baseline asks for
@@ -2246,7 +2246,7 @@ flowchart TD
 - **Target and status**: none.
 - **Needs**: two consecutive updates; the baseline changes the weights.
 - **Source**: xerscope.
-- **Code**: `analysis/updates/progress.py`, `progress_delta`, `progressed_tasks`.
+- **Code**: `analysis/updates/progress/`, `progress_delta`, `progressed_tasks`.
 - **Deeper reading**: Formulas 4.
 
 ### Progress by WBS and project progress
@@ -2262,7 +2262,7 @@ flowchart TD
 - **Target and status**: none.
 - **Needs**: two consecutive updates.
 - **Source**: xerscope.
-- **Code**: `analysis/updates/progress.py`, `rollup_delta`, `project_progress`.
+- **Code**: `analysis/updates/progress/`, `rollup_delta`, `project_progress`.
 - **Deeper reading**: Formulas 4.
 
 ### Start and finish variance
@@ -2280,7 +2280,7 @@ flowchart TD
 - **Target and status**: none.
 - **Needs**: one earlier update for the W−1 columns, two for the W−2 columns.
 - **Source**: xerscope; Oracle's help names no calendar for a variance.
-- **Code**: `analysis/updates/progress.py`, `date_variances`, `moved_variances`.
+- **Code**: `analysis/updates/progress/`, `date_variances`, `moved_variances`.
 - **Deeper reading**: Formulas 1.1 to 1.4; Formulas 4.
 
 ## Overview and Gantt figures
@@ -2304,7 +2304,7 @@ a comparison update.
 - **Needs**: an earlier update for the shifts; blank for the first update.
 - **Source**: P6, the latest Finish of the activities; xerscope for the shifts and their calendar.
 - **Code**: `xer/model.py`, `_project_finish`; `store.py`, `SnapshotStore.summary`;
-  `analysis/updates/progress.py`, `finish_shift_since_first`.
+  `analysis/updates/progress/`, `finish_shift_since_first`.
 - **Deeper reading**: Formulas 4.
 
 ### Counts of an update
@@ -2389,7 +2389,7 @@ a comparison update.
 - **Target and status**: none.
 - **Needs**: a comparison update; blank without one.
 - **Source**: xerscope.
-- **Code**: `viz/gantt.py`, `_compare_columns`; `analysis/updates/progress.py`, `activity_finish_shift`.
+- **Code**: `viz/gantt.py`, `_compare_columns`; `analysis/updates/progress/`, `activity_finish_shift`.
 - **Deeper reading**: Formulas 1.1 to 1.4.
 
 ## Ask

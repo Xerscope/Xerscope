@@ -543,7 +543,7 @@ Limits:
 
 Pinned by `tests/test_earned_schedule_min_max_blind.py` and `tests/test_earned_schedule_min_max.py`.
 
-## 4. Progress (analysis/updates/progress.py, store.py)
+## 4. Progress (analysis/updates/progress/, store.py)
 
 **PPC** (`committed`, `ppc_series`), for each consecutive pair W-1 → W of the series
 (sorted by data date, then source name): two kinds of commitment, read on the activities of W-1
@@ -554,7 +554,9 @@ that are neither milestones nor LOE:
 | Finish | not complete, `finish <= data date of W` | complete, with `act_end_date <= data date of W` |
 | Start | not started, `start < data date of W` | started, with `act_start_date <= data date of W` |
 
-`start` / `finish` are W-1's Start / Finish columns (actual, forecast, then planned). An actual
+`start` / `finish` are W-1's Start / Finish columns (actual, forecast, then planned). In a file P6 has
+recalculated no forecast falls before its own data date, so these are the dates of the week [W-1, W]; an
+unscheduled file with stale forecasts also counts its overdue work, which was due and is not done. An actual
 after W's data date (invalid progress for P6), or a status without its actual date, is a miss; an
 actual entered late (before W-1's data date) still keeps it. An activity due to start and finish
 within the week is two commitments. A finish at a data date closes the week that ends there; a

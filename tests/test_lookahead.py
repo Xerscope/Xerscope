@@ -174,6 +174,6 @@ def test_the_series_reads_each_plan_of_a_week_once(monkeypatch):
         pairs.append((previous.data_date, current.data_date))
         return committed(previous, current, *options)
 
-    monkeypatch.setattr(progress, "committed", counted)
+    monkeypatch.setattr(progress.lookahead, "committed", counted)
     pd.testing.assert_frame_equal(lookahead_series(store), expected)
     assert len(pairs) == len(set(pairs)) == 29
