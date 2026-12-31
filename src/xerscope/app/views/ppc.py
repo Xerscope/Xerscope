@@ -33,15 +33,15 @@ from xerscope.analysis.updates.progress import (
     rollup_delta,
     unplanned_work,
 )
-from xerscope.app.ask_field import ask_sentence, asked_funnel
 from xerscope.app.base import ui
 from xerscope.app.base.code_picker import pick_code_filter
 from xerscope.app.base.session import counted
-from xerscope.app.baselines import baseline_for, baseline_for_checks, what_gives_a_baseline
-from xerscope.app.cache import memo, ppc_by_week
-from xerscope.app.downloads import csv_download, sources_of
-from xerscope.app.sets import show_steps
-from xerscope.app.state import keep_picks, open_in_gantt, page_header, require_store, show_in_gantt
+from xerscope.app.baseline.baselines import baseline_for, baseline_for_checks, what_gives_a_baseline
+from xerscope.app.page.ask_field import ask_sentence, asked_funnel
+from xerscope.app.page.cache import memo, ppc_by_week
+from xerscope.app.page.downloads import csv_download, sources_of
+from xerscope.app.page.sets import show_steps
+from xerscope.app.page.state import keep_picks, open_in_gantt, page_header, require_store, show_in_gantt
 from xerscope.viz.charts import PPC_TARGET, build_ppc
 
 COMMITMENT_COLUMNS = [

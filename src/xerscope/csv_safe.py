@@ -2,7 +2,7 @@
 
 Every CSV xerscope writes goes through :func:`csv_safe`: the Power BI tables (``export.py``),
 ``check --out`` / ``--flagged`` and the other CLI CSVs (``cli._write_csv``), the page downloads
-(``app/state.py``, ``app/views/health.py``) and the anonymised tables (``anonymize.py``). The
+(``app/page/state.py``, ``app/views/health.py``) and the anonymised tables (``anonymize.py``). The
 text in those cells comes from the XER file, and a crafted file must not run in the reader's
 spreadsheet. The Power BI CSVs are covered too: Power BI itself does not evaluate formulas, but
 the same files are opened in Excel. A reader that wants the raw text strips the apostrophe

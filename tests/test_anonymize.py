@@ -274,7 +274,7 @@ def test_costs_are_zeroed_and_the_expense_kept():
 def test_diagnostic_costs_block_is_zeroed_as_the_extract_is():
     """The "Costs in the file" block of an anonymous download holds no amount: it reads as the
     anonymised XER does, every cost 0, row counts and "absent" kept."""
-    from xerscope.app.diagnostic import costs_table
+    from xerscope.app.debug.diagnostic import costs_table
 
     text = _file(
         [todo("A1")],
@@ -295,7 +295,7 @@ def test_diagnostic_costs_block_is_zeroed_as_the_extract_is():
 
 def test_diagnostic_ev_settings_block_renames_the_wbs_and_keeps_the_enumerations():
     from xerscope.analysis import builtin_standards
-    from xerscope.app.diagnostic import diagnostic_frames
+    from xerscope.app.debug.diagnostic import diagnostic_frames
 
     p6 = builtin_standards()["P6"]
 
@@ -437,7 +437,7 @@ def test_diagnostic_block_09_holds_no_name_or_code():
     """Table names, counts and hour totals only: the anonymous zip is written, and no activity code or name of the
     file is in it."""
     from xerscope.analysis import Baseline, builtin_standards
-    from xerscope.app.diagnostic import diagnostic_frames
+    from xerscope.app.debug.diagnostic import diagnostic_frames
 
     tasks = [todo("SECRETCODE1", task_name="Secret name", early_start_date="2026-03-02 08:00",
                   early_end_date="2026-03-06 17:00", target_work_qty="40")]  # fmt: skip
@@ -455,7 +455,7 @@ def test_diagnostic_block_09_is_written_when_the_file_defines_user_fields():
     """UDFTYPE.table_name holds P6 table names ("TASK"), the same words block 09 lists: an enumeration,
     not a secret of the file. The user's label stays out."""
     from xerscope.analysis import Baseline, builtin_standards
-    from xerscope.app.diagnostic import diagnostic_frames
+    from xerscope.app.debug.diagnostic import diagnostic_frames
 
     tasks = [todo("A", early_start_date="2026-03-02 08:00", early_end_date="2026-03-06 17:00", target_work_qty="40")]
     udftype = "\n".join(
@@ -552,7 +552,7 @@ def _two_weeks():
 def _anonymous_outputs(anonymizer, raw, baseline=None):
     """The anonymised XER, Debug zip, check summary (notes with the baseline) and flagged lists of ``raw``."""
     from xerscope.analysis.quality.checks import results_frame
-    from xerscope.app.diagnostic import diagnostic_frames
+    from xerscope.app.debug.diagnostic import diagnostic_frames
 
     texts = [anonymizer.xer(raw).decode()]
     snapshot = build_snapshot(raw)
@@ -704,7 +704,7 @@ def test_a_task_name_inside_a_note_leaves_hidden():
 
 def _debug_zip_inputs(**file_parts):
     """An anonymizer and the Debug page's tables for one hand-made file, with the packaged P6 standard."""
-    from xerscope.app.diagnostic import diagnostic_frames
+    from xerscope.app.debug.diagnostic import diagnostic_frames
 
     raw = parse_text(_file([todo("PUMP-7", task_name="Pump house")], **file_parts), source="x.xer")
     frames = diagnostic_frames(build_snapshot(raw), None, builtin_standards()["P6"], anonymous=True)
@@ -714,7 +714,7 @@ def _debug_zip_inputs(**file_parts):
 def test_a_file_value_that_is_a_word_of_the_packaged_check_names_does_not_stop_the_debug_zip():
     """An activity code value "Late" is a word of "P6-12 · Late Activities", which the package writes
     for every file: the zip is written, and the table of check parameters is the packaged one."""
-    from xerscope.app.diagnostic import own_text
+    from xerscope.app.debug.diagnostic import own_text
 
     anonymizer, frames = _debug_zip_inputs(codes=[("PUMP-7", "Phase", "Late")])
     assert anonymizer.secrets_["Late"] == "ACTVCODE.short_name"
@@ -729,7 +729,7 @@ def test_a_file_value_that_is_a_word_of_the_packaged_check_names_does_not_stop_t
 def test_a_check_name_the_package_does_not_write_is_still_checked():
     """A cell of the check parameters that is not the packaged text (a renamed check, a custom
     standard) is searched as before: here it carries an activity name of the file."""
-    from xerscope.app.diagnostic import own_text
+    from xerscope.app.debug.diagnostic import own_text
 
     anonymizer, frames = _debug_zip_inputs(codes=[("PUMP-7", "Phase", "Late")])
     renamed = frames["04_check_parameters"].copy()
@@ -740,7 +740,7 @@ def test_a_check_name_the_package_does_not_write_is_still_checked():
 
 def test_the_packaged_text_of_one_table_is_checked_in_another():
     """The packaged check names are written as they are in the table of check parameters only."""
-    from xerscope.app.diagnostic import own_text
+    from xerscope.app.debug.diagnostic import own_text
 
     anonymizer, frames = _debug_zip_inputs(codes=[("PUMP-7", "Phase", "Late")])
     other = pd.DataFrame({"note": ["P6-12 · Late Activities"]})

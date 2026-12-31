@@ -230,7 +230,7 @@ def test_a_separate_file_missing_does_not_keep_other_files_from_being_read(tmp_p
 
 def test_the_folder_is_listed_no_more_for_another_figure(series, monkeypatch):
     """What the figures are kept for is read once a run: Overview keeps some sixty of them."""
-    from xerscope.app import baseline_file
+    from xerscope.app.baseline import baseline_file
 
     at = _choose(series, bl_choice=BL_NONE).switch_page("views/overview.py").run()
     listings, listed = [], baseline_file.folder_baseline_names

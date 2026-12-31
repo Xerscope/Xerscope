@@ -41,8 +41,8 @@ from xerscope.app.base.session import (
     project_list_key,
     undecided_baseline_key,
 )
-from xerscope.app.baseline_file import separate_file_tag
-from xerscope.app.kept_baselines import choose_again, forget_chosen
+from xerscope.app.baseline.baseline_file import separate_file_tag
+from xerscope.app.baseline.kept_baselines import choose_again, forget_chosen
 from xerscope.store import SnapshotStore
 
 TO_CHOOSE = "Choose the baseline of the latest update, or None to measure without one"

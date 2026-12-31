@@ -22,8 +22,8 @@ times on one-element arrays; the pages then run it many times.
 | Id | Where | Defect | Fix | Status |
 |---|---|---|---|---|
 | ANALYSIS-01 | `analysis/updates/forensics.py:445` | `finish_case` reads a completed activity carrying a Mandatory Finish as what holds the project finish | exclude completed activities before the constraint test; failing-before test | Done in 1078784, refined in 0ba043f (a Mandatory Finish holds the finish only when it carries the project's early finish, read before a Must Finish By) (#344) |
-| APP-01 | `app/cache.py:116` | the Overview score job is keyed on standard ids: a standard re-uploaded under the same id is never scored and the fragment polls every second for ever | key on the standards' content digest; stop polling on a settled error | Done in 578339b (#344): keyed on each standard as written (`_score_identity`), errors settled (`score_errors`) |
-| APP-02 / FEAT-12 | `app/baseline_warnings.py:310` | "no task is linked" and "n tasks linked by GUID" drawn together; the GUID warning fires with nothing renumbered | one line per update, warning only when renumbered tasks stay unlinked (P18 appendix H) | Done in 79dd286 (#344); the reason documented for a P6 XML baseline (no GUID) in 62e4059 (#347) |
+| APP-01 | `app/page/cache.py:116` | the Overview score job is keyed on standard ids: a standard re-uploaded under the same id is never scored and the fragment polls every second for ever | key on the standards' content digest; stop polling on a settled error | Done in 578339b (#344): keyed on each standard as written (`_score_identity`), errors settled (`score_errors`) |
+| APP-02 / FEAT-12 | `app/baseline/baseline_warnings.py:310` | "no task is linked" and "n tasks linked by GUID" drawn together; the GUID warning fires with nothing renumbered | one line per update, warning only when renumbered tasks stay unlinked (P18 appendix H) | Done in 79dd286 (#344); the reason documented for a P6 XML baseline (no GUID) in 62e4059 (#347) |
 | APP-03 | `app/views/gantt.py:202` | two "Did you mean" buttons share a key when a WBS node and a resource carry the same label: the page stops | key on kind + label | Done in c12e07b (#344) |
 | TOOLS-01 | `cli.py:335` | `recalc FOLDER --out FILE` writes every file's CSV to one path | one file per input, or refuse `--out` with a folder | Done in 3b70d2d (#344): several files, given or found in a folder, write `<file>_<FILE>` each |
 | FEAT-02 | `app/views/forensics.py:145` | five tables without a reading, invisible to the coverage test | readings in `explain.READINGS`; test tightened to every `ui.table` | Done in 74158cd (#344) |
@@ -88,7 +88,7 @@ recomputes `earned` 40 times), ANALYSIS-11 (hidden import of `evm.performance_pc
 `progress.py`). PERF-04 is done: `_comparison` reads whole columns (30 000 synthetic activities:
 6.4 s → 0.4 s, same table). ANALYSIS-11 is done: `performance_pct` is in `analysis/schedule/ev_techniques.py`,
 which `progress.py` and `evm.py` both import at the top. Open, the three others: `compare_assignments` is
-called uncached by `integrity.py` and `app/diagnostic.py`.
+called uncached by `integrity.py` and `app/debug/diagnostic.py`.
 
 A test bounds each fixed page (TST-15): call counts of `cpm.schedule`, `committed`, `to_datetime`
 on the demo in `tests/test_app_cache.py`, failing before each fix. Open: no such count in
@@ -107,7 +107,7 @@ and lists every module.
    `baseline_warnings`, `xml_baselines`; `baseline_resolution` is in `analysis/`) and
    `app/files/` (files_window, loading split into load_job, lexicon, sidebar); `APP_EDGES` keyed
    on the package. The 46 private names imported across modules lose their underscore first (one
-   name per concept). M. Open.
+   name per concept). M. The folders and the keys are done (ADR-0049); the split of loading is open.
 2. `app/base/ui.py` → `app/base/ui/columns.py`, `format.py`, `tables.py`, `figures.py`, `runtime_table` to
    `diagnostic.py`; `ui.py` re-exports nothing, callers import the module they need. M. Open
    (`app/base/ui.py` 985 lines; the theme and the table filters already left it for `app/base/theme.py` and

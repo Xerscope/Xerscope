@@ -29,15 +29,15 @@ from xerscope.analysis.updates.longest_path import (
 )
 from xerscope.analysis.updates.progress import kept_count
 from xerscope.app.base import ui
-from xerscope.app.cache import (
+from xerscope.app.page.cache import (
     memo,
 )
-from xerscope.app.downloads import (
+from xerscope.app.page.downloads import (
     csv_download,
     sources_of,
 )
-from xerscope.app.sets import show_steps as show_funnel_steps
-from xerscope.app.state import (
+from xerscope.app.page.sets import show_steps as show_funnel_steps
+from xerscope.app.page.state import (
     open_in_gantt,
     page_header,
     require_store,

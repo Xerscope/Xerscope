@@ -21,7 +21,7 @@ from file_projects import BASELINE_DATE, two_projects
 from xerscope.analysis import builtin_standards
 from xerscope.analysis.schedule.baseline import KIND_EXACT, KIND_NONE, KIND_PROBABLE
 from xerscope.anonymize import Anonymizer
-from xerscope.app.diagnostic import (
+from xerscope.app.debug.diagnostic import (
     ANALYSED,
     BASELINE_OF_ANALYSED,
     baseline_pointers,
@@ -120,7 +120,7 @@ def test_the_baselines_of_a_p6_xml_file_are_held_against_the_baseline_each_updat
     # its project names 22 as its Project Baseline
     from pmxmlkit import activity, baseline, pmxml_bytes
 
-    from xerscope.app.xml_baselines import xml_baselines_table
+    from xerscope.app.baseline.xml_baselines import xml_baselines_table
     from xerscope.store import SnapshotStore
     from xerscope.xer.pmxml import index_pmxml
 
@@ -166,7 +166,7 @@ def _export_of_versions(versions: dict[str, tuple[str, int]], empty: tuple[str, 
 def test_each_update_is_given_the_baseline_it_would_be_measured_against_and_what_found_it():
     """The export holds versions 100, 200 and 400 of the project. Baselines 101 and 201 are copies of one
     baseline (40 h on A1); 401 is another one (48 h). Five updates, none with its baseline in its file."""
-    from xerscope.app.xml_baselines import export_of, resolution_table
+    from xerscope.app.baseline.xml_baselines import export_of, resolution_table
     from xerscope.store import SnapshotStore
     from xerscope.xer.pmxml import index_pmxml
 
@@ -211,7 +211,7 @@ def test_the_projects_of_the_export_are_listed_with_their_status_date_and_the_up
     at another hour and on 16 March."""
     from pmxmlkit import NAMESPACE, _fields, activity, baseline, calendar
 
-    from xerscope.app.xml_baselines import xml_projects_table
+    from xerscope.app.baseline.xml_baselines import xml_projects_table
     from xerscope.store import SnapshotStore
     from xerscope.xer.pmxml import index_pmxml
 
@@ -258,7 +258,7 @@ def test_the_versions_of_the_status_date_of_each_update_are_shown_beside_the_bas
     600 names a baseline listed with the status date and the single task of a.xer."""
     from pmxmlkit import NAMESPACE, _fields, activity, baseline, calendar
 
-    from xerscope.app.xml_baselines import export_of, resolution_table
+    from xerscope.app.baseline.xml_baselines import export_of, resolution_table
     from xerscope.store import SnapshotStore
     from xerscope.xer.pmxml import index_pmxml
 
@@ -385,7 +385,7 @@ def test_the_window_table_names_what_each_update_is_measured_against(tmp_path):
     it, cannot be compared with 101), b nothing (201 cannot be read), c nothing (undecided), d the baseline
     it names. With a fallback, b takes it; a and c, undecided, take nothing until chosen; d keeps its own."""
     from xerscope.analysis.schedule.baseline_resolution import IN_EXPORT, SAME_GENERATION, resolutions
-    from xerscope.app.xml_baselines import baseline_per_file, export_of
+    from xerscope.app.baseline.xml_baselines import baseline_per_file, export_of
     from xerscope.xer.pmxml import index_pmxml
 
     _series_and_export(tmp_path, empty=("201",))
@@ -445,7 +445,7 @@ def test_the_window_table_words_a_baseline_held_by_its_file_and_one_found_in_a_l
     its file", whatever the resolution, the fallback or the window's choice say; a baseline found in a
     loaded update is "probable: baseline <id> of a loaded update" (not "of the export")."""
     from xerscope.analysis.schedule.baseline_resolution import IN_EXPORT, IN_FILE, LOADED_UPDATE, Resolution
-    from xerscope.app.xml_baselines import baseline_per_file
+    from xerscope.app.baseline.xml_baselines import baseline_per_file
 
     (tmp_path / "own.xer").write_text(two_projects(data_date="2026-03-02 08:00"))  # names BL, which it holds
     (tmp_path / "other.xer").write_text(two_projects(pointer="370", with_baseline=False, data_date="2026-03-09 08:00"))
@@ -471,7 +471,7 @@ def test_a_pointer_to_the_analysed_project_itself_gives_no_baseline():
 
 def test_the_window_table_says_that_without_an_export_no_update_has_a_baseline(tmp_path):
     """No export: each update names a baseline its file does not hold; none, with the pointer's note."""
-    from xerscope.app.xml_baselines import baseline_per_file
+    from xerscope.app.baseline.xml_baselines import baseline_per_file
 
     _series_and_export(tmp_path)
     store = _series_store(tmp_path)
@@ -484,8 +484,8 @@ def test_the_window_table_says_that_without_an_export_no_update_has_a_baseline(t
 def test_the_window_caption_tells_only_without_an_export_that_p6_writes_no_baseline_in_an_xer(monkeypatch):
     """Hand-written from baseline_window._per_file_caption: 4 updates of 4 without a baseline give
     "4 of 4 have none ..." when no P6 XML export is in use, and nothing more when one is."""
-    from xerscope.app import baseline_window
     from xerscope.app.base.session import BL_EACH
+    from xerscope.app.baseline import baseline_window
 
     table = pd.DataFrame({"found_by": ["not found"] * 4})
     in_force = (
@@ -694,7 +694,7 @@ def test_the_export_of_baselines_is_read_for_the_downloads_in_the_per_file_mode(
     from xerkit import todo, xer_text
 
     from xerscope.app.base.session import BL_EACH, BL_FILE
-    from xerscope.app.baseline_file import baseline_items
+    from xerscope.app.baseline.baseline_file import baseline_items
 
     _series_and_export(tmp_path)
     session = {"bl_choice": BL_EACH, "files_source": ("folder", str(tmp_path), ("a.xer",))}
@@ -1307,7 +1307,7 @@ def test_the_uploaded_baseline_applies_on_done_and_is_kept_once_the_window_close
 def test_the_banner_names_the_baseline_the_page_uses_when_the_file_baseline_cannot_be_read(tmp_path, monkeypatch):
     """a.xer names a usable P6 Project Baseline; if it cannot be built, the update falls back, and the
     banner says so as the page does instead of "in file"."""
-    from xerscope.app import baselines
+    from xerscope.app.baseline import baselines
 
     at = _series(tmp_path, monkeypatch)
     # before the fallback is chosen: the baseline built for a data set is kept, a copy that fails later is not seen
@@ -1383,7 +1383,7 @@ def _app_on_series_and_export(tmp_path, monkeypatch, exports=("export.xml",), se
     from streamlit.testing.v1 import AppTest
 
     import xerscope
-    from xerscope.app import baseline_export
+    from xerscope.app.baseline import baseline_export
     from xerscope.xer.pmxml import read_pmxml_baseline
 
     calls = {"resolutions": 0, "reads": {}}

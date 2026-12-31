@@ -2,20 +2,20 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.app.base import ui
-from xerscope.app.baseline_file import (
+from xerscope.app.baseline.baseline_file import (
     baseline_files_tag,
     baseline_items,
 )
-from xerscope.app.cache import (
+from xerscope.app.page.cache import (
     memo,
 )
-from xerscope.app.downloads import (
+from xerscope.app.page.downloads import (
     anonymizer,
     built_download,
     download,
     source_raws,
 )
-from xerscope.app.state import (
+from xerscope.app.page.state import (
     page_header,
     require_store,
 )

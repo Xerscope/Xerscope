@@ -8,7 +8,7 @@ import pytest
 from xerkit import active, clndr_data, done, snap, todo
 
 from xerscope.analysis import builtin_standards
-from xerscope.app.diagnostic import (
+from xerscope.app.debug.diagnostic import (
     ABSENT,
     DEFAULTED,
     FROM_FILE,
@@ -20,8 +20,8 @@ from xerscope.app.diagnostic import (
     options_comparison,
     options_table,
 )
-from xerscope.app.expected_finish_forms import expected_finish_forms
-from xerscope.app.recalculation_departures import departure_forms, departure_funnel, departures
+from xerscope.app.debug.expected_finish_forms import expected_finish_forms
+from xerscope.app.debug.recalculation_departures import departure_forms, departure_funnel, departures
 
 
 def test_options_comparison_puts_the_baseline_next_to_the_update_and_says_what_differs():
@@ -313,7 +313,7 @@ def test_assignment_dates_counts_lags_own_dates_and_calendars():
     Expected: 3 labour assignments, 1 with an Original Lag, 1 starting later than its activity,
     0 finishing earlier, 1 without planned dates, 1 task dependent on another calendar, 1
     resource dependent."""
-    from xerscope.app.diagnostic import assignment_dates_table
+    from xerscope.app.debug.diagnostic import assignment_dates_table
 
     week = dict(target_start_date=MON, target_end_date=FRI)
     tasks = [todo("A", **WEEK, **week), todo("B", **WEEK, **week, task_type="TT_Rsrc")]
@@ -434,7 +434,7 @@ def test_assignment_dates_count_a_finish_before_the_activity_and_a_remaining_lag
     remaining lag above 0 h. A is planned Mon 2 to Fri 6 March 2026. R1: Mon to Thu 5 (earlier), remaining
     lag 4 h. R2: Mon to Mon 9 (later), no lag. Nonlabor E1: remaining lag 8 h, left out. By hand: 2 labour
     assignments, 1 finishing earlier (not 2, not 0), 1 with a remaining lag, nothing else."""
-    from xerscope.app.diagnostic import assignment_dates_table
+    from xerscope.app.debug.diagnostic import assignment_dates_table
 
     tasks = [todo("A", **WEEK, target_start_date=MON, target_end_date=FRI)]
     resources = [
@@ -496,7 +496,7 @@ def _two_projects_text():
 
 
 def _settings(text):
-    from xerscope.app.diagnostic import project_settings_table
+    from xerscope.app.debug.diagnostic import project_settings_table
     from xerscope.xer import build_snapshot, parse_text
 
     return project_settings_table(build_snapshot(parse_text(text, source="x.xer"))).set_index("proj_id")
@@ -571,7 +571,7 @@ def test_project_settings_zip_renames_project_codes_and_holds_no_baseline_name()
 
 
 def test_project_settings_meaning_covers_every_setting_and_marks_the_unverified():
-    from xerscope.app.diagnostic import project_settings_meaning_table
+    from xerscope.app.debug.diagnostic import project_settings_meaning_table
     from xerscope.xer.model import PROJECT_SETTING_COLUMNS
 
     meaning = project_settings_meaning_table().set_index("field")
@@ -604,7 +604,7 @@ UNEVEN_CALENDAR = {
 
 @pytest.fixture(scope="module")
 def calendar_frames():
-    from xerscope.app.diagnostic import calendar_detail_frames
+    from xerscope.app.debug.diagnostic import calendar_detail_frames
 
     snapshot = snap([todo("A"), todo("B", clndr_id="U1")], calendars=[UNEVEN_CALENDAR])
     return calendar_detail_frames(snapshot)
@@ -647,7 +647,7 @@ def test_calendar_exceptions_say_what_they_do_to_the_weekday(calendar_frames):
 
 
 def test_calendar_detail_is_in_the_diagnostic_zip_without_names_when_anonymous():
-    from xerscope.app.diagnostic import calendar_summary_table
+    from xerscope.app.debug.diagnostic import calendar_summary_table
 
     snapshot = snap([todo("A")], calendars=[UNEVEN_CALENDAR])
     assert "clndr_name" in calendar_summary_table(snapshot).columns
@@ -690,7 +690,7 @@ def test_baseline_block_names_the_kind_basis_and_link_of_the_baseline_in_use():
     import dataclasses
 
     from xerscope.analysis import Baseline
-    from xerscope.app.diagnostic import baseline_table
+    from xerscope.app.debug.diagnostic import baseline_table
 
     first = dataclasses.replace(snap([todo("A")], data_date="2026-03-02 08:00"), source="a.xer")
     update = dataclasses.replace(snap([todo("A")], data_date="2026-03-09 08:00"), source="b.xer")
@@ -733,7 +733,7 @@ def test_guid_match_counts_ids_guids_and_what_the_option_links():
     from xerkit import snap, todo
 
     from xerscope.analysis import Baseline
-    from xerscope.app.diagnostic import guid_match_table
+    from xerscope.app.debug.diagnostic import guid_match_table
 
     baseline = Baseline.from_snapshot(
         snap(

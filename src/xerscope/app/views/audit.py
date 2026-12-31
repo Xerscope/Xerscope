@@ -25,18 +25,18 @@ from xerscope.analysis.quality.checks import results_frame
 from xerscope.analysis.quality.explain import explain, settings_lines
 from xerscope.analysis.quality.rules import RULES, is_read
 from xerscope.app.base import ui
-from xerscope.app.baselines import (
+from xerscope.app.baseline.baselines import (
     baseline_for_checks,
 )
-from xerscope.app.cache import (
+from xerscope.app.page.cache import (
     metric_result,
 )
-from xerscope.app.downloads import (
+from xerscope.app.page.downloads import (
     sources_of,
 )
-from xerscope.app.explanation_panel import metric_panel
-from xerscope.app.sets import show_funnel, show_sets
-from xerscope.app.state import (
+from xerscope.app.page.explanation_panel import metric_panel
+from xerscope.app.page.sets import show_funnel, show_sets
+from xerscope.app.page.state import (
     baseline_warnings,
     checks_rule,
     keep_picks,

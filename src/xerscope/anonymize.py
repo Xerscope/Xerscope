@@ -138,7 +138,7 @@ GUIDS = {"guid"}
 # base_proj_id1, TASKPRED.pred_proj_id…), and the Debug column that lists them comma-separated.
 PROJECT_ID_COLUMN = re.compile(r"(?:\w+_)?proj_id\d*")
 PROJECT_ID_LIST_COLUMNS = frozenset({"baselines_to_export"})
-NOT_AN_ID = frozenset({"absent"})  # app/diagnostic.ABSENT: the file has no such column
+NOT_AN_ID = frozenset({"absent"})  # app/debug/diagnostic.ABSENT: the file has no such column
 # New project ids: 9 digits, an integer key as P6's own (int32 holds it)
 PROJECT_ID_LOW, PROJECT_ID_SPAN = 100_000_000, 900_000_000
 # Hex digits of each kind of new code. Birthday bound: n values among 16^w codes clash with

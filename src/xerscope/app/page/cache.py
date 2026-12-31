@@ -14,7 +14,7 @@ from xerscope.analysis.quality.checks import CheckResult, run_metric, run_standa
 from xerscope.analysis.quality.standards import Metric
 from xerscope.analysis.schedule.task_filters import CodeFilter
 from xerscope.analysis.updates.progress import ppc_series
-from xerscope.app.baselines import baseline_for, baseline_for_checks, data_identity, snapshot_identity
+from xerscope.app.baseline.baselines import baseline_for, baseline_for_checks, data_identity, snapshot_identity
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
 

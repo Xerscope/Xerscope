@@ -9,7 +9,8 @@ from xerscope.analysis.updates.progress import finish_shift_since_first
 from xerscope.app.access import sign_in
 from xerscope.app.base import ui
 from xerscope.app.base.session import counted
-from xerscope.app.cache import (
+from xerscope.app.files.loading import background_jobs
+from xerscope.app.page.cache import (
     ppc_by_week,
     project_point,
     score_errors,
@@ -17,8 +18,7 @@ from xerscope.app.cache import (
     standard_results,
     standard_results_held,
 )
-from xerscope.app.loading import background_jobs
-from xerscope.app.state import page_header, require_store, standards
+from xerscope.app.page.state import page_header, require_store, standards
 from xerscope.config import DEFAULT_SETTINGS
 from xerscope.report.sections import in_words, performance_alerts
 from xerscope.viz import build_finish_trend

@@ -45,10 +45,10 @@ from xerscope.analysis.updates.progress import ppc_of_week, ppc_series
 from xerscope.app.base import theme, ui
 from xerscope.app.base.session import BL_EACH, BL_FILE, BL_PLANNED
 from xerscope.app.base.theme import font_fallback_css
-from xerscope.app.baseline_file import picked_folder_baseline
-from xerscope.app.diagnostic import baseline_pointers
-from xerscope.app.downloads import anonymizers_built
-from xerscope.app.xml_baselines import with_names
+from xerscope.app.baseline.baseline_file import picked_folder_baseline
+from xerscope.app.baseline.xml_baselines import with_names
+from xerscope.app.debug.diagnostic import baseline_pointers
+from xerscope.app.page.downloads import anonymizers_built
 from xerscope.csv_safe import csv_safe
 from xerscope.store import SnapshotStore
 from xerscope.viz.gantt import CHROME_PX, ROW_PX
@@ -1286,7 +1286,7 @@ def test_a_folder_baseline_file_no_longer_in_the_folder_is_not_read(tmp_path, mo
 def test_downloads_read_the_folder_baseline_file_by_a_name_of_the_folder_only(tmp_path, monkeypatch):
     """What an anonymized download is built from (``baseline_items``): the export picked in the folder;
     nothing for a name that is not one of the folder's files, whatever path it spells."""
-    from xerscope.app.baseline_file import baseline_items
+    from xerscope.app.baseline.baseline_file import baseline_items
 
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
     monkeypatch.setenv("XERSCOPE_DATA_LOCKED", "true")
@@ -2124,7 +2124,7 @@ def _assert_anonymised(tables: dict, store, anonymous) -> None:
 
 
 def test_debug_diagnostic_leaves_the_app_anonymised(app, store, downloads):
-    from xerscope.app.diagnostic import diagnostic_frames
+    from xerscope.app.debug.diagnostic import diagnostic_frames
 
     tables = _debug_zip(app, downloads)
     assert set(tables) == {f"{name}.csv" for name in diagnostic_frames(store.latest, None, _p6())} | {
@@ -2353,7 +2353,7 @@ def _memo_runs(at) -> int:
 def _probe_script():
     import streamlit as st
 
-    from xerscope.app.cache import memo
+    from xerscope.app.page.cache import memo
 
     runs = st.session_state.setdefault("runs", [])
     memo(("probe",), lambda: runs.append(1))
@@ -2439,7 +2439,7 @@ def test_uploading_a_standard_with_a_builtin_id_is_refused(app):
 @pytest.fixture
 def lexicon_root(tmp_path, monkeypatch):
     """XERSCOPE_LEXICON with its three folders; the app's cached reads start and end empty."""
-    from xerscope.app import loading
+    from xerscope.app.files import loading
 
     for folder in ("generated", "curated"):
         (tmp_path / folder).mkdir()
@@ -2550,7 +2550,7 @@ def test_debug_names_a_curated_file_not_utf8_or_misshaped_and_the_gantt_still_re
 
 
 def test_generated_variants_are_read_less_the_curated_refusals(lexicon_root):
-    from xerscope.app import loading
+    from xerscope.app.files import loading
 
     (lexicon_root / "generated" / "variants.toml").write_text(
         '[[group]]\ncolumn = "PROJWBS.wbs_name"\nwords = ["fondation", "fondations"]\n'
@@ -3804,7 +3804,7 @@ def test_funnel_caption_names_the_standard_source_behind_an_exclusion_of_your_ow
     """An exclusion set in a company standard's TOML follows no Oracle or DCMA page: its step is sourced
     "xerscope", and the caption then names the standard's own ``source`` text, when it has one."""
     from xerscope.analysis.schedule.populations import Funnel, Step
-    from xerscope.app.sets import source_caption
+    from xerscope.app.page.sets import source_caption
 
     funnel = Funnel(pd.DataFrame(), steps=[Step("not complete", "xerscope", pd.DataFrame(), 0)])
     assert _shown(source_caption(funnel, "Internal procedure XYZ rev. A")) == "xerscope: Internal procedure XYZ rev. A"

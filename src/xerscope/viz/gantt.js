@@ -864,7 +864,7 @@ export default function (component) {
   // stay where the row was
   listenOnce(host, "xsOnScroll", "scroll", tip.hide);
   // a WBS row opens or closes; an activity row sends its row id ("a:<Activity ID>") and only
-  // that: the page reads every value it shows from the loaded schedule (app/task_panel.py)
+  // that: the page reads every value it shows from the loaded schedule (app/page/task_panel.py)
   // held, the row of a task opens Trace Logic on it; the sheet beside the chart has a button that does the same
   const taskAt = (event) => {
     const row = shown[rowIndexAt(event)];

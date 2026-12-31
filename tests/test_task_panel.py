@@ -1,4 +1,4 @@
-"""The activity panel under the Gantt (app/task_panel.py): only an Activity ID crosses from the
+"""The activity panel under the Gantt (app/page/task_panel.py): only an Activity ID crosses from the
 browser, every value is read from the loaded schedule, schedule text never becomes markup."""
 
 import dataclasses
@@ -6,7 +6,7 @@ import dataclasses
 import pandas as pd
 import pytest
 
-from xerscope.app import activity_details, task_panel
+from xerscope.app.page import activity_details, task_panel
 
 
 @pytest.mark.parametrize(
