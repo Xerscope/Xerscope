@@ -204,9 +204,9 @@ value is noted where it differs).
 Thresholds in hours as P6 compares them: `x` is the `limit_hours` parameter of P6-04, P6-05
 and P6-06 in `p6.toml` (the dialog's "x", 352 h). DCMA-06, DCMA-08 and DECM 06A211a take
 `limit_days` (44 working days of the activity's calendar; its calendar in the baseline for DCMA-08) the same way. Each threshold is a parameter
-of its own check with a default equal to the standard file's value (`LARGE_HOURS` in `p6/check_schedule.py`,
-`DCMA_HIGH_DAYS` and `DCMA_SLIP_DAYS` in `dcma/fourteen_point.py`, `HIGH_FLOAT_DAYS`, `SLIP_DAYS`,
-`STATUS_PERIOD_DAYS`, `RIDING_WINDOW_WD`, `RIDING_REMAINING_TOLERANCE_WD` in `decm/schedule_metrics.py`);
+of its own check with a default equal to the standard file's value (`LARGE_HOURS` in `p6/check_schedule/`,
+`DCMA_HIGH_DAYS` and `DCMA_SLIP_DAYS` in `dcma/fourteen_point/`, `HIGH_FLOAT_DAYS`, `SLIP_DAYS`,
+`STATUS_PERIOD_DAYS`, `RIDING_WINDOW_WD`, `RIDING_REMAINING_TOLERANCE_WD` in `decm/schedule_metrics/`);
 `test_threshold_defaults_of_the_rules_equal_the_standard_files` keeps the two equal. P6's 352 h is not
 derived from DCMA's 44 days. Targets are the Check Schedule dialog defaults as the P6 EPPM 25 help
 states them (strict comparisons: "less than 5%", "greater than 90%"), except BEI: the help
@@ -318,7 +318,7 @@ Source string: "xerscope: analysis/schedule/cpm/, validated against P6-scheduled
 | `lag` with `unit = "project_pct"` | links `links` | `lag_hr` compared with `value / 100 × project_work_hours`, the working hours from `planned_start` to `finish_date` on the project's default calendar (`Snapshot.project_work_hours`); n/a without those dates | % | same checklist: "lag relationships that exceed 10 % of the project's Total Duration"; maintainer's decision (2026-11-19): total duration = working hours of the project, lag in hours as stored | test_lag_limit_as_a_share_of_the_project_working_hours |
 | `no_resource` with `kind = "labour_units"` | `exclude` applied | `labor_budget_hr` is 0 or blank (and no expense when ``expenses_count``) | % | same checklist: "activities have resource labour units" | test_no_resource_can_require_budgeted_labour_units |
 
-### 2.6 Critical path rules (dcma/fourteen_point.py `dcma_13_cpli`, `dcma_12_critical_path_test`; cpm/critical_path_test.py)
+### 2.6 Critical path rules (dcma/fourteen_point/ `dcma_13_cpli`, `dcma_12_critical_path_test`; cpm/critical_path_test.py)
 
 **CPLI.** n/a without a data date or without open work. With a Must Finish By
 (`PROJECT.plan_end_date`): `end` = the finish driver (`populations.finish_driver`), the not
@@ -328,7 +328,7 @@ project_working_days(data date, end.finish)`; `TF =
 project_working_days(end.finish, end.late_end_date)`, negative when the late finish comes first
 (without a stored late finish, `end.total_float_hr_cnt / project calendar hours_per_day`), n/a when
 that float is blank (a missing float is not 0). Without a Must Finish
-By (`_baseline_margin`): `end` = the open, not LOE finish milestone (`TT_FinMile`) with the latest
+By (`_last_milestone_margin`): `end` = the open, not LOE finish milestone (`TT_FinMile`) with the latest
 `finish` (of several ending at that instant: the least margin to its baseline finish, then the
 lowest Activity ID; a tied milestone without a baseline finish gives n/a; the note names the
 others, as it does under a Must Finish By); `CPL` as above to its stored finish; `TF =

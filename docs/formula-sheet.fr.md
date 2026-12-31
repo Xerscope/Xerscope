@@ -357,7 +357,7 @@ Tableau 9. Documents associés
 | Formules 2.3 | [Formules, DCMA 14-Point](formulas.md#23-dcma-14-point-standardsdcmatoml-standard-id-dcma) |
 | Formules 2.4 | [Formules, Integrity](formulas.md#24-integrity-standardsintegritytoml-standard-id-integrity) |
 | Formules 2.5 | [Formules, règles pour un standard d'entreprise](formulas.md#25-rules-for-a-company-standard-only-analysisqualityrules-listed-by-xerscope-standards---rules) |
-| Formules 2.6 | [Formules, règles du chemin critique](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmcritical_path_testpy) |
+| Formules 2.6 | [Formules, règles du chemin critique](formulas.md#26-critical-path-rules-dcmafourteen_point-dcma_13_cpli-dcma_12_critical_path_test-cpmcritical_path_testpy) |
 | Formules 3 | [Formules, valeur acquise](formulas.md#3-earned-value-analysisschedulebaseline-analysisagainst_baselineevm) |
 | Formules 4 | [Formules, avancement](formulas.md#4-progress-analysisupdatesprogress-storepy) |
 | Formules 5 | [Formules, journal des modifications](formulas.md#5-changelog-analysisupdateschangelog) |
@@ -379,7 +379,7 @@ Tableau 9. Documents associés
 ## P6 Check Schedule
 
 Le standard `P6` (`standards/p6.toml`, nom `P6 Check Schedule`) contient 18 contrôles, à raison
-d'une fonction par contrôle dans `analysis/quality/p6/check_schedule.py`. L'application les affiche sur la
+d'une fonction par contrôle dans `analysis/quality/p6/check_schedule/`. L'application les affiche sur la
 page **Schedule health** (Santé du planning) : tableau des résultats, **Detail by check** (Détail
 par contrôle), **Trend across updates** (Tendance au fil des mises à jour). Elle les affiche un par
 un sur la page **Audit**. La commande est `xerscope check FILE --standard P6`.
@@ -560,7 +560,7 @@ associés.
 ## DCMA DECM v8.0
 
 Le standard `DECM` (`standards/decm.toml`, nom `DCMA DECM v8.0 (schedule)`) contient 16 contrôles du
-Guideline 6, à raison d'une fonction par contrôle dans `analysis/quality/decm/schedule_metrics.py`.
+Guideline 6, à raison d'une fonction par contrôle dans `analysis/quality/decm/schedule_metrics/`.
 L'application les affiche sur les pages **Schedule health** et **Audit**. La commande est
 `xerscope check FILE --standard DECM`.
 
@@ -737,7 +737,7 @@ associés.
 ## DCMA 14-Point
 
 Le standard `DCMA` (`standards/dcma.toml`, nom `DCMA 14-Point`) contient 14 contrôles, à raison
-d'une fonction par contrôle dans `analysis/quality/dcma/fourteen_point.py`. L'application les affiche sur
+d'une fonction par contrôle dans `analysis/quality/dcma/fourteen_point/`. L'application les affiche sur
 les pages **Schedule health** et **Audit**. La commande est `xerscope check FILE --standard DCMA`.
 
 La source est DCMA-EA PAM 200.1 (octobre 2012), citée par section. Les limites de Lag sont en heures
@@ -949,7 +949,7 @@ associés.
 
 - Tous les contrôles sur les activités : un jalon est le type d'activité de P6. Une activité d'un
   autre type sans durée initiale reste donc dans la population, sauf dans DCMA-10 et DCMA-14
-  (docstring de `_discrete_tasks`).
+  ([normes, DCMA 14-Point](standards.md#dcma-14-point-legacy)).
 - DCMA-02, DCMA-03 et DCMA-04 : une relation compte quand son successeur est conservé. C'est la
   lecture que fait xerscope de la section 4.0, qui nomme des tâches et non des relations (docstrings
   des règles).

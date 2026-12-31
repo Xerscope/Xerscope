@@ -161,7 +161,7 @@ Week-over-week analysis becomes a groupby; Plotly and Power BI read the same fra
 
 | Module | Input → output | Notes |
 |---|---|---|
-| `quality/p6/check_schedule.py`, `quality/dcma/fourteen_point.py`, `quality/decm/schedule_metrics.py`, `quality/integrity.py` | context → `RuleOutput(flagged, numerator, denominator, value)` | the built-in standards: one explicit function per check (`p6_01_logic`, `dcma_06_high_float`, `decm_06a211a_high_float`, `int_01_recalculated`…), its docstring quoting the source |
+| `quality/p6/check_schedule/`, `quality/dcma/fourteen_point/`, `quality/decm/schedule_metrics/`, `quality/integrity.py` | context → `RuleOutput(flagged, numerator, denominator, value)` | the built-in standards: one explicit function per check (`p6_01_logic`, `dcma_06_high_float`, `decm_06a211a_high_float`, `int_01_recalculated`…), its docstring quoting the source |
 | `schedule/populations/` | snapshot → named, sourced population steps (`EXCLUSIONS`, `Funnel`) and the other building blocks (with a predecessor, into open work…) | the one vocabulary of exclusions (complete, LOE, milestones…) that every standard's checks and the parameterised rules use |
 | `quality/rules/` | the `@rule` registry (`RULES`); `AnalysisContext` + parameters → `RuleOutput` | parameterised rules (`exclude`, `links`, `op`, `value`, `unit`…) for your own standard, and helpers shared with the explicit checks |
 | `quality/standards.py` | TOML → `Standard(metrics)` (`load_standard`, `builtin_standards`, `discover_standards`, `template_text`) | validated on load (rule, parameter names, population keywords, target syntax) |

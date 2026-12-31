@@ -16,18 +16,18 @@ MAX_LINES = 12
 # Docstrings over MAX_LINES on main at f98589e. An entry goes when its docstring is shortened
 # (a worked example moves to docs/, next to the test that proves its values); none is added.
 LONG = {
-    "analysis/quality/dcma/fourteen_point.py:dcma_11_missed_tasks",
-    "analysis/quality/dcma/fourteen_point.py:dcma_13_cpli",
-    "analysis/quality/dcma/fourteen_point.py:dcma_14_bei",
-    "analysis/quality/decm/schedule_metrics.py:decm_06a212a_out_of_sequence",
-    "analysis/quality/decm/schedule_metrics.py:decm_06a506b_forecast_dates_before_status_date",
-    "analysis/quality/decm/schedule_metrics.py:decm_06a506c_riding_status_date",
+    "analysis/quality/dcma/fourteen_point/missed_tasks.py:dcma_11_missed_tasks",
+    "analysis/quality/dcma/fourteen_point/cpli.py:dcma_13_cpli",
+    "analysis/quality/dcma/fourteen_point/bei.py:dcma_14_bei",
+    "analysis/quality/decm/schedule_metrics/out_of_sequence.py:decm_06a212a_out_of_sequence",
+    "analysis/quality/decm/schedule_metrics/status_date.py:decm_06a506b_forecast_dates_before_status_date",
+    "analysis/quality/decm/schedule_metrics/riding.py:decm_06a506c_riding_status_date",
     "analysis/quality/integrity.py:int_08_unsatisfied_relationships",
-    "analysis/quality/p6/check_schedule.py:p6_16_dangling_start",
-    "analysis/quality/p6/check_schedule.py:p6_17_dangling_finish",
+    "analysis/quality/p6/check_schedule/sequence.py:p6_16_dangling_start",
+    "analysis/quality/p6/check_schedule/sequence.py:p6_17_dangling_finish",
     "viz/charts.py:build_mta",
 }
-MAX_DEBT = 170  # (file, rule) pairs of [tool.ruff.lint.per-file-ignores] under src/
+MAX_DEBT = 161  # (file, rule) pairs of [tool.ruff.lint.per-file-ignores] under src/
 
 
 def _docstrings(tree: ast.AST, prefix: str = ""):

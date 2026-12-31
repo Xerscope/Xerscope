@@ -341,7 +341,7 @@ Table 9. Related documents
 | Formulas 2.3 | [Formulas, DCMA 14-Point](formulas.md#23-dcma-14-point-standardsdcmatoml-standard-id-dcma) |
 | Formulas 2.4 | [Formulas, Integrity](formulas.md#24-integrity-standardsintegritytoml-standard-id-integrity) |
 | Formulas 2.5 | [Formulas, rules for a company standard](formulas.md#25-rules-for-a-company-standard-only-analysisqualityrules-listed-by-xerscope-standards---rules) |
-| Formulas 2.6 | [Formulas, critical path rules](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmcritical_path_testpy) |
+| Formulas 2.6 | [Formulas, critical path rules](formulas.md#26-critical-path-rules-dcmafourteen_point-dcma_13_cpli-dcma_12_critical_path_test-cpmcritical_path_testpy) |
 | Formulas 3 | [Formulas, earned value](formulas.md#3-earned-value-analysisschedulebaseline-analysisagainst_baselineevm) |
 | Formulas 4 | [Formulas, progress](formulas.md#4-progress-analysisupdatesprogress-storepy) |
 | Formulas 5 | [Formulas, changelog](formulas.md#5-changelog-analysisupdateschangelog) |
@@ -363,7 +363,7 @@ Table 9. Related documents
 ## P6 Check Schedule
 
 The standard `P6` (`standards/p6.toml`, name `P6 Check Schedule`) holds 18 checks, one function each
-in `analysis/quality/p6/check_schedule.py`. The app shows them on the **Schedule health** page (results
+in `analysis/quality/p6/check_schedule/`. The app shows them on the **Schedule health** page (results
 table, **Detail by check**, **Trend across updates**) and one at a time on the **Audit** page; the
 command is `xerscope check FILE --standard P6`.
 
@@ -532,7 +532,7 @@ The following readings are marked as unresolved in the code or in the related do
 ## DCMA DECM v8.0
 
 The standard `DECM` (`standards/decm.toml`, name `DCMA DECM v8.0 (schedule)`) holds 16 checks of
-Guideline 6, one function each in `analysis/quality/decm/schedule_metrics.py`. The app shows them on the
+Guideline 6, one function each in `analysis/quality/decm/schedule_metrics/`. The app shows them on the
 **Schedule health** and **Audit** pages; the command is `xerscope check FILE --standard DECM`.
 
 The source of each check is its specification sheet of the DCMA EVMS Compliance Metrics v8.0,
@@ -691,7 +691,7 @@ The following readings are marked as unresolved in the code or in the related do
 ## DCMA 14-Point
 
 The standard `DCMA` (`standards/dcma.toml`, name `DCMA 14-Point`) holds 14 checks, one function each
-in `analysis/quality/dcma/fourteen_point.py`. The app shows them on the **Schedule health** and **Audit**
+in `analysis/quality/dcma/fourteen_point/`. The app shows them on the **Schedule health** and **Audit**
 pages; the command is `xerscope check FILE --standard DCMA`.
 
 The source is DCMA-EA PAM 200.1 (October 2012), cited by section. Lag limits are in hours as
@@ -883,8 +883,8 @@ The demo series has no Must Finish By: CPL is 156 wd to `M9999`, TF is −15 wd,
 The following readings are marked as unresolved in the code or in the related documents.
 
 - Every check on activities: a milestone is the P6 activity type, so an activity of another type
-  without an original duration stays in the population, except in DCMA-10 and DCMA-14 (docstring of
-  `_discrete_tasks`).
+  without an original duration stays in the population, except in DCMA-10 and DCMA-14 ([Standards,
+  DCMA 14-Point](standards.md#dcma-14-point-legacy)).
 - DCMA-02, DCMA-03 and DCMA-04: a relationship counts when its successor is kept, xerscope's
   reading of section 4.0, which names tasks and not relationships (rule docstrings).
 - DCMA-05: a hard secondary constraint counts, and an activity with two hard constraints is

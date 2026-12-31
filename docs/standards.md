@@ -72,7 +72,7 @@ Invalid Progress Dates is one check of the dialog but two lines of the report (b
 date, each with its own target, P6 Professional 26.8): P6-10a and P6-10b.
 P6-15 to P6-17 (out of sequence, dangling start, dangling finish) are not in 101248; they
 are written from R1 alone, and their open points are marked `UNRESOLVED` in the
-rule docstrings (`analysis/quality/p6/check_schedule.py`). Among them: P6-16 and P6-17 read the
+rule docstrings (`analysis/quality/p6/check_schedule/`). Among them: P6-16 and P6-17 read the
 relationships the project holds (`Snapshot.relationships`), not the external-link flags P6-01 reads
 (46291). A predecessor in a project that is not in the file is dropped by the model, so it neither
 makes a task dangling nor drives it; a successor in another project belongs to that project's
@@ -285,6 +285,12 @@ no detail planning period (DCMA-08: every baseline start qualifies).
 | 12 | Critical path test | +600 wd on the first open activity of the longest path moves the finish as much | pass |
 | 13 | CPLI | (CPL + TF) / CPL, in working days of the project calendar; with a Must Finish By, CPL to the last open task and TF its late finish minus its finish; without one, CPL and TF both on the open finish milestone ending last, TF being its margin to its baseline finish, its constraints named in the note and not read (with a Must Finish By, n/a when the driver has no float; without one, n/a without a baseline, an open finish milestone or its baseline finish) | ≥ 0.95 |
 | 14 | BEI | completed (actual finish ≤ data date) / due (baseline finish ≤ data date), both by calendar day (PAM steps 2 and 5 use the same bound); tasks with no original duration out (PAM step 1) | ≥ 0.95 |
+
+**Milestones and zero durations.** UNRESOLVED: a milestone is the P6 activity type; an activity of another
+type with no original duration stays in the population of §4.0. Only §3.1.2.4 step 1 ("zero duration tasks
+(milestones)", DCMA-14) and §4.10 ("tasks with durations greater than zero", DCMA-10) name the duration, and
+those two checks leave such an activity out. Step 1 equates the two, and in MS Project, which the pamphlet
+describes, a milestone is a zero duration task: read that way, §4.0 would remove it from every check.
 
 **Logic and level of effort.** UNRESOLVED: §4.1 does not say whether a link to or from a level of effort is
 the logic of a task. DCMA-01 counts it, as predecessor and as successor.

@@ -2961,9 +2961,10 @@ def test_dcma_14_leaves_out_zero_duration_tasks_and_says_so():
 
 @pytest.mark.oracle("characterization")
 def test_zero_duration_task_characterization():
-    """UNRESOLVED (_discrete_tasks, fourteen_point.py): PAM 200.1 §4.0 excludes milestones and does not
-    name the duration. Pinned reading: ZERO, a TT_Task with no original duration, is a task of every
-    check but the two whose text names the duration, DCMA-10 (§4.10) and DCMA-14 (§3.1.2.4 step 1).
+    """UNRESOLVED (without_loe_and_milestones, fourteen_point/population.py): PAM 200.1 §4.0 excludes
+    milestones and does not name the duration. Pinned reading: ZERO, a TT_Task with no original duration,
+    is a task of every check but the two whose text names the duration, DCMA-10 (§4.10) and DCMA-14
+    (§3.1.2.4 step 1).
 
     ZERO, A and NONE: not started, no logic, planned finish 2026-02-27 before the status date; A alone
     has a resource. Population 3 where ZERO stays, 2 where it is left out.
@@ -2991,8 +2992,8 @@ def test_zero_duration_task_characterization():
 
 @pytest.mark.oracle("characterization")
 def test_links_into_a_zero_duration_task_characterization():
-    """UNRESOLVED (_discrete_tasks, fourteen_point.py): ZERO, a TT_Task with no original duration, is a
-    task of the relationship checks too. A -> ZERO (FS, lag 8 h) and ZERO -> B (FS, lag 0): both
+    """UNRESOLVED (without_loe_and_milestones, fourteen_point/population.py): ZERO, a TT_Task with no
+    original duration, is a task of the relationship checks too. A -> ZERO (FS, lag 8 h) and ZERO -> B (FS, lag 0): both
     relationships are checked by DCMA-02, DCMA-03 and DCMA-04, and the lag into ZERO is counted.
     """
     s = snap(

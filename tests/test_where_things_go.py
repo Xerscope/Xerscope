@@ -31,7 +31,7 @@ TWO_FILE_JOINS_ON_TASK_ID = {
 # down: the division moves to ``calendar.hours_to_days``, which rounds the same way everywhere.
 MAX_BARE_DIVISIONS = {
     "analysis/schedule/cpm/critical_path_test.py": 1,
-    "analysis/quality/dcma/fourteen_point.py": 1,
+    "analysis/quality/dcma/fourteen_point/cpli.py": 1,
     "analysis/against_baseline/evm/plan_reached.py": 1,
     "analysis/updates/forensics/finish_holder.py": 1,
 }

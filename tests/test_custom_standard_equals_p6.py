@@ -1,7 +1,7 @@
 """A custom standard of generic rules, set like each P6 Check Schedule check, against that check.
 
 What this file proves, check by check: the generic rule of ``analysis/quality/rules/`` with the parameters
-``CUSTOM`` gives (read off the code of ``analysis/quality/p6/check_schedule.py``) returns what the P6 check
+``CUSTOM`` gives (read off the code of ``analysis/quality/p6/check_schedule/``) returns what the P6 check
 returns, on the same snapshot: status, numerator, denominator, value, the flagged tasks (or links) and
 the rows of the population behind the denominator. The expected values are the P6 check's own output,
 not numbers written here. Cases: the 8 files of the demo series (baseline = first file) and schedules
@@ -14,7 +14,7 @@ A pair that differs fails; nothing is adjusted or marked expected-failure.
 
 P6 checks with no generic equivalent (no parameter reproduces the population):
 
-- P6-13 BEI: the denominator is every baseline task (check_schedule.py p6_13_bei), where ``bei`` counts only
+- P6-13 BEI: the denominator is every baseline task (check_schedule/performance.py p6_13_bei), where ``bei`` counts only
   the baseline tasks due by the status date (``due_from = "baseline"``) or the schedule's own due tasks
   (``"snapshot"``); no parameter lifts the due-date filter.
 - P6-15 Out of Sequence: the test reads the status of the predecessor (open FS predecessor, SS predecessor

@@ -256,7 +256,7 @@ EDGES = {
     "begin": {"en": ["beginning of", "start of"], "fr": ["debut", "debut de", "debut du", "le debut de"]},
 }
 BETWEEN = {"en": ["between"], "fr": ["entre"]}
-CONSTRAINTS = {  # P6 Professional sets (101248): see analysis/quality/p6/check_schedule.py
+CONSTRAINTS = {  # P6 Professional sets (101248): see analysis/quality/p6/check_schedule/
     "any": {
         "en": ["constraint", "constraints", "constrained"],
         "fr": _forms(("contrainte", "contraint"), ("", "s", "e", "es")),

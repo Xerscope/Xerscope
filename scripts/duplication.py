@@ -4,7 +4,7 @@ Each function is normalised: its name, decorators, docstring and annotations dro
 (variables, arguments, called functions, module constants, handled exceptions, nested
 functions) replaced by `_`, every literal by `...`. Attribute names, the names of keyword
 arguments, operators and the shape of the tree are kept: `row.finish` and
-`row.start` differ, `_links(context)` and `_links_into_open_tasks(context)` do not.
+`row.start` differ, `checked_links(context)` and `open_successor_link_funnel(context)` do not.
 
 - type 1 (exact) and type 2 (renamed variables, changed literals): normalised trees equal;
 - type 3 (statements added, removed or changed): the normalised node sequences match at
