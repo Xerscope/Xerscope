@@ -31,7 +31,7 @@
 # One change to its login codes, internal/onetimeaccess/service.go (ADR-0048; ASVS 6.3.1): 12 characters for
 # every duration. The release makes 6 for one of 15 minutes or less. The build fails in the same way.
 
-FROM ghcr.io/voidzero-dev/vite-plus:1.11.1@sha256:cea1da65890c421763de4bda5c91ee91ba874c8a31961ca775bf4fae4b3a0199 AS pages
+FROM ghcr.io/voidzero-dev/vite-plus:1.12.0@sha256:3f8cc3c3c4e1ae9f506a369ac9552774e8bb51c32546f35a5dd2d41f6a49be2a AS pages
 ENV CI=true
 WORKDIR /app
 ADD --chown=vp:vp https://github.com/pocket-id/pocket-id.git#c0abd9322d0a67e200434baacc662e9c7cde1389 .
