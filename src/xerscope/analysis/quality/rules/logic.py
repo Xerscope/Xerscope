@@ -38,14 +38,12 @@ def missing_logic(
 
     Counts: open-ended / checked
 
-    Tasks without a predecessor or a successor (open ends).
-
-    ``pred_exempt`` / ``succ_exempt`` pass one side for: started, start_milestone,
-    finish_milestone, project_start, project_finish (every task on the earliest start or the
-    latest finish), single_project_start, single_project_finish (that task only when it is
-    alone there: two tasks sharing the date are both flagged). ``external_passes`` counts links to
-    other projects. ``dangling`` also flags a start not driven by any FS/SS predecessor
-    or a finish that drives no FS/FF successor; an end without a link is never dangling.
+    Tasks without a predecessor or a successor (open ends). ``pred_exempt`` / ``succ_exempt`` pass one
+    side for: started, start_milestone, finish_milestone, project_start, project_finish (every task on
+    the earliest start or latest finish), single_project_start, single_project_finish (only when alone
+    there: two tasks sharing the date are both flagged). ``external_passes`` counts links to other
+    projects. ``dangling`` also flags a start not driven by any FS/SS predecessor or a finish that drives
+    no FS/FF successor, an external link read by its type (DECM 06A204b); no link, no dangling end.
     """
     funnel = activities_funnel(context, exclude)
     population = funnel.rows
@@ -117,13 +115,13 @@ def _is_dangling_start(
 ) -> pd.Series:
     """Tell where there is a predecessor but none FS or SS, so nothing drives the start.
 
-    A started task needs no driver; a link from another project or the project's first task passes.
+    A started task needs no driver; an FS or SS link from another project or the project's first task passes.
     """
     return (
         has_predecessor
         & ~has_driving_predecessor(population["task_code"], relationships)
         & ~population["is_started"]
-        & ~population["has_external_pred"]
+        & ~population["has_external_driving_pred"]
         & ~is_project_start
     )
 
@@ -133,12 +131,12 @@ def _is_dangling_finish(
 ) -> pd.Series:
     """Tell where there is a successor but none FS or FF, so the finish drives nothing.
 
-    A link to another project or the project's last task passes.
+    An FS or FF link to another project or the project's last task passes.
     """
     return (
         has_successor
         & ~has_driving_successor(population["task_code"], relationships)
-        & ~population["has_external_succ"]
+        & ~population["has_external_driving_succ"]
         & ~is_project_finish
     )
 
@@ -153,7 +151,8 @@ def dangling(context, end: Literal["start", "finish"] = "finish", exclude: Names
 
     ``end = "start"``: has predecessors but none FS or SS (the start floats free).
     ``end = "finish"``: has successors but none FS or FF (the finish drives nothing).
-    Tasks with no logic at all on that end are left to ``missing_logic``.
+    A link to another project counts by its type (DECM 06A204b). Tasks with no logic at all on
+    that end are left to ``missing_logic``.
     """
     funnel = activities_funnel(context, exclude)
     if end == "start":
@@ -162,11 +161,11 @@ def dangling(context, end: Literal["start", "finish"] = "finish", exclude: Names
     relationships = context.snapshot.relationships
     codes = population["task_code"]
     if end == "start":
-        has_logic = codes.isin(relationships["succ_code"])
-        is_driven = has_driving_predecessor(codes, relationships)
+        has_logic = codes.isin(relationships["succ_code"]) | population["has_external_pred"]
+        is_driven = has_driving_predecessor(codes, relationships) | population["has_external_driving_pred"]
     else:
-        has_logic = codes.isin(relationships["pred_code"])
-        is_driven = has_driving_successor(codes, relationships)
+        has_logic = codes.isin(relationships["pred_code"]) | population["has_external_succ"]
+        is_driven = has_driving_successor(codes, relationships) | population["has_external_driving_succ"]
     flagged = population[has_logic & ~is_driven]
     return RuleOutput(flagged_activities(flagged), len(flagged), len(population), checked=population, funnel=funnel)
 
