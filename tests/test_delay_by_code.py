@@ -405,6 +405,54 @@ def test_work_complete_ahead_under_progress_override_frees_the_finish():
     assert (result.slip_wd, result.together_wd, result.unattributed_wd) == (5.0, 5.0, 0.0)
 
 
+# --- a successor of work that started or was done early -------------------------------------------------
+#
+# Behind SS out of work under way, the early start of M is larger than the lag not yet elapsed. N follows
+# M, whose remaining work, or whose open predecessor, still holds it: N is not charged with a delay it
+# does not have. Read on Monday 23 March, from Monday 9. H is not finished: the remaining work of R,
+# which it holds, waits for it.
+
+MONDAY = "2026-03-09 08:00"
+
+
+def read_behind_held_work(old, new, links, **options):
+    codes = [(task["task_code"], "Discipline", task["task_code"]) for task in old]
+    project = dict(codes=codes, sched={"sched_lag_early_start_flag": "Y", **options})
+    old = snap(old, links, data_date=MONDAY, **project)
+    return delay_by_code(old, snap(new, links, data_date="2026-03-23 08:00", **project), "Discipline")
+
+
+@pytest.mark.oracle("property")
+def test_a_successor_of_work_done_early_is_not_charged_for_the_hold_it_passes_on():
+    """H -FS-> R -SS 12 days-> M -FF 15 days-> N. M is done 13 to 18 March, weeks early. N has not started
+    and keeps its 6 days: planned 21 to 28 April, it is 17 to 24 April in the half-step, so it lost nothing."""
+    links = [("H", "R", "FS", 8), ("R", "M", "SS", 96), ("M", "N", "FF", 120)]
+    n_planned = todo("N", **hours(48))
+    result = read_behind_held_work(
+        [todo("H", **hours(72)), under_way("R", "06", 16, 16), todo("M", **hours(32)), n_planned],
+        [under_way("H", "09", 72, 72), under_way("R", "06", 16, 8), finished("M", "13", "18", 32), n_planned],
+        links,
+    )
+    assert alone(result)["N"] >= 0.0
+
+
+@pytest.mark.oracle("property")
+def test_a_successor_pushed_by_work_started_early_is_not_charged():
+    """H -FS-> R -SS-> M -SF 30 days-> N. M started on 11 March, ahead of R's remaining work. N has not
+    started and keeps its 4 days: it is later in the half-step only because M's remaining work waits."""
+    links = [("H", "R", "FS", -8), ("R", "M", "SS", 4), ("M", "N", "SF", 240)]
+    r_under_way = active("R", act_start_date="2026-02-26 08:00", **hours(24))
+    m_started = active("M", act_start_date="2026-03-11 08:00", target_drtn_hr_cnt="32", remain_drtn_hr_cnt="96")
+    n_planned = todo("N", **hours(32))
+    result = read_behind_held_work(
+        [todo("H", **hours(80)), r_under_way, todo("M", **hours(32)), n_planned],
+        [under_way("H", "09", 80, 80), r_under_way, m_started, n_planned],
+        links,
+        sched_calendar_on_relationship_lag="rcal_Successor",
+    )
+    assert alone(result)["N"] >= 0.0
+
+
 # --- the replays compute early dates only --------------------------------------------------------------
 
 

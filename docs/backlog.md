@@ -89,9 +89,11 @@ identical (12 differ).
       start of S is the data date (xerscope) or the remaining start of P.
 - [ ] **SF out of work under way under Progress Override** (`cpm.py pred_bounds`): read on one probe activity of
       P6 23.12.1 (ZZ-CPP-SPLO S5). The same pair after F9 in 26.8 would confirm it.
-- [ ] **Delay by code, early start behind an SS out of work under way** (`delay_by_code.py _with_leads`): the
-      lead replayed lays at most the lag not yet elapsed, so the gain is read as duration, or under the value of
-      an activity that follows (docs/formulas.md 5.4). It needs another way to put an early start back
+- [ ] **Delay by code, early start behind an SS or SF out of work under way** (`delay_by_code.py _with_leads`):
+      the lead replayed lays at most the lag not yet elapsed, so the gain is read as duration, or under the value
+      of an activity that follows (docs/formulas.md 5.4). Taking the lead from a milestone at the remaining start
+      does not do: what follows the activity led is then no longer held by its remaining work, or by its open
+      predecessor, and is charged a delay it does not have. It needs another way to put an early start back
       (ADR-0033); no P6 reading is involved.
 - [ ] **Longest path when As Late As Possible work ends last** (`cpm.py longest_path`): it starts from the finish
       before the slides, and on corpus H10-10 it is empty. A P6 schedule of such a project, its Longest Path
