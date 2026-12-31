@@ -41,6 +41,18 @@ def driving(tasks, preds, **kw) -> dict[tuple[str, str], bool]:
 # --- hand cases --------------------------------------------------------------------------
 
 
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("link_type", ["FS", "SS", "FF", "SF"])
+def test_a_lag_that_leaves_the_calendar_is_refused_the_same_way_on_p6s_dates(link_type):
+    """A lag of 1 000 000 h, the longest accepted, is 125 000 days of 8 h: past the year 2262 on C8. The dates
+    P6 stored are read with the same typed refusal as a recalculation."""
+    stored = dict(early_start_date="2026-03-02 08:00", early_end_date="2026-03-06 17:00")
+    snapshot = snap([todo("A", **stored), todo("B", **stored)], [("A", "B", link_type, cpm.MAX_HOURS)])
+    for read_links in (cpm.schedule, cpm.driving_on_p6_dates):
+        with pytest.raises(cpm.ScheduleError, match="schedulable range"):
+            read_links(snapshot)
+
+
 @pytest.mark.oracle("standard")
 def test_fs_over_a_weekend_drives():
     """A (40 h) from Mon 2026-03-02 08:00 finishes Fri 03-06 17:00; B FS 0 starts Mon 03-09 08:00.

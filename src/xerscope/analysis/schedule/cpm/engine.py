@@ -71,7 +71,9 @@ def driving_on_p6_dates(snapshot: Snapshot) -> pd.DataFrame:
 
     Raises as ``schedule`` does on a file it cannot read a network from.
     """
-    return driving_links_on_p6_dates(Recalculation(snapshot, {}, Options.from_snapshot(snapshot)))
+    return _refusing_dates_out_of_range(
+        lambda: driving_links_on_p6_dates(Recalculation(snapshot, {}, Options.from_snapshot(snapshot)))
+    )
 
 
 def has_same_inputs(one: Snapshot, other: Snapshot) -> bool:
@@ -134,8 +136,15 @@ def _recalculated(
 ) -> Schedule:
     """Run ``passes`` on a snapshot, a date the time axis cannot hold refused as a ``ScheduleError``."""
     refuse_unbounded_delays(extra_hours or {})
+    return _refusing_dates_out_of_range(
+        lambda: passes(Recalculation(snapshot, extra_hours or {}, options or Options.from_snapshot(snapshot), base))
+    )
+
+
+def _refusing_dates_out_of_range(read: Callable):
+    """Return what ``read`` returns, a date the time axis cannot hold refused as a ``ScheduleError``."""
     try:
-        return passes(Recalculation(snapshot, extra_hours or {}, options or Options.from_snapshot(snapshot), base))
+        return read()
     except ScheduleError:
         raise
     except (OverflowError, OutOfBoundsDatetime) as exc:  # past the year 2262

@@ -159,6 +159,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- A lag too long for the calendar is refused as a schedule that cannot be read, also on P6's stored dates.
 - Late dates passed: an update without a data date gives no row instead of an error.
 - Missed commitments: a series of one update gives no row instead of an error.
 - Delay analysis and Gantt: the own delays, the longest path moves and the link types of a tied pair come in the same order from one run to the next.
