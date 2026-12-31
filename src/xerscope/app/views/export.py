@@ -105,8 +105,8 @@ extract = built_download(
     build_key="anon_build",
     icon=":material/visibility_off:",
     help_text="Rebuilds every loaded file and the separate baseline file with new Task IDs, WBS, project, "
-    "resource and calendar names; dates, durations, units and logic unchanged. Use it to share a schedule "
-    "P6 and xerscope compute the same results on, save DCMA-10 on a task loaded by cost alone.",
+    "resource and calendar names; dates, durations, units and logic unchanged, costs 0. Use it to share a schedule "
+    "P6 and xerscope compute the same dates, floats and checks on, save DCMA-10 on a task loaded by cost alone.",
     spinner=f"Anonymizing {len(items) + len(baselines)} file(s)…",
     anonymous=True,
     suffix=False,

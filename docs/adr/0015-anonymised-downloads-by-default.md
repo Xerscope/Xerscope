@@ -135,8 +135,8 @@ the engine it scored ([ADR-0042](0042-ask-proposes-filters-the-reader-picks.md))
 Positive:
 
 - A download can be shared without exposing names, codes, users, free text or costs, and P6
-  and xerscope compute the same results on the anonymised XER (`tests/test_anonymize.py`). One exception
-  since 2026-12-26: costs are written 0 and DCMA-10 reads them, so it takes a task loaded by cost alone as not
+  and xerscope compute the same dates, floats and checks on the anonymised XER (`tests/test_anonymize.py`). One
+  exception since 2026-12-26: costs are written 0 and DCMA-10 reads them, so it takes a task loaded by cost alone as not
   loaded in the copy ([backlog](../backlog.md)).
 - The default is the safe one; plain downloads need a deliberate switch per session.
 - Lists, Power BI tables, diagnostic and extract of one session share the same new codes.

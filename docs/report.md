@@ -138,6 +138,6 @@ dates, every change and its reason, out-of-sequence work, moves of the longest p
   change for an Activity ID holding a digit (three characters or more, digits alone included) and for a value of
   several words, both found in any letter case. Any other match refuses the text without being named, also beside a
   word that is: a name, a code value or a WBS code of one word, an ID without a digit (each in its own case only), a
-  file name. A value of one or two characters is not searched for, nor one without a letter other than such an ID. An
-  ID equal to a quantity ("120") refuses the quantity too. A name the files do not hold, such as a client's, cannot be
-  recognized.
+  file name of one word. A value of one or two characters is not searched for, nor one without a letter other than
+  such an ID. An ID equal to a quantity ("120") refuses the quantity too. A name the files do not hold, such as a
+  client's, cannot be recognized.

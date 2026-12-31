@@ -472,9 +472,12 @@ If you choose **Separate baseline file** instead, one baseline of the export ser
 update only. **Baseline read from the P6 XML export** starts on the baseline that the latest update
 names, or on the only one of the file; otherwise nothing is chosen, and **Done** waits until you
 pick one. The earlier updates keep the baseline you picked when they were the latest, else the one
-their file names when their file or the export holds it. On the command line, `--baseline` also
-takes a P6 XML export: it reads the export's Project Baseline, else its only baseline, and does not
-look at the baseline each update names.
+their file names when their file or the export holds it.
+
+On the command line, `--baseline` also takes a P6 XML export. `check` reads for each update the baseline that update
+names; `report` reads the one the latest update of the report names and uses it for every update; `pv-compare` reads one
+update. When the update names none, or one the export does not hold, the three commands read the export's Project
+Baseline, else its only baseline; with several and no Project Baseline, they stop and list them.
 
 To offer baseline files that must never be read as updates, put them (`.xer` files or P6 XML
 exports) in a subfolder named `baselines` of the folder of the updates. Choose **Separate
@@ -1564,7 +1567,7 @@ This list is the one place where the guide says what the project's automated tes
   on it.
 - P6 Professional 24: no output of that version is among the test references.
 - Docker: the project's CI builds the image, starts a container, reads its health route and a
-  mounted folder. No test starts the container with `docker compose up` and the root
+  mounted folder, and runs every page inside the image on the demo files. No test starts the container with `docker compose up` and the root
   `compose.yaml`.
 - A browser: the automated tests drive the pages without a browser, and a weekly run opens every
   page in a headless browser to check its accessibility. No test presses a keyboard shortcut,

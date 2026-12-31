@@ -410,7 +410,7 @@ Nothing auto-updates: an update is a decision.
 | from a stack whose `tailscale-serve.json` says `"HTTPS": true` | the visitor's TLS ends in Caddy: "Moving the end of TLS into Caddy", below |
 | new prefix | `.env` → `XERSCOPE_PATH`, recreate the stack; the old URL goes 404 at once |
 | new entry for Pocket ID | `.env` → `XERSCOPE_AUTH_PATH`, recreate the stack; old pass cookies and links stop working, readers see nothing (oauth2-proxy takes the new one) |
-| new Tailscale key | only for a new node: `docker compose down`, `docker volume rm xerscope_tailscale-state`, new key in `.env`, `docker compose up -d`; delete the old machine in the admin console |
+| new Tailscale key | only for a new node: `docker compose down`; in the admin console, Machines, remove the old machine; `docker volume rm xerscope_tailscale-state` (the identity node: `xerscope_tailscale-auth-state`); new key in `.env`, `TS_AUTHKEY` (the identity node: `TS_AUTHKEY_AUTH`); `docker compose up -d`. The order matters: while the old machine is there, the new one is named with `-1` and keeps that name ([Tailscale, machine names](https://tailscale.com/docs/concepts/machine-names)); a `-1` already there: §11. |
 
 ### Adding the session store to an existing stack
 
@@ -523,7 +523,8 @@ and its `PIDS` column: the app is capped at 256, and the numeric libraries open 
 
 ## 8. Image on Docker Hub
 
-Optional: a second registry, for a host that cannot reach `ghcr.io`.
+Optional: a second registry, for a host that cannot reach `ghcr.io`. The session store's image is not one of the copies:
+it comes from Docker Hub in every case, or from the mirror `XERSCOPE_SESSIONS_IMAGE` names.
 
 1. hub.docker.com → create the repositories `xerscope`, `xerscope-caddy`, `xerscope-tailscale`,
    `xerscope-oauth2-proxy` and `xerscope-pocket-id` before the first run: a push to a missing repository
@@ -681,7 +682,7 @@ misused a value when read. The backlog says what would change that measurement.
 | one reader gets `ERR_SSL_VERSION_OR_CIPHER_MISMATCH`, `ERR_SSL_PROTOCOL_ERROR` or a like message, the others do not | a browser or a company proxy without TLS 1.3 | §7, "What a reader needs" |
 | app lists no file | `XERSCOPE_EXPORTS` path/case, or permission | §5 |
 | the app container restarts while files load (`docker compose ps`: a recent start) | the memory cap: the kernel killed it | load fewer weeks at once, or raise `XERSCOPE_MEM_LIMIT` in `.env` within the host's free RAM (§7), recreate the stack |
-| old node still listed in the admin console | state volume deleted | delete the stale machine there |
+| old node still listed in the admin console, the new one named `xerscope-1` or `xerscope-auth-1` | state volume deleted, the node started again before the old machine was removed | remove the stale machine there; then, on the new one, **Edit machine name**: uncheck **Auto-generate from OS hostname** and give `xerscope` (the identity node: `xerscope-auth`) |
 
 ## 12. The logs machine
 

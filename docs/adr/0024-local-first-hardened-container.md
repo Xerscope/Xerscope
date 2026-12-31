@@ -87,8 +87,9 @@ Negative:
 - `OS_FIXES` is maintained by hand: an entry stays until a distroless digest carries the fix.
 - A remote reader needs the separate stack of `deploy/` (ADR-0025).
 
-Follow-ups: [docs/backlog.md](../backlog.md), "Deployment and CI": the container job reads the
-health endpoint but runs no page through the published port.
+The CI job `container` also runs every page inside the image on the demo files, with Streamlit's
+`AppTest` (`scripts/image_pages.py`): the image's packages are exercised, the published port and its
+WebSocket are not.
 
 ## Verification
 
@@ -102,7 +103,7 @@ health endpoint but runs no page through the published port.
 - `tests/test_analysis_and_viz.py::test_tables_offer_no_raw_data_export`,
   `::test_menu_offers_the_theme_switch_and_no_developer_options`.
 - `.github/workflows/tests.yml`, job `container`: the image builds, starts, answers on 8501 and
-  reads a mounted folder; prints the Debian fixes laid over the base; Trivy scans it (ADR-0028).
+  reads a mounted folder; runs every page inside the image; prints the Debian fixes laid over the base; Trivy scans it (ADR-0028).
 
 ## References
 

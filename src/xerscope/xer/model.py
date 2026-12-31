@@ -1771,9 +1771,10 @@ def _has_hours_or_cost(
 ) -> pd.Series:
     """True where an assignment or an expense carries units or a cost, or a task with such a row holds labour
     or nonlabor units of its own (DCMA-EA PAM 200.1 §4.10, "dollars or hours assigned")."""
-    # A warning names a task by its Activity ID, which a PROJCOST row does not carry
+    # A warning names a task by its Activity ID, which a PROJCOST row does not carry; the rows of no activity of
+    # the project are left out
     codes = tasks.set_index("task_id")["task_code"]
-    expenses = expenses.assign(task_code=expenses["task_id"].map(codes).fillna(expenses["task_id"]))
+    expenses = expenses.assign(task_code=expenses["task_id"].map(codes)).dropna(subset="task_code")
     with_amount = pd.concat(
         [
             _task_ids_with_amount(assignments, "TASKRSRC", inputs),
@@ -1808,20 +1809,6 @@ def _warn_leveling(tasks: pd.DataFrame, inputs: _BuildInputs) -> None:
                 "different from their early start (resource leveling?)",
                 inputs.source,
             )
-        )
-
-
-def _warn_unreadable_costs(expenses: pd.DataFrame, tasks: pd.DataFrame, inputs: _BuildInputs) -> None:
-    """Warn of the PROJCOST costs of the project's activities that are filled but no number; the
-    frame keeps its cells as written."""
-    activity_codes = expenses["task_id"].map(tasks.set_index("task_id")["task_code"])
-    held = activity_codes.notna()
-    for column in ("target_cost", "act_cost", "remain_cost"):
-        if column not in expenses.columns:
-            continue
-        written = expenses.loc[held, column]
-        validate.unreadable_cells(
-            written, to_number(written), f"PROJCOST.{column}", activity_codes[held], inputs.source, inputs.warnings
         )
 
 
@@ -2007,7 +1994,6 @@ def build_snapshot(
                     raw.source,
                 )
             )
-    _warn_unreadable_costs(expenses, tasks, inputs)
     tasks["has_expense"] = tasks["task_id"].isin(expenses["task_id"])
     tasks["has_hours_or_cost"] = _has_hours_or_cost(tasks, assignments, expenses, inputs)
     options["tables_without_amounts"] = inputs.tables_without_amounts

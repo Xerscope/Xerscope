@@ -1092,7 +1092,7 @@
   "text_input: Ev compute type = ",
   "dataframe: 200 rows | snapshot_idx, data_date, task_code, task_name, wbs_code, wbs_l1, wbs_sort, task_type, type, status, clndr_id, start, finish, early_start_date, early_end_date, late_start_date, late_end_date, act_start_date, act_end_date, target_start_date, target_end_date, total_float_d, free_float_d, remaining_d, original_d, hours_per_day, pct_complete, complete_pct_type, is_complete, is_started, is_milestone, is_start_milestone, is_loe, is_critical, on_longest_path, cstr_type, has_hard_constraint, labor_budget_hr, labor_actual_hr, labor_remaining_hr, nonlabor_budget_qty, nonlabor_actual_qty, nonlabor_remaining_qty, ev_compute_type",
   "subheader: Anonymized XER extract",
-  "caption: Every loaded file, and the separate baseline file (each baseline of a P6 XML export, as an XER), with new Task IDs, WBS, project, resource and calendar names; no user, free text or cost. Dates, durations, units and logic are unchanged, so P6 and xerscope compute the same results on it. The new IDs match the anonymized lists of Schedule health.",
+  "caption: Every loaded file, and the separate baseline file (each baseline of a P6 XML export, as an XER), with new Task IDs, WBS, project, resource and calendar names; no user, free text or cost. Dates, durations, units and logic are unchanged, so P6 and xerscope compute the same dates, floats and checks on it, save DCMA-10 on a task loaded by cost alone; costs are 0. The new IDs match the anonymized lists of Schedule health.",
   "button: Build anonymized extract"
  ],
  "messages": [

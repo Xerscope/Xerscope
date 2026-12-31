@@ -145,8 +145,8 @@ The versions are the ones `.github/workflows/tests.yml` pins (jobs `lint` and `a
 also runs the suite in parallel (`uv run pytest -rs -n auto --dist loadfile`) with
 `HYPOTHESIS_PROFILE=ci` (1000 examples per fuzz property instead of 200; a test still running after
 ten minutes is stopped and named), the fitness check below, `pip-audit` on the lock file, the MPXJ crosscheck on Windows with Java 21 and
-25, the image build and scan (on a pull request, only when it touches the `Dockerfile`, the
-lock, `pyproject.toml`, `src/` or the Trivy pin), and the `deploy/` stack. The `test` job ends
+25, the image build, its pages run on the demo files and its scan (on a pull request, only when it touches the
+`Dockerfile`, the lock, `pyproject.toml`, `src/`, `scripts/image_pages.py` or the Trivy pin), and the `deploy/` stack. The `test` job ends
 with a CLI smoke test (`xerscope sample`, `info`, `export`); the crosscheck job also runs
 `xerscope crosscheck` on the reference files and the demo set, and
 `tests/test_crosscheck_mpxj.py` with `tests/test_reference.py`; the `oracle-report` job
@@ -187,7 +187,11 @@ rewrites the file and fails by design; review the diff, then rerun without the v
 **Moved values.** A pull request that moves a value of the golden file, of `FLOORS` or of
 a standard TOML (prose fields aside) gives one line per value in its description,
 `ID: old -> new — source`; the `values` workflow (`scripts/check_value_justification.py`)
-prints the lines to complete, and fails on a missing one or on a lowered `FLOORS` value.
+prints the lines to complete, and fails on a missing one, on a line whose `<source>` is left in
+place, or on a lowered `FLOORS` value. A share of `tests/mutation_baseline.json` that falls, or a
+module removed from it, needs its line too (`mutation/<module>: "old" -> "new" — why`). The
+ceilings of the tests take no line: a rise of `CEILINGS`, `MAX_NESTING`, `MAX_UNMARKED`,
+`MAX_DEBT`, `MAX_LINES` or `FOLDER_LIMIT`, a ceiling removed or a docstring added to `LONG` fails.
 
 **Oracle marker.** `@pytest.mark.oracle(kind)` names where a test's expected values come
 from: `p6`, `mpxj`, `standard` (the text of a standard), `property` (holds on any input)
