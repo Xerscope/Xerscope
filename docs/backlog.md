@@ -60,14 +60,18 @@ identical (12 differ).
       and H30: 7 total floats, 1 early start). 4 are on two activities of task-dependent work: H6-07 A1010
       (early start) and H28-12 A1230 (work waiting for its resume date, with an expected finish: one witness).
       The deciding factor is not found.
-- [ ] **Expected finish that leaves no working time, on work with assignments** (`cpm.py
-      expected_finish`): for a file exported before P6 26, xerscope brings the remaining
-      duration of task-dependent work to 0, with assignments or without. MPXJ keeps the remaining
-      duration, and the corpus repository reports the same of P6 23.12.1 on assigned work (its
-      CHANGELOG v2.9.53 at the pinned commit; the P6 rows are not published). No row of the
-      held-out corpus or of its probes tells the two readings apart, and Oracle's help does not
-      say. A P6 schedule of an assigned and an unassigned activity, each with an expected finish
-      before the data date, would settle it.
+- [ ] **Expected finish that leaves no working time** (`cpm.py
+      set_aside_ignored_expected_finish`): work with a resource assignment ignores it, on the
+      written account of the corpus author (cpp-cpm-engine changelog v2.9.53, commit 3646369:
+      P6 23.12.1 measurements, rows not published). No held-out or probe row tells the two
+      readings apart. To measure: one assigned and one unassigned activity, each with an
+      expected finish before the data date, under P6 23.12 (confirms the rule) and under 26.8
+      (unassigned work there follows the project exports); the free float of the assigned one,
+      and whether a Finish On or a Mandatory Finish then applies, as xerscope reads it.
+- [ ] **Critical path test, shortening of resource-dependent work** (`cpm.py _given_up_hr`): work
+      sized by its assignments is counted as giving up remaining duration only when an expected
+      finish sets it in both the plain and the delayed schedule. Once the delayed one no longer
+      applies the date, nothing is counted: the stored remaining is not what such work lasts.
 - [ ] **Start constraint on resource-dependent work under P6 26.8** (`cpm.py
       resource_pin_finish`): the rule is observed on P6 23.12.1 and applied to every version;
       26.8 is not measured. Smallest reading: the probe ZZ-CPP-QE4 after F9 in 26.8, where R's

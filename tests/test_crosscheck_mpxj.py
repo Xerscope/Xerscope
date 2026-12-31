@@ -439,6 +439,32 @@ def test_driving_links_agree_with_mpxj_on_the_p6_corpus(xc, name):
         assert compared > 0 and unexplained.empty, (path.name, unexplained.head(10).to_string())
 
 
+@pytest.mark.oracle("mpxj")
+@pytest.mark.parametrize("is_held", [False, True], ids=["on the data date", "held by a predecessor"])
+def test_mpxj_applies_an_expected_finish_on_the_remaining_start_of_assigned_work(xc, tmp_path, is_held):
+    """A (40 h, one assignment) with an expected finish on the opening its remaining work starts at:
+    Mon 2 Mar 08:00, or Wed 4 Mar 08:00 behind P (16 h). It leaves no working time: xerscope ignores it
+    (a written account of P6 23.12.1, not P6 rows) and A runs its 40 h; MPXJ finishes A on the date."""
+    from xerkit import labour_assignment
+
+    start = "2026-03-04 08:00" if is_held else "2026-03-02 08:00"
+    tasks = [todo("A", expect_end_date=start, **hours(40))]
+    links = []
+    if is_held:
+        tasks.append(todo("P", **hours(16)))
+        links.append(("P", "A", "FS", 0))
+    snapshot, cmp = compare(
+        xc, tmp_path, "expected", tasks, links,
+        sched={**LAG_PRED, "sched_use_expect_end_flag": "Y"},
+        assign=[labour_assignment("A", "R1", 40)],
+        resources=[{"rsrc_id": "R1", "rsrc_short_name": "CREW", "rsrc_type": "RT_Labor", "clndr_id": "C8"}],
+    )  # fmt: skip
+    finish = cmp[(cmp["task_code"] == "A") & (cmp["field"] == "ef")].iloc[0]
+    assert finish["mpxj"] == pd.Timestamp(start)
+    assert finish["xerscope"] == pd.Timestamp("2026-03-10 17:00" if is_held else "2026-03-06 17:00")
+    assert "expected_finish_on_remaining_start" in xc.unresolved_patterns(snapshot)
+
+
 # --- 6. the pattern detectors, without Java -------------------------------------------------------
 # unexplained() above drops every difference of a network that carries a pattern, so a detector that
 # fires everywhere would silence the whole comparison. The detectors are pinned alone, on networks
@@ -733,3 +759,46 @@ def test_dates_equal_to_xerscope_under_a_mandatory_date_or_an_expected_finish_ho
         ]
     )
     assert mpxj_inconsistent(snapshot, comparison) == set()
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("expected_finish", "is_assigned", "is_named"),
+    [
+        ("2026-03-02 08:00", True, True),  # on the remaining start
+        ("2026-03-02 08:00", False, False),  # both engines apply it
+        ("2026-02-27 17:00", True, False),  # before it: both ignore it
+        ("2026-03-02 08:01", True, False),  # one working minute: both apply it
+    ],
+    ids=["on the start", "unassigned", "before", "working time"],
+)
+def test_expected_finish_on_the_remaining_start_is_named(expected_finish, is_assigned, is_named):
+    from xerkit import labour_assignment
+
+    resources = [{"rsrc_id": "R1", "rsrc_short_name": "CREW", "rsrc_type": "RT_Labor", "clndr_id": "C8"}]
+    assigned = {"assign": [labour_assignment("A", "R1", 40)], "resources": resources} if is_assigned else {}
+    task = todo("A", expect_end_date=expected_finish, **hours(40))
+    unresolved, _ = _patterns([task], [], sched={"sched_use_expect_end_flag": "Y"}, **assigned)
+    assert ("expected_finish_on_remaining_start" in unresolved) is is_named
+
+
+# A (40 h, not started, one assignment), expected finish on the data date. The pinned MPXJ gives A the
+# date under no constraint and on a resource-dependent type, and its 40 h under ALAP, as xerscope does.
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("task", "assignment", "is_named"),
+    [
+        ({"cstr_type": "CS_ALAP"}, {}, False),  # as late as possible: both engines ignore the date
+        ({"task_type": "TT_Rsrc"}, {"rollup_dates_flag": "N"}, True),  # scheduled as task dependent
+        ({"task_type": "TT_Rsrc"}, {}, False),  # resource dependent: the rule does not apply
+    ],
+    ids=["as late as possible", "resource type, not driving", "resource dependent"],
+)
+def test_the_expected_finish_pattern_follows_what_xerscope_ignores(task, assignment, is_named):
+    from xerkit import labour_assignment
+
+    resources = [{"rsrc_id": "R1", "rsrc_short_name": "CREW", "rsrc_type": "RT_Labor", "clndr_id": "C8"}]
+    activity = todo("A", expect_end_date="2026-03-02 08:00", **hours(40), **task)
+    assigned = {"assign": [{**labour_assignment("A", "R1", 40), **assignment}], "resources": resources}
+    unresolved, _ = _patterns([activity], [], sched={"sched_use_expect_end_flag": "Y"}, **assigned)
+    assert ("expected_finish_on_remaining_start" in unresolved) is is_named

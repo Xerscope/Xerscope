@@ -1140,7 +1140,7 @@
   "popover: How to read",
   "dataframe: 1 rows | proj_id, proj_short_name, tasks, sum_base_proj_id, orig_proj_id, last_baseline_update_date, data_date, add_date, use_project_baseline_flag, role",
   "expander: 2 · Expected finish (0 tasks)",
-  "caption: ef_recalc is the expected finish, or the early start when the expected finish falls before it (remaining_set_to_0). An FF / SF bound later than that wins instead (rem_override_hr blank).",
+  "caption: ef_recalc is the expected finish, or the early start when the expected finish falls before it (remaining_set_to_0). An FF / SF bound later than that wins instead (rem_override_hr blank). Work with a resource assignment ignores one that leaves no working time (rem_override_hr blank).",
   "popover: How to read",
   "dataframe: 0 rows | task_code, status_code, early_start_date, early_end_date, remain_drtn_hr_cnt, expect_end_date, es_recalc, remaining_start_recalc, ef_recalc, rem_override_hr, remaining_set_to_0",
   "caption: No task has an expected finish (TASK.expect_end_date): the table lists the tasks that carry one, beside the dates P6 stored and the ones recalculated.",
