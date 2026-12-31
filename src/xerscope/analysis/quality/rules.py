@@ -129,6 +129,7 @@ class Rule:
             _check_value(f"{self.name}.{key}", hints.get(key), value)
         self._check_vocabulary(params)
         _check_band(self.name, {**self.params, **params})
+        _check_constraint_types(self.name, {**self.params, **params})
 
     def _check_vocabulary(self, params: dict) -> None:
         for key in sorted(set(params) & set(ALLOWED)):
@@ -150,6 +151,12 @@ def _check_band(rule_name: str, params: dict) -> None:
     if params.get("op") == "between" and params["value_max"] < params["value"]:
         low, high = params["value"], params["value_max"]
         raise ValueError(f"{rule_name}: op 'between' needs value_max ({high}) >= value ({low})")
+
+
+def _check_constraint_types(rule_name: str, params: dict) -> None:
+    """``constraints`` with no type looks for none: it would pass on any schedule."""
+    if rule_name == "constraints" and not params["types"]:
+        raise ValueError(f"{rule_name}.types: name at least one constraint type; allowed {sorted(ALLOWED['types'])}")
 
 
 def _check_value(where: str, hint, value) -> None:
@@ -333,7 +340,7 @@ def missing_logic(
     latest finish), single_project_start, single_project_finish (that task only when it is
     alone there: two tasks sharing the date are both flagged). ``external_passes`` counts links to
     other projects. ``dangling`` also flags a start not driven by any FS/SS predecessor
-    or a finish that drives no FS/FF successor.
+    or a finish that drives no FS/FF successor; an end without a link is never dangling.
     """
     funnel = activities_funnel(context, exclude)
     population = funnel.rows
@@ -345,11 +352,12 @@ def missing_logic(
         has_predecessor |= population["has_external_pred"]
         has_successor |= population["has_external_succ"]
     exempt_mask = _exempt_masks(population, *_project_ends(context))
+    is_open_start, is_open_finish = ~has_predecessor, ~has_successor
     for key in pred_exempt:
-        has_predecessor |= exempt_mask[key]
+        is_open_start &= ~exempt_mask[key]
     for key in succ_exempt:
-        has_successor |= exempt_mask[key]
-    reason = open_end_reason(~has_predecessor, ~has_successor)
+        is_open_finish &= ~exempt_mask[key]
+    reason = open_end_reason(is_open_start, is_open_finish)
     if dangling:
         codes = population["task_code"]
         dangling_start = (
@@ -477,7 +485,7 @@ def constraints(
     """Constrained tasks.
     Counts: constrained / checked
 
-    Tasks with a primary or secondary constraint in ``types`` (P6 codes, e.g. CS_MANDSTART).
+    Tasks with a primary or secondary constraint in ``types`` (P6 codes, e.g. CS_MANDSTART; required).
     """
     funnel = activities_funnel(context, exclude)
     population = funnel.rows

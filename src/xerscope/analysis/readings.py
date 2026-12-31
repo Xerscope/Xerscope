@@ -345,7 +345,7 @@ SECTION_CAPTIONS: dict[str, str] = {
         "Every loaded file, and the separate baseline file (each baseline of a P6 XML export, as an "
         "XER), with new Task IDs, WBS, project, resource and calendar names; no user, free text or cost. "
         "Dates, durations, units and logic are unchanged, so P6 and xerscope compute the same results on "
-        "it. The new IDs match the anonymized lists of Schedule health."
+        "it, save DCMA-10 on a task loaded by cost alone. The new IDs match the anonymized lists of Schedule health."
     ),
     # forensics
     "Step by step": (

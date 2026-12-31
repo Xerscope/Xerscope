@@ -17,7 +17,7 @@ from typing import Literal
 
 import pandas as pd
 
-from ...store import SnapshotStore
+from ...store import SnapshotStore, update_labels
 from ...xer import Snapshot
 from ..schedule.baseline import Baseline, measured_against
 from ..schedule.populations import Funnel
@@ -181,20 +181,34 @@ def _failed_label(label: str, members: list[CheckResult]) -> str:
     return f"{label} ({', '.join(result.metric.id for result in members if result.status == 'fail')})"
 
 
-def fmt_value(value: float | None, unit: str) -> str:
+def text_on_the_side_of(value: float, decimals: int, verdict: Callable[[float], object]) -> str:
+    """Return ``value`` with ``decimals`` decimals, or more, six at most, as long as ``verdict`` says of the
+    number written something else than of the value: a value beside its verdict must not contradict it."""
+    expected = verdict(value)
+    for places in range(decimals, 6):
+        text = f"{value:.{places}f}"
+        if verdict(float(text)) == expected:
+            return text
+    return f"{value:.6f}"
+
+
+def fmt_value(value: float | None, unit: str, metric: Metric | None = None) -> str:
+    """Return the text of a value; with its ``metric``, a % or ratio is written on the side of the target the
+    value is on (docs/formulas.md §1.5)."""
     if value is None:
         return "–"
+    verdict = metric.evaluate if metric else lambda _: None
     if unit == "%":
-        return f"{value:.1f} %"
+        return f"{text_on_the_side_of(value, 1, verdict)} %"
     if unit == "ratio":
-        return f"{value:.2f}"
+        return text_on_the_side_of(value, 2, verdict)
     if unit == "pass/fail":
         return "pass" if value >= 1 else "fail"
     return f"{value:g}"
 
 
 def _result_text(result: CheckResult) -> str:
-    return "–" if result.status in ("n/a", "error") else fmt_value(result.value, result.metric.unit)
+    return "–" if result.status in ("n/a", "error") else fmt_value(result.value, result.metric.unit, result.metric)
 
 
 def _count_text(result: CheckResult) -> str:
@@ -380,12 +394,15 @@ def health_history(
 
 
 def health_wide(history: pd.DataFrame, standard: Standard) -> pd.DataFrame:
-    """Check results as a table: one row per check, one column per update (``YYYY-MM-DD``).
+    """Check results as a table: one row per check, one column per update (``update_labels``).
 
     ``history`` is the long frame from :func:`health_history`; rows follow the standard's order.
     """
     ids = [metric.id for metric in standard.metrics]
     wide = history.pivot_table(index="id", columns="data_date", values="actual", aggfunc="first").reindex(ids)
-    wide.columns = [f"{column:%Y-%m-%d}" for column in wide.columns]
+    # labels from every update of the history, not only those with a value
+    dates = sorted(set(history["data_date"]))
+    label_of = dict(zip(dates, update_labels(dates), strict=True))
+    wide.columns = [label_of[column] for column in wide.columns]
     wide.insert(0, "check", [standard[metric_id].name for metric_id in wide.index])
     return wide.reset_index()

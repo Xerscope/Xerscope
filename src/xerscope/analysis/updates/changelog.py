@@ -19,7 +19,7 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
-from ...store import SnapshotStore
+from ...store import SnapshotStore, update_labels
 from ...xer import Snapshot
 from ...xer.model import SCHEDULE_OPTIONS
 from ..schedule.populations import joined_sorted
@@ -533,11 +533,13 @@ def forecast_finish(log: pd.DataFrame) -> tuple[pd.Timestamp | None, float | Non
 
 
 def weekly_change_counts(store: SnapshotStore) -> pd.DataFrame:
-    """:func:`summary` of every consecutive pair of updates, tagged with the newer data date as ``week``."""
+    """:func:`summary` of every consecutive pair of updates, tagged as ``week`` with the newer update's label
+    (``update_labels``)."""
     frames = []
+    labels = update_labels([snapshot.data_date for snapshot in store])
     for index in range(1, len(store)):
         counts = summary(changelog(store[index - 1], store[index]))
-        counts["week"] = f"{store[index].data_date:%Y-%m-%d}"
+        counts["week"] = labels[index]
         frames.append(counts)
     return pd.concat(frames, ignore_index=True)
 

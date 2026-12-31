@@ -92,6 +92,9 @@ ASSIGNMENT_NUM_COLS = [
     "target_lag_drtn_hr_cnt",
     "target_cost",
     "cost_per_qty",
+    "act_reg_cost",
+    "act_ot_cost",
+    "remain_cost",
 ]
 
 # Labour hours and nonlabour units per activity (Budgeted / Actual / Remaining, as P6 names them)
@@ -117,6 +120,20 @@ TASK_TYPE = {
 START_MILESTONES = frozenset({"TT_Mile", "TT_StartMile"})
 # TASK.complete_pct_type, P6's "% Complete Type"
 PCT_COMPLETE_TYPE = {"CP_Phys": "Physical", "CP_Drtn": "Duration", "CP_Units": "Units"}
+# The quantities and costs of an assignment and the costs of an expense: DCMA-10 asks for one that is not 0
+AMOUNT_COLS = {
+    "TASKRSRC": [
+        "target_qty",
+        "act_reg_qty",
+        "act_ot_qty",
+        "remain_qty",
+        "target_cost",
+        "act_reg_cost",
+        "act_ot_cost",
+        "remain_cost",
+    ],
+    "PROJCOST": ["target_cost", "act_cost", "remain_cost"],
+}
 # TASKRSRC / RSRC rsrc_type, P6's "Resource Type"; "role" and "" are role assignments (_assignments)
 RSRC_TYPE = {"RT_Labor": "Labor", "RT_Equip": "Nonlabor", "RT_Mat": "Material", "role": "Role", "": "Role"}
 LAG_CALENDARS = {"rcal_Predecessor", "rcal_Successor", "rcal_24Hour", "rcal_ProjDefault"}
@@ -494,6 +511,7 @@ TASK_COLS = [
     "constraint",
     "has_resource",
     "has_expense",
+    "has_hours_or_cost",
     "has_external_pred",
     "has_external_succ",
     "has_external_driving_pred",
@@ -625,9 +643,10 @@ UDF_TYPE_COLUMNS = {"label": "udf_type_label", "table_name": "table_name", "data
 @dataclass(frozen=True)
 class Snapshot:
     """One parsed file, read-only once built. Analyses cache their results on it (``by_code``,
-    the CPM's ``_xs_schedule`` / ``_xs_comparison``, written with ``object.__setattr__``), so a
-    changed snapshot is a new one: ``dataclasses.replace(snapshot, tasks=...)`` starts with an
-    empty cache, an in-place edit of a table would not (docs/cpm.md, Performance)."""
+    the CPM's ``_xs_schedule`` / ``_xs_comparison`` / ``_xs_critical_path_tests``, written with
+    ``object.__setattr__``), so a changed snapshot is a new one:
+    ``dataclasses.replace(snapshot, tasks=...)`` starts with an empty cache, an in-place edit of
+    a table would not (docs/cpm.md, Performance)."""
 
     source: str
     project_id: str
@@ -884,6 +903,8 @@ class _BuildInputs:
     warnings: list[LoadWarning]  # appended to in run order: that order is observable
     # task_id of the TASK rows left out because their Activity ID repeats an earlier row of the project
     left_out_task_ids: set[str] = field(default_factory=set)
+    # TASKRSRC or PROJCOST when its rows carry no quantity nor cost column
+    tables_without_amounts: list[str] = field(default_factory=list)
 
     @property
     def source(self) -> str:
@@ -1728,6 +1749,41 @@ def _labor_hours(tasks: pd.DataFrame, assignments: pd.DataFrame) -> str:
     return "+".join(sorted(used)) or "none"
 
 
+def _task_ids_with_amount(rows: pd.DataFrame, table: str, inputs: _BuildInputs) -> pd.Series:
+    """Return the task_id of the ``rows`` of ``table`` with a quantity or a cost that is not 0.
+
+    A table holding none of ``AMOUNT_COLS`` says nothing of amounts: each of its rows counts, and the table
+    is named in the option ``tables_without_amounts``. A wrong cell is warned of and counts for nothing.
+    """
+    columns = [column for column in AMOUNT_COLS[table] if column in inputs.raw.table(table).columns]
+    if not columns:
+        if not rows.empty:
+            inputs.tables_without_amounts.append(table)
+        return rows["task_id"]
+    amounts = rows.filter(["task_id", "task_code", *columns])
+    written = [column for column in columns if not pd.api.types.is_numeric_dtype(amounts[column])]
+    _typed_numbers(amounts, written, table, inputs)
+    return amounts.loc[(amounts[columns].fillna(0) != 0).any(axis=1), "task_id"]
+
+
+def _has_hours_or_cost(
+    tasks: pd.DataFrame, assignments: pd.DataFrame, expenses: pd.DataFrame, inputs: _BuildInputs
+) -> pd.Series:
+    """True where an assignment or an expense carries units or a cost, or a task with such a row holds labour
+    or nonlabor units of its own (DCMA-EA PAM 200.1 §4.10, "dollars or hours assigned")."""
+    # A warning names a task by its Activity ID, which a PROJCOST row does not carry
+    codes = tasks.set_index("task_id")["task_code"]
+    expenses = expenses.assign(task_code=expenses["task_id"].map(codes).fillna(expenses["task_id"]))
+    with_amount = pd.concat(
+        [
+            _task_ids_with_amount(assignments, "TASKRSRC", inputs),
+            _task_ids_with_amount(expenses, "PROJCOST", inputs),
+        ]
+    )
+    has_own_units = (tasks[LABOR_COLS] != 0).any(axis=1)
+    return tasks["task_id"].isin(with_amount) | (has_own_units & (tasks["has_resource"] | tasks["has_expense"]))
+
+
 def leveled(tasks: pd.DataFrame) -> pd.Series:
     """Open activities whose remaining early start (restart_date) differs from their early start.
 
@@ -1953,6 +2009,8 @@ def build_snapshot(
             )
     _warn_unreadable_costs(expenses, tasks, inputs)
     tasks["has_expense"] = tasks["task_id"].isin(expenses["task_id"])
+    tasks["has_hours_or_cost"] = _has_hours_or_cost(tasks, assignments, expenses, inputs)
+    options["tables_without_amounts"] = inputs.tables_without_amounts
     tasks["constraint"] = tasks["cstr_type"].map(CONSTRAINT).fillna(tasks["cstr_type"])
     code_values, task_codes = _activity_codes(raw, tasks)
 

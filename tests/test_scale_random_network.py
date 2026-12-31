@@ -538,9 +538,12 @@ def decm_501a(network):
 
 
 def decm_505a(network):
-    """06A505a: progress (started) without an actual start; the generator gives every started one its date."""
-    population = activities(network, lambda activity: activity.is_started)
-    return {activity.code for activity in population if activity.act_start is None}, len(population)
+    """06A505a (v8.0 block 6): in progress (% complete above 0 and below 100) without an actual start or with
+    an actual finish. The generator writes Duration % Complete, so the share of the original duration done."""
+    population = activities(network, lambda activity: 0 < activity.remain_hr < activity.target_hr)
+    return {
+        activity.code for activity in population if activity.act_start is None or activity.act_end is not None
+    }, len(population)
 
 
 def decm_505b(network):

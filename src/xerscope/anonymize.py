@@ -1,7 +1,8 @@
 """Anonymised copies of XER exports and of the tables the app lets you download.
 
 Built for sharing: a copy carries no name, code, user or free text of the original, and P6
-(and xerscope) compute the same dates, floats and checks on it.
+(and xerscope) compute the same dates, floats and checks on it, save one: costs are written 0, so DCMA-10
+reads a task loaded by cost alone as not loaded.
 
 Allowlist, table by table (column meanings: Oracle "XER Import/Export Data Map Guide
 (Project)", P6 23):
@@ -20,7 +21,8 @@ Allowlist, table by table (column meanings: Oracle "XER Import/Export Data Map G
   ``orig_proj_id``, ``pred_proj_id``…, ``PROJECT_ID_COLUMN``) get a new 9-digit id drawn as the
   codes are (HMAC under the session key, drawn again when it equals an original id), in the XER
   extract and in the tables: a pointer still names the same project, the database's own id is gone.
-- ``MONEY``: costs and prices set to 0 (P6 counts an assignment or an expense, not its cost).
+- ``MONEY``: costs and prices set to 0 (P6 counts an assignment or an expense, not its cost;
+  DCMA-10 does read the cost).
 - ``GUIDS``: replaced by new random GUIDs, the same original GUID getting the same new one,
   none holding an original value.
 

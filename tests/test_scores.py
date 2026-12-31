@@ -4,7 +4,15 @@ import pandas as pd
 import pytest
 from xerkit import snap, todo
 
-from xerscope.analysis import AnalysisContext, CheckResult, Metric, loads_standard, run_standard, standard_score
+from xerscope.analysis import (
+    AnalysisContext,
+    CheckResult,
+    Metric,
+    builtin_standards,
+    loads_standard,
+    run_standard,
+    standard_score,
+)
 from xerscope.analysis.quality.checks import (
     compare_counts,
     flagged_codes,
@@ -17,6 +25,7 @@ from xerscope.analysis.quality.checks import (
     status_counts,
     summary_frame,
 )
+from xerscope.analysis.quality.standards import parse_target
 
 # A -> B -> C, D alone. P6-01's rule flags A (no predecessor), C (no successor) and D (neither):
 # 3 of 4 open tasks = 75 %.
@@ -254,3 +263,58 @@ def test_a_check_that_errored_shows_a_dash_not_its_value():
     assert shown("pass") == "5.0 %"
     assert shown("error") == "–"
     assert shown("n/a") == "–"
+
+
+def _against(target: str, unit: str) -> Metric:
+    comparator, threshold = parse_target(target, unit)
+    return Metric(
+        id="A", name="a", standard="T", rule="p6_01_logic", unit=unit, comparator=comparator, threshold=threshold
+    )
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("value", "unit", "target", "text"),
+    [
+        (21 / 22, "ratio", "> 0.95", "0.955"),
+        (20 / 21, "ratio", "> 0.95", "0.952"),
+        (0.95, "ratio", ">= 0.95", "0.95"),
+        (0.40, "ratio", ">= 0.95", "0.40"),
+        (100 * 6 / 119, "%", "<= 5%", "5.04 %"),
+        (5.0, "%", "<= 5%", "5.0 %"),
+        (100 * 188 / 209, "%", ">= 90%", "89.95 %"),
+    ],
+)
+def test_a_value_is_written_with_the_decimals_its_verdict_needs(value, unit, target, text):
+    """docs/formulas.md §1.5: the verdict is ``comparator(round(value, 6), threshold)``; the number printed beside
+    it is judged the same. 21/22 = 0.954545 passes > 0.95, 6/119 = 5.0420 % fails <= 5 %, 188/209 = 89.9522 %
+    fails >= 90 %."""
+    assert fmt_value(value, unit, _against(target, unit)) == text
+
+
+@pytest.mark.oracle("standard")
+def test_a_value_without_a_target_keeps_the_usual_decimals():
+    informational = Metric(id="A", name="a", standard="T", rule="p6_01_logic", unit="ratio")
+    assert fmt_value(21 / 22, "ratio") == fmt_value(21 / 22, "ratio", informational) == "0.95"
+
+
+@pytest.mark.oracle("property")
+def test_no_packaged_check_prints_a_number_its_status_contradicts():
+    """Every packaged metric with a target in % or ratio, on every k / n up to n = 120: the number read back from
+    the text passes or fails as the value does."""
+    metrics = [
+        metric
+        for standard in builtin_standards().values()
+        for metric in standard.metrics
+        if metric.unit in ("%", "ratio") and metric.comparator is not None
+    ]
+    scale = {"%": 100, "ratio": 1}
+    contradicted = [
+        (metric.id, k, n)
+        for metric in metrics
+        for n in range(1, 121)
+        for k in range(n + 1)
+        if metric.evaluate(float(fmt_value(scale[metric.unit] * k / n, metric.unit, metric).removesuffix(" %")))
+        != metric.evaluate(scale[metric.unit] * k / n)
+    ]
+    assert contradicted == []

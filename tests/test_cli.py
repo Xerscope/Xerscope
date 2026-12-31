@@ -10,7 +10,7 @@ from pathlib import Path
 import asklex
 import pandas as pd
 import pytest
-from xerkit import ROOT_WBS, todo, xer_text
+from xerkit import ROOT_WBS, done, todo, xer_text
 
 from xerscope import cli
 from xerscope.analysis import builtin_standards, compare_counts, query
@@ -631,3 +631,14 @@ def test_check_help_names_every_built_in_standard(capsys):
 def test_the_head_of_the_module_names_every_command():
     listed = re.search(r"\{(.*)\}", cli.__doc__)[1].split(",")
     assert listed == list(cli.COMMANDS)
+
+
+@pytest.mark.oracle("standard")
+def test_check_prints_a_value_on_the_side_of_its_status(capsys, tmp_path):
+    """BEI (P6-13) of 21 activities finished out of 22 due: 0.9545, which passes > 0.95 and is not written 0.95."""
+    due = dict(target_start_date="2026-02-02 08:00", target_end_date="2026-02-13 17:00")
+    tasks = [done(f"D{i}", **due) for i in range(21)] + [todo("OPEN", **due)]
+    (tmp_path / "a.xer").write_text(xer_text(tasks))
+    out = run(capsys, "check", tmp_path / "a.xer", "--standard", "P6", "--planned-baseline")
+    bei = next(line for line in out.splitlines() if line.split()[:1] == ["P6-13"])
+    assert "0.955" in bei and "pass" in bei

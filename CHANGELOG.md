@@ -100,6 +100,13 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   want of a baseline.
 - `compose.yaml` caps the app at 2 GB of memory, without swap, 256 processes and 272 MB of temporary files.
   `XERSCOPE_MEM_LIMIT` raises the memory for a long series of large exports.
+- A custom standard whose `constraints` metric names no constraint type is refused with the reason, on load and on
+  the Audit page; it used to check nothing and pass.
+- DCMA-10 counts a task as loaded when its assignments or expenses carry units or cost, or the task holds units of
+  its own beside them; an assignment or an expense at 0 no longer counts. In an anonymised copy, whose costs are 0, a
+  task loaded by cost alone reads as not loaded. P6-11 is unchanged, as in P6.
+- The DCMA 14-Point and DECM critical path tests (DCMA-12, 06A401a) share one recalculation per update instead of
+  running it twice. No figure changes.
 
 ### Fixed
 
@@ -212,6 +219,22 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   (P6 probes and held-out corpus; P6 26.8 not measured).
 - Resource-dependent work under a Mandatory Start, a Start On or a Start On or Before has P6 Professional 23.12.1's
   late dates and total float again when its resources work other hours than the activity.
+- DECM 06A505a, renamed "In progress, wrong actual dates", counts the activities in progress (% complete above 0 and
+  below 100) without an actual start or with an actual finish, as the v8.0 sheet asks; finished work is no longer in
+  the total.
+- DECM 06A506c (riding the status date) counts every incomplete activity, level of effort and activities added since
+  the earlier update included, as the v8.0 sheet asks.
+- DCMA-13 CPLI with a Must Finish By date measures the total float, late finish minus finish, in working days of the
+  project calendar, like the critical path length; a last activity on a 10 h or a seven-day calendar no longer changes
+  the float counted.
+- In a custom standard, `missing_logic` with `dangling = true` no longer reports a dangling end on an activity that
+  has no link on that side, which an exemption had passed.
+- A series with two updates on one day shows both, each with its hour, in the monthly report by code value, the health
+  history, the changes by week, the task panel and the PPC charts; one used to overwrite or join the other, or fail the
+  Schedule health page.
+- The value printed beside a status, in the pages, the reports and `xerscope check`, shows as many decimals as it takes
+  not to contradict it (a BEI of 0.9545 reads 0.955 against > 0.95; a PPC of 79.6 % is no longer "80 %, under the 80 %
+  target").
 
 ### Security
 

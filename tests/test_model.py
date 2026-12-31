@@ -941,3 +941,20 @@ def test_the_external_relationships_option_is_said_only_for_its_case():
 @pytest.mark.oracle("property")
 def test_the_float_codes_of_the_model_are_those_of_the_engine():
     assert set(FLOAT_TYPES) == set(FLOAT_TYPE)
+
+
+def test_a_wrong_assignment_cost_is_warned_of_and_read_as_blank():
+    """``act_reg_cost`` is read for DCMA-10 alone, by the loader's number reader: a text in it does not stop the
+    load, is warned of, and counts for nothing."""
+    s = snap([todo("A")], assign=[{"task_code": "A", "target_qty": "0", "act_reg_cost": "abc"}])
+    assert not s.activities["has_hours_or_cost"].iloc[0]
+    assert any("TASKRSRC.act_reg_cost" in warning for warning in s.warnings)
+
+
+@pytest.mark.oracle("property")
+def test_an_unreadable_expense_cost_is_warned_of_by_activity_id():
+    """CONTRIBUTING.md, identity: a warning names the task by its Activity ID; a PROJCOST row carries the
+    task_id alone."""
+    s = snap([todo("A")], costs=[{"task_code": "A", "target_cost": "abc"}])
+    messages = [warning for warning in s.warnings if "PROJCOST.target_cost" in warning]
+    assert messages == ["test.xer: PROJCOST.target_cost: 1 value(s) unreadable or out of range, read as blank ['A']"]

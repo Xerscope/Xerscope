@@ -833,6 +833,16 @@ def test_a_task_guid_shared_by_two_updates_stays_shared_when_anonymised():
     assert before["guid"].iloc[0] != "g2"
 
 
+@pytest.mark.oracle("characterization")
+def test_a_task_loaded_by_cost_alone_reads_as_not_loaded_in_the_copy():
+    """The documented exception: ``MONEY`` writes costs as 0, so DCMA-10 loses a task loaded by an expense alone."""
+    text = _file([todo("A"), todo("B")], rsrc=["B"], costs=[{"task_code": "A", "target_cost": "500"}])
+    raw = parse_text(text, source="t.xer")
+    _, (copy,) = anonymised([raw])
+    assert build_snapshot(raw).activities["has_hours_or_cost"].tolist() == [True, True]
+    assert copy.activities["has_hours_or_cost"].tolist() == [False, True]
+
+
 @pytest.mark.oracle("property")
 def test_a_p6_code_in_another_case_is_copied_and_the_copy_computes_the_same():
     """The reader takes "tt_task" and "cs_mso" for P6's codes: a copy without them would compute other dates.

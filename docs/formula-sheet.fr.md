@@ -282,9 +282,9 @@ Le statut d'un contrôle est décidé dans cet ordre (`checks.run_metric`, `Metr
 6. `pass` quand le comparateur est vérifié entre la valeur arrondie à six décimales et le seuil,
    sinon `fail`.
 
-L'application affiche un `%` avec une décimale, un ratio avec deux, un décompte tel quel, `pass` ou
-`fail` pour un contrôle `pass/fail`, et `–` pour `n/a` et `error`. `xerscope check` affiche la
-valeur avec deux décimales dans la colonne `actual`.
+L'application et la colonne `actual` de `xerscope check` affichent un `%` avec une décimale et un
+ratio avec deux, davantage (six au plus) quand le nombre plus court contredirait le statut, un
+décompte tel quel, `pass` ou `fail` pour un contrôle `pass/fail`, et `–` pour `n/a` et `error`.
 
 ### Baselines et mises à jour antérieures
 
@@ -313,7 +313,8 @@ Les chiffres qui ont besoin d'une mise à jour antérieure le disent dans le mê
 06A504b et 06A506c se comparent à la mise à jour la plus récente dont la Data Date est antérieure
 d'au moins 28 jours, et le journal des modifications, l'analyse des retards, le PPC, les écarts et
 les déplacements comparent des mises à jour consécutives de la série. La série contient une mise à
-jour par Data Date, triée par Data Date, puis par nom de fichier.
+jour par Data Date, triée par Data Date, puis par nom de fichier. Deux mises à jour d'un même jour à
+des heures différentes sont deux mises à jour, affichées avec leur heure.
 
 ### Chiffres de démonstration
 
@@ -588,7 +589,7 @@ Tableau 11. Contrôles de DCMA DECM v8.0
 | 06A501a | Missing baseline dates (dates de référence manquantes) | pas de `bl_start` ou pas de `bl_finish` | `%` | `<= 5%` | Baseline ; sans Baseline : `n/a`, note `needs a baseline` | fiche 06A501a | `decm_06a501a_missing_baseline` | Formules 2.2 |
 | 06A504a | Actual starts changed (débuts réels modifiés) | présente dans les deux mises à jour, avec un début réel dans la mise à jour antérieure et un autre jour, ou aucun, dans celle-ci | `%` | `<= 10%` | une mise à jour antérieure d'au moins 28 jours ; sans elle : `n/a`, note `needs an update 28 days older` | fiche 06A504a | `decm_06a504a_actual_starts_changed` | Formules 2.2 |
 | 06A504b | Actual finishes changed (fins réelles modifiées) | la même chose sur la fin réelle | `%` | `<= 10%` | une mise à jour antérieure d'au moins 28 jours ; sans elle : `n/a`, note `needs an update 28 days older` | fiche 06A504b | `decm_06a504b_actual_finishes_changed` | Formules 2.2 |
-| 06A505a | In progress without actual start (en cours sans début réel) | pas de `act_start_date` | `%` | `<= 5%` | aucun | fiche 06A505a | `decm_06a505a_in_progress_without_actual_start` | Formules 2.2 |
+| 06A505a | In progress, wrong actual dates (en cours, dates réelles fausses) | pourcentage d'avancement supérieur à 0 et inférieur à 100, sans `act_start_date` ou avec une `act_end_date` | `%` | `<= 5%` | aucun | fiche 06A505a | `decm_06a505a_in_progress_without_actual_start` | Formules 2.2 |
 | 06A505b | Complete without actual finish (terminée sans fin réelle) | pas de `act_end_date` | `%` | `<= 5%` | aucun | fiche 06A505b | `decm_06a505b_complete_without_actual_finish` | Formules 2.2 |
 | 06A506a | Actual dates after the status date (dates réelles après la date de statut) | `act_start_date` ou `act_end_date` postérieur à la Data Date, lu sur toutes les activités (la population n'est que le dénominateur) | `%` | `<= 5%` | Data Date ; sans Data Date : `n/a`, note `no status date` | fiche 06A506a | `decm_06a506a_actual_dates_after_status_date` | Formules 2.2 |
 | 06A506b | Forecast dates before the status date (dates prévisionnelles avant la date de statut) | non commencée avec un début prévisionnel antérieur ou égal à la Data Date, ou une fin prévisionnelle antérieure ou égale à celle-ci | `count` | `<= 0` | Data Date ; sans Data Date : `n/a`, note `no status date` | fiche 06A506b | `decm_06a506b_forecast_dates_before_status_date` | Formules 2.2 |
@@ -613,13 +614,12 @@ flowchart LR
   n8["predecessor not complete [DECM 8.0] (26)"]
   n9["with that actual date in the earlier update [DECM 8.0] (8)"]
   n10["with that actual date in the earlier update [DECM 8.0] (3)"]
-  n11["progress reported [DECM 8.0] (11)"]
+  n11["% complete above 0 and below 100 [DECM 8.0] (2)"]
   n12["completion reported [DECM 8.0] (7)"]
   n13["with an actual start [DECM 8.0] (11)"]
-  n14["in the earlier update [DECM 8.0] (21)"]
   n15["activités de la mise à jour antérieure (29)"]
   c0(["06A204b, 06A211a"])
-  c1(["06A205a, 06A209a, 06A506b"])
+  c1(["06A205a, 06A209a, 06A506b, 06A506c"])
   c2(["06A208a"])
   c3(["06A210a"])
   c4(["06A212a"])
@@ -629,7 +629,6 @@ flowchart LR
   c8(["06A505a"])
   c9(["06A505b"])
   c10(["06A506a"])
-  c11(["06A506c"])
   none(["pas d'objet Funnel : 06A401a"])
   root --> n0
   n0 --> n1
@@ -646,7 +645,6 @@ flowchart LR
   n0 --> n11
   n0 --> n12
   n0 --> n13
-  n2 --> n14
   n2 --> c0
   n1 --> c1
   n4 --> c2
@@ -658,16 +656,14 @@ flowchart LR
   n11 --> c8
   n12 --> c9
   n13 --> c10
-  n14 --> c11
   root --> none
 ```
 
 Légende des libellés d'étape qui n'ont pas encore été traduits : `WBS summary` (synthèse WBS),
 `level of effort` (Level of Effort), `predecessor not complete` (prédécesseur non terminé),
 `with that actual date in the earlier update` (avec cette date réelle dans la mise à jour antérieure),
-`progress reported` (avancement déclaré), `completion reported` (achèvement déclaré),
-`with an actual start` (avec un début réel), `in the earlier update` (présente dans la mise à jour
-antérieure).
+`% complete above 0 and below 100` (avancement supérieur à 0 et inférieur à 100), `completion reported` (achèvement déclaré),
+`with an actual start` (avec un début réel).
 
 ### Entonnoirs des contrôles DECM
 
@@ -696,7 +692,7 @@ démonstration.
 - 06A504b : activités de la mise à jour antérieure (29) →
   with that actual date in the earlier update [DECM 8.0] (3) → population (3) → comptées (1) ;
   résultat de démonstration 33.33, fail
-- 06A505a : activités (30) → progress reported [DECM 8.0] (11) → population (11) → comptées (0) ;
+- 06A505a : activités (30) → % complete above 0 and below 100 [DECM 8.0] (2) → population (2) → comptées (0) ;
   résultat de démonstration 0.00, pass
 - 06A505b : activités (30) → completion reported [DECM 8.0] (7) → population (7) → comptées (0) ;
   résultat de démonstration 0.00, pass
@@ -704,9 +700,8 @@ démonstration.
   résultat de démonstration 9.09, fail
 - 06A506b : activités (30) → not complete [DECM 8.0] (23) → population (23) → comptées (0) ;
   résultat de démonstration 0.00, pass
-- 06A506c : activités (30) → not complete [DECM 8.0] (23) → not level of effort [DECM 8.0] (22) → in
-  the earlier update [DECM 8.0] (21) → population (21) → comptées (0) ; résultat de démonstration
-  0.00, pass
+- 06A506c : activités (30) → not complete [DECM 8.0] (23) → population (23) → comptées (0) ; résultat de
+  démonstration 0.00, pass
 
 L'ensemble de départ `TASK rows` (lignes TASK) de 06A208a contient les lignes de synthèse WBS que
 tous les autres ensembles de départ écartent. La série de démonstration n'en a aucune. 06A504a et
@@ -734,13 +729,10 @@ associés.
   antérieure est modifiée. Elle reste au dénominateur, pas au numérateur, et la note la compte
   (docstring de la règle).
 - 06A505a : le « in progress » de la fiche est un pourcentage de valeur acquise supérieur à 0 et
-  inférieur à 100, et son numérateur compte aussi une fin réelle. La règle retient une activité
-  commencée ou un pourcentage d'avancement supérieur à 0, et le seul début réel (Backlog, DECM).
+  inférieur à 100. La règle lit à sa place le pourcentage d'avancement de l'activité (docstring de la
+  règle).
 - 06A506b : le bloc 6 de la fiche, « on or before the status date », est appliqué. L'étape 3 du bloc
   10 garde « before » (Standards, section « DCMA DECM v8.0, Guideline 6 (schedule) »).
-- 06A506c : la population écarte les activités Level of Effort et les activités absentes de la mise
-  à jour antérieure. Le bloc 6 compte chaque tâche et chaque jalon non terminés (docstring de la
-  règle ; Backlog, DECM).
 
 ## DCMA 14-Point
 
@@ -771,7 +763,7 @@ Tableau 12. Contrôles de DCMA 14-Point
 | DCMA-07 | Negative float | `total_float_d < 0` | `count` | `<= 0` | aucun | PAM 200.1 §4.7, §4.0 | `dcma_07_negative_float` | Formules 2.3 |
 | DCMA-08 | High duration (durée élevée) | durée de Baseline supérieure à `limit_days` (44 wd du calendrier actuel de l'activité) : `bl_duration_hr` / le `hours_per_day` actuel de l'activité ; une activité que la Baseline ne contient pas n'est pas comptée | `%` | `<= 5%` | Baseline lue ; sans Baseline : `n/a`, note `needs a baseline` | PAM 200.1 §4.8, §4.0 | `dcma_08_high_duration` | Formules 2.3 |
 | DCMA-09 | Invalid dates (dates invalides) | non commencée avec un début prévisionnel antérieur à la Data Date, ou une fin prévisionnelle antérieure à celle-ci, ou un début réel ou une fin réelle postérieurs à celle-ci ; jours calendaires comparés (`date_grain = "day"`) | `count` | `<= 0` | Data Date ; sans Data Date : `n/a`, note `no status date` | PAM 200.1 §4.9, §4.0 | `dcma_09_invalid_dates` | Formules 2.3 |
-| DCMA-10 | Resources (ressources) | aucune ligne `TASKRSRC` et aucune ligne `PROJCOST` ; `n/a` quand le projet n'a aucune affectation et aucune activité avec `labor_budget_hr > 0` | `%` | `<= 0%` | aucun | PAM 200.1 §4.10, §4.0 | `dcma_10_resources` | Formules 2.3 |
+| DCMA-10 | Resources (ressources) | aucune unité ni aucun coût différent de 0 sur une affectation ou une dépense, et aucune unité sur la tâche à côté d'une telle ligne (la ligne seule ne compte pas) ; `n/a` quand le projet n'a aucune affectation et aucune activité avec `labor_budget_hr > 0` | `%` | `<= 0%` | aucun | PAM 200.1 §4.10, §4.0 | `dcma_10_resources` | Formules 2.3 |
 | DCMA-11 | Missed tasks (tâches manquées) | Finish (réel, sinon prévisionnel) à un jour calendaire postérieur à `bl_finish`, ou postérieur d'un temps de travail quelconque sur le calendrier de l'activité | `%` | `<= 5%` | Baseline ; sans Baseline : `n/a`, note `needs a baseline` ; sans Data Date : `n/a`, note `no status date` | PAM 200.1 §4.11, §4.0 | `dcma_11_missed_tasks` | Formules 2.3 |
 | DCMA-12 | Critical path test | valeur 1 quand un glissement de `slip_days` (600 wd) appliqué à la première activité ouverte du Longest Path recalculé atteint la fin du projet, sinon 0 | `pass/fail` | `pass` | Data Date ; sans Data Date : `n/a`, note `no status date` | PAM 200.1 §4.12 ; longueur du glissement et lecture : xerscope | `dcma_12_critical_path_test` | Formules 2.6 ; CPM, test du chemin critique |
 | DCMA-13 | CPLI | Critical Path Length Index (CPLI, indice de longueur du chemin critique) = (CPL + TF) / CPL, en wd du calendrier du projet ; CPL, la longueur du chemin critique, de la Data Date à la fin mesurée ; TF, le Total Float (marge totale), son Float ou sa marge jusqu'à sa fin de Baseline | `ratio` | `>= 0.95` | Data Date ; un Must Finish By (date de fin imposée au projet), ou une Baseline (pas les dates planifiées, qui donnent `info`) ; sans l'un ni l'autre : `n/a` | PAM 200.1 §3.1.2.3 ; marge sans Must Finish By : xerscope | `dcma_13_cpli` | Formules 2.6 |
@@ -927,8 +919,10 @@ Le CPLI procède dans cet ordre :
 2. Avec un Must Finish By (`PROJECT.plan_end_date`), l'activité mesurée est celle qui pilote la
    fin : l'activité non terminée et hors Level of Effort dont le Finish est le plus tardif. Entre
    plusieurs, un Total Float vide passe en premier, puis le Total Float le plus faible, puis
-   l'Activity ID le plus bas. TF est son `total_float_hr_cnt` / les heures par jour du calendrier du
-   projet, et la valeur est `n/a` quand ce Float est vide.
+   l'Activity ID le plus bas. TF est le nombre de jours ouvrés du projet de son Finish à sa fin au plus
+   tard, négatif quand la fin au plus tard précède ; sans fin au plus tard enregistrée, son
+   `total_float_hr_cnt` / les heures par jour du calendrier du projet. La valeur est `n/a` quand son
+   Total Float est vide.
 3. Sans Must Finish By, l'activité mesurée est le jalon de fin non terminé et hors Level of Effort
    dont le Finish est le plus tardif, puis dont l'Activity ID est le plus élevé. TF est le nombre de
    jours ouvrés du projet de son Finish à son `bl_finish`, négatif en cas de retard. La valeur est
@@ -963,9 +957,9 @@ associés.
   propre fin. La longueur du glissement et la lecture du résultat sont celles de xerscope (docstring
   de la règle ; CPM, test du chemin critique).
 - DCMA-13 : la marge jusqu'à la fin de Baseline sans Must Finish By est la lecture de xerscope
-  (docstring de la règle). Avec un Must Finish By, le Float de l'activité qui pilote la fin, mesuré
-  sur son propre calendrier, est divisé par les heures par jour du calendrier du projet (Backlog,
-  contrôles).
+  (docstring de la règle). Avec un Must Finish By, TF est la fin au plus tard moins Finish, ce qui
+  peut différer du Total Float affiché par P6 quand le projet le calcule sur les dates de début
+  (`sched_float_type`, [CPM](cpm.md)) ; aucune lecture dans P6 ne tranche lequel le CPLI prend.
 - DCMA-14 : « tasks missing baseline finish dates » est lu comme les tâches sans date de fin de
   Baseline (docstring de la règle).
 
@@ -1123,11 +1117,11 @@ Tableau 14. Règles paramétrées
 
 | Règle | Libellé de liste | Formule | Unité | Cible | Prérequis | Source | Code | Pour approfondir |
 |---|---|---|---|---|---|---|---|---|
-| `missing_logic` | Missing a predecessor or a successor (prédécesseur ou successeur manquant) | pas de prédécesseur ou pas de successeur parmi les relations du projet ; `external_passes` (true) compte un lien vers un autre projet ; `pred_exempt` et `succ_exempt` (aucun) dispensent d'un côté pour `started`, `start_milestone`, `finish_milestone`, `project_start`, `project_finish`, `single_project_start`, `single_project_finish` ; `dangling` (false) compte aussi une activité non commencée dont les prédécesseurs ne comprennent ni FS ni SS, et une activité dont les successeurs ne comprennent ni FS ni FF ; un lien vers un autre projet de ce côté, ou le début ou la fin du projet, l'en dispense ; `exclude` (`complete`) | `%` | fixée par le fichier du standard | aucun | xerscope | `missing_logic` | Formules 2.5 |
+| `missing_logic` | Missing a predecessor or a successor (prédécesseur ou successeur manquant) | pas de prédécesseur ou pas de successeur parmi les relations du projet ; `external_passes` (true) compte un lien vers un autre projet ; `pred_exempt` et `succ_exempt` (aucun) dispensent d'un côté pour `started`, `start_milestone`, `finish_milestone`, `project_start`, `project_finish`, `single_project_start`, `single_project_finish` ; `dangling` (false) compte aussi une activité non commencée dont les prédécesseurs ne comprennent ni FS ni SS, et une activité dont les successeurs ne comprennent ni FS ni FF ; un lien vers un autre projet de ce côté, ou le début ou la fin du projet, l'en dispense ; `exclude` (`complete`) ; une activité sans lien de ce côté n'est pas pendante (« dangling ») | `%` | fixée par le fichier du standard | aucun | xerscope | `missing_logic` | Formules 2.5 |
 | `dangling` | Logic that does not drive the task (logique qui ne pilote pas la tâche) | `end = "finish"` (par défaut) : un successeur existe et aucun n'est FS ou FF ; `end = "start"` : un prédécesseur existe et aucun n'est FS ou SS, les activités commencées étant écartées de la population ; `exclude` (`complete`) | `%` | fixée par le fichier du standard | aucun | xerscope | `dangling` | Formules 2.5 |
 | `lag` | Relationships with the lag in question (relations ayant le décalage en question) | `lag_hr` comparé à `value` (0) par `op` (`>`) ; `unit = "days"` lit `lag_d`, en jours du calendrier du prédécesseur ; `unit = "project_pct"` compare `lag_hr` à `value` % des heures ouvrées du début planifié à la fin prévisionnelle sur le calendrier du projet ; `links` (`succ_incomplete`), `exclude_loe` (false), `exclude` (aucun) | `%` | fixée par le fichier du standard | aucun ; `project_pct` sans ces deux dates : `n/a` | xerscope | `lag` | Formules 2.5 |
 | `relationship_type` | Relationships of another type (relations d'un autre type) | relations de type `type` (FS), avec en plus un Lag de 0 quand `zero_lag` ; valeur = 100 × comptées / population ; `listed` choisit la liste : les autres, ou celles du type ; `links` (`succ_incomplete`), `exclude_loe` (false), `exclude` (aucun) | `%` | fixée par le fichier du standard | aucun | xerscope | `relationship_type` | Formules 2.5 |
-| `constraints` | Constrained tasks (tâches contraintes) | contrainte primaire ou secondaire parmi `types` (aucun), des codes P6 comme `CS_MANDSTART` ; `ignore_start_when_started` (true) écarte une contrainte de début sur une activité commencée ; `exclude` (`complete`) | `%` | fixée par le fichier du standard | aucun | xerscope | `constraints` | Formules 2.5 |
+| `constraints` | Constrained tasks (tâches contraintes) | contrainte primaire ou secondaire parmi `types` (obligatoire), des codes P6 comme `CS_MANDSTART` ; `ignore_start_when_started` (true) écarte une contrainte de début sur une activité commencée ; `exclude` (`complete`) | `%` | fixée par le fichier du standard | aucun | xerscope | `constraints` | Formules 2.5 |
 | `float` | Tasks outside the float limit (tâches hors de la limite de marge) | `total_float_d`, en wd du calendrier de l'activité, comparé à `value` (44) par `op` (`>`) ; `unit = "hours"` lit `total_float_hr_cnt` ; `op = "between"` compte un Float de `value` à `value_max`, bornes comprises ; `exclude` (`complete`) | `%` | fixée par le fichier du standard | aucun | xerscope | `total_float` | Formules 2.5 |
 | `duration` | Tasks outside the duration limit (tâches hors de la limite de durée) | `original_d` comparé à `value` (44) par `op` (`>`) ; `field` lit la durée restante, ou la durée de Baseline (`bl_duration_hr` / le `hours_per_day` actuel de l'activité) ; `unit = "hours"` lit les heures telles qu'enregistrées ; `exclude` (`complete`) | `%` | fixée par le fichier du standard | Baseline pour `field = "baseline"` ; sans Baseline : `n/a`, note `needs a baseline` | xerscope | `duration` | Formules 2.5 |
 | `invalid_dates` | Progress dates on the wrong side of the status date (dates d'avancement du mauvais côté de la date de statut) | `kind` (both) : une prévision antérieure à la Data Date (non commencée : début prévisionnel ; toute activité ouverte : fin prévisionnelle ; `in_progress = "start"` : début prévisionnel de toute activité ouverte), ou une date réelle postérieure à celle-ci ; `include_data_date` (false) compte aussi une prévision à la Data Date ; `denominator = "started"` divise par les activités ayant un début réel ; `exclude` (`loe`, `complete_before_data_date`) | `%` | fixée par le fichier du standard | Data Date ; sans Data Date : `n/a`, note `no status date` | xerscope | `invalid_dates` | Formules 2.5 |
