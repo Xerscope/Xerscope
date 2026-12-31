@@ -563,7 +563,8 @@ jeton d'identité et lit le fichier des lecteurs à chaque clic et à chaque req
 
 - Une session dure 8 heures au plus, et se termine après 30 minutes sans action.
 - **Sign out** (Se déconnecter) la termine, dans tous les onglets : l'application refuse dès lors une copie du cookie.
-- Un lecteur voit ses connexions sur **My sessions** et en termine une ou toutes les autres. Retirer la ligne d'un lecteur
+- Un lecteur voit ses connexions sur **My sessions** et, dans les 5 minutes qui suivent une connexion, en termine
+  une ou toutes les autres. Retirer la ligne d'un lecteur
   le bloque aussitôt, pages ouvertes comprises.
 - La session propre de Pocket ID se termine quand il renvoie le lecteur vers l'application.
 
@@ -630,7 +631,7 @@ Le tableau 16 liste les variables d'environnement que lit le code de l'applicati
 | `XERSCOPE_BASELINE` | Non définie | Un fichier de Baseline séparé. Définie par `--baseline`. Une ligne commentée dans les deux fichiers Compose |
 | `XERSCOPE_STANDARDS` | Non définie ; `/data` dans l'option C | Dossier de vos propres standards (`*.toml`), lu à chaque affichage de page. Définie par `--standards` |
 | `XERSCOPE_FOLDER_ROOT` | Non définie | Racine sous laquelle un dossier saisi est lu ; sinon `XERSCOPE_DATA`, sinon le répertoire personnel |
-| `XERSCOPE_DATA_LOCKED` | Non définie ; `"false"` dans l'option B, `"true"` dans l'option C ; `xerscope app` la met à `true` si elle n'est pas définie et que `--host` n'est pas cet ordinateur | Avec `1`, `true` ou `yes` (quelle que soit la casse) : pas de champ de dossier, pas de téléversement de `.xer` ni de Baseline, pas de page Debug |
+| `XERSCOPE_DATA_LOCKED` | Non définie ; `"false"` dans l'option B, `"true"` dans l'option C ; `xerscope app` la met à `true` si elle n'est pas définie et que `--host` n'est pas cet ordinateur | Avec toute valeur autre que vide, `0`, `false`, `no` ou `off` (quelle que soit la casse, sans les espaces) : pas de champ de dossier, pas de téléversement de `.xer` ni de Baseline, pas de page Debug |
 | `XERSCOPE_SIGN_IN` | Non définie ; `required` dans l'option C | `required` : aucune page sans un lecteur nommé par le proxy de connexion. Toute autre valeur, ou un lecteur nommé alors qu'elle n'est pas définie : aucune page |
 | `XERSCOPE_READERS` | Non définie ; `/readers/emails.txt` dans l'option C | Le fichier des lecteurs, un `sub` (l'identifiant du compte chez le fournisseur d'identité) par ligne, vérifié à chaque interaction et à chaque requête HTTP quand la connexion est exigée ([deploy.md](deploy.md) §3) |
 | `XERSCOPE_ISSUER`, `XERSCOPE_OIDC_CLIENT_ID` | Non définies ; dans l'option C, `https://<XERSCOPE_AUTH_HOST>` et la valeur de `deploy/.env` | De qui l'application accepte les jetons d'identité, et pour quel client. Sans les deux, tout jeton est refusé |

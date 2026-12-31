@@ -2,8 +2,10 @@
 changes, and values that no page alters (the next reader gets what a fresh calculation gives)."""
 
 import dataclasses
+import os
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -1001,3 +1003,22 @@ def test_a_series_change_reads_only_the_files_the_session_has_not_parsed(sample_
     at = join_and_collect(files_done(at))
     assert [sorted(read) for read in asked[1:]] == [[names[-1]]]
     assert not at.exception and len(at.session_state["store"]) == len(names)
+
+
+@pytest.mark.oracle("property")
+def test_the_header_of_a_file_replaced_with_the_same_size_and_time_is_read_again(tmp_path, monkeypatch):
+    """The Files window and the read of the files know a replaced file by the same stamp (``disk_file_sha256``)."""
+    from xerkit import todo, xer_text
+
+    from xerscope.app.base import file_headers
+
+    monkeypatch.setattr(file_headers, "st", SimpleNamespace(session_state={}))
+    monkeypatch.setenv("XERSCOPE_FOLDER_ROOT", str(tmp_path))
+    path = tmp_path / "w1.xer"
+    path.write_text(xer_text([todo("A")], data_date="2026-03-02 08:00"), encoding="utf-8")
+    assert file_headers.header_of(path).data_date == pd.Timestamp("2026-03-02 08:00")
+    before = path.stat()
+    path.write_text(xer_text([todo("A")], data_date="2026-03-09 08:00"), encoding="utf-8")
+    os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+    assert path.stat().st_size == before.st_size
+    assert file_headers.header_of(path).data_date == pd.Timestamp("2026-03-09 08:00")

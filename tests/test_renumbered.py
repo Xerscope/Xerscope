@@ -101,6 +101,7 @@ def test_the_sidebar_names_renumbered_tasks_and_the_option_links_them(tmp_path, 
     assert not at.exception
     (warning,) = _guid_warnings(at)
     assert "1 task" in warning and "b.xer" in warning
+    assert "tick Link renumbered tasks by GUID in the Baseline window" in warning
     at.button(key="baseline_button").click()
     at.run()
     widget_named(at, "guid_link").check()

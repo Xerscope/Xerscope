@@ -12,7 +12,7 @@ There are no roles inside the app: every reader sees every export of the folder.
 | Who | May | Set by |
 |---|---|---|
 | A visitor without a passkey sign-in | see the sign-in page; everything else answers 404 or goes to it | Caddy, oauth2-proxy |
-| A reader (their `sub` in `readers/emails.txt`, a passkey in Pocket ID) | read every export, compute, download; upload a standard, report counts, a report layout and a Dalux export for their own session; list and end their own sign-ins | oauth2-proxy and the app, both on the readers file |
+| A reader (their `sub` in `readers/emails.txt`, a passkey in Pocket ID) | read every export, compute, download; upload a standard, report counts, a report layout and a Dalux export for their own session; list their own sign-ins and, within 5 minutes of signing in, end them | oauth2-proxy and the app, both on the readers file |
 | The administrator (the host's account, Pocket ID's admin) | add and remove readers, put exports, read the logs, change the stack | the host's file permissions, Pocket ID |
 
 - A reader cannot choose a folder, upload an `.xer`, see another reader's session, or change their own email.
@@ -77,7 +77,7 @@ look, and the third day without its "ok" sends a mail too (ADR-0046).
 | A standard | 64 checks; 200 characters a name, 4000 a description; one uploaded at a time | refused, with the reason |
 | A report count | a whole number of zero or more | refused, naming the check |
 | Failed passkeys, per visitor | 10 in a row, then 1 every 5 seconds | 429; the other readers are not slowed |
-| A session | 8 hours, or 30 minutes without an action | sign in again; the page, static files, `/media/` and uploads are refused (403) |
+| A session | 8 hours, or 30 minutes without an action | sign in again; the page, static files, `/media/` and uploads are refused (403), and an open page releases its series within a minute |
 | A closed tab | its session can be taken up again for 15 s; on a server with a sign-in its files and results are then removed from memory within a few seconds (ADR-0051) | a new session |
 | A signed-out session | ended at once: the server holds it and deletes it (7.4.1) | every copy of its cookie is sent to sign in. A page a copy had already opened ends at once with the app's **Sign out**, at the idle or 8 hour limit after a typed sign-out address |
 | Who the reader is, on oauth2-proxy's pages | never: Caddy serves those of the sign-in alone and deletes the headers that name them | 404 |

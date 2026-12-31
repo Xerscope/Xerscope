@@ -1268,7 +1268,9 @@ The following elements are on every page:
   **Files** window. The rule is "the window's choice" or "assigned in this
   update".
 - A table with more than 10 rows has a **Filter columns** control. A text filter keeps the rows
-  that contain the text. A number filter reads `<0`, `>=5`, `=3` or `-10..0`. A date filter
+  that contain the text. A number filter reads `<0`, `>=5`, `=3` or `-10..0`; a comma followed by
+  three digits separates thousands (`1,500`), any other single comma is a decimal sign (`1,5`). A
+  yes/no column is filtered on `true` or `false`. A date filter
   reads `>2026-11-01`, `2026-11` or `2026-11..2026-12`.
 - A table or chart has a **How to read** control. A row selected in a table of activities gives
   a button that opens the activity in the Gantt. A missing value is written `–`.
@@ -1353,6 +1355,7 @@ The following table lists the sidebar from top to bottom. The lines from **Basel
 | Element | Kind | Default | Effect |
 |---|---|---|---|
 | **Sign out** | Button | Not applicable | Ends the sign-in of this browser. Shown on a server with a sign-in (`XERSCOPE_SIGN_IN`), where the menu also has an **Account** entry, the page **My sessions**. |
+| **End this session**, **End all other sessions** | Buttons of **My sessions** | Not applicable | Ends other sign-ins of your account. Shown within 5 minutes of signing in; later **Sign in again to end sessions** signs this browser out and asks for the passkey. |
 | The menu | Six links | **Overview** | Opens the first page of the entry; the entry of the page shown is in bold. |
 | **Files · none read**, then **Files · N files · K projects** | Button | Not applicable | Opens the **Files** window. Its tooltip gives the projects read and the first and last data dates. |
 | **Reading the updates · n/N** | Progress | Not applicable | Shown while the files are read in the background, one file or more. |
@@ -1375,8 +1378,8 @@ data date and the number of activities of each file.
 |---|---|---|---|
 | Files | **Upload .xer files** | Empty | Takes several `.xer` files, 200 MB each at most. Not drawn when the data is locked. |
 | Files | **…or read a folder** | The `--data` folder | Lists the `.xer` files of the folder. The folder must lie under the folder root. Not drawn when the data is locked. |
-| Files | A checkbox per file: `<file> — <project> · <dd Mon YYYY> · N tasks` | Cleared; a reopened window selects the last validated choice | Selects the file. The label adds ` · K projects` for a file of several projects, ` — same date as <file>` for a double, or reads `<file> — unreadable`. |
-| Files | **Select all**, **Clear** | Not applicable | Select every readable file except the doubles of one data date; clear all. The counter reads **N of M ticked**. |
+| Files | A checkbox per file: `<file> — <project> · <dd Mon YYYY> · N tasks` | Cleared; a reopened window selects the last validated choice | Selects the file. The label adds ` · K projects` for a file of several projects, ` — same date as <file>` for a double, or reads `<file> — unreadable`. A file without a status date reads ` — no status date` and cannot be ticked. |
+| Files | **Select all**, **Clear** | Not applicable | Select every readable file that has a status date, except the doubles of one data date; clear all. The counter reads **N of M ticked**. |
 | Files | **Project read from each file · why** | The project chosen by rule | One line per file, and a list of projects for a file that holds several. |
 | Files | **Selection details** | Closed | A table: file, project, the rule that picked it, data date and its source, baseline in the file, tasks. |
 | Baseline | **Baseline of the latest update** | None chosen | The baseline in force at the latest update. The line under it says which baseline the update names in P6, and whether the update before named the same. |
@@ -1428,15 +1431,16 @@ The following table lists the shortcuts that the app declares.
 ### Environment variables
 
 The following table lists the variables that you can set before you start xerscope. A yes-or-no
-variable is on for `1`, `true` or `yes` in any letter case, and off for any other value.
+variable is on for `1`, `true` or `yes` in any letter case, and off for any other value, except
+`XERSCOPE_DATA_LOCKED` (see its row).
 
 | Variable | Default | Effect |
 |---|---|---|
 | `XERSCOPE_DATA` | Not set | Folder of weekly `.xer` files that the **Files** window opens on. Set by `app --data`. |
 | `XERSCOPE_BASELINE` | Not set | Baseline `.xer`, or a P6 XML export holding the baselines. Set by `app --baseline`. |
 | `XERSCOPE_STANDARDS` | Not set | Folder of standard `.toml` files, read again at each run of a page. A file that reuses the id of a built-in standard replaces it. A folder that does not exist is ignored without a message. Set by `app --standards`. |
-| `XERSCOPE_FOLDER_ROOT` | `XERSCOPE_DATA`, else your home directory | The folder that a path entered in the **Files** window must lie under, and every file read from it: a link to a file outside is refused, with the reason. The value `/` accepts no folder but `/`. |
-| `XERSCOPE_DATA_LOCKED` | Off; on with `app --host` off this computer | Yes or no. On: no folder field, no upload of a schedule or of a baseline, and no **Debug** page; only the files of `XERSCOPE_DATA` are offered. |
+| `XERSCOPE_FOLDER_ROOT` | `XERSCOPE_DATA`, else your home directory | The folder that a path entered in the **Files** window must lie under, and every file read from it: a link to a file outside is refused, with the reason. The value `/` lets every folder be read. |
+| `XERSCOPE_DATA_LOCKED` | Off; on with `app --host` off this computer | Off when unset, empty, `0`, `false`, `no` or `off`; any other value is on. On: no folder field, no upload of a schedule or of a baseline, and no **Debug** page; only the files of `XERSCOPE_DATA` are offered. |
 | `XERSCOPE_SIGN_IN` | Not set | `required` on a server behind the sign-in proxy: no page without a signed-in reader. Any other value shows no page. |
 | `XERSCOPE_DEBUG_PAGE` | Off | Yes or no. On: the **Debug** page is shown even when the data is locked. The page describes the reading of every file to whoever can open the app. |
 | `XERSCOPE_LOAD_WORKERS` | `2` | Number of files read at once, never more than one per core. `1` reads in the calling thread. An invalid value is ignored. |
@@ -1572,7 +1576,7 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | Checks read `n/a` with the note `needs a baseline`; **Earned value** says "No baseline for this update. Choose a baseline from the sidebar's Baseline line, or show another update." | No baseline is chosen, or the update's file has none. | Choose a baseline in the window, or give `--baseline`, `--planned-baseline` or `--baseline-in-file` to `check`. |
 | Three DECM checks read `n/a` with the note `needs an update 28 days older` | 06A504a, 06A504b and 06A506c need an update dated at least 28 days before the one checked. | Load the earlier updates. On a weekly series the checks are computed from the fifth update. |
 | A page says "Load at least two XER files to compare them." or a similar sentence | **Changelog**, **Delay analysis**, **PPC & progress** and **Milestone trend** compare updates. | Load at least two updates. |
-| `N tasks renumbered since the baseline: turn on Link by GUID in the Baseline window.` | Activity IDs changed since the baseline. | In the **Baseline** window, select **Link renumbered tasks by GUID**. |
+| `N tasks renumbered since the baseline: tick Link renumbered tasks by GUID in the Baseline window.` | Activity IDs changed since the baseline. | In the **Baseline** window, select **Link renumbered tasks by GUID**. |
 | "Not found in this schedule, left out: x." | The **Ask the schedule** field finds the word nowhere in the file. | Use the file's own words. A close word of the file is offered in a list, **Did you mean**. A digit alone ("level 3") is left out too: it is in too many names. |
 | A download button is replaced by an error `<what> not written: it still holds values of ...` | The anonymiser found original values left in the output and refused to write it. | Nothing is written. To download the data with its own names, turn off **Anonymous exports**. |
 | The page keeps an older look after an update of xerscope (other fonts) | By the app's own text: an old running copy, or a page that did not load the theme. | Stop the app and start it again with `uv run xerscope app`: it runs the code of the source folder as it is. Then reload the page with the cache bypassed (`Ctrl+Shift+R`). For the local image, run `docker compose up -d --build`. On the **Debug** page, block 12 shows what the running app read: `Config read` must say `yes`. |

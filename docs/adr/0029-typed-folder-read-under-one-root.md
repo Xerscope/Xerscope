@@ -44,7 +44,7 @@ resolved (`os.path.realpath`).
 
 - `Path(root)` when the resolved path is the root itself;
 - the resolved path when it starts with the root followed by the path separator
-  (`root + os.sep`), so a sibling whose name only starts like the root (`/data/exportsx` for
+  (`os.path.join(root, "")`: the root `/` takes no second one), so a sibling whose name only starts like the root (`/data/exportsx` for
   `/data/exports`) is outside;
 - `None` otherwise, `..` included once resolved.
 
@@ -84,7 +84,8 @@ Negative:
   refusal says so.
 - Exports linked into the folder from a tree outside the root are refused: the root is widened, or the files
   are copied.
-- Uploads are not concerned: they are held in the session's memory and never written to disk.
+- Uploads are not concerned: they are held in the session's memory and xerscope saves none (SECURITY.md says
+  what Streamlit's upload handler writes while a large one arrives).
 
 ## Verification
 

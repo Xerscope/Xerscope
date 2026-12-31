@@ -43,4 +43,5 @@ goes on. An error is logged by its class name alone.
 - A tab cut for more than 15 s starts a new session; past the ID token's hour it asks for the passkey again.
 - A session that expires and is dropped by a write of Streamlit's own before the task has ever seen it stored is not
   shut down: the task looks every 5 s, under the 15 s limit, so this needs a limit set under 5 s.
-- An idle but open tab keeps its data.
+- An idle but open tab of a workstation keeps its data. With a sign-in, a session refused for good releases it,
+  the tab left open (ADR-0031).

@@ -930,9 +930,10 @@ def test_check_expect_reads_the_separator_and_the_id_as_typed(capsys, tmp_path, 
 
 
 @pytest.mark.oracle("property")
-def test_check_expect_names_an_id_the_run_does_not_hold(capsys, tmp_path):
-    assert cli.main(expect(tmp_path, "id,found,total\nP6-99,1,1\n")) == 1
-    assert "not a check of this run: P6-99" in capsys.readouterr().err
+@pytest.mark.parametrize(("typed_id", "named"), [("P6-99", "P6-99"), ("", "a line without id")])
+def test_check_expect_names_an_id_the_run_does_not_hold(capsys, tmp_path, typed_id, named):
+    assert cli.main(expect(tmp_path, f"id,found,total\n{typed_id},1,1\n")) == 1
+    assert f"not a check of this run: {named}" in capsys.readouterr().err
 
 
 def xerscope(*argv, **options) -> subprocess.Popen:
@@ -1058,20 +1059,21 @@ def test_sigterm_to_xerscope_app_stops_the_server(tmp_path):
         ("::", None, "true"),
         ("planning.example", None, "true"),  # a name may resolve to any interface
         ("0.0.0.0", "false", "false"),
+        ("0.0.0.0", " ", "true"),  # an empty value is no answer
         ("localhost", "true", "true"),
     ],
 )
 def test_app_off_this_computer_starts_locked(capsys, monkeypatch, host, set_by_the_user, handed_to_streamlit):
     """Decision table, --host by XERSCOPE_DATA_LOCKED already set. ADP-15: off the loopback the app starts locked."""
     monkeypatch.delenv("XERSCOPE_DATA_LOCKED", raising=False)
-    if set_by_the_user:
+    if set_by_the_user is not None:
         monkeypatch.setenv("XERSCOPE_DATA_LOCKED", set_by_the_user)
     seen = {}
     monkeypatch.setattr(cli, "_serve", lambda command, env, cwd: seen.update(env) or 0)
     assert cli.main(["app", "--host", host]) == 0
     assert seen.get("XERSCOPE_DATA_LOCKED") == handed_to_streamlit
     said = capsys.readouterr().err
-    assert ("XERSCOPE_DATA_LOCKED=false" in said) == (set_by_the_user is None and handed_to_streamlit == "true")
+    assert ("XERSCOPE_DATA_LOCKED=false" in said) == (set_by_the_user in (None, " ") and handed_to_streamlit == "true")
 
 
 @pytest.fixture

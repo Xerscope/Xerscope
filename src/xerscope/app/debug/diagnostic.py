@@ -40,7 +40,7 @@ from xerscope.analysis.schedule.cpm import (
     compare_with_stored,
     schedule,
 )
-from xerscope.app.base.table_filters import as_dates
+from xerscope.app.base.table_filters import THOUSANDS_COMMA, as_dates
 from xerscope.app.base.xer_columns import (
     NOT_IN_DATA_MAP,
     TASK_DATE_LABELS,
@@ -873,7 +873,6 @@ P6_EXPORT_FIELDS = {
 assert set(PV_P6_OPTIONAL) | {"task_code", *PV_P6_REQUIRED} == set(P6_EXPORT_FIELDS)
 P6_NUMBER_FIELDS = ["pv_hr", "ev_hr", "schedule_pct", "bl_hr"]
 P6_EXPORT_SUFFIXES = ["csv"]
-_THOUSANDS_COMMA = re.compile(r"-?\d{1,3}(,\d{3})+")
 # P6 marks actual dates "A" and constraint dates "*". The look-behind tries each run of blanks once.
 _P6_DATE_FLAG = re.compile(r"(?<!\s)\s*[A*]$")
 
@@ -946,7 +945,7 @@ def p6_number(text: object) -> float:
         decimal = "," if cleaned.rfind(",") > cleaned.rfind(".") else "."
         cleaned = cleaned.replace("." if decimal == "," else ",", "").replace(decimal, ".")
     elif "," in cleaned:
-        cleaned = cleaned.replace(",", "") if _THOUSANDS_COMMA.fullmatch(cleaned) else cleaned.replace(",", ".")
+        cleaned = cleaned.replace(",", "") if THOUSANDS_COMMA.fullmatch(cleaned) else cleaned.replace(",", ".")
     try:
         number = float(cleaned)
     except ValueError:

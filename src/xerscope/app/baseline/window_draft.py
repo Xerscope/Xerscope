@@ -215,7 +215,9 @@ def problems(draft: WindowDraft, store: SnapshotStore | None) -> list[str]:
     """
     reasons = _nothing_chosen(draft, store)
     if draft.files is not None and draft.files[0] == "upload":
-        reasons += [f"{count} files named {name}" for name, count in repeated_names(draft.files[1]).items()]
+        reasons += [
+            f"{count} files named {ui.label_text(name)}" for name, count in repeated_names(draft.files[1]).items()
+        ]
     reasons += _refused_ticked(draft)
     return reasons if store is None else reasons + _baseline_problems(draft)
 

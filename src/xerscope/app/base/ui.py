@@ -121,9 +121,9 @@ HELP_LATE_START_DATE = (
 )
 
 HELP_CONSTRAINT = (
-    "P6 primary / secondary constraint (TASK.cstr_type, cstr_type2) with its date. Hard: Mandatory "
-    "Start/Finish (DCMA adds Start/Finish On and On or Before); soft: On or After, As Late As Possible "
-    "(`standards/p6.toml:47, 56`, `dcma.toml:61`)."
+    "P6 primary / secondary constraint (TASK.cstr_type, cstr_type2) with its date. Hard in P6 Check "
+    "Schedule: Mandatory Start, Start On, Mandatory Finish, Finish On (DCMA also counts Start On or Before "
+    "and Finish On or Before); soft: On or Before, On or After, As Late As Possible."
 )
 
 HELP_PRED_CODE = "Task ID (task_code) of the relationship's predecessor / successor."
@@ -695,6 +695,10 @@ def without_addresses(text: str) -> str:
 # (invisible, no line break) after "http", "https", "www" or "@" keeps it from reading one.
 NO_LINK = "\u2060"
 _LINKED_BY_ITSELF = re.compile(r"https?(?=://)|www(?=\.)|(?<=[\w.+-])@(?=[\w-])", re.IGNORECASE)
+# Streamlit writes an arrow or a dash for one of these standing alone (<->, ->, <-, --, >=, <=, ~=): the
+# word joiner goes after its first sign.
+_REPLACED_BY_ITSELF = re.compile(r"(?<!\S)(?:<(?=->|-(?!\S)|=(?!\S))|-(?=[->](?!\S))|[>~](?==(?!\S)))")
+_ENTITY_OPENING = re.compile(r"&(?=\\?#?\w+;)")  # Markdown reads "&amp;" as "&"
 
 
 GENERATIONS = "widget_generations"  # scope -> how many times its widgets started afresh
@@ -740,7 +744,8 @@ def show_read_errors(target) -> None:
 
     The one place their text is made, so the sidebar and the empty page say the same.
     """
-    for error in st.session_state.get("errors", []):
+    pick_error = st.session_state.get("pick_error")  # a project pick refused, until a pick is applied
+    for error in [*st.session_state.get("errors", []), *([pick_error] if pick_error else [])]:
         target.error(md_text(error))  # the file's text: a table or column name
 
 
@@ -753,7 +758,8 @@ def md_text(value: object) -> str:
     LaTeX ($...$) or shortcode can come from an activity name or code, an address in it included."""
     unlinked = _LINKED_BY_ITSELF.sub(lambda found: found.group() + NO_LINK, str(value))
     unlinked = _SHORTCODE_COLON.sub(":" + NO_LINK, unlinked)
-    return unlinked.translate(_MD_SPECIAL)
+    unreplaced = _REPLACED_BY_ITSELF.sub(lambda found: found.group() + NO_LINK, unlinked)
+    return _ENTITY_OPENING.sub(r"\\&", unreplaced.translate(_MD_SPECIAL))
 
 
 # What md_text escapes only to keep a line from reading as a list, heading, link target or table cell:
@@ -1055,12 +1061,21 @@ def column_config(frame: pd.DataFrame, overrides: dict | None = None, raw_labels
 # How a filter text is read is in table_filters; the kind of a column comes from COLUMNS, which is here.
 def filter_kind(column: str, values: pd.Series) -> str:
     """text | number | date: how a column's filter text is read."""
+    if pd.api.types.is_bool_dtype(values):  # a yes/no column, whatever its name says elsewhere: the words it holds
+        return "text"
     kind = COLUMNS.get(column, ("", "", ""))[1] or _infer_kind(values)
     if kind in ("date", "datetime"):
         return "date"
     if kind in NUMBER_FORMATS and pd.api.types.is_numeric_dtype(values):
         return "number"
     return "text"
+
+
+def filter_hint(column: str, values: pd.Series) -> str:
+    """Return the placeholder of a column's filter; a yes/no column is filtered on the words it holds."""
+    if pd.api.types.is_bool_dtype(values):
+        return "true, false"
+    return FILTER_HINT[filter_kind(column, values)]
 
 
 def filter_rows(frame: pd.DataFrame, filters: Mapping[str, str]) -> tuple[pd.DataFrame, dict[str, str]]:
@@ -1122,7 +1137,7 @@ def _filter_inputs(
             help_text = _filter_help(label, FILTER_RULE)
             statuses_picked = st.multiselect(label, options, **kept(widget_key), placeholder="any", help=help_text)
         else:
-            hint = FILTER_HINT[filter_kind(column, frame[column])]
+            hint = filter_hint(column, frame[column])
             help_text = _filter_help(label, f"Operators: {hint}", FILTER_RULE)
             filters[column] = st.text_input(
                 label, **kept(widget_key), placeholder=hint, help=help_text, max_chars=FILTER_CHARS

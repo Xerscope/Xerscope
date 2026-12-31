@@ -129,8 +129,8 @@ if extract is not None and not extract.refused:
     if report is not None and (report.dropped_tables or report.emptied_columns):
         st.caption(
             "Left out: tables "
-            + (", ".join(sorted(report.dropped_tables)) or "none")
+            + (", ".join(map(ui.md_text, sorted(report.dropped_tables))) or "none")
             + "; columns emptied "
-            + (", ".join(sorted(report.emptied_columns)) or "none")
+            + (", ".join(map(ui.md_text, sorted(report.emptied_columns))) or "none")
             + "."
         )

@@ -10,16 +10,20 @@ one exceeded is refused.
 
 import ast
 import asyncio
+import gc
+import weakref
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
 import idtoken
 import pytest
+from conftest import read_folder
 from streamlit.testing.v1 import AppTest
 
 from xerscope import cli
 from xerscope.app.access import sign_in
+from xerscope.sample import generate
 
 APP = str(Path(sign_in.__file__).parents[1] / "streamlit_app.py")
 HOUR = 3600
@@ -137,7 +141,7 @@ def test_ending_one_sign_in_leaves_the_others_and_other_readers(started):
     assert sign_in.refusal(phone, now, readers, registry) is not None
     assert sign_in.refusal(laptop, now, readers, registry) is None
     assert sign_in.refusal(bob, now, readers, registry) is None
-    assert list(sign_in.sign_ins_of(laptop.sub, registry)) == [laptop.signed_in]
+    assert list(sign_in.sign_ins_of(laptop.sub, now, registry)) == [laptop.signed_in]
 
 
 @pytest.mark.oracle("standard")
@@ -146,7 +150,7 @@ def test_a_sign_in_past_the_lifetime_leaves_the_list(started):
     old, new = _reader(started + 10), _reader(started + 10 + 8 * HOUR + 1)
     sign_in.record(old.sub, old.signed_in, old.device, started + 20, registry)
     sign_in.record(new.sub, new.signed_in, new.device, new.signed_in, registry)
-    assert list(sign_in.sign_ins_of(new.sub, registry)) == [new.signed_in]
+    assert list(sign_in.sign_ins_of(new.sub, new.signed_in, registry)) == [new.signed_in]
 
 
 @pytest.mark.oracle("standard")
@@ -186,7 +190,7 @@ def test_a_signed_in_reader_gets_the_sign_out_link_and_my_sessions(monkeypatch, 
     at = AppTest.from_file(APP, default_timeout=120).run()
     assert not at.exception
     assert [link.label for link in at.sidebar.get("link_button")] == ["Sign out"]
-    assert reader.signed_in in sign_in.sign_ins_of(reader.sub, sign_in.REGISTRY)
+    assert reader.signed_in in sign_in.sign_ins_of(reader.sub, time.time(), sign_in.REGISTRY)
     readers.write_text("", encoding="utf-8")  # the admin removes the reader: the next rerun is refused
     at.run()
     assert [title.value for title in at.title] == ["Sign in again"]
@@ -226,6 +230,7 @@ def test_a_refused_run_is_logged_with_its_reason(monkeypatch, tmp_path, caplog):
 # the app: without its own check, an open panel would outlive the limits of ADR-0031 ("Session
 # limits"). A poll is checked but is not an action, or an open page would never go idle (ASVS 7.3.1).
 FRAGMENTS = {
+    "access.sign_in._watch_the_sign_in": "polled",
     "baseline.baseline_window.baseline_dialog": "sign_in.checked",
     "files.files_window._files_dialog": "sign_in.checked",
     "files.loading._poll_load": "sign_in.polled",
@@ -235,7 +240,7 @@ FRAGMENTS = {
     "views.tasks.tree_and_details": "sign_in.checked",
 }
 FRAGMENT_MAKERS = {"st.fragment", "st.dialog"}
-READER_CHECKS = {"sign_in.checked", "sign_in.polled"}
+READER_CHECKS = {"sign_in.checked", "sign_in.polled", "polled"}  # sign_in names its own without the prefix
 
 
 def _dotted_name(node: ast.expr) -> str:
@@ -244,7 +249,7 @@ def _dotted_name(node: ast.expr) -> str:
         node = node.func
     if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
         return f"{node.value.id}.{node.attr}"
-    return ""
+    return node.id if isinstance(node, ast.Name) else ""
 
 
 def _decorated_parts(tree: ast.Module) -> dict[str, str]:
@@ -338,7 +343,7 @@ def remote(monkeypatch, tmp_path, started):
 
 
 def _last_action(page) -> float | None:
-    seen = sign_in.sign_ins_of(page.reader.sub, sign_in.REGISTRY).get(page.reader.signed_in)
+    seen = sign_in.REGISTRY.sign_ins.get(page.reader.sub, {}).get(page.reader.signed_in)
     return seen.last_seen if seen else None
 
 
@@ -701,3 +706,137 @@ def test_only_a_sign_in_changes_what_xerscope_app_runs(monkeypatch, setting, scr
     app = Path(sign_in.__file__).parents[1]
     assert command[1:5] == ["-m", "streamlit", "run", str(app / script)]
     assert cwd == app
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("ahead_s", [-1, 0, 1, sign_in.AHEAD_OF_CLOCK_SECONDS])
+@pytest.mark.parametrize("ending", ["all other sessions", "reader removed"])
+def test_ending_sessions_in_bulk_reaches_a_sign_in_at_or_ahead_of_the_clock(started, ending, ahead_s):
+    """ASVS 5.0.0 7.4.3 and 7.4.5: a sign-in the app accepted, up to 5 minutes ahead of its clock, ends too."""
+    registry, now = sign_in.Registry(), started + 1000
+    ahead, kept = _reader(now + ahead_s), _reader(started + 20)
+    sign_in.end_sign_ins_of_removed_readers({ANN}, now, registry)
+    for reader in (ahead, kept):
+        sign_in.record(reader.sub, reader.signed_in, reader.device, now, registry)
+    assert sign_in.refusal(ahead, now, {ANN}, registry) is None
+    if ending == "all other sessions":
+        sign_in.end_all_but(ANN, kept.signed_in, now, registry)
+        assert sign_in.refusal(kept, now, {ANN}, registry) is None
+    else:
+        sign_in.end_sign_ins_of_removed_readers({BOB}, now, registry)
+    assert sign_in.refusal(ahead, now, {ANN}, registry) is not None
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(("idle_s", "listed"), [(30 * MINUTE, True), (30 * MINUTE + 1, False)])
+def test_my_sessions_lists_only_the_sign_ins_still_accepted(started, idle_s, listed):
+    """ASVS 5.0.0 7.5.2 (active sessions): past the idle limit of 7.3.1 a sign-in is over."""
+    registry, now = sign_in.Registry(), started + HOUR
+    reader = _reader(started + 10)
+    sign_in.record(reader.sub, reader.signed_in, reader.device, now - idle_s, registry)
+    assert (reader.signed_in in sign_in.sign_ins_of(reader.sub, now, registry)) is listed
+
+
+def _my_sessions(page, monkeypatch, age_s: int) -> AppTest:
+    """My sessions, opened ``age_s`` seconds after Ann's sign-in, a second browser of hers in the list."""
+    monkeypatch.setattr(sign_in, "APP_STARTED", float(page.now - HOUR))
+    page.reader = _reader(page.now - age_s)
+    sign_in.record(ANN, page.now - 50, "Safari", page.now, sign_in.REGISTRY)
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    return at.switch_page("views/sessions.py").run()
+
+
+def _other_is_ended(page) -> bool:
+    return sign_in.refusal(_reader(page.now - 50), page.now, {ANN}, sign_in.REGISTRY) is not None
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("label", ["End this session", "End all other sessions"])
+def test_ending_another_session_right_after_the_passkey_needs_no_other(signed_in_app, monkeypatch, label):
+    """ASVS 5.0.0 7.5.2, "having authenticated again": ADR-0031 takes a sign-in of at most 5 minutes for it."""
+    at = _my_sessions(signed_in_app, monkeypatch, 4 * MINUTE)
+    next(button for button in at.button if button.label == label).click()
+    at.run()
+    assert _other_is_ended(signed_in_app)
+
+
+@pytest.mark.oracle("standard")
+def test_ending_another_session_later_asks_for_the_passkey_again(signed_in_app, monkeypatch):
+    """ASVS 5.0.0 7.5.2: past the 5 minutes, no button ends a session, and signing in again is offered."""
+    at = _my_sessions(signed_in_app, monkeypatch, 6 * MINUTE)
+    assert [button.label for button in at.button if button.label.startswith("End")] == []
+    _click(at, "Sign in again to end sessions")
+    assert not _other_is_ended(signed_in_app)
+    assert _shown(at) == ["Sign in again"]  # the old sign-in of this browser is over
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(("age_s", "recent"), [(5 * MINUTE, True), (5 * MINUTE + 1, False)])
+def test_a_sign_in_of_five_minutes_still_counts_as_authenticated_again(started, age_s, recent):
+    assert sign_in.is_recent_sign_in(_reader(started), started + age_s) is recent
+
+
+@pytest.mark.oracle("standard")
+def test_a_click_that_comes_after_the_five_minutes_ends_nothing(signed_in_app, monkeypatch):
+    """The page drawn in time still shows its buttons; the server decides at the click."""
+    at = _my_sessions(signed_in_app, monkeypatch, 4 * MINUTE)
+    next(button for button in at.button if button.label == "End all other sessions").click()
+    monkeypatch.setattr(sign_in, "RECENT_SIGN_IN_SECONDS", 3 * MINUTE)  # the time has passed
+    at.run()
+    assert not _other_is_ended(signed_in_app)
+
+
+def _end_the_session(page) -> None:
+    sign_in.end(ANN, [page.reader.signed_in], sign_in.REGISTRY)
+
+
+def _go_idle(page) -> None:
+    sign_in.REGISTRY.sign_ins[ANN][page.reader.signed_in].last_seen -= 31 * MINUTE
+
+
+def _remove_the_reader(page) -> None:
+    page.readers.write_text(f"{BOB}\n", encoding="utf-8")
+
+
+def _pass_eight_hours(page) -> None:
+    page.reader = _reader(page.now - 8 * HOUR - 1)
+
+
+def _series_held(page, monkeypatch) -> AppTest:
+    """Ann's page with the two demo files read."""
+    monkeypatch.setattr(sign_in, "APP_STARTED", float(page.now - 10 * HOUR))
+    data = page.readers.parent / "exports"
+    generate(data)
+    monkeypatch.setenv("XERSCOPE_DATA", str(data))
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    read_folder(at, 2)
+    assert at.session_state["store"] is not None
+    return at
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("ending", [_end_the_session, _go_idle, _remove_the_reader, _pass_eight_hours])
+def test_a_refused_page_lets_its_series_go(signed_in_app, monkeypatch, ending):
+    """ASVS 5.0.0 14.2.2, ADR-0051: the data of a session that is over is not kept, the fragments that
+    drew it included, so nothing in the process still refers to the series."""
+    at = _series_held(signed_in_app, monkeypatch)
+    series = weakref.ref(at.session_state["store"])
+    ending(signed_in_app)
+    at.run()
+    assert _shown(at) == ["Sign in again"]
+    assert [key for key in ("store", "items", "_parsed", "_memo") if key in at.session_state] == []
+    gc.collect()
+    assert series() is None
+
+
+@pytest.mark.oracle("property")
+def test_a_page_refused_while_the_readers_file_is_empty_keeps_its_series(signed_in_app, monkeypatch):
+    """An editor can truncate the file before it writes it: that refusal ends at the next run."""
+    at = _series_held(signed_in_app, monkeypatch)
+    signed_in_app.readers.write_text("", encoding="utf-8")
+    at.run()
+    assert _shown(at) == ["Sign in again"]
+    signed_in_app.readers.write_text(f"{ANN}\n", encoding="utf-8")
+    at.run()
+    assert _shown(at) != ["Sign in again"]
+    assert at.session_state["store"] is not None

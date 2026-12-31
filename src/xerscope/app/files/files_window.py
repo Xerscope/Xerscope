@@ -116,7 +116,7 @@ def _select_all_line(keys: dict[str, str], readable: list[str], folder_id: str, 
         on_click=tick_all,
         args=(True,),
         width="stretch",
-        help="Ticks every readable file of the folder, the first by name of those sharing a status date. "
+        help="Ticks every readable file of the folder that has a status date, the first by name of those sharing one. "
         "Among files of one date, tick the one to read: the others are disabled while it is ticked, and "
         "an unticked one can be the separate baseline file. Use it to load a whole folder in one go.",
     )
@@ -257,8 +257,9 @@ def _files_section(draft: WindowDraft, store: SnapshotStore | None) -> tuple | N
             type=UPLOAD_TYPES,
             accept_multiple_files=True,
             key=ui.fresh_key(FILES_UPLOAD_SCOPE, "files"),
-            help="Reads P6 exports (.xer) kept in this session's memory only; nothing is written to disk. "
-            "Use it for files on this computer; the folder beside reads from the server instead.",
+            help="Reads P6 exports (.xer) kept in this session's memory; xerscope saves none. A file over 1 MB "
+            "passes through a temporary file while it arrives. Use it for files on this computer; the folder "
+            "beside reads from the server instead.",
         )
         folder = folder_column.text_input(
             "…or read a folder",

@@ -46,7 +46,7 @@ from xerscope.analysis.quality.checks import CheckResult
 from xerscope.analysis.updates.changelog import category_totals, changelog, summary
 from xerscope.analysis.updates.progress import ppc_of_week, ppc_series
 from xerscope.app.base import theme, ui
-from xerscope.app.base.session import BL_EACH, BL_FILE, BL_PLANNED
+from xerscope.app.base.session import BL_EACH, BL_FILE, BL_PLANNED, data_locked, debug_page
 from xerscope.app.base.theme import font_fallback_css
 from xerscope.app.baseline.baseline_file import picked_folder_baseline
 from xerscope.app.baseline.xml_baselines import with_names
@@ -172,8 +172,8 @@ def _ok(at):
 
 
 def _shown(markdown: str) -> str:
-    """Text as the page shows it: file text reaches Markdown escaped (ui.md_text)."""
-    return markdown.replace("\\", "")
+    """Text as the page shows it: file text reaches Markdown escaped (ui.md_text), with its invisible joiners."""
+    return markdown.replace("\\", "").replace(ui.NO_LINK, "")
 
 
 def test_every_page_renders(app):
@@ -929,17 +929,24 @@ def test_a_baseline_without_tasks_in_an_export_leaves_the_extract_built(tmp_path
 
 def test_the_app_skips_a_file_without_a_status_date(tmp_path, monkeypatch):
     """The app's boundary: such a file never reaches the weekly pages (ppc_series copes with it
-    for a SnapshotStore built in code)."""
+    for a SnapshotStore built in code). The window refuses it, and the read skips one it is given."""
+    from xerscope.app.base.reading import store_of
+
     task = todo("A", early_end_date="2026-03-05 17:00")
+    undated = xer_text([task], data_date="", project={"plan_start_date": ""})
     (tmp_path / "w1.xer").write_text(xer_text([task], data_date="2026-03-02 08:00"), encoding="utf-8")
-    (tmp_path / "w2.xer").write_text(xer_text([task], data_date="", project={"plan_start_date": ""}), encoding="utf-8")
-    at = _run(tmp_path, monkeypatch)
-    at.switch_page("views/ppc.py").run()
+    (tmp_path / "w2.xer").write_text(undated, encoding="utf-8")
+    monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
+    monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
+    at = open_files(AppTest.from_file(APP, default_timeout=120).run())
+    dated, refused = file_boxes(at)
+    assert refused.disabled and "no status date" in refused.label
+    dated.check()
+    files_done(at).switch_page("views/ppc.py").run()
     _ok(at)
-    # messages go through ui.md_text (#156): the page shows the plain text, the element holds it escaped
-    assert [e.value for e in at.error] == [
-        ui.md_text("w2.xer: no status date (PROJECT.last_recalc_date); the file is skipped")
-    ]
+    assert [snapshot.source for snapshot in at.session_state["store"]] == ["w1.xer"]
+    _store, errors = store_of([("w2.xer", build_snapshot(parse_text(undated, source="w2.xer")))])
+    assert errors == ["w2.xer: no status date (PROJECT.last_recalc_date); the file is skipped"]
 
 
 def test_empty_state_explains_what_to_do_under_the_page_title(monkeypatch):
@@ -2025,6 +2032,26 @@ def test_switching_project_recomputes_cached_tables(renamed_project, monkeypatch
 
 
 @pytest.mark.oracle("property")
+def test_a_picked_project_without_a_status_date_is_refused(tmp_path, monkeypatch):
+    """As at the read (``store_of``), no update enters the series without a status date: the pick is dropped
+    and said."""
+    tasks = [{"task_code": c} for c in ("A1", "A2", "A3")]
+    week1 = xer_text(tasks, data_date="2026-03-02 08:00", project={"proj_short_name": "NEW"})
+    undated = {"data_date": "", "project": {"proj_id": "2", "proj_short_name": "OLD", "plan_start_date": ""}}
+    second = xer_text([{"task_code": "A1", "task_id": "100", "proj_id": "2"}], **undated)
+    lines, extra = week1.splitlines(), second.splitlines()
+    lines.insert(lines.index("%T\tPROJECT") + 3, extra[extra.index("%T\tPROJECT") + 2])
+    lines.insert(lines.index("%T\tTASK") + 2, extra[extra.index("%T\tTASK") + 2])
+    (tmp_path / "w1.xer").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (tmp_path / "w2.xer").write_text(xer_text(tasks, data_date="2026-03-09 08:00", project={"proj_short_name": "NEW"}))
+    at = _run(tmp_path, monkeypatch)
+    _pick_project(at, "OLD")
+    _ok(at)
+    assert [s.project_code for s in at.session_state["store"]] == ["NEW", "NEW"]
+    assert any("status date" in e.value and "Pick another project" in e.value for e in at.sidebar.error)
+
+
+@pytest.mark.oracle("property")
 def test_the_anonymized_extract_texts_name_the_check_that_differs(renamed_project, monkeypatch):
     """Costs are written 0 in the copy (test_anonymize, cost alone), so neither text may promise every result."""
     at = _run(renamed_project, monkeypatch)
@@ -2198,7 +2225,8 @@ def test_export_says_what_the_anonymized_extract_left_out(tmp_path, monkeypatch)
         _ok(at)
         return [c.value for c in at.caption if c.value.startswith("Left out")]
 
-    assert left_out(memo, "j@x.io") == ["Left out: tables TASKMEMO; columns emptied RSRC.email_addr."]
+    said = f"Left out: tables TASKMEMO; columns emptied {ui.md_text('RSRC.email_addr')}."
+    assert left_out(memo, "j@x.io") == [said]
     assert left_out("", "") == []
 
 
@@ -4218,3 +4246,101 @@ def test_the_anonymised_baseline_is_named_by_the_date_and_project_the_model_read
     big = at.session_state["_anonymizers"][1]
     codes = next(iter(big.values())).codes["P"]
     assert f"{codes['BIG']}_2026-02-02.xer" in archive.namelist()
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("value", "locked"),
+    [
+        ("", False),
+        ("0", False),
+        ("false", False),
+        ("No", False),
+        (" off ", False),
+        ("1", True),
+        ("true", True),
+        ("YES", True),
+        ("true ", True),
+        ("on", True),
+        ("ture", True),
+    ],
+)
+def test_only_a_word_that_says_no_unlocks_the_data(monkeypatch, value, locked):
+    """A mistyped line must not open a deployment meant to be locked, as for XERSCOPE_SIGN_IN."""
+    monkeypatch.setenv("XERSCOPE_DATA_LOCKED", value)
+    monkeypatch.delenv("XERSCOPE_DEBUG_PAGE", raising=False)
+    assert data_locked() is locked
+    assert debug_page() is not locked
+
+
+@pytest.mark.oracle("property")
+def test_a_number_filter_reads_a_decimal_comma_and_never_multiplies_by_it():
+    """A comma groups thousands only by three, not after a leading 0; a single other comma is a decimal."""
+    from xerscope.app.base.table_filters import keep_mask
+    from xerscope.app.debug.diagnostic import p6_number
+
+    values = pd.Series([0.5, 1.5, 5.0, 15.0, 500.0, 1500.0])
+
+    def kept(text: str) -> list[float]:
+        return values[keep_mask("number", text, values)].tolist()
+
+    assert kept("=1,5") == [1.5]
+    assert kept("<1,5") == [0.5]
+    assert kept("0,5..1,5") == [0.5, 1.5]
+    assert kept("=0,500") == [0.5]
+    assert kept("=1,500") == [1500.0]
+    assert kept("=1,500.0") == [1500.0]
+    for unread in ("1,5,0", "1,50.5", "1.234,5"):
+        with pytest.raises(ValueError):
+            keep_mask("number", unread, values)
+    assert p6_number("0,500") == 0.5 and p6_number("1,500") == 1500.0
+
+
+@pytest.mark.oracle("property")
+def test_md_text_keeps_streamlit_from_replacing_signs_and_entities():
+    """Streamlit writes an arrow or a dash for ``->``, ``--``, ``>=``... standing alone, and Markdown reads
+    ``&amp;`` as ``&``: a name copied from the page would no longer be the file's."""
+    for sign in ("<->", "->", "<-", "--", ">=", "<=", "~="):
+        shown = ui.md_text(f"A {sign} B").replace("\\", "")
+        assert sign not in shown and shown.replace(ui.NO_LINK, "") == f"A {sign} B", sign
+    assert ui.NO_LINK not in ui.md_text("A->B, R&D, x>=3")
+    assert ui.md_text("R&amp;D") == "R\\&amp;D"
+    assert ui.md_text("R&#38;D").startswith("R\\&")
+    assert ui.md_text("R&D") == "R&D"
+
+
+@pytest.mark.oracle("property")
+def test_the_filter_of_a_yes_no_column_says_what_it_reads():
+    for values in (pd.Series([True, False]), pd.Series([True, None], dtype="boolean")):
+        for column in ("on_longest_path", "critical"):  # "critical" is also the name of a count
+            assert ui.filter_hint(column, values) == "true, false"
+            rows, errors = ui.filter_rows(pd.DataFrame({column: values}), {column: "true"})
+            assert len(rows) == 1 and not errors
+    assert ui.filter_hint("task_name", pd.Series(["a"])) == "contains…"
+
+
+@pytest.mark.oracle("property")
+def test_a_refused_project_pick_stops_being_said_once_a_pick_is_applied(monkeypatch):
+    """A pick whose status date another update has is dropped and said; the sentence goes with the next pick
+    that is applied, and never joins the errors of the read."""
+    first = build_snapshot(parse_text(xer_text([todo("A")], data_date="2026-03-02 08:00"), source="a.xer"))
+    second = build_snapshot(parse_text(xer_text([todo("A")], data_date="2026-03-09 08:00"), source="b.xer"))
+    store = SnapshotStore([first, second])
+    session = {"items": [("a.xer", b"")], "errors": []}
+    picks = {}
+    read = SimpleNamespace(snapshot=None)
+    monkeypatch.setattr(loading, "st", SimpleNamespace(session_state=session))
+    monkeypatch.setattr(loading, "picked_project_by_file", lambda: picks)
+    monkeypatch.setattr(loading, "_read", lambda name, data: read.snapshot)
+
+    picks["a.xer"] = "other"
+    read.snapshot = build_snapshot(parse_text(xer_text([todo("A")], data_date="2026-03-09 08:00"), source="a.xer"))
+    assert loading._apply_file_choices(store) is store and picks == {}
+    assert "Pick another project" in session["pick_error"] and session["errors"] == []
+    loading._apply_file_choices(store)  # the next run, no pick waiting: still said
+    assert "pick_error" in session
+
+    picks["a.xer"] = "another"
+    read.snapshot = build_snapshot(parse_text(xer_text([todo("A")], data_date="2026-03-03 08:00"), source="a.xer"))
+    assert loading._apply_file_choices(store) is not store
+    assert "pick_error" not in session

@@ -6,7 +6,8 @@ name a reader or a sign-in time (OWASP ASVS 5.0.0 9.1.1). Refused, whatever its 
 
 - a token without a signature, or signed with anything but RS256 (9.1.2);
 - a key the file does not hold: one the token carries or points to is never used (9.1.3);
-- a token of another issuer or for another application (9.2.3), or that is not an ID token (9.2.2);
+- a token of another issuer or for another application (9.2.3, 10.5.4: this client is its only audience),
+  or that is not an ID token (9.2.2);
 - a sign-in during which the passkey was not asked for (6.8.4).
 
 The token's expiry, one hour at Pocket ID, is judged in ``sign_in``: it depends on when the page's connection opened.
@@ -74,6 +75,7 @@ def verified_claims(authorization: str, issuer: Issuer) -> dict:
         )
     except jwt.PyJWTError as error:
         raise Refused(f"ID token refused ({type(error).__name__})") from None
+    _check_audience(claims["aud"], issuer.client_id)
     _check_kind(header, claims)
     _check_passkey_was_asked(claims)
     return claims
@@ -89,6 +91,12 @@ def _key_named(key_id: object, path: Path) -> jwt.PyJWK:
         if key.key_id is not None and key.key_id == key_id:
             return key
     raise Refused("signed with a key the issuer's file does not hold")
+
+
+def _check_audience(audience: object, client_id: str) -> None:
+    """Refuse a token that also names another application (OpenID Connect Core 1.0, 3.1.3.7, step 3)."""
+    if audience not in (client_id, [client_id]):
+        raise Refused("made for another application too")
 
 
 def _check_kind(header: dict, claims: dict) -> None:

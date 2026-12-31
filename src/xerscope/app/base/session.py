@@ -5,7 +5,7 @@ from __future__ import annotations
 import errno
 import hashlib
 import os
-from collections.abc import Callable
+from collections.abc import Callable, MutableMapping
 from pathlib import Path
 from typing import BinaryIO
 
@@ -98,16 +98,30 @@ def close_window() -> None:
     st.session_state.pop(DRAFT_KEY, None)
 
 
+HELD_DOWNLOADS = "_held_downloads"  # the session keys ``downloads.hold`` wrote
+
+
+def forget_downloads(session: MutableMapping) -> None:
+    """Drop every download built and kept (``downloads.hold``): it holds the files read before."""
+    for slot in session.pop(HELD_DOWNLOADS, ()):
+        session.pop(slot, None)
+
+
+def file_stamp(stat: os.stat_result) -> tuple[int, int, int, int]:
+    """Return what tells a folder's file replaced: inode, size, modification and change time.
+
+    A file replaced under the same name, size and modification time (os.utime) still gets a new change time.
+    """
+    return (stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
+
 def disk_file_sha256(path: Path, opener: Callable[[Path], BinaryIO] = open_read_only) -> str:
     """Return the sha256 of a folder's file, keyed on content as an upload.
 
-    Read and digested again only when its inode, size, modification or change time moved: a file replaced
-    under the same name and modification time (os.utime) still gets a new change time. Kept in the
-    session's state.
+    Read and digested again only when its stamp moved (``file_stamp``). Kept in the session's state.
     """
     cache = st.session_state.setdefault("_file_digests", {})
-    stat = path.stat()
-    stamp = (stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+    stamp = file_stamp(path.stat())
     kept = cache.get(str(path))
     if kept is None or kept[0] != stamp:
         with opener(path) as file:  # in pieces: a P6 XML export runs to gigabytes
@@ -122,18 +136,19 @@ def debug_page() -> bool:
     Always on a workstation; on a deployed instance (``data_locked``) only with XERSCOPE_DEBUG_PAGE=1,
     since the page describes the server's reading of every file to whoever holds the URL.
     """
-    asked = os.environ.get("XERSCOPE_DEBUG_PAGE", "").lower() in ("1", "true", "yes")
+    asked = os.environ.get("XERSCOPE_DEBUG_PAGE", "").strip().lower() in ("1", "true", "yes")
     return not data_locked() or asked
 
 
 def data_locked() -> bool:
     """Return whether this is a remote deployment: the visitor reads the server's exports folder and nothing else.
 
-    No path field (the app cannot be pointed elsewhere) and no upload (one parsed export of 40 MB takes
-    about 1 GB, so a few uploads would push the app past its memory cap, docs/deploy.md §7). Pages show
-    nothing about the server (Debug block 12).
+    XERSCOPE_DATA_LOCKED unset, empty, 0, false, no or off leaves it unlocked; any other value locks, so
+    that a mistyped line opens nothing. No path field (the app cannot be pointed elsewhere) and no upload
+    (one parsed export of 40 MB takes about 1 GB, so a few uploads would push the app past its memory cap,
+    docs/deploy.md §7). Pages show nothing about the server (Debug block 12).
     """
-    return os.environ.get("XERSCOPE_DATA_LOCKED", "").lower() in ("1", "true", "yes")
+    return os.environ.get("XERSCOPE_DATA_LOCKED", "").strip().lower() not in ("", "0", "false", "no", "off")
 
 
 def folder_root() -> Path:
@@ -216,7 +231,7 @@ def folder_under_root(folder: str) -> Path | None:
     resolved = os.path.realpath(os.path.expanduser(folder))
     if resolved == root:
         return Path(root)
-    if resolved.startswith(root + os.sep):
+    if resolved.startswith(os.path.join(root, "")):  # "/" itself takes no second separator
         return Path(resolved)
     return None
 

@@ -606,7 +606,7 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   and the BEI series) reuse the entries there and keep only their numbers. A built download
   (Schedule health's sets, the Debug zip) is offered again only for the same `data_identity`.
 - **`page/downloads.py`:** the anonymised downloads: the anonymisers of the session (`anonymizer`), the
-  held bytes (`hold`, `held`, `build_and_hold`), the download buttons (`download`, `csv_download`,
+  held bytes (`hold`, `held`, `build_and_hold`; dropped with another series by `session.forget_downloads`), the download buttons (`download`, `csv_download`,
   `show_download`) and the sidebar switches they read (`anonymous_exports`, `costs_shown`).
 - **`page/gantt_drawing.py`:** what the browser holds of a Gantt, so that its rows and links are sent once per drawing.
 - **`page/explanation_panel.py`:** the explanation of a check as Health and Audit show it

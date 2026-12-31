@@ -31,7 +31,7 @@ from streamlit.testing.v1 import AppTest
 from xerkit import with_second_project, xer_text
 
 import xerscope
-from xerscope.app.base import session
+from xerscope.app.base import session, ui
 from xerscope.app.base.session import BL_FILE, BL_PLANNED
 from xerscope.app.baseline.window_draft import UNLOADS, WindowDraft, problems
 
@@ -295,3 +295,11 @@ def test_the_scenarios_write_what_the_comparison_looks_for(sample_dir, monkeypat
     assert uploaded["bl_file"][0] == "bl.xer" and uploaded["bl_file"][1][1]  # the name, and bytes held
     *_, undecided = run_scenario(undecided_choices_in_force_and_drafted, sample_dir, monkeypatch)
     assert undecided["bl_undecided"] == {"'a.xer'": "None: not measured", "'b.xer'": "The fallback above"}
+
+
+@pytest.mark.oracle("property")
+def test_the_name_of_a_file_uploaded_twice_is_shown_as_written_not_as_markdown():
+    """The reason is drawn by ``st.caption``: a name is file text, escaped as ``ui.label_text`` does."""
+    name = "[open](x) *y*.xer"
+    files = ("upload", ((name, b"1"), (name, b"2")))
+    assert problems(_draft(files), None) == [f"2 files named {ui.label_text(name)}"]

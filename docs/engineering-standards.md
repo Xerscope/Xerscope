@@ -233,7 +233,7 @@ The planned guard names the item of the remediation queue that brings it.
 
 | ID | Rule | Source | Applies to | Planned guard |
 |---|---|---|---|---|
-| ADP-01 | Data of a closed or idle session is kept no longer than needed; caches are bounded and hold nothing of a file process-wide. | ASVS 5.0.0 7.3.1, 7.3.2, 14.2.2, 14.2.7, 15.4.1; CWE-226, CWE-400, CWE-524, CWE-770 | app | ADR-0051 (closed tabs; the idle session is not covered); a test that no process-wide cache takes an argument |
+| ADP-01 | Data of a closed or idle session is kept no longer than needed; caches are bounded and hold nothing of a file process-wide. | ASVS 5.0.0 7.3.1, 7.3.2, 14.2.2, 14.2.7, 15.4.1; CWE-226, CWE-400, CWE-524, CWE-770 | app | ADR-0051 (closed tabs); ADR-0031 (a refused session, `tests/test_sign_in.py`); a test that no process-wide cache takes an argument |
 | ADP-02 | Session management and authorization meet ASVS 5.0.0 V7 and V8 at level 2, each requirement with its test. | ASVS 5.0.0 V7, V8; ADR-0031 | app, `deploy/` | one test per requirement, listed against its ASVS id |
 | ADP-03 | The web framework's security settings are set explicitly, not left to its defaults. | ASVS 5.0.0 V3, V13 | app configuration | a test that pins each setting |
 | ADP-04 | File and request text is escaped in one place before it reaches Markdown or chart HTML. | ASVS 5.0.0 V1, V3; CWE-79 | `app/base/ui.py`, `viz/` | one escaping helper and a test over every sink |
@@ -252,4 +252,4 @@ The planned guard names the item of the remediation queue that brings it.
 | ADP-17 | Least privilege, tooling: tests and scripts start from a stripped environment; every build input is pinned by digest or hash; a gate runs the base branch's copy of its checker. | section 7.3 | `tests/`, `scripts/`, `Dockerfile*` | an isolation test with CI canaries; pin tests for each build input |
 | ADP-18 | Documents ASVS level 2 asks for: authorization rules, data classification, log inventory, key and cryptographic inventory, remediation time frames, recovery objectives (RTO, RPO). | ASVS 5.0.0 V1–V16 documentation requirements; Regulation 2024/2690 annex 4, 12 | `docs/` | a link test from this page to each document |
 | ADP-19 | Work and memory per session are bounded (checks per standard). | ASVS 5.0.0 V2, V5; CWE-400 | app, `xer/calendar.py` | limit tests at the boundary (limit, limit + 1) |
-| ADP-20 | Uploads stay in the session's memory and are never written to disk. | SECURITY.md; ADR-0017 | app | a test that uploads a file and finds nothing new on disk |
+| ADP-20 | Uploads stay in the session's memory; xerscope's own code writes none to disk. | SECURITY.md; ADR-0017 | app | a test that uploads a file and finds nothing new on disk |

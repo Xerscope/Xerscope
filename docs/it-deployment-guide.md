@@ -529,7 +529,7 @@ app checks the ID token's signature itself and reads the readers file at every c
 
 - A session lasts 8 hours at most, and ends after 30 minutes without an action.
 - **Sign out** ends it, in every tab: the app refuses a copy of the cookie from then on.
-- A reader sees their sign-ins on **My sessions** and ends one or all others. Removing a reader's line locks them out at
+- A reader sees their sign-ins on **My sessions** and, within 5 minutes of signing in, ends one or all others. Removing a reader's line locks them out at
   once, open pages included.
 - Pocket ID's own session ends when it sends the reader back to the app.
 
@@ -593,7 +593,7 @@ Table 16 lists the environment variables that the app's code reads.
 | `XERSCOPE_BASELINE` | Unset | A separate baseline file. Set by `--baseline`. A commented line in both Compose files |
 | `XERSCOPE_STANDARDS` | Unset; `/data` in option C | Folder of your own standards (`*.toml`), read at each page draw. Set by `--standards` |
 | `XERSCOPE_FOLDER_ROOT` | Unset | Root under which a typed folder is read; else `XERSCOPE_DATA`, else the home directory |
-| `XERSCOPE_DATA_LOCKED` | Unset; `"false"` in option B, `"true"` in option C; `xerscope app` sets `true` when unset and `--host` is not this computer | With `1`, `true` or `yes` (any case): no folder field, no `.xer` or baseline upload, no Debug page |
+| `XERSCOPE_DATA_LOCKED` | Unset; `"false"` in option B, `"true"` in option C; `xerscope app` sets `true` when unset and `--host` is not this computer | With any value but empty, `0`, `false`, `no` or `off` (any case, spaces aside): no folder field, no `.xer` or baseline upload, no Debug page |
 | `XERSCOPE_SIGN_IN` | Unset; `required` in option C | `required`: no page without a reader named by the sign-in proxy. Any other value, or a reader named while it is unset: no page at all |
 | `XERSCOPE_READERS` | Unset; `/readers/emails.txt` in option C | The readers file, one reader's `sub` (the identity provider's account identifier) per line, checked at each interaction and HTTP request when the sign-in is required ([deploy.md](deploy.md) §3) |
 | `XERSCOPE_ISSUER`, `XERSCOPE_OIDC_CLIENT_ID` | Unset; in option C `https://<XERSCOPE_AUTH_HOST>` and the value of `deploy/.env` | Whose ID tokens the app accepts, and for which client. Without both, every token is refused |

@@ -13,7 +13,9 @@ refuses; a reader no longer in the readers file (7.4.2, 7.4.5); a sign-in ahead 
 older than the app's start (``XERSCOPE_STARTED``, set by `xerscope app`), since what follows is kept in memory;
 a sign-in older than ``sign_in_max_hours`` (7.3.2); a sign-in idle for more than ``sign_in_idle_minutes``
 (7.3.1); a sign-in ended (7.4.1, 7.4.3, 7.4.5, 7.5.2): by "Sign out", from "My sessions", or because the
-reader's line left the readers file, even if it is back since.
+reader's line left the readers file, even if it is back since. A refusal that cannot end by itself drops what
+the page holds of the series (14.2.2), and an open page looks at its sign-in every minute, so that an untouched one
+is refused too. "My sessions" ends another session only just after a sign-in (7.5.2, ``is_recent_sign_in``).
 
 The same rule holds for every HTTP request (``ReaderOnly``: static files, /media/, uploads; 7.4.1), which
 Caddy lets through as long as oauth2-proxy's cookie lasts. Such a request is not an action.
@@ -38,12 +40,16 @@ import time
 from collections.abc import Callable, MutableMapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import ParamSpec, TypeVar
+from typing import ParamSpec, TypeVar, cast
 
 import streamlit as st
 from starlette.datastructures import Headers
 from starlette.responses import HTMLResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
+from streamlit.runtime.fragment import FragmentStorage
+from streamlit.runtime.scriptrunner import get_script_run_ctx
+from streamlit.runtime.scriptrunner_utils.script_run_context import ScriptRunContext
+from streamlit.runtime.state import SessionState
 
 from xerscope.app.access.id_token import Refused, issuer_from_environment, verified_claims
 from xerscope.config import DEFAULT_SETTINGS
@@ -57,10 +63,18 @@ APP_STARTED = int(os.environ.get("XERSCOPE_STARTED", time.time()))
 # (pkg/encryption/utils.go), for two machines whose clocks differ.
 AHEAD_OF_CLOCK_SECONDS = 5 * 60
 
+# A reader ends another session within this long of a sign-in, which asked for the passkey (id_token): "having
+# authenticated again", OWASP ASVS 5.0.0 7.5.2. Later, "My sessions" asks them to sign in again first.
+RECENT_SIGN_IN_SECONDS = 5 * 60
+
+# How often an open page looks again at its sign-in (require_reader), so that an untouched one lets its data go.
+WATCH_SECONDS = 60
+
 # A line of the readers file: one sub (Pocket ID's is a UUID). No space, comma, quote, "#" or "@".
 SUB = re.compile(r"[A-Za-z0-9._-]{1,255}")
 _BAD_LINES: dict[Path, tuple[list[int], list[int]]] = {}  # what was last reported of each readers file
 
+JOB_SLOTS = ("_load_job", "_score_job")  # session state: the threads that work for one session
 OPENED_WITH = "sign_in_opened_with"  # session state: the sign-in and the connection a valid token opened
 
 # The security events of the sign-in (OWASP ASVS 5.0.0 16.3.1 to 16.3.3): a sign-in first seen, each
@@ -212,6 +226,11 @@ def _report_bad_lines(path: Path, ignored: list[int], quoted: list[int]) -> None
         )
 
 
+def is_idle(sign_in: SignIn, now: float) -> bool:
+    """Return whether this sign-in has passed the idle limit: it is over (ASVS 5.0.0 7.3.1)."""
+    return now - sign_in.last_seen > DEFAULT_SETTINGS.sign_in_idle_minutes * 60
+
+
 def refusal(reader: Reader | None, now: float, allowed: set[str], registry: Registry) -> str | None:
     """Return why this request may not read the app, None when it may."""
     if reader is None:
@@ -226,7 +245,7 @@ def refusal(reader: Reader | None, now: float, allowed: set[str], registry: Regi
         return f"Sessions last {DEFAULT_SETTINGS.sign_in_max_hours:g} hours at most."
     with registry.lock:
         seen = registry.sign_ins.get(reader.sub, {}).get(reader.signed_in)
-        if seen is not None and now - seen.last_seen > DEFAULT_SETTINGS.sign_in_idle_minutes * 60:
+        if seen is not None and is_idle(seen, now):
             return f"No action for {DEFAULT_SETTINGS.sign_in_idle_minutes:g} minutes."
         if registry.is_ended(reader.sub, reader.signed_in):
             return "This session was ended."
@@ -248,6 +267,11 @@ def expiry_refusal(reader: Reader, now: float, session: MutableMapping) -> str |
     return "A page opened over an hour after you signed in needs your passkey again. Your other tabs will sign out too."
 
 
+def is_recent_sign_in(reader: Reader, now: float) -> bool:
+    """Return whether the reader gave their passkey lately enough to end another session."""
+    return now - reader.signed_in <= RECENT_SIGN_IN_SECONDS
+
+
 def record(sub: str, signed_in: int, device: str, now: float, registry: Registry) -> None:
     """Record a rerun of an accepted sign-in: its browser and the time, for the idle limit and "My sessions".
 
@@ -263,13 +287,13 @@ def record(sub: str, signed_in: int, device: str, now: float, registry: Registry
         sign_ins[signed_in] = SignIn(device, now)
 
 
-def sign_ins_of(sub: str, registry: Registry) -> dict[int, SignIn]:
-    """Return a copy of a reader's sign-ins that are not ended, by ``iat``."""
+def sign_ins_of(sub: str, now: float, registry: Registry) -> dict[int, SignIn]:
+    """Return a copy of a reader's sign-ins that are neither ended nor idle past the limit, by ``iat``."""
     with registry.lock:
         return {
             signed_in: SignIn(seen.device, seen.last_seen)
             for signed_in, seen in registry.sign_ins.get(sub, {}).items()
-            if not registry.is_ended(sub, signed_in)
+            if not registry.is_ended(sub, signed_in) and not is_idle(seen, now)
         }
 
 
@@ -283,8 +307,18 @@ def end(sub: str, signed_in_list: list[int], registry: Registry) -> None:
 def end_all_but(sub: str, kept: int | None, now: float, registry: Registry) -> None:
     """End every sign-in of a reader but one, those that opened no page since the app started included."""
     with registry.lock:
-        registry.not_before[sub] = NotBefore(int(now), kept)
+        _end_all_of(sub, kept, now, registry)
     LOG.warning("sessions ended from My sessions: reader=%r all but iat=%s", sub, kept)
+
+
+def _end_all_of(sub: str, kept: int | None, now: float, registry: Registry) -> None:
+    """End a reader's sign-ins but ``kept``: each one seen, and each older than now. The caller holds the lock.
+
+    A sign-in seen may be ahead of the clock (``AHEAD_OF_CLOCK_SECONDS``), so no time limit ends them all.
+    One the app never saw and that is ahead of its clock is not ended.
+    """
+    registry.not_before[sub] = NotBefore(int(now), kept)
+    registry.ended.update((sub, signed_in) for signed_in in registry.sign_ins.get(sub, {}) if signed_in != kept)
 
 
 def end_sign_ins_of_removed_readers(allowed: set[str], now: float, registry: Registry) -> None:
@@ -299,7 +333,7 @@ def end_sign_ins_of_removed_readers(allowed: set[str], now: float, registry: Reg
         removed = registry.readers - allowed
         registry.readers = allowed
         for sub in removed:
-            registry.not_before[sub] = NotBefore(int(now), None)
+            _end_all_of(sub, None, now, registry)
     for sub in sorted(removed):
         LOG.warning("sessions ended, reader removed from the readers file: reader=%r", sub)
 
@@ -375,6 +409,7 @@ def require_reader() -> Reader | None:
             reader.sub if reader else None,
             reader.signed_in if reader else None,
         )
+        _release_refused_page(reader)
         st.title("Sign in again")
         st.write(reason)
         st.link_button(
@@ -390,7 +425,35 @@ def require_reader() -> Reader | None:
     st.sidebar.link_button(
         "Sign out", sign_out_url(), icon=":material/logout:", on_click=sign_out, args=(reader, REGISTRY)
     )
+    with st.sidebar:
+        _watch_the_sign_in()
     return reader
+
+
+def _release_refused_page(reader: Reader | None) -> None:
+    """Drop what the page holds of the series, as for a closed tab (ADR-0051), when the refusal cannot end by itself.
+
+    Kept while no reader is named or the readers file has no reader: the file may be being written. A sign-in
+    ahead of the clock is released although that refusal ends with time: it takes the app's clock stepping back
+    by more than ``AHEAD_OF_CLOCK_SECONDS``, and letting the data go is the safe side.
+    """
+    if reader is None or not readers_allowed(Path(os.environ.get("XERSCOPE_READERS", ""))):
+        return
+    page = cast(ScriptRunContext, get_script_run_ctx())  # a page's run has one
+    page.uploaded_file_mgr.remove_session_files(page.session_id)
+    release(st.session_state, page.fragment_storage)
+
+
+def release(state: MutableMapping | SessionState, fragments: FragmentStorage) -> None:
+    """Stop the threads that work for a session, then empty its state and its fragments (ADR-0051).
+
+    The closures of the fragments hold what a page drew: the Files window and the series it listed.
+    """
+    for slot in JOB_SLOTS:
+        if slot in state and state[slot] is not None:
+            state[slot].cancelled = True
+    state.clear()
+    fragments.clear()
 
 
 Arguments = ParamSpec("Arguments")
@@ -431,6 +494,12 @@ def polled(part: Callable[Arguments, Result]) -> Callable[Arguments, Result]:
         return part(*args, **kwargs)
 
     return polled_part
+
+
+@st.fragment(run_every=WATCH_SECONDS)
+@polled
+def _watch_the_sign_in() -> None:
+    """Draw nothing: ``polled`` reruns the app once the reader is refused, a click or not."""
 
 
 def account_section(views: Path, signed_in: bool) -> dict[str, list]:

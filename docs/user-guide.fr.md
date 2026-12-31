@@ -1426,7 +1426,9 @@ Les éléments suivants figurent sur chaque page :
   « assigned in this update ».
 - Un tableau de plus de 10 lignes dispose d'un élément **Filter columns** (Filtrer les colonnes). Un
   filtre de texte conserve les lignes qui contiennent le texte. Un filtre numérique lit `<0`, `>=5`,
-  `=3` ou `-10..0`. Un filtre de date lit `>2026-11-01`, `2026-11` ou `2026-11..2026-12`.
+  `=3` ou `-10..0` ; une virgule suivie de trois chiffres sépare les milliers (`1,500`), toute autre
+  virgule unique est le séparateur décimal (`1,5`). Une colonne oui/non se filtre sur `true` ou `false`.
+  Un filtre de date lit `>2026-11-01`, `2026-11` ou `2026-11..2026-12`.
 - Un tableau ou un graphique dispose d'un élément **How to read** (Comment lire). Une ligne
   sélectionnée dans un tableau d'activités donne un bouton qui ouvre l'activité dans le Gantt. Une
   valeur manquante s'écrit `–`.
@@ -1522,6 +1524,7 @@ existent une fois qu'une série est lue.
 | Élément | Type | Valeur par défaut | Effet |
 |---|---|---|---|
 | **Sign out** (Se déconnecter) | Bouton | Sans objet | Met fin à la connexion de ce navigateur. Affiché sur un serveur avec connexion (`XERSCOPE_SIGN_IN`), où le menu a aussi une entrée **Account** (Compte), la page **My sessions** (Mes sessions). |
+| **End this session**, **End all other sessions** | Boutons de **My sessions** | Sans objet | Met fin à d'autres connexions de votre compte. Affichés dans les 5 minutes qui suivent une connexion ; ensuite **Sign in again to end sessions** déconnecte ce navigateur et redemande la passkey. |
 | Le menu | Six liens | **Overview** | Ouvre la première page de l'entrée ; l'entrée de la page affichée est en gras. |
 | **Files · none read**, puis **Files · N files · K projects** | Bouton | Sans objet | Ouvre la fenêtre **Files**. Son info-bulle donne les projets lus ainsi que la première et la dernière Data Date. |
 | **Reading the updates · n/N** (Lecture des mises à jour) | Progression | Sans objet | Affiché pendant la lecture des fichiers en arrière-plan, qu'il y en ait un ou plusieurs. |
@@ -1544,8 +1547,8 @@ ne lit que le projet, la Data Date et le nombre d'activités de chaque fichier.
 |---|---|---|---|
 | Files | **Upload .xer files** | Vide | Accepte plusieurs fichiers `.xer`, de 200 Mo chacun au plus. Non affiché quand les données sont verrouillées. |
 | Files | **…or read a folder** | Le dossier `--data` | Liste les fichiers `.xer` du dossier. Le dossier doit se trouver sous la racine des dossiers. Non affiché quand les données sont verrouillées. |
-| Files | Une case à cocher par fichier : `<file> — <project> · <dd Mon YYYY> · N tasks` | Décochée ; une fenêtre rouverte sélectionne le dernier choix validé | Sélectionne le fichier. Le libellé ajoute ` · K projects` pour un fichier de plusieurs projets, ` — same date as <file>` pour un doublon, ou indique `<file> — unreadable`. |
-| Files | **Select all**, **Clear** | Sans objet | Sélectionne tous les fichiers lisibles sauf les doublons d'une même Data Date ; efface tout. Le compteur indique **N of M ticked**. |
+| Files | Une case à cocher par fichier : `<file> — <project> · <dd Mon YYYY> · N tasks` | Décochée ; une fenêtre rouverte sélectionne le dernier choix validé | Sélectionne le fichier. Le libellé ajoute ` · K projects` pour un fichier de plusieurs projets, ` — same date as <file>` pour un doublon, ou indique `<file> — unreadable`. Un fichier sans Data Date indique ` — no status date` et ne peut pas être coché. |
+| Files | **Select all**, **Clear** | Sans objet | Sélectionne tous les fichiers lisibles qui ont une Data Date, sauf les doublons d'une même Data Date ; efface tout. Le compteur indique **N of M ticked**. |
 | Files | **Project read from each file · why** | Le projet choisi par règle | Une ligne par fichier, et une liste de projets pour un fichier qui en contient plusieurs. |
 | Files | **Selection details** (Détails de la sélection) | Fermé | Un tableau : fichier, projet, règle qui l'a retenu, Data Date et sa source, Baseline dans le fichier, activités. |
 | Baseline | **Baseline of the latest update** (Baseline de la dernière mise à jour) | Aucun choix | La Baseline en vigueur à la dernière mise à jour. La ligne en dessous indique quelle Baseline la mise à jour nomme dans P6, et si la précédente nommait la même. |
@@ -1599,15 +1602,15 @@ Le tableau suivant liste les raccourcis que déclare l'application.
 
 Le tableau suivant liste les variables que vous pouvez définir avant de démarrer xerscope. Une
 variable de type oui ou non est activée pour `1`, `true` ou `yes`, quelle que soit la casse, et
-désactivée pour toute autre valeur.
+désactivée pour toute autre valeur, sauf `XERSCOPE_DATA_LOCKED` (voir sa ligne).
 
 | Variable | Valeur par défaut | Effet |
 |---|---|---|
 | `XERSCOPE_DATA` | Non définie | Dossier des fichiers `.xer` hebdomadaires sur lequel s'ouvre la fenêtre **Files**. Définie par `app --data`. |
 | `XERSCOPE_BASELINE` | Non définie | `.xer` de Baseline, ou export P6 XML contenant les Baselines. Définie par `app --baseline`. |
 | `XERSCOPE_STANDARDS` | Non définie | Dossier de fichiers `.toml` de standards, relu à chaque exécution d'une page. Un fichier qui réutilise l'identifiant d'un standard intégré le remplace. Un dossier qui n'existe pas est ignoré sans message. Définie par `app --standards`. |
-| `XERSCOPE_FOLDER_ROOT` | `XERSCOPE_DATA`, sinon votre répertoire personnel | Le dossier sous lequel doit se trouver un chemin saisi dans la fenêtre **Files**, ainsi que chaque fichier lu dans ce dossier : un lien vers un fichier extérieur est refusé, avec la raison. La valeur `/` n'accepte aucun dossier autre que `/`. |
-| `XERSCOPE_DATA_LOCKED` | Désactivée ; activée avec `app --host` hors de cet ordinateur | Oui ou non. Activée : pas de champ de dossier, pas de téléversement de planning ni de Baseline, et pas de page **Debug**. Seuls les fichiers de `XERSCOPE_DATA` sont proposés. |
+| `XERSCOPE_FOLDER_ROOT` | `XERSCOPE_DATA`, sinon votre répertoire personnel | Le dossier sous lequel doit se trouver un chemin saisi dans la fenêtre **Files**, ainsi que chaque fichier lu dans ce dossier : un lien vers un fichier extérieur est refusé, avec la raison. La valeur `/` permet de lire tous les dossiers. |
+| `XERSCOPE_DATA_LOCKED` | Désactivée ; activée avec `app --host` hors de cet ordinateur | Désactivée si elle est absente, vide, `0`, `false`, `no` ou `off` ; toute autre valeur l'active. Activée : pas de champ de dossier, pas de téléversement de planning ni de Baseline, et pas de page **Debug**. Seuls les fichiers de `XERSCOPE_DATA` sont proposés. |
 | `XERSCOPE_SIGN_IN` | Non définie | `required` sur un serveur derrière le proxy de connexion : aucune page sans lecteur connecté. Toute autre valeur n'affiche aucune page. |
 | `XERSCOPE_DEBUG_PAGE` | Désactivée | Oui ou non. Activée : la page **Debug** est affichée même quand les données sont verrouillées. La page décrit la lecture de chaque fichier à quiconque peut ouvrir l'application. |
 | `XERSCOPE_LOAD_WORKERS` | `2` | Nombre de fichiers lus en même temps, jamais plus d'un par cœur. `1` lit dans le fil d'exécution appelant. Une valeur invalide est ignorée. |
@@ -1745,7 +1748,7 @@ cités tels que l'outil les affiche. Une partie entre chevrons représente un no
 | Des contrôles affichent `n/a` avec la note `needs a baseline` ; **Earned value** indique « No baseline for this update. Choose a baseline from the sidebar's Baseline line, or show another update. » | Aucune Baseline n'est choisie, ou le fichier de la mise à jour n'en a pas. | Choisissez une Baseline dans la fenêtre, ou donnez `--baseline`, `--planned-baseline` ou `--baseline-in-file` à `check`. |
 | Trois contrôles DECM affichent `n/a` avec la note `needs an update 28 days older` | 06A504a, 06A504b et 06A506c ont besoin d'une mise à jour datée d'au moins 28 jours avant celle qui est contrôlée. | Chargez les mises à jour antérieures. Sur une série hebdomadaire, les contrôles sont calculés à partir de la cinquième mise à jour. |
 | Une page indique « Load at least two XER files to compare them. » ou une phrase semblable | **Changelog**, **Delay analysis**, **PPC & progress** et **Milestone trend** comparent des mises à jour. | Chargez au moins deux mises à jour. |
-| `N tasks renumbered since the baseline: turn on Link by GUID in the Baseline window.` | Des Activity ID ont changé depuis la Baseline. | Dans la fenêtre **Baseline**, cochez **Link renumbered tasks by GUID**. |
+| `N tasks renumbered since the baseline: tick Link renumbered tasks by GUID in the Baseline window.` | Des Activity ID ont changé depuis la Baseline. | Dans la fenêtre **Baseline**, cochez **Link renumbered tasks by GUID**. |
 | « Not found in this schedule, left out: x. » | Le champ **Ask the schedule** ne trouve le mot nulle part dans le fichier. | Utilisez les mots du fichier. Un mot proche du fichier est proposé dans une liste, **Did you mean** (Vouliez-vous dire). Un chiffre seul (« level 3 ») est laissé de côté aussi : il est dans trop de noms. |
 | Un bouton de téléchargement est remplacé par une erreur `<what> not written: it still holds values of ...` | L'outil d'anonymisation a trouvé des valeurs d'origine restées dans la sortie et a refusé de l'écrire. | Rien n'est écrit. Pour télécharger les données avec leurs propres noms, désactivez **Anonymous exports**. |
 | La page garde une apparence plus ancienne après une mise à jour de xerscope (autres polices) | Selon le texte de l'application elle-même : une ancienne copie encore en cours d'exécution, ou une page qui n'a pas chargé le thème. | Arrêtez l'application et redémarrez-la avec `uv run xerscope app` : elle exécute le code du dossier source tel qu'il est. Puis rechargez la page en contournant le cache (`Ctrl+Shift+R`, soit Ctrl+Maj+R). Pour l'image locale, exécutez `docker compose up -d --build`. Sur la page **Debug**, le bloc 12 montre ce que l'application en cours d'exécution a lu : `Config read` doit indiquer `yes`. |

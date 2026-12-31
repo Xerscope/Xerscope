@@ -30,6 +30,7 @@ from xerscope.app.base.session import (
     data_date_period,
     disk_file_sha256,
     folder_under_root,
+    forget_downloads,
     open_in_root,
     parsed_snapshot,
     picked_project_by_file,
@@ -323,15 +324,24 @@ def _apply_file_choices(store: SnapshotStore) -> SnapshotStore:
             snapshots[i] = _read(snapshot.source, data[snapshot.source])
     if all(new is old for new, old in zip(snapshots, store, strict=True)):
         return store
+    undated = [snapshot.source for snapshot in snapshots if snapshot.data_date is None]
+    if undated:
+        return _refuse_picks(snapshots, store, f"{undated[0]}: the project picked has no status date")
     try:
-        store = SnapshotStore(snapshots)
+        picked = SnapshotStore(snapshots)
     except DuplicateDataDate as exc:
-        for new, old in zip(snapshots, store, strict=True):
-            if new is not old:
-                picked_project_by_file().pop(new.source, None)
-        st.session_state["errors"] = [*st.session_state.get("errors", []), f"{exc}. Pick another project."]
-        return store
-    st.session_state["store"] = store
+        return _refuse_picks(snapshots, store, str(exc))
+    st.session_state.pop("pick_error", None)
+    st.session_state["store"] = picked
+    return picked
+
+
+def _refuse_picks(snapshots: list[Snapshot], store: SnapshotStore, reason: str) -> SnapshotStore:
+    """Return the series as it was: drop the picks that changed a file, and say why in the sidebar."""
+    for new, old in zip(snapshots, store, strict=True):
+        if new is not old:
+            picked_project_by_file().pop(new.source, None)
+    st.session_state["pick_error"] = f"{reason}. Pick another project."
     return store
 
 
@@ -349,6 +359,9 @@ def _forget_previous_series() -> None:
     st.session_state.update(_load_job=None, _score_job=None)
     for cache in ("_memo", "_file_baselines", "_baselines_for", "_linked_baselines", "_update_baselines"):
         st.session_state.pop(cache, None)
+    st.session_state.pop("_anonymizers", None)  # the text values of the files read before
+    st.session_state.pop("pick_error", None)
+    forget_downloads(st.session_state)
     ui.forget_choices()
     st.session_state.pop(SNAP_CHOICE, None)
 
@@ -486,7 +499,7 @@ def sidebar_loader() -> None:
             _poll_load()
     draw_sidebar(store, files_line)
     # auto: beside the page on a desktop, behind its button on a phone, unless there is something to say there
-    is_settled = store is not None and not st.session_state.get("errors")
+    is_settled = store is not None and not st.session_state.get("errors") and not st.session_state.get("pick_error")
     st.set_page_config(initial_sidebar_state="auto" if is_settled else "expanded")
 
 

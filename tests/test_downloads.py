@@ -179,3 +179,21 @@ def test_a_csv_is_the_same_bytes_whatever_the_system_writes_at_the_end_of_a_line
     frame = pd.DataFrame({"task_code": ["A1000"], "hours": [8.0]})
     monkeypatch.setattr("os.linesep", "\r\n")
     assert export.csv_bytes(frame) == b"\xef\xbb\xbftask_code,hours\nA1000,8.0000\n"
+
+
+@pytest.mark.oracle("property")
+def test_another_series_drops_the_anonymisers_and_the_downloads_built_on_the_one_before(monkeypatch):
+    """Both hold text of the files read: the reader took them out (docs/architecture.md, anonymous exports)."""
+    from types import SimpleNamespace
+
+    from xerscope.app.files import loading
+    from xerscope.app.page import downloads
+
+    session = {"signature": "old", "_anonymizers": ("old", {}), "_anon_key": b"k"}
+    downloads.hold(session, "extract", "tag", downloads.Fetched(b"Excavate north pit", "", False))
+    monkeypatch.setattr(loading, "st", SimpleNamespace(session_state=session))
+    monkeypatch.setattr(loading.ui, "forget_choices", lambda: None)
+    loading._forget_previous_series()
+    assert "Excavate north pit" not in repr(session) and "_anonymizers" not in session
+    assert downloads.held(session, "extract", "tag") is None
+    assert session["_anon_key"] == b"k"  # the codes of a session stay the same

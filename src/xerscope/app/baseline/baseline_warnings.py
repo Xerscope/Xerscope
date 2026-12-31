@@ -22,6 +22,7 @@ from xerscope.analysis.schedule.baseline import (
     renumbered,
     uses_project_baseline,
 )
+from xerscope.analysis.schedule.baseline_resolution import LOADED_UPDATE
 from xerscope.app.base import ui
 from xerscope.app.base.session import (
     BASELINE_ASKED,
@@ -33,7 +34,7 @@ from xerscope.app.base.session import (
     counted,
     session_cache,
 )
-from xerscope.app.baseline.baseline_export import baseline_export_or_error, is_undecided
+from xerscope.app.baseline.baseline_export import baseline_export_or_error, export_contents, is_undecided
 from xerscope.app.baseline.baseline_file import (
     BASELINE_FILES,
     baseline_files_tag,
@@ -129,6 +130,8 @@ def _resolution_warnings(updates: list[Snapshot], kinds: dict[str, str]) -> list
     """Say which of ``updates`` are measured against a baseline their file does not name, or wait for one."""
     chosen = [snapshot for snapshot in updates if kinds[snapshot.source] == KIND_CHOSEN]
     probable = [snapshot for snapshot in updates if kinds[snapshot.source] == KIND_PROBABLE]
+    loaded = _loaded_updates_used(probable)
+    probable = [snapshot for snapshot in probable if snapshot.source not in loaded]
     said = (
         (
             chosen,
@@ -146,13 +149,39 @@ def _resolution_warnings(updates: list[Snapshot], kinds: dict[str, str]) -> list
             ", and the versions around it hold different ones: xerscope does not guess.",
         ),
     )
-    return [
+    found = [
         ui.Notice(
             f"{counted(len(updates), 'update')} {sentence}",
             f"{_which_updates(updates)}: the baseline {_files_name(updates)} is not in the export{why}",
         )
         for updates, sentence, why in said
         if updates
+    ]
+    return found + _loaded_update_warnings([snapshot for snapshot in updates if snapshot.source in loaded], loaded)
+
+
+def _loaded_updates_used(updates: list[Snapshot]) -> dict[str, str]:
+    """Return, for each of ``updates`` measured against a loaded update, that update's file (file -> file)."""
+    found = ((snapshot.source, baseline_for(snapshot, link=False)) for snapshot in updates)
+    return {
+        source: baseline.snapshot.source
+        for source, baseline in found
+        if baseline is not None and baseline.found_by == LOADED_UPDATE
+    }
+
+
+def _loaded_update_warnings(updates: list[Snapshot], loaded: dict[str, str]) -> list[ui.Notice]:
+    """Say that ``updates`` are measured against a loaded update, the project their file names as baseline."""
+    if not updates:
+        return []
+    files = sorted({loaded[snapshot.source] for snapshot in updates})
+    named = ", ".join(map(ui.md_text, files))
+    return [
+        ui.Notice(
+            f"{counted(len(updates), 'update')} compared to an uncertain baseline, a loaded update.",
+            f"{_which_updates(updates)}: the project named as baseline is loaded as an update ({named}), which is "
+            "used in the state it was exported in.",
+        )
     ]
 
 
@@ -318,7 +347,7 @@ def _other_baseline_warning(store: SnapshotStore, choice: str, baseline) -> list
         return []
     if not isinstance(separate, Baseline):
         return []
-    others = other_project_baselines(separate.snapshot, updates)
+    others = _other_plans(other_project_baselines(separate.snapshot, updates), separate.snapshot.project_id)
     if not others:
         return []
     codes = project_codes([*store, separate.snapshot])
@@ -337,6 +366,21 @@ def _other_baseline_warning(store: SnapshotStore, choice: str, baseline) -> list
             "within one P6 database only.)",
         )
     ]
+
+
+def _other_plans(others: dict[str, list[Snapshot]], picked_id: str) -> dict[str, list[Snapshot]]:
+    """Return ``others`` without the baselines that the export in use holds as copies of the picked one.
+
+    P6 gives each copy of a baseline its own id; no figure moves from one copy to another.
+    """
+    export = export_contents()
+    if export is None or picked_id not in export.baseline_ids:
+        return others
+    return {
+        proj_id: snapshots
+        for proj_id, snapshots in others.items()
+        if proj_id not in export.baseline_ids or not export.same_content(proj_id, picked_id)
+    }
 
 
 def _unopened_server_file() -> list[ui.Notice]:
@@ -453,7 +497,7 @@ def _renumbered_notice(sidebar, store: SnapshotStore) -> list[ui.Notice]:
         return []
     return [
         ui.Notice(
-            f"{tasks} renumbered since the baseline: turn on Link by GUID in the Baseline window.",
+            f"{tasks} renumbered since the baseline: tick Link renumbered tasks by GUID in the Baseline window.",
             f"Same task in P6, another Task ID. Until linked, each counts as deleted and new: {files}.",
         )
     ]

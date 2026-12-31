@@ -83,8 +83,8 @@ running job and starts another.
 **Neither thread touches the session state.** `LoadJob` and `ScoreJob` fill their own fields
 (`results`, `cache`, `done`, `cancelled`); the script run collects them (`loading._collect`,
 `score_job`). A new choice of files (`_forget_previous_series`), nothing ticked included, cancels
-both jobs (files not started are not read, checks not started are not computed), drops the memo and
-the baselines read from the files. The parse cache is pruned once the new series is read (`loading._keep_parsed`
+both jobs (files not started are not read, checks not started are not computed), drops the memo,
+the baselines read from the files, the anonymisers and the downloads built. The parse cache is pruned once the new series is read (`loading._keep_parsed`
 keeps only the files of that series), so an unchanged file is not parsed twice.
 
 **Synchronous for the tests.** `loading.background_jobs()` is false when `XERSCOPE_SYNC_LOAD` is

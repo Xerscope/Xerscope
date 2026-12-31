@@ -171,3 +171,14 @@ def test_the_files_window_refuses_a_folder_outside_the_root(tmp_path, monkeypatc
     assert not at.exception, [e.value for e in at.exception]
     assert any("outside the one xerscope may read" in e.value for e in at.error)
     assert not file_boxes(at)
+
+
+@pytest.mark.oracle("property")
+def test_the_root_of_the_file_system_holds_every_folder(tmp_path, monkeypatch):
+    """XERSCOPE_FOLDER_ROOT=/: every folder lies under it; a trailing slash and "~" change nothing."""
+    monkeypatch.setenv("XERSCOPE_FOLDER_ROOT", "/")
+    assert session.folder_under_root(str(tmp_path)) == Path(os.path.realpath(tmp_path))
+    assert session.folder_under_root("/") == Path("/")
+    monkeypatch.setenv("XERSCOPE_FOLDER_ROOT", f"{tmp_path}/")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert session.folder_under_root("~/") == Path(os.path.realpath(tmp_path))

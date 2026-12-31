@@ -686,6 +686,18 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - PPC & progress: the help and the user guide say the commitments are read on the schedule's forecast dates, so a
   site's own weekly work plan can give another PPC; "promised" reads "planned".
 - PPC & progress: **Unplanned work** says that a task planned for later and done early is not listed there.
+- Baseline warnings: a copy, held by the same export, of the baseline the updates name no longer warns that
+  figures differ. An update measured on a loaded update says so, without naming an export. The renumbered-tasks
+  warning names the check box as it reads.
+- Files window: a file without a status date cannot be ticked; a header is read again when the file is replaced
+  with the same size and modification time.
+- A refused project pick is no longer said once a pick is applied. A project without a status date picked in the
+  window is refused, where the page stopped with an error.
+- Another series drops the anonymisers and the built downloads of the one before.
+- A number filter reads `1,5` as one and a half, not 15; a yes/no column names `true, false`.
+- File text is shown as written: signs such as `->` and `--`, HTML entities, a file name uploaded twice, a
+  baseline id and the names the anonymised extract leaves out.
+- The tooltip of the Constraint columns gives P6 Check Schedule's hard and soft constraints.
 
 ### Security
 
@@ -699,6 +711,18 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   `compose.yaml` of the repository now does.
 - The command line writes a control character of a file visibly (`\x1b`): a crafted name could erase or repaint what
   xerscope printed on a terminal (CWE-150).
+- Remote stack: **My sessions** ends another session only within 5 minutes of a sign-in; later it asks you to sign
+  in again with your passkey (OWASP ASVS 5.0.0 7.5.2).
+- Remote stack: a session that is ended, idle, 8 h old or of a removed reader releases its series from memory, its
+  page left open included: an open page looks at its sign-in every minute.
+- Remote stack: **End all other sessions** and a reader's removal also end a sign-in ahead of the app's clock, and
+  **My sessions** no longer lists sign-ins idle past the limit.
+- An ID token that also names another application is refused.
+- `XERSCOPE_DATA_LOCKED` locks with any value but empty, `0`, `false`, `no` or `off`: a mistyped value no longer
+  unlocks.
+- With `XERSCOPE_FOLDER_ROOT=/`, the folders under it are read.
+- The upload field no longer says that nothing is written to disk: a file over 1 MB passes through a temporary
+  file while it arrives.
 - On a server with sign-in, the files and results of a closed tab are removed from memory 15 to 20 seconds after it
   closes, without waiting for another reader.
 - A WBS name, a Task ID, a calendar name or a file name is shown as written on the Gantt, Changelog and Delay analysis

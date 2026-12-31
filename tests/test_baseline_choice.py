@@ -17,6 +17,7 @@ from xerkit import xer_text
 
 import xerscope
 from xerscope.analysis.schedule.baseline_resolution import Export
+from xerscope.app.base import ui
 from xerscope.app.base.session import BL_FILE, BL_NONE, BL_PLANNED
 from xerscope.app.baseline.baseline_window import named_baseline_text
 from xerscope.app.baseline.window_draft import TO_CHOOSE
@@ -155,3 +156,9 @@ def test_the_window_shows_what_the_latest_update_names(tmp_path, monkeypatch):
     widget_named(at, "bl_choice").set_value(BL_NONE).run()
     open_baseline(_done(at))
     assert any("names baseline 80 in P6, the one before it 70" in caption.value for caption in at.caption)
+
+
+def test_a_baseline_id_of_the_file_is_shown_as_text():
+    """PROJECT.sum_base_proj_id is free text of the file, drawn by ``st.caption``: no link comes of it."""
+    named = "[sign in](x)"
+    assert f"names baseline {ui.md_text(named)} in P6." in named_baseline_text(_store(named), None)

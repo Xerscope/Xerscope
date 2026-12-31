@@ -12,7 +12,7 @@ import pandas as pd
 import streamlit as st
 
 from xerscope.app.base import ui
-from xerscope.app.base.session import REFUSED_LINK, is_outside_root, open_in_root
+from xerscope.app.base.session import REFUSED_LINK, file_stamp, is_outside_root, open_in_root
 from xerscope.xer import FileHeader, XerError, load_header
 from xerscope.xer.model import HEADER_TABLES, INCOMPLETE, read_header
 from xerscope.xer.parser import parse_bytes
@@ -25,8 +25,8 @@ DOUBLE_OF = "same date as "  # the reason of a file that shares its status date 
 def _cached_header(key: tuple, load: Callable[[], FileHeader]) -> FileHeader | str:
     """Return what ``load`` reads of a file's header, or why it cannot be read.
 
-    Kept in the session's state like the parsed files, under ``key``: a folder file's name, size and
-    modification time, or an upload's name and digest.
+    Kept in the session's state like the parsed files, under ``key``: a folder file's path and stamp
+    (``file_stamp``), or an upload's name and digest.
     """
     cache = st.session_state.setdefault("_headers", {})
     if key not in cache:
@@ -43,13 +43,13 @@ def _cached_header(key: tuple, load: Callable[[], FileHeader]) -> FileHeader | s
 
 def header_of(path: Path) -> FileHeader | str:
     """Return the header (PROJECT and TASK only) of a file of the folder, or why it cannot be read."""
-    if is_outside_root(path):  # before the cache: a link may have moved without the size or the time
+    if is_outside_root(path):  # before the cache: a link may have moved without the stamp
         return REFUSED_LINK
     try:
         stat = path.stat()
     except OSError:  # removed since the folder was listed
         return "no longer in the folder"
-    return _cached_header((str(path), stat.st_size, stat.st_mtime_ns), lambda: load_header(path, open_in_root))
+    return _cached_header((str(path), *file_stamp(stat)), lambda: load_header(path, open_in_root))
 
 
 def upload_header(name: str, digest: str, data: bytes) -> FileHeader | str:
@@ -80,19 +80,27 @@ def _unreadable(header: str) -> str:
     return "truncated (no %E end line)" if INCOMPLETE in header else "unreadable"
 
 
+def _own_refusal(header: FileHeader | str) -> str | None:
+    """Return why a file cannot be ticked whatever the others are: unreadable, or without a status date."""
+    if isinstance(header, str):
+        return _unreadable(header)
+    return "no status date" if header.data_date is None else None  # the read skips it (``reading.store_of``)
+
+
 def refusal_reasons(names: list[str], headers: list[FileHeader | str], ticked: list[bool]) -> list[str | None]:
     """Return, for each file, why it cannot be ticked, None when it can.
 
-    Unreadable or cut short (no %E end line); or another file of its status date is ticked, which the user
-    picks: the series holds one update per status date. Two ticked of one date (a draft carried over): the
-    first by listing stays, the later one is refused. ``ticked``: the state of each box. The reasons are
-    Markdown-safe text.
+    Unreadable, cut short (no %E end line) or without a status date; or another file of its status date is
+    ticked, which the user picks: the series holds one update per status date. Two ticked of one date (a draft carried
+    over): the first by listing stays, the later one is refused. ``ticked``: the state of each box. The
+    reasons are Markdown-safe text.
     """
     groups = _date_groups(headers)
     reasons: list[str | None] = []
     for index, header in enumerate(headers):
-        if isinstance(header, str):
-            reasons.append(_unreadable(header))
+        own = _own_refusal(header)
+        if own:
+            reasons.append(own)
             continue
         twins = [j for j in groups.get(_date_of(header), []) if j != index and ticked[j]]
         holders = [j for j in twins if j < index or not ticked[index]]
@@ -118,7 +126,7 @@ def first_of_each_date(names: list[str], headers: list[FileHeader | str]) -> lis
     firsts = []
     for name, header in zip(names, headers, strict=True):
         date = _date_of(header)
-        if isinstance(header, str) or date in seen:
+        if date is None or date in seen:
             continue
         seen.add(date)
         firsts.append(name)

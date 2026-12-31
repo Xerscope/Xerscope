@@ -94,10 +94,10 @@ explicitly (3.3.1 to 3.3.4).
 |---|---|---|
 | Absolute 8 h (7.3.2) | oauth2-proxy | `cookie_refresh=0`, `cookie_expire=8h`: without a refresh the signed timestamp keeps the login time (`stored_session.go:272` only resets it on refresh) |
 | Refresh token (10.4.8) | Pocket ID | per-client refresh lifetime at its minimum (1 min); the client never refreshes. Residual: Pocket ID's refresh is sliding (fosite v1.4.3 `flow_refresh.go:118`). 2026-12-24: our build of Pocket ID accepts no refresh token (Gaps table) |
-| Inactivity 30 min (7.3.1) | app | the time of the last rerun kept per sign-in (`iat`) in the app's memory; past 30 min every page of that sign-in shows only the way to sign in again, a tab reopened later included. A restart of the app empties that memory, so every sign-in from before it is refused too; the start is the moment `xerscope app` launches the server (`XERSCOPE_STARTED`), not Streamlit's first import of `app/sign_in.py`, which follows the first sign-in |
+| Inactivity 30 min (7.3.1) | app | the time of the last rerun kept per sign-in (`iat`) in the app's memory; past 30 min every page of that sign-in shows only the way to sign in again, a tab reopened later included. An open page looks at its sign-in every minute, and a refusal that cannot end by itself (ended, idle, 8 h, restart, reader removed, expired token) stops its reading threads and drops its state, fragments and uploaded files (14.2.2), and so does a sign-in ahead of the clock, the safe side when the app's clock steps back. A restart of the app empties that memory, so every sign-in from before it is refused too; the start is the moment `xerscope app` launches the server (`XERSCOPE_STARTED`), not Streamlit's first import of `app/sign_in.py`, which follows the first sign-in |
 | Logout (7.4.1, 7.4.4) | app + oauth2-proxy + Pocket ID | a "Sign out" link on every page: `/oauth2/sign_out?rd=/<prefix>/`. oauth2-proxy deletes the session it holds and its cookie, and calls Pocket ID's end-session with the ID token (`--backend-logout-url`), which revokes that sign-in's tokens (`end_session_service.go`, `RevokeSessionsByIDTokenHint`) and answers a redirect to its public `/logout` page; oauth2-proxy follows it, cannot resolve the public name inside the stack and logs `error while calling backend logout` after the revocation (seen on the NAS, 2026-12-02). Pocket ID's own browser session is over before that: caddy-auth expires its cookie on the answer that sends the reader back to the app (2026-12-24). The click also ends the sign-in in the app, for every tab: their WebSocket outlives the cookie |
 | Revocation (7.4.2, 7.4.5) | oauth2-proxy + app | `authenticated_emails_file`, reloaded on change (`validator.go:30`) and checked on every request (`oauthproxy.go:1191`); the app checks the same file on each interaction, since the WebSocket outlives the HTTP check, and a removal it has seen ends that reader's earlier sign-ins for good, the line put back or not; the account is also disabled in Pocket ID |
-| My sessions (7.4.3, 7.5.2) | app | oauth2-proxy passes the ID token (`pass_authorization_header`); the app lists the reader's sessions (device, sign-in time, token `iat`) and ends one or all others; a per-reader "not before" time refuses older tokens, listed or not. Offered after a passkey change |
+| My sessions (7.4.3, 7.5.2) | app | oauth2-proxy passes the ID token (`pass_authorization_header`); the app lists the reader's sessions (device, sign-in time, token `iat`) and ends one or all others; a per-reader "not before" time refuses older tokens, listed or not, and each sign-in seen is ended by name, one ahead of the app's clock included (one never seen and ahead of it is not). The list leaves out sign-ins idle past the limit. A session is ended within 5 minutes of a sign-in only ("Ending another session asks for the passkey" below). Offered after a passkey change |
 | Concurrent sessions (7.1.2), RP/IdP lifetimes (7.6.1) | documentation | one session per device, no cap; Pocket ID's own session `SESSION_DURATION=15` minutes |
 
 **Pocket ID behind a secret entry.** It cannot sit under a prefix (its pages call `/api` and
@@ -325,6 +325,19 @@ passkey.
 
 An enrolment is unchanged: its session starts at `/lc/<code>` and the passkey is added before the app is opened. An
 administrator who has just opened the app gives the passkey again for Pocket ID's admin pages.
+
+## Ending another session asks for the passkey (7.5.2)
+
+"My sessions" ends another session, one or all, only within 5 minutes of this browser's sign-in (the ID token's
+`iat`; the app accepts a sign-in only when the passkey was asked for, 6.8.4). Later it offers to sign in again.
+The server checks it at the click.
+
+What the provider in place does not allow: oauth2-proxy v7.15.6 has no way to ask for the passkey within a
+session. Asking again is signing out and in, so this browser's session ends first and its page starts over. It is
+a window after a sign-in, not a passkey for each click.
+
+Adding or removing a passkey is done on Pocket ID's account page, outside the app. Pocket ID v2.19.3 asks for an
+open session there and for no new passkey (`backend/internal/webauthn/module.go`); its session lasts 15 minutes.
 
 ## Gaps after this record (ASVS 5.0.0, Level 2)
 

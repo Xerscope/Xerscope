@@ -89,6 +89,8 @@ def test_a_token_the_issuer_did_not_sign_is_refused(issuer, case):
     [
         ("for another application", {"aud": ["another-client"]}, {}),
         ("no audience", {"aud": None}, {}),
+        # OpenID Connect Core 1.0, 3.1.3.7 step 3, and ASVS 5.0.0 10.5.4: no audience but this client
+        ("also for another application", {"aud": [idtoken.CLIENT, "another-client"]}, {}),
         ("of another issuer", {"iss": "https://elsewhere.example"}, {}),
         ("an access token", {"type": "access-token"}, {}),
         ("no kind", {"type": None}, {}),

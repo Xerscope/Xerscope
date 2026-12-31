@@ -528,8 +528,10 @@ processes (default `1` here). Each holds the export it reads, about 1 GB at the 
 plus about 0.13 GB for its own Python, inside the same cap, while the app keeps the files already
 read (0.75 GB each). At the end of a load the peak is about `weeks × 0.75 + workers × 1.1` GB for
 exports of that size: 6 weeks on 2 workers, 6.7 GB, needs `XERSCOPE_MEM_LIMIT=8g`; the default
-`2g` holds one file at a time and a couple of weeks. Two workers read about 1.8 times faster than
-one. The app starts no more than one process per core. Raise both values together: 10 weeks on 4
+`2g` holds one file at a time and a couple of weeks. A file too large for the cap can stop the server, and
+every session with it: with one worker (the default here), and for a file chosen alone, the files are read in the
+server's own process from the start; with more, the files left are read there after a worker is killed for memory
+(ADR-0017). Two workers read about 1.8 times faster than one. The app starts no more than one process per core. Raise both values together: 10 weeks on 4
 workers, about 12 GB, needs `XERSCOPE_MEM_LIMIT=16g`. Then read the peak with `docker stats` as above,
 and its `PIDS` column: the app is capped at 256, and the numeric libraries open a thread per core in each process.
 

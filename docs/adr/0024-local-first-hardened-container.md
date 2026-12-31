@@ -41,8 +41,9 @@ Streamlit from the app folder, `cli._cmd_app`):
   and `toolbarMode = "viewer"`;
 - `enableStaticServing = true` serves the self-hosted fonts of `app/static/`: no request leaves
   for a font host;
-- an uploaded XER is kept in the session's memory only and never written to disk (the Files
-  window's help text); `maxUploadSize = 200` MB per file.
+- an uploaded XER is kept in the session's memory and never saved by xerscope; over 1 MB it passes
+  through a temporary file of the system's temporary directory while it arrives, deleted once read
+  (SECURITY.md; the Files window's help text); `maxUploadSize = 200` MB per file.
 
 **The image** (`Dockerfile`):
 
@@ -77,7 +78,7 @@ asks for authentication in front.
 Positive:
 
 - On a workstation the schedules are reachable from the machine itself only; nothing is sent to
-  Streamlit's telemetry; an upload never lands on disk.
+  Streamlit's telemetry; xerscope saves no upload.
 - In the container, an attacker who reaches code execution finds no shell, no package manager,
   no pip, no root, no writable root filesystem and no capability.
 - Every dependency comes from `uv.lock`; the image's OS packages are those of a pinned distroless

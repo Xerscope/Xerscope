@@ -343,17 +343,18 @@ def named_baseline_text(store: SnapshotStore, export: Export | None) -> str:
     named = store.latest.file_baseline.proj_id
     if not named:
         return "The latest update names no baseline in P6."
-    text = f"The latest update names baseline {named} in P6"
+    text = f"The latest update names baseline {ui.md_text(named)} in P6"
     before = store[-2].file_baseline.proj_id if len(store) > 1 else ""
     if not before:
         return f"{text}."
+    shown = ui.md_text(before)  # as ``named``: free text of the file, the ids themselves kept to compare
     if named == before:
         return f"{text}, as the update before it."
     if export is None or not {named, before} <= export.baseline_ids:
-        return f"{text}, the one before it {before}: another baseline, or a copy of the same. Check which is in force."
+        return f"{text}, the one before it {shown}: another baseline, or a copy of the same. Check which is in force."
     if export.same_content(named, before):
-        return f"{text}, a copy of baseline {before}, which the update before it named."
-    return f"{text}, another plan than baseline {before}, which the update before it named. Check which is in force."
+        return f"{text}, a copy of baseline {shown}, which the update before it named."
+    return f"{text}, another plan than baseline {shown}, which the update before it named. Check which is in force."
 
 
 def _baseline_fields(draft: WindowDraft, store: SnapshotStore) -> None:

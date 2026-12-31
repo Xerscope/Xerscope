@@ -27,25 +27,16 @@ from streamlit.runtime import Runtime
 from streamlit.runtime.app_session import AppSession
 from streamlit.runtime.session_manager import SessionInfo
 
-from xerscope.app.access.sign_in import ReaderOnly
+from xerscope.app.access.sign_in import ReaderOnly, release
 
 EVERY_S = 5  # under server.disconnectedSessionTTL (15 s): each stored session is seen before it expires
 LOG = logging.getLogger(__name__)
-JOB_SLOTS = ("_load_job", "_score_job")  # session_state: the threads that work for one session
 
 
 def _empty(session: AppSession) -> None:
-    """Stop the session's threads, then drop its uploaded files, the files it served, its state and its fragments.
-
-    The closures of the fragments hold what a page drew: the Files window and the series it listed.
-    """
-    state = session.session_state
-    for slot in JOB_SLOTS:
-        if slot in state and state[slot] is not None:
-            state[slot].cancelled = True
+    """Drop the session's uploaded files and the files it served, then its threads, state and fragments."""
     session.shutdown()
-    state.clear()
-    session._fragment_storage.clear()
+    release(session.session_state, session._fragment_storage)
 
 
 def free_closed_sessions(runtime: Runtime, seen: dict[str, SessionInfo]) -> dict[str, SessionInfo]:

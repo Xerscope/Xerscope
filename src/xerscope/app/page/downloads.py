@@ -13,7 +13,7 @@ import streamlit as st
 from xerscope.analysis import Baseline
 from xerscope.anonymize import Anonymizer, LeakError
 from xerscope.app.base import ui
-from xerscope.app.base.session import ANONYMISED, PREPARE_LABEL
+from xerscope.app.base.session import ANONYMISED, HELD_DOWNLOADS, PREPARE_LABEL
 from xerscope.app.baseline.baseline_file import baseline_files_tag, baseline_items
 from xerscope.export import csv_bytes
 from xerscope.xer import RawXer, Snapshot, XerError, is_pmxml
@@ -138,6 +138,7 @@ def fetch(
 
 def hold(session: MutableMapping, slot: str, tag: object, fetched: Fetched) -> None:
     """Keep a built download in the session for the loaded files and ``tag`` (what it was built for)."""
+    session.setdefault(HELD_DOWNLOADS, set()).add(slot)
     session[slot] = (session.get("signature"), tag, fetched)
 
 

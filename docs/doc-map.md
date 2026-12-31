@@ -976,6 +976,7 @@ The files of `docs/refactor-front/` that are not Markdown (findings.json, review
 | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | References | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
 | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | oauth2-proxy and a copied cookie (2026-12-24) | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
 | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | Pocket ID's session ends at the redirect (2026-12-24) | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
+| `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | Ending another session asks for the passkey (7.5.2) | developer | explanation | `docs/adr/0031-per-reader-passkeys-pocket-id-oauth2-proxy.md` | keep |
 
 ### docs/adr/0032-archive-with-project-key-and-movement-journal.md
 

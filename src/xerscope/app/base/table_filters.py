@@ -22,6 +22,8 @@ FILTER_HINT = {
 FILTER_RULE = "Every filter must hold; an empty text filters nothing."
 # the value starts at a character that is not a blank: one way only to split a long run of blanks
 _OPERATOR = re.compile(r"(<=|>=|<|>|=)?\s*(\S.*)")
+# commas that group thousands: by three, and not after a leading 0 ("0,500" is a half)
+THOUSANDS_COMMA = re.compile(r"-?[1-9]\d{0,2}(,\d{3})+")
 _YEAR_MONTH_OR_DAY = re.compile(r"\d{4}(-\d{2}(-\d{2})?)?")
 
 
@@ -38,7 +40,16 @@ def as_dates(values: pd.Series) -> pd.Series:
 
 
 def _number(text: str) -> float:
-    return float(text.replace("−", "-").replace(",", "").replace("%", "").strip())
+    """Return the number a filter writes: a comma groups thousands (``THOUSANDS_COMMA``), else is the decimal sign.
+
+    Raises ValueError for any other text.
+    """
+    written = text.replace("−", "-").replace("%", "").strip()
+    if THOUSANDS_COMMA.fullmatch(written.partition(".")[0]):
+        written = written.replace(",", "")
+    elif "." not in written:
+        written = written.replace(",", ".", 1)
+    return float(written)
 
 
 def _range(text: str) -> tuple[str, str] | None:

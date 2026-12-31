@@ -371,14 +371,14 @@ def _undated(data: bytes) -> bytes:
 
 
 @pytest.mark.oracle("property")
-def test_two_files_without_a_status_date_are_not_doubles_of_each_other(sample_dir, tmp_path, monkeypatch):
+def test_two_files_without_a_status_date_are_refused_as_such_not_as_doubles(sample_dir, tmp_path, monkeypatch):
     data = sorted(sample_dir.glob("*.xer"))[0].read_bytes()
     (tmp_path / "u1.xer").write_bytes(_undated(data))
     (tmp_path / "u2.xer").write_bytes(_undated(data + b" "))
     monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
     at = open_files(AppTest.from_file(APP, default_timeout=120).run())
-    assert [box.disabled for box in file_boxes(at)] == [False, False]
-    assert all("same date" not in box.label for box in file_boxes(at))
+    assert [box.disabled for box in file_boxes(at)] == [True, True]
+    assert all("same date" not in box.label and "no status date" in box.label for box in file_boxes(at))
 
 
 @pytest.mark.oracle("property")
@@ -476,3 +476,21 @@ def test_two_uploads_of_one_date_are_picked_by_the_user_too(week_and_final):
     )
     files_done(at)
     assert [snapshot.source for snapshot in at.session_state["store"]] == ["a-week1_final.xer"]
+
+
+@pytest.mark.oracle("property")
+def test_a_file_without_a_status_date_cannot_be_ticked():
+    """``reading.store_of`` skips a file without a status date: ticked alone, Done would unload the series."""
+    from dataclasses import replace
+
+    import pandas as pd
+
+    from xerscope.app.base.file_headers import first_of_each_date, refusal_reasons, settle_ticks
+    from xerscope.xer.model import FileHeader
+
+    dated = FileHeader("a.xer", "P", "only", {"1": 1}, pd.Timestamp("2026-03-02 08:00"), "last_recalc_date")
+    undated = replace(dated, data_date=None)
+    names, headers = ["a.xer", "b.xer", "c.xer"], [undated, dated, undated]
+    assert refusal_reasons(names, headers, [False] * 3) == ["no status date", None, "no status date"]
+    assert settle_ticks(names, headers, [None] * 3) == [False, True, False]
+    assert first_of_each_date(names, headers) == ["b.xer"]

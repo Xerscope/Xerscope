@@ -211,7 +211,7 @@ def _is_loopback(host: str) -> bool:
 def _lock_off_this_computer(env: dict[str, str], host: str) -> None:
     """Start the app locked (``app.base.session.data_locked``) when others can reach it, unless the variable is set
     (docs/engineering-standards.md, ADP-15)."""
-    if "XERSCOPE_DATA_LOCKED" in env or _is_loopback(host):
+    if env.get("XERSCOPE_DATA_LOCKED", "").strip() or _is_loopback(host):  # empty says nothing: locked
         return
     env["XERSCOPE_DATA_LOCKED"] = "true"
     print(
@@ -487,7 +487,8 @@ def _expect_differs(results, expect_csv: str) -> bool:
     print(merged.to_string(index=False))
     unknown = sorted(set(merged["id"]) - run_ids)
     if unknown:
-        print(f"not a check of this run: {', '.join(unknown)}", file=sys.stderr)
+        named = ", ".join(typed_id or "a line without id" for typed_id in unknown)
+        print(f"not a check of this run: {named}", file=sys.stderr)
     bad = int((~merged["match"]).sum())
     print(f"\n{bad} difference(s)" if bad else "\nall counts match", file=sys.stderr if bad else sys.stdout)
     return bad > 0

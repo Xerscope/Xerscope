@@ -1613,3 +1613,54 @@ def test_with_the_upload_removed_the_file_of_the_folder_is_applied(tmp_path, mon
     assert not at.button(key="files_done").disabled
     at.button(key="files_done").click().run()
     assert at.session_state["baseline"].bac_hours == 55
+
+
+@pytest.mark.oracle("property")
+def test_a_copy_of_the_named_baseline_picked_as_a_separate_file_does_not_warn(monkeypatch):
+    """Baselines 101 and 201 of the export are copies of one baseline (40 h on A1), 401 is another (48 h): no
+    figure moves between copies, so only an update that names another plan than the one picked is warned."""
+    from xerscope.analysis.schedule.baseline import Baseline
+    from xerscope.app.base.session import BL_FILE
+    from xerscope.app.baseline import baseline_warnings
+    from xerscope.app.baseline.xml_baselines import export_of
+    from xerscope.store import SnapshotStore
+    from xerscope.xer import load_snapshot
+    from xerscope.xer.pmxml import index_pmxml
+
+    export = _export_of_versions({"100": ("101", 40), "200": ("201", 40), "400": ("401", 48)})
+    index = index_pmxml(export, "export.xml")
+    picked = Baseline.from_snapshot(load_snapshot(export, name="export.xml", project_id="101", pmxml_index=index))
+    contents = export_of("export.xml", export, index)
+    monkeypatch.setattr(baseline_warnings, "export_contents", lambda: contents, raising=False)
+
+    def warned(pointer: str) -> list:
+        store = SnapshotStore([_update("a.xer", "150", "2026-03-02 08:00", pointer, "2026-02-27 16:00", "Y")])
+        return baseline_warnings._other_baseline_warning(store, BL_FILE, picked)
+
+    assert warned("201") == []
+    assert len(warned("401")) == 1
+    assert len(warned("999")) == 1  # a baseline the export does not hold proves no copy
+
+
+@pytest.mark.oracle("property")
+def test_an_update_measured_on_a_loaded_update_is_said_so_and_no_export_is_named(monkeypatch):
+    """``baselines._loaded_update_baseline``: the baseline is the loaded update the file names, as exported;
+    there is no export and no "closest version" (the other probable case, ``SAME_GENERATION``)."""
+    from types import SimpleNamespace
+
+    from xerscope.analysis.schedule.baseline_resolution import LOADED_UPDATE, SAME_GENERATION
+    from xerscope.app.baseline import baseline_warnings
+
+    update = _update("a.xer", "150", "2026-03-09 08:00", "151", "2026-02-27 16:00", "Y")
+    loaded = _update("bl.xer", "151", "2026-03-02 08:00", "", "2026-02-27 16:00", "Y")
+
+    def said(found_by: str) -> str:
+        baseline = SimpleNamespace(found_by=found_by, snapshot=loaded)
+        monkeypatch.setattr(baseline_warnings, "baseline_for", lambda snapshot, link=None: baseline)
+        monkeypatch.setattr(baseline_warnings, "_undecided", lambda updates, kinds: [])
+        notices = baseline_warnings._resolution_warnings([update], {"a.xer": KIND_PROBABLE})
+        return " ".join(f"{notice.sentence} {notice.why}" for notice in notices)
+
+    assert "bl" in said(LOADED_UPDATE) and "loaded update" in said(LOADED_UPDATE)
+    assert "export." not in said(LOADED_UPDATE) and "closest version" not in said(LOADED_UPDATE)
+    assert "the closest version is used" in said(SAME_GENERATION)
