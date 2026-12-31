@@ -34,7 +34,7 @@ checks.
 
 from ...schedule.populations import ACTIVITY_COLS, LINK_COLS
 from .funnels import activities_funnel, link_funnel
-from .parameters import ALLOWED, EXEMPT, Names, is_read
+from .parameters import ALLOWED, EXEMPT, READ_ONLY_WHEN, Names, is_read
 from .registry import COMPARE, RULES, AnalysisContext, Rule, RuleOutput, Unit, read_docstring, rule
 
 # A rule is registered when its module is imported: this order is the one ``xerscope standards
@@ -54,6 +54,7 @@ __all__ = [
     "ALLOWED",
     "COMPARE",
     "EXEMPT",
+    "READ_ONLY_WHEN",
     "LINK_COLS",
     "RULES",
     "AnalysisContext",

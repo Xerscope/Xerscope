@@ -3900,6 +3900,34 @@ def test_a_standard_uploaded_again_is_audited_with_its_new_settings(app):
 
 
 @pytest.mark.oracle("property")
+def test_the_audit_of_bei_from_the_baseline_neither_asks_for_nor_keeps_missing_baseline(app):
+    """CUS-12 of the template writes ``missing_baseline = "ignore"``, which ``due_from = "baseline"``
+    does not read: the form drops it, the check is computed, and "snapshot" finds the value again."""
+    from xerscope.analysis.quality.standards import loads_standard, template_text
+
+    app.session_state["uploaded_standards"] = {"CUSTOM": loads_standard(template_text())}
+    app.switch_page("views/audit.py").run()
+    app.get("button_group")[0].set_value("CUSTOM").run()
+    app.selectbox(key="audit_check:CUSTOM").set_value("CUS-12").run()
+    _ok(app)
+
+    def missing_baseline() -> list:
+        return [box.value for box in app.selectbox if box.label == "missing_baseline"]
+
+    def due_from():
+        return next(box for box in app.selectbox if box.label == "due_from")
+
+    assert missing_baseline() == ["ignore"]
+    due_from().set_value("baseline").run()
+    _ok(app)
+    assert not app.error and missing_baseline() == []
+    assert 'due_from = "baseline"' in _toml(app) and "missing_baseline" not in _toml(app)
+    due_from().set_value("snapshot").run()
+    _ok(app)
+    assert missing_baseline() == ["ignore"]
+
+
+@pytest.mark.oracle("property")
 def test_the_audit_form_asks_for_the_parameters_then_for_the_target_and_says_both(float_audit):
     """Target stood above ``op`` and ``value``: two comparisons in one column, nothing saying that
     the second flags a task and the first judges the share. Two titled blocks, in that order, and

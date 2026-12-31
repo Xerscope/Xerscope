@@ -7,7 +7,7 @@ import typing
 
 import pandas as pd
 
-from ..rules import ALLOWED, RULES, Names
+from ..rules import ALLOWED, READ_ONLY_WHEN, RULES, Names
 from ..standards import Metric, parse_target
 
 TARGET_FORMS = "< x%, <= x%, > x%, >= x% (unit %), <= n (count), >= r (ratio), == n, pass, info"
@@ -92,6 +92,7 @@ def form_rows(rule_name: str) -> list[tuple[str, ...]]:
     """Return the parameters of a rule as the rows of a form, in the rule's order.
 
     ``COMPARISON`` is on one row where the rule has an operator, every other parameter on a row of its own.
+    A row read with some settings only (``READ_ONLY_WHEN``) is last: what decides it is picked before it.
     """
     names = list(RULES[rule_name].params)
     compared = tuple(name for name in COMPARISON if name in names) if "op" in names else ()
@@ -101,7 +102,12 @@ def form_rows(rule_name: str) -> list[tuple[str, ...]]:
             rows.append(compared)
         elif name not in compared:
             rows.append((name,))
-    return rows
+    return sorted(rows, key=_is_read_with_some_settings_only)
+
+
+def _is_read_with_some_settings_only(row: tuple[str, ...]) -> bool:
+    """Whether a row holds one parameter that other settings decide. ``value_max`` follows ``op`` on its row."""
+    return len(row) == 1 and row[0] in READ_ONLY_WHEN
 
 
 def choices(rule_name: str, parameter: str) -> list | None:

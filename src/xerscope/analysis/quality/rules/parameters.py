@@ -37,6 +37,9 @@ ALLOWED: dict[str, set[str]] = {
     "types": set(CONSTRAINT),
 }
 
+# Parameters a rule reads with some of its settings only: when, as the refusal says it (``is_read``).
+READ_ONLY_WHEN = {"value_max": "with op 'between'", "missing_baseline": "with due_from 'snapshot'"}
+
 # Settings in days or hours. A slip of 0 or less delays nothing; a status period of 0 or less compares an update
 # with itself or a later one; a limit, window or tolerance below 0 has no meaning.
 ABOVE_ZERO = ("slip_days", "status_period_days")
@@ -46,9 +49,14 @@ NOT_NEGATIVE = ("limit_days", "limit_hours", "riding_window_wd", "remaining_tole
 def is_read(name: str, params: dict) -> bool:
     """Whether a rule reads its parameter ``name`` with these ``params``.
 
-    ``value_max`` bounds a band and nothing else (``_within``).
+    ``value_max`` bounds a band and nothing else (``_within``); ``missing_baseline`` says how the
+    update's own due tasks count, and ``due_from = "baseline"`` counts them in the baseline (``bei``).
     """
-    return name != "value_max" or params.get("op") == "between"
+    if name == "value_max":
+        return params.get("op") == "between"
+    if name == "missing_baseline":
+        return params.get("due_from") != "baseline"
+    return True
 
 
 def check_names(rule_name: str, defaults: dict, params: dict) -> None:
@@ -118,8 +126,9 @@ def _check_known_names(where: str, name: str, values: Names) -> None:
 
 def check_unread(rule_name: str, params: dict) -> None:
     """Refuse a setting written in the standard that the rule would ignore."""
-    if "value_max" in params and not is_read("value_max", params):
-        raise ValueError(f"{rule_name}.value_max: read with op 'between' only")
+    for name, when_read in READ_ONLY_WHEN.items():
+        if name in params and not is_read(name, params):
+            raise ValueError(f"{rule_name}.{name}: read {when_read} only")
 
 
 def check_band(rule_name: str, settings: dict) -> None:

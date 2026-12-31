@@ -510,6 +510,7 @@ def test_the_form_puts_what_a_measure_is_compared_with_on_one_row():
     assert form_rows("lag") == [("op", "value", "unit"), ("links",), ("exclude_loe",), ("exclude",)]
     assert form_rows("dcma_06_high_float") == [("limit_days",)]
     assert form_rows("dcma_01_logic") == []
+    assert form_rows("bei") == [("exclude",), ("due_from",), ("missing_baseline",)]  # due_from decides the last
     for name, rule in RULES.items():  # no parameter lost, none twice, the rule's order kept between rows
         drawn = [parameter for row in form_rows(name) for parameter in row]
         assert sorted(drawn) == sorted(rule.params), name

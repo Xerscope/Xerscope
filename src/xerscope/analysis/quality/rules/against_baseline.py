@@ -86,7 +86,7 @@ def bei(
     ``missing_baseline = "due"`` counts a task with no baseline finish as due (P6 EPPM); ``"ignore"`` leaves it
     out of the due and of the completed tasks. ``due_from = "baseline"`` (P6 Professional) counts the due tasks
     in the baseline itself, ``exclude`` applied there: a task added since is never due, one deleted since still
-    is; ``missing_baseline`` is unused.
+    is; ``missing_baseline`` is not read, and a standard that writes it is refused.
     """
     data_date = context.snapshot.data_date
     if data_date is None:

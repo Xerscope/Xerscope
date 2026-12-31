@@ -159,6 +159,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- Custom rule `bei`: `missing_baseline` written with `due_from = "baseline"`, which does not read it, is refused.
+- Audit: picking `due_from = "baseline"` on a `bei` check that holds `missing_baseline` no longer stops the page.
 - Custom rules `dangling` and `missing_logic` read a link to another project by its type at a dangling end.
 - INT-07 and INT-08 reasons write every date to the minute.
 - The result, summary and set tables of no check are empty tables, not an error.

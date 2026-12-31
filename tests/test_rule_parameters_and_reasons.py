@@ -5,6 +5,7 @@ from xerkit import DD, snap, todo, with_second_project, xer_text
 
 from xerscope.analysis import AnalysisContext
 from xerscope.analysis.quality.rules import RULES
+from xerscope.analysis.quality.standards import loads_standard
 from xerscope.xer import build_snapshot, parse_text
 
 
@@ -74,3 +75,22 @@ def test_missing_logic_dangling_reads_an_external_link_as_dangling_does():
         "C": "dangling finish (no FS/FF successor)",
         "D": "dangling start (no FS/SS predecessor)",
     }
+
+
+@pytest.mark.oracle("property")
+def test_bei_from_the_baseline_refuses_the_setting_it_does_not_read():
+    """A setting a rule would ignore is refused when the standard is read, as ``value_max`` is."""
+    text = """
+[standard]
+id = "T"
+name = "t"
+[[metric]]
+id = "T-1"
+name = "BEI"
+rule = "bei"
+target = ">= 0.95"
+params = { due_from = "baseline", missing_baseline = "ignore" }
+"""
+    with pytest.raises(ValueError, match=r"T-1.*bei\.missing_baseline"):
+        loads_standard(text)
+    loads_standard(text.replace('due_from = "baseline", ', ""))  # read there: accepted
