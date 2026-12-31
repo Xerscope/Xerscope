@@ -231,7 +231,7 @@ def past_late_dates(old: Snapshot, new: Snapshot) -> pd.DataFrame:
         now = new.by_code.loc[work["task_code"]]
         is_open = ~work[done].astype(bool).to_numpy() & ~now[done].astype(bool).to_numpy()
         passed = work[is_open & (work[late] <= new.data_date).to_numpy()]
-        forecast = passed["task_code"].map(new.by_code[date])
+        forecast = _values_of(new.by_code[date], passed["task_code"])
         rows.append(passed[["task_code", "task_name"]].assign(due=due, late_date=passed[late], forecast_now=forecast))
     return pd.concat(rows).sort_values(["late_date", "task_code"], kind="stable", ignore_index=True)
 
@@ -271,11 +271,19 @@ def _commitments(finishes: pd.DataFrame, starts: pd.DataFrame, current: Snapshot
     )
 
 
+def _values_of(values: pd.Series, codes: pd.Series) -> pd.Series:
+    """Return the value of each of ``codes`` in ``values`` (indexed by Activity ID), in the rows of ``codes``.
+
+    Not ``codes.map``: pandas cannot map onto the dates of an update without a single activity.
+    """
+    return values.reindex(codes).set_axis(codes.index)
+
+
 def _outcome(
     plan: pd.DataFrame, now: pd.DataFrame, due: pd.Timestamp | None, commitment: str, date: str, actual: str, done: str
 ) -> pd.DataFrame:
     codes = plan["task_code"]
-    actual_now = codes.map(now[actual])
+    actual_now = _values_of(now[actual], codes)
     on_time = actual_now.notna() & (actual_now <= due) if due is not None else False
     return pd.DataFrame(
         {
@@ -285,10 +293,10 @@ def _outcome(
             "commitment": commitment,
             "planned_date": plan[date],
             "in_update": codes.isin(now.index),
-            "kept": codes.map(now[done]).fillna(False).astype(bool) & on_time,
+            "kept": _values_of(now[done], codes).eq(True) & on_time,
             "actual_date": actual_now,
-            "forecast_now": codes.map(now[date]),
-            "status_now": codes.map(now["status"]).fillna("deleted"),
+            "forecast_now": _values_of(now[date], codes),
+            "status_now": _values_of(now["status"].astype(str), codes).fillna("deleted"),
         }
     )
 

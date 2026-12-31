@@ -113,10 +113,17 @@ def with_reasons(table: Table, layout: Layout) -> pd.DataFrame:
 
 
 def _explained_first(rows: pd.DataFrame) -> pd.DataFrame:
-    """Return the rows with a reason before the others: past ``ROW_LIMIT``, no reason given is cut off."""
+    """Return the rows with a reason before the others, so that they are the ones printed (``_rows_printed``)."""
     if "planner_reason" not in rows or len(rows) <= ROW_LIMIT:
         return rows
     return rows.sort_values("planner_reason", key=lambda reasons: reasons == "", kind="stable")
+
+
+def _rows_printed(rows: pd.DataFrame) -> int:
+    """Return how many rows of a table are printed: ``ROW_LIMIT``, more when more carry the planner's reason."""
+    if "planner_reason" not in rows:
+        return ROW_LIMIT
+    return max(ROW_LIMIT, int((rows["planner_reason"] != "").sum()))
 
 
 def _table(table: Table, layout: Layout) -> str:
@@ -125,7 +132,7 @@ def _table(table: Table, layout: Layout) -> str:
         return f'{heading}<p class="none">{escape(table.empty)}</p>'
     rows = _explained_first(with_reasons(table, layout))
     head = "".join(f'<th scope="col">{escape(LABELS.get(column, column))}</th>' for column in rows.columns)
-    shown = rows.head(ROW_LIMIT).astype(object)
+    shown = rows.head(_rows_printed(rows)).astype(object)
     body = "".join(
         f"<tr>{''.join(map(_cell, row, shown.columns))}</tr>" for row in shown.itertuples(index=False, name=None)
     )

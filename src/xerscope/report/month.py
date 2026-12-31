@@ -40,6 +40,7 @@ from .figures import (
     earlier_baselines,
     quality_table,
     renamed_tasks,
+    renamed_values,
 )
 
 DAYS_AHEAD = 31  # calendar days the "Next month" section looks ahead
@@ -107,8 +108,9 @@ class MonthFigures:
         """SPI in labor units at the start and at the end of the month, None when it has none."""
         if self.progress is None:
             return None, None
-        in_month = self.progress[self.progress["data_date"] >= self.start_date]["spi"]
-        first, last = (None if pd.isna(value) else float(value) for value in (in_month.iloc[0], in_month.iloc[-1]))
+        # by date: an update without a baseline has no row, and no other one stands for it
+        by_date = self.progress.set_index("data_date")["spi"].reindex([self.start_date, self.data_date])
+        first, last = (None if pd.isna(value) else float(value) for value in by_date)
         return first, last
 
 
@@ -327,7 +329,7 @@ def month_without_names(figures: MonthFigures, rename: Callable[[pd.DataFrame], 
     tables = ("milestones", "missed", "late", "path_moves", "path", "next_float", "ahead")
     by_code = figures.by_code
     if by_code is not None:
-        by_code = by_code.assign(code_value=[f"Value {number}" for number in range(1, len(by_code) + 1)])
+        by_code = renamed_values(by_code, rename)
     has_note = figures.weeks["note"] != ""
     return replace(
         figures,

@@ -1203,7 +1203,7 @@ ne prend pas de valeur.
 | `pv-compare` | `--planned-baseline` | Désactivée | Utilise les dates planifiées de la mise à jour (`target_*`). |
 | `pv-compare` | `--p6 CSV` | Obligatoire | Vue Activities de P6 enregistrée en CSV. |
 | `pv-compare` | `--column FIELD=HEADER` | En-têtes de P6 | Une colonne que l'export nomme autrement. Répétable. |
-| `pv-compare` | `--tolerance H` | `0.01` | Écart en heures en dessous duquel une activité concorde. |
+| `pv-compare` | `--tolerance H` | `0.01` | Écart en heures en dessous duquel une activité concorde : un nombre fini, 0 ou plus. |
 | `pv-compare` | `--p6-total H` | Aucune | Total PV labor units affiché par P6. Ajoute une ligne de totaux. |
 | `pv-compare` | `--out OUT` | `pv_compare` | Dossier des cinq tables, créé s'il manque. |
 | `dalux` | `--columns TOML` | Les titres intégrés | Votre fichier de colonnes. |
@@ -1232,7 +1232,7 @@ Le tableau suivant indique ce que chaque commande affiche sur la sortie standard
 | Commande | Affiche | Écrit |
 |---|---|---|
 | `app` | `You can now view your Streamlit app in your browser.` et `URL: http://localhost:<port>`. | Rien. |
-| `info` | Une ligne par mise à jour : `data_date`, `source`, `forecast_finish`, `finish_shift_wd` (jours ouvrés par rapport à la ligne précédente, négatif quand la fin devient plus tardive), `activities`, `complete`, `critical`, `relationships`. Les avertissements de chargement vont sur stderr sous la forme `warning: ...`. | Rien. |
+| `info` | Une ligne par mise à jour : `data_date`, `source`, `forecast_finish`, `finish_shift_wd` (jours ouvrés par rapport à la ligne précédente, négatif quand la fin devient plus tardive), `activities`, `complete`, `critical`, `relationships`. Les avertissements de chargement vont sur stderr, voir ci-dessous. | Rien. |
 | `check` | Par mise à jour, une ligne de titre `<standard name> · <file> · data date YYYY-MM-DD · baseline <label or none>`, puis un tableau : `id`, `check`, `target`, `actual` (la valeur telle que les pages l'écrivent ; `–` quand il n'y en a pas), `found`, `total`, `status`. Un contrôle auquel manque sa Baseline ou sa mise à jour antérieure affiche `–`, `<NA>`, `<NA>` et `n/a`. Un contrôle dont la population est vide affiche `–`, `0`, `0` et `n/a`. Avec `--expect` : la comparaison, puis `all counts match` ou, sur stderr, `<n> difference(s)`. | Avec `--out` : un CSV avec les colonnes `file`, `data_date`, `id`, `group`, `check`, `description`, `target`, `result`, `count`, `actual`, `found`, `total`, `status`, `note`, annoncé par `written <path>`. Avec `--flagged` : les fichiers CSV des éléments trouvés. |
 | `standards` | Chaque standard intégré sous la forme `<id> <name> (<n> metrics)`, puis une ligne par contrôle avec son identifiant, son nom, sa cible et sa règle. | Avec `--template FILE` : le modèle, annoncé par `written <FILE>`. |
 | `recalc` | Par fichier : une ligne de titre avec le nombre d'activités, la Data Date et la fin recalculée ; une ligne par champ, `<identical> / <compared> identical`, pour `early_end_date`, `early_start_date`, `free_float_hr_cnt`, `late_end_date`, `late_start_date` et `total_float_hr_cnt` ; un tableau des différences (`task_code`, `field`, `stored`, `computed`, `gap_hr`, `agree`) ; la ligne des affectations ; les avertissements. | Avec `--out` : un CSV des valeurs recalculées, et non de la comparaison, avec les colonnes `task_code`, `status_code`, `es`, `ef`, `remaining_start`, `ls`, `lf`, `tf_hr`, `ff_hr`, `resource_dependent`, `longest_path`, `rem_override_hr`, `task_name`. |
@@ -1243,6 +1243,13 @@ Le tableau suivant indique ce que chaque commande affiche sur la sortie standard
 | `pv-compare` | `<update> at <data date> against <csv> (tolerance 0.01 h)` ; un tableau de totaux par groupe (`all`, `matched`, `only P6`, `only xerscope`, `in update, not in baseline`, `in baseline, not in update`) ; `<n> activities in gap; tables written to <folder>/`. | `10_pv_p6_totals.csv`, `10_pv_p6_by_schedule_pct.csv`, `10_pv_p6_gap_causes.csv`, `10_pv_p6_by_calendar.csv` et `10_pv_p6_activities_in_gap.csv`. Seul le dernier contient des codes et des noms d'activités. |
 | `sample` | Les chemins écrits. | Un fichier par semaine à partir du 2026-08-31, nommé `PRJ-ALPHA_<data date>.xer`. Le contenu est identique à chaque exécution. |
 | `lexicon` | Les groupes des fichiers `*.toml` du dossier, un par ligne, puis `<n> group(s), <m> word(s) in <FOLDER>` ; une ligne `error: <file>: <reason>` pour un fichier qui ne se charge pas. Sans dossier : `0 group(s), 0 word(s)`, car aucun lexique n'est livré avec xerscope. | `lexicon build FOLDER --out LEXICON_FOLDER` lit les fichiers `.xer` de `FOLDER` (64 Mo chacun au plus) et écrit `generated/variants.toml` et `generated/report.txt` sous le dossier du lexique. |
+
+`info`, `check`, `recalc`, `changelog`, `export`, `report`, `pv-compare` et `dalux --xer`
+écrivent sur stderr, sous la forme `warning: ...`, ce qui a été réparé ou laissé de côté à la
+lecture d'un fichier, fichier `--baseline` compris (`dalux --xer` : dans la mise à jour qu'il lit).
+`changelog` signale aussi deux fichiers qui portent deux codes de projet. `recalc` affiche la ligne
+sur le nivellement avec ses propres avertissements, sur la sortie standard. `crosscheck` n'affiche
+aucune de ces lignes.
 
 La commande `app` n'ouvre aucun navigateur et reste au premier plan. Elle ne vérifie pas que ses
 chemins existent, conserve une variable déjà définie dans l'environnement quand son option n'est pas
@@ -1414,7 +1421,9 @@ Quand **Anonymous exports** est activé, un téléchargement vient après
 | **Debug** | **Build diagnostic** (Construire le diagnostic), puis **Download diagnostic (.zip)** | `xerscope_diagnostic.zip` |
 
 Dans un téléchargement anonymisé, les Task ID, les codes WBS et les identifiants de projet sont
-renommés, et les noms sont reconstruits à partir des nouveaux codes. Les mots qu'écrivent xerscope et P6
+renommés, et les noms sont reconstruits à partir des nouveaux codes. Une valeur de code d'activité reçoit
+elle aussi un code (`XV…`), le même dans les fichiers CSV et dans le rapport ; `(no value)` et
+`(project level)` restent. Les mots qu'écrivent xerscope et P6
 (un type de modification, une étape, un statut, un type de contrainte) sont conservés, et tout autre texte
 du fichier est vidé. Dans le fichier du journal des modifications, une ligne qui compare des noms indique
 le type de modification et laisse `before` et `after` vides ; `field` ne nomme ni la ressource d'une
@@ -1630,6 +1639,8 @@ cités tels que l'outil les affiche. Une partie entre chevrons représente un no
 | `xerscope: <path>: is a folder, not a file` ; code de sortie 2 | `dalux` a reçu un dossier. | Donnez le fichier XLSX. |
 | `several files per status date, keep one per date: <date>: <files>` (dans l'application, le message se termine par `Untick the others.`) | Deux fichiers ont la même Data Date. | Conservez un seul fichier par Data Date. |
 | `<file>: project '<name>' not found (has [...])` | `--project` ne correspond à aucun nom court de projet du fichier. La comparaison est sensible à la casse. | Utilisez l'un des noms que liste le message. |
+| `xerscope: <file>: no data date, so the latest update is not known` ; code de sortie 2 | `report` avec une mise en page hebdomadaire, management ou delay, et un fichier du dossier sans Data Date. Une mise en page mensuelle laisse ce fichier de côté. | Exportez de nouveau le fichier une fois qu'il a une Data Date, ou retirez-le du dossier. |
+| `xerscope: <option> needs distinct file names: <path> and <path>` ; code de sortie 2 | `recalc --out` avec plusieurs fichiers, ou `check --flagged` : chaque sortie porte le nom de son fichier sans l'extension, majuscules ignorées, et deux fichiers n'en écriraient qu'une. | Renommez-en un, ou donnez un dossier à la fois. |
 | `xerscope: --baseline-in-file needs distinct file names` | Deux fichiers de deux dossiers portent le même nom. | Renommez-en un, ou contrôlez les dossiers un par un. |
 | `xerscope --version` affiche l'usage et une erreur | Il n'existe pas d'option `--version`. | La version est 1.0.0rc1. |
 | `Port 8501 is not available` ; code de sortie 1 | Un autre programme, ou un autre xerscope, utilise le port. | Arrêtez-le, ou démarrez l'application avec `--port` et un autre numéro. |
@@ -1654,6 +1665,7 @@ cités tels que l'outil les affiche. Une partie entre chevrons représente un no
 | La page garde une apparence plus ancienne après une mise à jour de xerscope (autres polices) | Selon le texte de l'application elle-même : une ancienne copie encore en cours d'exécution, ou une page qui n'a pas chargé le thème. | Arrêtez l'application et redémarrez-la avec `uv run xerscope app` : elle exécute le code du dossier source tel qu'il est. Puis rechargez la page en contournant le cache (`Ctrl+Shift+R`, soit Ctrl+Maj+R). Pour l'image locale, exécutez `docker compose up -d --build`. Sur la page **Debug**, le bloc 12 montre ce que l'application en cours d'exécution a lu : `Config read` doit indiquer `yes`. |
 | `check --expect` s'arrête avec `<csv>: columns total missing` ou `<csv>: add a 'file' column, N files were checked` | Il manque une colonne au CSV. | Fournissez les colonnes `id`, `found` et `total`, ainsi que `file` quand plusieurs fichiers sont contrôlés. |
 | `xerscope: pv-compare: give --baseline BL.xer or --planned-baseline` | `pv-compare` a besoin d'une Baseline. | Ajoutez l'une des deux options. |
+| `xerscope: <csv>: no column "<header>" for <field>; headers read: ...` ; code de sortie 2 | `--column` nomme un en-tête que l'export ne contient pas. La casse et les espaces ne comptent pas. | Donnez l'un des en-têtes que le message énumère. |
 | `<csv>: column(s) not found for pv_hr; headers read: ... Name them with --column FIELD=HEADER.` | L'export P6 nomme une colonne autrement. | Ajoutez `--column` avec le champ et l'en-tête de votre export. |
 | `<file>: invalid TOML: ...`, `unknown rule '<name>'`, `needs a [standard] table with id and name`, ou `id 'P6' is a built-in standard's; give yours another id` | Le fichier de standard comporte une faute. | Corrigez le fichier. `uv run xerscope standards --rules` liste les noms des règles. |
 | `xerscope: crosscheck needs the optional extra: uv sync --extra crosscheck` ; code de sortie 2 | L'extra optionnel n'est pas installé. | Exécutez `uv sync --extra crosscheck`. Java doit être dans `PATH` : les tests automatisés utilisent les JDK 21 et 25. |

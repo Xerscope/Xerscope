@@ -1056,7 +1056,7 @@ The following table lists every option. *Off* is the default of an option that t
 | `pv-compare` | `--planned-baseline` | Off | Use the update's planned dates (`target_*`). |
 | `pv-compare` | `--p6 CSV` | Required | P6 Activities view saved as CSV. |
 | `pv-compare` | `--column FIELD=HEADER` | P6's headers | A column that the export names otherwise. Repeatable. |
-| `pv-compare` | `--tolerance H` | `0.01` | Gap in hours under which an activity agrees. |
+| `pv-compare` | `--tolerance H` | `0.01` | Gap in hours under which an activity agrees: a finite number of 0 or more. |
 | `pv-compare` | `--p6-total H` | None | PV labor units total shown by P6. Adds a totals line. |
 | `pv-compare` | `--out OUT` | `pv_compare` | Folder for the five tables, created if missing. |
 | `dalux` | `--columns TOML` | The built-in titles | Your column file. |
@@ -1084,7 +1084,7 @@ The following table says what each command prints on standard output and what it
 | Command | Prints | Writes |
 |---|---|---|
 | `app` | `You can now view your Streamlit app in your browser.` and `URL: http://localhost:<port>`. | Nothing. |
-| `info` | One line per update: `data_date`, `source`, `forecast_finish`, `finish_shift_wd` (working days against the previous line, negative when the finish goes later), `activities`, `complete`, `critical`, `relationships`. Load warnings go to stderr as `warning: ...`. | Nothing. |
+| `info` | One line per update: `data_date`, `source`, `forecast_finish`, `finish_shift_wd` (working days against the previous line, negative when the finish goes later), `activities`, `complete`, `critical`, `relationships`. Load warnings go to stderr, see below. | Nothing. |
 | `check` | Per update, a title line `<standard name> · <file> · data date YYYY-MM-DD · baseline <label or none>`, then a table: `id`, `check`, `target`, `actual` (the value as the pages write it; `–` when there is none), `found`, `total`, `status`. A check that lacks its baseline or its earlier update prints `–`, `<NA>`, `<NA>` and `n/a`; a check with an empty population prints `–`, `0`, `0` and `n/a`. With `--expect`: the comparison, then `all counts match` or, on stderr, `<n> difference(s)`. | With `--out`: a CSV with the columns `file`, `data_date`, `id`, `group`, `check`, `description`, `target`, `result`, `count`, `actual`, `found`, `total`, `status`, `note`, announced by `written <path>`. With `--flagged`: the CSV files of the items found. |
 | `standards` | Each built-in standard as `<id> <name> (<n> metrics)`, then one line per check with its id, name, target and rule. | With `--template FILE`: the template, announced by `written <FILE>`. |
 | `recalc` | Per file: a title line with the number of activities, the data date and the recalculated finish; one line per field, `<identical> / <compared> identical`, for `early_end_date`, `early_start_date`, `free_float_hr_cnt`, `late_end_date`, `late_start_date` and `total_float_hr_cnt`; a table of the differences (`task_code`, `field`, `stored`, `computed`, `gap_hr`, `agree`); the assignments line; the warnings. | With `--out`: a CSV of the recalculated values, not of the comparison, with the columns `task_code`, `status_code`, `es`, `ef`, `remaining_start`, `ls`, `lf`, `tf_hr`, `ff_hr`, `resource_dependent`, `longest_path`, `rem_override_hr`, `task_name`. |
@@ -1095,6 +1095,12 @@ The following table says what each command prints on standard output and what it
 | `pv-compare` | `<update> at <data date> against <csv> (tolerance 0.01 h)`; a totals table by group (`all`, `matched`, `only P6`, `only xerscope`, `in update, not in baseline`, `in baseline, not in update`); `<n> activities in gap; tables written to <folder>/`. | `10_pv_p6_totals.csv`, `10_pv_p6_by_schedule_pct.csv`, `10_pv_p6_gap_causes.csv`, `10_pv_p6_by_calendar.csv` and `10_pv_p6_activities_in_gap.csv`. Only the last one holds activity codes and names. |
 | `sample` | The paths written. | One file per week from 2026-08-31, named `PRJ-ALPHA_<data date>.xer`. The content is the same on every run. |
 | `lexicon` | The groups of the `*.toml` files of the folder, one per line, then `<n> group(s), <m> word(s) in <FOLDER>`; a line `error: <file>: <reason>` for a file that does not load. Without a folder: `0 group(s), 0 word(s)`, because no lexicon ships with xerscope. | `lexicon build FOLDER --out LEXICON_FOLDER` reads the `.xer` files of `FOLDER` (64 MB each at most) and writes `generated/variants.toml` and `generated/report.txt` under the lexicon folder. |
+
+`info`, `check`, `recalc`, `changelog`, `export`, `report`, `pv-compare` and `dalux --xer`
+write on stderr, as `warning: ...`, what was repaired or left out when a file was read, a
+`--baseline` file included (`dalux --xer`: in the update it reads). `changelog` also says when its
+two files bear two project codes. `recalc` prints the leveling line with its own warnings, on
+standard output. `crosscheck` prints none of these lines.
 
 The `app` command opens no browser and stays in the foreground. It does not check that its
 paths exist, keeps a variable already set in the environment when its option is not given, and
@@ -1257,7 +1263,8 @@ ends with " · anonymized".
 | **Debug** | **Build diagnostic**, then **Download diagnostic (.zip)** | `xerscope_diagnostic.zip` |
 
 In an anonymised download, Task IDs, WBS codes and project ids are renamed, and names are
-rebuilt from the new codes. The words xerscope and P6 write (a kind of change, a step, a status, a
+rebuilt from the new codes. A value of a task code gets a code too (`XV…`), the same in the CSV files
+and in the report; `(no value)` and `(project level)` stay. The words xerscope and P6 write (a kind of change, a step, a status, a
 constraint type) are kept, and any other text of the file is emptied. In the changelog file, a row that
 compares names says which kind of change it is, and leaves `before` and `after` empty; `field` does not
 name the resource of an assignment, nor the two tasks of a relationship. Dates, durations, units and
@@ -1468,6 +1475,8 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | `xerscope: <path>: is a folder, not a file`; exit code 2 | `dalux` was given a folder. | Give the XLSX file. |
 | `several files per status date, keep one per date: <date>: <files>` (in the app, it ends with `Untick the others.`) | Two files have the same data date. | Keep one file per data date. |
 | `<file>: project '<name>' not found (has [...])` | `--project` does not match a project short name of the file. The match is case-sensitive. | Use one of the names that the message lists. |
+| `xerscope: <file>: no data date, so the latest update is not known`; exit code 2 | `report` with a weekly, management or delay layout, and a file of the folder without a data date. A monthly layout leaves such a file aside. | Export the file again once it has a data date, or take it out of the folder. |
+| `xerscope: <option> needs distinct file names: <path> and <path>`; exit code 2 | `recalc --out` with several files, or `check --flagged`: the outputs are named after each file without its extension, letter case aside, so two of them would write one. | Rename one, or give one folder at a time. |
 | `xerscope: --baseline-in-file needs distinct file names` | Two files of two folders have the same name. | Rename one, or check the folders one at a time. |
 | `xerscope --version` prints the usage and an error | There is no `--version` option. | The version is 1.0.0rc1. |
 | `Port 8501 is not available`; exit code 1 | Another program, or another xerscope, uses the port. | Stop it, or start the app with `--port` and another number. |
@@ -1492,6 +1501,7 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | The page keeps an older look after an update of xerscope (other fonts) | By the app's own text: an old running copy, or a page that did not load the theme. | Stop the app and start it again with `uv run xerscope app`: it runs the code of the source folder as it is. Then reload the page with the cache bypassed (`Ctrl+Shift+R`). For the local image, run `docker compose up -d --build`. On the **Debug** page, block 12 shows what the running app read: `Config read` must say `yes`. |
 | `check --expect` stops with `<csv>: columns total missing` or `<csv>: add a 'file' column, N files were checked` | The CSV lacks a column. | Give the columns `id`, `found` and `total`, and `file` when several files are checked. |
 | `xerscope: pv-compare: give --baseline BL.xer or --planned-baseline` | `pv-compare` needs a baseline. | Add one of the two options. |
+| `xerscope: <csv>: no column "<header>" for <field>; headers read: ...`; exit code 2 | `--column` names a header the export does not hold. Letter case and spaces do not matter. | Give one of the headers the message lists. |
 | `<csv>: column(s) not found for pv_hr; headers read: ... Name them with --column FIELD=HEADER.` | The P6 export names a column otherwise. | Add `--column` with the field and the header of your export. |
 | `<file>: invalid TOML: ...`, `unknown rule '<name>'`, `needs a [standard] table with id and name`, or `id 'P6' is a built-in standard's; give yours another id` | The standard file has a fault. | Correct the file. `uv run xerscope standards --rules` lists the rule names. |
 | `xerscope: crosscheck needs the optional extra: uv sync --extra crosscheck`; exit code 2 | The optional extra is not installed. | Run `uv sync --extra crosscheck`. Java must be on `PATH`: the automated tests use JDK 21 and 25. |

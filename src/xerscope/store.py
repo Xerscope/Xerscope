@@ -133,6 +133,15 @@ class DuplicateDataDate(ValueError):
     """Several files share a data date: the series holds one update per data date."""
 
 
+def project_code_warnings(snapshots: Iterable[Snapshot]) -> list[LoadWarning]:
+    """Return the line that says ``snapshots`` bear more than one project code; none when they bear one."""
+    codes = {s.project_code for s in snapshots}
+    if len(codes) < 2:
+        return []
+    message = f"project code differs across snapshots (renamed or other project): {sorted(codes)}"
+    return [LoadWarning(STRUCTURE, message)]
+
+
 class SnapshotStore:
     def __init__(self, snapshots: Iterable[Snapshot]):
         snaps = sorted(snapshots, key=_sort_key)
@@ -163,13 +172,7 @@ class SnapshotStore:
                 self.load_warnings.append(
                     LoadWarning(DATES, f"several updates on {day:{DATE_FMT}} at other hours: {', '.join(sources)}")
                 )
-        codes = {s.project_code for s in self._snaps}
-        if len(codes) > 1:
-            self.load_warnings.append(
-                LoadWarning(
-                    STRUCTURE, f"project code differs across snapshots (renamed or other project): {sorted(codes)}"
-                )
-            )
+        self.load_warnings += project_code_warnings(self._snaps)
         # what the files said, one entry per distinct message with the files it comes from
         self.messages: list[Message] = grouped_messages(self.load_warnings)
 

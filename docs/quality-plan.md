@@ -35,7 +35,8 @@ Risks to decide with the maintainer, same form:
 - XER-05/06 (`%E` followed by a tab, two trailing tabs on `%F` refuse a valid file).
   Done in 4bed62e (#350): `xer/parser.py`, `tests/test_trailing_tabs.py`.
 - ANALYSIS-10 (06A506a flags rows outside its checked population). Open.
-- TOOLS-05 (anonymiser never searches numeric Activity IDs). Open.
+- TOOLS-05 (anonymiser never searches numeric Activity IDs). Open for the tables; a planner's typed text is searched
+  for them (`Anonymizer.names_in`).
 - TOOLS-11 (a `v*` tag publishes without the pull-request gates). Open.
 - TOOLS-12 (`main()` files every `ValueError` as bad input). Open: `cli.main` still turns any
   `ValueError` or `OSError` into an input message.

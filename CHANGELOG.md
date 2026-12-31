@@ -235,6 +235,28 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - The value printed beside a status, in the pages, the reports and `xerscope check`, shows as many decimals as it takes
   not to contradict it (a BEI of 0.9545 reads 0.955 against > 0.95; a PPC of 79.6 % is no longer "80 %, under the 80 %
   target").
+- Command line: `check`, `recalc`, `changelog`, `export`, `report`, `pv-compare` and `dalux --xer` say on stderr what
+  was repaired or left out when a file was read, as `info` does: a figure computed on a repaired file no longer comes
+  without a word. `changelog` says when the two files bear two project codes.
+- Command line: `report` with a weekly, management or delay layout refuses a folder that holds a file without a data
+  date, instead of reading it as the latest update or ending on a traceback.
+- `report`, and the PPC of the app, no longer end on an error when the latest update holds no activity, only WBS
+  summaries: the commitments are listed as deleted.
+- Command line: `recalc --out` and `check --flagged` refuse two files whose outputs would bear one name, such as
+  `week.xer` of two folders: the first one's results were lost, or mixed with the second's.
+- Anonymous outputs: a value of a task code has one code (`XV…`) in every CSV file and report of a session, instead of
+  "Value 1", "Value 2" that named another value from one table or week to the next. `(no value)` is no longer numbered
+  as if it were a value.
+- Anonymous downloads are no longer refused because an activity or a value of the file reads as a word of P6
+  ("Complete", "In progress", "Task"), or a short WBS code spells a part of "Activity", "WBS" or "Calendar".
+- Report: past 40, the reasons typed for the changes of the month are printed too; they were dropped from the file.
+- Monthly report: without a baseline for the update that opens the month, its SPI is a dash, no longer that of a later
+  update written as the start of the month.
+- Help of SPI (Overview, Earned value, the reports' progress table): SPI climbs back to 1.00 as a late project ends, so
+  it no longer says so late. The help of Time gap no longer calls SV the same gap. The alert rule is unchanged.
+- `pv-compare` refuses a `--column` header the export does not hold, instead of comparing another column, and reads one
+  whatever its case; a `--tolerance` that is not a number of 0 or more and a `--p6-total` that is not a number are
+  refused, instead of answering "0 activities in gap".
 
 ### Security
 
@@ -296,6 +318,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   move its names to that variable (docs/it-deployment-guide.md).
 - Reader: an `.xer` made of one very long %F line, or of thousands of repeated ones, is read in time linear in its
   length (CWE-407); a 0.2 MB file could hold the app for 11 s. What is read, warned about or refused does not change.
+- An anonymous report refuses a title or a comment that names an activity by a numeric ID, or by an ID holding a
+  digit or a name of several words written in another case, and says which words to change.
 
 ## [1.0.0-rc.1] - not tagged yet
 

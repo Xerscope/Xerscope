@@ -31,6 +31,7 @@ PERIOD_KEPT = "report_period_kept"  # the same, kept when the page is left
 SCOPE = "report"  # the widgets that edit the draft: they start afresh when its sections move
 FIELDS = ("shown", "title", "text")
 CHANGES_SHOWN = 20  # changes listed at once, each with its field
+WORDS_NAMED = 5  # words of the schedule a refused text is told to change
 
 
 def period() -> str:
@@ -329,13 +330,22 @@ def show_report(draft: Layout, figures: AnyFigures) -> None:
 
 
 def checked(layout: Layout, anonymous: Anonymizer) -> Layout:
-    """Return ``layout`` when the planner's texts name nothing of the files; refuse it otherwise."""
-    if found := sum(anonymous.leaks(layout.own_words).values()):
-        raise LeakError(
-            f"Not written: {found} of your titles or comments hold a name, a code or a file name of the schedule. "
-            "Reword them, or turn off Anonymous exports in the sidebar."
-        )
-    return layout
+    """Return ``layout`` when the planner's texts name nothing of the files; refuse it otherwise.
+
+    The refusal names the first words ``names_in`` found: the planner's own, shown on the page only.
+    """
+    texts = list(layout.own_words)
+    read = zip(texts, anonymous.names_in(texts), strict=True)
+    refused = [names for text, names in read if names or anonymous.leaks([text])]
+    if not refused:
+        return layout
+    named = list(dict.fromkeys(name for names in refused for name in names))
+    words = ", ".join(map(ui.md_text, named[:WORDS_NAMED]))
+    raise LeakError(
+        f"Not written: {len(refused)} of your titles or comments hold a name, a code or a file name of the schedule. "
+        + (f"Words to change: {words}. " if words else "")
+        + "Reword them, or turn off Anonymous exports in the sidebar."
+    )
 
 
 def save_file(name: str, label: str, layout: Layout, why: str) -> None:
