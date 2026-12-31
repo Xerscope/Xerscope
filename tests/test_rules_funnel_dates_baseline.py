@@ -411,6 +411,18 @@ def test_bei_from_the_baseline_keeps_no_funnel():
     assert result.note == "2 completed / 5 due in the baseline; 1 of them no longer in the schedule"  # GONE
 
 
+@pytest.mark.oracle("hand")
+def test_bei_from_the_baseline_counts_a_completed_task_the_baseline_does_not_hold():
+    """The latest file prevails (docs/standards.md, P6-13): A (due 03-06) and ADDED (not in the baseline) are
+    complete, and A alone is due in the baseline: 2 completed / 1 due."""
+    baseline = Baseline.from_snapshot(snap([todo("A", early_end_date="2026-03-06 17:00")]))
+    current = snap([done("A"), done("ADDED")], data_date="2026-03-16 08:00")
+    result = rules.bei(AnalysisContext(current, baseline=baseline), due_from="baseline")
+
+    assert (result.numerator, result.denominator) == (2, 1)
+    assert sorted(result.counted["task_code"]) == ["A", "ADDED"]
+
+
 @pytest.mark.oracle("standard")
 def test_bei_without_a_status_date_gives_no_funnel_and_says_so():
     """Without a status date nothing is "due by the status date" (PAM 200.1 3.1.2.4): no funnel, and the note

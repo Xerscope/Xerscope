@@ -66,7 +66,12 @@ Unresolved: both reports measure a project that is its own baseline. Ten Six rea
 with a separate baseline at 6 / 6 where 11 were due (https://tensix.com/using-the-p6-check-schedule-tool/),
 which fits neither the help text nor these reports. The P6 26.8 report of a project with a separate
 baseline assigned, holding a baseline activity that finishes after the data date and one finished early,
-settles whether every baseline activity is counted there too. Without a data date P6-13 stays n/a: the
+settles whether every baseline activity is counted there too.
+An activity completed in the file checked counts as completed, also when the baseline does not hold it (the
+maintainer's decision of 2027-01-01: what is complete is closed, and the latest file prevails; PAM 200.1
+§3.1.2.4 takes every completed task, "Total # of Tasks Complete"; no P6 source says). So P6-13, and `bei` with
+`due_from = "baseline"`, can read above 1 until the baseline is updated to hold the added activities
+(ADR-0039: each update is read on its own baseline). Without a data date P6-13 stays n/a: the
 help defines it against the data date and no report exists for that case.
 Invalid Progress Dates is one check of the dialog but two lines of the report (before / after the data
 date, each with its own target, P6 Professional 26.8): P6-10a and P6-10b.

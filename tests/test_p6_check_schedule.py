@@ -331,6 +331,22 @@ def test_p6_13_bei_is_completed_over_all_baseline_activities():
     assert r.note == "2 completed / 2 baseline tasks"
 
 
+@pytest.mark.oracle("hand")
+@pytest.mark.parametrize(
+    ("baseline_codes", "expected"),
+    [(("A", "B"), (2, 2)), (("A", "B", "ADDED"), (2, 3))],
+    ids=["baseline before the addition", "baseline updated since"],
+)
+def test_p6_13_a_completed_activity_counts_whether_the_baseline_holds_it_or_not(baseline_codes, expected):
+    """A and ADDED are complete, B is open. The baseline of A and B alone: 2 completed / 2 = 1.0, ADDED included;
+    once the baseline holds ADDED too: 2 / 3 (docs/standards.md, P6-13: the latest file prevails)."""
+    baseline = Baseline.from_snapshot(snap([todo(code) for code in baseline_codes]))
+    current = snap([done("A"), todo("B"), done("ADDED")])
+    result = run(P6, "P6-13", current, baseline)
+    assert counts(result) == expected
+    assert result.value == pytest.approx(expected[0] / expected[1])
+
+
 @pytest.mark.oracle("standard")
 def test_p6_14_half_an_hour_of_negative_float_is_negative_and_no_float_is_not():
     """Negative Float (46283): total float below 0 hours. A at -0.5 h is negative; B at 0 h is not. 1 of 2."""
