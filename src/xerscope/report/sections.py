@@ -159,6 +159,16 @@ def _finish_alerts(figures: Figures) -> list[tuple[str, str]]:
     return found
 
 
+def missed_date_alerts(missed: pd.DataFrame) -> list[tuple[str, str]]:
+    """Return the alert on the imposed dates missed off the longest path (``dates_missed_off_path``), ten named."""
+    if missed.empty:
+        return []
+    count = len(missed)
+    words = "open task off the longest path misses" if count == 1 else "open tasks off the longest path miss"
+    named = ", ".join(missed["task_code"].head(10))
+    return [("Float", f"{count} {words} an imposed date: {named}.")]
+
+
 def _record_alerts(figures: Figures) -> list[tuple[str, str]]:
     found = []
     if figures.path_float_d is not None and figures.path_float_d < -SMALLEST_WD:
@@ -169,6 +179,7 @@ def _record_alerts(figures: Figures) -> list[tuple[str, str]]:
                 "schedule is missed by that much.",
             )
         )
+    found += missed_date_alerts(figures.dates_missed)
     if len(figures.rewritten):
         tasks = ", ".join(sorted(set(figures.rewritten["task_code"]))[:10])
         found.append(
@@ -249,12 +260,15 @@ def _code(figures: Figures) -> Content:
 
 
 def _path(figures: Figures) -> Content:
+    source = "longest path of each update, AACE RP 29R-03 3.4.E.9"
+    if figures.path_unknown:
+        return Content((figures.path_unknown,), source=source)
     counts = ", ".join(f"{name}: {count}" for name, count in figures.path_counts.items() if count)
     moves = figures.path_moves[["change", "task_code", "task_name", "finish"]]
     return Content(
         (f"Tasks on the longest path of either update, by what happened to them: {counts or 'none'}.",),
         tables=(Table("report_path", moves, "No task entered or left the longest path in this period."),),
-        source="longest path of each update, AACE RP 29R-03 3.4.E.9",
+        source=source,
     )
 
 

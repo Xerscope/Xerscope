@@ -63,7 +63,7 @@ def test_an_update_has_no_previous_one_across_a_change_of_baseline():
 def _hours(*rows: tuple[float | None, float | None, float | None, bool]) -> pd.DataFrame:
     dates = pd.date_range("2026-03-06 17:00", periods=len(rows), freq="7D")
     columns = ["pv_hr", "ev_hr", "ac_hr", "baseline_changed"]
-    return pd.DataFrame(rows, columns=columns).assign(data_date=dates)
+    return pd.DataFrame(rows, columns=columns).assign(data_date=dates, bac_hr=1000.0, eac_hr=1000.0)
 
 
 def test_a_change_of_baseline_is_no_fall_of_the_earned_hours():

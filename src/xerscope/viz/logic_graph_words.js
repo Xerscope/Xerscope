@@ -11,7 +11,7 @@ const TRACE_HELP = {
   after: "Levels after: how many relationships are followed forward from the task. 0 draws no successor.",
   history: "The task from update to update: its dates, its float and its relationships. On each card, one cell per update, full where the task changed.",
   card: "Click: trace this task.",
-  float: "Total float (TF): how long the task can slip without moving the project finish, in working days of its calendar. Below 0, the task cannot meet a constraint or the finish date as scheduled.",
+  float: "Total float (TF): how long the task can slip before it misses a date to hold (the project finish, its Must Finish By or a constraint), in working days of its calendar. Below 0, the task cannot meet a constraint or the finish date as scheduled.",
   dates: "Start to finish: actual dates where the task has them, else the dates P6 scheduled.",
   rest: "Remaining duration in working days, % complete as the update reports it, and the first level of the WBS.",
   finish: "Finish: the actual finish when the task is complete, else the finish P6 scheduled in that update.",

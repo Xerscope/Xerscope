@@ -15,7 +15,8 @@ Two sets of baseline dates, as in P6:
   one by one with their dates, for the per-assignment planned value cost;
 - ``ev_start`` / ``ev_finish`` / ``ev_labor_hr``: what earned value spreads, set by P6's
   Admin Preferences > Earned Value > "When calculating earned value from a baseline use"
-  (``EV_BASES``). Default: budgeted values with planned dates, P6's out-of-the-box setting.
+  (``EV_BASES``; P6 Professional 24 help, "Earned Value tab - Admin Preferences dialog box", the same text
+  in the version 26 help, G57535-07). Default: budgeted values with planned dates, P6's out-of-the-box setting.
 """
 
 from __future__ import annotations

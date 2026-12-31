@@ -22,7 +22,7 @@ JOIN_KEYS = {"on", "left_on", "right_on"}
 # re-imported, so two files are matched on ``task_code`` (xer/model.py). An entry is a join whose
 # purpose is that very renumbering; none is added for a join that could use ``task_code``.
 TWO_FILE_JOINS_ON_TASK_ID = {
-    ("analysis/updates/progress.py", "renumbered"),  # lists the task_id that changed code between two files
+    ("analysis/updates/progress.py", "_renumbered_by_task_id"),  # lists the task_id that changed code between two files
 }
 # Divisions by ``hours_per_day`` outside xer/calendar.py on main at 43d5c06. A count only goes
 # down: the division moves to ``calendar.hours_to_days``, which rounds the same way everywhere.

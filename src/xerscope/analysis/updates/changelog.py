@@ -187,6 +187,7 @@ def changelog(old: Snapshot, new: Snapshot) -> pd.DataFrame:
         _project_changes(old, new, previous_all, current_all)
         + _scope_changes(previous_all, current_all)
         + _activity_changes(old, new, previous, current)
+        + _wbs_code_changes(old, new)
         + _duration_changes(previous, current)
         + _progress_changes(previous, current)
         + _date_and_float_changes(new, previous, current)
@@ -232,15 +233,57 @@ def _scope_changes(previous_all: pd.DataFrame, current_all: pd.DataFrame) -> lis
     return changes
 
 
+def _wbs_places(snapshot: Snapshot) -> dict[str, tuple[str, ...]]:
+    """wbs_id -> the ids from the element up to the top of the tree: where it sits, whatever its codes are."""
+    if snapshot.wbs.empty:  # a file without PROJWBS
+        return {}
+    parents = dict(zip(snapshot.wbs["wbs_id"], snapshot.wbs["parent_wbs_id"], strict=True))
+    places = {}
+    for wbs_id in parents:
+        chain, current = [], wbs_id
+        while current in parents and current not in chain:
+            chain.append(current)
+            current = parents[current]
+        places[wbs_id] = tuple(chain)
+    return places
+
+
+def _is_at_same_place(old: Snapshot, new: Snapshot, previous: pd.DataFrame, current: pd.DataFrame) -> pd.Series:
+    """Tell which activities, the same in both tables, are under the same WBS elements in both updates."""
+    before, after = _wbs_places(old), _wbs_places(new)
+    pairs = zip(previous["wbs_id"], current["wbs_id"], strict=True)
+    is_same = [was == now and before.get(was) == after.get(now) for was, now in pairs]
+    return pd.Series(is_same, index=current.index, dtype=bool)
+
+
+def _wbs_code_changes(old: Snapshot, new: Snapshot) -> list:
+    """One row per WBS element left in its place and given another code; its descendants' paths follow it."""
+    if old.wbs.empty or new.wbs.empty:
+        return []
+    before, after = old.wbs.set_index("wbs_id"), new.wbs.set_index("wbs_id")
+    places_before, places_after = _wbs_places(old), _wbs_places(new)
+    changes = []
+    for wbs_id, element in after[after["proj_node_flag"] != "Y"].iterrows():
+        if places_before.get(wbs_id) != places_after[wbs_id]:
+            continue
+        earlier = before.loc[wbs_id]
+        if earlier["wbs_short_name"] != element["wbs_short_name"]:
+            paths = earlier["wbs_code"], element["wbs_code"]
+            changes.append(_change("Tasks", "WBS code changed", "", "wbs_code", *paths))
+    return changes
+
+
 def _activity_changes(old: Snapshot, new: Snapshot, previous: pd.DataFrame, current: pd.DataFrame) -> list:
     # show calendar names rather than ids; the old update's name wins when both define an id
     calendar_names = {cid: cal.name for cid, cal in new.work_calendars.items()} | {
         cid: cal.name for cid, cal in old.work_calendars.items()
     }
     changes = []
+    is_moved = _differs(previous["wbs_code"], current["wbs_code"]) & ~_is_at_same_place(old, new, previous, current)
+    for code, before, after in _rows_where(is_moved, previous["wbs_code"], current["wbs_code"]):
+        changes.append(_change("Tasks", "moved to another WBS", code, "wbs_code", before, after))
     for column, change in [
         ("task_name", "renamed"),
-        ("wbs_code", "moved to another WBS"),
         ("type", "type changed"),
         ("clndr_id", "calendar changed"),
     ]:

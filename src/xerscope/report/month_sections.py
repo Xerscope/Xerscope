@@ -22,6 +22,7 @@ from .sections import (
     format_ppc_beside_target,
     format_wd,
     in_words,
+    missed_date_alerts,
     why_no_spi,
 )
 
@@ -146,6 +147,7 @@ def _record_alerts(figures: MonthFigures) -> list[tuple[str, str]]:
     if pd.notna(float_d) and float_d < -SMALLEST_WD:
         message = f"The longest path has {float_d:.1f} working days of float: a date set in the schedule is missed."
         found.append(("Float", message))
+    found += missed_date_alerts(figures.dates_missed)
     if len(figures.rewritten):
         counts = figures.rewritten["task_code"].value_counts(sort=False)
         tasks = ", ".join(f"{code} ({count})" for code, count in counts.head(10).items())
@@ -270,10 +272,13 @@ def _late(figures: MonthFigures) -> Content:
 
 def _path(figures: MonthFigures) -> Content:
     moves = figures.path_moves[["change", "task_code", "task_name", "finish"]]
+    changed = Table("report_path", moves, "The same tasks drive the finish as at the start.", "Changes in the month")
+    nothing_open = figures.path_unknown or "No open task is on it."
     return Content(
+        (figures.path_unknown,) if figures.path_unknown else (),
         tables=(
-            Table("report_path", moves, "The same tasks drive the finish as at the start.", "Changes in the month"),
-            Table("report_path_open", figures.path, "No open task is on it.", "Open tasks on the longest path"),
+            *(() if figures.path_unknown else (changed,)),
+            Table("report_path_open", figures.path, nothing_open, "Open tasks on the longest path"),
             Table("report_next_float", figures.next_float, "No other task is open.", "Next lowest float"),
         ),
         source=f"longest path of the last update; next lowest float: the {NEXT_TASKS} open tasks outside it with the "

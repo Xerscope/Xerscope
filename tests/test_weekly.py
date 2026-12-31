@@ -670,6 +670,23 @@ def test_ppc_renumbering_found_by_guid_as_by_task_id():
     assert note == "1 Activity ID(s) changed since W-1, counted as deleted + new: A → A2"
 
 
+@pytest.mark.oracle("property")
+def test_ppc_renumbering_reads_the_task_id_only_where_the_guid_does_not_answer():
+    """task_ids swapped between two tasks the GUIDs link: two pairs, not four. Two tasks of one task_id with
+    different GUIDs are not one task. With a GUID on one side or none, the task_id still links them."""
+    day, week = "2026-03-02 08:00", "2026-03-09 08:00"
+    w1 = snap([todo("A", task_id="10", guid="{G1}"), todo("B", task_id="20", guid="{G2}")], data_date=day)
+    w2 = snap([todo("A2", task_id="20", guid="{G1}"), todo("B2", task_id="10", guid="{G2}")], data_date=week)
+    assert renumbered(w1, w2).values.tolist() == [["A", "A2"], ["B", "B2"]]
+    old, new = todo("OLD", task_id="5", guid="{G1}"), todo("NEW", task_id="5", guid="{G2}")
+    assert renumbered(snap([old], data_date=day), snap([new], data_date=week)).empty
+    for before, after in (("", ""), ("{G1}", ""), ("", "{G2}")):
+        pair = renumbered(
+            snap([{**old, "guid": before}], data_date=day), snap([{**new, "guid": after}], data_date=week)
+        )
+        assert pair.values.tolist() == [["OLD", "NEW"]], (before, after)
+
+
 def test_ppc_regular_weekly_series_has_no_note():
     dates = ["2026-03-02 08:00", "2026-03-09 08:00", "2026-03-16 08:00"]
     s = ppc_series(SnapshotStore([snap([todo("A")], data_date=d) for d in dates]))
@@ -925,6 +942,57 @@ def test_forecast_curve_starts_at_ac_and_ends_at_eac():
     assert by_day["2026-03-08 00:00:00"] == by_day["2026-03-07 00:00:00"]  # Saturday: nothing spread
 
 
+@pytest.mark.oracle("p6")
+def test_the_forecast_curve_spreads_started_work_from_its_remaining_early_start():
+    """P6 dates the remaining work from the Remaining Early Start (TASK.restart_date). A started task has
+    40 h left from Mon 16 to Fri 20 March, 8 h a day, after 40 h spent; status Mon 2 March. The curve holds
+    40 h until the restart, then 64 h at Thursday 19 March 00:00 (three days) and 80 h at the end."""
+    task = active(
+        "A",
+        restart_date="2026-03-16 08:00",
+        reend_date="2026-03-20 17:00",
+        target_work_qty="80",
+        act_work_qty="40",
+        remain_work_qty="40",
+    )
+    curve = forecast_curve(snap([task], data_date="2026-03-02 08:00")).set_index("date")["fc_cum_hr"]
+    days = [pd.Timestamp(day) for day in ("2026-03-07", "2026-03-14", "2026-03-19", "2026-03-21")]
+    assert curve[days].tolist() == pytest.approx([40, 40, 64, 80])
+
+
+def _zones(short_names: dict, parents: dict) -> list[dict]:
+    """PROJWBS rows: the project node W0, then the elements of ``short_names`` under ``parents``."""
+    node = dict(proj_id="1", wbs_name="Zone", seq_num="0", proj_node_flag="N")
+    project = node | dict(wbs_id="W0", parent_wbs_id="", wbs_short_name="T", proj_node_flag="Y")
+    rows = [
+        node | dict(wbs_id=key, parent_wbs_id=parents[key], wbs_short_name=name) for key, name in short_names.items()
+    ]
+    return [project, *rows]
+
+
+@pytest.mark.oracle("property")
+def test_a_wbs_element_given_a_new_code_is_one_change_and_moves_no_activity():
+    """Z1 holds B (element Z11) and C, its own; A moves from Z2 to Z1. Z1 is re-coded ZONE1: one row for the
+    element, none for its descendant or their activities, and A is still listed as moved."""
+    parents = {"1": "W0", "11": "1", "2": "W0"}
+    tasks = [todo("A", wbs_id="2"), todo("B", wbs_id="11"), todo("C", wbs_id="1")]
+    old = snap(tasks, wbs=_zones({"1": "Z1", "11": "L1", "2": "Z2"}, parents))
+    new = snap([todo("A", wbs_id="1"), *tasks[1:]], wbs=_zones({"1": "ZONE1", "11": "L1", "2": "Z2"}, parents))
+    log = changelog(old, new)
+    rows = log[log["category"] == "Tasks"][["change", "task_code", "before", "after"]].to_numpy().tolist()
+    assert rows == [["WBS code changed", "", "Z1", "ZONE1"], ["moved to another WBS", "A", "Z2", "ZONE1"]]
+
+
+@pytest.mark.oracle("property")
+def test_a_wbs_element_put_under_another_parent_still_moves_its_activities():
+    names = {"1": "Z1", "11": "L1", "2": "Z2"}
+    old = snap([todo("B", wbs_id="11")], wbs=_zones(names, {"1": "W0", "11": "1", "2": "W0"}))
+    new = snap([todo("B", wbs_id="11")], wbs=_zones(names, {"1": "W0", "11": "2", "2": "W0"}))
+    log = changelog(old, new)
+    rows = log[log["category"] == "Tasks"][["change", "task_code", "before", "after"]].to_numpy().tolist()
+    assert rows == [["moved to another WBS", "B", "Z1.L1", "Z2.L1"]]
+
+
 def test_progress_delta_weighted_by_hours():
     d = progress_delta(W1, W2).set_index("task_code")
     assert d.loc["A", "pct_delta"] == 100 and d.loc["B", "pct_delta"] == 50
@@ -1164,6 +1232,34 @@ def test_mta_marks_a_deleted_milestone_and_leaves_it_out_of_the_open_ones():
     assert s.loc["M2", "last_week_wd"] == 0 and str(s.loc["M2", "last_week_wd"]) == "0.0"  # never -0.0
     assert milestone_codes(store, open_only=True) == ["M2"]
     assert milestone_codes(store) == ["M2", "M1"]  # the trend still draws its history
+
+
+@pytest.mark.oracle("property")
+def test_a_milestone_absent_from_the_update_before_has_no_last_move():
+    """M1 is forecast Fri 10 April, absent from the second update, forecast Wed 15 April in the third: 3 wd
+    later than at first; the update before the last has no forecast to measure a last move from. N, new in
+    the last update, has not moved."""
+    m1 = [todo("M1", early_end_date=end, **FM) for end in ("2026-04-10 17:00", "2026-04-15 17:00")]
+    new = todo("N", early_end_date="2026-04-10 17:00", **FM)
+    updates = {"2026-03-02 08:00": [m1[0]], "2026-03-09 08:00": [], "2026-03-16 08:00": [m1[1], new]}
+    store = SnapshotStore([snap([*tasks, todo("T")], data_date=date) for date, tasks in updates.items()])
+    slips = milestone_slips(milestone_trend(store), store).set_index("task_code")
+    assert slips.loc["M1", "slip_wd"] == -3 and pd.isna(slips.loc["M1", "last_week_wd"])
+    assert slips.loc["N", "last_week_wd"] == 0
+
+
+@pytest.mark.oracle("property")
+def test_hours_earned_without_a_baseline_use_the_unrounded_percent_complete():
+    """30,000 h a third done by duration (240 h, 160 h left) earn 10,000 h, not 30,000 x 33.33 % = 9,999 h:
+    the figure a baseline of the same budgets gives."""
+    task = dict(target_work_qty="30000", target_drtn_hr_cnt="240", complete_pct_type="CP_Drtn")
+    before = snap([todo("A", remain_drtn_hr_cnt="240", **task)], data_date="2026-03-02 08:00")
+    after = snap([active("A", remain_drtn_hr_cnt="160", **task)], data_date="2026-03-09 08:00")
+    delta = progress_delta(before, after).set_index("task_code").loc["A"]
+    assert delta["earned_hr_week"] == pytest.approx(10000, abs=1e-6)
+    assert delta["pct_delta"] == 33.33
+    with_baseline = progress_delta(before, after, Baseline.from_snapshot(before)).set_index("task_code").loc["A"]
+    assert with_baseline["earned_hr_week"] == pytest.approx(delta["earned_hr_week"])
 
 
 def test_changelog_lists_assignment_changes():

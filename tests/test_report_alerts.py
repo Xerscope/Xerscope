@@ -295,3 +295,15 @@ DIFFERS = ("Reading", "The recalculated finish differs from P6's: read the shift
 )
 def test_the_alerts_of_a_week(week, change, expected):
     assert alerts(CONTENTS, replace(week, **change(week))) == expected
+
+
+def test_a_date_missed_off_the_longest_path_is_one_float_alert_of_both_reports(week, month):
+    """Twelve tasks miss an imposed date off the path: one alert, which counts 12 and names the first ten."""
+    codes = [f"M{number:02d}" for number in range(12)]
+    missed = pd.DataFrame({"task_code": codes, "task_name": codes, "total_float_d": -10.0})
+    words = "12 open tasks off the longest path miss an imposed date: " + ", ".join(codes[:10]) + "."
+    for contents, report in ((CONTENTS, week), (MONTH_CONTENTS, month)):
+        before = alerts(contents, report)
+        after = alerts(contents, replace(report, dates_missed=missed))
+        assert [alert for alert in after if alert not in before] == [("Float", words)]
+        assert len(after) == len(before) + 1

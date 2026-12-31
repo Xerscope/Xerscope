@@ -56,6 +56,7 @@ import pandas as pd
 from ...store import SnapshotStore
 from ...xer import Snapshot
 from ...xer.calendar import TimeAxis, WorkCalendar, union_of
+from ...xer.model import remaining_starts
 from ..quality.checks import AnalysisContext, CheckResult, run_metric
 from ..quality.standards import Metric
 from ..schedule.baseline import Baseline, held_by_both, is_same_plan, relinked, restricted
@@ -636,10 +637,11 @@ def earned(snapshot: Snapshot, baseline: Baseline) -> pd.DataFrame:
     return result
 
 
-def ev_point(snapshot: Snapshot, baseline: Baseline) -> EvPoint:
+def ev_point(snapshot: Snapshot, baseline: Baseline, earned_values: pd.DataFrame | None = None) -> EvPoint:
     """BAC, PV, EV (hours and cost) over the baseline activities the update holds; AC and ETC over
-    every activity of the update."""
-    earned_values = earned(snapshot, baseline)
+    every activity of the update. ``earned_values``: ``earned`` of the same pair when already computed."""
+    if earned_values is None:
+        earned_values = earned(snapshot, baseline)
     current = earned_values[earned_values["in_snapshot"]]
     deleted = earned_values[~earned_values["in_snapshot"]]
     activities = snapshot.activities
@@ -933,7 +935,9 @@ def _at_completion(result: EarnedSchedule, snapshot: Snapshot, codes: pd.Index, 
     return replace(result, at_date=at_date, at_min=axis.work(at_date) - axis.work(result.plan_start))
 
 
-def earned_schedule(snapshot: Snapshot, baseline: Baseline) -> EarnedSchedule:
+def earned_schedule(
+    snapshot: Snapshot, baseline: Baseline, earned_values: pd.DataFrame | None = None
+) -> EarnedSchedule:
     """ES, AT and PD of ``snapshot`` against ``baseline`` (see ``EarnedSchedule``).
 
     Where the plan asks for no hours over a stretch ("down time", Lipke, "Earned Schedule Application
@@ -941,9 +945,10 @@ def earned_schedule(snapshot: Snapshot, baseline: Baseline) -> EarnedSchedule:
     C + I takes its end, which counts a lead during down time; here the status date is taken when it
     lies in the stretch, so no lead or lag is counted while the plan asked for nothing (the article's
     own correction removes the down time from the durations of the forecast). Once all the hours are
-    earned, ES = PD: the PV reaches the BAC at the plan finish only.
+    earned, ES = PD: the PV reaches the BAC at the plan finish only. ``earned_values``: ``earned`` of the
+    same pair when already computed.
     """
-    values = earned(snapshot, baseline)
+    values = earned(snapshot, baseline) if earned_values is None else earned_values
     current = values[values["in_snapshot"] & (values["bl_labor_hr"] != 0)]
     has_dates = current["bl_start"].notna() & current["bl_finish"].notna()
     measured = current[has_dates]
@@ -1051,7 +1056,8 @@ def _measured(
     ``evm_series`` does."""
     linked = relinked(baseline, snapshot) if link_by_guid else baseline
     update, its_baseline = update_and_baseline_of_code(snapshot, linked, code_filter)
-    return ev_point(update, its_baseline), earned_schedule(update, its_baseline)
+    earned_values = earned(update, its_baseline)
+    return ev_point(update, its_baseline, earned_values), earned_schedule(update, its_baseline, earned_values)
 
 
 def _of_the_week(
@@ -1267,8 +1273,9 @@ def priced_assignment_count(snapshot: Snapshot) -> int:
 
 def forecast_curve(snapshot: Snapshot) -> pd.DataFrame:
     """Cumulative hours at the data date (AC) then at every midnight to the day after the last
-    finish: AC plus the remaining hours of open work spread over working time to each activity's
-    finish. As in ``pv_curve``, a row holds the value at its instant."""
+    finish: AC plus the remaining hours of open work spread over working time from each activity's
+    remaining start (``remaining_starts``, not before the data date) to its finish. As in ``pv_curve``,
+    a row holds the value at its instant."""
     activities = snapshot.activities
     open_work = activities[~activities["is_complete"]].copy()
     data_date = snapshot.data_date
@@ -1276,7 +1283,8 @@ def forecast_curve(snapshot: Snapshot) -> pd.DataFrame:
     if data_date is None:
         return pd.DataFrame({"date": [], "fc_cum_hr": []})
     # remaining work cannot happen before the data date, nor finish before it starts
-    open_work["fc_start"] = open_work["start"].where(open_work["start"] > data_date, data_date)
+    starts = remaining_starts(open_work)
+    open_work["fc_start"] = starts.where(starts > data_date, data_date)
     open_work["fc_finish"] = open_work["finish"].where(
         open_work["finish"] > open_work["fc_start"], open_work["fc_start"]
     )

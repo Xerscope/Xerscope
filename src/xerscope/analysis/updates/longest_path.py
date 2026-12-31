@@ -23,7 +23,7 @@ import pandas as pd
 
 from ...store import SnapshotStore
 from ...xer import Snapshot
-from ..schedule.cpm import ScheduleError, schedule
+from ..schedule.cpm import LATE_LIKE, MANDATORY, ScheduleError, schedule
 from ..schedule.populations import Funnel, activity_funnel, flagged_activities
 from .progress import committed, kept_count, percent_kept
 
@@ -38,6 +38,7 @@ SWITCHED = "left: still open"
 DELETED = "left: deleted"
 # the order a reader wants: what the path switched away from and what it picked up come first
 CHANGES = [SWITCHED, ENTERED, FINISHED, DELETED, STAYED]
+MOVE_COLUMNS = ["stayed", "entered", "left_finished", "left_open", "left_deleted"]
 CHURN_COLUMNS = [
     "data_date",
     "path_source",
@@ -143,12 +144,45 @@ def open_path(snapshot: Snapshot) -> pd.DataFrame:
 def next_lowest_float(snapshot: Snapshot, count: int) -> pd.DataFrame:
     """Return the ``count`` open tasks outside the longest path with the least total float.
 
-    The next to drive the finish. Level of effort is left out, and a task without a float.
+    Total float runs to the nearest date to hold (the finish or a constraint), so these are not by themselves
+    the next to drive the finish, and no float path is followed. Level of effort is left out, and a task without
+    a float.
     """
     work = snapshot.activities
     is_out = ~is_on_longest_path(snapshot, work["task_code"]) & ~work["is_loe"].astype(bool)
     rows = work[is_out & ~work["is_complete"].astype(bool) & work["total_float_d"].notna()]
     return rows.sort_values(["total_float_d", "start", "task_code"], ignore_index=True)[OPEN_TASK_COLUMNS].head(count)
+
+
+def unknown_path_words(old: Snapshot, new: Snapshot) -> str:
+    """Return why the longest paths of the two updates cannot be compared, "" when both are known."""
+    unknown = [name for name, snapshot in (("earlier", old), ("later", new)) if longest_path(snapshot)[1] == UNKNOWN]
+    if not unknown:
+        return ""
+    return (
+        f"The longest path of the {' and the '.join(unknown)} update is unknown: its file flags no activity "
+        "and cannot be scheduled. No change of the path is read."
+    )
+
+
+def dates_missed_off_path(snapshot: Snapshot) -> pd.DataFrame:
+    """Return the open tasks outside the longest path that miss an imposed date, least float first.
+
+    A task misses one when its total float is negative and its own start or finish, as P6 stored it, is after
+    the date of its own constraint (On, On or Before, Mandatory; primary or secondary): negative float alone
+    may come from a date set further on. The start of a started task is history. Level of effort is left out.
+    None when the longest path is unknown.
+    """
+    codes, source = longest_path(snapshot)
+    work = snapshot.activities
+    is_late = pd.Series(False, index=work.index)
+    for type_column, date_column in (("cstr_type", "cstr_date"), ("cstr_type2", "cstr_date2")):
+        side = work[type_column].map(LATE_LIKE | MANDATORY)
+        is_late |= (side == "start") & ~work["is_started"].astype(bool) & (work["start"] > work[date_column])
+        is_late |= (side == "finish") & (work["finish"] > work[date_column])
+    is_open = ~work["is_complete"].astype(bool) & ~work["is_loe"].astype(bool) & ~work["task_code"].isin(codes)
+    rows = work[is_late & is_open & (work["total_float_d"] < 0) & (source != UNKNOWN)]
+    return rows.sort_values(["total_float_d", "task_code"])[["task_code", "task_name", "total_float_d"]]
 
 
 def _change_of(code: str, before: set[str], after: set[str], new: Snapshot) -> str:
@@ -166,9 +200,11 @@ def path_changes(old: Snapshot, new: Snapshot) -> pd.DataFrame:
     ``change`` (one of ``CHANGES``, the rows in that order), ``float_before_d`` (P6's total float in
     the earlier update), then the standard activity columns (``populations.ACTIVITY_COLS``) as the
     later update has them; a deleted activity shows the earlier update's, without a float after.
+    No row when either path is unknown: an unknown path is not an empty one.
     """
-    before, after = set(longest_path(old)[0]), set(longest_path(new)[0])
-    on_either = before | after
+    (before_codes, before_source), (after_codes, after_source) = longest_path(old), longest_path(new)
+    before, after = set(before_codes), set(after_codes)
+    on_either = set() if UNKNOWN in (before_source, after_source) else before | after
     in_new = new.activities[new.activities["task_code"].isin(on_either)]
     deleted = old.activities[old.activities["task_code"].isin(on_either - set(in_new["task_code"]))]
     rows = pd.concat([in_new, deleted.assign(total_float_d=float("nan"))]).drop_duplicates("task_code")
@@ -202,10 +238,9 @@ def path_commitments(old: Snapshot, new: Snapshot) -> pd.DataFrame:
 
     The rows and columns of ``committed``, for the activities on the path of the update that made
     the commitment and still in ``new`` (a deleted activity is a scope change, not a miss, as on
-    the PPC page). PPC counts every commitment alike; these are the ones a miss of which moves the
-    finish. Hamzeh and Emdanat ("Last Planner System: the need for new metrics", IGLC) note that
-    PPC does not account for the criticality of a task; restricting it to the longest path is
-    xerscope's reading, not a published metric.
+    the PPC page). PPC counts every commitment alike; these are the ones a miss of which can move
+    the finish. Restricting PPC to the longest path is xerscope's reading, close to the PRCO of
+    Emdanat and Azambuja (2016), as reviewed by El Samad, Hamzeh and Emdanat (2017).
     """
     commitments = committed(old, new)
     on_path = is_on_longest_path(old, commitments["task_code"])
@@ -225,6 +260,18 @@ def _commitment_counts(old: Snapshot, new: Snapshot) -> dict:
     }
 
 
+def _unread_counts(old: Snapshot, new: Snapshot) -> dict:
+    """Return the columns of ``path_churn`` to leave blank because a path of the two updates is unknown."""
+    (_, old_source), (codes, new_source) = longest_path(old), longest_path(new)
+    if UNKNOWN not in (old_source, new_source):
+        return {}
+    blank = dict.fromkeys([*MOVE_COLUMNS, "stability"])
+    blank["on_path"] = None if new_source == UNKNOWN else len(codes)
+    if old_source == UNKNOWN:
+        blank |= dict.fromkeys(["path_committed", "path_kept", "ppc_path"])
+    return blank
+
+
 def path_churn(store: SnapshotStore) -> pd.DataFrame:
     """One row per update after the first: its longest path against the one before.
 
@@ -233,7 +280,8 @@ def path_churn(store: SnapshotStore) -> pd.DataFrame:
     the week's PPC over every commitment (``ppc_week``, as the PPC page) and over the commitments
     made on the earlier update's path (``path_committed``, ``path_kept``, ``ppc_path``).
     ``path_source`` is where the later update's path was read; a week between a P6 path and a recalculated one
-    compares two definitions and says so (``P6 longest path / recalculated``).
+    compares two definitions and says so (``P6 longest path / recalculated``). Where a path is unknown
+    (``none``), what cannot be read without it is blank.
     """
     rows = []
     for index in range(1, len(store)):
@@ -252,6 +300,9 @@ def path_churn(store: SnapshotStore) -> pd.DataFrame:
                 "left_deleted": counts[DELETED],
                 "stability": _stability(counts),
                 **_commitment_counts(old, new),
+                **_unread_counts(old, new),
             }
         )
-    return pd.DataFrame(rows, columns=CHURN_COLUMNS)
+    churn = pd.DataFrame(rows, columns=CHURN_COLUMNS)
+    counts = ["on_path", *MOVE_COLUMNS, "path_committed", "path_kept"]
+    return churn.astype(dict.fromkeys(counts, "Int64"))

@@ -364,7 +364,8 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "signed",
         (
             "Move of the milestone's forecast between the last two updates, in working days of its calendar; a "
-            "later forecast reads negative."
+            "later forecast reads negative. Blank when an earlier update holds the milestone and one of the "
+            "last two does not; 0 for a milestone new in the latest."
         ),
     ),
     "finish_shift_wd": ("Finish shift (wd)", "signed", ""),
@@ -541,7 +542,8 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "lowest_float_d": (
         "Lowest float (wd)",
         "d1",
-        "Lowest total float among the tasks behind: at zero or below, the hours missing threaten the finish.",
+        "Lowest total float among the tasks behind: at zero or below, no slack before a date to hold (finish, "
+        "Must Finish By or constraint).",
     ),
     "tasks_behind": ("Tasks behind", "int", "Those that earned fewer hours than planned at the status date."),
     # Delay analysis by activity code (analysis/updates/delay_by_code.py)

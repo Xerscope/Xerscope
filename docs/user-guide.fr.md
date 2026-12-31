@@ -74,7 +74,7 @@ Cette partie explique les notions qui sous-tendent les chiffres. Elle ne contien
 
 Une *mise à jour* est un export `.xer` d'un planning à une Data Date. xerscope lit ensemble
 plusieurs mises à jour d'un même projet, sous forme de *série*, parce que la plupart de ses lectures
-sont des comparaisons. Elles montrent ce qui a changé entre deux semaines, ce qui a été promis la
+sont des comparaisons. Elles montrent ce qui a changé entre deux semaines, ce qui a été prévu la
 semaine précédente et réalisé cette semaine, et comment la fin prévisionnelle s'est déplacée. Une
 mise à jour seule donne tout de même les contrôles, le recalcul et le Gantt.
 
@@ -313,7 +313,9 @@ terminée) dans W−1. Il est tenu quand W contient la date réelle, au plus tar
 Start et PPC Finish sont les engagements tenus rapportés aux engagements pris, pour chaque type. PPC
 W/W−1 couvre les deux. Le travail déjà en retard à W−1 est lui aussi engagé, par défaut. Les jalons
 et les activités Level of Effort sont exclus, et une activité supprimée dans W est un changement de
-périmètre, pas un engagement manqué. Quand rien n'était dû, le PPC affiche un tiret, pas 0.
+périmètre, pas un engagement manqué. Quand rien n'était dû, le PPC affiche un tiret, pas 0. Les engagements
+sont lus sur les dates prévisionnelles du planning : là où le chantier tient son propre plan de travail
+hebdomadaire, son PPC peut différer.
 
 L'écart de début et l'écart de fin d'une activité sont égaux à sa date dans W−1 (ou W−2) moins sa
 date dans W, en jours ouvrés de son calendrier dans W. L'écart est vide quand une date manque.
@@ -669,8 +671,8 @@ qui diffèrent se trouvent sur la page **Debug** (Débogage), dans le bloc
 
 ### Comparer deux mises à jour
 
-Utilisez ce guide pour lister tout ce qui a changé entre deux exports. Pour comparer deux mises à
-jour chargées, procédez comme suit sur la page **Changelog** (Journal des modifications) :
+Utilisez ce guide pour lister ce qui a changé entre deux exports ; le texte sous le titre de la page
+nomme ce qui n'est pas comparé. Pour comparer deux mises à jour chargées, procédez comme suit sur la page **Changelog** (Journal des modifications) :
 
 1. Dans **From (older)** (De, la plus ancienne) et **To (newer)** (À, la plus récente), choisissez
    les deux mises à jour. La page démarre sur la dernière mise à jour et celle qui la précède.
@@ -740,8 +742,9 @@ de ce guide. Procédez comme suit sur la page **Earned value** :
    **SPI (labor units)** (SPI en unités de main-d'œuvre), **SV**, **BEI (P6 / DCMA)** et **EAC**.
    Dessous, **Who carries the variance** (Qui porte l'écart) répartit la SV par niveau 1 de WBS ou par
    valeur d'un code d'activité, le plus en retard d'abord. Sur la démo, 792 h de retard : le génie civil
-   en porte 616. **Lowest float (wd)** (Marge la plus faible) dit si ces heures menacent la fin : à zéro ou
-   moins, oui.
+   en porte 616. **Lowest float (wd)** (Marge la plus faible) dit si ces heures ont de la marge avant une date à
+   tenir (la fin, le Must Finish By ou une contrainte) : à zéro ou moins, aucune. Seule une tâche du chemin le plus
+   long fixe la fin.
 2. Dans les sections **Where the project stands** (Où en est le projet), **At what pace** (À quel
    rythme) et **Does it end on the planned finish** (Se termine-t-il à la fin planifiée), lisez les
    chiffres d'Earned Schedule (méthode du délai acquis). **Forecast finish (P6)** (Fin prévue par P6) est

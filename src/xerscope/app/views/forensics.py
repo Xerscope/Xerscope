@@ -7,7 +7,7 @@ import streamlit as st
 from xerscope.analysis.readings import KPI_FORMULAS
 from xerscope.analysis.schedule.baseline import renumbered
 from xerscope.analysis.schedule.cpm import ScheduleError
-from xerscope.analysis.updates.delay_by_code import delay_by_code
+from xerscope.analysis.updates.delay_by_code import delay_by_code, half_step_and_delays
 from xerscope.analysis.updates.forensics import (
     LAST_ACTIVITY,
     LAST_TASK_CONSTRAINT,
@@ -73,7 +73,7 @@ def show_renumbered(old, new) -> None:
         return
     sentence = f"{counted(len(pairs), 'Task ID')} changed since the update compared with: read as deleted and added."
     why = (
-        "Same GUID or P6 task_id under a new Task ID. Its work leaves the plan at the progress step and comes back "
+        "Same GUID under a new Task ID. Its work leaves the plan at the progress step and comes back "
         f"at the scope step: read the two together. {ui.renumbering_listed(pairs)}"
     )
     ui.notices([ui.Notice(sentence, why)])
@@ -169,9 +169,12 @@ def show_by_code(old, new) -> None:
 def show_code_values(old, new, code_type: str) -> None:
     """Figures, values and tasks of the slip read by ``code_type``, with the CSV of the tasks."""
     try:
+        # the search of own delays reads no code: one per pair of updates, whatever codes are picked
+        found = memo(("forensics_own_delays", old.label, new.label), half_step_and_delays, old, new, baseline=False)
         by_code = memo(
-            ("forensics_by_code", old.label, new.label, code_type), delay_by_code, old, new, code_type, baseline=False
-        )
+            ("forensics_by_code", old.label, new.label, code_type),
+            delay_by_code, old, new, code_type, found, baseline=False,
+        )  # fmt: skip
     except ScheduleError as error:
         ui.notices([ui.Notice("The slip cannot be read by task code.", ui.md_text(str(error)))])
         return
@@ -233,7 +236,8 @@ def show_path_commitments(old, new) -> None:
     commitments = path_commitments(old, new)
     st.caption(
         f"Commitments of the week on the previous update's longest path: {kept_count(commitments)} kept of "
-        f"{len(commitments)}. PPC counts every commitment alike; a miss here moves the finish."
+        f"{len(commitments)}. PPC counts every commitment alike; a miss here can move the finish, and the "
+        "progress step above gives what the week's progress as a whole did to it."
     )
     if not commitments.empty:
         ui.table(

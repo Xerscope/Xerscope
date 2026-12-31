@@ -23,6 +23,8 @@ gained during the week (budget hours of week W x change in % complete), rolled u
 
 from __future__ import annotations
 
+from functools import cache
+
 import numpy as np
 import pandas as pd
 
@@ -133,8 +135,8 @@ def milestone_slips(trend: pd.DataFrame, store: SnapshotStore) -> pd.DataFrame:
     first forecast minus latest, so a milestone that went later reads negative (``slip_wd``, and
     ``last_week_wd`` for the move in the last update).
 
-    ``deleted``: not in the latest update (the changelog's Scope / deleted); its last move is
-    blank, the latest update having none for it."""
+    ``deleted``: not in the latest update (the changelog's Scope / deleted). The last move is blank for
+    it, and for a milestone of an earlier update that the update before the latest does not hold."""
     latest = store.latest
     calendar_ids = latest.by_code["clndr_id"]
     by_milestone = trend.groupby("task_code")
@@ -171,7 +173,10 @@ def milestone_slips(trend: pd.DataFrame, store: SnapshotStore) -> pd.DataFrame:
         else 0.0
         for code in slips.index
     ]
-    slips["last_week_wd"] = slips["last_week_wd"].mask(slips["deleted"])
+    # a move measured from an older update is not the last update's
+    in_update_before = trend.loc[trend["snapshot_idx"] == len(store) - 2, "task_code"]
+    missed_update_before = (slips["updates"] > 1) & ~slips.index.isin(in_update_before)
+    slips["last_week_wd"] = slips["last_week_wd"].mask(slips["deleted"] | missed_update_before)
     return slips.reset_index().sort_values("latest_forecast")
 
 
@@ -223,15 +228,19 @@ def past_late_dates(old: Snapshot, new: Snapshot) -> pd.DataFrame:
     """Return the starts and finishes the plan of ``old`` could not let pass ``new``'s status date, still open.
 
     ``late_date``: P6's stored late start or late finish in ``old``, on or before the status date of ``new``.
-    ``due``: "Start" or "Finish"; ``forecast_now``: its date in ``new``. Level of effort is left out.
+    ``due``: "Start" or "Finish"; ``forecast_now``: its date in ``new``. Level of effort is left out, and a
+    milestone has one end, as in `committed_milestones`.
     """
     rows = []
     work = old.activities[~old.activities["is_loe"].astype(bool) & old.activities["task_code"].isin(new.by_code.index)]
     ends = (("Start", "late_start_date", "is_started", "start"), ("Finish", "late_end_date", "is_complete", "finish"))
+    finish_milestone = work["is_milestone"] & ~work["is_start_milestone"]
+    other_end_only = {"Start": finish_milestone, "Finish": work["is_start_milestone"]}
     for due, late, done, date in ends:
         now = new.by_code.loc[work["task_code"]]
         is_open = ~work[done].astype(bool).to_numpy() & ~now[done].astype(bool).to_numpy()
-        passed = work[is_open & (work[late] <= new.data_date).to_numpy()]
+        is_passed = is_open & (work[late] <= new.data_date).to_numpy()
+        passed = work[is_passed & ~other_end_only[due].astype(bool).to_numpy()]
         forecast = _values_of(new.by_code[date], passed["task_code"])
         rows.append(passed[["task_code", "task_name"]].assign(due=due, late_date=passed[late], forecast_now=forecast))
     return pd.concat(rows).sort_values(["late_date", "task_code"], kind="stable", ignore_index=True)
@@ -327,21 +336,40 @@ def unplanned_work(previous: Snapshot, current: Snapshot) -> pd.DataFrame:
 def renumbered(previous: Snapshot, current: Snapshot) -> pd.DataFrame:
     """Activities whose Activity ID changed between W-1 and W (``old_code``, ``new_code``): the
     old ID gone from W, the new one absent from W-1, and the two linked by their GUID
-    (`baseline.renumbered`, the link the baseline uses) or by P6's ``task_id``. xerscope's
-    identity is the Activity ID, so PPC reads such an activity as deleted (its commitments
-    leave the counts) and created (new in W); this list lets the page warn about it.
-    ``task_id`` is P6's internal key: it links exports of one database only."""
-    before = previous.activities[["task_id", "task_code"]].drop_duplicates("task_id")
-    after = current.activities[["task_id", "task_code"]].drop_duplicates("task_id")
-    pairs = before.merge(after, on="task_id", suffixes=("_before", "_now"))
-    by_task_id = pairs[
-        (pairs["task_code_before"] != pairs["task_code_now"])
-        & ~pairs["task_code_before"].isin(after["task_code"])
-        & ~pairs["task_code_now"].isin(before["task_code"])
-    ].rename(columns={"task_code_before": "old_code", "task_code_now": "new_code"})
+    (`baseline.renumbered`, the link the baseline uses) or, where the GUID does not answer, by
+    P6's ``task_id``. xerscope's identity is the Activity ID, so PPC reads such an activity as
+    deleted (its commitments leave the counts) and created (new in W); this list lets the page
+    warn about it."""
     by_guid = renumbered_by_guid(previous, current)
-    found = pd.concat([by_guid, by_task_id[RENUMBERED_COLUMNS]], ignore_index=True)
-    return found.drop_duplicates().sort_values("old_code").reset_index(drop=True)
+    found = pd.concat([by_guid, _renumbered_by_task_id(previous, current, by_guid)], ignore_index=True)
+    return found.sort_values("old_code").reset_index(drop=True)
+
+
+def _renumbered_by_task_id(previous: Snapshot, current: Snapshot, by_guid: pd.DataFrame) -> pd.DataFrame:
+    """Pairs of `renumbered` that P6's ``task_id`` links, its internal key in one database.
+
+    Not a task the GUID already pairs, nor two tasks whose GUIDs, both filled, differ.
+    """
+    before, after = _guids_by_task_id(previous), _guids_by_task_id(current)
+    pairs = before.merge(after, on="task_id", suffixes=("_before", "_now"))
+    old_code, new_code = pairs["task_code_before"], pairs["task_code_now"]
+    other_guid = (pairs["guid_before"] != "") & (pairs["guid_now"] != "") & (pairs["guid_before"] != pairs["guid_now"])
+    is_renumbered = (
+        (old_code != new_code)
+        & ~old_code.isin(after["task_code"])
+        & ~new_code.isin(before["task_code"])
+        & ~old_code.isin(by_guid["old_code"])
+        & ~new_code.isin(by_guid["new_code"])
+        & ~other_guid
+    )
+    found = pairs[is_renumbered].rename(columns={"task_code_before": "old_code", "task_code_now": "new_code"})
+    return found[RENUMBERED_COLUMNS]
+
+
+def _guids_by_task_id(snapshot: Snapshot) -> pd.DataFrame:
+    """``task_id``, ``task_code`` and ``guid`` ("" where the file has none) of each activity."""
+    tasks = snapshot.activities.reindex(columns=["task_id", "task_code", "guid"]).drop_duplicates("task_id")
+    return tasks.assign(guid=tasks["guid"].fillna("").astype(str).str.strip())
 
 
 RENUMBERED_SHOWN = 5
@@ -460,21 +488,28 @@ LOOKAHEAD_HORIZONS = (
 )  # updates before the plan of the week: Hamzeh et al. 2012 measure 2, Ballard & Tommelein 2016 1
 
 
-def planned_for_week(store: SnapshotStore, index: int, horizon: int, include_overdue: bool) -> pd.DataFrame:
+def planned_for_week(
+    store: SnapshotStore, index: int, horizon: int, include_overdue: bool, commitments_of=None
+) -> pd.DataFrame:
     """Return the plan of the update ``horizon`` updates before W-1 for the week to W (``store[index]``):
     its commitments of the week from W-1's data date to W's (``_is_closed_by``), read as `committed` reads
     W-1's, with their outcome in W. With ``include_overdue``, also those it dated earlier that W-1 itself holds
     late: work it had dated earlier and not late at W-1, done before the week or since re-dated, is not of this
-    week. At horizon 0 this is `committed` (W-1, W)."""
-    plan, current, week_before = store[index - 1 - horizon], store[index], store[index - 1]
-    commitments = committed(plan, current)
-    opening = week_before.data_date
+    week. At horizon 0 this is `committed` (W-1, W). ``commitments_of``: a `_commitments_reader` of ``store``."""
+    commitments_of = commitments_of or _commitments_reader(store)
+    commitments = commitments_of(index - 1 - horizon, index)
+    opening = store[index - 1].data_date
     if opening is None:
         return commitments
     of_the_week = ~_is_closed_by(commitments["planned_date"], commitments["commitment"], opening)
     if include_overdue:
-        of_the_week |= _is_late_at(commitments, committed(week_before, current), opening)
+        of_the_week |= _is_late_at(commitments, commitments_of(index - 1, index), opening)
     return commitments[of_the_week]
+
+
+def _commitments_reader(store: SnapshotStore):
+    """Return `committed` between two updates of ``store``, given by position, each pair read once."""
+    return cache(lambda earlier, later: committed(store[earlier], store[later]))
 
 
 def _is_late_at(commitments: pd.DataFrame, weekly_plan: pd.DataFrame, opening: pd.Timestamp) -> np.ndarray:
@@ -484,13 +519,15 @@ def _is_late_at(commitments: pd.DataFrame, weekly_plan: pd.DataFrame, opening: p
     return pd.MultiIndex.from_frame(commitments[keys]).isin(pd.MultiIndex.from_frame(late[keys]))
 
 
-def _lookahead_row(store: SnapshotStore, index: int, horizon: int, include_overdue: bool, code_filter) -> dict:
+def _lookahead_row(
+    store: SnapshotStore, index: int, horizon: int, include_overdue: bool, code_filter, commitments_of
+) -> dict:
     """TA and TMR of the week to ``store[index]`` against the plan ``horizon`` updates before W-1
     (Hamzeh, Ballard & Tommelein 2012, figure 5): TA = commitments of the weekly work plan the earlier
     plan held / commitments of the weekly work plan; TMR = commitments of the earlier plan kept in W
     / commitments of the earlier plan. Deleted activities are left out of both, as `ppc_series` does."""
-    week_plan = planned_for_week(store, index, 0, include_overdue)
-    lookahead = planned_for_week(store, index, horizon, include_overdue)
+    week_plan = planned_for_week(store, index, 0, include_overdue, commitments_of)
+    lookahead = planned_for_week(store, index, horizon, include_overdue, commitments_of)
     if code_filter is not None:
         week_plan = code_filter.keep(week_plan, store[index - 1])
         lookahead = code_filter.keep(lookahead, store[index - 1 - horizon])
@@ -534,8 +571,9 @@ def lookahead_series(
     Tommelein 2016) and two (Hamzeh et al. 2012); beyond, the reading is this project's. A commitment
     (Start or Finish of a task) is the unit, as in `ppc_series`; the sources count tasks.
     ``include_overdue``, ``code_filter``: as `ppc_series`."""
+    commitments_of = _commitments_reader(store)
     rows = [
-        _lookahead_row(store, index, horizon, include_overdue, code_filter)
+        _lookahead_row(store, index, horizon, include_overdue, code_filter, commitments_of)
         for index in range(1, len(store))
         for horizon in horizons
         if index - 1 - horizon >= 0
@@ -631,7 +669,8 @@ def progress_delta(previous: Snapshot, current: Snapshot, baseline=None) -> pd.D
     delta["pct_now"] = after["pct_complete"].reindex(codes).fillna(0.0)
     delta["pct_delta"] = (delta["pct_now"] - delta["pct_prev"]).round(2)
     if baseline is None or baseline.bac_hours <= 0:
-        delta["earned_hr_week"] = delta["labor_budget_hr"] * delta["pct_delta"] / 100
+        # not pct_delta: it is rounded for display
+        delta["earned_hr_week"] = delta["labor_budget_hr"] * (delta["pct_now"] - delta["pct_prev"]) / 100
     else:
         baseline_hours = baseline.frame["ev_labor_hr"].reindex(codes).fillna(0.0)
         performance_now = performance_pct(current)["perf_pct"].reindex(codes).fillna(0.0)

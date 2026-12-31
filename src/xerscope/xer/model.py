@@ -247,6 +247,13 @@ def forecast_dates(tasks: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     )
 
 
+def remaining_starts(tasks: pd.DataFrame) -> pd.Series:
+    """Return where the remaining work of each activity starts: P6's Remaining Early Start, else its Start."""
+    if "restart_date" not in tasks:
+        return tasks["start"]
+    return tasks["restart_date"].combine_first(tasks["start"])
+
+
 # Dates outside this range read as blank: P6 exports span years, not centuries (the reference
 # exports: 2000-2027), and pandas timestamps end in 2262, where calendar arithmetic overflows.
 EARLIEST_DATE, LATEST_DATE = pd.Timestamp("1900-01-01"), pd.Timestamp("2200-01-01")

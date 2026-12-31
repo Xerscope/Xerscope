@@ -13,7 +13,7 @@ import pandas as pd
 
 from ...xer import Snapshot
 from .logic_graph import links_with_driving
-from .longest_path import longest_path
+from .longest_path import longest_path, unknown_path_words
 
 ADDED, DELETED, CHANGED = "added", "deleted", "changed"
 
@@ -38,6 +38,8 @@ def relationship_changes(old: Snapshot, new: Snapshot) -> RelationshipChanges:
     both_ends = links["pred_code"].isin(after) & links["succ_code"].isin(after)
     links["kind"] = links["change"].map(_change_kind)
     links["on_path"] = both_ends & links["driving"].eq(True) & links["after"].ne("")
+    if unknown_path_words(old, new):
+        return RelationshipChanges(links, {})
     path = dict.fromkeys(before & after, "stayed") | dict.fromkeys(after - before, "entered")
     return RelationshipChanges(links, path | dict.fromkeys(before - after, "left"))
 

@@ -1303,7 +1303,8 @@ Table 15. Rows of the changelog
 | Project | forecast finish | always | −(working days from the old to the new forecast finish), same calendar (wd) |
 | Project | activities, relationships | always | new count − old count |
 | Scope | added, deleted | Activity ID only in the later update, only in the earlier one | none |
-| Tasks | renamed, moved to another WBS, type changed, calendar changed | `task_name`, `wbs_code`, `type` or the calendar differs (calendars matched by name when one calendar of each file holds it, else by `clndr_id`) | none |
+| Tasks | renamed, moved to another WBS, type changed, calendar changed | `task_name`, `wbs_code`, `type` or the calendar differs (calendars matched by name when one calendar of each file holds it, else by `clndr_id`); an activity under the same WBS ids has not moved | none |
+| Tasks | WBS code changed | a WBS element left in its place (same `wbs_id` and ids above it) with another short name: one row, of no activity | none |
 | Durations | original duration changed | `target_drtn_hr_cnt` differs, hours compared | `original_d` after − old hours / `hours_per_day` after (wd of the activity's calendar in the later update) |
 | Durations | remaining duration increased | `remain_drtn_hr_cnt` higher, and not complete in the later update | the same on the remaining duration (wd) |
 | Durations | remaining duration cut | `remain_drtn_hr_cnt` lower, and not started in the later update, or not complete with an unchanged Physical % complete (level of effort and WBS summaries aside) | the same on the remaining duration (wd) |
@@ -1401,8 +1402,8 @@ Table 16. Steps of the half-step reading
 | scope | the activities added, with the relationships and assignments that reach them; the activities deleted, taken out with theirs; the activity types; the calendars the added rows name that the earlier update lacks | Scope; Tasks, type changed |
 | durations | `target_drtn_hr_cnt`, `expect_end_date`, every other remaining duration that changed, the resource assignments of the other activities, and the calendars of their resources that the plan lacks | Durations, Resources |
 | logic | every relationship of the later update | Relationships |
-| constraints | the constraint types and dates, and the Must Finish By of the project | Constraints |
-| calendars and options | `clndr_id`, the definitions of the calendars both updates hold, the project's default calendar, the scheduling options, the planned start | Calendars, Options; Tasks, calendar changed |
+| constraints | the constraint types and dates, and the Must Finish By of the project | Constraints, Options: Must Finish By |
+| calendars and options | `clndr_id`, the definitions of the calendars both updates hold, the project's default calendar, the scheduling options, the planned start | Calendars, Options but Must Finish By; Tasks, calendar changed |
 
 ### Shift of each step, slip and replanning
 
@@ -1767,8 +1768,8 @@ Table 17. Performance percent by earned value technique
 - **Formula**: the PV curve is the PV at every midnight from the day of the first `ev_start` to
   the day after the last `ev_finish`, and at the data date. The forecast curve starts at AC on the
   data date and adds the remaining hours of the activities not complete, spread in a straight
-  line in working time of each activity's calendar from the later of its Start and the data date
-  to its Finish. A row holds the value at its instant. With the toggle **Show as % of BAC**, the
+  line in working time of each activity's calendar from the later of its remaining start
+  (`restart_date`, else Start) and the data date to its Finish. A row holds the value at its instant. With the toggle **Show as % of BAC**, the
   EV, AC and SV of each update are divided by that update's own BAC, and the two curves by the
   BAC of the update shown.
 - **Funnel**: PV curve: baseline activities in the update (29) → with EV basis hours and both EV
@@ -2026,7 +2027,8 @@ one update to the next.
   the chart.
 - **Formula**: `slip_wd` = −(working days from the first forecast to the latest forecast),
   rounded to 0.1 wd. `last_week_wd` is the same between the last two updates: 0 with one update,
-  blank for a milestone that is not in the latest update. Both are on the milestone's own
+  blank for a milestone that is not in the latest update, or that an earlier update held and the
+  update before the latest does not. Both are on the milestone's own
   calendar, as the latest update defines it.
 - **Funnel**: the milestones of the trend (4). The demo reads −15.0 wd and −2.0 wd for `M9999`,
   and 0.0 wd for `M1000`.
@@ -2154,7 +2156,7 @@ flowchart TD
 - **Formula**: `pct_delta` = percent complete in W − in W−1, in points, rounded to 0.01; an
   absent activity counts 0. With a baseline, `earned_hr_week` = `ev_labor_hr` × (Performance % in
   W − in W−1) / 100, so the column sums to EV in W − EV in W−1. Without a baseline, or with one
-  without hours, `earned_hr_week` = `labor_budget_hr` × `pct_delta` / 100. `actual_hr_week` =
+  without hours, `earned_hr_week` = `labor_budget_hr` × the same change, not rounded, / 100. `actual_hr_week` =
   actual hours in W − in W−1.
 - **Funnel**: Activity IDs of W−1 or of W (30) → population (30) → counted: percent complete,
   earned hours or actual hours changed (4).

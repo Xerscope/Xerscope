@@ -51,7 +51,7 @@ def show_renumbered(old, new) -> None:
     if pairs.empty:
         return
     sentence = f"{counted(len(pairs), 'Task ID')} changed since the update compared with: read as deleted and added."
-    ui.notices([ui.Notice(sentence, f"Same GUID or P6 task_id under a new Task ID. {ui.renumbering_listed(pairs)}")])
+    ui.notices([ui.Notice(sentence, f"Same GUID under a new Task ID. {ui.renumbering_listed(pairs)}")])
 
 
 def show_categories(counts: pd.DataFrame, old, new) -> None:
@@ -72,7 +72,7 @@ def changes_asked_for(changes: pd.DataFrame, new) -> pd.DataFrame:
         return changes
     st.caption(
         "Ask reads the tasks of the newer update. Left out of the list: the changes of the tasks deleted since, and "
-        "those of no task (calendars, options). A relationship is listed with its successor."
+        "those of no task (WBS codes, calendars, options). A relationship is listed with its successor."
     )
     return rows_of_tasks(changes, asked.rows["task_code"])
 
@@ -201,8 +201,10 @@ with top:
         "Changelog",
         store,
         new,
-        lead="Everything that changed between two XER files: tasks, durations, relationships, progress, "
-        "dates, float, constraints, budgets and resource assignments. Tasks are matched by Task ID.",
+        lead="The differences between two XER files in tasks, durations, relationships, progress, dates, float, "
+        "constraints, budgeted labor hours, resource assignments, calendars and scheduling options. Not compared: "
+        "activity codes, user defined fields, WBS elements added, renamed or deleted, percent complete and "
+        "duration types, planned dates, costs and expenses. Tasks are matched by Task ID.",
     )
 log = memo(("changelog", old_label, new_label), changelog, old, new, baseline=False)
 counts = summary(log)

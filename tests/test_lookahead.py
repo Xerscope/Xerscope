@@ -16,6 +16,7 @@ import pandas as pd
 import pytest
 from xerkit import active, snap, todo
 
+from xerscope.analysis.updates import progress
 from xerscope.analysis.updates.progress import lookahead_of_week, lookahead_series, planned_for_week
 from xerscope.store import SnapshotStore
 
@@ -159,3 +160,20 @@ def test_tasks_anticipated_and_made_ready_four_and_eight_updates_before():
 def test_nine_updates_reach_four_updates_back_and_not_eight():
     rows = lookahead_of_week(lookahead_series(ten_weeks(9)), 8)
     assert 4 in rows["horizon"].tolist() and 8 not in rows["horizon"].tolist()
+
+
+def test_the_series_reads_each_plan_of_a_week_once(monkeypatch):
+    """Ten updates, the weeks to U2 ... U9 with rows: 8 weekly work plans, and 8 + 7 + 5 + 1 = 21 plans of
+    1, 2, 4 and 8 updates before them: 29 pairs of updates."""
+    store = ten_weeks()
+    expected = lookahead_series(store)
+    pairs = []
+    committed = progress.committed
+
+    def counted(previous, current, *options):
+        pairs.append((previous.data_date, current.data_date))
+        return committed(previous, current, *options)
+
+    monkeypatch.setattr(progress, "committed", counted)
+    pd.testing.assert_frame_equal(lookahead_series(store), expected)
+    assert len(pairs) == len(set(pairs)) == 29

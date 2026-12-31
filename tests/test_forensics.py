@@ -864,6 +864,21 @@ def test_a_step_counts_only_the_changes_it_carries():
     assert changes["progress"] == 0 and changes["logic"] == 0 and changes["constraints"] == 0
 
 
+@pytest.mark.oracle("property")
+def test_a_must_finish_by_is_counted_at_the_step_that_applies_it():
+    """A Must Finish By set, and retained logic changed for progress override: the constraints step applies
+    and counts the first, the last step counts the other scheduling option only."""
+    tasks = [todo("A", **week())]
+    earlier = snap(tasks, sched={"sched_retained_logic": "Y", "sched_progress_override": "N"})
+    later = snap(
+        tasks,
+        project={"plan_end_date": "2026-03-31 17:00"},
+        sched={"sched_retained_logic": "N", "sched_progress_override": "Y"},
+    )
+    changes = half_step(earlier, later).steps.set_index("step")["changes"]
+    assert (changes["constraints"], changes["calendars and options"]) == (1, 1)
+
+
 @pytest.mark.oracle("standard")
 def test_revisions_are_split_by_where_the_revised_activity_starts():
     """Status date Mon 9 March 2026, lookahead 6 weeks: the limit is Mon 20 April 08:00. NEAR starts

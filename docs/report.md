@@ -101,6 +101,7 @@ xerscope report FOLDER --layout monthly --month 2026-10 --out october.html
 | Finish | the progress step lost time (docs/formulas.md §5.1) |
 | Replanning | the progress step lost time and the replanning won some back |
 | Float | the longest path has negative float |
+| Float | a task outside the longest path misses an imposed date (On, On or Before or Mandatory start or finish): negative total float, and its own start or finish after that date; at most ten tasks named |
 | Record | an actual date already reported was changed or removed |
 | Commitments | PPC under `PPC_TARGET` (80 %) |
 | Earned value | SPI under `INDEX_ALERT` (0.95) |
@@ -119,7 +120,8 @@ A month applies the same thresholds and adds:
 | Reading | the weeks do not add up to the month: the project calendar changed, and each week is counted on its own |
 
 The complete monthly layout has a place for the eight points of the narrative report of UFGS 01 32 01.00 10 (August
-2026) §3.5.2: next month's work, longest path and next lowest float, causes and corrective actions, work past its late
+2026) §3.5.2: next month's work, longest path and next lowest float (§3.5.2 b asks for the next float path, a chain;
+it is not computed: the table lists the open tasks with the least total float), causes and corrective actions, work past its late
 dates, every change and its reason, out-of-sequence work, moves of the longest path, answers to comments.
 
 ## Limits

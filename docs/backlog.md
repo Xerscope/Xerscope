@@ -161,9 +161,6 @@ identical (12 differ).
         block 9, `evm.pv_labor_check`).
       - The ETC technique "PF x (BAC - EV)" is not applied (EAC = AC + remaining); the technique
         of each WBS is read and reported (Debug block 8, warning on the Earned value page).
-      - 0/100 and 50/50 with a non-physical % complete are untested.
-      - The quote for the EV-basis Admin Preference ("When calculating earned value from a
-        baseline use") is unverified.
 - [ ] **Hours per day of the `_d` columns**: `CALENDAR.day_hr_cnt` of the activity's
       calendar. P6 converts with the Admin Preferences hours per time period unless "Use
       assigned calendar to specify the number of work hours for each time period" is set

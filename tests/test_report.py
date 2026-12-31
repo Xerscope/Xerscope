@@ -35,8 +35,10 @@ from xerscope.report.layout import (
     dumps_layout,
     loads_layout,
 )
+from xerscope.report.month import gather_month, months
+from xerscope.report.month_sections import MONTH_CONTENTS
 from xerscope.report.periods import PERIODS
-from xerscope.report.sections import Table, summary_sentences
+from xerscope.report.sections import CONTENTS, Table, summary_sentences
 from xerscope.store import SnapshotStore
 from xerscope.xer.parser import parse_bytes
 
@@ -562,3 +564,18 @@ def test_a_text_typed_stays_with_its_project(tmp_path, monkeypatch):
     assert texts() == ("ALPHA week 10", "AL100 is late.")
     tick("b1", "b2")
     assert texts()[1] == "BE100 is late."
+
+
+@pytest.mark.oracle("property")
+def test_both_reports_say_an_unknown_longest_path_instead_of_its_changes():
+    """The later update flags no activity and has a loop A -> B -> A: its path is unknown, so neither
+    report lists what left the path of the update before."""
+    flagged = [todo(code, driving_path_flag="Y") for code in ("A", "B")]
+    loop = [("A", "B", "FS", 0), ("B", "A", "FS", 0)]
+    store = SnapshotStore([snap(flagged), snap([todo("A"), todo("B")], loop, data_date="2026-03-09 08:00")])
+    weekly = CONTENTS["path"](gather(store, {}, lambda update: None, None))
+    assert weekly.tables == () and "later update is unknown" in weekly.paragraphs[0]
+    month = gather_month(store, {}, lambda update: None, None, months(store)[-1])
+    monthly = MONTH_CONTENTS["path"](month)
+    assert [table.key for table in monthly.tables] == ["report_path_open", "report_next_float"]
+    assert "later update is unknown" in monthly.paragraphs[0]

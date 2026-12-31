@@ -18,13 +18,16 @@ from xerscope.analysis.updates.longest_path import (
     SWITCHED,
     UNKNOWN,
     change_counts,
+    dates_missed_off_path,
     driving_tasks,
     longest_path,
     longest_path_funnel,
     path_changes,
     path_churn,
     path_commitments,
+    unknown_path_words,
 )
+from xerscope.analysis.updates.relationship_changes import relationship_changes
 from xerscope.store import SnapshotStore
 
 ON_PATH = {"driving_path_flag": "Y"}
@@ -107,7 +110,7 @@ def test_the_weeks_commitments_on_the_path_are_counted_apart_from_the_ppc():
     March: two commitments each, six in all. A (on the path) and C (off it) are done in time; B (on
     the path) has not started. PPC of the week: 4 kept of 6, 66.7 %. On the path of the earlier
     update, A and B: 2 kept of 4, 50 %. PPC counts every commitment alike (progress.committed); the
-    path's are those a miss of which moves the finish."""
+    path's are those a miss of which can move the finish."""
     in_time = {"act_start_date": "2026-03-02 08:00", "act_end_date": "2026-03-13 17:00"}
     earlier = snap([todo("A", **ON_PATH), todo("B", **ON_PATH), todo("C")])
     later = snap(
@@ -184,3 +187,48 @@ def test_a_deleted_activity_of_the_path_is_neither_a_kept_nor_a_missed_commitmen
     row = path_churn(SnapshotStore([earlier, later])).iloc[0]
     assert (row["path_committed"], row["path_kept"], row["ppc_path"]) == (4, 2, 50.0)
     assert round(row["ppc_week"], 1) == 66.7
+
+
+@pytest.mark.oracle("property")
+def test_an_unknown_path_is_not_compared_as_an_empty_one():
+    """A and B are flagged in one file; the other flags nothing and has a loop A -> B -> A, so its path is
+    unknown, not empty: no activity left it or entered it, and no stability. The later path, when known,
+    has its 2 activities; the commitments on an unknown earlier path are blank."""
+    known = snap([todo("A", **ON_PATH), todo("B", **ON_PATH)])
+    loop_links = [("A", "B", "FS", 0), ("B", "A", "FS", 0)]
+    loop = snap([todo("A"), todo("B")], loop_links, data_date=WEEK_LATER)
+    assert path_changes(known, loop).empty and path_changes(loop, known).empty
+    lost = path_churn(SnapshotStore([known, loop])).iloc[0]
+    assert pd.isna(lost[["on_path", "stayed", "entered", "left_open", "stability"]]).all()
+    earlier_loop = snap([todo("A"), todo("B")], loop_links, data_date="2026-02-23 08:00")
+    gained = path_churn(SnapshotStore([earlier_loop, known])).iloc[0]
+    assert gained["on_path"] == 2
+    assert pd.isna(gained[["entered", "stability", "path_committed", "path_kept", "ppc_path"]]).all()
+    assert "later update is unknown" in unknown_path_words(known, loop)
+    assert unknown_path_words(known, known) == ""
+    assert relationship_changes(known, loop).path == {}
+
+
+@pytest.mark.oracle("standard")
+def test_an_imposed_date_missed_off_the_longest_path_is_listed_with_its_task():
+    """Finish On or Before Fri 13 March, forecast Fri 27 March, total float -80 h (-10 d on 8 h days): M
+    misses its date. Not listed: P, the same on the longest path; D, complete; Q, forecast on its date,
+    whose negative float comes from a date further on; S, started, past its Start On or Before; F, past a
+    Finish On or After, which is no date to be done by."""
+    late = {
+        "cstr_type": "CS_MEOB",
+        "cstr_date": "2026-03-13 17:00",
+        "early_end_date": "2026-03-27 17:00",
+        "total_float_hr_cnt": "-80",
+    }
+    tasks = [
+        todo("M", **late),
+        todo("P", **late, **ON_PATH),
+        done("D", **{key: late[key] for key in ("cstr_type", "cstr_date")}),
+        todo("Q", **{**late, "early_end_date": "2026-03-13 17:00"}),
+        active("S", cstr_type="CS_MSOB", cstr_date="2026-01-05 08:00", total_float_hr_cnt="-80"),
+        todo("F", **{**late, "cstr_type": "CS_MEOA"}),
+    ]
+    missed = dates_missed_off_path(snap(tasks))
+    assert missed["task_code"].tolist() == ["M"]
+    assert missed["total_float_d"].tolist() == [-10.0]

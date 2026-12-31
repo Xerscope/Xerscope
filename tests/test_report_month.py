@@ -22,7 +22,7 @@ from conftest import read_folder
 from streamlit.testing.v1 import AppTest
 from test_page_golden import APP
 from test_report import built, labelled, ran, ticks
-from xerkit import MON_FRI_8H, active, done, hours, snap, todo, xer_text
+from xerkit import FM, MON_FRI_8H, SM, active, done, hours, snap, todo, xer_text
 
 from xerscope.analysis import Baseline
 from xerscope.analysis.updates.changelog import changelog, summary, weekly_change_counts, weekly_change_matrix
@@ -269,6 +269,16 @@ def test_only_open_work_past_its_late_date_is_late():
     assert found[["task_code", "due"]].values.tolist() == [["B", "Start"], ["D", "Start"]]
     begun = [active(code, act_start_date="2026-03-09 08:00", **dates("03-09", "03-11")) for code in late]
     assert past_late_dates(snap(plan), snap(begun, data_date="2026-03-09 08:00")).empty
+
+
+@pytest.mark.oracle("property")
+def test_an_open_milestone_past_its_late_date_is_late_once_on_the_end_it_has():
+    """Both late dates of each milestone are 6 March, before the status date of the 9th."""
+    late = dict(late_start_date="2026-03-06 17:00", late_end_date="2026-03-06 17:00")
+    plan = [todo("END", **FM, **late, **dates("03-11", "03-11")), todo("GO", **SM, **late, **dates("03-11", "03-11"))]
+    now = [todo("END", **FM, **dates("03-11", "03-11")), todo("GO", **SM, **dates("03-11", "03-11"))]
+    found = past_late_dates(snap(plan, data_date="2026-03-02 08:00"), snap(now, data_date="2026-03-09 08:00"))
+    assert found[["task_code", "due"]].values.tolist() == [["END", "Finish"], ["GO", "Start"]]
 
 
 @pytest.mark.oracle("property")

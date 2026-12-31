@@ -54,6 +54,7 @@ import pandas as pd
 from ...store import SnapshotStore
 from ...xer import Snapshot
 from ...xer.calendar import WorkCalendar
+from ...xer.model import SCHEDULE_OPTIONS
 from ..schedule.cpm import START_LIKE, Schedule, ScheduleError, has_same_inputs, schedule
 from ..schedule.populations import has_successor_in_project, without
 from .changelog import changelog, is_without_physical_progress, with_earlier_calendar_ids
@@ -260,6 +261,9 @@ def _apply_calendars_and_options(derivation: _Derivation, before: Snapshot) -> S
     )
 
 
+_MUST_FINISH_BY_FIELD = next(option.name for option in SCHEDULE_OPTIONS if option.keys == ("must_finish_by",))
+
+
 @dataclass(frozen=True)
 class Step:
     """One kind of change of the week.
@@ -275,11 +279,15 @@ class Step:
     # the kinds of the changelog's Tasks category the step carries: a rename or a move to
     # another WBS is no input of the recalculation and belongs to no step
     task_changes: tuple[str, ...] = ()
+    # the changelog lists the Must Finish By among the scheduling options; the constraints step carries it
+    carries_must_finish_by: bool = False
 
     def is_carried(self, log: pd.DataFrame) -> pd.Series:
         """Flag the rows of a changelog this step accounts for."""
         in_tasks = (log["category"] == "Tasks") & log["change"].isin(self.task_changes)
-        return log["category"].isin(self.categories) | in_tasks
+        is_must_finish_by = (log["category"] == "Options") & (log["field"] == _MUST_FINISH_BY_FIELD)
+        by_category = log["category"].isin(self.categories) & ~is_must_finish_by
+        return by_category | in_tasks | (is_must_finish_by & self.carries_must_finish_by)
 
 
 STEPS = [
@@ -287,7 +295,7 @@ STEPS = [
     Step("scope", ("Scope",), _apply_scope, task_changes=("type changed",)),
     Step("durations", ("Durations", "Resources"), _apply_durations),
     Step("logic", ("Relationships",), _apply_logic),
-    Step("constraints", ("Constraints",), _apply_constraints),
+    Step("constraints", ("Constraints",), _apply_constraints, carries_must_finish_by=True),
     Step("calendars and options", ("Calendars", "Options"), _apply_calendars_and_options, ("calendar changed",)),
 ]
 STEP_NAMES = [step.name for step in STEPS]

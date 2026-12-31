@@ -444,7 +444,8 @@ def build_mta(
 def _mta_move_colour(drift_wd: float, last_wd: float | None) -> str | None:
     """The colour of a milestone's last point and arrow: none when the date never drifted; grey
     when it drifted but did not move in the last update; else red when later than at the first
-    update, green when earlier. A missing last move (milestone deleted) is not "did not move"."""
+    update, green when earlier. A blank last move (an earlier update holds the milestone, one of the last
+    two does not) is not "did not move"."""
     if not drift_wd:
         return None
     if last_wd is not None and not pd.isna(last_wd) and last_wd == 0:

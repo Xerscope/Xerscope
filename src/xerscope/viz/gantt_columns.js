@@ -5,7 +5,7 @@ const COLUMN_PX = { number: 84, date: 98 }; // a column's width until the viewer
 const LEAST_COLUMN_PX = 52, LEAST_NAME_PX = 58; // LEAST_NAME_PX: what the columns leave to the name
 // what a column holds, in the words of the planner's standards: the header's tooltip
 const COLUMN_HELP = {
-  float_d: "Total float (TF): how long the task can slip without moving the project finish, in working days of its calendar. Negative float is counted by P6 Check Schedule (P6-14); more than 44 wd by DECM 06A211a.",
+  float_d: "Total float (TF): how long the task can slip before it misses a date to hold (the project finish, its Must Finish By or a constraint), in working days of its calendar. Negative float is counted by P6 Check Schedule (P6-14); more than 44 wd by DECM 06A211a.",
   start: "Start: the actual start when the task has started, else the start P6 scheduled.",
   finish: "Finish: the actual finish when the task is complete, else the finish P6 scheduled.",
   pct: "% complete: the progress the update reports (P6 Activity % Complete). The full part of a bar is the part done.",

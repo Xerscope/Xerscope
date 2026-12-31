@@ -26,7 +26,14 @@ from ..analysis.updates.changelog import RETROACTIVE_ACTUALS, category_totals, c
 from ..analysis.updates.changelog import summary as change_summary
 from ..analysis.updates.delay_by_code import DelayByCode, delay_by_code
 from ..analysis.updates.forensics import HalfStep, half_step, longest_path_float_d
-from ..analysis.updates.longest_path import STAYED, change_counts, due_soon, path_changes
+from ..analysis.updates.longest_path import (
+    STAYED,
+    change_counts,
+    dates_missed_off_path,
+    due_soon,
+    path_changes,
+    unknown_path_words,
+)
 from ..analysis.updates.progress import (
     committed,
     finish_shift_since_first,
@@ -70,6 +77,7 @@ class Figures:
     path_float_d: float | None
     path_counts: dict[str, int]
     path_moves: pd.DataFrame
+    dates_missed: pd.DataFrame  # imposed dates missed off the longest path
     ppc: pd.DataFrame
     missed: pd.DataFrame
     ahead: pd.DataFrame
@@ -83,6 +91,7 @@ class Figures:
     code_type: str | None
     by_code: DelayByCode | None
     unread: str = ""
+    path_unknown: str = ""  # why the two longest paths are not compared
 
 
 def _ratio(value: float | None) -> float | None:
@@ -210,6 +219,8 @@ def gather(store: SnapshotStore, results: Results, baseline_for: BaselineOf, cod
         since_first_wd=finish_shift_since_first(store),
         path_counts=change_counts(moves),
         path_moves=moves[moves["change"] != STAYED],
+        path_unknown=unknown_path_words(old, new),
+        dates_missed=dates_missed_off_path(new),
         ppc=ppc_series(store),
         missed=commitments[commitments["in_update"].astype(bool) & ~commitments["kept"].astype(bool)],
         ahead=due_soon(new, DAYS_AHEAD),
@@ -252,7 +263,7 @@ def without_names(figures: Figures, rename: Callable[[pd.DataFrame], pd.DataFram
 
     ``rename`` gives a table of Task IDs and names its new ones (``Anonymizer.frame``).
     """
-    tables = ("path_moves", "missed", "ahead", "milestones", "rewritten")
+    tables = ("path_moves", "dates_missed", "missed", "ahead", "milestones", "rewritten")
     renamed = {name: renamed_tasks(getattr(figures, name), rename) for name in tables}
     return replace(
         figures,

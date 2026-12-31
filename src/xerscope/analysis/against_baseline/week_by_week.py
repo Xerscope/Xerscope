@@ -17,6 +17,7 @@ from xerscope.analysis.schedule.baseline import renumbered
 from xerscope.analysis.schedule.ev_techniques import performance_pct
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot
+from xerscope.xer.model import remaining_starts
 
 WEEK_COLUMNS = ["data_date", "week_start", "pv_gain_hr", "ev_gain_hr"]
 
@@ -107,7 +108,7 @@ def _work_of_every_task(opening: Snapshot, closing: Snapshot) -> pd.DataFrame:
     budget_hr = tasks["labor_budget_hr"].astype(float)
     left = pd.DataFrame(
         {
-            "start": _not_before(_remaining_start(tasks), opening.data_date),
+            "start": _not_before(remaining_starts(tasks), opening.data_date),
             "finish": _not_before(tasks["finish"], opening.data_date),
             "clndr_id": tasks["clndr_id"],
         }
@@ -119,13 +120,6 @@ def _work_of_every_task(opening: Snapshot, closing: Snapshot) -> pd.DataFrame:
             "ev_gain_hr": budget_hr * (done_after - done_before) / 100,
         }
     )
-
-
-def _remaining_start(tasks: pd.DataFrame) -> pd.Series:
-    """Return where the remaining work of each task starts: P6's Remaining Early Start, else its Start."""
-    if "restart_date" not in tasks:
-        return tasks["start"]
-    return tasks["restart_date"].combine_first(tasks["start"])
 
 
 def _not_before(dates: pd.Series, data_date: pd.Timestamp) -> pd.Series:

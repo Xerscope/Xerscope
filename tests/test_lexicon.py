@@ -36,6 +36,7 @@ P6_NAMES = {
         "Activity Status",
     ],
     "views/site_items.py": ["activity codes", "Activity codes"],  # the P6 object, as in code_picker.py
+    "views/changelog.py": ["activity codes"],  # P6 Activity Codes (ACTVCODE), which the page does not compare
     "base/glossary.py": ["P6 Activity ID", "Level of Effort activity type"],
     # the P6 names moved with their functions: the window's GUID option and the sidebar's missing-baseline line
     "baseline/baseline_window.py": ["Renumber Activity IDs", "Renumber Selected Activities in Baselines"],

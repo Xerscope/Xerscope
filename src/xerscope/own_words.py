@@ -91,7 +91,7 @@ GANTT_CATEGORIES = ("Critical", "Near critical", "Normal", "Complete")
 CHANGES = (
     "status date", "forecast finish", "activities", "relationships",
     "added", "deleted",
-    "renamed", "moved to another WBS", "type changed", "calendar changed",
+    "renamed", "moved to another WBS", "WBS code changed", "type changed", "calendar changed",
     "original duration changed", "remaining duration increased", "remaining duration cut",
     "lag changed",
     "started", "finished", "status reverted", "% complete",

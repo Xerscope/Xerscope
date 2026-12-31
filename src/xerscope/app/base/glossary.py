@@ -95,7 +95,12 @@ GLOSSARY: dict[str, tuple[str, str, str]] = {
     ),
     "SS": ("Start to Start", "Relationship: the successor starts after the predecessor starts.", "P6"),
     "SV": ("Schedule Variance", "EV − PV; negative means behind plan.", "DoD EVM terms"),
-    "TF": ("Total Float", "How long a task can slip without moving the project finish.", "P6"),
+    "TF": (
+        "Total Float",
+        "How long a task can slip before it misses a date to hold: the project finish, "
+        "its Must Finish By or a constraint.",
+        "P6",
+    ),
     "TA": (
         "Tasks Anticipated",
         "Commitments of the week's plan that the plan n updates before already held for the same week / "

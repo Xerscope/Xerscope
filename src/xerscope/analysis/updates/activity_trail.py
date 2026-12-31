@@ -170,7 +170,7 @@ def _logic_rows(snapshot, task_code: str, depth: int, driving_only: bool) -> lis
     followed = _followed_links(snapshot.relationships, driving, driving_only)
     rows = [_logic_row(snapshot, task_code, TASK, 0, None, None)]
     for role, toward, away in ((PREDECESSOR, "succ_code", "pred_code"), (SUCCESSOR, "pred_code", "succ_code")):
-        for level, link in _reached_links(followed, task_code, toward, away, depth):
+        for level, link in _reached_links(followed, driving, task_code, toward, away, depth):
             flag = driving.get((link.pred_code, link.succ_code, link.type))
             rows.append(_logic_row(snapshot, getattr(link, away), role, level, link.type, flag))
     return rows
@@ -183,11 +183,14 @@ def _followed_links(links: pd.DataFrame, driving: dict, driving_only: bool) -> l
     return [link for link in links.itertuples() if driving.get((link.pred_code, link.succ_code, link.type))]
 
 
-def _reached_links(links: list[Any], task_code: str, toward: str, away: str, depth: int) -> list[tuple[int, Any]]:
+def _reached_links(
+    links: list[Any], driving: dict, task_code: str, toward: str, away: str, depth: int
+) -> list[tuple[int, Any]]:
     """Return (level, link) for each activity reached from ``task_code`` within ``depth`` links.
 
     Breadth first: the link by which it is first reached, whose ``toward`` end is nearer the task and
-    whose ``away`` end is the activity.
+    whose ``away`` end is the activity. Of several at that level, a driving one (``driving``: the flags of
+    ``driving_flags``).
     """
     by_near_end: dict[str, list] = {}
     for link in links:
@@ -195,22 +198,29 @@ def _reached_links(links: list[Any], task_code: str, toward: str, away: str, dep
     seen, frontier = {task_code}, [task_code]
     reached: list[tuple[int, Any]] = []
     for level in range(1, depth + 1):
-        frontier = _next_frontier(_values_of(by_near_end, frontier), away, seen, reached, level)
+        frontier = _next_frontier(_values_of(by_near_end, frontier), driving, away, seen, reached, level)
     return reached
 
 
 def _next_frontier(
-    links: list[Any], away: str, seen: set[str], reached: list[tuple[int, Any]], level: int
+    links: list[Any], driving: dict, away: str, seen: set[str], reached: list[tuple[int, Any]], level: int
 ) -> list[str]:
-    """Return the far ends of ``links`` not seen before, each once; ``reached`` takes (level, link) for each."""
-    found = []
+    """Return the far ends of ``links`` not seen before, each once and in the order first met.
+
+    ``reached`` takes (level, link) for each.
+    """
+    tied: dict[str, list] = {}
     for link in links:
-        other = getattr(link, away)
-        if other not in seen:
-            seen.add(other)
-            reached.append((level, link))
-            found.append(other)
-    return found
+        if getattr(link, away) not in seen:
+            tied.setdefault(getattr(link, away), []).append(link)
+    seen.update(tied)
+    reached += [(level, _link_shown(group, driving)) for group in tied.values()]
+    return list(tied)
+
+
+def _link_shown(tied: list[Any], driving: dict) -> Any:
+    """Return the first driving link to one far end, else the first: two activities may be tied twice."""
+    return next((link for link in tied if driving.get((link.pred_code, link.succ_code, link.type))), tied[0])
 
 
 def driving_flags(snapshot) -> dict[tuple[str, str, str], bool]:

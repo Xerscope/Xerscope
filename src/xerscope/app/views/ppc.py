@@ -230,8 +230,8 @@ def show_renumbered(pairs: pd.DataFrame) -> None:
         [
             ui.Notice(
                 f"{counted(len(pairs), 'Task ID')} changed since last week: their commitments leave the PPC.",
-                "Same GUID or P6 task_id under a new Task ID: deleted in W−1, new in W. "
-                + ui.renumbering_listed(pairs),
+                "Same GUID under a new Task ID, or same P6 task_id where the GUIDs do not differ: "
+                "deleted in W−1, new in W. " + ui.renumbering_listed(pairs),
             )
         ]
     )

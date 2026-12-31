@@ -1398,7 +1398,8 @@ Tableau 15. Lignes du journal des modifications
 | Project | forecast finish (fin prévisionnelle) | toujours | −(jours ouvrés de l'ancienne à la nouvelle fin prévisionnelle), même calendrier (wd) |
 | Project | activities, relationships (activités, relations) | toujours | nouveau décompte − ancien décompte |
 | Scope (périmètre) | added, deleted (ajoutée, supprimée) | Activity ID présent seulement dans la mise à jour postérieure, seulement dans la mise à jour antérieure | aucun |
-| Tasks (tâches) | renamed, moved to another WBS, type changed, calendar changed (renommée, déplacée vers un autre WBS, type modifié, calendrier modifié) | `task_name`, `wbs_code`, `type` ou le calendrier diffère (calendriers rapprochés par leur nom quand un seul calendrier de chaque fichier le porte, sinon par `clndr_id`) | aucun |
+| Tasks (tâches) | renamed, moved to another WBS, type changed, calendar changed (renommée, déplacée vers un autre WBS, type modifié, calendrier modifié) | `task_name`, `wbs_code`, `type` ou le calendrier diffère (calendriers rapprochés par leur nom quand un seul calendrier de chaque fichier le porte, sinon par `clndr_id`) ; une activité sous les mêmes identifiants WBS n'a pas été déplacée | aucun |
+| Tasks (tâches) | WBS code changed (code WBS modifié) | un élément WBS resté à sa place (même `wbs_id`, mêmes identifiants au-dessus) avec un autre code court : une ligne, d'aucune activité | aucun |
 | Durations (durées) | original duration changed (durée initiale modifiée) | `target_drtn_hr_cnt` diffère, heures comparées | `original_d` après − anciennes heures / `hours_per_day` après (wd du calendrier de l'activité dans la mise à jour postérieure) |
 | Durations | remaining duration increased (durée restante augmentée) | `remain_drtn_hr_cnt` plus élevé, et non terminée dans la mise à jour postérieure | la même chose sur la durée restante (wd) |
 | Durations | remaining duration cut (durée restante réduite) | `remain_drtn_hr_cnt` plus faible, et non commencée dans la mise à jour postérieure, ou non terminée avec un Physical % complete inchangé (Level of Effort et WBS summaries à part) | la même chose sur la durée restante (wd) |
@@ -1500,7 +1501,7 @@ Tableau 16. Étapes de la lecture par demi-pas
 | scope (périmètre) | les activités ajoutées, avec les relations et les affectations qui les atteignent ; les activités supprimées, retirées avec les leurs ; les types d'activité ; les calendriers que les lignes ajoutées nomment et que la mise à jour antérieure n'a pas | Scope ; Tasks, type changed |
 | durations (durées) | `target_drtn_hr_cnt`, `expect_end_date`, toute autre durée restante qui a changé, les affectations de ressources des autres activités, et les calendriers de leurs ressources que le planning n'a pas | Durations, Resources |
 | logic (logique) | toutes les relations de la mise à jour postérieure | Relationships |
-| constraints (contraintes) | les types et les dates de contrainte, et le Must Finish By du projet | Constraints |
+| constraints (contraintes) | les types et les dates de contrainte, et le Must Finish By du projet | Constraints, Options : Must Finish By |
 | calendars and options (calendriers et options) | `clndr_id`, les définitions des calendriers que les deux mises à jour portent, le calendrier par défaut du projet, les options de calcul, le début planifié | Calendars, Options ; Tasks, calendar changed |
 
 ### Déplacement de chaque étape, glissement et replanification
@@ -1903,7 +1904,7 @@ Tableau 17. Performance % Complete par technique de valeur acquise
   lendemain du dernier `ev_finish`, et à la Data Date. La courbe prévisionnelle part de l'AC à la
   Data Date et ajoute les heures restantes des activités non terminées, réparties en ligne droite en
   temps de travail du calendrier de chaque activité, de la plus tardive des deux dates entre son
-  Start et la Data Date jusqu'à son Finish. Une ligne contient la valeur à son instant. Avec le
+  début restant (`restart_date`, sinon Start) et la Data Date jusqu'à son Finish. Une ligne contient la valeur à son instant. Avec le
   bouton bascule **Show as % of BAC** (Afficher en % du BAC), l'EV, l'AC et la SV de chaque mise à
   jour sont divisés par le BAC de cette mise à jour, et les deux courbes par le BAC de la mise à
   jour affichée.
@@ -2181,7 +2182,8 @@ d'une mise à jour à la suivante.
   chaque ligne du graphique.
 - **Formule** : `slip_wd` = −(jours ouvrés de la première prévision à la dernière prévision),
   arrondi à 0,1 wd. `last_week_wd` est la même chose entre les deux dernières mises à jour : 0 avec
-  une seule mise à jour, vide pour un jalon absent de la dernière mise à jour. Les deux sont sur le
+  une seule mise à jour, vide pour un jalon absent de la dernière mise à jour, ou connu d'une mise à
+  jour antérieure et absent de l'avant-dernière. Les deux sont sur le
   calendrier propre au jalon, tel que la dernière mise à jour le définit.
 - **Entonnoir** : les jalons de la tendance (4). La démonstration donne −15.0 wd et −2.0 wd pour
   `M9999`, et 0.0 wd pour `M1000`.
@@ -2322,7 +2324,7 @@ flowchart TD
   0,01 ; une activité absente compte pour 0. Avec une Baseline, `earned_hr_week` = `ev_labor_hr` ×
   (Performance % dans W − dans W−1) / 100, si bien que la somme de la colonne vaut EV dans W − EV
   dans W−1. Sans Baseline, ou avec une Baseline sans heures, `earned_hr_week` = `labor_budget_hr` ×
-  `pct_delta` / 100. `actual_hr_week` = heures réelles dans W − dans W−1.
+  la même variation, non arrondie, / 100. `actual_hr_week` = heures réelles dans W − dans W−1.
 - **Entonnoir** : Activity ID de W−1 ou de W (30) → population (30) → comptés : pourcentage
   d'avancement, heures acquises ou heures réelles modifiés (4).
 - **Cible et statut** : aucune.

@@ -206,6 +206,35 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - DCMA-08 and the `duration` rule on the baseline duration: the baseline hours are converted to days with the
   activity's calendar in the baseline, not its current one. A 50-day baseline task no longer passes the 44-day limit
   after a move to a calendar with longer days.
+- Delay analysis: a change of the Must Finish By is counted at the constraints step, which applies it, not at
+  calendars and options.
+- Task history chart: a neighbour tied by two links is shown by the one that drives, not by the first in the file.
+- Changelog: a WBS element given another code is one "WBS code changed" row; the activities under it are no longer
+  listed as moved to another WBS.
+- Changelog page: it no longer says it lists everything that changed; it names what is not compared (activity codes,
+  user defined fields, WBS elements added, renamed or deleted, percent complete and duration types, planned dates,
+  costs, expenses).
+- Earned value anomalies: a negative BAC, PV, EV, AC or EAC is told, at the update it begins at.
+- Earned value S-curve and monthly report: the forecast curve spreads the remaining hours of a started task from its
+  Remaining Early Start, not from the data date.
+- Earned value: each end of a week computes its earned value once instead of twice.
+- Delay analysis: picking a second task code for the same pair of updates no longer searches the own delays again.
+- Earned value page and formulas: Earned Schedule is said to be an extension of earned value, with where NDIA PASEG
+  describes it.
+- Index chart help: DCMA PAM 200.1 §3.1.2.1 gives 0.95 as the early warning for the cumulative SPI; the help no longer
+  says no standard fixes it.
+- SPI (4 weeks): its help no longer reads 0.80 as 80 % of the work asked being done; hours earned on work not asked
+  count too.
+- Task float charts and "Who carries the variance": the help says float is counted to a date to hold (the finish, the
+  Must Finish By or a constraint), and that only a task on the longest path sets the finish. The glossary's "TF" and the
+  Total float help of the Gantt and the logic graph say the same.
+- Weekly and monthly reports: one "Float" alert names the open tasks (ten at most) off the longest path that miss an
+  imposed date. Before, only the float of the longest path was read.
+- Monthly report: the help of "Next lowest float" no longer says these tasks are the next that could set the finish;
+  float runs to the nearest date to hold, and the next float path is not computed.
+- Delay analysis and reports: a longest path that is unknown (no flag in the file, and it cannot be scheduled) is no
+  longer compared as an empty one. No activity reads as left or entered and the stability is blank; both reports say
+  the path is unknown.
 - Delay analysis and Changelog: a remaining duration decreased while the Physical % complete did not move is a
   revision of the durations, no longer progress, and has its "remaining duration cut" row. A cut with no progress
   reported was credited to progress. Level of effort and the Duration and Units % complete types are unchanged. On the
@@ -541,6 +570,22 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   WBS code of one letter is read as "wbs B", or typed by itself.
 - Ask the schedule: a date range is read whole, however it is written ("du 3 au 12 mars", "from 3 to 12 March", the
   label the page writes), and "depuis le", "no earlier than", "after the" are read as bounds. One day alone was kept.
+- Changelog and Delay analysis: the Task ID change notice no longer says tasks are also paired by P6 `task_id`;
+  these two pages pair by GUID only.
+- PPC & progress: the Task ID change notice no longer pairs, by P6 `task_id`, two tasks whose GUIDs differ, nor
+  adds a second pair to a task its GUID already pairs.
+- Weekly and monthly reports: a milestone past its late date is one late start or one late finish, not both.
+- Milestone trend: **Last update (wd)** is blank for a milestone that the update before the latest does not hold; it
+  showed the move since an older update.
+- PPC & progress: without a baseline, the hours earned in the week use the change of % complete as computed, not
+  rounded to 0.01 point.
+- PPC & progress: the look-ahead table reads each plan of a week once, for the same figures.
+- Delay analysis: a commitment missed on the longest path can move the finish; the page said that it moves it.
+- Milestone trend help: a red arrow is the drift since the first update, not this week's replanning; the conclusion
+  now reads the last move.
+- PPC & progress: the help and the user guide say the commitments are read on the schedule's forecast dates, so a
+  site's own weekly work plan can give another PPC; "promised" reads "planned".
+- PPC & progress: **Unplanned work** says that a task planned for later and done early is not listed there.
 
 ### Security
 

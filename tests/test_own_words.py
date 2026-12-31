@@ -36,6 +36,7 @@ WBS = (
     {"wbs_id": "11", "proj_id": "1", "parent_wbs_id": "10", "wbs_short_name": "12", "wbs_name": "Building 12"},
     {"wbs_id": "12", "proj_id": "1", "parent_wbs_id": "10", "wbs_short_name": "yes", "wbs_name": "Late finish"},
 )
+RECODED = {"wbs_id": "13", "proj_id": "1", "parent_wbs_id": "10", "wbs_name": "Area"}  # "wd", then "units"
 RESOURCES = tuple(
     {"rsrc_id": rsrc_id, "rsrc_short_name": name, "rsrc_name": f"Firm {name}", "rsrc_type": "RT_Labor"}
     for rsrc_id, name in (("R1", "wd"), ("R2", "35"), ("R3", "2026-05-01"))
@@ -50,8 +51,10 @@ def _calendar(blob: str) -> dict:
 
 
 def _update(tasks: list[dict], preds: list[tuple], assign: list[dict], blob: str, data_date: str, retained: str):
+    short_name = "wd" if retained == "Y" else "units"  # one WBS element re-coded between the two
     text = xer_text(
-        tasks, preds, data_date=data_date, wbs=WBS, resources=RESOURCES, assign=assign, codes=CODES,
+        tasks, preds, data_date=data_date, wbs=(*WBS, RECODED | {"wbs_short_name": short_name}),
+        resources=RESOURCES, assign=assign, codes=CODES,
         calendars=(_calendar(blob),), sched={"sched_retained_logic": retained, "sched_progress_override": "N"},
     )  # fmt: skip
     return parse_text(text, source=f"{data_date[:10]}.xer")
@@ -144,7 +147,7 @@ def test_the_anonymised_changelog_says_what_changed(logs):
         assert anonymised[column].tolist() == plain[column].tolist()
     pd.testing.assert_series_equal(anonymised["delta"], plain["delta"])
     names = plain["category"].isin(["Scope", "Calendars"]) | plain["change"].isin(
-        ["renamed", "moved to another WBS", "calendar changed"]
+        ["renamed", "moved to another WBS", "WBS code changed", "calendar changed"]
     )
     for column in ("before", "after"):
         assert anonymised.loc[~names, column].tolist() == plain.loc[~names, column].tolist()

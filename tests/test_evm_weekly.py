@@ -19,12 +19,14 @@ from dataclasses import replace
 import pandas as pd
 import pytest
 from test_earned_schedule import DAY_MIN, A, B, done, planned, progressed
-from xerkit import snap
+from xerkit import snap, todo
 
 from xerscope.analysis import Baseline
+from xerscope.analysis.against_baseline import evm
 from xerscope.analysis.against_baseline.evm import (
     baseline_changes,
     copied_lag,
+    earned,
     earned_schedule,
     evm_series,
     gain_ratio,
@@ -451,3 +453,15 @@ def test_a_renumbered_task_is_the_same_task_at_both_ends_of_the_week():
     assert kept[:2] == [20.0, 40.0]
     deleted = week_gains(opening, update({"A": 100, "C": 50}, "AC", "A9"), plan_tasks, link_by_guid=True)
     assert deleted[:2] == [20.0, 40.0]
+
+
+@pytest.mark.oracle("property")
+def test_each_end_of_a_week_computes_its_earned_value_once(monkeypatch):
+    """Three updates make two weeks of two ends each: four computations, one per end, though the point and
+    the Earned Schedule both read it."""
+    store = SnapshotStore([snap([todo("A")], data_date=date) for date in ("2026-03-02", "2026-03-09", "2026-03-16")])
+    baseline = Baseline.from_snapshot(store.first)
+    computed = []
+    monkeypatch.setattr(evm, "earned", lambda *both: computed.append(1) or earned(*both))
+    weekly_gains(store, lambda update: baseline)
+    assert len(computed) == 4

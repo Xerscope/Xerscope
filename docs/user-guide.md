@@ -64,7 +64,7 @@ This part explains the ideas behind the numbers. It contains no procedure.
 
 An *update* is one `.xer` export of a schedule at one data date. xerscope reads several updates
 of the same project together, as a *series*, because most of its readings are comparisons. They
-show what changed between two weeks, what was promised last week and done this week, and how the
+show what changed between two weeks, what was planned last week and done this week, and how the
 forecast finish moved. A single update still gives the checks, the recalculation and the Gantt.
 
 A series is ordered by data date, then by file name. It holds one update per data date: two
@@ -265,7 +265,8 @@ W−1. It is kept when W holds the actual date on or before that data date. PPC 
 Finish are the commitments kept over the commitments made, for each kind; PPC W/W−1 covers
 both. Work already late at W−1 is committed too, by default. Milestones and level of effort
 activities are left out, and an activity deleted in W is a scope change, not a miss. When
-nothing was due, PPC shows a dash, not 0.
+nothing was due, PPC shows a dash, not 0. The commitments are read on the forecast dates of the schedule: where
+the site keeps its own weekly work plan, its PPC can differ.
 
 The start and finish variance of an activity is its date in W−1 (or W−2) minus its date in W, in
 working days of its calendar in W. It is blank when a date is missing.
@@ -579,8 +580,8 @@ The exit code is 0 whatever the number of differences. In the app, the same comp
 
 ### Compare two updates
 
-Use this guide to list everything that changed between two exports. To compare two loaded
-updates, follow these steps on the **Changelog** page:
+Use this guide to list what changed between two exports; the text under the page title names what
+is not compared. To compare two loaded updates, follow these steps on the **Changelog** page:
 
 1. In **From (older)** and **To (newer)**, choose the two updates. The page starts on the latest
    update and the one before it.
@@ -641,7 +642,8 @@ this guide. Follow these steps on the **Earned value** page:
    scheduled**, **SPI (labor units)**, **SV**, **BEI (P6 / DCMA)** and **EAC**.
    Under them, **Who carries the variance** shares the SV out by WBS level 1 or by the values of a task
    code, the furthest behind first. On the demo, 792 h behind: civil works carry 616 h of them.
-   **Lowest float (wd)** says whether those hours threaten the finish: at zero or below, they do.
+   **Lowest float (wd)** says whether those hours have slack before a date to hold (the finish, the Must Finish By
+   or a constraint): at zero or below, none. Only a task on the longest path sets the finish.
 2. In the **Where the project stands**, **At what pace** and
    **Does it end on the planned finish** sections, read the Earned Schedule figures. **Forecast finish
    (P6)** is the date of the schedule; **Forecast finish (pace so far)** is the date the plan ends if the

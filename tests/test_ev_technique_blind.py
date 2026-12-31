@@ -107,6 +107,31 @@ def test_known_codes_keep_their_results(code, state, pct):
     assert ev_point(snap([a], wbs=_wbs(code)), baseline).not_modelled == []
 
 
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("measured_by", ["CP_Drtn", "CP_Units"])
+@pytest.mark.parametrize(
+    "code,state,pct",
+    [
+        ("EC_Cmp_pct", "active", 75),
+        ("EC_0_100", "active", 0),
+        ("EC_0_100", "done", 100),
+        ("EC_50_50", "active", 50),
+        ("EC_50_50", "todo", 0),
+    ],
+)
+def test_0_100_and_50_50_read_the_status_whatever_the_percent_complete_type(measured_by, code, state, pct):
+    """Oracle P6 help, Earned Value tab: 0/100 earns "100 percent only after the activity ends", 50/50 "50
+    percent after the activity starts and until the activity ends". The started activity is 75 % complete:
+    60 of 80 h of duration done, or 60 h of units done and 20 h remaining."""
+    work = dict(target_work_qty="80", target_drtn_hr_cnt="80", complete_pct_type=measured_by)
+    if state == "active":
+        work |= dict(remain_drtn_hr_cnt="20", act_work_qty="60", remain_work_qty="20")
+    a = {"active": active, "done": done, "todo": todo}[state]("A", wbs_id="W1", **work)
+    baseline = Baseline.from_snapshot(snap([todo("A", **DATES)]))
+    row = earned(snap([a], wbs=_wbs(code)), baseline).loc["A"]
+    assert row["perf_pct"] == pct and row["ev_hr"] == pytest.approx(80 * pct / 100)
+
+
 @pytest.mark.oracle("characterization")
 def test_wbs_milestones_technique_earns_like_activity_and_is_listed_as_not_modelled():
     """EC_WBS_pct (WBS milestones) is not modelled: its activity earns on its own % complete (25 % of

@@ -20,9 +20,10 @@ pytestmark = pytest.mark.oracle("standard")
 
 
 def series(*updates: tuple[float, float, float]) -> pd.DataFrame:
-    """Weekly updates of (PV, EV, AC) hours."""
+    """Weekly updates of (PV, EV, AC) hours, BAC and EAC 1,000 h."""
     dates = pd.date_range("2026-03-06 17:00", periods=len(updates), freq="7D")
-    return pd.DataFrame(updates, columns=["pv_hr", "ev_hr", "ac_hr"]).assign(data_date=dates)
+    totals = pd.DataFrame(updates, columns=["pv_hr", "ev_hr", "ac_hr"]).astype(float)
+    return totals.assign(data_date=dates, bac_hr=1000.0, eac_hr=1000.0)
 
 
 def found(*updates) -> list[tuple[str, str]]:
@@ -75,6 +76,34 @@ def test_a_difference_below_the_rounding_of_a_sum_is_no_move():
 
 def test_an_empty_series_gives_an_empty_table():
     assert ev_anomalies(series()).empty
+
+
+@pytest.mark.parametrize(
+    ("column", "anomaly"),
+    [
+        ("bac_hr", "negative BAC"),
+        ("pv_hr", "negative PV"),
+        ("ev_hr", "negative EV"),
+        ("ac_hr", "negative AC"),
+        ("eac_hr", "negative EAC"),
+    ],
+)
+def test_a_negative_total_is_told_once_where_it_begins(column, anomaly):
+    """GAO's first anomaly. -40 h at the second and third updates: said at the second. 0.009 h under 0 is
+    rounding. A state of the update, not a move: told on a new baseline too."""
+    weeks = series((40, 40, 40), (80, 80, 80), (120, 120, 120)).assign(baseline_changed=[False, True, False])
+    weeks.loc[1:, column] = -40.0
+    named = ev_anomalies(weeks).query("anomaly.str.startswith('negative')")
+    assert [(f"{row.data_date:%m-%d}", row.anomaly) for row in named.itertuples()] == [("03-13", anomaly)]
+    weeks.loc[1:, column] = -0.009
+    assert not ev_anomalies(weeks)["anomaly"].str.startswith("negative").any()
+
+
+def test_a_negative_total_of_the_first_update_is_both_a_state_and_a_fall_from_the_start():
+    assert found((40, -40, 40)) == [
+        ("03-06", "earned hours fell"),
+        ("03-06", "negative EV"),
+    ]
 
 
 def new_plan(*second_week: float) -> list[tuple]:

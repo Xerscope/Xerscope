@@ -139,6 +139,17 @@ def test_logic_by_update_follows_each_update_s_own_links():
 
 
 @pytest.mark.oracle("property")
+def test_a_neighbour_tied_twice_is_shown_by_the_link_that_drives():
+    """A 40 h, then B 8 h tied finish to start and, listed after it, start to start with 80 h of lag: B starts
+    ten working days after A starts, held by the start to start link alone. C keeps its place after A."""
+    tasks = [todo("A", **hours(40)), todo("B", **hours(8)), todo("C", **hours(8))]
+    links = [("A", "B", "FS", 0), ("C", "B", "FS", 0), ("A", "B", "SS", 80)]
+    logic = logic_by_update(SnapshotStore([snap(tasks, links)]), "B")
+    rows = logic[logic["role"] == "predecessor"][["task_code", "link_type", "driving_link"]]
+    assert rows.to_numpy().tolist() == [["A", "SS", True], ["C", "FS", False]]
+
+
+@pytest.mark.oracle("property")
 def test_logic_by_update_skips_an_update_without_the_task():
     store = SnapshotStore([snap([todo("A", **hours(8))], data_date="2026-03-02 08:00")])
     assert logic_by_update(store, "missing").empty

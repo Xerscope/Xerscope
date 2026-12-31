@@ -15,6 +15,7 @@ from test_page_golden import APP
 from xerkit import SM, active, done, hours, labour_assignment, snap, todo, xer_text
 
 from xerscope.analysis.schedule.cpm import Recalculation, ScheduleError, early_dates, schedule
+from xerscope.analysis.updates import delay_by_code as delay_by_code_module
 from xerscope.analysis.updates.delay_by_code import NO_VALUE, delay_by_code, own_delays
 from xerscope.analysis.updates.forensics import progressed
 
@@ -300,6 +301,27 @@ def test_the_page_reads_the_slip_by_the_code_picked(tmp_path, monkeypatch):
     assert table.set_index("code_value")["alone_wd"].to_dict() == {"CIV": -8.0, "ELEC": -6.0}
     figures = {metric.label: metric.value for metric in app.metric}
     assert figures["Overlap between values"] == "+6.0 wd" and figures["Not attributed"] == "+0.0 wd"
+
+
+@pytest.mark.oracle("property")
+def test_a_second_task_code_of_the_same_week_does_not_search_the_delays_again(tmp_path, monkeypatch):
+    """The search of own delays reads no task code: two codes picked on one week, one search."""
+    codes = [*M_CIV_E_ELEC, ("M", "Contractor", "ONE"), ("E", "Contractor", "TWO")]
+    for name, tasks, date in (("a", PARALLEL_PLAN, "2026-03-02 08:00"), ("b", PARALLEL_LATER, TWO_WEEKS_LATER)):
+        text = xer_text(tasks, PARALLEL_LINKS, codes=codes, data_date=date)
+        (tmp_path / f"{name}.xer").write_text(text, encoding="utf-8")
+    monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
+    monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
+    searches = []
+    monkeypatch.setattr(delay_by_code_module, "own_delays", lambda *both: searches.append(1) or own_delays(*both))
+    app = read_folder(AppTest.from_file(APP, default_timeout=120).run())
+    app.switch_page("views/forensics.py").run()
+    for code_type in ("Discipline", "Contractor"):
+        app.selectbox(key="forensics_code_type").set_value(code_type).run()
+        assert not app.exception
+    table = next(table.value for table in app.dataframe if "alone_wd" in table.value)
+    assert table.set_index("code_value")["alone_wd"].to_dict() == {"ONE": -8.0, "TWO": -6.0}
+    assert len(searches) == 1
 
 
 # --- work held by its finish --------------------------------------------------------------------------

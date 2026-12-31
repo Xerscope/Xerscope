@@ -21,7 +21,15 @@ from ..analysis.schedule.cpm import ScheduleError
 from ..analysis.updates.changelog import RETROACTIVE_ACTUALS, plan_changes
 from ..analysis.updates.delay_by_code import delay_by_code
 from ..analysis.updates.forensics import half_step_series
-from ..analysis.updates.longest_path import STAYED, due_soon, next_lowest_float, open_path, path_changes
+from ..analysis.updates.longest_path import (
+    STAYED,
+    dates_missed_off_path,
+    due_soon,
+    next_lowest_float,
+    open_path,
+    path_changes,
+    unknown_path_words,
+)
 from ..analysis.updates.progress import (
     baseline_date_and_gap,
     finish_shift_since_first,
@@ -93,10 +101,12 @@ class MonthFigures:
     late: pd.DataFrame
     path_moves: pd.DataFrame
     path: pd.DataFrame
+    dates_missed: pd.DataFrame
     next_float: pd.DataFrame
     changes: pd.DataFrame
     ahead: pd.DataFrame
     quality: pd.DataFrame
+    path_unknown: str = ""  # why the two longest paths are not compared
 
     @property
     def rewritten(self) -> pd.DataFrame:
@@ -304,7 +314,9 @@ def gather_month(
         missed=missed_commitments(month),
         late=past_late_dates(old, new),
         path_moves=moves[moves["change"] != STAYED],
+        path_unknown=unknown_path_words(old, new),
         path=open_path(new),
+        dates_missed=dates_missed_off_path(new),
         next_float=next_lowest_float(new, NEXT_TASKS),
         changes=_named_changes(month),
         ahead=due_soon(new, DAYS_AHEAD),
@@ -326,7 +338,7 @@ def month_without_names(figures: MonthFigures, rename: Callable[[pd.DataFrame], 
 
     ``rename``: as ``figures.without_names`` takes it.
     """
-    tables = ("milestones", "missed", "late", "path_moves", "path", "next_float", "ahead")
+    tables = ("milestones", "missed", "late", "path_moves", "path", "dates_missed", "next_float", "ahead")
     by_code = figures.by_code
     if by_code is not None:
         by_code = renamed_values(by_code, rename)

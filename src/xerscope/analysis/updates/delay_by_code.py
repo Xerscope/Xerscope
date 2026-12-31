@@ -334,14 +334,22 @@ def _delayed_tasks(old: Snapshot, delays: OwnDelays, value_of_task: dict[str, st
     return tasks[DELAYED_TASK_COLUMNS]
 
 
-def delay_by_code(old: Snapshot, new: Snapshot, code_type: str) -> DelayByCode:
+def half_step_and_delays(old: Snapshot, new: Snapshot) -> tuple[Snapshot, OwnDelays]:
+    """Return the half-step of the two updates and the own delays found in it: no task code is read."""
+    half = progressed(old, new)
+    return half, own_delays(old, half)
+
+
+def delay_by_code(
+    old: Snapshot, new: Snapshot, code_type: str, found: tuple[Snapshot, OwnDelays] | None = None
+) -> DelayByCode:
     """Slip due to progress between two updates, by value of ``code_type`` (the label in ``old``'s file).
 
-    The values are those the earlier update assigns: the plan the week was worked to. Raises
-    ``ScheduleError`` when an update cannot be scheduled.
+    The values are those the earlier update assigns: the plan the week was worked to. ``found``:
+    ``half_step_and_delays`` of the two updates when already searched. Raises ``ScheduleError`` when an
+    update cannot be scheduled.
     """
-    half = progressed(old, new)
-    delays = own_delays(old, half)
+    half, delays = found or half_step_and_delays(old, new)
     planned_finish = schedule(old).finish
     tasks = _delayed_tasks(old, delays, value_of_tasks(old, code_type))
     rows = []

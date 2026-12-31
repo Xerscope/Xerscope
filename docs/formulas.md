@@ -386,7 +386,7 @@ shows it with every result (`measured_against`).
 | CPI (`cpi`) | `EV / AC`, all actual hours; none when AC = 0. P6 column "Cost Performance Index - Labor Units" = Earned Value Labor Units / Actual Labor Units (Oracle P6 EPPM help v25, page 47224, docs.oracle.com/cd/G18294_01/p6help/en/47224.htm) |
 | `productivity` (EV/AC on baselined work) | `EV / (AC − ac_unbaselined_hr)`; none when that is 0 |
 | `pv_pct`, `ev_pct` | `100 × PV / BAC`, `100 × EV / BAC`; none when BAC = 0 |
-| Forecast curve (`forecast_curve`) | one row at the data date (`fc_cum_hr` = AC), then every midnight from the day after it to the day after the last open finish: `AC + Σ labor_remaining_hr` of not complete activities with remaining hours > 0, spread linearly in working time (activity's own calendar) from `max(start, data date)` to `max(finish, that start)`; a row holds the value at its instant, as `pv_curve` |
+| Forecast curve (`forecast_curve`) | one row at the data date (`fc_cum_hr` = AC), then every midnight from the day after it to the day after the last open finish: `AC + Σ labor_remaining_hr` of not complete activities with remaining hours > 0, spread linearly in working time (activity's own calendar) from `max(remaining start, data date)`, the remaining start being P6's Remaining Early Start (`restart_date`, else `start`), to `max(finish, that start)`; a row holds the value at its instant, as `pv_curve` |
 | BEI (`bei_series`: `bei_p6`, `bei_dcma`) | P6-13: `complete / (every baseline activity)`, `complete` = every complete activity of the update, due or not; DCMA-14: `complete with an actual finish on or before the data date / (bl_finish <= data date or blank)`, also without zero-duration activities; both over activities not LOE, not milestone (§2.1, §2.3) |
 
 `evm_series` = one `EvPoint` row per snapshot against one baseline (`link_by_guid`: each update
@@ -401,7 +401,9 @@ test_evm_series_one_point_per_update_against_one_baseline,
 test_forecast_curve_starts_at_ac_and_ends_at_eac. Cost rows: `test_spi_cost.py`.
 
 **Earned Schedule** (`earned_schedule`, `EarnedSchedule`; Lipke, "Schedule is Different", The
-Measurable News, 2003). Measured activities: those of `ev_point` (in the update) with `ev_labor_hr
+Measurable News, 2003). An extension of earned value, not an EVMS metric: DCMA PAM 200.1 does not name it,
+P6 does not compute it, and NDIA PASEG v5.0 (Sept 2022), industry guidance and not a standard, describes it at
+10.4.9 to 10.4.11 (the TSPI xerscope shows, to the planned finish, is its TSPI(pd)). Measured activities: those of `ev_point` (in the update) with `ev_labor_hr
 != 0` and both EV dates; the EV earned on the others is reported as `ev_left_out_hr`. Plan time =
 the union of the measured activities' baseline calendars (`union_of`: a minute counts when at least
 one of them works); a plan day = the hours per day of the update's project calendar.
@@ -441,9 +443,11 @@ measured. Each row of
 **Anomalies** (`analysis/against_baseline/ev_anomalies.py`; GAO-20-195G chapter 19, "Validate the Data"; DOE EVMSIH 2.0, 16.A.3), read
 between one update and the next, the first from the start of the project: actual hours fell; earned hours fell;
 earned hours without actual hours; actual hours without earned hours; earned hours without planned hours (told at the
-update it begins at). On an update read on another plan than the one before it, the earned hours have no move to read
-and the actual hours do, the plan not entering them. A move under 0.01 h is rounding. GAO's "unusually large performance swings" are not flagged: it
-gives no threshold. Pinned by `tests/test_ev_anomalies.py`.
+update it begins at); and a negative BAC, PV, EV, AC or EAC (under -0.01 h), told once per total at the update it
+begins at. On an update read on another plan than the one before it, the earned hours have no move to read
+and the actual hours do, the plan not entering them. A move under 0.01 h is rounding. Not read, of GAO's list: "unusually large performance swings"
+(it gives no threshold), "ACWP that is far greater or less than the planned value", "inconsistency between EAC and
+BAC", "ACWP exceeds EAC", "BCWP or BCWS exceed BAC" and "BCWP and BCWS data with no corresponding ACWP". Pinned by `tests/test_ev_anomalies.py`.
 
 ### 3.1 Earned Schedule min and max (analysis/against_baseline/earned_schedule_min_max.py)
 
@@ -547,6 +551,8 @@ start there has had no working time in that week and is committed for the next o
 `include_overdue = False` keeps the finishes after W-1's data date and the starts on or after it. Three series, each none (not 0) when its denominator is 0: `ppc_finish = 100 ×
 finishes kept / finishes committed` (Last Planner's PPC: complete / planned), `ppc_start = 100 ×
 starts kept / starts committed`, `ppc_week = 100 × kept / committed` over both kinds (PPC W/W-1).
+The commitments are the schedule's forecast dates: a site's own
+weekly work plan can give another PPC.
 Milestones are left out: a milestone repeats its predecessor's date, so counting it adds a
 commitment the week the predecessor ends; `committed_milestones` lists them apart (a start milestone
 commits its start, a finish milestone its finish). Activities deleted in W are listed (`status_now =
@@ -556,7 +562,8 @@ not milestone nor LOE, with an actual start on or before W's data date, out of t
 (`_notes`): a pair more than 7 calendar days apart (`PPC_WEEK_DAYS`, dates compared at midnight: an
 update missing, the point holds the commitments of every week between the two data dates), a W
 without a data date (no commitment), a W-1 whose open activities have no date at all, Activity IDs
-renumbered since W-1 (`renumbered`, by GUID or `task_id`: read as deleted + new). The PPC page shows
+renumbered since W-1 (`renumbered`, by GUID; by `task_id` only for two activities the GUID does not pair and
+whose GUIDs, both filled, do not differ: read as deleted + new). The PPC page shows
 the note in the Commitments section of that week, not on the chart. Pinned by
 test_ppc_counts_starts_and_finishes_and_leaves_milestones_out,
 test_ppc_counts_only_commitments_still_in_the_update, test_ppc_series_one_row_per_week,
@@ -599,7 +606,7 @@ the longest delay. The list is xerscope's: neither P6 nor the PAM defines it. Pi
 | `pct_prev`, `pct_now` | `pct_complete` in W-1 / W; 0 when absent |
 | `pct_delta` | `round(pct_now − pct_prev, 2)` (points) |
 | `labor_budget_hr` | without baseline: W's value, W-1's for an activity deleted in W; with baseline: `ev_labor_hr` (0 if not in the baseline) |
-| `earned_hr_week` | without baseline: `labor_budget_hr × pct_delta / 100`; with baseline: `ev_labor_hr × (Performance %(W) − Performance %(W-1)) / 100`, absent = 0, so the column sums to `EV(W) − EV(W-1)` |
+| `earned_hr_week` | without baseline: `labor_budget_hr × (pct_now − pct_prev) / 100`, not rounded; with baseline: `ev_labor_hr × (Performance %(W) − Performance %(W-1)) / 100`, absent = 0, so the column sums to `EV(W) − EV(W-1)` |
 | `actual_hr_week` | `labor_actual_hr(W) − labor_actual_hr(W-1)`, absent = 0 |
 | `new`, `deleted` | not in W-1 / not in W (`status = deleted`) |
 
@@ -627,8 +634,8 @@ totals, its `progress_pts` on the totals (`project_progress`).
 milestone in any update) and update, `forecast` = `start` for start milestones, `finish`
 otherwise. `slip_wd = −round(working_days(first forecast, latest forecast), 1)` (first
 minus latest: a milestone that went later reads negative) and `last_week_wd` = same between
-the last two updates (0 with one update, blank for a milestone not in the latest update,
-`deleted`), on the milestone's calendar as of the latest update. Pinned by
+the last two updates (0 with one update or for a milestone first seen in the latest one; blank for a milestone not in
+the latest update, `deleted`, or of an earlier update that the update before the latest does not hold), on the milestone's calendar as of the latest update. Pinned by
 test_milestone_slip_in_working_days. The chart rows (`plotted_trend`) blank the forecast of an
 update in which the milestone is complete with a forecast before that update's data date (it
 only repeats the actual date below the diagonal), so the line breaks there; open, reopened
@@ -675,7 +682,8 @@ goes later is negative, as the finish variances; every other row is after minus 
 | Project | forecast finish | always | `−working_days(old finish_date, new finish_date)`, same calendar (wd) |
 | Project | activities, relationships | always | new count − old count |
 | Scope | added / deleted | code only in new / only in old | — |
-| Tasks | renamed, moved to another WBS, type changed, calendar changed | `task_name`, `wbs_code`, `type`, `clndr_id` differ (NaN = NaN); calendars are matched first (below) and shown by name | — |
+| Tasks | renamed, moved to another WBS, type changed, calendar changed | `task_name`, `wbs_code`, `type`, `clndr_id` differ (NaN = NaN); calendars are matched first (below) and shown by name; an activity whose `wbs_id` and the ids above it are unchanged has not moved | — |
+| Tasks | WBS code changed | a WBS element (not the project node) with the same `wbs_id` and the same ids above it, and another `wbs_short_name`: one row, of no activity, its path before and after | — |
 | Durations | original duration changed | `target_drtn_hr_cnt` differs (hours, as P6 stores them: Oracle P6 EPPM 23 Application Administration Guide, "Using Calendars to Define Hours Per Time Period Settings"; a calendar change alone is not a duration change) | `original_d(new)` − the old hours / `hours_per_day` of the new calendar (wd) |
 | Durations | remaining duration increased | `remain_drtn_hr_cnt(new) > remain_drtn_hr_cnt(old) + 1e-9` and not complete in new | same, on remaining (wd) |
 | Durations | remaining duration cut | `remain_drtn_hr_cnt(new) < remain_drtn_hr_cnt(old) - 1e-9` and not started in new, or not complete with an unchanged Physical % complete (work under way loses remaining duration as it progresses; a cut without progress is a plan change) | same, on remaining (wd) |
@@ -701,6 +709,10 @@ goes later is negative, as the finish variances; every other row is after minus 
 | Calendars | project calendar changed | `PROJECT.clndr_id` differs once calendars are matched | — |
 | Options | project planned start changed | `plan_start_date` differs and is after the status date in either update (else the recalculation does not read it) | — |
 | Options | scheduling option changed | one of `xer.model.SCHEDULE_OPTIONS` differs (blank and absent are equal). `field`, `before` and `after` carry the names of P6's Schedule Options dialog (Oracle P6 Professional 24 help, General tab): When scheduling progressed activities use (Retained Logic / Progress Override / Actual Dates), Calendar for scheduling Relationship Lag, Compute Total Float as, Make open-ended activities critical, Calculate start-to-start lag from (Early Start / Actual Start), Use Expected Finish Dates, Relationships to and from other projects, Define critical activities as (Total Float less than or equal to / Longest Path) and its hours, Must Finish By; a code the help does not name is shown as written | — |
+
+**Not compared**, though P6 Visualizer's Schedule Comparison lists several of them: activity code assignments, user
+defined fields, WBS elements added or deleted, or given another name, percent complete type, duration type, planned dates,
+assignment costs and expenses. A change of these alone leaves no row.
 
 **Calendars of two updates** (`changelog.with_earlier_calendar_ids`, ADR-0003). `clndr_id` is P6's internal key: it
 holds within one database. A calendar is matched by its name when one calendar of each file holds it, else by its id
@@ -734,8 +746,8 @@ snapshot each), so the replanning is read by kind. The baseline is not read.
 | scope | activities added (their TASK rows, the links and assignments that reach them), deleted (taken out with theirs), `task_type`, and the calendars the added rows name that the earlier update lacks | Scope, Tasks: type changed |
 | durations | `target_drtn_hr_cnt`, `expect_end_date`, every other `remain_drtn_hr_cnt` that changed (an increase, a change on work not started, or a decrease with an unchanged Physical % complete: non-progress revisions, 3.4.K.4), the resource assignments of every activity but those whose decreased remaining duration went with progress, and the calendars of their resources that the plan lacks | Durations, Resources |
 | logic | every relationship of the later update (the scope step brought those that reach an added activity; the rest are the links between activities of both updates and the links to other projects) | Relationships |
-| constraints | `cstr_type`, `cstr_date`, `cstr_type2`, `cstr_date2`, the project's Must Finish By | Constraints |
-| calendars and options | `clndr_id`, the definitions of the calendars both updates hold, the project's default calendar, the scheduling options, the planned start | Calendars, Options, Tasks: calendar changed |
+| constraints | `cstr_type`, `cstr_date`, `cstr_type2`, `cstr_date2`, the project's Must Finish By | Constraints, Options: Must Finish By |
+| calendars and options | `clndr_id`, the definitions of the calendars both updates hold, the project's default calendar, the scheduling options, the planned start | Calendars, Options but Must Finish By, Tasks: calendar changed |
 
 | Quantity | Definition |
 |---|---|
@@ -814,10 +826,10 @@ contemporaneous critical path of each time slice.
 | longest path of an update | the activities P6 flagged (`TASK.driving_path_flag`, P6's Longest Path column) that are not complete; when the file flags none, the recalculated longest path (`cpm.schedule`), not complete; `source` = `P6 longest path` / `recalculated` / `none` (no flag and the file cannot be scheduled) |
 | `driving_tasks(snapshot, is_p6_only)` | the same activities, called driving ("longest path defines the sequence of driving activities that determine the project end date", Oracle P6 help, About Critical Path Activities; "the longest path is also referred to as the driving path", GAO-16-89G p. 78); `is_p6_only`: those P6 flagged and no other, none when it flagged none |
 | `change` of an activity on the path of either update | `stayed` (on both), `entered` (on the later only), `left: finished` (complete in the later), `left: still open` (in the later update, not complete, off its path: the path switched away from it), `left: deleted` (not in the later update) |
-| `path_changes` row | `change`, `float_before_d` (P6's `total_float_d` in the earlier update), then the standard activity columns (`populations.ACTIVITY_COLS`, `total_float_d` the later update's); a deleted activity shows the earlier update's, without a float after |
-| `path_churn` row | per update after the first: `on_path` = stayed + entered, `stayed`, `entered`, `left_finished`, `left_open`, `left_deleted`, `stability = stayed / (stayed + left_open)` (finished and deleted work could not stay; blank when nothing could), `path_source` of the later update, both sources when they differ |
+| `path_changes` row | `change`, `float_before_d` (P6's `total_float_d` in the earlier update), then the standard activity columns (`populations.ACTIVITY_COLS`, `total_float_d` the later update's); a deleted activity shows the earlier update's, without a float after; no row when either path is unknown |
+| `path_churn` row | per update after the first: `on_path` = stayed + entered, `stayed`, `entered`, `left_finished`, `left_open`, `left_deleted`, `stability = stayed / (stayed + left_open)` (finished and deleted work could not stay; blank when nothing could), `path_source` of the later update, both sources when they differ; when either path is unknown (`none`) the move columns and `stability` are blank, `on_path` too when the later one is, and the path's commitments when the earlier one is |
 | `path_commitments(old, new)` | the rows of `progress.committed(old, new)` (section 4, PPC) whose activity is on the longest path of `old`, the update that made the commitment, and still in `new` |
-| `ppc_week`, `path_committed`, `path_kept`, `ppc_path` (in `path_churn`) | `ppc_week = 100 × kept / committed` over every commitment still in the later update, as the PPC page; the same over `path_commitments`; blank when nothing was committed. PPC counts every commitment alike; Hamzeh and Emdanat ("Last Planner System: the need for new metrics", IGLC) note it does not account for the criticality of a task. Restricting it to the longest path is xerscope's reading, not a published metric |
+| `ppc_week`, `path_committed`, `path_kept`, `ppc_path` (in `path_churn`) | `ppc_week = 100 × kept / committed` over every commitment still in the later update, as the PPC page; the same over `path_commitments`; blank when nothing was committed. PPC counts every commitment alike; El Samad, Hamzeh and Emdanat ("Last Planner System: the need for new metrics", IGLC 25, 2017, doi 10.24928/2017/0218) note it assumes all activities are of equal importance. Restricting it to the longest path is xerscope's reading, close to PRCO (Emdanat and Azambuja 2016, as reviewed there: required, that is critical, activities completed or on track over the required activities of the work plan), here on the longest path, on starts and finishes, without credit for work on track |
 | population (`longest_path_funnel`) | a funnel of `analysis/schedule/populations.py`: every activity, `not complete`, `on the longest path (<source>)`; the page shows its steps and what each removed |
 
 Pinned by tests/test_longest_path.py: the flagged path, open work only (P6); the recalculated path

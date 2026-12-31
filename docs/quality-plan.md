@@ -69,7 +69,8 @@ Risks to decide with the maintainer, same form:
    Done: every kind of change is read by column (30 000 synthetic activities, 84 000 changes: 5.9 s → 1.4 s,
    same table); `tests/test_weekly.py` holds the number of table lookups.
 5. **PERF-10 / ANALYSIS-03 / APP-06** `progress.lookahead_series` and `ppc_series` build each
-   week's `committed(W−1, W)` once (61 of 141 calls are repeats). S. Open.
+   week's `committed(W−1, W)` once (61 of 141 calls are repeats). S. Done for `lookahead_series`: each
+   pair of updates is read once (`tests/test_lookahead.py`). The page and `ppc_series` still read their own.
 6. **PERF-08** the Overview scores the four standards on the latest update right after the load
    (81 s at scale): score on request or P6 first and the others when asked. Maintainer's call. S.
    Open: with background jobs on, the score job starts after the load; the "Compute scores"
@@ -89,8 +90,9 @@ per-activity Python, 26 s of 31), PERF-04 (`_comparison` reads 900 000 scalars w
 recomputes `earned` 40 times), ANALYSIS-11 (hidden import of `evm.performance_pct` in
 `progress.py`). PERF-04 is done: `_comparison` reads whole columns (30 000 synthetic activities:
 6.4 s → 0.4 s, same table). ANALYSIS-11 is done: `performance_pct` is in `analysis/schedule/ev_techniques.py`,
-which `progress.py` and `evm.py` both import at the top. Open, the three others: `compare_assignments` is
-called uncached by `integrity.py` and `app/debug/diagnostic.py`.
+which `progress.py` and `evm.py` both import at the top. PERF-12 is done for the repeat within an update:
+`weekly_gains` computes `earned` once per end of a week (`tests/test_evm_weekly.py`). Open, the two others:
+`compare_assignments` is called uncached by `integrity.py` and `app/debug/diagnostic.py`.
 
 A test bounds each fixed page (TST-15): call counts of `cpm.schedule`, `committed`, `to_datetime`
 on the demo in `tests/test_app_cache.py`, failing before each fix. Open: no such count in

@@ -39,8 +39,8 @@ ES_MIN_MAX_STARTED_BASELINE = (
 
 # The help of the "SPI (4 weeks)" figure: what it says, how it is calculated, what it does not say.
 SPI_WINDOW_READING = (
-    "**What it says.** Hours earned / hours asked over the last four weeks: 0.80 means that 80 % of what each "
-    "week's own schedule asked for was done.\n\n"
+    "**What it says.** Hours earned / hours asked over the last four weeks: 0.80 means that the hours earned are "
+    "80 % of the hours each week's own schedule asked for.\n\n"
     "**How it is calculated.**\n"
     "1. The window runs from the last update dated at least 28 days before this one, to this one.\n"
     "2. Each week is read on the update that opens it, true until the next status date: the budgeted hours it had "
@@ -52,7 +52,8 @@ SPI_WINDOW_READING = (
     "% complete. The baseline picked changes nothing in it.\n\n"
     "**What it does not say.** How late the project is on its contract plan. A delay put into each new schedule is "
     "not asked again: the figure can stay near 1.00 while the finish moves out. Read it with SPI (labor units), "
-    "which is read on the baseline.\n\n"
+    "which is read on the baseline. Nor that the work asked is the work done: hours earned on any task both updates "
+    "hold count, asked that week or not.\n\n"
     "**Why a ratio of sums, not the mean of the weekly SPI.** A week weighs what was asked of it. Weeks asked 500, "
     "500, 500 and 20 h and earned 400, 400, 400 and 60 h have SPI of 0.80, 0.80, 0.80 and 3.00, mean 1.35; yet "
     "1,260 h were earned for 1,520 planned: 0.83.\n\n"
@@ -342,7 +343,8 @@ SECTION_CAPTIONS: dict[str, str] = {
     ),
     "Earned Schedule": (
         "The schedule read in time: where the project stands on its plan, at what pace it moves, and "
-        "whether it ends on the planned finish."
+        "whether it ends on the planned finish. Earned Schedule is Lipke's extension of earned value (NDIA PASEG "
+        "v5.0 10.4.9 to 10.4.11 describes it); P6 computes none of these figures."
     ),
     "Who carries the variance": (
         "The SV above, shared out: which part of the WBS, discipline or contractor is behind plan, and by how much."
@@ -413,7 +415,8 @@ SECTION_CAPTIONS: dict[str, str] = {
     "Progress by WBS": "Points of % complete gained this week, weighted by labor hours.",
     "Unplanned work": (
         "Tasks absent from W−1 with an actual start on or before this status date: done outside W−1's "
-        "plan, out of the PPC counts."
+        "plan, out of the PPC counts. A task W−1 planned for after this status date and started or done early is "
+        "not listed here: see Start and finish variance."
     ),
     # report
     "1. Start from a layout": "Your comments are kept when you change layout.",
@@ -519,12 +522,14 @@ READINGS: dict[str, Reading] = {
         ),
         conclude=(
             "BEI < 0.95 is flagged by DCMA 14-Point (PAM 200.1 §3.1.2.4, DCMA-14 in `dcma.toml`) and by P6 Check "
-            "Schedule (> 0.95, P6-13 in `p6.toml`); for SPI and EV / AC the 0.95 line is xerscope's alert "
-            "(`charts.INDEX_ALERT`), no standard in the repository fixes it."
+            "Schedule (> 0.95, P6-13 in `p6.toml`). For the cumulative SPI, DCMA PAM 200.1 §3.1.2.1 takes an index "
+            "under 0.95 as an early warning to investigate. For SPI (4 weeks) the line is xerscope's use of that "
+            "figure; for EV / AC, in hours, it transposes the pamphlet's figure for the cumulative CPI, on cost "
+            "(`charts.INDEX_ALERT`)."
         ),
         source=(
-            "DCMA 14-Point Assessment, item 14 (BEI); P6 Professional Check Schedule report (BEI); EVMS EIA-748 for "
-            "SPI; docs/formulas.md §3."
+            "DCMA 14-Point Assessment, item 14 (BEI); DCMA PAM 200.1 (Oct 2012) §3.1.2.1 (SPI); P6 Professional "
+            "Check Schedule report (BEI); EVMS EIA-748 for SPI; docs/formulas.md §3."
         ),
     ),
     "mta": Reading(
@@ -541,8 +546,9 @@ READINGS: dict[str, Reading] = {
             "climbing parallel to the diagonal is a milestone that moves as fast as time passes."
         ),
         conclude=(
-            "red up-arrows on several milestones in the same update mean the week's replanning moved the end dates; "
-            "read the Slippage table for the wd on each milestone's calendar."
+            "a negative last move (last) on several milestones means their dates went later in this update, by "
+            "progress or by replanning: the chart does not tell which, Delay analysis splits the two for the project "
+            "finish. Read the Slippage table for the wd on each milestone's calendar."
         ),
         source=(
             "docs/formulas.md §4 (MTA: `milestone_trend`, `milestone_slips`, `plotted_trend`); no external standard "
@@ -561,12 +567,14 @@ READINGS: dict[str, Reading] = {
         ),
         meaning=(
             "a finish rising from update to update is the task slipping; float is the delay the task can take "
-            "without moving the project finish (or its Must Finish By), negative float = already late against "
-            "it. A predecessor whose float falls with the task's is likely what pushes it."
+            "before it misses a date to hold: the project finish, its Must Finish By or a constraint further on; "
+            "negative float = already late against that date. A predecessor whose float falls with the task's is "
+            "likely what pushes it."
         ),
         conclude=(
-            "a slip with float falling to 0 puts the task on the critical path; ≤ 0 d is critical "
-            "(`Settings.critical_float_days`; P6 Define critical activities, read by `explain.critical_definition`)."
+            "float at or under the threshold (≤ 0 d, `Settings.critical_float_days`) makes the task critical when "
+            "the project defines critical by total float (P6 Define critical activities, read by "
+            "`explain.critical_definition`); it sets the finish only when it is on the longest path."
         ),
         source="xerscope (`store.history`, `activity_trail.logic_by_update`); P6 TASK and TASKPRED of each update.",
     ),
@@ -577,8 +585,8 @@ READINGS: dict[str, Reading] = {
             "duration growing."
         ),
         conclude=(
-            "compare with the Total float chart beside it: a slip with float falling to 0 puts the task on the "
-            "critical path."
+            "compare with the Total float chart beside it: float falling to 0 leaves no slack before a date to "
+            "hold; the slip moves the project finish only when the task is on the longest path."
         ),
         source="xerscope (`store.history`); P6 fields Start / Finish as docs/architecture.md defines them.",
     ),
@@ -592,13 +600,14 @@ READINGS: dict[str, Reading] = {
             "there; a diamond: the activity carries a constraint."
         ),
         meaning=(
-            "float is the delay the task can take without moving the project finish (or its Must Finish By); "
-            "negative float = the project is already late against that date. A predecessor whose float falls "
-            "with the task's is likely what pushes it."
+            "float is the delay the task can take before it misses a date to hold: the project finish, its Must "
+            "Finish By or a constraint further on; negative float = already late against that date. A predecessor "
+            "whose float falls with the task's is likely what pushes it."
         ),
         conclude=(
-            "≤ 0 d is critical (`Settings.critical_float_days`; P6 Define critical activities, read by "
-            "`explain.critical_definition`); > 44 wd is high float for DCMA 14-Point, item 6 (DCMA-06 in "
+            "≤ 0 d is critical (`Settings.critical_float_days`) when the project defines critical by total float "
+            "(P6 Define critical activities, read by `explain.critical_definition`); only a task on the longest "
+            "path sets the finish. > 44 wd is high float for DCMA 14-Point, item 6 (DCMA-06 in "
             "`dcma.toml`), and P6 Check Schedule Large Float (P6-06 in `p6.toml`)."
         ),
         source=(
@@ -629,8 +638,9 @@ READINGS: dict[str, Reading] = {
             "IDs changed); a gap = a week with nothing committed."
         ),
         meaning=(
-            "the share of what W−1 promised to start before W's status date, or to finish by it, that W reports done "
-            "(docs/formulas.md §4, PPC); milestones and LOE are left out."
+            "the share of what W−1 planned to start before W's status date, or to finish by it, that W reports done "
+            "(docs/formulas.md §4, PPC); milestones and LOE are left out. Read on the schedule's forecast dates: where "
+            "the site keeps its own weekly work plan, its PPC can differ."
         ),
         conclude=(
             "under the target line, commitments are not kept; the Commitments table names which. 80 % is xerscope's "
@@ -909,7 +919,11 @@ READINGS: dict[str, Reading] = {
         source="AACE RP 29R-03 3.4.E.9",
     ),
     "report_next_float": Reading(
-        how=("The open tasks outside the longest path with the least total float: the next that could set the finish."),
+        how=(
+            "The open tasks outside the longest path with the least total float. Float runs to the nearest date to "
+            "hold, so a constrained task can be listed without being near the finish. They are tasks, not the next "
+            "float path."
+        ),
         source="total float stored by P6",
     ),
     "report_reasons": Reading(
@@ -979,7 +993,8 @@ READINGS: dict[str, Reading] = {
     "forensics_path_commitments": Reading(
         how=(
             "The week's commitments made on the earlier update's longest path, read as on the PPC page: each "
-            "task, what it committed and whether it was kept. A miss here moves the finish."
+            "task, what it committed and whether it was kept. A miss here can move the finish; the progress step above "
+            "gives what the week's progress as a whole did to it."
         ),
         source="Last Planner (PPC); restricted to the longest path, xerscope's reading, docs/formulas.md §5.2",
     ),
@@ -1030,8 +1045,8 @@ READINGS: dict[str, Reading] = {
         ),
         meaning="A total SV says how many hours are missing, not where: a group ahead hides another behind.",
         conclude=(
-            "call the first row's owner first, starting with the task named; a group whose tasks behind have no float "
-            "left threatens the finish even with fewer hours missing."
+            "call the first row's owner first, starting with the task named; a group whose tasks behind have no "
+            "float left has no slack before a date to hold, even with fewer hours missing."
         ),
         source="docs/formulas.md §3 (EV, PV); the split is xerscope's.",
     ),
@@ -1068,8 +1083,9 @@ READINGS: dict[str, Reading] = {
             "ev_gain_hr is blank where the baseline changed."
         ),
         meaning=(
-            "hours that fall were corrected or lost; hours earned without any spent, or the reverse, are progress "
-            "and actuals entered in different weeks, or work outside the baseline."
+            "a negative total comes from a negative quantity in the file; hours that fall were corrected or lost; "
+            "hours earned without any spent, or the reverse, are progress and actuals entered in different weeks, "
+            "or work outside the baseline."
         ),
         conclude="check the actuals of that week in P6 before reading a CPI or an EV / AC that includes it.",
         source="docs/formulas.md §3: GAO-20-195G, chapter 19, Validate the Data; DOE EVMSIH 2.0, 16.A.3.",
