@@ -31,6 +31,7 @@ from xerscope.xer.calendar import (
     periods_between,
 )
 from xerscope.xer.model import HEADER_TABLES, projects_text, to_datetime, to_number
+from xerscope.xer.validate import bounded_time_axes
 
 T = pd.Timestamp
 HEAD = "ERMHDR\t23.12\t2026-03-02\n"
@@ -1004,3 +1005,12 @@ def test_looking_ahead_for_working_time_stops_at_the_last_date_an_axis_holds():
     works_no_day = WorkCalendar("Y", "Y", 8, ((),) * 7, {})
     with pytest.raises(ValueError, match="date out of range: calendar 'Y'"):
         TimeAxis(works_no_day, day_off, day_off)
+
+
+@pytest.mark.oracle("property")
+def test_the_load_and_the_axes_read_one_period_limit(monkeypatch):
+    """Ten weekdays of two periods are 20 periods: with the limit at 19, the load check refuses them as an axis does."""
+    cal = calendar(clndr_data(range(2, 7), TWO_PERIODS))
+    monkeypatch.setattr(calendar_module.time_axis, "MAX_AXIS_PERIODS", 19)
+    with pytest.raises(XerError, match="hold 20 working periods.*more than 19"):
+        bounded_time_axes([cal], date(2026, 3, 2), date(2026, 3, 15), "t.xer")

@@ -28,7 +28,7 @@ from .date_range import (
 from .layout import periods_between
 from .node_tree import MAX_TREE_DEPTH, clndr_data_node
 from .periods import MINUTES_PER_DAY, Intervals
-from .time_axis import MAX_AXIS_PERIODS, TimeAxis
+from .time_axis import TimeAxis
 from .work_calendar import (
     DAY_START_MINUTE,
     DAYS_DECIMALS,
@@ -51,7 +51,6 @@ __all__ = [
     "EXCEPTION_FIRST_DATE",
     "EXCEPTION_LAST_DATE",
     "LIMIT_MARK",
-    "MAX_AXIS_PERIODS",
     "MAX_TREE_DEPTH",
     "MINUTES_PER_DAY",
     "MIN_HOURS_PER_DAY",

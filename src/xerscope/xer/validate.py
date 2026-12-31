@@ -34,7 +34,7 @@ import numpy as np
 import pandas as pd
 
 from . import calendar
-from .calendar import WorkCalendar
+from .calendar import WorkCalendar, time_axis
 from .load_warnings import DATES, STRUCTURE, VALUES, LoadWarning
 from .parser import XerError
 
@@ -267,16 +267,16 @@ def _has_work_between(work_calendar: WorkCalendar, after: date, before: date) ->
 def bounded_time_axes(calendars: list[WorkCalendar], first: date, last: date, source: str) -> None:
     """Raise ``XerError`` when the calendars together hold too many working periods over the file's dates.
 
-    The bound is ``calendar.MAX_AXIS_PERIODS``: analyses lay the periods out, and more would fill
+    The bound is ``time_axis.MAX_AXIS_PERIODS``: analyses lay the periods out, and more would fill
     the memory. The message names the calendars with the most.
     """
     period_counts = {used.clndr_id: calendar.periods_between(used, first, last) for used in calendars}
     total = sum(period_counts.values())
-    if total > calendar.MAX_AXIS_PERIODS:
+    if total > time_axis.MAX_AXIS_PERIODS:
         largest = sorted(period_counts, key=period_counts.get, reverse=True)[:LISTED]
         raise XerError(
             f"{source}: calendars {largest} hold {total:,} working periods over {first}..{last}, "
-            f"more than {calendar.MAX_AXIS_PERIODS:,}"
+            f"more than {time_axis.MAX_AXIS_PERIODS:,}"
         )
 
 
