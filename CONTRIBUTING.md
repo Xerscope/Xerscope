@@ -18,7 +18,8 @@ uv sync --locked --group accessibility            # optional: playwright, for sc
 The fetched files land in `tests/reference/data/` (not tracked). A test whose evidence is
 missing skips and says which command fetches it; CI sets `XERSCOPE_REQUIRE`
 (`reference,p6-corpus`, plus `mpxj` in the crosscheck job) so the same test fails there
-instead (`missing` in `tests/conftest.py`). A fourth name, `witness`, is set by hand for the
+instead (`missing` in `tests/conftest.py`). `root` is set on the one step of the job `test` that runs
+`deploy/pki.sh` and `deploy/sessions.sh` as root (their tests skip elsewhere). `witness` is set by hand for the
 P6 witness reports (Verification), which CI never has.
 
 Read [docs/architecture.md](docs/architecture.md) first. Read [docs/cpm.md](docs/cpm.md)

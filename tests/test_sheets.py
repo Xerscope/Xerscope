@@ -158,5 +158,6 @@ def test_funnel_ends_on_the_denominator_and_removes_the_excluded(store, standard
             if standard_id != "P6":
                 continue
             sets = split(result, snapshot)
-            if sets.excluded is not None and metric_id != "P6-13":
+            assert sets is not None and sets.excluded is not None, metric_id  # every P6 funnel has its list
+            if metric_id != "P6-13":
                 assert sum(len(step.removed) for step in funnel.steps) == len(sets.excluded), metric_id

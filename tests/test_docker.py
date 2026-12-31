@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from conftest import missing
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -1560,6 +1561,21 @@ def test_every_hop_inside_the_stack_is_tls_trusting_the_internal_ca_only():
 
 
 @pytest.mark.oracle("property")
+def test_ci_runs_the_scripts_that_need_root_as_root():
+    """pki.sh and sessions.sh give files to the containers' accounts: their two tests need root, which the suite
+    does not have on the runners, so one step runs them with it and fails rather than skips (docs/adr/0008)."""
+    wf = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    step = wf[wf.index("- name: Deploy scripts, run as root") : wf.index("- name: CLI smoke test")]
+    assert "if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'\n" in step
+    assert "sudo env XERSCOPE_REQUIRE=root " in step
+    for name in (
+        "test_the_pki_script_issues_four_certificates_its_ca_alone_verifies",
+        "test_the_sessions_script_writes_a_password_and_its_hash",
+    ):
+        assert f"tests/test_docker.py::{name}" in step, name
+
+
+@pytest.mark.oracle("property")
 def test_the_pki_script_issues_four_certificates_its_ca_alone_verifies(tmp_path):
     """Runs pki.sh: each certificate verifies against ca.crt, names its service, and each key is 600."""
     import os
@@ -1568,7 +1584,7 @@ def test_the_pki_script_issues_four_certificates_its_ca_alone_verifies(tmp_path)
     import subprocess
 
     if not shutil.which("openssl") or not hasattr(os, "geteuid") or os.geteuid() != 0:
-        pytest.skip("pki.sh needs openssl and root (it gives each key to its container's account)")
+        missing("root", "pki.sh needs openssl and root (it gives each key to its container's account)")
     shutil.copy(ROOT / "deploy" / "pki.sh", tmp_path / "pki.sh")
     subprocess.run(["sh", "pki.sh", "1028"], cwd=tmp_path, check=True, capture_output=True)
     pki = tmp_path / "pki"
@@ -1777,15 +1793,16 @@ def test_uploads_are_bounded_at_the_edge_and_pocket_id_takes_no_picture():
 
 @pytest.mark.oracle("property")
 def test_pillow_is_neither_installed_nor_needed_by_a_page():
-    """Pillow 13.0.0, the latest, has a vulnerability without a fix (CVE-2026-137940). Streamlit imports it only
-    to show a picture: it stays out of the lockfile as long as no page shows one (pyproject.toml, [tool.uv])."""
+    """Pillow 13.0.0 has a vulnerability without a fix (CVE-2026-137940): the lockfile holds a later release or none.
+    Streamlit imports it only to show a picture, so while it is left out (pyproject.toml, [tool.uv]) no page
+    shows one."""
     import tomllib
 
-    settings = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["uv"]
-    if "pillow" not in settings.get("exclude-dependencies", []):
-        return  # back in the lockfile with its fix
     packages = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))["package"]
-    assert "pillow" not in {package["name"] for package in packages}
+    locked = [package["version"] for package in packages if package["name"] == "pillow"]
+    if locked:
+        assert all(tuple(int(part) for part in version.split(".")[:3]) > (13, 0, 0) for version in locked), locked
+        return
     pictures = re.compile(r"\bst\.(image|logo|camera_input|pyplot)\(|\bPIL\b")
     app = (ROOT / "src" / "xerscope").rglob("*.py")
     assert not [path.name for path in app if pictures.search(path.read_text(encoding="utf-8"))]
@@ -2050,7 +2067,7 @@ def test_the_sessions_script_writes_a_password_and_its_hash(tmp_path):
     import subprocess
 
     if not shutil.which("openssl") or not hasattr(os, "geteuid") or os.geteuid() != 0:
-        pytest.skip("sessions.sh needs openssl and root (it gives the files to the containers' account)")
+        missing("root", "sessions.sh needs openssl and root (it gives the files to the containers' account)")
     (tmp_path / "secrets").mkdir()
     shutil.copy(ROOT / "deploy" / "sessions.sh", tmp_path / "sessions.sh")
     subprocess.run(["sh", "sessions.sh"], cwd=tmp_path, check=True, capture_output=True)

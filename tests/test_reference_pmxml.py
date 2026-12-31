@@ -20,7 +20,8 @@ from xerscope.analysis.against_baseline.evm import ev_point
 from xerscope.analysis.schedule.baseline import Baseline
 from xerscope.xer import load_snapshot
 
-pytestmark = pytest.mark.oracle("p6")
+# both sides are baselines xerscope builds, so P6 gives the two files and no expected value
+pytestmark = pytest.mark.oracle("property")
 
 PAIRS = [
     ("mpxj/resource-rates-test.xer", "mpxj/resource-rates-test.xml"),

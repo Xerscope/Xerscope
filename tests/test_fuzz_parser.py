@@ -14,6 +14,9 @@ mutations of a valid file:
   ``build_snapshot`` accepts or refuses, or raises ``XerError``;
 - ``loads_standard`` (a custom standard in TOML) returns a ``Standard`` or raises ``ValueError``.
 
+An edited byte leaves almost no XML file well-formed, so the reader is also given files whose tags are kept and
+whose values alone change.
+
 ``HYPOTHESIS_PROFILE=ci`` runs 1000 examples per property instead of 200 (tests/conftest.py).
 
 A crash Hypothesis finds is recorded in ``REGRESSIONS`` with its minimal example and the audit
@@ -23,8 +26,10 @@ entries are the crashes the audit's fuzzing found, all fixed.
 
 from __future__ import annotations
 
+import re
+
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 from pmxmlkit import activity, baseline, pmxml_bytes
 from xerkit import clndr_data, xer_text
@@ -172,13 +177,68 @@ def test_former_crashes_stay_fixed(data: bytes):
     _load(data)
 
 
+def _element(tag: str, **fields) -> str:
+    return f"<{tag}>" + "".join(f"<{name}>{value}</{name}>" for name, value in fields.items()) + f"</{tag}>"
+
+
+# one element of each table the reader builds from a baseline, beside the calendar pmxml_bytes writes
 XML_BASE = pmxml_bytes(
-    [baseline("100", "BL1", [activity("A", "1", "2026-03-02T08:00:00", "2026-03-06T17:00:00", 40)])],
+    [
+        baseline(
+            "100",
+            "BL1",
+            [
+                activity("A", "1", "2026-03-02T08:00:00", "2026-03-06T17:00:00", 40),
+                activity("B", "2", "2026-03-09T08:00:00", "2026-03-13T17:00:00", 40),
+                _element("WBS", ObjectId="5", Code="W", Name="Works", SequenceNumber=1),
+                _element(
+                    "Relationship",
+                    ObjectId="7",
+                    PredecessorActivityObjectId="1",
+                    SuccessorActivityObjectId="2",
+                    Type="Finish to Start",
+                    Lag=8,
+                ),
+                _element(
+                    "ResourceAssignment",
+                    ObjectId="9",
+                    ActivityObjectId="1",
+                    ResourceObjectId="3",
+                    PlannedUnits=40,
+                    PlannedCost=500,
+                    PlannedStartDate="2026-03-02T08:00:00",
+                ),
+                _element("ActivityExpense", ObjectId="11", ActivityObjectId="2", PlannedCost=100),
+            ],
+        ),
+        _element("Resource", ObjectId="3", Id="R1", Name="Crew", ResourceType="Labor", CalendarObjectId="8"),
+    ],
     current_baseline="100",
 )
 XML_TOKENS = [b"<", b">", b"</", b"/>", b"&", b'"', b"<Activity>", b"</Activity>", b"<ObjectId>", b"<Calendar>",
               b"T08:00:00", b"-", b"\x00"]  # fmt: skip
-XML_INPUTS = st.one_of(st.binary(max_size=4096), mutated(XML_BASE, XML_TOKENS))
+XML_VALUE = re.compile(rb">([^<>]+)<")
+XML_VALUES = [b"", b"x", b"0", b"-1", b"1e999", b"nan", b"0.5.5", b"1,5", b"99999999999999999999", b"24:00", b"-1:00",
+              b"2026-13-40T99:99:99", b"0001-01-01T00:00:00", b"9999-12-31T23:59:59", b"2026-03-02T08:00:00+05:00",
+              b"Sunday", b"Completed", b"WBS Summary", b"1"]  # fmt: skip
+
+
+@st.composite
+def values_mutated(draw, base: bytes) -> bytes:
+    """``base`` with the text of a few elements replaced, its tags kept: the file stays XML, so the reader goes
+    past the syntax to the values."""
+    spans = [found.span(1) for found in XML_VALUE.finditer(base)]
+    chosen = draw(st.lists(st.sampled_from(spans), min_size=1, max_size=3, unique=True))
+    free_text = st.text(st.characters(codec="utf-8", categories=("L", "N", "P", "Zs"), exclude_characters="<>&"))
+    values = st.one_of(st.sampled_from(XML_VALUES), free_text.map(str.encode))
+    data = bytearray(base)
+    for first, end in sorted(chosen, reverse=True):  # from the end: the earlier spans do not move
+        data[first:end] = draw(values)
+    return bytes(data)
+
+
+XML_INPUTS = st.one_of(st.binary(max_size=4096), mutated(XML_BASE, XML_TOKENS))  # for the syntax: nearly all refused
+XML_VALUES_MUTATED = values_mutated(XML_BASE)  # for the reader behind the syntax
 
 TOML_BASE = template_text().encode()
 TOML_TOKENS = [b"[", b"]", b"[[metric]]\n", b"=", b'"', b"{", b"}", b",", b"\n", b"params = ", b"id = ", b"1",
@@ -186,18 +246,22 @@ TOML_TOKENS = [b"[", b"]", b"[[metric]]\n", b"=", b'"', b"{", b"}", b",", b"\n",
 TOML_INPUTS = st.one_of(st.binary(max_size=4096), mutated(TOML_BASE, TOML_TOKENS))
 
 
-def _load_pmxml(data: bytes) -> None:
+def _load_pmxml(data: bytes) -> bool:
+    """Tell whether ``data`` was read as a baseline; a clean refusal is False, any other exception the failure."""
     try:
         raw = read_pmxml_baseline(data, "fuzz.xml")
     except XerError:
-        return
+        return False
     assert isinstance(raw, RawXer)
     _snapshot(raw)
+    return True
 
 
 def test_the_bases_of_the_mutations_are_valid_files():
     """Mutations start from files the readers accept, so one edit reaches the code past the first check."""
-    assert isinstance(read_pmxml_baseline(XML_BASE, "base.xml"), RawXer)
+    raw = read_pmxml_baseline(XML_BASE, "base.xml")
+    assert set(raw.tables) == {"PROJECT", "PROJWBS", "TASK", "TASKPRED", "TASKRSRC", "PROJCOST", "CALENDAR", "RSRC"}
+    assert isinstance(build_snapshot(raw), Snapshot)
     assert isinstance(loads_standard(TOML_BASE, "base.toml"), Standard)
 
 
@@ -205,6 +269,27 @@ def test_the_bases_of_the_mutations_are_valid_files():
 @given(XML_INPUTS)
 def test_read_pmxml_baseline_returns_rawxer_or_xererror(data: bytes):
     _load_pmxml(data)
+
+
+@pytest.mark.oracle("property")
+@settings(max_examples=200)  # in CI too: most of these files are read to the end, about 0.2 s each
+@given(XML_VALUES_MUTATED)
+def test_a_changed_value_of_a_pmxml_gives_rawxer_or_xererror(data: bytes):
+    _load_pmxml(data)
+
+
+@pytest.mark.oracle("property")
+def test_a_quarter_at_least_of_the_changed_values_is_read_as_a_baseline():
+    """A floor on what the property above exercises: a file refused is not read to its end."""
+    read = []
+
+    @settings(max_examples=200, derandomize=True, database=None, deadline=None)
+    @given(XML_VALUES_MUTATED)
+    def draw(data: bytes):
+        read.append(_load_pmxml(data))
+
+    draw()
+    assert sum(read) >= len(read) / 4, f"{sum(read)} of {len(read)} inputs read"
 
 
 @pytest.mark.oracle("property")

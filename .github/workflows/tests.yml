@@ -29,7 +29,7 @@ permissions:
 #
 # XERSCOPE_REQUIRE names the evidence a job must have (tests/conftest.py `missing`): a test
 # that would skip for want of it fails instead, so a job cannot go green by skipping the
-# reference files, the P6 corpus or the MPXJ cross-check.
+# reference files, the P6 corpus, the MPXJ cross-check or the tests that need root.
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -73,8 +73,8 @@ jobs:
     timeout-minutes: 45  # the longest run took 22 minutes; without a limit a stuck run holds its runner for 6 hours
     env:
       XERSCOPE_REQUIRE: reference,p6-corpus
-      # The fuzz tests draw 1000 examples per property instead of 200 (tests/conftest.py): about
-      # one more minute of the two fuzz files, measured on 4 cores.
+      # The fuzz tests draw 1000 examples per property instead of 200 (tests/conftest.py): about one more
+      # minute of the two fuzz files. The P6 XML files whose values alone change keep 200, being slower to read.
       HYPOTHESIS_PROFILE: ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -101,6 +101,15 @@ jobs:
       # new one would run the same test again.
       - name: Tests (parser, model, CPM against P6, checks, app pages)
         run: uv run pytest -rs -n auto --dist loadfile --durations=10 --max-worker-restart=0 -o faulthandler_timeout=600 -o faulthandler_exit_on_timeout=true
+      # pki.sh and sessions.sh give files to the containers' accounts, so their tests need root and skip
+      # in the step above; here they run as root and fail rather than skip. One entry of the matrix is enough:
+      # the scripts are shell and openssl.
+      - name: Deploy scripts, run as root (keys, certificates, passwords, their modes and owners)
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
+        run: >-
+          sudo env XERSCOPE_REQUIRE=root PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -rs -p no:cacheprovider
+          tests/test_docker.py::test_the_pki_script_issues_four_certificates_its_ca_alone_verifies
+          tests/test_docker.py::test_the_sessions_script_writes_a_password_and_its_hash
       - name: CLI smoke test
         run: |
           uv run xerscope sample --out data/sample

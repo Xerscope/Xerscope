@@ -17,10 +17,13 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from askkit import kept
 from xerkit import snap, todo
+
+import xerscope
 
 pytestmark = pytest.mark.oracle("property")
 
@@ -49,8 +52,14 @@ def kept_tasks(text: str) -> list[str]:
 
 
 def kept_tasks_of_one_start(hash_seed: int) -> dict[str, list[str]]:
-    """Return what ``ONE_START`` prints in a process whose strings are hashed with ``hash_seed``."""
-    environment = {**os.environ, "PYTHONHASHSEED": str(hash_seed), "PYTHONPATH": os.pathsep.join(sys.path)}
+    """Return what ``ONE_START`` prints in a process whose strings are hashed with ``hash_seed``.
+
+    The child is given the two folders it imports from, the tests and the package under test: the whole import
+    path of this process can be longer than one environment variable may be.
+    """
+    folders = [Path(__file__).parent, Path(xerscope.__file__).parents[1]]
+    search_path = os.pathsep.join(str(folder) for folder in folders)
+    environment = {**os.environ, "PYTHONHASHSEED": str(hash_seed), "PYTHONPATH": search_path}
     command = [sys.executable, "-c", ONE_START]
     start = subprocess.run(command, env=environment, capture_output=True, text=True, check=False)
     assert start.returncode == 0, start.stderr

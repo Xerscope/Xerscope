@@ -151,20 +151,31 @@ def test_audited_settings_are_checked_like_a_standard_file(target, params, messa
             with_settings(metric, target, params)
 
 
+# which check has no set, and which has no Excluded list, is said here and not read from the result
+NO_CHECKED_SET = {"DCMA-12", "DCMA-13", "06A401a"}  # pass or fail tests
+NO_EXCLUDED_LIST = {"INT-03"}  # counts assignments, which have no list of the excluded
+
+
 def test_sets_partition_the_file(store):
-    """Counted + checked-not-counted = checked, and checked + excluded = the file's activities
-    (or relationships), for every check whose counted rows are checked rows."""
+    """Counted in the checked set + checked-not-counted = checked, and checked + excluded = the file's activities
+    (or relationships)."""
     from xerscope.analysis.quality.audit import _key, split
 
     snapshot = store.latest
     for standard in builtin_standards().values():
         for result in run_standard(standard, AnalysisContext(snapshot, store, Baseline.from_snapshot(store.first))):
-            sets = split(result, snapshot)
-            if sets is None or sets.excluded is None or sets.counted_outside:
-                continue
             name = f"{standard.id} {result.metric.id}"
+            sets = split(result, snapshot)
+            if result.metric.id in NO_CHECKED_SET:
+                assert sets is None, name
+                continue
+            assert sets is not None, name
             counted = set(_key(sets.counted, sets.subject)) if not sets.counted.empty else set()
-            assert len(counted) + len(sets.not_counted) == result.denominator, name
+            assert len(counted) - sets.counted_outside + len(sets.not_counted) == result.denominator, name
+            if result.metric.id in NO_EXCLUDED_LIST:
+                assert sets.excluded is None, name
+                continue
+            assert sets.excluded is not None, name
             universe = snapshot.activities if sets.subject == "activities" else snapshot.relationships
             assert result.denominator + len(sets.excluded) == len(universe), name
 
