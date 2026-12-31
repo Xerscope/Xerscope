@@ -27,30 +27,43 @@ function redrawList(bar, field) {
 
 const plainText = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-// [the field, how many rows it finds]; Enter goes to the next one, Shift+Enter to the one before: `goTo(row)`
-function findBox(rows, goTo) {
+// [the field, how many rows it finds]; Enter goes to the next one, Shift+Enter to the one before: `goTo(row)`.
+// `kept`: { text, matchId }, what was typed and the row reached, kept by the caller from one drawing to the next
+function findBox(rows, kept, goTo) {
   const find = element("input", "find");
   find.type = "search";
   find.placeholder = "Find a task";
   find.setAttribute("aria-label", "Find a Task ID, a name or a WBS node; Enter goes to the next one");
+  find.value = kept.text || "";
   const found = withAttributes(element("span", "label"), { role: "status" });
   const showFound = (text) => found.replaceChildren(element("span", null, text));
   const matchingRows = () => {
     const wanted = plainText(find.value.trim());
     return wanted ? rows.filter((row) => plainText(row.code + " " + row.name).includes(wanted)) : [];
   };
-  let matchIndex = -1;
+  // the place of the row reached among the matches, -1 when none is: a filter moves it or takes the row away
+  const reachedIndex = (matches) => matches.findIndex((row) => row.id === kept.matchId);
+  const showCount = () => {
+    const matches = matchingRows();
+    const index = reachedIndex(matches);
+    if (!find.value.trim()) showFound("");
+    else if (index >= 0) showFound(index + 1 + " of " + matches.length);
+    else showFound(matches.length + " found" + (matches.length ? ", Enter to go" : ""));
+  };
+  showCount();
   find.addEventListener("input", () => {
-    matchIndex = -1;
-    const count = matchingRows().length;
-    showFound(find.value.trim() ? count + " found" + (count ? ", Enter to go" : "") : "");
+    kept.text = find.value;
+    delete kept.matchId;
+    showCount();
   });
   find.addEventListener("keydown", (event) => {
     const matches = matchingRows();
     if (event.key !== "Enter" || !matches.length) return;
-    matchIndex = (matchIndex + (event.shiftKey ? matches.length - 1 : 1)) % matches.length;
-    showFound(matchIndex + 1 + " of " + matches.length);
-    goTo(matches[matchIndex]);
+    const step = event.shiftKey ? matches.length - 1 : 1;
+    const row = matches[(reachedIndex(matches) + step) % matches.length];
+    kept.matchId = row.id;
+    showCount();
+    goTo(row);
   });
   return [find, found];
 }

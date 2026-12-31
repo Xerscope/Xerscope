@@ -7,8 +7,10 @@ scrolled to; the header, the bars and the data-date line move together while the
 line is centred on opening and the date under the centre is kept when the scale changes; the tooltip and the
 links stay aligned after a scroll, a click opens the task and keeps the scroll, unless its bar is out of view;
 Whole project and the scale after it give back the scroll, the branches and the width; the separator and Fit
-names; the width of a column; a click answered at once; the arrow keys and a touch scroll; the Tasks page,
-which has no timeline; the pages on a screen scaled at 300 %; no console error.
+names; the width of a column; a click answered at once; what is typed in Find a task, over a pick and over the
+relationships arriving; the focus after a neighbour, a closed sheet and Esc; every column of a narrow page; the
+arrow keys and a touch scroll; the Tasks page, which has no timeline; the pages on a screen scaled at 300 %; no
+console error.
 
     uv sync --locked --group accessibility
     uv run playwright install chromium
@@ -905,9 +907,9 @@ relationship_changes.relationship_changes = slowed
 COUNTED = re.compile(r"Longest path · \d+")  # the link bar once the relationships are there: each choice with its count
 
 
-def links_after_a_click(browser, check) -> None:
-    """A click on a filter while the chart waits for its relationships stops the run that computes them: they
-    still arrive, and the wait ends."""
+@contextlib.contextmanager
+def waiting_gantt(browser):
+    """(page, the note that the relationships are being computed) of an app of its own, slowed there."""
     with tempfile.TemporaryDirectory() as folder, contextlib.ExitStack() as stack:
         Path(folder, "sitecustomize.py").write_text(SLOWED, encoding="utf-8")
         path = os.pathsep.join(filter(None, [folder, os.environ.get("PYTHONPATH")]))
@@ -922,6 +924,14 @@ def links_after_a_click(browser, check) -> None:
         waiting = page.locator("#gantt .relations .pending")
         waiting.wait_for(timeout=60_000)
         page.wait_for_timeout(700)  # the run the chart asked for is computing
+        yield page, waiting
+        page.close()
+
+
+def links_after_a_click(browser, check) -> None:
+    """A click on a filter while the chart waits for its relationships stops the run that computes them: they
+    still arrive, and the wait ends."""
+    with waiting_gantt(browser) as (page, waiting):
         check("the chart waits for its relationships while they are computed", waiting.count() == 1)
         page.get_by_role("button", name="Filters").click()
         page.get_by_text("Hide LOE").click()
@@ -931,7 +941,22 @@ def links_after_a_click(browser, check) -> None:
             print(f"      {type(error).__name__}", flush=True)
         bar = " ".join(page.locator("#gantt .relations").inner_text().split())
         check(f"after a click during the wait, the relationships arrive ({bar})", bool(COUNTED.search(bar)))
-        page.close()
+
+
+def find_through_the_wait(browser, check) -> None:
+    """What is typed in "Find a task" while the chart waits for its relationships stays, the keyboard and the
+    caret with it, when the page's answer draws the chart again (WCAG 2.2 SC 2.4.3, focus order)."""
+    with waiting_gantt(browser) as (page, waiting):
+        find = page.locator("#gantt .find")
+        find.click()
+        page.keyboard.type("Fond")
+        page.keyboard.press("ArrowLeft")
+        check("the chart still waits once the text is typed", waiting.count() == 1)
+        waiting.wait_for(state="detached", timeout=(4 * SLOW_S + 10) * 1000)
+        page.wait_for_timeout(600)
+        page.keyboard.type("X")
+        value = find.input_value()
+        check(f"Find keeps its text, focus and caret when the relationships arrive ({value!r})", value == "FonXd")
 
 
 def whole_project(gantt, check) -> None:
@@ -1188,6 +1213,193 @@ def click_keeps_focus(gantt, check) -> None:
     )
 
 
+def find_keeps_its_text(gantt, check) -> None:
+    """A pick runs the page again: "Find a task" keeps its text and its place among the matches, so that Enter
+    goes on to the next one."""
+    page, root = gantt.page, gantt.root
+    gantt.press("Expand all")
+    find, found = root.locator(".find"), root.locator(".toolbar.views [role=status]")
+    find.fill("on")
+    find.press("Enter")
+    page.wait_for_timeout(500)
+    said = found.text_content()
+    root.locator(".gcol .row.task:not(.sel) .name").first.click()
+    settle(page)
+    kept = f"{find.input_value()!r}, {found.text_content()!r}"
+    check(f"Find keeps its text and place after a pick ({kept})", kept == f"'on', {said!r}")
+    find.press("Enter")
+    page.wait_for_timeout(500)
+    after = found.text_content()
+    check(f"and Enter goes to the next match ({said} -> {after})", after == said.replace("1 of", "2 of"))
+    matches_over_a_filter(gantt, check)
+    find.fill("")
+
+
+def matches_over_a_filter(gantt, check) -> None:
+    """ "k of n" is the place of the match reached, also once a filter has changed the rows: the demo's level of
+    effort task, which "Hide LOE" leaves out, holds "on" and stands before the last match."""
+    page, root = gantt.page, gantt.root
+    find, found = root.locator(".find"), root.locator(".toolbar.views [role=status]")
+
+    def said() -> str:
+        page.wait_for_timeout(500)
+        return found.text_content()
+
+    def switch_hide_loe() -> str:
+        page.get_by_role("button", name="Filters").click()
+        page.get_by_text("Hide LOE", exact=True).click()
+        page.keyboard.press("Escape")
+        settle(page)
+        return said()
+
+    find.fill("")
+    find.fill("on")
+    count = int(said().split()[0])
+    for _ in range(count):
+        find.press("Enter")
+    at_last, shown = said(), switch_hide_loe()
+    place = f"{count + 1} of {count + 1}"
+    check(f"a task the filter adds before the match moves its place ({at_last} -> {shown})", shown == place)
+    find.press("Shift+Enter")
+    at_loe, hidden = said(), switch_hide_loe()
+    check(f"a match filtered out is not counted ({at_loe} -> {hidden})", hidden == f"{count} found, Enter to go")
+
+
+# the control of the chart that has the keyboard: its class and its text or name, "outside" when none has
+ON = """root => {
+  const active = root.getRootNode().activeElement;
+  if (!active || !root.contains(active)) return 'outside';
+  return (active.className || active.tagName) + ' ' + (active.getAttribute('aria-label') || active.textContent);
+}"""
+
+
+def focus_after_the_sheet(gantt, check) -> None:
+    """A neighbour opened, the sheet closed and full screen left with Esc keep the keyboard in the chart: on the
+    new sheet's heading, on the task's row, on the button that opened it (WCAG 2.2 SC 2.4.3, ARIA APG Dialog)."""
+    page, root = gantt.page, gantt.root
+
+    def press(control, key: str) -> None:
+        control.focus()
+        page.keyboard.press(key)
+        settle(page)
+
+    gantt.press("Expand all")
+    gantt.scroller.evaluate("scroller => { scroller.scrollTop = 0; }")
+    card = root.locator(".panel .neighbour:enabled")
+    for index in range(1, 12):  # a task with a neighbour
+        root.locator(".gcol .row.task .name").nth(index).click()
+        settle(page)
+        if card.count():
+            break
+    before = root.locator(".panel .code").inner_text()
+    press(card.first, "Enter")
+    code, on = root.locator(".panel .code").inner_text(), root.evaluate(ON)
+    name = root.locator(".panel h2").inner_text()
+    check(f"a neighbour opened ({before} -> {code}): the keyboard is on its name ({on})", code != before and name in on)
+    press(root.get_by_role("button", name="Close the task"), "Enter")
+    row, on = root.evaluate(ACTIVE_ROW), root.evaluate(ON)
+    held = row["focused"] and row["code"] == code and row["inSight"]
+    check(f"the sheet closed: the keyboard is on the row of {code} ({on}, row {row['code']})", held)
+    for where in (".gcol", ".find"):
+        press(root.get_by_role("button", name="Full screen", exact=True), "Enter")
+        press(root.locator(where), "Escape")
+        on = root.evaluate(ON)
+        check(f"Esc in full screen, from {where}: the keyboard is on its button ({on})", on.endswith("Full screen"))
+
+
+# the column titles, and the columns of the first WBS row and first task, that cannot be read: not drawn, cut, or under
+# something once the rows are scrolled sideways to them, the name of the row no longer in place included
+UNREAD = """root => {
+  const scroller = root.querySelector('.scroll'), shadow = root.getRootNode(), unread = [];
+  const rows = ['.ghead', '.gcol .row.wbs', '.gcol .row.task'].map(part => root.querySelector(part));
+  for (const row of rows) {
+    const [name, ...cells] = row.children;
+    cells.filter(cell => cell.textContent).forEach(cell => {
+      const kind = row.matches('.ghead') ? 'title' : row.matches('.wbs') ? 'WBS' : 'task';
+      const column = kind + ' ' + (cell.getAttribute('aria-label') || cell.textContent);
+      if (getComputedStyle(cell).display === 'none') { unread.push(column); return; }
+      row.scrollIntoView({block: 'center', inline: 'nearest'});
+      scroller.scrollLeft = 0;
+      const right = () => scroller.getBoundingClientRect().left + scroller.clientLeft + scroller.clientWidth;
+      scroller.scrollLeft = Math.max(0, cell.getBoundingClientRect().right - right());
+      const box = cell.getBoundingClientRect(), kept = name.getBoundingClientRect();
+      const at = shadow.elementFromPoint(box.right - 8, box.top + box.height / 2);
+      const isShort = part => part.clientWidth > 0 && part.scrollWidth > part.clientWidth + 1;
+      const isCut = box.right > right() + 1 || [cell, ...cell.children].some(isShort);
+      const isNameGone = Math.abs(kept.left - scroller.getBoundingClientRect().left - scroller.clientLeft) > 1;
+      if (isCut || isNameGone || !cell.contains(at)) unread.push(column);
+    });
+  }
+  scroller.scrollLeft = 0;
+  return unread;
+}"""
+NARROW_PX = (640, 390, 320)  # 320 px is 1280 px at 400 % zoom (WCAG 2.2 SC 1.4.10)
+
+
+def columns_readable(gantt, check, page_name: str) -> None:
+    """On a narrow page every column of every row can be read, the name of the row beside it (WCAG 2.2 SC 1.4.10)."""
+    page = gantt.page
+    size = page.viewport_size
+    for width in NARROW_PX:
+        page.set_viewport_size({"width": width, "height": size["height"]})
+        page.wait_for_timeout(700)
+        unread = gantt.root.evaluate(UNREAD)
+        said = ", ".join(unread) or "none"
+        check(f"{page_name} at {width} px: every column can be read (not: {said})", not unread)
+    page.set_viewport_size(size)
+    page.wait_for_timeout(700)
+
+
+def narrow_columns(gantt, check, phone) -> None:
+    """The Gantt on a phone, where the grid keeps the names and the timeline beside them."""
+    if not phone:
+        return
+    gantt.press("Expand all")
+    columns_readable(gantt, check, "Gantt")
+    # a task's sheet open: the state in which a narrow chart drops the columns of a wide one
+    gantt.root.locator(".gcol .row.task .name").first.click()
+    settle(gantt.page)
+    columns_readable(gantt, check, "Gantt with a task's sheet")
+    gantt.root.get_by_role("button", name="Close the task").click()
+    settle(gantt.page)
+
+
+def scrolled_sideways(gantt, check) -> None:
+    """The Tasks grid on a phone: its columns scroll sideways by the finger and by the arrow keys, and the place
+    is kept over the arrow keys of the tree grid and over a pick."""
+    page, scroller = gantt.page, gantt.scroller
+
+    def left() -> float:
+        return scroller.evaluate("scroller => scroller.scrollLeft")
+
+    scroller.focus()
+    for _ in range(3):
+        page.keyboard.press("ArrowRight")
+    page.wait_for_timeout(500)
+    by_keys = left()
+    check(f"Tasks page: ArrowRight on the box of the rows scrolls the columns ({by_keys:.0f} px)", by_keys > 0)
+    tab_to_the_rows(gantt)  # Tab goes through the column edges, which scroll into sight
+    scroller.evaluate("(scroller, left) => { scroller.scrollLeft = left; }", by_keys)
+    before = gantt.root.evaluate(ACTIVE_ROW)["index"]
+    page.keyboard.press("ArrowDown")
+    page.wait_for_timeout(300)
+    moved = gantt.root.evaluate(ACTIVE_ROW)["index"]
+    said = f"row {before} -> {moved}, {left():.0f} px"
+    check(f"Tasks page: Down moves over the rows, the columns stay ({said})", moved == before + 1 and left() == by_keys)
+    scroller.evaluate("(scroller, left) => { scroller.scrollLeft = left; }", by_keys)
+    # by the pointer, where the name stands: a locator's click would first scroll to where its row begins
+    name = gantt.root.locator(".gcol .row.task:not(.sel) .name").first
+    name.evaluate("name => name.scrollIntoView({block: 'center', inline: 'nearest'})")
+    at = name.bounding_box()
+    page.mouse.click(at["x"] + 60, at["y"] + at["height"] / 2)
+    settle(page)
+    check(f"Tasks page: a pick keeps the columns scrolled ({left():.0f} px)", left() == by_keys)
+    box, before = scroller.bounding_box(), left()
+    swipe_left(page, box["x"] + box["width"] - 30, box["y"] + 100, 80)
+    page.wait_for_timeout(500)
+    check(f"Tasks page: a touch swipe scrolls the columns ({before:.0f} -> {left():.0f} px)", left() > before)
+
+
 def keyboard_and_touch(gantt, check, phone) -> None:
     """The scroller takes the arrow keys, and a finger on the timeline scrolls it."""
     page = gantt.page
@@ -1344,10 +1556,11 @@ def tasks_page(page, check) -> None:
     unsaid = gantt.root.locator(UNSAID_WIDTH).count()
     check(f"Tasks page: every column says its width before any focus ({unsaid} do not)", unsaid == 0)
     wide = state["grid"] > 0.8 * gantt.root.bounding_box()["width"]
+    is_narrow = size["width"] <= NARROW_PX[0]  # the columns scroll sideways there
     detail = f"timeline {shown}, overflow {state['overflow']:.0f} px, {state['rows']} rows, {separators} separator"
     check(
         f"Tasks page: the grid alone, across the page ({detail}, grid {state['grid']:.0f} px)",
-        shown == "none" and state["overflow"] <= 0 and state["rows"] > 0 and not separators and wide,
+        shown == "none" and (is_narrow or state["overflow"] <= 0) and state["rows"] > 0 and not separators and wide,
     )
     gantt.press("Expand all")
     gantt.root.evaluate("root => { window.keptRows = root.getRootNode().xsDrawn.rows; }")
@@ -1357,12 +1570,15 @@ def tasks_page(page, check) -> None:
     are_kept = gantt.root.evaluate("root => root.getRootNode().xsDrawn.rows === window.keptRows")
     picked = gantt.root.locator(".gcol .row.task.sel").count()
     check(f"Tasks page: a click and Next task send no row again ({picked} picked)", are_kept and picked == 1)
+    if is_narrow:
+        columns_readable(gantt, check, "Tasks page")
+        scrolled_sideways(gantt, check)
     if page.evaluate(HAS_HOVER):
         wheel_over_tasks_tooltip(gantt, check)
 
 
 def wheel_over_tasks_tooltip(gantt, check) -> None:
-    """The Tasks grid does not scroll sideways, hiding what a narrow page cuts: neither does it under a tooltip."""
+    """The Tasks grid does not scroll sideways above 640 px, hiding what is cut: neither does it under a tooltip."""
     page, tip = gantt.page, gantt.root.locator(".tip")
     size = page.viewport_size
     page.set_viewport_size({"width": 800, "height": 700})
@@ -1417,6 +1633,7 @@ def run_suite(browser, address, theme, size, shots, check, only=None, units=1) -
         (moves_together, (gantt, check)),
         (keeps_the_centre, (gantt, check, phone)),
         (keyboard_and_touch, (gantt, check, phone)),
+        (narrow_columns, (gantt, check, phone)),
         (picked_stays_in_sight, (gantt, check)),
         (bar_brought_in_sight, (gantt, check)),
         (stays_aligned, (gantt, check)),
@@ -1436,6 +1653,8 @@ def run_suite(browser, address, theme, size, shots, check, only=None, units=1) -
         (lists_keep_focus, (gantt, check)),
         (row_keyboard, (gantt, check)),
         (click_keeps_focus, (gantt, check)),
+        (find_keeps_its_text, (gantt, check)),
+        (focus_after_the_sheet, (gantt, check)),
         (bar_contrast, (gantt, check)),
         (menu_and_tabs, (gantt, check)),
         *([] if phone else [(scaled_pages, (gantt, check)), (scaled_gantt, (gantt, check))]),
@@ -1486,9 +1705,10 @@ def main(argv=None) -> int:
             for size in ([args.size] if args.size else WIDTHS)
             for error in run_suite(browser, address, theme, size, args.shots, check, args.only, args.units)
         ]
-        if not args.only:  # its own app, slowed: not in a part of the checks
-            print("-- a click while the relationships are computed", flush=True)
-            links_after_a_click(browser, check)
+        for alone in (links_after_a_click, find_through_the_wait):  # each its own app, slowed
+            if args.only in (None, "all", alone.__name__):
+                print(f"-- {alone.__name__}", flush=True)
+                alone(browser, check)
         browser.close()
     check(f"no console error ({len(errors)}){': ' + errors[0] if errors else ''}", not errors)
     return 0 if all(results) else 1

@@ -806,6 +806,7 @@ def test_gantt_view_state_is_applied_by_one_function():
         assert script.count(f"{applier}()") == 1, applier
     assert script.count("applyView()") == 1  # render, the one function every change goes through
     assert script.count('setProperty("--tl-w"') == 1 and script.count("scroll.scrollLeft =") == 1
+    assert not re.search(r"scroll\.scroll(To|By)\([^)]*\bleft\b", script)  # no other spelling of that write
     assert script.count("windowStartMs =") == 1 and script.count("windowEndMs =") == 1  # declared, never moved
     for derived in ("timescale", "pxPerDay", "timelinePx"):
         assert script.count(f"{derived} =") == 2, derived  # declared in the view state, given by applyScale

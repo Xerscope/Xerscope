@@ -16,10 +16,13 @@ export default function (component) {
   const { rows, links: sentLinks } = host.xsDrawn;
   const root = host.querySelector("#gantt");
   const dialog = host.querySelector("dialog.cover"); // covers the page with the chart (page_cover.js)
-  // the rows, or the box that scrolls them (a click in the timeline), take the focus again once drawn: a pick
-  // runs the page again
+  // the rows, the box that scrolls them (a click in the timeline), "Find a task", with its caret, or the name in the
+  // task's sheet take the focus again once drawn: a pick, or the relationships arriving, runs the page again
   const focused = root.getRootNode().activeElement;
-  const focusedPart = [".gcol", ".scroll"].find((part) => focused && focused === root.querySelector(part));
+  const kept = [".gcol", ".scroll", ".find", ".panel h2"].find((part) => focused && focused === root.querySelector(part));
+  // a neighbour picked in the sheet: its card goes with the sheet, the keyboard goes to the name in the new one
+  const focusedPart = focused?.matches(".neighbour") && root.contains(focused) ? ".panel h2" : kept;
+  const caret = focusedPart === ".find" ? [focused.selectionStart, focused.selectionEnd] : null;
   root.replaceChildren(); // drawn again from scratch when the data change
   root.style.height = payload.height + "px";
   // page colours come from the theme in gantt.css; the bars' from the data
@@ -139,6 +142,8 @@ export default function (component) {
   //   host.xsFit:        [startMs, finishMs] the timeline frames (the sequence of the task picked), until a scale is picked
   //   host.xsSide:       what stands beside the chart: "task" (the one picked), "changes" or nothing
   //   host.xsColumnPx:   the widths of the columns the viewer set (gantt_columns.js)
+  //   host.xsScrollX:    how far the grid alone is scrolled sideways, to its columns
+  //   host.xsFind:       what is typed in "Find a task" and the match reached (gantt_bar.js)
   host.xsColumnPx ||= {};
   const columnSet = gridColumns(root, columns, host.xsColumnPx, () => gridHeader.offsetWidth, () => {
     if (payload.timeline) host.xsGridPx ||= gridColumn.offsetWidth; // the grid keeps its width: the name gives way
@@ -186,10 +191,12 @@ export default function (component) {
     // + 4 px: widths are fractional, and a label 1 px short of its width is cut with an ellipsis
     return Math.ceil(widest) + 4;
   };
-  // The number columns are hidden under "Whole project" and, by gantt.css, on a narrow page: what
-  // the stylesheet does is read from the header, so the breakpoint is written in one place only.
+  // The number columns are hidden under "Whole project" and, by gantt.css, beside a task's sheet on a narrow chart;
+  // on a narrow page they stand under the name and take no width of their own. What the stylesheet does is read
+  // from the header, so the breakpoints are written in one place only.
   const areColumnsShown = () => {
     if (isWhole() || !columns.length) return false;
+    if (getComputedStyle(gridHeader).getPropertyValue("--under-name")) return false;
     return getComputedStyle(gridHeader.children[1]).display !== "none";
   };
   const shownColumnsPx = () => (areColumnsShown() ? columnSet.totalPx() : 0);
@@ -233,9 +240,14 @@ export default function (component) {
   // Near an end of the project the browser stops short of the centre asked. That place is not one
   // the viewer went to either: kept, it would move the view at each change of scale.
   let placedScrollPx = null;
+  // the one place that writes the sideways scroll; the grid alone has no date there, only its columns
   const applyScroll = () => {
-    if (host.xsCentreMs === null) return;
-    scroll.scrollLeft = Math.round(((host.xsCentreMs - windowStartMs) / DAY_MS) * pxPerDay - timelineViewPx() / 2);
+    let leftPx = host.xsScrollX || 0;
+    if (payload.timeline) {
+      if (host.xsCentreMs === null) return;
+      leftPx = Math.round(((host.xsCentreMs - windowStartMs) / DAY_MS) * pxPerDay - timelineViewPx() / 2);
+    }
+    scroll.scrollLeft = leftPx;
     placedScrollPx = scroll.scrollLeft;
   };
   const rememberCentre = () => {
@@ -245,9 +257,10 @@ export default function (component) {
     host.xsCentreMs = windowStartMs + ((scroll.scrollLeft + timelineViewPx() / 2) / pxPerDay) * DAY_MS;
   };
   const applyView = () => {
-    if (!payload.timeline) return; // the grid alone has no scale, scroll or separator
-    applyGridWidth();
-    applyScale();
+    if (payload.timeline) { // the grid alone has no scale or separator
+      applyGridWidth();
+      applyScale();
+    }
     applyScroll();
   };
 
@@ -385,7 +398,8 @@ export default function (component) {
       scroll.scrollTop = 0;
     }));
   };
-  viewBar.append(...findBox(rows, (row) => showRow(row)), element("span", "gap"), modes);
+  host.xsFind ||= {};
+  viewBar.append(...findBox(rows, host.xsFind, (row) => showRow(row)), element("span", "gap"), modes);
   const scaleBar = element("div", "scales");
   const showScalePicker = () => {
     const choices = Object.keys(SCALES).map((name) => [name, name[0].toUpperCase() + name.slice(1)]);
@@ -408,7 +422,12 @@ export default function (component) {
   const fullButton = actionButton(null, () => setFull(!isFull()));
   fullButton.title = "The chart over the whole page. Esc, or this button again, brings the page back.";
   dialog.setAttribute("aria-label", "Gantt, full screen");
-  dialog.onclose = () => { if (isFull() && !dialog.open) setFull(false); }; // Esc, which the browser handles
+  // Esc, which the browser handles: the keyboard goes back to the button that opened the full screen
+  dialog.onclose = () => {
+    if (!isFull() || dialog.open) return;
+    setFull(false);
+    fullButton.focus();
+  };
   const panelButton = actionButton(`Changes (${changedLinks.length})`, () => setSide(host.xsSide === "changes" ? null : "changes"));
   panelButton.title = "The relationships added, deleted or changed since the update compared with.";
   if (payload.timeline) viewBar.append(scaleBar, ...(payload.hasLogic ? [panelButton] : []), fullButton);
@@ -826,7 +845,7 @@ export default function (component) {
     openTask: (code) => setTriggerValue("opened", code),
     trace: () => askTrace(payload.task.code, false),
     showHistory: () => askTrace(payload.task.code, true),
-    close: () => setSide(null),
+    close: () => { setSide(null); goToPickedRow(); },
   };
   const showSide = () => {
     const side = sideShown();
@@ -836,6 +855,13 @@ export default function (component) {
     panelButton.setAttribute("aria-pressed", String(side === "changes"));
     if (side === "task") panel.replaceChildren(...taskSheet(payload.task, taskActions));
     if (side === "changes") panel.replaceChildren(...changeList(changedLinks, byId, payload.logicSince, goToChange));
+  };
+
+  // the sheet closed: the keyboard goes to the row of its task, among the rows
+  const goToPickedRow = () => {
+    host.xsActive = pickedId;
+    keys.mark();
+    gridColumn.focus({ preventScroll: true });
   };
 
   // the click answered at once: the row marked, its sheet opened; its relationships come with the page's answer
@@ -933,6 +959,7 @@ export default function (component) {
     tip.hide();
     rememberCentre();
     host.xsScroll = scroll.scrollTop;
+    if (!payload.timeline) host.xsScrollX = scroll.scrollLeft; // the columns of the grid alone, on a narrow page
     overview.placeFrame();
     if (pending) return;
     pending = true;
@@ -966,7 +993,10 @@ export default function (component) {
   showSelected();
   if (isPickNew && byId.get(pickedId)?.kind === "task") showBar(byId.get(pickedId)); // picked in the Task list or in Trace Logic
   drawWindow(false);
-  if (focusedPart) root.querySelector(focusedPart).focus({ preventScroll: true });
+  // a sheet that is not there leaves the keyboard on the rows
+  const toFocus = focusedPart && (root.querySelector(focusedPart) || gridColumn);
+  toFocus?.focus({ preventScroll: true });
+  if (caret) toFocus.setSelectionRange(...caret);
   return () => {
     roomObserver.disconnect();
     window.removeEventListener("scroll", tip.hide);

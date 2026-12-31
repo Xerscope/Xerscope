@@ -28,7 +28,8 @@ function taskSheet(task, actions) {
   const close = actionButton("×", actions.close, "close");
   close.setAttribute("aria-label", "Close the task");
   top.append(element("span", "code", task.code), close);
-  const nodes = [top, element("h2", null, task.name), element("div", null, task.when)];
+  const name = withAttributes(element("h2", null, task.name), { tabindex: "-1" }); // takes the focus after a neighbour
+  const nodes = [top, name, element("div", null, task.when)];
   if (task.float) nodes.push(element("div", task.isNegative ? "late" : "names", task.float));
   const trace = actionButton("Open Trace Logic", actions.trace, "primary");
   trace.title = "The task between all its predecessors and its successors. A long press on a task of the chart does the same.";

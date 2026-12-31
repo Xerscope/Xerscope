@@ -207,6 +207,13 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   was at 1.7:1 on the light theme.
 - Gantt: a choice made from the keyboard in **Rows**, **Scale** or **Relationships** keeps the focus on that list. It
   fell back to the page (WCAG 2.2 SC 3.2.2).
+- Gantt and Tasks grid: **Find a task** keeps what is typed, and the match reached, when a task is picked or the
+  relationships arrive; typed in while they are computed, it keeps the keyboard and the caret too (WCAG 2.2 SC 2.4.3).
+- Gantt and Tasks grid: the keyboard stays in the chart when a task's sheet is closed (on the task's row), when a
+  task is picked in it (on the name in the new sheet) and when `Esc` leaves the full screen (on **Full screen**).
+- Gantt and Tasks grid: at 640 px and below, a phone or a screen zoomed to 400 %, every column stays readable (WCAG 2.2
+  SC 1.4.10): the Gantt's **Float** and **Finish** stand under each name, the Tasks columns scroll sideways beside the
+  names, which stay in place.
 - Trace Logic: a relationship whose driving flag is not known (an update that cannot be scheduled, a level of effort's
   relationship) says so. It was written "not driving: another relationship sets the dates".
 - An expected finish that leaves no working time after the remaining start no longer empties an

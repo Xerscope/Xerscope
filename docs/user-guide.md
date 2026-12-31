@@ -776,7 +776,10 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
    since the update compared with); solid when driving, dashed when not (see [Driving
    relationships](#driving-relationships)). **Changes** lists what changed in the relationships. To
    resize a column, drag the left edge of its title, or reach the edge with `Tab` and press the
-   arrow keys; a double click gives its first width back. From the keyboard, `Tab` reaches the rows: the
+   arrow keys; a double click gives its first width back. On a narrow page (640 px and below, a phone or a
+   screen zoomed to 400 %), **Float (wd)** and **Finish** stand under each name; on the **Tasks** page the
+   columns scroll sideways beside the names, which stay in place (swipe, or `Tab` to the box of the rows
+   and use the arrow keys). From the keyboard, `Tab` reaches the rows: the
    up and down arrows, `Home` and `End` move over them, the right arrow opens a WBS row, the left arrow
    closes it or goes to the row above it in the WBS, `Enter` or `Space` does what a click does. A click
    on a name gives the keys to the rows too; to scroll the timeline with the arrows, click in the timeline.
