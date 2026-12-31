@@ -28,6 +28,8 @@ The XER format is tab-separated:
   names characters `splitlines()` would break on.
 - **Rows:** padded or cut to the field count of the `%F` line as they are appended; `%R` rows outside
   a named `%T` table are skipped, with a warning.
+- **Lines with no tag:** passed over and counted per table, as a warning: a line break inside a value
+  cuts its row, the first part padded and the rest lost.
 - **Values:** everything is kept as **strings**. The parser knows the format, not P6.
 - **Structure P6 never writes:** a table written twice or a column named twice in a `%F` line
   raises `XerError`; so does a file with neither `ERMHDR` header nor table. Lines after `%E` are
@@ -87,7 +89,7 @@ reference files. Each P6 rule lives in one place:
 The frames may carry more (raw XER columns); the lists are a floor, not a filter.
 
 **Value checks.** `xer/validate.py` holds one function per rule on a file's values (`unique_rows`,
-`unreadable_cells`, `bounded_sequence`, `usable_hours`, `nonnegative_remaining`, `placeholder_clashes`…):
+`unreadable_cells`, `blank_activity_ids`, `bounded_sequence`, `usable_hours`, `nonnegative_remaining`, `placeholder_clashes`…):
 each repairs the frame the way the rule says (a duplicate key keeps its first row, an unusable number
 reads as 0, an unknown link type is dropped) and adds one line to the snapshot's warnings, so the CPM,
 the checks and the pages receive values that are unique, finite and bounded. Nothing there reads P6

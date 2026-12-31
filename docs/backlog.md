@@ -205,9 +205,7 @@ identical (79 differ).
       Flan-T5-small on synthetic pairs under ONNX Runtime; or a GPU host on the tailnet. The
       measurement client has been removed: a new measurement needs one again.
 - [ ] Parser: a tab inside a text value shifts the row's later fields (only fields beyond
-      the %F width are warned of); a line break inside one cuts the row, its first part padded
-      and the rest passed over, without a warning. None in the 407 XER files of
-      `tests/reference`.
+      the %F width are warned of). None in the 407 XER files of `tests/reference`.
 
 ## Deployment and CI
 

@@ -1360,6 +1360,7 @@ def _task_frame(inputs: _BuildInputs, wbs: pd.DataFrame, options: dict) -> pd.Da
         + TASK_DATE_COLS
         + TASK_NUM_COLS,
     )
+    validate.blank_activity_ids(tasks["task_code"], source, inputs.warnings)
     _typed_dates(tasks, TASK_DATE_COLS, "TASK", inputs)
     _typed_numbers(tasks, TASK_NUM_COLS, "TASK", inputs)
     # The remaining duration drives the CPM and the % complete: unusable values read as 0, said once.
@@ -1722,6 +1723,43 @@ def _parser_warnings(raw: RawXer) -> list[LoadWarning]:
     return [LoadWarning(STRUCTURE, note, raw.source) for note in raw.warnings]
 
 
+def axis_date_range(snapshot: Snapshot):
+    """Return the first and last day of the time axes.
+
+    The earliest and latest activity dates and data date of the file, 60 days before and 400 days after.
+    """
+    activities = snapshot.activities
+    date_columns = [
+        "early_start_date",
+        "early_end_date",
+        "late_start_date",
+        "late_end_date",
+        "act_start_date",
+        "act_end_date",
+        "cstr_date",
+        "cstr_date2",
+        "target_end_date",
+    ]
+    stamps = pd.concat([activities[column] for column in date_columns if column in activities]).dropna()
+    first, last = snapshot.data_date, snapshot.data_date
+    if len(stamps):
+        known_data_date = [] if snapshot.data_date is None else [snapshot.data_date]
+        first = min([stamps.min()] + known_data_date)
+        last = max([stamps.max()] + known_data_date)
+    # margins: before the earliest stored date (negative lags, constraints) and far past the
+    # last one, so the time axis covers everything the passes can reach
+    return (first - pd.Timedelta(days=60)).date(), (last + pd.Timedelta(days=400)).date()
+
+
+def _bounded_time_axes(snapshot: Snapshot) -> None:
+    """Refuse the file when the calendars its activities use would not fit the time axes."""
+    if snapshot.data_date is None and snapshot.activities[["early_start_date", "early_end_date"]].isna().all().all():
+        return  # nothing to schedule from: the recalculation says so
+    used = [*snapshot.activities["clndr_id"], *snapshot.assignments["rsrc_clndr_id"], snapshot.project_clndr_id]
+    calendars = {calendar.clndr_id: calendar for calendar in map(snapshot.calendar, set(used))}
+    validate.bounded_time_axes(list(calendars.values()), *axis_date_range(snapshot), snapshot.source)
+
+
 def build_snapshot(
     raw: RawXer,
     project_code: str | None = None,
@@ -1834,4 +1872,5 @@ def build_snapshot(
         xer_columns={name: _filled_cells(table) for name, table in raw.tables.items()},
     )
     _check_snapshot_columns(snapshot)
+    _bounded_time_axes(snapshot)
     return snapshot

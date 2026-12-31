@@ -85,6 +85,7 @@ from pandas.errors import OutOfBoundsDatetime
 
 from ...xer import Snapshot
 from ...xer.calendar import TimeAxis, WorkCalendar
+from ...xer.model import axis_date_range
 from .resource_placement import (
     Assignment,
     finish_run_from,
@@ -338,11 +339,12 @@ class CalendarAxes:
     def __init__(self, snapshot: Snapshot, first, last):
         self.snapshot, self.first, self.last = snapshot, first, last
         self._axes: dict[str, TimeAxis] = {}
+        self._periods: dict[TimeAxis, int] = {}  # shared by the axes: their periods are bounded together
 
     def __getitem__(self, calendar: WorkCalendar) -> TimeAxis:
         key = calendar.clndr_id or "__default__"
         if key not in self._axes:
-            self._axes[key] = TimeAxis(calendar, self.first, self.last)
+            self._axes[key] = TimeAxis(calendar, self.first, self.last, self._periods)
         return self._axes[key]
 
     def of(self, clndr_id: str) -> TimeAxis:
@@ -382,34 +384,6 @@ def _calendar_values(calendars: dict[str, WorkCalendar]) -> list[tuple]:
     In order: the first calendar is the default of a project that names none.
     """
     return [(key, calendar, calendar.exceptions) for key, calendar in calendars.items()]
-
-
-def axis_date_range(snapshot: Snapshot):
-    """Return the first and last day of the time axes.
-
-    The earliest and latest activity dates and data date of the file, 60 days before and 400 days after.
-    """
-    activities = snapshot.activities
-    date_columns = [
-        "early_start_date",
-        "early_end_date",
-        "late_start_date",
-        "late_end_date",
-        "act_start_date",
-        "act_end_date",
-        "cstr_date",
-        "cstr_date2",
-        "target_end_date",
-    ]
-    stamps = pd.concat([activities[column] for column in date_columns if column in activities]).dropna()
-    first, last = snapshot.data_date, snapshot.data_date
-    if len(stamps):
-        known_data_date = [] if snapshot.data_date is None else [snapshot.data_date]
-        first = min([stamps.min()] + known_data_date)
-        last = max([stamps.max()] + known_data_date)
-    # margins: before the earliest stored date (negative lags, constraints) and far past the
-    # last one, so the time axis covers everything the passes can reach
-    return (first - pd.Timedelta(days=60)).date(), (last + pd.Timedelta(days=400)).date()
 
 
 def schedule(

@@ -46,7 +46,8 @@ without a word, so a duration `8,5` took a task out of the checks.
 - lines are read in one pass and split on `\n` only (calendar blobs can contain `\r`, task names
   characters `splitlines()` would break on);
 - a short row is padded, a long one cut, to the `%F` width as it is appended; `%R` rows outside a
-  named `%T` table are skipped with a warning;
+  named `%T` table are skipped with a warning; a line that starts with no tag (what is left of a row
+  cut by a line break inside a value) is passed over and counted per table;
 - a table written twice, a column named twice in a `%F` line, or a file with neither `ERMHDR`
   nor table raises `XerError`; lines after `%E` are not read; `ended` is False when the file has
   no `%E` line (the parse succeeds so the file picker can still read a header).
@@ -80,6 +81,7 @@ whatever the file holds:
 | no `%E` line (cut short, still being copied) | `XerError` "incomplete file" |
 | a table written twice, or a table naming one column twice | `XerError` "appears twice" / "names column ... twice" (`xer/parser.py`) |
 | no `PROJECT` or no `TASK` table (or an empty one) | `XerError` "PROJECT or TASK table missing" (`_project_table`, also in `read_header`) |
+| used calendars of more than 6,000,000 working periods over the file's dates | `XerError` naming them (`bounded_time_axes`, CWE-770) |
 | a repeated `TASK.task_id`, `PROJWBS.wbs_id` or `CALENDAR.clndr_id` | `XerError` "has duplicate ..." (`_unique`) |
 | an identity column missing (`TASK.task_id`, `task_code`, `CALENDAR.clndr_id`, ...) | `XerError` "has no column ..." (`_require`) |
 | a date outside 1900-2199, or an infinite number | read as blank, like an unparseable value |

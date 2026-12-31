@@ -21,6 +21,7 @@ of the file size (tests/test_audit_edges_xer.py measures it).
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -134,6 +135,7 @@ class _Table:
         self.notes: list[str] = []
         self.long_rows = 0  # rows with non-blank fields beyond the %F width
         self.unlabelled = 0  # rows read before the table's %F line
+        self.passed_over = 0  # lines of the block that start with no tag
         self.ignoring = False  # rows under a %F line that contradicts the table's columns
 
     def fields(self, names: list[str], capacity: int) -> None:
@@ -141,11 +143,12 @@ class _Table:
 
         Blank names at the end of the line (tabs an editor left after the last column) name no column and
         are dropped; a blank or repeated name before the last column is refused, as it would shift them.
+        ``capacity`` sizes the block the first %F line opens; a later line does not use it.
         """
         names = [name.strip() for name in names]
         while names and not names[-1]:
             names.pop()
-        twice = sorted({name for name in names if names.count(name) > 1})
+        twice = sorted(name for name, count in Counter(names).items() if count > 1)
         if twice:  # P6 names each column once; a second one would shadow the first (#133)
             raise XerError(f"{self.where}: table {self.name} names column {twice[0]} twice")
         if self.declared is None:
@@ -205,6 +208,25 @@ class _Table:
             self.long_rows += 1
         return values[:width]
 
+    def _line_warnings(self) -> list[str]:
+        """What was done to lines of the table that are no whole row, one note per kind."""
+        notes = []
+        if self.unlabelled:
+            notes.append(f"table {self.name}: {self.unlabelled} row(s) before its %F line; skipped")
+        if self.long_rows:
+            # Trailing empty fields are sometimes dropped by exporters: pad, never shift.
+            # Extra non-empty fields mean a broken row (a tab inside a value): keep the
+            # declared columns, but say so.
+            notes.append(
+                f"table {self.name}: {self.long_rows} row(s) with more fields than its %F line; extra fields dropped"
+            )
+        if self.passed_over:
+            notes.append(
+                f"table {self.name}: {self.passed_over} line(s) without a %R tag passed over; "
+                "a line break inside a value cuts its row"
+            )
+        return notes
+
     def finish(self, warnings: list[str]) -> pd.DataFrame | None:
         """The table's frame, or None (and a warning) when it never had a usable %F line."""
         self.close()
@@ -213,15 +235,7 @@ class _Table:
             warnings.append(f"table {self.name} has rows but no %F field line; skipped")
             return None
         warnings.extend(self.notes)
-        if self.unlabelled:
-            warnings.append(f"table {self.name}: {self.unlabelled} row(s) before its %F line; skipped")
-        if self.long_rows:
-            # Trailing empty fields are sometimes dropped by exporters: pad, never shift.
-            # Extra non-empty fields mean a broken row (a tab inside a value): keep the
-            # declared columns, but say so.
-            warnings.append(
-                f"table {self.name}: {self.long_rows} row(s) with more fields than its %F line; extra fields dropped"
-            )
+        warnings.extend(self._line_warnings())
         if len(self.frames) == 1:
             return self.frames[0]
         return pd.concat(self.frames, ignore_index=True)
@@ -240,6 +254,7 @@ class _Reader:
         self.skipping = False  # inside a table left out by ``keep``
         self.header: list[str] | None = None
         self.orphans = 0  # %R rows outside any named %T table
+        self.stray = 0  # lines with no tag outside any named %T table
         self.padded = 0  # cells of the tables beyond the ones their text holds
 
     def run(self) -> None:
@@ -260,7 +275,8 @@ class _Reader:
                 self.line(line, pos)
 
     def line(self, line: str, next_line: int) -> None:
-        """One line by its tag (the text before the first tab); a line with another tag is passed over."""
+        """One line by its tag (the text before the first tab); a line with another tag is passed over,
+        and counted when its table is read."""
         if self.skipping and line.startswith("%R"):
             return  # the rows of a table left out by ``keep`` are not split
         parts = line.split("\t")
@@ -270,12 +286,27 @@ class _Reader:
         elif tag == "%T":
             self.table(parts, next_line)
         elif tag == "%F" and self.current is not None:
-            capacity = self.rows_ahead(next_line)
-            if self.current.declared is None:
-                self.check_padding(len(parts) - 1, capacity, next_line)
-            self.current.fields(parts[1:], capacity)
+            self.field_line(parts, next_line)
         elif tag == "ERMHDR":
             self.header = parts[1:]
+        elif tag != "%F" and line.strip():
+            self.count_passed_over()
+
+    def field_line(self, parts: list[str], next_line: int) -> None:
+        """A %F line of the current table, its block sized when it is the table's first one."""
+        capacity = 0
+        if self.current.declared is None:  # counted once a table: each count reads the rest of its block
+            capacity = self.rows_ahead(next_line)
+            self.check_padding(len(parts) - 1, capacity, next_line)
+        self.current.fields(parts[1:], capacity)
+
+    def count_passed_over(self) -> None:
+        """What is left of a row cut by a line break inside a value; a rest that itself starts with a
+        tag reads as that tag's line and is not seen."""
+        if self.current is not None:
+            self.current.passed_over += 1
+        elif not self.skipping:
+            self.stray += 1
 
     def row(self, parts: list[str]) -> None:
         if self.current is None:
@@ -311,12 +342,19 @@ class _Reader:
             name = self.current.name if self.current else ""
             raise XerError(f"{self.where}: table {name} names {width} columns over {capacity} rows that hold few")
 
+    def _outside_table_warnings(self) -> list[str]:
+        """What was skipped outside any named table."""
+        warnings = []
+        if self.orphans:
+            warnings.append(f"{self.orphans} %R row(s) outside any named %T table; skipped")
+        if self.stray:
+            warnings.append(f"{self.stray} line(s) outside any named %T table passed over")
+        return warnings
+
     def result(self, source: str, encoding: str) -> RawXer:
         if self.header is None and not self.tables:
             raise XerError(f"{source or 'input'}: not an XER file (no ERMHDR header, no tables)")
-        warnings: list[str] = []
-        if self.orphans:
-            warnings.append(f"{self.orphans} %R row(s) outside any named %T table; skipped")
+        warnings = self._outside_table_warnings()
         if "lossy" in encoding:
             warnings.append("neither UTF-8 nor Windows-1252: undecodable bytes replaced, names may be garbled")
         tables: dict[str, pd.DataFrame] = {}

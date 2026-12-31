@@ -31,9 +31,14 @@ UNREADABLE = (
 )
 MAX_UNPACKED_BYTES = 500_000_000  # an XLSX is a zip: what it unpacks to is bounded before it is read
 MAX_CELLS = 5_000_000  # every sheet together: 100,000 items of 50 columns
-MAX_TEXT_CHARS = 200_000_000  # the shared texts, each counted once per cell that shows it
+# Characters of text in the parts, and shown by the cells through shared texts. A character costs up to 8 bytes
+# while the file is read (measured), so 50 million are about 0.5 GB of the app's 2 GB. The digits of numbers
+# count; the blanks that indent the XML, outside every value, do not.
+MAX_TEXT_CHARS = 50_000_000
 _REFERENCE = re.compile(r"([A-Z]{1,3})([0-9]{1,7})")  # XFD1048576 is the last cell of a sheet
 _NUMBER = re.compile(r"[0-9]{1,7}")
+_XML_BLANKS = " \t\r\n"
+_VALUE_TAGS = ("t", "v")  # the elements whose blanks are text of a cell
 
 
 class _Part:
@@ -46,6 +51,8 @@ class _Part:
     def __init__(self) -> None:
         self.last_row = self.unnumbered_rows = 0
         self.last_column = self.unnumbered_cells = self.widest_unnumbered = 0
+        self.characters = 0  # every character of text in the part, indentation apart
+        self.open_values = 0  # how many of the _VALUE_TAGS are open
         self.text_lengths: list[int] = []  # of the shared texts, in their order
         self.text_uses: Counter[int] = Counter()  # index of a shared text -> cells that show it
         self.is_shared_text = False
@@ -59,6 +66,7 @@ class _Part:
     def start(self, tag: str, attributes: dict[str, str]) -> None:
         """Count a row, a cell or a shared text that opens."""
         name = tag.rpartition(":")[2]
+        self.open_values += name in _VALUE_TAGS  # True counts as one
         if name == "row":
             self._row(attributes.get("r"))
         elif name == "c":
@@ -90,8 +98,10 @@ class _Part:
         self.last_column = max(self.last_column, _column_number(found[1]))
 
     def end(self, tag: str) -> None:
-        """Count the use of a shared text once its index is read."""
-        if tag.rpartition(":")[2] == "v" and self.value is not None:
+        """Close a value, and count the use of a shared text once its index is read."""
+        name = tag.rpartition(":")[2]
+        self.open_values -= name in _VALUE_TAGS
+        if name == "v" and self.value is not None:
             index = "".join(self.value).strip()
             self.value = None
             if not _NUMBER.fullmatch(index):
@@ -99,7 +109,10 @@ class _Part:
             self.text_uses[int(index)] += 1
 
     def text(self, characters: str) -> None:
-        """Take a piece of text: of an index, or of a shared text."""
+        """Take a piece of text: of an index, of a shared text, or of a cell that holds its own."""
+        if not self.open_values and not characters.strip(_XML_BLANKS):
+            return  # indentation between two elements
+        self.characters += len(characters)
         if self.value is not None:
             self.value.append(characters)
         elif self.text_lengths:
@@ -133,10 +146,17 @@ def _counted(archive: zipfile.ZipFile, entry: zipfile.ZipInfo) -> _Part | None:
     return part
 
 
-def _check_size(parts: list[_Part]) -> None:
-    """Refuse what would fill more than ``MAX_CELLS`` cells or ``MAX_TEXT_CHARS`` characters."""
-    if sum(part.cells for part in parts) > MAX_CELLS:
+def check_read(cells: int, characters: int) -> None:
+    """Refuse more than ``MAX_CELLS`` cells or ``MAX_TEXT_CHARS`` characters of text."""
+    if cells > MAX_CELLS:
         raise DaluxError(f"the sheets have more than {MAX_CELLS:,} cells")
+    if characters > MAX_TEXT_CHARS:
+        raise DaluxError(f"the sheets hold more than {MAX_TEXT_CHARS:,} characters")
+
+
+def _check_size(parts: list[_Part]) -> None:
+    """Refuse parts that would fill too many cells or hold too much text, shared or not."""
+    check_read(sum(part.cells for part in parts), sum(part.characters for part in parts))
     uses = sum((part.text_uses for part in parts), Counter())
     lengths = [part.text_lengths for part in parts if part.text_lengths]
     shown = sum(uses[i] * length for texts in lengths for i, length in enumerate(texts))

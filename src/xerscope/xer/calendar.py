@@ -41,6 +41,10 @@ MAX_TREE_DEPTH = 32  # a clndr_data tree is 5 levels deep; deeper is not a calen
 # AXIS_SPAN_DAYS after it). An exception outside that range is a malformed blob.
 AXIS_FIRST_DATE = (pd.Timestamp.min + pd.Timedelta(days=1)).date()  # 1677-09-22
 AXIS_LAST_DATE = (pd.Timestamp.max - pd.Timedelta(days=1)).date()  # 2262-04-10
+# A time axis holds every working period between its first and last day, about 170 bytes each. The
+# dates are bounded and a day may hold 720 periods, so their product is bounded here: 6 million periods
+# are about 1 GB, half the app's memory. Mon-Fri with two periods over 1677..2262 holds 305,000.
+MAX_AXIS_PERIODS = 6_000_000
 EXCEPTION_FIRST_DATE = AXIS_FIRST_DATE + timedelta(days=AXIS_MARGIN_DAYS)
 EXCEPTION_LAST_DATE = AXIS_LAST_DATE - timedelta(days=AXIS_SPAN_DAYS)
 
@@ -326,6 +330,24 @@ class WorkCalendar:
         return float("nan") if pd.isna(h) else float(hours_to_days(h, self.hours_per_day))
 
 
+def periods_between(calendar: WorkCalendar, first: date, last: date) -> int:
+    """How many working periods ``calendar`` holds from ``first`` to ``last``, counted without laying
+    them out: each weekday's periods times the days it falls on, the exception days corrected."""
+    day_count = (last - first).days + 1
+    total = 0
+    for weekday, periods in enumerate(calendar.week):
+        total += _worked(periods) * len(range((weekday - first.weekday()) % 7, day_count, 7))
+    for day, periods in calendar.exceptions.items():
+        if first <= day <= last:
+            total += _worked(periods) - _worked(calendar.week[day.weekday()])
+    return total
+
+
+def _worked(periods: Intervals) -> int:
+    """The periods of a day that hold work, as the axis lays them out."""
+    return sum(end > start for start, end in periods)
+
+
 _Block = tuple[np.ndarray, np.ndarray, np.ndarray]  # days of the window, start and end minute of a period on each
 
 
@@ -371,10 +393,14 @@ class TimeAxis:
     The axis grows on demand (a 600-day critical path test runs years ahead, negative
     float runs back before the data date). Work values are anchored on the first origin,
     so a value computed before the axis grew stays valid after (it can be negative).
+
+    ``held`` is shared by the axes of one recalculation: together, or alone without it, they hold
+    ``MAX_AXIS_PERIODS`` periods at most, and a ``ValueError`` says so before they are laid out.
     """
 
-    def __init__(self, cal: WorkCalendar, first: date, last: date):
+    def __init__(self, cal: WorkCalendar, first: date, last: date, held: dict[TimeAxis, int] | None = None):
         self.cal = cal
+        self.held = {} if held is None else held  # the periods of each axis that counts against the limit
         self._check_range(first, last)
         self.anchor_ns = pd.Timestamp(first).value
         # the most working minutes any day of this calendar holds: bounds how far ``at`` may reach
@@ -421,13 +447,26 @@ class TimeAxis:
                 f"outside {AXIS_FIRST_DATE}..{AXIS_LAST_DATE}"
             )
 
+    def _claim(self, first: date, last: date) -> None:
+        """Count the periods of [first, last] against the limit, before they are laid out."""
+        self.held[self] = periods_between(self.cal, first, last)
+        total = sum(self.held.values())
+        if total > MAX_AXIS_PERIODS:
+            # "date out of range": the words the recalculation turns into its own error
+            raise ValueError(
+                f"date out of range: calendar {self.cal.name!r} over {first}..{last} brings the time axes "
+                f"to {total:,} working periods, more than {MAX_AXIS_PERIODS:,}"
+            )
+
     def _build(self, first: date, last: date) -> None:
         self._check_range(first, last)
+        self._claim(first, last)
         starts, ends = self._periods(first, last)
         while len(starts) == 0:  # e.g. a short window over a shutdown: look further ahead
             if (last - first).days > 20 * 366:
                 raise ValueError(f"calendar {self.cal.name!r} has no working time")
             last += timedelta(days=400)
+            self._claim(first, last)
             starts, ends = self._periods(first, last)
         self.first, self.last = first, last
         self.t0 = pd.Timestamp(first)

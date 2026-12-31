@@ -142,7 +142,9 @@ the stored dates as the answer.
 ## Time: `TimeAxis` (`xer/calendar.py`)
 
 A calendar is turned into a sorted array of working periods in absolute minutes, with the
-cumulative working minutes at each period start. Two functions do all the arithmetic:
+cumulative working minutes at each period start. The axes of one recalculation hold 6,000,000
+periods at most together (`MAX_AXIS_PERIODS`): a file of calendars of hundreds of periods a day over
+decades would fill the memory, and is refused. Two functions do all the arithmetic:
 
 - `work(ts)`: working minutes from the axis anchor to `ts`. Non-working time maps to the
   next period's start, so the function is monotone and continuous.

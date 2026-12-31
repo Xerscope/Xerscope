@@ -10,19 +10,24 @@ are unique, finite and bounded. Nothing here reads P6 semantics: the model does.
 from __future__ import annotations
 
 import re
+from datetime import date
 
 import numpy as np
 import pandas as pd
 
+from . import calendar
+from .calendar import WorkCalendar
 from .load_warnings import DATES, STRUCTURE, VALUES, LoadWarning
+from .parser import XerError
 
 MAX_HOURS = 1e6  # a duration or lag above this (114 years of 24 h days) is not a schedule value
 MAX_SEQUENCE = 10**6 - 1  # PROJWBS.seq_num is formatted on six digits in the WBS sort key
 LISTED = 5  # how many offending ids a warning names
-# An ISO 8601 offset or "Z" at the end of a date cell: P6 writes naive local times only, and one
-# such cell among naive ones makes pandas refuse the whole column ("Mixed timezones").
-TIMEZONE_SUFFIX = re.compile(r"(?:Z|[+-]\d{2}:?\d{2})\s*$")
-NAIVE_DATE_LENGTH = 16  # "YYYY-MM-DD HH:MM": only a longer cell can carry an offset (checked with the regex)
+# "Z" or an ISO 8601 offset of any length at the end of a date cell, after a time of day (the "-02" of
+# "2026-03-02" is no offset): P6 writes naive local times only, and pandas refuses to compare or mix a
+# time-zoned one with them. Two patterns, each read once over the cell: one for both would be quadratic.
+TIMEZONE_SUFFIX = re.compile(r"(?:Z|[+-]\d[\d:]*)\s*$")
+TIME_OF_DAY = re.compile(r"\d[ T]\s*\d")
 
 
 def _listed(values) -> list[str]:
@@ -45,13 +50,11 @@ def unique_rows(frame: pd.DataFrame, key: str, table: str, source: str, warnings
 
 
 def timezone_cells(values: pd.Series) -> pd.Series:
-    """True for the cells that end with a time-zone offset or "Z"."""
+    """True for the cells that hold a time of day and end with a time-zone offset or "Z"."""
     text = values.astype(str)
-    suspect = text.str.len() > NAIVE_DATE_LENGTH
-    mask = pd.Series(False, index=values.index)
-    if suspect.any():
-        mask[suspect] = text[suspect].str.contains(TIMEZONE_SUFFIX, regex=True)
-    return mask
+    distinct = pd.Series(text.unique(), dtype=object)  # a date column repeats its dates: each is read once
+    zoned = distinct[distinct.str.contains(TIMEZONE_SUFFIX, regex=True)]
+    return text.isin(zoned[zoned.str.contains(TIME_OF_DAY, regex=True)])
 
 
 def blank_timezones(
@@ -110,6 +113,28 @@ def unreadable_status_date(project_row: pd.Series, taken_from: str, source: str,
             DATES, f"PROJECT.last_recalc_date {written!r} unreadable or out of range: status date {instead}", source
         )
     )
+
+
+def blank_activity_ids(codes: pd.Series, source: str, warnings: list[LoadWarning]) -> None:
+    """Warn of the activities whose Activity ID (TASK.task_code) is blank: they stay, under that ID."""
+    count = int((codes.astype(str).str.strip() == "").sum())
+    if count:
+        warnings.append(
+            LoadWarning(STRUCTURE, f"{count} activity(ies) without an Activity ID (TASK.task_code blank)", source)
+        )
+
+
+def bounded_time_axes(calendars: list[WorkCalendar], first: date, last: date, source: str) -> None:
+    """Raise ``XerError`` when the calendars together hold more than ``calendar.MAX_AXIS_PERIODS``
+    working periods over the dates of the file: analyses lay them out, and it would fill the memory."""
+    counts = {used.clndr_id: calendar.periods_between(used, first, last) for used in calendars}
+    total = sum(counts.values())
+    if total > calendar.MAX_AXIS_PERIODS:
+        largest = sorted(counts, key=counts.get, reverse=True)[:LISTED]
+        raise XerError(
+            f"{source}: calendars {largest} hold {total:,} working periods over {first}..{last}, "
+            f"more than {calendar.MAX_AXIS_PERIODS:,}"
+        )
 
 
 def bounded_sequence(values: pd.Series, table: str, source: str, warnings: list[LoadWarning]) -> pd.Series:

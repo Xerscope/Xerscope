@@ -7,6 +7,7 @@ correct. Every schedule is built with xerkit."""
 from __future__ import annotations
 
 import io
+import re
 import subprocess
 import time
 import types
@@ -15,6 +16,8 @@ from dataclasses import replace
 
 import pandas as pd
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 from rulekit import STANDARDS, run
 from xerkit import DD, done, todo, xer_text
 
@@ -335,7 +338,7 @@ def test_no_process_wide_cache_in_the_split_modules():
 # --- export ------------------------------------------------------------------------------------------
 
 
-# a tab or a carriage return cannot sit in a (tab-separated, line-based) XER field: csv_safe's own test covers them
+# a tab cannot sit in a (tab-separated, line-based) XER field: csv_safe's own tests cover it and the line ends
 FORMULA_NAMES = {"A1": "=1+1", "A2": "@SUM(1)", "A3": "-2+3", "A4": "+1", "A5": "=cmd|' /C calc'!A0"}
 
 
@@ -414,11 +417,66 @@ def test_csv_safe_touches_text_cells_only():
     assert pd.isna(out["text"].iloc[8])
     assert out["number"].tolist() == frame["number"].tolist() and out["number"].dtype == float
     assert out["date"].equals(frame["date"])
-    assert out["mixed"].tolist()[:2] == ["'-x", 1] and out["mixed"].tolist()[4:] == ["'=", "", " -", "ok", 2.5]
+    assert out["mixed"].tolist()[:2] == ["'-x", 1] and out["mixed"].tolist()[4:] == ["'=", "", " '-", "ok", 2.5]
     assert frame["text"].iloc[0] == "=1"  # the caller's frame is untouched
 
 
 BOM = b"\xef\xbb\xbf"
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("text", "written"),
+    [
+        ("a;=1", "a;'=1"),  # a spreadsheet set to split on ";" starts a cell there (OWASP, CSV Injection)
+        ("a; =1", "a; '=1"),
+        ("a\r=1", "a\r'=1"),
+        ("a\n@x", "a\n'@x"),
+        ("a\t+1", "a\t'+1"),
+        ("a;=1;=2", "a;'=1;'=2"),
+        ("a;;-1", "a;;'-1"),
+        ("\uff1d1", "'\uff1d1"),  # OWASP also lists the full-width signs
+        ("\x00=1", "\x00'=1"),
+        ("\x00;=1", "\x00;'=1"),
+        ("\n=1", "\n'=1"),
+        ("\t=1", "'\t'=1"),  # the front apostrophe alone would leave "=1" after a tab separator
+        ("a;b", "a;b"),
+        ("a=b", "a=b"),
+        ("a - b", "a - b"),
+        ("x =1", "x =1"),
+        ("2;5", "2;5"),
+        ("a,=1", "a,=1"),  # the writer quotes a cell that holds a comma
+        ("", ""),
+    ],
+)
+def test_csv_safe_neutralises_a_formula_after_a_separator(text, written):
+    from xerscope.csv_safe import csv_safe
+
+    out = csv_safe(pd.DataFrame({text: [text]}, index=pd.Index([text], name=text)))
+    assert (out.iloc[0, 0], out.columns[0], out.index[0], out.index.name) == (written,) * 4
+
+
+@pytest.mark.oracle("property")
+@given(st.text(st.sampled_from(["=", "+", "-", "@", ";", "\t", "\r", "\n", " ", "\x00", "\x7f", "a", "'", "\uff1d"])))
+def test_no_cell_a_spreadsheet_splits_off_starts_with_a_formula_sign(text):
+    """Split on any separator, no part starts with a sign; neutralising twice changes nothing."""
+    from xerscope.csv_safe import neutralised_label
+
+    safe = neutralised_label(text)
+    blanks = "".join(map(chr, range(33))) + "\x7f"
+    parts = re.split(r"[;\t\r\n]", safe)
+    assert not [part for part in parts if part.lstrip(blanks).startswith(("=", "+", "-", "@", "\uff1d"))]
+    assert neutralised_label(safe) == safe
+    assert safe.replace("'", "") == text.replace("'", "")
+
+
+@pytest.mark.oracle("property")
+def test_a_long_run_of_line_ends_is_neutralised_in_linear_time():
+    from xerscope.csv_safe import neutralised_label
+
+    started = time.perf_counter()
+    assert neutralised_label("a" + "\r" * 200_000) == "a" + "\r" * 200_000
+    assert time.perf_counter() - started < 1
 
 
 @pytest.mark.oracle("standard")

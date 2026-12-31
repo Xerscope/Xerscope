@@ -37,8 +37,15 @@ file also holds names of people. xerscope reads no XLSX today.
 - **Bounds.** The archive is checked before it is read: 500 MB unpacked, every checksum right. calamine fills
   every cell between the corners a sheet names, and copies a shared text into each cell that shows it: 1 kB of
   file can ask for gigabytes, and an allocation that fails ends the process, every session with it. So
-  `dalux/archive.py` counts both in the XML first (5 million cells, 200 million characters, all sheets together)
-  and hands calamine only the parts it counted. A column file has 20 date formats at most, each one checked.
+  `dalux/archive.py` counts in the XML first, all parts together: 5 million cells, 50 million characters of
+  text written in the parts and 50 million shown by cells through shared texts. The text counted is every value,
+  numbers included, and whatever else stands between two tags, except the blanks that indent the XML outside every
+  value. A character costs up to 8 bytes while the file is read (measured on inline texts holding an emoji:
+  0.5 GB at the bound, 1.6 GB at 190 million). Comments, attributes and the blanks between elements are no text:
+  only the 500 MB bound on the unpacked size limits them (400 MB of comment or of blanks, 390 kB of file, take
+  0.9 GB; of one attribute, 1.3 GB, measured). It hands calamine only the parts it counted. Several sheet names
+  may point to one part, so `dalux/reader.py` converts one sheet at a time, stops at the one that holds the list, and
+  applies the same bounds to the sheets as read. A column file has 20 date formats at most, each one checked.
 
 ## Consequences
 

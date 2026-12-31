@@ -333,6 +333,56 @@ def test_calendar_data_with_unknown_words_is_refused():
         Anonymizer.from_raws([raw]).xer(raw)
 
 
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("column", "cell"),
+    [
+        ("rsrc_id", "Zebulon Corp bridge"),
+        ("total_float_hr_cnt", "Zebulon Corp bridge"),
+        ("clndr_id", "Zebulon"),
+        ("cstr_type", "Zebulon"),
+        ("early_start_date", "Zebulon Corp bridge"),
+        ("driving_path_flag", "Zebulon"),
+    ],
+)
+def test_text_shifted_under_a_kept_column_does_not_leave(column, cell):
+    """ADR-0015: a tab inside a name puts its end under the next columns, which are copied; a value that is
+    no date, number, flag or P6 code is emptied and the column is reported."""
+    raw = parse_text(_file([todo("A1")]), source="x.xer")
+    raw.tables["TASK"][column] = cell
+    anonymizer = Anonymizer.from_raws([raw])
+    out = anonymizer.xer(raw)
+    assert b"Zebulon" not in out
+    assert parse_bytes(out).table("TASK")[column].tolist() == [""]
+    assert f"TASK.{column}" in anonymizer.report.emptied_columns
+
+
+@pytest.mark.oracle("property")
+def test_the_values_p6_writes_under_kept_columns_are_copied():
+    written = {
+        "early_start_date": "2026-03-02 08:00",
+        "total_float_hr_cnt": "-16.5",
+        "driving_path_flag": "Y",
+        "cstr_type": "CS_MSOA",
+        "priority_type": "PT_Normal",
+        "est_wt": "1,5",  # a decimal comma is a number too
+    }
+    raw = parse_text(_file([todo("A1", **written)]), source="x.xer")
+    anonymizer = Anonymizer.from_raws([raw])
+    row = parse_bytes(anonymizer.xer(raw)).table("TASK").iloc[0]
+    assert {column: row[column] for column in written} == written
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("date", ["2026-03-02T08:00", "2026-03-02 08:00:00.000", "2026/03/02 08:00", "2026/03/02"])
+def test_a_date_xerscope_reads_in_another_form_is_copied(date):
+    """anonymize.py docstring: xerscope computes the same dates on the copy. P6 does not write these forms,
+    xerscope reads them (model.to_datetime, ISO 8601); they hold digits and separators only."""
+    raw = parse_text(_file([todo("A1", cstr_date=date)]), source="x.xer")
+    copy = parse_bytes(Anonymizer.from_raws([raw]).xer(raw))
+    assert copy.table("TASK")["cstr_date"].tolist() == [date]
+
+
 def test_a_table_with_original_text_is_refused():
     raw = parse_text(_file([todo("PUMP-7", task_name="Pump house")]), source="x.xer")
     anonymizer = Anonymizer.from_raws([raw])
