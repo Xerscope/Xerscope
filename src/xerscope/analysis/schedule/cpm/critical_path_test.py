@@ -132,6 +132,7 @@ class _Move:
     shortened_hr: pd.Series  # Activity ID -> hours an expected finish gave up, the delayed activity apart
     finish_date: str  # the constraint that sets the delayed activity's finish, "" without one
     absorbed_hr: float  # the part of the delay that date kept off that finish
+    is_cut_on_path: bool  # an activity of the longest path gave up remaining duration to an expected finish
 
     @property
     def delay_hr(self) -> float:
@@ -144,10 +145,13 @@ class _Move:
 
         In working hours of the delayed activity, or, when the path crosses calendars with other days off, in
         calendar days: the finish then moved at least as far as the delayed activity's own finish. A finish held
-        by a date does not move, and proves nothing.
+        by a date does not move, and proves nothing; nor do calendar days once work of the path was cut, a
+        weekend then making up for it.
         """
         if self.shift_hr >= self.delay_hr - A_FEW_SECONDS_HR:
             return True
+        if self.is_cut_on_path:
+            return False
         return self.own_move > pd.Timedelta(0) and self.end_move >= self.own_move
 
     @property
@@ -170,6 +174,8 @@ def _measured_move(
     base_finish, delayed_finish = finishes.max(), delayed_finishes.max()
     axis = _axis_over(snapshot, activity["clndr_id"], base_finish, delayed_finish)
     shortened_hr = _given_up_hr(snapshot, base, delayed)
+    shortened_hr = shortened_hr[(shortened_hr > A_FEW_SECONDS_HR) & (shortened_hr.index != code)]
+    is_on_path = base.frame["longest_path"].astype(bool)
     finish_date, absorbed_hr = _held_by_a_date(snapshot, activity, delay_days * hours_per_day, base, delayed)
     return _Move(
         code=code,
@@ -182,9 +188,10 @@ def _measured_move(
         own_move=delayed.frame.at[code, "ef"] - base.frame.at[code, "ef"],
         end_move=delayed_finish - base_finish,
         is_reached=delayed_finishes[finishes == base_finish].max() > base_finish,
-        shortened_hr=shortened_hr[(shortened_hr > A_FEW_SECONDS_HR) & (shortened_hr.index != code)],
+        shortened_hr=shortened_hr,
         finish_date=finish_date,
         absorbed_hr=absorbed_hr,
+        is_cut_on_path=bool(is_on_path[shortened_hr.index].any()),
     )
 
 

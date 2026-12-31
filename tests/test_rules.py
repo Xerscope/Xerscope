@@ -12,6 +12,7 @@ from rulekit import STANDARDS, codes, counts, links, run
 from xerkit import FM, SM, active, done, hours, snap, todo, with_second_project, xer_text
 
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_metric
+from xerscope.analysis.schedule.cpm import critical_path_test
 from xerscope.xer import build_snapshot, parse_text
 
 P6 = STANDARDS["P6"]
@@ -1009,6 +1010,23 @@ def test_critical_path_test_names_the_expected_finish_that_absorbs_the_delay():
     assert "expected finish dates absorb it" in r.note and "B (10 wd)" in r.note
     assert codes(r) == ["B"] and r.flagged.iloc[0]["reason"] == "expected finish"
     assert r.flagged.iloc[0]["absorbed_wd"] == 10
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(("delay_days", "moved"), [(2, "+0.0"), (7, "+5.0")])
+def test_critical_path_test_fails_when_an_expected_finish_on_the_path_absorbs_the_delay_over_a_weekend(
+    delay_days, moved
+):
+    """A (3 d) then B (2 d, expected finish Fri 6 March) from Mon 2 March 2026. A, 2 or 7 wd longer, ends on a
+    Friday at 17:00; B's remaining falls to 0 and B ends the next Monday at 08:00: the same working instant as
+    that Friday's end. The finish moves 0 of 2 wd, or 5 of 7: B absorbed its own 2 d (PAM 200.1 §4.12: the
+    finish moves in proportion to the slip). In calendar days the weekend alone makes up the difference."""
+    b = todo("B", expect_end_date="2026-03-06 17:00", **hours(16))
+    snapshot = snap([todo("A", **hours(24)), b], [("A", "B", "FS", 0)])
+    result = critical_path_test(snapshot, delay_days)
+    assert not result.passed, result.note
+    assert f"moved {moved} wd instead of +{delay_days}" in result.note and "B (2 wd)" in result.note
+    assert "the whole delay reached the finish" not in result.note
 
 
 @pytest.mark.oracle("standard")

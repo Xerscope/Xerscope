@@ -557,7 +557,7 @@ is what DCMA-12 looks for).
 Pass = the whole delay reached the finish (it can move further when the path crosses
 calendars with other non-working days: Hotel moves +611 wd for +600; read in calendar
 days, the finish moved at least as much as the delayed activity's own finish, which must
-itself have moved), or part of
+itself have moved, and no expected finish may have cut work of the longest path), or part of
 it did and nothing stopped the rest: the end points that finish the plain schedule moved
 and no expected finish downstream gave up remaining duration. Fail = those end points do
 not move (nothing follows the delayed finish, or a mandatory date or a link that binds

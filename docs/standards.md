@@ -323,7 +323,8 @@ delayed activity ignores its expected finish, which would otherwise fix its earl
 slip. The move is read in working days of the delayed activity's calendar and, because the downstream path
 may run on calendars with other non-working days, also in calendar days against the delayed activity's own
 finish: the test passes when either reading reaches the delay, the calendar-day one only when the delayed
-activity's own finish moved (a date that holds it in place leaves both moves at zero). It also passes when only
+activity's own finish moved (a date that holds it in place leaves both moves at zero) and no expected finish
+cut remaining duration on the longest path (a weekend would make up for the cut in calendar days). It also passes when only
 part of the slip arrives and nothing stopped the rest: the end points that finish the plain schedule moved and no
 expected finish downstream gave up remaining duration. That second way is xerscope's reading of the PAM's
 "assuming zero float"; the code asks for no minimum part. The note
