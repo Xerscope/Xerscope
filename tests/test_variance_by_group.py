@@ -101,12 +101,13 @@ def test_a_group_with_nothing_to_earn_is_left_out_and_one_not_due_has_no_spi():
     assert table["spi"].isna().all()
 
 
-def test_an_anonymised_export_numbers_the_groups_and_names_none():
-    """A code value can be a company: the rows are told apart by a number, as in the monthly report."""
+def test_an_anonymised_export_codes_the_groups_and_names_none():
+    """A code value can be a company: each is told apart by its code of the session."""
     table = _by_discipline(end_of_week_2(), the_plan())
     table.insert(0, "split_by", "Discipline")
     anonymous = Anonymizer().frame(table)
-    assert anonymous["work_part"].tolist() == ["Value 1", "Value 2", "Value 3"]
+    groups = anonymous["work_part"].tolist()
+    assert groups[2] == "(no value)" and groups[0] != groups[1] and not {"MEC", "CIV"} & set(groups)
     assert set(anonymous["split_by"]) == {""}
     assert not Anonymizer.SAFE_TEXT & set(table)
 

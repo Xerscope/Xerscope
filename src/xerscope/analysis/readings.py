@@ -208,7 +208,10 @@ KPI_HELP: dict[str, str] = {
     "SPI": "EV cost / PV cost; P6 column: Schedule Performance Index",
     "Percent complete": "EV / BAC (BCWP / BAC)",
     "Percent scheduled": "PV / BAC (BCWS / BAC)",
-    "SPI (labor units)": "EV / PV in labor hours; P6 column: Schedule Performance Index - Labor Units",
+    "SPI (labor units)": (
+        "EV / PV in labor hours; P6 column: Schedule Performance Index - Labor Units. Past the planned finish it "
+        "climbs back to 1.00 as the work ends, late or not: read SPI(t) then."
+    ),
     "SV": "EV − PV",
     "BEI (P6 / DCMA)": (
         "P6 (P6-13): completed / every baseline task, milestones and LOE out; DCMA (DCMA-14): completed "
@@ -221,8 +224,9 @@ KPI_HELP: dict[str, str] = {
     ),
     "Time gap": (
         "Plan reached − status date, in calendar days, weekends included; negative = behind. Compare "
-        "updates measured against the same baseline: a baseline made again starts near zero. SV is the "
-        "same gap in hours."
+        "updates measured against the same baseline: a baseline made again starts near zero. SV counts the "
+        "gap in hours; at the end of a late project SV shrinks to 0 while the time gap stays until the last "
+        "hour is earned."
     ),
     "SPI(t)": (
         "Earned schedule / actual time; 1.00 = on plan. Unlike SPI it does not come back to 1 at the end "
@@ -304,7 +308,10 @@ KPI_HELP: dict[str, str] = {
 # The Overview shows two figures of the Earned value page under words of its own.
 OVERVIEW_KPI_HELP: dict[str, str] = {
     "Percent complete": "Whole project, in labor units. The figure of the Earned value page.",
-    "SPI (labor units)": "Whole project; below 1, less work earned than planned. The figure of the Earned value page.",
+    "SPI (labor units)": (
+        "Whole project; below 1, less work earned than planned. Past the planned finish it climbs back to 1.00 as "
+        "the work ends, late or not. The figure of the Earned value page, where SPI(t) stays below 1 on a late project."
+    ),
 }
 
 # The line under a section heading, by its title: ``ui.section`` reads it for a heading given no caption.
@@ -858,7 +865,10 @@ READINGS: dict[str, Reading] = {
         source="docs/formulas.md §5",
     ),
     "report_progress": Reading(
-        how=("Per update: hours planned to date (PV), hours earned (EV), and their ratio (SPI). Under 1: late."),
+        how=(
+            "Per update: hours planned to date (PV), hours earned (EV), and their ratio (SPI). Under 1: late. Past "
+            "the planned finish SPI climbs back to 1.00 as the work ends, late or not."
+        ),
         source="EIA-748 terms; docs/formulas.md §2",
     ),
     "report_month_ppc": Reading(

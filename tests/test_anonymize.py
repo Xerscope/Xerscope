@@ -17,11 +17,13 @@ from pathlib import Path
 import pandas as pd
 import pytest
 from conftest import REFERENCE_HINT, missing
-from xerkit import DD, done, todo, xer_text
+from xerkit import DD, ROOT_WBS, done, todo, xer_text
 
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_standard
 from xerscope.analysis.against_baseline.evm import evm_series
+from xerscope.analysis.against_baseline.variance_by_group import PROJECT_LEVEL
 from xerscope.analysis.schedule.cpm import compare_with_stored
+from xerscope.analysis.updates.delay_by_code import NO_VALUE
 from xerscope.analysis.updates.progress import ppc_series
 from xerscope.anonymize import Anonymizer, LeakError
 from xerscope.store import SnapshotStore
@@ -841,6 +843,109 @@ def test_a_task_loaded_by_cost_alone_reads_as_not_loaded_in_the_copy():
     _, (copy,) = anonymised([raw])
     assert build_snapshot(raw).activities["has_hours_or_cost"].tolist() == [True, True]
     assert copy.activities["has_hours_or_cost"].tolist() == [False, True]
+
+
+def _values_of(anonymizer: Anonymizer, column: str, values: list) -> list:
+    return anonymizer.frame(pd.DataFrame({column: values}))[column].tolist()
+
+
+@pytest.mark.oracle("property")
+def test_a_code_value_has_one_code_in_every_table_whatever_its_place():
+    """Two tables of one session, the values in another order, as the CSV and the two reports write them."""
+    first = _values_of(Anonymizer(key=b"k" * 32), "code_value", ["ACME", "BOREAL"])
+    second = _values_of(Anonymizer(key=b"k" * 32), "work_part", ["BOREAL", "ACME", "ACME"])
+    assert second == [first[1], first[0], first[0]]
+    assert first[0] != first[1] and all(re.fullmatch(r"XV[0-9A-F]{8}", code) for code in first)
+
+
+@pytest.mark.oracle("property")
+def test_the_words_xerscope_writes_for_no_value_are_kept_and_several_values_are_coded_one_by_one():
+    unnamed = [NO_VALUE, PROJECT_LEVEL]
+    assert _values_of(Anonymizer(), "work_part", unnamed) == unnamed
+    anonymizer = Anonymizer()
+    one, other = _values_of(anonymizer, "code_value", ["CIV", "ELEC"])
+    assert _values_of(anonymizer, "code_value", ["CIV + ELEC", None, ""]) == [f"{one} + {other}", "", ""]
+
+
+def _with_names(*wbs_codes: str, task_name: str = "Pour raft") -> str:
+    """A file with one activity C100 and a WBS node of each of ``wbs_codes``."""
+    wbs = [
+        {"wbs_id": str(11 + i), "proj_id": "1", "parent_wbs_id": "10", "wbs_short_name": code, "wbs_name": "x"}
+        for i, code in enumerate(wbs_codes)
+    ]
+    return xer_text([todo("C100", task_name=task_name)], wbs=[*ROOT_WBS, *wbs])
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("name", ["Complete", "Task", "In progress", "Not started"])
+def test_an_activity_named_as_a_word_of_p6_does_not_refuse_the_table_that_writes_it(name):
+    anonymizer = Anonymizer.from_raws([parse_text(_with_names(task_name=name), source="w.xer")])
+    table = pd.DataFrame({"task_code": ["C100"] * 3, "status": ["Complete", "In progress", "Not started"],
+                          "type": ["Task dependent"] * 3})  # fmt: skip
+    written = anonymizer.frame(table)
+    assert written[["status", "type"]].equals(table[["status", "type"]])
+
+
+@pytest.mark.oracle("property")
+def test_the_name_of_an_activity_is_still_refused_outside_the_column_of_p6_s_words():
+    anonymizer = Anonymizer.from_raws([parse_text(_with_names(task_name="Complete"), source="w.xer")])
+    with pytest.raises(LeakError):
+        anonymizer.frame(pd.DataFrame({"reason": ["Complete"]}))
+    anonymizer = Anonymizer.from_raws([parse_text(_with_names(task_name="Pour raft"), source="w.xer")])
+    with pytest.raises(LeakError):  # not a word of P6: searched as any cell
+        anonymizer.frame(pd.DataFrame({"status": ["Pour raft"]}))
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("code", ["Act", "WBS", "Cal", "Not", "Project", "ANO", "Man"])
+def test_a_wbs_code_spelt_inside_the_anonymiser_s_own_words_refuses_nothing(code):
+    """ "Activity XA…", "WBS XW…", "Calendar 8", "Not started" and the header are not text of the file."""
+    text = _with_names(code).replace("23.12\t2026-03-02", "23.12\t2026-03-02\tProject\tu\tu\tdb\tProject Management")
+    raw = parse_text(text, source="w.xer")
+    anonymizer = Anonymizer.from_raws([raw])
+    assert anonymizer.xer(raw)
+    table = pd.DataFrame({"task_code": ["C100"], "task_name": ["Pour raft"], "status": ["Not started"]})
+    assert anonymizer.frame(table)["task_name"].iloc[0].startswith("Activity XA")
+
+
+@pytest.mark.oracle("property")
+def test_a_wbs_code_in_a_sentence_of_the_rules_is_still_refused():
+    anonymizer = Anonymizer.from_raws([parse_text(_with_names("Act"), source="w.xer")])
+    with pytest.raises(LeakError):
+        anonymizer.frame(pd.DataFrame({"reason": ["Act is late"]}))
+
+
+@pytest.fixture(scope="module")
+def typed_against() -> Anonymizer:
+    tasks = [todo("CIV-20"), todo("710120"), todo("120", task_name="Design"),
+             todo("X9", task_name="Pump house Zebulon")]  # fmt: skip
+    return Anonymizer.from_raws([parse_text(xer_text(tasks), source="w.xer")])
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("text", "named"),
+    [
+        ("CIV-20 is late.", ["CIV-20"]),
+        ("civ-20 is late.", ["civ-20"]),  # another case
+        ("710120 is late.", ["710120"]),  # an ID of digits
+        ("1710120 h", []),  # digits inside a longer number
+        ("Delay of 120 h", ["120"]),  # an ID equal to a quantity: refused, and named
+        ("In 2026, two weeks lost", []),
+        ("The PUMP house zebulon is late.", ["PUMP house zebulon"]),  # several words
+        ("the design is late", []),  # a value of one word is compared exactly, by leaks
+    ],
+)
+def test_a_typed_text_is_read_whatever_the_case_of_an_id_or_of_a_name_of_several_words(typed_against, text, named):
+    assert typed_against.names_in([text]) == [named]
+    assert not typed_against.leaks(["the design is late"]) and typed_against.leaks(["Design is late"])
+
+
+@pytest.mark.oracle("property")
+def test_the_names_of_several_typed_texts_are_given_text_by_text(typed_against):
+    """One call reads them all: the list of names of the files is built once."""
+    texts = ["civ-20 is late.", "All is well.", "710120 then civ-20"]
+    assert typed_against.names_in(texts) == [["civ-20"], [], ["710120", "civ-20"]]
 
 
 @pytest.mark.oracle("property")

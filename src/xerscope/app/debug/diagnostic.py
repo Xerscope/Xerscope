@@ -917,6 +917,14 @@ def read_p6_export(name: str, content: bytes) -> pd.DataFrame:
         raise ValueError("The file cannot be read as a CSV table.") from exc
 
 
+def p6_export_header(raw: pd.DataFrame, header: str) -> str | None:
+    """The column of ``raw`` that ``header`` names: the exact one, else one that differs by letter case and spaces
+    only; None when it holds none."""
+    if header in raw.columns:
+        return header
+    return {_header(column).casefold(): column for column in raw.columns}.get(_header(header).casefold())
+
+
 def p6_export_columns(raw: pd.DataFrame, chosen: dict[str, str] | None = None) -> dict[str, str | None]:
     """Column of ``raw`` for each field of ``P6_EXPORT_FIELDS``: the one ``chosen``, else the first
     accepted header present, else None."""

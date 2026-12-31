@@ -16,6 +16,7 @@ from xerkit import active, hours, snap, todo, xer_text
 
 from xerscope.analysis import Baseline
 from xerscope.analysis.against_baseline.evm import evm_series
+from xerscope.analysis.readings import KPI_HELP, OVERVIEW_KPI_HELP, READINGS
 from xerscope.analysis.updates.forensics import half_step
 from xerscope.analysis.updates.longest_path import due_soon
 from xerscope.anonymize import Anonymizer
@@ -245,7 +246,9 @@ def test_the_anonymized_report_holds_no_name_of_the_files(figures, anonymous):
     named, page = render(layout, figures), render(layout, without_names(figures, anonymous.frame))
     for name in ("raft", "Pull cables", "CIVIL WORKS", "KRAKEN", "Discipline"):
         assert name in named and name not in page, name
-    assert "Value 1" in page and "19 Mar 2026" in page
+    # a value has the code the downloads of the session give it
+    value = anonymous.frame(pd.DataFrame({"code_value": ["CIVIL WORKS"]}))["code_value"].iloc[0]
+    assert value.startswith("XV") and value in page and "19 Mar 2026" in page
 
 
 # --- the command ----------------------------------------------------------------------------------------
@@ -357,7 +360,12 @@ def test_the_anonymized_report_refuses_a_text_that_names_the_schedule(page):
     ran(page.text_area[0].set_value("Pull cables is late"))
     fetched = built(page)
     assert fetched.data is None and "1 of your titles or comments" in fetched.refused
-    assert "Pull cables" not in fetched.refused
+    assert "Words to change: Pull cables." in fetched.refused  # the planner's own words, on the planner's screen
+    ran(page.text_area[0].set_value("Pull CABLES is late"))
+    fetched = built(page)
+    assert fetched.data is None and "Words to change: Pull CABLES." in fetched.refused
+    ran(page.sidebar.toggle(key="anon_exports").set_value(False))
+    assert b"Pull CABLES is late" in built(page).data
 
 
 # --- what the SPI is measured against --------------------------------------------------------------------
@@ -496,3 +504,16 @@ def test_the_spi_card_says_why_there_is_no_spi(folder, anonymous, kind, words):
     against = None if kind is None else of_first(folder, kind)
     for page in both_pages(folder, anonymous, lambda store, update: against):
         assert spi_card(page) == ("–", words)
+
+
+@pytest.mark.oracle("standard")
+def test_every_help_of_spi_says_that_it_climbs_back_to_1_at_the_end_of_a_late_project():
+    """PASEG v5.0, 10.4.9: "SPI returns to 1.0 and SV returns to $0 at the completion of every project,
+    regardless of whether planned commitment dates were met or not." Overview and the reports show SPI alone."""
+    helps = (
+        KPI_HELP["SPI (labor units)"],
+        OVERVIEW_KPI_HELP["SPI (labor units)"],
+        READINGS["report_progress"].how,
+    )
+    assert all("climbs back to 1.00" in words and "late or not" in words for words in helps)
+    assert "SV is the same gap in hours." not in KPI_HELP["Time gap"] and "SV shrinks to 0" in KPI_HELP["Time gap"]

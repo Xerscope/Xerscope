@@ -167,10 +167,8 @@ def _performance_alerts(figures: MonthFigures) -> list[tuple[str, str]]:
         found.append(("Commitments", f"Missed more than once: {tasks}."))
     before, now = figures.spi
     if now is not None and now < INDEX_ALERT:
-        message = (
-            f"SPI is {format_index_beside_threshold(now)}, {format_index(before)} at the start of the month: "
-            "less work earned than planned."
-        )
+        opening = "" if before is None else f", {format_index(before)} at the start of the month"
+        message = f"SPI is {format_index_beside_threshold(now)}{opening}: less work earned than planned."
         found.append(("Earned value", message))
     failing = figures.quality[figures.quality["newly_failing"] != ""]
     return found + [

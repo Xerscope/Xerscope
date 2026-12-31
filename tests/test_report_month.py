@@ -34,10 +34,11 @@ from xerscope.cli import main
 from xerscope.report.figures import check_results
 from xerscope.report.html import ROW_LIMIT, _table, render
 from xerscope.report.layout import builtin_layout, dumps_layout, loads_layout
-from xerscope.report.month import change_names, gather_month, month_without_names, months, reasons_unplaced
+from xerscope.report.month import Span, change_names, gather_month, month_without_names, months, reasons_unplaced
 from xerscope.report.month_sections import MONTH_CONTENTS, _performance_alerts, headline, summary_sentences
 from xerscope.report.sections import Table, performance_alerts
 from xerscope.store import SnapshotStore
+from xerscope.viz.charts import INDEX_ALERT
 from xerscope.xer import build_snapshot
 from xerscope.xer.parser import parse_bytes
 
@@ -290,7 +291,9 @@ def test_the_anonymized_month_holds_no_name_of_the_files(figures):
     named, page = render(layout, figures), render(layout, month_without_names(figures, anonymous.frame))
     for name in ("Pull cables", "ELECTRICAL", "KRAKEN", "Discipline"):
         assert name in named and name not in page, name
-    assert "Value 1" in page and "remaining duration increased" in page
+    # a value has the code the downloads of the session give it
+    value = anonymous.frame(pd.DataFrame({"code_value": ["ELECTRICAL"]}))["code_value"].iloc[0]
+    assert value.startswith("XV") and value in page and "remaining duration increased" in page
 
 
 @pytest.mark.oracle("property")
@@ -581,3 +584,37 @@ def test_the_sentences_of_both_reports_print_a_number_on_the_side_of_their_thres
     alerts = dict(_performance_alerts(month)[::-1])
     assert "(PPC 79.6 %, target 80 %)" in alerts["Commitments"]
     assert alerts["Earned value"].startswith("SPI is 0.9496, ")
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("reasons", "left"), [(0, 80), (ROW_LIMIT, 80), (ROW_LIMIT + 1, 79), (120, 0)])
+def test_every_change_with_a_reason_is_printed_and_the_rest_is_counted(reasons, left):
+    """120 changes: the table prints 40 rows, and more only when more than 40 carry the planner's reason."""
+    names = tuple(f"change {number}" for number in range(120))
+    table = Table("t", pd.DataFrame({"task_code": names}), "none", change_names=names)
+    given = {name: f"Reason of {name}." for name in names[120 - reasons :]}  # the last ones of the table
+    text = _table(table, builtin_layout("monthly").with_reasons(given))
+    assert text.count("Reason of ") == reasons and text.count("<tr>") - 1 == 120 - left
+    assert (f"{left} more rows are in xerscope" in text) == bool(left)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("without", "start"), [((), 1.0), ((1,), None), ((1, 2), None)], ids=["all", "not the opening", "the last only"]
+)
+def test_the_spi_at_the_start_of_a_month_is_that_of_its_opening_update_or_none(tmp_path, without, start):
+    """The weeks from 9 to 23 March. At 9 March A alone is planned and it is done: SPI 40 / 40 = 1.00. An
+    opening update without a baseline has no SPI, and a later update's is not written in its place."""
+    for name, data in month_files(target_work_qty="40", remain_work_qty="40").items():
+        (tmp_path / name).write_bytes(data)
+    store = SnapshotStore.from_folder(tmp_path)
+    span, against = Span(months(store)[-1].month, 1, 3), Baseline.from_snapshot(store.first)
+    chosen = {update.source: None if index in without else against for index, update in enumerate(store)}
+    results = check_results(store, against, span.start, span.end)
+    figures = gather_month(store, results, lambda update: chosen[update.source], None, span)
+    page = render(builtin_layout("monthly"), figures)
+    first, last = figures.spi
+    assert first == start and last is not None and last < INDEX_ALERT
+    assert f"<b>{last:.2f}</b><span>{'–' if start is None else '1.00'} before</span>" in page
+    said = "" if start is None else ", 1.00 at the start of the month"
+    assert f"SPI is {last:.2f}{said}: less work earned than planned." in page
