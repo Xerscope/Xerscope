@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 from functools import partial
 from uuid import uuid4
@@ -5,6 +6,8 @@ from uuid import uuid4
 import pandas as pd
 import streamlit as st
 
+from xerscope.analysis import Baseline
+from xerscope.analysis.quality.checks import CheckResult
 from xerscope.analysis.quality.standards import builtin_standards
 from xerscope.analysis.quality.task_selection import TaskSelection, with_sequence
 from xerscope.analysis.readings import KPI_FORMULAS
@@ -24,7 +27,7 @@ from xerscope.app.access import sign_in
 from xerscope.app.base import ui
 from xerscope.app.base.code_picker import pick_activity_code
 from xerscope.app.base.session import COMPARE_BL, COMPARE_FIRST, COMPARE_NONE, COMPARE_PREV, GANTT_ORIGIN, counted
-from xerscope.app.baseline.baselines import baseline_for_checks
+from xerscope.app.baseline.baselines import baseline_for, baseline_for_checks
 from xerscope.app.page.activity_details import logic, recalculated_links, show_card
 from xerscope.app.page.ask_field import ask_sentence, asked_funnel, asks_for_level_of_effort
 from xerscope.app.page.cache import (
@@ -39,6 +42,7 @@ from xerscope.app.page.downloads import (
 from xerscope.app.page.gantt_drawing import drawing_to_send, send_again
 from xerscope.app.page.sets import show_steps
 from xerscope.app.page.state import (
+    baseline_mismatches,
     checks_rule,
     compare_picker,
     go_to,
@@ -100,6 +104,23 @@ INDEX_FLOOR = 0.95  # BEI and CPLI below it are flagged (DCMA-EA PAM 200.1 §3.1
 GANTT_HEIGHT = 760  # px at most (viz.gantt.fitted_height: less for a short tree); the chart scrolls inside
 
 
+def figure_baseline_warnings(snapshot: Snapshot, baseline: Baseline | None) -> None:
+    """Say what is wrong with the baseline of each figure: the SPI reads ``baseline_for``, BEI and CPLI the
+    checks' (``baseline``). One set of messages when they agree, else each says which figures it concerns.
+    """
+    spi_baseline = baseline_for(snapshot)
+    of_spi = [] if spi_baseline is None else baseline_mismatches(snapshot, spi_baseline)
+    of_checks = [] if baseline is None else baseline_mismatches(snapshot, baseline)
+    if of_spi == of_checks:
+        ui.notices(of_spi)
+        return
+    ui.notices([*_concerning(of_spi, "the SPI"), *_concerning(of_checks, "BEI and CPLI")])
+
+
+def _concerning(messages: list[ui.Notice], figures: str) -> list[ui.Notice]:
+    return [replace(message, sentence=f"{message.sentence} Concerns {figures}.") for message in messages]
+
+
 store = require_store()
 top = st.container(key="gantt_page")
 
@@ -119,6 +140,7 @@ with top:
         baseline=baseline,
         rule=checks_rule(baseline),
     )
+    figure_baseline_warnings(snapshot, baseline)
 
 nodes = memo(
     ("rollup", snapshot.source),
@@ -193,10 +215,18 @@ def negative_float_count() -> int:
     return int((~below["is_complete"] & (below["total_float_d"] < 0)).sum())
 
 
-def index_figure(label: str, value: float | None, help_text: str) -> tuple:
-    """One project index of the readout; "below 0.95" under it when it is flagged."""
-    is_flagged = value is not None and not pd.isna(value) and value < INDEX_FLOOR
-    return label, ui.fmt_number(value, "{:.2f}"), f"below {INDEX_FLOOR}" if is_flagged else None, help_text, "inverse"
+def index_figure(label: str, result: CheckResult, help_text: str) -> tuple:
+    """One project index of the readout, as its check decided it; the check's note ends the help.
+
+    "for review" when the check does not judge the value (status info), else "below 0.95" when it is flagged.
+    """
+    if result.note:
+        help_text = f"{help_text}\n\n{ui.md_text(result.note)}"
+    shown = ui.fmt_number(result.value, "{:.2f}")
+    if result.status == "info":
+        return label, shown, "for review", help_text, "off"
+    is_flagged = result.value is not None and not pd.isna(result.value) and result.value < INDEX_FLOOR
+    return label, shown, f"below {INDEX_FLOOR}" if is_flagged else None, help_text, "inverse"
 
 
 def project_indices() -> list[tuple]:
@@ -204,7 +234,7 @@ def project_indices() -> list[tuple]:
     point = project_point(snapshot)
     checks = builtin_standards()["DCMA"]
     whole = "Whole project, whatever the focus."
-    bei, cpli = (metric_result(checks[metric_id], snapshot, store).value for metric_id in ("DCMA-14", "DCMA-13"))
+    bei, cpli = (metric_result(checks[metric_id], snapshot, store) for metric_id in ("DCMA-14", "DCMA-13"))
     return [
         (
             "SPI (labor units)",

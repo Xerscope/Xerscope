@@ -9,6 +9,7 @@ from xerscope.analysis.updates.progress import finish_shift_since_first
 from xerscope.app.access import sign_in
 from xerscope.app.base import ui
 from xerscope.app.base.session import counted
+from xerscope.app.baseline.baselines import baseline_for
 from xerscope.app.files.loading import background_jobs
 from xerscope.app.page.cache import (
     ppc_by_week,
@@ -18,7 +19,7 @@ from xerscope.app.page.cache import (
     standard_results,
     standard_results_held,
 )
-from xerscope.app.page.state import page_header, require_store, standards
+from xerscope.app.page.state import page_header, partial_share, require_store, standards
 from xerscope.config import DEFAULT_SETTINGS
 from xerscope.report.sections import in_words, performance_alerts
 from xerscope.viz import build_finish_trend
@@ -170,15 +171,24 @@ def week_alerts() -> list[tuple[str, str]]:
     return moved + performance_alerts(ppc_by_week(store)["ppc_week"], spi)
 
 
+def coverage_alerts(share: str) -> list[tuple[str, str]]:
+    """The SPI is partial when the baseline finds only part of the tasks (``share``, "" when it finds enough)."""
+    return [("Earned value", f"Only {share} of tasks are in the baseline: the SPI is partial.")] if share else []
+
+
 def show_to_look_at() -> None:
     """One line per thing to look at, with the page that explains it, then the messages of the reading."""
     ui.section("To look at")
-    alerts = week_alerts() + failing_checks()
+    baseline = baseline_for(latest)
+    share = "" if baseline is None else partial_share(latest, baseline)
+    alerts = week_alerts() + coverage_alerts(share) + failing_checks()
     for subject, sentence in alerts:
         page, title = PAGE_OF_SUBJECT[subject]
         st.markdown(f"**{subject}**  \n{ui.md_text(sentence)}")
         st.page_link(f"views/{page}.py", label=f"See {title}")
-    if not alerts:
+    # an SPI the baseline in use cannot give is not within its threshold; one update has nothing to report either way
+    is_spi_unmeasured = before is not None and baseline is not None and spi is None
+    if not alerts and not is_spi_unmeasured:
         st.caption("No figure crossed a threshold in this update.")
     if store.messages:
         to_check = sum(message.category == LIMITS for message in store.messages)
@@ -199,7 +209,8 @@ with trend:
     ui.chart(build_finish_trend(summary))
 with st.expander("Score by standard"):
     st.caption(
-        "Criteria in pass over criteria evaluated, on the latest update and the baseline picked in the sidebar. "
+        "Criteria in pass over criteria evaluated, on the latest update, against the baseline its file holds, else "
+        "the one chosen on the sidebar's Baseline line. "
         "Shown once Schedule health or the button has computed them: the standards take several seconds "
         "on a large file."
     )

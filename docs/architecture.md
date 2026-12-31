@@ -192,7 +192,8 @@ versions of the export created just before and after the update's project both h
 last two are "probable", their `source` says so and every page, warning and download repeats it. An undecided
 update (the versions around it hold different baselines) takes nothing, not even the fallback, until the
 window's Baseline section gets a choice for it (`bl_undecided`: one of the candidate baselines, applied as
-"chosen" and alerted like a probable one, or the fallback). One choice serves every undecided update naming the same
+"chosen" and alerted like a probable one, or, in the per-file mode, the fallback; outside that mode the earlier
+updates have the choice, planned dates apart and save those read on a baseline picked for them, and the sidebar says which of them are probable, chosen or waiting). One choice serves every undecided update naming the same
 baseline. The candidates are those of the versions around the project and of the versions of the update's own status
 date added after it (`undecided_candidates`); the one all of these last hold is suggested, never applied without the
 user (`suggested_candidate`), and the window gives on demand the SPI of the update on each (`measures_by_baseline`). `Baseline.kind` says how the baseline relates to
@@ -200,8 +201,9 @@ its update (`analysis.schedule.baseline.KIND_*`: in file, exact, probable, chose
 `found_by` what found it; every path that builds a Baseline in the app sets both, and `baselines.kind_of` is the
 one classifier the banner, the sidebar and the Debug page read. A baseline of the export that cannot be read leaves its
 update without one and is named in the sidebar (`_export_read_errors`). The Baseline section of the window
-lists, once the files are read, what each file names and what it is measured against, or would be in the
-per-file mode (`xml_baselines.baseline_per_file`), with the hint that P6 writes no baseline in an XER.
+lists, once the files are read, what each file names and what it is measured against (the per-file mode in force:
+the baseline its pages read, `baseline_for`), or would be in that mode (`xml_baselines.baseline_per_file`), with
+the hint that P6 writes no baseline in an XER.
 `Baseline.source` says where the baseline of an update comes from; `run_metric` copies it to
 `CheckResult.baseline` for every check the baseline changes (`needs_baseline`, the readers that do not declare
 it: the dangling logic, DCMA-08 and the CPLI margin, `checks.BASELINE_READERS`; the `duration` rule on the
@@ -218,7 +220,9 @@ it holds one, else the window's choice (`baseline_for_checks`: P6 Check Schedule
 on it); Earned value reads the update's own (`baseline_for`), P6's Planned Value of the week, and its series
 each update against its own (`evm.evm_series_on_own_baselines`), blank without one. A baseline picked in the
 window (a separate file, a loaded update, none) applies to the latest update alone (ADR-0039). Health,
-Audit and Earned value add the baseline's warnings under it (`state.baseline_warnings`). Warnings name the files: in the sidebar, updates without a usable
+Audit, Earned value and Report add the baseline's warnings under it (`state.baseline_warnings`). The Gantt says
+the date and coverage ones for the baseline each of its figures reads (the SPI on `baseline_for`, BEI and CPLI on
+`baseline_for_checks`), and Overview lists a partial coverage under "To look at". Warnings name the files: in the sidebar, updates without a usable
 baseline and what applies instead, a pointer that is not used and why (absent project, `orig_proj_id` of
 another project, no activities), a series that mixes sources; on the pages, a baseline whose data date is after
 the update's, a baseline P6's Update Baseline changed after the update's status date (`last_updated`: the

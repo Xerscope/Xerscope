@@ -60,7 +60,10 @@ def linked(pair, snapshot=None, text=P6 + LOTS):
         (("B2-104", "Peinture"), ("to confirm", ("A1200", "A1210"), "2 activities")),
         (("B2-104", "Technique"), ("linked", ("A1300",), "")),  # one workflow, two lots, one of them here
         (("B2-104", "ELEC"), ("linked", ("A1300",), "")),  # no line in the table: the same name
-        (("B2-104", ""), ("to confirm", ("A1200", "A1210", "A1300"), "3 activities")),
+        (
+            ("B2-104", ""),
+            ("to confirm", ("A1200", "A1210", "A1300"), "3 activities, by the room alone"),
+        ),
         (("B2-105", ""), ("linked", ("A1400",), "by the room alone")),
         (("B2-106", "Peinture"), ("not linked", (), "no activity of this lot in the room")),
         (("B2-104", "Sécurité"), ("not linked", (), "lot matches no P6 value")),
@@ -70,6 +73,28 @@ def linked(pair, snapshot=None, text=P6 + LOTS):
 )
 def test_the_activities_of_a_room_and_a_lot(pair, expected):
     assert linked(pair) == expected
+
+
+NO_LOT_CODE = '[p6]\nroom_code = "Room"\n'
+UNREAD_LOTS = "no activity code for the lots ([p6] lot_code): items are found by their room alone"
+
+
+@pytest.mark.parametrize(
+    "lot, text, room, reason, is_said",
+    [
+        ("Peinture", P6 + LOTS, "B2-105", "", False),
+        ("Peinture", NO_LOT_CODE, "B2-105", "by the room alone", True),
+        ("Peinture", NO_LOT_CODE, "B2-104", "3 activities, by the room alone", True),
+        ("", P6, "B2-105", "by the room alone", False),
+        ("", P6, "B2-104", "3 activities, by the room alone", False),
+        ("", NO_LOT_CODE, "B2-105", "by the room alone", False),
+    ],
+)
+def test_a_link_made_by_the_room_alone_says_so(lot, text, room, reason, is_said):
+    """ADR-0036: an item without a lot is read by its room alone and says so; a lot that is not read too."""
+    found = site_links(snap(TASKS, codes=CODES), items((room, lot)), links(text))
+    assert found.rows.loc[0, "reason"] == reason
+    assert found.warnings == ([UNREAD_LOTS] if is_said else [])
 
 
 def test_a_name_one_letter_away_is_never_linked():

@@ -40,6 +40,7 @@ from xerkit import active, hours, todo, with_second_project, xer_text
 import xerscope
 from xerscope.analysis import Baseline
 from xerscope.analysis.against_baseline.evm import earned, evm_series, evm_series_on_own_baselines
+from xerscope.analysis.quality.checks import CheckResult
 from xerscope.analysis.updates.changelog import category_totals, changelog, summary
 from xerscope.analysis.updates.progress import ppc_of_week, ppc_series
 from xerscope.app.base import theme, ui
@@ -604,6 +605,44 @@ def test_earned_value_says_each_update_is_read_on_its_own_planned_dates(app):
     _ok(app)
     legend = [text for text in _caption_texts(app) if "against its own planned dates (`target_*`)" in text]
     assert len(legend) == 1 and "Left blank" not in legend[0]
+
+
+@pytest.mark.oracle("standard")
+def test_the_gantt_marks_the_cpli_of_planned_dates_for_review(app):
+    """docs/standards.md, DCMA-13: on the planned dates of the file the CPLI is 1.00 by construction, status
+    info; the card says "for review" and its help gives the check's reason, as Schedule health does."""
+    app.switch_page("views/gantt.py").run()
+    baseline_box(app).set_value(BL_PLANNED)
+    app.session_state["files_open"] = False
+    app.run()
+    _ok(app)
+    cpli = next(metric for metric in app.metric if metric.label == "CPLI")
+    assert (cpli.value, cpli.delta) == ("1.00", "for review")
+    assert "by construction" in cpli.proto.help
+
+
+@pytest.mark.parametrize(
+    ("status", "value", "shown", "delta"),
+    [
+        ("pass", 1.10, "1.10", ""),
+        ("pass", 0.95, "0.95", ""),
+        ("fail", 0.949, "0.95", "below 0.95"),
+        ("info", 0.90, "0.90", "for review"),  # a value that measures nothing is not flagged
+        ("n/a", None, "–", ""),
+    ],
+)
+@pytest.mark.oracle("standard")
+def test_the_gantt_shows_what_the_check_decided_of_an_index(app, monkeypatch, status, value, shown, delta):
+    def decided(metric, *args):
+        return CheckResult(metric, status, value, note="the reason of the check")
+
+    monkeypatch.setattr("xerscope.app.page.cache.metric_result", decided)
+    app.switch_page("views/gantt.py").run()
+    _ok(app)
+    for label in ("BEI", "CPLI"):
+        card = next(metric for metric in app.metric if metric.label == label)
+        assert (card.value, card.delta) == (shown, delta)
+        assert "the reason of the check" in card.proto.help
 
 
 def test_the_context_banner_states_each_setting_and_follows_its_changes(app, store):
@@ -3492,6 +3531,42 @@ def test_audit_opens_on_the_p6_checks_as_health_does(app):
     _ok(app)
     assert app.session_state["audit_std"] == "P6"
     assert app.selectbox(key="audit_check:P6").value is None
+
+
+@pytest.mark.oracle("characterization")
+def test_the_audit_pickers_are_kept_while_another_page_is_visited():
+    """Streamlit deletes the value of a widget whose page is left unless it has persist_state="session"
+    (Widget behavior); AppTest keeps the values, so the argument is what a test can pin."""
+    source = (Path(xerscope.__file__).parent / "app" / "views" / "audit.py").read_text(encoding="utf-8")
+    for picker in ('key="audit_std",', 'key=f"audit_check:{standard_id}",'):
+        assert re.search(re.escape(picker) + r'.*\n +persist_state="session",', source)
+
+
+@pytest.mark.oracle("property")
+def test_audit_this_check_wins_over_the_check_kept(app):
+    """ "Audit this check" of Schedule health writes the keys of the pickers, which keep their values."""
+    app.switch_page("views/audit.py").run()
+    app.selectbox(key="audit_check:P6").set_value("P6-01").run()
+    app.switch_page("views/health.py").run()
+    app.toggle(key="health_expand").set_value(True).run()
+    app.button(key="audit_P6-02").click().run()
+    _ok(app)
+    assert app.selectbox(key="audit_check:P6").value == "P6-02"
+
+
+@pytest.mark.oracle("property")
+def test_audit_asks_again_when_the_standard_kept_is_gone(app):
+    """A kept value can name a standard no longer offered: a file taken out of the standards folder."""
+    app.switch_page("views/audit.py").run()
+    app.switch_page("views/overview.py").run()
+    app.session_state["audit_std"] = "GONE"
+    app.switch_page("views/audit.py").run()
+    _ok(app)
+    assert [info.value for info in app.info] == ["Pick a standard, then a check."]
+    app.session_state["audit_std"], app.session_state["audit_check:P6"] = "P6", "GONE"
+    app.run()
+    _ok(app)
+    assert [info.value for info in app.info] == ["Pick a check."]
 
 
 def test_a_table_with_task_ids_offers_to_open_the_gantt(app):

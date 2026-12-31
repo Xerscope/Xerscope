@@ -19,6 +19,7 @@ from test_baseline_of_earlier_updates import _choose, _show
 from test_file_baseline import _series_and_export
 from xerkit import xer_text
 
+from xerscope.analysis.schedule.baseline import KIND_EXACT, KIND_FALLBACK, KIND_NONE, KIND_PICKED
 from xerscope.app.base.session import BL_EACH, BL_FILE, BL_NONE, BL_PLANNED
 from xerscope.app.baseline.baseline_file import baseline_files_tag, baseline_items
 from xerscope.app.baseline.kept_baselines import KEPT_BASELINES, kept_by_update, kept_in_use
@@ -271,3 +272,151 @@ def test_the_window_compares_the_baseline_used_for_the_update_before(folder, mon
     next(toggle for toggle in at.toggle if "bl_compare" in (toggle.key or "")).set_value(True).run()
     compared = next(frame.value for frame in at.dataframe if "baseline" in frame.value.columns)
     assert any("used for" in name for name in compared["baseline"])
+
+
+def _window_rows(at) -> list[list]:
+    """(measured_against, found) of the window's per-file table, and check it against what the pages read."""
+    from xerscope.analysis.schedule.baseline import KIND_TEXT
+
+    used = next(
+        table.value
+        for table in at.switch_page("views/debug.py").run().dataframe
+        if "last_update" in table.value.columns
+    )
+    open_baseline(at)
+    assert not at.exception, [error.value for error in at.exception]
+    shown = next(table.value for table in at.dataframe if "measured_against" in table.value.columns)
+    for row, kind, source in zip(shown.itertuples(), used["kind"], used["source"], strict=True):
+        if kind == KIND_NONE:
+            assert row.found_by == "not found" and row.measured_against.startswith("none")
+        else:
+            assert (row.found_by, row.measured_against) == (KIND_TEXT[kind], source)
+    return used["kind"].tolist()
+
+
+def _three_updates(folder, names: str = ""):
+    """Three weekly updates of 40 h without their baseline, and x.xer, 50 h, in ``baselines/``."""
+    (folder / "baselines").mkdir()
+    for number, data_date in enumerate(DATES):
+        (folder / f"w{number}.xer").write_text(_schedule(40, data_date, "Pump", {"sum_base_proj_id": names}))
+    (folder / "baselines" / "x.xer").write_text(_schedule(50, "2026-02-23 08:00", "Named in X only"))
+
+
+@pytest.mark.parametrize("fallback", ["separate file", "loaded update"])
+def test_the_table_in_force_gives_a_fallback_to_the_latest_update_alone(tmp_path, monkeypatch, fallback):
+    """ADR-0039: a separate file or a loaded update, also as the fallback, serves the latest update."""
+    _three_updates(tmp_path, names="370")
+    (tmp_path / "export.xml").write_bytes(_export("380", 70))  # not the one named: nothing is found
+    at = _read(_started(tmp_path, monkeypatch), 3)
+    choices = {"bl_fallback": BL_FILE, "bl_folder_file": "baselines/x.xer"}
+    if fallback == "loaded update":
+        choices = {"bl_fallback": at.session_state["store"].labels[0]}
+    at = _choose(at, bl_choice=BL_EACH, bl_folder_file="export.xml")
+    at = _choose(at, **choices)
+    assert _window_rows(at) == [KIND_NONE, KIND_NONE, KIND_FALLBACK]
+
+
+def test_the_table_in_force_shows_the_baseline_kept_for_a_closed_week(tmp_path, monkeypatch):
+    _three_updates(tmp_path, names="370")
+    (tmp_path / "export.xml").write_bytes(_export("380", 70))
+    at = _choose(_read(_started(tmp_path, monkeypatch), 2), bl_choice=BL_FILE, bl_folder_file="baselines/x.xer")
+    at = _choose(_read(at, 3), bl_choice=BL_EACH, bl_folder_file="export.xml")
+    assert _window_rows(at)[1] == KIND_PICKED
+
+
+def test_the_table_in_force_keeps_what_an_export_written_again_no_longer_holds(tmp_path, monkeypatch):
+    """w0 and w1 were measured against the baseline they name, then the export is replaced by one without it."""
+    _three_updates(tmp_path, names="370")
+    (tmp_path / "export.xml").write_bytes(_export("370", 50))
+    at = _read(_started(tmp_path, monkeypatch), 3)
+    at = _choose(at, bl_choice=BL_EACH, bl_folder_file="export.xml")
+    (tmp_path / "export.xml").write_bytes(_export("380", 70))
+    assert _window_rows(at.run()) == [KIND_EXACT, KIND_EXACT, KIND_NONE]
+
+
+def test_the_table_in_force_says_that_a_chosen_baseline_cannot_be_read(tmp_path, monkeypatch):
+    """c.xer is undecided between 201 and 401; 201 holds no activity."""
+    _series_and_export(tmp_path, empty=("201",))
+    at = _read(_started(tmp_path, monkeypatch), 4)
+    at = _choose(at, bl_choice=BL_EACH, bl_folder_file="export.xml")
+    at = _choose(at, **{"bl_undecided:c.xer": "201"})
+    assert _window_rows(at)[2] == KIND_NONE
+    reason = next(table.value for table in at.dataframe if "measured_against" in table.value.columns)
+    assert reason["measured_against"].tolist()[2] == "none (baseline 201 of the export cannot be read)"
+
+
+def _picked_and_found(folder, monkeypatch):
+    """w0 to w2 name 370, which the export holds with 55 h. w1 is read on X, 50 h, then w2 on Y, 60 h."""
+    (folder / "baselines").mkdir(exist_ok=True)
+    for number, data_date in enumerate(DATES):
+        (folder / f"w{number}.xer").write_text(_schedule(40, data_date, "Pump", {"sum_base_proj_id": "370"}))
+    (folder / "baselines" / "x.xer").write_text(_schedule(50, "2026-02-23 08:00", "Named in X only"))
+    (folder / "baselines" / "y.xer").write_text(_schedule(60, "2026-02-23 08:00", "Named in Y only"))
+    (folder / "export.xml").write_bytes(_export("370", 55))
+    at = _pick(_read(_started(folder, monkeypatch), 2), "baselines/x.xer")
+    return _pick(_read(at, 3), "baselines/y.xer")
+
+
+def _per_file(at):
+    return _choose(at, bl_choice=BL_EACH, bl_folder_file="export.xml")
+
+
+def _same_hours(at, expected: list[float]) -> None:
+    assert _hours(at) == pytest.approx(expected, nan_ok=True)
+
+
+def test_a_baseline_picked_for_a_closed_week_comes_back_after_the_per_file_mode(tmp_path, monkeypatch):
+    """User guide: the earlier updates keep the one picked for them when they were the latest, with its file. In
+    the per-file mode the one a file names comes first (ADR-0039); w0, never picked, keeps the one found."""
+    at = _picked_and_found(tmp_path, monkeypatch)
+    _same_hours(at, [math.nan, 50, 60])
+    at = _per_file(at)
+    _same_hours(at, [55, 55, 55])
+    at = _pick(at, "baselines/y.xer")
+    _same_hours(at, [55, 50, 60])
+    _same_hours(_per_file(at), [55, 55, 55])  # the same mode gives the same hours
+
+
+def test_the_one_found_stays_too_when_the_export_is_written_again(tmp_path, monkeypatch):
+    """ADR-0039: an export of the next week written under the same name changes no closed week."""
+    at = _per_file(_picked_and_found(tmp_path, monkeypatch))
+    _same_hours(at, [55, 55, 55])
+    (tmp_path / "export.xml").write_bytes(_export("370", 70))
+    assert _hours(at.run())[:2] == [55, 55]
+
+
+def test_an_update_unticked_takes_the_picked_and_the_found_one_out(tmp_path, monkeypatch):
+    at = _pick(_per_file(_picked_and_found(tmp_path, monkeypatch)), "baselines/y.xer")
+    at = _pick(_tick_w1(_tick_w1(at, False), True), "baselines/y.xer")
+    hours = _hours(at)
+    assert math.isnan(hours[1]) and hours[2] == 60
+
+
+def test_both_kept_files_are_anonymised(tmp_path, monkeypatch):
+    """ADR-0039: what anonymizes a download reads the baselines kept too."""
+    at = _pick(_per_file(_picked_and_found(tmp_path, monkeypatch)), "baselines/y.xer")
+    names = {name for name, _ in baseline_items(at.session_state)}
+    assert names == {"baselines/x.xer", "baselines/y.xer", "export.xml"}
+    at.switch_page("views/export.py").run()
+    next(button for button in at.button if "Build anonymized extract" in button.label).click().run()
+    assert not at.exception, [error.value for error in at.exception]
+    with zipfile.ZipFile(io.BytesIO(at.session_state["anon_extract"][2].data)) as extract:
+        listed = extract.namelist()
+        text = b"".join(extract.read(name) for name in listed)
+    assert len(set(listed)) == 6  # three updates, X, Y and the baseline of the export
+    for secret in (b"Named in X only", b"Named in Y only", b"Plan 370"):
+        assert secret not in text
+
+
+def test_two_baselines_kept_from_one_export_are_both_anonymised(folder, monkeypatch):
+    """w0 names 370 and w1 names 380, both of export.xml; X is then picked, the export no longer in use: each
+    baseline kept from it brings its own tables, and their names."""
+    for number, named in enumerate(("370", "380", "380")):
+        (folder / f"w{number}.xer").write_text(_schedule(40, DATES[number], "Pump", {"sum_base_proj_id": named}))
+    dates = ("2026-03-02T08:00:00", "2026-03-13T17:00:00")
+    held = [baseline(n, f"Plan {n}", [activity("A1", f"{n}1", *dates, 50)]) for n in ("370", "380")]
+    (folder / "export.xml").write_bytes(pmxml_bytes(held, current_baseline="370"))
+    at = _choose(_read(_started(folder, monkeypatch), 3), bl_choice=BL_EACH, bl_folder_file="export.xml")
+    at = _pick(at, "baselines/x.xer")
+    items = baseline_items(at.session_state)
+    assert [name for name, _ in items].count("export.xml") == 2

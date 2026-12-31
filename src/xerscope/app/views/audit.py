@@ -232,6 +232,7 @@ standard_id = st.segmented_control(
     list(available),
     format_func=lambda key: ui.label_text(available[key].name),
     key="audit_std",
+    persist_state="session",  # else Streamlit drops the choice once the page is left
     help="The standard whose checks can be audited: P6 Check Schedule, DCMA 14-Point, DCMA DECM v8.0, "
     "Integrity, or an uploaded one. Pick the one your report follows; P6 is the default.",
 )
@@ -261,7 +262,8 @@ with check_column:
         [metric.id for metric in standard.metrics],
         index=None,
         format_func=lambda key: f"{key} · {standard[key].name}",
-        key=f"audit_check:{standard_id}",
+        key=f"audit_check:{standard_id}",  # one key per standard: each keeps its own check
+        persist_state="session",
         help="One check of the standard: its sets (counted, checked but not counted, excluded), its population "
         "step by step and the same check re-run with the settings below. Use it to explain one number of "
         "Schedule health.",

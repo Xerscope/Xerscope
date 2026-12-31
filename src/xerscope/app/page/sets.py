@@ -18,6 +18,7 @@ from xerscope.analysis.quality.audit import (
     step_rows,
     step_sources,
 )
+from xerscope.analysis.quality.checks import with_baseline_note
 from xerscope.analysis.quality.explain import noun
 from xerscope.analysis.quality.task_selection import TaskSelection, left_after, selection_of
 from xerscope.analysis.schedule.populations import STEP_SOURCES, Funnel
@@ -43,13 +44,14 @@ def source_caption(funnel, own_source: str = "") -> str:
     return " · ".join(source_text(key, own_source) for key in step_sources(funnel))
 
 
-def show_set(frame: pd.DataFrame, title: str, filename: str, key: str, sources: list[str]) -> None:
+def show_set(result, frame: pd.DataFrame, title: str, filename: str, key: str, sources: list[str]) -> None:
+    """One set of a check of ``result``, shown and offered as a CSV; the file also names the baseline read."""
     if frame.empty:
         st.caption(f"No {title.lower()}.")
         return
     ui.table(frame, max_height=ui.TABLE_SHORT, key=f"table_{key}", reading="check_sets")
     # anonymised or raw as the sidebar switch says; only the files behind this result are read
-    csv_download(frame, filename, "Download CSV", key=f"dl_{key}", sources=sources)
+    csv_download(with_baseline_note(frame, result), filename, "Download CSV", key=f"dl_{key}", sources=sources)
 
 
 def show_steps(
@@ -116,6 +118,7 @@ def show_removed(result, snapshot, sources: list[str]) -> None:
         return
     subject, frame = removed_set(next(step for step in removing if step.label == label))
     show_set(
+        result,
         frame,
         f"{subject} removed",
         f"{result.metric.id}_{ui.stamp(snapshot.data_date)}_removed.csv",
@@ -162,12 +165,17 @@ def show_sets(result, snapshot, sources: list[str], prefix: str = "") -> None:
                 f"{sets.counted_outside} {noun(sets.subject, sets.counted_outside)} counted here are not in the "
                 "checked set (the numerator is not a part of the denominator for this check)."
             )
-        show_set(sets.counted, "Counted items", f"{stamp}_counted.csv", f"{prefix}counted", sources)
+        show_set(result, sets.counted, "Counted items", f"{stamp}_counted.csv", f"{prefix}counted", sources)
     with tabs[1]:
         show_set(
-            sets.not_counted, "Checked items not counted", f"{stamp}_not_counted.csv", f"{prefix}not_counted", sources
+            result,
+            sets.not_counted,
+            "Checked items not counted",
+            f"{stamp}_not_counted.csv",
+            f"{prefix}not_counted",
+            sources,
         )
     if sets.excluded is not None:
         with tabs[2]:
             st.caption(f"The file's {sets.subject} outside the checked set; their status and type say why.")
-            show_set(sets.excluded, "Excluded items", f"{stamp}_excluded.csv", f"{prefix}excluded", sources)
+            show_set(result, sets.excluded, "Excluded items", f"{stamp}_excluded.csv", f"{prefix}excluded", sources)

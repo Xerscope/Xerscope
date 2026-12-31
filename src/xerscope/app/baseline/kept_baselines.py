@@ -2,7 +2,8 @@
 
 The updates are a chain: each is true from its status date to the next one's, and so is the baseline it was measured
 against. The one of an update, picked in the window or found in the export, stays its own once a newer update is read,
-whatever becomes of the file it came from; the newer update is asked its own. Kept for the session.
+whatever becomes of the file it came from; the newer update is asked its own. An update keeps one of each sort, the one
+picked and the one found: the mode that reads one does not lose the other. Kept for the session.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from xerscope.store import SnapshotStore
 from xerscope.xer import RawXer, Snapshot, is_pmxml, read_pmxml_baseline
 from xerscope.xer.pmxml import DiskFile
 
-KEPT_BASELINES = "bl_kept"  # update_key -> KeptBaseline
+KEPT_BASELINES = "bl_kept"  # (update_key, is_picked) -> KeptBaseline
 KEPT_FOR = "bl_kept_for"  # the updates and the choice the baselines were last kept for
 CHOICE_KEYS = ("bl_choice", "bl_folder_file", "bl_file_project", "bl_fallback", "bl_undecided")
 # the one a file holds itself is read again with it; planned dates are the update's own
@@ -64,8 +65,8 @@ def keep_baselines(store: SnapshotStore, baseline_of: Callable[[Snapshot], Basel
     """Keep the baseline each update of ``store`` is measured against, once per choice made in the window.
 
     Kept as soon as it is chosen, contents included: the export of next week takes the name of this week's, and a
-    week already closed is not written again. An earlier update keeps the one it has. The latest is chosen for: the
-    one kept for it before is forgotten, unless its file merely left the folder: that is no choice of the user.
+    week already closed is not written again. An earlier update keeps those it has. The latest is chosen for: those
+    kept for it before are forgotten, unless their file merely left the folder: that is no choice of the user.
     ``files``: the (name, contents) at hand, the separate baseline file and the updates.
     """
     state = st.session_state
@@ -74,9 +75,11 @@ def keep_baselines(store: SnapshotStore, baseline_of: Callable[[Snapshot], Basel
     if state.get(KEPT_FOR) == chosen_for:
         return
     kept = state.setdefault(KEPT_BASELINES, {})
-    held = kept.get(update_key(store.latest))
-    if held is not None and (KEPT_FOR not in state or held.file_name in dict(files)):
-        del kept[update_key(store.latest)]
+    for is_picked in (True, False):
+        key = update_key(store.latest), is_picked
+        held = kept.get(key)
+        if held is not None and (KEPT_FOR not in state or held.file_name in dict(files)):
+            del kept[key]
     for snapshot in store:
         baseline = baseline_of(snapshot)
         if baseline is not None and baseline.kind in KINDS_KEPT and baseline.found_by != BL_PLANNED:
@@ -84,19 +87,20 @@ def keep_baselines(store: SnapshotStore, baseline_of: Callable[[Snapshot], Basel
     state[KEPT_FOR] = chosen_for
 
 
-def _keep(kept: dict[UpdateKey, KeptBaseline], key: UpdateKey, baseline: Baseline, files: list) -> None:
-    """Keep ``baseline`` under ``key`` unless it is the one kept there already."""
-    held = kept.get(key)
+def _keep(kept: dict[tuple[UpdateKey, bool], KeptBaseline], key: UpdateKey, baseline: Baseline, files: list) -> None:
+    """Keep ``baseline`` for the update ``key`` in place of the one of its sort (picked, found), unless it is that."""
+    is_picked = baseline.kind in (KIND_PICKED, KIND_FALLBACK)
+    held = kept.get((key, is_picked))
     if held is not None and held.baseline.snapshot is baseline.snapshot:
         return
     contents = dict(reversed(files)).get(baseline.snapshot.source)
     if contents is None:
         return
-    if baseline.kind in (KIND_PICKED, KIND_FALLBACK):
+    if is_picked:
         source = f"{baseline.label}, picked when this update was the latest"
         baseline = replace(baseline, kind=KIND_PICKED, source=source)
     name, digest = baseline.snapshot.source, content_sha256(contents)
-    kept[key] = KeptBaseline(baseline, name, _own_contents(name, contents, baseline), digest)
+    kept[key, is_picked] = KeptBaseline(baseline, name, _own_contents(name, contents, baseline), digest)
 
 
 def _own_contents(name: str, contents: bytes | DiskFile, baseline: Baseline) -> bytes | RawXer:
@@ -118,7 +122,7 @@ def keep_only_loaded(store: SnapshotStore | None) -> None:
     """
     kept = st.session_state.get(KEPT_BASELINES, {})
     loaded = {update_key(snapshot) for snapshot in store or ()}
-    for key in kept.keys() - loaded:
+    for key in [key for key in kept if key[0] not in loaded]:
         del kept[key]
 
 
@@ -126,14 +130,15 @@ def forget_chosen(sources: set[str]) -> None:
     """Forget the candidate kept for each update file of ``sources``: the window now holds another choice for it."""
     kept = st.session_state.get(KEPT_BASELINES, {})
     for snapshot in st.session_state.get("store") or ():
-        held = kept.get(update_key(snapshot))
+        key = update_key(snapshot), False  # the one found
+        held = kept.get(key)
         if snapshot.source in sources and held is not None and held.baseline.kind == KIND_CHOSEN:
-            del kept[update_key(snapshot)]
+            del kept[key]
 
 
-def kept_baseline(snapshot: Snapshot, ev_basis: str) -> Baseline | None:
-    """Return the baseline kept for ``snapshot``, on ``ev_basis``; None when none is."""
-    held = st.session_state.get(KEPT_BASELINES, {}).get(update_key(snapshot))
+def kept_baseline(snapshot: Snapshot, ev_basis: str, is_picked: bool) -> Baseline | None:
+    """Return the baseline kept for ``snapshot``, the one picked or the one found, on ``ev_basis``; None when none."""
+    held = st.session_state.get(KEPT_BASELINES, {}).get((update_key(snapshot), is_picked))
     if held is None:
         return None
     baseline = held.baseline
@@ -149,10 +154,11 @@ def kept_in_use(session: MutableMapping) -> list[KeptBaseline]:
 
 
 def kept_by_update(session: MutableMapping) -> list[tuple[Snapshot, KeptBaseline]]:
-    """Return each update loaded before the latest that has a baseline kept, with it."""
+    """Return each update loaded before the latest with each baseline kept for it."""
     kept = session.get(KEPT_BASELINES) or {}
     store = session.get("store")
     if not kept or store is None:
         return []
     earlier = [store[index] for index in range(len(store) - 1)]
-    return [(snapshot, kept[update_key(snapshot)]) for snapshot in earlier if update_key(snapshot) in kept]
+    keys = [(snapshot, (update_key(snapshot), is_picked)) for snapshot in earlier for is_picked in (True, False)]
+    return [(snapshot, kept[key]) for snapshot, key in keys if key in kept]

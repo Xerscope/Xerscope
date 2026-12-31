@@ -99,11 +99,12 @@ def test_a_baseline_decided_later_for_an_earlier_update_is_shown(series):
     assert at.metric and not [metric.label for metric in at.metric if "nan" in metric.value]
 
 
-def test_the_sidebar_counts_only_the_updates_without_a_baseline(series):
-    """a and b are measured on the export and d on the baseline picked: one update of four has none."""
-    at = _choose(series, bl_choice=BL_FILE)
-    missing = [text for text in _sidebar(at) if text.startswith("No baseline in")]
-    assert len(missing) == 1 and missing[0].startswith("No baseline in 1 update of 4")
+def test_the_sidebar_asks_a_choice_of_an_undecided_update_not_an_export(series):
+    """a and b are measured on the export and d on the baseline picked. c, undecided, waits for a choice among the
+    export's candidates: it is not one the export is asked for."""
+    said = _sidebar(_choose(series, bl_choice=BL_FILE))
+    assert any(text.startswith("1 update without a baseline: pick one in the Baseline window.") for text in said)
+    assert not any(text.startswith("No baseline in") for text in said)
 
 
 @pytest.mark.parametrize("choices", [{"bl_choice": BL_FILE}, {"bl_choice": BL_FILE, "bl_folder_file": ""}])

@@ -170,20 +170,39 @@ def baseline_warnings(snapshot: Snapshot, baseline: Baseline | None) -> None:
     if baseline is None:
         ui.notices(_why_no_baseline(snapshot, name))
         return
+    ui.notices(baseline_mismatches(snapshot, baseline))
+
+
+def matched_tasks(snapshot: Snapshot, baseline: Baseline) -> tuple[int, int]:
+    """Return the tasks of the update the baseline finds, and the tasks of the update."""
+    total = len(set(snapshot.activities["task_code"]))
+    return total - len(baseline.unbaselined(snapshot)), total
+
+
+def partial_share(snapshot: Snapshot, baseline: Baseline) -> str:
+    """Return the share of the update's tasks the baseline finds as "25 %" below ``MATCH_WARN_BELOW``, else ""."""
+    matched, total = matched_tasks(snapshot, baseline)
+    if not total or matched / total >= MATCH_WARN_BELOW:
+        return ""
+    return f"{100 * matched / total:.0f} %"
+
+
+def baseline_mismatches(snapshot: Snapshot, baseline: Baseline) -> list[ui.Notice]:
+    """Return what makes the figures read on ``baseline`` wrong for the update: its date, the tasks it misses."""
+    name = ui.md_text(snapshot.source)
     messages = _date_warnings(name, snapshot, baseline)
-    codes = set(snapshot.activities["task_code"])
-    matched = len(codes) - len(baseline.unbaselined(snapshot))
-    if codes and matched / len(codes) < MATCH_WARN_BELOW:
-        share = f"{100 * matched / len(codes):.0f} %"
+    share = partial_share(snapshot, baseline)
+    if share:
+        matched, total = matched_tasks(snapshot, baseline)
         messages.append(
             ui.Notice(
                 f"Only {share} of tasks are in the baseline: late tasks, BEI and EV are partial.",
-                f"{name}: the baseline finds {matched} of {len(codes)} tasks of the update. The others "
+                f"{name}: the baseline finds {matched} of {total} tasks of the update. The others "
                 f"count as not baselined. Said below "
                 f"{MATCH_WARN_BELOW:.0%}.",
             )
         )
-    ui.notices(messages)
+    return messages
 
 
 def _date_warnings(name: str, snapshot: Snapshot, baseline: Baseline) -> list[ui.Notice]:

@@ -62,6 +62,11 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Changed
 
+- The CSV files of Earned value, the list of what the baseline asks for on PPC & progress, and the files of a check
+  that reads a baseline say in a `note` column which baseline they were read on and how it was found; all but those
+  of a check also give the earned value basis.
+- Site items and `xerscope dalux` say when an item was tied to a task by its room alone, and warn when the column
+  file names no activity code for the lots.
 - Delay analysis: the help says that a delay absorbed every week can draw two flat lines, that the columns of the
   series are to be added up, and that the split between kinds of change depends on the order they are applied in.
 - Earned value: the TSPI is told in Lipke's words (achievable, recovery may be possible) instead of "the date
@@ -126,6 +131,26 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 - App: a page run no longer adds an entry to Python's import path. The list grew at each interaction, for every
   session, until the app was restarted, and slowed the imports that followed.
+- A download whose notes name a baseline file of a generic name (`export.xml`) is written with the name replaced,
+  instead of refused.
+- A baseline picked for a closed week comes back when you leave **Baseline in each file**: applying that mode used to
+  replace it for the rest of the session. An anonymised download reads each baseline kept from one P6 XML export,
+  not only the first.
+- Whatever baseline is picked for the latest update, the sidebar and Earned value say which earlier updates rest on
+  an uncertain baseline, and the Baseline window offers the choice for those that have several candidates.
+- Baseline window: the table of the baseline in force for each update says what the pages read, for a fallback, a
+  baseline kept from an earlier week and one that cannot be read.
+- Overview and Gantt say when the baseline finds fewer than 90 % of the tasks, as the other pages that show the SPI
+  do, and the Gantt when it is dated after the update; Overview no longer says that nothing crossed a threshold when
+  the baseline gives no SPI.
+- Gantt: the CPLI says "for review", with the reason, when the check does not judge it (baseline on the planned dates
+  of the file); BEI and CPLI give the note of their check in their help.
+- Schedule health says what gives the update shown a baseline, as Earned value does, instead of a picker the sidebar
+  does not have; the caption of the scores on Overview says which baseline they read.
+- Audit opens again on the standard and the check chosen when you come back from another page.
+- Site items: each value typed in "Open for more than (days)" is the limit used; every second one used to be
+  dropped.
+- The entries of the menu and the tabs of a section show a ring when the keyboard reaches them.
 - Report: the texts typed for one project are not shown in the report of another loaded in the same session, where
   they printed, names included, even with Anonymous exports on.
 - PPC: a committed milestone deleted since is no longer counted as missed under "Milestones committed"; the count

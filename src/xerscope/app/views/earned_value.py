@@ -59,11 +59,17 @@ from xerscope.analysis.readings import (
     p6_finish_reading,
     schedule_reading,
 )
-from xerscope.analysis.schedule.baseline import EV_BASES
+from xerscope.analysis.schedule.baseline import EV_BASES, KIND_CHOSEN, KIND_PROBABLE
 from xerscope.app.base import ui
 from xerscope.app.base.code_picker import pick_code_filter
 from xerscope.app.base.session import counted
-from xerscope.app.baseline.baselines import baseline_for, baseline_for_checks, what_gives_a_baseline
+from xerscope.app.baseline.baselines import (
+    baseline_for,
+    baseline_for_checks,
+    baseline_note,
+    kind_of,
+    what_gives_a_baseline,
+)
 from xerscope.app.page.cache import (
     memo,
     metric_result,
@@ -399,7 +405,7 @@ def show_variance_by_group(snapshot, baseline, earned_values: pd.DataFrame) -> N
         reading="ev_variance",
     )
     csv_download(
-        groups.assign(split_by=group),
+        groups.assign(split_by=group, note=baseline_note(baseline)),
         f"variance_{ui.stamp(snapshot.data_date)}.csv",
         "Download the variance by group (CSV)",
         key="ev_variance_csv",
@@ -549,10 +555,22 @@ def show_calculation(row: pd.Series, baseline, snapshot, point, costs: bool) -> 
         )
 
 
-def own_baselines_text(series: pd.DataFrame, is_planned: bool) -> str:
-    """Which baseline the points of the series are read against, and how many updates are left blank."""
+def uncertain_updates() -> int:
+    """Return the number of updates of the series read against a probable baseline or one chosen by hand."""
+    kinds = [kind_of(baseline_for(update, link=False)) for update in store]
+    return sum(kind in (KIND_PROBABLE, KIND_CHOSEN) for kind in kinds)
+
+
+def own_baselines_text(series: pd.DataFrame, is_planned: bool, uncertain: int) -> str:
+    """Which baseline the points of the series are read against, and how many updates are left blank.
+
+    ``uncertain``: the updates read against a probable baseline or one chosen by hand.
+    """
     against = "its own planned dates (`target_*`)" if is_planned else "its own baseline"
     text = f"Each update is read against {against}, true at its status date."
+    if uncertain:
+        which = f"{counted(uncertain, 'update')} on an uncertain baseline: see the Baseline window."
+        text = f"{text.removesuffix('.')}, but {which}"
     without = int(series["bac_hr"].isna().sum())
     if without:
         text += f" Left blank, without a baseline at hand: {counted(without, 'update')}."
@@ -596,7 +614,7 @@ def show_charts(
     if costs and series["spi_cost"].notna().any():
         indices = {"spi_cost": "SPI", **indices}
     ui.chart(build_index_trend(series, indices, changes["data_date"].tolist()))
-    st.caption(own_baselines_text(series, baseline.is_planned))
+    st.caption(own_baselines_text(series, baseline.is_planned, uncertain_updates()))
     if not changes.empty:
         told = "\n".join(f"- {ui.md_text(baseline_change_text(change))}" for _, change in changes.iterrows())
         st.info(f"The indices on each side of a new baseline are not one trend.\n{told}", icon=":material/flag:")
@@ -626,7 +644,7 @@ def show_activity_detail(snapshot, baseline, point, earned_values: pd.DataFrame)
             f"basis {EV_BASES[baseline.ev_basis]} (Baseline window); not P6's BL Project columns."
         )
         csv_download(
-            activities[ACTIVITY_COLUMNS],
+            activities[ACTIVITY_COLUMNS].assign(note=baseline_note(baseline)),
             f"earned_{ui.stamp(snapshot.data_date)}.csv",
             sources=sources_of(snapshot, baseline=baseline),
         )
@@ -648,7 +666,7 @@ def show_activity_detail(snapshot, baseline, point, earned_values: pd.DataFrame)
                 f"{ui.md_text(', '.join(gone['task_code']))}"
             )
             csv_download(
-                gone[ACTIVITY_COLUMNS],
+                gone[ACTIVITY_COLUMNS].assign(note=baseline_note(baseline)),
                 f"earned_deleted_{ui.stamp(snapshot.data_date)}.csv",
                 label="Download deleted tasks (CSV)",
                 key="ev_deleted_csv",

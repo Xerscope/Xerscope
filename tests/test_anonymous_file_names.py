@@ -133,3 +133,15 @@ def test_a_cell_that_embeds_a_file_name_is_refused(anonymizer):
 
 def test_a_stem_inside_a_longer_word_is_not_a_file_name(anonymizer):
     assert anonymizer.csv(pd.DataFrame({"reason": ["PROJ-SECRET-011"]}))  # stems are PROJ-SECRET-01 and -02
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("name", ["export.xml", "planning.xer"], ids=str)
+def test_a_note_naming_a_file_of_a_generic_name_is_written_with_the_name_replaced(files, name):
+    """A stem every schedule may have ("export") is no secret by itself, but the leak check still looks for the
+    file's whole name: a note that names the file must have it replaced, or the download is refused."""
+    raws = [parse_bytes(data, source=source) for source, data in files.items()]
+    raws.append(parse_bytes(files[OLD_NAME], source=name))
+    notes = pd.DataFrame({"note": [f"BL 2026-03-02 · {name} · EV basis: Budgeted values with planned dates"]})
+    written = Anonymizer.from_raws(raws).frame(notes)
+    assert written["note"].tolist() == ["BL 2026-03-02 · file · EV basis: Budgeted values with planned dates"]

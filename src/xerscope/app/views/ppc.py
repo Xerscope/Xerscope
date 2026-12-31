@@ -35,7 +35,7 @@ from xerscope.analysis.updates.progress import (
 from xerscope.app.base import ui
 from xerscope.app.base.code_picker import pick_code_filter
 from xerscope.app.base.session import counted
-from xerscope.app.baseline.baselines import baseline_for, baseline_for_checks, what_gives_a_baseline
+from xerscope.app.baseline.baselines import baseline_for, baseline_for_checks, baseline_note, what_gives_a_baseline
 from xerscope.app.page.ask_field import ask_sentence, asked_funnel
 from xerscope.app.page.cache import memo, ppc_by_week
 from xerscope.app.page.downloads import csv_download, sources_of
@@ -270,7 +270,7 @@ def _show_asked(dates_asked: pd.DataFrame, late, snapshot, baseline) -> None:
         open_tasks = partial(show_in_gantt, snapshot=snapshot)
         show_steps(late, key="ppc_asked_funnel", label="Asked by the baseline", open_tasks=open_tasks)
     csv_download(
-        dates_asked,
+        dates_asked.assign(note=baseline_note(baseline)),
         f"asked_by_baseline_{ui.stamp(snapshot.data_date)}.csv",
         "Download what the baseline asks for (CSV)",
         key="ppc_asked_csv",

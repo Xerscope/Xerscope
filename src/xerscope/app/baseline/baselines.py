@@ -10,6 +10,7 @@ import streamlit as st
 from xerscope.analysis import Baseline
 from xerscope.analysis.schedule.baseline import (
     DEFAULT_EV_BASIS,
+    EV_BASES,
     KIND_CHOSEN,
     KIND_EXACT,
     KIND_FALLBACK,
@@ -135,6 +136,11 @@ CHOSEN_IN_THE_WINDOW = "chosen in the window"
 def kind_of(baseline: Baseline | None) -> str:
     """Return how ``baseline`` relates to its update (``analysis.schedule.baseline.KIND_*``), "none" without one."""
     return KIND_NONE if baseline is None else baseline.kind
+
+
+def baseline_note(baseline: Baseline) -> str:
+    """Return the ``note`` column of a downloaded file: the baseline it was read on and the earned value basis."""
+    return f"{baseline.source} · EV basis: {EV_BASES[baseline.ev_basis]}"
 
 
 def _is_latest_update(snapshot: Snapshot) -> bool:
@@ -301,15 +307,22 @@ def _built_baseline(snapshot: Snapshot, link: bool) -> Baseline | None:
     elif _is_latest_update(snapshot):
         baseline = choice  # the one picked, or None
     else:
-        kept = _kept_baseline(snapshot)
-        is_picked = kept is not None and kept.kind == KIND_PICKED
-        baseline = kept if is_picked else _named_baseline(snapshot)
+        picked = _kept_baseline(snapshot, is_picked=True)
+        baseline = picked if picked is not None else _named_baseline(snapshot)
     return relinked(baseline, snapshot) if link and baseline is not None else baseline
 
 
-def _kept_baseline(snapshot: Snapshot) -> Baseline | None:
-    """Return the baseline kept for ``snapshot`` (``kept_baselines``), on the EV basis in force."""
-    return kept_baseline(snapshot, st.session_state.get("ev_basis", DEFAULT_EV_BASIS))
+def _kept_baseline(snapshot: Snapshot, is_picked: bool) -> Baseline | None:
+    """Return the baseline kept for ``snapshot``, picked or found (``kept_baselines``), on the EV basis in force."""
+    return kept_baseline(snapshot, st.session_state.get("ev_basis", DEFAULT_EV_BASIS), is_picked)
+
+
+def has_picked_baseline(snapshot: Snapshot) -> bool:
+    """Tell whether ``snapshot`` keeps a baseline picked when it was the latest.
+
+    Outside the per-file mode an earlier update is read on it, before any candidate chosen for it (``baseline_for``).
+    """
+    return _kept_baseline(snapshot, is_picked=True) is not None
 
 
 def baseline_for_checks(snapshot: Snapshot, link: bool | None = None) -> Baseline | None:
@@ -352,8 +365,8 @@ def _named_baseline(snapshot: Snapshot) -> Baseline | None:
     in_file = baseline_held_by_file(snapshot)
     if in_file is not None:
         return in_file
-    kept = None if _is_latest_update(snapshot) else _kept_baseline(snapshot)
-    if kept is None or kept.kind == KIND_PICKED:
+    kept = None if _is_latest_update(snapshot) else _kept_baseline(snapshot, is_picked=False)
+    if kept is None:
         return _resolved_baseline(snapshot)
     if kept.kind != KIND_PROBABLE:
         return kept
@@ -369,7 +382,7 @@ def _per_file_baseline(snapshot: Snapshot) -> Baseline | None:
     """
     baseline = _named_baseline(snapshot)
     if baseline is None and not _is_latest_update(snapshot):
-        baseline = _kept_baseline(snapshot)
+        baseline = _kept_baseline(snapshot, is_picked=True)
     if baseline is not None or is_undecided(snapshot):
         return baseline
     return _fallback_baseline(snapshot)

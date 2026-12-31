@@ -4,6 +4,8 @@ Hand cases on schedules built in code. The rules are the maintainer's (docs/adr/
 date and not the deadline, 14 calendar days by default, the latest update only.
 """
 
+from pathlib import Path
+
 import pandas as pd
 import pytest
 from xerkit import done, snap, todo, xer_text
@@ -171,6 +173,18 @@ def test_of_a_folder_only_the_latest_update_is_read(files, tmp_path, capsys):
     assert "1 DX-01" in printed and "Secret" not in printed
     written = out.read_text(encoding="utf-8-sig")
     assert "DX-01" in written and "Secret" not in written
+
+
+def test_the_command_says_a_link_made_by_the_room_alone(files, capsys):
+    folder, command = files
+    export, columns = Path(command[1]), Path(command[3])
+    columns.write_text(COLUMNS.replace("[status]", 'lot = "Lot"\n[status]'), encoding="utf-8")  # no [p6] lot_code
+    rows = [["Pièces", "Sujet", "Statut", "Créé le", "Lot"], ["R1", "Secret", "Ouvert", "10/02/2026", "Peinture"]]
+    export.write_bytes(xlsx_bytes(rows))
+    assert main([*command, str(folder)]) == 0
+    printed = capsys.readouterr()
+    assert "check the actual date (by the room alone)" in printed.out
+    assert "warning: no activity code for the lots" in printed.err
 
 
 def test_a_folder_of_several_projects_is_said(files, capsys):

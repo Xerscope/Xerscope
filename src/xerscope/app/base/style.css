@@ -168,6 +168,9 @@
 .st-key-section_tabs a:has(strong) { border-bottom-color: currentColor; }
 .st-key-section_tabs a:not(:has(strong)):hover { border-bottom-color: var(--xs-field); }
 :is(.st-key-page_menu, .st-key-section_tabs) a:not(:has(strong)) p { color: color-mix(in srgb, currentColor 72%, transparent); }
+/* Streamlit marks a focused page link by its background, which the rules above take off: the ring of
+   the checkboxes instead (WCAG 2.2 SC 2.4.7, and 3:1 of SC 1.4.11 by --xs-field). */
+:is(.st-key-page_menu, .st-key-section_tabs) a:focus-visible { outline: 2px solid var(--xs-field); outline-offset: 2px; }
 
 /* "To look at" (Overview): the page that explains a line, under it, in the accent */
 .st-key-to_look_at { gap: 0.6rem; }

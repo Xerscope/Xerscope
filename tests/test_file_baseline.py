@@ -490,7 +490,7 @@ def test_the_window_caption_tells_only_without_an_export_that_p6_writes_no_basel
     table = pd.DataFrame({"found_by": ["not found"] * 4})
     in_force = (
         "In force for the latest update: no baseline. Below, the baseline each file names "
-        f"and what '{BL_EACH}' would give it."
+        f"and what '{BL_EACH}' would give it. A baseline kept for an earlier update is not in it."
     )
     offered = [BL_EACH]
     monkeypatch.setattr(baseline_window, "baseline_export", lambda: None)

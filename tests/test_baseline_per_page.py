@@ -19,7 +19,7 @@ from conftest import baseline_box, notices, read_folder
 from file_projects import two_projects
 from streamlit.testing.v1 import AppTest
 from test_file_baseline import _series_and_export
-from xerkit import xer_text
+from xerkit import done, xer_text
 
 import xerscope
 from xerscope.analysis import Baseline
@@ -37,7 +37,7 @@ PERCENT_SCHEDULED = "Percent scheduled"
 START = "2026-03-02 08:00"
 
 
-def _update_with_baseline(data_date: str, baseline_finish: str, baseline_code: str) -> str:
+def _update_with_baseline(data_date: str, baseline_finish: str, baseline_code: str, codes=("A1",)) -> str:
     """One file: project 1 (UPD, A1 of 40 h) names project 2, its baseline copy: A1 of 40 h to ``baseline_finish``."""
     analysed = {"proj_short_name": "UPD", "sum_base_proj_id": "2", "orig_proj_id": "", "last_baseline_update_date": ""}
     copy = {
@@ -48,15 +48,16 @@ def _update_with_baseline(data_date: str, baseline_finish: str, baseline_code: s
         "clndr_id": "C8",
         "orig_proj_id": "1",
     }
-    tasks = [
-        {"task_code": "A1", "target_work_qty": "40"},
+    tasks = [{"task_code": code, "target_work_qty": "40"} for code in codes]
+    tasks += [
         {
-            "task_code": "A1",
-            "task_id": "101",
+            "task_code": code,
+            "task_id": str(101 + i),
             "proj_id": "2",
             "target_work_qty": "40",
             "early_end_date": baseline_finish,
-        },
+        }
+        for i, code in enumerate(codes)
     ]
     lines = xer_text(tasks, project=analysed, data_date=data_date).splitlines()
     fields = lines[lines.index("%T\tPROJECT") + 1].split("\t")[1:]
@@ -220,3 +221,124 @@ def test_on_the_demo_the_earned_value_page_reads_the_baseline_picked(sample_dir,
     assert _metric(at, "Plan reached") == ui.fmt_date(schedule.es_date)
     updates = next(frame for frame in at.dataframe if {"data_date", "pv_hr"} <= set(frame.value.columns)).value
     assert len(updates) == len(store)
+
+
+@pytest.mark.oracle("property")
+def test_health_says_what_gives_the_update_shown_a_baseline(tmp_path, monkeypatch):
+    """ADR-0039: the baseline picked in the window serves the latest update alone. So the latest is told to
+    choose one, an earlier update whose file names none to add the export, and a measured one nothing."""
+    for name, data_date in (("a.xer", "2026-03-02 08:00"), ("b.xer", "2026-03-09 08:00")):
+        tasks = [{"task_code": "A1", "target_work_qty": "40"}]
+        (tmp_path / name).write_text(xer_text(tasks, data_date=data_date))
+    at = _app(tmp_path, monkeypatch)
+    first = at.session_state["store"].labels[0]
+    baseline_box(at).select("None")
+    at = at.run().switch_page("views/health.py").run()
+
+    def said() -> list[str]:
+        assert not at.exception, [error.value for error in at.exception]
+        return [text for text in notices(at.main, "info") if "checks against the baseline" in text]
+
+    (latest,) = said()
+    assert "Choose a baseline from the sidebar's Baseline line" in latest
+    baseline_box(at).select(first)
+    at.run()
+    assert not said()
+    at.selectbox(key="health_snap").select(first).run()
+    (earlier,) = said()
+    assert "put the P6 XML export next to the files" in earlier and "Choose a baseline" not in earlier
+
+
+@pytest.mark.oracle("property")
+def test_no_page_sends_the_reader_to_a_picker_in_the_sidebar():
+    sources = Path(xerscope.__file__).parent / "app"
+    assert not [path.name for path in sources.rglob("*.py") if "Pick one in the sidebar" in path.read_text("utf-8")]
+
+
+PARTIAL = "of tasks are in the baseline"
+REASSURED = "No figure crossed a threshold in this update."
+
+
+def _latest_on(tmp_path, monkeypatch, planned: int, baselined: int, baseline_date: str = START) -> AppTest:
+    """Two updates of ``planned`` tasks, the first ``baselined`` of them in the baseline the server names."""
+    folder = tmp_path / "updates"
+    folder.mkdir()
+    tasks = [{"task_code": f"A{i}", "target_work_qty": "40"} for i in range(planned)]
+    for name, data_date in (("a.xer", "2026-03-02 08:00"), ("b.xer", "2026-03-09 08:00")):
+        (folder / name).write_text(xer_text(tasks, data_date=data_date))
+    held = tasks[:baselined] or [{"task_code": "OTHER", "target_work_qty": "40"}]
+    (tmp_path / "baseline.xer").write_text(xer_text(held, data_date=baseline_date))
+    monkeypatch.setenv("XERSCOPE_DATA", str(folder))
+    monkeypatch.setenv("XERSCOPE_BASELINE", str(tmp_path / "baseline.xer"))
+    return read_folder(AppTest.from_file(APP, default_timeout=120).run())
+
+
+def _said_on(at: AppTest, page: str) -> str:
+    at = at.switch_page(page).run()
+    assert not at.exception, [error.value for error in at.exception]
+    return " ".join([*notices(at.main), *(element.value.replace("\\", "") for element in at.main.markdown)])
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("planned", "baselined", "share"),
+    [(4, 1, "25 %"), (4, 0, "0 %"), (9, 8, "89 %"), (10, 9, None)],
+    ids=["1 of 4", "none", "8 of 9", "9 of 10"],
+)
+def test_overview_and_gantt_say_that_the_baseline_finds_part_of_the_tasks(
+    tmp_path, monkeypatch, planned, baselined, share
+):
+    """docs/architecture.md: said below 90 % of the update's activities, on every page that shows the SPI."""
+    at = _latest_on(tmp_path, monkeypatch, planned, baselined)
+    overview = _said_on(at, "views/overview.py")
+    assert (f"Only {share} {PARTIAL}: the SPI is partial" in overview) == bool(share)
+    reassurances = [caption.value for caption in at.caption if caption.value == REASSURED]
+    assert not (share and reassurances)
+    gantt = _said_on(at, "views/gantt.py")
+    assert (f"Only {share} {PARTIAL}" in gantt) == bool(share)
+    assert (PARTIAL in gantt) == bool(share)
+
+
+@pytest.mark.oracle("property")
+def test_gantt_says_that_the_baseline_is_dated_after_the_update(tmp_path, monkeypatch):
+    at = _latest_on(tmp_path, monkeypatch, 4, 4, baseline_date="2026-04-06 08:00")
+    assert "Baseline dated after this update" in _said_on(at, "views/gantt.py")
+
+
+@pytest.mark.oracle("property")
+def test_overview_still_says_nothing_crossed_a_threshold_without_a_baseline(tmp_path, monkeypatch):
+    (tmp_path / "a.xer").write_text(xer_text([{"task_code": "A1"}]))
+    at = _app(tmp_path, monkeypatch)
+    baseline_box(at).select("None")
+    at = at.run().switch_page("views/overview.py").run()
+    assert REASSURED in [caption.value for caption in at.caption]
+
+
+@pytest.mark.oracle("property")
+def test_gantt_says_which_figures_a_partial_baseline_concerns(tmp_path, monkeypatch):
+    """The update holds its own baseline, so BEI and CPLI are read on it; the SPI follows the one picked, which
+    finds 1 of the 4 tasks."""
+    folder = tmp_path / "updates"
+    folder.mkdir()
+    update = _update_with_baseline("2026-03-02 08:00", "2026-03-06 17:00", "BL1", codes=("A1", "A2", "A3", "A4"))
+    (folder / "a.xer").write_text(update)
+    (tmp_path / "baseline.xer").write_text(xer_text([{"task_code": "A1", "target_work_qty": "40"}]))
+    monkeypatch.setenv("XERSCOPE_BASELINE", str(tmp_path / "baseline.xer"))
+    monkeypatch.setenv("XERSCOPE_DATA", str(folder))
+    at = read_folder(AppTest.from_file(APP, default_timeout=120).run())
+    gantt = _said_on(at, "views/gantt.py")
+    assert f"Only 25 % {PARTIAL}: late tasks, BEI and EV are partial. Concerns the SPI." in gantt
+    assert "Concerns BEI and CPLI" not in gantt
+
+
+@pytest.mark.oracle("property")
+def test_overview_does_not_reassure_when_the_baseline_gives_no_spi(tmp_path, monkeypatch):
+    """No task of the baseline has labor units: every task is found in it, and no SPI can be measured. The task
+    is complete in both updates, so that nothing else is to look at."""
+    for name, data_date in (("a.xer", "2026-03-02 08:00"), ("b.xer", "2026-03-09 08:00")):
+        (tmp_path / name).write_text(xer_text([done("A1")], data_date=data_date))
+    at = _app(tmp_path, monkeypatch)
+    baseline_box(at).select(at.session_state["store"].labels[0])
+    at = at.run().switch_page("views/overview.py").run()
+    assert not at.exception, [error.value for error in at.exception]
+    assert REASSURED not in [caption.value for caption in at.caption]

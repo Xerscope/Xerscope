@@ -285,17 +285,37 @@ def _measured_against(
         return f"{pointer.code}, in its file", IN_FILE
     if found is None:
         return _nothing(pointer.note), NOT_FOUND
-    unreadable_baseline = found.baseline_id in unreadable
-    if found.found_by in (IN_EXPORT, SAME_GENERATION, LOADED_UPDATE) and not unreadable_baseline:
+    read_id = _baseline_read(found, chosen)
+    if read_id in unreadable:
+        return _unreadable(found, read_id, fallback_label)
+    if found.found_by in (IN_EXPORT, SAME_GENERATION, LOADED_UPDATE):
         return _found_baseline(found), found.found_by
     undecided = found.found_by == UNDECIDED
-    if undecided and chosen not in ("", "fallback"):
-        return f"chosen: baseline {chosen} of the export", "chosen in the window"
+    if undecided and read_id:
+        return f"chosen: baseline {read_id} of the export", "chosen in the window"
     if fallback_label and (not undecided or chosen == "fallback"):
         return f"fallback: {fallback_label}", THE_FALLBACK
-    if unreadable_baseline:
-        return _nothing(f"baseline {found.baseline_id} of the export cannot be read"), NOT_FOUND
     return _nothing(found.note or pointer.note), NOT_FOUND
+
+
+def _unreadable(found: Resolution, baseline_id: str, fallback_label: str) -> tuple[str, str]:
+    """Return what an update is measured against when the baseline ``baseline_id`` cannot be read.
+
+    The fallback, which an undecided update whose candidate cannot be read does not take, else nothing.
+    """
+    if fallback_label and found.found_by != UNDECIDED:
+        return f"fallback: {fallback_label}", THE_FALLBACK
+    return _nothing(f"baseline {baseline_id} of the export cannot be read"), NOT_FOUND
+
+
+def _baseline_read(found: Resolution, chosen: str) -> str:
+    """Return the id of the baseline an update is read on.
+
+    The candidate picked for an undecided one ("" without one), else the one found.
+    """
+    if found.found_by != UNDECIDED:
+        return found.baseline_id
+    return "" if chosen == "fallback" else chosen
 
 
 def _found_baseline(found: Resolution) -> str:

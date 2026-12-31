@@ -6,13 +6,16 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from conftest import baseline_box, open_baseline, read_folder, widget_named
+from conftest import baseline_box, notices, open_baseline, read_folder, widget_named
 from pmxmlkit import NAMESPACE, _fields, activity, baseline, calendar
 from streamlit.testing.v1 import AppTest
+from test_baseline_choice import _read, _started
+from test_baseline_of_earlier_updates import _choose, _hours, _show
+from test_file_baseline import _series_and_export
 from xerkit import todo, xer_text
 
 import xerscope
-from xerscope.app.base.session import BL_EACH
+from xerscope.app.base.session import BL_EACH, BL_FILE, BL_NONE, BL_PLANNED
 
 pytestmark = pytest.mark.oracle("property")
 
@@ -105,3 +108,92 @@ def test_the_earned_value_on_each_candidate_is_given_on_demand(window):
     assert shown["bac_hr"].tolist() == [40.0, 80.0]
     assert shown["pv_hr"].tolist() == pytest.approx([40.0, 80 * 92 / 124])
     assert shown["ev_hr"].tolist() == [0.0, 0.0]
+
+
+UNCERTAIN, WAITING = "compared to an uncertain baseline", "without a baseline: pick one in the Baseline window"
+EXPORT_ASKED = "add the P6 XML export of the baselines"
+
+
+def _choice_in_force(tmp_path, monkeypatch, mode: str) -> AppTest:
+    """The four updates of ``_series_and_export`` (a probable, b and d exact, c undecided) with the export of the
+    folder, ``mode`` picked for the latest update."""
+    _series_and_export(tmp_path)
+    at = _read(_started(tmp_path, monkeypatch), 4)
+    at = _choose(at, bl_choice=BL_EACH, bl_folder_file="export.xml")
+    if mode == "a loaded update":
+        mode = at.session_state["store"].labels[0]
+    return _choose(at, bl_choice=mode)  # as BL_FILE, the export itself is the separate file
+
+
+@pytest.mark.parametrize("mode", [BL_FILE, "a loaded update", BL_NONE])
+def test_whatever_is_picked_for_the_latest_the_earlier_updates_say_what_they_rest_on(tmp_path, monkeypatch, mode):
+    """ADR-0019 and ADR-0039: a probable baseline is said on every page, and the earlier updates are looked for
+    in the export whatever the window picked. a is probable, c undecided; d is the latest, as picked."""
+    at = _choice_in_force(tmp_path, monkeypatch, mode)
+    said = notices(at.sidebar)
+    assert [text for text in said if UNCERTAIN in text][0].startswith("1 update ")
+    assert [text for text in said if WAITING in text][0].startswith("1 update ")
+    assert not any("trends mix plans" in text for text in said)
+    # "None" leaves d, the latest, without a baseline: a choice, for which no export is asked of c
+    asked = [text for text in said if EXPORT_ASKED in text]
+    assert not asked if mode != BL_NONE else asked[0].startswith("No baseline in 1 update of 4")
+    at = at.switch_page("views/earned_value.py").run()
+    _show(at, "a.xer")
+    text = next(caption.value for caption in at.caption if caption.value.startswith("Each update is read"))
+    assert "but 1 update on an uncertain baseline: see the Baseline window." in text
+    open_baseline(at)
+    box = widget_named(at, "bl_undecided:c.xer")
+    assert list(box.options) == [
+        "None: not measured",
+        "Baseline 201, held by version 200",
+        "Baseline 401, held by version 400",
+    ]
+    at = _choose(at, **{"bl_undecided:c.xer": "401"})
+    assert any("on a baseline chosen by hand" in text for text in notices(at.sidebar))
+    assert not any(WAITING in text for text in notices(at.sidebar))
+    assert _hours(at)[2] == 48
+
+
+def test_planned_dates_say_nothing_of_the_export(tmp_path, monkeypatch):
+    at = _choice_in_force(tmp_path, monkeypatch, BL_PLANNED)
+    assert not any(UNCERTAIN in text or WAITING in text for text in notices(at.sidebar))
+    open_baseline(at)
+    assert widget_named(at, "bl_undecided:c.xer") is None
+
+
+def test_the_fallback_chosen_for_an_undecided_update_is_not_lost_in_another_mode(tmp_path, monkeypatch):
+    """ "The fallback above" is offered in the per-file mode only; opening the window in another mode keeps it."""
+    at = _choice_in_force(tmp_path, monkeypatch, BL_EACH)
+    at = _choose(at, **{"bl_undecided:c.xer": "fallback"})
+    at = _choose(at, bl_choice=BL_NONE)
+    at = _choose(at, bl_choice=BL_NONE)
+    assert dict(at.session_state["bl_undecided"])["c.xer"] == "fallback"
+    at = _choose(at, bl_choice=BL_EACH)
+    assert dict(at.session_state["bl_undecided"])["c.xer"] == "fallback"
+
+
+def test_an_undecided_update_read_on_the_baseline_picked_for_it_is_not_asked_a_choice(tmp_path, monkeypatch):
+    """ADR-0039: an earlier update keeps the baseline picked when it was the latest. c, undecided, was read on a.xer
+    (40 h) while it was the latest: once d is read, a candidate chosen for c would change nothing outside the per-file
+    mode, so none is offered there and no choice is asked for."""
+    _series_and_export(tmp_path)
+    at = _read(_started(tmp_path, monkeypatch), 3)
+    open_baseline(at)
+    a_xer = next(option for option in widget_named(at, "bl_choice").options if option.endswith("a.xer"))
+    at = _choose(at, bl_choice=a_xer)
+    at = _choose(_read(at, 4), bl_choice=BL_NONE)
+    assert _hours(at)[2] == 40
+    assert not any(WAITING in text for text in notices(at.sidebar))
+    open_baseline(at)
+    assert widget_named(at, "bl_undecided:c.xer") is None
+
+
+def test_none_leaves_an_undecided_latest_update_counted_without_a_baseline(tmp_path, monkeypatch):
+    """c.xer is the latest and undecided. "None" is a choice for it, so no choice is asked, and it is one of the
+    updates without a baseline, as any other latest update."""
+    _series_and_export(tmp_path)
+    (tmp_path / "d.xer").unlink()
+    at = _choose(_read(_started(tmp_path, monkeypatch), 3), bl_choice=BL_NONE)
+    said = notices(at.sidebar)
+    assert not any(WAITING in text for text in said)
+    assert [text for text in said if EXPORT_ASKED in text][0].startswith("No baseline in 1 update of 3")

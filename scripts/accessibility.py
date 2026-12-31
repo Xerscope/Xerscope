@@ -13,6 +13,10 @@ axe-core is not a dependency of the repository: the file is read from where npm 
 unless it is the 4.14.0 build (AXE_SHA256). KNOWN holds what that version reports; 4.12.1 does not
 report the caption contrast of 4.43:1 that 4.14.0 does.
 
+axe-core does not test the focus mark: the keyboard is also taken to each entry of the menu and
+each tab of a section, and one that shows neither an outline nor a shadow it lacks without the focus
+is a finding (rule ``focus-mark``, WCAG 2.2 SC 2.4.7).
+
 A finding is a rule and the element it names. KNOWN lists the findings that are Streamlit's own
 markup, by rule and by the data-testid of the element or of one of its ancestors. The run fails
 on any other finding, on a KNOWN entry no page shows any more (the list must not outlive its
@@ -151,6 +155,24 @@ def _findings(axe: str, page, state: str) -> list[dict]:
     return found
 
 
+# whether the focused link shows an outline or a shadow it lacks without the focus
+FOCUS_MARK = """link => {
+  const look = () => { const s = getComputedStyle(link);
+    return s.outlineStyle === 'none' ? s.boxShadow : `${s.outlineStyle} ${s.outlineWidth} ${s.boxShadow}`; };
+  link.blur(); const at_rest = look(); link.focus({focusVisible: true}); return look() !== at_rest; }"""
+
+
+def unmarked_links(page, state: str) -> list[dict]:
+    """The entries of the menu and the tabs that show nothing when the keyboard reaches them."""
+    page.keyboard.press("Tab")  # a key first: Chromium then draws the focus as for the keyboard
+    links = page.locator(".st-key-page_menu a, .st-key-section_tabs a").all()
+    unmarked = [link for link in links if not link.evaluate(FOCUS_MARK)]
+    return [
+        {"state": state, "rule": "focus-mark", "help": "No focus mark", "html": link.inner_text(), "testids": []}
+        for link in unmarked
+    ]
+
+
 def open_by_address(page, name: str, wait: bool = True) -> None:
     """Open a page by its address, within the session: also Report, set aside and in no menu.
 
@@ -202,6 +224,9 @@ def measure(address: str, axe: str) -> tuple[int, list[dict], bool]:
             page.wait_for_timeout(600)
             findings += _findings(axe, page, f"Files line under the pointer, {theme}")
             states += 3
+            open_by_address(page, "health")  # a page with tabs
+            findings += unmarked_links(page, f"menu and tabs, {theme}")
+            states += 1
             for name in PAGES:
                 open_by_address(page, name)
                 for width, (pixels, height) in WIDTHS.items():

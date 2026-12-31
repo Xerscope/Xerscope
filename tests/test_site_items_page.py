@@ -95,3 +95,23 @@ def test_a_column_file_without_a_room_code_lists_the_codes_of_the_update(page):
     app = upload(page, columns=COLUMNS.replace('room_code = "Room"', ""))
     assert "room" in app.main.error[0].value
     assert any("Room" in caption.value for caption in app.main.caption)
+
+
+def test_each_number_of_days_typed_is_the_limit(page):
+    """A1400's item was created 18 days before the status date; DX-02 asks for more than the limit."""
+    app = upload(page)
+    for days, alerts in ((18, "0"), (20, "0"), (17, "1")):  # 18 > 18 and 18 > 20 are false, 18 > 17 holds
+        checked(app.main.number_input[0].set_value(days).run())
+        assert (app.main.number_input[0].value, counts(app)["Old item on the longest path"]) == (days, alerts)
+    app.switch_page("views/overview.py").run()
+    checked(app.switch_page("views/site_items.py").run())
+    assert (app.main.number_input[0].value, counts(app)["Old item on the longest path"]) == (17, "1")
+
+
+def test_an_alert_found_by_the_room_alone_is_said_to_be(page):
+    lots = [HEADER + ["Flux de travail"], ["R1", "Leak", "Ouvert", "10/02/2026", "Peinture"]]
+    # no [p6] lot_code: the lots of the export are not read
+    columns = COLUMNS.replace("[status]", 'lot = "Flux de travail"\n[status]')
+    app = upload(page, export=xlsx_bytes(lots), columns=columns)
+    assert any("room alone" in warning.value for warning in app.main.warning)
+    assert app.main.dataframe[0].value["reason"].tolist() == ["by the room alone"]

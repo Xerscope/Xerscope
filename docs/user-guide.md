@@ -800,7 +800,9 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
    time.
 7. Below the chart, the tabs give the activity's identity, status, dates, constraints, resources and logic
    (**Details**), its **History**, its **Floats and constraints**, and the **Trace Logic settings**. The
-   figures of the branch are under **Figures**.
+   figures of the branch are under **Figures**. **BEI** and **CPLI** there are those of the checks DCMA-14 and
+   DCMA-13: "below 0.95" under a flagged one, "for review" under one the check does not judge (the CPLI with the
+   baseline on the planned dates of the file); their help ends with the check's note.
 8. To keep the rows shown, open **Table view** and click **Download CSV**.
 
 To filter the Gantt with a sentence, follow these steps on the same page; the **Tasks** page has the same field:
@@ -1211,7 +1213,7 @@ that have one; it starts on the latest update.
 | Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
 | Progress | **Earned value** | Shared | The cards; the **confidence in the SPI** (the share of the hours on tasks that did not change, and the range of the SPI otherwise); **The last 4 weeks** (each week on its own schedule, no baseline); the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the pace (4 weeks)**; **Earned hours by task**. |
 | Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Ask the schedule**; **Percent plan complete by week**; **Lookahead reliability**; **What the baseline asks for in the next four weeks**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
-| Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
+| Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. The **Link** column says when a task was found by the room alone, and a warning when the column file names no activity code for the lots. |
 | Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Ask the schedule** and **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
 | Quality | **Audit** | Shared | **Standard**, **Check**; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**); **Calculation**; **Sets**; **Calculation sheet: population, fields, sources, worked example** (P6 standard only); **Settings: how to change this check for good**. |
 | Quality | **Messages** | All | What reading the files said: under **By message**, one row per message with its category (calendars, codes, dates, values, structure, limits), the files it comes from and the rows it counts, summed over them; under **By file**, each file's own line. **Categories** filters both. |
@@ -1289,6 +1291,10 @@ ends with " · anonymized".
 | **Debug**, block 15 | **Download CSV** | `xer_fields.csv`, field names and counts only, never anonymised |
 | **Debug** | **Build diagnostic**, then **Download diagnostic (.zip)** | `xerscope_diagnostic.zip` |
 
+The three CSV files of **Earned value**, and **Download what the baseline asks for (CSV)** on PPC & progress,
+say in a `note` column which baseline they were read on, how it was found and the earned value basis; so do the CSV files of a check that reads a baseline (its list, its sets, all
+flagged items). In an anonymised download the names in that column are replaced.
+
 In an anonymised download, Task IDs, WBS codes and project ids are renamed, and names are
 rebuilt from the new codes. A value of a task code gets a code too (`XV…`), the same in the CSV files
 and in the report; `(no value)` and `(project level)` stay. The words xerscope and P6 write (a kind of change, a step, a status, a
@@ -1337,7 +1343,7 @@ data date and the number of activities of each file.
 | Baseline | **Link renumbered tasks by GUID** | Cleared | Measures a renumbered activity against the baseline activity that has its GUID. |
 | Baseline | **Compare the baselines before choosing** | Off | Measures the latest update on each earlier update, the baseline its own file holds and the separate file picked (each baseline of a P6 XML export): the one P6 names, status date and finish of the plan, tasks held, BAC, PV, EV, SPI, on the **Earned value basis** picked. It chooses nothing. On the demo, with **Budgeted · current dates**, the same update reads SPI 0.68 on the plan of 31 August and 0.93 on that of 12 October. With **Budgeted · planned dates**, the basis the window starts on, it reads 0.68 on both. |
 | Baseline | **When a file has no baseline** | **None** | Drawn with **Baseline in each file (P6 Project Baseline)**. Offers the other entries of **Baseline of the latest update**. A file or an update picked here applies to the latest update, and to an undecided one set to **The fallback above**. |
-| Baseline | **Baseline of FILE (undecided)** | **None: not measured** | For an update whose baseline the export does not settle. Also offers **Baseline ID, held by version ID** and **The fallback above**. |
+| Baseline | **Baseline of FILE (undecided)** | **None: not measured** | For an update whose baseline the export does not settle. Also offers **Baseline ID, held by version ID** and, with **Baseline in each file**, **The fallback above**. With another choice for the latest update (planned dates apart), drawn for the earlier updates only, those with a baseline picked for them apart. |
 | Baseline | **Baseline file in the folder** | **(none)**, or the folder's single `.xml` file | The `.xml` files next to the updates and the `.xer` and `.xml` files of the `baselines` subfolder. |
 | Baseline | **Baseline .xer, or a P6 XML export with its baselines** | Empty | Takes one `.xer` or `.xml` file. Not drawn when the data is locked. |
 | Baseline | **Baseline read from the P6 XML export** | The baseline the latest update names, or the only one of the file | One entry per baseline of the export: code, id, name, status date and tasks. |

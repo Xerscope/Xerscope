@@ -30,7 +30,8 @@ tie would accuse the wrong activity.
 - **A parent value stands for its children**, never the reverse.
 - **Candidates**: the activities of the room and of the lot, finished ones included, without milestones
   and level of effort. One: linked. Several: to confirm, all listed, none chosen. None: not linked, with
-  the reason. An item without a lot is read by its room alone, and says so.
+  the reason. An item without a lot is read by its room alone, and says so. So does an item whose lot is
+  not read, the column file naming no activity code for the lots, and a warning is given once.
 - The table of a project stays in the user's file: the repository holds none.
 
 ## Consequences

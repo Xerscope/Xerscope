@@ -23,9 +23,26 @@ from xerscope.dalux import DaluxExport, load_columns, read_dalux_export, templat
 
 EXPORT, COLUMN_FILE = "site_export", "site_columns"  # uploads kept while other pages are visited: (name, bytes)
 MAX_DAYS = "site_max_open_days"
-ALERT_COLUMNS = ["alert", "note", "room", "lot", "task_code", "task_name", "subject", "created", "number", "row"]
+ALERT_COLUMNS = [
+    "alert",
+    "note",
+    "reason",
+    "room",
+    "lot",
+    "task_code",
+    "task_name",
+    "subject",
+    "created",
+    "number",
+    "row",
+]
 CHECK_COLUMNS = [column for column in ALERT_COLUMNS if column != "alert"]
-NOTE = {"note": st.column_config.TextColumn("Note", width="large", help="Why the alert, or why the item has none.")}
+OVERRIDES = {
+    "note": st.column_config.TextColumn("Note", width="large", help="Why the alert, or why the item has none."),
+    "reason": st.column_config.TextColumn(
+        "Link", help="How the item was tied to its task, when more than its room and lot is to be said."
+    ),
+}
 
 
 def _keep(name: str) -> None:
@@ -103,7 +120,7 @@ def show_alerts(found: SiteAlerts, items) -> None:
         columns=ALERT_COLUMNS,
         key="site_alerts",
         reading="site_alerts",
-        overrides=NOTE,
+        overrides=OVERRIDES,
         open_task=partial(open_in_gantt, snapshot=latest),
         empty="No alert among the items that could be judged; the count Not judged says how many could not.",
     )
@@ -125,7 +142,7 @@ def show_rest(found: SiteAlerts, items) -> None:
             columns=CHECK_COLUMNS,
             key="site_not_judged",
             reading="site_not_judged",
-            overrides=NOTE,
+            overrides=OVERRIDES,
             empty="Every item with a task was judged.",
         )
     unlinked = found.names_not_linked
@@ -184,6 +201,7 @@ max_open_days = days_column.number_input(
     step=1,
     help="Calendar days from the item's creation to the status date, past which an open item on the longest path "
     "is an alert. No standard sets it: 14 is this project's default.",
+    key="site_max_open_days_input",  # without one, a new default makes a new widget: the number typed is lost
 )
 st.session_state[MAX_DAYS] = max_open_days
 if export_file is None:

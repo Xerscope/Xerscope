@@ -23,6 +23,7 @@ from xerscope.analysis.quality.checks import (
     standard_score,
     status_counts,
     summary_frame,
+    with_baseline_note,
 )
 from xerscope.analysis.quality.explain import explain, noun
 from xerscope.analysis.quality.rules import ACTIVITY_COLS, LINK_COLS
@@ -37,6 +38,7 @@ from xerscope.app.base.session import (
 from xerscope.app.baseline.baselines import (
     baseline_for_checks,
     data_identity,
+    what_gives_a_baseline,
 )
 from xerscope.app.page.ask_field import asked_of_update
 from xerscope.app.page.cache import (
@@ -258,7 +260,7 @@ def show_flagged(result, flagged: pd.DataFrame, explanation, snapshot, sources: 
         st.caption("Download: prepare the anonymized downloads under Results.")
         return
     csv_download(
-        result.flagged,
+        with_baseline_note(result.flagged, result),
         f"{metric.id}_{ui.stamp(snapshot.data_date)}.csv",
         "Download list (CSV)",
         key=f"dl_{metric.id}",
@@ -531,8 +533,8 @@ with top:
 st.caption(ui.md_text(standard.description or standard.name))
 if baseline is None:
     ui.need(
-        "No baseline selected: checks against the baseline (late tasks, BEI, missed tasks) "
-        "are not applicable. Pick one in the sidebar."
+        "No baseline for this update: checks against the baseline (late tasks, BEI, missed tasks) "
+        f"are not applicable. {what_gives_a_baseline(snapshot, store)}."
     )
 
 # memoised per (data set, metric, update, baseline): the DECM critical path test alone

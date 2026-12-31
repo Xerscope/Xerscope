@@ -139,8 +139,8 @@ path and an environment variable in a user error, one yellow line per file on th
 normal two-project file, readings and helps carrying stale `file.py:line` coordinates (FEAT-01,
 03, 05, 09, 10, 11, 13, 14, 15).
 
-Partial: the GUID warning is fixed (APP-02 / FEAT-12, Q1). The rest is open: "Pick one in the
-sidebar" is still on Schedule health, and readings in `analysis/quality/explain.py` still cite
+Partial: the GUID warning is fixed (APP-02 / FEAT-12, Q1), and Schedule health says what gives the update
+shown a baseline (`tests/test_baseline_per_page.py`). The rest is open: readings in `analysis/quality/explain.py` still cite
 `charts.py:` and `explain.py:` lines.
 
 ## Q5 — Demo and tests that see the features (TOOLS-07, L)

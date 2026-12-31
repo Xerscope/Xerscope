@@ -328,6 +328,16 @@ def test_the_outline_of_a_field_reaches_3_to_1_on_every_background():
 
 
 @pytest.mark.oracle("standard")
+def test_the_menu_and_the_tabs_show_a_ring_to_the_keyboard():
+    """WCAG 2.2 SC 2.4.7 (the focus is visible) and 1.4.11 (at 3:1). style.css takes the background off the
+    entries of the menu and of the tabs of a section, the only mark Streamlit gives a focused page link; the
+    ring is in --xs-field, whose 3:1 on every surface the test of the fields' outline proves."""
+    css = (Path(xerscope.__file__).parent / "app" / "base" / "style.css").read_text(encoding="utf-8")
+    ring = "outline: 2px solid var(--xs-field); outline-offset: 2px;"
+    assert f":is(.st-key-page_menu, .st-key-section_tabs) a:focus-visible {{ {ring} }}\n" in css
+
+
+@pytest.mark.oracle("standard")
 def test_a_text_button_under_the_pointer_takes_the_accent_not_the_primary_colour():
     """WCAG 2.2 SC 1.4.3. Streamlit colours the text of a text-only button with primaryColor under the
     pointer; the dark theme's primaryColor is for white text on it (3.6:1 on the sidebar, 3.4:1 on the

@@ -134,14 +134,18 @@ def separate_items(session: MutableMapping) -> list[tuple[str, bytes | DiskFile]
 
 
 def _kept_items(session: MutableMapping) -> list[KeptBaseline]:
-    """Return the baselines kept for the earlier updates whose file is neither an update read nor the one in use."""
+    """Return the baselines kept for the earlier updates whose file is neither an update read nor the one in use.
+
+    Once each: a P6 XML export is kept baseline by baseline, so two of one file are two.
+    """
     updates = {part for part in session.get("signature") or () if isinstance(part, tuple)}
     known = updates | set(_separate_tag(session))
-    found: dict[tuple[str, str], KeptBaseline] = {}
+    found: dict[tuple, KeptBaseline] = {}
     for kept in kept_in_use(session):
         file = (kept.file_name, kept.file_digest)
         if file not in known:
-            found.setdefault(file, kept)
+            part = kept.baseline.snapshot.project_id if isinstance(kept.contents, RawXer) else ""
+            found.setdefault((*file, part), kept)
     return list(found.values())
 
 

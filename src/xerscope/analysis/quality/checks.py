@@ -267,19 +267,35 @@ def summary_frame(results: list[CheckResult]) -> pd.DataFrame:
 TRAIL_FRONT = ["check_id", "check", "check_status"]
 
 
+def with_baseline_note(items: pd.DataFrame, result: CheckResult) -> pd.DataFrame:
+    """Return ``items``, a list of ``result``, with a ``note`` naming the baseline it was computed on.
+
+    As ``note_with_baseline`` words it, after a note the list already has; unchanged for a check that reads none.
+    """
+    if not result.baseline:
+        return items
+    named = f"baseline: {result.baseline}"
+    if "note" not in items.columns:
+        return items.assign(note=named)
+    return items.assign(note=[f"{note} · {named}" if note else named for note in items["note"].fillna("")])
+
+
 def flagged_trail(results: list[CheckResult]) -> pd.DataFrame:
     """Every item listed by every check, one after the other in the order of ``results``: the
-    audit trail behind the scores. Each row names its check (``TRAIL_FRONT``, first). Empty, without
-    columns, when no check lists anything."""
+    audit trail behind the scores. Each row names its check (``TRAIL_FRONT``, first) and, last, the
+    baseline it was read on (``note``). Empty, without columns, when no check lists anything."""
     lists = [
-        result.flagged.assign(check_id=result.metric.id, check=result.metric.name, check_status=result.status)
+        with_baseline_note(result.flagged, result).assign(
+            check_id=result.metric.id, check=result.metric.name, check_status=result.status
+        )
         for result in results
         if not result.flagged.empty
     ]
     if not lists:
         return pd.DataFrame()
     trail = pd.concat(lists, ignore_index=True)
-    return trail[TRAIL_FRONT + [column for column in trail.columns if column not in TRAIL_FRONT]]
+    between = [column for column in trail.columns if column not in (*TRAIL_FRONT, "note")]
+    return trail[TRAIL_FRONT + between + [column for column in ("note",) if column in trail.columns]]
 
 
 def flagged_codes(flagged: pd.DataFrame) -> list[str]:

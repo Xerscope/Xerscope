@@ -124,10 +124,10 @@ def _export_errors(store: SnapshotStore, choice: str) -> list[ui.Notice]:
     return found
 
 
-def _resolution_warnings(store: SnapshotStore, kinds: dict[str, str]) -> list[ui.Notice]:
-    """Say, in the per-file mode, which updates are measured against a baseline their file does not name, or none."""
-    chosen = [snapshot for snapshot in store if kinds[snapshot.source] == KIND_CHOSEN]
-    probable = [snapshot for snapshot in store if kinds[snapshot.source] == KIND_PROBABLE]
+def _resolution_warnings(updates: list[Snapshot], kinds: dict[str, str]) -> list[ui.Notice]:
+    """Say which of ``updates`` are measured against a baseline their file does not name, or wait for one."""
+    chosen = [snapshot for snapshot in updates if kinds[snapshot.source] == KIND_CHOSEN]
+    probable = [snapshot for snapshot in updates if kinds[snapshot.source] == KIND_PROBABLE]
     said = (
         (
             chosen,
@@ -140,7 +140,7 @@ def _resolution_warnings(store: SnapshotStore, kinds: dict[str, str]) -> list[ui
             "; the closest version is used. Which one: under the title of each page.",
         ),
         (
-            _undecided(store, kinds),
+            _undecided(updates, kinds),
             "without a baseline: pick one in the Baseline window.",
             ", and the versions around it hold different ones: xerscope does not guess.",
         ),
@@ -155,9 +155,30 @@ def _resolution_warnings(store: SnapshotStore, kinds: dict[str, str]) -> list[ui
     ]
 
 
-def _undecided(store: SnapshotStore, kinds: dict[str, str]) -> list[Snapshot]:
-    """Return the updates whose candidate baselines differ, none being chosen yet."""
-    return [snapshot for snapshot in store if kinds[snapshot.source] == KIND_NONE and is_undecided(snapshot)]
+def _undecided(updates: list[Snapshot], kinds: dict[str, str]) -> list[Snapshot]:
+    """Return those of ``updates`` whose candidate baselines differ, none being chosen yet."""
+    waiting = _undecided_files()
+    return [snapshot for snapshot in updates if kinds[snapshot.source] == KIND_NONE and snapshot.source in waiting]
+
+
+def _undecided_files() -> set[str]:
+    """Return the files of the updates the resolution leaves undecided, looked up once per data set and baseline.
+
+    The sidebar asks on every run, and each look-up lists the folder.
+    """
+    cache = session_cache("_undecided_files", data_identity())
+    if "files" not in cache:
+        cache["files"] = {snapshot.source for snapshot in st.session_state["store"] if is_undecided(snapshot)}
+    return cache["files"]
+
+
+def _earlier_updates_warnings(store: SnapshotStore) -> list[ui.Notice]:
+    """Say, outside the per-file mode, what the earlier updates rest on (``_resolution_warnings``).
+
+    The latest is measured on what was picked for it, "None" included: a choice, not an undecided update.
+    """
+    earlier = [snapshot for snapshot in store if snapshot.source != store.latest.source]
+    return _resolution_warnings(earlier, _kinds(store))
 
 
 def _file_baseline_warnings(store: SnapshotStore) -> list[ui.Notice]:
@@ -169,8 +190,8 @@ def _file_baseline_warnings(store: SnapshotStore) -> list[ui.Notice]:
     choice = st.session_state.get("bl_fallback", BL_NONE)
     instead = "baseline checks not computed" if choice == BL_NONE else "another one is used"
     kinds = _kinds(store)
-    found = _resolution_warnings(store, kinds)
-    undecided = _undecided(store, kinds)
+    found = _resolution_warnings(list(store), kinds)
+    undecided = _undecided(list(store), kinds)
     unusable = [s for s in store if kinds[s.source] in (KIND_FALLBACK, KIND_NONE) and s not in undecided]
     reasons: dict[str, list[Snapshot]] = {}
     for snapshot in unusable:
@@ -199,17 +220,19 @@ def _updates_without_a_baseline(store: SnapshotStore) -> list[Snapshot]:
 
     Those measured against none, or against the fallback; all of them on planned dates, which are no
     baseline. A probable baseline is one (said by ``_resolution_warnings``): counting it as missing told a
-    user with 6 exact and 14 probable baselines that 14 were missing. In the per-file mode the undecided
-    updates are left out: they have their own warning, and the window offers their candidates.
+    user with 6 exact and 14 probable baselines that 14 were missing. The undecided updates are left out: they
+    have their own warning, and the window offers their candidates. Outside the per-file mode the latest has
+    neither (``_earlier_updates_warnings``): it is counted as any other.
     """
     if st.session_state.get("baseline") == BL_PLANNED:
         return list(store)
     without = [
         snapshot for snapshot in store if kind_of(baseline_for(snapshot, link=False)) in (KIND_FALLBACK, KIND_NONE)
     ]
+    waiting = _undecided_files()
     if st.session_state.get("baseline") != BL_EACH:
-        return without
-    return [snapshot for snapshot in without if not is_undecided(snapshot)]
+        waiting = waiting - {store.latest.source}
+    return [snapshot for snapshot in without if snapshot.source not in waiting]
 
 
 def _absent_baseline_help(store: SnapshotStore) -> list[ui.Notice]:
@@ -369,6 +392,8 @@ def apply_baseline_choice(store: SnapshotStore) -> None:
         messages += _describe_baseline(sidebar, store, baseline)
     if baseline == BL_EACH:
         messages += _file_baseline_warnings(store)
+    elif baseline != BL_PLANNED:
+        messages += _earlier_updates_warnings(store)
     messages += _absent_baseline_help(store)
     messages += _primary_baseline_notice(store)
     messages += _other_baseline_warning(store, choice, baseline)

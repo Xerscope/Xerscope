@@ -17,6 +17,7 @@ from xerscope.analysis.schedule.baseline import (
     KIND_NONE,
     KIND_PICKED,
     KIND_PLANNED,
+    KIND_TEXT,
 )
 from xerscope.analysis.schedule.baseline_resolution import NOT_FOUND, Export
 from xerscope.app.access import sign_in
@@ -63,7 +64,13 @@ from xerscope.app.baseline.baseline_file import (
     separate_baseline_file,
     separate_file_tag,
 )
-from xerscope.app.baseline.baselines import UNDECIDED_FALLBACK, UNDECIDED_NONE
+from xerscope.app.baseline.baselines import (
+    UNDECIDED_FALLBACK,
+    UNDECIDED_NONE,
+    baseline_for,
+    has_picked_baseline,
+    kind_of,
+)
 from xerscope.app.baseline.window_draft import LAST_CHOICE, LastChoice, WindowDraft, collect_widgets, draw_foot
 from xerscope.app.baseline.xml_baselines import baseline_per_file, candidates_table
 from xerscope.store import SnapshotStore
@@ -362,6 +369,10 @@ def _baseline_fields(draft: WindowDraft, store: SnapshotStore) -> None:
     comparison_fields(draft, store, folder_files)
     if choice == BL_EACH:
         _fallback_fields(draft, store, fallback_options)
+    elif choice != BL_PLANNED and st.session_state.get(BASELINE_SET):
+        earlier = [snapshot for snapshot in store if snapshot.source != store.latest.source]
+        earlier = [snapshot for snapshot in earlier if not has_picked_baseline(snapshot)]
+        _undecided_fields(draft, earlier, is_fallback_offered=False)
     if st.session_state.get(BASELINE_SET):  # before the first Done nothing is read for the baseline
         _baseline_per_file(store, options)
     _baseline_file_fields(draft, store, folder_files)
@@ -413,22 +424,23 @@ def _fallback_fields(draft: WindowDraft, store: SnapshotStore, fallback_options:
         "that update.",
     )
     if st.session_state.get(BASELINE_SET):
-        _undecided_fields(draft, store)
+        _undecided_fields(draft, list(store), is_fallback_offered=True)
 
 
-def _undecided_fields(draft: WindowDraft, store: SnapshotStore) -> None:
-    """Show, for each baseline undecided updates name, its choice: a candidate of the export, the fallback, none.
+def _undecided_fields(draft: WindowDraft, updates: list[Snapshot], is_fallback_offered: bool) -> None:
+    """Show, for each baseline undecided ``updates`` name, its choice: a candidate of the export, the fallback, none.
 
-    One choice for all the updates naming it, and one button that takes every suggestion.
+    One choice for all the updates naming it, and one button that takes every suggestion. The fallback is offered
+    in the per-file mode only, which draws its control.
     """
     groups: dict[str, list[Snapshot]] = {}
-    for snapshot in store:
+    for snapshot in updates:
         if is_undecided(snapshot) and candidates(snapshot):
             groups.setdefault(snapshot.file_baseline.proj_id, []).append(snapshot)
     suggested = {pointer: suggestion(updates[0]) for pointer, updates in groups.items()}
     _suggestions_button(draft, groups, suggested)
-    for pointer, updates in groups.items():
-        _undecided_box(draft, updates, candidates(updates[0]), suggested[pointer])
+    for pointer, alike in groups.items():
+        _undecided_box(draft, alike, candidates(alike[0]), suggested[pointer], is_fallback_offered)
 
 
 def _suggestions_button(draft: WindowDraft, groups: dict[str, list[Snapshot]], suggested: dict[str, str]) -> None:
@@ -455,16 +467,23 @@ def _take_suggested(draft: WindowDraft, chosen: dict[str, str]) -> None:
     ui.start_afresh(BASELINE_SCOPE)
 
 
-def _undecided_box(draft: WindowDraft, updates: list[Snapshot], held_by: dict[str, str], suggested: str) -> None:
+def _undecided_box(
+    draft: WindowDraft, updates: list[Snapshot], held_by: dict[str, str], suggested: str, is_fallback_offered: bool
+) -> None:
     """Show the selector of the updates naming one undecided baseline, and what tells its candidates apart.
 
     ``held_by`` is baseline id -> the version of the export holding it. The choice is drafted for each update.
     """
     first = updates[0]
-    options = [UNDECIDED_NONE, *held_by, UNDECIDED_FALLBACK]
+    drafted = draft.undecided.get(first.source)
     labels = {UNDECIDED_NONE: "None: not measured", UNDECIDED_FALLBACK: "The fallback above"}
     labels.update({held: f"Baseline {held}, held by version {version}" for held, version in held_by.items()})
-    drafted = draft.undecided.get(first.source)
+    options = [UNDECIDED_NONE, *held_by]
+    if is_fallback_offered:
+        options.append(UNDECIDED_FALLBACK)
+    elif drafted == UNDECIDED_FALLBACK:
+        # drafted in the per-file mode: the entry reads "None" here and keeps that value until another is picked
+        options[0], labels[UNDECIDED_FALLBACK] = UNDECIDED_FALLBACK, labels[UNDECIDED_NONE]
     others = f" and {counted(len(updates) - 1, 'other update')}" if len(updates) > 1 else ""
     picked = st.selectbox(
         f"Baseline of {ui.label_text(first.source)}{others} (undecided)",
@@ -531,6 +550,8 @@ def _per_file_caption(table: pd.DataFrame, options: list[str]) -> str:
     else:
         would_give = f" and what '{BL_EACH}' would give it" if BL_EACH in options else ""
         caption = f"{_in_force_text(choice)}. Below, the baseline each file names{would_give}."
+        if BL_EACH in options:
+            caption += " A baseline kept for an earlier update is not in it."
     without = int((table["found_by"] == NOT_FOUND).sum())
     if without and baseline_export() is None:
         caption += (
@@ -540,16 +561,34 @@ def _per_file_caption(table: pd.DataFrame, options: list[str]) -> str:
     return caption
 
 
+def _in_force(store: SnapshotStore, table: pd.DataFrame) -> pd.DataFrame:
+    """Return ``table`` saying of each update the baseline its pages read (``baseline_for``), by source and kind.
+
+    Where there is none, ``table`` gives the reason: it is built without a fallback.
+    """
+    rows = table.to_dict("records")
+    for row, snapshot in zip(rows, store, strict=True):
+        baseline = baseline_for(snapshot, link=False)
+        if baseline is not None:
+            row["measured_against"], row["found_by"] = baseline.source, KIND_TEXT[kind_of(baseline)]
+        elif row["found_by"] != NOT_FOUND:
+            row["measured_against"], row["found_by"] = "none", NOT_FOUND
+    return pd.DataFrame(rows, columns=table.columns)
+
+
 def _baseline_per_file(store: SnapshotStore, options: list[str]) -> None:
     """Show the window's table of the baseline each update names and is, or would be, measured against.
 
-    In the per-file mode (``xml_baselines.baseline_per_file``), with the fallback and the baselines of the
-    export that could not be read. Drawn by ``ui.table``, which labels and formats its columns.
+    In the per-file mode, what the pages read (``_in_force``); else what that mode would give
+    (``xml_baselines.baseline_per_file``). Drawn by ``ui.table``, which labels and formats its columns.
     """
     found = {snapshot.source: resolution_of(snapshot) for snapshot in store}
     unreadable = frozenset(st.session_state.get("_export_read_errors", {}))
     chosen = {name: pick for name, pick in st.session_state.get("bl_undecided", {}).items() if pick != UNDECIDED_NONE}
-    table = baseline_per_file(store, found, _fallback_label(), unreadable, chosen)
+    if st.session_state.get("baseline") == BL_EACH:
+        table = _in_force(store, baseline_per_file(store, found, "", unreadable, chosen))
+    else:
+        table = baseline_per_file(store, found, _fallback_label(), unreadable, chosen)
     st.caption(_per_file_caption(table, options))
     labels = {"names": "Names (sum_base_proj_id)", "measured_against": "Measured against", "found_by": "Found"}
     overrides = {name: st.column_config.TextColumn(label) for name, label in labels.items()}

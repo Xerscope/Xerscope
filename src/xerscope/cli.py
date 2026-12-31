@@ -1099,7 +1099,8 @@ def _print_dalux_alerts(export, names, args: argparse.Namespace) -> None:
         f"longest path: {found.path_source}"
     )
     for row in rows[rows["alert"] != ""].head(DALUX_LISTED).itertuples(index=False):
-        print(f"  {row.alert} row {row.row} room {row.room}: {', '.join(row.activities)}: {row.note}")
+        link = f" ({row.reason})" if row.reason else ""
+        print(f"  {row.alert} row {row.row} room {row.room}: {', '.join(row.activities)}: {row.note}{link}")
     for note, count in found.not_judged["note"].value_counts().items():
         print(f"  {count:6} not judged: {note}")
     for warning in found.warnings:

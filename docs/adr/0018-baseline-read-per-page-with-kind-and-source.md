@@ -70,9 +70,10 @@ has `kind`, `found_by` and `source`, set by every path of `app/baselines.py` tha
 `baselines.kind_of(baseline)` is the one classifier (`KIND_NONE` without one). The context banner
 (`state.py`), the sidebar (`baseline_warnings.py`, worded through `KIND_TEXT`) and the Debug
 page's table of the baseline each update is measured against (`xml_baselines.baseline_used_table`,
-which reads `Baseline.kind` and `Baseline.found_by`) all read this contract. The window's per-file
-table (`xml_baselines.baseline_per_file`) shows what each update names and what it is measured
-against from the resolution's `found_by` (ADR-0019), not from `Baseline.kind`.
+which reads `Baseline.kind` and `Baseline.found_by`) all read this contract, and so does the window's per-file
+table in the per-file mode (`baseline_window._in_force`: `baseline_for`, its `source` and kind). Outside that mode
+the table shows what the mode would give (`xml_baselines.baseline_per_file`, from the resolution's `found_by`,
+ADR-0019), which leaves out the baselines kept for earlier updates.
 
 **The baseline each page reads** (decision P17):
 
@@ -97,7 +98,10 @@ the metric reads none (`uses_baseline`: `needs_baseline`, a rule in `BASELINE_RE
 (`decm_06a204b_dangling_logic`, `dcma_08_high_duration`, `dcma_13_cpli`), or a `field` parameter
 of `"baseline"`). `CheckResult.against` is the short form "name (Project ID) · kind"
 (`measured_against`), shown in the Health results table. `CheckResult.note_with_baseline` ends the
-exported notes with `baseline: <source>` (`checks.summary_frame`, `audit.sets_long`).
+exported notes with `baseline: <source>` (`checks.summary_frame`, `audit.sets_long`), and so do the lists of a
+check that reads a baseline, its sets as CSV files and all flagged items (`checks.with_baseline_note`). The files
+of Earned value and the list of what the baseline asks for (PPC & progress) hold in `note` the baseline's `source`
+and the earned value basis (`baselines.baseline_note`).
 
 ## Consequences
 

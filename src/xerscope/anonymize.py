@@ -690,6 +690,8 @@ class Anonymizer:
         of the originals in it is hidden."""
         names = dict(self.codes.get("A", {}))
         names.update({stem: "file" for stem, origin in self.secrets_.items() if origin == "file name"})
+        # a generic stem is no secret, yet the leak check looks for its whole name ("export.xml")
+        names.update({name: "file" for name in self.file_names if name.rsplit(".", 1)[0] not in names})
         texts = [
             PROJECT_ID_IN_NOTE.sub(lambda match: f"proj_id {self.project_id(match.group(1))}", note)
             if isinstance(note, str)

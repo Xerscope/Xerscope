@@ -48,6 +48,8 @@ def site_links(snapshot: Snapshot, items: pd.DataFrame, names: P6Names) -> SiteL
     warnings: list[str] = []
     rooms = _CodeReader(snapshot, names.room_code, names.rooms, warnings)
     lots = _CodeReader(snapshot, names.lot_code, names.lots, warnings) if names.lot_code else None
+    if lots is None and items["lot"].ne("").any():
+        warnings.append("no activity code for the lots ([p6] lot_code): items are found by their room alone")
     pairs = items[["room", "lot"]].drop_duplicates()
     found = {(room, lot): _link(room, lot, rooms, lots, work) for room, lot in pairs.itertuples(index=False)}
     rows = items[["row", "number", "room", "lot"]].reset_index(drop=True)
@@ -118,6 +120,13 @@ def _link(
     candidates = tuple(sorted(in_room & in_lot & work))
     if not candidates:
         return NOT_LINKED, "no activity of this lot in the room" if is_lot_read else "no activity in the room", ()
-    if len(candidates) > 1:
-        return TO_CONFIRM, f"{len(candidates)} activities", candidates
-    return LINKED, "" if is_lot_read else "by the room alone", candidates
+    link = LINKED if len(candidates) == 1 else TO_CONFIRM
+    return link, _reason(len(candidates), is_lot_read), candidates
+
+
+def _reason(candidate_count: int, is_lot_read: bool) -> str:
+    """Return what is to be said of a link: several activities to choose from, a room read without its lot."""
+    said = [f"{candidate_count} activities"] if candidate_count > 1 else []
+    if not is_lot_read:
+        said.append("by the room alone")
+    return ", ".join(said)

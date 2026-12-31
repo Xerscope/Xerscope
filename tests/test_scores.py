@@ -135,6 +135,19 @@ def test_flagged_trail_lists_every_item_under_its_check():
     assert flagged_trail([_check("B", "pass")]).empty
 
 
+@pytest.mark.oracle("property")
+def test_flagged_trail_names_the_baseline_on_the_rows_of_the_checks_that_read_one():
+    """A was computed on "BL1", B reads no baseline, C has a note of its own in its list and reads "BL1"."""
+    results = [
+        _check("A", "fail", flagged=pd.DataFrame({"task_code": ["T1"]}), baseline="BL1"),
+        _check("B", "fail", flagged=pd.DataFrame({"task_code": ["T2"]})),
+        _check("C", "fail", flagged=pd.DataFrame({"task_code": ["T3"], "note": ["seen"]}), baseline="BL1"),
+    ]
+    trail = flagged_trail(results)
+    assert trail.columns[-1] == "note"
+    assert trail["note"].fillna("").tolist() == ["baseline: BL1", "", "seen · baseline: BL1"]
+
+
 def test_flagged_codes_name_each_activity_once_and_no_end_outside_the_file():
     """Tasks T1, T2, T1 again: T1, T2. Links A -> B, B -> [ext] X, blank -> C: A, B (once), C; the
     external end and the blank are not activities of the file."""

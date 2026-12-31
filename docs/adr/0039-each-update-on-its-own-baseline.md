@@ -40,9 +40,10 @@ a draft. Two behaviours did not fit:
 - **The baseline of an update stays with it** (the maintainer's decision of 2026-12-23: the baseline selection follows
   the chain, its file included). The one each update is measured against, picked in the window or found in the export,
   is kept with its contents as soon as it is chosen (`app/kept_baselines.py`), by project code and status date. An
-  export of the next week written under the same name, or deleted, changes no closed week. The one picked comes before
-  the one the file names, after it in the per-file mode; a probable one gives way to the exact one an export brings
-  later. "None" and planned dates are not kept. What anonymizes a download reads the baselines kept too.
+  export of the next week written under the same name, or deleted, changes no closed week. An update keeps at most one picked (a pick, or a fallback) and at most one
+  found, so that a visit to the per-file mode loses neither. Outside that mode the one picked is read, else the one
+  the file names (held, or found and kept); in it the one the file names, else the one picked. A probable one gives
+  way to the exact one an export brings later. "None" and planned dates are not kept. What anonymizes a download reads the baselines kept too.
   An update taken out of the series (unticked, or its file gone) takes its kept baseline out of the session's memory, as
   its own file: ticked again, it is measured on its baseline only if its file names one at hand. A folder that cannot be
   read at all loses none: the reader removed nothing.
