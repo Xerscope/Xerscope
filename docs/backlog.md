@@ -175,6 +175,10 @@ identical (79 differ).
       end activity pinned two days before its logic: the predecessor holds −16 h and is off the recalculated
       longest path). Whether P6 keeps that predecessor on its longest path is to be read in P6 before changing
       the number.
+- [ ] **Mandatory Start on the last task** (`forensics.finish_case`): reads `last task`, moving freely, though its
+      start is pinned. The wording needs the help page of that constraint.
+- [ ] **Slip by activity code, number of recalculations**: about one per own delay of the longest chain; one sweep
+      in network order would remove the growth.
 - [ ] Not implemented: discipline to contract mapping, time impact analysis (MIP 3.7).
 ## Dalux exports
 

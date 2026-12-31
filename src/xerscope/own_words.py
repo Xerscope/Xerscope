@@ -36,6 +36,9 @@ def _one_of(*words: str) -> str:
 NOTHING = ""  # the values are names of the schedule
 DATE = "[0-9]{4}-[0-9]{2}-[0-9]{2}(?: [0-9]{2}:[0-9]{2}(?::[0-9]{2})?)?"
 NUMBER = r"-?[0-9][0-9,]*(?:\.[0-9]+)?"
+# The values of an assignment row: a number or yes / no, several when a resource is assigned twice.
+_ASSIGNED = rf"(?:yes|no|{NUMBER})"
+ASSIGNMENT_VALUES = f"{_ASSIGNED}(?:, {_ASSIGNED})*"
 _LINK = rf"{_one_of(*REL_TYPE.values())}(?:[+-][0-9.]+(?:e[+-]?[0-9]+)?d)?"
 LINKS = f"{_LINK}(?:, {_LINK})*"  # "FS, SS+2d"
 CONSTRAINT_AND_DATE = f"{_one_of(*CONSTRAINT)}(?: {DATE})?"
@@ -59,23 +62,29 @@ CHANGELOG = {
         "type": _one_of(*TASK_TYPE.values()),
         "clndr_id": NOTHING,
     },
-    "Durations": {"original duration": NUMBER, "remaining duration": NUMBER},
+    "Durations": {"original duration": NUMBER, "remaining duration": NUMBER, "expected finish": DATE},
     "Relationships": {},
     "Progress": {
         "status": _one_of(*STATUS.values()),
         "actual start": DATE,
         "actual finish": DATE,
         "% complete": NUMBER,
+        "suspend date": DATE,
+        "resume date": DATE,
+        "external early start": DATE,
+        "external late finish": DATE,
     },
     "Dates": {"start": DATE, "finish": DATE},
     "Float": {"total float": NUMBER, "critical": _one_of("yes", "no")},
     "Constraints": {"primary constraint": CONSTRAINT_AND_DATE, "secondary constraint": CONSTRAINT_AND_DATE},
     "Resources": {"budget labour h": NUMBER},
-    "Calendars": {},
-    "Options": {option.name: _option_values(option) for option in SCHEDULE_OPTIONS},
+    "Calendars": {"project calendar": NOTHING},
+    "Options": {option.name: _option_values(option) for option in SCHEDULE_OPTIONS} | {"planned start": DATE},
 }
 # The field names two tasks or a resource and is emptied: what the values of such a row may hold.
-CHANGELOG_OTHER_FIELD = {"Relationships": LINKS, "Resources": NUMBER}
+CHANGELOG_OTHER_FIELD = {"Relationships": LINKS, "Resources": ASSIGNMENT_VALUES}
+# The changes of such a row whose values are names all the same.
+NAME_CHANGES = ("resource calendar changed",)
 CHANGELOG_CELLS = ("field", "before", "after")
 
 GANTT_CATEGORIES = ("Critical", "Near critical", "Normal", "Complete")
@@ -94,12 +103,16 @@ CHANGES = (
     "secondary constraint added", "secondary constraint removed", "secondary constraint changed",
     "budgeted labour hours changed", "resource assigned", "resource removed", "budgeted units changed",
     "working time changed", "scheduling option changed",
+    "expected finish changed", "suspend date changed", "resume date changed",
+    "external early start changed", "external late finish changed",
+    "remaining units per hour changed", "assignment lag changed", "assignment drives dates changed",
+    "resource calendar changed", "remaining units changed", "project calendar changed", "project planned start changed",
 )  # fmt: skip
 STEPS = (
     "as scheduled (earlier update)", "progress", "scope", "durations", "logic", "constraints",
     "calendars and options",
 )  # fmt: skip
-FINISH_CASES = ("last task", "must finish by", "mandatory finish")
+FINISH_CASES = ("last task", "constraint of the last task", "must finish by", "mandatory finish")
 EV_TECHNIQUES = ("activity", "0/100", "50/50", "custom", "wbs_milestones", "unknown")
 CHECK_STATUSES = ("pass", "fail", "info", "n/a", "error")
 
@@ -140,18 +153,20 @@ def _kept(value: object, pattern: str) -> object:
     return value if pd.isna(value) else ""
 
 
-def _changelog_cell(column: str, category: str, field: str, value: object) -> object:
+def _changelog_cell(column: str, category: str, change: str, field: str, value: object) -> object:
     allowed = CHANGELOG.get(category, {})
     if column == "field":
         return field if field in allowed else ""
-    return _kept(value, allowed.get(field, CHANGELOG_OTHER_FIELD.get(category, NOTHING)))
+    other = NOTHING if change in NAME_CHANGES else CHANGELOG_OTHER_FIELD.get(category, NOTHING)
+    return _kept(value, allowed.get(field, other))
 
 
 def own_cells(column: str, frame: pd.DataFrame) -> list | None:
     """Return the cells of ``column``, any text but xerscope's own words emptied; None for a column out of the list."""
     if column in CHANGELOG_CELLS and {"category", "field"} <= set(frame.columns):
-        rows = zip(frame["category"], frame["field"], frame[column], strict=True)
-        return [_changelog_cell(column, category, field, value) for category, field, value in rows]
+        changes = frame["change"] if "change" in frame.columns else [""] * len(frame)
+        rows = zip(frame["category"], changes, frame["field"], frame[column], strict=True)
+        return [_changelog_cell(column, *row) for row in rows]
     return [_kept(value, OWN_COLUMNS[column]) for value in frame[column]] if column in OWN_COLUMNS else None
 
 

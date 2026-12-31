@@ -299,15 +299,24 @@ def _link_words(link) -> dict:
     }
 
 
+def _known(flag) -> bool | None:
+    """Return a driving flag as the page reads it: None is not known, not "not driving"."""
+    return None if flag is None else bool(flag)
+
+
 def _link(link) -> dict:
     """Return one link with whether it drives: in the newer update, in the older one when it is deleted.
 
     None: not known (``links_with_driving``), which the page does not write as "not driving".
     """
     words = _link_words(link)
-    drives = link.driving_before if words["state"] == "deleted" else link.driving
+    is_deleted = words["state"] == "deleted"
+    drives = link.driving_before if is_deleted else link.driving
+    shown = (link.after or link.before).split(", ")
+    types = [[label[:2], _known(link.by_type[label[:2]][0 if is_deleted else 1])] for label in shown]
     return words | {
-        "driving": None if drives is None else bool(drives),
+        "types": types,
+        "driving": _known(drives),
         "drivingChange": _driving_change(link) if words["state"] in ("unchanged", "changed") else "",
     }
 

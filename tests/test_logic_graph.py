@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
 
 import pandas as pd
 import pytest
@@ -219,8 +221,8 @@ def test_an_unknown_driving_flag_is_not_sent_as_not_driving(change, driving, sen
     update = snap([todo("A", **hours(8)), todo("B", **hours(8))])
     before, after = (driving, True) if change == "deleted" else (True, driving)
     links = pd.DataFrame(
-        [("A", "B", "FS", "FS", change, before, after)],
-        columns=["pred_code", "succ_code", "before", "after", "change", "driving_before", "driving"],
+        [("A", "B", "FS", "FS", change, before, after, {"FS": (before, after, None)})],
+        columns=["pred_code", "succ_code", "before", "after", "change", "driving_before", "driving", "by_type"],
     )
     graph = logic_graph(update, update, links, changelog(update, update), "B")
     assert _payload(graph)["links"][0]["driving"] is sent
@@ -231,9 +233,39 @@ def test_a_task_of_another_project_has_no_value():
     """``[ext]`` neighbours are in neither update's tasks: a card with the ID alone."""
     update = snap([todo("B", **hours(8))])
     links = pd.DataFrame(
-        [("[ext] X", "B", "FS", "FS", "", None, None)],
-        columns=["pred_code", "succ_code", "before", "after", "change", "driving_before", "driving"],
+        [("[ext] X", "B", "FS", "FS", "", None, None, {"FS": (None, None, None)})],
+        columns=["pred_code", "succ_code", "before", "after", "change", "driving_before", "driving", "by_type"],
     )
     graph = logic_graph(update, update, links, changelog(update, update), "B")
     card = next(card for card in _payload(graph)["nodes"] if card["code"] == "[ext] X")
     assert (card["state"], card["facts"], card["category"]) == ("external", "", None)
+
+
+@pytest.mark.oracle("property")
+def test_each_relationship_of_a_pair_says_whether_it_drives():
+    """SS and FF from A (80 h) to B (16 h): FF holds B, SS does not; the pair's line stays a driving one."""
+    update = snap([todo("A", **hours(80)), todo("B", **hours(16))], [("A", "B", "SS", 0), ("A", "B", "FF", 0)])
+    (link,) = _payload(_graph(update, update, "B"))["links"]
+    assert link["types"] == [["FF", True], ["SS", False]] and link["driving"] is True
+
+
+@pytest.mark.oracle("property")
+def test_the_flags_of_a_pair_that_cannot_be_scheduled_are_not_known():
+    loop = snap([todo("A"), todo("B")], [("A", "B", "SS", 0), ("A", "B", "FF", 0), ("B", "A", "FS", 0)])
+    links = _payload(_graph(loop, loop, "B"))["links"]
+    (pair,) = [link for link in links if link["from"] == "A"]
+    assert pair["types"] == [["FF", None], ["SS", None]] and pair["driving"] is None
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_tooltip_says_which_relationship_of_a_pair_drives():
+    script = logic_graph_assets()["js"].split("export default", 1)[0]
+    pair = {"from": "A", "to": "B", "label": "FF, SS", "state": "unchanged", "driving": True, "drivingChange": ""}
+    pair["types"] = [["FF", True], ["SS", False]]
+    read_by_node = script + f"console.log(JSON.stringify(relationshipHelp({json.dumps(pair)}).split('\\n')));"
+    printed = subprocess.run(
+        ["node", "-"], input=read_by_node, capture_output=True, encoding="utf-8", check=True
+    ).stdout
+    said = json.loads(printed)
+    assert [line.split(":")[0] for line in said[1:]] == ["Finish to Finish", "Driving", "Start to Start", "Not driving"]

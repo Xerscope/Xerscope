@@ -187,8 +187,8 @@ Activity ID est répété dans un projet, la première ligne `TASK` est conserv�
 nomme les autres, qui sont écartées avec leurs relations, leurs affectations et leurs dépenses.
 
 Une activité renumérotée entre deux fichiers compte donc pour une activité supprimée et une activité
-nouvelle. Le journal des modifications et les chiffres de Percent Plan Complete (PPC, pourcentage du
-plan réalisé) le signalent. Pour une Baseline, vous pouvez changer ce comportement avec
+nouvelle. Les pages du journal des modifications, de l'analyse des retards et du Percent Plan Complete (PPC,
+pourcentage du plan réalisé) le signalent. Pour une Baseline, vous pouvez changer ce comportement avec
 **Link renumbered tasks by GUID** (Lier par GUID les tâches renumérotées). Quand cette case est
 cochée, une activité de la mise à jour qui porte le `TASK.guid` d'une activité de la Baseline sous
 un nouvel Activity ID est mesurée par rapport à cette activité de la Baseline. La case est décochée
@@ -676,6 +676,9 @@ Pour comparer deux fichiers sur la ligne de commande, le plus ancien en premier,
 commande `changelog`. Elle affiche le nombre de modifications de chaque type, puis
 `written changelog.csv (60 changes)`.
 
+Un avertissement nomme les activités dont l'Activity ID a changé entre les deux mises à jour : la
+liste lit chacune comme supprimée et ajoutée.
+
 ```bash
 uv run xerscope changelog data/sample/PRJ-ALPHA_2026-10-12.xer data/sample/PRJ-ALPHA_2026-10-19.xer --out changelog.csv
 ```
@@ -690,8 +693,8 @@ méthode, consultez
 Procédez comme suit sur la page **Delay analysis** (Analyse des retards) :
 
 1. Dans **Update**, choisissez une mise à jour postérieure à la première.
-2. Lisez la légende **Finish held by** (Fin tenue par) : la dernière activité, Must Finish By ou une
-   contrainte Mandatory Finish (fin obligatoire). Puis lisez les cartes :
+2. Lisez la légende **Finish held by** (Fin tenue par) : la dernière activité, une contrainte de la
+   dernière activité, Must Finish By ou une contrainte Mandatory Finish (fin obligatoire). Puis lisez les cartes :
    **Finish before replanning** (Fin avant replanification) avec le glissement de la semaine,
    **Finish shown** (Fin affichée), **Longest path float** (Float du Longest Path) et
    **Tasks matched** (Tâches rapprochées).
@@ -711,7 +714,8 @@ Procédez comme suit sur la page **Delay analysis** (Analyse des retards) :
    replanification pour les totaux.
 
 Si la page dit que la fin recalculée n'est pas celle de P6 (« The recalculated finish is not P6's »), ne
-lisez les déplacements qu'à titre indicatif.
+lisez les déplacements qu'à titre indicatif. Si elle avertit qu'un Activity ID a changé, le travail de
+l'activité sort à l'étape de l'avancement et revient à celle du périmètre : lisez les deux ensemble.
 
 ### Suivre la valeur acquise
 
@@ -982,6 +986,8 @@ pas.
 
 - Plusieurs liens peuvent diriger une même tâche, et un lien directeur n'est pas toujours critique. La chaîne de
   liens directeurs qui fixe la fin du projet est le Longest Path.
+- Deux activités liées deux fois (SS et FF) ont deux liens, chacun lu à part : l'un peut diriger et
+  l'autre non.
 - Un travail terminé ne dirige rien. Une contrainte Mandatory qui l'emporte sur un lien l'empêche de diriger.
 - P6 n'écrit pas son propre indicateur Driving dans un XER. **Driving (P6 dates)** (Directeurs, dates P6)
   applique la règle aux dates enregistrées par P6, sans aucun recalcul. **Driving (recalculated)** (Directeurs,

@@ -157,7 +157,7 @@ repeated in a project, the first `TASK` row is kept and a warning names the othe
 left out with their relationships, assignments and expenses.
 
 An activity renumbered between two files therefore counts as one deleted and one new activity;
-the changelog and the percent plan complete (PPC) figures note it. For a baseline you can change
+the Changelog, Delay analysis and percent plan complete (PPC) pages say so. For a baseline you can change
 that with **Link renumbered tasks by GUID**. When it is selected, an update activity that
 carries a baseline activity's `TASK.guid` under a new Activity ID is measured against that
 baseline activity. The checkbox is cleared by default, and has no effect with a baseline read
@@ -585,6 +585,9 @@ updates, follow these steps on the **Changelog** page:
 To compare two files on the command line, older first, run the `changelog` command. It prints
 the number of changes of each kind, then `written changelog.csv (60 changes)`.
 
+A warning names the tasks whose Task ID changed between the two updates: the list reads each as
+deleted and added.
+
 ```bash
 uv run xerscope changelog data/sample/PRJ-ALPHA_2026-10-12.xer data/sample/PRJ-ALPHA_2026-10-19.xer --out changelog.csv
 ```
@@ -598,7 +601,8 @@ RP 29R-03 MIP 3.4, contemporaneous split (half-stepped update analysis). For the
 steps on the **Delay analysis** page:
 
 1. In **Update**, choose an update after the first one.
-2. Read the caption **Finish held by** (the last task, Must Finish By or a mandatory finish).
+2. Read the caption **Finish held by** (the last task, a constraint of the last task, Must Finish By or a mandatory
+   finish).
    Then read the cards: **Finish before replanning** with the week's slip, **Finish shown**,
    **Longest path float** and **Tasks matched**.
 3. In the **Step by step** section, read what each kind of change did to the finish: progress,
@@ -615,6 +619,8 @@ steps on the **Delay analysis** page:
    lines are flat. Add up the slip and the replanning columns for the totals.
 
 If the page says that the recalculated finish is not P6's, read the shifts as indications only.
+If it warns that a Task ID changed, the task's work leaves at the progress step and comes back at
+the scope step: read the two together.
 
 ### Follow earned value
 
@@ -845,6 +851,8 @@ Wednesday, A does not drive it.
 
 - Several relationships can drive one task, and a driving one is not always critical. The chain of driving
   relationships that sets the project finish is the longest path.
+- Two tasks tied twice (SS and FF) have two relationships, each read on its own: one may drive and
+  the other not.
 - Finished work drives nothing. A Mandatory constraint that overrides a relationship keeps it from driving.
 - P6 does not write its own Driving flag in an XER. **Driving (P6 dates)** applies the rule to the dates P6
   stored, without any recalculation. **Driving (recalculated)** applies it to the dates xerscope recalculates;

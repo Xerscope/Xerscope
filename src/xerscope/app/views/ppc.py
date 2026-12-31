@@ -226,12 +226,12 @@ def show_milestones_and_unplanned(milestones: pd.DataFrame, unplanned: pd.DataFr
 def show_renumbered(pairs: pd.DataFrame) -> None:
     if pairs.empty:
         return
-    listed = ", ".join(f"{ui.md_text(a)} → {ui.md_text(b)}" for a, b in pairs.itertuples(index=False))
     ui.notices(
         [
             ui.Notice(
                 f"{counted(len(pairs), 'Task ID')} changed since last week: their commitments leave the PPC.",
-                f"Same GUID or P6 task_id under a new Task ID: deleted in W−1, new in W. {listed}",
+                "Same GUID or P6 task_id under a new Task ID: deleted in W−1, new in W. "
+                + ui.renumbering_listed(pairs),
             )
         ]
     )
