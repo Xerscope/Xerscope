@@ -126,8 +126,10 @@ def _server_file(env_path: str) -> tuple[str, DiskFile] | None:
 def server_file_error() -> str:
     """Return why XERSCOPE_BASELINE's file cannot be opened, by its name and never its path; "" otherwise."""
     named = os.environ.get("XERSCOPE_BASELINE", "")
-    if not is_server_file(named):
+    if not named:
         return ""
+    if not is_server_file(named):
+        return f"{Path(named).name}: no such file."
     try:
         with Path(named).open("rb"):
             return ""

@@ -409,7 +409,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   CSV of PPC & progress) no longer has the download refused for that column. A name found inside a longer column name
   (`start.xer` and `early_start_date`) or in a cell is still refused.
 - App: a baseline file named by `XERSCOPE_BASELINE` that cannot be opened is said in the sidebar, by its name, instead
-  of a traceback on every page.
+  of a traceback on every page; so is one that is not there, deleted during a session for example.
+- App: on a locked server, the Baseline window no longer asks for an upload when no baseline file can be read.
+- Anonymised downloads: a file replaced on disk by one that is no longer a schedule is named on the page, instead of a
+  traceback.
 - Earned value: with no task of the baseline in the update, the percentages of BAC show a dash, not "nan %".
 - Ask the schedule: a company's lexicon group no longer hides the built-in translation of its words; both are offered,
   the company's first.

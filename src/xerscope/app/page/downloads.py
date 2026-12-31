@@ -12,10 +12,11 @@ import streamlit as st
 
 from xerscope.analysis import Baseline
 from xerscope.anonymize import Anonymizer, LeakError
+from xerscope.app.base import ui
 from xerscope.app.base.session import ANONYMISED, PREPARE_LABEL
 from xerscope.app.baseline.baseline_file import baseline_files_tag, baseline_items
 from xerscope.export import csv_bytes
-from xerscope.xer import RawXer, Snapshot, is_pmxml
+from xerscope.xer import RawXer, Snapshot, XerError, is_pmxml
 from xerscope.xer.parser import parse_bytes
 from xerscope.xer.pmxml import DiskFile, index_pmxml, read_pmxml_baseline
 
@@ -117,7 +118,8 @@ def fetch(
     """Return the bytes of one download under the sidebar switch (``anonymous`` overrides it).
 
     Switch off: ``plain()``. On: ``anonymised(anonymizer)`` only, never ``plain``; None while the
-    anonymizer for ``sources`` is not built and ``prepare`` is false. A ``LeakError`` is a refusal.
+    anonymizer for ``sources`` is not built and ``prepare`` is false. A ``LeakError`` is a refusal, and so is
+    a file that can no longer be read as a schedule (``XerError``: changed on disk since it was loaded).
     """
     if anonymous is None:
         anonymous = anonymous_exports(session)
@@ -130,6 +132,8 @@ def fetch(
         return Fetched(anonymised(built), "", True)
     except LeakError as exc:
         return Fetched(None, str(exc), True)
+    except XerError as exc:
+        return Fetched(None, ui.md_text(exc), True)
 
 
 def hold(session: MutableMapping, slot: str, tag: object, fetched: Fetched) -> None:

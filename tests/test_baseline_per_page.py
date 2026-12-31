@@ -412,6 +412,71 @@ def test_a_server_baseline_file_that_cannot_be_opened_is_said_and_stops_no_page(
     assert not any(str(tmp_path) in message for message in said)
 
 
+def _two_updates_and_a_named_baseline(tmp_path, monkeypatch, held: Path) -> AppTest:
+    """Two updates in a folder, XERSCOPE_BASELINE naming ``held``, the Files window left on its Done."""
+    folder = tmp_path / "updates"
+    folder.mkdir()
+    for name, data_date in (("a.xer", "2026-03-02 08:00"), ("b.xer", "2026-03-09 08:00")):
+        (folder / name).write_text(xer_text([{"task_code": "A1"}], data_date=data_date))
+    monkeypatch.setenv("XERSCOPE_DATA", str(folder))
+    monkeypatch.setenv("XERSCOPE_BASELINE", str(held))
+    return AppTest.from_file(APP, default_timeout=120).run()
+
+
+@pytest.mark.oracle("property")
+def test_a_locked_server_asks_for_no_upload_when_its_baseline_file_cannot_be_opened(tmp_path, monkeypatch):
+    """A locked server takes no upload (docs/architecture.md): the line beside Done asks for none."""
+    held = tmp_path / "locked.xer"
+    held.write_bytes(b"ERMHDR")
+    real_open = Path.open
+
+    def guarded(path, *arguments, **options):
+        if path == held:
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_open(path, *arguments, **options)
+
+    monkeypatch.setattr(Path, "open", guarded)
+    monkeypatch.setenv("XERSCOPE_DATA_LOCKED", "1")
+    at = open_files(_two_updates_and_a_named_baseline(tmp_path, monkeypatch, held))
+    for box in file_boxes(at):
+        box.check()
+    at.run().button(key="files_done").click()
+    at.run()
+    assert at.button(key="files_done").disabled
+    captions = [caption.value for caption in at.caption]
+    assert "Pick the baseline file or another baseline" in captions
+    assert not [caption for caption in captions if "Upload" in caption]
+
+
+@pytest.mark.oracle("property")
+def test_a_server_baseline_file_that_is_no_longer_there_is_said(tmp_path, monkeypatch):
+    """Deleted during the session: the sidebar names it, by its name and never its path (CWE-209)."""
+    held = tmp_path / "gone.xer"
+    held.write_text(xer_text([{"task_code": "A1"}]))
+    at = read_folder(_two_updates_and_a_named_baseline(tmp_path, monkeypatch, held))
+    assert not notices(at.sidebar, "error")
+    held.unlink()
+    said = notices(at.run().sidebar, "error")
+    assert any("gone.xer: no such file" in message for message in said), said
+    assert not any(str(tmp_path) in message for message in said)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("changed", ["updates/b.xer", "baseline.xer"], ids=["update", "baseline"])
+def test_an_extract_of_a_file_replaced_on_disk_is_refused_with_no_traceback(tmp_path, monkeypatch, changed):
+    """The extract reads the files again: one that is no longer a schedule is named (never its path, CWE-209)."""
+    held = tmp_path / "baseline.xer"
+    held.write_text(xer_text([{"task_code": "A1"}]))
+    at = read_folder(_two_updates_and_a_named_baseline(tmp_path, monkeypatch, held))
+    at = at.switch_page("views/export.py").run()
+    (tmp_path / changed).write_bytes(b"not a schedule")
+    at.button(key="anon_build").click().run()
+    assert not at.exception, [error.value for error in at.exception]
+    refusals = [error.value.replace("\\", "") for error in at.main.error]
+    assert any(Path(changed).name in refusal for refusal in refusals), refusals
+    assert not any(str(tmp_path) in refusal for refusal in refusals)
+
+
 @pytest.mark.oracle("property")
 def test_earned_value_shows_a_dash_for_the_percentages_with_no_task_in_common(tmp_path, monkeypatch):
     """A baseline that holds none of the update's tasks leaves no budget: no percentage of it, not "nan %"."""

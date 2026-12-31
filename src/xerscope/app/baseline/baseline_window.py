@@ -78,6 +78,7 @@ from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot, XerError, is_pmxml
 
 NO_BASELINE_FILE = "Upload or pick the baseline file"
+NO_BASELINE_FILE_LOCKED = "Pick the baseline file or another baseline"  # a locked server takes no upload
 
 
 def fallback_choices(store: SnapshotStore, exports: list[str]) -> list[str]:
@@ -300,7 +301,7 @@ def _baseline_file_project(draft: WindowDraft, store: SnapshotStore, folder_file
     """
     source = drafted_baseline_file(draft.baseline["bl_folder_file"], draft.upload, folder_files)
     if source is None:
-        draft.baseline_error = NO_BASELINE_FILE
+        draft.baseline_error = NO_BASELINE_FILE_LOCKED if data_locked() else NO_BASELINE_FILE
         return
     if is_pmxml(source[1]):
         _export_baseline_field(draft, source, store.latest)

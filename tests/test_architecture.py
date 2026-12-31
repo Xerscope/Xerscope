@@ -285,7 +285,7 @@ APP_EDGES = {  # module -> exactly the app modules it imports
         "baseline.window_draft",
         "files.files_window",
     },
-    "page.downloads": {"baseline.baseline_file", "base.session"},
+    "page.downloads": {"base.session", "base.ui", "baseline.baseline_file"},
     "page.sets": {"page.downloads", "base.session", "base.ui"},
     "base.xer_columns": {"base.table_filters"},
     "debug.diagnostic": {
