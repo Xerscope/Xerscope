@@ -251,9 +251,10 @@ def session_cache(slot: str, identity: tuple) -> dict:
 def parsed_snapshot(name: str, data: bytes | DiskFile, project_id: str | None = None) -> Snapshot:
     """Parse once per session, keyed on content.
 
-    The cache lives in the session's state, never in a process-wide cache: when the session ends
-    (server.disconnectedSessionTTL after the tab closes), nothing of the files it read stays in the
-    server. Past PARSED_KEPT files, one read adds one file and drops the least recently used.
+    The cache lives in the session's state, never in a process-wide cache. A session whose tab has been gone
+    for server.disconnectedSessionTTL (15 s) can no longer be reached; on a server with a sign-in its memory is
+    then freed (``remote_server``), elsewhere when Streamlit drops it, at the next session that ends. Past
+    PARSED_KEPT files, one read adds one file and drops the least recently used.
     """
     cache = st.session_state.setdefault("_parsed", {})
     key = (name, content_sha256(data), project_id)

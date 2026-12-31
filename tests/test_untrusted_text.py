@@ -6,7 +6,11 @@ request does not take the app down).
 """
 
 import ast
+import importlib
+import os
 import re
+import subprocess
+import sys
 import threading
 import time
 import tomllib
@@ -17,6 +21,7 @@ import pandas as pd
 import pytest
 from conftest import read_folder
 from streamlit.testing.v1 import AppTest
+from xerkit import todo, xer_text
 
 import xerscope
 from xerscope.analysis.quality.standards import (
@@ -26,6 +31,7 @@ from xerscope.analysis.quality.standards import (
     builtin_standards,
     loads_standard,
 )
+from xerscope.analysis.schedule.cpm import ScheduleError
 from xerscope.app.access import sign_in
 from xerscope.app.files import loading
 from xerscope.app.page import ask_field
@@ -230,6 +236,18 @@ def test_the_packaged_server_settings_keep_their_protections():
     assert config["client"] == {"toolbarMode": "viewer", "disableDataExport": True}
 
 
+@pytest.mark.oracle("standard")
+def test_a_session_whose_tab_is_gone_can_be_taken_up_again_for_15_seconds():
+    """ASVS 5.0.0 14.2.2 and the maintainer's decision of 2026-11-24 (15 s, Streamlit's default is 120). Read through
+    Streamlit's own option, from the folder the app is run in, so that a renamed option fails."""
+    asked = "from streamlit import config; print(config.get_option('server.disconnectedSessionTTL'))"
+    environment = {key: value for key, value in os.environ.items() if not key.startswith("STREAMLIT_")}
+    run = subprocess.run(
+        [sys.executable, "-c", asked], cwd=SOURCE / "app", env=environment, capture_output=True, text=True, check=True
+    )
+    assert run.stdout.strip() == "15"
+
+
 @pytest.mark.oracle("property")
 def test_every_text_field_of_the_app_is_bounded():
     """A field without ``max_chars`` takes any length. The folder field is hidden on the remote stack."""
@@ -253,3 +271,86 @@ def test_a_word_of_the_ask_field_heads_its_list_as_written(monkeypatch):
         slot = SimpleNamespace(at=0, word=LINK, readings=(), is_guess=is_guess)
         ask_field._show_slot(column, None, slot, {0: None}, None, "gantt")
     assert len(labels) == 2 and not [label for label in labels if LINK in label]
+
+
+# A link and an image without a scheme: ``ui.without_addresses`` takes out http(s) and www addresses only.
+TRAP = "![i](//example.invalid/p.png) [a](//example.invalid/x)"
+
+
+def _hostile_series(folder: Path, preds=()) -> None:
+    """Two updates of the same two tasks whose WBS, Task IDs, calendar and file names hold a link and an image."""
+    rows = [todo(f"A {TRAP}", wbs_id="W"), todo(f"B {TRAP}", wbs_id="W")]
+    wbs = [
+        {"wbs_id": "R", "proj_id": "1", "proj_node_flag": "Y", "wbs_short_name": "R", "wbs_name": f"Root {TRAP}"},
+        {
+            "wbs_id": "W",
+            "proj_id": "1",
+            "parent_wbs_id": "R",
+            "wbs_short_name": f"W {TRAP}",
+            "wbs_name": f"Zone {TRAP}",
+        },
+    ]
+    calendars = [{"clndr_id": "H", "clndr_name": TRAP, "day_hr_cnt": "8"}]
+    for number, date in enumerate(("2026-03-02 08:00", "2026-03-09 08:00")):
+        text = xer_text(rows, preds, data_date=date, wbs=wbs, calendars=calendars)
+        (folder / f"[w](x) {number}.xer").write_text(text, encoding="utf-8")
+
+
+def _page_texts(at: AppTest) -> list[str]:
+    """``_markdown_texts`` and the value and help of each figure, which Streamlit reads as Markdown too."""
+    return _markdown_texts(at) + [text for metric in at.metric for text in (metric.value, metric.proto.help)]
+
+
+def _drawn_as_links(at: AppTest) -> list[str]:
+    return [text for text in _page_texts(at) if "](" in text and ("example.invalid" in text or "[w]" in text)]
+
+
+def _hostile_app(folder: Path, monkeypatch) -> AppTest:
+    monkeypatch.setenv("XERSCOPE_DATA", str(folder))
+    monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
+    return read_folder(AppTest.from_file(APP, default_timeout=300).run())
+
+
+@pytest.mark.oracle("standard")
+def test_a_file_s_wbs_and_names_are_shown_as_written_on_the_gantt_and_changelog(tmp_path, monkeypatch):
+    """OWASP ASVS 1.3.5: the Focus figure and its help, and the sentences of the empty tables (two updates with no
+    change between them, a filter of the Gantt that keeps nothing)."""
+    _hostile_series(tmp_path)
+    at = _hostile_app(tmp_path, monkeypatch).switch_page("views/gantt.py").run()
+    next(box for box in at.selectbox if box.label == "WBS").set_value("W").run()
+    assert any("Zone" in metric.proto.help for metric in at.metric)  # the branch is focused
+    assert not _drawn_as_links(at)
+    next(box for box in at.text_input if box.label == "Search").set_value("no such task").run()
+    assert any("No task of" in text for text in _page_texts(at))
+    assert not _drawn_as_links(at)
+    at.switch_page("views/changelog.py").run()
+    assert sum("No change" in text for text in _page_texts(at)) >= 2
+    assert not _drawn_as_links(at)
+
+
+@pytest.mark.oracle("standard")
+def test_a_loop_s_task_ids_are_shown_as_written_on_delay_analysis(tmp_path, monkeypatch):
+    first, second = f"A {TRAP}", f"B {TRAP}"
+    _hostile_series(tmp_path, preds=[(first, second, "FS", 0), (second, first, "FS", 0)])
+    at = _hostile_app(tmp_path, monkeypatch).switch_page("views/forensics.py").run()
+    assert any("cannot be compared" in box.value for box in at.error)
+    assert not _drawn_as_links(at)
+
+
+@pytest.mark.oracle("standard")
+def test_a_refused_reading_by_task_code_is_shown_as_written(tmp_path, monkeypatch):
+    """No small schedule is refused by the reading by task code and read by the plain one (the same engine on the
+    same files): the refusal is raised in its place."""
+
+    def refused(*_):
+        raise ScheduleError(f"loop through {TRAP}")
+
+    monkeypatch.setattr(importlib.import_module("xerscope.analysis.updates.delay_by_code"), "delay_by_code", refused)
+    rows = [todo("A1")]
+    for number, date in enumerate(("2026-03-02 08:00", "2026-03-09 08:00")):
+        text = xer_text(rows, data_date=date, codes=[("A1", "Trade", "X")])
+        (tmp_path / f"[w](x) {number}.xer").write_text(text, encoding="utf-8")
+    at = _hostile_app(tmp_path, monkeypatch).switch_page("views/forensics.py").run()
+    at.selectbox(key="forensics_code_type").select("Trade").run()
+    assert any("by task code" in text for text in _page_texts(at))
+    assert not _drawn_as_links(at)

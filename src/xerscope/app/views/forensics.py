@@ -173,7 +173,7 @@ def show_code_values(old, new, code_type: str) -> None:
             ("forensics_by_code", old.label, new.label, code_type), delay_by_code, old, new, code_type, baseline=False
         )
     except ScheduleError as error:
-        ui.notices([ui.Notice("The slip cannot be read by task code.", ui.without_addresses(str(error)))])
+        ui.notices([ui.Notice("The slip cannot be read by task code.", ui.md_text(str(error)))])
         return
     ui.kpis(
         [
@@ -332,7 +332,7 @@ with top:
 try:
     read = reading_of(old, new)
 except ScheduleError as error:
-    ui.notices([ui.Notice("These two updates cannot be compared.", ui.without_addresses(str(error)), "error")])
+    ui.notices([ui.Notice("These two updates cannot be compared.", ui.md_text(str(error)), "error")])
     st.stop()
 show_case(new)
 show_renumbered(old, new)

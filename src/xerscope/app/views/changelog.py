@@ -60,8 +60,8 @@ def show_categories(counts: pd.DataFrame, old, new) -> None:
         category_totals(counts),
         key="changelog_categories",
         reading="changelog_categories",
-        empty=f"No change between {old.label} and {new.label}: no task, link, duration, date, resource or budget "
-        "differs, the tasks being matched by Task ID.",
+        empty=f"No change between {ui.md_text(old.label)} and {ui.md_text(new.label)}: no task, link, duration, "
+        "date, resource or budget differs, the tasks being matched by Task ID.",
     )
 
 
@@ -118,9 +118,9 @@ def show_all_changes(log: pd.DataFrame, counts: pd.DataFrame, old, new) -> None:
         key="changelog_all",
         reading="changelog_all",
         open_task=partial(open_in_gantt, snapshot=new),
-        empty=f"No change to list between {old.label} and {new.label}: the Ask, Category, Change and Search filters "
-        "above keep none of the log (the log itself is empty only when the two files hold the same tasks, links, dates "
-        "and resources).",
+        empty=f"No change to list between {ui.md_text(old.label)} and {ui.md_text(new.label)}: the Ask, Category, "
+        "Change and Search filters above keep none of the log (the log itself is empty only when the two files hold "
+        "the same tasks, links, dates and resources).",
     )
     csv_download(
         log,

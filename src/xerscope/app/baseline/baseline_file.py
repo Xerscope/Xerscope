@@ -14,14 +14,14 @@ from pathlib import Path
 
 import streamlit as st
 
-from xerscope.app.base.file_headers import date_doubles
+from xerscope.app.base.file_headers import date_doubles, is_openable, listed_files
 from xerscope.app.base.session import BL_FILE, BL_PLANNED, content_sha256, data_locked
 from xerscope.app.baseline.kept_baselines import KeptBaseline, kept_in_use
 from xerscope.xer import RawXer, is_pmxml, pmxml_files, xer_files
 from xerscope.xer.pmxml import DiskFile
 
 # Session key: the ``baseline_files_tag`` of the run, taken once by the sidebar (``baseline_warnings``): every figure
-# kept asks for it, and taking it lists the folder and reads an XER baseline whole.
+# kept asks for it, and taking it lists the folder.
 BASELINE_FILES = "baseline_files"
 BASELINES_FOLDER = "baselines"  # the subfolder of the updates' folder that holds baseline files only
 
@@ -32,19 +32,31 @@ def folder_baseline_names(session: MutableMapping | None = None) -> list[str]:
     The P6 XML exports next to the updates, by name (a P6 XML export holds a project's baselines, which its
     XER does not), the .xer files of the folder that share a status date and are not ticked as updates (one
     file of a date is read, the others can be the baseline), then the .xer and P6 XML files of the
-    ``baselines`` subfolder, as "baselines/<name>".
+    ``baselines`` subfolder, as "baselines/<name>". A folder that cannot be listed gives none of its files,
+    and a file that cannot be opened is not offered.
     """
     session = st.session_state if session is None else session
     source: tuple = session.get("files_source") or ("none",)
     root = Path(source[1]).expanduser() if source[0] == "folder" else None
-    if root is None or not root.is_dir():
+    if root is None or not os.path.isdir(root):
         return []
     ticked = set(source[2]) if source[0] == "folder" else set()  # read as updates: not offered as the baseline
-    names = [path.name for path in pmxml_files(root)] + date_doubles(xer_files(root), ticked)
-    held = root / BASELINES_FOLDER
-    if held.is_dir():
-        names += [f"{BASELINES_FOLDER}/{path.name}" for path in sorted([*xer_files(held), *pmxml_files(held)])]
-    return names
+    return _names_beside_updates(root, ticked) + _names_in_baselines_folder(root / BASELINES_FOLDER)
+
+
+def _names_beside_updates(folder: Path, ticked: set[str]) -> list[str]:
+    """Return the baseline files next to the updates: the P6 XML exports, then the unticked files of a shared date."""
+    exports = listed_files(folder, pmxml_files) or []
+    names = [path.name for path in exports if is_openable(path)]
+    return names + date_doubles(listed_files(folder, xer_files) or [], ticked)  # an unopenable one has no date
+
+
+def _names_in_baselines_folder(folder: Path) -> list[str]:
+    """Return the files of the ``baselines`` subfolder that can be opened, as "baselines/<name>"."""
+    if not os.path.isdir(folder):
+        return []
+    inside = sorted([*(listed_files(folder, xer_files) or []), *(listed_files(folder, pmxml_files) or [])])
+    return [f"{BASELINES_FOLDER}/{path.name}" for path in inside if is_openable(path)]
 
 
 def is_xml_name(name: str) -> bool:
@@ -90,29 +102,25 @@ def is_baseline_file_offered(env_path: str, exports: list[str]) -> bool:
     return not data_locked() or is_server_file(env_path) or bool(exports)
 
 
-def _disk_baseline_file(path: Path, name: str = "") -> tuple[str, bytes | DiskFile]:
+def _disk_baseline_file(path: Path, name: str = "") -> tuple[str, DiskFile]:
     """Return a baseline file of the disk as (name, contents).
 
     ``name``: the one it is listed under in the folder ("baselines/<name>" in the subfolder, so that it never
-    takes the name of an update), else the file's own. A P6 XML export is handed out to be read where asked,
-    never whole: it runs to gigabytes, and a rerun reads none of it once its baselines are built. An XER, a
-    few megabytes, is read as it always was.
+    takes the name of an update), else the file's own. The file is handed out to be read where asked, its digest
+    kept while it does not change: a rerun reads none of it once its baseline is built, though every figure kept
+    asks which file is in use. A P6 XML export runs to gigabytes and is never read whole.
     """
-    export = DiskFile(path)
-    return name or path.name, export if is_pmxml(export) else path.read_bytes()
+    return name or path.name, DiskFile(path)
 
 
-def _server_file(env_path: str) -> tuple[str, bytes | DiskFile] | None:
+def _server_file(env_path: str) -> tuple[str, DiskFile] | None:
     """Return XERSCOPE_BASELINE's file as (name, contents).
 
     None when it names no file, or one that cannot be opened, which the sidebar says (``server_file_error``).
     """
-    if not is_server_file(env_path):
+    if not is_server_file(env_path) or not is_openable(Path(env_path)):
         return None
-    try:
-        return _disk_baseline_file(Path(env_path))
-    except OSError:
-        return None
+    return _disk_baseline_file(Path(env_path))
 
 
 def server_file_error() -> str:
@@ -120,12 +128,11 @@ def server_file_error() -> str:
     named = os.environ.get("XERSCOPE_BASELINE", "")
     if not is_server_file(named):
         return ""
-    env_path = Path(named)
     try:
-        _disk_baseline_file(env_path)
+        with Path(named).open("rb"):
+            return ""
     except OSError as error:
-        return f"{env_path.name}: cannot be read ({error.strerror})."
-    return ""
+        return f"{Path(named).name}: cannot be read ({error.strerror})."
 
 
 def _picked_folder_file(session: MutableMapping | None = None, exports: list[str] | None = None):

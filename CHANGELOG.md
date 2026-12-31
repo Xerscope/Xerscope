@@ -67,6 +67,9 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   of a check also give the earned value basis.
 - Site items and `xerscope dalux` say when an item was tied to a task by its room alone, and warn when the column
   file names no activity code for the lots.
+- A tab whose connection is cut for more than 15 seconds starts a new session (120 before).
+- A separate baseline XER of the folder is no longer read again at each click: pages with many downloads answer
+  faster with a large baseline.
 - Delay analysis: the help says that a delay absorbed every week can draw two flat lines, that the columns of the
   series are to be added up, and that the split between kinds of change depends on the order they are applied in.
 - Earned value: the TSPI is told in Lipke's words (achievable, recovery may be possible) instead of "the date
@@ -151,6 +154,18 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Site items: each value typed in "Open for more than (days)" is the limit used; every second one used to be
   dropped.
 - The entries of the menu and the tabs of a section show a ring when the keyboard reaches them.
+- Baseline window: with a file picked in the folder and another uploaded, Done waits and says so; the uploaded one
+  used to be ignored without a message.
+- The sidebar no longer says that another baseline is used for earlier updates that have none: the fallback picked
+  serves the latest update.
+- A score computed on the Overview no longer goes back to "not computed yet" once the pages have filled the
+  session's cache.
+- An update chosen alone waits its turn like a series: several readers no longer parse an export each at the same
+  time.
+- A load replaced by another choice of files, or given up with nothing ticked, stops: it no longer goes on beside the
+  next one or keeps it waiting.
+- A file of the folder that cannot be opened, or a folder that cannot be listed, is said so in the Files window and
+  the sidebar; it used to stop every page.
 - Report: the texts typed for one project are not shown in the report of another loaded in the same session, where
   they printed, names included, even with Anonymous exports on.
 - PPC: a committed milestone deleted since is no longer counted as missed under "Milestones committed"; the count
@@ -399,6 +414,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- On a server with sign-in, the files and results of a closed tab are removed from memory 15 to 20 seconds after it
+  closes, without waiting for another reader.
+- A WBS name, a Task ID, a calendar name or a file name is shown as written on the Gantt, Changelog and Delay analysis
+  pages: a link or an image written in a schedule is no longer drawn.
 - Anonymised XER: a row shifted by a tab inside a name left the end of the name, as written, under a copied column.
   A copied column now takes only dates, numbers, Y/N and P6 codes; another value is emptied and its column listed.
   The anonymised copies of the reference files are unchanged.

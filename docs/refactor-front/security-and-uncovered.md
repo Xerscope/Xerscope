@@ -196,7 +196,7 @@ No temp file: `grep -rn "tempfile\|NamedTemporary\|mkstemp" src/xerscope/app` �
 (`app/.streamlit/config.toml:20-22`).
 
 What survives: the tab close → the session until `server.disconnectedSessionTTL` (Streamlit default 120 s,
-`streamlit/config.py:1286-1297`; the repo does not set it; `_parse`'s docstring names it, `state.py:73-75`);
+`streamlit/config.py:1286-1297`; 15 s in `app/.streamlit/config.toml`; `_parse`'s docstring names it, `state.py:73-75`);
 the process → nothing but `suggested/` (SE-05a); a `LoadJob` thread (daemon, 234) keeps the file bytes
 until the read ends even if the session is gone (bounded by the read).
 

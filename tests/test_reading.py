@@ -3,8 +3,9 @@ unreadable file reported without stopping the others, and a stop that drops the 
 
 import functools
 import sys
+import threading
 import types
-from concurrent.futures import Future
+from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from xerkit import todo, xer_text
 import xerscope
 from xerscope.app.base import reading
 from xerscope.app.base.reading import read_update, read_updates, worker_count
+from xerscope.app.files import loading
 from xerscope.xer import load_snapshot
 
 
@@ -108,6 +110,39 @@ def test_a_stop_drops_the_files_not_started(items, monkeypatch, workers, on_work
         read.append(name)
     assert len(read) == 1
     assert len(on_workers) == (1 if workers == "2" else 0)  # the pool path ran, and stopped after one
+
+
+@pytest.mark.oracle("property")
+def test_a_stopped_load_keeps_its_turn_until_the_files_under_way_are_read(monkeypatch):
+    """``Executor.shutdown``: "Any futures that are completed or running won't be cancelled". The next load starts its
+    own processes, so the turn is given back once these have ended. Two workers: w0 is read, the others are held, and
+    the load is replaced by the time w0 is handed back."""
+    release, started = threading.Event(), []
+
+    def held(name, data, chosen_project):
+        started.append(name)
+        if name != "w0.xer":
+            release.wait(30)
+        return name, "read", {}
+
+    monkeypatch.setenv("XERSCOPE_LOAD_WORKERS", "2")
+    monkeypatch.setattr("os.cpu_count", lambda: 2)
+    monkeypatch.setattr(reading, "ProcessPoolExecutor", lambda workers, mp_context: ThreadPoolExecutor(workers))
+    monkeypatch.setattr(reading, "read_update", held)
+    job = loading.LoadJob([(f"w{week}.xer", b"") for week in range(6)], {})
+    real_read_updates = reading.read_updates
+    monkeypatch.setattr(
+        loading, "read_updates", lambda items, choices, _: real_read_updates(items, choices, lambda: True)
+    )
+    thread = threading.Thread(target=job.run, daemon=True)
+    thread.start()
+    thread.join(1)
+    waiting = thread.is_alive(), loading._ONE_LOAD.locked()
+    release.set()
+    thread.join(30)
+    assert waiting == (True, True)
+    assert job.done and not loading._ONE_LOAD.locked()
+    assert not {"w4.xer", "w5.xer"} & set(started)  # the files still queued are never read
 
 
 class PoolWithOneFailure:

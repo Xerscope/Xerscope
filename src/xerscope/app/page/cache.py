@@ -108,7 +108,7 @@ class ScoreJob:
     baseline: Baseline | None
     standards: dict[str, Standard]
     results: dict[str, list[CheckResult] | str] = field(default_factory=dict)
-    held: set[str] = field(default_factory=set)  # standard ids already written to the memo
+    held: set[str] = field(default_factory=set)  # standard ids written to the memo at least once
     done: bool = False
     cancelled: bool = False  # set when another data set or baseline replaces this one
     thread: threading.Thread | None = None
@@ -142,7 +142,7 @@ def score_job(snapshot: Snapshot, store: SnapshotStore, standards_: dict[str, St
     """Return the job computing ``standards_`` on ``snapshot`` for the current data set, started on the first call.
 
     A new data set, baseline or standard (``_score_identity``) starts another. The results already in are
-    written to the memo, so Schedule health reads them.
+    written to the memo, so Schedule health reads them, and again once it has dropped them.
     """
     identity = _score_identity(snapshot, standards_)
     job: ScoreJob | None = st.session_state.get("_score_job")
@@ -153,11 +153,21 @@ def score_job(snapshot: Snapshot, store: SnapshotStore, standards_: dict[str, St
         job.thread = threading.Thread(target=job.run, name="xerscope-scores", daemon=True)
         job.thread.start()
         st.session_state["_score_job"] = job
+    _hold_job_results(job, snapshot)
+    return job
+
+
+def _hold_job_results(job: ScoreJob, snapshot: Snapshot) -> None:
+    """Write to the memo each result of ``job`` it does not hold: not written yet, or dropped since.
+
+    A dropped one is written again from the job: a finished job computes nothing more.
+    """
     for key, results in list(job.results.items()):
-        if key not in job.held and not isinstance(results, str):
+        if isinstance(results, str):
+            continue
+        if key not in job.held or standard_results_held(job.standards[key], snapshot) is None:
             hold_standard_results(job.standards[key], snapshot, results)
             job.held.add(key)
-    return job
 
 
 def score_errors(snapshot: Snapshot, standards_: dict[str, Standard]) -> dict[str, str]:

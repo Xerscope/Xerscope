@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
@@ -32,6 +33,8 @@ def _cached_header(key: tuple, load: Callable[[], FileHeader]) -> FileHeader | s
             cache[key] = load()
         except XerError as exc:
             cache[key] = str(exc)
+        except OSError:  # no right to open it, or held by another program: not kept, it can be released
+            return "cannot be opened"
     return cache[key]
 
 
@@ -123,3 +126,25 @@ def date_doubles(files: list[Path], ticked: set[str]) -> list[str]:
     dates = [_date_of(header_of(path)) for path in files]
     shared = {date for date, count in Counter(dates).items() if date is not None and count > 1}
     return [path.name for path, date in zip(files, dates, strict=True) if date in shared and path.name not in ticked]
+
+
+def listed_files(folder: Path, listing: Callable[[Path], list[Path]]) -> list[Path] | None:
+    """Return what ``listing`` (``xer_files``, ``pmxml_files``) finds in ``folder``.
+
+    None when the folder cannot be listed or searched: no right to it, or a share that stopped answering.
+    """
+    try:
+        # a folder readable but not searchable lists its names, and Python 3.14's Path.is_file hides the refusal
+        os.stat(os.path.join(folder, "."))
+        return listing(folder)
+    except OSError:
+        return None
+
+
+def is_openable(path: Path) -> bool:
+    """Return whether the app may open ``path``; nothing of it is read."""
+    try:
+        with path.open("rb"):
+            return True
+    except OSError:
+        return False

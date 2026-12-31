@@ -185,28 +185,16 @@ def _earlier_updates_warnings(store: SnapshotStore) -> list[ui.Notice]:
 def _file_baseline_warnings(store: SnapshotStore) -> list[ui.Notice]:
     """Say, in the per-file mode, what the export gave (``_resolution_warnings``).
 
-    The updates with no baseline (and what applies instead), each reason a pointer is not used with the
-    updates it concerns, a series that mixes sources.
+    The updates with no baseline in their file, in two notices: those the fallback serves, those left with none
+    (a separate file or a loaded update serves the latest alone, ADR-0039). Then a series that mixes sources.
     """
-    choice = st.session_state.get("bl_fallback", BL_NONE)
-    instead = "baseline checks not computed" if choice == BL_NONE else "another one is used"
     kinds = _kinds(store)
     found = _resolution_warnings(list(store), kinds)
     undecided = _undecided(list(store), kinds)
-    unusable = [s for s in store if kinds[s.source] in (KIND_FALLBACK, KIND_NONE) and s not in undecided]
-    reasons: dict[str, list[Snapshot]] = {}
-    for snapshot in unusable:
-        if snapshot.file_baseline.note:
-            reasons.setdefault(snapshot.file_baseline.text, []).append(snapshot)
-    if unusable:
-        lines = [f"{_which_updates(unusable)}: no P6 Project Baseline in the file that can be read."]
-        lines += [
-            f"{_which_updates(snapshots)}: {ui.md_text(reason)}. Not used." for reason, snapshots in reasons.items()
-        ]
-        if choice != BL_NONE:
-            lines.append(f"Used instead: {ui.md_text(choice)}.")
-        subject = counted(len(unusable), "update")
-        found.append(ui.Notice(f"{subject} with no baseline in the file: {instead}.", "  \n".join(lines)))
+    for kind in (KIND_FALLBACK, KIND_NONE):
+        snapshots = [s for s in store if kinds[s.source] == kind and s not in undecided]
+        if snapshots:
+            found.append(_unusable_baseline_warning(snapshots, kind))
     groups: dict[str, list[Snapshot]] = {}
     for snapshot in store:
         groups.setdefault(KIND_TEXT[kinds[snapshot.source]], []).append(snapshot)
@@ -214,6 +202,25 @@ def _file_baseline_warnings(store: SnapshotStore) -> list[ui.Notice]:
         parts = [f"{len(snapshots)} on {kind} ({_dates_or_file(snapshots)})" for kind, snapshots in groups.items()]
         found.append(ui.Notice("Updates compared to different baselines: trends mix plans.", "; ".join(parts) + "."))
     return found
+
+
+def _unusable_baseline_warning(snapshots: list[Snapshot], kind: str) -> ui.Notice:
+    """Say what applies to ``snapshots``, whose files give no baseline: the fallback (``kind``) or nothing.
+
+    With why each reason a pointer is not used, and the updates it concerns.
+    """
+    reasons: dict[str, list[Snapshot]] = {}
+    for snapshot in snapshots:
+        if snapshot.file_baseline.note:
+            reasons.setdefault(snapshot.file_baseline.text, []).append(snapshot)
+    lines = [f"{_which_updates(snapshots)}: no P6 Project Baseline in the file that can be read."]
+    lines += [f"{_which_updates(named)}: {ui.md_text(reason)}. Not used." for reason, named in reasons.items()]
+    instead = "baseline checks not computed"
+    if kind == KIND_FALLBACK:
+        instead = "another one is used"
+        lines.append(f"Used instead: {ui.md_text(st.session_state['bl_fallback'])}.")
+    subject = counted(len(snapshots), "update")
+    return ui.Notice(f"{subject} with no baseline in the file: {instead}.", "  \n".join(lines))
 
 
 def _updates_without_a_baseline(store: SnapshotStore) -> list[Snapshot]:

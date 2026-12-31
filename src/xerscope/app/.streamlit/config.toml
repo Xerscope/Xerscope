@@ -6,6 +6,9 @@ address = "localhost"
 enableXsrfProtection = true
 enableCORS = true
 maxUploadSize = 200  # MB, per file
+# Seconds a session whose tab lost its connection can be taken up again (Streamlit: 120). Cost: a cut longer than
+# this starts a new session, without the files and the choices. It frees no memory by itself (ADR-0051).
+disconnectedSessionTTL = 15
 # Serves app/static/ (the fonts below, nothing else) at app/static/: the fonts come from the
 # app itself, no request leaves for a font host.
 enableStaticServing = true

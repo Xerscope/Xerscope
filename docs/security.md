@@ -78,6 +78,7 @@ look, and the third day without its "ok" sends a mail too (ADR-0046).
 | A report count | a whole number of zero or more | refused, naming the check |
 | Failed passkeys, per visitor | 10 in a row, then 1 every 5 seconds | 429; the other readers are not slowed |
 | A session | 8 hours, or 30 minutes without an action | sign in again; the page, static files, `/media/` and uploads are refused (403) |
+| A closed tab | its session can be taken up again for 15 s; on a server with a sign-in its files and results are then removed from memory within a few seconds (ADR-0051) | a new session |
 | A signed-out session | ended at once: the server holds it and deletes it (7.4.1) | every copy of its cookie is sent to sign in. A page a copy had already opened ends at once with the app's **Sign out**, at the idle or 8 hour limit after a typed sign-out address |
 | Who the reader is, on oauth2-proxy's pages | never: Caddy serves those of the sign-in alone and deletes the headers that name them | 404 |
 | A refresh token at Pocket ID | none accepted (10.4.8; our build, deploy/pocket-id/Dockerfile) | refused: a new sign-in |

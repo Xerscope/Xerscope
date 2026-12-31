@@ -463,8 +463,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   `baseline.baselines`, `baseline.kept_baselines`, `base.session`, `base.ui` and `baseline.window_draft`;
   `files.files_window` reads `baseline.baseline_window`, `base.file_headers`, `base.session`, `access.sign_in`,
   `base.ui` and `baseline.window_draft`;
-  `files.loading` reads `baseline.baseline_warnings`, `files.files_window`, `baseline.kept_baselines`, `base.reading`,
-  `base.session`, `access.sign_in`, `base.ui` and `baseline.window_draft`;
+  `files.loading` reads `access.sign_in`, `base.file_headers`, `base.reading`, `base.session`, `base.ui`,
+  `baseline.baseline_warnings`, `baseline.kept_baselines`, `baseline.window_draft` and `files.files_window`;
   `page.downloads` reads `baseline.baseline_file` and `base.session`;
   `page.sets` reads `page.downloads`, `base.session` and `base.ui`;
   `base.xer_columns` reads `base.table_filters`;

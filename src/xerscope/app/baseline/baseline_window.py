@@ -199,6 +199,25 @@ def _baseline_file_fields(draft: WindowDraft, store: SnapshotStore, folder_files
     draft.baseline_error = ""
     if wants_file:
         _baseline_file_project(draft, store, folder_files)
+        _refuse_two_baseline_files(draft, choice)
+
+
+def _refuse_two_baseline_files(draft: WindowDraft, choice: str) -> None:
+    """Block Done while a file of the folder is picked and another is uploaded (``draft.baseline_error``).
+
+    One separate file is held, and ``separate_baseline_file`` takes the folder's: the upload would be held and
+    never read, without a word. Emptying the folder's list here would lose the updates read from an export.
+    """
+    folder_file = draft.baseline["bl_folder_file"]
+    if draft.upload is None or not folder_file:
+        return
+    reason = (
+        f"Two baseline files: {ui.md_text(folder_file)} of the folder and {ui.md_text(draft.upload.name)}, "
+        "uploaded. Set the folder's list to (none), or remove the upload."
+    )
+    if choice == BL_EACH and is_xml_name(folder_file):
+        reason += " With the list on (none), the earlier updates are no longer looked for in the export."
+    draft.baseline_error = reason
 
 
 def _baseline_upload(draft: WindowDraft) -> None:

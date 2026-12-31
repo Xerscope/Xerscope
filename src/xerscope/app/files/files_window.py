@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import os
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -12,6 +14,7 @@ from xerscope.app.base import ui
 from xerscope.app.base.file_headers import (
     first_of_each_date,
     header_of,
+    listed_files,
     refusal_reasons,
     settle_ticks,
     upload_header,
@@ -127,6 +130,17 @@ def _select_all_line(keys: dict[str, str], readable: list[str], folder_id: str, 
     )
 
 
+def _folder_files(root: Path) -> list[Path]:
+    """Return the .xer files of the folder; when there is none to show, say why and return none."""
+    found = os.path.isdir(root)  # Path.is_dir raises on a parent with no right to it, before Python 3.14
+    files = listed_files(root, xer_files) if found else []
+    if not files:
+        missing = "Folder not found" if not found else "No .xer file in that folder"
+        st.error("That folder cannot be opened" if files is None else missing)
+        return []
+    return files
+
+
 def _folder_boxes(draft: WindowDraft, folder: str, chosen: tuple[str, ...]) -> tuple[str, ...]:
     """Show one tick box per XER file of ``folder`` and return the names ticked.
 
@@ -140,9 +154,8 @@ def _folder_boxes(draft: WindowDraft, folder: str, chosen: tuple[str, ...]) -> t
         why = f"xerscope reads under {ui.md_text(folder_root())} only: set XERSCOPE_FOLDER_ROOT to read another tree."
         ui.notices([ui.Notice("This folder is outside the one xerscope may read.", why, "error")])
         return ()
-    files = xer_files(root) if root.is_dir() else []
+    files = _folder_files(root)
     if not files:
-        st.error("Folder not found" if not root.is_dir() else "No .xer file in that folder")
         return ()
     # Widget keys name the folder by a hash: a key shows in the page as a CSS class, and the
     # folder path is the server's.

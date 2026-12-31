@@ -39,7 +39,8 @@ its session ended (`5a2db20`).
 
 ## Decision
 
-**Reading on worker processes.** On Done in the Files window, `loading._start_load` starts a
+**Reading on worker processes.** On Done in the Files window, a choice with a file the session has not parsed,
+one file or more, goes to `loading._start_load` (a choice parsed already is built in the page run), which starts a
 `LoadJob` in a daemon thread (`xerscope-load`), seeded with the files the session parsed already
 (`_parsed_snapshots`) and ordered most recent first (`files_window.most_recent_first`).
 `LoadJob.run` hands the others to `reading.read_updates`:
@@ -74,15 +75,16 @@ done; the pages then draw on the complete series, never on a partial one.
 **Scores in a second thread.** Once the series is read and its baseline set, the Overview's
 `score_section` calls `cache.score_job`, which runs the built-in standards on the latest update
 in a `ScoreJob` thread (`xerscope-scores`) and writes each standard's results where
-`metric_result` reads them (`hold_standard_results`), so Schedule health reuses them. A new data
+`metric_result` reads them (`hold_standard_results`), so Schedule health reuses them; results the memo has dropped
+since are written again from the job, so a finished score stays on its card. A new data
 set, baseline or standard (`_score_identity`, the standards entering by their repr) cancels the
 running job and starts another.
 
 **Neither thread touches the session state.** `LoadJob` and `ScoreJob` fill their own fields
 (`results`, `cache`, `done`, `cancelled`); the script run collects them (`loading._collect`,
-`score_job`). A new choice of files (`_forget_previous_series`) cancels both jobs (files not
-started are not read, checks not started are not computed), drops the memo and the baselines read
-from the files. The parse cache is pruned once the new series is read (`loading._keep_parsed`
+`score_job`). A new choice of files (`_forget_previous_series`), nothing ticked included, cancels
+both jobs (files not started are not read, checks not started are not computed), drops the memo and
+the baselines read from the files. The parse cache is pruned once the new series is read (`loading._keep_parsed`
 keeps only the files of that series), so an unchanged file is not parsed twice.
 
 **Synchronous for the tests.** `loading.background_jobs()` is false when `XERSCOPE_SYNC_LOAD` is
@@ -105,9 +107,18 @@ value in `st.session_state["_memo"]`, never process-wide. The full key is
   time), the least recently used goes. `keep=False` returns the value
   without storing it (a series over every update that should not hold each update's frames).
 
+Memory, measured on two generated 4,000-activity updates (`tests/scale_network.py`) after one round of the pages, the
+bound lifted (159 entries): beyond the parsed files, the last 128 entries pickle to 211 MB and the last 240 to 212 MB,
+one parsed update being 8 MB. 240 is 128 plus the built-in checks on two updates. The bound is 128; widening it is not
+decided, since the memo holds far more than a parsed file does.
+
 **One series read at a time.** `LoadJob.run` holds a lock of the whole process: two readers pressing Done together
 would parse two exports at about a gigabyte each and pass the memory cap, which ends every session. The second
-load waits, and reads nothing if its choice changed meanwhile.
+load waits, and reads nothing if its choice changed meanwhile. One file chosen alone takes its turn too. Outside the
+lock, parsed in the page run: a file read again for another project picked in the window (`loading._apply_file_choices`)
+and the separate baseline files. A load that is stopped gives the lock back once its
+worker processes have ended (`shutdown(wait=True)`), so the next one waits for the files under way, and for a file
+already queued to a process (on a 1.1 MB export of 4 000 activities and a loaded 4-core machine: 2.4 to 3.7 s).
 
 **One result per check.** `cache.metric_result(metric, snapshot, store)` holds one `CheckResult`
 per (metric as written, update, baseline, EV basis): its key is `("metric", repr(metric), source,

@@ -1314,7 +1314,7 @@ The following table lists the sidebar from top to bottom. The lines from **Basel
 | **Sign out** | Button | Not applicable | Ends the sign-in of this browser. Shown on a server with a sign-in (`XERSCOPE_SIGN_IN`), where the menu also has an **Account** entry, the page **My sessions**. |
 | The menu | Six links | **Overview** | Opens the first page of the entry; the entry of the page shown is in bold. |
 | **Files · none read**, then **Files · N files · K projects** | Button | Not applicable | Opens the **Files** window. Its tooltip gives the projects read and the first and last data dates. |
-| **Reading the updates · n/N** | Progress | Not applicable | Shown while several files are read in the background. |
+| **Reading the updates · n/N** | Progress | Not applicable | Shown while the files are read in the background, one file or more. |
 | **Messages · N** | Link | Not applicable | Opens the **Messages** page. Shown when reading the files gave messages. |
 | Load errors | Messages | Not applicable | One per file that could not be read; the other files load. |
 | **Baseline · NAME** | Button | Not applicable | Opens the **Baseline** window. The name is "to choose" until a baseline is chosen, then "in each file", "planned dates", "none", "update" with the data date of the update, the baseline file's name, or "file missing". |
@@ -1345,10 +1345,10 @@ data date and the number of activities of each file.
 | Baseline | **When a file has no baseline** | **None** | Drawn with **Baseline in each file (P6 Project Baseline)**. Offers the other entries of **Baseline of the latest update**. A file or an update picked here applies to the latest update, and to an undecided one set to **The fallback above**. |
 | Baseline | **Baseline of FILE (undecided)** | **None: not measured** | For an update whose baseline the export does not settle. Also offers **Baseline ID, held by version ID** and, with **Baseline in each file**, **The fallback above**. With another choice for the latest update (planned dates apart), drawn for the earlier updates only, those with a baseline picked for them apart. |
 | Baseline | **Baseline file in the folder** | **(none)**, or the folder's single `.xml` file | The `.xml` files next to the updates and the `.xer` and `.xml` files of the `baselines` subfolder. |
-| Baseline | **Baseline .xer, or a P6 XML export with its baselines** | Empty | Takes one `.xer` or `.xml` file. Not drawn when the data is locked. |
+| Baseline | **Baseline .xer, or a P6 XML export with its baselines** | Empty | Takes one `.xer` or `.xml` file. With a file also picked in the folder, **Done** waits until the list is set to **(none)** or the upload is removed. Not drawn when the data is locked. |
 | Baseline | **Baseline read from the P6 XML export** | The baseline the latest update names, or the only one of the file | One entry per baseline of the export: code, id, name, status date and tasks. |
 | Baseline | **Project read from the baseline file** | The project chosen by rule | For a baseline XER of several projects. |
-| Both | **Done** | Not applicable | Applies the choices. Disabled, and the window says why, while a series is loaded and no file is selected, while no listed file can be read, while two uploads share a name, while a selected file cannot be read or has the status date of another, while no baseline is chosen for the files read, or while the separate baseline file is not given, cannot be read, or is an export in which no baseline is picked. |
+| Both | **Done** | Not applicable | Applies the choices. Disabled, and the window says why, while a series is loaded and no file is selected, while no listed file can be read, while two uploads share a name, while a selected file cannot be read or has the status date of another, while no baseline is chosen for the files read, or while the separate baseline file is not given, cannot be read, is an export in which no baseline is picked, or is both picked in **Baseline file in the folder** and uploaded. |
 
 **Baseline of the latest update** offers the following entries, in this order:
 
@@ -1518,6 +1518,8 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | `This folder is outside the one xerscope may read.` | The path is not under the folder root: the `--data` folder when given, else your home directory. A relative path is read from the app's own folder, usually outside the root. | Enter an absolute path or a path that starts with `~`. For a folder outside the root, start the app with `--data` on that folder, or set `XERSCOPE_FOLDER_ROOT`. Do not set it to `/`. |
 | The **Files** window shows **No .xer file in that folder** | The folder holds no `.xer` file directly in it. | Enter the folder that holds the exports. |
 | A file reads `<file> — unreadable` in the **Files** window | The file cannot be read as an XER. Its tooltip gives the reason. | Export the file again. **Select all** skips it. |
+| A file reads `<file> — unreadable` and its tooltip `cannot be opened`, or the sidebar says `<file>: cannot be opened; the file is skipped` | The app has no right to the file, or another program holds it. A baseline file in that case is not listed. | Give the right or close the other program. The next action in the app reads it. |
+| The **Files** window shows **That folder cannot be opened** | The folder cannot be listed or its files reached: no right to it, or the share stopped answering. With the folder already read, the sidebar says it `cannot be reached`. | Give the right, or restore the share. |
 | `<file>: no status date (PROJECT.last_recalc_date); the file is skipped` | The file carries no data date. | Export the project again once it has a data date. |
 | `N files named <name>: untick all but one`; **Done** is disabled | Two uploaded files have the same name. | Clear the checkbox of all but one. |
 | Every page shows `N files · K projects read. Choose the baseline, then Done.` | The files are read and the baseline is not confirmed yet. | Click the sidebar's **Baseline** line, then **Done**. |

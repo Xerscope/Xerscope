@@ -1479,3 +1479,136 @@ def test_a_baseline_file_named_by_the_server_is_not_replaced_by_the_export_of_th
     _series_and_export(server)
     at, _ = _app_on_series_and_export(folder, monkeypatch, server_baseline=str(server / "export.xml"))
     assert widget_named(at, "bl_folder_file").value == ""
+
+
+def _three_updates_without_a_baseline(folder) -> None:
+    """w0, w1 and w2, none with its baseline in its file; w0 alone names one (99). Beside them a P6 XML export
+    that holds none of theirs (it has the per-file mode offered), and the file kept apart."""
+    from pmxmlkit import activity, baseline, pmxml_bytes
+    from xerkit import todo, xer_text
+
+    planned = activity("A1", "11", "2026-03-02T08:00:00", "2026-03-06T17:00:00", 40)
+    (folder / "export.xml").write_bytes(pmxml_bytes([baseline("7", "BL-7", [planned])]))
+
+    for week, date in enumerate(("2026-03-02 08:00", "2026-03-09 08:00", "2026-03-16 08:00")):
+        project = {"sum_base_proj_id": "99"} if week == 0 else None
+        text = xer_text([todo("A1", target_work_qty="40")], data_date=date, project=project)
+        (folder / f"w{week}.xer").write_text(text, encoding="utf-8")
+    separate = xer_text([todo("A1", target_work_qty="50")], data_date="2026-02-23 08:00")
+    (folder / "bl.txt").write_text(separate, encoding="utf-8")
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("fallback", "on_the_fallback", "on_none"),
+    [("None", 0, 3), ("a separate file", 1, 2), ("a loaded update", 1, 2), ("planned dates", 3, 0)],
+)
+def test_the_sidebar_says_another_one_is_used_of_the_updates_it_is_used_for(
+    tmp_path, monkeypatch, fallback, on_the_fallback, on_none
+):
+    """ADR-0039: a fallback picked (a separate file, a loaded update) serves the latest update alone, planned dates
+    serve every update. Counts by hand, three updates."""
+    from pathlib import Path
+
+    from streamlit.testing.v1 import AppTest
+
+    import xerscope
+    from xerscope.app.base.session import BL_EACH, BL_FILE, BL_NONE, BL_PLANNED
+
+    _three_updates_without_a_baseline(tmp_path)
+    monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
+    monkeypatch.setenv("XERSCOPE_BASELINE", str(tmp_path / "bl.txt"))
+    at = read_folder(
+        AppTest.from_file(str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py"), default_timeout=120).run()
+    )
+    baseline_box(at, "bl_choice").select(BL_EACH)
+    at.run()
+    offered = {"None": BL_NONE, "a separate file": BL_FILE, "planned dates": BL_PLANNED}
+    picker = baseline_box(at, "bl_fallback")
+    picker.select(offered.get(fallback) or at.session_state["store"].labels[0])
+    at.run()
+    at.button(key="files_done").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    said = [line for line in notices(at.sidebar) if "with no baseline in the file" in line]
+    subjects = []
+    if on_the_fallback:
+        subjects.append((f"{on_the_fallback} update", "another one is used"))
+    if on_none:
+        subjects.append((f"{on_none} update", "baseline checks not computed"))
+    assert len(said) == len(subjects)
+    for line, (count, instead) in zip(said, subjects, strict=True):
+        assert line.startswith(count) and instead in line.split(".")[0]
+        assert ("Used instead" in line) == (instead == "another one is used")
+    # w0's pointer is not used: the reason stands in the notice of w0's group alone
+    reasons = ["Not used." in line for line in said]
+    assert reasons == ([True] if len(said) == 1 else [False, True])
+
+
+def _export_beside_two_updates(folder) -> bytes:
+    """w0 and w1, and the folder's only export, whose baseline holds 55 h. Return an XER of 60 h, to upload."""
+    from pmxmlkit import activity, baseline, pmxml_bytes
+    from xerkit import todo, xer_text
+
+    for week, date in enumerate(("2026-03-02 08:00", "2026-03-09 08:00")):
+        text = xer_text([todo("A1", target_work_qty="40")], data_date=date)
+        (folder / f"w{week}.xer").write_text(text, encoding="utf-8")
+    planned = activity("A1", "11", "2026-03-02T08:00:00", "2026-03-06T17:00:00", 55)
+    (folder / "export.xml").write_bytes(pmxml_bytes([baseline("7", "BL-7", [planned])]))
+    return xer_text([todo("A1", target_work_qty="60")], data_date="2026-02-23 08:00").encode("utf-8")
+
+
+def _window_with_both_files(folder, monkeypatch, choice: str):
+    """The Baseline window with the export proposed in the folder's list and an XER of 60 h uploaded, the separate
+    file chosen as the baseline or as the fallback."""
+    from pathlib import Path
+
+    from streamlit.testing.v1 import AppTest
+
+    import xerscope
+    from xerscope.app.base.session import BL_EACH, BL_FILE
+
+    upload = _export_beside_two_updates(folder)
+    monkeypatch.setenv("XERSCOPE_DATA", str(folder))
+    monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
+    monkeypatch.delenv("XERSCOPE_DATA_LOCKED", raising=False)
+    at = read_folder(
+        AppTest.from_file(str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py"), default_timeout=120).run()
+    )
+    baseline_box(at, "bl_choice").select(BL_FILE if choice == "the baseline" else BL_EACH)
+    at.run()
+    if choice == "the fallback":
+        baseline_box(at, "bl_fallback").select(BL_FILE)
+        at.run()
+    baseline_upload(at).set_value(("up.xer", upload, "application/octet-stream")).run()
+    return at
+
+
+def _foot(at) -> str:
+    return " ".join(caption.value for caption in at.caption).replace("\\", "")
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("choice", ["the baseline", "the fallback"])
+def test_done_waits_while_a_file_of_the_folder_and_an_uploaded_one_are_both_given(tmp_path, monkeypatch, choice):
+    """Decision table (upload x folder file x use). The folder's file won and the upload was held, never read and
+    never mentioned. The export holds 55 h, the upload 60 h."""
+    at = _window_with_both_files(tmp_path, monkeypatch, choice)
+    assert at.button(key="files_done").disabled
+    assert "Two baseline files: export.xml of the folder and up.xer, uploaded." in _foot(at)
+    assert ("earlier updates" in _foot(at)) == (choice == "the fallback")
+    baseline_box(at, "bl_folder_file").select("")
+    at.run()
+    assert not at.button(key="files_done").disabled
+    at.button(key="files_done").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    used = at.session_state["baseline" if choice == "the baseline" else "fallback"]
+    assert used.bac_hours == 60
+
+
+@pytest.mark.oracle("property")
+def test_with_the_upload_removed_the_file_of_the_folder_is_applied(tmp_path, monkeypatch):
+    at = _window_with_both_files(tmp_path, monkeypatch, "the baseline")
+    baseline_upload(at).set_value(None).run()
+    assert not at.button(key="files_done").disabled
+    at.button(key="files_done").click().run()
+    assert at.session_state["baseline"].bac_hours == 55

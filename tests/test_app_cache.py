@@ -16,12 +16,13 @@ from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, heal
 from xerscope.analysis.quality.checks import run_metric
 from xerscope.analysis.schedule import baseline as analysis_baseline
 from xerscope.app.base import session
-from xerscope.app.base.session import BL_EACH, BL_PLANNED
+from xerscope.app.base.session import BL_EACH, BL_FILE, BL_PLANNED
 from xerscope.app.baseline import baseline_file, baseline_warnings
 from xerscope.app.debug import diagnostic
 from xerscope.app.files import loading
 from xerscope.app.page import cache
 from xerscope.store import SnapshotStore
+from xerscope.xer.pmxml import DiskFile
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
 BEI = builtin_standards()["P6"]["P6-13"]  # reads the baseline
@@ -215,6 +216,23 @@ def test_memo_drops_the_least_recently_used_entry_past_its_size():
     kept = {key[-1] for key in entries}
     assert 0 in kept and 1 not in kept  # entry 1 was the oldest unread one
     assert at.session_state["runs"].count(0) == 1
+
+
+@pytest.mark.oracle("property")
+def test_a_score_evicted_from_the_memo_is_written_again(store, monkeypatch):
+    """State transition (computed, held, evicted): any bound can evict, and the job has finished. Written once, the
+    card stayed "–" and the Overview polled every second for as long as it was open. A standard in error is not
+    written."""
+    monkeypatch.setattr(st, "session_state", {})
+    standards = {key: builtin_standards()[key] for key in ("P6", "DCMA")}
+    job = cache.score_job(store.latest, store, standards)
+    job.thread.join(timeout=300)
+    job.results["BROKEN"] = "it raised"
+    for _ in range(2):
+        cache.score_job(store.latest, store, standards)
+        assert all(cache.standard_results_held(standard, store.latest) for standard in standards.values())
+        assert job.held == set(standards)
+        st.session_state["_memo"].clear()
 
 
 # --- one result for Health, Audit and Earned value ----------------------------------------------
@@ -582,6 +600,63 @@ def test_a_folder_file_replaced_under_the_same_name_and_time_is_read_again(sampl
     assert ("b.xer", str(after["b.xer"])) in computed
 
 
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("named_by", ["the variable", "the folder's list"])
+def test_an_xer_baseline_of_the_disk_is_read_once_not_at_each_rerun(sample_dir, tmp_path, monkeypatch, named_by):
+    """A rerun with nothing changed reads the first 4 kB of the baseline alone (what is_pmxml looks at), no whole
+    read and no digest; replaced under the same name, it is read again. Before: 49 whole reads on Schedule health."""
+    import hashlib
+    import shutil
+
+    week1, week2, week3 = sorted(sample_dir.glob("*.xer"))[:3]
+    shutil.copy2(week2, tmp_path / "w.xer")
+    held = tmp_path / "baselines" / "bl.xer"
+    held.parent.mkdir()
+    shutil.copy2(week1, held)
+    monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
+    monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
+    if named_by == "the variable":
+        monkeypatch.setenv("XERSCOPE_BASELINE", str(held))
+    at = read_folder(AppTest.from_file(APP, default_timeout=300).run())
+    baseline_box(at, "bl_choice").select(BL_FILE)
+    if named_by == "the folder's list":
+        baseline_box(at, "bl_folder_file").select("baselines/bl.xer")
+    at.run()
+    at.button(key="files_done").click().run()
+    asked, contents = [], held.read_bytes()
+    real_bytes, real_piece, real_digest = Path.read_bytes, DiskFile.__getitem__, hashlib.sha256
+
+    def whole(path):
+        if path.name == "bl.xer":
+            asked.append("read")
+        return real_bytes(path)
+
+    def piece(file, span):
+        if file.path.name == "bl.xer":
+            asked.append(span.indices(len(file))[:2])
+        return real_piece(file, span)
+
+    def digest(data=b"", **options):
+        if data == contents:
+            asked.append("digest")
+        return real_digest(data, **options)
+
+    monkeypatch.setattr(Path, "read_bytes", whole)
+    monkeypatch.setattr(DiskFile, "__getitem__", piece)
+    monkeypatch.setattr(hashlib, "sha256", digest)
+    for page in ("views/overview.py", "views/health.py", "views/earned_value.py"):
+        at.switch_page(page).run()
+        asked.clear()
+        at.run()
+        assert not at.exception, [e.value for e in at.exception]
+        assert set(asked) <= {(0, 4096)}, (page, sorted(map(str, asked)))
+    before = at.session_state["baseline_digest"]
+    held.write_bytes(week3.read_bytes())
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert at.session_state["baseline_digest"] not in (before, None)
+
+
 # --- the scores of Overview ------------------------------------------------------------------------
 
 
@@ -920,9 +995,9 @@ def test_a_series_change_reads_only_the_files_the_session_has_not_parsed(sample_
     open_files(at)
     file_boxes(at)[-1].uncheck()  # the files left are all parsed
     at = join_and_collect(files_done(at))
-    assert asked[1] == [] and len(at.session_state["store"]) == len(names) - 1
+    assert len(asked) == 1 and len(at.session_state["store"]) == len(names) - 1  # built in the run: no load job
     open_files(at)
     file_boxes(at)[-1].check()  # the one dropped from the cache when the series was read again
     at = join_and_collect(files_done(at))
-    assert [sorted(read) for read in asked[2:]] == [[names[-1]]]
+    assert [sorted(read) for read in asked[1:]] == [[names[-1]]]
     assert not at.exception and len(at.session_state["store"]) == len(names)

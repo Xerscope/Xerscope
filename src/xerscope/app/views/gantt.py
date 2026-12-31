@@ -777,7 +777,12 @@ with st.expander("Figures"), st.container(key="gantt_hero"):
                 + (f"; {node['outside_bl']} task(s) not in the baseline left out" if node["outside_bl"] else "")
                 + f". {ui.SHIFT_WD_SENTENCE}",
             ),
-            ("Focus", node["wbs_code"] if current != ROOT else "Whole project", None, node["wbs_name"]),
+            (
+                "Focus",
+                ui.md_text(node["wbs_code"]) if current != ROOT else "Whole project",
+                None,
+                ui.md_text(node["wbs_name"]),
+            ),
             (
                 "% complete",
                 ui.fmt_number(node["pct_complete"], "{:.1f} %"),
@@ -819,7 +824,7 @@ with st.expander("Table view"):
         overrides=overrides,
         key="gantt_tasks",
         reading="gantt_tasks",
-        empty=f"No task of {snapshot.label} matches the filters above: widen the WBS branch, the status, the "
-        "category, the search, the code values or the Ask sentence.",
+        empty=f"No task of {ui.md_text(snapshot.label)} matches the filters above: widen the WBS branch, the "
+        "status, the category, the search, the code values or the Ask sentence.",
     )
     csv_download(tasks[table_columns], f"gantt_{ui.stamp(snapshot.data_date)}.csv", sources=sources_of(snapshot))

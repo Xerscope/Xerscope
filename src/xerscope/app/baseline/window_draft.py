@@ -326,7 +326,8 @@ def draw_foot(draft: WindowDraft, store: SnapshotStore | None, other: str | None
                 disabled=bool(reasons),
                 help="Reads the ticked files, then the pages draw once the whole series is loaded; another choice "
                 "of files asks for its baseline once. Use Ctrl+Enter; Esc cancels. Disabled while two uploads "
-                "share a name, while no file is ticked and a series is loaded, or while a file cannot be read.",
+                "share a name, while a baseline file is both picked in the folder and uploaded, while no file is "
+                "ticked and a series is loaded, or while a file cannot be read.",
             )
     if is_linked:
         switch_window(draft, other)

@@ -15,6 +15,7 @@ from xerkit import todo, xer_text
 
 import xerscope
 from xerscope.analysis.quality.checks import run_standard
+from xerscope.app.base import reading
 from xerscope.app.files import loading
 from xerscope.app.files.files_window import most_recent_first
 from xerscope.app.page import cache
@@ -196,7 +197,7 @@ def test_the_score_cards_stop_polling_once_every_score_is_shown(sample_dir, monk
 
 @pytest.mark.parametrize("sync", ["1", "0"])
 def test_both_load_paths_give_the_same_errors_for_the_same_bad_files(sample_dir, tmp_path, monkeypatch, sync):
-    """One file read in the script run (one ticked, or XERSCOPE_SYNC_LOAD) or several in a thread:
+    """Files read in the script run (XERSCOPE_SYNC_LOAD) or in a thread:
     one reader (reading.read_update) and one series builder (reading.store_of), so the same bad
     files give the same sidebar errors, each naming its file once. The order may differ: the thread
     reads the latest file first."""
@@ -289,6 +290,108 @@ def test_an_unread_file_is_read_once_unticked_then_ticked_again(monkeypatch):
     _load_in_the_thread(session, files[:2])
     assert [snapshot.source for snapshot in _load_in_the_thread(session, files)] == [name for name, _ in files]
     assert session["errors"] == []
+
+
+def _choose_nothing() -> None:
+    """Press Done with no file ticked, as the next run of the script sees it."""
+    st.session_state["files_source"] = None
+    loading.load_series(lambda index, count, name: None)
+
+
+@pytest.mark.oracle("property")
+def test_nothing_chosen_stops_the_reading(monkeypatch):
+    """State transition (reading, nothing chosen): of 5 files, the one under way alone is read; before the change
+    the thread read the 4 others for nobody, and another reader's load waited behind them."""
+    monkeypatch.delenv("XERSCOPE_SYNC_LOAD", raising=False)
+    monkeypatch.setenv("XERSCOPE_LOAD_WORKERS", "1")
+    session, started, release, read = {}, threading.Event(), threading.Event(), []
+    monkeypatch.setattr(st, "session_state", session)
+
+    def held(name, data, chosen_project):
+        read.append(name)
+        started.set()
+        release.wait(30)
+        return name, "read", {}
+
+    monkeypatch.setattr(reading, "read_update", held)
+    session["files_source"] = ("upload", _weekly_files(5))
+    loading.load_series(lambda index, count, name: None)
+    job = session["_load_job"]
+    assert started.wait(30)
+    _choose_nothing()
+    release.set()
+    job.thread.join(30)
+    assert job.cancelled and len(read) == 1
+    assert session["_load_job"] is None and session["store"] is None
+
+
+@pytest.mark.oracle("property")
+def test_nothing_chosen_forgets_the_series_read_once(monkeypatch):
+    """State transition (series read, nothing chosen) and its boundary, the runs that follow: nothing of the files
+    stays, and a session with nothing chosen forgets nothing again."""
+    session = {}
+    monkeypatch.setattr(st, "session_state", session)
+    session["files_source"] = ("upload", _weekly_files(2))
+    loading.load_series(lambda index, count, name: None)
+    session["_memo"] = {("of the series",): 1}
+    assert len(session["_parsed"]) == 2
+    forgotten, forget = [], loading._forget_previous_series
+    monkeypatch.setattr(loading, "_forget_previous_series", lambda: (forgotten.append(1), forget()))
+    for _ in range(3):
+        _choose_nothing()
+    assert (session["_parsed"], "_memo" in session, session["store"], forgotten) == ({}, False, None, [1])
+
+
+@pytest.mark.oracle("property")
+def test_one_file_chosen_alone_waits_its_turn(monkeypatch):
+    """ADR-0017, one series read at a time: with another reader's load under way, one file is parsed neither by the
+    page run nor beside it. Before the change the page run parsed it there and then."""
+    monkeypatch.delenv("XERSCOPE_SYNC_LOAD", raising=False)
+    session, read = {}, []
+    monkeypatch.setattr(st, "session_state", session)
+    real = reading.read_update
+
+    def recorded(name, data, chosen_project, **options):
+        read.append(name)
+        return real(name, data, chosen_project, **options)
+
+    monkeypatch.setattr(reading, "read_update", recorded)
+    monkeypatch.setattr(loading, "read_update", recorded)  # the name the page run calls
+    session["files_source"] = ("upload", _weekly_files(1))
+    with loading._ONE_LOAD:
+        store = loading.load_series(lambda index, count, name: None)
+        time.sleep(0.2)
+        assert (store, read) == (None, [])
+    session["_load_job"].thread.join(30)
+    assert [snapshot.source for snapshot in loading.load_series(lambda index, count, name: None)] == ["w0.xer"]
+
+
+@pytest.mark.oracle("property")
+def test_a_choice_of_files_parsed_already_is_drawn_in_the_same_run(monkeypatch):
+    """Nothing to parse: no turn to wait for, no poll. One of the two files read is left out."""
+    monkeypatch.delenv("XERSCOPE_SYNC_LOAD", raising=False)
+    monkeypatch.setenv("XERSCOPE_LOAD_WORKERS", "1")
+    session, files = {}, _weekly_files(3)
+    monkeypatch.setattr(st, "session_state", session)
+    _load_in_the_thread(session, files)
+    session["files_source"] = ("upload", files[:2])
+    with loading._ONE_LOAD:  # another reader's load: it does not hold this run back
+        store = loading.load_series(lambda index, count, name: None)
+    assert [snapshot.source for snapshot in store] == ["w0.xer", "w1.xer"] and session["_load_job"] is None
+
+
+@pytest.mark.oracle("property")
+def test_one_file_read_in_the_thread_is_told_in_the_singular(sample_dir, monkeypatch):
+    monkeypatch.setenv("XERSCOPE_DATA", str(sample_dir))
+    monkeypatch.delenv("XERSCOPE_SYNC_LOAD", raising=False)
+    with loading._ONE_LOAD:  # held so that the run that follows Done still finds the file unread
+        at = read_folder(AppTest.from_file(APP, default_timeout=300).run(), count=1)
+        _ok(at)
+        assert at.info[0].value == "Reading 1 update… Progress in the sidebar."
+    _joined(at, "_load_job")
+    at.run()
+    _ok(at)
+    assert len(at.session_state["store"]) == 1
 
 
 def test_a_score_job_cancelled_during_a_standard_runs_none_of_its_other_checks(monkeypatch):

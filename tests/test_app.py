@@ -1191,7 +1191,7 @@ def test_same_data_date_twice_is_refused(sample_dir, tmp_path, monkeypatch):
 
 def test_a_file_the_model_cannot_type_is_named_and_the_others_load(sample_dir, tmp_path, monkeypatch):
     """Two TASK rows on one task_id made the model raise a pandas error that only the background
-    reader caught. On the synchronous path (one ticked file, or XERSCOPE_SYNC_LOAD as here) every
+    reader caught. On the synchronous path (XERSCOPE_SYNC_LOAD as here) every
     page then failed and the Files line was no longer drawn: the session could not untick the
     file. The file is now refused as unreadable, named in the sidebar, and the others load."""
     files = sorted(sample_dir.glob("*.xer"))[:2]

@@ -142,9 +142,8 @@ before the first byte is written.
   is per session, so the codes would not match from one session to the next.
 - The decisions of 2026-11-24 still govern the session caches (purge on change of series, 15 s
   after disconnection, idle purge). They no longer describe the only copy of the data. The archive
-  is a second class of data with its own retention (Q4). sec-REPORT §6.3 notes that
-  `disconnectedSessionTTL` and `XERSCOPE_IDLE_MINUTES` were not yet set at `aa0db22`. The archive
-  does not depend on them.
+  is a second class of data with its own retention (Q4). `disconnectedSessionTTL` is 15 s
+  (`app/.streamlit/config.toml`); `XERSCOPE_IDLE_MINUTES` is not set. The archive does not depend on them.
 
 **ASVS 5.0.0 (ids as read in sec-REPORT, Level 2).**
 

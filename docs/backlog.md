@@ -213,9 +213,6 @@ identical (12 differ).
 
 - [ ] Not reachable by AppTest: the upload path (`file_uploader`) and a WBS row selection
       (`on_select`); both are checked by hand before a release.
-- [ ] Baseline file: an XER picked in the folder or named by `XERSCOPE_BASELINE` is read and
-      hashed again on every rerun (`_disk_baseline_file`, the `parsed_snapshot` key); an upload and a P6
-      XML file keep their digest. Noticeable above ~50 MB only.
 - [ ] Memory per loaded file: a synthetic 43 MB export (97,121 activities) holds about
       0.65 GB parsed, plus its raw bytes in session state. This sets how many weeks fit under
       the host's memory cap (docs/deploy.md §7): drop the bytes once parsed.
@@ -300,6 +297,7 @@ identical (12 differ).
 - [ ] A copy of the session cookie of a session nobody signs out reads the app until it is idle 30 minutes, or 8 h (no
       idle limit for a copy the app never saw); after a sign-out typed as an address, a page a copy had already open
       lives by the same limits. Signing out ends every other use of the copy (ADR-0031, 7.4.1).
+- [ ] Idle limit of 30 minutes for a session without sign-in (decided 2026-11-24): only a signed-in session has one.
 - [ ] The app answers TLS 1.2 as well as 1.3 to the hop from Caddy: Streamlit hands uvicorn no floor. Read again at each
       Streamlit release (ADR-0046, "The hops inside the stack").
 - [ ] Verify on the new host: the session store starts, `sessions.sh`'s files are readable by it, and a sign-out ends the

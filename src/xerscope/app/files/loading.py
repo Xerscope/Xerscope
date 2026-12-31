@@ -16,6 +16,7 @@ from streamlit.delta_generator import DeltaGenerator
 from xerscope.analysis import query
 from xerscope.app.access import sign_in
 from xerscope.app.base import ui
+from xerscope.app.base.file_headers import listed_files
 from xerscope.app.base.reading import read_update, read_updates, store_of
 from xerscope.app.base.session import (
     BASELINE_ASKED,
@@ -184,6 +185,11 @@ def _parsed_snapshots(items: list[tuple[str, bytes]], choices: dict[str, str]) -
     return found
 
 
+def _has_a_file_to_parse(items: list[tuple[str, bytes]]) -> bool:
+    """Return whether a file of the choice is not parsed by the session, for the project picked for it."""
+    return len(_parsed_snapshots(items, picked_project_by_file())) < len(items)
+
+
 def _start_load(items: list[tuple[str, bytes]]) -> LoadJob:
     """Read every chosen file in a daemon thread (the session's choice of project per file taken as it stands).
 
@@ -223,12 +229,18 @@ def _poll_load() -> None:
     st.progress(read / total, text=f"Reading the updates · {read}/{total}")
 
 
+def _listed_updates(root: Path) -> list[Path] | None:
+    """Return the .xer files of ``root``; None when the folder does not answer or cannot be listed."""
+    return listed_files(root, xer_files) if os.path.isdir(root) else None
+
+
 def _chosen_items() -> tuple[tuple, list[tuple[str, bytes]] | None, list[str]]:
     """Return the signature of the files validated in the window.
 
     Their contents when they changed since the last run (None: unchanged, or nothing chosen when the
     signature is empty), and a message per file ticked that is no longer in the folder (moved or replaced
-    on the share between two runs), one for them all when the folder itself does not answer.
+    on the share between two runs) or cannot be opened, one for them all when the folder itself does not
+    answer or cannot be listed.
     """
     source = st.session_state.get("files_source")
     if source is None:
@@ -243,10 +255,11 @@ def _chosen_items() -> tuple[tuple, list[tuple[str, bytes]] | None, list[str]]:
     root = folder_under_root(folder)
     if root is None:
         return (), None, []
-    if not root.is_dir():
+    files = _listed_updates(root)
+    if files is None:
         unread = counted(len(names), "file")
         return ("folder", str(root)), [], [f"The folder of the updates cannot be reached: {unread} not read"]
-    listed = {path.name: path for path in xer_files(root)}
+    listed = {path.name: path for path in files}
     previous = st.session_state.get("signature") or ()
     # the bytes of a file whose digest did not change are those already held: not read again
     held = dict(st.session_state.get("items") or []) if previous[:2] == ("folder", str(root)) else {}
@@ -264,8 +277,8 @@ def _read_ticked(
 ) -> tuple[list[tuple[str, str]], list[tuple[str, bytes]], list[str]]:
     """Return the digest and contents of each ticked file, in name order.
 
-    And a message per file no longer in the folder. A file whose digest is in ``previous`` keeps the bytes
-    already held.
+    And a message per file no longer in the folder, or that cannot be opened. A file whose digest is in
+    ``previous`` keeps the bytes already held.
     """
     digests, items, gone = [], [], []
     for name in sorted(names):
@@ -273,8 +286,11 @@ def _read_ticked(
             path = listed[name]
             digest = disk_file_sha256(path)
             data = held[name] if name in held and (name, digest) in previous else path.read_bytes()
-        except (KeyError, OSError):
+        except (KeyError, FileNotFoundError):
             gone.append(f"{name}: no longer in the folder; the file is skipped")
+            continue
+        except OSError:  # no right to it, or held by another program
+            gone.append(f"{name}: cannot be opened; the file is skipped")
             continue
         digests.append((name, digest))
         items.append((name, data))
@@ -334,19 +350,31 @@ def _keep_parsed(items: list[tuple[str, bytes]]) -> None:
         del cache[key]
 
 
+def _empty_the_series() -> None:
+    """Leave the session with no series, as nothing is ticked.
+
+    That is another choice too: a series held or being read is stopped and dropped, with its parsed files.
+    """
+    if st.session_state.get("signature") or st.session_state.get("_load_job") is not None:
+        _forget_previous_series()
+        _keep_parsed([])
+    st.session_state.update(store=None, signature=(), errors=[], items=None, _load_job=None)
+
+
 def load_series(on_file: Callable[[int, int, str | None], None]) -> SnapshotStore | None:
     """Return the store of the files chosen in the window, read now if the choice changed.
 
     ``on_file(index, count, name)`` is called once with ``name`` None before the first file of an in-run
-    read, then before each file. A series read in a thread is not returned until it is done. Nothing is
-    drawn: the caller shows the progress and the sidebar.
+    read, then before each file. A choice with a file to parse is read in a thread, one file or more, so that
+    it waits its turn (``_ONE_LOAD``), and is not returned until it is done; one whose files are all parsed
+    already is built in the run. Nothing is drawn: the caller shows the progress and the sidebar.
     """
     signature, items, gone = _chosen_items()
     if items is not None:
         _forget_previous_series()
-    if items is not None and background_jobs() and len(items) > 1:
-        # every file read in a thread on worker processes; the pages wait and draw once, on the
-        # complete series (a partial one redrew every page and moved the default baseline per file)
+    if items is not None and background_jobs() and _has_a_file_to_parse(items):
+        # read in a thread, on worker processes when there are several; the pages wait and draw once, on
+        # the complete series (a partial one redrew every page and moved the default baseline per file)
         job = _start_load(items)
         st.session_state.update(store=None, signature=signature, items=items, errors=gone, _load_job=job)
     elif items is not None:
@@ -357,7 +385,7 @@ def load_series(on_file: Callable[[int, int, str | None], None]) -> SnapshotStor
         st.session_state.update(store=store, signature=signature, errors=[*gone, *errors], items=items, _load_job=None)
         _keep_parsed(items)
     elif not signature:
-        st.session_state.update(store=None, signature=(), errors=[], items=None, _load_job=None)
+        _empty_the_series()
     job: LoadJob | None = st.session_state.get("_load_job")
     if job is not None and job.done:
         store, errors = _collect(job)

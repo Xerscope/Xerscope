@@ -24,6 +24,7 @@ from xerscope.app.base.session import (
     GANTT_ORIGIN,
     PAGE_SHOWN,
     SNAP_CHOICE,
+    counted,
     data_locked,
 )
 from xerscope.app.baseline.baseline_export import is_undecided
@@ -277,7 +278,7 @@ def require_store() -> SnapshotStore:
     store = st.session_state.get("store")
     job: LoadJob | None = st.session_state.get("_load_job")
     if store is None and job is not None:
-        sentence = f"Reading {len(job.items)} updates… Progress in the sidebar."
+        sentence = f"Reading {counted(len(job.items), 'update')}… Progress in the sidebar."
         ui.notices([ui.Notice(sentence, "The page draws once every file is read.", "info")])
         st.stop()
     if store is not None and not st.session_state.get(BASELINE_SET):

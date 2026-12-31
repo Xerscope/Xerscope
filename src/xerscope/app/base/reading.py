@@ -114,7 +114,9 @@ def _read_on_workers(
         pass  # the caller reads what is left
     finally:
         if pool is not None:
-            pool.shutdown(wait=False, cancel_futures=True)
+            # waits for the files under way: a running future cannot be cancelled, and the caller gives its turn
+            # back on return (``loading._ONE_LOAD``)
+            pool.shutdown(wait=True, cancel_futures=True)
 
 
 def read_updates(
@@ -124,7 +126,8 @@ def read_updates(
     one file and more than one worker, else one after the other here. A pool that cannot start or
     breaks (no process allowed, a worker killed for memory) falls back to reading here, as does a file
     whose worker could not hand it back. Once ``stopped()`` (another choice of files replaced this one),
-    the files not started are dropped and the reading ends after the files under way."""
+    the files not started are dropped and the reading ends after the files under way: seen as a file is
+    handed back, it returns once the worker processes have ended."""
     done: set[str] = set()
     workers = worker_count(len(items))
     if workers > 1:
