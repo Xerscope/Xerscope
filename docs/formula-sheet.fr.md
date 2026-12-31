@@ -361,7 +361,7 @@ Tableau 9. Documents associés
 | Formules 3 | [Formules, valeur acquise](formulas.md#3-earned-value-analysisschedulebaselinepy-analysisagainst_baselineevmpy) |
 | Formules 4 | [Formules, avancement](formulas.md#4-progress-analysisupdatesprogress-storepy) |
 | Formules 5 | [Formules, journal des modifications](formulas.md#5-changelog-analysisupdateschangelogpy) |
-| Formules 5.1 | [Formules, lecture d'une semaine par demi-pas (half-step)](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensicspy) |
+| Formules 5.1 | [Formules, lecture d'une semaine par demi-pas (half-step)](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensics) |
 | Formules 5.2 | [Formules, Longest Path de chaque mise à jour](formulas.md#52-longest-path-of-each-update-analysisupdateslongest_pathpy) |
 | Formules 5.3 | [Formules, là où le recalcul s'écarte du fichier](formulas.md#53-where-the-recalculation-departs-from-the-file-appdebugrecalculation_departurespy-debug-block-3) |
 | Formules 6 | [Formules, sortie du CPM (Critical Path Method, méthode du chemin critique) comparée à P6](formulas.md#6-cpm-output-compared-with-p6-analysisschedulecpm-compare_with_stored-compare_assignments) |
@@ -1528,7 +1528,7 @@ Tableau 16. Étapes de la lecture par demi-pas
   calculer garde sa ligne dans la série avec `not read:` suivi de la raison.
 - **Source** : AACE RP 29R-03, MIP 3.4, 3.4.K.4 ; xerscope pour l'ordre des étapes et pour les
   champs que la pratique recommandée ne nomme pas.
-- **Code** : `analysis/updates/forensics.py`, `half_step`, `half_step_series`.
+- **Code** : `analysis/updates/forensics/reading.py`, `analysis/updates/forensics/series.py`, `half_step`, `half_step_series`.
 - **Pour approfondir** : Formules 5.1.
 - **Point ouvert** : l'ordre dans lequel les types de révision sont appliqués, et l'étape qui reçoit
   les options de calcul, sont des conventions qu'aucune source ne tranche (Formules 5.1).
@@ -1549,7 +1549,7 @@ Tableau 16. Étapes de la lecture par demi-pas
   et quand le glissement dépasse la période.
 - **Prérequis** : deux mises à jour.
 - **Source** : AACE RP 29R-03, 3.4.K.4.f et 3.4.K.4.g.
-- **Code** : `analysis/updates/forensics.py`, `half_step`, `HalfStep.is_slip_beyond_period`.
+- **Code** : `analysis/updates/forensics/reading.py`, `half_step`, `HalfStep.is_slip_beyond_period`.
 - **Pour approfondir** : Formules 5.1.
 
 ### Écart du moteur
@@ -1566,7 +1566,7 @@ Tableau 16. Étapes de la lecture par demi-pas
   quand l'écart n'est pas 0.
 - **Prérequis** : une mise à jour.
 - **Source** : xerscope.
-- **Code** : `analysis/updates/forensics.py`, `engine_gap_wd`.
+- **Code** : `analysis/updates/forensics/reading.py`, `engine_gap_wd`.
 - **Pour approfondir** : Formules 5.1.
 
 ### Cas de fin
@@ -1587,7 +1587,7 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Cible et statut** : aucune.
 - **Prérequis** : une mise à jour.
 - **Source** : aide d'Oracle P6 pour les quatre cas ; xerscope pour l'ordre dans lequel ils sont lus.
-- **Code** : `analysis/updates/forensics.py`, `finish_case`.
+- **Code** : `analysis/updates/forensics/finish_holder.py`, `finish_case`.
 - **Pour approfondir** : Formules 5.1.
 
 ### Float du Longest Path
@@ -1603,7 +1603,7 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Cible et statut** : aucune.
 - **Prérequis** : une mise à jour.
 - **Source** : xerscope.
-- **Code** : `analysis/updates/forensics.py`, `longest_path_float_d`.
+- **Code** : `analysis/updates/forensics/finish_holder.py`, `longest_path_float_d`.
 - **Pour approfondir** : Formules 5.1.
 
 ### Révisions par horizon
@@ -1624,7 +1624,7 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Prérequis** : deux mises à jour.
 - **Source** : xerscope ; le lookahead, vu comme l'horizon où le travail est rendu prêt à être
   exécuté, suit le Last Planner System, et aucune source ne fixe de seuil sur cette part.
-- **Code** : `analysis/updates/forensics.py`, `revisions_by_horizon`.
+- **Code** : `analysis/updates/forensics/horizon.py`, `revisions_by_horizon`.
 - **Pour approfondir** : Formules 5.1.
 
 ### Longest Path d'une mise à jour

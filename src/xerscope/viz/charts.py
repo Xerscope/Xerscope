@@ -843,7 +843,7 @@ def build_metric_trend(
 
 
 def build_half_step(steps: pd.DataFrame) -> go.Figure:
-    """Shift of the project finish at each step of a half-step reading (analysis/updates/forensics.py).
+    """Shift of the project finish at each step of a half-step reading (analysis/updates/forensics/).
 
     One bar per step after the as-scheduled row: working days lost (negative, critical colour) or
     gained (positive, good colour), the finish once the step is applied in the hover.
@@ -869,7 +869,7 @@ def build_half_step(steps: pd.DataFrame) -> go.Figure:
 
 
 def build_slip_trend(series: pd.DataFrame) -> go.Figure:
-    """Finish shown and finish before replanning per update (analysis/updates/forensics.py ``half_step_series``).
+    """Finish shown and finish before replanning per update (analysis/updates/forensics/ ``half_step_series``).
 
     Two lines, as ``build_activity_dates`` draws an activity's: the recalculated finish of each update,
     and where the previous update's plan lands with that update's progress alone. The gap of a week is what

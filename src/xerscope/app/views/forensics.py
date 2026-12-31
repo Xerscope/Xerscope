@@ -1,4 +1,4 @@
-"""Delay analysis page: the half-step reading of one week and its series (analysis/updates/forensics.py)."""
+"""Delay analysis page: the half-step reading of one week and its series (analysis/updates/forensics/)."""
 
 from functools import partial
 

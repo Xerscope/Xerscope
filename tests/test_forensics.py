@@ -1,4 +1,4 @@
-"""Half-step reading of one week (analysis/updates/forensics.py): hand-checked shifts, invariants.
+"""Half-step reading of one week (analysis/updates/forensics/): hand-checked shifts, invariants.
 
 Source: AACE RP 29R-03 (rev. April 25, 2011) MIP 3.4, Observational / Dynamic / Contemporaneous
 Split, 3.4.K.4 (bifurcation: the progress-only half-step update).
@@ -17,7 +17,6 @@ from conftest import P6_CORPUS_HINT, missing
 from xerkit import FM, MON_FRI_8H, active, clndr_data, done, labour_assignment, snap, todo, xer_text
 
 from xerscope.analysis.schedule.cpm import LINK_COLUMNS, NOT_READ, CycleError, has_same_inputs, schedule
-from xerscope.analysis.updates import forensics
 from xerscope.analysis.updates.changelog import changelog
 from xerscope.analysis.updates.forensics import (
     AS_SCHEDULED,
@@ -35,6 +34,7 @@ from xerscope.analysis.updates.forensics import (
     longest_path_float_d,
     revisions_by_horizon,
 )
+from xerscope.analysis.updates.forensics import reading as half_step_reading
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot, build_snapshot, read_xer
 
@@ -293,7 +293,7 @@ def test_a_week_of_resource_dependent_progress_alone_is_not_rescheduled_for_the_
     Three recalculations: the earlier update, the progress step, the later update.
     """
     scheduled = []
-    monkeypatch.setattr(forensics, "schedule", lambda plan: scheduled.append(plan) or schedule(plan))
+    monkeypatch.setattr(half_step_reading, "schedule", lambda plan: scheduled.append(plan) or schedule(plan))
     crew_week(40)
     assert len(scheduled) == 3
 
@@ -306,7 +306,7 @@ def test_units_left_as_they_were_beside_progressed_work_are_not_rescheduled(monk
     another table. Three recalculations: the earlier update, the progress step, the later update.
     """
     scheduled = []
-    monkeypatch.setattr(forensics, "schedule", lambda plan: scheduled.append(plan) or schedule(plan))
+    monkeypatch.setattr(half_step_reading, "schedule", lambda plan: scheduled.append(plan) or schedule(plan))
     start = {"plan_start_date": "2026-03-02 08:00"}
     after_a = todo("B", task_type="TT_Rsrc", **week(40))
     units_of_b = labour_assignment("B", "R1", 40)
@@ -547,7 +547,7 @@ def test_a_step_that_changes_nothing_is_not_rescheduled(monkeypatch):
     earlier = snap(tasks, project=start)
     later = snap(tasks, chain("A", "B"), project=start, data_date=WEEK_LATER)
     scheduled = []
-    monkeypatch.setattr(forensics, "schedule", lambda plan: scheduled.append(plan) or schedule(plan))
+    monkeypatch.setattr(half_step_reading, "schedule", lambda plan: scheduled.append(plan) or schedule(plan))
     read = half_step(earlier, later)
     assert len(scheduled) == 4
     assert shifts(read)["progress"] == -5.0 and shifts(read)["logic"] == -5.0 and read.residual_wd == 0.0
@@ -561,7 +561,9 @@ def test_a_change_no_step_carries_is_left_as_the_residual(monkeypatch):
     progress step. With every step made blind (it carries nothing), no step moves the finish, so the
     whole -5.0 wd is left over as the residual and the steps sum to 0.0.
     """
-    monkeypatch.setattr(forensics, "STEPS", [replace(step, apply=lambda derivation, before: before) for step in STEPS])
+    monkeypatch.setattr(
+        half_step_reading, "STEPS", [replace(step, apply=lambda derivation, before: before) for step in STEPS]
+    )
     earlier = snap([todo("A", **week())])
     later = snap([todo("A", **week())], data_date=WEEK_LATER)
     read = half_step(earlier, later)
@@ -1000,8 +1002,8 @@ def test_the_split_between_kinds_of_revision_depends_on_their_order(monkeypatch)
     assert (shifts(shipped)["durations"], shifts(shipped)["logic"]) == (5.0, 5.0)
     by_name = {step.name: step for step in STEPS}
     order = ["progress", "scope", "logic", "durations", "constraints", "calendars and options"]
-    monkeypatch.setattr(forensics, "STEPS", [by_name[name] for name in order])
-    monkeypatch.setattr(forensics, "STEP_NAMES", order)
+    monkeypatch.setattr(half_step_reading, "STEPS", [by_name[name] for name in order])
+    monkeypatch.setattr(half_step_reading, "STEP_NAMES", order)
     permuted = half_step(earlier, later)
     assert (shifts(permuted)["logic"], shifts(permuted)["durations"]) == (10.0, 0.0)
     for read in (shipped, permuted):

@@ -28,7 +28,7 @@ It serves:
   longest path by 600 working days (`slip_days` in the standard), reschedule, check the
   finish moves (`critical_path_test`, below).
 - **The longest path** (`analysis/updates/longest_path.py`), the forensic comparisons
-  (`analysis/updates/forensics.py`) and the recalculation views of the app.
+  (`analysis/updates/forensics/`) and the recalculation views of the app.
 
 ```bash
 uv run xerscope recalc week42.xer                    # stored values reproduced per field, first differences

@@ -485,7 +485,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "d0",
         "Tasks Made Ready: the share of what the earlier plan held for the week that was kept.",
     ),
-    # Delay analysis (analysis/updates/forensics.py, analysis/updates/longest_path.py)
+    # Delay analysis (analysis/updates/forensics/, analysis/updates/longest_path.py)
     # the Report page's own columns
     "alert_subject": ("Subject", "text", "What the alert is about."),
     "alert_message": ("What the figures say", "wider", "The figure that crossed a threshold, and what it means."),

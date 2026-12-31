@@ -701,7 +701,7 @@ Utilisez ce guide pour voir ce qui a déplacé la fin du projet entre une mise �
 précédente. La page a besoin d'au moins deux mises à jour et ne lit pas la Baseline. La page nomme
 sa méthode : AACE RP 29R-03 MIP 3.4, contemporaneous split (half-stepped update analysis). Pour la
 méthode, consultez
-[docs/formulas.md](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensicspy) (en anglais).
+[docs/formulas.md](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensics) (en anglais).
 Procédez comme suit sur la page **Delay analysis** (Analyse des retards) :
 
 1. Dans **Update**, choisissez une mise à jour postérieure à la première.

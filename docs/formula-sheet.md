@@ -345,7 +345,7 @@ Table 9. Related documents
 | Formulas 3 | [Formulas, earned value](formulas.md#3-earned-value-analysisschedulebaselinepy-analysisagainst_baselineevmpy) |
 | Formulas 4 | [Formulas, progress](formulas.md#4-progress-analysisupdatesprogress-storepy) |
 | Formulas 5 | [Formulas, changelog](formulas.md#5-changelog-analysisupdateschangelogpy) |
-| Formulas 5.1 | [Formulas, half-step reading of a week](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensicspy) |
+| Formulas 5.1 | [Formulas, half-step reading of a week](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensics) |
 | Formulas 5.2 | [Formulas, longest path of each update](formulas.md#52-longest-path-of-each-update-analysisupdateslongest_pathpy) |
 | Formulas 5.3 | [Formulas, where the recalculation departs from the file](formulas.md#53-where-the-recalculation-departs-from-the-file-appdebugrecalculation_departurespy-debug-block-3) |
 | Formulas 6 | [Formulas, CPM output compared with P6](formulas.md#6-cpm-output-compared-with-p6-analysisschedulecpm-compare_with_stored-compare_assignments) |
@@ -1424,7 +1424,7 @@ Table 16. Steps of the half-step reading
   with `not read:` and the reason.
 - **Source**: AACE RP 29R-03, MIP 3.4, 3.4.K.4; xerscope for the order of the steps and for the
   fields the recommended practice does not name.
-- **Code**: `analysis/updates/forensics.py`, `half_step`, `half_step_series`.
+- **Code**: `analysis/updates/forensics/reading.py`, `analysis/updates/forensics/series.py`, `half_step`, `half_step_series`.
 - **Deeper reading**: Formulas 5.1.
 - **Open point**: the order in which the kinds of revision are applied, and the step that takes
   the scheduling options, are conventions no source settles (Formulas 5.1).
@@ -1445,7 +1445,7 @@ Table 16. Steps of the half-step reading
   the slip is beyond the period.
 - **Needs**: two updates.
 - **Source**: AACE RP 29R-03, 3.4.K.4.f and 3.4.K.4.g.
-- **Code**: `analysis/updates/forensics.py`, `half_step`, `HalfStep.is_slip_beyond_period`.
+- **Code**: `analysis/updates/forensics/reading.py`, `half_step`, `HalfStep.is_slip_beyond_period`.
 - **Deeper reading**: Formulas 5.1.
 
 ### Engine gap
@@ -1461,7 +1461,7 @@ Table 16. Steps of the half-step reading
   the gap is not 0.
 - **Needs**: one update.
 - **Source**: xerscope.
-- **Code**: `analysis/updates/forensics.py`, `engine_gap_wd`.
+- **Code**: `analysis/updates/forensics/reading.py`, `engine_gap_wd`.
 - **Deeper reading**: Formulas 5.1.
 
 ### Finish case
@@ -1482,7 +1482,7 @@ Table 16. Steps of the half-step reading
 - **Target and status**: none.
 - **Needs**: one update.
 - **Source**: Oracle P6 help for the four cases; xerscope for the order in which they are read.
-- **Code**: `analysis/updates/forensics.py`, `finish_case`.
+- **Code**: `analysis/updates/forensics/finish_holder.py`, `finish_case`.
 - **Deeper reading**: Formulas 5.1.
 
 ### Longest path float
@@ -1498,7 +1498,7 @@ Table 16. Steps of the half-step reading
 - **Target and status**: none.
 - **Needs**: one update.
 - **Source**: xerscope.
-- **Code**: `analysis/updates/forensics.py`, `longest_path_float_d`.
+- **Code**: `analysis/updates/forensics/finish_holder.py`, `longest_path_float_d`.
 - **Deeper reading**: Formulas 5.1.
 
 ### Revisions by horizon
@@ -1517,7 +1517,7 @@ Table 16. Steps of the half-step reading
 - **Needs**: two updates.
 - **Source**: xerscope; the lookahead as the place where work is made ready follows the Last
   Planner System, and no source sets a threshold on the share.
-- **Code**: `analysis/updates/forensics.py`, `revisions_by_horizon`.
+- **Code**: `analysis/updates/forensics/horizon.py`, `revisions_by_horizon`.
 - **Deeper reading**: Formulas 5.1.
 
 ### Longest path of an update

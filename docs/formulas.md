@@ -742,12 +742,12 @@ test_changelog_project_rows_and_summary, test_identical_files_have_no_changes,
 test_changelog_lists_assignment_changes, test_changelog_lists_a_scheduling_option_and_a_must_finish_by_that_changed,
 test_changelog_lists_a_calendar_whose_working_time_changed.
 
-### 5.1 Half-step reading of a week (analysis/updates/forensics.py)
+### 5.1 Half-step reading of a week (analysis/updates/forensics/)
 
 AACE RP 29R-03, Forensic Schedule Analysis (rev. April 25, 2011), MIP 3.4 "Observational / Dynamic /
 Contemporaneous Split", the bifurcated or half-stepped update analysis (3.4.K.4): the earlier update is
 updated with the later update's progress data and recalculated at the later status date (the half-step
-schedule); its move from the earlier update is the slip due to progress, the move from it to the later
+schedule, H1); its move from the earlier update is the slip due to progress, the move from it to the later
 update is due to the non-progress revisions, and the two add up to the move between the updates
 (3.4.K.4.d to f). The time slice windows analysis of the SCL Delay and Disruption Protocol, 2nd ed.
 (February 2017), 11.6(c), also reads the critical delay from one update to the next, without this
@@ -772,7 +772,7 @@ snapshot each), so the replanning is read by kind. The baseline is not read.
 | `residual_wd` | the later update's recalculated finish against the last step's: 0 when the steps account for every change the engine reads; otherwise an input of the recalculation that no step carries moved the finish, whether the changelog lists it or not |
 | `period_wd` | `project_working_days(status date of the earlier update, status date of the later one)` on the later update's project calendar; `is_slip_beyond_period` when `slip_wd < −period_wd − 0.005`: 3.4.K.4.g, a revision in the half-step or work pushed into a non-working stretch |
 | `engine_gap_wd` | `0.0 − project_working_days(Snapshot.finish_date, recalculated finish)` of an update, rounded to 0.01: the recalculated finish against the latest activity finish P6 stored in the file, 0 when reproduced to the minute. `is_finish_reproduced` when it is 0 for both updates of the week; otherwise the page warns that the shifts may be the recalculation's |
-| `finish_case` | the project's finish is its latest early finish (Oracle P6 help, Activity Dates). `mandatory finish` when an open end point (no successor, not LOE, not complete) carries `CS_MANDFIN` and its early finish is the project's: the constraint sets the early and late finish to its date regardless of logic (Oracle P6 help, Mandatory finish constraint), so it is read first; else `constraint of the last task` when such an end point, not started, carries in its primary or secondary slot Finish On or After, Finish On, Start On or After or Start On and no working time of its calendar lies between that date and its early finish (early start for the two start types): the finish cannot come before it (Oracle P6 help, Finish on or after and Finish on constraints); it is held by the latest such date; else `must finish by` when `PROJECT.plan_end_date` is set (the project's late finish, P6 Web Services reference: the early finish still moves, float turns negative past it); else `last task`. A completed activity holds nothing: its finish is its actual finish (Oracle P6 help, Activity dates) |
+| `finish_case` | the project's finish is its latest early finish (Oracle P6 help, Activity Dates). `mandatory finish` when an open end point (no successor, not LOE, not complete) carries `CS_MANDFIN` and its early finish is the project's: the constraint sets the early and late finish to its date "regardless of its effect on network logic" (Oracle P6 help, Mandatory finish constraint), so it is read first; else `constraint of the last task` when such an end point, not started, carries in its primary or secondary slot Finish On or After, Finish On, Start On or After or Start On and no working time of its calendar lies between that date and its early finish (early start for the two start types; a date typed on a Saturday thus holds Monday 08:00): the finish cannot come before it (Oracle P6 help, Finish on or after and Finish on constraints); it is held by the latest such date; else `must finish by` when `PROJECT.plan_end_date` is set (the project's late finish, P6 Web Services reference: the early finish still moves, float turns negative past it); else `last task`. A completed activity holds nothing: its finish is its actual finish (Oracle P6 help, Activity dates) |
 | `longest_path_float_d` | lowest `tf_hr` of the recalculated longest path / hours per day of the project calendar: under a Must Finish By or a Mandatory Finish, where the delay the finish cannot show goes |
 | `half_step_series` row | per update after the first: `finish_case`, `held_by`, `finish`, `finish_before_replanning`, `slip_wd`, `replanning_wd`, `residual_wd`, `period_wd`, `engine_gap_wd` (of the later update), `longest_path_float_d`, `tasks_matched`, `tasks_added`, `tasks_deleted`; a week that cannot be scheduled keeps its row with the reason in `note` and no figure |
 
@@ -800,6 +800,16 @@ the % complete follows the work and the decrease stays progress. Conventions no 
 revision are applied, and the scheduling options, which the RP does not list, read with the
 calendars. The split between the kinds of revision depends on that order; the slip does not, nor
 the total of the revisions when the residual is 0.
+
+Where the P6 fields the RP does not name go is a convention too: suspend and resume dates and the external bounds of
+links to other projects with progress; the resource assignments of the activities that progressed with progress (a crew
+or a rate changed the same week included) and the others with durations; the expected finish with durations; the
+scheduling options with the calendars. `phys_complete_pct` is carried with progress but is not an input of the
+recalculation.
+
+The moves of `half_step_series` over all the weeks add up to the move between the first and the last update
+(3.4.E.16), the residuals apart: a finish held still week after week while `slip_wd` stays negative is a delay
+absorbed by replanning.
 
 The assignments go with the remaining duration because on Resource Dependent work they give it: "The
 activity's duration is determined by the availability of resources to work on the activity" (Oracle P6

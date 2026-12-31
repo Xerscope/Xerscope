@@ -675,7 +675,7 @@ READINGS: dict[str, Reading] = {
         ),
         meaning=(
             "the earlier update is rescheduled with this update's changes one kind at a time "
-            "(analysis/updates/forensics.py); each bar is the move of the finish when that kind is added after the "
+            "(analysis/updates/forensics/); each bar is the move of the finish when that kind is added after the "
             "ones before it. In another order the bars of the revisions can differ; the slip due to progress, applied "
             "first, does not, nor the total of the revisions when nothing is left unexplained (residual 0)."
         ),
