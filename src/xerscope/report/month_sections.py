@@ -17,7 +17,9 @@ from .sections import (
     Table,
     format_date,
     format_index,
+    format_index_beside_threshold,
     format_percent,
+    format_ppc_beside_target,
     format_wd,
     in_words,
     why_no_spi,
@@ -47,7 +49,7 @@ def _ppc_words(figures: MonthFigures) -> str:
     kept, committed = _kept(figures)
     if not committed:
         return "Nothing was committed in this month, so there is no PPC."
-    share = format_percent(_month_ppc(figures))
+    share = format_ppc_beside_target(_month_ppc(figures))
     return f"{kept} of the {committed} commitments of the month were kept (PPC {share}, target {PPC_TARGET} %)."
 
 
@@ -165,7 +167,10 @@ def _performance_alerts(figures: MonthFigures) -> list[tuple[str, str]]:
         found.append(("Commitments", f"Missed more than once: {tasks}."))
     before, now = figures.spi
     if now is not None and now < INDEX_ALERT:
-        message = f"SPI is {now:.2f}, {format_index(before)} at the start of the month: less work earned than planned."
+        message = (
+            f"SPI is {format_index_beside_threshold(now)}, {format_index(before)} at the start of the month: "
+            "less work earned than planned."
+        )
         found.append(("Earned value", message))
     failing = figures.quality[figures.quality["newly_failing"] != ""]
     return found + [

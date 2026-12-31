@@ -258,8 +258,10 @@ def _cmd_check(args: argparse.Namespace) -> int:
             f"\n{standard.name} · {file_name} · data date {_when(snapshot.data_date)}"
             f" · baseline {baseline.label if baseline else 'none'}"
         )
+        # ``actual`` as the pages write it, so that it never contradicts the status beside it
         columns = ["id", "check", "target", "actual", "found", "total", "status"]
-        print(frame[columns].to_string(index=False, float_format="{:.2f}".format))
+        shown = frame.assign(actual=frame["result"])
+        print(shown[columns].to_string(index=False, float_format="{:.2f}".format))
     every_result = pd.concat(frames)
     if args.out:
         _write_csv(every_result, args.out)

@@ -978,3 +978,13 @@ def test_mta_grey_when_the_date_did_not_move_in_the_last_update_even_after_a_dri
     assert f'<span style="color:{red}">▲</span> MOVED (-18.0 wd · last +7.0)' in texts
     assert "FLAT" in texts
     assert f'<span style="color:{red}">▲</span> GONE (-3.0 wd)' in texts
+
+
+@pytest.mark.oracle("property")
+def test_ppc_chart_keeps_two_weeks_of_one_day_apart():
+    """Two updates of one day are two points: the labels given are the axis; without them, the day."""
+    frame = _ppc_frame([100.0, 50, 100], [1, 1, 1], [1, 2, 1])
+    frame["data_date"] = pd.to_datetime(["2026-03-09 08:00", "2026-03-16 08:00", "2026-03-16 17:00"])
+    labels = ["2026-03-09", "2026-03-16 08:00", "2026-03-16 17:00"]
+    assert list(build_ppc(frame, 80, labels=labels).data[0].x) == labels
+    assert list(build_ppc(frame, 80).data[0].x) == ["2026-03-09", "2026-03-16", "2026-03-16"]

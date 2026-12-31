@@ -24,7 +24,7 @@ def test_formula_restates_the_numbers(results):
         e = explain(r)
         if r.metric.unit in ("%", "ratio") and r.numerator is not None and r.denominator:
             assert f"{r.numerator} " in e.formula and f"/ {r.denominator} " in e.formula, (r.metric.id, e.formula)
-            assert e.formula.endswith(fmt_value(r.value, r.metric.unit)), (r.metric.id, e.formula)
+            assert e.formula.endswith(fmt_value(r.value, r.metric.unit, r.metric)), (r.metric.id, e.formula)
         if r.metric.unit == "count" and r.status in ("pass", "fail"):
             assert e.formula.startswith(f"{r.numerator or 0} "), (r.metric.id, e.formula)
 

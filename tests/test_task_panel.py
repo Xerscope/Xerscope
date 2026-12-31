@@ -5,6 +5,7 @@ import dataclasses
 
 import pandas as pd
 import pytest
+from streamlit.testing.v1 import AppTest
 
 from xerscope.analysis.updates.activity_trail import logic_by_update
 from xerscope.app.page import activity_details, task_panel
@@ -177,3 +178,23 @@ def test_a_repeated_activity_id_shows_the_warning_and_no_card(store, monkeypatch
     activity_details.show_card(copy, code)
     assert len(warnings) == 1 and "is on 2 rows of this update: no card is drawn" in warnings[0]
     assert cards == [] and sections == []
+
+
+def _show_the_trail_of_two_updates_of_one_day():
+    from xerkit import snap, todo
+
+    from xerscope.analysis.updates.activity_trail import logic_by_update
+    from xerscope.app.page.task_panel import show_trail
+    from xerscope.store import SnapshotStore
+
+    days = ["2026-03-02 08:00", "2026-03-09 08:00", "2026-03-16 08:00", "2026-03-16 17:00"]
+    store = SnapshotStore([snap([todo("A")], data_date=day) for day in days])
+    show_trail(store, ["A"], logic_by_update(store, "A"), open_task=lambda code: None)
+
+
+@pytest.mark.oracle("property")
+def test_the_table_by_update_has_a_column_for_each_update_of_one_day():
+    app = AppTest.from_function(_show_the_trail_of_two_updates_of_one_day).run()
+    assert not app.exception, [error.value for error in app.exception]
+    columns = list(app.dataframe[0].value.columns)
+    assert columns[-4:] == ["02 Mar 2026", "09 Mar 2026", "16 Mar 2026 08:00", "16 Mar 2026 17:00"]

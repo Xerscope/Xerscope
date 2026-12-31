@@ -100,10 +100,10 @@ source = "DCMA-EA PAM 200.1 §4.9: incomplete tasks with a forecast start/finish
 [[metric]]
 id = "DCMA-10"
 name = "Resources"
-description = "Tasks with a duration but no resource or cost"
+description = "Tasks with a duration and neither hours, units nor cost"
 rule = "dcma_10_resources"
 target = "<= 0%"
-source = "DCMA-EA PAM 200.1 §4.10: \"all tasks with durations greater than zero have dollars or hours assigned\", \"If the contractor does resource load their schedule\"; incomplete tasks without them over incomplete tasks; §4.0 exclusions apply. Cost or hours = a resource assignment or an expense. n/a when the project has no assignment and no budgeted labour hours. Threshold 0%: the PAM asks that all tasks with a duration carry dollars or hours and states no percentage; population as PAM"
+source = "DCMA-EA PAM 200.1 §4.10: \"all tasks with durations greater than zero have dollars or hours assigned\", \"If the contractor does resource load their schedule\"; incomplete tasks without them over incomplete tasks; §4.0 exclusions apply. Loaded = units or a cost on an assignment or an expense, not the row alone (P6-11 counts the row). UNRESOLVED: a material quantity without cost counts, the letter saying dollars or hours; planned, actual and remaining amounts all count, the PAM naming none. n/a when the project has no assignment and no budgeted labour hours. Threshold 0%: the PAM asks that all tasks with a duration carry dollars or hours and states no percentage; population as PAM"
 
 [[metric]]
 id = "DCMA-11"
@@ -129,7 +129,7 @@ name = "CPLI"
 description = "Critical Path Length Index = (CPL + total float) / CPL"
 rule = "dcma_13_cpli"
 target = ">= 0.95"
-source = "DCMA-EA PAM 200.1 §3.1.2.3: CPLI = (CPL + TF) / CPL, TF being the total float of the completion milestone (\"the amount of days a project can be delayed before delaying the project completion date\"). Days: PAM and Acumen name no calendar; the project calendar here, for CPL and TF. P6 writes that float against the Must Finish By date; without one, the open finish milestone ending last is the measured milestone: CPL runs to its forecast finish and TF is its margin to its baseline finish: the PAM measures TF \"relative to the baselined finish date, when constrained\" (§3.1.2.3); n/a without a Must Finish By date and without a baseline (PAM: \"relative to the baselined finish date, when constrained\"; unconstrained, TF = 0 and 1.00 would measure nothing), and n/a when the finish driver has no float (a missing float is not 0). UNRESOLVED: the margin to the baseline finish without a Must Finish By is xerscope's reading. The PAM measures CPL to the next measured milestone, which the analyst chooses and documents; xerscope takes the open finish milestone ending last, or the last open task when a Must Finish By gives the float"
+source = "DCMA-EA PAM 200.1 §3.1.2.3: CPLI = (CPL + TF) / CPL, TF being the total float of the completion milestone (\"the amount of days a project can be delayed before delaying the project completion date\"). Days: PAM and Acumen name no calendar; the project calendar here, for CPL and TF, TF being \"late finish minus early finish\" (§3.1.2.3) of the stored dates (without a stored late finish, the stored float over the project's hours per day). P6 writes that float against the Must Finish By date; without one, the open finish milestone ending last is the measured milestone: CPL runs to its forecast finish and TF is its margin to its baseline finish: the PAM measures TF \"relative to the baselined finish date, when constrained\" (§3.1.2.3); n/a without a Must Finish By date and without a baseline (PAM: \"relative to the baselined finish date, when constrained\"; unconstrained, TF = 0 and 1.00 would measure nothing), and n/a when the finish driver has no float (a missing float is not 0). UNRESOLVED: the margin to the baseline finish without a Must Finish By is xerscope's reading. The PAM measures CPL to the next measured milestone, which the analyst chooses and documents; xerscope takes the open finish milestone ending last, or the last open task when a Must Finish By gives the float"
 
 [[metric]]
 id = "DCMA-14"

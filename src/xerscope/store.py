@@ -7,6 +7,7 @@ directly, and it makes "compare week N with week N-1" a groupby + diff.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from functools import cached_property
@@ -24,7 +25,7 @@ from .xer.model import ASSIGNMENT_COLS_MODEL, LABOR_COLS, REL_COLS_MODEL, projec
 # and the raw P6 values that a derived column replaces: task_id, wbs_id,
 # is_wbs_summary, status_code, ev_user_pct, cstr_date, cstr_type2, cstr_date2, total_float_hr_cnt,
 # free_float_hr_cnt, target_drtn_hr_cnt, remain_drtn_hr_cnt, restart_date, reend_date, constraint,
-# has_resource, has_expense, has_external_pred, has_external_succ, has_external_driving_pred,
+# has_resource, has_expense, has_hours_or_cost, has_external_pred, has_external_succ, has_external_driving_pred,
 # has_external_driving_succ.
 HISTORY_COLS = [
     "task_code",
@@ -106,6 +107,26 @@ def _message(category: str, message: str, lines: list[LoadWarning]) -> Message:
     counts = [line.rows for line in lines if line.rows is not None]
     files = tuple(dict.fromkeys(line.file for line in lines))
     return Message(category, message, files, sum(counts) if counts else None, tuple(lines))
+
+
+def update_labels(data_dates: Iterable[pd.Timestamp], day_format: str = DATE_FMT) -> list[str]:
+    """Return the text that names the update of each data date.
+
+    It is the day, with the hour on a day that holds several of the dates given (ADR-0006: two statuses of one
+    day are two updates); a missing date is a dash.
+    """
+    data_dates = list(data_dates)
+    dated = {date for date in data_dates if pd.notna(date)}
+    updates_per_day = Counter(date.normalize() for date in dated)
+    labels = []
+    for date in data_dates:
+        if pd.isna(date):
+            labels.append("–")
+        elif updates_per_day[date.normalize()] > 1:
+            labels.append(f"{date:{day_format}} {date:%H:%M}")
+        else:
+            labels.append(f"{date:{day_format}}")
+    return labels
 
 
 class DuplicateDataDate(ValueError):

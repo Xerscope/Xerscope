@@ -238,6 +238,12 @@ HEAD = '[standard]\nid = "X"\nname = "X"\n'
         ('rule = "float"\nparams = { exclude = "complete" }', "float.exclude: expected a list of names"),
         ('rule = "lag"\nparams = { exclude_loe = "yes" }', "lag.exclude_loe: expected true or false"),
         ('rule = "constraints"\nparams = { types = ["CS_MANDATORY"] }', "constraints.types: unknown"),
+        ('rule = "constraints"', "constraints.types: name at least one constraint type"),
+        ('rule = "constraints"\nparams = { types = [] }', "constraints.types: name at least one constraint type"),
+        (
+            'rule = "constraints"\nparams = { exclude = ["loe"] }',
+            "constraints.types: name at least one constraint type",
+        ),
         ('rule = "bei"\nunit = "count"\ntarget = "<= 5"', "unit 'count' does not fit rule 'bei'"),
     ],
 )

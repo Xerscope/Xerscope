@@ -31,7 +31,7 @@ from ..analysis.updates.progress import (
     past_late_dates,
     ppc_series,
 )
-from ..store import SnapshotStore
+from ..store import SnapshotStore, update_labels
 from ..xer import Snapshot
 from .figures import (
     EarlierBaselines,
@@ -144,9 +144,9 @@ def _weeks(store: SnapshotStore) -> pd.DataFrame:
     return half_step_series(store).assign(finish=shown["forecast_finish"], finish_shift_wd=shown["finish_shift_wd"])
 
 
-def week_heading(data_date: pd.Timestamp) -> str:
+def week_heading(update_label: str) -> str:
     """Return the heading of a week's column in the table by code value."""
-    return f"Week to {data_date:%d %b %Y} (wd)"
+    return f"Week to {update_label} (wd)"
 
 
 def _week_by_code(old: Snapshot, new: Snapshot, code_type: str) -> tuple[pd.Series, float]:
@@ -165,9 +165,10 @@ def _by_code(month: SnapshotStore, code_type: str | None) -> tuple[pd.DataFrame 
     if code_type is None:
         return None, 0.0
     columns, unattributed = {}, 0.0
+    labels = update_labels([update.data_date for update in month], "%d %b %Y")
     for index in range(1, len(month)):
         old, new = month[index - 1], month[index]
-        columns[week_heading(new.data_date)], unexplained = _week_by_code(old, new, code_type)
+        columns[week_heading(labels[index])], unexplained = _week_by_code(old, new, code_type)
         unattributed += unexplained
     table = pd.DataFrame(columns).rename_axis("code_value").sort_index().reset_index()
     return table, unattributed

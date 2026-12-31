@@ -253,19 +253,19 @@ def _formula(result: CheckResult, subject: str, words: tuple[str, str]) -> str:
     if result.status in ("n/a", "error"):
         return result.note or "not computed"
     if metric.unit == "%" and numerator is not None and denominator:
-        return f"{numerator} {num_word} / {denominator} {den_word} = {fmt_value(value, '%')}"
+        return f"{numerator} {num_word} / {denominator} {den_word} = {fmt_value(value, '%', metric)}"
     if metric.unit == "ratio" and numerator is not None and denominator:
-        return f"{numerator} {num_word} / {denominator} {den_word} = {fmt_value(value, 'ratio')}"
+        return f"{numerator} {num_word} / {denominator} {den_word} = {fmt_value(value, 'ratio', metric)}"
     if metric.unit == "count":
         found = numerator if numerator is not None else 0
         return f"{found} {noun(subject, found)} {num_word}"
-    return result.note or fmt_value(value, metric.unit)
+    return result.note or fmt_value(value, metric.unit, metric)
 
 
 def _verdict(result: CheckResult) -> str:
     metric = result.metric
     target = _target(metric)
-    shown = fmt_value(result.value, metric.unit)
+    shown = fmt_value(result.value, metric.unit, metric)
     if metric.unit == "pass/fail" and result.status in ("pass", "fail"):
         return "Passed." if result.status == "pass" else "Failed."
     if result.status == "pass":

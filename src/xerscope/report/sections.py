@@ -12,7 +12,9 @@ from dataclasses import dataclass
 import pandas as pd
 import plotly.graph_objects as go
 
+from ..analysis.quality.checks import text_on_the_side_of
 from ..analysis.schedule.baseline import KIND_NONE, KIND_TEXT
+from ..store import update_labels
 from ..viz.charts import INDEX_ALERT, PPC_TARGET, build_finish_trend, build_ppc
 from .figures import Figures
 
@@ -73,6 +75,18 @@ def format_percent(value: object) -> str:
     return "–" if value is None or pd.isna(value) else f"{value:.0f} %"
 
 
+def format_ppc_beside_target(share: float | None) -> str:
+    """Return a PPC written beside its target: no decimals, unless they would put it on the other side."""
+    if share is None or pd.isna(share):
+        return "–"
+    return f"{text_on_the_side_of(share, 0, lambda ppc: ppc < PPC_TARGET)} %"
+
+
+def format_index_beside_threshold(value: float) -> str:
+    """Return an index written beside its alert: two decimals, or more so as not to read as on target."""
+    return text_on_the_side_of(value, 2, lambda index: index < INDEX_ALERT)
+
+
 def format_index(value: float | None) -> str:
     """Return an index such as SPI with two decimals, or a dash."""
     return "–" if value is None else f"{value:.2f}"
@@ -88,7 +102,7 @@ def _ppc_words(figures: Figures) -> str:
     if not week["committed"]:
         return "Nothing was committed for this period, so there is no PPC."
     kept = f"{week['kept']} of {week['committed']} commitments were kept"
-    return f"{kept} (PPC {format_percent(week['ppc_week'])}, target {PPC_TARGET} %)."
+    return f"{kept} (PPC {format_ppc_beside_target(week['ppc_week'])}, target {PPC_TARGET} %)."
 
 
 def summary_sentences(figures: Figures) -> list[str]:
@@ -173,9 +187,13 @@ def performance_alerts(ppc_by_week: pd.Series, spi: float | None) -> list[tuple[
     current = ppc_by_week.iloc[-1]
     if pd.notna(current) and current < PPC_TARGET:
         below = f"{int((ppc < PPC_TARGET).sum())} of the {len(ppc)} periods read are below it"
-        found.append(("Commitments", f"PPC is {format_percent(current)}, under the {PPC_TARGET} % target; {below}."))
+        found.append(
+            ("Commitments", f"PPC is {format_ppc_beside_target(current)}, under the {PPC_TARGET} % target; {below}.")
+        )
     if spi is not None and spi < INDEX_ALERT:
-        found.append(("Earned value", f"SPI is {spi:.2f}: less work earned than planned to date."))
+        found.append(
+            ("Earned value", f"SPI is {format_index_beside_threshold(spi)}: less work earned than planned to date.")
+        )
     return found
 
 
@@ -244,7 +262,7 @@ def _commitments(figures: Figures) -> Content:
     missed = figures.missed[["task_code", "task_name", "commitment", "planned_date"]]
     return Content(
         (_ppc_words(figures),),
-        build_ppc(figures.ppc),
+        build_ppc(figures.ppc, labels=update_labels(figures.ppc["data_date"])),
         (Table("report_missed", missed, "Every commitment was kept.", "Not kept"),),
         "Last Planner System, percent plan complete",
     )

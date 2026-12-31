@@ -42,6 +42,7 @@ from xerscope.app.page.cache import memo, ppc_by_week
 from xerscope.app.page.downloads import csv_download, sources_of
 from xerscope.app.page.sets import show_steps
 from xerscope.app.page.state import keep_picks, open_in_gantt, page_header, require_store, show_in_gantt
+from xerscope.store import update_labels
 from xerscope.viz.charts import PPC_TARGET, build_ppc
 
 COMMITMENT_COLUMNS = [
@@ -395,7 +396,7 @@ asked = asked_funnel(
     baseline_for_checks(previous),
 )
 ui.section("Percent plan complete by week")
-ui.chart(build_ppc(ppc, target))
+ui.chart(build_ppc(ppc, target, labels=update_labels(ppc["data_date"])))
 show_ppc_weeks(ppc)
 
 
