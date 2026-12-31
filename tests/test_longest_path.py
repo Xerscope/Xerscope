@@ -29,6 +29,7 @@ from xerscope.analysis.updates.longest_path import (
 )
 from xerscope.analysis.updates.relationship_changes import relationship_changes
 from xerscope.store import SnapshotStore
+from xerscope.xer import validate
 
 ON_PATH = {"driving_path_flag": "Y"}
 WEEK_LATER = "2026-03-09 08:00"
@@ -232,3 +233,12 @@ def test_an_imposed_date_missed_off_the_longest_path_is_listed_with_its_task():
     missed = dates_missed_off_path(snap(tasks))
     assert missed["task_code"].tolist() == ["M"]
     assert missed["total_float_d"].tolist() == [-10.0]
+
+
+@pytest.mark.oracle("property")
+def test_a_flagged_longest_path_is_not_warned_of_and_needs_no_status_code():
+    """One activity carries P6's flag: P6 computed a path, whether work is open does not matter. A TASK table
+    without status_code is then not read for it."""
+    warnings = []
+    validate.unflagged_longest_path(pd.DataFrame({"driving_path_flag": ["N", "Y"]}), "test.xer", warnings)
+    assert warnings == []
