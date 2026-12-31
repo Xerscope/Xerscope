@@ -11,7 +11,7 @@ from pathlib import Path
 import pandas as pd
 
 from ..xer import build_snapshot, read_xer
-from .mpxj_reader import read_project, start_jvm
+from .mpxj_reader import mpxj_call, read_project, start_jvm
 
 # --- second CPM engine: MPXJ's PrimaveraScheduler ----------------------------------------------
 #
@@ -28,21 +28,15 @@ CPM_FIELDS = ("es", "ef", "ls", "lf", "tf_hr", "ff_hr")
 # needs a P6 recalculation of a file that contains it; until then neither engine is
 # trusted there, and a comparison that meets one of them is reported, not failed.
 UNRESOLVED = {
-    "ff_sf_lag_from_finished": "FF / SF lag from a finished activity: MPXJ counts the lag from the data date "
-    "(twice, for FF); xerscope lets it expire from the actual dates, as for FS",
     "sf_progressed": "SF into progressed work, or from a finished activity: MPXJ's case table differs by "
     "status in ways not derived from a rule",
-    "lead_from_progressed": "a lead (negative lag) from finished work, or an FS / FF lead from started work "
-    "(SS / SF leads from started work agree while its remaining start is at the data date)",
-    "finished_into_started": "an FF / SS / SF link from a finished activity into started work",
     "lag_between_finished": "a lag still running on a link between two finished activities under Retained Logic: "
     "xerscope passes none of it back to the late dates; MPXJ takes it back. P6 output rules out the full lag only "
     "(docs/cpm.md)",
     "rsrc_calendar": "resource-dependent activity whose resources work another calendar: MPXJ starts it "
-    "on the activity calendar, xerscope on each resource's",
+    "on the activity calendar; xerscope takes the bound on the activity calendar, then places each assignment "
+    "from there on its resource's calendar (corpus H8-03 A1240)",
     "assignment_lag": "assignment lag on a resource-dependent activity: MPXJ leaves it out of the activity dates",
-    "free_float_lead": "free float of an activity with a lead to a successor",
-    "free_float_mandatory": "free float of an activity with a mandatory constraint",
     # Driving relationships (tests/test_driving.py). P6 does not export its Driving flag and the
     # corpus files leave TASKPRED.aref blank: P6 Professional's Relationships tab settles it, the
     # Driving column of the predecessors of corpus H1-01 A1130.
@@ -51,11 +45,6 @@ UNRESOLVED = {
     "measurements whose rows are not published (docs/cpm.md)",
     "driving_held_by_data_date": "a successor whose date no link reaches (the data date or its progress "
     "sets it): MPXJ marks its latest predecessor driving, xerscope none",
-    # Seen on the 3,978-activity network of tests/scale_network.py (2026-11-27). P6 settles how the
-    # neighbour's date is written (P6_SETTLED period_edge), not where this activity then falls.
-    "edge_on_another_calendar": "an activity linked to one whose date is written on a period edge "
-    "(P6_SETTLED period_edge), on a calendar that works between that edge and the other one (a 10 h day past "
-    "an 8 h day's 17:00, 7 days over a weekend): xerscope keeps the written instant, MPXJ takes the other edge",
 }
 
 
@@ -89,12 +78,39 @@ P6_SETTLED = {
     "applies them (corpus H3-02 A1050, H28-03, H28-04)",
     "mandatory_before_data_date": "a Mandatory Start or Finish that would put unstarted work before the data date: "
     "P6 never puts early dates there; MPXJ starts the work at the date (corpus)",
+    # Shapes the corpus scores as xerscope computes them on every activity that carries one.
+    "ff_sf_lag_from_finished": "FF / SF lag from a finished activity: MPXJ counts the lag from the data date "
+    "(twice, for FF); P6 lets it expire from the actual dates, as for FS (corpus H1-02 A1030)",
+    "finished_into_started": "an FF / SS / SF link from a finished activity into started work: MPXJ dates that "
+    "work otherwise than P6 (corpus H13-03 A1070)",
+    "lead_from_progressed": "a lead (negative lag) from finished work, or an FS / FF lead from started work: P6's "
+    "backward pass drops it, MPXJ differs by status (SS / SF leads from started work, lag from the Early Start, "
+    "agree: a lead lays nothing; corpus H1-08 A1190, A1200)",
+    "free_float_lead": "free float of an activity with a lead to a successor: P6 measures it to the successor "
+    "bound, MPXJ does not (corpus H1-10 A1110)",
+    "free_float_mandatory": "free float of an activity with a mandatory constraint: P6 gives unstarted work under "
+    "a primary Mandatory Start / Finish 0, MPXJ does not (corpus H19-02 A1170)",
+    "edge_on_another_calendar": "an activity linked to one whose date is written on a period edge (period_edge), "
+    "on a calendar that works between that edge and the other one (a 10 h day past an 8 h day's 17:00, 7 days "
+    "over a weekend): P6 keeps the written instant, MPXJ takes the other edge (corpus H2-11 A1070)",
 }
 SECOND_SLOT_AGREED = {"", "CS_MEOB"}  # no second constraint, or one MPXJ applies as P6 does
 DROPPED_UNDER_WAY = {"CS_MSOB", "CS_MANDSTART", "CS_MANDFIN"}
 # the dates of a successor that bound its predecessors through each link type, and the reverse
 LATE_BOUND_TYPES = {"ls": ("FS", "SS"), "lf": ("FF", "SF")}
 EARLY_BOUND_TYPES = {"es": ("SS", "SF"), "ef": ("FS", "FF")}
+
+
+def _progressed_link_patterns(links: pd.DataFrame, predecessor_status, successor_status) -> set[str]:
+    """Return the keys of P6_SETTLED that a link from finished or started work shows."""
+    is_from_finished = predecessor_status == "TK_Complete"
+    is_from_started = (predecessor_status == "TK_Active") & links["type"].isin(["FS", "FF"])
+    shown_by = {
+        "ff_sf_lag_from_finished": links["type"].isin(["FF", "SF"]) & (links["lag_hr"] != 0) & is_from_finished,
+        "lead_from_progressed": (links["lag_hr"] < 0) & (is_from_finished | is_from_started),
+        "finished_into_started": (links["type"] != "FS") & is_from_finished & (successor_status == "TK_Active"),
+    }
+    return {key for key, is_shown in shown_by.items() if is_shown.any()}
 
 
 def settled_patterns(snapshot) -> set[str]:
@@ -104,7 +120,7 @@ def settled_patterns(snapshot) -> set[str]:
     links = snapshot.relationships
     predecessor_status = links["pred_code"].map(task_status)
     successor_status = links["succ_code"].map(task_status)
-    patterns = set()
+    patterns = _progressed_link_patterns(links, predecessor_status, successor_status)
     if ((links["type"] == "SF") & (predecessor_status == "TK_Active") & (successor_status == "TK_NotStart")).any():
         patterns.add("sf_from_started")
     is_retained_logic = snapshot.options.get("progressed", "retained_logic") == "retained_logic"
@@ -174,7 +190,7 @@ def edges_written_apart(comparison: pd.DataFrame) -> pd.DataFrame:
 
 
 def edge_on_another_calendar(snapshot, comparison: pd.DataFrame) -> set[str]:
-    """Return the activities UNRESOLVED edge_on_another_calendar names.
+    """Return the activities P6_SETTLED edge_on_another_calendar names.
 
     An activity with a differing value, bound by a linked activity's date written apart
     (``edges_written_apart``: the predecessor of a late date, the successor of an early one), whose own
@@ -243,21 +259,8 @@ def unresolved_patterns(snapshot) -> set[str]:
     predecessor_status = links["pred_code"].map(task_status)
     successor_status = links["succ_code"].map(task_status)
     patterns = set()
-    if ((links["type"].isin(["FF", "SF"])) & (links["lag_hr"] != 0) & (predecessor_status == "TK_Complete")).any():
-        patterns.add("ff_sf_lag_from_finished")
     if ((links["type"] == "SF") & ((successor_status != "TK_NotStart") | (predecessor_status == "TK_Complete"))).any():
         patterns.add("sf_progressed")
-    is_lead = links["lag_hr"] < 0
-    if (
-        is_lead
-        & (
-            (predecessor_status == "TK_Complete")
-            | ((predecessor_status == "TK_Active") & links["type"].isin(["FS", "FF"]))
-        )
-    ).any():
-        patterns.add("lead_from_progressed")
-    if ((links["type"] != "FS") & (predecessor_status == "TK_Complete") & (successor_status == "TK_Active")).any():
-        patterns.add("finished_into_started")
     assignments = snapshot.assignments
     if not assignments.empty:
         is_resource_dependent = assignments["task_code"].map(tasks["task_type"]).eq("TT_Rsrc")
@@ -297,7 +300,7 @@ def _has_lag_running_between_finished(snapshot) -> bool:
 
 
 def excused_row(snapshot, task_code: str, field: str) -> str | None:
-    """UNRESOLVED key for a single value that differs for a known reason, else None."""
+    """P6_SETTLED key for a single free float that differs for a known reason, else None."""
     if field != "ff_hr":
         return None
     links = snapshot.relationships
@@ -428,7 +431,9 @@ def mpxj_unsupported(snapshot) -> list[str]:
 
 
 def mpxj_schedule(path: str | Path, project_code: str | None = None) -> pd.DataFrame:
-    """Recalculate ``path`` with MPXJ's PrimaveraScheduler: one row per activity (index task_code).
+    """Recalculate ``path`` with MPXJ's PrimaveraScheduler: one row per activity or WBS node.
+
+    The index is task_code, the WBS code for a WBS node.
 
     Columns ``es`` (remaining early start for started work, as P6 stores it), ``ef``,
     ``ls``, ``lf``, ``tf_hr``, ``ff_hr``. Input normalisation, neutral on a real P6 export:
@@ -450,8 +455,9 @@ def _scheduled_project(path: str | Path, project_code: str | None):
         project_code = build_snapshot(read_xer(path)).project_code
     mpxj_project = read_project(reader, path, project_code)
     mpxj_properties = mpxj_project.getProjectProperties()
-    _normalise_tasks(mpxj_project, mpxj_properties)
-    PrimaveraScheduler().schedule(mpxj_project, mpxj_properties.getStartDate())
+    with mpxj_call(path):
+        _normalise_tasks(mpxj_project, mpxj_properties)
+        PrimaveraScheduler().schedule(mpxj_project, mpxj_properties.getStartDate())
     return mpxj_project
 
 
@@ -580,7 +586,8 @@ def cpm_crosscheck(path: str | Path, project_code: str | None = None) -> pd.Data
 
     ``p6`` is what the file stores: the truth when P6 scheduled the file, otherwise
     placeholders (synthetic files), so judge ``xs_mpxj`` there. Dates agree only on the
-    same clock time; float on the same number of hours.
+    same clock time; float on the same number of hours. ``attrs["not_placed"]`` lists the open
+    activities MPXJ's result lacks: they have no row.
     """
     from ..analysis.schedule.cpm import CalendarAxes, axis_date_range, schedule
 
@@ -598,10 +605,11 @@ def cpm_crosscheck(path: str | Path, project_code: str | None = None) -> pd.Data
         "tf_hr": "total_float_hr_cnt",
         "ff_hr": "free_float_hr_cnt",
     }
+    is_left_aside = tasks.loc[xerscope_schedule.index, ["is_complete", "is_loe"]].any(axis=1)
+    open_codes = xerscope_schedule.index[~is_left_aside.to_numpy()]
+    not_placed = [task_code for task_code in open_codes if task_code not in mpxj_results.index]
     rows = []
-    for task_code in xerscope_schedule.index:
-        if tasks.at[task_code, "is_complete"] or tasks.at[task_code, "is_loe"] or task_code not in mpxj_results.index:
-            continue
+    for task_code in open_codes.difference(not_placed, sort=False):
         axis = axes.of(tasks.at[task_code, "clndr_id"])
         for field in CPM_FIELDS:
             xerscope_value = xerscope_schedule.at[task_code, "remaining_start" if field == "es" else field]
@@ -625,7 +633,7 @@ def cpm_crosscheck(path: str | Path, project_code: str | None = None) -> pd.Data
                     "mpxj_p6": same_value(mpxj_value, p6_value),
                 }
             )
-    return pd.DataFrame(
+    comparison = pd.DataFrame(
         rows,
         columns=[
             "task_code",
@@ -641,6 +649,10 @@ def cpm_crosscheck(path: str | Path, project_code: str | None = None) -> pd.Data
             "mpxj_p6",
         ],  # fmt: skip
     )
+    # typed even with no row: a column of objects does not select rows
+    comparison = comparison.astype(dict.fromkeys(["comparable", "xs_mpxj", "xs_mpxj_work", "xs_p6", "mpxj_p6"], bool))
+    comparison.attrs["not_placed"] = not_placed
+    return comparison
 
 
 def _is_same_work(axis, value, other) -> bool:

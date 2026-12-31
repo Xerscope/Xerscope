@@ -128,6 +128,7 @@ def p6_heldout_score(set_dir: str | Path, overlay: bool = True) -> pd.DataFrame:
     ``remaining_start``). Dates agree on the same clock time, floats within 0.01 h.
     ``resource_dependent`` marks activities P6's import re-sized. Every activity P6 scheduled is
     scored, one xerscope did not schedule as six values that differ; WBS summaries are left out.
+    A case file that is missing raises, naming it.
     """
     set_dir = Path(set_dir)
     p6_results = pd.read_csv(set_dir / "p6-results.csv")
@@ -135,14 +136,13 @@ def p6_heldout_score(set_dir: str | Path, overlay: bool = True) -> pd.DataFrame:
         p6_results[date_column] = pd.to_datetime(p6_results[date_column])
     rows: list[dict[str, Any]] = []
     for case, p6_activities in p6_results.groupby("case", sort=True):
-        if (set_dir / "cases" / f"{case}.xer").exists():
-            rows += _case_rows(set_dir, case, p6_activities, overlay)
+        rows += _case_rows(set_dir, case, p6_activities, overlay)
     return pd.DataFrame(rows, columns=SCORE_COLUMNS)
 
 
 def _case_rows(set_dir: Path, case: str, p6_activities: pd.DataFrame, overlay: bool) -> list[dict[str, Any]]:
-    """One case scheduled by xerscope and compared with what P6 gave for it; a single "error"
-    row when the case cannot be scheduled."""
+    """One case scheduled by xerscope and compared with what P6 gave for it. A case that cannot be
+    scheduled gives one "error" row with the reason, then its values as lost ones."""
     from ..analysis.schedule.cpm import CycleError, schedule
     from ..xer import build_snapshot, read_xer
 
@@ -150,17 +150,18 @@ def _case_rows(set_dir: Path, case: str, p6_activities: pd.DataFrame, overlay: b
     resized = _apply_p6_import(raw, set_dir / "p6-imported" / f"{case}.json") if overlay else []
     snapshot = build_snapshot(raw)
     case_columns = {"set": set_dir.name, "case": case, "options": _scheduling_options_label(snapshot)}
+    rows = []
     try:
         computed = schedule(snapshot).frame
     except (CycleError, ValueError) as error:
         cannot_schedule = dict(
             task_code="*", status="", field="error", p6=None, xerscope=str(error), agree=False, resource_dependent=False
         )
-        return [case_columns | cannot_schedule]
+        rows.append(case_columns | cannot_schedule)
+        computed = pd.DataFrame()  # no activity computed: every value of the case differs
     resource_dependent = set(resized) | set(snapshot.by_code.index[snapshot.by_code["task_type"] == "TT_Rsrc"])
     # xerscope schedules no WBS summary (Snapshot.activities): P6's dates for one are not scored
     wbs_summaries = set(snapshot.tasks.loc[snapshot.tasks["is_wbs_summary"], "task_code"])
-    rows = []
     for p6_activity in p6_activities.itertuples(index=False):
         if p6_activity.task_code in wbs_summaries:
             continue

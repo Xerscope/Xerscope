@@ -81,7 +81,7 @@ whatever the file holds:
 |---|---|
 | no `%E` line (cut short, still being copied) | `XerError` "incomplete file" |
 | a table written twice, or a table naming one column twice | `XerError` "appears twice" / "names column ... twice" (`xer/parser.py`) |
-| no `PROJECT` or no `TASK` table (or an empty one) | `XerError` "PROJECT or TASK table missing" (`_project_table`, also in `read_header`) |
+| no `PROJECT` or no `TASK` table, or one without a row | `XerError` "PROJECT or TASK table missing", or "table TASK has no row" (`_project_table`, also in `read_header`) |
 | used calendars of more than 6,000,000 working periods over the file's dates | `XerError` naming them (`bounded_time_axes`, CWE-770) |
 | a repeated `TASK.task_id`, `PROJWBS.wbs_id` or `CALENDAR.clndr_id` | `XerError` "has duplicate ..." (`_unique`) |
 | a repeated `ROLES.role_id` | first row kept, with a warning (`unique_rows`) |

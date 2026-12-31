@@ -13,18 +13,23 @@ Only fields with the *same meaning* in both readers are compared. Deliberately s
   instead.
 - MPXJ "Duration" is the at-completion duration, not P6's Original Duration.
 - ``TT_StartMile`` (a non-standard code) is a milestone for xerscope and not for MPXJ.
+
+MPXJ is handed the text xerscope decoded (``decode_xer``), in UTF-8: the choice of the file's
+encoding is the one step of the reading this comparison does not check.
 """
 
 from __future__ import annotations
 
 import math
 import os
+from contextlib import contextmanager
 from pathlib import Path
 
 import pandas as pd
 
 from ..config import DATETIME_FMT
 from ..xer import build_snapshot, read_xer
+from ..xer.parser import decode_xer
 
 _MPXJ_LAG_CALENDAR = {
     "rcal_Predecessor": "PREDECESSOR",
@@ -67,9 +72,31 @@ def start_jvm():
     return PrimaveraXERFileReader
 
 
+class MpxjError(ValueError):
+    """MPXJ stopped on a file: the message names the file and gives MPXJ's reason."""
+
+
+@contextmanager
+def mpxj_call(path: Path):
+    """Turn a Java exception raised while MPXJ works on ``path`` into ``MpxjError``."""
+    import jpype
+
+    try:
+        yield
+    except jpype.JException as error:
+        raise MpxjError(f"{path}: MPXJ stops on this file: {error}") from error
+
+
 def read_project(reader_class, path: Path, project_code: str):
     """The project xerscope analyses: files can hold several, MPXJ reads the first by default."""
-    mpxj_projects = list(reader_class().readAll(str(path)))
+    import jpype
+
+    text, _ = decode_xer(path.read_bytes())
+    reader = reader_class()
+    reader.setCharset(jpype.JClass("java.nio.charset.Charset").forName("UTF-8"))
+    with mpxj_call(path):
+        xer_stream = jpype.JClass("java.io.ByteArrayInputStream")(text.encode("utf-8"))
+        mpxj_projects = list(reader.readAll(xer_stream))
     for mpxj_project in mpxj_projects:
         if str(mpxj_project.getProjectProperties().getProjectID()) == project_code:
             return mpxj_project

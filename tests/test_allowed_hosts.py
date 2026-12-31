@@ -30,7 +30,7 @@ def _launch(port, log, monkeypatch) -> subprocess.Popen:
     for name in ("STREAMLIT_SERVER_ALLOWED_HOSTS", "XERSCOPE_SIGN_IN"):
         monkeypatch.delenv(name, raising=False)
     launched = {}
-    monkeypatch.setattr(cli.subprocess, "call", lambda command, **options: launched.update(options, args=command))
+    monkeypatch.setattr(cli, "_serve", lambda command, **options: launched.update(options, args=command))
     cli.main(["app", "--port", str(port)])
     return subprocess.Popen(**launched, stdout=log, stderr=log)
 

@@ -19,8 +19,8 @@ read.
 
 A remote deployment never shows that field: with `XERSCOPE_DATA_LOCKED` the window offers no
 folder field and no upload, only the files of `XERSCOPE_DATA` (ADR-0025). A local instance,
-though, can be exposed to another user of the same machine (`xerscope app --host 0.0.0.0`), who
-could then point it at any readable tree. CodeQL (ADR-0028) reported the two reads as path
+though, can be exposed to another user of the same machine (`xerscope app --host 0.0.0.0` with
+`XERSCOPE_DATA_LOCKED=false`), who could then point it at any readable tree. CodeQL (ADR-0028) reported the two reads as path
 injection, "Uncontrolled data used in path expression", severity high.
 
 ## Options considered

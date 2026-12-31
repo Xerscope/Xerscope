@@ -32,6 +32,9 @@ Streamlit from the app folder, `cli._cmd_app`):
 
 - `[server] address = "localhost"`; `xerscope app --host` defaults to `localhost` and passes it as
   `--server.address`; `0.0.0.0` "exposes your schedules to the network" (its help text);
+- with a `--host` that is not the loopback, `xerscope app` sets `XERSCOPE_DATA_LOCKED=true` unless the variable is
+  set (no folder field, no upload, no Debug page; ADP-15). It is not a sign-in. `compose.yaml` sets `false`: the
+  image listens on `0.0.0.0` behind a port published on the loopback;
 - `enableXsrfProtection = true`, `enableCORS = true`;
 - `[browser] gatherUsageStats = false`, also passed on the command line;
 - `[client] disableDataExport = true` (no CSV download or clipboard copy from a table; ADR-0023)

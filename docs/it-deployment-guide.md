@@ -593,7 +593,7 @@ Table 16 lists the environment variables that the app's code reads.
 | `XERSCOPE_BASELINE` | Unset | A separate baseline file. Set by `--baseline`. A commented line in both Compose files |
 | `XERSCOPE_STANDARDS` | Unset; `/data` in option C | Folder of your own standards (`*.toml`), read at each page draw. Set by `--standards` |
 | `XERSCOPE_FOLDER_ROOT` | Unset | Root under which a typed folder is read; else `XERSCOPE_DATA`, else the home directory |
-| `XERSCOPE_DATA_LOCKED` | Unset; `"true"` in option C | With `1`, `true` or `yes` (any case): no folder field, no `.xer` or baseline upload, no Debug page |
+| `XERSCOPE_DATA_LOCKED` | Unset; `"false"` in option B, `"true"` in option C; `xerscope app` sets `true` when unset and `--host` is not this computer | With `1`, `true` or `yes` (any case): no folder field, no `.xer` or baseline upload, no Debug page |
 | `XERSCOPE_SIGN_IN` | Unset; `required` in option C | `required`: no page without a reader named by the sign-in proxy. Any other value, or a reader named while it is unset: no page at all |
 | `XERSCOPE_READERS` | Unset; `/readers/emails.txt` in option C | The readers file, one reader's `sub` (the identity provider's account identifier) per line, checked at each interaction and HTTP request when the sign-in is required ([deploy.md](deploy.md) §3) |
 | `XERSCOPE_ISSUER`, `XERSCOPE_OIDC_CLIENT_ID` | Unset; in option C `https://<XERSCOPE_AUTH_HOST>` and the value of `deploy/.env` | Whose ID tokens the app accepts, and for which client. Without both, every token is refused |
@@ -914,7 +914,7 @@ the administrator's passkey, the client of oauth2-proxy and the readers. Then:
 
 To stop option B or C, run `docker compose down`. In option C the volumes stay, so the two nodes keep their
 identities; every reader signs in again. To stop option A, press `Ctrl+C` in the terminal: Streamlit prints
-`Stopping...`, then Python prints a traceback that ends with `KeyboardInterrupt`.
+`Stopping...`; on Windows, Python then prints a traceback that ends with `KeyboardInterrupt`.
 
 To change a setting of option C, edit `deploy/.env`, then run `docker compose up -d` again: Compose recreates the services
 whose configuration changed. After the change of a mounted file, a secret or a certificate, run

@@ -334,6 +334,16 @@ PINNED = {
     "resource-dependent work under an expected finish: the second placement is the early start": [
         ("H23", "H23-12", "A1230", "early_start")
     ],
+    # the shapes of P6_SETTLED (verify/mpxj_cpm.py) where MPXJ's value is another than P6's
+    "FF lag from a finished activity expires from the actual dates": [("H1", "H1-02", "A1030", "early_start")],
+    "SS from a finished activity into started work": [("H13", "H13-03", "A1070", "early_start")],
+    "lead from started work: its two ends": [
+        ("H1", "H1-08", "A1200", "early_finish"),
+        ("H1", "H1-08", "A1190", "late_finish"),
+    ],
+    "free float with a lead to a successor": [("H1", "H1-10", "A1110", "free_float_hr")],
+    "free float under a Mandatory Start": [("H19", "H19-02", "A1170", "free_float_hr")],
+    "a date written on a period edge, another calendar working past it": [("H2", "H2-11", "A1070", "early_start")],
     "SF from a started predecessor applies": [("H1", "H1-08", "A1240", "early_start")],
     "expected finish before the early start: remaining 0": [("H1", "H1-02", "A1170", "early_finish")],
     "expected finish with an FF predecessor, later than its bound": [("H4", "H4-10", "A1040", "early_finish")],

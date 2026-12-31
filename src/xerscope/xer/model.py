@@ -408,9 +408,12 @@ def _project_table(raw: RawXer, warnings: list[LoadWarning]) -> pd.DataFrame:
     A date with a time zone is blanked with a warning, as in TASK. On a copy: the header and the
     snapshot are both read from ``raw``, and each must warn.
     """
-    projects = raw.table("PROJECT").copy()
-    if projects.empty or raw.table("TASK").empty:
+    if not {"PROJECT", "TASK"} <= set(raw.tables):
         raise XerError(f"{raw.source}: PROJECT or TASK table missing")
+    for name in ("PROJECT", "TASK"):
+        if raw.table(name).empty:
+            raise XerError(f"{raw.source}: table {name} has no row")
+    projects = raw.table("PROJECT").copy()
     _require(projects, raw.source, "PROJECT", ["proj_id"])
     dates = [column for column in projects.columns if column.endswith("_date")]
     projects = validate.blank_timezones(projects, dates, "PROJECT", raw.source, warnings)

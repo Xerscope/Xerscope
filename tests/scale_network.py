@@ -18,12 +18,12 @@ Two kinds of value are written to the file:
   generator's records (tests/test_scale_random_network.py, one function per check). They are not
   a recalculation: INT-01 would flag them, and P6 replaces them at the first F9.
 
-The network avoids the P6_SETTLED link shapes and the UNRESOLVED ones but one (``supported_link``).
+The network avoids the P6_SETTLED link shapes and the UNRESOLVED ones (``supported_link``).
 It carries the constraint and period-edge rules P6 settled against MPXJ
-(``crosscheck.settled_activities``, ``edges_written_apart``) and the open question
-``edge_on_another_calendar``, each on ten activities at least, as are the SS leads out of work held
-past the data date (P6 and MPXJ start the successor at the remaining start); the activities of the
-open question are listed for a P6 reading in tests/test_scale_random_network.py.
+(``crosscheck.settled_activities``, ``edges_written_apart``, ``edge_on_another_calendar``), each on
+ten activities at least, as are the SS leads out of work held past the data date (P6 and MPXJ start
+the successor at the remaining start); the activities of edge_on_another_calendar are listed in
+tests/test_scale_random_network.py.
 
     PYTHONPATH=src:tests python tests/scale_network.py OUT.xer [SEED]           # the network
     PYTHONPATH=src:tests python tests/scale_network.py OUT.xer [SEED] --loops   # with loops (INT-04)
@@ -523,7 +523,7 @@ def _is_in_sequence(predecessors) -> bool:
 
 def supported_link(link: Link, activities: dict[str, Activity]) -> Link:
     """The link with its type or lag changed where it would meet a shape MPXJ and xerscope read
-    differently and no P6 reading settles (crosscheck.UNRESOLVED, P6_SETTLED):
+    differently (crosscheck.UNRESOLVED, or settled by P6 against MPXJ in P6_SETTLED):
 
     - an SF link only between two activities not started (``sf_progressed``, ``sf_from_started``);
     - no FF, SS or SF link from a completed activity into a started one (``finished_into_started``);
@@ -808,7 +808,7 @@ class ShapeUnits:
         self.link(lead_successor.code, "Z9999")
 
     def edge_on_another_calendar(self, clndr_id: str) -> None:
-        """UNRESOLVED edge_on_another_calendar. A 7-day activity of 8 days of 10 h, under a Finish On or
+        """P6_SETTLED edge_on_another_calendar. A 7-day activity of 8 days of 10 h, under a Finish On or
         Before on a Monday at 15:00, has its late start on a Sunday at 15:00; through an SS link it binds
         the late start of an 8 h activity, which falls outside the 8 h week and is written on a period
         edge (P6_SETTLED period_edge). That activity's FS predecessor works between the two edges (on

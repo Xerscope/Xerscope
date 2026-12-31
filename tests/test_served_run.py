@@ -76,7 +76,7 @@ class Server:
         for name, value in settings.items():
             monkeypatch.setenv(name, value)
         launched = {}
-        monkeypatch.setattr(cli.subprocess, "call", lambda command, env, cwd: launched.update(c=command, e=env, d=cwd))
+        monkeypatch.setattr(cli, "_serve", lambda command, env, cwd: launched.update(c=command, e=env, d=cwd))
         cli.main(["app", "--port", str(self.port)])
         monkeypatch.undo()
         self.log = folder / "server.log"

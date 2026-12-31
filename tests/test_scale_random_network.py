@@ -30,10 +30,10 @@ the same file. A difference is accepted only where ``excused_row`` names it, or 
 through the links (successors for early dates, predecessors for late dates) from an activity that
 carries a named shape: MPXJ's dates contradicting its logic (``mpxj_inconsistent``), a constraint
 rule P6 settled against MPXJ (``settled_activities``: second_constraint, constraint_under_way,
-mandatory_before_data_date), or the open question ``edge_on_another_calendar``
-(UNRESOLVED), whose activities are pinned below for a P6 reading. Each
-shape, and P6_SETTLED period_edge, is carried by ten activities at least. No other UNRESOLVED shape is
-in the network. Needs Java and the built scheduler, skipped otherwise as tests/test_crosscheck_mpxj.py.
+mandatory_before_data_date), or ``edge_on_another_calendar`` (P6_SETTLED), whose activities are
+pinned below. Each shape, and P6_SETTLED period_edge, is carried by ten activities at least. No
+UNRESOLVED shape is in the network. Needs Java and the built scheduler, skipped otherwise as
+tests/test_crosscheck_mpxj.py.
 
 **Into P6.** P6's own recalculation is the best oracle for the dates. Write the file with
 ``PYTHONPATH=src:tests python tests/scale_network.py scale.xer``, import it in P6 Professional
@@ -751,9 +751,9 @@ def mpxj_comparison(xc, network, tmp_path_factory):
     return snapshot, compared, differences, origins
 
 
-# The activities of the UNRESOLVED shape on this network, for a P6 reading: import the file
-# (tests/scale_network.py), schedule (F9), and read the late dates of each (B0363 the late finish,
-# C0482 the early dates: it follows an early finish written on an edge).
+# The activities of edge_on_another_calendar on this network. To read one in P6: import the file
+# (tests/scale_network.py), schedule (F9), and read its late dates (B0363 the late finish, C0482 the
+# early dates: it follows an early finish written on an edge).
 EDGE_ON_ANOTHER_CALENDAR = {
     "B0363", "C0482", "H0417",
     "K0051", "K0054", "K0057", "K0060", "K0063", "K0066", "K0069", "K0072", "K0075", "K0078",
@@ -773,8 +773,8 @@ PLANTED_CARRIERS = {
 def test_cpm_agrees_with_mpxj_activity_by_activity(xc, network, mpxj_comparison):
     """Every date and float of every open activity equal to MPXJ's, to the working minute, except the
     differences that follow (through the links) from an activity carrying a named shape: an MPXJ
-    self-contradiction, a P6_SETTLED constraint rule, or the open question edge_on_another_calendar.
-    No UNRESOLVED shape otherwise, no option MPXJ does not model."""
+    self-contradiction, a P6_SETTLED constraint rule, or P6_SETTLED edge_on_another_calendar.
+    No UNRESOLVED shape, no option MPXJ does not model."""
     snapshot, compared, differences, origins = mpxj_comparison
     assert xc.mpxj_unsupported(snapshot) == []
     assert xc.unresolved_patterns(snapshot) == set()
@@ -788,8 +788,8 @@ def test_cpm_agrees_with_mpxj_activity_by_activity(xc, network, mpxj_comparison)
 @pytest.mark.oracle("mpxj")
 def test_each_named_shape_is_carried_by_ten_activities_at_least(xc, mpxj_comparison):
     """Every shape the comparison may excuse is carried often enough to be exercised: the four constraint
-    and edge rules P6 settled (period_edge: the activities with a date written on the other edge) and the
-    open question, pinned to the activities listed for the P6 reading."""
+    and edge rules P6 settled (period_edge: the activities with a date written on the other edge), and
+    edge_on_another_calendar pinned to the activities listed above."""
     _, compared, _, origins = mpxj_comparison
     carriers = {**origins, "period_edge": set(xc.edges_written_apart(compared)["task_code"])}
     for shape in ("period_edge", "second_constraint", "constraint_under_way", "mandatory_before_data_date",

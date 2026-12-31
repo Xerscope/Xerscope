@@ -26,12 +26,13 @@ from .verify.mpxj_cpm import (
     settled_patterns,
     unresolved_patterns,
 )
-from .verify.mpxj_reader import compare_file, compare_paths
+from .verify.mpxj_reader import MpxjError, compare_file, compare_paths
 from .verify.p6_corpus import p6_heldout_score
 
 __all__ = [
     "CPM_FIELDS",
     "P6_SETTLED",
+    "MpxjError",
     "UNRESOLVED",
     "compare_file",
     "compare_paths",

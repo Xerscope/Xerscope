@@ -178,11 +178,14 @@ column for Check Schedule settings, so they are not read from the file.
 ### Comparing with a P6 Check Schedule report
 
 `xerscope check file.xer --standard P6 --baseline BL.xer --flagged out/` writes one CSV per file
-and check that found something (`<file>_<id>.csv`) with the activities (or relationships) found, to
-diff against the report's lists; `--out results.csv` writes every result of every file.
+and check (`<file>_<id>.csv`) with the items to correct: the activities (or relationships) found, or, for
+a check with a minimum target, those that miss it (relationship types: those not FS; BEI: due and not
+completed), to diff against the report's lists. A check of the run that lists nothing removes the file of
+that name an earlier run left. `--out results.csv` writes every result of every file.
 `--expect report.csv` compares the counts: a CSV with columns `id,found,total` (plus `file`
 when several files are checked) typed from the report's summary; every line is printed as
-expected / got and the command exits 1 on any difference. Exit codes of `check`: 0, 1 when
+expected / got and the command exits 1 on any difference. The separator is a comma, a semicolon or a tab;
+a file that holds no count is refused (exit code 2). Exit codes of `check`: 0, 1 when
 `--expect` finds a difference or a result has a status `--fail-on` names (`fail`: a failed check or one
 whose rule raised, status `error`; `error`: the latter only; default `none`; `n/a` never), 2 for a usage or input
 error (no such file, unreadable XER or CSV, invalid standard), reported as one

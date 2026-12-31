@@ -6,11 +6,13 @@
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import math
 import os
 import subprocess
 import sys
 import time
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 
@@ -29,6 +31,48 @@ FAIL_ON = {"none": set(), "fail": {"fail", "error"}, "error": {"error"}}
 # can then tell a schedule that misses the standard from a file that could not be read.
 INPUT_ERROR = 2
 DALUX_LISTED = 20  # how many room and lot pairs `dalux --xer` lists as not linked
+
+
+# What a terminal obeys rather than shows (C0, DEL, C1), the line feed and the tab left aside: written as \xNN, so
+# that a name of a file cannot erase or repaint what was printed (CWE-150).
+SHOWN_CONTROLS = {code: f"\\x{code:02x}" for code in [*range(32), *range(127, 160)] if chr(code) not in "\n\t"}
+
+
+class _TerminalStream:
+    """Stdout or stderr as the command line writes them: control characters visible, and a reader that closes the
+    pipe (``| head``) ends the printing only, so the files are written and the exit code is the command's own."""
+
+    def __init__(self, stream) -> None:
+        self._stream = stream
+
+    def write(self, text: str) -> int:
+        self._send(self._stream.write, text.translate(SHOWN_CONTROLS))
+        return len(text)
+
+    def flush(self) -> None:
+        self._send(self._stream.flush)
+
+    def _send(self, operation, *values) -> None:
+        try:
+            operation(*values)
+        except BrokenPipeError:  # as the Python documentation of signal does: what follows goes nowhere
+            with open(os.devnull, "wb") as nowhere:
+                os.dup2(nowhere.fileno(), self._stream.fileno())
+
+    def __getattr__(self, name: str):
+        return getattr(self._stream, name)
+
+
+def _shown(stream) -> _TerminalStream | None:
+    """A stream the caller closed stays None: ``print`` to it writes nothing."""
+    return None if stream is None else _TerminalStream(stream)
+
+
+def _flush_streams() -> None:
+    """Flush stdout and stderr, where the caller left them open."""
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None:
+            stream.flush()
 
 
 def fail(message: str) -> NoReturn:
@@ -76,6 +120,28 @@ def _need_distinct_outputs(files: list[Path], option: str) -> None:
             fail(f"{option} needs distinct file names: {other} and {path}")
 
 
+def _need_folder(path: str) -> None:
+    """Stop when a file is given where the folder of the updates is expected."""
+    if Path(path).expanduser().is_file():
+        fail(f"{path}: is a file, give the folder of the updates")
+
+
+def _whole_number(least: int, most: int | None = None):
+    """Return the argparse type of a whole number from ``least``, up to ``most`` when it is given."""
+    expected = f"a whole number of {least} or more" if most is None else f"a whole number from {least} to {most}"
+
+    def whole_number(text: str) -> int:
+        try:
+            number = int(text)
+        except ValueError:
+            number = least - 1
+        if number < least or (most is not None and number > most):
+            raise argparse.ArgumentTypeError(f"{text!r} is not {expected}")
+        return number
+
+    return whole_number
+
+
 def _add_paths(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("paths", nargs="+")
 
@@ -89,9 +155,9 @@ def _add_out(parser: argparse.ArgumentParser, help_text: str) -> None:
 
 
 def _write_csv(frame, path, *, index: bool = False) -> None:
-    from .export import csv_bytes
+    from .export import csv_bytes, write_output
 
-    Path(path).write_bytes(csv_bytes(frame, index=index))
+    write_output(path, csv_bytes(frame, index=index))
 
 
 def _cmd_app(args: argparse.Namespace) -> int:
@@ -111,6 +177,7 @@ def _cmd_app(args: argparse.Namespace) -> int:
     names_of_this_computer = ("localhost", "127.0.0.1", "::1")
     if args.host in names_of_this_computer:
         env.setdefault("STREAMLIT_SERVER_ALLOWED_HOSTS", " ".join(names_of_this_computer))
+    _lock_off_this_computer(env, args.host)
     # with a sign-in, the same app behind a check of every HTTP request (app/remote_server.py)
     script = REMOTE_APP_PATH if env.get("XERSCOPE_SIGN_IN", "").strip() else APP_PATH
     cmd = [
@@ -128,18 +195,55 @@ def _cmd_app(args: argparse.Namespace) -> int:
     ]
     # Streamlit reads .streamlit/config.toml from the working directory: run from the app
     # folder so the packaged theme and server settings apply wherever xerscope is started.
-    return subprocess.call(cmd, env=env, cwd=APP_PATH.parent)
+    return _serve(cmd, env=env, cwd=APP_PATH.parent)
+
+
+def _is_loopback(host: str) -> bool:
+    """Say whether only this computer can reach ``host``; a name other than localhost may be any interface."""
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _lock_off_this_computer(env: dict[str, str], host: str) -> None:
+    """Start the app locked (``app.base.session.data_locked``) when others can reach it, unless the variable is set
+    (docs/engineering-standards.md, ADP-15)."""
+    if "XERSCOPE_DATA_LOCKED" in env or _is_loopback(host):
+        return
+    env["XERSCOPE_DATA_LOCKED"] = "true"
+    print(
+        f"xerscope: {host} may be reached from other computers: no folder field, no upload, no Debug page. "
+        "Set XERSCOPE_DATA_LOCKED=false to keep them.",
+        file=sys.stderr,
+    )
+
+
+def _serve(command: list[str], env: dict[str, str], cwd: Path) -> int:
+    """Run the server ``command`` and return its exit code.
+
+    On POSIX it takes the place of this process, so a signal sent to ``xerscope app`` (kill, ``docker stop``,
+    where it is process 1) reaches Streamlit, which stops. On Windows it runs as a child: exec returns at once there.
+    """
+    if os.name == "posix":
+        _flush_streams()
+        os.chdir(cwd)
+        os.execve(command[0], command, env)
+    return subprocess.call(command, env=env, cwd=cwd)
 
 
 def _args_app(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--data", help="folder of weekly .xer files listed at start (tick them in Files to read)")
     parser.add_argument("--baseline", help="baseline .xer, or a P6 XML export holding the baseline")
     parser.add_argument("--standards", help="folder of your own standard .toml files")
-    parser.add_argument("--port", type=int, default=8501)
+    parser.add_argument("--port", type=_whole_number(1, 65535), default=8501)
     parser.add_argument(
         "--host",
         default="localhost",
-        help="interface to listen on; default localhost. 0.0.0.0 exposes your schedules to the network",
+        help="interface to listen on; default localhost. 0.0.0.0 exposes your schedules to the network; with another "
+        "interface than this computer's own, the app starts without folder field nor upload (XERSCOPE_DATA_LOCKED)",
     )
 
 
@@ -237,12 +341,16 @@ def _args_check(parser: argparse.ArgumentParser) -> None:
     _add_project(parser)
     _add_out(parser, "write all results to this CSV")
     parser.add_argument(
-        "--flagged", metavar="DIR", help="write the items found by each check, one CSV per file and check"
+        "--flagged",
+        metavar="DIR",
+        help="write the items to correct, one CSV per file and check: those found, or, for a minimum target, "
+        "those that miss it",
     )
     parser.add_argument(
         "--expect",
         metavar="CSV",
-        help="counts typed from P6's Check Schedule summary (id,found,total[,file]); exit 1 on a difference",
+        help="counts typed from P6's Check Schedule summary (id,found,total[,file]); exit 1 on a difference, "
+        "2 when it holds no count",
     )
     parser.add_argument(
         "--fail-on",
@@ -300,11 +408,20 @@ def _cmd_check(args: argparse.Namespace) -> int:
 
 
 def _write_flagged(results, out_dir: Path, file_stem: str) -> None:
-    """The items behind each count, one CSV per check that found some: to diff against P6's own lists."""
-    out_dir.mkdir(parents=True, exist_ok=True)
+    """The items to correct, one CSV per check that lists some: those found, or, for a minimum target, those
+    that miss it. To diff against P6's own lists.
+
+    A check of this run that lists nothing removes the file of its name, which an earlier run left.
+    """
+    from .export import make_owner_only_folder
+
+    make_owner_only_folder(out_dir)
     for result in results:
-        if not result.flagged.empty:
-            _write_csv(result.flagged, out_dir / f"{file_stem}_{result.metric.id}.csv")
+        listed = out_dir / f"{file_stem}_{result.metric.id}.csv"
+        if result.flagged.empty:
+            listed.unlink(missing_ok=True)
+        else:
+            _write_csv(result.flagged, listed)
 
 
 def _check_exit_code(every_result, expect_csv: str | None, fail_on: str) -> int:
@@ -319,31 +436,58 @@ def _check_exit_code(every_result, expect_csv: str | None, fail_on: str) -> int:
     return 0
 
 
+def _expected_counts(expect_csv: str, run_ids):
+    """Return the counts typed in ``expect_csv`` (comma, semicolon or tab), its ids as the run writes them.
+
+    Stops when the file cannot be read, lacks a column, holds a count that is not a whole number, or no count."""
+    import csv
+
+    import pandas as pd
+
+    from .analysis.quality.checks import checked_counts
+
+    try:
+        typed = pd.read_csv(expect_csv, sep=None, engine="python", dtype=str, encoding="utf-8-sig")
+    except (ValueError, csv.Error) as exc:  # pandas.errors.ParserError is a ValueError
+        fail(f"{expect_csv}: not a readable CSV: {exc}")
+    typed = typed.rename(columns=str.strip)
+    missing = {"id", "found", "total"} - set(typed.columns)
+    if missing:
+        fail(f"{expect_csv}: columns {', '.join(sorted(missing))} missing")
+    try:
+        counts = checked_counts(typed)
+    except ValueError as exc:
+        fail(f"{expect_csv}: found and total must be whole numbers: {exc}")
+    if counts[["found", "total"]].isna().all(axis=None):
+        fail(f"{expect_csv}: no count to compare")
+    # an id typed in another case; one that no check of the run bears stays as typed
+    by_upper = {run_id.upper(): run_id for run_id in run_ids}
+    counts["id"] = [
+        typed_id if typed_id in run_ids else by_upper.get(typed_id.upper(), typed_id) for typed_id in counts["id"]
+    ]
+    if "file" in typed.columns:
+        counts["file"] = typed["file"].str.strip()
+    return counts
+
+
 def _expect_differs(results, expect_csv: str) -> bool:
     """Compare found / total with the counts typed from a P6 Check Schedule summary.
 
     The CSV has columns id, found, total, and file when several files were checked (the
     file name without its folder). Prints every expected line as expected / got."""
-    import pandas as pd
-
     from .analysis import compare_counts
 
-    try:
-        expected = pd.read_csv(expect_csv, dtype={"id": str, "file": str}).rename(columns=str.strip)
-    except ValueError as exc:  # pandas.errors.ParserError is a ValueError
-        fail(f"{expect_csv}: not a readable CSV: {exc}")
-    missing = {"id", "found", "total"} - set(expected.columns)
-    if missing:
-        fail(f"{expect_csv}: columns {', '.join(sorted(missing))} missing")
+    run_ids = set(results["id"])
+    expected = _expected_counts(expect_csv, run_ids)
     keys = ["file", "id"] if "file" in expected.columns else ["id"]
     if "file" not in expected.columns and results["file"].nunique() > 1:
         fail(f"{expect_csv}: add a 'file' column, {results['file'].nunique()} files were checked")
-    try:
-        merged = compare_counts(results, expected, keys)
-    except (ValueError, TypeError) as exc:  # pyarrow.lib.ArrowInvalid is a ValueError
-        fail(f"{expect_csv}: found and total must be whole numbers: {exc}")
+    merged = compare_counts(results, expected, keys)
     print(f"\nExpected (from {expect_csv}) vs xerscope:")
     print(merged.to_string(index=False))
+    unknown = sorted(set(merged["id"]) - run_ids)
+    if unknown:
+        print(f"not a check of this run: {', '.join(unknown)}", file=sys.stderr)
     bad = int((~merged["match"]).sum())
     print(f"\n{bad} difference(s)" if bad else "\nall counts match", file=sys.stderr if bad else sys.stdout)
     return bad > 0
@@ -389,42 +533,51 @@ def _args_recalc(parser: argparse.ArgumentParser) -> None:
     _add_project(parser)
     _add_out(parser, "write the recalculated dates and float to this CSV")
     parser.add_argument("--report", action="store_true", help="group the differences by activity shape")
-    parser.add_argument("--show", type=int, default=20, help="differences to print")
+    parser.add_argument("--show", type=_whole_number(0), default=20, help="differences to print")
 
 
 def _cmd_recalc(args: argparse.Namespace) -> int:
-    from .analysis.schedule.cpm import compare_assignments, compare_with_stored, schedule
-    from .xer import load_snapshot
-
     paths = _expand(args.paths)
     if args.out and len(paths) > 1:
         _need_distinct_outputs(paths, "--out")
-    for path in paths:
-        snapshot = load_snapshot(path, args.project)
-        # the leveling line is printed with the recalculation's own warnings, below
-        _print_load_warnings([str(line) for line in snapshot.load_warnings if not _is_leveling(line.message)])
+    # several files, given or found in a folder: one CSV each, named after its file
+    return max([_recalculate_file(path, args, len(paths) == 1) for path in paths])
+
+
+def _recalculate_file(path: Path, args: argparse.Namespace, is_only_file: bool) -> int:
+    """Recalculate one file and print the comparison. The exit code of the file: ``INPUT_ERROR``, said on stderr,
+    when it cannot be scheduled."""
+    from .analysis.schedule.cpm import ScheduleError, compare_assignments, compare_with_stored, schedule
+    from .xer import load_snapshot
+
+    snapshot = load_snapshot(path, args.project)
+    # the leveling line is printed with the recalculation's own warnings, below
+    _print_load_warnings([str(line) for line in snapshot.load_warnings if not _is_leveling(line.message)])
+    try:
         recalculated = schedule(snapshot)
-        comparison = compare_with_stored(snapshot, recalculated)
-        stored = comparison[comparison["stored"].notna()]
-        print(
-            f"\n{path.name} · {len(snapshot.activities)} activities"
-            f" · data date {_when(snapshot.data_date, DATETIME_FMT)}"
-            f" · recalculated finish {_when(recalculated.finish, DATETIME_FMT)}"
-        )
-        if stored.empty:
-            print("  no stored dates to compare (never scheduled in P6?)")
-        else:
-            _print_stored_dates(snapshot, comparison, stored, args.show, args.report)
-        _print_stored_assignment_dates(compare_assignments(snapshot, recalculated), args.show)
-        leveling = [str(line) for line in snapshot.load_warnings if _is_leveling(line.message)]
-        for warning in recalculated.warnings + leveling:
-            print(f"  warning: {warning}")
-        if args.out:
-            out = recalculated.frame.join(snapshot.activities.set_index("task_code")[["task_name"]])
-            one_file = len(paths) == 1  # several files, given or found in a folder: one CSV each, named after its file
-            dest = Path(args.out) if one_file else Path(args.out).with_name(f"{path.stem}_{Path(args.out).name}")
-            _write_csv(out, dest, index=True)
-            print(f"  written {dest}")
+    except ScheduleError as error:  # this file only: the next ones are still recalculated
+        print(f"xerscope: {path}: {error}", file=sys.stderr)
+        return INPUT_ERROR
+    comparison = compare_with_stored(snapshot, recalculated)
+    stored = comparison[comparison["stored"].notna()]
+    print(
+        f"\n{path.name} · {len(snapshot.activities)} activities"
+        f" · data date {_when(snapshot.data_date, DATETIME_FMT)}"
+        f" · recalculated finish {_when(recalculated.finish, DATETIME_FMT)}"
+    )
+    if stored.empty:
+        print("  no stored dates to compare (never scheduled in P6?)")
+    else:
+        _print_stored_dates(snapshot, comparison, stored, args.show, args.report)
+    _print_stored_assignment_dates(compare_assignments(snapshot, recalculated), args.show)
+    leveling = [str(line) for line in snapshot.load_warnings if _is_leveling(line.message)]
+    for warning in recalculated.warnings + leveling:
+        print(f"  warning: {warning}")
+    if args.out:
+        out = recalculated.frame.join(snapshot.activities.set_index("task_code")[["task_name"]])
+        dest = Path(args.out) if is_only_file else Path(args.out).with_name(f"{path.stem}_{Path(args.out).name}")
+        _write_csv(out, dest, index=True)
+        print(f"  written {dest}")
     return 0
 
 
@@ -436,7 +589,8 @@ def _print_stored_dates(snapshot, comparison, stored, show: int, by_shape: bool)
     wrong = stored[~stored["agree"]]
     if wrong.empty:
         return
-    print(wrong.head(show).to_string(index=False))
+    if show:
+        print(wrong.head(show).to_string(index=False))
     if by_shape:
         from .verify.shapes import difference_report
 
@@ -456,7 +610,7 @@ def _print_stored_assignment_dates(comparison, show: int) -> None:
         f"{int(stored['agree'].sum())} / {len(stored)} stored dates identical"
     )
     wrong = stored[~stored["agree"]]
-    if len(wrong):
+    if len(wrong) and show:
         print(wrong.head(show).to_string(index=False))
 
 
@@ -474,12 +628,26 @@ def _cmd_changelog(args: argparse.Namespace) -> int:
 
     old, new = load_snapshot(args.old, args.project), load_snapshot(args.new, args.project)
     _print_load_warnings(old.warnings + new.warnings + [str(line) for line in project_code_warnings([old, new])])
+    _print_compared_files(old, new)
     log = changelog(old, new)
-    print(summary(log).to_string(index=False))
+    counts = summary(log)
+    # the project's own dates and totals are in the CSV only: a new status date is not counted here
+    print("no change (the project's dates and totals aside)" if counts.empty else counts.to_string(index=False))
     if args.out:
         _write_csv(log, args.out)
         print(f"\nwritten {args.out} ({len(log)} changes)")
     return 0
+
+
+def _print_compared_files(old: Snapshot, new: Snapshot) -> None:
+    """Say which files, projects and data dates are compared, and warn when the older one comes second."""
+    named = [
+        f"{Path(update.source).name} ({update.project_code}, data date {_when(update.data_date)})"
+        for update in (old, new)
+    ]
+    print(" -> ".join(named))
+    if old.data_date is not None and new.data_date is not None and old.data_date > new.data_date:
+        print("warning: the first file is the later one: a change reads backwards", file=sys.stderr)
 
 
 def _args_export(parser: argparse.ArgumentParser) -> None:
@@ -493,6 +661,7 @@ def _cmd_export(args: argparse.Namespace) -> int:
     from .export import write_tables
     from .store import SnapshotStore
 
+    _need_folder(args.folder)
     store = SnapshotStore.from_folder(args.folder, project_code=args.project)
     _print_load_warnings(store.warnings)
     for written_path in write_tables(store, args.out, args.format):
@@ -558,12 +727,14 @@ def _say_left_out(count: int) -> None:
 
 def _cmd_report(args: argparse.Namespace) -> int:
     from .analysis import Baseline
+    from .export import write_output
     from .report.figures import check_results, gather
     from .report.html import render
     from .report.month import gather_month, reasons_unplaced
     from .store import SnapshotStore
 
     layout = _layout(args.layout)
+    _need_folder(args.folder)
     store = SnapshotStore.from_folder(args.folder, project_code=args.project)
     _print_load_warnings(store.warnings)
     if len(store) < 2:
@@ -589,7 +760,7 @@ def _cmd_report(args: argparse.Namespace) -> int:
         figures = gather_month(store, results, baseline_for, args.code, span)
         page = render(layout, figures)
         _say_left_out(len(reasons_unplaced(figures, layout.reasons)))
-    Path(args.out).write_text(page, encoding="utf-8")
+    write_output(args.out, page.encode("utf-8"))
     print(f"written {args.out}")
     return 0
 
@@ -665,6 +836,7 @@ def _cmd_pv_compare(args: argparse.Namespace) -> int:
     Activities export, nothing kept. Four tables without code or name, and the activities in gap."""
     from .analysis import Baseline
     from .app.debug import diagnostic
+    from .export import make_owner_only_folder
     from .xer import load_snapshot
 
     snapshot = load_snapshot(args.path, args.project)
@@ -685,7 +857,7 @@ def _cmd_pv_compare(args: argparse.Namespace) -> int:
     tolerance = diagnostic.PV_P6_TOLERANCE_HR if args.tolerance is None else args.tolerance
     comparison, notes = diagnostic.compare_p6_export(snapshot, baseline, raw, columns, tolerance, args.p6_total)
     out = Path(args.out or "pv_compare")
-    out.mkdir(parents=True, exist_ok=True)
+    make_owner_only_folder(out)
     frames = {**diagnostic.pv_p6_frames(comparison), "10_pv_p6_activities_in_gap": comparison.activities}
     for name, frame in frames.items():
         _write_csv(frame, out / f"{name}.csv")
@@ -712,7 +884,7 @@ def _args_crosscheck(parser: argparse.ArgumentParser) -> None:
         help="paths are held-out set folders (tests/reference/data/p6-heldout/validation/held-out/H1 ...): "
         "compare the recalculation with what P6 23.12 scheduled",
     )
-    parser.add_argument("--show", type=int, default=20, help="differences to print")
+    parser.add_argument("--show", type=_whole_number(0), default=20, help="differences to print")
 
 
 def _cmd_crosscheck(args: argparse.Namespace) -> int:
@@ -776,7 +948,7 @@ def _cmd_crosscheck_cpm(args: argparse.Namespace) -> int:
     """xerscope's CPM against MPXJ's PrimaveraScheduler, and both against what P6 stored."""
     import pandas as pd
 
-    from .crosscheck import mpxj_scheduler_source
+    from .crosscheck import MpxjError, mpxj_scheduler_source
 
     source = mpxj_scheduler_source()
     print(f"MPXJ scheduler: {source}")
@@ -786,15 +958,35 @@ def _cmd_crosscheck_cpm(args: argparse.Namespace) -> int:
             "(tests/reference/mpxj_cpm.py) and set XERSCOPE_MPXJ_CPM_JAR to its path",
             file=sys.stderr,
         )
-    frames, unexplained = [], 0
+    frames, unexplained, stopped = [], 0, 0
     for path in _expand(args.paths):
-        comparison, differences = _crosscheck_cpm_file(path, args.show)
+        try:
+            comparison, differences = _crosscheck_cpm_file(path, args.show)
+        except MpxjError as error:
+            _say_mpxj_stopped(path, error)
+            stopped += 1
+            continue
         frames.append(comparison)
         unexplained += differences
     if args.out:
-        _write_csv(pd.concat(frames), args.out)
+        # written even when no file was compared: the CSV of an earlier run must not stand for this one
+        _write_csv(pd.concat(frames) if frames else pd.DataFrame(), args.out)
     print(f"\n{unexplained} difference(s) no listed cause explains")
-    return 1 if unexplained else 0
+    if stopped:
+        print(f"{stopped} file(s) MPXJ could not schedule")
+    if unexplained:
+        return 1
+    return 2 if stopped else 0
+
+
+def _say_mpxj_stopped(path: Path, error: Exception) -> None:
+    """Name a file MPXJ stops on, with the options of it that MPXJ does not model."""
+    from .crosscheck import mpxj_unsupported
+    from .xer import load_snapshot
+
+    print(f"xerscope: {error}", file=sys.stderr)
+    for option in mpxj_unsupported(load_snapshot(path)):
+        print(f"  option MPXJ does not model: {option}", file=sys.stderr)
 
 
 def _crosscheck_cpm_file(path: Path, show: int):
@@ -804,7 +996,6 @@ def _crosscheck_cpm_file(path: Path, show: int):
         P6_SETTLED,
         UNRESOLVED,
         cpm_crosscheck,
-        excused_row,
         mpxj_inconsistent,
         mpxj_unsupported,
         settled_patterns,
@@ -814,11 +1005,14 @@ def _crosscheck_cpm_file(path: Path, show: int):
 
     snapshot = load_snapshot(path)
     comparison = cpm_crosscheck(path).assign(file=path.name)
+    not_placed = comparison.attrs["not_placed"]  # each one is a difference: nothing explains it
     if comparison.empty:  # every activity is complete, a level of effort, or not placed by MPXJ
         print(f"\n{path.name} · nothing to compare: no open activity both engines place")
-        return comparison, 0
+        _say_not_placed(not_placed)
+        return comparison, len(not_placed)
     comparable = comparison[comparison["comparable"]]
     print(f"\n{path.name} · {comparable['task_code'].nunique()} open activities")
+    _say_not_placed(not_placed)
     agreement = comparable.groupby("field")[["xs_mpxj_work", "xs_p6", "mpxj_p6"]].mean().mul(100).round(2)
     agreement.columns = ["xerscope = MPXJ %", "xerscope = stored %", "MPXJ = stored %"]
     print(agreement.to_string())
@@ -835,22 +1029,41 @@ def _crosscheck_cpm_file(path: Path, show: int):
     if contradicted:
         print(f"  MPXJ contradicts itself on: {', '.join(sorted(contradicted)[:8])}")
     differing = comparable[~comparable["xs_mpxj_work"]]
-    not_excused = [
-        excused_row(snapshot, task_code, field) is None
+    is_file_explained = bool(unresolved or settled or contradicted or unsupported)
+    unexplained = _unexplained_differences(snapshot, differing, is_file_explained)
+    if show and not unexplained.empty:
+        print(unexplained[["task_code", "field", "p6", "xerscope", "mpxj"]].head(show).to_string(index=False))
+    return comparison, len(unexplained) + len(not_placed)
+
+
+def _unexplained_differences(snapshot, differing, is_file_explained: bool):
+    """The rows of ``differing`` no listed cause excuses, none when a cause explains the whole file.
+    Prints the cause of each free float excused by itself and how many differences were excused."""
+    from .crosscheck import P6_SETTLED, excused_row
+
+    row_causes = [
+        excused_row(snapshot, task_code, field)
         for task_code, field in zip(differing["task_code"], differing["field"], strict=True)
     ]
-    differing = differing[not_excused]
-    if differing.empty or unresolved or settled or contradicted or unsupported:  # a listed cause explains the file
-        return comparison, 0
-    print(differing[["task_code", "field", "p6", "xerscope", "mpxj"]].head(show).to_string(index=False))
-    return comparison, len(differing)
+    for pattern in sorted({cause for cause in row_causes if cause}):
+        print(f"  MPXJ differs from P6 here: {P6_SETTLED[pattern]}")
+    unexplained = differing[[cause is None and not is_file_explained for cause in row_causes]]
+    if len(differing) > len(unexplained):
+        print(f"  {len(differing) - len(unexplained)} difference(s) excused by a listed cause")
+    return unexplained
+
+
+def _say_not_placed(task_codes: list[str]) -> None:
+    """Name the open activities MPXJ's scheduler left out of its result."""
+    if task_codes:
+        print(f"  open activities MPXJ did not place: {', '.join(task_codes)}")
 
 
 def _args_sample(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--out", default="data/sample")
     parser.add_argument("--weeks", type=int, default=8)
     parser.add_argument(
-        "--units", type=int, default=1, help="process units of the project: 120 make over 3,000 activities"
+        "--units", type=_whole_number(1), default=1, help="process units of the project: 120 make over 3,000 activities"
     )
 
 
@@ -1159,6 +1372,18 @@ COMMANDS = {
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):  # a pipe or a file in cp1252 (Windows) lacks letters a schedule holds
+            stream.reconfigure(errors="backslashreplace")
+    with redirect_stdout(_shown(sys.stdout)), redirect_stderr(_shown(sys.stderr)):
+        try:
+            return _run_command(argv)
+        finally:  # a closed pipe is met here, not when the interpreter exits
+            _flush_streams()
+
+
+def _run_command(argv: list[str] | None) -> int:
+    """Read the arguments, run the command they name and return its exit code."""
     parser = argparse.ArgumentParser(prog="xerscope", description="Weekly P6 XER analysis")
     subparsers = parser.add_subparsers(dest="cmd", required=True)
     for name, (help_text, add_arguments, run) in COMMANDS.items():

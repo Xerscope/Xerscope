@@ -630,7 +630,7 @@ Le tableau 16 liste les variables d'environnement que lit le code de l'applicati
 | `XERSCOPE_BASELINE` | Non définie | Un fichier de Baseline séparé. Définie par `--baseline`. Une ligne commentée dans les deux fichiers Compose |
 | `XERSCOPE_STANDARDS` | Non définie ; `/data` dans l'option C | Dossier de vos propres standards (`*.toml`), lu à chaque affichage de page. Définie par `--standards` |
 | `XERSCOPE_FOLDER_ROOT` | Non définie | Racine sous laquelle un dossier saisi est lu ; sinon `XERSCOPE_DATA`, sinon le répertoire personnel |
-| `XERSCOPE_DATA_LOCKED` | Non définie ; `"true"` dans l'option C | Avec `1`, `true` ou `yes` (quelle que soit la casse) : pas de champ de dossier, pas de téléversement de `.xer` ni de Baseline, pas de page Debug |
+| `XERSCOPE_DATA_LOCKED` | Non définie ; `"false"` dans l'option B, `"true"` dans l'option C ; `xerscope app` la met à `true` si elle n'est pas définie et que `--host` n'est pas cet ordinateur | Avec `1`, `true` ou `yes` (quelle que soit la casse) : pas de champ de dossier, pas de téléversement de `.xer` ni de Baseline, pas de page Debug |
 | `XERSCOPE_SIGN_IN` | Non définie ; `required` dans l'option C | `required` : aucune page sans un lecteur nommé par le proxy de connexion. Toute autre valeur, ou un lecteur nommé alors qu'elle n'est pas définie : aucune page |
 | `XERSCOPE_READERS` | Non définie ; `/readers/emails.txt` dans l'option C | Le fichier des lecteurs, un `sub` (l'identifiant du compte chez le fournisseur d'identité) par ligne, vérifié à chaque interaction et à chaque requête HTTP quand la connexion est exigée ([deploy.md](deploy.md) §3) |
 | `XERSCOPE_ISSUER`, `XERSCOPE_OIDC_CLIENT_ID` | Non définies ; dans l'option C, `https://<XERSCOPE_AUTH_HOST>` et la valeur de `deploy/.env` | De qui l'application accepte les jetons d'identité, et pour quel client. Sans les deux, tout jeton est refusé |
@@ -971,7 +971,7 @@ la clé d'accès de l'administrateur, le client d'oauth2-proxy et les lecteurs. 
 
 Pour arrêter l'option B ou C, exécutez `docker compose down`. Dans l'option C, les volumes subsistent : les deux nœuds
 conservent donc leur identité ; chaque lecteur se reconnecte. Pour arrêter l'option A, appuyez sur `Ctrl+C` dans le terminal : Streamlit affiche
-`Stopping...`, puis Python affiche une trace d'appels (traceback) qui se termine par `KeyboardInterrupt`.
+`Stopping...` ; sous Windows, Python affiche ensuite une trace d'appels (traceback) qui se termine par `KeyboardInterrupt`.
 
 Pour modifier un réglage de l'option C, modifiez `deploy/.env`, puis exécutez de nouveau `docker compose up -d` : Compose
 recrée les services dont la configuration a changé. Après le changement d'un fichier monté, d'un secret ou d'un

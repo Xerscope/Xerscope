@@ -474,8 +474,8 @@ Pour obtenir le même résultat sans l'application, procédez comme suit :
    La ligne P6-01 porte les chiffres de la page : 2 trouvées sur 23. Six lignes indiquent `pass` et
    12 indiquent `fail`, comme les cartes de la page.
 3. Dans le premier terminal, appuyez sur `Ctrl+C` pour arrêter l'application. Streamlit affiche
-   `Stopping...`, puis Python affiche une trace d'appels (traceback) qui se termine par
-   `KeyboardInterrupt`. L'application est arrêtée.
+   `Stopping...`. Sous Windows, Python affiche ensuite une trace d'appels (traceback) qui se termine
+   par `KeyboardInterrupt`. L'application est arrêtée.
 
 Vous avez installé xerscope, lu une série de huit mises à jour par rapport à une Baseline, et obtenu
 les mêmes résultats de contrôle dans l'application et sur la ligne de commande. La série de
@@ -603,7 +603,7 @@ uv run xerscope check data/sample --standard DCMA --baseline data/sample/PRJ-ALP
 
 La commande affiche un tableau par mise à jour, dans l'ordre des Data Dates, puis
 `written results.csv`. Le CSV contient une ligne par contrôle et par mise à jour. Le dossier
-`flagged` contient un CSV par mise à jour et par contrôle qui a trouvé quelque chose, par exemple
+`flagged` contient un CSV par mise à jour et par contrôle qui liste des éléments à corriger, par exemple
 `PRJ-ALPHA_2026-08-31_DCMA-01.csv`. Sans option de Baseline, les contrôles qui ont besoin d'une
 Baseline affichent `n/a`. La page lit la Project Baseline du fichier de la mise à jour quand ce
 fichier en contient une utilisable. Pour reproduire ce résultat, utilisez `--baseline-in-file`.
@@ -685,8 +685,8 @@ nomme ce qui n'est pas comparé. Pour comparer deux mises à jour chargées, pro
    liste entière, cliquez sur **Download changelog (CSV)**.
 
 Pour comparer deux fichiers sur la ligne de commande, le plus ancien en premier, exécutez la
-commande `changelog`. Elle affiche le nombre de modifications de chaque type, puis
-`written changelog.csv (60 changes)`.
+commande `changelog`. Elle affiche les deux fichiers avec leurs Data Dates, le nombre de
+modifications de chaque type, puis `written changelog.csv (60 changes)`.
 
 Un avertissement nomme les activités dont l'Activity ID a changé entre les deux mises à jour : la
 liste lit chacune comme supprimée et ajoutée.
@@ -1225,21 +1225,21 @@ ne prend pas de valeur.
 | `app` | `--data DATA` | Aucune | Dossier des fichiers `.xer` hebdomadaires sur lequel s'ouvre la fenêtre **Files**. Transmis à l'application dans `XERSCOPE_DATA`, sous forme de chemin absolu. |
 | `app` | `--baseline BASELINE` | Aucune | `.xer` de Baseline, ou export P6 XML contenant la Baseline. Transmis dans `XERSCOPE_BASELINE`. Le type de fichier est déterminé d'après son contenu. |
 | `app` | `--standards STANDARDS` | Aucune | Dossier de fichiers `.toml` de standards. Transmis dans `XERSCOPE_STANDARDS`. |
-| `app` | `--port PORT` | `8501` | Port, un entier. |
-| `app` | `--host HOST` | `localhost` | Interface d'écoute. `0.0.0.0` expose les plannings au réseau. Aucun avertissement n'est affiché à l'exécution. |
+| `app` | `--port PORT` | `8501` | Port, un entier. De 1 à 65535. |
+| `app` | `--host HOST` | `localhost` | Interface d'écoute. `0.0.0.0` expose les plannings au réseau. Avec un hôte autre que cet ordinateur (`localhost` ou une adresse de bouclage), l'application démarre verrouillée sauf si `XERSCOPE_DATA_LOCKED` est définie, et le dit sur stderr. Un verrou n'est pas une connexion : quiconque atteint le port lit le dossier de `XERSCOPE_DATA`. |
 | `check` | `--standard STANDARD` | `P6` | `P6`, `DCMA`, `DECM` ou `INTEGRITY`, quelle que soit la casse, ou le chemin d'un fichier `.toml`. |
 | `check` | `--baseline BASELINE` | Aucune | Un seul fichier de Baseline, XER ou export P6 XML, pour toutes les mises à jour. |
 | `check` | `--planned-baseline` | Désactivée | Mesure chaque fichier par rapport à ses propres dates planifiées (`target_*`). |
 | `check` | `--baseline-in-file` | Désactivée | Mesure chaque fichier par rapport à la Project Baseline de P6 qu'il contient (`sum_base_proj_id`). Nécessite des noms de fichiers distincts. |
 | `check` | `--out OUT` | Aucune | Écrit tous les résultats dans ce CSV, une ligne par contrôle et par fichier. Le dossier doit exister. |
-| `check` | `--flagged DIR` | Aucune | Écrit les éléments trouvés, un CSV par fichier et par contrôle qui a trouvé quelque chose, nommé `<file name without extension>_<check id>.csv`. Le dossier est créé. |
-| `check` | `--expect CSV` | Aucune | Compare avec des décomptes saisis à partir de la synthèse Check Schedule de P6. Colonnes `id`, `found`, `total`, plus `file` quand plusieurs fichiers sont contrôlés. |
+| `check` | `--flagged DIR` | Aucune | Écrit les éléments à corriger, un CSV par fichier et par contrôle qui en liste, nommé `<file name without extension>_<check id>.csv` : les éléments trouvés ou, pour un contrôle à cible minimale, ceux qui la manquent (types de liens : ceux qui ne sont pas FS ; BEI : dus et non terminés). Un contrôle de l'exécution qui ne liste rien, ou ne peut pas s'exécuter, supprime le fichier de ce nom laissé par une exécution précédente ; les autres fichiers restent. Le dossier est créé. |
+| `check` | `--expect CSV` | Aucune | Compare avec des décomptes saisis à partir de la synthèse Check Schedule de P6. Colonnes `id`, `found`, `total`, plus `file` quand plusieurs fichiers sont contrôlés. Séparateur : virgule, point-virgule ou tabulation. Un fichier sans aucun nombre est refusé (code de sortie 2) ; un id qu'aucun contrôle de l'exécution ne porte est nommé et compte comme un écart. |
 | `check` | `--fail-on {none,fail,error}` | `none` | `fail` : code de sortie 1 quand un résultat est `fail` ou `error`. `error` : code de sortie 1 sur `error` uniquement. Non évaluée quand `--expect` trouve une différence. |
 | `standards` | `--rules` | Désactivée | Liste les 68 règles, chacune avec son unité, ses paramètres et leurs valeurs par défaut, et sa méthode. |
 | `standards` | `--template [FILE]` | Désactivée | Écrit le modèle d'un standard dans `FILE` en UTF-8, ou l'affiche quand aucun fichier n'est nommé. |
 | `recalc` | `--out OUT` | Aucune | Écrit les dates et le Float recalculés de chaque activité dans ce CSV. Avec plusieurs fichiers, un CSV par fichier, nommé `<file name without extension>_<name given>`. |
 | `recalc` | `--report` | Désactivée | Regroupe les différences par forme d'activité. |
-| `recalc` | `--show SHOW` | `20` | Nombre de lignes de différences à afficher, pour les activités puis de nouveau pour les affectations. |
+| `recalc` | `--show SHOW` | `20` | Nombre de lignes de différences à afficher, pour les activités puis de nouveau pour les affectations. 0 ou plus. |
 | `changelog` | `--out OUT` | Aucune | Écrit chaque modification dans ce CSV, une ligne chacune. |
 | `report` | `--layout LAYOUT` | `weekly` | `weekly`, `management`, `delay`, `monthly`, `monthly_short`, `monthly_delay`, ou un `.toml` enregistré depuis la page **Report**. |
 | `report` | `--month YYYY-MM` | Le dernier mois | Mois du rapport, avec un modèle mensuel uniquement. |
@@ -1249,9 +1249,9 @@ ne prend pas de valeur.
 | `export` | `--out OUT` | `export` | Dossier de destination, créé s'il manque. |
 | `export` | `--format {parquet,csv}` | `parquet` | Format de fichier des tables. |
 | `crosscheck` | `--out OUT` | Aucune | Écrit chaque comparaison dans ce CSV. |
-| `crosscheck` | `--cpm` | Désactivée | Compare le recalcul avec le moteur de calcul de MPXJ. |
-| `crosscheck` | `--p6` | Désactivée | Lit les chemins comme des dossiers des jeux de référence P6 mis de côté (held-out) et compare le recalcul avec ce que P6 23.12 a calculé. |
-| `crosscheck` | `--show SHOW` | `20` | Nombre de différences à afficher, pour `--cpm` et `--p6`. |
+| `crosscheck` | `--cpm` | Désactivée | Compare le recalcul avec le moteur de calcul de MPXJ. Une activité ouverte que MPXJ n'a pas placée est nommée et compte comme une différence. Les différences qu'une cause connue excuse sont comptées, fichier par fichier. Un fichier que MPXJ ne peut pas calculer est nommé sur stderr et les suivants sont comparés ; code de sortie 2, ou 1 si une différence qu'aucune cause n'explique est aussi trouvée. |
+| `crosscheck` | `--p6` | Désactivée | Lit les chemins comme des dossiers des jeux de référence P6 mis de côté (held-out) et compare le recalcul avec ce que P6 23.12 a calculé. Un cas impossible à calculer compte comme des valeurs qui diffèrent (code de sortie 1) ; un fichier de cas absent arrête la commande (code de sortie 2). |
+| `crosscheck` | `--show SHOW` | `20` | Nombre de différences à afficher, pour `--cpm` et `--p6`. 0 ou plus. |
 | `pv-compare` | `--baseline BASELINE` | Aucune | `.xer` de Baseline ou export P6 XML. L'une des options `--baseline` et `--planned-baseline` est obligatoire. |
 | `pv-compare` | `--planned-baseline` | Désactivée | Utilise les dates planifiées de la mise à jour (`target_*`). |
 | `pv-compare` | `--p6 CSV` | Obligatoire | Vue Activities de P6 enregistrée en CSV. |
@@ -1266,7 +1266,7 @@ ne prend pas de valeur.
 | `dalux` | `--out OUT` | Aucune | Avec `--xer`, écrit chaque point et chaque tâche dans ce CSV, sans objet. |
 | `sample` | `--out OUT` | `data/sample` | Dossier de destination, créé avec ses parents. |
 | `sample` | `--weeks WEEKS` | `8` | Nombre de fichiers hebdomadaires. Avec 0 ou moins, aucun fichier n'est écrit et le dossier est tout de même créé. |
-| `sample` | `--units UNITS` | `1` | Nombre d'unités de procédé du projet. Avec 120, plus de 3 000 activités. |
+| `sample` | `--units UNITS` | `1` | Nombre d'unités de procédé du projet. Avec 120, plus de 3 000 activités. 1 ou plus. |
 | `lexicon` | `--word WORD` | Aucune | Affiche les mots lus comme celui-ci. |
 | `lexicon` | `--out OUT` | Aucune | Avec `build` : le dossier du lexique. Son sous-dossier `generated` doit exister. |
 | `info`, `check`, `recalc`, `changelog`, `report`, `export`, `pv-compare`, `dalux` | `--project PROJECT` | Choisi par règle | Nom court du projet (`PROJECT.proj_short_name`), exact et sensible à la casse, pour les fichiers qui contiennent plusieurs projets. `changelog` l'applique aux deux fichiers, `pv-compare` à la mise à jour. |
@@ -1286,10 +1286,10 @@ Le tableau suivant indique ce que chaque commande affiche sur la sortie standard
 |---|---|---|
 | `app` | `You can now view your Streamlit app in your browser.` et `URL: http://localhost:<port>`. | Rien. |
 | `info` | Une ligne par mise à jour : `data_date`, `source`, `forecast_finish`, `finish_shift_wd` (jours ouvrés par rapport à la ligne précédente, négatif quand la fin devient plus tardive), `activities`, `complete`, `critical`, `relationships`. Les avertissements de chargement vont sur stderr, voir ci-dessous. | Rien. |
-| `check` | Par mise à jour, une ligne de titre `<standard name> · <file> · data date YYYY-MM-DD · baseline <label or none>`, puis un tableau : `id`, `check`, `target`, `actual` (la valeur telle que les pages l'écrivent ; `–` quand il n'y en a pas), `found`, `total`, `status`. Un contrôle auquel manque sa Baseline ou sa mise à jour antérieure affiche `–`, `<NA>`, `<NA>` et `n/a`. Un contrôle dont la population est vide affiche `–`, `0`, `0` et `n/a`. Avec `--expect` : la comparaison, puis `all counts match` ou, sur stderr, `<n> difference(s)`. | Avec `--out` : un CSV avec les colonnes `file`, `data_date`, `id`, `group`, `check`, `description`, `target`, `result`, `count`, `actual`, `found`, `total`, `status`, `note`, annoncé par `written <path>`. Avec `--flagged` : les fichiers CSV des éléments trouvés. |
+| `check` | Par mise à jour, une ligne de titre `<standard name> · <file> · data date YYYY-MM-DD · baseline <label or none>`, puis un tableau : `id`, `check`, `target`, `actual` (la valeur telle que les pages l'écrivent ; `–` quand il n'y en a pas), `found`, `total`, `status`. Un contrôle auquel manque sa Baseline ou sa mise à jour antérieure affiche `–`, `<NA>`, `<NA>` et `n/a`. Un contrôle dont la population est vide affiche `–`, `0`, `0` et `n/a`. Avec `--expect` : la comparaison, puis `all counts match` ou, sur stderr, `<n> difference(s)`. | Avec `--out` : un CSV avec les colonnes `file`, `data_date`, `id`, `group`, `check`, `description`, `target`, `result`, `count`, `actual`, `found`, `total`, `status`, `note`, annoncé par `written <path>`. Avec `--flagged` : les fichiers CSV des éléments à corriger. |
 | `standards` | Chaque standard intégré sous la forme `<id> <name> (<n> metrics)`, puis une ligne par contrôle avec son identifiant, son nom, sa cible et sa règle. | Avec `--template FILE` : le modèle, annoncé par `written <FILE>`. |
 | `recalc` | Par fichier : une ligne de titre avec le nombre d'activités, la Data Date et la fin recalculée ; une ligne par champ, `<identical> / <compared> identical`, pour `early_end_date`, `early_start_date`, `free_float_hr_cnt`, `late_end_date`, `late_start_date` et `total_float_hr_cnt` ; un tableau des différences (`task_code`, `field`, `stored`, `computed`, `gap_hr`, `agree`) ; la ligne des affectations ; les avertissements. | Avec `--out` : un CSV des valeurs recalculées, et non de la comparaison, avec les colonnes `task_code`, `status_code`, `es`, `ef`, `remaining_start`, `ls`, `lf`, `tf_hr`, `ff_hr`, `resource_dependent`, `longest_path`, `rem_override_hr`, `task_name`. |
-| `changelog` | Un tableau : `category`, `change`, `count`. Les catégories sont Project, Scope, Tasks, Durations, Relationships, Progress, Dates, Float, Constraints, Resources, Calendars et Options. | Avec `--out` : un CSV avec les colonnes `category`, `change`, `task_code`, `task_name`, `wbs_code`, `field`, `before`, `after`, `delta`, `unit`, annoncé par `written <file> (<n> changes)`. |
+| `changelog` | Une ligne de titre `<old file> (<project>, data date YYYY-MM-DD) -> <new file> (...)`, puis un tableau : `category`, `change`, `count`, ou `no change` quand il serait vide. Un avertissement sur stderr quand le premier fichier a la Data Date la plus récente. Les catégories sont Project, Scope, Tasks, Durations, Relationships, Progress, Dates, Float, Constraints, Resources, Calendars et Options. | Avec `--out` : un CSV avec les colonnes `category`, `change`, `task_code`, `task_name`, `wbs_code`, `field`, `before`, `after`, `delta`, `unit`, annoncé par `written <file> (<n> changes)`. |
 | `report` | `written <file>`. | Le rapport, un fichier HTML qui s'ouvre hors ligne. Les noms ne sont pas anonymisés. |
 | `export` | Les quatre chemins écrits. | `dim_snapshot`, `fact_activity`, `fact_relationship` et `fact_assignment`, avec l'extension du format. Les tables ne sont pas anonymisées. |
 | `crosscheck` | `agree` et `checks` par fichier, puis `<n> disagreement(s) out of <m> checks`. | Avec `--out` : un CSV de chaque comparaison. |
@@ -1351,6 +1351,21 @@ sont comptées à partir de 0, le premier fichier.
 | 6 | Le lien SS+10 de C3050 vers X4030 devient FS ; C3010 a une fin réelle postérieure à la Data Date ; E1020 perd 7 jours | Une modification de logique ; une date invalide ; un PPC inférieur à 100 % |
 | Toujours | E1040 vers E1050 a un Lead (avance) de 3 jours ; K5040 n'a pas de successeur ; K5040 et E1050 n'ont pas de ressources ; `task_id` change dans chaque fichier | Un Lead, une extrémité ouverte, des ressources manquantes, le rapprochement par Activity ID |
 
+#### Fichiers écrits
+
+Sous Linux et macOS, un nouveau fichier que `check`, `recalc`, `changelog`, `report`, `export`,
+`pv-compare`, `dalux` ou `crosscheck` écrit à partir d'un planning n'est lisible que par votre compte (mode
+0600), et un nouveau dossier est en 0700 ; un fichier ou un dossier déjà présent garde son mode. Pour le
+partager, exécutez `chmod`. L'image écrit sous l'uid 65532 : sur un hôte Linux, lire ce qu'elle a écrit dans un
+dossier monté demande les droits root, par exemple `sudo chown -R "$(id -u)" <fichier ou dossier>`.
+
+#### Texte affiché
+
+Dans le terminal, un caractère de contrôle que contient un fichier est écrit `\x1b`, et une lettre que
+l'encodage de sortie n'a pas (une page de code Windows, quand la sortie va dans un tube ou un fichier)
+`\u0416` ; les fichiers CSV gardent le texte tel quel. Un lecteur qui ferme le tube avant la fin, comme
+`| head`, n'arrête ni les fichiers que la commande écrit ni son code de sortie.
+
 #### Codes de sortie
 
 Le tableau suivant donne les codes de sortie de toutes les commandes sauf `app`, qui renvoie le code
@@ -1361,7 +1376,7 @@ de sortie de Streamlit.
 | 0 | Terminé | Toute commande qui se termine normalement, y compris `recalc` avec des différences. |
 | 1 | Un constat | `check --fail-on` (stderr : `<n> result(s) with status error/fail`) ; `check --expect` (stderr : `<n> difference(s)`) ; une différence de `crosscheck` ; un fichier de `lexicon` qui ne se charge pas. |
 | 1 | Une commande qui ne peut pas faire son travail | `lexicon build` quand `generated/` manque ou quand aucun fichier ne passe son contrôle (stdout). |
-| 2 | Une entrée inutilisable | Un chemin manquant, un fichier tronqué ou endommagé, un standard inconnu, `crosscheck` sans son extra : une ligne `xerscope: <reason>` sur stderr. Une erreur dans la commande elle-même : l'usage, puis une ligne `xerscope: error: ...` ou `xerscope <command>: error: ...`. `lexicon build` sans `FOLDER` ou `--out` : son usage sur stdout. |
+| 2 | Une entrée inutilisable | Un chemin manquant, un fichier donné à la place d'un dossier, une boucle logique (`recalc` nomme le fichier et passe aux suivants), un fichier tronqué ou endommagé, un standard inconnu, `crosscheck` sans son extra, un fichier que MPXJ ne peut pas lire : une ligne `xerscope: <reason>` sur stderr. Une erreur dans la commande elle-même : l'usage, puis une ligne `xerscope: error: ...` ou `xerscope <command>: error: ...`. `lexicon build` sans `FOLDER` ou `--out` : son usage sur stdout. |
 
 ### Application web
 
@@ -1592,7 +1607,7 @@ désactivée pour toute autre valeur.
 | `XERSCOPE_BASELINE` | Non définie | `.xer` de Baseline, ou export P6 XML contenant les Baselines. Définie par `app --baseline`. |
 | `XERSCOPE_STANDARDS` | Non définie | Dossier de fichiers `.toml` de standards, relu à chaque exécution d'une page. Un fichier qui réutilise l'identifiant d'un standard intégré le remplace. Un dossier qui n'existe pas est ignoré sans message. Définie par `app --standards`. |
 | `XERSCOPE_FOLDER_ROOT` | `XERSCOPE_DATA`, sinon votre répertoire personnel | Le dossier sous lequel doit se trouver un chemin saisi dans la fenêtre **Files**, ainsi que chaque fichier lu dans ce dossier : un lien vers un fichier extérieur est refusé, avec la raison. La valeur `/` n'accepte aucun dossier autre que `/`. |
-| `XERSCOPE_DATA_LOCKED` | Désactivée | Oui ou non. Activée : pas de champ de dossier, pas de téléversement de planning ni de Baseline, et pas de page **Debug**. Seuls les fichiers de `XERSCOPE_DATA` sont proposés. |
+| `XERSCOPE_DATA_LOCKED` | Désactivée ; activée avec `app --host` hors de cet ordinateur | Oui ou non. Activée : pas de champ de dossier, pas de téléversement de planning ni de Baseline, et pas de page **Debug**. Seuls les fichiers de `XERSCOPE_DATA` sont proposés. |
 | `XERSCOPE_SIGN_IN` | Non définie | `required` sur un serveur derrière le proxy de connexion : aucune page sans lecteur connecté. Toute autre valeur n'affiche aucune page. |
 | `XERSCOPE_DEBUG_PAGE` | Désactivée | Oui ou non. Activée : la page **Debug** est affichée même quand les données sont verrouillées. La page décrit la lecture de chaque fichier à quiconque peut ouvrir l'application. |
 | `XERSCOPE_LOAD_WORKERS` | `2` | Nombre de fichiers lus en même temps, jamais plus d'un par cœur. `1` lit dans le fil d'exécution appelant. Une valeur invalide est ignorée. |
@@ -1712,7 +1727,7 @@ cités tels que l'outil les affiche. Une partie entre chevrons représente un no
 | `xerscope: --baseline-in-file needs distinct file names` | Deux fichiers de deux dossiers portent le même nom. | Renommez-en un, ou contrôlez les dossiers un par un. |
 | `xerscope --version` affiche l'usage et une erreur | Il n'existe pas d'option `--version`. | La version est 1.0.0rc1. |
 | `Port 8501 is not available` ; code de sortie 1 | Un autre programme, ou un autre xerscope, utilise le port. | Arrêtez-le, ou démarrez l'application avec `--port` et un autre numéro. |
-| Après `Ctrl+C`, une trace d'appels Python `KeyboardInterrupt` suit `Stopping...` | La commande `app` n'intercepte pas l'interruption. | Rien : l'application est arrêtée. |
+| Sous Windows, après `Ctrl+C`, une trace d'appels Python `KeyboardInterrupt` suit `Stopping...` | La commande `app` n'intercepte pas l'interruption. | Rien : l'application est arrêtée. |
 | La fenêtre **Files** affiche **Folder not found** (Dossier introuvable) | Aucun dossier de ce nom n'existe sous la racine des dossiers. | Corrigez le chemin. |
 | `This folder is outside the one xerscope may read.` | Le chemin n'est pas sous la racine des dossiers : le dossier `--data` quand il est donné, sinon votre répertoire personnel. Un chemin relatif est lu à partir du dossier de l'application elle-même, en général hors de la racine. | Saisissez un chemin absolu ou un chemin qui commence par `~`. Pour un dossier hors de la racine, démarrez l'application avec `--data` sur ce dossier, ou définissez `XERSCOPE_FOLDER_ROOT`. Ne lui donnez pas la valeur `/`. |
 | La fenêtre **Files** affiche **No .xer file in that folder** (Aucun fichier .xer dans ce dossier) | Le dossier ne contient directement aucun fichier `.xer`. | Saisissez le dossier qui contient les exports. |

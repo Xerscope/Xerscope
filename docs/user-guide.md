@@ -407,8 +407,8 @@ To get the same result without the app, follow these steps:
    ```
    The line P6-01 carries the figures of the page: 2 found out of 23. Six lines read `pass` and
    12 read `fail`, as the cards of the page do.
-3. In the first terminal, press `Ctrl+C` to stop the app. Streamlit prints `Stopping...`, then
-   Python prints a traceback that ends with `KeyboardInterrupt`. The app has stopped.
+3. In the first terminal, press `Ctrl+C` to stop the app. Streamlit prints `Stopping...`. On
+   Windows, Python then prints a traceback that ends with `KeyboardInterrupt`. The app has stopped.
 
 You have installed xerscope, read a series of eight updates against a baseline, and obtained the
 same check results in the app and on the command line. The demo series carries deliberate
@@ -521,7 +521,7 @@ uv run xerscope check data/sample --standard DCMA --baseline data/sample/PRJ-ALP
 
 The command prints one table per update, in data date order, then `written results.csv`. The
 CSV holds one row per check and per update. The `flagged` folder holds one CSV per update and
-per check that found something, such as `PRJ-ALPHA_2026-08-31_DCMA-01.csv`. Without a baseline
+per check that lists something to correct, such as `PRJ-ALPHA_2026-08-31_DCMA-01.csv`. Without a baseline
 option, the checks that need a baseline read `n/a`. The page reads the Project Baseline of the
 update's own file when the file holds a usable one; to reproduce it, use `--baseline-in-file`.
 
@@ -592,7 +592,8 @@ is not compared. To compare two loaded updates, follow these steps on the **Chan
    To keep the whole list, click **Download changelog (CSV)**.
 
 To compare two files on the command line, older first, run the `changelog` command. It prints
-the number of changes of each kind, then `written changelog.csv (60 changes)`.
+the two files with their data dates, the number of changes of each kind, then
+`written changelog.csv (60 changes)`.
 
 A warning names the tasks whose Task ID changed between the two updates: the list reads each as
 deleted and added.
@@ -1073,21 +1074,21 @@ The following table lists every option. *Off* is the default of an option that t
 | `app` | `--data DATA` | None | Folder of weekly `.xer` files that the **Files** window opens on. Passed to the app as `XERSCOPE_DATA`, made absolute. |
 | `app` | `--baseline BASELINE` | None | Baseline `.xer`, or a P6 XML export holding the baseline. Passed as `XERSCOPE_BASELINE`. The kind of file is told from its content. |
 | `app` | `--standards STANDARDS` | None | Folder of standard `.toml` files. Passed as `XERSCOPE_STANDARDS`. |
-| `app` | `--port PORT` | `8501` | Port, an integer. |
-| `app` | `--host HOST` | `localhost` | Interface to listen on. `0.0.0.0` exposes the schedules to the network; no warning is shown at run time. |
+| `app` | `--port PORT` | `8501` | Port, from 1 to 65535. |
+| `app` | `--host HOST` | `localhost` | Interface to listen on. `0.0.0.0` exposes the schedules to the network. With a host other than this computer (`localhost` or a loopback address), the app starts locked unless `XERSCOPE_DATA_LOCKED` is set, and says so on stderr. A lock is not a sign-in: whoever reaches the port reads the folder of `XERSCOPE_DATA`. |
 | `check` | `--standard STANDARD` | `P6` | `P6`, `DCMA`, `DECM` or `INTEGRITY` in any letter case, or the path of a `.toml` file. |
 | `check` | `--baseline BASELINE` | None | One baseline file, an XER or a P6 XML export, for every update. |
 | `check` | `--planned-baseline` | Off | Measure each file against its own planned dates (`target_*`). |
 | `check` | `--baseline-in-file` | Off | Measure each file against the P6 Project Baseline it holds (`sum_base_proj_id`). Needs distinct file names. |
 | `check` | `--out OUT` | None | Write every result to this CSV, one row per check and per file. The folder must exist. |
-| `check` | `--flagged DIR` | None | Write the items found, one CSV per file and per check that found something, named `<file name without extension>_<check id>.csv`. The folder is created. |
-| `check` | `--expect CSV` | None | Compare with counts typed from P6's Check Schedule summary. Columns `id`, `found`, `total`, plus `file` when several files are checked. |
+| `check` | `--flagged DIR` | None | Write the items to correct, one CSV per file and per check that lists some, named `<file name without extension>_<check id>.csv`: the items found, or, for a check with a minimum target, those that miss it (relationship types: those not FS; BEI: due and not completed). A check of the run that lists nothing, or cannot run, removes the file of that name an earlier run left; other files stay. The folder is created. |
+| `check` | `--expect CSV` | None | Compare with counts typed from P6's Check Schedule summary. Columns `id`, `found`, `total`, plus `file` when several files are checked, separated by a comma, a semicolon or a tab. A file with no count is refused (exit code 2); an id that no check of the run bears is named and counts as a difference. |
 | `check` | `--fail-on {none,fail,error}` | `none` | `fail`: exit code 1 when a result is `fail` or `error`. `error`: exit code 1 on `error` only. Not evaluated when `--expect` finds a difference. |
 | `standards` | `--rules` | Off | List the 68 rules, each with its unit, its parameters and their defaults, and its method. |
 | `standards` | `--template [FILE]` | Off | Write the template of a standard to `FILE` in UTF-8, or print it when no file is named. |
 | `recalc` | `--out OUT` | None | Write the recalculated dates and float of every activity to this CSV. With several files, one CSV per file, named `<file name without extension>_<name given>`. |
 | `recalc` | `--report` | Off | Group the differences by activity shape. |
-| `recalc` | `--show SHOW` | `20` | Number of difference lines to print, for activities and again for assignments. |
+| `recalc` | `--show SHOW` | `20` | Number of difference lines to print, for activities and again for assignments; 0 or more. |
 | `changelog` | `--out OUT` | None | Write every change to this CSV, one row each. |
 | `report` | `--layout LAYOUT` | `weekly` | `weekly`, `management`, `delay`, `monthly`, `monthly_short`, `monthly_delay`, or a `.toml` saved from the **Report** page. |
 | `report` | `--month YYYY-MM` | The last month | Month to report, with a monthly layout only. |
@@ -1097,9 +1098,9 @@ The following table lists every option. *Off* is the default of an option that t
 | `export` | `--out OUT` | `export` | Folder to write to, created if missing. |
 | `export` | `--format {parquet,csv}` | `parquet` | File format of the tables. |
 | `crosscheck` | `--out OUT` | None | Write every comparison to this CSV. |
-| `crosscheck` | `--cpm` | Off | Compare the recalculation with MPXJ's scheduler. |
-| `crosscheck` | `--p6` | Off | Read the paths as folders of the P6 held-out sets and compare the recalculation with what P6 23.12 scheduled. |
-| `crosscheck` | `--show SHOW` | `20` | Number of differences to print, for `--cpm` and `--p6`. |
+| `crosscheck` | `--cpm` | Off | Compare the recalculation with MPXJ's scheduler. An open activity MPXJ did not place is named and counts as a difference. The differences a listed cause excuses are counted, file by file. A file MPXJ cannot schedule is named on stderr and the next ones are compared; exit code 2, or 1 when a difference no cause explains is found too. |
+| `crosscheck` | `--p6` | Off | Read the paths as folders of the P6 held-out sets and compare the recalculation with what P6 23.12 scheduled. A case that cannot be scheduled counts as values that differ (exit code 1); a case file that is missing stops the command (exit code 2). |
+| `crosscheck` | `--show SHOW` | `20` | Number of differences to print, for `--cpm` and `--p6`; 0 or more. |
 | `pv-compare` | `--baseline BASELINE` | None | Baseline `.xer` or P6 XML export. One of `--baseline` and `--planned-baseline` is required. |
 | `pv-compare` | `--planned-baseline` | Off | Use the update's planned dates (`target_*`). |
 | `pv-compare` | `--p6 CSV` | Required | P6 Activities view saved as CSV. |
@@ -1114,7 +1115,7 @@ The following table lists every option. *Off* is the default of an option that t
 | `dalux` | `--out OUT` | None | With `--xer`, write each item and task to this CSV, without subject. |
 | `sample` | `--out OUT` | `data/sample` | Folder to write to, created with its parents. |
 | `sample` | `--weeks WEEKS` | `8` | Number of weekly files. With 0 or less, no file is written and the folder is still created. |
-| `sample` | `--units UNITS` | `1` | Number of process units in the project. With 120, more than 3,000 activities. |
+| `sample` | `--units UNITS` | `1` | Number of process units in the project, 1 or more. With 120, more than 3,000 activities. |
 | `lexicon` | `--word WORD` | None | Print the words read as this one. |
 | `lexicon` | `--out OUT` | None | With `build`: the lexicon folder. Its `generated` subfolder must exist. |
 | `info`, `check`, `recalc`, `changelog`, `report`, `export`, `pv-compare`, `dalux` | `--project PROJECT` | Chosen by rule | Project short name (`PROJECT.proj_short_name`), exact and case-sensitive, for files that hold several projects. `changelog` applies it to both files, `pv-compare` to the update. |
@@ -1133,10 +1134,10 @@ The following table says what each command prints on standard output and what it
 |---|---|---|
 | `app` | `You can now view your Streamlit app in your browser.` and `URL: http://localhost:<port>`. | Nothing. |
 | `info` | One line per update: `data_date`, `source`, `forecast_finish`, `finish_shift_wd` (working days against the previous line, negative when the finish goes later), `activities`, `complete`, `critical`, `relationships`. Load warnings go to stderr, see below. | Nothing. |
-| `check` | Per update, a title line `<standard name> · <file> · data date YYYY-MM-DD · baseline <label or none>`, then a table: `id`, `check`, `target`, `actual` (the value as the pages write it; `–` when there is none), `found`, `total`, `status`. A check that lacks its baseline or its earlier update prints `–`, `<NA>`, `<NA>` and `n/a`; a check with an empty population prints `–`, `0`, `0` and `n/a`. With `--expect`: the comparison, then `all counts match` or, on stderr, `<n> difference(s)`. | With `--out`: a CSV with the columns `file`, `data_date`, `id`, `group`, `check`, `description`, `target`, `result`, `count`, `actual`, `found`, `total`, `status`, `note`, announced by `written <path>`. With `--flagged`: the CSV files of the items found. |
+| `check` | Per update, a title line `<standard name> · <file> · data date YYYY-MM-DD · baseline <label or none>`, then a table: `id`, `check`, `target`, `actual` (the value as the pages write it; `–` when there is none), `found`, `total`, `status`. A check that lacks its baseline or its earlier update prints `–`, `<NA>`, `<NA>` and `n/a`; a check with an empty population prints `–`, `0`, `0` and `n/a`. With `--expect`: the comparison, then `all counts match` or, on stderr, `<n> difference(s)`. | With `--out`: a CSV with the columns `file`, `data_date`, `id`, `group`, `check`, `description`, `target`, `result`, `count`, `actual`, `found`, `total`, `status`, `note`, announced by `written <path>`. With `--flagged`: the CSV files of the items to correct. |
 | `standards` | Each built-in standard as `<id> <name> (<n> metrics)`, then one line per check with its id, name, target and rule. | With `--template FILE`: the template, announced by `written <FILE>`. |
 | `recalc` | Per file: a title line with the number of activities, the data date and the recalculated finish; one line per field, `<identical> / <compared> identical`, for `early_end_date`, `early_start_date`, `free_float_hr_cnt`, `late_end_date`, `late_start_date` and `total_float_hr_cnt`; a table of the differences (`task_code`, `field`, `stored`, `computed`, `gap_hr`, `agree`); the assignments line; the warnings. | With `--out`: a CSV of the recalculated values, not of the comparison, with the columns `task_code`, `status_code`, `es`, `ef`, `remaining_start`, `ls`, `lf`, `tf_hr`, `ff_hr`, `resource_dependent`, `longest_path`, `rem_override_hr`, `task_name`. |
-| `changelog` | A table: `category`, `change`, `count`. The categories are Project, Scope, Tasks, Durations, Relationships, Progress, Dates, Float, Constraints, Resources, Calendars and Options. | With `--out`: a CSV with the columns `category`, `change`, `task_code`, `task_name`, `wbs_code`, `field`, `before`, `after`, `delta`, `unit`, announced by `written <file> (<n> changes)`. |
+| `changelog` | A title line `<old file> (<project>, data date YYYY-MM-DD) -> <new file> (...)`, then a table: `category`, `change`, `count`, or `no change` when it would be empty. A warning on stderr when the first file has the later data date. The categories are Project, Scope, Tasks, Durations, Relationships, Progress, Dates, Float, Constraints, Resources, Calendars and Options. | With `--out`: a CSV with the columns `category`, `change`, `task_code`, `task_name`, `wbs_code`, `field`, `before`, `after`, `delta`, `unit`, announced by `written <file> (<n> changes)`. |
 | `report` | `written <file>`. | The report, one HTML file that opens offline. Names are not anonymised. |
 | `export` | The four paths written. | `dim_snapshot`, `fact_activity`, `fact_relationship` and `fact_assignment`, with the extension of the format. The tables are not anonymised. |
 | `crosscheck` | `agree` and `checks` per file, then `<n> disagreement(s) out of <m> checks`. | With `--out`: a CSV of every comparison. |
@@ -1194,6 +1195,21 @@ counted from 0, the first file.
 | 6 | The SS+10 link from C3050 to X4030 becomes FS; C3010 has an actual finish after the data date; E1020 loses 7 days | A logic change; an invalid date; PPC below 100% |
 | Always | E1040 to E1050 has a 3-day lead; K5040 has no successor; K5040 and E1050 have no resources; `task_id` changes in every file | A lead, an open end, missing resources, matching by Activity ID |
 
+#### Files written
+
+On Linux and macOS, a new file that `check`, `recalc`, `changelog`, `report`, `export`, `pv-compare`,
+`dalux` or `crosscheck` writes from a schedule is readable by your account only (mode 0600), and a new folder
+is 0700; a file or a folder already there keeps its mode. To share one, run `chmod`. The image writes as uid
+65532: on a Linux host, reading what it wrote into a mounted folder takes root, for example
+`sudo chown -R "$(id -u)" <file or folder>`.
+
+#### Printed text
+
+On the terminal, a control character that a file holds is written as `\x1b`, and a letter that the output
+encoding lacks (a Windows code page, when the output goes to a pipe or a file) as `\u0416`; the CSV files keep
+the text as it is. A reader that closes the pipe early, as `| head` does, stops neither the files the command
+writes nor its exit code.
+
 #### Exit codes
 
 The following table gives the exit codes of every command except `app`, which returns the exit
@@ -1204,7 +1220,7 @@ code of Streamlit.
 | 0 | Done | Every command that ends normally, `recalc` with differences included. |
 | 1 | A finding | `check --fail-on` (stderr: `<n> result(s) with status error/fail`); `check --expect` (stderr: `<n> difference(s)`); a `crosscheck` difference; a `lexicon` file that does not load. |
 | 1 | A command that cannot do its work | `lexicon build` when `generated/` is missing or no file passes its check (stdout). |
-| 2 | Input that cannot be used | A missing path, a file cut short or damaged, an unknown standard, `crosscheck` without its extra: one line `xerscope: <reason>` on stderr. A mistake in the command itself: the usage, then a line `xerscope: error: ...` or `xerscope <command>: error: ...`. `lexicon build` without `FOLDER` or `--out`: its usage on stdout. |
+| 2 | Input that cannot be used | A missing path, a file given for a folder, a file cut short or damaged, a logic loop (`recalc` names the file and goes on to the next ones), an unknown standard, `crosscheck` without its extra, a file MPXJ cannot read: one line `xerscope: <reason>` on stderr. A mistake in the command itself: the usage, then a line `xerscope: error: ...` or `xerscope <command>: error: ...`. `lexicon build` without `FOLDER` or `--out`: its usage on stdout. |
 
 ### Web app
 
@@ -1420,7 +1436,7 @@ variable is on for `1`, `true` or `yes` in any letter case, and off for any othe
 | `XERSCOPE_BASELINE` | Not set | Baseline `.xer`, or a P6 XML export holding the baselines. Set by `app --baseline`. |
 | `XERSCOPE_STANDARDS` | Not set | Folder of standard `.toml` files, read again at each run of a page. A file that reuses the id of a built-in standard replaces it. A folder that does not exist is ignored without a message. Set by `app --standards`. |
 | `XERSCOPE_FOLDER_ROOT` | `XERSCOPE_DATA`, else your home directory | The folder that a path entered in the **Files** window must lie under, and every file read from it: a link to a file outside is refused, with the reason. The value `/` accepts no folder but `/`. |
-| `XERSCOPE_DATA_LOCKED` | Off | Yes or no. On: no folder field, no upload of a schedule or of a baseline, and no **Debug** page; only the files of `XERSCOPE_DATA` are offered. |
+| `XERSCOPE_DATA_LOCKED` | Off; on with `app --host` off this computer | Yes or no. On: no folder field, no upload of a schedule or of a baseline, and no **Debug** page; only the files of `XERSCOPE_DATA` are offered. |
 | `XERSCOPE_SIGN_IN` | Not set | `required` on a server behind the sign-in proxy: no page without a signed-in reader. Any other value shows no page. |
 | `XERSCOPE_DEBUG_PAGE` | Off | Yes or no. On: the **Debug** page is shown even when the data is locked. The page describes the reading of every file to whoever can open the app. |
 | `XERSCOPE_LOAD_WORKERS` | `2` | Number of files read at once, never more than one per core. `1` reads in the calling thread. An invalid value is ignored. |
@@ -1538,7 +1554,7 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | `xerscope: --baseline-in-file needs distinct file names` | Two files of two folders have the same name. | Rename one, or check the folders one at a time. |
 | `xerscope --version` prints the usage and an error | There is no `--version` option. | The version is 1.0.0rc1. |
 | `Port 8501 is not available`; exit code 1 | Another program, or another xerscope, uses the port. | Stop it, or start the app with `--port` and another number. |
-| After `Ctrl+C`, a Python `KeyboardInterrupt` traceback follows `Stopping...` | The `app` command does not catch the interrupt. | Nothing: the app has stopped. |
+| On Windows, after `Ctrl+C`, a Python `KeyboardInterrupt` traceback follows `Stopping...` | The `app` command does not catch the interrupt. | Nothing: the app has stopped. |
 | The **Files** window shows **Folder not found** | No such folder exists under the folder root. | Correct the path. |
 | `This folder is outside the one xerscope may read.` | The path is not under the folder root: the `--data` folder when given, else your home directory. A relative path is read from the app's own folder, usually outside the root. | Enter an absolute path or a path that starts with `~`. For a folder outside the root, start the app with `--data` on that folder, or set `XERSCOPE_FOLDER_ROOT`. Do not set it to `/`. |
 | The **Files** window shows **No .xer file in that folder** | The folder holds no `.xer` file directly in it. | Enter the folder that holds the exports. |

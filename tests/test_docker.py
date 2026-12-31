@@ -30,6 +30,14 @@ def test_the_local_container_answers_under_the_names_of_its_host_only():
     assert hosts and hosts.group(1).split() == ["localhost", "127.0.0.1", "::1"]
 
 
+@pytest.mark.oracle("standard")
+def test_the_local_container_states_that_its_data_is_not_locked():
+    """ADP-15: `xerscope app --host 0.0.0.0` starts locked unless told otherwise. The image listens so, behind the
+    port the compose file publishes on the loopback: the file says false, and the folder field and uploads stay."""
+    app = _service((ROOT / "compose.yaml").read_text(encoding="utf-8"), "xerscope")
+    assert re.search(r'^      XERSCOPE_DATA_LOCKED: "false"', app, re.M) and '- "127.0.0.1:8501:8501"' in app
+
+
 def test_image_runs_as_nonroot_from_the_lockfile():
     df = (ROOT / "Dockerfile").read_text()
     assert "distroless/cc-debian13:nonroot" in df and "USER nonroot" in df

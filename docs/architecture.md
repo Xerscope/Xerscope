@@ -800,7 +800,7 @@ in [deploy.md](deploy.md) §10.
 |---|---|
 | `app` | launches the UI on localhost (`--data`, `--baseline` XER or P6 XML, `--standards`, `--port`, `--host`) |
 | `info` | one line per snapshot (`--project`) |
-| `check` | runs a standard (`--standard P6`, `DCMA`, `DECM` or `INTEGRITY`, any case, or a `.toml`) on files and prints the P6-style summary (`--baseline` XER or P6 XML, or `--planned-baseline`; `--baseline-in-file` for the P6 Project Baseline each file holds; `--project`; `--out` CSV; `--flagged DIR` for the items behind each count; `--expect CSV` to diff against a P6 Check Schedule summary; `--fail-on none\|fail\|error` for CI) |
+| `check` | runs a standard (`--standard P6`, `DCMA`, `DECM` or `INTEGRITY`, any case, or a `.toml`) on files and prints the P6-style summary (`--baseline` XER or P6 XML, or `--planned-baseline`; `--baseline-in-file` for the P6 Project Baseline each file holds; `--project`; `--out` CSV; `--flagged DIR` for the items each check lists to correct; `--expect CSV` to diff against a P6 Check Schedule summary; `--fail-on none\|fail\|error` for CI) |
 | `standards` | lists standards (`--rules` the rules and their parameters), or writes the template (`--template [FILE]`) |
 | `recalc` | reschedules and compares with stored dates (`--project`, `--out` CSV, `--report` groups the differences by activity shape, `--show N`) |
 | `changelog` | changes between two files (`--project`, `--out` CSV) |

@@ -311,7 +311,7 @@ class _Reader:
         if tag == "%R":
             self.row(parts)
         elif tag == "%T":
-            self.table(parts, next_line)
+            self.table(parts)
         elif tag == "%F" and self.current is not None:
             self.field_line(parts, next_line)
         elif tag == "ERMHDR":
@@ -341,7 +341,7 @@ class _Reader:
         else:
             self.current.add(parts)
 
-    def table(self, parts: list[str], pos: int) -> None:
+    def table(self, parts: list[str]) -> None:
         name = parts[1].strip() if len(parts) > 1 else None
         self.skipping = bool(name) and self.keep is not None and name not in self.keep
         if self.skipping or not name:

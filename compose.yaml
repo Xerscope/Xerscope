@@ -16,6 +16,9 @@ services:
       # - ./standards:/standards:ro
     environment:
       XERSCOPE_DATA: /data
+      # The app listens on every interface of the container, where `xerscope app` would start locked (no folder
+      # field, no upload). The port below is on the host's loopback: not locked. Set "true" if you publish it wider.
+      XERSCOPE_DATA_LOCKED: "false"
       # The only host names a page may open the app under: a web page whose name is made to resolve to 127.0.0.1
       # (DNS rebinding) is refused. If you publish the port on the network or put a proxy in front, add the host
       # name or the address your readers type to the list (separated by spaces, no port), and keep the names still used.

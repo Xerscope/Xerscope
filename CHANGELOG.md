@@ -159,6 +159,39 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- `changelog` prints a title line with its two files, their projects and data dates, and warns when the first file
+  has the later data date: files given in the wrong order read as progress undone.
+- `--show`, `sample --units` and `app --port` refuse a number out of range (usage error, exit code 2): `--show -1`
+  dropped the last difference without a word, `--units 0` wrote the one-unit project and `--port 99999` ended in a
+  traceback.
+- `recalc` names the file on a logic loop and recalculates the files after it (exit code 2 as before). A table
+  without a row is no longer said missing, `export` and `report` say that a file was given for the folder, `changelog`
+  says `no change` instead of an empty table, and `--show 0` prints no empty table.
+- `kill` or `docker stop` on `xerscope app` stops the server: the command did not hand the signal to Streamlit, which
+  stayed up after it, and the image ran until it was killed. On Linux and macOS Streamlit now takes the place of the
+  `xerscope` process, so its exit code is the command's and `Ctrl+C` prints no traceback.
+- A reader that closes the pipe early (`check ... | head`) no longer ends a command with exit code 2 and no file:
+  the files are written and the exit code is the command's own. A letter the output encoding lacks (cp1252 on
+  Windows) is printed as an escape instead of the same exit code 2.
+- `check --expect` no longer says `all counts match`, exit code 0, on a CSV that holds no count: it stops with exit
+  code 2. It reads a CSV separated by semicolons or tabs, takes an id typed in another case or with spaces, and names
+  an id that no check of the run bears (still a difference).
+- `check --flagged` removes the list an earlier run left beside a check that now lists nothing or cannot run, and
+  its help and the guides say what it writes: the items to correct, which for a minimum target are those that miss it.
+- `crosscheck --cpm` says P6 settled six shapes it listed as open questions (FF / SF lag or an FF / SS / SF link from
+  a finished activity, a lead from progressed work, free float under a lead or a mandatory constraint, a period edge
+  on another calendar), each with its corpus witness, and describes the resource calendar case as `docs/cpm.md` does.
+  What is excused is unchanged.
+- `crosscheck --cpm` prints, for each file, how many differences a listed cause excused.
+- `crosscheck --cpm` names the open activities MPXJ did not place and counts each as a difference (exit code 1): they
+  were left out without a word.
+- `crosscheck --cpm` names a file MPXJ cannot schedule, compares the files after it and writes `--out`: it stopped on
+  the first one, naming no file. Exit code 2, or 1 when a difference no cause explains is found.
+- `crosscheck` hands MPXJ the text xerscope decoded: a UTF-8 file with a byte order mark or a UTF-16 file ended on a
+  Java traceback, and accented Activity IDs of a UTF-8 file read as disagreements. A file MPXJ cannot read gives one
+  line naming it, with exit code 2.
+- `crosscheck --p6` counts a case that cannot be scheduled as values that differ (it left them out of the share
+  and could exit 0), and stops with exit code 2 on a case of `p6-results.csv` whose file is missing (it skipped it).
 - The packaged standards are read once per process, not on every rerun of every page.
 - DECM 06A506a: the note counts a flagged task with no actual start, outside the base; alone it read "nothing to
   check". Counts unchanged.
@@ -656,6 +689,16 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Security
 
+- A new file that the command line writes from a schedule (check, recalc, changelog, report, export, pv-compare,
+  dalux, crosscheck) is readable by its owner only (0600), a new folder is 0700: under the usual umask every account
+  of the machine could read them. **To do** to share one: `chmod`. To read from a Linux host what the image wrote
+  into a mounted folder (it writes as uid 65532), as root: `sudo chown -R "$(id -u)" <file or folder>`.
+- `xerscope app` with a `--host` other than this computer starts locked (no folder field, no upload, no Debug page)
+  unless `XERSCOPE_DATA_LOCKED` is set. **To do** for a `docker run` of the image or a compose file of your own that
+  publishes the port on the loopback and needs the folder field or uploads: set `XERSCOPE_DATA_LOCKED=false`, as the
+  `compose.yaml` of the repository now does.
+- The command line writes a control character of a file visibly (`\x1b`): a crafted name could erase or repaint what
+  xerscope printed on a terminal (CWE-150).
 - On a server with sign-in, the files and results of a closed tab are removed from memory 15 to 20 seconds after it
   closes, without waiting for another reader.
 - A WBS name, a Task ID, a calendar name or a file name is shown as written on the Gantt, Changelog and Delay analysis

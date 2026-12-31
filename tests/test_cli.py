@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
+import signal
+import socket
+import subprocess
 import sys
+import time
+import urllib.request
 from pathlib import Path
 
 import asklex
@@ -204,7 +210,7 @@ def test_app_stays_on_localhost_and_uses_the_packaged_theme(monkeypatch, sample_
         seen.update(cmd=cmd, env=env, cwd=cwd)
         return 0
 
-    monkeypatch.setattr(cli.subprocess, "call", fake_call)
+    monkeypatch.setattr(cli, "_serve", fake_call)
     assert cli.main(["app", "--data", str(sample_dir)]) == 0
     cmd = seen["cmd"]
     assert cmd[cmd.index("--server.address") + 1] == "localhost"
@@ -236,7 +242,7 @@ def test_app_on_this_computer_names_the_hosts_it_answers_to(monkeypatch, host, s
     if set_by_the_user:
         monkeypatch.setenv("STREAMLIT_SERVER_ALLOWED_HOSTS", set_by_the_user)
     seen = {}
-    monkeypatch.setattr(cli.subprocess, "call", lambda command, env, cwd: seen.update(env))
+    monkeypatch.setattr(cli, "_serve", lambda command, env, cwd: seen.update(env))
     cli.main(["app", "--host", host])
     assert seen.get("STREAMLIT_SERVER_ALLOWED_HOSTS") == handed_to_streamlit
 
@@ -875,3 +881,339 @@ def test_pv_compare_takes_hours_that_can_be_compared(capsys, tmp_path, option, v
 def test_a_column_typed_exactly_is_read_when_another_differs_by_its_case_only(typed):
     export = pd.DataFrame(columns=["Activity ID", "activity id"])
     assert p6_export_header(export, typed) == typed
+
+
+@pytest.mark.oracle("property")
+def test_check_flagged_leaves_no_list_of_an_earlier_run(capsys, tmp_path):
+    """State transition on one folder and one file name: P6-02 fails, then passes. P6-13 cannot run
+    without a baseline. Files this run would not write (another update, another standard) stay."""
+    path, flagged = tmp_path / "w.xer", tmp_path / "flagged"
+    path.write_text(xer_text([todo("A1", cstr_type="CS_MANDSTART", cstr_date="2026-03-02 08:00")]))
+    run(capsys, "check", path, "--flagged", flagged)
+    assert (flagged / "w_P6-02.csv").is_file()
+    others = [flagged / "v_P6-02.csv", flagged / "w_DCMA-05.csv"]
+    for listed in [*others, flagged / "w_P6-13.csv"]:
+        listed.write_text("task_code\nA1\n")
+    path.write_text(xer_text([todo("A1")]))
+    run(capsys, "check", path, "--flagged", flagged)
+    assert not (flagged / "w_P6-02.csv").exists() and not (flagged / "w_P6-13.csv").exists()
+    assert all(listed.is_file() for listed in others)
+
+
+def expect(tmp_path: Path, text: str) -> list[str]:
+    """``check --expect`` on one unlinked task (P6-01: 1 found of 1) with the CSV ``text``."""
+    (tmp_path / "w.xer").write_text(xer_text([todo("A1")]))
+    (tmp_path / "expect.csv").write_text(text, encoding="utf-8")
+    return ["check", str(tmp_path / "w.xer"), "--expect", str(tmp_path / "expect.csv")]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("text", ["id,found,total\n", "id,found,total\nP6-01,,\n"])
+def test_check_expect_with_no_count_compares_nothing_and_exits_2(capsys, tmp_path, text):
+    """An empty table said 'all counts match', exit 0."""
+    assert stops(*expect(tmp_path, text))
+    said = capsys.readouterr()
+    assert "all counts match" not in said.out and "no count to compare" in said.err
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "text",
+    [
+        "id;found;total\nP6-01;1;1\n",  # a French Excel
+        "id\tfound\ttotal\nP6-01\t1\t1\n",
+        "\ufeffid,found,total\n p6-01 ,1,1\n",
+    ],
+)
+def test_check_expect_reads_the_separator_and_the_id_as_typed(capsys, tmp_path, text):
+    assert "all counts match" in run(capsys, *expect(tmp_path, text))
+
+
+@pytest.mark.oracle("property")
+def test_check_expect_names_an_id_the_run_does_not_hold(capsys, tmp_path):
+    assert cli.main(expect(tmp_path, "id,found,total\nP6-99,1,1\n")) == 1
+    assert "not a check of this run: P6-99" in capsys.readouterr().err
+
+
+def xerscope(*argv, **options) -> subprocess.Popen:
+    """``xerscope`` in its own process, its two streams on pipes."""
+    command = [sys.executable, "-m", "xerscope.cli", *map(str, argv)]
+    return subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **options)
+
+
+def two_updates(folder: Path) -> list[Path]:
+    paths = []
+    for name, data_date in (("w0.xer", "2026-03-02 08:00"), ("w1.xer", "2026-03-09 08:00")):
+        cstr = {"cstr_type": "CS_MANDSTART", "cstr_date": "2026-03-02 08:00"}
+        (folder / name).write_text(xer_text([todo("A1", **cstr)], data_date=data_date))
+        paths.append(folder / name)
+    return paths
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("command", "options", "written", "exit_code"),
+    [
+        ("check", ["--out", "all.csv", "--fail-on", "fail"], ["all.csv"], 1),
+        ("check", ["--flagged", "flagged"], ["flagged/w0_P6-02.csv", "flagged/w1_P6-02.csv"], 0),
+        ("recalc", ["--out", "r.csv"], ["w0_r.csv", "w1_r.csv"], 0),
+    ],
+)
+def test_a_reader_that_closes_the_pipe_stops_neither_the_files_nor_the_verdict(
+    tmp_path, command, options, written, exit_code
+):
+    """As ``| head -1`` does: exit 2 and no file before. The exit code stays the command's own."""
+    process = xerscope(command, *two_updates(tmp_path), *options, cwd=tmp_path)
+    process.stdout.close()
+    said = process.stderr.read().decode()
+    assert process.wait(120) == exit_code, said
+    assert "xerscope:" not in said and "Exception ignored" not in said
+    assert all((tmp_path / name).is_file() for name in written)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("closed", ["stdout", "stderr"])
+def test_a_caller_that_closes_a_stream_gets_the_files_and_the_exit_code(monkeypatch, tmp_path, closed):
+    """As ``>&-`` does: Python then leaves ``sys.stdout`` or ``sys.stderr`` None, and ``print`` to it writes
+    nothing (docs.python.org, sys.__stdout__)."""
+    first, _ = two_updates(tmp_path)
+    monkeypatch.setattr(sys, closed, None)
+    assert cli.main(["check", str(first), "--out", str(tmp_path / "all.csv")]) == 0
+    assert (tmp_path / "all.csv").is_file()
+
+
+@pytest.mark.oracle("property")
+def test_a_letter_the_output_encoding_lacks_is_printed_as_an_escape(tmp_path):
+    """Windows writes a pipe or a file in its ANSI code page; cp1252 is set here."""
+    path = tmp_path / "\u0416.xer"
+    path.write_text(xer_text([todo("A1")]))
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+    process = xerscope("recalc", path, "--out", tmp_path / "r.csv", env=env)
+    out, said = process.communicate(timeout=120)
+    assert process.returncode == 0, said.decode()
+    assert b"\\u0416.xer" in out and (tmp_path / "r.csv").is_file()
+
+
+@pytest.mark.oracle("standard")
+def test_a_control_character_of_a_file_is_written_visibly(capsys, tmp_path):
+    """CWE-150: ESC, BEL, CR and the C1 CSI of an Activity ID, on stdout and on stderr; a tab, a line feed and an
+    accented letter are kept."""
+    code = "A\x1b[2K\x07\r\x9b\u00e9"
+    stored = {"early_start_date": "2026-05-04 08:00", "early_end_date": "2026-05-04 17:00"}
+    (tmp_path / "w.xer").write_text(xer_text([todo(code, **stored)]), encoding="utf-8")
+    assert cli.main(["recalc", str(tmp_path / "w.xer")]) == 0
+    said = capsys.readouterr()
+    assert "A\\x1b[2K\\x07\\r\\x9b\u00e9" in said.out  # pandas writes the carriage return of a cell as \\r
+    assert not set("\x1b\x07\r\x9b") & set(said.out + said.err)
+    assert stops("info", str(tmp_path / "no\x1b]0;x\x07.xer"))
+    assert "no\\x1b]0;x\\x07.xer" in capsys.readouterr().err
+
+
+def is_answering(port: int) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/_stcore/health", timeout=2):
+            return True
+    except OSError:
+        return False
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.skipif(os.name != "posix", reason="Windows has no SIGTERM to hand over")
+def test_sigterm_to_xerscope_app_stops_the_server(tmp_path):
+    """docker stop sends SIGTERM to the main process of the container (docs.docker.com, docker container stop):
+    the process started is the one that answers, so it ends and frees its port."""
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    command = [sys.executable, "-m", "xerscope.cli", "app", "--port", str(port), "--host", "127.0.0.1"]
+    with (tmp_path / "server.log").open("w") as log:
+        process = subprocess.Popen(command, stdout=log, stderr=log, start_new_session=True)
+    try:
+        deadline = time.monotonic() + 60
+        while not is_answering(port):
+            assert process.poll() is None and time.monotonic() < deadline, (tmp_path / "server.log").read_text()
+            time.sleep(0.2)
+        process.terminate()
+        process.wait(20)
+        deadline = time.monotonic() + 10
+        while is_answering(port):
+            assert time.monotonic() < deadline, "the server still answers"
+            time.sleep(0.2)
+    finally:
+        with contextlib.suppress(ProcessLookupError):  # its own group: nothing but what this test started
+            os.killpg(process.pid, signal.SIGKILL)
+        process.wait(20)
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("host", "set_by_the_user", "handed_to_streamlit"),
+    [
+        ("localhost", None, None),
+        ("127.0.0.1", None, None),
+        ("127.0.0.2", None, None),  # the whole 127.0.0.0/8 is loopback (RFC 1122, 3.2.1.3)
+        ("::1", None, None),
+        ("0.0.0.0", None, "true"),
+        ("192.0.2.10", None, "true"),
+        ("::", None, "true"),
+        ("planning.example", None, "true"),  # a name may resolve to any interface
+        ("0.0.0.0", "false", "false"),
+        ("localhost", "true", "true"),
+    ],
+)
+def test_app_off_this_computer_starts_locked(capsys, monkeypatch, host, set_by_the_user, handed_to_streamlit):
+    """Decision table, --host by XERSCOPE_DATA_LOCKED already set. ADP-15: off the loopback the app starts locked."""
+    monkeypatch.delenv("XERSCOPE_DATA_LOCKED", raising=False)
+    if set_by_the_user:
+        monkeypatch.setenv("XERSCOPE_DATA_LOCKED", set_by_the_user)
+    seen = {}
+    monkeypatch.setattr(cli, "_serve", lambda command, env, cwd: seen.update(env) or 0)
+    assert cli.main(["app", "--host", host]) == 0
+    assert seen.get("XERSCOPE_DATA_LOCKED") == handed_to_streamlit
+    said = capsys.readouterr().err
+    assert ("XERSCOPE_DATA_LOCKED=false" in said) == (set_by_the_user is None and handed_to_streamlit == "true")
+
+
+@pytest.fixture
+def usual_umask():
+    before = os.umask(0o022)
+    yield
+    os.umask(before)
+
+
+def modes(folder: Path) -> dict[str, int]:
+    """The permission bits of everything under ``folder``."""
+    return {str(path.relative_to(folder)): path.stat().st_mode & 0o777 for path in folder.rglob("*")}
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.skipif(os.name != "posix", reason="Windows has no owner-only mode")
+def test_what_is_written_from_a_schedule_is_readable_by_its_owner_only(capsys, tmp_path, usual_umask):
+    """ADP-15: outputs are created 0600 in 0700 folders."""
+    updates, out = tmp_path / "updates", tmp_path / "out"
+    updates.mkdir()
+    old, new = two_updates(updates)
+    export = tmp_path / "p6.csv"
+    export.write_text("Activity ID,Planned Value Labor Units,Earned Value Labor Units,Schedule % Complete\nA1,0,0,0%\n")
+    out.mkdir(mode=0o755)
+    run(capsys, "check", updates, "--out", out / "check.csv", "--flagged", out / "lists" / "flagged")
+    run(capsys, "recalc", new, "--out", out / "recalc.csv")
+    run(capsys, "changelog", old, new, "--out", out / "log.csv")
+    run(capsys, "report", updates, "--out", out / "report.html")
+    run(capsys, "export", updates, "--out", out / "bi" / "tables")
+    run(capsys, "pv-compare", new, "--planned-baseline", "--p6", export, "--out", out / "pv")
+    written = modes(out)
+    folders = {name for name in written if (out / name).is_dir()}
+    assert folders == {"lists", "lists/flagged", "bi", "bi/tables", "pv"}
+    assert {written[name] for name in folders} == {0o700}
+    assert {written[name] for name in set(written) - folders} == {0o600}
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.skipif(os.name != "posix", reason="Windows has no owner-only mode")
+def test_a_file_or_a_folder_already_there_keeps_its_mode(capsys, tmp_path, usual_umask):
+    """What its owner shared on purpose stays shared, and a link stays a link."""
+    updates, out = tmp_path / "updates", tmp_path / "out"
+    updates.mkdir()
+    two_updates(updates)
+    out.mkdir(mode=0o755)
+    (out / "shared.csv").touch(mode=0o644)
+    (out / "link.csv").symlink_to("shared.csv")
+    run(capsys, "check", updates, "--out", out / "link.csv", "--flagged", out)
+    assert (out / "link.csv").is_symlink() and (out / "shared.csv").read_bytes()
+    assert (out / "shared.csv").stat().st_mode & 0o777 == 0o644
+    assert out.stat().st_mode & 0o777 == 0o755
+
+
+@pytest.mark.oracle("property")
+def test_recalc_names_the_file_on_a_logic_loop_and_computes_the_others(capsys, tmp_path):
+    loop = tmp_path / "a.xer"
+    loop.write_text(xer_text([todo("A1"), todo("A2")], preds=[("A1", "A2", "FS", 0), ("A2", "A1", "FS", 0)]))
+    (tmp_path / "b.xer").write_text(xer_text([todo("A1")]))
+    assert cli.main(["recalc", str(tmp_path), "--out", str(tmp_path / "r.csv")]) == 2
+    said = capsys.readouterr()
+    assert f"xerscope: {loop}: logic loop among" in said.err
+    assert "b.xer · 1 activities" in said.out and (tmp_path / "b_r.csv").is_file()
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("table", ["TASK", "PROJECT"])
+def test_a_table_without_a_row_is_not_said_missing(capsys, tmp_path, table):
+    head, rest = xer_text([todo("A1")]).split(f"%T\t{table}\n")
+    kept = [line for line in rest.split("\n%T\t", 1)[0].split("\n") if line.startswith("%F")]
+    after = rest.split("\n%T\t", 1)
+    tail = "\n%T\t" + after[1] if len(after) > 1 else "\n%E\n"
+    (tmp_path / "w.xer").write_text(f"{head}%T\t{table}\n{kept[0]}{tail}")
+    assert stops("info", str(tmp_path / "w.xer"))
+    assert capsys.readouterr().err == f"xerscope: w.xer: table {table} has no row\n"
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("command", ["export", "report"])
+def test_a_file_given_for_the_folder_of_updates_is_said_so(capsys, tmp_path, command):
+    path = tmp_path / "w.xer"
+    path.write_text(xer_text([todo("A1")]))
+    assert stops(command, str(path), "--out", str(tmp_path / "out"))
+    assert capsys.readouterr().err == f"xerscope: {path}: is a file, give the folder of the updates\n"
+
+
+@pytest.mark.oracle("property")
+def test_an_empty_table_is_said_in_words_or_not_printed(capsys, tmp_path):
+    path = tmp_path / "w.xer"
+    path.write_text(xer_text([todo("A1", early_start_date="2026-05-04 08:00")]))
+    assert run(capsys, "changelog", path, path).endswith("\nno change (the project's dates and totals aside)\n")
+    assert "Empty DataFrame" not in run(capsys, "recalc", path, "--show", 0)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("command", "option", "value"),
+    [
+        (["recalc", "w.xer"], "--show", "-1"),
+        (["crosscheck", "w.xer"], "--show", "-1"),
+        (["sample"], "--units", "0"),
+        (["app"], "--port", "0"),
+        (["app"], "--port", "65536"),
+        (["app"], "--port", "http"),
+    ],
+)
+def test_a_number_out_of_range_is_a_usage_error(capsys, monkeypatch, tmp_path, command, option, value):
+    """--show -1 dropped the last difference, --units 0 wrote the one-unit project, a port no computer has ended
+    in a traceback."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "_serve", lambda command, env, cwd: pytest.fail("the app was started"))
+    assert stops(*command, f"{option}={value}")
+    assert f"error: argument {option}: " in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("port", ["1", "65535"])
+def test_the_ports_at_the_ends_of_the_range_are_accepted(monkeypatch, port):
+    seen = []
+    monkeypatch.setattr(cli, "_serve", lambda command, env, cwd: seen.extend(command) or 0)
+    assert cli.main(["app", "--port", port]) == 0 and port in seen
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("old_date", "new_date", "is_reversed"),
+    [
+        ("2026-03-02 08:00", "2026-03-09 08:00", False),
+        ("2026-03-09 08:00", "2026-03-09 08:00", False),  # two drafts of one date are compared as given
+        ("2026-03-09 08:00", "2026-03-02 08:00", True),
+        ("", "2026-03-02 08:00", False),  # undated: the order is not known
+    ],
+)
+def test_changelog_names_its_two_files_and_warns_when_the_older_comes_second(
+    capsys, tmp_path, old_date, new_date, is_reversed
+):
+    """docs/user-guide.md: the older file first. Read backwards, progress shows as undone (app/views/changelog.py)."""
+    for name, data_date in (("old.xer", old_date), ("new.xer", new_date)):
+        (tmp_path / name).write_text(xer_text([todo("A1")], data_date=data_date, project={"proj_short_name": "PRJ"}))
+    assert cli.main(["changelog", str(tmp_path / "old.xer"), str(tmp_path / "new.xer")]) == 0
+    said = capsys.readouterr()
+    days = [date[:10] or "-" for date in (old_date, new_date)]
+    title = f"old.xer (PRJ, data date {days[0]}) -> new.xer (PRJ, data date {days[1]})"
+    assert said.out.splitlines()[0] == title and "Empty DataFrame" not in said.out
+    assert ("the first file is the later one" in said.err) == is_reversed

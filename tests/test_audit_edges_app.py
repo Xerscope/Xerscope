@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import io
 import re
-import subprocess
 import time
 import types
 import zipfile
@@ -647,7 +646,7 @@ def test_what_leaves_the_file_and_what_is_dropped(tmp_path):
 
 def test_app_command_runs_streamlit_without_a_shell_and_keeps_odd_paths_one_argument(monkeypatch, tmp_path):
     calls = []
-    monkeypatch.setattr(subprocess, "call", lambda cmd, **kw: calls.append((cmd, kw)) or 0)
+    monkeypatch.setattr(cli, "_serve", lambda cmd, **kw: calls.append((cmd, kw)) or 0)
     monkeypatch.setenv("TS_AUTHKEY", "tskey-test")
     weird = tmp_path / "my data; rm -rf x"
     weird.mkdir()

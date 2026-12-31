@@ -19,6 +19,7 @@ from dataclasses import replace
 import pytest
 from xerkit import hours, todo, xer_text
 
+from xerscope.cli import main
 from xerscope.verify.p6_corpus import p6_heldout_score
 
 pytestmark = pytest.mark.oracle("property")
@@ -112,3 +113,30 @@ def test_the_end_of_the_float_paths_p6_held_is_laid_over_the_case(tmp_path, reco
     raw = read_xer(path)
     _apply_p6_import(raw, tmp_path / "case.json")
     assert list(raw.tables["SCHEDOPTIONS"]["key_activity_for_multiple_longest_paths"]) == [end_id]
+
+
+def test_a_case_xerscope_cannot_schedule_is_six_values_that_differ_per_activity(tmp_path):
+    """H0-02 is A -> B -> A, a logic loop: its two activities are twelve values that differ beside the
+    error row that names the case, so ``crosscheck --p6`` reads 18 of 30 and exits 1."""
+    set_folder = _set_folder(tmp_path)
+    tasks = [todo("A", **hours(8)), todo("B", **hours(8))]
+    loop = xer_text(tasks, [("A", "B", "FS", 0), ("B", "A", "FS", 0)])
+    (set_folder / "cases" / "H0-02.xer").write_text(loop, encoding="cp1252")
+    with (set_folder / "p6-results.csv").open("a", encoding="utf-8") as results:
+        for row in P6_RESULTS[:2]:
+            results.write(",".join(str(value) for value in ("H0-02", *row[1:])) + "\n")
+    score = p6_heldout_score(set_folder)
+    assert list(score.loc[score["field"] == "error", "case"]) == ["H0-02"]
+    values = score[score["field"] != "error"]
+    assert len(values) == 30 and int(values["agree"].sum()) == 18
+    assert main(["crosscheck", "--p6", str(set_folder)]) == 1
+
+
+def test_a_case_without_its_file_stops_the_score(tmp_path, capsys):
+    """p6-results.csv names H0-01: without cases/H0-01.xer the command ends with the file named, exit 2."""
+    set_folder = _set_folder(tmp_path)
+    (set_folder / "cases" / f"{CASE}.xer").unlink()
+    with pytest.raises(SystemExit) as stop:
+        main(["crosscheck", "--p6", str(set_folder)])
+    assert stop.value.code == 2
+    assert f"{CASE}.xer" in capsys.readouterr().err

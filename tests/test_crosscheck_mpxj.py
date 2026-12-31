@@ -494,10 +494,10 @@ def test_a_network_with_no_started_work_and_no_assignment_has_no_pattern(seed):
 @pytest.mark.parametrize(
     ("tasks", "links", "unresolved", "settled"),
     [
-        ([done("A"), todo("B")], [("A", "B", "FF", 8)], {"ff_sf_lag_from_finished"}, set()),
+        ([done("A"), todo("B")], [("A", "B", "FF", 8)], set(), {"ff_sf_lag_from_finished"}),
         ([todo("A"), active("B")], [("A", "B", "SF", 0)], {"sf_progressed"}, set()),
-        ([done("A"), todo("B")], [("A", "B", "FS", -8)], {"lead_from_progressed"}, set()),
-        ([done("A"), active("B")], [("A", "B", "SS", 0)], {"finished_into_started"}, set()),
+        ([done("A"), todo("B")], [("A", "B", "FS", -8)], set(), {"lead_from_progressed"}),
+        ([done("A"), active("B")], [("A", "B", "SS", 0)], set(), {"finished_into_started"}),
         ([active("A"), todo("B")], [("A", "B", "SF", 0)], set(), {"sf_from_started"}),
         ([todo("A"), done("B")], [("A", "B", "FS", 8)], set(), {"lag_to_finished_successor"}),
         # A finished Fri 13 Feb 17:00, data date Mon 2 Mar 08:00: 80 working hours gone
@@ -641,6 +641,52 @@ def test_an_ss_lead_from_a_held_start_lays_nothing_as_in_mpxj(xc, tmp_path):
     assert compared["xs_mpxj_work"].all(), compared[~compared["xs_mpxj_work"]]
     early_start = compared[compared["task_code"] == "S"].set_index("field").loc["es"]
     assert early_start["xerscope"] == pd.Timestamp("2026-03-09 08:00")
+
+
+# --- 6d. the reader's encodings ------------------------------------------------------------------
+# ADR-0002: UTF-8 with or without a byte order mark, UTF-16, else cp1252. MPXJ is handed the text
+# xerscope decoded, so an accented Activity ID is one activity in both readers.
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("encoding", ["cp1252", "utf-8", "utf-8-sig", "utf-16"])
+def test_the_reader_comparison_agrees_in_every_accepted_encoding(tmp_path, encoding):
+    mpxj_or_skip()
+    from xerscope import crosscheck
+
+    path = tmp_path / "encoded.xer"
+    text = xer_text([todo("\u00c91", **hours(8)), todo("B", **hours(8))], [("\u00c91", "B", "FS", 0)])
+    path.write_bytes(text.encode(encoding))
+    compared = crosscheck.compare_file(path)
+    assert "\u00c91" in set(compared["code"])
+    assert compared["agree"].all(), compared[~compared["agree"]].to_string()
+
+
+@pytest.mark.oracle("property")
+def test_a_file_mpxj_cannot_read_is_a_refusal_naming_it(tmp_path, capsys, monkeypatch):
+    """A Java exception of MPXJ becomes the one line `xerscope: <reason>` of an unusable input, exit 2."""
+    mpxj_or_skip()
+    import jpype
+
+    from xerscope.cli import main
+    from xerscope.verify import mpxj_reader
+
+    path = tmp_path / "unreadable.xer"
+    path.write_text(xer_text([todo("A", **hours(8))]))
+    mpxj_reader.start_jvm()
+
+    class FailingReader:
+        def setCharset(self, charset):  # noqa: N802 (MPXJ's name)
+            pass
+
+        def readAll(self, stream):  # noqa: N802
+            raise jpype.JClass("java.lang.NullPointerException")("no duration")
+
+    monkeypatch.setattr(mpxj_reader, "start_jvm", lambda: FailingReader)
+    with pytest.raises(SystemExit) as stop:
+        main(["crosscheck", str(path)])
+    assert stop.value.code == 2
+    assert capsys.readouterr().err.startswith(f"xerscope: {path}: MPXJ stops on this file: ")
 
 
 # --- 7. the command's exit code, without Java ---------------------------------------------------
@@ -815,3 +861,117 @@ def test_the_expected_finish_pattern_follows_what_xerscope_ignores(task, assignm
     assigned = {"assign": [{**labour_assignment("A", "R1", 40), **assignment}], "resources": resources}
     unresolved, _ = _patterns([activity], [], sched={"sched_use_expect_end_flag": "Y"}, **assigned)
     assert ("expected_finish_on_remaining_start" in unresolved) is is_named
+
+
+def _mpxj_stops_on(monkeypatch, stopped_name, dates_of_b):
+    """MPXJ replaced by hand dates, but for the file of this name, which it stops on."""
+    from xerscope.verify import mpxj_cpm, mpxj_reader
+
+    _fake_mpxj(monkeypatch, dates_of_b)
+    scheduled = mpxj_cpm.mpxj_schedule
+
+    def schedule_or_stop(path, project_code=None):
+        if path.name == stopped_name:
+            raise mpxj_reader.MpxjError(f"{path}: MPXJ stops on this file: no duration")
+        return scheduled(path, project_code)
+
+    monkeypatch.setattr(mpxj_cpm, "mpxj_schedule", schedule_or_stop)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("dates_of_b", "exit_code"), [(HAND_DATES["B"], 2), (B_A_DAY_LATE, 1)])
+def test_a_file_mpxj_stops_on_does_not_stop_the_files_after_it(tmp_path, capsys, monkeypatch, dates_of_b, exit_code):
+    """The first file is named with the option MPXJ does not model, the second is compared and written to
+    --out. Exit 2 for a file not compared, 1 when a difference no cause explains is found too."""
+    from xerscope.cli import main
+
+    _mpxj_stops_on(monkeypatch, "stops.xer", dates_of_b)
+    stopped = tmp_path / "stops.xer"
+    stopped.write_text(xer_text([todo("A", **hours(40))]))  # no lag calendar stated
+    out = tmp_path / "out.csv"
+    path = _two_activity_file(tmp_path, sched=LAG_PRED)
+    assert main(["crosscheck", "--cpm", str(stopped), str(path), "--out", str(out)]) == exit_code
+    printed = capsys.readouterr()
+    assert f"xerscope: {stopped}: MPXJ stops on this file" in printed.err
+    assert "option MPXJ does not model: no lag calendar stated" in printed.err
+    assert "two.xer · 2 open activities" in printed.out
+    assert "1 file(s) MPXJ could not schedule" in printed.out
+    assert set(pd.read_csv(out)["file"]) == {"two.xer"}
+
+
+@pytest.mark.oracle("property")
+def test_out_does_not_keep_an_earlier_comparison_when_mpxj_stops_on_every_file(tmp_path, monkeypatch):
+    from xerscope.cli import main
+
+    _mpxj_stops_on(monkeypatch, "two.xer", HAND_DATES["B"])
+    out = tmp_path / "out.csv"
+    out.write_text("file\nearlier.xer\n")
+    path = _two_activity_file(tmp_path, sched=LAG_PRED)
+    assert main(["crosscheck", "--cpm", str(path), "--out", str(out)]) == 2
+    assert "earlier.xer" not in out.read_text()
+
+
+@pytest.mark.oracle("mpxj")  # the pinned scheduler's own stop: H25-11 is one of MPXJ_STOPS
+def test_a_stop_of_the_scheduler_is_an_mpxj_error_naming_the_file(xc):
+    if not HELD_OUT.is_dir():
+        missing("p6-corpus", "uv run python tests/reference/fetch_p6_heldout.py")
+    path = HELD_OUT / "H25" / "cases" / "H25-11.xer"
+    with pytest.raises(xc.MpxjError, match="H25-11.xer: MPXJ stops on this file"):
+        xc.mpxj_schedule(path)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("placed", "named"), [(["A"], "B"), ([], "A, B")])
+def test_an_open_activity_mpxj_did_not_place_is_named_and_is_a_difference(tmp_path, capsys, monkeypatch, placed, named):
+    """A and B are open; MPXJ's answer holds only ``placed``. Each activity it lacks is one difference no
+    cause explains, also when nothing is left to compare."""
+    from xerscope.cli import main
+    from xerscope.verify import mpxj_cpm
+
+    _fake_mpxj(monkeypatch, HAND_DATES["B"])
+    scheduled = mpxj_cpm.mpxj_schedule
+    monkeypatch.setattr(mpxj_cpm, "mpxj_schedule", lambda path, project_code=None: scheduled(path).loc[placed])
+    path = _two_activity_file(tmp_path, sched=LAG_PRED)
+    assert main(["crosscheck", "--cpm", str(path)]) == 1
+    printed = capsys.readouterr().out
+    assert f"open activities MPXJ did not place: {named}\n" in printed
+    assert f"{2 - len(placed)} difference(s) no listed cause explains" in printed
+
+
+@pytest.mark.oracle("property")
+def test_the_command_says_how_many_differences_a_cause_excused(tmp_path, capsys, monkeypatch):
+    """The four dates of B differ on a file with no lag calendar stated: all four are excused. A lead A -> B
+    excuses A's free float alone (free_float_lead): that one is counted and its cause printed, while B's
+    four dates stay unexplained."""
+    from xerscope.cli import main
+    from xerscope.verify import mpxj_cpm
+
+    _fake_mpxj(monkeypatch, B_A_DAY_LATE)
+    assert main(["crosscheck", "--cpm", str(_two_activity_file(tmp_path))]) == 0
+    assert "4 difference(s) excused by a listed cause" in capsys.readouterr().out
+
+    path = tmp_path / "lead.xer"
+    tasks = [todo("A", **hours(40)), todo("B", **hours(40))]
+    path.write_text(xer_text(tasks, [("A", "B", "FS", -8)], sched=LAG_PRED))
+    dates = mpxj_cpm.mpxj_schedule(path)
+    dates.loc["A", "ff_hr"] = 99
+    monkeypatch.setattr(mpxj_cpm, "mpxj_schedule", lambda path, project_code=None: dates)
+    main(["crosscheck", "--cpm", str(path)])
+    printed = capsys.readouterr().out
+    assert "1 difference(s) excused by a listed cause" in printed
+    assert "free float of an activity with a lead to a successor" in printed
+
+
+@pytest.mark.oracle("property")
+def test_a_comparison_with_no_row_keeps_its_boolean_columns(tmp_path, monkeypatch):
+    """Both activities are complete: no row. Selecting the comparable rows keeps the eleven columns."""
+    from xerscope.verify import mpxj_cpm
+
+    _fake_mpxj(monkeypatch, HAND_DATES["B"])
+    path = tmp_path / "finished.xer"
+    path.write_text(xer_text([done("A"), done("B")], [("A", "B", "FS", 0)]))
+    comparison = mpxj_cpm.cpm_crosscheck(path)
+    assert comparison.empty
+    assert len(comparison[comparison["comparable"]].columns) == 11
+    booleans = comparison[["comparable", "xs_mpxj", "xs_mpxj_work", "xs_p6", "mpxj_p6"]]
+    assert [str(dtype) for dtype in booleans.dtypes] == ["bool"] * 5

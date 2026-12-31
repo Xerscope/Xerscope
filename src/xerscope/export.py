@@ -11,8 +11,10 @@ a join on task_code adds up every update. task_code follows one activity across 
 from __future__ import annotations
 
 import io
+import os
 import zipfile
 from collections.abc import Callable
+from itertools import dropwhile
 from pathlib import Path
 from typing import Literal
 
@@ -61,6 +63,25 @@ def csv_bytes(frame: pd.DataFrame, *, index: bool = False) -> bytes:
     return text.encode("utf-8-sig")
 
 
+def open_owner_only(path: str, flags: int) -> int:
+    """The ``opener`` of a file written from a schedule: a new one is readable by its owner only, one already there
+    keeps its mode (docs/engineering-standards.md, ADP-15)."""
+    return os.open(path, flags, 0o600)
+
+
+def make_owner_only_folder(folder: Path) -> None:
+    """Make ``folder`` and each missing parent with access for the owner only; one already there is left as it is."""
+    from_the_root = reversed((folder, *folder.parents))
+    for level in dropwhile(Path.is_dir, from_the_root):  # mkdir(parents=True) gives the parents the default mode
+        level.mkdir(mode=0o700, exist_ok=True)
+
+
+def write_output(path: str | Path, data: bytes) -> None:
+    """Write ``data``, taken from a schedule, to ``path`` (``open_owner_only``)."""
+    with open(path, "wb", opener=open_owner_only) as output:
+        output.write(data)
+
+
 def _bytes(df: pd.DataFrame, fmt: Fmt) -> bytes:
     if fmt == "csv":
         return csv_bytes(df)
@@ -71,11 +92,11 @@ def _bytes(df: pd.DataFrame, fmt: Fmt) -> bytes:
 
 def write_tables(store: SnapshotStore, out_dir: str | Path, fmt: Fmt = "parquet") -> list[Path]:
     out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
+    make_owner_only_folder(out)
     paths = []
     for name, df in export_tables(store).items():
         p = out / f"{name}.{fmt}"
-        p.write_bytes(_bytes(df, fmt))
+        write_output(p, _bytes(df, fmt))
         paths.append(p)
     return paths
 

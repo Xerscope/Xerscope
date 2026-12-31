@@ -113,12 +113,18 @@ its authors against P6 (`tests/test_crosscheck_mpxj.py`, built from a pinned com
 `tests/reference/mpxj_cpm.py`; `xerscope crosscheck --cpm`). On Hotel and Terminal it
 matches P6 on more than 99.9 % of the values, and xerscope on every value it misses; on
 random networks of every kind the two engines agree to the working minute outside the
-cases named in `crosscheck.UNRESOLVED` (no P6 output settles them yet) and
+cases named in `crosscheck.UNRESOLVED` (no P6 output settles them yet, or not on every value) and
 `crosscheck.P6_SETTLED` (the corpus settled them against MPXJ: an SF from a started
 predecessor, lag into a finished successor, an expected finish before the early start (work
 without assignment) or under an FF / SF predecessor; per activity, `settled_activities`: a second constraint, a
 constraint on work under way, a mandatory date before the data date; and a date written on the
-other period edge, `edges_written_apart`). Where MPXJ contradicts itself (`mpxj_inconsistent`) the
+other period edge, `edges_written_apart`; FF / SF lag from a finished activity (corpus H1-02 A1030),
+an FF / SS / SF link from a finished activity into started work (H13-03 A1070), a lead from finished
+work or an FS / FF lead from started work, which the backward pass drops (H1-08 A1190, A1200), free
+float with a lead to a successor (H1-10 A1110) or under a mandatory constraint (H19-02 A1170); and
+an activity linked to a date written on a period edge, on a calendar that works between the two edges,
+which keeps the written instant (H2-11 A1070; B0363, C0482, H0417 and K0051 to K0078, every third, of
+`tests/scale_network.py`, seed 2026, carry the shape). Where MPXJ contradicts itself (`mpxj_inconsistent`) the
 difference is not counted against either engine. MPXJ models a subset of P6's options;
 `mpxj_unsupported` names a file it cannot compare: progressed activities under Actual
 Dates or Progress Override, SS lag from Actual Start, open ends critical, no lag calendar
@@ -127,16 +133,10 @@ ignored, a non-driving assignment on resource-dependent work.
 
 | Open case (`UNRESOLVED` key) | xerscope | MPXJ |
 |---|---|---|
-| `ff_sf_lag_from_finished`: FF / SF lag from a finished activity | expires from the actual dates, as FS | counted from the data date (twice for FF) |
 | `sf_progressed`: SF into progressed work, or from a finished activity | one rule (below) | a per-status case table |
-| `lead_from_progressed`: a lead from finished work, or an FS / FF lead from started work | backward pass drops it | differs by status (SS / SF leads from started work, lag from the Early Start, agree: a lead lays nothing) |
-| `finished_into_started`: FF / SS / SF from a finished activity into started work | carried date + unexpired lag | differs |
 | `lag_between_finished`: a lag still running on a link between two finished activities, Retained Logic | none of it passes back to the late dates. P6 output rules out the full lag only (H1-08 A1050): of the 453 positive lags between two finished activities in the corpus and its public probes, 451 have run out and taking the other two back changes no date. The corpus author's changelog (v2.10.21, rows not published) gives the late date of completed work as its successors' less the lag remaining, without saying whether one of those successors was finished | takes the unexpired lag back |
 | `rsrc_calendar`: resource-dependent activity, resources on other calendars | bound on the activity calendar, each assignment from there on its resource calendar (corpus H8-03 A1240) | starts on the activity calendar |
 | `assignment_lag`: assignment lag on a resource-dependent activity | in the activity dates | left out |
-| `free_float_lead`: free float with a lead to a successor | to the successor bound | differs |
-| `free_float_mandatory`: free float of an activity with a mandatory constraint | 0 on unstarted work under a primary Mandatory Start / Finish (corpus), else to the successor bound | differs |
-| `edge_on_another_calendar`: an activity linked to one whose date is written on a period edge, on a calendar that works between the two edges (a 10 h day past an 8 h day's 17:00, 7 days over a weekend) | the written instant (Fri 17:00) | the other edge (Fri 18:00, Sun 16:00, or the evening before for an early date); B0363, C0482, H0417 and K0051 to K0078 (every third) of `tests/scale_network.py` (seed 2026) for a P6 reading |
 
 To check the engine on your own schedules: export a file after F9 in P6 and run
 `xerscope recalc` on it; every stored date and float is compared to the minute.
