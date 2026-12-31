@@ -40,6 +40,7 @@ from xerscope.app.baseline.baseline_file import (
     folder_baseline_names,
     is_xml_name,
     separate_items,
+    server_file_error,
 )
 from xerscope.app.baseline.baseline_window import baseline_options, baseline_short_name, fallback_choices
 from xerscope.app.baseline.baselines import (
@@ -331,6 +332,13 @@ def _other_baseline_warning(store: SnapshotStore, choice: str, baseline) -> list
     ]
 
 
+def _unopened_server_file() -> list[ui.Notice]:
+    """Say that the file XERSCOPE_BASELINE names cannot be opened; nothing otherwise."""
+    error = server_file_error()
+    sentence = "The baseline file XERSCOPE_BASELINE names cannot be opened."
+    return [ui.Notice(sentence, ui.md_text(error), "error")] if error else []
+
+
 ABSENT_BASELINES_SHOWN = 3  # baselines named in the sidebar line; the rest counted
 
 
@@ -358,6 +366,7 @@ def apply_baseline_choice(store: SnapshotStore) -> None:
     """Apply the window's baseline choice: the sidebar line names it, the warnings follow it."""
     sidebar = st.sidebar
     line = sidebar.container()
+    ui.notices(_unopened_server_file(), sidebar)  # before the choice: the window offers the file
     env_path = os.environ.get("XERSCOPE_BASELINE", "")
     # the window's values, checked against this store: a choice that names a file no longer loaded
     # goes back to the default

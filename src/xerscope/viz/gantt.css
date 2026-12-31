@@ -246,9 +246,20 @@ svg.links { transition: opacity var(--motion); }
 
 /* the grid alone (gantt_data timeline=False): no time scale, no bars, no bar legend */
 .grid-only .scale, .grid-only .tcol, .grid-only .footer { display: none; }
-.grid-only .scroll { overflow-x: hidden; }
 .grid-only .ghead { height: 70px; }
-.grid-only .ghead, .grid-only .gcol { flex: 1; width: auto; border-right: none; }
+.grid-only .ghead, .grid-only .gcol { border-right: none; }
+/* A data table: across the page where its columns leave the names 140 px; else, whatever the window's width, it
+   scrolls sideways under its names, which stay in place (WCAG 2.2 SC 1.4.10) */
+#gantt.grid-only :is(.ghead, .gcol) { flex: 1 0 auto; width: auto; min-width: calc(140px + var(--cols-px)); position: relative; left: auto; overflow: visible; }
+#gantt.grid-only :is(.ghead > div:first-child, .row > .name) { position: sticky; left: 0; z-index: 5; background: var(--background); }
+#gantt.grid-only .ghead > div:first-child { align-self: stretch; height: auto; padding-top: 46px; }
+#gantt.grid-only .row > .name { align-self: stretch; box-shadow: inherit; }
+#gantt.grid-only .row.hover { background: color-mix(in srgb, var(--ink) 5%, var(--background)); }
+#gantt.grid-only .row:is([class*="band"], .hover) > .name { background: inherit; } /* the row's shade, opaque */
+/* the frame of the row the keys are on goes round its name too, which is drawn over the row's own */
+#gantt.grid-only .gcol:focus-visible .row.active > .name {
+  box-shadow: inset 2px 0 0 var(--accent), inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent);
+}
 
 /* the separator between the grid and the timeline (gantt.js): 9 px to grab, a grip in the header,
    a bar in the accent under the pointer, while dragged and under keyboard focus */
@@ -304,21 +315,10 @@ svg.links { transition: opacity var(--motion); }
   #gantt:not(.grid-only, .whole) .mark { line-height: 13px; }
   #gantt:not(.grid-only) .splitter.column { display: none; }
 
-  /* The grid alone (Tasks), a data table, scrolls sideways under its names, which stay in place and leave at least
-     110 px, a column whole, beside them */
-  #gantt.grid-only .scroll { overflow-x: auto; }
-  #gantt.grid-only :is(.ghead, .gcol) { flex: none; width: calc(clamp(140px, 100cqw - 110px, 260px) + var(--cols-px)); position: relative; left: auto; overflow: visible; }
+  /* The grid alone (Tasks) leaves at least 110 px, a column whole, beside the names */
+  #gantt.grid-only :is(.ghead, .gcol) { flex: none; width: calc(clamp(140px, 100cqw - 110px, 260px) + var(--cols-px)); }
   #gantt.grid-only .cols { grid-template-columns: var(--cols); }
   #gantt.grid-only :is(.ghead > div + div, .row .num) { display: block; }
-  #gantt.grid-only :is(.ghead > div:first-child, .row > .name) { position: sticky; left: 0; z-index: 5; background: var(--background); }
-  #gantt.grid-only .ghead > div:first-child { align-self: stretch; height: auto; padding-top: 46px; }
-  #gantt.grid-only .row > .name { align-self: stretch; box-shadow: inherit; }
-  #gantt.grid-only .row.hover { background: color-mix(in srgb, var(--ink) 5%, var(--background)); }
-  #gantt.grid-only .row:is([class*="band"], .hover) > .name { background: inherit; } /* the row's shade, opaque */
-  /* the frame of the row the keys are on goes round its name too, which is drawn over the row's own */
-  #gantt.grid-only .gcol:focus-visible .row.active > .name {
-    box-shadow: inset 2px 0 0 var(--accent), inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { transition: none !important; animation: none !important; }

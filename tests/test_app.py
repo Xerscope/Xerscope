@@ -3542,6 +3542,23 @@ def test_the_audit_pickers_are_kept_while_another_page_is_visited():
         assert re.search(re.escape(picker) + r'.*\n +persist_state="session",', source)
 
 
+@pytest.mark.oracle("characterization")
+def test_the_standard_of_schedule_health_is_kept_while_another_page_is_visited():
+    """As the pickers of Audit: without persist_state="session" Streamlit drops the choice once the page is left."""
+    source = (Path(xerscope.__file__).parent / "app" / "views" / "health.py").read_text(encoding="utf-8")
+    assert re.search(re.escape('key="health_std",') + r'.*\n +persist_state="session",', source)
+
+
+@pytest.mark.oracle("property")
+def test_schedule_health_opens_when_the_standard_kept_is_gone(app):
+    """A kept value can name a standard no longer offered: a file taken out of the standards folder."""
+    app.switch_page("views/health.py").run()
+    app.switch_page("views/overview.py").run()
+    app.session_state["health_std"] = "GONE"
+    app.switch_page("views/health.py").run()
+    _ok(app)
+
+
 @pytest.mark.oracle("property")
 def test_audit_this_check_wins_over_the_check_kept(app):
     """ "Audit this check" of Schedule health writes the keys of the pickers, which keep their values."""

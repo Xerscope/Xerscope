@@ -60,7 +60,10 @@ function findBox(rows, kept, goTo) {
     const matches = matchingRows();
     if (event.key !== "Enter" || !matches.length) return;
     const step = event.shiftKey ? matches.length - 1 : 1;
-    const row = matches[(reachedIndex(matches) + step) % matches.length];
+    // none reached: Enter starts at the first match, Shift+Enter at the last
+    const reached = reachedIndex(matches);
+    const from = reached >= 0 ? reached : event.shiftKey ? 0 : -1;
+    const row = matches[(from + step) % matches.length];
     kept.matchId = row.id;
     showCount();
     goTo(row);

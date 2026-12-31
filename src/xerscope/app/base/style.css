@@ -336,23 +336,18 @@
   .st-key-files_done button kbd { display: none; }
 }
 
-/* Gantt & WBS: the forecast finish is the headline, the other figures in two lines beside it; the page's
-   name, already in the tabs, steps back */
+/* Gantt & WBS: the forecast finish is the headline; the page's name, already in the tabs, steps back */
 [data-testid="stMainBlockContainer"]:has(.st-key-gantt_page) { padding: 4.6rem 2.5rem 2rem; }
 .st-key-gantt_page { flex-flow: row wrap; align-items: baseline; gap: 0 1rem; }
 .st-key-gantt_page h1 { font-size: 1rem; letter-spacing: 0; padding: 0; }
+/* Streamlit draws a heading's box 1rem short (margin-bottom: -1rem): the banner that wraps under the name would
+   be written over it */
+.st-key-gantt_page [data-testid="stHeading"] [data-testid="stMarkdownContainer"] { margin-bottom: 0; }
 .st-key-gantt_page > div { width: auto !important; flex: none; }
 .st-key-gantt_page > .st-key-context_banner { flex: 1 1 20rem; min-width: 0; } /* beside the name, on two lines there */
-/* The Gantt's figures on one line where the page is wide enough, the forecast finish first and larger:
-   the chart keeps the height. */
-@media (min-width: 1000px) {
-  .st-key-gantt_hero [class*="st-key-kpis_"] { display: grid; grid-template-columns: minmax(max-content, 1fr) repeat(4, max-content); gap: 0.35rem 2rem; }
-  .st-key-gantt_hero [data-testid="stColumn"]:first-child [data-testid="stElementContainer"]:first-child { grid-row: span 2; }
-}
-@media (min-width: 1400px) {
-  .st-key-gantt_hero [class*="st-key-kpis_"] { grid-template-columns: minmax(max-content, 1fr) repeat(8, max-content); gap: 0 1.7rem; align-items: end; }
-  .st-key-gantt_hero [data-testid="stColumn"]:first-child [data-testid="stElementContainer"]:first-child { grid-row: auto; }
-}
+/* The Gantt's figures, the forecast finish first and larger: they wrap as every readout does, over as many lines
+   as the panel's width asks */
+.st-key-gantt_hero [class*="st-key-kpis_"] { align-items: flex-end; }
 .st-key-gantt_hero [data-testid="stMetric"] { border: 0; padding: 0; }
 .st-key-gantt_hero [data-testid="stMetricValue"], .st-key-gantt_hero [data-testid="stMetricValue"] p { font-size: 1.3rem; }
 .st-key-gantt_hero [data-testid="stColumn"]:first-child [data-testid="stElementContainer"]:first-child [data-testid="stMetricValue"],

@@ -59,6 +59,7 @@ from xerscope.app.baseline.baseline_file import (
     drafted_baseline_file,
     folder_baseline_names,
     is_baseline_file_offered,
+    is_server_file,
     is_xml_name,
     picked_folder_baseline,
     separate_baseline_file,
@@ -136,8 +137,8 @@ def _baseline_file_short() -> str:
     held = None if data_locked() else st.session_state.get("bl_file")
     if held:
         return held[0]
-    env_path = Path(os.environ.get("XERSCOPE_BASELINE", ""))
-    return env_path.name if env_path.is_file() else "file missing"
+    env_path = os.environ.get("XERSCOPE_BASELINE", "")
+    return Path(env_path).name if is_server_file(env_path) else "file missing"
 
 
 def baseline_short_name(choice: str | None) -> str:

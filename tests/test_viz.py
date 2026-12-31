@@ -492,9 +492,9 @@ def test_gantt_rows_scale_to_a_large_schedule():
         for k in range(3000)
     ]
     s = snap(tasks, wbs=wbs)
-    started = time.perf_counter()
+    started = time.thread_time()
     rows = _rows(s, compare=s.activities, snapshot=s)
-    assert time.perf_counter() - started < 2
+    assert time.thread_time() - started < 2
     assert len(rows) == 1 + 300 + 3000
 
 

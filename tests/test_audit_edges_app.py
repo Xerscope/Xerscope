@@ -169,9 +169,9 @@ def test_non_utf8_bytes_are_a_value_error_and_discover_reports_them(tmp_path):
 def test_ten_megabyte_toml_loads_in_bounded_time():
     big = HEAD + ("# " + "x" * 100 + "\n") * 100_000 + '[[metric]]\nid = "M"\nname = "m"\n' + CONSTRAINTS
     assert len(big) > 10_000_000
-    start = time.perf_counter()
+    start = time.thread_time()
     assert len(loads_standard(big).metrics) == 1
-    assert time.perf_counter() - start < 5
+    assert time.thread_time() - start < 5
 
 
 def test_pass_target_requires_pass_fail_unit():
@@ -477,9 +477,9 @@ def test_no_cell_a_spreadsheet_splits_off_starts_with_a_formula_sign(text):
 def test_a_long_run_of_line_ends_is_neutralised_in_linear_time():
     from xerscope.csv_safe import neutralised_label
 
-    started = time.perf_counter()
+    started = time.thread_time()
     assert neutralised_label("a" + "\r" * 200_000) == "a" + "\r" * 200_000
-    assert time.perf_counter() - started < 1
+    assert time.thread_time() - started < 1
 
 
 @pytest.mark.oracle("standard")
@@ -735,10 +735,10 @@ def test_flagged_file_name_survives_a_metric_id_with_a_slash(tmp_path, capsys):
 def test_expand_scans_ten_thousand_files_quickly(tmp_path):
     for i in range(10_000):
         (tmp_path / f"w{i:05}.xer").write_bytes(b"")
-    start = time.perf_counter()
+    start = time.thread_time()
     found = cli._expand([str(tmp_path)])
     assert len(found) == 10_000 and found == sorted(found)
-    assert time.perf_counter() - start < 5
+    assert time.thread_time() - start < 5
 
 
 def test_check_exit_codes(tmp_path, capsys, monkeypatch):

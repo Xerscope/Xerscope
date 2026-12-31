@@ -58,7 +58,9 @@ def tasks_of_the_weeks(
 ) -> pd.DataFrame:
     """Return ``tasks_of_the_week`` of each of ``weeks`` (rows of ``weeks_on_their_schedule``), one after another.
 
-    ``week_start`` says which. A task the filter holds in one of the two updates counts, so one added is seen.
+    ``week_start`` says which. The filter is read on the update that opens the week, so a task moved out of the
+    code during the week counts and one moved into it does not; a task added during the week is read on the closing
+    update, so that it is seen.
     """
     found = []
     for index in range(1, len(store)):

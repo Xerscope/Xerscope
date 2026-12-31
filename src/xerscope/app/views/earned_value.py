@@ -120,6 +120,11 @@ def format_index_change(change: float) -> str:
     return f"{change:+.2f}"
 
 
+def percent_text(value: float) -> str:
+    """A share of the BAC in %; a dash without one (no baselined task in the update)."""
+    return ui.fmt_number(value, "{:.1f} %")
+
+
 def formatted_change(row: pd.Series, previous: pd.Series | None, column: str, formatter) -> str | None:
     """Formatted change of ``column`` against the previous update, None when either side is missing."""
     change = change_since_previous(row, previous, column)
@@ -141,8 +146,8 @@ def show_kpis(row: pd.Series, previous: pd.Series | None, costs: bool) -> None:
     )
     ui.kpis(
         [
-            ("Percent complete", f"{row['ev_pct']:.1f} %", formatted_change(row, previous, "ev_pct", format_points)),
-            ("Percent scheduled", f"{row['pv_pct']:.1f} %"),
+            ("Percent complete", percent_text(row["ev_pct"]), formatted_change(row, previous, "ev_pct", format_points)),
+            ("Percent scheduled", percent_text(row["pv_pct"])),
             *([cost_card] if costs else []),
             (
                 "SPI (labor units)",
@@ -444,13 +449,13 @@ def show_calculation(row: pd.Series, baseline, snapshot, point, costs: bool) -> 
                     "PV",
                     "Σ BL hours × Schedule % Complete (working time elapsed between the EV start and EV finish "
                     "of the earned value basis, on the task's calendar, at the status date)",
-                    f"{planned:,.1f} h  ({row['pv_pct']:.1f} % of BAC)",
+                    f"{planned:,.1f} h  ({percent_text(row['pv_pct'])} of BAC)",
                     "Planned Value Labor Units",
                 ),
                 (
                     "EV",
                     "Σ BL hours × Performance % Complete (WBS EV technique: task %, 0/100, 50/50 or custom)",
-                    f"{earned_hours:,.1f} h  ({row['ev_pct']:.1f} % of BAC)",
+                    f"{earned_hours:,.1f} h  ({percent_text(row['ev_pct'])} of BAC)",
                     "Earned Value Labor Units",
                 ),
                 ("AC", "Σ actual labor hours", f"{actual:,.1f} h", "Actual Labor Units"),

@@ -132,6 +132,19 @@ OWN_COLUMNS = {
     "complete_pct_type": _one_of(*PCT_COMPLETE_TYPE),
     "rsrc_type": _one_of(*RSRC_TYPE),
 }
+# The column names of one word that xerscope gives its tables: a header is the same whatever the files are called, so
+# the leak check does not take one for a file named after it ("new.xer"). Cells and any other header are searched.
+OWN_HEADERS = frozenset(
+    {
+     "activities", "added", "after", "alert", "anomaly", "before", "category", "change", "changes", "check",
+     "columns", "commitment", "complete", "constraint", "count", "cpi", "created", "critical", "deleted",
+     "delta", "drives", "due", "entered", "field", "finish", "fixed", "flagged", "formula", "group",
+     "horizon", "id", "kept", "kinds", "left", "level", "link", "lot", "match", "matched", "message", "new",
+     "note", "now", "number", "outlook", "overdue", "previous", "primary", "productivity", "reason",
+     "relationships", "removed", "result", "room", "row", "rows", "secondary", "source", "spi", "stability",
+     "standard", "start", "status", "stayed", "step", "subject", "table", "target", "total", "type", "wwp",
+    }
+)  # fmt: skip
 _STATUS = (*STATUS, *STATUS.values())
 # Columns naming a P6 enumeration, by P6's code or name: the model writes a code it does not know as the file does, so
 # the file can put any text there.

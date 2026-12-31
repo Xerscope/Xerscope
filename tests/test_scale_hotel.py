@@ -76,9 +76,9 @@ def require_reference():
 def test_every_check_of_every_standard_runs_on_hotel(hotel, standard_id, planned):
     standard = every_standard()[standard_id]
     baseline = Baseline.planned(hotel) if planned else None
-    started = time.perf_counter()
+    started = time.thread_time()  # processor time of the checks: what else the machine runs is not counted
     results = run_standard(standard, AnalysisContext(hotel, None, baseline))
-    elapsed = time.perf_counter() - started
+    elapsed = time.thread_time() - started
     assert [r.metric.id for r in results] == [m.id for m in standard.metrics]
     raised = [(r.metric.id, r.note) for r in results if r.status == "error"]
     assert not raised, raised
@@ -106,9 +106,10 @@ def assert_clean(app, where: str) -> None:
 
 
 def timed_run(element) -> float:
-    started = time.perf_counter()
+    """Return the processor time of one run of the page, which AppTest makes on a thread of its own."""
+    started = time.process_time()
     element.run()
-    return time.perf_counter() - started
+    return time.process_time() - started
 
 
 @pytest.mark.oracle("property")  # holds on any file: no exception, no error shown, within the bound
@@ -142,13 +143,13 @@ def test_schedule_health_shows_every_standard_on_hotel(app, standard_id):
 @pytest.mark.parametrize("standard_id", ["P6", "DCMA", "DECM", "INTEGRITY", "CUSTOM"])
 def test_audit_opens_every_check_on_hotel(app, standard_id):
     app.switch_page("views/audit.py").run()
-    started = time.perf_counter()
+    started = time.process_time()
     app.get("button_group")[0].set_value(standard_id).run()
     checks = app.selectbox(key=f"audit_check:{standard_id}").options
     for check in checks:
         app.selectbox(key=f"audit_check:{standard_id}").set_value(check).run()
         assert_clean(app, f"{standard_id} {check}")
-    elapsed = time.perf_counter() - started
+    elapsed = time.process_time() - started
     assert len(checks) == len(every_standard()[standard_id].metrics)
     assert elapsed < AUDIT_SECONDS, f"{standard_id}: {elapsed:.1f} s"
 

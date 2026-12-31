@@ -899,8 +899,9 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    liste ce qui a changé dans les relations. Pour redimensionner une colonne, faites glisser le bord
    gauche de son titre, ou atteignez ce bord avec `Tab` et utilisez les flèches ; un double-clic lui
    rend sa première largeur. Sur une page étroite (640 px et moins, un téléphone ou un écran agrandi à 400 %),
-   **Float (wd)** et **Finish** sont écrits sous chaque nom ; sur la page **Tasks** (Tâches), les colonnes défilent
-   de côté à droite des noms, qui restent en place (du doigt, ou `Tab` jusqu'au cadre des lignes puis les flèches).
+   **Float (wd)** et **Finish** sont écrits sous chaque nom. Sur la page **Tasks** (Tâches), à toute largeur où les
+   colonnes ne tiennent pas, elles défilent de côté à droite des noms, qui restent en place (du doigt, ou `Tab`
+   jusqu'au cadre des lignes puis les flèches).
    Au clavier, `Tab` atteint les lignes : les flèches haut et bas, `Home` et `End` (Origine, Fin) les
    parcourent, la flèche droite ouvre une ligne WBS, la flèche gauche la ferme ou remonte à la ligne parente dans
    la WBS, `Enter` ou `Space` (Entrée, Espace) fait ce que fait un clic. Un clic sur un nom donne aussi les
@@ -1690,6 +1691,7 @@ cités tels que l'outil les affiche. Une partie entre chevrons représente un no
 | La barre latérale affiche **Baseline · file missing** (Baseline · fichier manquant) | Le chemin `--baseline` n'existe pas. | Redémarrez avec le bon chemin, ou choisissez une autre Baseline dans la fenêtre. |
 | `The baseline file cannot be read: no figure against it.` ; **Why** indique `<file>: N baselines and none named as the Project Baseline: ...` | L'export P6 XML contient plusieurs Baselines et n'en désigne aucune comme Project Baseline. Sur la ligne de commande, la même raison s'accompagne du code de sortie 2. | Dans l'application, choisissez **Baseline in each file (P6 Project Baseline)** : chaque mise à jour est alors rapprochée de la Baseline qu'elle nomme. |
 | `The baseline file cannot be read: no figure against it.` ; **Why** indique `<file>: not an XER file (no ERMHDR header, no tables)` | Un fichier `.xml` du dossier n'est pas un export P6 XML. | Choisissez un autre fichier dans **Baseline file in the folder**. |
+| `The baseline file XERSCOPE_BASELINE names cannot be opened.` ; **Why** (Pourquoi) indique `<fichier>: cannot be read (<raison>).` | L'application n'a pas le droit de lire le fichier, ou un autre programme le tient. | Donnez à l'application le droit de le lire, ou libérez-le, puis rechargez la page ; ou choisissez une autre référence dans la fenêtre **Baseline**. |
 | `<xml>: no baseline in this P6 XML export (tick them under Baselines to Export)` | L'export a été fait sans ses Baselines. | Exportez de nouveau depuis P6 avec les Baselines. |
 | Des contrôles affichent `n/a` avec la note `needs a baseline` ; **Earned value** indique « No baseline for this update. Choose a baseline from the sidebar's Baseline line, or show another update. » | Aucune Baseline n'est choisie, ou le fichier de la mise à jour n'en a pas. | Choisissez une Baseline dans la fenêtre, ou donnez `--baseline`, `--planned-baseline` ou `--baseline-in-file` à `check`. |
 | Trois contrôles DECM affichent `n/a` avec la note `needs an update 28 days older` | 06A504a, 06A504b et 06A506c ont besoin d'une mise à jour datée d'au moins 28 jours avant celle qui est contrôlée. | Chargez les mises à jour antérieures. Sur une série hebdomadaire, les contrôles sont calculés à partir de la cinquième mise à jour. |

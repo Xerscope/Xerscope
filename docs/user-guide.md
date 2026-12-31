@@ -777,9 +777,9 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
    relationships](#driving-relationships)). **Changes** lists what changed in the relationships. To
    resize a column, drag the left edge of its title, or reach the edge with `Tab` and press the
    arrow keys; a double click gives its first width back. On a narrow page (640 px and below, a phone or a
-   screen zoomed to 400 %), **Float (wd)** and **Finish** stand under each name; on the **Tasks** page the
-   columns scroll sideways beside the names, which stay in place (swipe, or `Tab` to the box of the rows
-   and use the arrow keys). From the keyboard, `Tab` reaches the rows: the
+   screen zoomed to 400 %), **Float (wd)** and **Finish** stand under each name. On the **Tasks** page, at any width where the
+   columns do not fit, they scroll sideways beside the names, which stay in place (swipe, or `Tab` to the box of
+   the rows and use the arrow keys). From the keyboard, `Tab` reaches the rows: the
    up and down arrows, `Home` and `End` move over them, the right arrow opens a WBS row, the left arrow
    closes it or goes to the row above it in the WBS, `Enter` or `Space` does what a click does. A click
    on a name gives the keys to the rows too; to scroll the timeline with the arrows, click in the timeline.
@@ -1524,6 +1524,7 @@ the tool prints them; a part between angle brackets stands for a name or a numbe
 | The sidebar shows **Baseline · file missing** | The `--baseline` path does not exist. | Restart with the right path, or choose another baseline in the window. |
 | `The baseline file cannot be read: no figure against it.`; **Why** reads `<file>: N baselines and none named as the Project Baseline: ...` | The P6 XML export holds several baselines and names none as the Project Baseline. On the command line the same reason comes with exit code 2. | In the app, choose **Baseline in each file (P6 Project Baseline)**: each update is then looked for by the baseline it names. |
 | `The baseline file cannot be read: no figure against it.`; **Why** reads `<file>: not an XER file (no ERMHDR header, no tables)` | An `.xml` file of the folder is not a P6 XML export. | Choose another file in **Baseline file in the folder**. |
+| `The baseline file XERSCOPE_BASELINE names cannot be opened.`; **Why** reads `<file>: cannot be read (<reason>).` | The app has no right to the file, or another program holds it. | Give the app the right to read it, or free it, then reload the page; or choose another baseline in the **Baseline** window. |
 | `<xml>: no baseline in this P6 XML export (tick them under Baselines to Export)` | The export was made without its baselines. | Export again from P6 with the baselines. |
 | Checks read `n/a` with the note `needs a baseline`; **Earned value** says "No baseline for this update. Choose a baseline from the sidebar's Baseline line, or show another update." | No baseline is chosen, or the update's file has none. | Choose a baseline in the window, or give `--baseline`, `--planned-baseline` or `--baseline-in-file` to `check`. |
 | Three DECM checks read `n/a` with the note `needs an update 28 days older` | 06A504a, 06A504b and 06A506c need an update dated at least 28 days before the one checked. | Load the earlier updates. On a weekly series the checks are computed from the fifth update. |

@@ -12,10 +12,11 @@ baseline the task is past its finish, PV = 40 h, 100 %; against b's, 5 of 15 wor
 PV = 40 × 5 / 15 = 13.3 h, 33.3 %.
 """
 
+import os
 from pathlib import Path
 
 import pytest
-from conftest import baseline_box, notices, read_folder
+from conftest import baseline_box, file_boxes, notices, open_files, read_folder
 from file_projects import two_projects
 from streamlit.testing.v1 import AppTest
 from test_file_baseline import _series_and_export
@@ -315,6 +316,25 @@ def test_overview_still_says_nothing_crossed_a_threshold_without_a_baseline(tmp_
 
 
 @pytest.mark.oracle("property")
+def test_overview_says_the_spi_is_not_measured_when_the_baseline_gives_none(tmp_path, monkeypatch):
+    """No labor hours anywhere, so no planned value and no SPI: the heading "To look at" still says one thing.
+    The one task is planned after both updates, so no commitment and no PPC either."""
+    later = {"task_code": "A1", "early_start_date": "2027-03-01 08:00", "early_end_date": "2027-03-12 17:00"}
+    folder = tmp_path / "updates"
+    folder.mkdir()
+    for name, data_date in (("a.xer", "2026-03-02 08:00"), ("b.xer", "2026-03-09 08:00")):
+        (folder / name).write_text(xer_text([later], data_date=data_date))
+    (tmp_path / "baseline.xer").write_text(xer_text([later]))
+    monkeypatch.setenv("XERSCOPE_DATA", str(folder))
+    monkeypatch.setenv("XERSCOPE_BASELINE", str(tmp_path / "baseline.xer"))
+    at = read_folder(AppTest.from_file(APP, default_timeout=120).run()).switch_page("views/overview.py").run()
+    assert not at.exception
+    said = [caption.value for caption in at.caption]
+    assert "The SPI is not measured on this baseline; no other figure crossed a threshold in this update." in said
+    assert REASSURED not in said
+
+
+@pytest.mark.oracle("property")
 def test_gantt_says_which_figures_a_partial_baseline_concerns(tmp_path, monkeypatch):
     """The update holds its own baseline, so BEI and CPLI are read on it; the SPI follows the one picked, which
     finds 1 of the 4 tasks."""
@@ -342,3 +362,62 @@ def test_overview_does_not_reassure_when_the_baseline_gives_no_spi(tmp_path, mon
     at = at.run().switch_page("views/overview.py").run()
     assert not at.exception, [error.value for error in at.exception]
     assert REASSURED not in [caption.value for caption in at.caption]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("head", [b"ERMHDR", b'<?xml version="1.0"?><APIBusinessObjects>'], ids=["xer", "xml"])
+@pytest.mark.parametrize("folder_searched", [True, False], ids=["file", "folder"])
+def test_a_server_baseline_file_that_cannot_be_opened_is_said_and_stops_no_page(
+    tmp_path, monkeypatch, head, folder_searched
+):
+    """XERSCOPE_BASELINE names a file the app has no right to, or one in a folder it may not search (the stat of
+    the file is refused too): a message with the file's name, never its path (CWE-209), and no traceback. The
+    refusals are made by Path.open and os.stat, since the tests may run as root."""
+    folder = tmp_path / "updates"
+    folder.mkdir()
+    (folder / "a.xer").write_text(xer_text([{"task_code": "A1"}]))
+    held = tmp_path / "locked.xer"
+    held.write_bytes(head)
+    real_open = Path.open
+
+    def guarded(path, *arguments, **options):
+        if path == held:
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_open(path, *arguments, **options)
+
+    monkeypatch.setattr(Path, "open", guarded)
+    real_stat = os.stat
+
+    def unsearched(path, *arguments, **options):
+        if not isinstance(path, int) and os.fspath(path) == str(held):
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_stat(path, *arguments, **options)
+
+    if not folder_searched:
+        monkeypatch.setattr(os, "stat", unsearched)
+    monkeypatch.setenv("XERSCOPE_DATA", str(folder))
+    monkeypatch.setenv("XERSCOPE_BASELINE", str(held))
+    at = open_files(AppTest.from_file(APP, default_timeout=120).run())
+    for box in file_boxes(at):
+        box.check()
+    at.run().button(key="files_done").click()
+    at.run()
+    assert at.button(key="files_done").disabled  # the file of the server is the choice, and nothing is read of it
+    baseline_box(at).set_value(at.session_state["store"].labels[0])
+    at.run().button(key="files_done").click()
+    at = at.run().switch_page("views/overview.py").run()
+    assert not at.exception, [error.value for error in at.exception]
+    said = notices(at.sidebar, "error")
+    assert any("locked.xer: cannot be read (Permission denied)" in message for message in said), said
+    assert not any(str(tmp_path) in message for message in said)
+
+
+@pytest.mark.oracle("property")
+def test_earned_value_shows_a_dash_for_the_percentages_with_no_task_in_common(tmp_path, monkeypatch):
+    """A baseline that holds none of the update's tasks leaves no budget: no percentage of it, not "nan %"."""
+    at = _latest_on(tmp_path, monkeypatch, 4, 0).switch_page("views/earned_value.py").run()
+    assert not at.exception, [error.value for error in at.exception]
+    figures = {metric.label: metric.value for metric in at.metric}
+    assert (figures["Percent complete"], figures["Percent scheduled"]) == ("–", "–")
+    cells = [str(cell) for table in at.dataframe for cell in table.value.to_numpy().ravel()]
+    assert not [cell for cell in cells if "nan %" in cell]

@@ -33,6 +33,9 @@ PAGE_OF_SUBJECT = {
     "Schedule quality": ("health", "Schedule health"),
 }
 
+NOTHING_CROSSED = "No figure crossed a threshold in this update."
+SPI_NOT_MEASURED = "The SPI is not measured on this baseline; no other figure crossed a threshold in this update."
+
 store = require_store()
 latest = store.latest
 summary = store.summary
@@ -186,10 +189,10 @@ def show_to_look_at() -> None:
         page, title = PAGE_OF_SUBJECT[subject]
         st.markdown(f"**{subject}**  \n{ui.md_text(sentence)}")
         st.page_link(f"views/{page}.py", label=f"See {title}")
-    # an SPI the baseline in use cannot give is not within its threshold; one update has nothing to report either way
-    is_spi_unmeasured = before is not None and baseline is not None and spi is None
-    if not alerts and not is_spi_unmeasured:
-        st.caption("No figure crossed a threshold in this update.")
+    if not alerts:
+        # an SPI the baseline in use cannot give is not within its threshold; one update reports nothing either way
+        is_spi_unmeasured = before is not None and baseline is not None and spi is None
+        st.caption(SPI_NOT_MEASURED if is_spi_unmeasured else NOTHING_CROSSED)
     if store.messages:
         to_check = sum(message.category == LIMITS for message in store.messages)
         st.page_link(

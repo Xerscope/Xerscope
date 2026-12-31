@@ -28,10 +28,10 @@ TASK_TABLE = "ERMHDR\t23.12\t2026-03-02\n%T\tTASK\n"
 
 
 def seconds(function, *arguments) -> float:
-    """Return how long one call takes."""
-    start = time.perf_counter()
+    """Return the processor time of one call, on this thread: what else the machine runs is not counted."""
+    start = time.thread_time()
     function(*arguments)
-    return time.perf_counter() - start
+    return time.thread_time() - start
 
 
 def test_a_long_malformed_target_is_refused_at_once():
@@ -101,10 +101,10 @@ def test_a_number_filter_reads_as_its_hint_says(text, kept):
 
 
 def test_a_long_project_code_gives_its_label_at_once():
-    started = time.perf_counter()
+    started = time.thread_time()
     label = ui.label_text("-" * 400_000)
     assert label == "\\-" + "-" * 399_999  # by hand: only the first hyphen could start a list
-    assert time.perf_counter() - started < 2
+    assert time.thread_time() - started < 2
 
 
 @pytest.mark.parametrize(

@@ -390,9 +390,9 @@ def test_a_section_before_many_calendars_does_not_slow_the_search():
 
     def seconds(name: str) -> float:
         body = f"<Project><ObjectId>1</ObjectId><Name>{name}</Name>{calendars}</Project>"
-        start = time.perf_counter()
+        start = time.thread_time()
         scan_export(export(body), LISTED_FIELDS)
-        return time.perf_counter() - start
+        return time.thread_time() - start
 
     plain, with_section = seconds("n"), seconds(in_section("n"))
     assert with_section < 3 * plain + 0.2, f"{with_section:.2f} s with a section, {plain:.2f} s without"

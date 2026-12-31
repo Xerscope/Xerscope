@@ -159,6 +159,10 @@ labels = dict(zip(nodes["wbs_id"], nodes["label"], strict=True))
 # the first control of the page: a sentence offers sets of filters, applied to the rows below once one is picked
 asked = ask_sentence(ask_column, "gantt")
 answer_box = st.container(key="ask_answer")
+# The lines that come and go above the chart are written in this one place: an element added to the page itself
+# would move the chart down a slot, and Streamlit mounts anew a component that changes slot, which empties
+# "Find a task" and closes what the viewer opened
+above = st.container(key="gantt_above")
 
 # "CIV · Civil works › ZA · Zone A": each node and the nodes above it, built once (the list
 # formats every node on each rerun)
@@ -194,7 +198,7 @@ def _focus_node(wbs_id: str) -> None:
 # nothing at the top node (ancestors list the node itself first)
 path = path_to(nodes, current)  # type: ignore[arg-type]
 if len(path) > 1:
-    with st.container(horizontal=True, gap="small", vertical_alignment="center", key="gantt_crumbs"):
+    with above, st.container(horizontal=True, gap="small", vertical_alignment="center", key="gantt_crumbs"):
         for step in path:
             if step == current:
                 st.markdown(f"**{ui.md_text(labels[step])}**")
@@ -343,12 +347,12 @@ def driving_codes() -> list[str]:
         ("driving_tasks", snapshot.source, is_p6_only), driving_tasks, snapshot, is_p6_only, baseline=False
     )
     if source == UNKNOWN:
-        st.info(NO_DRIVING_P6 if is_p6_only else NO_DRIVING)
+        above.info(NO_DRIVING_P6 if is_p6_only else NO_DRIVING)
         return codes
     level_of_effort = int(snapshot.by_code["is_loe"].reindex(codes).sum())
     read = "flagged by P6" if source == P6_FLAG else "recalculated: P6 flagged none"
     said = f", {level_of_effort} of them level of effort" if level_of_effort else ""
-    st.caption(f"{counted(len(codes), 'driving task')} in the project ({read}){said}.")
+    above.caption(f"{counted(len(codes), 'driving task')} in the project ({read}){said}.")
     return codes
 
 
@@ -357,7 +361,7 @@ if period:
     without_date = int(tasks[PERIOD_DATES[period_date]].isna().sum())
     tasks = dated_within(tasks, PERIOD_DATES[period_date], *period)
     left_out = f"; {without_date} without this date left out" if without_date else ""
-    st.caption(f"{period_date} from {period[0]} to {period[1]}{left_out}.")
+    above.caption(f"{period_date} from {period[0]} to {period[1]}{left_out}.")
 if is_driving_only:
     tasks = tasks[tasks["task_code"].isin(driving_codes())]
 with answer_box:
@@ -380,7 +384,7 @@ def show_chain(selection: TaskSelection, prefix: str) -> None:
 
 
 origin = st.session_state.get(GANTT_ORIGIN)
-if origin and st.button(
+if origin and above.button(
     f"Back to {origin['title']}",
     icon=":material/arrow_back:",
     key="gantt_back",
@@ -390,7 +394,7 @@ if origin and st.button(
     go_to(origin["page"], **origin["picks"], **{GANTT_ORIGIN: None})
 if focus:
     tasks = tasks[tasks["task_code"].isin(focus.shown)]
-    with st.container(horizontal=True, gap="small", vertical_alignment="center"):
+    with above, st.container(horizontal=True, gap="small", vertical_alignment="center"):
         in_sequence = int(tasks["task_code"].isin(focus.linked).sum())
         selected = len(tasks) - in_sequence
         noun = "task" if selected == 1 else "tasks"  # not ``counted``: the count alone is bold
@@ -405,14 +409,14 @@ if focus:
         ):
             st.session_state[FOCUS_KEY] = None
             st.rerun()
-    with st.expander("Add their sequence", icon=":material/account_tree:"):
+    with above, st.expander("Add their sequence", icon=":material/account_tree:"):
         show_chain(focus, prefix="selection_chain")
 sequence = [f"a:{task_code}" for task_code in focus.linked] if focus else []
 filtering = len(tasks) < len(in_branch)  # every status ticked filters nothing: the outline stays closed
 
 
 if filtering:
-    st.caption(f"{len(tasks)} of {counted(len(in_branch), 'task')} drawn: the filters hide the others.")
+    above.caption(f"{len(tasks)} of {counted(len(in_branch), 'task')} drawn: the filters hide the others.")
 
 
 def logic_compared():

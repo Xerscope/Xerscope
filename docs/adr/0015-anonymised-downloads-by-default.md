@@ -116,7 +116,9 @@ for every original code anywhere, and for the source file names and their stems
 a file with an activity code value "Critical" or "Progress" would otherwise refuse every Gantt or changelog. Nor is
 what the anonymiser or P6 writes: the header fields it replaces, the prefix of a label it builds ("Activity", "WBS",
 "Calendar"), and, in a column of `P6_NAMES`, a cell that is one of P6's words. A task called "Complete" or a WBS code
-"Act" refuses nothing by these; anywhere else the same text is still searched.
+"Act" refuses nothing by these; anywhere else the same text is still searched. A column of
+xerscope's own tables (`own_words.OWN_HEADERS`) is not taken for a file named after it ("new.xer"), unless the files
+also hold its name as a value.
 
 **Key and mappings.** One key per session, `secrets.token_bytes(32)` (`_anon_key` in the
 session); an anonymiser is built on request for the files a download reads (`sources_of`:

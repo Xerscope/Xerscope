@@ -1233,6 +1233,15 @@ def find_keeps_its_text(gantt, check) -> None:
     check(f"and Enter goes to the next match ({said} -> {after})", after == said.replace("1 of", "2 of"))
     matches_over_a_filter(gantt, check)
     find.fill("")
+    find.fill("on")
+    page.wait_for_timeout(500)
+    count = int(found.text_content().split()[0])
+    find.press("Shift+Enter")
+    page.wait_for_timeout(500)
+    last = found.text_content()
+    check(f"Shift+Enter on a text just typed goes to the last match ({last})", last == f"{count} of {count}")
+    find_over_the_search_filter(gantt, check)
+    find.fill("")
 
 
 def matches_over_a_filter(gantt, check) -> None:
@@ -1263,6 +1272,25 @@ def matches_over_a_filter(gantt, check) -> None:
     find.press("Shift+Enter")
     at_loe, hidden = said(), switch_hide_loe()
     check(f"a match filtered out is not counted ({at_loe} -> {hidden})", hidden == f"{count} found, Enter to go")
+
+
+def find_over_the_search_filter(gantt, check) -> None:
+    """Filters, Search adds a line above the chart: the chart stays in place and Find keeps its text."""
+    page, find = gantt.page, gantt.root.locator(".find")
+
+    def search(text: str) -> str:
+        page.get_by_role("button", name="Filters").click()
+        field = page.get_by_role("textbox", name="Search", exact=True)
+        field.fill(text)
+        field.press("Enter")
+        settle(page)
+        page.keyboard.press("Escape")
+        settle(page)
+        return find.input_value()
+
+    find.fill("on")
+    kept = search("a"), search("")
+    check(f"Find keeps its text while Filters, Search is typed in and emptied ({kept})", kept == ("on", "on"))
 
 
 # the control of the chart that has the keyboard: its class and its text or name, "outside" when none has
@@ -1334,13 +1362,14 @@ UNREAD = """root => {
   return unread;
 }"""
 NARROW_PX = (640, 390, 320)  # 320 px is 1280 px at 400 % zoom (WCAG 2.2 SC 1.4.10)
+CRAMPED_PX = (800, 700, 641)  # above the phone's breakpoint, the menu beside: the Tasks grid has less room than columns
 
 
-def columns_readable(gantt, check, page_name: str) -> None:
+def columns_readable(gantt, check, page_name: str, widths: tuple[int, ...] = NARROW_PX) -> None:
     """On a narrow page every column of every row can be read, the name of the row beside it (WCAG 2.2 SC 1.4.10)."""
     page = gantt.page
     size = page.viewport_size
-    for width in NARROW_PX:
+    for width in widths:
         page.set_viewport_size({"width": width, "height": size["height"]})
         page.wait_for_timeout(700)
         unread = gantt.root.evaluate(UNREAD)
@@ -1428,6 +1457,55 @@ COLUMN_WIDTHS = """root => {
   const [name, float] = root.querySelector('.ghead').children;
   return { grid: width(root.querySelector('.ghead')), name: width(name), float: width(float) };
 }"""
+
+
+# the figures of "Figures" whose box leaves their panel, by label
+FIGURES_CUT = """panel => {
+  const right = panel.getBoundingClientRect().right;
+  return [...panel.querySelectorAll('[data-testid="stMetric"]')]
+    .filter(metric => metric.getBoundingClientRect().right > right + 1)
+    .map(metric => metric.querySelector('[data-testid="stMetricLabel"]').textContent);
+}"""
+FIGURES_PX = (1920, 1440, 1400, 1100, 1000, 800, 390)
+
+
+def figures_in_their_panel(gantt, check) -> None:
+    """Every figure of "Figures" stands inside its panel, whatever the width: they wrap."""
+    page = gantt.page
+    size = page.viewport_size
+    page.get_by_text("Figures", exact=True).click()
+    panel = page.locator(".st-key-gantt_hero")
+    panel.wait_for()
+    for width in FIGURES_PX:
+        page.set_viewport_size({"width": width, "height": 900})
+        page.wait_for_timeout(700)
+        cut = ", ".join(panel.evaluate(FIGURES_CUT)) or "none"
+        check(f"Figures at {width} px: every figure is in its panel (cut: {cut})", cut == "none")
+    page.set_viewport_size(size)
+    page.wait_for_timeout(700)
+    page.get_by_text("Figures", exact=True).click()
+
+
+# whether the page's name and the context banner share any pixel
+TITLE_OVER_BANNER = """() => {
+  const name = document.querySelector('.st-key-gantt_page h1').getBoundingClientRect();
+  const banner = document.querySelector('.st-key-context_banner').getBoundingClientRect();
+  return name.right > banner.left && banner.right > name.left && name.bottom > banner.top && banner.bottom > name.top;
+}"""
+TITLE_PX = (1440, 700, 390, 320)
+
+
+def title_clear_of_the_banner(gantt, check) -> None:
+    """The page's name and the context banner do not overlap, beside each other or one under the other."""
+    page = gantt.page
+    size = page.viewport_size
+    for width in TITLE_PX:
+        page.set_viewport_size({"width": width, "height": 900})
+        page.wait_for_timeout(700)
+        over = page.evaluate(TITLE_OVER_BANNER)
+        check(f"at {width} px the page's name stands clear of the context banner", not over)
+    page.set_viewport_size(size)
+    page.wait_for_timeout(700)
 
 
 def columns_resize(gantt, check, phone) -> None:
@@ -1573,18 +1651,20 @@ def tasks_page(page, check) -> None:
     if is_narrow:
         columns_readable(gantt, check, "Tasks page")
         scrolled_sideways(gantt, check)
+    else:
+        columns_readable(gantt, check, "Tasks page", CRAMPED_PX)
     if page.evaluate(HAS_HOVER):
         wheel_over_tasks_tooltip(gantt, check)
 
 
 def wheel_over_tasks_tooltip(gantt, check) -> None:
-    """The Tasks grid does not scroll sideways above 640 px, hiding what is cut: neither does it under a tooltip."""
+    """The Tasks grid at 800 px has less room than its columns: the wheel over a tooltip scrolls them sideways."""
     page, tip = gantt.page, gantt.root.locator(".tip")
     size = page.viewport_size
     page.set_viewport_size({"width": 800, "height": 700})
     page.wait_for_timeout(700)
     cut = gantt.state()["overflow"]
-    check(f"Tasks page at 800 px: the grid is wider than its box ({cut:.0f} px)", cut > 0)
+    check(f"Tasks page at 800 px: the columns scroll sideways ({cut:.0f} px)", cut > 0)
     name = gantt.root.locator(".gcol .row.task .name").nth(1).bounding_box()
     at = (name["x"] + 60, name["y"] + name["height"] / 2)
     for gesture, key, turn in (("Shift and the wheel", "Shift", (0, 120)), ("the wheel sideways", None, (120, 0))):
@@ -1601,7 +1681,7 @@ def wheel_over_tasks_tooltip(gantt, check) -> None:
             page.keyboard.up(key)
         page.wait_for_timeout(500)
         moved = gantt.state()["scroll"]
-        check(f"{gesture} on a Tasks tooltip leaves the grid in place ({moved} px)", shown and moved == 0)
+        check(f"{gesture} on a Tasks tooltip scrolls the columns ({moved} px)", shown and moved > 0)
     page.set_viewport_size(size)
     page.wait_for_timeout(700)
 
@@ -1640,6 +1720,8 @@ def run_suite(browser, address, theme, size, shots, check, only=None, units=1) -
         (whole_project, (gantt, check)),
         (splitter_and_fit, (gantt, check)),
         (columns_resize, (gantt, check, phone)),
+        (figures_in_their_panel, (gantt, check)),
+        (title_clear_of_the_banner, (gantt, check)),
         (answers_at_once, (gantt, check)),
         (leaves_nothing_behind, (gantt, check)),
         (rows_sent_once, (gantt, check)),

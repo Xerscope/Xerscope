@@ -510,6 +510,7 @@ standard_id = st.segmented_control(
     list(available),
     format_func=standard_name,
     key="health_std",
+    persist_state="session",  # else Streamlit drops the choice once the page is left
     help="The checklist run on the update: P6 Check Schedule (the P6 Professional dialog's checks), DCMA "
     "14-Point, DCMA DECM v8.0, Integrity (the Schedule Project Log checks), or an uploaded one. Pick the one "
     "your report follows; P6 is the default.",

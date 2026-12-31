@@ -8,6 +8,7 @@ XER can sit there under the name of an update.
 from __future__ import annotations
 
 import os
+import stat
 from collections.abc import MutableMapping
 from pathlib import Path
 
@@ -67,12 +68,26 @@ def picked_folder_baseline(session: MutableMapping | None = None, exports: list[
     return Path(session["files_source"][1]).expanduser() / name
 
 
+def is_server_file(env_path: str) -> bool:
+    """Tell whether XERSCOPE_BASELINE names a file.
+
+    One in a folder the app may not search counts: it cannot be opened, which the sidebar says.
+    ``Path.is_file`` raises on it up to Python 3.13 and answers False from 3.14.
+    """
+    try:
+        return stat.S_ISREG(os.stat(env_path).st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError:
+        return True
+
+
 def is_baseline_file_offered(env_path: str, exports: list[str]) -> bool:
     """Return whether a separate baseline file can be had.
 
     Uploaded, picked in the folder, or named by XERSCOPE_BASELINE (a locked server takes no upload).
     """
-    return not data_locked() or Path(env_path).is_file() or bool(exports)
+    return not data_locked() or is_server_file(env_path) or bool(exports)
 
 
 def _disk_baseline_file(path: Path, name: str = "") -> tuple[str, bytes | DiskFile]:
@@ -85,6 +100,32 @@ def _disk_baseline_file(path: Path, name: str = "") -> tuple[str, bytes | DiskFi
     """
     export = DiskFile(path)
     return name or path.name, export if is_pmxml(export) else path.read_bytes()
+
+
+def _server_file(env_path: str) -> tuple[str, bytes | DiskFile] | None:
+    """Return XERSCOPE_BASELINE's file as (name, contents).
+
+    None when it names no file, or one that cannot be opened, which the sidebar says (``server_file_error``).
+    """
+    if not is_server_file(env_path):
+        return None
+    try:
+        return _disk_baseline_file(Path(env_path))
+    except OSError:
+        return None
+
+
+def server_file_error() -> str:
+    """Return why XERSCOPE_BASELINE's file cannot be opened, by its name and never its path; "" otherwise."""
+    named = os.environ.get("XERSCOPE_BASELINE", "")
+    if not is_server_file(named):
+        return ""
+    env_path = Path(named)
+    try:
+        _disk_baseline_file(env_path)
+    except OSError as error:
+        return f"{env_path.name}: cannot be read ({error.strerror})."
+    return ""
 
 
 def _picked_folder_file(session: MutableMapping | None = None, exports: list[str] | None = None):
@@ -107,9 +148,7 @@ def separate_baseline_file(env_path: str | None, exports: list[str]) -> tuple[st
         return picked
     source = None if data_locked() else st.session_state.get("bl_file")
     env_path = os.environ.get("XERSCOPE_BASELINE", "") if env_path is None else env_path
-    if source is None and env_path and Path(env_path).is_file():
-        source = _disk_baseline_file(Path(env_path))
-    return source
+    return _server_file(env_path) if source is None else source
 
 
 def separate_items(session: MutableMapping) -> list[tuple[str, bytes | DiskFile]]:
@@ -125,9 +164,8 @@ def separate_items(session: MutableMapping) -> list[tuple[str, bytes | DiskFile]
     held = _picked_folder_file(session)
     if held is None and not data_locked():
         held = session.get("bl_file")
-    env_path = os.environ.get("XERSCOPE_BASELINE", "")
-    if held is None and env_path and Path(env_path).is_file():
-        held = _disk_baseline_file(Path(env_path))
+    if held is None:
+        held = _server_file(os.environ.get("XERSCOPE_BASELINE", ""))
     if held is None or not (is_the_baseline or is_pmxml(held[1])):
         return []
     return [held]

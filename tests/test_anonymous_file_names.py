@@ -16,8 +16,10 @@ from xerscope.analysis.against_baseline.evm import earned
 from xerscope.analysis.updates.changelog import changelog
 from xerscope.analysis.updates.progress import progress_delta
 from xerscope.anonymize import Anonymizer, LeakError
+from xerscope.app.base import ui
 from xerscope.app.debug.diagnostic import diagnostic_frames
 from xerscope.export import zip_tables
+from xerscope.own_words import OWN_HEADERS
 from xerscope.store import SnapshotStore
 from xerscope.xer import load_snapshot
 from xerscope.xer.parser import parse_bytes
@@ -145,3 +147,49 @@ def test_a_note_naming_a_file_of_a_generic_name_is_written_with_the_name_replace
     notes = pd.DataFrame({"note": [f"BL 2026-03-02 · {name} · EV basis: Budgeted values with planned dates"]})
     written = Anonymizer.from_raws(raws).frame(notes)
     assert written["note"].tolist() == ["BL 2026-03-02 · file · EV basis: Budgeted values with planned dates"]
+
+
+def _anonymizer_of_files(files, *names) -> Anonymizer:
+    """The anonymizer of the two updates, read from files of these names."""
+    return Anonymizer.from_raws(
+        parse_bytes(data, source=name) for name, data in zip(names, files.values(), strict=True)
+    )
+
+
+@pytest.mark.oracle("property")
+def test_a_file_named_as_a_column_does_not_refuse_the_table_that_has_it(files, snapshots):
+    """A column's name is xerscope's own, the same whatever the files are called: it tells nothing of a file."""
+    anonymizer = _anonymizer_of_files(files, "old.xer", "new.xer")
+    old, new = snapshots
+    written = anonymizer.csv(progress_delta(old, new, Baseline.from_snapshot(old))).decode("utf-8-sig")
+    assert "new" in written.splitlines()[0].split(",")
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("file_name", "table"),
+    [
+        ("new.xer", pd.DataFrame({"reason": ["compared with new"]})),
+        ("new.xer", pd.DataFrame({"new.xer": [1]})),
+        ("new.xer", pd.DataFrame({"hours of new": [1]})),
+        ("Acme.xer", pd.DataFrame({"Acme": [1]})),
+        ("Status.xer", pd.DataFrame({"Status": [1]})),
+    ],
+    ids=["in a cell", "the whole name as a column", "inside a column name", "a real name", "in another case"],
+)
+def test_a_file_name_is_still_refused_outside_xerscope_s_own_column_names(files, file_name, table):
+    with pytest.raises(LeakError, match="file name"):
+        _anonymizer_of_files(files, "old.xer", file_name).frame(table)
+
+
+@pytest.mark.oracle("property")
+def test_every_column_of_one_word_the_app_names_is_known_as_xerscope_s_own():
+    """A file may be called after any of them; a name of several words joined by "_" is no file's."""
+    assert {name for name in ui.COLUMNS if name.isalpha()} <= OWN_HEADERS
+
+
+@pytest.mark.oracle("property")
+def test_a_column_name_the_files_hold_as_a_value_is_refused_though_a_file_has_it_too():
+    raw = parse_bytes(xer_text([todo("A1", task_name="new")]).encode("utf-8"), source="new.xer")
+    with pytest.raises(LeakError):
+        Anonymizer.from_raws([raw]).frame(pd.DataFrame({"new": [1]}))

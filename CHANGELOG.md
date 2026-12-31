@@ -378,6 +378,24 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   Override, has the late start and total float of P6 Professional 23.12.1.
 - The recalculated project finish is the latest early finish of the activities, As Late As Possible work
   included: Integrity and the delay pages no longer show a gap with P6 on a schedule whose dates all agree.
+- Tasks page: between 641 px and about 815 px of window width the columns that do not fit beside the names are no
+  longer cut off; the grid scrolls sideways under its names whenever it lacks room, as on a phone.
+- Gantt: in **Find a task**, `Shift+Enter` on a text just typed goes to the last match, not the last but one.
+- Gantt: **Find a task** keeps what is typed in it when a filter adds or removes a line above the chart (**Search**,
+  a period, the driving tasks alone, a WBS branch): the chart was mounted anew, which also closed what the viewer had
+  opened.
+- Gantt: under **Figures**, the figures wrap onto as many lines as the panel's width asks; at 1440 px BEI was cut and
+  CPLI out of sight.
+- Gantt on a phone: the page's name no longer overlaps the context banner under it.
+- Schedule health keeps the standard picked while another page is visited, as Audit does.
+- Overview: when the baseline gives no SPI and nothing else is listed, **To look at** says that the SPI is not measured
+  on this baseline and that no other figure crossed a threshold, instead of a heading with nothing under it.
+- Anonymised downloads: a file named exactly after a one-word column (`new.xer` and the column `new` of the progress
+  CSV of PPC & progress) no longer has the download refused for that column. A name found inside a longer column name
+  (`start.xer` and `early_start_date`) or in a cell is still refused.
+- App: a baseline file named by `XERSCOPE_BASELINE` that cannot be opened is said in the sidebar, by its name, instead
+  of a traceback on every page.
+- Earned value: with no task of the baseline in the update, the percentages of BAC show a dash, not "nan %".
 
 ### Security
 

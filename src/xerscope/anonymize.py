@@ -40,7 +40,8 @@ notes of the rules are the one free text copied out: a value of the originals fo
 (an error message naming a calendar) is replaced by ``HIDDEN``.
 The names of the source files (``PROJ-01.xer``) and their stems (``PROJ-01``) are refused the same
 way, but anywhere in a field: they carry the project code and are written into labels
-("planned dates of <date> · <file>").
+("planned dates of <date> · <file>"). A column of xerscope's own tables is not taken for a file named after it
+("new.xer"): its name is the same whatever the files are called.
 """
 
 from __future__ import annotations
@@ -59,7 +60,7 @@ from itertools import chain
 import pandas as pd
 
 from .export import csv_bytes, zip_frames
-from .own_words import P6_NAMES, own_cells, p6_names
+from .own_words import OWN_HEADERS, P6_NAMES, own_cells, p6_names
 from .xer.model import (
     CONSTRAINT,
     CRITICAL_PATH_TYPES,
@@ -290,6 +291,7 @@ class Anonymizer:
     guids: dict[str, str] = field(default_factory=dict)
     wbs_paths: dict[str, str] = field(default_factory=dict)  # original wbs_code -> new
     secrets_: dict[str, str] = field(default_factory=dict)  # text value -> "TABLE.column" it came from
+    values: set[str] = field(default_factory=set)  # text values the tables hold, a file's stem among them or not
     file_names: set[str] = field(default_factory=set)  # source file names and their stems, found anywhere in a field
     original_codes: set[str] = field(default_factory=set)  # values of the CODES columns, found anywhere in a field
     project_ids: dict[str, str] = field(default_factory=dict)  # original proj_id -> new
@@ -371,6 +373,7 @@ class Anonymizer:
 
     def _remember(self, texts: set[str], origin: str) -> None:
         """``texts`` become values that must not come out; one already known keeps its first origin."""
+        self.values |= texts
         for text in texts:
             self.secrets_.setdefault(text, origin)
 
@@ -861,10 +864,19 @@ class Anonymizer:
     ) -> None:
         """``_refuse_leaks`` on the column names and every cell of ``out``. A column name or a cell that
         is one of ``own_text`` is not searched: xerscope writes it the same whatever the files hold. Nor are the
-        cells of ``own_columns``, already read one by one against the words of ``own_words``."""
+        cells of ``own_columns``, already read one by one against the words of ``own_words``, and a column of xerscope
+        that a file happens to be named after."""
         cells = (str(value) for value in out.drop(columns=list(own_columns)).astype(str).to_numpy().ravel())
-        texts = [text for text in (*map(str, out.columns), *cells) if text not in own_text]
+        stems = {name.casefold() for name in self.file_names}
+        headers = (header for header in map(str, out.columns) if not self._is_own_header(header, stems))
+        texts = [text for text in (*headers, *cells) if text not in own_text]
         self._refuse_leaks(texts, where)
+
+    def _is_own_header(self, header: str, file_names: Set[str]) -> bool:
+        """Whether ``header`` is found like a file's name only because a file is called as one of xerscope's columns
+        ("new.xer"): the header is the same whatever the files are called. One the files also hold as a value is
+        searched."""
+        return header in OWN_HEADERS and header.casefold() in file_names and header not in self.values
 
     def zip_frames(
         self, frames: dict[str, pd.DataFrame], own_text: Mapping[str, frozenset[str]] | None = None
