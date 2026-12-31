@@ -179,7 +179,9 @@ class TimeAxis:
         while len(starts) == 0:  # e.g. a short window over a shutdown: look further ahead
             if (last - first).days > MAX_EMPTY_DAYS:
                 raise ValueError(f"calendar {self.cal.name!r} has no working time")
-            last += timedelta(days=GROWTH_DAYS)
+            if last == AXIS_LAST_DATE:
+                raise ValueError(f"date out of range: calendar {self.cal.name!r} has no working time up to {last}")
+            last = min(AXIS_LAST_DATE, last + timedelta(days=GROWTH_DAYS))
             self._claim(first, last)
             starts, ends = lay_out_periods(self.cal, first, last)
         return build_window(first, last, starts, ends, self.anchor_ns)

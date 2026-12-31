@@ -159,6 +159,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- A calendar with no working time up to April 2262 is reported as a date out of range, not laid out past that date.
 - Baseline not found: the note no longer says the project id is not a number when the export only lacks another version.
 - Invalid dates: a check of actual dates only, or of forecasts only, no longer names the other side in its reason.
 - A lag too long for the calendar is refused as a schedule that cannot be read, also on P6's stored dates.

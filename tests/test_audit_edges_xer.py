@@ -992,3 +992,15 @@ def test_a_time_past_24_00_is_read_as_the_end_of_the_day(start, finish, minutes_
     24:30 no minute of the day is left; it was read as (1470, 1440), a period ending before it began."""
     week, _ = parse_clndr_data(clndr_data(range(2, 3), [(start, finish)]))
     assert week[0] == minutes_worked
+
+
+@pytest.mark.oracle("property")
+def test_looking_ahead_for_working_time_stops_at_the_last_date_an_axis_holds():
+    """A day off on 2262-03-05: the next working day, 2262-03-06, is before the last date, 2262-04-10. With no
+    working week there is none, and the look-ahead must not lay out days past that date."""
+    day_off = date(2262, 3, 5)
+    works_every_day = WorkCalendar("X", "X", 8, (((480, 960),),) * 7, {day_off: ()})
+    assert TimeAxis(works_every_day, day_off, day_off).last == date(2262, 4, 10)
+    works_no_day = WorkCalendar("Y", "Y", 8, ((),) * 7, {})
+    with pytest.raises(ValueError, match="date out of range: calendar 'Y'"):
+        TimeAxis(works_no_day, day_off, day_off)
