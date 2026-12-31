@@ -352,7 +352,7 @@ def test_task_date_columns_lists_a_baseline_column_the_data_map_does_not_have():
     that reads like a date, which must not come out as one.
     By hand: base_end_date 2 activities, earliest 2026-01-09 17:00, latest 2026-02-20 17:00;
     base_start_date 1 activity, 2026-01-05 08:00; update_user 2 activities, no date."""
-    from xerscope.app.xer_columns import NOT_IN_DATA_MAP, task_date_columns_table
+    from xerscope.app.base.xer_columns import NOT_IN_DATA_MAP, task_date_columns_table
 
     tasks = [
         todo("A", base_start_date="2026-01-05 08:00", base_end_date="2026-01-09 17:00", update_user="U1"),
@@ -379,7 +379,7 @@ def test_xer_columns_lists_every_column_of_the_file_with_the_rows_holding_a_valu
     """By hand: TASK has 3 rows; base_end_date is written on A only, blank on B and C, so 1 row holds a
     value; task_code is on all 3. PROJECT has 1 row with last_recalc_date. A column of the file that
     xerscope never reads is listed all the same."""
-    from xerscope.app.xer_columns import xer_columns_table
+    from xerscope.app.base.xer_columns import xer_columns_table
 
     tasks = [todo("A", base_end_date="2026-01-09 17:00", zz_unread="x"), todo("B"), todo("C")]
     rows = xer_columns_table(snap(tasks)).set_index(["table", "column"])["rows_with_value"]
@@ -396,7 +396,7 @@ def test_file_fields_lists_every_field_of_the_raw_file_in_its_order_without_the_
     place in the %F line, 3 rows, 1 with a value; ZZTABLE zz_field 1 row, 0 with a value."""
     from xerkit import xer_text
 
-    from xerscope.app.xer_columns import file_fields_table
+    from xerscope.app.base.xer_columns import file_fields_table
     from xerscope.xer import parse_text
 
     tasks = [todo("A", base_start_date="2026-01-05 08:00", base_end_date="2026-01-09 17:00"), todo("B"), todo("C")]
@@ -417,7 +417,7 @@ def test_file_fields_of_says_why_a_file_has_no_field():
     after the file. A readable XER: its fields and no note."""
     from xerkit import xer_text
 
-    from xerscope.app.xer_columns import NO_FILE, XML_FILE, file_fields_of
+    from xerscope.app.base.xer_columns import NO_FILE, XML_FILE, file_fields_of
 
     assert file_fields_of(None, None)[1] == NO_FILE
     xml = b'<?xml version="1.0"?><APIBusinessObjects xmlns="http://xmlns.oracle.com/Primavera/P6/V8.3/API/BusinessObjects"/>'

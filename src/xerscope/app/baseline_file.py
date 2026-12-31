@@ -13,9 +13,9 @@ from pathlib import Path
 
 import streamlit as st
 
-from xerscope.app.file_headers import date_doubles
+from xerscope.app.base.file_headers import date_doubles
+from xerscope.app.base.session import BL_FILE, BL_PLANNED, content_sha256, data_locked
 from xerscope.app.kept_baselines import KeptBaseline, kept_in_use
-from xerscope.app.session import BL_FILE, BL_PLANNED, content_sha256, data_locked
 from xerscope.xer import RawXer, is_pmxml, pmxml_files, xer_files
 from xerscope.xer.pmxml import DiskFile
 

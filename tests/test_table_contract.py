@@ -1,4 +1,4 @@
-"""The table contract of ``app/ui.py``: a column is labelled once, in ``COLUMNS``, and an empty table says why.
+"""The table contract of ``app/base/ui.py``: a column is labelled once, in ``COLUMNS``, and an empty table says why.
 
 - labels: on every page of the demo series, each column of each table is labelled as ``COLUMNS`` labels it, or
   is one of the listed exceptions (a label that means another thing on one page, a column named by its date);
@@ -20,7 +20,7 @@ from conftest import read_folder
 from streamlit.testing.v1 import AppTest
 from test_page_golden import APP, PAGES
 
-from xerscope.app import ui
+from xerscope.app.base import ui
 
 pytestmark = pytest.mark.oracle("characterization")
 
@@ -149,7 +149,7 @@ def test_debug_keeps_its_six_empty_grids_and_says_under_each_why_it_is_empty(pag
 def _empty_table_script():
     import pandas as pd
 
-    from xerscope.app import ui
+    from xerscope.app.base import ui
 
     ui.table(pd.DataFrame({"task_code": []}), key="t_said", empty="Nothing was looked for here.")
     ui.table(pd.DataFrame({"task_code": []}), key="t_bare")
@@ -222,7 +222,7 @@ INVITATION = "Select a row: a button then opens its task in the Gantt."
 def _table_with_an_action_script():
     import pandas as pd
 
-    from xerscope.app import ui
+    from xerscope.app.base import ui
 
     tasks = pd.DataFrame({"task_code": [f"A{number:02d}0" for number in range(1, 13)], "total_float_d": range(1, 13)})
     ui.table(tasks, key="t_tasks", open_task=lambda task_code: None)

@@ -28,8 +28,13 @@ from xerscope.analysis.quality.explain import explain, noun
 from xerscope.analysis.quality.rules import ACTIVITY_COLS, LINK_COLS
 from xerscope.analysis.quality.task_selection import selection_of
 from xerscope.analysis.schedule.task_filters import rows_of_tasks
-from xerscope.app import sign_in, ui
+from xerscope.app.access import sign_in
 from xerscope.app.ask_field import asked_of_update
+from xerscope.app.base import ui
+from xerscope.app.base.session import (
+    SNAP_CHOICE,
+    counted,
+)
 from xerscope.app.baselines import (
     baseline_for_checks,
     data_identity,
@@ -49,10 +54,6 @@ from xerscope.app.downloads import (
     sources_of,
 )
 from xerscope.app.explanation_panel import metric_panel
-from xerscope.app.session import (
-    SNAP_CHOICE,
-    counted,
-)
 from xerscope.app.sets import show_sets
 from xerscope.app.state import (
     baseline_warnings,

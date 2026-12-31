@@ -1245,7 +1245,7 @@ def test_oauth2_proxy_trusts_caddy_alone_and_pocket_id_caddy_auth_alone():
 
 @pytest.mark.oracle("property")
 def test_the_public_identity_node_shares_no_network_with_the_app():
-    """The app trusts the identity headers Caddy copies (app/sign_in.py): only Caddy (tailscale's
+    """The app trusts the identity headers Caddy copies (app/access/sign_in.py): only Caddy (tailscale's
     namespace) and oauth2-proxy may reach it. Pocket ID and caddy-auth face the internet through their
     own node; on another network, neither can call app:8501 with forged headers (ASVS 9.1.1, 6.8.2)."""
     compose = (ROOT / "deploy" / "compose.yaml").read_text()

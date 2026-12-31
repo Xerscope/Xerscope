@@ -21,9 +21,9 @@ from xerscope.analysis.against_baseline.evm import bei_series, evm_series, evm_s
 from xerscope.analysis.quality.checks import results_frame, run_metric
 from xerscope.analysis.quality.explain import fmt_value
 from xerscope.analysis.updates.progress import ppc_series
-from xerscope.app import ui
-from xerscope.app.session import BL_NONE, BL_PLANNED
-from xerscope.app.ui import md_text, status_label
+from xerscope.app.base import ui
+from xerscope.app.base.session import BL_NONE, BL_PLANNED
+from xerscope.app.base.ui import md_text, status_label
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
 STANDARDS = builtin_standards()
@@ -416,7 +416,7 @@ def test_baseline_in_each_file_equals_check_baseline_in_file(tmp_path, monkeypat
     from file_projects import two_projects
 
     from xerscope import cli
-    from xerscope.app.session import BL_EACH
+    from xerscope.app.base.session import BL_EACH
 
     data, out_dir = tmp_path / "data", tmp_path / "out"
     data.mkdir()

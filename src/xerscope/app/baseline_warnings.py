@@ -22,7 +22,17 @@ from xerscope.analysis.schedule.baseline import (
     renumbered,
     uses_project_baseline,
 )
-from xerscope.app import ui
+from xerscope.app.base import ui
+from xerscope.app.base.session import (
+    BASELINE_ASKED,
+    BASELINE_SET,
+    BL_EACH,
+    BL_FILE,
+    BL_NONE,
+    BL_PLANNED,
+    counted,
+    session_cache,
+)
 from xerscope.app.baseline_export import baseline_export_or_error, is_undecided
 from xerscope.app.baseline_file import (
     BASELINE_FILES,
@@ -34,16 +44,6 @@ from xerscope.app.baseline_file import (
 from xerscope.app.baseline_window import baseline_options, baseline_short_name, fallback_choices
 from xerscope.app.baselines import apply_fallback_choice, baseline_for, baseline_from_choice, data_identity, kind_of
 from xerscope.app.kept_baselines import keep_baselines
-from xerscope.app.session import (
-    BASELINE_ASKED,
-    BASELINE_SET,
-    BL_EACH,
-    BL_FILE,
-    BL_NONE,
-    BL_PLANNED,
-    counted,
-    session_cache,
-)
 from xerscope.app.window_draft import open_window
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot

@@ -12,7 +12,7 @@ from streamlit.testing.v1 import AppTest
 from xerkit import todo, xer_text
 
 import xerscope
-from xerscope.app.session import BL_EACH
+from xerscope.app.base.session import BL_EACH
 
 pytestmark = pytest.mark.oracle("property")
 

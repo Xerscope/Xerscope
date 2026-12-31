@@ -28,7 +28,7 @@ from xerscope.analysis.updates.longest_path import (
     path_commitments,
 )
 from xerscope.analysis.updates.progress import kept_count
-from xerscope.app import ui
+from xerscope.app.base import ui
 from xerscope.app.cache import (
     memo,
 )

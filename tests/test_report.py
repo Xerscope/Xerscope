@@ -19,8 +19,8 @@ from xerscope.analysis.against_baseline.evm import evm_series
 from xerscope.analysis.updates.forensics import half_step
 from xerscope.analysis.updates.longest_path import due_soon
 from xerscope.anonymize import Anonymizer
-from xerscope.app import ui
-from xerscope.app.session import BL_PLANNED
+from xerscope.app.base import ui
+from xerscope.app.base.session import BL_PLANNED
 from xerscope.cli import main
 from xerscope.report.figures import check_results, gather, without_names
 from xerscope.report.html import LABELS, ROW_LIMIT, _table, render

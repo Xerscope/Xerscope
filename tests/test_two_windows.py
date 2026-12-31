@@ -25,7 +25,7 @@ from conftest import (
 from streamlit.testing.v1 import AppTest
 
 import xerscope
-from xerscope.app.session import BL_PLANNED
+from xerscope.app.base.session import BL_PLANNED
 
 APP = str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py")
 EV_BASIS = "at_completion_current"

@@ -24,7 +24,7 @@ from test_page_golden import APP, PAGES
 import xerscope
 from xerscope.analysis.readings import READINGS
 from xerscope.analysis.updates.forensics import STEP_NAMES
-from xerscope.app import ui
+from xerscope.app.base import ui
 
 pytestmark = pytest.mark.oracle("characterization")
 

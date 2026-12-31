@@ -21,9 +21,9 @@ from xerscope.analysis.quality.audit import (
 from xerscope.analysis.quality.explain import noun
 from xerscope.analysis.quality.task_selection import TaskSelection, left_after, selection_of
 from xerscope.analysis.schedule.populations import STEP_SOURCES, Funnel
-from xerscope.app import ui
+from xerscope.app.base import ui
+from xerscope.app.base.session import counted
 from xerscope.app.downloads import csv_download
-from xerscope.app.session import counted
 
 
 def source_text(key: str, own_source: str = "") -> str:

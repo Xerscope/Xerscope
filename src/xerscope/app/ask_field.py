@@ -17,7 +17,7 @@ from xerscope.analysis.ask.vocab import Vocabulary
 from xerscope.analysis.schedule.baseline import Baseline
 from xerscope.analysis.schedule.populations import Funnel
 from xerscope.analysis.schedule.wbs import tree
-from xerscope.app import ui
+from xerscope.app.base import ui
 from xerscope.app.cache import memo
 from xerscope.app.loading import file_variants, lexicon, refusals
 from xerscope.viz import categorise

@@ -20,7 +20,7 @@ from xerscope.analysis.schedule.baseline import (
     KIND_PROBABLE,
     Baseline,
 )
-from xerscope.app.session import BL_PLANNED, cached_pmxml_index, content_sha256
+from xerscope.app.base.session import BL_PLANNED, cached_pmxml_index, content_sha256
 from xerscope.store import SnapshotStore
 from xerscope.xer import RawXer, Snapshot, is_pmxml, read_pmxml_baseline
 from xerscope.xer.pmxml import DiskFile

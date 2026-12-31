@@ -29,7 +29,17 @@ from xerscope.analysis.schedule.baseline_resolution import (
     SAME_GENERATION,
     UNDECIDED,
 )
-from xerscope.app import ui
+from xerscope.app.base import ui
+from xerscope.app.base.session import (
+    BL_EACH,
+    BL_FILE,
+    BL_NONE,
+    BL_PLANNED,
+    content_sha256,
+    data_locked,
+    parsed_snapshot,
+    session_cache,
+)
 from xerscope.app.baseline_export import (
     baseline_export,
     candidates,
@@ -40,16 +50,6 @@ from xerscope.app.baseline_export import (
 )
 from xerscope.app.baseline_file import BASELINE_FILES, separate_baseline_file
 from xerscope.app.kept_baselines import kept_baseline, kept_in_use
-from xerscope.app.session import (
-    BL_EACH,
-    BL_FILE,
-    BL_NONE,
-    BL_PLANNED,
-    content_sha256,
-    data_locked,
-    parsed_snapshot,
-    session_cache,
-)
 from xerscope.store import SnapshotStore
 from xerscope.xer import Snapshot, XerError, is_pmxml
 from xerscope.xer.pmxml import DiskFile

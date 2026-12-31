@@ -4,7 +4,7 @@ Source of the expected value: ADR-0031 and OWASP ASVS 5.0.0 7.3.1, which ask tha
 kept in a memory a restart emptied be refused. A reader who signs in after the server started never
 had a session in an older memory, so ``refusal`` must return None for them.
 
-Streamlit imports app/sign_in.py at the first run of a page, that is after the first reader signed
+Streamlit imports app/access/sign_in.py at the first run of a page, that is after the first reader signed
 in; the start of the app is therefore the moment `xerscope app` launches the server, not the import.
 """
 
@@ -17,10 +17,10 @@ import pytest
 
 from xerscope import cli
 
-# Run in a fresh interpreter, as Streamlit does: app/sign_in.py is imported there for the first time.
+# Run in a fresh interpreter, as Streamlit does: app/access/sign_in.py is imported there for the first time.
 FIRST_PAGE_RUN = """
 import json, sys
-from xerscope.app import sign_in
+from xerscope.app.access import sign_in
 now = int(sys.argv[1])
 reader = sign_in.Reader("ann@example.com", now, "Firefox", expires=now + 3600, connection="tab")
 print(json.dumps(sign_in.refusal(reader, float(now), {"ann@example.com"}, sign_in.Registry())))

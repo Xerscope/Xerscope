@@ -2,7 +2,7 @@
 timeline on the right, one row each, WBS rows folding open and closed in the browser.
 
 Python builds the rows (``gantt_rows``) and the data (``gantt_data``); ``gantt.js``, its helpers
-(GANTT_SCRIPTS) and ``gantt.css`` draw them as a Streamlit component (app/ui.py: GANTT). Encoding:
+(GANTT_SCRIPTS) and ``gantt.css`` draw them as a Streamlit component (app/base/ui.py: GANTT). Encoding:
 - Bar colour = float category (critical / near critical / normal / complete), legend shown.
 - Hollow outline behind a bar = the same activity in the comparison snapshot (previous
   update or baseline), so slippage reads as the bar leaving its outline.
@@ -362,7 +362,7 @@ GANTT_SCRIPTS = [
 
 
 def gantt_assets() -> dict[str, str]:
-    """The component's markup, stylesheet and script (app/ui.py registers them once)."""
+    """The component's markup, stylesheet and script (app/base/ui.py registers them once)."""
     return component_assets("gantt", helpers=GANTT_SCRIPTS)
 
 

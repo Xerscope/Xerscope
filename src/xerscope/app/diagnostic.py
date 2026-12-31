@@ -40,15 +40,15 @@ from xerscope.analysis.schedule.cpm import (
     compare_with_stored,
     schedule,
 )
-from xerscope.app.expected_finish_forms import expected_finish_forms
-from xerscope.app.recalculation_departures import departure_forms, departure_funnel, departures
-from xerscope.app.table_filters import as_dates
-from xerscope.app.xer_columns import (
+from xerscope.app.base.table_filters import as_dates
+from xerscope.app.base.xer_columns import (
     NOT_IN_DATA_MAP,
     TASK_DATE_LABELS,
     task_date_columns_table,
     xer_columns_table,
 )
+from xerscope.app.expected_finish_forms import expected_finish_forms
+from xerscope.app.recalculation_departures import departure_forms, departure_funnel, departures
 from xerscope.config import DEFAULT_SETTINGS
 from xerscope.xer.calendar import Intervals
 from xerscope.xer.model import (

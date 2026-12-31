@@ -1,4 +1,4 @@
-"""The files read on worker processes (app/reading.py): same snapshots as one after the other, an
+"""The files read on worker processes (app/base/reading.py): same snapshots as one after the other, an
 unreadable file reported without stopping the others, and a stop that drops the files not started."""
 
 import functools
@@ -12,8 +12,8 @@ import pytest
 from xerkit import todo, xer_text
 
 import xerscope
-from xerscope.app import reading
-from xerscope.app.reading import read_update, read_updates, worker_count
+from xerscope.app.base import reading
+from xerscope.app.base.reading import read_update, read_updates, worker_count
 from xerscope.xer import load_snapshot
 
 
@@ -209,7 +209,7 @@ def test_a_worker_does_not_run_the_app_script(items, monkeypatch, capfd, on_work
 
 
 def test_an_error_names_its_file_once():
-    from xerscope.app.reading import error_text
+    from xerscope.app.base.reading import error_text
     from xerscope.xer import XerError
 
     assert error_text("a.xer", XerError("a.xer: PROJECT or TASK table missing")) == (

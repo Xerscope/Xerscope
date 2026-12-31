@@ -24,8 +24,8 @@ from xerkit import xer_text
 import xerscope
 from xerscope.analysis import Baseline
 from xerscope.analysis.against_baseline.evm import earned_schedule, ev_point
-from xerscope.app import ui
-from xerscope.app.session import BL_EACH
+from xerscope.app.base import ui
+from xerscope.app.base.session import BL_EACH
 from xerscope.store import SnapshotStore
 from xerscope.xer import load_snapshot
 

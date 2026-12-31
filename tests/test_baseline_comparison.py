@@ -17,7 +17,7 @@ from xerkit import snap, xer_text
 
 from xerscope.analysis import Baseline
 from xerscope.analysis.against_baseline.ev_since_baseline import compared_baselines, comparison_reading
-from xerscope.app.session import BL_FILE
+from xerscope.app.base.session import BL_FILE
 
 pytestmark = pytest.mark.oracle("standard")
 

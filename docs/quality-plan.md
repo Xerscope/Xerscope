@@ -78,7 +78,7 @@ Risks to decide with the maintainer, same form:
    exports) and schedule frames held per page; drop the bytes once parsed, bound the memo. M.
    Open (docs/backlog.md, App).
 9. **PERF-09** `MAX_WORKERS = 2` was a memory limit written as a constant. S.
-   Done: two is the default only (`DEFAULT_WORKERS`, `app/reading.py`); `XERSCOPE_LOAD_WORKERS`
+   Done: two is the default only (`DEFAULT_WORKERS`, `app/base/reading.py`); `XERSCOPE_LOAD_WORKERS`
    raises it, up to one process per core.
 
 Handed to the engine session (reported with numbers in the perf report): PERF-03 (`_Engine.result`
@@ -97,7 +97,7 @@ on the demo in `tests/test_app_cache.py`, failing before each fix. Open: no such
 ## Q3 — Structure (byte-identical moves, in this order)
 
 Measured: 27 files over 400 lines; `app/` 26 flat modules, `analysis/` 20; `xer/model.py` 1 708
-lines, cohesion 0.12, rank C; `cli.py` 54 functions, rank C; `app/ui.py` 430 lines of constants
+lines, cohesion 0.12, rank C; `cli.py` 54 functions, rank C; `app/base/ui.py` 430 lines of constants
 before its first function; `views/debug.py` a 530-line script. The import-graph test does not see
 `from xerscope.app import ui` (11 modules) nor the pages (fixed first by the tests session, B1).
 B1 done in d50b380 (#343): `tests/test_architecture.py` reads every import form of an app module
@@ -108,10 +108,10 @@ and lists every module.
    `app/files/` (files_window, loading split into load_job, lexicon, sidebar); `APP_EDGES` keyed
    on the package. The 46 private names imported across modules lose their underscore first (one
    name per concept). M. Open.
-2. `app/ui.py` → `app/ui/columns.py`, `format.py`, `tables.py`, `figures.py`, `runtime_table` to
+2. `app/base/ui.py` → `app/base/ui/columns.py`, `format.py`, `tables.py`, `figures.py`, `runtime_table` to
    `diagnostic.py`; `ui.py` re-exports nothing, callers import the module they need. M. Open
-   (`app/ui.py` 985 lines; the theme and the table filters already left it for `app/theme.py` and
-   `app/table_filters.py`, #340).
+   (`app/base/ui.py` 985 lines; the theme and the table filters already left it for `app/base/theme.py` and
+   `app/base/table_filters.py`, #340).
 3. `views/debug.py` and `views/gantt.py` as `show_<block>()` functions; `show_calculation` of
    Earned value split. S each. Open.
 4. `xer/model/` by P6 concern (dates and numbers, tasks, links, assignments, WBS, calendars,

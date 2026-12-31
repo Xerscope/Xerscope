@@ -19,7 +19,7 @@ if _MPXJ_CPM:
 os.environ.setdefault("XERSCOPE_SYNC_LOAD", "1")
 
 
-# A figure drawn without its "How to read" key raises (app/ui.py chart), so no test draws one by accident.
+# A figure drawn without its "How to read" key raises (app/base/ui.py chart), so no test draws one by accident.
 os.environ.setdefault("XERSCOPE_STRICT_READINGS", "1")
 
 

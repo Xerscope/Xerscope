@@ -145,7 +145,7 @@ services:
 
   issuer-keys:                                      # runs once at each start, then stops ("exited (0)" is its normal state):
                                                     # copies Pocket ID's public keys, which the app checks each ID token
-                                                    # with (app/id_token.py). The app itself has no route to Pocket ID
+                                                    # with (app/access/id_token.py). The app itself has no route to Pocket ID
     image: ${XERSCOPE_IMAGE:-ghcr.io/xerscope/xerscope:latest}   # the app's image
     user: "65532:65532"                             # owns the volume: the image's /issuer belongs to it
     entrypoint: ["/app/.venv/bin/python", "/issuer_keys.py"]
@@ -188,10 +188,10 @@ services:
       STREAMLIT_CLIENT_SHOW_ERROR_DETAILS: none     # tracebacks go to the log, not to the visitor's page
       STREAMLIT_SERVER_SSL_CERT_FILE: /pki/app.crt  # Caddy dials the app over TLS (internal CA, ADR-0031)
       STREAMLIT_SERVER_SSL_KEY_FILE: /pki/app.key
-      XERSCOPE_SIGN_IN: required                    # no page without a reader named by oauth2-proxy (app/sign_in.py)
+      XERSCOPE_SIGN_IN: required                    # no page without a reader named by oauth2-proxy (app/access/sign_in.py)
       XERSCOPE_READERS: /readers/emails.txt         # a reader removed from it loses an open page at the next click
       XERSCOPE_ISSUER: https://${XERSCOPE_AUTH_HOST}   # whose ID tokens it accepts, for which client, checked with
-      XERSCOPE_OIDC_CLIENT_ID: ${XERSCOPE_OIDC_CLIENT_ID}   # which public keys (app/id_token.py)
+      XERSCOPE_OIDC_CLIENT_ID: ${XERSCOPE_OIDC_CLIENT_ID}   # which public keys (app/access/id_token.py)
       XERSCOPE_ISSUER_KEYS: /issuer/jwks.json
       XERSCOPE_PATH: ${XERSCOPE_PATH}               # the sign-out link: /<prefix>/oauth2/sign_out
       # XERSCOPE_BASELINE: /data/BL.xer
@@ -360,7 +360,7 @@ services:
       ICON_LIBRARY_URL: disabled                    # no icon library from jsDelivr in the admin's page (env_config.go:48)
       EMAILS_VERIFIED: "true"                       # the admin enters each email; oauth2-proxy does not check it (claim: sub)
       REQUIRE_USER_EMAIL: "true"                    # its default, pinned: the app refuses an ID token without an
-                                                    # email (app/id_token.py) and shows it on "My sessions"
+                                                    # email (app/access/id_token.py) and shows it on "My sessions"
       LOG_LEVEL: warn                               # no request lines (their query holds state and nonce); the sign-ins
                                                     # stay in Pocket ID's audit log
     secrets: [idp_encryption_key]

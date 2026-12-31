@@ -78,7 +78,7 @@ def _cmd_app(args: argparse.Namespace) -> int:
     ):
         if getattr(args, flag):
             env[var] = str(Path(getattr(args, flag)).expanduser().resolve())
-    # The start of the app for the sign-in (app/sign_in.py), taken here because Streamlit imports
+    # The start of the app for the sign-in (app/access/sign_in.py), taken here because Streamlit imports
     # that module only at the first page run, after the first reader signed in.
     env["XERSCOPE_STARTED"] = str(int(time.time()))
     # Without this list Streamlit accepts a WebSocket under any host name, so a web page whose name is made to

@@ -42,12 +42,12 @@ from xerscope.analysis import Baseline
 from xerscope.analysis.against_baseline.evm import earned, evm_series, evm_series_on_own_baselines
 from xerscope.analysis.updates.changelog import category_totals, changelog, summary
 from xerscope.analysis.updates.progress import ppc_of_week, ppc_series
-from xerscope.app import theme, ui
+from xerscope.app.base import theme, ui
+from xerscope.app.base.session import BL_EACH, BL_FILE, BL_PLANNED
+from xerscope.app.base.theme import font_fallback_css
 from xerscope.app.baseline_file import picked_folder_baseline
 from xerscope.app.diagnostic import baseline_pointers
 from xerscope.app.downloads import anonymizers_built
-from xerscope.app.session import BL_EACH, BL_FILE, BL_PLANNED
-from xerscope.app.theme import font_fallback_css
 from xerscope.app.xml_baselines import with_names
 from xerscope.csv_safe import csv_safe
 from xerscope.store import SnapshotStore
@@ -74,7 +74,7 @@ PAGES = [
 ]
 
 
-# The ten rows of Debug block 12, in the order src/xerscope/app/ui.py runtime_table lists them.
+# The ten rows of Debug block 12, in the order src/xerscope/app/base/ui.py runtime_table lists them.
 RUNTIME_SETTINGS = [
     "Config read",
     "Working directory (config is read here)",
@@ -1390,7 +1390,7 @@ def test_an_export_that_cannot_be_read_is_said_in_the_sidebar_when_an_update_nam
     """w2 names baseline 370; export.xml, picked as the baseline file, is cut short afterwards. The sidebar
     says the baseline was not read; the page still draws. In "Baseline in each file" the same export is
     said not read, and no update is measured against it."""
-    from xerscope.app.session import BL_EACH
+    from xerscope.app.base.session import BL_EACH
 
     _updates_and_a_p6_xml_export(tmp_path)
     named = {"proj_id": "20", "sum_base_proj_id": "370"}
@@ -1702,7 +1702,7 @@ def test_the_window_reopened_after_esc_shows_the_folder_and_its_files(sample_dir
 
 def test_a_new_session_reuses_nothing_parsed_by_another(sample_dir, monkeypatch):
     """Parsed files live in their session only: once it ends, nothing of them stays in the process."""
-    from xerscope.app import session
+    from xerscope.app.base import session
 
     calls = []
     real = session.load_snapshot  # the session's parse cache calls it
@@ -2363,7 +2363,7 @@ def _probe_script():
 def test_memo_recomputes_when_the_baseline_changes(store, change):
     """The cache key carries the baseline's identity: a page need not add it by hand."""
     from xerscope.analysis.schedule.baseline import Baseline
-    from xerscope.app.session import BL_PLANNED
+    from xerscope.app.base.session import BL_PLANNED
 
     first, second = store.labels[:2]
     at = AppTest.from_function(_probe_script, default_timeout=120)
@@ -2514,7 +2514,7 @@ def test_debug_lists_the_curated_load_errors_to_every_session_without_their_word
     """A curated/ file that cannot be read, or a refusal that cannot apply, is named in block 14
     with where it fails, in every session (not only the first that loaded the lexicon); the text
     an error quotes (a word, a key) is never shown."""
-    from xerscope.app import ui
+    from xerscope.app.base import ui
 
     (lexicon_root / "curated" / "bad.toml").write_text('[[group]]\nwords = ["qwfpsecret" "CIV"]\n', encoding="utf-8")
     (lexicon_root / "curated" / "refusals.toml").write_text(
@@ -2533,7 +2533,7 @@ def test_debug_lists_the_curated_load_errors_to_every_session_without_their_word
 def test_debug_names_a_curated_file_not_utf8_or_misshaped_and_the_gantt_still_renders(app, lexicon_root):
     """A curated/ file in another encoding, or a refusal that is not a table, does not stop the
     Gantt page; block 14 names it with where it fails, never its words."""
-    from xerscope.app import ui
+    from xerscope.app.base import ui
 
     latin = '[[group]]\nwords = ["Mécaniquesecret", "MEC"]\n'
     (lexicon_root / "curated" / "latin.toml").write_bytes(latin.encode("cp1252"))
