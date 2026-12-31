@@ -40,6 +40,7 @@ from ..schedule.populations import (
     open_end_reason,
     predecessors_ahead,
 )
+from ..updates.progress.commitments import values_of
 from .rules import COMPARE, RuleOutput, link_funnel, rule
 
 STORED_FIELDS = ["early_start_date", "early_end_date", "late_start_date", "late_end_date", "total_float_hr_cnt"]
@@ -388,8 +389,8 @@ def int_08_unsatisfied_relationships(context) -> RuleOutput:
         return _not_scheduled(exc)
     tasks = context.snapshot.by_code
     read = _ReadDates(
-        start=tasks["act_start_date"].combine_first(dates["es"]),
-        finish=tasks["act_end_date"].combine_first(dates["ef"]),
+        start=tasks["act_start_date"].combine_first(pd.to_datetime(dates["es"])),
+        finish=tasks["act_end_date"].combine_first(pd.to_datetime(dates["ef"])),
     )
     funnel = _judged_relationships(context, tasks, dates)
     links = funnel.rows
@@ -419,17 +420,17 @@ def _judged_relationships(context, tasks: pd.DataFrame, dates: pd.DataFrame) -> 
 def _is_successor_end_actual(links: pd.DataFrame, tasks: pd.DataFrame) -> pd.Series:
     """Whether the date the link bounds on its successor has happened: that is out of sequence progress."""
     bounds_start = links["type"].isin(("FS", "SS"))
-    has_actual_start = links["succ_code"].map(tasks["act_start_date"]).notna()
-    has_actual_finish = links["succ_code"].map(tasks["act_end_date"]).notna()
+    has_actual_start = values_of(tasks["act_start_date"], links["succ_code"]).notna()
+    has_actual_finish = values_of(tasks["act_end_date"], links["succ_code"]).notna()
     return has_actual_start.where(bounds_start, has_actual_finish)
 
 
 def _is_broken(links: pd.DataFrame, read: _ReadDates) -> pd.Series:
     """Whether the successor's date comes before the predecessor's date the link holds it to, at zero lag."""
-    successor_start = links["succ_code"].map(read.start)
-    successor_finish = links["succ_code"].map(read.finish)
-    predecessor_start = links["pred_code"].map(read.start)
-    predecessor_finish = links["pred_code"].map(read.finish)
+    successor_start = values_of(read.start, links["succ_code"])
+    successor_finish = values_of(read.finish, links["succ_code"])
+    predecessor_start = values_of(read.start, links["pred_code"])
+    predecessor_finish = values_of(read.finish, links["pred_code"])
     return (
         ((links["type"] == "FS") & (successor_start < predecessor_finish))
         | ((links["type"] == "SS") & (successor_start < predecessor_start))

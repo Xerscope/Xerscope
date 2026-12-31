@@ -3466,3 +3466,11 @@ def test_06a506a_says_when_a_flagged_task_has_no_actual_start(started, expected)
 def test_06a506a_has_no_note_when_every_flagged_task_has_started():
     tasks = [active("S", act_start_date="2026-03-05 08:00")]
     assert run(STANDARDS["DECM"], "06A506a", snap(tasks, data_date="2026-03-02 08:00")).note == ""
+
+
+@pytest.mark.oracle("property")
+def test_a_file_of_wbs_summaries_alone_has_no_relationship_to_judge():
+    """No activity is left once the WBS summaries are out: INT-08 reads 0 of 0 relationships, without an error."""
+    s = snap([todo("A", task_type="TT_WBS"), todo("B", task_type="TT_WBS")], [("A", "B", "FS", 0)])
+    r = run(INTEGRITY, "INT-08", s)
+    assert counts(r) == (0, 0) and r.status == "info", r.note
