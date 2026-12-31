@@ -10,7 +10,7 @@ informations sensibles et prévoit d'héberger xerscope pour une équipe de plan
 ## Objet, public et statut
 
 xerscope lit les exports hebdomadaires de plannings Primavera P6 (`.xer`) et en tire des rapports.
-Il est livré sous la forme d'un paquet Python, d'images de conteneur (l'application web et les quatre composants placés
+Il est livré sous la forme d'un paquet Python, d'images de conteneur (l'application web et les cinq composants placés
 devant elle dans l'option C) et de deux fichiers Compose.
 
 Vous décidez de la sensibilité des données, de la zone, de l'homologation et du durcissement de
@@ -49,7 +49,7 @@ contenu ; son tag git et son tag d'image s'écrivent `v1.0.0-rc.1` et `1.0.0-rc
 d'option `--version` et l'application n'affiche sa version sur aucune page.
 
 Le logiciel est propriétaire : [`LICENSE`](../LICENSE) (en anglais) indique qu'aucune licence n'est
-accordée. Les deux polices embarquées sont sous licence SIL Open Font License 1.1
+accordée. Les polices embarquées sont sous licence SIL Open Font License 1.1
 ([`NOTICE`](../NOTICE), en anglais).
 
 ## Présentation du système
@@ -73,7 +73,9 @@ Streamlit du paquet (`gatherUsageStats = false`).
 
 L'application lit des fichiers `.xer`, ainsi que des exports P6 XML lorsqu'ils contiennent une
 Baseline (planning de référence). Elle lit aussi des standards écrits sous forme de fichiers `.toml`
-et, sur deux pages, de petits rapports `.csv` exportés de P6. Un planning contient des noms
+et, sur deux pages, de petits rapports `.csv` exportés de P6. La page Site items lit un export de liste
+Dalux (`.xlsx`) avec son fichier de colonnes (`.toml`), et la page Report une mise en page de rapport
+(`.toml`). Un planning contient des noms
 d'activité, des noms de WBS, des Activity Codes (codes d'activité), des valeurs de User Defined
 Fields (champs définis par l'utilisateur), des ressources, des dates, des durées, des unités, des
 coûts et de la logique.
@@ -97,7 +99,7 @@ pas être oublié quelque part. Le tableau 2 donne le détail et les exceptions.
 | Répertoire temporaire | Un fichier téléversé de plus de 1 Mo passe par un fichier temporaire pendant son arrivée, sans nom sous Linux et supprimé une fois lu (gestionnaire de téléversement de Streamlit, d'après son code source). Dans les deux fichiers Compose, `/tmp` est un tmpfs, c'est-à-dire de la mémoire | Le téléversement |
 | Dossier du lexique (option C) | `generated/variants.toml` et `generated/report.txt`, écrits par `lexicon-init` ; l'application n'y écrit rien | Remplacés à chaque exécution |
 | Volumes `tailscale-state` et `tailscale-auth-state` (option C) | L'identité de chacun des deux nœuds Tailscale | Jusqu'à la suppression du volume |
-| Volume `issuer-keys` (option C) | Les clés publiques de Pocket ID, avec lesquelles l'application vérifie les jetons d'identité | Réécrit à chaque démarrage |
+| Volume `issuer-keys` (option C) | Les clés publiques de Pocket ID, avec lesquelles l'application vérifie les jetons d'identité | Réécrit à chaque démarrage de la pile |
 | Dossier `pocket-id-data/` (option C) | Les comptes des lecteurs (nom, adresse électronique), la partie publique de leurs clés d'accès, le journal d'audit des connexions | Jusqu'à suppression ; le journal d'audit 90 jours |
 | Dossiers `secrets/`, `pki/`, `readers/` (option C) | Trois valeurs secrètes ; l'autorité interne et les clés des liaisons ; la liste des identifiants de compte des lecteurs | Jusqu'à suppression |
 | Dossier `caddy-data/` (option C) | Le certificat, la clé privée et le compte ACME de chaque nom public | Conservés d'un redémarrage à l'autre, jusqu'à la suppression du dossier |
@@ -122,6 +124,7 @@ personne physique identifiée ou identifiable. » Le tableau 3 liste ce que le 
 | Ressources : `rsrc_name`, `rsrc_short_name` (une ressource peut être une personne nommée) | Oui : panneau d'activité, journal des modifications, libellés du champ **Ask the schedule** | Oui : `fact_assignment` contient `rsrc_id`, `rsrc_short_name`, `rsrc_name` |
 | Noms d'activité, noms de WBS, valeurs d'Activity Codes, valeurs de User Defined Fields | Oui | Oui |
 | Colonnes d'audit de P6 (`create_user`, `update_user`) | Non : aucun code ne les lit | Non |
+| Export de liste Dalux : sujet de la réserve (texte libre), numéro, local, lot, statut, date de création ([`dalux/columns.toml`](../src/xerscope/dalux/columns.toml) ; la description n'est pas lue) | Oui, sur la page Site items | Numéro, local, lot, ouvert ou fermé et date de création ; pas de sujet |
 
 Les pages affichent toujours les données des fichiers eux-mêmes. Le bouton bascule
 **Anonymous exports** (Exports anonymes) de la barre latérale est activé par défaut et ne modifie
@@ -136,17 +139,17 @@ remis. Les dates, les durées, les unités et la logique restent inchangées ; l
 
 N'importe quel visiteur peut désactiver le bouton bascule pour une session, et aucun réglage ne
 l'impose. Lorsqu'il est désactivé, l'export des tables se nomme
-`<project code>_xerscope_<format>.zip`. Un endroit garde des traces
-des visiteurs : le journal de Caddy conserve leur adresse IP.
+`<project code>_xerscope_<format>.zip`. Dans l'option C, les traces des lecteurs sont en plusieurs
+endroits : les journaux des deux Caddy (adresse IP), les comptes et le journal d'audit de Pocket ID
+(adresse électronique, adresse IP, navigateur) et la liste des connexions de l'application
+([security.md](security.md), en anglais).
 
 Pour votre registre, deux points découlent des fichiers livrés. La finalité du traitement est
 à la charge de l'exploitant : le logiciel lit les exports et dessine les rapports nommés dans la
 présentation du système, et rien d'autre. Quant aux personnes qui peuvent voir les données
 personnelles, toute personne qui peut ouvrir l'application voit les mêmes pages, car l'application
 n'a pas de rôle. L'administrateur de l'hôte peut lire le dossier des exports, le dossier du lexique
-et les journaux. Dans l'option C, les traces des lecteurs sont en plusieurs endroits : les journaux des deux Caddy (adresse
-IP), les comptes et le journal d'audit de Pocket ID (adresse électronique, adresse IP, navigateur) et la liste des
-connexions de l'application ([security.md](security.md), en anglais). Les fichiers livrés ne donnent aucun accès au fournisseur.
+et les journaux. Les fichiers livrés ne donnent aucun accès au fournisseur.
 
 ## Cadre réglementaire et éléments pour l'homologation
 
@@ -207,7 +210,7 @@ aux sections de ce guide. La pièce exigée à chaque niveau n'est pas établie.
 | « Analyse de risque » | Écarts connus et risques résiduels, comme élément d'entrée | L'analyse elle-même |
 | « Procédures d'exploitation » | Procédures | La gestion des utilisateurs et le traitement des incidents |
 | « Plan de maintien en condition opérationnelle » | Procédures (contrôle de santé, sauvegarde) ; politiques de redémarrage dans Durcissement des conteneurs | Le plan lui-même |
-| « Plan de maintien en condition de sécurité » | Origine et intégrité des images et des dépendances ; procédures de mise à jour et de retour arrière | Les délais de correction et un canal de notification de la part du fournisseur |
+| « Plan de maintien en condition de sécurité » | Origine et intégrité des images et des dépendances ; procédures de mise à jour et de retour arrière | Un canal de notification de la part du fournisseur |
 | « Plan d'action » | Dernière colonne du tableau des écarts, comme élément d'entrée | Le plan lui-même |
 | « Plan de résilience » | Procédure de sauvegarde et de restauration | Le plan lui-même. Le temps de reconstruction n'est pas établi |
 | « Audits » | Tests et analyses nommés dans ce guide | Le dépôt ne contient aucun rapport d'audit ni de test d'intrusion |
@@ -313,8 +316,8 @@ n'interrogent aucun DNS extérieur. Le tableau 8 liste chaque montage des deux f
 Le planificateur exécute le paquet depuis une copie de travail du dépôt. Avec son hôte par défaut,
 `xerscope app` se lie à `localhost` et n'émet aucune requête sortante au démarrage. Une négociation
 WebSocket (handshake) dont l'`Origin` n'est ni l'hôte de la requête ni localhost amène Streamlit
-1.67.0 à interroger `checkip.amazonaws.com` (port 80, puis 443) pour comparer l'origine aux adresses
-de la machine. La requête ne transporte aucune donnée de planning, et la négociation est refusée.
+à interroger `checkip.amazonaws.com` (port 80, puis 443), au plus une fois par démarrage de
+l'application, pour comparer l'origine aux adresses de la machine. La requête ne transporte aucune donnée de planning, et la négociation est refusée.
 Rien ne sépare l'application des autres processus du poste de travail. Le champ de dossier de la
 fenêtre **Files** (Fichiers) lit n'importe quel dossier situé sous une
 racine : `XERSCOPE_FOLDER_ROOT`, sinon le dossier que désigne `XERSCOPE_DATA`, sinon le
@@ -327,8 +330,8 @@ aucune maîtrise centralisée.
 La même application s'exécute dans un conteneur doté d'un système de fichiers racine en lecture
 seule, sans aucune capability et avec un dossier des exports en lecture seule. Le port est publié
 sur l'interface de bouclage de l'hôte : l'application est donc joignable depuis l'hôte lui-même et
-de nulle part ailleurs. Il n'y a ni authentification, ni limite de mémoire ou de processus, et les
-données ne sont pas verrouillées : le champ de téléversement, le champ de dossier (limité à `/data`)
+de nulle part ailleurs. Il n'y a pas d'authentification. La mémoire et les processus sont limités
+(tableau 19). Les données ne sont pas verrouillées : le champ de téléversement, le champ de dossier (limité à `/data`)
 et la page Debug (Débogage) sont disponibles. Un commentaire de `compose.yaml` énonce le choix de
 conception : « Exposing it (e.g. "8501:8501") is a deliberate choice; put authentication in front. »
 (l'exposer, par exemple avec « 8501:8501 », est un choix délibéré. Placez une authentification
@@ -448,7 +451,7 @@ Le tableau 10 liste les flux d'une exécution sur un poste de travail.
 | Quand | Source | Destination | Port, protocole | Ouvert par | Objet |
 |---|---|---|---|---|---|
 | Exécution | Navigateur sur le poste de travail | `127.0.0.1` | 8501 (`--port`), HTTP et WebSocket | Le planificateur | Pages, téléversements, téléchargements |
-| Exécution | Application | `checkip.amazonaws.com` | 80 HTTP, puis 443 HTTPS | Streamlit | Uniquement lors d'une négociation WebSocket depuis une origine étrangère. Aucune donnée de planning |
+| Exécution | Application | `checkip.amazonaws.com` | 80 HTTP, puis 443 HTTPS | Streamlit | Uniquement lors d'une négociation WebSocket depuis une origine étrangère, au plus une fois par démarrage de l'application. Aucune donnée de planning |
 | Installation, mise à jour | Poste de travail | Le dépôt des sources sur `github.com` | 443, HTTPS (git) | Administrateur | Arborescence des sources. Le fonctionnement d'un clonage anonyme n'est pas établi |
 | Installation, mise à jour | Poste de travail | `pypi.org`, `files.pythonhosted.org` | 443, HTTPS | `uv sync --locked` | Les paquets verrouillés, vérifiés par rapport aux empreintes sha256 de `uv.lock` |
 | Installation | Poste de travail | La source de téléchargement de uv pour un Python géré | Non établi | uv | Uniquement lorsqu'aucun Python adéquat n'est présent : comportement de uv |
@@ -491,7 +494,7 @@ Le tableau 12 liste les flux de la pile distante.
 | Exécution, facultatif | L'hôte | Votre machine des journaux | 6514, RELP sur TLS | rsyslog | Chaque ligne de journal ([deploy.md](deploy.md) §12) |
 | Exécution, une fois par jour, facultatif | L'hôte | `api.certspotter.com` | 443, HTTPS | La vérification des certificats | Les certificats enregistrés pour les deux noms publics |
 | À la demande | `lexicon-init` | Aucune | Aucun | Aucun | `network_mode: none` |
-| Installation, mise à jour | Hôte Docker | `ghcr.io`, ou Docker Hub pour sa copie | 443, HTTPS | `docker compose pull` | Les cinq images. Une connexion est nécessaire tant que les paquets sont privés |
+| Installation, mise à jour | Hôte Docker | `ghcr.io`, ou Docker Hub pour sa copie | 443, HTTPS | `docker compose pull` | Les cinq images. Une connexion est nécessaire : les paquets sont privés |
 | Installation, mise à jour | Hôte Docker | Docker Hub | 443, HTTPS | `docker compose pull` | L'image du magasin de sessions (Valkey), quel que soit le registre des cinq autres. Avec `XERSCOPE_SESSIONS_IMAGE` sur un miroir, le flux va vers ce miroir |
 | Installation | Navigateur de l'administrateur | La console d'administration de Tailscale | 443, HTTPS | Administrateur | Politique du tailnet et deux clés d'authentification. Service tiers, non décrit par les fichiers |
 
@@ -630,9 +633,13 @@ Le tableau 16 liste les variables d'environnement que lit le code de l'applicati
 | `XERSCOPE_DATA_LOCKED` | Non définie ; `"true"` dans l'option C | Avec `1`, `true` ou `yes` (quelle que soit la casse) : pas de champ de dossier, pas de téléversement de `.xer` ni de Baseline, pas de page Debug |
 | `XERSCOPE_SIGN_IN` | Non définie ; `required` dans l'option C | `required` : aucune page sans un lecteur nommé par le proxy de connexion. Toute autre valeur, ou un lecteur nommé alors qu'elle n'est pas définie : aucune page |
 | `XERSCOPE_READERS` | Non définie ; `/readers/emails.txt` dans l'option C | Le fichier des lecteurs, un `sub` (l'identifiant du compte chez le fournisseur d'identité) par ligne, vérifié à chaque interaction et à chaque requête HTTP quand la connexion est exigée ([deploy.md](deploy.md) §3) |
+| `XERSCOPE_ISSUER`, `XERSCOPE_OIDC_CLIENT_ID` | Non définies ; dans l'option C, `https://<XERSCOPE_AUTH_HOST>` et la valeur de `deploy/.env` | De qui l'application accepte les jetons d'identité, et pour quel client. Sans les deux, tout jeton est refusé |
+| `XERSCOPE_ISSUER_KEYS` | Non définie ; `/issuer/jwks.json` dans l'option C | Fichier des clés publiques avec lesquelles le jeton d'identité est vérifié |
+| `XERSCOPE_PATH` | Non définie ; la valeur de `deploy/.env` dans l'option C | Le préfixe secret de l'URL, à partir duquel l'application construit son lien **Sign out**. Avec la connexion, donnez un préfixe non vide : sans lui, le lien est faux |
+| `XERSCOPE_STARTED` | Définie par `xerscope app` | Heure de démarrage de l'application. Une connexion plus ancienne est refusée |
 | `XERSCOPE_DEBUG_PAGE` | Non définie | Avec `1`, `true` ou `yes` : la page Debug sur une instance verrouillée, « to whoever holds the URL » (pour quiconque détient l'URL). Son bloc sur l'environnement d'exécution reste masqué |
 | `XERSCOPE_LOAD_WORKERS` | `2` ; `1` dans l'option C | Nombre de processus de lecture, jamais plus d'un par cœur |
-| `XERSCOPE_LEXICON` | Non définie ; `/lexicon` dans l'option C | Dossier du lexique du champ **Ask the schedule**. Non définie : l'application n'écrit aucun fichier |
+| `XERSCOPE_LEXICON` | Non définie ; `/lexicon` dans l'option C | Dossier du lexique du champ **Ask the schedule**. Non définie : aucun dossier de lexique n'est lu |
 | `XERSCOPE_SYNC_LOAD`, `XERSCOPE_STRICT_READINGS` | Non définies | Utilisées par les tests uniquement |
 
 La commande `xerscope app` accepte aussi `--host` (par défaut `localhost` ; son aide indique que
@@ -716,7 +723,7 @@ Le tableau 18 donne la position de chaque fichier. Les titres sont ceux du docum
 | R13 « Créer un système de stockage pour les données non persistantes » | Appliquée : tmpfs sur `/tmp` (`mode=1777,size=256m`) et `/home/nonroot` (`mode=700,size=16m`), appartenant à 65532 | Appliquée : chaque tmpfs a une taille et un mode |
 | R14 « Créer un système de stockage pour les données persistantes ou partagées » | Appliquée pour la partie en lecture seule : `./exports:/data:ro`. Aucun montage en écriture | Partiellement appliquée : les montages en lecture seule portent `:ro`. Ceux en écriture (les trois volumes, `caddy-data/`, `pocket-id-data/`, `generated/`) n'ont pas de limite de taille |
 | R15 « Restreindre l'accès aux répertoires et aux fichiers sensibles » | Appliquée par la liste des montages. Permissions des fichiers : à la charge de l'exploitant | Appliquée par la liste des montages et par chaque compte. Permissions de `deploy/.env`, de `secrets/`, des exports et du dossier du lexique : à la charge de l'exploitant |
-| R16 « Exporter les journaux avec Docker » | À la charge de l'exploitant (service Docker). Pas de clé `logging:` | À la charge de l'exploitant. Pas de clé `logging:`, par un choix énoncé dans l'en-tête du fichier |
+| R16 « Exporter les journaux avec Docker » | À la charge de l'exploitant (service Docker). Pas de clé `logging:` | À la charge de l'exploitant. Pas de clé `logging:` : le pilote de journalisation est celui du service Docker, réglé sur journald quand une machine des journaux est mise en place ([deploy.md](deploy.md) §12) |
 | R16- « Exporter les journaux depuis l'intérieur du conteneur » | Non appliquée : pas d'exportateur dans l'image | Non appliquée : aucun exportateur dans les conteneurs |
 
 Les deux fichiers Compose définissent aussi `security_opt: ["no-new-privileges:true"]` sur chaque
@@ -742,7 +749,7 @@ Le tableau 19 liste les limites que porte chaque service.
 | `oauth2-proxy` | `128m` | `64` | `1024` | Aucun | `unless-stopped` | Aucun |
 | `sessions` | `128m` | `32` | `1024` | `/data` (`size=1m`) | `unless-stopped` | Aucun |
 | `pocket-id` | `256m` | `128` | `1024` | `/tmp` (`size=16m`) | `unless-stopped` | Aucun |
-| `issuer-keys` | `128m` | `32` | `256` | Aucun | `on-failure:5` ; s'exécute une fois à chaque démarrage | Désactivé |
+| `issuer-keys` | `128m` | `32` | `256` | Aucun | `on-failure:5` ; s'exécute une fois à chaque démarrage de la pile, pas au redémarrage de l'hôte | Désactivé |
 | `lexicon-init` | `${XERSCOPE_MEM_LIMIT:-2g}` | `64` | `256` | Aucun | `"no"` | Désactivé |
 
 Le contrôle de santé de l'image est
@@ -795,13 +802,13 @@ d'étiquetage.
 
 | Étiquette | Règle | Remarques |
 |---|---|---|
-| `latest` | `type=raw,value=latest,enable={{is_default_branch}}` | Évolue avec `main`. Le fait que la poussée d'une étiquette la déplace aussi n'est pas établi |
+| `latest` | `type=raw,value=latest,enable={{is_default_branch}}` | Évolue avec `main`, et passe à une étiquette de version `vX.Y.Z` (`latest=auto` de l'action : aucun `flavor` n'est défini), pas à une préversion comme `vX.Y.Z-rc.1`. Une version coupée sur un commit plus ancien la ramène en arrière jusqu'à la poussée suivante sur `main` |
 | `X.Y.Z` | `type=semver,pattern={{version}}` sur une étiquette git `vX.Y.Z` | Aucune étiquette de ce type n'existe : aucune version publiée n'existe. Rien ne vérifie que l'étiquette se trouve sur `main` |
 | `sha-<short>` | `type=sha` | Chaque construction |
 
 Un paquet sur ghcr.io est privé lors de sa première publication, et l'analyse quotidienne du dépôt
-lui-même s'authentifie pour récupérer les images. La visibilité des paquets est un réglage du
-registre que les fichiers ne montrent pas. Une copie n'est envoyée sur Docker Hub que si le secret
+lui-même s'authentifie pour récupérer les images. Le fournisseur garde les cinq paquets privés : un hôte les récupère après
+`docker login ghcr.io` avec un jeton qui n'a que `read:packages` ([deploy.md](deploy.md) §2, en anglais). Une copie n'est envoyée sur Docker Hub que si le secret
 `DOCKERHUB_TOKEN` et la variable `DOCKERHUB_IMAGE_OWNER` du workflow sont définis.
 
 Dans `deploy/compose.yaml`, les références des cinq images sont des variables (tableau 17) : une référence à un registre
@@ -821,7 +828,7 @@ distant. Aucune tâche du projet ne les exécute. La première vérifie l'attest
 affichent la provenance et le SBOM :
 
 ```bash
-gh attestation verify oci://ghcr.io/xerscope/IMAGE_NAME@sha256:IMAGE_DIGEST --owner Xerscope
+gh attestation verify oci://ghcr.io/xerscope/IMAGE_NAME@sha256:IMAGE_DIGEST --repo Xerscope/Xerscope --signer-workflow Xerscope/Xerscope/.github/workflows/image.yml
 docker buildx imagetools inspect ghcr.io/xerscope/IMAGE_NAME@sha256:IMAGE_DIGEST --format '{{json .Provenance}}'
 docker buildx imagetools inspect ghcr.io/xerscope/IMAGE_NAME@sha256:IMAGE_DIGEST --format '{{json .SBOM}}'
 ```
@@ -872,12 +879,13 @@ Chaque action des workflows est épinglée par SHA de commit. Les versions compi
 
 ### Engagements du fournisseur
 
-[`SECURITY.md`](../SECURITY.md) (en anglais) énonce trois choses. Les versions prises en charge sont
+[`SECURITY.md`](../SECURITY.md) (en anglais) énonce quatre choses. Les versions prises en charge sont
 « the `main` branch and the latest published image » (la branche principale et la dernière image
 publiée). Une vulnérabilité se signale par le signalement privé de vulnérabilités de GitHub, sur le
 dépôt. L'auteur du signalement peut « Expect an acknowledgement within a week. » (attendre un accusé
-de réception sous une semaine). Le fichier ne définit ni délai de correction, ni canal annonçant un
-correctif, ni date de fin de support. Ces engagements ne sont pas fournis, et le dépôt ne contient
+de réception sous une semaine). Un tableau donne le délai de correction pour chaque gravité. Le
+fichier ne définit ni canal annonçant un correctif, ni date de fin de support. Ces deux engagements
+ne sont pas fournis, et le dépôt ne contient
 aucun document pouvant être annexé à un contrat en tant que plan d'assurance sécurité.
 
 ## Procédures
@@ -934,10 +942,11 @@ accès à Internet pour la construction.
 ### Installer et démarrer l'option C
 
 Pour exécuter la pile distante, vous avez besoin de Docker avec Compose, d'`openssl`, d'un tailnet dont la politique
-accorde Funnel à `tag:xerscope`, de deux clés d'authentification portant cette étiquette et d'un accès aux cinq images et à celle du magasin de sessions sur Docker Hub.
-Suivez le [guide de déploiement](deploy.md) (en anglais), dans cet ordre : §3 (l'autorité interne avec
+accorde Funnel à `tag:xerscope`, de deux clés d'authentification portant cette étiquette et d'un `docker login ghcr.io` qui peut lire les cinq images (elles sont privées) et d'un accès à celle du magasin de sessions sur Docker Hub.
+Suivez le [guide de déploiement](deploy.md) (en anglais), dans cet ordre : §4 (les fichiers sur l'hôte), §5 (le dossier
+des exports et le compte de l'application), §3 (l'autorité interne avec
 `sh pki.sh <app-uid>`, les dossiers `caddy-data/`, les fichiers de `secrets/` avec `sh sessions.sh`, le fichier des lecteurs, le dossier
-de Pocket ID, les deux clés), §4 (les fichiers sur l'hôte), §6 (`.env` et le premier démarrage), puis de nouveau §3 pour
+de Pocket ID, les deux clés), §6 (`.env` et le premier démarrage), puis de nouveau §3 pour
 la clé d'accès de l'administrateur, le client d'oauth2-proxy et les lecteurs. Ensuite :
 
 1. Vérifiez que les réglages sont complets :
@@ -977,7 +986,7 @@ Pour vérifier l'option A ou B, interrogez la route de santé depuis l'hôte :
 curl -fsS http://127.0.0.1:8501/_stcore/health
 ```
 
-La commande affiche `ok`. Dans l'option C, aucun port n'est publié : exécutez `docker compose ps` et
+La commande affiche `ok`. Dans l'option C, aucun port n'est publié : exécutez `docker compose ps -a` et
 lisez l'état de santé du service `xerscope`. Les autres services n'ont pas de
 contrôle de santé ; `issuer-keys` affiche `exited (0)`, son état normal.
 
@@ -1064,8 +1073,9 @@ Pour supprimer l'option C et ses données, suivez ces étapes dans le dossier `d
    `issuer-keys`.
 2. Supprimez `.env`, `secrets/`, `pki/`, `readers/` et `pocket-id-data/`, qui contiennent les secrets et les données des
    lecteurs.
-3. Supprimez le dossier du lexique. Ses fichiers contiennent des mots tirés des exports et les corrections sur lesquelles
-   les visiteurs ont cliqué.
+3. Supprimez le dossier du lexique. Ses fichiers contiennent des mots tirés des exports. Un hôte qui a exécuté une version
+   antérieure à l'[ADR-0042](adr/0042-ask-proposes-filters-the-reader-picks.md) peut aussi y garder `suggested/`, avec les
+   mots sur lesquels les visiteurs ont cliqué.
 4. Supprimez les six images de l'hôte avec `docker image rm`.
 5. Dans la console d'administration de Tailscale, retirez les deux nœuds et révoquez les clés.
 6. Supprimez ou archivez le dossier des exports selon vos propres règles.
@@ -1142,7 +1152,7 @@ est un élément d'entrée pour votre plan d'action, non un engagement du fourni
 | Chaque Caddy partage l'espace de noms réseau de son nœud Tailscale | Ces deux conteneurs ne sont pas séparés au niveau réseau | Acceptez-le, ou reprenez la conception dans l'option D |
 | Les conteneurs Tailscale s'exécutent en root, sans capability | Une faille de tailscaled trouve root dans son conteneur | Appuyez-vous sur le durcissement de l'hôte |
 | Les constats sans correctif sont listés, non bloquants | Une image peut être publiée avec des constats connus non corrigés | Analysez vous-même les images avant usage |
-| Aucune version publiée n'existe. `latest` évolue avec `main`. Visibilité des paquets non établie | Aucune version stable à nommer dans un contrat ou un dossier | Épinglez par condensé. Demandez au fournisseur une version publiée et étiquetée |
+| Aucune version publiée n'existe. `latest` évolue avec `main`. Les paquets sont privés | Aucune version stable à nommer dans un contrat ou un dossier ; un hôte a besoin d'un accès en lecture aux paquets | Épinglez par condensé. Demandez au fournisseur une version publiée et étiquetée, et cet accès |
 | Pas de signature d'image. Aucune tâche du projet n'exécute les commandes de vérification. Contenu du SBOM non établi | L'intégrité repose sur les condensés et sur l'attestation | Exécutez les commandes de vérification. Consignez les résultats |
 | Une seule architecture, et aucune tâche du projet ne construit pour une autre. Reproductibilité non établie. Niveau de correctif de CPython non épinglé | Une reconstruction peut différer de l'image publiée | Construisez à partir des sources dans votre propre chaîne si vous l'exigez |
 | Pas de quota de CPU, un poids seulement (`cpu_shares`) | Un conteneur peut utiliser le CPU que les autres laissent libre | Ajoutez `cpus:` dans votre copie du fichier Compose si le noyau l'accepte |
@@ -1150,7 +1160,7 @@ est un élément d'entrée pour votre plan d'action, non un engagement du fourni
 | L'option B n'est pas verrouillée. `/_stcore/metrics` répond sur une instance directe | Quiconque se trouve sur l'interface de bouclage de l'hôte lit tout | Réservez-la à un usage par une seule personne |
 | **Anonymous exports** n'est pas imposé | Un lecteur peut télécharger des tables non anonymisées | Traitez les téléchargements comme aussi sensibles que les exports |
 | Un téléversement de plus de 1 Mo passe par un fichier temporaire (gestionnaire de téléversement de Streamlit, d'après son code source) | Dans l'option A, le fichier transite par le répertoire temporaire du système | Préférez le dossier au téléversement |
-| Streamlit interroge `checkip.amazonaws.com` à chaque démarrage du conteneur, et lors d'une négociation WebSocket depuis une origine étrangère | Une tentative sortante à chaque démarrage dans les options B et D, et lors d'une telle négociation dans l'option A | Bloquez-la. L'application fonctionne sans elle |
+| Streamlit interroge `checkip.amazonaws.com` au démarrage du conteneur, et lors d'une négociation WebSocket depuis une origine étrangère, au plus une fois par démarrage de l'application | Une tentative sortante à chaque démarrage dans les options B et D, et lors de la première négociation de ce type dans l'option A | Bloquez-la. L'application fonctionne sans elle |
 | Les requêtes côté navigateur du JavaScript de Streamlit ne sont pas établies | Une requête externe depuis la page ne peut pas être exclue à partir des fichiers | Observez la page dans un navigateur derrière votre mandataire |
 | Les traces d'appels de l'application peuvent citer des valeurs | Les journaux peuvent contenir davantage que ce que montrent les fichiers | Lisez un échantillon des journaux avant de les exporter |
 | Pas de clé `logging:`, pas de `TZ`, aucune source de temps configurée | Les journaux sont datés par l'horloge de l'hôte | Configurez la synchronisation de l'horloge de l'hôte et de la machine des journaux |
@@ -1160,7 +1170,7 @@ est un élément d'entrée pour votre plan d'action, non un engagement du fourni
 | Aucun test du projet ne restaure la pile | Une pile restaurée peut être un nouveau nœud | Faites un essai à blanc de restauration |
 | Les conteneurs partagent le noyau de l'hôte. Aucun des deux fichiers Compose ne définit d'option seccomp, AppArmor ou SELinux, et le remappage de l'espace de noms utilisateur est à la charge de l'exploitant | L'isolation entre un conteneur et l'hôte repose sur le noyau et sur les valeurs par défaut du service Docker | Durcissez l'hôte et tenez son noyau à jour des correctifs |
 | L'état de maintenance des composants tiers n'est pas fourni | Un composant peut atteindre sa fin de support sans avis du fournisseur | Suivez la politique de support de chaque éditeur |
-| Engagements du fournisseur limités à `SECURITY.md`. La licence n'accorde rien | Pas de délai de correction, pas de notification, pas de date de fin de support | Fixez-les dans un contrat |
+| Engagements du fournisseur limités à `SECURITY.md`. La licence n'accorde rien | Pas de notification ni de date de fin de support ; les délais de correction de `SECURITY.md` ne sont pas un contrat | Fixez-les dans un contrat |
 
 ## Références
 

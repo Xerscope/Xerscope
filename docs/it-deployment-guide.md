@@ -46,7 +46,7 @@ The package version is `1.0.0rc1`
 it holds; its git tag and image tag are written `v1.0.0-rc.1` and `1.0.0-rc.1`. The command line has no `--version` option and the app
 shows its version on no page.
 
-The software is proprietary: [`LICENSE`](../LICENSE) states that no licence is granted. The two
+The software is proprietary: [`LICENSE`](../LICENSE) states that no licence is granted. The
 embedded fonts are under the SIL Open Font License 1.1 ([`NOTICE`](../NOTICE)).
 
 ## System summary
@@ -67,7 +67,9 @@ your host: the shipped files give the supplier no access to a deployment, and us
 off in the packaged Streamlit settings (`gatherUsageStats = false`).
 
 The app reads `.xer` files, and P6 XML exports when they hold a baseline. It also reads standards
-written as `.toml` files and, on two pages, small `.csv` reports exported from P6. A schedule holds
+written as `.toml` files and, on two pages, small `.csv` reports exported from P6. The Site items page
+reads a Dalux list export (`.xlsx`) with its column file (`.toml`), and the Report page a report
+layout (`.toml`). A schedule holds
 activity names, WBS names, activity codes, user defined field values, resources, dates, durations,
 units, costs and logic.
 
@@ -89,7 +91,7 @@ Table 2 gives the details and the exceptions.
 | Temporary directory | An uploaded file over 1 MB passes through a temporary file while it arrives, unnamed on Linux and deleted when read (Streamlit's upload handler, as its source reads). In both Compose files `/tmp` is a tmpfs, that is, memory | The upload |
 | Lexicon folder (option C) | `generated/variants.toml` and `generated/report.txt`, written by `lexicon-init`; the app writes nothing there | Replaced at each run |
 | Volumes `tailscale-state` and `tailscale-auth-state` (option C) | The identity of each of the two Tailscale nodes | Until the volume is removed |
-| Volume `issuer-keys` (option C) | Pocket ID's public keys, which the app checks ID tokens with | Written again at each start |
+| Volume `issuer-keys` (option C) | Pocket ID's public keys, which the app checks ID tokens with | Written again at each start of the stack |
 | Folder `pocket-id-data/` (option C) | The readers' accounts (name, email), their passkeys' public halves, the audit log of sign-ins | Until deleted; the audit log 90 days |
 | Folders `secrets/`, `pki/`, `readers/` (option C) | Three secret values; the internal CA and the keys of the hops; the list of the readers' account identifiers | Until deleted |
 | Folder `caddy-data/` (option C) | The certificate, the private key and the ACME account of each public name | Across restarts, until the folder is deleted |
@@ -114,6 +116,7 @@ data as "toute information se rapportant à une personne physique identifiée ou
 | Resources: `rsrc_name`, `rsrc_short_name` (a resource can be a named person) | Yes: task panel, changelog, labels of the **Ask the schedule** field | Yes: `fact_assignment` holds `rsrc_id`, `rsrc_short_name`, `rsrc_name` |
 | Activity names, WBS names, activity code values, user defined field values | Yes | Yes |
 | P6 audit columns (`create_user`, `update_user`) | No: no code reads them | No |
+| Dalux list export: item subject (free text), number, room, lot, status, creation date ([`dalux/columns.toml`](../src/xerscope/dalux/columns.toml); the description is not read) | Yes, on the Site items page | Number, room, lot, open or closed and creation date; no subject |
 
 The pages always show the files' own data. The sidebar switch **Anonymous exports** is on by default
 and changes downloads only. With the switch on, Task IDs, WBS, project, resource, role and OBS codes
@@ -191,7 +194,7 @@ is required at which level is not established.
 | "Analyse de risque" | Known gaps and residual risks, as input | The analysis itself |
 | "Procédures d'exploitation" | Procedures | User management and incident handling |
 | "Plan de maintien en condition opérationnelle" | Procedures (health check, backup); restart policies in Container hardening | The plan itself |
-| "Plan de maintien en condition de sécurité" | Origin and integrity of images and dependencies; update and rollback procedures | Fix delays and a notification channel from the supplier |
+| "Plan de maintien en condition de sécurité" | Origin and integrity of images and dependencies; update and rollback procedures | A notification channel from the supplier |
 | "Plan d'action" | Last column of the gaps table, as input | The plan itself |
 | "Plan de résilience" | Backup and restore procedure | The plan itself; time to rebuild is not established |
 | "Audits" | Tests and scans named in this guide | The repository holds no audit or penetration test report |
@@ -294,8 +297,8 @@ lists every mount of the two Compose files; the secrets of `deploy/secrets/` com
 
 The planner runs the package from a checkout. With its default host, `xerscope app` binds
 `localhost` and makes no outbound request at start. A WebSocket handshake whose `Origin` is neither
-the request's host nor localhost makes Streamlit 1.67.0 request `checkip.amazonaws.com` (port 80,
-then 443) to compare the origin with the machine's addresses. The request carries no schedule data,
+the request's host nor localhost makes Streamlit request `checkip.amazonaws.com` (port 80,
+then 443), at most once per start of the app, to compare the origin with the machine's addresses. The request carries no schedule data,
 and the handshake is refused. Nothing separates the app from the other processes of the workstation.
 The folder field of the **Files** window reads any folder under one root:
 `XERSCOPE_FOLDER_ROOT`, else the folder `XERSCOPE_DATA` names, else the home directory. A file there that is a
@@ -306,8 +309,8 @@ suits one planner on one machine and gives you no central control.
 
 The same app runs in a container with a read-only root filesystem, no capability and a read-only
 exports folder. The port is published on the host's loopback, so the app is reachable from the host
-itself and from nowhere else. There is no authentication and no memory or process limit, and the
-data is not locked: the upload field, the folder field (limited to `/data`) and the Debug page are
+itself and from nowhere else. There is no authentication. Memory and processes are capped (table 19).
+The data is not locked: the upload field, the folder field (limited to `/data`) and the Debug page are
 available. A comment in `compose.yaml` states the design choice: "Exposing it (e.g. "8501:8501") is
 a deliberate choice; put authentication in front."
 
@@ -418,7 +421,7 @@ Table 10 lists the flows of a workstation run.
 | When | Source | Destination | Port, protocol | Opened by | Purpose |
 |---|---|---|---|---|---|
 | Run | Browser on the workstation | `127.0.0.1` | 8501 (`--port`), HTTP and WebSocket | The planner | Pages, uploads, downloads |
-| Run | App | `checkip.amazonaws.com` | 80 HTTP, then 443 HTTPS | Streamlit | Only on a WebSocket handshake from a foreign origin. No schedule data |
+| Run | App | `checkip.amazonaws.com` | 80 HTTP, then 443 HTTPS | Streamlit | Only on a WebSocket handshake from a foreign origin, at most once per start of the app. No schedule data |
 | Install, update | Workstation | The source repository on `github.com` | 443, HTTPS (git) | Administrator | Source tree. Whether an anonymous clone works is not established |
 | Install, update | Workstation | `pypi.org`, `files.pythonhosted.org` | 443, HTTPS | `uv sync --locked` | The locked packages, checked against the sha256 hashes of `uv.lock` |
 | Install | Workstation | uv's download source for a managed Python | Not established | uv | Only when no suitable Python is present: uv's behaviour |
@@ -461,7 +464,7 @@ Table 12 lists the flows of the remote stack.
 | Run, optional | The host | Your logs machine | 6514, RELP over TLS | rsyslog | Every log line ([deploy.md](deploy.md) §12) |
 | Run, once a day, optional | The host | `api.certspotter.com` | 443, HTTPS | The certificate check | The certificates logged for the two public names |
 | On demand | `lexicon-init` | None | None | None | `network_mode: none` |
-| Install, update | Docker host | `ghcr.io`, or Docker Hub for its copy | 443, HTTPS | `docker compose pull` | The five images. A login is needed while the packages are private |
+| Install, update | Docker host | `ghcr.io`, or Docker Hub for its copy | 443, HTTPS | `docker compose pull` | The five images. A login is needed: the packages are private |
 | Install, update | Docker host | Docker Hub | 443, HTTPS | `docker compose pull` | The session store's image (Valkey), whatever registry serves the five others. With `XERSCOPE_SESSIONS_IMAGE` on a mirror, the flow goes to the mirror instead |
 | Install | Administrator's browser | Tailscale's admin console | 443, HTTPS | Administrator | Tailnet policy and two auth keys. Third-party service, not described by the files |
 
@@ -593,9 +596,13 @@ Table 16 lists the environment variables that the app's code reads.
 | `XERSCOPE_DATA_LOCKED` | Unset; `"true"` in option C | With `1`, `true` or `yes` (any case): no folder field, no `.xer` or baseline upload, no Debug page |
 | `XERSCOPE_SIGN_IN` | Unset; `required` in option C | `required`: no page without a reader named by the sign-in proxy. Any other value, or a reader named while it is unset: no page at all |
 | `XERSCOPE_READERS` | Unset; `/readers/emails.txt` in option C | The readers file, one reader's `sub` (the identity provider's account identifier) per line, checked at each interaction and HTTP request when the sign-in is required ([deploy.md](deploy.md) §3) |
+| `XERSCOPE_ISSUER`, `XERSCOPE_OIDC_CLIENT_ID` | Unset; in option C `https://<XERSCOPE_AUTH_HOST>` and the value of `deploy/.env` | Whose ID tokens the app accepts, and for which client. Without both, every token is refused |
+| `XERSCOPE_ISSUER_KEYS` | Unset; `/issuer/jwks.json` in option C | File of the public keys that the ID token is checked with |
+| `XERSCOPE_PATH` | Unset; the value of `deploy/.env` in option C | The secret URL prefix, from which the app builds its **Sign out** link. With the sign-in, give a non-empty prefix: without one the link is wrong |
+| `XERSCOPE_STARTED` | Set by `xerscope app` | Time the app started. A sign-in older than it is refused |
 | `XERSCOPE_DEBUG_PAGE` | Unset | With `1`, `true` or `yes`: the Debug page on a locked instance, "to whoever holds the URL". Its runtime block stays hidden |
 | `XERSCOPE_LOAD_WORKERS` | `2`; `1` in option C | Number of reading processes, never more than one per core |
-| `XERSCOPE_LEXICON` | Unset; `/lexicon` in option C | Lexicon folder of the **Ask the schedule** field. Unset: the app writes no file at all |
+| `XERSCOPE_LEXICON` | Unset; `/lexicon` in option C | Lexicon folder of the **Ask the schedule** field. Unset: no lexicon folder is read |
 | `XERSCOPE_SYNC_LOAD`, `XERSCOPE_STRICT_READINGS` | Unset | Used by the tests only |
 
 The command `xerscope app` also takes `--host` (default `localhost`; its help says that `0.0.0.0`
@@ -678,7 +685,7 @@ Table 18 gives the position of each file. The titles are the document's.
 | R13 "Créer un système de stockage pour les données non persistantes" | Met: tmpfs on `/tmp` (`mode=1777,size=256m`) and `/home/nonroot` (`mode=700,size=16m`), owned by 65532 | Met: each tmpfs has a size and a mode |
 | R14 "Créer un système de stockage pour les données persistantes ou partagées" | Met for the read-only part: `./exports:/data:ro`. No writable mount | Partly met: read-only mounts carry `:ro`. The writable ones (the three volumes, `caddy-data/`, `pocket-id-data/`, `generated/`) carry no size limit |
 | R15 "Restreindre l'accès aux répertoires et aux fichiers sensibles" | Met by the mount list. File permissions: left to the host | Met by the mount list and by each account. Permissions on `deploy/.env`, `secrets/`, the exports and the lexicon folder: left to the host |
-| R16 "Exporter les journaux avec Docker" | Left to the host (Docker service). No `logging:` key | Left to the host. No `logging:` key, by choice stated in the file's header |
+| R16 "Exporter les journaux avec Docker" | Left to the host (Docker service). No `logging:` key | Left to the host. No `logging:` key: the log driver is the Docker service's, set to journald when a logs machine is set up ([deploy.md](deploy.md) §12) |
 | R16- "Exporter les journaux depuis l'intérieur du conteneur" | Not met: no exporter in the image | Not met: no exporter in any container |
 
 The two Compose files also set `security_opt: ["no-new-privileges:true"]` on every service, and the
@@ -703,7 +710,7 @@ Table 19 lists the limits that each service carries.
 | `oauth2-proxy` | `128m` | `64` | `1024` | None | `unless-stopped` | None |
 | `sessions` | `128m` | `32` | `1024` | `/data` (`size=1m`) | `unless-stopped` | None |
 | `pocket-id` | `256m` | `128` | `1024` | `/tmp` (`size=16m`) | `unless-stopped` | None |
-| `issuer-keys` | `128m` | `32` | `256` | None | `on-failure:5`; runs once at each start | Disabled |
+| `issuer-keys` | `128m` | `32` | `256` | None | `on-failure:5`; runs once at each start of the stack, not at a reboot | Disabled |
 | `lexicon-init` | `${XERSCOPE_MEM_LIMIT:-2g}` | `64` | `256` | None | `"no"` | Disabled |
 
 The image's health check is
@@ -752,13 +759,12 @@ jobs succeeded: `lint`, `oracle-report`, `test`, `fitness`, `audit`, `crosscheck
 
 | Tag | Rule | Notes |
 |---|---|---|
-| `latest` | `type=raw,value=latest,enable={{is_default_branch}}` | Moves with `main`. Whether a tag push also moves it is not established |
+| `latest` | `type=raw,value=latest,enable={{is_default_branch}}` | Moves with `main`, and to a release tag `vX.Y.Z` (the action's `latest=auto`: no `flavor` is set), not to a pre-release such as `vX.Y.Z-rc.1`. A release cut from an older commit takes it back until the next push to `main` |
 | `X.Y.Z` | `type=semver,pattern={{version}}` on a git tag `vX.Y.Z` | No such tag exists: no release has been cut. Nothing checks that the tag is on `main` |
 | `sha-<short>` | `type=sha` | Every build |
 
-A package on ghcr.io is private when first published, and the repository's own daily scan logs in to
-pull the images. The visibility of the packages is a registry setting that the files do not
-show. A copy goes to Docker Hub only when the workflow's secret `DOCKERHUB_TOKEN` and variable
+The supplier keeps the five packages private: a host pulls them after `docker login ghcr.io` with a token
+that has `read:packages` only ([deploy.md](deploy.md) §2). A copy goes to Docker Hub only when the workflow's secret `DOCKERHUB_TOKEN` and variable
 `DOCKERHUB_IMAGE_OWNER` are set.
 
 In `deploy/compose.yaml`, the references of the five images are variables (table 17), so a reference to an internal
@@ -777,7 +783,7 @@ of the project runs them. The first verifies the attestation; the two others pri
 and the SBOM:
 
 ```bash
-gh attestation verify oci://ghcr.io/xerscope/IMAGE_NAME@sha256:IMAGE_DIGEST --owner Xerscope
+gh attestation verify oci://ghcr.io/xerscope/IMAGE_NAME@sha256:IMAGE_DIGEST --repo Xerscope/Xerscope --signer-workflow Xerscope/Xerscope/.github/workflows/image.yml
 docker buildx imagetools inspect ghcr.io/xerscope/IMAGE_NAME@sha256:IMAGE_DIGEST --format '{{json .Provenance}}'
 docker buildx imagetools inspect ghcr.io/xerscope/IMAGE_NAME@sha256:IMAGE_DIGEST --format '{{json .SBOM}}'
 ```
@@ -825,11 +831,11 @@ commit are bumped by hand. Nothing in either stack updates itself.
 
 ### Supplier commitments
 
-[`SECURITY.md`](../SECURITY.md) states three things. The supported versions are "the `main` branch
+[`SECURITY.md`](../SECURITY.md) states four things. The supported versions are "the `main` branch
 and the latest published image". A vulnerability is reported through GitHub's private vulnerability
-reporting on the repository. The reporter can "Expect an acknowledgement within a week." It defines
-no delay for a fix, no channel that announces a fix, and no end-of-support date. Those commitments
-are not provided, and the repository holds no document that can be annexed to a contract as a
+reporting on the repository. The reporter can "Expect an acknowledgement within a week." A table
+gives the time to fix for each severity. It defines no channel that announces a fix and no
+end-of-support date. Those two commitments are not provided, and the repository holds no document that can be annexed to a contract as a
 security assurance plan.
 
 ## Procedures
@@ -883,9 +889,9 @@ build.
 ### Install and start option C
 
 To run the remote stack, you need Docker with Compose, `openssl`, a tailnet whose policy grants Funnel to `tag:xerscope`,
-two auth keys with that tag, and access to the five images and to the session store's on Docker Hub. Follow the [deployment guide](deploy.md), in this order:
-§3 (the internal CA with `sh pki.sh <app-uid>`, the `caddy-data/` folders, the files of `secrets/` with `sh sessions.sh`, the readers
-file, Pocket ID's folder, the two keys), §4 (the files on the host), §6 (`.env` and the first start), then §3 again for
+two auth keys with that tag, a `docker login ghcr.io` that can read the five images (they are private), and access to the session store's image on Docker Hub. Follow the [deployment guide](deploy.md), in this order:
+§4 (the files on the host), §5 (the exports folder and the app's account), §3 (the internal CA with `sh pki.sh <app-uid>`, the `caddy-data/` folders, the files of `secrets/` with `sh sessions.sh`, the readers
+file, Pocket ID's folder, the two keys), §6 (`.env` and the first start), then §3 again for
 the administrator's passkey, the client of oauth2-proxy and the readers. Then:
 
 1. Check that the settings are complete:
@@ -922,7 +928,7 @@ To check option A or B, request the health route from the host:
 curl -fsS http://127.0.0.1:8501/_stcore/health
 ```
 
-The command prints `ok`. In option C no port is published: run `docker compose ps` and read the
+The command prints `ok`. In option C no port is published: run `docker compose ps -a` and read the
 health state of the `xerscope` service. The other services have no health check; `issuer-keys` shows `exited (0)`, its
 normal state.
 
@@ -1005,8 +1011,9 @@ To remove option C and its data, follow these steps in the `deploy` folder, on e
    Docker removes the containers, the four networks and the volumes `tailscale-state`, `tailscale-auth-state` and
    `issuer-keys`.
 2. Delete `.env`, `secrets/`, `pki/`, `readers/` and `pocket-id-data/`, which hold the secrets and the readers' data.
-3. Delete the lexicon folder. Its files hold words taken from the exports and the corrections that
-   visitors clicked.
+3. Delete the lexicon folder. Its files hold words taken from the exports. A host that ran a version
+   from before [ADR-0042](adr/0042-ask-proposes-filters-the-reader-picks.md) may also hold `suggested/`
+   there, with words that visitors clicked.
 4. Remove the six images from the host with `docker image rm`.
 5. In Tailscale's admin console, remove both nodes and revoke the keys.
 6. Delete or archive the exports folder according to your own rules.
@@ -1081,7 +1088,7 @@ action plan, not a commitment of the supplier.
 | Each Caddy shares the network namespace of its Tailscale node | Those two containers are not separated at network level | Accept it, or redesign in option D |
 | The Tailscale containers run as root, with no capability | A flaw in tailscaled meets root inside its container | Rely on host hardening |
 | Findings without a fix are listed, not blocking | An image can be published with known unfixed findings | Scan the images yourself before use |
-| No release exists; `latest` moves with `main`; package visibility not established | No stable version to name in a contract or a file | Pin by digest; ask the supplier for a tagged release |
+| No release exists; `latest` moves with `main`; the packages are private | No stable version to name in a contract or a file; a host needs read access to the packages | Pin by digest; ask the supplier for a tagged release and for that access |
 | No image signature; no job of the project runs the verification commands; SBOM content not established | Integrity rests on digests and on the attestation | Run the verification commands; record the results |
 | One architecture, and no job of the project builds for another; reproducibility not established; CPython patch level not pinned | A rebuild can differ from the published image | Build from source in your own pipeline if you require it |
 | No CPU quota, a weight only (`cpu_shares`) | One container can use the CPU that the others leave free | Add `cpus:` in your copy of the Compose file if the kernel accepts it |
@@ -1089,7 +1096,7 @@ action plan, not a commitment of the supplier.
 | Option B is not locked; `/_stcore/metrics` answers on a direct instance | Anyone on the host's loopback reads everything | Keep it for one-person use |
 | **Anonymous exports** is not enforced | A reader can download plain tables | Treat downloads as sensitive as the exports |
 | An upload over 1 MB passes through a temporary file (Streamlit's upload handler, as its source reads) | In option A, the file transits the system's temporary directory | Prefer the folder to the upload |
-| Streamlit requests `checkip.amazonaws.com` at each container start, and on a WebSocket handshake from a foreign origin | One outbound attempt at each start in options B and D, and on such a handshake in option A | Block it; the app runs without it |
+| Streamlit requests `checkip.amazonaws.com` at container start, and on a WebSocket handshake from a foreign origin, at most once per start of the app | One outbound attempt at each start in options B and D, and on the first such handshake in option A | Block it; the app runs without it |
 | Browser-side requests of Streamlit's JavaScript are not established | An external request from the page cannot be ruled out from the files | Watch the page in a browser behind your proxy |
 | Tracebacks of the app can quote values | Logs can hold more than the files show | Read a sample of the logs before you export them |
 | No `logging:` key, no `TZ`, no time source configured | Logs are dated by the host's clock | Configure the clock synchronisation of the host and the logs machine |
@@ -1099,7 +1106,7 @@ action plan, not a commitment of the supplier.
 | No test of the project restores the stack | A restored stack can be a new node | Rehearse a restore |
 | Containers share the kernel of the host; neither Compose file sets a seccomp, AppArmor or SELinux option, and user namespace remapping is left to the host | Isolation between a container and the host rests on the kernel and on the Docker service's defaults | Harden the host and keep its kernel patched |
 | The maintenance status of the third-party components is not provided | A component can reach its end of support without notice from the supplier | Follow the support policy of each publisher |
-| Supplier commitments limited to `SECURITY.md`; the licence grants nothing | No fix delay, no notification, no end-of-support date | Settle them in a contract |
+| Supplier commitments limited to `SECURITY.md`; the licence grants nothing | No notification and no end-of-support date; the times to fix of `SECURITY.md` are not a contract | Settle them in a contract |
 
 ## References
 

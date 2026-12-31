@@ -285,7 +285,7 @@ Source string: "xerscope: analysis/schedule/cpm.py, validated against P6-schedul
 | INT-01 | Schedule recalculated | not complete, not LOE, with at least one stored value among `early_start_date`, `early_end_date`, `late_start_date`, `late_end_date`, `total_float_hr_cnt` | at least one of those fields disagrees with the recalculation (§6); the note counts values, the ratio counts activities, and gives the latest early finish (stored `finish_date`, recalculated) and the activities with `external_early_start_date` or `external_late_end_date` | % | <= 0% | test_rules: test_recalculated_flags_stale_dates, test_recalculated_note_gives_the_latest_early_finish_and_external_dates; test_cpm: test_recalculation_reproduces_the_stored_dates_to_the_minute |
 | INT-02 | Out of sequence activities | started activities (LOE included) | has an FS predecessor not complete, or an SS predecessor not started, at the data date (`populations.predecessors_ahead`, shared with P6-15) | count (value = found; denominator = started) | info | test_out_of_sequence_progress_is_listed, test_out_of_sequence_follows_the_status_at_the_data_date |
 | INT-03 | Assignments recalculated | `TASKRSRC` rows the recalculation schedules, with a stored `restart_date`, `reend_date`, `rem_late_start_date` or `rem_late_end_date` | at least one of those dates differs from the recalculation (exact timestamp) | % | <= 0% | test_rules: test_assignment_dates_integrity; test_cpm: test_assignment_dates_reproduce_p6 |
-| INT-04 | Relationship loops | every activity | lies on a logic loop (`cpm.loop_members`): a strongly connected component of more than one activity, read from the links alone on the network the passes schedule (non-LOE activities, links of a known type between two of them), the activities the engine names when it refuses a loop (`CycleError.members`) | count | <= 0 | test_relationship_loop_lists_the_activities_on_the_loop |
+| INT-04 | Relationship loops | every activity | lies on a logic loop (`cpm.loop_members`): a strongly connected component of more than one activity, or an activity linked to itself, read from the links alone on the network the passes schedule (non-LOE activities, links of a known type between two of them), the activities the engine names when it refuses a loop (`CycleError.members`) | count | <= 0 | test_relationship_loop_lists_the_activities_on_the_loop |
 | INT-05 | Without predecessors or successors | every activity | no relationship into it (in the project or from another project), or none out of it | count (denominator = activities) | info | test_log_lists_activities_without_predecessors_or_successors_unfiltered |
 | INT-06 | Actual date later than data date | every activity | `act_start_date > data date` or `act_end_date > data date` | count | <= 0 | test_log_lists_every_actual_date_after_the_data_date |
 | INT-07 | Unsatisfied constraints | not complete, not LOE, with a dated constraint among Start on (or before, or after), Finish on (or before, or after), Mandatory start, Mandatory finish; start constraints of started activities excluded | recalculated `es` / `ef` not on the required side of `cstr_date` / `cstr_date2`, measured in working time of the activity's calendar (on or before: `<=`; on or after: `>=`; on, mandatory: `==`), so a date in non-working time is the start of the next working period. Unconfirmed against a P6 log | count (denominator = constrained) | info | test_unsatisfied_constraint_is_a_constraint_the_recalculated_date_misses |
@@ -373,6 +373,7 @@ shows it with every result (`measured_against`).
 | Renumbered tasks (`baseline.renumbered`, option `relinked`) | a task of the update whose `TASK.guid` is a baseline task's, under another Activity ID, the old ID gone from the update and the new one absent from the baseline; blank GUIDs and GUIDs held by several tasks of a file are left out. P6 links a task to its baseline by Activity ID and renumbers the baseline with it when "Renumber Selected Activities in Baselines" is ticked (P6 Professional 24/25, Renumber Activity IDs). Off (default): such a task counts as deleted and not baselined, and the sidebar names them. On (window option "Link renumbered tasks by GUID"): the baseline row takes the new ID, update by update, for every baseline comparison. Whether P6 keeps `guid` when it copies a project is not documented |
 | AC | `Σ labor_actual_hr` over all snapshot activities (unbaselined, LOE, complete included) |
 | `ac_unbaselined_hr` | `Σ labor_actual_hr` over `unbaselined` |
+| `ac_baselined_hr` | `AC − ac_unbaselined_hr` |
 | ETC | `Σ labor_remaining_hr` over all snapshot activities |
 | ETC technique (`etc_technique`) | `PROJWBS.ev_etc_compute_type` of each WBS (project node left out): `EE_Rem_hr` remaining units, `EE_PF_1` PF = 1, `EE_PF_cpi` PF = 1/CPI (the codes of the reference files; the 1/(CPI × SPI) and entered-PF codes are not identified, any other code is shown as stored). Oracle (Pro 25, Earned Value tab - WBS Details): ETC = PF × (BAC − EV). Reported only: ETC above stays the remaining hours, and the page warns when a WBS has a code starting `EE_PF` |
 | EAC | `AC + ETC` |
@@ -384,7 +385,7 @@ shows it with every result (`measured_against`).
 | EV cost (`ev_cost`) | `Σ bl_cost × Performance % / 100` (Glossary: "Earned Value Cost = Budget at Completion × Performance % Complete"), same technique as EV |
 | SPI (cost, `spi_cost`) | `EV cost / PV cost`; none when PV cost = 0 (no cost in the baseline, or nothing planned yet). P6 column "Schedule Performance Index" (Glossary: "Schedule Performance Index (SPI) = Earned Value Cost / Planned Value Cost"). The Earned value page shows cost figures (cards, calculation rows, series columns, curve) only when the sidebar checkbox Costs is on, off by default because the schedules are sourced in hours and the costs in the file come from the resource prices; it then shows the cost index first and the labour units index second, otherwise the labour units index leads and a caption counts the assignments that carry a cost. P6 Professional 26 was read from its PDF, not run: the figure of a P6 report is the oracle, none is pinned yet |
 | CPI (`cpi`) | `EV / AC`, all actual hours; none when AC = 0. P6 column "Cost Performance Index - Labor Units" = Earned Value Labor Units / Actual Labor Units (Oracle P6 EPPM help v25, page 47224, docs.oracle.com/cd/G18294_01/p6help/en/47224.htm) |
-| `productivity` (EV/AC on baselined work) | `EV / (AC − ac_unbaselined_hr)`; none when that is 0 |
+| `productivity` (EV/AC on baselined work) | `EV / ac_baselined_hr`; none when that is 0 |
 | `pv_pct`, `ev_pct` | `100 × PV / BAC`, `100 × EV / BAC`; none when BAC = 0 |
 | Forecast curve (`forecast_curve`) | one row at the data date (`fc_cum_hr` = AC), then every midnight from the day after it to the day after the last open finish: `AC + Σ labor_remaining_hr` of not complete activities with remaining hours > 0, spread linearly in working time (activity's own calendar) from `max(remaining start, data date)`, the remaining start being P6's Remaining Early Start (`restart_date`, else `start`), to `max(finish, that start)`; a row holds the value at its instant, as `pv_curve` |
 | BEI (`bei_series`: `bei_p6`, `bei_dcma`) | P6-13: `complete / (every baseline activity)`, `complete` = every complete activity of the update, due or not; DCMA-14: `complete with an actual finish on or before the data date / (bl_finish <= data date or blank)`, also without zero-duration activities; both over activities not LOE, not milestone (§2.1, §2.3) |
@@ -644,9 +645,10 @@ With a baseline it adds (`milestones_against_baseline`) the milestone's date in 
 `baseline_wd` = −(working days from that date to the latest forecast), then `plan_before_wd`, the same against the last
 earlier update's baseline that differs (`evm.plan_before`). Pinned by tests/test_baseline_moves.py.
 Pinned by test_mta_drops_a_milestone_complete_before_the_data_date. Each line keeps its own
-series colour (`viz/charts.py` `build_mta`); the last point and the end label show the sign of `last_week_wd`:
-red < 0 (later), green > 0 (earlier), no mark at 0. Pinned by
-`test_viz.py` test_mta_lines_keep_their_own_colour_and_the_last_point_shows_the_move.
+series colour (`viz/charts.py` `build_mta`); the last point and the end label show the sign of the drift since the
+first update (`slip_wd`): red < 0 (later), green > 0 (earlier), grey when the date did not move in the last update
+(`last_week_wd` is 0), no mark when it never drifted. The label adds the last move. Pinned by
+`test_viz.py` test_mta_lines_keep_their_own_colour_and_the_last_point_shows_the_drift_since_the_first.
 
 **Finish shift** (`SnapshotStore.summary.finish_shift_wd`):
 `−working_days(previous finish_date, this finish_date)` on this (newer) update's project
@@ -802,13 +804,12 @@ unchanged Physical % complete, is a revision, not progress (3.4.K.4); resource-d
 step its remaining duration does, as its Task Dependent twin; the period bound of 3.4.K.4.g; a step counts only the changes it carries; the
 revisions of a week split at a 6-week lookahead (durations 2 / 2, logic 0 / 1, all 60 % beyond).
 
-**What this reading rests on, measured (Nov 2026, held-out P6 corpus, 359 schedules).** The reading
-moves one number, the recalculated project finish. xerscope's finish is P6's to the minute on 327
-schedules (91.1 %): every schedule of 19 sets (H1 to H16, H18, H21, H22), 11 of 12 in H17, H19 and
-H20, and 58 to 75 % in H23 to H30 (driving resources, an expected finish against a Mandatory
-Finish, resource calendars). On a series of that last kind a shift can be the engine's and not the
-schedule's: `engine_gap_wd` flags each such week on the page and in the series, and `xerscope
-recalc` on the file lists the dates that differ. The steps themselves leave no residual on any of the 315 pairs of consecutive
+**What this reading rests on, measured (held-out P6 corpus, 359 schedules).** The reading
+moves one number, the recalculated project finish. On all 359 schedules xerscope's finish is P6's
+latest early finish to the minute (level of effort and WBS summaries left out, what P6 held after its
+import laid over the case). On another file a shift can be the engine's and not the schedule's:
+`engine_gap_wd` flags each week whose recalculated finish is not the file's, on the page and in the
+series, and `xerscope recalc` on the file lists the dates that differ. The steps themselves leave no residual on any of the 315 pairs of consecutive
 corpus schedules that can be read (unrelated schedules, every kind of change at once); 15 pairs
 are not read because links carried one kind at a time close a loop neither schedule has
 (`half_step_series` keeps the row, with the reason). No P6 output exists for a half-step schedule:
@@ -952,6 +953,6 @@ on a shareable synthetic project (`tests/test_p6_checksched.py`).
 - `pv_curve` and `forecast_curve` hold the value at their instant: a row dated a midnight holds
   the cumulative at the end of the day before.
 - WBS roll-up % complete mixes percent-complete types and is not a P6 field (wbs.py).
-- CPM not modelled: resource leveling, multiple float paths (cpm.py). A relationship to a
-  project that is not in the file is honoured only through the stored external early start and late
-  finish.
+- CPM not modelled: resource leveling and multiple float paths (cpm.py). A relationship to a
+  project not in the file is not scheduled as a link: the external early start and late finish P6
+  stored on the activity act for it, unless `sched_outer_depend_type` is not `SD_Both`.

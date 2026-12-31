@@ -582,6 +582,7 @@ def test_both_reports_say_an_unknown_longest_path_instead_of_its_changes():
     assert "later update is unknown" in monthly.paragraphs[0]
 
 
+@pytest.mark.oracle("property")
 def test_the_s_curve_keeps_the_height_its_end_labels_are_stacked_for(sample_dir):
     """viz.charts places the labels for a chart of SCURVE_PX: squeezed, "BAC" and "EAC" overprint."""
     store = SnapshotStore.from_folder(sample_dir)

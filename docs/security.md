@@ -42,8 +42,8 @@ There are no roles inside the app: every reader sees every export of the folder.
 | `pki/*.key` | TLS between the containers | ECDSA P-256, SHA-256, 397 days; the CA key is deleted once it has signed | once a year | `sh pki.sh <app-uid>`, recreate the stack |
 | `TS_AUTHKEY` | joining the tailnet | single use | not reused | revoke it in Tailscale's console |
 | The certificate key of each public name (`caddy-data/`, one folder per node) | the readers' TLS, which ends in that node's Caddy | ECDSA P-384 (P-256 until the first renewal of a certificate obtained before 2026-12-24), a Let's Encrypt certificate | by Caddy, before it expires | first revoke the certificate, which needs its key or the ACME account: no tool of the stack does it (Caddy has no revoke command). With certbot, as root, in `caddy-data/<node>/caddy/certificates/<authority>/<name>/`: `certbot revoke --cert-path <name>.crt --key-path <name>.key --reason keyCompromise --no-delete-after-revoke` ([Let's Encrypt, revoking](https://letsencrypt.org/docs/revoking/)). Only then delete `caddy-data/<node>/caddy/certificates` and recreate the stack: a new key, one of the 5 certificates a week |
-| The ACME account key (in the same folders) | ordering those certificates | made by Caddy at the first order | on a leak | delete `caddy-data/<node>/caddy/acme`, recreate the stack |
-| The node keys (Tailscale volumes) | the public names: whoever holds one takes the name, then can have a certificate issued for it | made by tailscaled | by Tailscale | delete the machine in the console, start with a new key |
+| The ACME account key (in the same folders) | ordering those certificates | made by Caddy at the first order | on a leak | first deactivate the account at the CA, with that key ([RFC 8555, 7.3.6](https://www.rfc-editor.org/rfc/rfc8555#section-7.3.6); no tool of the stack does it): until then whoever holds a copy can use the account, so keep yours. Only then delete `caddy-data/<node>/caddy/acme` and recreate the stack: a new account |
+| The node keys (Tailscale volumes) | the public names: whoever holds one takes the name, then can have a certificate issued for it | made by tailscaled | never: the key of a tagged node does not expire by default ([Tailscale, key expiry](https://tailscale.com/docs/features/access-control/key-expiry)), and is left so, since an expired key would take the site down | delete the machine in the console, start with a new key |
 
 The two URL prefixes (`XERSCOPE_PATH`, `XERSCOPE_AUTH_PATH`) keep scanners away. They are masked in the logs, but they are not a
 factor: nothing opens with a prefix alone. The app's code uses SHA-256 to recognise a file by its content and, with a random
@@ -103,7 +103,7 @@ look, and the third day without its "ok" sends a mail too (ADR-0046).
 | Caddy, both | Let's Encrypt | HTTPS: certificate orders and renewals (the challenge comes back on 443, through Funnel) |
 | Caddy | oauth2-proxy, the app | TLS, the internal CA only. oauth2-proxy answers TLS 1.3 only; the app also answers 1.2 (no setting), and Caddy and it negotiate 1.3 |
 | oauth2-proxy | the session store, on a network of their own | TLS 1.3 only, the internal CA only, one account with a password |
-| caddy-auth, oauth2-proxy, issuer-keys (once at each start) | Pocket ID | TLS 1.3 only, the internal CA only |
+| caddy-auth, oauth2-proxy, issuer-keys (once at each start of the stack) | Pocket ID | TLS 1.3 only, the internal CA only |
 | The app's machine (on two machines, each with its own key) | the logs machine | RELP over TLS 1.3 only, each end's certificate checked (ADR-0045) |
 | tailscaled | Tailscale's servers | the node's control channel and relays |
 

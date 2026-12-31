@@ -11,7 +11,7 @@ Safari 14 (iOS 12.2), the first with TLS 1.3 ([caniuse](https://caniuse.com/tls1
 must speak TLS 1.3 towards the name.
 
 ```
-GitHub Actions ──push──▶ ghcr.io/xerscope/xerscope:<tag>, xerscope-caddy:<tag>, xerscope-tailscale:<tag>, xerscope-oauth2-proxy:<tag>, xerscope-pocket-id:<tag> (public, no login)
+GitHub Actions ──push──▶ ghcr.io/xerscope/xerscope:<tag>, xerscope-caddy:<tag>, xerscope-tailscale:<tag>, xerscope-oauth2-proxy:<tag>, xerscope-pocket-id:<tag> (private: docker login, §2)
                                    │ docker compose pull
       ┌──────────────────── project "xerscope" on the host ───────────────────────┐
       │ tailscale (Funnel) ◀─ https ── reader's browser ── https ─▶ tailscale-auth│
@@ -23,12 +23,12 @@ GitHub Actions ──push──▶ ghcr.io/xerscope/xerscope:<tag>, xerscope-cad
 ```
 
 Ten containers. Eight stay up: Tailscale and Caddy twice (the app's node and the identity node), the app,
-oauth2-proxy, its session store (`sessions`) and Pocket ID. `issuer-keys` runs once at each start, then stops; `lexicon-init` runs on demand only (§10),
+oauth2-proxy, its session store (`sessions`) and Pocket ID. `issuer-keys` runs once each time the stack is started, then stops; `lexicon-init` runs on demand only (§10),
 `up` leaves it out. Both run the app's image. The five images are built here by
 `.github/workflows/image.yml` (the last job, `publish`, of the `tests` workflow): the app, Caddy with the `rate_limit` module
 (`deploy/caddy/Dockerfile`; the stock caddy image has no such module), and Tailscale, oauth2-proxy and Pocket ID, each its pinned release with the binaries compiled
 again on a Go and a golang.org/x/net that carry the fixes the release lacks (`deploy/<name>/Dockerfile`). The session store is
-the Valkey project's own image, pinned by digest in `compose.yaml` and pulled from Docker Hub (ADR-0031). Each build is tagged `latest` (main), `sha-<short>` (its commit) and, from a git tag
+the Valkey project's own image, pinned by digest in `compose.yaml` and pulled from Docker Hub (ADR-0031). Each build is tagged `latest` (main and a final release `vX.Y.Z`), `sha-<short>` (its commit) and, from a git tag
 `v1.0.0-rc.1`, `1.0.0-rc.1`; `latest` is the compose default for the first start, the host then runs a
 release tag or a digest (§7).
 
@@ -37,7 +37,7 @@ release tag or a digest (§7).
 - A Linux machine on x86-64, which may be a virtual one (for example under Proxmox): the images are built for
   `linux/amd64` only.
 - Docker Engine and its Compose plugin (`docker compose version` answers), started at boot
-  (`systemctl is-enabled docker`): every service but `lexicon-init` has `restart: unless-stopped`.
+  (`systemctl is-enabled docker`): every service but `issuer-keys` (`on-failure:5`) and `lexicon-init` has `restart: unless-stopped`.
 - `openssl`, for `pki.sh` and the random values (§3).
 - Whoever can run `docker` is root on the host in practice: keep the `docker` group to yourself.
 
@@ -54,10 +54,11 @@ A plain `docker compose up -d` leaves a container as it is when only the content
 
 1. **Image published.** GitHub → Actions → `tests` → last run on `main` green, its `publish`
    jobs (`image.yml`, one per image) included. Package list: `github.com/orgs/Xerscope/packages`.
-2. **Packages public.** Packages `xerscope`, `xerscope-caddy`, `xerscope-tailscale`, `xerscope-oauth2-proxy` and `xerscope-pocket-id` → Package settings → Danger
-   zone → visibility **Public**. A public image pulls anonymously; the repository is public, the image adds
-   nothing to what is already readable. (A private package needs `docker login ghcr.io` on the host,
-   with a classic PAT that has `read:packages` only.)
+2. **Log in to ghcr.io.** The packages `xerscope`, `xerscope-caddy`, `xerscope-tailscale`, `xerscope-oauth2-proxy` and
+   `xerscope-pocket-id` are private. On each machine that pulls them, as the account that runs `docker compose`:
+   `docker login ghcr.io -u <github-login>`, and at the password prompt a personal access token (classic) that has
+   `read:packages` only ([GitHub, container registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)).
+   When the token expires, log in again.
 3. **Pull it somewhere that is not the CI.**
 
    ```bash
@@ -69,6 +70,9 @@ A plain `docker compose up -d` leaves a container as it is when only the content
    ```
 
 ## 3. Secrets, sign-in and readers
+
+Do §4 (the files on the host) and §5 (the app's account) first: the scripts below are among those
+files, and `pki.sh` takes the account's uid.
 
 Nothing below is a password: readers sign in with a passkey (a key on their laptop or phone,
 unlocked by its PIN or fingerprint), held by Pocket ID; oauth2-proxy keeps their session; Caddy
@@ -246,6 +250,11 @@ Tailscale admin console:
   `"grants": [{ "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] }]`.
   Funnel does not depend on grants. Machines → `xerscope` → Access then lists no
   destination.
+  A test makes Tailscale refuse to save a later policy that lets tagged nodes reach one of the
+  destinations it lists; it cannot cover every port or device
+  ([policy file tests](https://tailscale.com/docs/reference/syntax/policy-file#tests)).
+  With your login in place of `<login>`:
+  `"tests": [{ "src": "tag:xerscope", "deny": ["<login>:22", "<login>:445", "tag:xerscope:443"] }]`.
 - Settings → Keys → Generate auth key, twice (`TS_AUTHKEY` and `TS_AUTHKEY_AUTH`, one per
   node): **Reusable: no, Ephemeral: no, Pre-authorized: yes, Tags: `tag:xerscope`**.
   Non-ephemeral so the nodes (and their URLs) survive restarts; the identity node's name is
@@ -267,7 +276,7 @@ The project folder (`/opt/xerscope`) is a copy of the `deploy/` folder of the re
 | `pki.sh` | nothing: run once a year (§3); `pki/` is what it writes |
 | `sessions.sh` | nothing: run once (§3); it writes two files of `secrets/` |
 | `caddy-data/` | create `app/` and `auth/` in it (§3); Caddy writes the rest |
-| `issuer_keys.py` | nothing: readable by everyone (`chmod 644`), the `issuer-keys` service runs it at each start |
+| `issuer_keys.py` | nothing: readable by everyone (`chmod 644`), the `issuer-keys` service runs it at each start of the stack |
 | `secrets/`, `readers/`, `pocket-id-data/` | create them (§3) |
 | `tailscale-serve.json` | nothing |
 | `caddy/` | not used on the host: the Caddy image is pulled (`xerscope-caddy`), never built there |
@@ -304,7 +313,7 @@ Paths are case-sensitive: `/srv/xerscope/Exports` and `/srv/xerscope/exports` ar
 
 A standard of your own (a `.toml`, docs/standards.md "Your own standard") goes in the same
 folder: `XERSCOPE_STANDARDS` points at it, the XER reader keeps the `.xer` files only and the
-standards loader the `.toml` files only. It is read at each start and listed on the Schedule
+standards loader the `.toml` files only. It is read at each page draw, no restart needed, and listed on the Schedule
 health, Audit and Overview pages for every visitor; a wrong file is reported under the standard
 picker, the exports still load.
 
@@ -358,7 +367,7 @@ Then:
 docker compose config --quiet     # nothing printed: the file and its variables are valid
 docker compose pull
 docker compose up -d
-docker compose ps
+docker compose ps -a     # -a: issuer-keys, which has exited
 ```
 
 Expected after ~40 s, in the log of each service:
@@ -371,8 +380,9 @@ Expected after ~40 s, in the log of each service:
    Admin console → Machines → `xerscope`, tag `xerscope`, Funnel badge.
 3. `caddy`: `serving initial configuration`, then `certificate obtained successfully` for the public name. Nothing listening on the host: `ss -ltn`
    shows no 8080 nor 8501; the project's networks are Docker bridges only.
-4. `issuer-keys`: `issuer keys written to /issuer/jwks.json`, then *Exited (0)*: it runs once at each start, that is
-   its normal state. `pocket-id`: `Server listening`; `oauth2-proxy`: `HTTPS: listening on [::]:4443`;
+4. `issuer-keys`: `issuer keys written to /issuer/jwks.json`, then *Exited (0)*: it runs once each time
+   `docker compose up` starts the stack, not at a reboot of the host, and that is its normal state. After a rotation of
+   Pocket ID's key, a reboot is not enough: `docker compose up -d issuer-keys`. `pocket-id`: `Server listening`; `oauth2-proxy`: `HTTPS: listening on [::]:4443`;
    `sessions`: `Ready to accept connections tls`;
    `caddy-auth`: the same two lines as `caddy`, for its name.
 5. From a phone on mobile data: `https://xerscope.<tailnet>.ts.net/<random>/` — trailing
@@ -408,7 +418,7 @@ Nothing auto-updates: an update is a decision.
 | Pocket ID's signing key rotated | recreate the stack: `issuer-keys` copies the new public key, everybody signs in again |
 | certificates near expiry | `sh pki.sh <app-uid>` (§3), recreate the stack |
 | from a stack whose `tailscale-serve.json` says `"HTTPS": true` | the visitor's TLS ends in Caddy: "Moving the end of TLS into Caddy", below |
-| new prefix | `.env` → `XERSCOPE_PATH`, recreate the stack; the old URL goes 404 at once |
+| new prefix | `.env` → `XERSCOPE_PATH`, recreate the stack; the old URL goes 404 at once. Then replace the callback URL of the client in Pocket ID (§3, "First start of the identity node", step 3): until then every sign-in ends at `invalid redirect URI` |
 | new entry for Pocket ID | `.env` → `XERSCOPE_AUTH_PATH`, recreate the stack; old pass cookies and links stop working, readers see nothing (oauth2-proxy takes the new one) |
 | new Tailscale key | only for a new node: `docker compose down`; in the admin console, Machines, remove the old machine; `docker volume rm xerscope_tailscale-state` (the identity node: `xerscope_tailscale-auth-state`); new key in `.env`, `TS_AUTHKEY` (the identity node: `TS_AUTHKEY_AUTH`); `docker compose up -d`. The order matters: while the old machine is there, the new one is named with `-1` and keeps that name ([Tailscale, machine names](https://tailscale.com/docs/concepts/machine-names)); a `-1` already there: §11. |
 
@@ -452,7 +462,7 @@ recreate the stack. tailscaled asks for its own certificate again. Keep `caddy-d
 ### Pinning and upgrading the image
 
 `compose.yaml` defaults to `:latest` so a first start needs no value, but `latest` moves with
-every merge to `main` and a tag (`latest`, `sha-<short>`, `1.0.0-rc.1`) can be pushed again by
+every merge to `main` and every final release, and a tag (`latest`, `sha-<short>`, `1.0.0-rc.1`) can be pushed again by
 whoever holds a push token. The host runs a digest: the content hash of the image index,
 which cannot change. A release tag in front of it (`1.0.0-rc.1@sha256:…`) keeps the line readable;
 Docker checks the digest only.
@@ -462,18 +472,19 @@ Read the digest of a published build, from a PC:
 ```bash
 # the image index (multi-arch manifest list) of a tag, without pulling it
 docker buildx imagetools inspect ghcr.io/xerscope/xerscope:1.0.0-rc.1 | head -3        # Digest: sha256:...
-# or from the registry API, no Docker needed (an anonymous pull token for a public package)
-TOKEN=$(curl -s 'https://ghcr.io/token?scope=repository:xerscope/xerscope:pull' | python3 -c 'import json,sys;print(json.load(sys.stdin)["token"])')
+# or from the registry API, no Docker needed (curl asks for the read:packages token of §2)
+TOKEN=$(curl -s -u <github-login> 'https://ghcr.io/token?scope=repository:xerscope/xerscope:pull' | python3 -c 'import json,sys;print(json.load(sys.stdin)["token"])')
 curl -sI -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.oci.image.index.v1+json' \
   https://ghcr.io/v2/xerscope/xerscope/manifests/1.0.0-rc.1 | grep -i docker-content-digest
 # or, after a pull: docker inspect ghcr.io/xerscope/xerscope:1.0.0-rc.1 --format '{{index .RepoDigests 0}}'
 ```
 
 The `publish` job of the `tests` run prints the same value (`pushing manifest for …@sha256:…`), and the GitHub
-package page (Packages → `xerscope` → the tag) shows it. Before pinning, check who built it:
+package page (Packages → `xerscope` → the tag) shows it. Before pinning, check who built it (`gh` signed in, and
+`docker login ghcr.io` done, §2):
 
 ```bash
-gh attestation verify oci://ghcr.io/xerscope/xerscope@sha256:<digest> --owner Xerscope   # the commit and the workflow run
+gh attestation verify oci://ghcr.io/xerscope/xerscope@sha256:<digest> --repo Xerscope/Xerscope --signer-workflow Xerscope/Xerscope/.github/workflows/image.yml   # the commit and the workflow run
 docker buildx imagetools inspect ghcr.io/xerscope/xerscope@sha256:<digest> --format '{{json .Provenance}}'   # BuildKit's SLSA provenance
 docker buildx imagetools inspect ghcr.io/xerscope/xerscope@sha256:<digest> --format '{{json .SBOM}}'         # the SPDX SBOM
 ```
@@ -482,7 +493,8 @@ A release is cut on `main` by its maintainer: `CHANGELOG.md` gets the version an
 then `git tag v1.0.0-rc.1 && git push origin v1.0.0-rc.1`; the tag runs `tests`, whose last job, once
 every other passed, calls `image.yml`, which publishes
 `ghcr.io/xerscope/xerscope:1.0.0-rc.1` and the four others, `xerscope-caddy:1.0.0-rc.1` to `xerscope-pocket-id:1.0.0-rc.1` (and
-the Docker Hub copies) next to `latest`. Nothing but a tag on `main` publishes a version.
+the Docker Hub copies). A final release `vX.Y.Z` also moves `latest`; a candidate such as `v1.0.0-rc.1` does not. A
+release cut from an older commit takes `latest` back until the next push to `main`. Nothing but a tag on `main` publishes a version.
 
 To bump: read the new release's digest as above, replace the `XERSCOPE_IMAGE`,
 `XERSCOPE_CADDY_IMAGE`, `XERSCOPE_TAILSCALE_IMAGE`, `XERSCOPE_OAUTH2_PROXY_IMAGE` and
@@ -544,7 +556,7 @@ pin a digest (§7).
 
 ## 9. Security checklist
 
-- [ ] Package public = source already public; nothing else in the image (no data, no secret: `tests/test_docker.py` pins it).
+- [ ] Nothing in the images but the programs (no data, no secret: `tests/test_docker.py` pins it); the packages are private and the host's token has `read:packages` only (§2).
 - [ ] Tailscale key: tagged, single-use, non-ephemeral; once the node is up, delete it from the admin console and its line from `.env`, stack recreated (`TS_AUTH_ONCE`: it is never replayed, the node lives in the volume), and `docker inspect <tailscale-container> --format '{{.Config.Env}}'` shows no `tskey-auth-` value (§6).
 - [ ] Tailscale container: userspace networking (`TS_USERSPACE`: no TUN device, no route, no DNS change on the host, no capability) and no diagnostic logs sent to Tailscale (`TS_NO_LOGS_NO_SUPPORT`).
 - [ ] Tailnet policy: tagged nodes reach nothing (`grants` source `autogroup:member`, §3).
@@ -555,7 +567,7 @@ pin a digest (§7).
   in `.env`, stack recreated, puts the page back for a diagnosis: it shows whoever holds the URL how the app
   read every loaded file (block 12, the server's runtime, stays hidden on this stack); remove the line
   and recreate the stack after.
-- [ ] Caddy answers every request, 404 and the redirect to sign in included, with `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy` (`default-src 'self'`: the browser loads scripts, styles, fonts and images from the app alone and connects to it alone, websocket included; `frame-ancestors 'self'`; `object-src 'none'`; `base-uri 'none'`), `Strict-Transport-Security` (with `includeSubDomains`) and `Permissions-Policy` (the CI job `deploy` runs the stack and checks them); no `Server` header except on the 401; `Set-Cookie` gets `Secure`; `/_stcore/metrics` and `/_stcore/agent/*` answer 404 after the sign-in; downloads (`/media/*`) and the page itself (`/`, `index.html`) carry `Cache-Control: no-store`: the visitor's browser keeps the public JS chunks, never a download nor the HTML shell (the schedule data travels on the websocket and is never cached).
+- [ ] Caddy answers every request, 404 and the redirect to sign in included, with `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy` (`default-src 'self'`: the browser loads scripts, styles, fonts and images from the app alone and connects to it alone, websocket included; `frame-ancestors 'self'`; `object-src 'none'`; `base-uri 'none'`), `Strict-Transport-Security` (with `includeSubDomains`) and `Permissions-Policy` (the CI job `deploy` runs the stack and checks them); no `Server` header; `Set-Cookie` gets `Secure`; `/_stcore/metrics` and `/_stcore/agent/*` answer 404 after the sign-in; downloads (`/media/*`) and the page itself (`/`, `index.html`) carry `Cache-Control: no-store`: the visitor's browser keeps the public JS chunks, never a download nor the HTML shell (the schedule data travels on the websocket and is never cached).
 - [ ] Project folder readable by your account only (`.env`: keys in clear; `secrets/` and `pki/*.key` mode 600; `caddy-data/app` and `auth` owned by 65532, mode 700).
 - [ ] On one machine, no `ports:` anywhere (on two, the checks of §13 done on the real host). `egress` network for the two tailscaled (and each Caddy, in their namespace, which reaches Let's Encrypt through it) only; `internal` (Caddy, oauth2-proxy, the app), `identity` (caddy-auth's node, oauth2-proxy, Pocket ID) and `sessions` (oauth2-proxy, its store) have no gateway: the app reaches nothing, the LAN does not reach it, and the public identity node cannot reach it either.
 - [ ] Caddy: `admin off`, `default_bind 127.0.0.1`; a connection without tailscaled's PROXY protocol header is refused; the log keeps the visitor's IP (the one of that header) and the path, with the prefix replaced by `<prefix>` in the request line, Referer and redirect in the access log, and in the request line and Referer in the error log (global `log` block); it drops Streamlit's XSRF token and session id (WebSocket subprotocol) and the downloaded file's name (the tables export carries the project code).
@@ -655,7 +667,7 @@ misused a value when read. The backlog says what would change that measurement.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `docker compose pull`: `unauthorized` / `pull access denied` on ghcr | the package is private | make it public, or log in (§2 step 2) |
+| `docker compose pull`: `unauthorized` / `pull access denied` on ghcr | the account is not logged in to ghcr.io, or its token has expired | log in (§2 step 2) |
 | `manifest unknown` | tag typo; owner must be lowercase `xerscope` | check the `publish` job of that tag's `tests` run |
 | tailscale log `permission denied` `/var/lib/tailscale`, then `state "NoState", waiting` in a loop | the state is a host folder (an older compose): root without capabilities cannot write there | use the named volume of `deploy/compose.yaml` |
 | `funnel: not permitted` | ACL `nodeAttrs` missing or key not tagged | fix ACL, new tagged key, a new `xerscope_tailscale-state` volume (§7) |

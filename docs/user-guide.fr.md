@@ -329,7 +329,7 @@ xerscope est conçu pour des plannings qui ne doivent pas quitter votre machine�
   utilisateur local de la même machine peuvent y accéder. Un serveur configuré avec
   `XERSCOPE_SIGN_IN` n'affiche aucune page sans lecteur connecté.
 - Le code de xerscope n'effectue aucun appel réseau. Les statistiques d'utilisation sont
-  désactivées, et l'application sert elle-même ses deux polices.
+  désactivées, et l'application sert elle-même ses polices.
 - Un fichier téléversé est conservé dans la mémoire de la session, et le code de xerscope ne l'écrit
   jamais sur le disque. Pendant l'arrivée d'un fichier de plus de 1 Mo, le gestionnaire de
   téléversement de Streamlit le fait passer par un fichier temporaire du répertoire temporaire du
@@ -1393,7 +1393,7 @@ la dernière mise à jour. Les jalons suivis, les textes du rapport, ainsi que l
 | Schedule | **Milestone trend** | La dernière | **Ask the schedule** ; **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear** ; le graphique ; **Slippage** ; **Data** (Données). |
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Boutons **Previous** (Précédente), **4 back** (4 en arrière), **First** (Première) ; six cartes ; **Changes by category** (Modifications par catégorie) ; **All changes** avec **Ask the schedule**, **Category**, **Change**, **Search** ; **Every week, side by side** (Chaque semaine, côte à côte). |
 | Changes | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path** ; **Slip by task code** (Glissement par code de tâche) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |
-| Progress | **Earned value** | Partagée | Les cartes ; la **confiance dans le SPI** (la part des heures portées par des tâches inchangées, et la fourchette du SPI sinon) ; **The last 4 weeks** (Les 4 dernières semaines : chaque semaine lue sur son propre planning, sans Baseline) ; les chiffres d'Earned Schedule ; **Earned Schedule min-max** avec **Include level of effort** (désactivé) ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the pace (4 weeks)** (Les semaines du rythme sur 4 semaines) ; **Earned hours by task**. |
+| Progress | **Earned value** | Partagée | Les cartes ; la **confiance dans le SPI** (la part des heures portées par des tâches inchangées, et la fourchette du SPI sinon) ; **Who carries the variance** (Qui porte l'écart : la SV par niveau 1 de WBS ou par les valeurs d'un code d'activité) ; **Since the baseline was made** (Depuis la création de la Baseline : SPI et SPI(t), pour une Baseline créée avec des travaux en cours) ; **The last 4 weeks** (Les 4 dernières semaines : chaque semaine lue sur son propre planning, sans Baseline) ; les chiffres d'Earned Schedule ; **Earned Schedule min-max** avec **Include level of effort** (désactivé) ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the pace (4 weeks)** (Les semaines du rythme sur 4 semaines) ; **Earned hours by task**. |
 | Progress | **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Ask the schedule** ; **Percent plan complete by week** (PPC par semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **What the baseline asks for in the next four weeks** (Ce que la baseline demande sur les quatre prochaines semaines) ; **Commitments** ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
 | Progress | **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes d'activité de local et de lot, jamais par ressemblance. La description d'un point n'est pas lue ; une ligne `description` de votre fichier de colonnes est ignorée. La colonne **Link** dit quand une tâche a été trouvée par le seul local. Quand deux locaux portent le même nom ou la même description et qu'un seul a une tâche, le point est à confirmer (*to confirm*) et ne lève aucune alerte : une ligne `[rooms]` qui nomme les valeurs tranche. Un avertissement quand le fichier de colonnes ne nomme aucun code d'activité pour les lots. |
 | Quality | **Schedule health** | Partagée | **Standard** (démarre sur P6 Check Schedule), **Failed checks only** (Contrôles en échec uniquement) ; cartes de score et de décompte ; **Results** ; **Show the sets of** (Afficher les ensembles de) ; **Detail by check** avec **Ask the schedule** et **Expand all** ; **Trend across updates** ; **Compare with a P6 Check Schedule report** ; **Use your own standard**. |
@@ -1810,10 +1810,12 @@ pas :
 - Docker : la CI du projet construit l'image, démarre un conteneur, lit sa route de santé et un
   dossier monté, et exécute chaque page dans l'image sur les fichiers de démonstration. Aucun test
   ne démarre le conteneur avec `docker compose up` et le fichier `compose.yaml` de la racine.
-- Un navigateur : les tests automatisés pilotent les pages sans navigateur, et une exécution
-  hebdomadaire ouvre chaque page dans un navigateur sans interface graphique pour vérifier son
-  accessibilité. Aucun test n'appuie sur un raccourci clavier, et aucun test ne téléverse ni ne
-  télécharge un fichier par un navigateur.
+- Un navigateur : la suite de tests pilote les pages sans navigateur. Des vérifications à part en
+  utilisent un sans interface graphique : une exécution hebdomadaire ouvre chaque page pour
+  vérifier son accessibilité, et des vérifications sur les pull requests couvrent la fenêtre Files,
+  la vitesse des pages et le serveur avec connexion. La vérification de la fenêtre Files appuie sur
+  **F** et **Esc** et téléverse des fichiers `.xer`. Aucune n'appuie sur **B** ni sur
+  **Ctrl+Enter**, ne lit un fichier téléversé par **Done**, ni ne télécharge un fichier.
 - Une première installation à la main : la CI du projet exécute `uv sync --locked` sur une machine
   neuve à chaque exécution, à partir d'une copie de travail du dépôt créée par GitHub Actions.
   Que uv récupère Python de lui-même n'est pas établi.

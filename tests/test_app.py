@@ -3640,11 +3640,27 @@ def test_audit_asks_again_when_the_standard_kept_is_gone(app):
 
 
 def test_a_table_with_task_ids_offers_to_open_the_gantt(app):
-    """A table with Task IDs (here the milestone slips) is selectable: a selected row's task opens
-    in the Gantt. AppTest cannot select a row: the offer is checked here, the click in a browser."""
+    """A table with Task IDs (here the milestone slips) is selectable: without a selected row it says
+    how to open a task in the Gantt."""
     app.switch_page("views/milestones.py").run()
     _ok(app)
     assert any(c.value.startswith("Select a row: a button then opens its task in the Gantt") for c in app.caption)
+
+
+@pytest.mark.oracle("property")
+def test_a_row_selected_in_the_session_opens_its_task_in_the_gantt(app):
+    """A selection set in the session state, as a click on the third row of the milestone slips would leave
+    it: the button names that row's task and opens the Gantt on it."""
+    app.switch_page("views/milestones.py").run()
+    slips = next(table for table in app.dataframe if str(table.key).startswith("mta_slips:"))
+    task_code = slips.value["task_code"].iloc[2]
+    app.session_state[slips.key] = {"selection": {"rows": [2], "columns": [], "cells": []}}
+    app.run()
+    button = app.button(key="mta_slips:open")
+    assert button.label == f"Open {task_code} in the Gantt"
+    button.click().run()
+    _ok(app)
+    assert app.session_state["gantt_task"] == task_code
 
 
 @pytest.mark.oracle("property")

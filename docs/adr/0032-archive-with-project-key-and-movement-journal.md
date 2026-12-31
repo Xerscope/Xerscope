@@ -25,8 +25,8 @@ drops the results when the choice of files changes (ADR-0017, decisions of 2026-
 session's memo.
 
 Two needs follow: a view of several projects across their updates, and a kept history of what moved
-from one weekly file to the next. P6 does not provide that history: per the plan of 2026-12-09 it
-stores period performance values, not field-level changes (open question 9 of the study). Neither
+from one weekly file to the next. P6 does not provide that history by default: it stores period
+performance values, and field-level changes only in its database, when auditing is enabled. Neither
 need fits a store that lives in one session's memory.
 
 ## Options considered

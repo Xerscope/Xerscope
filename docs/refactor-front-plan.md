@@ -17,33 +17,33 @@ executor).
 | P5 Debug and `diagnostic.py` duplicates | Done | `diagnostic._differences_wide`, `diagnostic._column_or`, `views/debug.zip_tag`, `baselines.snapshot_identity` |
 | P6-0 exception markers of `state.py` | Done | `state._page_title` catches `(ImportError, AttributeError, KeyError)`; the `ScoreJob` thread `noqa: BLE001` kept, now in `app/cache.py` |
 | P6-1 docstrings of `state.py` | Done | no `state.py` entry left in the per-file ignores of `pyproject.toml` |
-| P6a split of `state.py` (the move) | Done | `app/session.py`, `files_window.py`, `loading.py`, `downloads.py`; `state.py` is 325 lines (2101 before); the baseline half was cut again by P6c |
+| P6a split of `state.py` (the move) | Done | `app/session.py`, `files_window.py`, `loading.py`, `downloads.py`; `state.py` was 2101 lines before; the baseline half was cut again by P6c |
 | P6b long functions split | Done | `loading.load_series` / `draw_sidebar`, `files_window._draw_sections` / `_on_done` / `_doubles_by_date` / `_select_all_line`, `baseline_window._reset_stale_drafts` / `_baseline_file_fields`, `reading._read_on_workers`, `health._uploaded_counts` |
-| P6c baseline domain by responsibility | Partial | `app/baseline_file.py`, `baseline_export.py`, `baselines.py`, `baseline_window.py`, `baseline_warnings.py`, `cache.py` exist. Differs from the specification: `_parse` and `_pmxml_index` stayed in `session.py`, `data_identity` is in `baselines.py`, `EV_BASIS_LABEL` in `session.py`, `_baseline_picker`, `_baseline_line`, `_renumbered_notice`, `_renumbered_counts` in `baseline_warnings.py` (not `state.py`), `_baselines_without_guid` no longer exists; the edges are `cache -> baselines` and `baseline_warnings -> cache, baseline_window` (`APP_EDGES`, `tests/test_architecture.py`) |
+| P6c baseline domain by responsibility | Partial | `app/baseline_file.py`, `baseline_export.py`, `baselines.py`, `baseline_window.py`, `baseline_warnings.py`, `cache.py` exist. Differs from the specification: `parsed_snapshot` and `cached_pmxml_index` are in `session.py`, `data_identity` is in `baselines.py`, `EV_BASIS_LABEL` in `session.py`, `_baseline_picker`, `_baseline_line`, `_renumbered_notice`, `_renumbered_counts` in `baseline_warnings.py` (not `state.py`), `_baselines_without_guid` no longer exists; the edges are `cache -> baselines` and `baseline_warnings -> cache, baseline_window` (`APP_EDGES`, `tests/test_architecture.py`) |
 | P6d pages import from the defining module | Done | `tests/test_architecture.py` `test_the_app_modules_import_one_way_and_the_pages_read_each_name_from_its_module` (only `streamlit_app` and the pages import `state`; no cycle) and `test_every_form_of_an_import_of_an_app_module_is_read` |
 | P7 no baseline rebuilt on rerun | Done | `tests/test_app_cache.py` `test_a_rerun_with_nothing_changed_builds_no_baseline_and_lists_the_folder_once`, `test_the_digest_of_the_uploaded_baseline_is_computed_once_when_it_is_held`, `test_a_series_change_reads_only_the_files_the_session_has_not_parsed` |
-| P7b cache policy | Partial | `session._parse` drops the least recently used file past 64, one at a time (`PARSED_KEPT`); no shared LRU helper; the packaged standards are parsed once per process (`standards._packaged_standards`), the `XERSCOPE_STANDARDS` folder on each rerun |
+| P7b cache policy | Partial | `session.parsed_snapshot` drops the least recently used file past 64, one at a time (`PARSED_KEPT`); no shared LRU helper; the packaged standards are parsed once per process (`standards._packaged_standards`), the `XERSCOPE_STANDARDS` folder on each rerun |
 | P8 downloads and column builders | Done | `downloads.built_download`, `downloads.download_text`, `ui.count_columns`, `ui.number_columns`; one `st.download_button` in `app/` (`downloads.py`) |
 | P9a visual consistency | Done | `views/activity.py` removed (the task panel is `app/task_panel.py`, opened from the Gantt); `ui.need`, `ui.caveat`, `ui.SHIFT_WD_FORMAT`, `ui.SHIFT_WD_SENTENCE`; `first_forecast` and `slip_wd` in `ui.COLUMNS` |
 | P9b Audit default standard, one key | Done (option 2) | `views/audit.py` opens on P6; the keys `audit_std` and `health_std` stay separate, so a standard picked on one page does not move the other |
 | P10 chart house style and tokens | Done | `charts._with_house_style`, its `right_margin_px`; `--status-*` written by `theme.apply_style`, read by `style.css`; `"muted"` in `charts.STATUS`; `ui.TABLE_SHORT = 420`, `ui.TABLE_LONG = 640`; one `@media (max-width: 640px)` in `style.css`; `--grid-w: min(420px, 55vw)` in `gantt.css` |
 | P11a layer rules, computations out of pages | Open | `app/diagnostic.py` and `expected_finish_forms.py` still in `app/` (`cli` imports `app.diagnostic`, `LAYERS` in `tests/test_architecture.py`); `INDEX_ALERT`, `PPC_TARGET` still in `viz/charts.py`; no `Settings.index_alert` |
 | P11b export data date from the model | Done | `views/export._named_baseline` reads `read_header` |
-| P12a `ui.py` split | Partial | `app/theme.py` (`apply_style`, `font_fallback_css`), `app/table_filters.py`; `ui.py` keeps `runtime_table` and the entry point `filter_rows`, and is 985 lines. Differs from the Choice: the dispatch is `table_filters.keep_mask(kind, text, values)`, not `_mask`, and `tests/test_table_filters.py` still imports `ui`, not the new module |
+| P12a `ui.py` split | Partial | `app/theme.py` (`apply_style`, `font_fallback_css`), `app/table_filters.py`; `ui.py` keeps `runtime_table` and the entry point `filter_rows`. Differs from the Choice: the dispatch is `table_filters.keep_mask(kind, text, values)`, not `_mask`, and `tests/test_table_filters.py` still imports `ui`, not the new module |
 | P12b one missing-value mechanism | Partly | `ui.numbers_as_text` is gone: the Gantt and Earned value tables pass numbers; `ui.blank_missing` and the `placeholder` are still in `ui.py` |
-| P13 readings | Done | `analysis/explain.py` `Reading`, `READINGS` (51 keys); `ui.chart(figure, reading=…)`, `ui.reading_popover`, `ui.table(…, reading=…)`; `tests/test_readings.py`; `XERSCOPE_STRICT_READINGS` set by `tests/conftest.py` |
+| P13 readings | Done | `analysis/readings.py` `Reading`, `READINGS` (in `explain.py` until ADR-0043); `ui.chart(figure, reading=…)`, `ui.reading_popover`, `ui.table(…, reading=…)`; `tests/test_readings.py`; `XERSCOPE_STRICT_READINGS` set by `tests/conftest.py` |
 | P14 widget help texts | Done | `tests/test_widget_help.py` (every page, the Files window, every widget call of `app/`) |
 | P15 Panel, Download, Table contracts | Done | `explanation_panel.metric_panel`; `help_text` on `downloads.show_download` / `built_download`; `ui.COLUMNS` entries are `(label, kind, help)`; `ui.table(…, empty=…)`; `tests/test_table_contract.py` |
 | P16a `gantt.js` names, small modules | Done | whole-word names in `viz/gantt.js`; `sets.show_steps(funnel, key)`; `tests/test_viz.py` `test_gantt_script_never_parses_text_as_html_nor_calls_out` (with `DOMParser`) and `test_gantt_script_writes_every_text_through_one_function` (SE-02 option 2) |
-| P16b `gantt.js` per event | Open | `drawLinks` still walks every link per row window; `resize` still calls `render()` unthrottled |
+| P16b `gantt.js` per event | Partial | A `ResizeObserver` redraws only when the room changes (width or view bar height); `gantt_links.js` `draw` still walks every link per row window; the cost of a pointer move is not measured |
 | P17 baseline each page reads | Done | `baselines.baseline_for_checks`, `baselines.origin_baseline`; the `ev_p6_view` toggle on Earned value; `tests/test_baseline_per_page.py` |
 | P18 one message, one sentence | Partly | the messages of the sidebar and of the pages: `ui.notices`, `tests/test_messages.py`; the banner and the rule in `CONTRIBUTING.md` are open |
-| 2bis SE-05a lexicon click | Done | the "Did you mean" help on the Gantt says "a pick is kept for review in the lexicon folder of the server" (`views/gantt.py`); `docs/deploy.md` §10 documents `suggested/` |
+| 2bis SE-05a lexicon click | Void | ADR-0042 removed `suggested/` and the words taught in the app: a pick is kept nowhere |
 | 2bis folder typed under one root | Done | `session.folder_root` (`XERSCOPE_FOLDER_ROOT`, else `XERSCOPE_DATA`, else home); `tests/test_folder_root.py` |
 | §6 B12 Gantt height | Done | `openEpoch`, `maxHeight` in `gantt_data`; `gantt.js` drops `host.xsOpen` on a new epoch and sets the height after `visibleRows()` |
 | §6 U1 loading order | Done | `loading.load_series(on_file)`, `loading.draw_sidebar(store, files_line)`, `loading.sidebar_loader`; `tests/test_loading.py` |
 | §6 Baseline context | Done | P17 |
-| §6 File picker slow to open | Open | `xer/parser.py` `_Reader.run` still reads to `%E`; `files_window._header` keeps the session cache (cleared past 256) |
+| §6 File picker slow to open | Kept | `xer/parser.py` `_Reader.run` reads to `%E`; `app/file_headers.py` keeps 4,096 headers per session, the oldest dropped |
 
 **Line numbers in the rest of this plan** are those of the tree it was audited on, before the split
 of `state.py` (2101 lines). They locate the code as it was; the functions they name now live as
@@ -2265,7 +2265,7 @@ Cost: ~40 lines in `state.py` (with the maintainer); limit: more state (a job sl
 header is known must still be accepted (`most_recent_first`, `state.py:200-205`, re-reads the header
 from bytes anyway). Options 1 and 3 compose; 1 is the cheapest and keeps the invariants.
 
-**Choice.** Open.
+**Choice.** Keep the full read of each file.
 
 **Verification.** `uv run pytest tests/test_parser.py tests/test_model.py tests/test_reference.py -q`
 (parser contract: "Snapshot or XerError", `read_header` vs `build_snapshot` agreement,

@@ -4,7 +4,7 @@
 |---|---|
 | Status | Accepted |
 | Date | 2026-11-03: `Funnel` and `STEP_SOURCES` in `22e7cdf` (#59); 2026-11-04: `EXCLUSIONS` in `ff5e888` (#68); the generic rules were brought to return their funnel on 2026-11-18 in `1c3095c` (#290, float), `1f740a0` (#291, constraints and no_resource), `140dfe1` (#294, link rules), `b51bc8d` (#299, missing_logic and dangling) and `292724f` (#301, invalid_dates, late_vs_baseline and bei) |
-| Scope | `src/xerscope/analysis/populations.py`, `analysis/explain.py`, `analysis/audit.py`, `analysis/ask/funnel.py`; `src/xerscope/app/sets.py`, `app/explanation_panel.py`, `app/ui.py`; `src/xerscope/sheets/P6/*.md` |
+| Scope | `src/xerscope/analysis/populations.py`, `analysis/explain.py`, `analysis/audit.py`, `analysis/ask/funnel.py`, `analysis/ask/proposals.py`; `src/xerscope/app/sets.py`, `app/explanation_panel.py`, `app/ui.py`; `src/xerscope/sheets/P6/*.md` |
 | Sources | [CONTRIBUTING.md](../../CONTRIBUTING.md), opening paragraph and Rule 5 ("Read what exists before writing"); [docs/architecture.md §5](../architecture.md) (`populations.py`, `explain.py`, `audit.py`); the texts named by `STEP_SOURCES` (Oracle help 101248, 46278, 46282; PAM 200.1; DECM 8.0; AACE RP 29R-03...) |
 
 ## Context
@@ -41,7 +41,7 @@ from the file's tasks (`activity_funnel(snapshot)`: WBS summaries are never task
 `xerscope`, `ask`); another value raises `ValueError`. The checks of every built-in standard and
 the generic rules of `rules.py` return their funnel in `RuleOutput.funnel` (with the population in
 `checked`); the Gantt page's Ask filter is applied as a funnel with source `ask`
-(`analysis/ask/funnel.py:apply`). The other building blocks of the module (`has_predecessor_in_project`,
+(`analysis/ask/proposals.py:funnel_of`). The other building blocks of the module (`has_predecessor_in_project`,
 `constrained_by`, `links_between`, `flagged_activities`, `flagged_relationships`...) are the
 shared answers to recurring questions; CONTRIBUTING.md Rule 5 makes a hand-written filter where
 a named step exists a defect of the change, even when its numbers are right.
@@ -121,7 +121,7 @@ Negative:
 - `src/xerscope/analysis/readings.py`: `KPI_FORMULAS`, `READINGS` (in `explain.py` until ADR-0043).
 - `src/xerscope/analysis/audit.py`: `split`, `sets_long`, `funnel_table`, `with_settings`,
   `toml_block`, `sheet`.
-- `src/xerscope/analysis/ask/funnel.py:apply`.
+- `src/xerscope/analysis/ask/proposals.py:funnel_of`.
 - `src/xerscope/app/sets.py:show_funnel`; `src/xerscope/app/explanation_panel.py:show_calculation`,
   `metric_panel`; `src/xerscope/app/ui.py` (`STRICT_READINGS`).
 - `src/xerscope/sheets/P6/`.

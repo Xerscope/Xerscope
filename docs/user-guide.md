@@ -279,7 +279,7 @@ xerscope is meant for schedules that must not leave your machine:
   it has no login: every program and every local user of the same machine can reach it. A server set
   up with `XERSCOPE_SIGN_IN` shows no page without a signed-in reader.
 - xerscope's own code makes no network call. Usage statistics are off, and the app serves its
-  two fonts itself.
+  fonts itself.
 - An uploaded file is held in the session's memory, and xerscope's own code never writes it to
   disk. While a file over 1 MB arrives, Streamlit's upload handler passes it through a temporary
   file of the system's temporary directory, deleted once read. To avoid that temporary copy,
@@ -1235,7 +1235,7 @@ the report and the files and age limit of **Site items** are kept for the sessio
 | Schedule | **Milestone trend** | Latest | **Ask the schedule**; **Milestones and key tasks (up to 6)**, **Finish milestones**, **Critical milestones**, **Clear**; the chart; **Slippage**; **Data**. |
 | Changes | **Changelog** | **From (older)**, **To (newer)** | Buttons **Previous**, **4 back**, **First**; six cards; **Changes by category**; **All changes** with **Ask the schedule**, **Category**, **Change**, **Search**; **Every week, side by side**. |
 | Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
-| Progress | **Earned value** | Shared | The cards; the **confidence in the SPI** (the share of the hours on tasks that did not change, and the range of the SPI otherwise); **The last 4 weeks** (each week on its own schedule, no baseline); the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the pace (4 weeks)**; **Earned hours by task**. |
+| Progress | **Earned value** | Shared | The cards; the **confidence in the SPI** (the share of the hours on tasks that did not change, and the range of the SPI otherwise); **Who carries the variance** (the SV by WBS level 1 or by the values of a task code); **Since the baseline was made** (SPI and SPI(t), for a baseline made with work under way); **The last 4 weeks** (each week on its own schedule, no baseline); the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the pace (4 weeks)**; **Earned hours by task**. |
 | Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Ask the schedule**; **Percent plan complete by week**; **Lookahead reliability**; **What the baseline asks for in the next four weeks**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
 | Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. The description of an item is not read; a `description` line in your column file is passed over. The **Link** column says when a task was found by the room alone. When two rooms share a name or a description and only one of them holds a task, the item is *to confirm* and raises no alert: a `[rooms]` line that names the values settles it. A warning when the column file names no activity code for the lots. |
 | Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Ask the schedule** and **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
@@ -1628,9 +1628,11 @@ This list is the one place where the guide says what the project's automated tes
 - Docker: the project's CI builds the image, starts a container, reads its health route and a
   mounted folder, and runs every page inside the image on the demo files. No test starts the container with `docker compose up` and the root
   `compose.yaml`.
-- A browser: the automated tests drive the pages without a browser, and a weekly run opens every
-  page in a headless browser to check its accessibility. No test presses a keyboard shortcut,
-  and no test uploads or downloads a file through a browser.
+- A browser: the test suite drives the pages without a browser. Separate checks use a headless one:
+  a weekly run opens every page to check its accessibility, and pull request checks cover the Files
+  window, the speed of the pages and the signed-in server. The Files window check presses **F** and
+  **Esc** and uploads `.xer` files. None presses **B** or **Ctrl+Enter**, reads an uploaded file
+  through **Done**, or downloads a file.
 - A first installation by hand: the project's CI runs `uv sync --locked` on a new machine at
   each run, from a checkout made by GitHub Actions. Whether uv fetches Python by itself is not
   established.

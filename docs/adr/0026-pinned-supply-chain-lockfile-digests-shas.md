@@ -94,7 +94,8 @@ only `build-constraints`.
 - `deploy/compose.yaml`: the images of the stack default to `:latest` for a first start only. The documented setting
   for the NAS is a release tag and its digest in `deploy/.env.example`
   (`XERSCOPE_IMAGE=ghcr.io/<owner>/xerscope:0.1.0@sha256:<digest>`, the same for
-  `XERSCOPE_CADDY_IMAGE`); [docs/deploy.md §7](../deploy.md) "Pinning and upgrading the image"
+  `XERSCOPE_CADDY_IMAGE`, `XERSCOPE_TAILSCALE_IMAGE`, `XERSCOPE_OAUTH2_PROXY_IMAGE` and
+  `XERSCOPE_POCKET_ID_IMAGE`); [docs/deploy.md §7](../deploy.md) "Pinning and upgrading the image"
   says how to read a digest, check its attestation (ADR-0027), bump and roll back.
 
 **GitHub Actions: a commit SHA, the version in a comment.** Every `uses:` line of every workflow

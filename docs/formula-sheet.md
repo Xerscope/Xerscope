@@ -924,7 +924,7 @@ Table 13. Checks of Integrity
 |---|---|---|---|---|---|---|---|---|
 | INT-01 | Schedule recalculated | at least one stored value among `early_start_date`, `early_end_date`, `late_start_date`, `late_end_date`, `total_float_hr_cnt` that the recalculation does not give (dates: same timestamp; float: difference of 0 at 0.01 h) | `%` | `<= 0%` | none | P6 EPPM 26 help 99351, 99352; comparison: xerscope | `int_01_recalculated` | Formulas 2.4, 6 |
 | INT-02 | Out of sequence activities | FS predecessor not complete, or SS predecessor not started | `count` | `info` | none | P6 EPPM 26 help 99350; R1 | `int_02_out_of_sequence_progress` | Formulas 2.4 |
-| INT-03 | Assignments recalculated | assignment with a stored `restart_date`, `reend_date`, `rem_late_start_date` or `rem_late_end_date` that is not the recalculated timestamp | `%` | `<= 0%` | none | xerscope (the standard file states no source) | `int_03_assignments_recalculated` | Formulas 2.4, 6 |
+| INT-03 | Assignments recalculated | assignment with a stored `restart_date`, `reend_date`, `rem_late_start_date` or `rem_late_end_date` that is not the recalculated timestamp | `%` | `<= 0%` | none | xerscope's own check, no external source | `int_03_assignments_recalculated` | Formulas 2.4, 6 |
 | INT-04 | Relationship loops | on a logic loop: a strongly connected group of more than one activity, or an activity linked to itself, among the activities that are not level of effort | `count` | `<= 0` | none | P6 EPPM 26 help 99374 | `int_04_relationship_loops` | Formulas 2.4 |
 | INT-05 | Without predecessors or successors | no relationship into it, or none out of it; a link to another project counts | `count` | `info` | none | P6 EPPM 26 help 99350 | `int_05_without_predecessors_or_successors` | Formulas 2.4 |
 | INT-06 | Actual date later than data date | `act_start_date` or `act_end_date` after the data date, timestamps compared | `count` | `<= 0` | data date; without one: `n/a`, note `no status date` | P6 EPPM 26 help 99350 | `int_06_actual_date_after_data_date` | Formulas 2.4 |
@@ -1015,7 +1015,6 @@ The following readings are marked as unresolved in the code or in the related do
 
 - INT-02: FF and SF relationships are not listed; the reading by relationship type is calibrated
   on report R1 (source field of the standard file).
-- INT-03: the standard file states no source for this check.
 - INT-07: the reading is xerscope's and is not confirmed against a P6 log (rule docstring).
 - INT-08: the comparison is on clock times. Across calendars, a relationship can be listed as
   broken where both dates are the same working minute (Backlog, checks).
@@ -1209,9 +1208,9 @@ flowchart TD
   no reference settles.
 - **Code**: `analysis/schedule/cpm.py`, `schedule`.
 - **Deeper reading**: CPM.
-- **Open point**: resource leveling and multiple float paths are not modelled; a relationship to a
-  project that is not in the file is honoured only through the stored external early start and late
-  finish (CPM, section "Not modelled"; CPM, conventions).
+- **Open point**: resource leveling and multiple float paths are not modelled. A relationship to a
+  project that is not in the file acts through the external early start and late finish P6 stored
+  on the activity, unless `sched_outer_depend_type` is not `SD_Both` (CPM, section "Not modelled"; CPM, conventions).
 
 ### Stored values compared with the recalculation
 
@@ -1573,6 +1572,22 @@ Table 16. Steps of the half-step reading
 - **Code**: `analysis/updates/longest_path.py`, `path_commitments`, `path_churn`.
 - **Deeper reading**: Formulas 5.2.
 
+### Slip by task code
+
+- **Identifier**: `delay_by_code`: `slip_wd`, `overlap_wd`, `unattributed_wd`, `alone_wd`; cards **Slip due to
+  progress**, **Overlap between values** and **Not attributed**.
+- **Shown**: **Delay analysis** page, section **Slip by task code**, once a task code is picked.
+- **Formula**: the own delays of a task are what it lost by itself, beyond what its predecessors allowed.
+  `alone_wd` of a value = shift of the finish with the own delays of its tasks only; together = the same with every
+  own delay; `overlap_wd` = together − Σ `alone_wd`; `unattributed_wd` = `slip_wd` − together.
+- **Example**: CIV critical and 8 wd late, ELEC 10 wd late with 4 wd of float: alone −8 and −6, together −8,
+  overlap −8 − (−14) = +6 wd. The demo assigns no task code, so the page shows no figure.
+- **Target and status**: none. A value says who carries the task, not who answers for the delay.
+- **Needs**: two updates, task codes in the earlier one.
+- **Source**: xerscope; AACE RP 29R-03 gives the half-step (MIP 3.4), not this split.
+- **Code**: `analysis/updates/delay_by_code.py`, `delay_by_code`.
+- **Deeper reading**: Formulas 5.4.
+
 ## Earned value and Earned Schedule
 
 Earned value is computed in labour hours against a baseline, with cost figures beside it when the
@@ -1720,6 +1735,35 @@ Table 17. Performance percent by earned value technique
 - **Source**: P6 column Schedule Performance Index - Labor Units; SPI = BCWP / BCWS in EVMS
   wording.
 - **Code**: `analysis/against_baseline/evm.py`, `EvPoint.spi`, `EvPoint.as_row`.
+- **Deeper reading**: Formulas 3.
+
+### Variance by group
+
+- **Identifier**: `variance_by_group`: `bac_hr`, `pv_hr`, `ev_hr`, `sv_hr`, `spi`, `tasks_held`, `tasks_behind`,
+  `lowest_float_d`, `furthest_behind`.
+- **Shown**: **Earned value** page, section **Who carries the variance**.
+- **Formula**: over the baseline tasks the update holds, sums by WBS level 1 or by value of a task code; SV = EV − PV,
+  SPI = EV / PV. A group without baseline hours is left out; the furthest behind comes first.
+- **Funnel**: demo, by WBS level 1: groups (5). Civil works is 616 h of the 792 h behind plan (78 %), SPI 0.31.
+- **Target and status**: none; no SPI where nothing was planned yet.
+- **Needs**: a baseline.
+- **Source**: xerscope, on P6's labor units.
+- **Code**: `analysis/against_baseline/variance_by_group.py`, `variance_by_group`, `group_of_tasks`.
+- **Deeper reading**: Formulas 3.
+
+### Hours that do not add up
+
+- **Identifier**: `ev_anomalies`: `anomaly`, `ev_gain_hr`, `ac_gain_hr`.
+- **Shown**: **Earned value** page, a warning and the expander **The hours that do not add up**, when there is one.
+- **Formula**: from one update to the next, the first from the start of the project: actual hours fell; earned hours
+  fell; earned hours without actual hours; actual hours without earned hours; earned hours without planned hours
+  (told at the update it begins at). On an update read on another baseline the earned hours have no move to read.
+  A move of 0.01 h or less is rounding.
+- **Funnel**: the updates up to the one shown (8). The demo has none.
+- **Target and status**: none.
+- **Needs**: a baseline.
+- **Source**: GAO-20-195G chapter 19; DOE EVMSIH 2.0, 16.A.3.
+- **Code**: `analysis/against_baseline/ev_anomalies.py`, `ev_anomalies`.
 - **Deeper reading**: Formulas 3.
 
 ### Cost performance index and productivity
@@ -1879,7 +1923,8 @@ flowchart TD
 ### SPI over four weeks
 
 - **Identifier**: `weeks_on_their_schedule` (`pv_gain_hr`, `ev_gain_hr`); `spi_4w`; card **SPI (4 weeks)**.
-- **Shown**: **Earned value** page, section **The last 4 weeks**, and **Performance indices by update**.
+- **Shown**: **Earned value** page, section **The last 4 weeks** (Σ asked on the card **Asked in 4 weeks**, Σ earned
+  on **Earned in 4 weeks**), and **Performance indices by update**.
 - **Formula**: no baseline. Asked = budgeted hours × (1 − Performance %) of the update that opens the week, the
   share due by the next status date at its own dates. Earned = budgeted hours × the rise of Performance % in the
   next update. SPI (4 weeks) = Σ earned / Σ asked.
@@ -1939,7 +1984,8 @@ flowchart TD
   (all updates)**.
 - **Shown**: **Earned value** page, section **Earned Schedule**.
 - **Formula**: data date + (PD − ES) / pace, in minutes of plan time, with the pace of the
-  window or the pace of all updates.
+  window or the pace of all updates. The card **Forecast finish (pace so far)** takes SPI(t), or SPI(t) since the
+  baseline when work was under way when it was made; **Forecast finish (plan's pace)** takes a pace of 1.
 - **Funnel**: the measured activities of the Earned Schedule (22) and the weeks of each pace. The
   demo reads 2027-06-06 and 2027-05-02.
 - **Target and status**: none; `n/a` without an ES, once ES = PD, or without a pace above 0.
@@ -1999,6 +2045,21 @@ flowchart TD
 - **Code**: `analysis/against_baseline/evm.py`, `baseline_changes`, `copied_lag`, `schedule_gap_by_status`.
 - **Deeper reading**: Formulas 3.
 
+### SPI and SPI(t) since the baseline
+
+- **Identifier**: `gains_since_baseline` (`ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min`); cards **SPI
+  since the baseline** and **SPI(t) since the baseline**.
+- **Shown**: **Earned value** page, section **Since the baseline was made**.
+- **Formula**: (EV − EV₀) / (PV − PV₀) and (ES − ES₀) / (AT − AT₀), the values with ₀ read at the status date of the
+  baseline's own project, on the tasks the update holds.
+- **Funnel**: the demo's baseline was made before any work: the section is not shown.
+- **Target and status**: none; not shown with planned dates, with a baseline dated on or after the update, or when
+  nothing was planned or earned at that date.
+- **Needs**: a baseline with a status date.
+- **Source**: DCMA-EA PAM 200.1, 3.1.2.1 (over target baseline), for the SPI; xerscope for the SPI(t).
+- **Code**: `analysis/against_baseline/ev_since_baseline.py`, `gains_since_baseline`.
+- **Deeper reading**: Formulas 3.
+
 ## Milestone trend
 
 The milestone trend follows the forecast date of each milestone, and of any activity picked, from
@@ -2025,18 +2086,23 @@ one update to the next.
 
 - **Identifier**: `slip_wd`, column **Slip since first (wd)**; `last_week_wd`; `deleted`.
 - **Shown**: **Milestone trend** page, section **Slippage**, and the last point of each line of
-  the chart.
+  the chart. With a baseline the section adds **BL date** (`bl_date`), **Against baseline (wd)**
+  (`baseline_wd`) and **Against the plan before (wd)** (`plan_before_wd`).
 - **Formula**: `slip_wd` = −(working days from the first forecast to the latest forecast),
   rounded to 0.1 wd. `last_week_wd` is the same between the last two updates: 0 with one update,
   blank for a milestone that is not in the latest update, or that an earlier update held and the
   update before the latest does not. Both are on the milestone's own
-  calendar, as the latest update defines it.
+  calendar, as the latest update defines it. `bl_date` is the milestone's start (start milestone)
+  or finish in the baseline; `baseline_wd` = −(working days from it to the latest forecast);
+  `plan_before_wd` is the same against the baseline in force before, when an earlier update was read
+  on a different one.
 - **Funnel**: the milestones of the trend (4). The demo reads −15.0 wd and −2.0 wd for `M9999`,
-  and 0.0 wd for `M1000`.
+  and 0.0 wd for `M1000`. Against the first file, `M9999` reads **BL date** 2027-03-08 and −15.0 wd.
 - **Target and status**: none.
 - **Needs**: the series.
 - **Source**: xerscope.
-- **Code**: `analysis/updates/progress.py`, `milestone_slips`.
+- **Code**: `analysis/updates/progress.py`, `milestone_slips`, `milestones_against_baseline`;
+  `analysis/against_baseline/evm.py`, `plan_before`.
 - **Deeper reading**: Formulas 4.
 
 ## PPC and progress
@@ -2149,6 +2215,22 @@ flowchart TD
 - **Code**: `analysis/updates/progress.py`, `planned_for_week`, `lookahead_series`.
 - **Deeper reading**: Formulas 4.
 
+### What the baseline asks for
+
+- **Identifier**: `dates_asked_funnel`: `bl_date`, `forecast_now`, `baseline_wd`, `outlook`, `overdue`; cards
+  **Finishes within 4 weeks**, **Starts within 4 weeks** and **Already overdue**.
+- **Shown**: **PPC & progress** page, section **What the baseline asks for in the next four weeks**.
+- **Formula**: the starts and finishes the baseline dates in the 28 days after the data date, and those dated on or
+  before it that are still open; milestones and level of effort left out. A card reads dates done, on time or late
+  within the four weeks / dates asked for. `baseline_wd` = −(working days from the baseline's date to the update's),
+  on the task's calendar.
+- **Funnel**: demo: finishes 4 / 7, starts 5 / 6, already overdue 5.
+- **Target and status**: none.
+- **Needs**: a baseline and a data date.
+- **Source**: xerscope; neither P6 nor the PAM defines the list.
+- **Code**: `analysis/against_baseline/baseline_lookahead.py`, `dates_asked_funnel`, `late_funnel`.
+- **Deeper reading**: Formulas 4.
+
 ### Progress by activity
 
 - **Identifier**: `progress_delta`: `pct_prev`, `pct_now`, `pct_delta`, `labor_budget_hr`,
@@ -2210,7 +2292,8 @@ a comparison update.
 
 - **Identifier**: `finish_date`; `finish_shift_wd`; `finish_shift_since_first`.
 - **Shown**: **Overview** page, its title and the line under it, chart **Forecast finish by update**
-  and table **Updates loaded**; `xerscope info FOLDER` for `forecast_finish` and `finish_shift_wd`.
+  and table **Updates loaded**; `xerscope info FOLDER` for `forecast_finish` and `finish_shift_wd`; on the
+  **Earned value** page, card **Forecast finish (P6)**, the latest Finish of the tasks shown.
 - **Formula**: the forecast finish is the latest Finish of the activities. `finish_shift_wd` =
   −(working days from the forecast finish of the previous update to this one), on the project
   calendar of this update, not rounded. The shift since the first update is the same from the

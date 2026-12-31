@@ -58,3 +58,10 @@ def test_the_documents_say_where_the_visitor_tls_ends():
     assert "| Caddy" in row and "tailscaled" in row
     assert "public roots" not in _read("docs/security.md") + _read("docs/deploy.md") + _read("deploy/compose.yaml")
     assert "| The certificate key of each public name (`caddy-data/`" in _read("docs/security.md")
+
+
+@pytest.mark.oracle("standard")
+def test_a_leaked_acme_account_is_deactivated_before_its_key_is_deleted():
+    """RFC 8555 §7.3.6: the request that deactivates an account is signed with that account's key."""
+    row = _row("The ACME account key (in the same folders)")
+    assert row.index("deactivate the account") < row.index("delete `caddy-data/<node>/caddy/acme`")

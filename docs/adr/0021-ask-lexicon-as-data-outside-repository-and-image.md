@@ -143,21 +143,8 @@ language-model item of its "App" section concerns the Ask grammar (ADR-0020).
 
 ## Verification
 
-- `tests/test_ask_suggested.py`, one test per guard:
-  `::test_a_correction_records_the_word_the_label_its_column_the_filter_and_the_date`,
-  `::test_a_word_outside_the_allowed_characters_or_length_is_refused`,
-  `::test_word_and_label_are_nfkc_normalised`, `::test_a_label_too_long_or_an_unknown_source_is_refused`,
-  `::test_the_file_name_never_comes_from_the_input`, `::test_a_symlink_in_place_of_the_file_is_not_followed`,
-  `::test_a_full_file_refuses_the_next_entry_and_is_left_as_it_is`,
-  `::test_concurrent_writes_are_whole_entries_and_stay_under_the_cap`,
-  `::test_concurrent_writes_from_processes_all_land`, `::test_nothing_is_printed_or_logged`,
-  `::test_purge_drops_what_curated_did_not_take_after_the_retention`,
-  `::test_a_record_purges_what_expired_without_the_init_service`,
-  `::test_the_same_correction_is_recorded_once`,
-  `::test_a_file_removed_between_open_and_check_leaks_no_descriptor`,
-  `::test_a_date_written_without_time_zone_is_read_as_utc_and_purged`,
-  `::test_an_invisible_hangul_filler_is_refused`, and the other tests of the file.
-- `tests/test_docker.py::test_the_app_reads_the_host_lexicon_and_writes_suggested_only`,
+- `suggested/` and the tests of its guards went with ADR-0042.
+- `tests/test_docker.py::test_the_app_reads_the_host_lexicon_and_writes_nothing_in_it`,
   `::test_the_lexicon_init_service_is_sealed`, `::test_the_compose_file_is_valid_for_docker_compose`
   (skipped without the docker CLI), `::test_no_lexicon_file_goes_into_the_image` (every `*.toml`
   packaged under `src/xerscope` is a standard or Streamlit's `config.toml`).
@@ -167,8 +154,6 @@ language-model item of its "App" section concerns the Ask grammar (ADR-0020).
   `::test_a_curated_file_not_utf8_or_misshaped_is_skipped_and_named_without_its_words`,
   `::test_a_curated_refusal_drops_the_generated_group_that_holds_its_words`.
 - `tests/test_app.py::test_the_ask_field_reads_curated_words_only`,
-  `::test_a_correction_lands_in_suggested_without_the_sentence_and_is_not_read_back`,
-  `::test_a_correction_refused_by_a_guard_says_so_without_the_word`,
   `::test_generated_variants_are_read_less_the_curated_refusals`,
   `::test_a_lexicon_uploaded_as_a_standard_never_reaches_the_ask_field`,
   `::test_debug_ask_variants_block_shows_counts_only`,
@@ -177,7 +162,7 @@ language-model item of its "App" section concerns the Ask grammar (ADR-0020).
   `::test_lexicon_build_skips_each_refused_export_and_names_it_in_the_report_only`,
   `::test_lexicon_build_holds_one_export_in_memory_at_a_time`,
   `::test_lexicon_build_with_no_valid_export_leaves_generated_as_it_was`,
-  `::test_lexicon_build_rewrites_generated_and_purges_suggested`,
+  `::test_lexicon_build_rewrites_generated_only`,
   `::test_lexicon_build_reports_the_groups_new_since_the_last_run`.
 - `tests/test_ask_variants.py::test_one_letter_apart_never_groups_nor_chains_groups`,
   `::test_lexicon_build_names_a_missing_folder`.

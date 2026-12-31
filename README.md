@@ -97,11 +97,11 @@ schedules, and any gap names a rule to fix.
   ones: the images, the account the app runs as, its memory cap, files read at once, the Ask
   lexicon folder, the Debug page). The host pulls the images `ghcr.io/xerscope/xerscope`,
   `ghcr.io/xerscope/xerscope-caddy`, `ghcr.io/xerscope/xerscope-tailscale`,
-  `ghcr.io/xerscope/xerscope-oauth2-proxy` and `ghcr.io/xerscope/xerscope-pocket-id` (public packages,
-  docs/deploy.md §2) built by
+  `ghcr.io/xerscope/xerscope-oauth2-proxy` and `ghcr.io/xerscope/xerscope-pocket-id` (private packages:
+  `docker login ghcr.io`, docs/deploy.md §2) built by
   `.github/workflows/image.yml` (a Docker Hub copy of each when configured, docs/deploy.md §8),
-  `:latest` by default; pin a release and its digest with `XERSCOPE_IMAGE` and
-  `XERSCOPE_CADDY_IMAGE` in `deploy/.env` (docs/deploy.md §7). A release is a
+  `:latest` by default; pin a release and its digest in `deploy/.env`, one variable per image
+  (`deploy/.env.example`, docs/deploy.md §7). A release is a
   git tag `v1.0.0-rc.1` on `main`: the tag publishes `:1.0.0-rc.1`, with SLSA provenance, an SBOM and a
   GitHub build attestation; `CHANGELOG.md` lists what each release carries.
   `tests/test_docker.py` and the CI job `deploy` pin those properties. The Ask field's
@@ -212,8 +212,8 @@ files in code (`tests/xerkit.py`) or download pinned public ones.
 
 ## Security
 
-The app binds localhost by default; both images run on a read-only root
-filesystem as non-root, with every capability dropped; GitHub Actions are pinned by commit SHA; Dependabot proposes updates, and
+The app binds localhost by default; every container of the remote stack runs on a
+read-only root filesystem with every capability dropped, and as non-root except the Tailscale ones; GitHub Actions are pinned by commit SHA; Dependabot proposes updates, and
 `pip-audit`, `bandit`, Trivy, CodeQL and OpenSSF Scorecard run in CI. Report a vulnerability privately: [SECURITY.md](SECURITY.md).
 
 ## Licence

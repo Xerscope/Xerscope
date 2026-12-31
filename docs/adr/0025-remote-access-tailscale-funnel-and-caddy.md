@@ -67,7 +67,8 @@ The `Caddyfile`:
   object-src 'none'; base-uri 'none'"`, `Strict-Transport-Security "max-age=31536000;
   includeSubDomains"`, `Permissions-Policy "camera=(), microphone=(), geolocation=()"`;
   `Server` removed on every response but the 401 (a deferred deletion, which does not run on
-  an error); `Connection: close` on every response but a WebSocket handshake;
+  an error); `Connection: close` on every response but a WebSocket handshake (removed since,
+  [ADR-0046](0046-the-visitors-tls-ends-in-caddy.md));
   `Set-Cookie` gets `; Secure`; `Cache-Control: no-store` on downloads (`/media/*`) and on the
   page itself (`/`, `/index.html`);
 - logs: the prefix replaced by `<prefix>` in the request URI, Referer and redirect `Location`;
@@ -146,7 +147,6 @@ memory caps verified on the NAS kernel.
 - `tests/test_docker.py::test_caddy_upstream_is_not_shadowed_by_the_tailscale_hostname`,
   `::test_caddy_error_log_redacts_the_secret_prefix`, `::test_caddy_security_headers_and_their_ci_check`,
   `::test_caddy_logs_keep_no_token_and_no_project_code`,
-  `::test_caddy_closes_each_connection_except_a_websocket_handshake`,
   `::test_ci_fails_when_the_secret_prefix_reaches_the_log`, `::test_caddy_marks_the_app_cookie_secure`,
   `::test_caddy_answers_404_on_the_app_routes_the_page_never_asks_for`,
   `::test_caddy_policy_forbids_plug_ins_and_base_and_hsts_covers_sub_domains`,
@@ -156,7 +156,7 @@ memory caps verified on the NAS kernel.
   `::test_debug_page_and_runtime_block_are_not_shown_on_a_locked_deployment`.
 - `.github/workflows/tests.yml`, job `deploy`: the compose file validated with the NAS's
   variables; tailscaled started on a read-only root; Caddy checked outside and inside the prefix
-  (404, 401, headers, `Connection`, the prefix absent from the log); the rate limit (429); Trivy
+  (404, 401, headers, the prefix absent from the log); the rate limit (429); Trivy
   on the Caddy and Tailscale images.
 
 ## References

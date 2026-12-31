@@ -35,7 +35,8 @@ framework is not recorded in history.
 ## Decision
 
 **A Streamlit multipage app.** `app/streamlit_app.py` (`main`, run by `xerscope app`) declares
-the pages with `st.navigation` in three groups:
+the pages with `st.navigation` in three groups (the menu has since become one menu of six sections,
+[ADR-0040](0040-one-menu-of-six-sections-in-the-sidebar.md)):
 
 | Group | Pages (title, file in `app/views/`) |
 |---|---|
@@ -113,9 +114,8 @@ Negative:
   the static checks of `tests/test_viz.py` and their behaviour on browser checks.
 - Streamlit reruns the whole script on most interactions; fragments and the session memo
   (ADR-0017) are needed to keep pages fast.
-- Two interactions cannot be driven by `AppTest` (the upload path and a WBS row selection,
-  `on_select`); they are checked by hand before a release ([docs/backlog.md](../backlog.md),
-  "App").
+- A row selection handled by a callback (`ui.table` with `pick_task`) cannot be driven by
+  `AppTest`; it is checked by hand before a release ([docs/backlog.md](../backlog.md), "App").
 
 ## Verification
 

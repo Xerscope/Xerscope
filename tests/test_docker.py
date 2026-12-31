@@ -1,5 +1,6 @@
 """The container keeps the app's security defaults (no Docker needed to run this)."""
 
+import ast
 import base64
 import json
 import re
@@ -1046,7 +1047,11 @@ def test_deployment_documents_immutable_image_refs_and_the_key_check():
     assert "### Pinning and upgrading the image" in guide
     assert "docker buildx imagetools inspect ghcr.io/xerscope/xerscope:1.0.0-rc.1" in guide
     assert "docker-content-digest" in guide
-    assert "gh attestation verify oci://ghcr.io/xerscope/xerscope@sha256:<digest>" in guide
+    # The signer is the reusable workflow image.yml (gh attestation verify --help), named in GitHub's own case.
+    assert (
+        "gh attestation verify oci://ghcr.io/xerscope/xerscope@sha256:<digest> --repo Xerscope/Xerscope "
+        "--signer-workflow Xerscope/Xerscope/.github/workflows/image.yml"
+    ) in guide
     assert "git tag v1.0.0-rc.1" in guide and "CHANGELOG.md" in guide
     assert "docker inspect <tailscale-container> --format '{{.Config.Env}}'" in guide
     assert not re.search(r"tskey-auth-[A-Za-z0-9]{4}", guide)  # placeholders only
@@ -2139,6 +2144,32 @@ def test_no_it_guide_describes_the_shared_password(guide):
     assert not [word for word in ("basic_auth", "XERSCOPE_USER", "PASSWORD_HASH") if word in text]
 
 
+def _variables_named_in_the_sources() -> set[str]:
+    """Return each XERSCOPE_ environment variable a string of src/ names, whether read directly or by a constant."""
+    strings = [
+        node.value
+        for file in (ROOT / "src").rglob("*.py")
+        for node in ast.walk(ast.parse(file.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    ]
+    return {string for string in strings if re.fullmatch(r"XERSCOPE_[A-Z_]+", string)}
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("guide", "heading"),
+    [(GUIDES[0], "### Settings read by the app"), (GUIDES[1], "### Réglages lus par l'application")],
+)
+def test_each_it_guide_names_every_variable_of_the_app(guide, heading):
+    """The section of the app's settings is what an IT department reviews: no variable of src/ is left out."""
+    text = (ROOT / "docs" / guide).read_text(encoding="utf-8")
+    section = text.split(heading, 1)[1].split("\n### ", 1)[0]
+    variables = _variables_named_in_the_sources()
+    assert {"XERSCOPE_DATA", "XERSCOPE_LOAD_WORKERS", "XERSCOPE_ISSUER"} <= variables
+    missing_rows = sorted(name for name in variables if f"`{name}`" not in section)
+    assert not missing_rows, missing_rows
+
+
 @pytest.mark.oracle("property")
 @pytest.mark.parametrize(
     ("guide", "heading", "next_heading"),
@@ -2205,3 +2236,10 @@ def test_the_flow_matrix_has_a_pull_for_each_registry_of_the_stack():
         own = [line for line in pulls if "`ghcr.io`" not in line]
         assert len(own) == 1 and "Docker Hub" in own[0], page
         assert store in own[0] and "`XERSCOPE_SESSIONS_IMAGE`" in own[0], page
+
+
+@pytest.mark.oracle("property")
+def test_a_new_prefix_also_changes_the_callback_url():
+    """compose.yaml builds oauth2-proxy's redirect URL from XERSCOPE_PATH; Pocket ID refuses any other callback."""
+    assert "/${XERSCOPE_PATH}/oauth2/callback" in (ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8")
+    assert "callback URL" in _row("deploy.md", "| new prefix |")

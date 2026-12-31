@@ -1,10 +1,12 @@
 """The documentation holds together: every relative link and anchor of the Markdown kept in git
 leads to a file and a heading that exist, every path under docs/ cited in code and configuration
-exists, and each translated page has the heading levels of its English page.
+exists, each translated page has the heading levels of its English page, and each test that a
+decision record or a reference cites exists.
 
 Only tracked files count (``git ls-files``): a new file is seen once it is added to git.
 """
 
+import ast
 import posixpath
 import re
 import subprocess
@@ -408,6 +410,68 @@ def test_a_pair_with_a_level_that_differs_is_reported():
         "a.fr.md: heading 3: French line 3: ### Deux; English line 3: ## Two",
         "b.fr.md: no b.md",
     ]
+
+
+# A test file, or a test name alone or after "::". A file named sets the file of the "::" names after it.
+TEST_CITATION = re.compile(
+    r"\b(?P<file>test_\w+\.py)\b(?:::(?P<name>\w+))?|::(?P<next>test_\w+)|(?<![\w./])(?P<bare>test_\w+)"
+)
+TEMPLATE_FILE = "test_x.py"  # docs/engineering-standards.md writes the form of a citation with it
+# The records and the references kept up to date; a dated plan or proposal may name a test that is gone.
+CITING_DOCUMENTS = ("docs/adr/", "docs/architecture.md", "docs/cpm.md", "docs/standards.md",
+                    "docs/formulas.md", "docs/formula-sheet.md", "docs/formula-sheet.fr.md")  # fmt: skip
+
+
+def defined_tests(sources: dict[str, str]) -> dict[str, set[str]]:
+    """Return the functions and classes of each test file, by file name."""
+    kinds = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    return {
+        posixpath.basename(path): {node.name for node in ast.walk(ast.parse(text)) if isinstance(node, kinds)}
+        for path, text in sources.items()
+    }
+
+
+def is_defined(name: str, names: set[str]) -> bool:
+    """True when ``name`` is one of ``names``, or ends in "_" and starts one of them."""
+    return name in names or (name.endswith("_") and any(known.startswith(name) for known in names))
+
+
+def missing_tests(text: str, defined: dict[str, set[str]]) -> list[str]:
+    """Return one "line: citation" per test file or test name cited in ``text`` that does not exist."""
+    anywhere = set().union(*defined.values()) | {file.removesuffix(".py") for file in defined}
+    missing, current = [], ""
+    for number, line in enumerate(text.split("\n"), start=1):
+        for match in TEST_CITATION.finditer(line):
+            current = match["file"] or current
+            if current == TEMPLATE_FILE:
+                continue
+            name = match["name"] or match["next"]
+            if match["bare"]:
+                is_held = is_defined(match["bare"], anywhere)
+            else:
+                is_held = current in defined and (name is None or is_defined(name, defined[current]))
+            if not is_held:
+                missing.append(f"{number}: {match[0]}")
+    return missing
+
+
+def test_every_test_cited_in_a_record_or_a_reference_exists():
+    """No decision record and no reference names a test file or a test that is gone."""
+    defined = defined_tests(read_texts(sorted(path for path in tracked_files() if path.startswith("tests/test_"))))
+    broken = [
+        f"{path}:{defect}"
+        for path, text in markdown_documents().items()
+        if path.startswith(CITING_DOCUMENTS)
+        for defect in missing_tests(text, defined)
+    ]
+    assert not broken, "tests cited that do not exist:\n" + "\n".join(broken)
+
+
+def test_a_missing_cited_test_is_reported():
+    """A gone file, a gone name after its file and a gone bare name are reported; a prefix and the rest hold."""
+    defined = {"test_a.py": {"test_one", "test_two_words"}}
+    text = "`tests/test_a.py::test_one`, `::test_gone`, `test_two_`\n`tests/test_b.py` and test_nowhere"
+    assert missing_tests(text, defined) == ["1: ::test_gone", "2: test_b.py", "2: test_nowhere"]
 
 
 # Coverage of docs/doc-map.md, the table of the documentation overhaul. Delete this whole block with

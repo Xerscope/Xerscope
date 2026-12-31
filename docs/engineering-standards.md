@@ -43,7 +43,7 @@ Security rows state the rule, never a gap in it. Gaps are reported privately (SE
 
 | ID | Rule | Source | Applies to | Guard |
 |---|---|---|---|---|
-| DOM-01 | Calculation behaviour follows P6 Professional; checks follow the P6 Check Schedule help, DCMA DECM v8.0 or DCMA 14-Point (EA PAM 200.1); Integrity follows the P6 scheduling log. | CONTRIBUTING.md rule 2; ADR-0005; `docs/standards.md` | `analysis/`, `standards/` | `tests/test_p6_heldout.py`; `tests/test_p6_check_schedule.py`; `tests/test_standards_conformity.py` |
+| DOM-01 | Calculation behaviour follows P6 Professional 24 and 26.8, 26.8 where they differ; checks follow the P6 Check Schedule help, DCMA DECM v8.0 or DCMA 14-Point (EA PAM 200.1); Integrity follows the P6 scheduling log. | CONTRIBUTING.md rule 2; ADR-0005; `docs/standards.md` | `analysis/`, `standards/` | `tests/test_p6_heldout.py`; `tests/test_p6_check_schedule.py`; `tests/test_standards_conformity.py` |
 | DOM-02 | Each metric names its source in the TOML `source` field and in the docstring of its function. | CONTRIBUTING.md rule 2; ADR-0009 | `standards/*.toml`, checks | `tests/test_standards_conformity.py` |
 | DOM-03 | Identity is `task_code` (Activity ID), never `task_id`. | ADR-0003 | model, analyses, pages | Review |
 | DOM-04 | Durations and floats are stored in hours; `_d` columns are working days of the activity's own calendar. | ADR-0004 | model, analyses | `tests/test_calendar_and_standards.py`; `tests/test_model.py` |
@@ -59,10 +59,12 @@ Open questions (2026-12-14), each to be settled by the reading named:
 | Q-01 | Denominator of the BEI of P6-13. | A P6 Check Schedule report on a hand-built schedule |
 | Q-02 | Origin of the cumulative SPI after a re-plan. | The EVMSIG text on re-plan, then a maintainer decision |
 | Q-03 | Planned value of activities deleted between two updates. | EIA-748 intent guide; maintainer decision |
-| Q-04 | Three differences found against the P6 EPPM help. | A P6 EPPM reading of each |
-| Q-05 | Threshold of the near-critical set. | AACE RP 49R-06 (not yet read) |
+| Q-04 | Four population differences between the P6 EPPM help and 101248, listed in `docs/standards.md` (P6 Check Schedule). | A P6 Professional Check Schedule report showing each |
 | Q-06 | Float of the driving path, aligned on P6 or not. | A P6 Professional reading on a hand-built schedule |
-| Q-07 | Whether P6 Professional 26.8 replaces 24 as the reference where they differ (section 10, D1). | Maintainer decision |
+
+Settled by the maintainer: the near-critical set ends at 10 working days of total float, xerscope's own choice with
+no standard behind it (`config.Settings.near_critical_float_days`); where P6 Professional 24 and 26.8
+differ, what 26.8 computes is the reference (section 10, D1).
 
 ## 4. Architecture
 
@@ -217,7 +219,7 @@ working rules; an ADR wins over both for what it decided.
 
 | ID | Difference | Settled as |
 |---|---|---|
-| D1 | P6 reference: CONTRIBUTING.md rule 2 names P6 Professional 24; the working rules name 24 and 26.8 with 26.8 as reference; the held-out corpus is P6 23.12.1 (ADR-0008); P6-01, P6-10a/b are held to a 26.8 report. | CONTRIBUTING.md stands (DOM-01); 26.8 reports are P6 evidence under EVD-02. Whether 26.8 becomes the reference is Q-07. |
+| D1 | P6 reference: CONTRIBUTING.md rule 2 names P6 Professional 24; the working rules name 24 and 26.8 with 26.8 as reference; the held-out corpus is P6 23.12.1 (ADR-0008); P6-01, P6-10a/b are held to a 26.8 report. | Maintainer decision: where 24 and 26.8 differ, what 26.8 computes is the reference (DOM-01); 26.8 reports are P6 evidence under EVD-02. |
 | D2 | Order of trust: ADR-0008 puts P6 first; the working rules put "a P6 reading by the maintainer" first and the official text before Oracle help; the draft put the maintainer's decision first. | ADR-0008 (EVD-02). A maintainer's P6 reading is P6 evidence; a maintainer's decision settles an open question (EVD-06), it is not evidence of a value. |
 | D3 | Oracle kinds: `tests/conftest.py` accepts five (`p6`, `mpxj`, `standard`, `property`, `characterization`); the stabilisation plan adds `hand` and `differential`. | Five kinds stand (EVD-01); the two new kinds are ADP-07. |
 | D4 | Bandit: the working rules run it unpinned; CONTRIBUTING.md and `tests.yml:audit` pin 1.9.4. | Pinned (SUP-03). |
@@ -249,5 +251,5 @@ The planned guard names the item of the remediation queue that brings it.
 | ADP-16 | Least privilege, host: root jobs are scheduled tasks and SSH stays off; data drops use a non-admin account; each secret is readable by its one reader; secrets renewed yearly. | section 7.3 | `docs/deploy.md`, host | tests on the deployment guide; yearly Review on the host |
 | ADP-17 | Least privilege, tooling: tests and scripts start from a stripped environment; every build input is pinned by digest or hash; a gate runs the base branch's copy of its checker. | section 7.3 | `tests/`, `scripts/`, `Dockerfile*` | an isolation test with CI canaries; pin tests for each build input |
 | ADP-18 | Documents ASVS level 2 asks for: authorization rules, data classification, log inventory, key and cryptographic inventory, remediation time frames, recovery objectives (RTO, RPO). | ASVS 5.0.0 V1–V16 documentation requirements; Regulation 2024/2690 annex 4, 12 | `docs/` | a link test from this page to each document |
-| ADP-19 | Work and memory per session are bounded (uploads count and size, checks per standard). | ASVS 5.0.0 V2, V5; CWE-400 | app, `xer/calendar.py` | limit tests at the boundary (limit, limit + 1) |
+| ADP-19 | Work and memory per session are bounded (checks per standard). | ASVS 5.0.0 V2, V5; CWE-400 | app, `xer/calendar.py` | limit tests at the boundary (limit, limit + 1) |
 | ADP-20 | Uploads stay in the session's memory and are never written to disk. | SECURITY.md; ADR-0017 | app | a test that uploads a file and finds nothing new on disk |

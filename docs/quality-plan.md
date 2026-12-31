@@ -112,11 +112,11 @@ and lists every module.
 1. `app/baseline/` (`baseline_file`, `baseline_export`, `baselines`, `baseline_window`,
    `baseline_warnings`, `xml_baselines`; `baseline_resolution` is in `analysis/`) and
    `app/files/` (files_window, loading split into load_job, lexicon, sidebar); `APP_EDGES` keyed
-   on the package. The 46 private names imported across modules lose their underscore first (one
-   name per concept). M. The folders and the keys are done (ADR-0049); the split of loading is open.
+   on the package. No module takes a private name of another any more (`tests/test_architecture.py`).
+   The folders and the keys are done (ADR-0049); the split of loading is open. M.
 2. `app/base/ui.py` → `app/base/ui/columns.py`, `format.py`, `tables.py`, `figures.py`, `runtime_table` to
    `diagnostic.py`; `ui.py` re-exports nothing, callers import the module they need. M. Open
-   (`app/base/ui.py` 985 lines; the theme and the table filters already left it for `app/base/theme.py` and
+   (the theme and the table filters already left it for `app/base/theme.py` and
    `app/base/table_filters.py`, #340).
 3. `views/debug.py` and `views/gantt.py` as `show_<block>()` functions; `show_calculation` of
    Earned value split. S each. Open.
@@ -125,7 +125,7 @@ and lists every module.
    calendar change (Q2.1), which has landed. Open.
 5. `cli/` package, the lexicon build service to `analysis/ask/build.py`. M. Open.
 6. `analysis/` sub-packages. L. Done, foldered by what a calculation compares (ADR-0049).
-7. Tests: `tests/app/test_<page>.py` from `test_app.py` (3 127 lines at the audit, 3 198 now),
+7. Tests: `tests/app/test_<page>.py` from `test_app.py` (3 127 lines at the audit),
    fixtures once in `conftest.py`, one module-scoped app per page file (154 launches at the
    audit). M. Open.
 
@@ -145,8 +145,8 @@ normal two-project file, readings and helps carrying stale `file.py:line` coordi
 03, 05, 09, 10, 11, 13, 14, 15).
 
 Partial: the GUID warning is fixed (APP-02 / FEAT-12, Q1), and Schedule health says what gives the update
-shown a baseline (`tests/test_baseline_per_page.py`). The rest is open: readings in `analysis/quality/explain.py` still cite
-`charts.py:` and `explain.py:` lines.
+shown a baseline (`tests/test_baseline_per_page.py`). Readings carry no `file.py:line`
+coordinate any more. The rest is open.
 
 ## Q5 — Demo and tests that see the features (TOOLS-07, L)
 

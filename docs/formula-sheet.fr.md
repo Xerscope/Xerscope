@@ -991,7 +991,7 @@ Tableau 13. Contrôles d'Integrity
 |---|---|---|---|---|---|---|---|---|
 | INT-01 | Schedule recalculated (planning recalculé) | au moins une valeur enregistrée parmi `early_start_date`, `early_end_date`, `late_start_date`, `late_end_date`, `total_float_hr_cnt` que le recalcul ne donne pas (dates : même horodatage ; Float : différence de 0 à 0,01 h près) | `%` | `<= 0%` | aucun | aide de P6 EPPM 26, 99351, 99352 ; comparaison : xerscope | `int_01_recalculated` | Formules 2.4, 6 |
 | INT-02 | Out of sequence activities (activités hors séquence) | prédécesseur FS non terminé, ou prédécesseur SS non commencé | `count` | `info` | aucun | aide de P6 EPPM 26, 99350 ; R1 | `int_02_out_of_sequence_progress` | Formules 2.4 |
-| INT-03 | Assignments recalculated (affectations recalculées) | affectation dont un `restart_date`, `reend_date`, `rem_late_start_date` ou `rem_late_end_date` enregistré n'est pas l'horodatage recalculé | `%` | `<= 0%` | aucun | xerscope (le fichier du standard n'indique aucune source) | `int_03_assignments_recalculated` | Formules 2.4, 6 |
+| INT-03 | Assignments recalculated (affectations recalculées) | affectation dont un `restart_date`, `reend_date`, `rem_late_start_date` ou `rem_late_end_date` enregistré n'est pas l'horodatage recalculé | `%` | `<= 0%` | aucun | contrôle propre à xerscope, sans source externe | `int_03_assignments_recalculated` | Formules 2.4, 6 |
 | INT-04 | Relationship loops (boucles de relations) | sur une boucle logique : un groupe fortement connexe de plus d'une activité, ou une activité liée à elle-même, parmi les activités qui ne sont pas Level of Effort | `count` | `<= 0` | aucun | aide de P6 EPPM 26, 99374 | `int_04_relationship_loops` | Formules 2.4 |
 | INT-05 | Without predecessors or successors (sans prédécesseurs ou sans successeurs) | aucune relation entrante, ou aucune relation sortante ; un lien vers un autre projet compte | `count` | `info` | aucun | aide de P6 EPPM 26, 99350 | `int_05_without_predecessors_or_successors` | Formules 2.4 |
 | INT-06 | Actual date later than data date (date réelle postérieure à la date des données) | `act_start_date` ou `act_end_date` postérieur à la Data Date, horodatages comparés | `count` | `<= 0` | Data Date ; sans Data Date : `n/a`, note `no status date` | aide de P6 EPPM 26, 99350 | `int_06_actual_date_after_data_date` | Formules 2.4 |
@@ -1092,7 +1092,6 @@ associés.
 
 - INT-02 : les relations FF et SF ne sont pas listées. La lecture par type de relation est calibrée
   sur le rapport R1 (champ source du fichier du standard).
-- INT-03 : le fichier du standard n'indique aucune source pour ce contrôle.
 - INT-07 : la lecture est celle de xerscope et n'est pas confirmée par rapport à un journal de P6
   (docstring de la règle).
 - INT-08 : la comparaison porte sur des heures d'horloge. D'un calendrier à l'autre, une relation
@@ -1301,9 +1300,9 @@ prédécesseur dans le même cas).
 - **Code** : `analysis/schedule/cpm.py`, `schedule`.
 - **Pour approfondir** : CPM.
 - **Point ouvert** : le nivellement des ressources et les Multiple Float Paths (chemins de Float
-  multiples) ne sont pas modélisés ; une relation vers un projet absent du fichier n'est respectée
-  que par l'external early start et l'external late finish enregistrés (CPM, section
-  « Not modelled » ; CPM, conventions).
+  multiples) ne sont pas modélisés. Une relation vers un projet absent du fichier agit par les dates
+  externes (début au plus tôt, fin au plus tard) que P6 a enregistrées sur l'activité, sauf si
+  `sched_outer_depend_type` n'est pas `SD_Both` (CPM, section « Not modelled » ; CPM, conventions).
 
 ### Valeurs enregistrées comparées au recalcul
 
@@ -1685,6 +1684,25 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Code** : `analysis/updates/longest_path.py`, `path_commitments`, `path_churn`.
 - **Pour approfondir** : Formules 5.2.
 
+### Glissement par code d'activité
+
+- **Identifiant** : `delay_by_code` : `slip_wd`, `overlap_wd`, `unattributed_wd`, `alone_wd` ; cartes **Slip due
+  to progress** (Glissement dû à l'avancement), **Overlap between values** (Recouvrement entre valeurs) et **Not
+  attributed** (Non attribué).
+- **Affichage** : page **Delay analysis**, section **Slip by task code**, une fois un code d'activité choisi.
+- **Formule** : les retards propres d'une tâche sont ce qu'elle a perdu d'elle-même, au-delà de ce que ses
+  prédécesseurs permettaient. `alone_wd` d'une valeur = déplacement de la fin avec les seuls retards propres de ses
+  tâches ; ensemble = la même chose avec tous les retards propres ; `overlap_wd` = ensemble − Σ `alone_wd` ;
+  `unattributed_wd` = `slip_wd` − ensemble.
+- **Exemple** : CIV critique et en retard de 8 wd, ELEC en retard de 10 wd avec 4 wd de float : seuls −8 et −6,
+  ensemble −8, recouvrement −8 − (−14) = +6 wd. La démonstration n'affecte aucun code d'activité : la page
+  n'affiche aucun chiffre.
+- **Cible et statut** : aucune. Une valeur dit qui porte la tâche, pas qui répond du retard.
+- **Prérequis** : deux mises à jour, des codes d'activité dans la première.
+- **Source** : xerscope ; l'AACE RP 29R-03 donne la demi-étape (MIP 3.4), pas ce partage.
+- **Code** : `analysis/updates/delay_by_code.py`, `delay_by_code`.
+- **Pour approfondir** : Formules 5.4.
+
 ## Valeur acquise et Earned Schedule
 
 L'Earned Value (EV, valeur acquise) est calculée en heures de main-d'œuvre par rapport à une
@@ -1848,6 +1866,39 @@ Tableau 17. Performance % Complete par technique de valeur acquise
 - **Source** : colonne P6 Schedule Performance Index - Labor Units ; SPI = BCWP / BCWS dans le
   vocabulaire EVMS.
 - **Code** : `analysis/against_baseline/evm.py`, `EvPoint.spi`, `EvPoint.as_row`.
+- **Pour approfondir** : Formules 3.
+
+### Écart par groupe
+
+- **Identifiant** : `variance_by_group` : `bac_hr`, `pv_hr`, `ev_hr`, `sv_hr`, `spi`, `tasks_held`,
+  `tasks_behind`, `lowest_float_d`, `furthest_behind`.
+- **Affichage** : page **Earned value**, section **Who carries the variance** (Qui porte l'écart).
+- **Formule** : sur les tâches de la Baseline que la mise à jour porte, sommes par niveau 1 du WBS ou par valeur d'un
+  code d'activité ; SV = EV − PV, SPI = EV / PV. Un groupe sans heures de Baseline est laissé de côté ; le plus en
+  retard vient en premier.
+- **Entonnoir** : démonstration, par niveau 1 du WBS : groupes (5). Le génie civil (Civil works) porte 616 h des
+  792 h de retard (78 %), SPI 0.31.
+- **Cible et statut** : aucune ; pas de SPI quand rien n'était encore prévu.
+- **Prérequis** : une Baseline.
+- **Source** : xerscope, sur les heures (labor units) de P6.
+- **Code** : `analysis/against_baseline/variance_by_group.py`, `variance_by_group`, `group_of_tasks`.
+- **Pour approfondir** : Formules 3.
+
+### Heures incohérentes
+
+- **Identifiant** : `ev_anomalies` : `anomaly`, `ev_gain_hr`, `ac_gain_hr`.
+- **Affichage** : page **Earned value**, un avertissement et le volet **The hours that do not add up**, quand il y en
+  a.
+- **Formule** : d'une mise à jour à la suivante, la première depuis le début du projet : les heures réelles ont
+  baissé ; les heures acquises ont baissé ; des heures acquises sans heures réelles ; des heures réelles sans heures
+  acquises ; des heures acquises sans heures prévues (dit à la mise à jour où cela commence). Sur une mise à jour
+  lue sur une autre Baseline, les heures acquises n'ont pas de variation à lire. Une variation de 0,01 h ou moins
+  est un arrondi.
+- **Entonnoir** : les mises à jour jusqu'à celle affichée (8). La démonstration n'en a aucune.
+- **Cible et statut** : aucune.
+- **Prérequis** : une Baseline.
+- **Source** : GAO-20-195G chapitre 19 ; DOE EVMSIH 2.0, 16.A.3.
+- **Code** : `analysis/against_baseline/ev_anomalies.py`, `ev_anomalies`.
 - **Pour approfondir** : Formules 3.
 
 ### Indice de performance des coûts et productivité
@@ -2021,8 +2072,8 @@ flowchart TD
 
 - **Identifiant** : `weeks_on_their_schedule` (`pv_gain_hr`, `ev_gain_hr`) ; `spi_4w` ; carte **SPI (4 weeks)**
   (SPI sur 4 semaines).
-- **Affichage** : page **Earned value**, section **The last 4 weeks** (Les 4 dernières semaines), et
-  **Performance indices by update**.
+- **Affichage** : page **Earned value**, section **The last 4 weeks** (Les 4 dernières semaines ; Σ demandé
+  sur la carte **Asked in 4 weeks**, Σ fait sur **Earned in 4 weeks**), et **Performance indices by update**.
 - **Formule** : sans Baseline. Demandé = heures budgétées × (1 − Performance %) de la mise à jour qui ouvre la
   semaine, pour la part due à la Data Date suivante selon ses propres dates. Fait = heures budgétées × la hausse
   de Performance % dans la mise à jour suivante. SPI (4 weeks) = Σ fait / Σ demandé.
@@ -2086,7 +2137,9 @@ flowchart TD
   4 semaines) et **Forecast finish (all updates)** (Fin prévisionnelle sur toutes les mises à jour).
 - **Affichage** : page **Earned value**, section **Earned Schedule**.
 - **Formule** : Data Date + (PD − ES) / rythme, en minutes de temps de plan, avec le rythme de la
-  fenêtre ou le rythme de toutes les mises à jour.
+  fenêtre ou le rythme de toutes les mises à jour. La carte **Forecast finish (pace so far)** prend le SPI(t),
+  ou le SPI(t) depuis la Baseline quand des travaux étaient en cours à sa création ;
+  **Forecast finish (plan's pace)** prend un rythme de 1.
 - **Entonnoir** : les activités mesurées de l'Earned Schedule (22) et les semaines de chaque rythme.
   La démonstration donne 2027-06-06 et 2027-05-02.
 - **Cible et statut** : aucune ; `n/a` sans ES, une fois ES = PD, ou sans rythme supérieur à 0.
@@ -2151,6 +2204,21 @@ flowchart TD
 - **Code** : `analysis/against_baseline/evm.py`, `baseline_changes`, `copied_lag`, `schedule_gap_by_status`.
 - **Pour approfondir** : Formules 3.
 
+### SPI et SPI(t) depuis la Baseline
+
+- **Identifiant** : `gains_since_baseline` (`ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min`) ; cartes **SPI
+  since the baseline** (SPI depuis la Baseline) et **SPI(t) since the baseline**.
+- **Affichage** : page **Earned value**, section **Since the baseline was made** (Depuis la création de la Baseline).
+- **Formule** : (EV − EV₀) / (PV − PV₀) et (ES − ES₀) / (AT − AT₀), les valeurs en ₀ lues à la Data Date du projet
+  Baseline lui-même, sur les tâches que la mise à jour porte.
+- **Entonnoir** : la Baseline de la démonstration a été créée avant tout travail : la section n'est pas affichée.
+- **Cible et statut** : aucune ; non affichée avec les dates planifiées, avec une Baseline datée du jour de la mise à
+  jour ou après, ou quand rien n'était prévu ni acquis à cette date.
+- **Prérequis** : une Baseline avec une Data Date.
+- **Source** : DCMA-EA PAM 200.1, 3.1.2.1 (over target baseline), pour le SPI ; xerscope pour le SPI(t).
+- **Code** : `analysis/against_baseline/ev_since_baseline.py`, `gains_since_baseline`.
+- **Pour approfondir** : Formules 3.
+
 ## Tendance des jalons
 
 La tendance des jalons suit la date prévisionnelle de chaque jalon, et de toute activité choisie,
@@ -2180,18 +2248,24 @@ d'une mise à jour à la suivante.
 - **Identifiant** : `slip_wd`, colonne **Slip since first (wd)** (Glissement depuis la première, en
   wd) ; `last_week_wd` ; `deleted`.
 - **Affichage** : page **Milestone trend**, section **Slippage** (Glissement), et dernier point de
-  chaque ligne du graphique.
+  chaque ligne du graphique. Avec une Baseline, la section ajoute **BL date** (`bl_date`),
+  **Against baseline (wd)** (`baseline_wd`) et **Against the plan before (wd)** (`plan_before_wd`).
 - **Formule** : `slip_wd` = −(jours ouvrés de la première prévision à la dernière prévision),
   arrondi à 0,1 wd. `last_week_wd` est la même chose entre les deux dernières mises à jour : 0 avec
   une seule mise à jour, vide pour un jalon absent de la dernière mise à jour, ou connu d'une mise à
   jour antérieure et absent de l'avant-dernière. Les deux sont sur le
-  calendrier propre au jalon, tel que la dernière mise à jour le définit.
+  calendrier propre au jalon, tel que la dernière mise à jour le définit. `bl_date` est le début (jalon
+  de début) ou la fin du jalon dans la Baseline ; `baseline_wd` = −(jours ouvrés de cette date à la
+  dernière prévision) ; `plan_before_wd` est la même chose face à la Baseline en vigueur avant, quand
+  une mise à jour antérieure était lue sur une autre.
 - **Entonnoir** : les jalons de la tendance (4). La démonstration donne −15.0 wd et −2.0 wd pour
-  `M9999`, et 0.0 wd pour `M1000`.
+  `M9999`, et 0.0 wd pour `M1000`. Face au premier fichier, `M9999` affiche **BL date** 2027-03-08 et
+  −15.0 wd.
 - **Cible et statut** : aucune.
 - **Prérequis** : la série.
 - **Source** : xerscope.
-- **Code** : `analysis/updates/progress.py`, `milestone_slips`.
+- **Code** : `analysis/updates/progress.py`, `milestone_slips`, `milestones_against_baseline` ;
+  `analysis/against_baseline/evm.py`, `plan_before`.
 - **Pour approfondir** : Formules 4.
 
 ## PPC et avancement
@@ -2269,7 +2343,7 @@ flowchart TD
   travail ouvert, et quand des Activity ID ont changé.
 - **Source** : Last Planner System, PPC = réalisé / planifié, pour PPC Finish ; xerscope pour PPC
   Start et PPC W/W−1.
-- **Code** : `analysis/updates/progress.py`, `ppc_series`, `percent_kept`.
+- **Code** : `analysis/updates/progress.py`, `ppc_series`, `ppc_counts`, `percent_kept`.
 - **Pour approfondir** : Formules 4.
 
 ### Jalons engagés et travail non planifié
@@ -2314,6 +2388,23 @@ flowchart TD
 - **Source** : Hamzeh, Ballard et Tommelein (2012), Tasks Anticipated et Tasks Made Ready ; xerscope
   pour les horizons de 4 et 8 mises à jour et pour l'engagement pris comme unité.
 - **Code** : `analysis/updates/progress.py`, `planned_for_week`, `lookahead_series`.
+- **Pour approfondir** : Formules 4.
+
+### Ce que demande la Baseline
+
+- **Identifiant** : `dates_asked_funnel` : `bl_date`, `forecast_now`, `baseline_wd`, `outlook`, `overdue` ; cartes
+  **Finishes within 4 weeks** (Fins sous 4 semaines), **Starts within 4 weeks** (Débuts sous 4 semaines) et
+  **Already overdue** (Déjà en retard).
+- **Affichage** : page **PPC & progress**, section **What the baseline asks for in the next four weeks**.
+- **Formule** : les débuts et les fins que la Baseline date dans les 28 jours après la Data Date, et ceux datés de
+  ce jour ou d'avant qui sont encore ouverts ; jalons et level of effort exclus. Une carte lit les dates faites, à
+  l'heure ou en retard dans les quatre semaines / les dates demandées. `baseline_wd` = −(jours ouvrés de la date de
+  la Baseline à celle de la mise à jour), sur le calendrier de la tâche.
+- **Entonnoir** : démonstration : fins 4 / 7, débuts 5 / 6, déjà en retard 5.
+- **Cible et statut** : aucune.
+- **Prérequis** : une Baseline et une Data Date.
+- **Source** : xerscope ; ni P6 ni le PAM ne définissent cette liste.
+- **Code** : `analysis/against_baseline/baseline_lookahead.py`, `dates_asked_funnel`, `late_funnel`.
 - **Pour approfondir** : Formules 4.
 
 ### Avancement par activité
@@ -2380,7 +2471,8 @@ mise à jour de comparaison.
 - **Identifiant** : `finish_date` ; `finish_shift_wd` ; `finish_shift_since_first`.
 - **Affichage** : page **Overview**, son titre et la ligne dessous, graphique **Forecast finish by
   update** (Fin prévisionnelle par mise à jour) et tableau **Updates loaded** (Mises à jour chargées) ;
-  `xerscope info FOLDER` pour `forecast_finish` et `finish_shift_wd`.
+  `xerscope info FOLDER` pour `forecast_finish` et `finish_shift_wd` ; sur la page **Earned value**, carte
+  **Forecast finish (P6)**, le Finish le plus tardif des tâches affichées.
 - **Formule** : la fin prévisionnelle est le Finish le plus tardif des activités. `finish_shift_wd`
   = −(jours ouvrés de la fin prévisionnelle de la mise à jour précédente à celle de cette mise à
   jour), sur le calendrier du projet de cette mise à jour, non arrondi. Le déplacement depuis la

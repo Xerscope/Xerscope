@@ -111,6 +111,10 @@ identical (0 differ). P6 26.8 is not measured on it.
 
 ## Checks and earned value
 
+- [ ] Two baselines that differ: no report of what differs (tasks added and removed, columns moved, effect on
+      BAC, PV and the tasks due), between the candidates of an undecided update, or for a baseline picked or
+      used as the fallback while the export holds the one the update names. **Compare the baselines before
+      choosing** measures the latest update only.
 - [ ] Anonymised copy: costs are written 0, so DCMA-10 reads a task loaded by cost alone as not loaded. Either
       write 1 in place of a non-zero cost, or keep the exception (maintainer).
 - [ ] **Assignment actual and remaining cost of a P6 XML export** (`xer/pmxml.py`, `_assignment_rows`): not read
@@ -196,8 +200,9 @@ identical (0 differ). P6 26.8 is not measured on it.
 
 ## App
 
-- [ ] Not reachable by AppTest: the upload path (`file_uploader`) and a WBS row selection
-      (`on_select`); both are checked by hand before a release.
+- [ ] Not reachable by AppTest: a row selection handled by a callback (`ui.table` with
+      `pick_task`, on the Task details page): a selection set in the session state does not run
+      the callback. Checked by hand before a release.
 - [ ] Memory per loaded file: a synthetic 43 MB export (97,121 activities) holds about
       0.65 GB parsed, plus its raw bytes in session state. This sets how many weeks fit under
       the host's memory cap (docs/deploy.md §7): drop the bytes once parsed.
@@ -236,8 +241,7 @@ identical (0 differ). P6 26.8 is not measured on it.
       package once a Tailscale release ships its fix. No scan exception is kept: a finding with a
       fix that Alpine does not ship yet turns `deploy` red until it does.
 - [ ] Verify on the new host: the two nodes start on `xerscope-tailscale` (v1.106.6)
-      and keep their state; the package `xerscope-tailscale` is public like the two others
-      (docs/deploy.md §2).
+      and keep their state.
 - [ ] Pillow is left out of the lockfile (`exclude-dependencies`, `pyproject.toml`): 13.0.0 carries
       CVE-2026-137940 without a fix. Drop the line once a fixed release is a week old, or before a page
       shows a picture (`tests/test_docker.py` refuses one until then).
@@ -251,8 +255,7 @@ identical (0 differ). P6 26.8 is not measured on it.
       are renamed, a cache folder is needed, and the way back to v2 is a restored backup. The routes that
       `deploy/Caddyfile.auth` closes and redacts are to be read again first. Best done before the new host's
       first start, which then has nothing to migrate.
-- [ ] Verify on the new host: the packages `xerscope-oauth2-proxy` and `xerscope-pocket-id` are public, and
-      the readers' accounts and passkeys work on `xerscope-pocket-id` (the same v2.19.3).
+- [ ] Verify on the new host: the readers' accounts and passkeys work on `xerscope-pocket-id` (the same v2.19.3).
 - [ ] Caddy image: `deploy/caddy/Dockerfile` upgrades busybox, ssl_client, libcrypto3 and libssl3 over the
       caddy:2.11.9 base (CVE-2026-140044, CVE-2026-38754, CVE-2026-124747, CVE-2026-107494,
       CVE-2026-124709); drop the line once
@@ -306,8 +309,8 @@ identical (0 differ). P6 26.8 is not measured on it.
 
 ## Structure (only once the above is done, at constant output)
 
-- [ ] Complexity hotspots still above 10 (`ruff check src --select C901`): `_code_items` 15
-      (`analysis/ask/lexer.py`), `_parse_metric` 12 (`analysis/quality/standards.py`).
+- [ ] Complexity hotspot still above 10 (`ruff check src --select C901`): `apply_baseline_choice` 11
+      (`app/baseline/baseline_warnings.py`).
 - [ ] Duplications: `set_index("task_code")` in 18 places where `Snapshot.by_code` could
       serve; three changelog row builders (`_change`, `assignment_change` inside
       `_assignment_changes`, `_relationship_change`).

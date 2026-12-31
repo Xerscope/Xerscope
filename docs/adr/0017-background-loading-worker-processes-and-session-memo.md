@@ -161,7 +161,8 @@ Negative:
 ## Verification
 
 - `tests/test_reading.py::test_worker_count_follows_the_variable_and_never_exceeds_the_files`,
-  `::test_worker_count_never_exceeds_two`, `::test_an_unusable_variable_falls_back_to_the_default`,
+  `::test_a_value_above_two_is_followed_up_to_one_process_per_core`,
+  `::test_without_the_variable_two_files_at_most_are_read_at_once`, `::test_an_unusable_variable_falls_back_to_the_default`,
   `::test_every_file_is_read_as_one_after_the_other`, `::test_a_stop_drops_the_files_not_started`,
   `::test_a_worker_does_not_run_the_app_script`, `::test_an_unreadable_file_is_named_and_the_others_load`,
   `::test_no_file_is_lost_when_a_worker_cannot_hand_it_back`.

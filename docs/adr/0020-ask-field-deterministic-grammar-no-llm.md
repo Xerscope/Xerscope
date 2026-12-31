@@ -71,7 +71,7 @@ A sentence of which nothing was understood but words were left out keeps no row,
 row.
 
 **The answer is a trace and a template.** The page runs the filter as a `populations.Funnel`
-(`ask/funnel.py:apply`): one named step per filter understood, source `"ask"` (ADR-0010). The
+(`ask/funnel.py:apply`; since ADR-0042, `ask/proposals.py:funnel_of`): one named step per filter understood, source `"ask"` (ADR-0010). The
 caption (`query.funnel_line`) and the "Population, step by step" table are the funnel; the count is
 the last step's `left`. `query.answer` says it in one sentence from a template over columns of the
 frame: the count, what was asked, the worst total float and the latest finish. Each understood
@@ -85,8 +85,9 @@ the grammar cannot name), with a lexicon folder (`--lexicon`) and on the anonymi
 file (`--anonymize`). `tests/ask/dev.toml` holds the sentences the grammar was tuned on;
 `tests/ask/heldout.toml` sentences written before the grammar was run on them, never used to tune
 it; `tests/ask/cases.toml` the grammar cases with hand-written filters.
-`tests/test_ask_bench.py` holds the floors: `FLOORS = {"dev": 1.00, "heldout": 1.00}` and
-`UNDERSTOOD = 1.00`; a change that lowers one fails.
+A test held the floors: `FLOORS = {"dev": 1.00, "heldout": 1.00}` and
+`UNDERSTOOD = 1.00`; a change that lowers one fails. ADR-0042 removed the command, these sentence files and
+their floors.
 
 **No model, no network.** The model client, its prompts and schema, `ask-bench --url / --key /
 --ca / --summary` and the compose service were removed (`100f201`). No module of `src/` imports a
@@ -100,8 +101,8 @@ Positive:
   what each understood word removed.
 - The grammar answers in milliseconds on the whole lexicon, on the NAS CPU, with no container,
   model file or network access.
-- Its accuracy is a number the suite holds: a change cannot lower the dev, held-out or cases
-  floors.
+- What it reads is held by the suite: since ADR-0042, the steps of the sentences of
+  `tests/golden/ask.json`.
 
 Negative:
 
@@ -109,27 +110,24 @@ Negative:
   lexicon (ADR-0021); the generic test lexicon is `tests/asklex.py`.
 - Every new sentence shape is grammar code in `analysis/ask/` (CONTRIBUTING.md: "A word or phrase
   of the Gantt Ask field" goes there, never in a page).
-- A new model measurement needs a measurement client again: `ask-bench` scores the grammar only
-  ([docs/backlog.md](../backlog.md), "App": "Gantt "Ask", a model", which lists what would change
-  the measurement).
+- A new model measurement needs a measurement client again ([docs/backlog.md](../backlog.md),
+  "App": "Gantt "Ask", a model", which lists what would change the measurement).
 
 ## Verification
 
-- `tests/test_ask_bench.py::test_share_of_sentences_right_never_drops` (dev and held-out floors),
-  `::test_share_of_the_grammar_cases_understood_never_drops`,
-  `::test_coverage_names_what_a_file_needs_in_its_lexicon`.
-- `tests/test_fuzz_ask.py::test_any_sentence_is_read_applied_and_answered`,
-  `::test_every_phrase_of_the_grammar_alone_is_read_applied_and_answered`,
+- `tests/test_query.py::test_the_sentences_of_the_golden_file_give_the_same_filters`,
+  `::test_a_misspelt_word_is_offered_and_never_picked`,
+  `::test_a_word_of_the_grammar_that_filters_nothing_is_named`,
+  `::test_no_lexicon_file_is_packaged_or_tracked_under_src`.
+- `tests/test_fuzz_ask.py::test_any_sentence_is_read_and_filtered`,
+  `::test_every_phrase_of_the_grammar_alone_is_read_and_filtered`,
   `::test_the_sentences_use_the_grammar_of_both_languages` (Hypothesis; `HYPOTHESIS_PROFILE=ci`
   runs 1000 examples).
-- `tests/test_query.py::test_filter_runs_as_a_funnel_of_named_steps`,
-  `::test_an_unknown_word_gets_the_closest_labels_and_can_be_taught`,
-  `::test_a_clause_holding_an_unknown_word_is_not_applied_and_is_named`,
-  `::test_no_lexicon_file_is_packaged_or_tracked_under_src`.
 - `tests/test_ask_limits.py` (a sentence naming many nodes, and the labels offered for unknown
-  words, each under a second on a large file); `tests/test_ask_ambiguous_codes_blind.py`,
-  `tests/test_ask_value_two_types_blind.py` (the question asked back).
-- `tests/test_app.py::test_gantt_ask_asks_which_code_value_then_filters_on_the_one_clicked`.
+  words, each under a second on a large file).
+- A word with several readings (ADR-0042):
+  `tests/test_query.py::test_a_value_two_code_types_hold_is_a_reading_per_type_and_one_alone_once_the_type_is_said`,
+  `tests/test_app.py::test_gantt_ask_lists_each_code_value_of_a_name_and_filters_on_the_one_picked`.
 - `tests/test_docker.py::test_nothing_in_src_reaches_the_network` (no `urllib`, `socket`,
   `http.client`, `requests`, `httpx`, `aiohttp` or `websocket` import in `src/xerscope`).
 

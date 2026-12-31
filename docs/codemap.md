@@ -394,7 +394,7 @@ every cited file exists.
 | DCMA-12 or DECM 06A401a disagrees with the network | `analysis/schedule/cpm.py` (`critical_path_test`), `analysis/quality/rules.py` (`critical_path_output`) | `test_rules.py`, `test_cpm.py` |
 | A check counts the wrong activities | the rule's module (`analysis/quality/p6/check_schedule.py`, `analysis/quality/dcma/fourteen_point.py`, `analysis/quality/decm/schedule_metrics.py`, `analysis/quality/integrity.py`), the helpers in `analysis/quality/rules.py` and `analysis/schedule/populations.py` | `test_rules.py`, `test_rules_funnel_*.py`, `test_p6_check_schedule.py` |
 | A standard TOML is accepted with a bad value, or refused with a good one | `analysis/quality/standards.py` (`parse_standard`), `analysis/quality/rules.py` | `test_calendar_and_standards.py` |
-| The explanation, formula or verdict of a check reads wrong | `analysis/quality/explain.py` (`READINGS`), `app/page/explanation_panel.py` | `test_explain.py`, `test_readings.py` |
+| The explanation, formula or verdict of a check reads wrong | `analysis/quality/explain.py` (`explain`), `analysis/readings.py` (`READINGS`), `app/page/explanation_panel.py` | `test_explain.py`, `test_readings.py` |
 | Earned value, PV or SPI is wrong; Earned Schedule moves | `analysis/against_baseline/evm.py` (`pv_curve`, `earned_schedule`) | `test_earned_schedule.py`, `test_evm_weekly.py`, `test_ev_contracts.py` |
 | The Earned value page fails or its caption reads wrong | `app/views/earned_value.py` | `test_earned_value_page.py`, `test_app.py` |
 | PPC, MTA or a milestone slip is wrong | `analysis/updates/progress.py` (`ppc_series`, `milestone_slips`) | `test_weekly.py`, `test_ppc_blind.py`, `test_ppc_page.py` |

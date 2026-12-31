@@ -42,29 +42,21 @@ fails where the network is closed; the app otherwise sends nothing out (ADR-0024
 (`XERSCOPE_SYNC_LOAD=1`), opens it in headless Chromium (playwright) and runs axe-core with the
 tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` (`TAGS`) on:
 
-- the files window, and the sidebar's Files line under the pointer once the files are read;
-- each URL path of `PAGES`, reached through the sidebar's navigation link, at a desktop
-  (1440 × 900) and a phone (390 × 844) width (`WIDTHS`). `PAGES` holds 11 paths: `""`
-  (Overview), `gantt`, `activity`, `health`, `audit`, `changelog`, `earned_value`, `milestones`,
-  `ppc`, `export`, `debug`;
-- all of it in the light and the dark theme (`THEMES`): 2 × (2 + 11 × 2) = 48 states when every
-  path has a link.
-
-`PAGES` was written with the script (`0f57291`, 2026-11-13). The app's navigation
-(`streamlit_app.py`) no longer matches it: the Activity page was removed on 2026-11-21
-(`e51f2dd`), so no link ends in `/activity`, and the Delay analysis page added on 2026-11-19
-(`c870926`, `views/forensics.py`, path `forensics`) is not in the list (Consequences).
+- the Files window, the Baseline window, and the sidebar's Files line under the pointer once the
+  files are read;
+- the keyboard focus mark on each entry of the menu and each tab of a section;
+- each page of `PAGES` (15 paths), opened by its address (`open_by_address`), at a desktop
+  (1440 × 900) and a phone (390 × 844) width (`WIDTHS`);
+- all of it in the light and the dark theme (`THEMES`): 2 × (4 + 15 × 2) = 68 states.
 
 A finding is a rule and the element it names; `KNOWN` lists, by rule and the `data-testid` of the
-element or an ancestor, the findings that are Streamlit's own markup (three entries: the `list`
-and `listitem` rules on `stSidebarNavItems`, the `target-size` of the clear button in
-`stMultiSelect`). The run fails on any finding `KNOWN` does not cover, on a `KNOWN` entry no
+element or an ancestor, the findings that are Streamlit's own markup (none today). The run fails on any finding `KNOWN` does not cover, on a `KNOWN` entry no
 state shows any more (the list must not outlive its reason), and when axe-core does not report a
 button without a name planted in the page (a run that sees nothing proves nothing). axe-core is no
 dependency of the repository: the script reads `axe.min.js` from where npm put it and refuses it
 unless its SHA-256 is `AXE_SHA256`, the 4.14.0 build (4.12.1 does not report the 4.43:1 caption
 contrast). Not seen: what axe-core cannot decide (text over an overlay), the table cells (drawn on
-a canvas), the text inside the charts, and states behind a click other than the files window.
+a canvas), the text inside the charts, and states behind a click other than the two windows.
 
 **When it runs.** `.github/workflows/accessibility.yml`: every Monday (06:23 UTC) and by hand,
 never on a pull request or a push, outside `tests.yml`, with a 20-minute timeout. It runs
@@ -113,13 +105,11 @@ Positive:
 Negative:
 
 - A regression on a page is reported up to a week after its merge, not on its pull request.
-- `KNOWN` tracks Streamlit's markup: a Streamlit upgrade that changes it turns the run red until
-  the list is updated.
+- A Streamlit upgrade whose markup brings a finding turns the run red until it is fixed or listed
+  in `KNOWN`.
 - A new colour must hold 3:1 on four backgrounds; the categorical palette stops at six series.
 - The latin subset leaves other scripts to the fallback family.
-- `PAGES` is a list kept by hand and no test compares it with the navigation: it still names
-  `activity` and lacks `forensics` (Decision). Follow-up: align it with the pages of
-  `streamlit_app.py` (or derive it from them) and rerun the workflow.
+- `PAGES` is a list kept by hand and no test compares it with the navigation.
 
 ## Verification
 

@@ -181,7 +181,8 @@ dates on the earned value basis "planned dates", else its current dates, actual 
 alone when the file holds no project node (`analysis.schedule.baseline.baseline_name`; Oracle P6 help, Create a
 baseline and Maintain Baselines dialog box). An update whose `use_project_baseline_flag` is N measures
 earned value against each user's primary baseline in P6 (Project Details > Settings), which the file does
-not carry: the sidebar says so in one line and xerscope reads the project baseline. The sidebar choice "Baseline in each file" is the default when a ticked file has one; a file
+not carry: the sidebar says so in one line and xerscope reads the project baseline. The Baseline window chooses nothing beforehand, save the file
+`XERSCOPE_BASELINE` names. With "Baseline in each file", a file
 without one has no baseline for that update (checks that need one are n/a), stated in the window's Selection details.
 The memo key holds the project each file names and the fallback. In that mode a second selector, "When a file
 has no baseline" (a separate baseline file, a loaded update, the planned dates, None; None by default, never
@@ -201,7 +202,7 @@ updates have the choice, planned dates apart and save those read on a baseline p
 baseline. The candidates are those of the versions around the project and of the versions of the update's own status
 date added after it (`undecided_candidates`); the one all of these last hold is suggested, never applied without the
 user (`suggested_candidate`), and the window gives on demand the SPI of the update on each (`measures_by_baseline`). `Baseline.kind` says how the baseline relates to
-its update (`analysis.schedule.baseline.KIND_*`: in file, exact, probable, chosen, fallback, planned, series) and
+its update (`analysis.schedule.baseline.KIND_*`: in file, exact, probable, chosen, fallback, planned, picked, none) and
 `found_by` what found it; every path that builds a Baseline in the app sets both, and `baselines.kind_of` is the
 one classifier the banner, the sidebar and the Debug page read. A baseline of the export that cannot be read leaves its
 update without one and is named in the sidebar (`_export_read_errors`). The Baseline section of the window

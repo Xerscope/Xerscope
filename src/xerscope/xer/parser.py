@@ -211,27 +211,27 @@ class _Table:
         if self.rows is None:
             self.unlabelled += 1
             return
-        values = self._values(parts, self.rows.width)
+        values = self._values(parts, self.rows)
         seen = self.seen
         intern = seen.setdefault if len(seen) < INTERNED_PER_TABLE else seen.get
         self.rows.add([intern(value, value) for value in values])
 
-    def _values(self, parts: list[str], width: int) -> list[str]:
+    def _values(self, parts: list[str], rows: _Rows) -> list[str]:
         """The fields of a %R line for the table's columns: a short row is padded by the block, a long
-        one cut to ``width`` and counted when what is cut is not blank."""
+        one cut to the width of ``rows`` and counted when what is cut is not blank."""
         if self.picked is not None:
             return [parts[position] if position < len(parts) else "" for position in self.picked]
         values = parts[1:]
-        if len(values) <= width:
+        if len(values) <= rows.width:
             return values
-        if any(value.strip() for value in values[width:]):
-            self._count_long_row()
-        return values[:width]
+        if any(value.strip() for value in values[rows.width :]):
+            self._count_long_row(rows.count)
+        return values[: rows.width]
 
-    def _count_long_row(self) -> None:
-        """Count the %R line being read as too long, and note where the first one is."""
+    def _count_long_row(self, rows_before: int) -> None:
+        """Count the %R line being read as too long, and note where the first one is, ``rows_before`` in its block."""
         if not self.long_rows:
-            self.first_long_row = sum(len(frame) for frame in self.frames) + self.rows.count + 1
+            self.first_long_row = sum(len(frame) for frame in self.frames) + rows_before + 1
         self.long_rows += 1
 
     def _line_warnings(self) -> list[str]:

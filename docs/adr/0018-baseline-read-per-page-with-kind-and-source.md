@@ -124,11 +124,11 @@ Negative:
 
 ## Verification
 
-- `tests/test_baseline_per_page.py::test_health_audit_and_gantt_read_the_baseline_assigned_in_the_update_under_a_series_choice`,
-  `::test_earned_value_reads_the_origin_then_the_update_s_own_baseline_in_the_p6_view`,
-  `::test_the_switch_changes_nothing_under_a_series_choice`,
-  `::test_a_probable_origin_keeps_the_warning_on_the_earned_value_page`,
-  `::test_on_the_demo_the_earned_value_page_reads_the_first_update_as_origin`.
+- `tests/test_baseline_per_page.py::test_health_audit_and_gantt_read_the_baseline_assigned_in_the_update_whatever_is_picked`.
+  Earned value and the default choice follow [ADR-0039](0039-each-update-on-its-own-baseline.md):
+  `::test_earned_value_reads_each_update_on_its_own_baseline`,
+  `::test_a_picked_baseline_applies_to_the_latest_update_alone`,
+  `::test_a_probable_baseline_warns_on_its_own_update_only`.
 - `tests/test_file_baseline.py::test_a_baseline_held_by_the_file_is_marked_in_file`,
   `::test_the_sidebar_defaults_to_the_baseline_in_the_file_and_the_panel_names_it`,
   `::test_the_fallback_selector_defaults_to_none_and_is_shown_with_the_file_mode`,

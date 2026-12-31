@@ -39,11 +39,11 @@ What the app cannot do today, with the code that sets the limit:
    session ends, the movements are gone. An activity's history over twenty weeks means twenty
    files parsed and nineteen comparisons. An activity renumbered between two updates reads as
    deleted plus added (`analysis/updates/progress.py:renumbered` docstring).
-4. **P6 does not keep this history either.** The plan of 2026-12-09 says P6 keeps only the
-   performance periods it stores ("Store Period Performance": past-period actuals per financial
-   period). It keeps no field-level record of what moved between two updates. xerscope reads no
-   period table: a search of `src/` for `TASKFIN` or `TRSRCFIN` finds nothing. This study did not
-   read the Oracle help page behind that statement, so it stays an open question (§9, Q9).
+4. **P6 does not keep this history by default.** It keeps the performance periods it stores
+   ("Store Period Performance": past-period actuals per financial period). A field-level record of
+   old and new values exists only in the P6 database, when an administrator enables auditing
+   ([Oracle P6 EPPM help, audit data](https://docs.oracle.com/cd/G48897_01/p6help/en/102813.htm)).
+   xerscope reads no period table: a search of `src/` for `TASKFIN` or `TRSRCFIN` finds nothing.
 
 What is not a problem: the engine. The parser and its load contract (ADR-0002), the model, the CPM
 (ADR-0007) and the rules (ADR-0009) are the validated part. No option below needs to change a
@@ -267,7 +267,5 @@ only where its snapshots come from changes.
    that the app is unavailable until then?
 8. Does the 2026-11-24 purge policy apply unchanged to sessions on an archive deployment
    (proposed: yes)?
-9. P6 period performance: confirm, from the Oracle help, that P6 keeps only stored period values
-   and no field-level history. Should the journal ever read `TASKFIN` / `TRSRCFIN`?
-10. ADR number: 0032 is the next free number on `main`. An unmerged branch may claim it first.
-    Renumber on merge if so.
+9. Should the journal ever read `TASKFIN` / `TRSRCFIN` (P6's stored period values, §1)?
+10. ADR number: settled, the record is ADR-0032.

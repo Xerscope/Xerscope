@@ -9,8 +9,9 @@ its users only with a new major version.
 For what the product does today, in plain words, read [What xerscope became in 2026](docs/whats-new.md).
 
 A release is a git tag `vX.Y.Z` (`vX.Y.Z-rc.N` for a candidate) on `main`, cut by the maintainer after the version and date
-below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xerscope/xerscope:X.Y.Z`
-`xerscope-caddy:X.Y.Z` and `xerscope-tailscale:X.Y.Z` with their provenance (docs/deploy.md §7).
+below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xerscope/xerscope:X.Y.Z`,
+`xerscope-caddy:X.Y.Z`, `xerscope-tailscale:X.Y.Z`, `xerscope-oauth2-proxy:X.Y.Z` and
+`xerscope-pocket-id:X.Y.Z` with their provenance (docs/deploy.md §7).
 
 ## [Unreleased]
 
@@ -295,6 +296,12 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - CPM: task-dependent work with an expected finish behind an FF / SF link is sized from the expected finish before the
   link moves it, where it has an FS / SS predecessor and the link does not already hold its start; without one it
   keeps its remaining duration when the expected finish falls before the early start.
+- Deployment documents, made true to the stack and the app. The five image packages are private: a host runs
+  `docker login ghcr.io` (docs/deploy.md §2). `gh attestation verify` names the repository and the signer workflow. A
+  new URL prefix needs the new callback URL in Pocket ID. The order of the installation is §4, §5, §3, §6. A final
+  release moves `latest`, a candidate does not. A leaked ACME account key: deactivate the account before deleting the
+  key. The node keys do not expire; a test for the tailnet policy is given. The IT guides list the app's environment
+  variables, the Dalux export, the memory caps of option B and the time to fix of SECURITY.md.
 - Delay analysis and Changelog: a remaining duration decreased while the Physical % complete did not move is a
   revision of the durations, no longer progress, and has its "remaining duration cut" row. A cut with no progress
   reported was credited to progress. Level of effort and the Duration and Units % complete types are unchanged. On the
