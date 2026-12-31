@@ -1537,14 +1537,14 @@ work is in [docs/backlog.md](backlog.md).
 ### What xerscope does not model
 
 The recalculation does not model resource leveling, multiple float paths (dates and float are
-unaffected, but the float path numbers are not computed) or relationships to projects that are
+calculated, but the float path numbers are not) or relationships to projects that are
 not in the file. A file that uses them can show differences that are not errors of the file.
 `recalc` and the **Debug** page warn when a file looks leveled. A working period that crosses
 midnight counts no work, with a note.
 
 That the result equals P6's is not something the code proves. It is measured against schedules
 computed by P6 Professional 23.12.1, with a floor per reference set that the tests enforce; the
-lowest floor is 99.0% of stored values reproduced. For the conventions that no reference file
+lowest floor is 99.9% of stored values reproduced. For the conventions that no reference file
 settles, see [docs/cpm.md](cpm.md#conventions-no-reference-file-settles).
 
 Earned value has the following limits, detailed in

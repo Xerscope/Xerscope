@@ -18,7 +18,6 @@ from xerscope.crosscheck import (
     driving_crosscheck,
     edge_on_another_calendar,
     settled_activities,
-    ss_lead_from_held_start,
 )
 from xerscope.xer.pmxml import XmlBaseline
 
@@ -42,5 +41,4 @@ _ = [
     driving_crosscheck,  # tests/test_crosscheck_mpxj.py
     edge_on_another_calendar,  # tests/test_scale_random_network.py: the activities of an open question
     settled_activities,  # tests/test_scale_random_network.py: the activities of a rule P6 settled
-    ss_lead_from_held_start,  # tests/test_scale_random_network.py: the activities of an open question
 ]

@@ -63,12 +63,14 @@ def float_type_p6_held(record: dict) -> str | None:
 
 def _apply_p6_import(raw, path: Path) -> list[str]:
     """Apply what P6 held after its import (p6-imported/<case>.json) to the raw tables: the float
-    type where the record tells it, and the sizing of resource-dependent work. Returns the task
+    type where the record tells it, the end of the float paths P6 held, and the sizing of
+    resource-dependent work. Returns the task
     codes P6 re-sized (their dates are compared on P6's input, not the file's)."""
     if not path.exists():
         return []
     record = json.loads(path.read_text(encoding="utf-8"))
     _write_float_type(raw, float_type_p6_held(record))
+    _write_float_path_end(raw, record)
     resource_dependent = record.get("resource_dependent", {})
     tasks = raw.tables.get("TASK")
     resized: list[str] = []
@@ -98,6 +100,17 @@ def _write_float_type(raw, float_type: str | None) -> None:
     options = raw.tables.get("SCHEDOPTIONS")
     if options is not None and float_type:
         options["sched_float_type"] = float_type
+
+
+def _write_float_path_end(raw, record: dict[str, Any]) -> None:
+    """Name in the schedule options the end of the float paths P6 held after its import: the
+    activity's ``task_id``, empty when P6 held none (it drops an id it cannot resolve); untouched
+    where the record does not tell."""
+    options, tasks = raw.tables.get("SCHEDOPTIONS"), raw.tables.get("TASK")
+    if "float_path_end" not in record or options is None or tasks is None:
+        return
+    ids = tasks.loc[tasks["task_code"] == record["float_path_end"], "task_id"]
+    options["key_activity_for_multiple_longest_paths"] = "" if ids.empty else ids.iloc[0]
 
 
 def _write_as_xer_text(table: pd.DataFrame, rows: pd.Series, columns: dict[str, Any]) -> None:

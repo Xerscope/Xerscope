@@ -50,9 +50,6 @@ UNRESOLVED = {
     "edge_on_another_calendar": "an activity linked to one whose date is written on a period edge "
     "(P6_SETTLED period_edge), on a calendar that works between that edge and the other one (a 10 h day past "
     "an 8 h day's 17:00, 7 days over a weekend): xerscope keeps the written instant, MPXJ takes the other edge",
-    "ss_lead_from_held_start": "an SS lead from started work whose remaining start is held past the data date "
-    "(an unfinished predecessor holds it): xerscope applies the lead from the remaining start, MPXJ binds the "
-    "successor to the remaining start itself",
 }
 
 
@@ -188,32 +185,6 @@ def edge_on_another_calendar(snapshot, comparison: pd.DataFrame) -> set[str]:
 def _own_calendar(snapshot, task_code: str):
     """Return the calendar assigned to the activity."""
     return snapshot.calendar(snapshot.by_code.at[task_code, "clndr_id"])
-
-
-def ss_lead_from_held_start(snapshot) -> set[str]:
-    """Return the activities UNRESOLVED ss_lead_from_held_start names.
-
-    The successors of an SS link with a lead (negative lag) from a started activity whose recalculated
-    remaining start is later than the data date in working time of its own calendar. A started
-    predecessor whose remaining start is the data date (SS leads from started work agree there) and an
-    unstarted one are not named.
-    """
-    from ..analysis.schedule.cpm import schedule
-
-    if snapshot.data_date is None:
-        return set()
-    links = snapshot.relationships
-    status = links["pred_code"].map(snapshot.by_code["status_code"])
-    leads = links[(links["type"] == "SS") & (links["lag_hr"] < 0) & (status == "TK_Active")]
-    if leads.empty:
-        return set()
-    remaining_start = schedule(snapshot).frame["remaining_start"]
-    found = set()
-    for pred_code, succ_code in zip(leads["pred_code"], leads["succ_code"], strict=True):
-        calendar = snapshot.calendar(snapshot.by_code.at[pred_code, "clndr_id"])
-        if calendar.work_hours(snapshot.data_date, remaining_start[pred_code]) > 0:
-            found.add(succ_code)
-    return found
 
 
 def _bound_by(links: pd.DataFrame, code: str, field: str) -> set[str]:
