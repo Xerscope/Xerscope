@@ -11,9 +11,11 @@ import pandas as pd
 import pytest
 from conftest import read_folder
 from streamlit.testing.v1 import AppTest
+from xerkit import todo, xer_text
 
 import xerscope
 from xerscope.analysis.quality.audit import funnel_table, step_rows
+from xerscope.analysis.quality.task_selection import TaskSelection
 from xerscope.analysis.schedule.populations import Funnel
 from xerscope.app.base import ui
 from xerscope.app.page import sets
@@ -95,6 +97,7 @@ TWELVE_TASKS_LEFT_ONE_BY_ONE = """
 import pandas as pd
 import streamlit as st
 from xerscope.analysis.schedule.populations import Funnel
+from xerscope.analysis.quality.task_selection import TaskSelection
 from xerscope.app.page import sets
 
 codes = [f"T{number:02}" for number in range(1, 13)]
@@ -155,3 +158,19 @@ def test_a_step_picked_on_one_check_is_not_picked_on_another(app, standard, pick
     app.selectbox(key=f"audit_check:{standard}").set_value(other).run()
     assert not app.exception
     assert not _has_a_step_picked(app)
+
+
+def test_level_of_effort_sent_to_the_gantt_is_drawn_although_hide_loe_is_on(tmp_path, monkeypatch):
+    """L1 and L2, level of effort, sent as DECM 06A210a sends them: both drawn. Once "Show all" drops them,
+    "Hide LOE" leaves them out again."""
+    loe = [todo(code, task_type="TT_LOE") for code in ("L1", "L2")]
+    links = [("L1", "T", "FS", 0), ("L2", "T", "FS", 0)]
+    (tmp_path / "w1.xer").write_text(xer_text([*loe, todo("T")], links), encoding="utf-8")
+    monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
+    at = read_folder(AppTest.from_file(APP, default_timeout=120).run())
+    at.session_state["gantt_focus"] = TaskSelection("06A210a", ("L1", "L2"))
+    at.switch_page("views/gantt.py").run()
+    assert not at.exception
+    assert _drawn(at)[0] == {"a:L1", "a:L2"}
+    at.button(key="gantt_focus_clear").click().run()
+    assert _drawn(at)[0] == {"a:T"}

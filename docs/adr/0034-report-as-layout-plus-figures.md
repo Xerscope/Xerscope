@@ -34,7 +34,8 @@ from week to week, and stay defensible: a figure in it is the one xerscope calcu
   is replaced, its reasons are kept in the draft and listed, not printed.
 - Reasons are typed in one field per change, 20 at a time. An editable table was tried: it lost keystrokes to the
   app's keyboard shortcuts.
-- The week and the month each keep their own draft.
+- The week and the month each keep their own draft, and so does each project, known by the code of its latest update:
+  an anonymous export knows the names of the files loaded only, so a text written on one project is not shown on another.
 - Anonymous exports apply: names are replaced, and a planner's text that holds a value of the files is refused.
 
 ## Consequences

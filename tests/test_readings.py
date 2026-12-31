@@ -22,7 +22,7 @@ from streamlit.testing.v1 import AppTest
 from test_page_golden import APP, PAGES
 
 import xerscope
-from xerscope.analysis.readings import READINGS
+from xerscope.analysis.readings import READINGS, SECTION_CAPTIONS
 from xerscope.analysis.updates.forensics import STEP_NAMES
 from xerscope.app.base import ui
 
@@ -207,3 +207,14 @@ def test_no_reading_says_that_selecting_a_row_opens_the_task():
     """A selected row brings a button; the button opens the task (ui.table, ``open_task``)."""
     said = [key for key, reading in READINGS.items() if re.search(r"(?i)select a row (to )?open", reading.how)]
     assert not said
+
+
+@pytest.mark.oracle("property")
+def test_the_delay_analysis_texts_say_what_the_two_lines_and_the_bars_hold():
+    """The cases of ``test_forensics``: a delay absorbed every week draws two flat lines, and the split between
+    kinds of revision depends on their order."""
+    lines = READINGS["slip_trend"]
+    assert "rising" not in lines.conclude and "even when both lines are flat" in lines.conclude
+    assert "added" in lines.meaning
+    for text in (SECTION_CAPTIONS["Step by step"], READINGS["half_step"].meaning):
+        assert "in another order" in text.lower()

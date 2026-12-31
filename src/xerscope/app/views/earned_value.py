@@ -54,6 +54,7 @@ from xerscope.analysis.readings import (
     KPI_FORMULAS,
     SPI_WINDOW_READING,
     baseline_change_text,
+    calendar_days_after,
     es_min_max_reading,
     p6_finish_reading,
     schedule_reading,
@@ -223,8 +224,17 @@ def window_text(window: pd.Series | None) -> str:
     if window["baseline_changes"]:
         text += "; the baseline changed in between, each week is read on the plan in force that week"
     if pd.isna(window["es_gain_min"]):
-        text += "; not summed: a week opens on an update without a baseline of its own"
+        text += "; not summed: a week opens on an update without a baseline of its own, or before the plan starts"
     return text + "."
+
+
+def show_weeks_read(since_first: pd.Series) -> None:
+    """Say how many of the weeks loaded the figures over all updates read, and why the others are left out."""
+    weeks, weeks_read = int(since_first["weeks"]), int(since_first["weeks_read"])
+    if weeks == 0:  # the first update: nothing to count
+        return
+    left_out = " A week is not summed when it opens on an update without a baseline, or before the plan starts."
+    st.caption(f"All updates: {weeks_read} of {counted(weeks, 'week')} read.{left_out if weeks_read < weeks else ''}")
 
 
 def copied_lag_notice(lagging: int, behind_hr: float) -> ui.Notice | None:
@@ -335,6 +345,7 @@ def show_earned_schedule(
         formulas=KPI_FORMULAS,
     )
     st.caption(window_text(window))
+    show_weeks_read(since_first)
     st.markdown("**Does it end on the planned finish**")
     ui.kpis(
         [
@@ -359,6 +370,7 @@ def show_earned_schedule(
         ui.fmt_date(schedule.plan_finish),
         schedule.tspi,
         against_p6,
+        calendar_days_after(p6_finish, schedule.plan_finish),
     )
     st.info(reading, icon=":material/schedule:")
     lag_notice = copied_lag_notice(*lag)

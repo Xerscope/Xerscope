@@ -1022,6 +1022,9 @@ def test_earned_value_shows_the_spi_of_the_last_four_weeks_and_the_forecast_fini
     # 15 days of plan gained in the 20 of the four weeks, the same since the first update: pace 0.75
     assert "Last 4 weeks: read from the update of 27 Feb 2026, 4 updates since." in _caption_texts(at)
     assert (card("Pace (4 weeks)"), card("Pace (all updates)")) == ("0.75", "0.75")
+    # the first week opens on the update of 02-20, before the plan starts
+    not_summed = "A week is not summed when it opens on an update without a baseline, or before the plan starts."
+    assert f"All updates: 4 of 5 weeks read. {not_summed}" in _caption_texts(at)
     # the planned finish, 03-20, is passed: no pace holds it
     assert card("TSPI (planned finish)") == "–"
     # the update of 03-06: 7.5 of the plan's 20 days reached in 10, 12.5 left for 10: TSPI 1.25; no update
@@ -1030,6 +1033,11 @@ def test_earned_value_shows_the_spi_of_the_last_four_weeks_and_the_forecast_fini
     at.selectbox(key="ev_snap").set_value(third).run()
     _ok(at)
     assert card("TSPI (planned finish)") == "1.25" and "SPI (4 weeks)" not in [metric.label for metric in at.metric]
+    assert f"All updates: 1 of 2 weeks read. {not_summed}" in _caption_texts(at)  # said without a window too
+    fifth = at.selectbox(key="ev_snap").options[4]  # 03-20: its window opens on 02-20, before the plan starts
+    at.selectbox(key="ev_snap").set_value(fifth).run()
+    _ok(at)
+    assert any("or before the plan starts." in text for text in _caption_texts(at) if text.startswith("Last 4 weeks"))
 
 
 def test_the_help_of_the_spi_over_four_weeks_says_what_it_reads_and_what_it_does_not(app):
@@ -3624,6 +3632,36 @@ def _settings_in_words(at) -> list[str]:
 
 def _toml(at) -> str:
     return next(c.value for c in at.code if c.value.startswith("[[metric]]"))
+
+
+@pytest.mark.oracle("property")
+def test_a_standard_uploaded_again_is_audited_with_its_new_settings(app):
+    """The template standard, then the same id with CUS-06 at 5 days and <= 50%, nothing touched: the form holds
+    the new file's values and no Audit line is drawn. A value then typed survives a visit to another page."""
+    from xerscope.analysis.quality.standards import loads_standard, template_text
+
+    second = template_text().replace("value = 30", "value = 5").replace('target = "<= 10%"', 'target = "<= 50%"')
+    app.session_state["uploaded_standards"] = {"CUSTOM": loads_standard(template_text())}
+    app.switch_page("views/audit.py").run()
+    app.get("button_group")[0].set_value("CUSTOM").run()
+    app.selectbox(key="audit_check:CUSTOM").set_value("CUS-06").run()
+    app.session_state["uploaded_standards"] = {"CUSTOM": loads_standard(second)}
+    app.run()
+    _ok(app)
+
+    def form() -> tuple:
+        value = next(number.value for number in app.number_input if number.label == "value")
+        return value, next(text.value for text in app.text_input if text.label == "Target")
+
+    assert form() == (5.0, "<= 50%")
+    assert "Audit" not in [metric.label for metric in app.metric]
+    next(number for number in app.number_input if number.label == "value").set_value(7.0).run()
+    app.switch_page("views/overview.py").run()
+    app.switch_page("views/audit.py").run()
+    app.get("button_group")[0].set_value("CUSTOM").run()
+    app.selectbox(key="audit_check:CUSTOM").set_value("CUS-06").run()
+    _ok(app)
+    assert form() == (7.0, "<= 50%")
 
 
 @pytest.mark.oracle("property")

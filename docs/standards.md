@@ -451,6 +451,9 @@ the `[[metric]]` table to paste here.
 - [Ballesteros-Pérez et al., "Earned Schedule min-max: Two new EVM metrics for monitoring and controlling projects", Automation in Construction 103 (2019) 279-290](https://doi.org/10.1016/j.autcon.2019.03.016)
   (the Earned Schedule min and max of the Earned value page, [formulas.md](formulas.md) 3.1; not a check)
 - [NDIA PASEG v6.1](https://www.humphreys-assoc.com/?p=13023)
+- [Lipke, "Earned Schedule - Ten Years After", PM World Journal, January 2014](https://www.earnedschedule.com/Docs/Lipke%20Earned%20Schedule%20-%20Ten%20Years%20After.pdf)
+  and ["Examination of the Threshold for the To Complete Indexes", The Measurable News 2016.01](https://www.earnedschedule.com/Docs/MN-Examination%20of%20Threshold%20for%20To%20Complete%20Indexes.pdf)
+  (the TSPI band of the Earned value page; not a check)
 - [xerlock (reference results)](https://github.com/joaompfp/xerlock)
 - **R1**: a P6 Professional Check Schedule report on a real schedule, with the matching XER.
   Confidential: kept by the maintainer outside the repository; the repository cites it by

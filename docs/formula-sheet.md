@@ -1890,12 +1890,14 @@ flowchart TD
 
 - **Identifier**: `weekly_gains` (`ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min`,
   `baseline_changed`); `moving_window`; `gain_ratio`; cards **Pace (4 weeks)** and **Pace (all updates)**.
-- **Shown**: **Earned value** page, section **Earned Schedule**, expander **The weeks of the pace (4 weeks)**.
+- **Shown**: **Earned value** page, section **Earned Schedule**, expander **The weeks of the pace (4 weeks)**; under the pace cards, how many of the weeks loaded **Pace (all updates)**
+  reads.
 - **Formula**: a week is a pair of consecutive updates. Its gains are EV, PV, ES and AT of the
   closing update minus those of the opening update, both read on the baseline of the opening
-  update; AT gained is the time between the two instants AT is read at, so a week opened after
-  completion gains none and has no pace. The window holds the weeks from the latest update dated at least 28 days before the data
-  date. Pace (4 weeks) = Σ ES gained /
+  update and on its tasks that both updates hold and the task code keeps in both (a task deleted or
+  recoded in the week is in neither end); AT gained is the time between the two instants AT is read at, so a week opened after
+  completion gains none and has no pace. The window holds the weeks from the latest update dated at least 28 calendar days before the data
+  date (days compared, not hours). Pace (4 weeks) = Σ ES gained /
   Σ AT gained over the window. Pace (all updates) is the same ratio over every week that holds the
   four gains.
 - **Funnel**: updates (8) → consecutive pairs: weeks (7) → from the update of 2026-09-21: window
@@ -2087,7 +2089,8 @@ flowchart TD
 - **Identifier**: `committed_milestones`; `unplanned_work`.
 - **Shown**: **PPC & progress** page, sections **Milestones committed** and **Unplanned work**.
 - **Formula**: a start milestone commits its Start and a finish milestone its Finish, read as the
-  commitments of the other activities; they are listed and stay out of the PPC counts. Unplanned
+  commitments of the other activities; they are listed and stay out of the PPC counts. Their own
+  count of kept milestones leaves out one deleted since, as the PPC does. Unplanned
   work is the activities of W that are not in W−1, not milestone and not level of effort, with an
   actual start on or before the data date of W.
 - **Funnel**: activities of W−1 (30) → milestone (4) → due by the data date of W (0);
