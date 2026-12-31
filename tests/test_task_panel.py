@@ -6,6 +6,7 @@ import dataclasses
 import pandas as pd
 import pytest
 
+from xerscope.analysis.updates.activity_trail import logic_by_update
 from xerscope.app.page import activity_details, task_panel
 
 
@@ -56,6 +57,16 @@ def test_logic_lists_both_sides_of_each_link(store):
     assert link["succ_code"] in set(as_predecessor.loc[as_predecessor["relationship"] == "Successor", "task_code"])
     expected = (snapshot.relationships["succ_code"] == link["succ_code"]).sum()
     assert (as_successor["relationship"] == "Predecessor").sum() == expected
+
+
+@pytest.mark.oracle("property")
+def test_the_float_picker_says_how_a_link_that_does_not_drive_is_drawn(store, monkeypatch):
+    """The help says what the chart draws: an open point (viz/charts.py), no longer a faded one."""
+    given = {}
+    monkeypatch.setattr(task_panel.st, "multiselect", lambda *_, **options: given.update(options) or [])
+    task_panel.pick_neighbours(logic_by_update(store, "C3020"), "C3020")
+    assert "drawn open where the link does not drive" in given["help"]
+    assert "faded" not in given["help"]
 
 
 def test_resources_are_the_activity_assignments(store):

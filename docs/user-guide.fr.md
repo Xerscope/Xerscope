@@ -876,6 +876,10 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    liste ce qui a changé dans les relations. Pour redimensionner une colonne, faites glisser le bord
    gauche de son titre, ou atteignez ce bord avec `Tab` et utilisez les flèches ; un double-clic lui
    rend sa première largeur.
+   Au clavier, `Tab` atteint les lignes : les flèches haut et bas, `Home` et `End` (Origine, Fin) les
+   parcourent, la flèche droite ouvre une ligne WBS, la flèche gauche la ferme ou remonte à la ligne parente dans
+   la WBS, `Enter` ou `Space` (Entrée, Espace) fait ce que fait un clic. Un clic sur un nom donne aussi les
+   touches aux lignes ; pour faire défiler l'échelle de temps avec les flèches, cliquez dans celle-ci.
 4. Cliquez sur une activité dans le graphique. Elle est tracée en bleu avec la chaîne qui la pilote
    et celle qu'elle pilote, et sa fiche s'ouvre à côté des lignes : ses dates, tout ce qu'elle attend et
    tout ce qu'elle pilote. Cliquez sur l'une de ces activités pour y aller. Quand sa barre est
@@ -883,7 +887,8 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
 5. Pour la logique autour de l'activité, cliquez sur **Open Trace Logic** (Ouvrir Trace Logic) dans la fiche,
    ou maintenez le pointeur appuyé une demi-seconde sur l'activité. Trace Logic prend la page : tous les
    prédécesseurs à gauche, tous les successeurs à droite, une boîte par niveau, repliée en plusieurs colonnes
-   quand ils sont nombreux. Faites glisser n'importe où pour déplacer, tournez la molette ou appuyez sur `+` et `-` pour
+   quand ils sont nombreux. Faites glisser n'importe où pour déplacer, ou cliquez sur les quatre boutons fléchés en
+   bas (une demi-vue par clic) ; tournez la molette ou appuyez sur `+` et `-` pour
    zoomer, **Fit** (Ajuster) pour tout voir. Les deux compteurs **Levels** (Niveaux), **before** (avant) et
    **after** (après), suivent la chaîne jusqu'à six niveaux. Cliquez sur une carte pour suivre cette
    activité, et sur **Previous task** (Activité précédente) pour revenir. Chaque relation porte son type, son
@@ -968,7 +973,9 @@ pas.
 - P6 n'écrit pas son propre indicateur Driving dans un XER. **Driving (P6 dates)** (Directeurs, dates P6)
   applique la règle aux dates enregistrées par P6, sans aucun recalcul. **Driving (recalculated)** (Directeurs,
   recalculés) l'applique aux dates que xerscope recalcule ; les deux ne diffèrent que là où le recalcul
-  diffère de P6. Trace Logic et la fiche d'une tâche utilisent les dates recalculées.
+  diffère de P6. Trace Logic et la fiche d'une tâche utilisent les dates recalculées. Quand xerscope n'a pas
+  d'indicateur (la mise à jour ne peut pas être planifiée, ou le lien est celui d'un Level of effort), Trace
+  Logic écrit **driving not known** (directeur inconnu), jamais **not driving**.
 
 ### Exporter pour Power BI et télécharger des données anonymisées
 
@@ -1485,10 +1492,14 @@ Le tableau suivant liste les raccourcis que déclare l'application.
 | `B` | Toute page, une fois qu'une série est lue | Ouvre la fenêtre **Baseline**. |
 | `Ctrl+Enter` (Ctrl+Entrée) | Fenêtres **Files** et **Baseline** | **Done**. |
 | `Esc` (Échap) | Fenêtres **Files** et **Baseline** | Ferme la fenêtre sans appliquer. |
+| `Esc` (Échap) | Gantt ou **Trace Logic**, une infobulle ouverte | Ferme l'infobulle. Le pointeur peut aussi aller dessus. |
 | `Esc` (Échap) | Gantt en **Full screen** (plein écran) ; **Trace Logic** | Quitte le plein écran ; ferme **Trace Logic**. |
 | `Enter`, `Shift+Enter` (Entrée, Maj+Entrée) | Gantt, champ **Find a task** (Trouver une tâche) | Va au résultat suivant ; au précédent. |
 | `←`, `→` | Gantt, bord d'une colonne atteint avec `Tab` | Déplace le bord. |
 | `Home`, `End` (Origine, Fin) | Gantt, bord d'une colonne atteint avec `Tab` | Donne à la colonne sa largeur minimale ; la largeur que donne un double-clic. |
+| `↑`, `↓`, `Home`, `End` | Gantt et grille **Tasks**, lignes atteintes avec `Tab` | Va à la ligne au-dessus, au-dessous, à la première, à la dernière. |
+| `→`, `←` | Gantt et grille **Tasks**, lignes atteintes avec `Tab` | Ouvre une ligne WBS ou y entre ; la ferme ou remonte à la ligne parente. |
+| `Enter`, `Space` (Entrée, Espace) | Gantt et grille **Tasks**, lignes atteintes avec `Tab` | Ce que fait un clic sur la ligne. |
 | Touches fléchées | **Trace Logic** | Déplacent le dessin. |
 | `+` ou `=`, `-` | **Trace Logic** | Zoom avant ; zoom arrière. |
 

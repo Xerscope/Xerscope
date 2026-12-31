@@ -754,14 +754,17 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
    since the update compared with); solid when driving, dashed when not (see [Driving
    relationships](#driving-relationships)). **Changes** lists what changed in the relationships. To
    resize a column, drag the left edge of its title, or reach the edge with `Tab` and press the
-   arrow keys; a double click gives its first width back.
+   arrow keys; a double click gives its first width back. From the keyboard, `Tab` reaches the rows: the
+   up and down arrows, `Home` and `End` move over them, the right arrow opens a WBS row, the left arrow
+   closes it or goes to the row above it in the WBS, `Enter` or `Space` does what a click does. A click
+   on a name gives the keys to the rows too; to scroll the timeline with the arrows, click in the timeline.
 4. Click an activity in the chart. It is drawn in blue with the chain that drives it and the
    chain it drives, and its sheet opens beside the rows: its dates, all it waits for and all it drives.
    Click one of them to go to it. When its bar is out of view, the timeline moves to it.
 5. For the logic around the activity, click **Open Trace Logic** in the sheet, or hold the pointer down on
    the activity for half a second. Trace Logic takes the page: every predecessor on the left, every
    successor on the right, one box per level, folded into several columns when there are many. Drag anywhere
-   to move, turn the wheel or press `+` and `-` to zoom, **Fit** to see it all. The two **Levels** counters, **before** and
+   to move, or click the four arrow buttons at the foot (half a view a click); turn the wheel or press `+` and `-` to zoom, **Fit** to see it all. The two **Levels** counters, **before** and
    **after**, follow the chain up to six levels. Click a card to trace that activity, and **Previous task** to
    come back. Each relationship carries its type, its lag and its change; the strip on a card has one cell per
    update, full where the activity changed. **History** reads the activity from update to update: its
@@ -835,7 +838,8 @@ Wednesday, A does not drive it.
 - P6 does not write its own Driving flag in an XER. **Driving (P6 dates)** applies the rule to the dates P6
   stored, without any recalculation. **Driving (recalculated)** applies it to the dates xerscope recalculates;
   the two differ only where the recalculation differs from P6. Trace Logic and the sheet of a task use the
-  recalculated dates.
+  recalculated dates. Where xerscope has no flag (the update cannot be scheduled, or the relationship is a
+  level of effort's), Trace Logic says **driving not known**, never **not driving**.
 
 ### Export for Power BI and download anonymised data
 
@@ -1329,10 +1333,14 @@ The following table lists the shortcuts that the app declares.
 | `B` | Any page, once a series is read | Opens the **Baseline** window. |
 | `Ctrl+Enter` | **Files** and **Baseline** windows | **Done**. |
 | `Esc` | **Files** and **Baseline** windows | Closes the window without applying. |
+| `Esc` | Gantt or **Trace Logic**, a tooltip open | Closes the tooltip. The pointer can also move onto it. |
 | `Esc` | Gantt in **Full screen**; **Trace Logic** | Leaves the full screen; closes **Trace Logic**. |
 | `Enter`, `Shift+Enter` | Gantt, **Find a task** field | Goes to the next match; to the previous one. |
 | `←`, `→` | Gantt, edge of a column reached with `Tab` | Moves the edge. |
 | `Home`, `End` | Gantt, edge of a column reached with `Tab` | Gives the column its least width; the width a double-click gives. |
+| `↑`, `↓`, `Home`, `End` | Gantt and **Tasks** grid, rows reached with `Tab` | Moves to the row above, below, first, last. |
+| `→`, `←` | Gantt and **Tasks** grid, rows reached with `Tab` | Opens a WBS row or goes into it; closes it or goes to its parent. |
+| `Enter`, `Space` | Gantt and **Tasks** grid, rows reached with `Tab` | What a click on the row does. |
 | Arrow keys | **Trace Logic** | Move the drawing. |
 | `+` or `=`, `-` | **Trace Logic** | Zooms in; zooms out. |
 

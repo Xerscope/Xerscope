@@ -300,11 +300,14 @@ def _link_words(link) -> dict:
 
 
 def _link(link) -> dict:
-    """Return one link with whether it drives: in the newer update, in the older one when it is deleted."""
+    """Return one link with whether it drives: in the newer update, in the older one when it is deleted.
+
+    None: not known (``links_with_driving``), which the page does not write as "not driving".
+    """
     words = _link_words(link)
     drives = link.driving_before if words["state"] == "deleted" else link.driving
     return words | {
-        "driving": bool(drives),
+        "driving": None if drives is None else bool(drives),
         "drivingChange": _driving_change(link) if words["state"] in ("unchanged", "changed") else "",
     }
 

@@ -735,7 +735,7 @@ def test_the_periods_of_a_window_are_counted_without_laying_them_out(first, last
     cal = WorkCalendar("X", "X", 8, (weekday,) * 5 + ([], []), exceptions)
     assert periods_between(cal, first, last) == count
     if count:
-        assert len(TimeAxis(cal, first, last).starts) == count
+        assert len(TimeAxis(cal, first, last)._window.starts) == count
 
 
 @pytest.mark.oracle("property")
@@ -757,8 +757,8 @@ def test_an_axis_past_the_limit_is_refused_and_so_is_the_sum_of_two(monkeypatch)
 def test_an_axis_that_grows_counts_once(monkeypatch):
     cal = calendar(clndr_data(range(2, 7), TWO_PERIODS))
     axis = TimeAxis(cal, date(2026, 3, 2), date(2026, 3, 15))
-    axis.minute(T("2026-06-01"))
-    assert list(axis.held.values()) == [len(axis.starts)]
+    axis.work(T("2026-06-01"))
+    assert list(axis.held.values()) == [len(axis._window.starts)]
 
 
 def far_constraint(calendars: int, year: int) -> str:

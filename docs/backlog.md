@@ -208,6 +208,10 @@ identical (79 differ).
       measurement client has been removed: a new measurement needs one again.
 - [ ] Parser: a tab inside a text value shifts the row's later fields (only fields beyond
       the %F width are warned of). None in the 407 XER files of `tests/reference`.
+- [ ] Gantt column separators: a width is narrowed by dragging or the arrow keys only (**Fit names** widens,
+      a double click resets), against WCAG 2.2 SC 2.5.7.
+- [ ] Gantt links: in an update that can be scheduled, a relationship with no recalculated driving flag (a
+      level of effort's) is dashed like one that does not drive; Trace Logic says it is not known.
 
 ## Deployment and CI
 

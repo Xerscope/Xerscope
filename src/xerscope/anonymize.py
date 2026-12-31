@@ -7,7 +7,8 @@ Allowlist, table by table (column meanings: Oracle "XER Import/Export Data Map G
 (Project)", P6 23):
 
 - ``KEEP``: copied as is. Keys, dates, durations, units, flags and P6 enumerations only; a value that is
-  none of these (``P6_VALUE``, ``TEXT_COLUMNS``), as in a row a tab shifted, is emptied and reported.
+  none of these (``P6_VALUE``, ``READ_IN_ANY_CASE``, ``TEXT_COLUMNS``), as in a row a tab shifted, is emptied
+  and reported.
 - ``CODES``: identifiers renamed X<kind><hex>, the hex being an HMAC-SHA256 of the original
   under a key drawn for the session: the same original value gets the same new code in every
   file and every download of the session (task_code, WBS, project, resource, role, OBS codes).
@@ -48,11 +49,22 @@ import secrets
 import zipfile
 from collections.abc import Callable, Iterable, Iterator, Mapping, Set
 from dataclasses import dataclass, field
+from itertools import chain
 
 import pandas as pd
 
 from .export import csv_bytes, zip_frames
 from .own_words import P6_NAMES, own_cells, p6_names
+from .xer.model import (
+    CONSTRAINT,
+    CRITICAL_PATH_TYPES,
+    PCT_COMPLETE_TYPE,
+    REL_TYPE,
+    RSRC_TYPE,
+    SCHEDOPTIONS_CODES,
+    STATUS,
+    TASK_TYPE,
+)
 from .xer.parser import RawXer
 
 _KEEP_COLUMNS = {
@@ -144,6 +156,17 @@ P6_VALUE = re.compile(
     r"|\d{4}(?P<separator>[-/])\d\d(?P=separator)\d\d(?:[ T]\d\d:\d\d(?::\d\d(?:\.\d+)?)?)?"
     r"|-?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?"
 )
+# The codes the reader takes in any letter case ("tt_task" for TT_Task): the copy keeps them, or it would
+# compute other dates.
+_OPTION_CODES = chain.from_iterable(known for known, _ in SCHEDOPTIONS_CODES.values())
+READ_IN_ANY_CASE = frozenset(
+    map(
+        str.casefold,
+        chain(
+            STATUS, TASK_TYPE, PCT_COMPLETE_TYPE, RSRC_TYPE, REL_TYPE, CONSTRAINT, CRITICAL_PATH_TYPES, _OPTION_CODES
+        ),
+    )
+)
 TEXT_COLUMNS = {
     "PROJECT": {"name_sep_char"},
     "CALENDAR": {"clndr_data"},  # checked word by word (_check_calendar)
@@ -197,7 +220,9 @@ def _project_ids_in(raw: RawXer) -> Iterator[str]:
 
 def _is_as_p6_writes(table: str, column: str, value: str) -> bool:
     """Whether a kept column may copy ``value``."""
-    return column in TEXT_COLUMNS.get(table, ()) or P6_VALUE.fullmatch(value.strip()) is not None
+    written = value.strip()
+    is_code = P6_VALUE.fullmatch(written) is not None or written.casefold() in READ_IN_ANY_CASE
+    return is_code or column in TEXT_COLUMNS.get(table, ())
 
 
 def _codes_in(raw: RawXer) -> dict[str, set[str]]:

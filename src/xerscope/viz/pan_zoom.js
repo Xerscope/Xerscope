@@ -1,5 +1,6 @@
 // A sheet larger than its view: dragged from anywhere, zoomed with the wheel; the arrow keys, + and −
-// do the same from the keyboard (WCAG 2.1.1, 2.5.7). Put before the scripts that use it (viz/gantt.py:
+// do the same from the keyboard (WCAG 2.2 SC 2.1.1). Keys do not stand in for a drag with a pointer (SC 2.5.7):
+// the caller gives buttons (moveHalfView, zoomBy). Put before the scripts that use it (viz/gantt.py:
 // component_assets).
 const LEAST_SCALE = 0.1, MOST_SCALE = 2, DRAG_PX = 5, KEY_PAN_PX = 60;
 const ZOOM_STEP = 1.25; // one press of a button or a key
@@ -11,6 +12,8 @@ function panZoom(view, sheet, place, onMove) {
     onMove(place);
   };
   const panBy = (dx, dy) => { place.x += dx; place.y += dy; apply(); };
+  // `x`, `y`: -1, 0 or 1, the way the sheet slides
+  const moveHalfView = (x, y) => panBy((x * view.clientWidth) / 2, (y * view.clientHeight) / 2);
   // the point of the view (`atX`, `atY`), its middle by default, stays where it is
   const zoomBy = (factor, atX = view.clientWidth / 2, atY = view.clientHeight / 2) => {
     const scale = Math.max(LEAST_SCALE, Math.min(MOST_SCALE, place.scale * factor));
@@ -27,10 +30,13 @@ function panZoom(view, sheet, place, onMove) {
   const scaleToFit = (box) => Math.max(LEAST_SCALE, Math.min(1, view.clientWidth / box.width, view.clientHeight / box.height));
   const fit = (box) => { place.scale = scaleToFit(box); centreOn(box); };
 
+  const zoomAtPointer = ({ clientX, clientY, deltaY }) => {
+    const at = view.getBoundingClientRect();
+    zoomBy(Math.exp(-deltaY * 0.0015), clientX - at.left, clientY - at.top);
+  };
   view.addEventListener("wheel", (event) => {
     event.preventDefault();
-    const at = view.getBoundingClientRect();
-    zoomBy(Math.exp(-event.deltaY * 0.0015), event.clientX - at.left, event.clientY - at.top);
+    zoomAtPointer(event);
   }, { passive: false });
 
   let last = null, isDragged = false;
@@ -74,5 +80,5 @@ function panZoom(view, sheet, place, onMove) {
     const missing = (start, end, from, to) => (start < from ? from - start + 20 : end > to ? to - end - 20 : 0);
     panBy(missing(box.left, box.right, frame.left, frame.right), missing(box.top, box.bottom, frame.top, frame.bottom));
   });
-  return { apply, zoomBy, centreOn, scaleToFit, fit };
+  return { apply, moveHalfView, zoomBy, zoomAtPointer, centreOn, scaleToFit, fit };
 }

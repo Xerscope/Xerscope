@@ -102,6 +102,12 @@ function drawnLinks(payload, byCode) {
 
 // --- the tooltip: a card's facts, changes and links, or what a sign means
 
+// what a card's list of links says of each: nothing of a link known not to drive
+const drivingWord = (driving) => {
+  if (driving === null) return "driving not known";
+  return driving ? "driving" : "";
+};
+
 function tipTable(lines) {
   const table = element("table");
   for (const [first, second, tone] of lines) {
@@ -112,7 +118,7 @@ function tipTable(lines) {
   return table;
 }
 const linkLines = (code, links) => links.filter((link) => link.from === code || link.to === code).map((link) => {
-  const words = [link.label, link.driving ? "driving" : "", link.state === "unchanged" ? "" : link.state, link.drivingChange];
+  const words = [link.label, drivingWord(link.driving), link.state === "unchanged" ? "" : link.state, link.drivingChange];
   return [`${link.from} → ${link.to}`, words.filter(Boolean).join(" · ")];
 });
 function cardTip(node, payload) {
@@ -126,16 +132,22 @@ function cardTip(node, payload) {
   return parts;
 }
 
-// one tooltip for the whole page of Trace Logic, shown under the pointer or the keyboard's focus
+// one tooltip for the whole page of Trace Logic, shown under the pointer or the keyboard's focus. It takes the
+// pointer (logic_graph.css) and `dismiss` closes it, until the pointer goes to another sign (WCAG 2.2 SC 1.4.13).
 function tooltipOn(root, wordsOf) {
   const tip = element("div", "tip");
   tip.setAttribute("role", "tooltip");
-  const hide = () => { tip.style.display = "none"; };
-  const show = (target) => {
-    const marked = target.closest("[data-tip], [data-card]");
-    if (!marked) { hide(); return; }
+  let shown = null, dismissed = null, timer = 0;
+  const keep = () => clearTimeout(timer);
+  const hide = () => {
+    keep();
+    tip.style.display = "none";
+    shown = null;
+  };
+  const show = (marked) => {
     tip.replaceChildren(...wordsOf(marked));
     tip.style.display = "block";
+    shown = marked;
     const at = marked.getBoundingClientRect(), size = tip.getBoundingClientRect();
     const above = at.top - size.height - 8;
     placeAt(tip, {
@@ -143,11 +155,31 @@ function tooltipOn(root, wordsOf) {
       top: above > 8 ? above : Math.min(window.innerHeight - size.height - 8, at.bottom + 8),
     });
   };
-  root.addEventListener("mouseover", (event) => show(event.target));
+  const signAt = (node) => node.closest("[data-tip], [data-card]");
+  root.addEventListener("mousemove", (event) => {
+    keep();
+    if (tip.contains(event.target)) return;
+    const marked = signAt(event.target);
+    if (marked !== dismissed) dismissed = null;
+    if (marked === shown || (marked && marked === dismissed)) return;
+    if (shown) timer = setTimeout(marked ? show : hide, TIP_REST_MS, marked);
+    else if (marked) show(marked);
+  });
   root.addEventListener("mouseleave", hide);
-  root.addEventListener("focusin", (event) => { if (event.target.matches(":focus-visible")) show(event.target); });
+  root.addEventListener("focusin", (event) => {
+    const marked = event.target.matches(":focus-visible") && signAt(event.target);
+    if (marked) show(marked); else hide();
+  });
   root.addEventListener("focusout", hide);
-  return { tip, hide };
+  tip.addEventListener("click", hide);
+  // whether there was a tooltip to close
+  const dismiss = () => {
+    if (!shown || !tip.isConnected) return false;
+    dismissed = shown;
+    hide();
+    return true;
+  };
+  return { tip, hide, dismiss };
 }
 
 // --- the task from update to update: one column per update, and the relationships behind a count

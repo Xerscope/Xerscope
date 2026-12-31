@@ -831,3 +831,16 @@ def test_a_task_guid_shared_by_two_updates_stays_shared_when_anonymised():
     before, after = anonymizer.table("TASK", baseline), anonymizer.table("TASK", update)
     assert before["guid"].iloc[0] == after["guid"].iloc[0]
     assert before["guid"].iloc[0] != "g2"
+
+
+@pytest.mark.oracle("property")
+def test_a_p6_code_in_another_case_is_copied_and_the_copy_computes_the_same():
+    """The reader takes "tt_task" and "cs_mso" for P6's codes: a copy without them would compute other dates.
+    A word that is no code of P6, in the same column, is still emptied."""
+    dated = {"cstr_date": "2026-04-01 08:00"}
+    text = _file([todo("A", task_type="tt_task", cstr_type="cs_mso", **dated), todo("B", cstr_type="cs_client")])
+    raw = parse_text(text, source="t.xer")
+    _, (copy,) = anonymised([raw])
+    original = build_snapshot(raw).activities
+    assert copy.activities["task_type"].tolist() == original["task_type"].tolist()
+    assert copy.activities["cstr_type"].tolist() == ["CS_MSO", ""]

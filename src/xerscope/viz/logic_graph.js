@@ -65,6 +65,10 @@ export default function (component) {
     if (toggle) toggle.setAttribute("aria-pressed", String(isShown));
   };
 
+  let dismissTip = () => false; // the tooltip of the drawing in the page (tooltipOn)
+  // Esc closes the tooltip first: Trace Logic, which the browser would close, waits for the next one
+  const onEscape = (event) => { if (event.key === "Escape" && dismissTip()) event.preventDefault(); };
+
   // --- the sheet: one box per level, the cards, the relationships -------------------------------------
   const drawSheet = () => {
     const [width, height] = payload.size;
@@ -108,11 +112,21 @@ export default function (component) {
     Object.assign(before, { code: task.code, taskX: task.x, taskY: task.y });
   };
 
-  const LINE_NAMES = [["driving", "driving"], ["unchanged", "not driving"], ["added", "added"], ["deleted", "deleted"], ["changed", "type or lag changed"]];
+  const LINE_NAMES = [
+    ["driving", "driving"], ["unchanged", "not driving"], ["unknown", "driving not known"],
+    ["added", "added"], ["deleted", "deleted"], ["changed", "type or lag changed"],
+  ];
+  // the lines of one link the legend names: "unknown" has the thin line of "not driving", said apart
+  const lineKinds = ({ state, driving }) => {
+    if (driving === null) return [state === "unchanged" ? "unknown" : state, "unknown"];
+    return [state, driving ? "driving" : ""];
+  };
+  // [sign, what it does, the way the sheet slides]: "Move left" brings into view what lies on the left
+  const MOVES = [["←", "Move left", 1, 0], ["↑", "Move up", 0, 1], ["↓", "Move down", 0, -1], ["→", "Move right", -1, 0]];
   const footer = (mover, box) => {
     const foot = element("footer", "foot-bar");
     const legend = element("span", "legend");
-    const drawn = new Set(payload.links.flatMap((link) => [link.state, link.driving ? "driving" : ""]));
+    const drawn = new Set(payload.links.flatMap(lineKinds));
     for (const [kind, label] of LINE_NAMES) {
       if (!drawn.has(kind)) continue;
       const item = element("span", kind);
@@ -122,6 +136,7 @@ export default function (component) {
     const fitButton = button("Fit", "All of the logic in view", () => mover.fit(box), "fit");
     foot.append(
       element("span", "hint", "Drag anywhere to move. Wheel to zoom. Click a card to trace it."), legend, element("span", "gap"),
+      ...MOVES.map(([sign, help, x, y]) => button(sign, help, () => mover.moveHalfView(x, y), help)),
       button("−", "Zoom out", () => mover.zoomBy(1 / ZOOM_STEP), "zoom out"),
       button("+", "Zoom in", () => mover.zoomBy(ZOOM_STEP), "zoom in"), fitButton,
     );
@@ -138,13 +153,19 @@ export default function (component) {
     });
     view.append(sheet);
     const page = element("div", "page"); // new at each drawing, with its listeners
-    const { tip, hide } = tooltipOn(page, (marked) => (marked.dataset.tip
+    const { tip, hide, dismiss } = tooltipOn(page, (marked) => (marked.dataset.tip
       ? marked.dataset.tip.split("\n").map((line) => element("div", "", line))
       : cardTip(byCode.get(marked.dataset.card), payload)));
+    dismissTip = dismiss;
     // the title of a level stays in sight when its cards go past the top
     const mover = panZoom(view, sheet, host.xsPlace, ({ y, scale }) => {
       hide();
       for (const title of titles) title.style.top = Math.max(0, -y / scale) + "px";
+    });
+    wheelThrough(tip, hide, (under, event) => {
+      if (!view.contains(under)) return false;
+      mover.zoomAtPointer(event);
+      return true;
     });
     const history = element("div", "by-update");
     if (payload.byUpdate.length) history.append(...historyOf(payload));
@@ -179,6 +200,10 @@ export default function (component) {
   dialog.setAttribute("aria-label", "Trace Logic");
   dialog.onclose = () => { if (host.xsOpen && !dialog.open) close(); }; // Esc, which the browser handles
   listenOnce(host, "xsOnTrace", TRACE_EVENT, openWhenAsked);
+  listenOnce(host, "xsOnEscape", "keydown", onEscape);
   if (host.xsOpen) open(); else openWhenAsked();
-  return () => window.removeEventListener(TRACE_EVENT, openWhenAsked);
+  return () => {
+    window.removeEventListener(TRACE_EVENT, openWhenAsked);
+    window.removeEventListener("keydown", onEscape);
+  };
 }

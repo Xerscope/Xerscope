@@ -142,6 +142,25 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Reader: a relationship lag, a calendar's hours per day, the critical float threshold, Must Finish By or an expense
   cost that cannot be read (a decimal comma) was replaced without a word; it is now said, with the rows. No value
   changes.
+- Gantt and Tasks grid: the rows work from the keyboard and are exposed as a tree grid (level, open state, selection).
+  `Tab` reaches them; the arrows, `Home` and `End` move, open and close; `Enter` or `Space` does what a click does.
+  Opening one branch and picking a row needed a mouse (WCAG 2.2 SC 2.1.1, 4.1.2). After a click on a name, the
+  arrows move over the rows; after a click in the timeline, they scroll it as before.
+- Gantt and Trace Logic: `Esc` closes a tooltip first (Trace Logic and the full screen stay open), and the pointer can
+  move onto it. A tooltip up now changes once the pointer rests on another row or card: while the
+  pointer keeps moving, it still shows the first one, and a click on it only closes it. The wheel over a tooltip
+  does what it does without it (WCAG 2.2 SC 1.4.13).
+- Trace Logic: four arrow buttons move the view half a screen. A mouse or a finger could only move it by dragging
+  (WCAG 2.2 SC 2.5.7).
+- Float history of a task: a point whose link does not drive is drawn open instead of faded. At 35 % opacity it was
+  under 2:1 on the page (WCAG 2.2 SC 1.4.11).
+- Gantt: every bar reads at 3:1 on the page in both themes (WCAG 2.2 SC 1.4.11): a 1 px frame round open and completed
+  bars and milestones, the line of the update compared with at full strength, and a darker WBS summary. An open bar
+  was at 1.7:1 on the light theme.
+- Gantt: a choice made from the keyboard in **Rows**, **Scale** or **Relationships** keeps the focus on that list. It
+  fell back to the page (WCAG 2.2 SC 3.2.2).
+- Trace Logic: a relationship whose driving flag is not known (an update that cannot be scheduled, a level of effort's
+  relationship) says so. It was written "not driving: another relationship sets the dates".
 - User guides (English and French): corrected against the app. **Files** and **Baseline** are two windows, the command
   line has 13 commands, and the tables of options, downloads, Debug blocks and shortcuts are complete. A separate baseline
   file serves the latest update only.
@@ -199,6 +218,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Anonymised XER: a row shifted by a tab inside a name left the end of the name, as written, under a copied column.
   A copied column now takes only dates, numbers, Y/N and P6 codes; another value is emptied and its column listed.
   The anonymised copies of the reference files are unchanged.
+- Anonymised XER: a P6 code written in another letter case ("tt_task"), which the reader takes, was emptied: the copy
+  computed other dates than the original.
 - A Dalux export under the upload limit could still take gigabytes (CWE-770): text written in the cells was not
   counted, and one sheet listed under many names was read once per name. All text now counts, numbers included and
   the XML's indentation apart, the bound goes from 200 to 50 million characters, and one sheet is converted at a
