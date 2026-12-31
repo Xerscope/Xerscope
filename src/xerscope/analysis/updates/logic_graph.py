@@ -84,7 +84,7 @@ def _types_by_pair(*relationship_tables: pd.DataFrame) -> dict[tuple[str, str], 
 def _flags_by_type(pair: tuple[str, str], types: set[str], flags_by_link: tuple[dict, ...]) -> dict[str, tuple]:
     """Return type -> its flag in each of ``flags_by_link``, None where that reading has none."""
     before, now, on_p6_dates = flags_by_link
-    links = {link_type: (*pair, link_type) for link_type in types}
+    links = {link_type: (*pair, link_type) for link_type in sorted(types)}
     return {link_type: (before.get(link), now.get(link), on_p6_dates.get(link)) for link_type, link in links.items()}
 
 

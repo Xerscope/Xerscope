@@ -209,7 +209,7 @@ class _OwnDelayReading:
         start_gaps = self._start_gaps_hr(planned["es"].to_dict())
         finish_gaps = self._finish_gaps_hr(planned["ef"].to_dict())
         behind = set(start_gaps) | set(finish_gaps)
-        first = [code for code in behind if not self.predecessors.get(code, set()) & behind]
+        first = [code for code in sorted(behind) if not self.predecessors.get(code, set()) & behind]
         for code in first:
             self._read(code, start_gaps, finish_gaps)
         return first

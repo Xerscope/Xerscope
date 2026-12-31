@@ -159,6 +159,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- Delay analysis and Gantt: the own delays, the longest path moves and the link types of a tied pair come in the same order from one run to the next.
 - Critical path test (DCMA-12, 06A401a): fails when an expected finish on the longest path absorbs the delay and only a weekend makes up for it in calendar days.
 - `changelog` prints a title line with its two files, their projects and data dates, and warns when the first file
   has the later data date: files given in the wrong order read as progress undone.

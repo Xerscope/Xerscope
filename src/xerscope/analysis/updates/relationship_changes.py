@@ -57,7 +57,7 @@ def _path_moves(before: set[str], after: set[str]) -> dict[str, str]:
     stayed = dict.fromkeys(before & after, "stayed")
     entered = dict.fromkeys(after - before, "entered")
     left = dict.fromkeys(before - after, "left")
-    return stayed | entered | left
+    return dict(sorted((stayed | entered | left).items()))
 
 
 def relationships_awaited() -> RelationshipChanges:
