@@ -1,5 +1,5 @@
 """The index of a P6 XML export found by searching its bytes (xer/pmxml_scan.py) is the index the
-full pass makes (pmxml._index_by_parsing), or the search gives up and the full pass is made.
+full pass makes (pmxml.full_pass.index_by_parsing), or the search gives up and the full pass is made.
 
 Files built in code. The full pass is the reference: it parses every tag of the file.
 """
@@ -11,14 +11,9 @@ import pytest
 from pmxmlkit import NAMESPACE, _fields, activity, baseline, calendar
 
 from xerscope.xer import XerError, pmxml_scan
-from xerscope.xer.pmxml import (
-    LISTED_FIELDS,
-    DiskFile,
-    _index_by_parsing,
-    _index_of,
-    index_pmxml,
-    read_pmxml_baseline,
-)
+from xerscope.xer.pmxml import LISTED_FIELDS, DiskFile, index_pmxml, read_pmxml_baseline
+from xerscope.xer.pmxml.full_pass import index_by_parsing as _index_by_parsing
+from xerscope.xer.pmxml.index import _index_of
 from xerscope.xer.pmxml_scan import NotPlain, scan_export
 
 ROOT = f'<APIBusinessObjects xmlns="{NAMESPACE}" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
@@ -250,7 +245,7 @@ def test_an_export_with_sections_is_indexed_without_the_full_pass(monkeypatch):
     def full_pass(*arguments):
         raise AssertionError("the full pass was made")
 
-    monkeypatch.setattr("xerscope.xer.pmxml._index_by_parsing", full_pass)
+    monkeypatch.setattr("xerscope.xer.pmxml.index.index_by_parsing", full_pass)
     index = index_pmxml(data, "export.xml")
     assert index == expected
     read = read_pmxml_baseline(data, "export.xml", "101", index)

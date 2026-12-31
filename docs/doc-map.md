@@ -1415,7 +1415,7 @@ These items are in the documents bound for `docs/archive/`, are not done in the 
 | `question`, structure proposal | `docs/structure-proposal.md:410` | Keep no re-exports in `xer/model.py`, or route importers through `xerscope.xer`? | `src/xerscope/xer/model.py:601` | `docs/backlog.md:283` (Structure) |
 | `question`, structure proposal | `docs/structure-proposal.md:416` | Split `cli` into `common` and `ask` only, or one module per group of subcommands? | `src/xerscope/cli.py:1045` | `docs/backlog.md:283` (Structure) |
 | `question`, structure proposal | `docs/structure-proposal.md:417` | Keep `crosscheck.py`, or fold it into `verify/__init__.py`? | `src/xerscope/crosscheck.py:1` | `docs/backlog.md:283` (Structure) |
-| `question`, structure proposal | `docs/structure-proposal.md:418` | Make `xer/pmxml/` a sub-package? | `src/xerscope/xer/pmxml.py:624` | `docs/backlog.md:283` (Structure) |
+| `question`, structure proposal | `docs/structure-proposal.md:418` | Make `xer/pmxml/` a sub-package? | `src/xerscope/xer/pmxml/__init__.py:1` | `docs/backlog.md:283` (Structure) |
 | `question`, structure proposal | `docs/structure-proposal.md:419` | Move the shared helpers of `rules.py` to their own module? | `src/xerscope/analysis/quality/rules.py:844` | `docs/backlog.md:283` (Structure) |
 | `question`, structure proposal | `docs/structure-proposal.md:420` | Do `app/widgets/`, `app/sidebar/` and a split of `ui.py`? | `src/xerscope/app/base/ui.py:67` | `docs/backlog.md:283` (Structure) |
 | `question`, structure proposal | `docs/structure-proposal.md:421` | Sort `tests/` into sub-folders? | `tests/conftest.py:40` | `docs/backlog.md:283` (Structure) |

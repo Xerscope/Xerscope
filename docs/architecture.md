@@ -36,8 +36,8 @@ The XER format is tab-separated:
   raises `XerError`; so does a file with neither `ERMHDR` header nor table. Lines after `%E` are
   not read.
 - **Tabs an editor leaves:** spaces or tabs after `%E` still end the file, and blank names after
-  the last column of a `%F` line are dropped (`_Table.fields`); a blank or repeated name before
-  the last column is still refused (XER-05/06).
+  the last column of a `%F` line are dropped (`_Table.read_column_names`); a name written twice,
+  a blank one included, is still refused (XER-05/06).
 
 Output: `RawXer(tables: {name: DataFrame[str]}, source, version, export_date, encoding, warnings, header, ended)`.
 `ended` is False when the file has no `%E` line; the parse still succeeds (the file picker reads
@@ -128,7 +128,7 @@ unknown `sched_outer_depend_type`, which ignores the external relationships with
 
 The rest of `xer/` reads P6 XML exports, for their baselines only:
 
-- **`pmxml.py`:** baselines from a P6 XML export (`APIBusinessObjects`): each `BaselineProject`
+- **`pmxml/`:** baselines from a P6 XML export (`APIBusinessObjects`): each `BaselineProject`
   converted to the XER tables `build_snapshot` reads (`read_pmxml_baseline`,
   `choose_baseline`; `index_pmxml` / `PmxmlIndex` for what the app lists). A character XML does not
   allow, in a UTF-8 export, is replaced to read the baseline, with a warning (ADR-0019).
@@ -196,7 +196,7 @@ without one has no baseline for that update (checks that need one are n/a), stat
 The memo key holds the project each file names and the fallback. In that mode a second selector, "When a file
 has no baseline" (a separate baseline file, a loaded update, the planned dates, None; None by default, never
 chosen for the user), gives the baseline of the updates whose file has no usable one, update by update.
-A separate baseline file may be a P6 XML export (`xer/pmxml.py`: its `BaselineProject` elements, converted
+A separate baseline file may be a P6 XML export (`xer/pmxml/`: its `BaselineProject` elements, converted
 to the XER tables `build_snapshot` reads; durations and units in hours, percentages x 100, calendar periods
 ending a minute later than the XML's last working minute). `load_snapshot(..., project_id=)` names the
 baseline. In the per-file mode the export is read for every update whose file holds none

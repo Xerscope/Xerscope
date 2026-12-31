@@ -1,4 +1,4 @@
-"""Baselines read from a P6 XML export (xer/pmxml.py): the baseline chosen, the fields and calendars
+"""Baselines read from a P6 XML export (xer/pmxml/): the baseline chosen, the fields and calendars
 converted to the XER's, and the result identical to the same baseline read from XER."""
 
 import re
@@ -100,7 +100,7 @@ def test_fields_are_converted_to_the_xer_codes():
 
 @pytest.mark.oracle("characterization")
 def test_current_dates_take_the_remaining_early_dates_first_and_the_start_and_finish_dates_otherwise():
-    """pmxml.py: early_start_date / early_end_date are RemainingEarlyStartDate / RemainingEarlyFinishDate
+    """pmxml/tables.py: early_start_date / early_end_date are RemainingEarlyStartDate / RemainingEarlyFinishDate
     when the XML has them (an activity in progress: StartDate is its actual start), else StartDate /
     FinishDate (a completed activity); restart_date / reend_date only ever hold the remaining dates."""
     in_progress = activity(
@@ -422,7 +422,7 @@ def test_a_baseline_is_read_with_the_calendars_and_resources_of_the_file_and_no_
 def test_the_index_is_the_same_however_the_file_is_cut_for_the_parser(chunk_bytes, monkeypatch):
     data = _export_of_two_projects()
     whole = index_pmxml(data, "export.xml")
-    monkeypatch.setattr("xerscope.xer.pmxml.PARSE_CHUNK_BYTES", chunk_bytes)
+    monkeypatch.setattr("xerscope.xer.pmxml.full_pass.PARSE_CHUNK_BYTES", chunk_bytes)
     assert index_pmxml(data, "export.xml") == whole
 
 
@@ -655,8 +655,8 @@ def test_a_utf_16_export_is_not_cleaned():
 def test_a_valid_export_is_parsed_once(monkeypatch):
     data = _export_of_two_projects()
     index = index_pmxml(data, "export.xml")
-    parsers, xml_parser = [], pmxml.ET.XMLParser
-    monkeypatch.setattr(pmxml.ET, "XMLParser", lambda: parsers.append(1) or xml_parser())
+    parsers, xml_parser = [], pmxml.document.ET.XMLParser
+    monkeypatch.setattr(pmxml.document.ET, "XMLParser", lambda: parsers.append(1) or xml_parser())
     raw = read_pmxml_baseline(data, "export.xml", "500", index)
     assert len(parsers) == 1 and not [note for note in raw.warnings if REPLACED in note]
 

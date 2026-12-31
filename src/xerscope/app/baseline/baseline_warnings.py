@@ -484,7 +484,7 @@ def _renumbered_notice(sidebar, store: SnapshotStore) -> list[ui.Notice]:
 
     A warning while they count as deleted and new, a caption once the option links them, nothing when
     there are none. A baseline read from a P6 XML export gets no line: the XML reader writes its GUID
-    blank (``xer/pmxml.py``, the XML and the XER encode it differently), so no task can be told renumbered
+    blank (``xer/pmxml/``, the XML and the XER encode it differently), so no task can be told renumbered
     against it, and nothing is said rather than a renumbering invented.
     """
     found = _renumbered_counts(store)

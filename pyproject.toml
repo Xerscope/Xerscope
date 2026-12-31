@@ -211,7 +211,6 @@ convention = "pep257"
 "src/xerscope/viz/gantt.py" = ["D103", "D205", "D209", "D401"]
 "src/xerscope/xer/__init__.py" = ["D104", "D205", "D209", "D401"]
 "src/xerscope/xer/parser.py" = ["D101", "D103", "D205", "D209", "D401"]
-"src/xerscope/xer/pmxml.py" = ["D205", "D209", "D401"]
 "src/xerscope/xer/validate.py" = ["D205", "D209", "D401"]
 
 [tool.ruff.format]

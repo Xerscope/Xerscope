@@ -1,17 +1,33 @@
-"""Value checks on the tables of one file, before the model types them or right after.
+"""Which values of one file P6 would never write, what is read in their place, and which files are refused.
 
-One function per rule. Each repairs the frame the way the rule says (a duplicate key keeps
-its first row, an unusable number reads as 0...) and adds one ``LoadWarning`` to the snapshot's
-warnings, so a file that P6 would never write still loads, and says what was done to it. Infinite
-numbers read as blank (a lag as 0); the remaining duration and the relationship lag alone are held within
-``MAX_HOURS``, other numbers are kept as written. Nothing here reads P6 semantics: the model does,
-and keeps a link of an unknown type with its code.
+One public function per rule. A rule that can repair does so (a repeated key keeps its first row, an unusable
+number reads as 0...) and adds one ``LoadWarning`` to the snapshot's warnings, so that the file still loads and
+says what was done to it. A rule that cannot repair raises ``XerError``. model.py calls each one on the tables it
+is typing, before or right after. (A repeated task_id, wbs_id or clndr_id is refused by model.py itself.)
+
+Worked example. A file writes these three activities (TASK), remaining durations in hours::
+
+    task_id  task_code  remain_drtn_hr_cnt
+    10       A1000      -8
+    11       A1010      2000000
+    12                  40
+
+The file loads with three activities: A1000 with 0 h left (below zero), A1010 with 0 h left (above
+``MAX_HOURS``), and the third with its 40 h, under a blank Activity ID. The warnings say each of the three.
+
+Read in this order: the rows (``unique_rows``, ``blank_activity_ids``, ``placeholder_clashes``), the dates
+(``blank_timezones``, ``unreadable_cells``, ``unreadable_project_value``, ``unreadable_status_date``), the
+numbers (``usable_hours``, ``nonnegative_remaining``, ``bounded_sequence``), the calendars
+(``refuse_closed_calendars``, ``bounded_time_axes``), then ``unflagged_longest_path``.
+
+Infinite numbers read as blank (a lag as 0); the remaining duration and the relationship lag alone are held
+within ``MAX_HOURS``, other numbers are kept as written. Nothing here reads P6 semantics: the model does, and
+keeps a link of an unknown type with its code.
 """
 
 from __future__ import annotations
 
 import re
-from bisect import bisect_right
 from datetime import date, timedelta
 
 import numpy as np
@@ -35,82 +51,72 @@ TIME_OF_DAY = re.compile(r"\d[ T]\s*\d")
 
 
 def _listed(values) -> list[str]:
-    return [str(v) for v in list(values)[:LISTED]]
+    """Return the first ``LISTED`` of ``values`` as texts, for a warning to name."""
+    return [str(value) for value in list(values)[:LISTED]]
 
 
 def unique_rows(frame: pd.DataFrame, key: str, table: str, source: str, warnings: list[LoadWarning]) -> pd.DataFrame:
-    """``frame`` with one row per ``key`` (the first), and a warning naming the repeated keys."""
-    repeated = frame[key][frame[key].duplicated()]
-    if repeated.empty:
+    """Return ``frame`` with one row per ``key`` (the first), and warn of the repeated keys."""
+    repeated_keys = frame[key][frame[key].duplicated()]
+    if repeated_keys.empty:
         return frame
-    warnings.append(
-        LoadWarning(
-            STRUCTURE,
-            f"{len(repeated)} {table} row(s) repeat a {key} {_listed(repeated.unique())}; the first row is kept",
-            source,
-        )
+    message = (
+        f"{len(repeated_keys)} {table} row(s) repeat a {key} {_listed(repeated_keys.unique())}; the first row is kept"
     )
+    warnings.append(LoadWarning(STRUCTURE, message, source))
     return frame.drop_duplicates(key, keep="first")
 
 
-def refuse_closed_calendars(work_calendars: dict[str, WorkCalendar], source: str) -> None:
-    """Raise XerError for a calendar with no working time for years: no date can be counted on it."""
-    for work_calendar in work_calendars.values():
-        if _is_closed_for_years(work_calendar):
-            raise XerError(
-                f"{source}: CALENDAR {work_calendar.clndr_id} {work_calendar.name!r}: no working time for "
-                f"more than {MAX_CLOSED_DAYS} days on end; P6 does not write this"
-            )
+def blank_activity_ids(codes: pd.Series, source: str, warnings: list[LoadWarning]) -> None:
+    """Warn of the activities whose Activity ID (TASK.task_code) is blank: they stay, under that ID."""
+    count = int((codes.astype(str).str.strip() == "").sum())
+    if count:
+        message = f"{count} activity(ies) without an Activity ID (TASK.task_code blank)"
+        warnings.append(LoadWarning(STRUCTURE, message, source))
 
 
-def _is_closed_for_years(work_calendar: WorkCalendar) -> bool:
-    """Whether the exceptions leave no working time for more than ``MAX_CLOSED_DAYS`` days on end."""
-    days_off = sorted(day for day, periods in work_calendar.exceptions.items() if not periods)
-    starts = _closure_starts(work_calendar, days_off)
-    return any((day - starts[bisect_right(starts, day) - 1]).days >= MAX_CLOSED_DAYS for day in days_off)
+def placeholder_clashes(
+    local_codes: pd.Series, placeholders: pd.Series, source: str, warnings: list[LoadWarning]
+) -> None:
+    """Warn of the Activity IDs of the project written like the placeholder of an external predecessor.
 
-
-def _closure_starts(work_calendar: WorkCalendar, days_off: list[date]) -> list[date]:
-    """The days of ``days_off``, sorted, that do not follow the one before without work in between."""
-    return [
-        day
-        for previous, day in zip([None, *days_off], days_off, strict=False)
-        if previous is None or _has_work_between(work_calendar, previous, day)
-    ]
-
-
-def _has_work_between(work_calendar: WorkCalendar, after: date, before: date) -> bool:
-    """Whether work lies between two days off with no other between them: the first week tells."""
-    offsets = range(1, min((before - after).days, 8))
-    return any(work_calendar.periods(after + timedelta(days=offset)) for offset in offsets)
-
-
-def timezone_cells(values: pd.Series) -> pd.Series:
-    """True for the cells that hold a time of day and end with a time-zone offset or "Z"."""
-    text = values.astype(str)
-    distinct = pd.Series(text.unique(), dtype=object)  # a date column repeats its dates: each is read once
-    zoned = distinct[distinct.str.contains(TIMEZONE_SUFFIX, regex=True)]
-    return text.isin(zoned[zoned.str.contains(TIME_OF_DAY, regex=True)])
+    The placeholder is ``[ext]<task_id>``; an activity and a placeholder of one name read as one
+    predecessor in the relationships.
+    """
+    clashes = sorted(set(local_codes) & set(placeholders))
+    if clashes:
+        message = (
+            f"activity ID(s) {clashes[:LISTED]} are also the placeholder names of external "
+            "predecessors; those links cannot be told apart"
+        )
+        warnings.append(LoadWarning(STRUCTURE, message, source))
 
 
 def blank_timezones(
     frame: pd.DataFrame, columns: list[str], table: str, source: str, warnings: list[LoadWarning]
 ) -> pd.DataFrame:
-    """The date ``columns`` of ``frame`` with time-zoned cells blanked (they read as NaT), and a warning."""
+    """Return ``frame`` with the time-zoned cells of its date ``columns`` blanked (they read as NaT), and warn.
+
+    ``frame`` itself is changed.
+    """
     count = 0
     for column in columns:
-        mask = timezone_cells(frame[column])
-        if mask.any():
-            count += int(mask.sum())
-            frame[column] = frame[column].mask(mask, "")
+        is_zoned = timezone_cells(frame[column])
+        if is_zoned.any():
+            count += int(is_zoned.sum())
+            frame[column] = frame[column].mask(is_zoned, "")
     if count:
         warnings.append(LoadWarning(DATES, f"{count} {table} date cell(s) carry a time zone; read as blank", source))
     return frame
 
 
-def _filled_but_not_typed(written: pd.Series, typed: pd.Series) -> pd.Series:
-    """True for the cells the file fills (not blank, not spaces) that typing read as blank."""
-    return written.notna() & (written.astype(str).str.strip() != "") & typed.isna()
+def timezone_cells(values: pd.Series) -> pd.Series:
+    """Return True for the cells that hold a time of day and end with a time-zone offset or "Z"."""
+    text = values.astype(str)
+    distinct = pd.Series(text.unique(), dtype=object)  # a date column repeats its dates: each is read once
+    with_suffix = distinct[distinct.str.contains(TIMEZONE_SUFFIX, regex=True)]
+    zoned = with_suffix[with_suffix.str.contains(TIME_OF_DAY, regex=True)]
+    return text.isin(zoned)
 
 
 def unreadable_cells(
@@ -131,16 +137,18 @@ def unreadable_cells(
     ``codes``, and ``used_instead``, the value the reader takes, so that it is not mistaken for an
     absent one. ``category``: DATES for a date column.
     """
-    lost = _filled_but_not_typed(written, typed)
-    if lost.any():
-        warnings.append(
-            LoadWarning(
-                category,
-                f"{where}: {int(lost.sum())} value(s) unreadable or out of range, "
-                f"read as {used_instead} {_listed(codes[lost])}",
-                source,
-            )
-        )
+    lost = _filled_yet_blank(written, typed)
+    if not lost.any():
+        return
+    message = (
+        f"{where}: {int(lost.sum())} value(s) unreadable or out of range, read as {used_instead} {_listed(codes[lost])}"
+    )
+    warnings.append(LoadWarning(category, message, source))
+
+
+def _filled_yet_blank(written: pd.Series, typed: pd.Series) -> pd.Series:
+    """Return True for the cells the file fills (not blank, not spaces) that typing read as blank."""
+    return written.notna() & (written.astype(str).str.strip() != "") & typed.isna()
 
 
 def unreadable_project_value(
@@ -152,117 +160,135 @@ def unreadable_project_value(
     warnings: list[LoadWarning],
     category: str = VALUES,
 ) -> None:
-    """Warn when PROJECT.``column`` is filled but ``typed``, its value once read, is None or NaN;
-    ``instead`` says what applies without it."""
+    """Warn when PROJECT.``column`` is filled but ``typed``, its value once read, is None or NaN.
+
+    ``instead`` says what applies without it.
+    """
     written = project_row[column]
-    if not _filled_but_not_typed(pd.Series([written]), pd.Series([typed])).iloc[0]:
+    lost = _filled_yet_blank(pd.Series([written]), pd.Series([typed]))
+    if not lost.iloc[0]:
         return
     message = f"PROJECT.{column} {str(written).strip()!r} unreadable or out of range: {instead}"
     warnings.append(LoadWarning(category, message, source))
 
 
 def unreadable_status_date(project_row: pd.Series, taken_from: str, source: str, warnings: list[LoadWarning]) -> None:
-    """Warn when PROJECT.last_recalc_date is filled but unreadable, so that the status date comes from
-    ``taken_from`` (plan_start_date, or "" for none) instead of the date P6 last scheduled the project."""
+    """Warn when PROJECT.last_recalc_date is filled but unreadable.
+
+    The status date then comes from ``taken_from`` (plan_start_date, or "" for none) instead of the
+    date P6 last scheduled the project.
+    """
     written = str(project_row.get("last_recalc_date") or "").strip()
     if not written or taken_from == "last_recalc_date":
         return
     instead = {"": "none read"}.get(taken_from, f"taken from {taken_from}")
-    warnings.append(
-        LoadWarning(
-            DATES, f"PROJECT.last_recalc_date {written!r} unreadable or out of range: status date {instead}", source
-        )
+    message = f"PROJECT.last_recalc_date {written!r} unreadable or out of range: status date {instead}"
+    warnings.append(LoadWarning(DATES, message, source))
+
+
+def usable_hours(values: pd.Series, what: str, names: pd.Series, source: str, warnings: list[LoadWarning]) -> pd.Series:
+    """Return ``values`` (hours) with the infinite ones and those beyond ``MAX_HOURS`` read as 0.
+
+    Blank stays blank. ``what`` and ``names`` say in the warning which values and which rows.
+    """
+    is_unusable = values.notna() & (~np.isfinite(values) | (values.abs() > MAX_HOURS))
+    if not is_unusable.any():
+        return values
+    message = (
+        f"{int(is_unusable.sum())} {what}(s) not finite or above {MAX_HOURS:g} h "
+        f"{_listed(names[is_unusable])}; read as 0"
     )
+    warnings.append(LoadWarning(VALUES, message, source))
+    return values.mask(is_unusable, 0.0)
 
 
-def blank_activity_ids(codes: pd.Series, source: str, warnings: list[LoadWarning]) -> None:
-    """Warn of the activities whose Activity ID (TASK.task_code) is blank: they stay, under that ID."""
-    count = int((codes.astype(str).str.strip() == "").sum())
-    if count:
-        warnings.append(
-            LoadWarning(STRUCTURE, f"{count} activity(ies) without an Activity ID (TASK.task_code blank)", source)
-        )
+def nonnegative_remaining(values: pd.Series, source: str, warnings: list[LoadWarning]) -> pd.Series:
+    """Return the remaining durations with those below zero read as 0."""
+    is_negative = values < 0
+    if not is_negative.any():
+        return values
+    message = f"{int(is_negative.sum())} activities with a negative remaining duration, read as 0"
+    warnings.append(LoadWarning(VALUES, message, source))
+    return values.mask(is_negative, 0.0)
+
+
+def bounded_sequence(values: pd.Series, table: str, source: str, warnings: list[LoadWarning]) -> pd.Series:
+    """Return ``seq_num`` as integers in [0, MAX_SEQUENCE]: blank or text is 0, beyond the bound is clipped."""
+    numbers = pd.to_numeric(values, errors="coerce").fillna(0)
+    is_outside = (numbers < 0) | (numbers > MAX_SEQUENCE)
+    if is_outside.any():
+        message = f"{int(is_outside.sum())} {table} seq_num value(s) outside 0..{MAX_SEQUENCE}; clipped"
+        warnings.append(LoadWarning(VALUES, message, source))
+    return numbers.clip(0, MAX_SEQUENCE).astype(int)
+
+
+def refuse_closed_calendars(work_calendars: dict[str, WorkCalendar], source: str) -> None:
+    """Raise XerError for a calendar with no working time for years: no date can be counted on it."""
+    for work_calendar in work_calendars.values():
+        if _is_closed_for_years(work_calendar):
+            raise XerError(
+                f"{source}: CALENDAR {work_calendar.clndr_id} {work_calendar.name!r}: no working time for "
+                f"more than {MAX_CLOSED_DAYS} days on end; P6 does not write this"
+            )
+
+
+def _is_closed_for_years(work_calendar: WorkCalendar) -> bool:
+    """Tell whether the exceptions leave no working time for more than ``MAX_CLOSED_DAYS`` days on end.
+
+    A closure runs from a day off to a later one with no work met between them.
+    """
+    days_off = sorted(day for day, periods in work_calendar.exceptions.items() if not periods)
+    closure_starts = _closure_start_of_each(work_calendar, days_off)
+    return any((day - start).days >= MAX_CLOSED_DAYS for day, start in zip(days_off, closure_starts, strict=True))
+
+
+def _closure_start_of_each(work_calendar: WorkCalendar, days_off: list[date]) -> list[date]:
+    """Return, for each of the sorted ``days_off``, the day off its closure began with."""
+    closure_starts = []
+    previous = closure_start = None
+    for day in days_off:
+        if previous is None or _has_work_between(work_calendar, previous, day):
+            closure_start = day
+        closure_starts.append(closure_start)
+        previous = day
+    return closure_starts
+
+
+def _has_work_between(work_calendar: WorkCalendar, after: date, before: date) -> bool:
+    """Tell whether work lies between two days off with no other between them.
+
+    Only the first week after ``after`` is looked at, where the standard week shows each of its days: a working
+    exception further on is not seen.
+    """
+    offsets = range(1, min((before - after).days, 8))
+    return any(work_calendar.periods(after + timedelta(days=offset)) for offset in offsets)
 
 
 def bounded_time_axes(calendars: list[WorkCalendar], first: date, last: date, source: str) -> None:
-    """Raise ``XerError`` when the calendars together hold more than ``calendar.MAX_AXIS_PERIODS``
-    working periods over the dates of the file: analyses lay them out, and it would fill the memory."""
-    counts = {used.clndr_id: calendar.periods_between(used, first, last) for used in calendars}
-    total = sum(counts.values())
+    """Raise ``XerError`` when the calendars together hold too many working periods over the file's dates.
+
+    The bound is ``calendar.MAX_AXIS_PERIODS``: analyses lay the periods out, and more would fill
+    the memory. The message names the calendars with the most.
+    """
+    period_counts = {used.clndr_id: calendar.periods_between(used, first, last) for used in calendars}
+    total = sum(period_counts.values())
     if total > calendar.MAX_AXIS_PERIODS:
-        largest = sorted(counts, key=counts.get, reverse=True)[:LISTED]
+        largest = sorted(period_counts, key=period_counts.get, reverse=True)[:LISTED]
         raise XerError(
             f"{source}: calendars {largest} hold {total:,} working periods over {first}..{last}, "
             f"more than {calendar.MAX_AXIS_PERIODS:,}"
         )
 
 
-def bounded_sequence(values: pd.Series, table: str, source: str, warnings: list[LoadWarning]) -> pd.Series:
-    """``seq_num`` as integers in [0, MAX_SEQUENCE]: blank or text is 0, beyond the bound is clipped."""
-    numbers = pd.to_numeric(values, errors="coerce").fillna(0)
-    clipped = (numbers < 0) | (numbers > MAX_SEQUENCE)
-    if clipped.any():
-        warnings.append(
-            LoadWarning(
-                VALUES, f"{int(clipped.sum())} {table} seq_num value(s) outside 0..{MAX_SEQUENCE}; clipped", source
-            )
-        )
-    return numbers.clip(0, MAX_SEQUENCE).astype(int)
-
-
-def usable_hours(values: pd.Series, what: str, names: pd.Series, source: str, warnings: list[LoadWarning]) -> pd.Series:
-    """``values`` (hours) with the infinite ones and those beyond ``MAX_HOURS`` read as 0; blank stays blank."""
-    unusable = values.notna() & (~np.isfinite(values) | (values.abs() > MAX_HOURS))
-    if not unusable.any():
-        return values
-    warnings.append(
-        LoadWarning(
-            VALUES,
-            f"{int(unusable.sum())} {what}(s) not finite or above {MAX_HOURS:g} h "
-            f"{_listed(names[unusable])}; read as 0",
-            source,
-        )
-    )
-    return values.mask(unusable, 0.0)
-
-
-def nonnegative_remaining(values: pd.Series, source: str, warnings: list[LoadWarning]) -> pd.Series:
-    """Remaining durations below zero read as 0."""
-    negative = values < 0
-    if not negative.any():
-        return values
-    warnings.append(
-        LoadWarning(VALUES, f"{int(negative.sum())} activities with a negative remaining duration, read as 0", source)
-    )
-    return values.mask(negative, 0.0)
-
-
 def unflagged_longest_path(tasks: pd.DataFrame, source: str, warnings: list[LoadWarning]) -> None:
     """Warn when critical means Longest Path, work is open and no activity of the project is flagged."""
-    flagged = (tasks["driving_path_flag"] == "Y").any()
-    if not flagged and (tasks["status_code"] != "TK_Complete").any():
-        warnings.append(
-            LoadWarning(
-                VALUES,
-                "critical is defined as the longest path, but no activity carries P6's Longest Path flag: "
-                "none counts as critical",
-                source,
-            )
+    has_flag = (tasks["driving_path_flag"] == "Y").any()
+    if has_flag:  # P6 flagged a path: whether work is open no longer matters, and status_code is not read
+        return
+    has_open_work = (tasks["status_code"] != "TK_Complete").any()
+    if has_open_work:
+        message = (
+            "critical is defined as the longest path, but no activity carries P6's Longest Path flag: "
+            "none counts as critical"
         )
-
-
-def placeholder_clashes(
-    local_codes: pd.Series, placeholders: pd.Series, source: str, warnings: list[LoadWarning]
-) -> None:
-    """Warn when an Activity ID of the project is written like an external placeholder ``[ext]<task_id>``
-    that the relationships also use: the two read as one predecessor."""
-    clashes = sorted(set(local_codes) & set(placeholders))
-    if clashes:
-        warnings.append(
-            LoadWarning(
-                STRUCTURE,
-                f"activity ID(s) {clashes[:LISTED]} are also the placeholder names of external "
-                "predecessors; those links cannot be told apart",
-                source,
-            )
-        )
+        warnings.append(LoadWarning(VALUES, message, source))

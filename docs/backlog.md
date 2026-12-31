@@ -119,11 +119,11 @@ identical (0 differ). P6 26.8 is not measured on it.
       choosing** measures the latest update only.
 - [ ] Anonymised copy: costs are written 0, so DCMA-10 reads a task loaded by cost alone as not loaded. Either
       write 1 in place of a non-zero cost, or keep the exception (maintainer).
-- [ ] **Assignment actual and remaining cost of a P6 XML export** (`xer/pmxml.py`, `_assignment_rows`): not read
+- [ ] **Assignment actual and remaining cost of a P6 XML export** (`xer/pmxml/tables.py`, `_assignment_row`): not read
       (`PlannedCost` is), so DCMA-10 scored on a schedule read from XML takes a task whose assignments carry an
       actual or a remaining cost alone as not loaded. The fields of the export are to be read in a real file
       before mapping them.
-- [ ] **Total float of a P6 XML baseline** (`xer/pmxml.py`, `_task_row`): not read, so the Earned Schedule
+- [ ] **Total float of a P6 XML baseline** (`xer/pmxml/tables.py`, `_task_row`): not read, so the Earned Schedule
       min-max gives no ESmin against a baseline read from a P6 XML export (docs/formulas.md 3.1). The field
       of the export is to be read in a real file before mapping it.
 - [ ] **P6 Check Schedule readings a real report has not settled** (evidence so far: the

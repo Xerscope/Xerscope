@@ -3,10 +3,10 @@
 Two public pairs of MPXJ's test data (tests/reference/sources.py): resource-rates-test (P6 20.12, one
 activity, assignments with rates) and percent-complete-8.4 (P6 8.4, twelve activities, not started and in
 progress). The XER is the oracle: what xerscope reads of P6's own XER is what it must read of P6's XML of
-the same project, for everything a baseline is read for (xer/pmxml.py reads baselines only). The XML holds
+the same project, for everything a baseline is read for (xer/pmxml/ reads baselines only). The XML holds
 a ``Project``, not a ``BaselineProject``; renaming the element is the only change made to it.
 
-Left out on purpose, as xer/pmxml.py documents: the GUID (another encoding, written blank), the longest
+Left out on purpose, as xer/pmxml/ documents: the GUID (another encoding, written blank), the longest
 path flag and the WBS earned value technique, which a baseline is never read for.
 """
 

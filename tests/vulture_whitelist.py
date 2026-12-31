@@ -23,7 +23,7 @@ from xerscope.xer.pmxml import XmlBaseline
 
 _ = [
     app,  # app/remote_server.py: the st.App `streamlit run` finds in the file by itself, no module reads it
-    # expat calls the handlers assigned to its parser (xer/pmxml.py).
+    # expat calls the handlers assigned to its parser (xer/pmxml/full_pass.py).
     XMLParserType.StartElementHandler,
     XMLParserType.EndElementHandler,
     XMLParserType.CharacterDataHandler,
