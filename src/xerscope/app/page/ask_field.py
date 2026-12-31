@@ -144,15 +144,15 @@ def _show_slot(
 
     st.session_state[key] = picks[slot.at] or LEFT_OUT
     word = ui.label_text(slot.word)
+    # written before the list is drawn: Streamlit keeps format_func in the session, so it must not hold the
+    # population, which carries the tasks of this run
+    written = {label: f"{query.said_in_list(slot, label, population.vocab)} · {counts[label]:,}" for label in readings}
+    written[LEFT_OUT] = f"{LEFT_OUT} · {counts[None]:,}"
     column.selectbox(
         f"Not found: “{word}”. Did you mean" if slot.is_guess else word,
         options,
         **ui.kept(key),
-        format_func=lambda label: (
-            f"{label} · {counts[None]:,}"
-            if label == LEFT_OUT
-            else f"{query.said_in_list(slot, label, population.vocab)} · {counts[label]:,}"
-        ),
+        format_func=written.__getitem__,
         on_change=keep_pick,
         help="What this word may mean in this schedule, with the tasks shown if you pick it. Type to search the list.",
     )

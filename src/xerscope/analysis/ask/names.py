@@ -6,7 +6,7 @@ A name is read as the file spells it, or as the other language does (``glossary`
 
 from __future__ import annotations
 
-import re
+import itertools
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
@@ -18,7 +18,7 @@ from .glossary import GLOSSARY
 from .grammar import And, Atom, Expr, Or
 from .labels import resource_name, say_label
 from .lexicon import Lexicon
-from .text import STOP, closest, is_written, number_forms, parts_of, plain
+from .text import closest, number_forms, parts_of, plain
 from .vocab import CODE_COLUMNS, NAME_COLUMN, RESOURCE_COLUMNS, WBS_COLUMNS, Vocabulary
 
 DRIVING = "driving"  # on the longest path, but also a trade word ("pile driving"): the names of the file come first
@@ -73,19 +73,27 @@ class Names:
     def readings(self, name: str) -> list[Reading]:
         """Every meaning of ``name`` as the file spells it, or as the other language does."""
         found: dict[str, Reading] = {}
-        for is_translated in (False, True):  # as said first, in every place; then as another word says it
-            for columns, read in self.places:
-                if is_translated and columns is None:
-                    continue
-                spellings = self._spellings(name, columns) if is_translated else [plain(name)]
-                for reading in (reading for spelling in spellings for reading in read(spelling)):
-                    found.setdefault(reading.label, reading)
-        for reading in self._single_branches(name):
+        for reading in itertools.chain(self._readings_of_places(name), self._single_branches(name)):
             found.setdefault(reading.label, reading)
         if name == DRIVING:
             drives = Atom("longest")
             found.setdefault(DRIVING, Reading(say_label(drives, self.vocab), drives))
         return list(found.values())
+
+    def code_readings(self, letter: str) -> list[Reading]:
+        """Return the WBS nodes of the code ``letter``: all that a letter alone may name."""
+        found = itertools.chain(self._wbs(letter), self._wbs_of_own_code(letter))
+        return list({reading.label: reading for reading in found}.values())
+
+    def _readings_of_places(self, name: str) -> Iterator[Reading]:
+        """Return the readings of each place: as said first, in every place; then as another word says it."""
+        for is_translated in (False, True):
+            for columns, read in self.places:
+                if is_translated and columns is None:
+                    continue
+                spellings = self._spellings(name, columns) if is_translated else [plain(name)]
+                for spelling in spellings:
+                    yield from read(spelling)
 
     def paths(self, wbs_ids: list[str]) -> dict[str, str]:
         """Return the label of each node, no two alike: "Data Hall 2 › Commissioning".
@@ -121,19 +129,6 @@ class Names:
     def has_whole_name(self, name: str) -> bool:
         """Return whether ``name`` says whole a WBS code or name, a code value or a resource of the file."""
         return bool(self.whole_names(name)) or plain(name) in self.own_codes
-
-    def lettered_name(self, words: list[str], typed: str) -> str | None:
-        """Return ``words`` with the hyphens and spaces typed, when an activity name writes them so around a letter.
-
-        "H-pile", "grid line B": the lone letter is part of the name, not the code of a branch. None otherwise.
-        """
-        if len(words) < 2 or not any(len(word) == 1 and word.isalpha() and word not in STOP for word in words):
-            return None
-        said = re.search(rf"(?<!\w){'[ -]'.join(map(re.escape, words))}(?!\w)", fold(typed))
-        # "in" first: it rules most spellings out at once, where the bounded search reads every name
-        if said is None or said.group() not in self.vocab.task_names:
-            return None
-        return said.group() if is_written(said.group(), self.vocab.task_names) else None
 
     def holds_an_activity_id(self, words: list[str]) -> bool:
         """Return whether some of ``words``, not all, are an Activity ID: they are then said apart."""

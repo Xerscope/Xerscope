@@ -93,6 +93,24 @@ def test_an_update_against_its_baseline():
     assert spi_range(tasks) == (pytest.approx(0.4), pytest.approx(1.0))
 
 
+def test_on_the_at_completion_basis_the_confidence_compares_budgets():
+    """B is 100 h in the baseline's budget and 300 h at completion, then 200 h budgeted at 50 %; A is at 80 %, D is
+    added with 40 h at 50 %; all due by 03-13. On budgets: A 100 / 80, B 100 / 50, 200 / 100 at its new budget,
+    D 0 / 20. Weights 100, 200 and 20: 100 / 320. Lowest: B at its new budget, D left out: 180 / 300. Highest: B
+    left out: 100 / 100. No 600 h, which the at completion hours scaled by the budgets would give."""
+    at_completion = {"act_work_qty": "150", "remain_work_qty": "150"}
+    held = [_task("A", 100, 0), _task("B", 100, 0) | {"remain_work_qty": "300"}]
+    baseline = Baseline.from_snapshot(snap(held, data_date=OPENING), "at_completion_current")
+    now = [_task("A", 100, 80), _task("B", 200, 50) | at_completion, _task("D", 40, 50)]
+    tasks = tasks_since_baseline(snap(now, data_date=CLOSING), baseline)
+    assert tasks.loc["B", ["pv_hr", "ev_hr", "pv_now_hr", "ev_now_hr"]].tolist() == [100, 50, 200, 100]
+    assert confidence_pct(tasks) == pytest.approx(100 * 100 / 320)
+    assert spi_range(tasks) == (pytest.approx(0.6), pytest.approx(1.0))
+    said = "The confidence is read on budgeted hours, the SPI on At Completion hours."
+    assert confidence_reading(tasks, ev_basis=baseline.ev_basis).endswith(said)
+    assert said not in confidence_reading(tasks, ev_basis="budgeted_planned")
+
+
 def test_one_hour_changed_is_never_called_100_percent():
     """10,000 h unchanged and 1 h added, done: 99.99 %, said 99."""
     before, now = [_task("A", 10_000, 0)], [_task("A", 10_000, 100), _task("D", 1, 100)]

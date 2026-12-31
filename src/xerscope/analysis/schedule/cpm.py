@@ -86,7 +86,7 @@ import pandas as pd
 from pandas.errors import OutOfBoundsDatetime
 
 from ...xer import Snapshot
-from ...xer.calendar import TimeAxis, WorkCalendar
+from ...xer.calendar import TimeAxis, WorkCalendar, hours_to_days
 from ...xer.model import CONSTRAINT, axis_date_range
 from .resource_placement import (
     Assignment,
@@ -2821,7 +2821,7 @@ def _absorbed_note(outcome: _DelayOutcome) -> str:
     """What the finish date of the delayed activity took of the delay, in its working days."""
     if not outcome.finish_date:
         return ""
-    absorbed_wd = outcome.absorbed_hr / outcome.hours_per_day
+    absorbed_wd = hours_to_days(outcome.absorbed_hr, outcome.hours_per_day)
     return f"; the {outcome.finish_date} absorbed {absorbed_wd:.1f} of the {outcome.delay_days:g} wd"
 
 

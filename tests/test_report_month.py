@@ -53,6 +53,9 @@ def dates(start: str, end: str) -> dict[str, str]:
     return dict(early_start_date=first, early_end_date=last, restart_date=first, reend_date=last)
 
 
+START_ON_FRIDAY_EVENING = dict.fromkeys(["early_start_date", "restart_date"], "2026-03-06 17:00")
+
+
 def month_files(**work: str) -> dict[str, bytes]:
     """The four updates of the module's docstring; ``work``: labor unit columns given to every task, without
     which no update has an SPI."""
@@ -62,7 +65,9 @@ def month_files(**work: str) -> dict[str, bytes]:
     updates = {
         "2026-02-27 17:00": [
             todo("A", **hours(40), **dates("03-02", "03-06"), **pour),
-            todo("B", **hours(80), **dates("03-09", "03-20"), **pull),
+            # B starts at the close of Friday 6: committed for the week to Monday 9 at 08:00 (a start at that
+            # status date would be the next week's), with no working time between the two instants
+            todo("B", **hours(80), **dates("03-09", "03-20") | START_ON_FRIDAY_EVENING, **pull),
             todo("C", **hours(40), **dates("03-23", "03-27"), **test),
         ],
         "2026-03-09 08:00": [

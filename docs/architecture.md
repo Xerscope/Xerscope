@@ -756,11 +756,18 @@ sentence ─▶ keyword grammar + the file's labels ─▶ a list per word ─�
 - **A word nothing holds is never silent.** It is named and left out, a NOT before it included; a close word of the
   file or of the grammar is offered as a guess ("Not found: “commisioning”. Did you mean"), never applied by itself.
   A verb written around names ("has", "do") filters nothing, unless the file has a code or a name spelt so.
-  Words are read in any alphabet, as the file writes them ("10Ω", "КЖ1"); the task names are also found by the
-  parts of one alphabet ("泵P101安装" holds P101). Ø beside a number is the diameter sign, not a letter ("SØ1" keeps
-  its letter). A lone letter that the task names write around a hyphen or a space ("H-pile", "grid line B") is
-  part of the name, not a WBS code; the "y" of French "il y a" is no code either. A character left out is named too
-  ("level 3" says that 3 is ignored): a digit alone is not searched, since it is in too many names.
+  Words are read in any alphabet. A word across two alphabets is read whole when the file writes it so ("10Ω",
+  "КЖ1"), else by its parts ("critical任务" is critical), as is a number and its unit after a comparison sign; the
+  task names are also found by those parts ("泵P101安装" holds P101). Ø and Φ before two digits are the diameter
+  sign wherever they stand ("PVCØ100"); Ø is also the sign beside a number when no letter touches it, and after "4x".
+  Before one digit a letter keeps it ("SØ1", "Φ2"), so "HAØ8" is one word, which neither "HA" nor "8" finds. A
+  character left out is named too ("level 3" says that 3 is ignored), except the small words below: a digit alone is
+  not searched, since it is in too many names.
+- **A letter alone is a WBS code only right after "wbs"** ("wbs B") **or as the whole sentence** ("B"). Anywhere else
+  it filters nothing and is named as left out, so a one-letter code in "critical B" or "sans B" is a limit, and
+  "H-pile" and "grid line B" are found by their other words. The small words "a", "c", "d", "l" and "y", and a letter
+  that touches an apostrophe or a hyphen ("what's", "a-t-il", "H-pile") are not named. Named or not, it takes no part
+  in "and", "or" and "not": "sans B pile" reads as "sans pile".
 - **The output is a `populations.Funnel`** (`funnel_of`): one named step per pick, source `ask`, so the caption
   (`funnel_line`) reads "30 → Critical 18 → Not started 14" and the "Population, step by step" table is the one every
   check shows (`app/page/sets.py`). `app/page/ask_field.py` draws the lists; the page applies the funnel once the

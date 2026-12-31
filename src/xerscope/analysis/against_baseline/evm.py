@@ -803,6 +803,7 @@ class EarnedSchedule:
     at_date: pd.Timestamp | None = None  # the instant AT is read at
     es_date: pd.Timestamp | None = None  # the instant of the plan reached: the ES as a date
     plan_time: WorkCalendar | None = None  # when at least one calendar of the tasks measured works
+    measured_finish: pd.Timestamp | None = None  # latest Finish, in the update, of the tasks measured
 
     def plan_days(self, minutes: int | None) -> float | None:
         return None if minutes is None else minutes / 60 / self.hours_per_day
@@ -954,6 +955,7 @@ def earned_schedule(snapshot: Snapshot, baseline: Baseline) -> EarnedSchedule:
         ev_left_out_hr=float(current.loc[~has_dates, "ev_hr"].sum()),
         hours_per_day=snapshot.calendar().hours_per_day,
         status_date=snapshot.data_date,
+        measured_finish=snapshot.by_code.loc[measured.index, "finish"].max(),
     )  # fmt: skip
     if snapshot.data_date is None:
         return replace(result, note=NO_STATUS_DATE)

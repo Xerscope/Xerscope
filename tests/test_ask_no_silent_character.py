@@ -14,7 +14,7 @@ from xerkit import ROOT_WBS, snap, todo
 from xerscope.analysis import query
 from xerscope.analysis.ask import proposals
 from xerscope.analysis.ask.grammar import TABLE
-from xerscope.analysis.ask.text import STOP, words_of
+from xerscope.analysis.ask.text import STOP, parts_of, words_of
 from xerscope.analysis.schedule.wbs import tree
 
 pytestmark = pytest.mark.oracle("property")
@@ -58,7 +58,8 @@ def update():
     [
         ("level 3", {"T1", "T2"}, ("3",)),
         ("critical 3", EVERY, ("3",)),
-        ("critical B", {"T3"}, ()),
+        ("critical wbs B", {"T3"}, ()),
+        ("critical B", EVERY, ("b",)),
         ("critical a", EVERY, ()),
         ("level 42", {"T1", "T2"}, ("42",)),
         ("what's critical", EVERY, ()),
@@ -90,7 +91,8 @@ ALPHABETS = "bqz7бжщξψ水火"  # Latin, Cyrillic, Greek, Chinese
 def test_every_word_of_a_sentence_on_an_empty_schedule_is_named_or_filters_nothing_by_design(words):
     sentence = " ".join(words)
     named = " ".join(read(sentence, query.Vocabulary(wbs={})).unread).split()
-    silent = [word for word in words_of(sentence) if word not in named]
+    # a word across two alphabets that no file writes is read, and named, by its parts
+    silent = [word for said in words_of(sentence) for word in parts_of(said) if word not in named]
     assert all(word in STOP | proposals.FILLER | GRAMMAR for word in silent), sentence
 
 
@@ -121,6 +123,28 @@ SIZES = {
 def test_the_diameter_sign_is_not_a_letter_of_the_size_it_marks(sentence, tasks):
     """By Unicode, U+00D8 is a letter; before or after a number it is written for a diameter."""
     update = snap([todo(code, task_name=name) for code, name in SIZES.items()])
+    assert kept(sentence, update) == tasks
+    assert read(sentence, query.vocabulary(update, tree(update)), tree(update)).unread == ()
+
+
+PIPES = {"P": "Tube PVCØ100 pose", "F": "Fourreau TPCø160", "C": "泵房ø114管线", "D": "DNø80 vanne"}
+
+
+@pytest.mark.parametrize(
+    ("sentence", "tasks"),
+    [
+        ("PVC", {"P"}),
+        ("100", {"P"}),
+        ("PVCØ100", {"P"}),
+        ("TPC 160", {"F"}),
+        ("泵房", {"C"}),
+        ("114", {"C"}),
+        ("DN 80", {"D"}),
+    ],
+)
+def test_a_diameter_sign_written_against_a_word_leaves_the_word_and_the_size(sentence, tasks):
+    """Two digits or more after Ø are a size: "PVCØ100" is a PVC pipe of 100. No space is put there in Chinese."""
+    update = snap([todo(code, task_name=name) for code, name in PIPES.items()])
     assert kept(sentence, update) == tasks
     assert read(sentence, query.vocabulary(update, tree(update)), tree(update)).unread == ()
 
@@ -163,7 +187,7 @@ def test_the_letters_french_puts_in_a_question_name_no_branch(sentence, codes):
 def test_a_branch_coded_with_one_letter_is_still_found_by_it(letter):
     update = snap([todo("A", wbs_id=letter), todo("B")], wbs=[*ROOT_WBS, _node(letter, letter, "Tertiary works")])
     assert kept(f"wbs {letter}", update) == {"A"}
-    assert kept(f"sans {letter}", update) == {"B"}
+    assert kept(f"sans wbs {letter}", update) == {"B"}
 
 
 @pytest.mark.parametrize(
@@ -233,14 +257,148 @@ def test_a_wbs_name_is_found_by_the_part_of_a_word_that_is_in_one_alphabet():
     assert kept("P101", update) == {"A"}
 
 
-LETTERED = {"P1": ("L", "H-pile driving"), "P3": ("L", "Grid line B footing"), "P4": ("H", "Handover pile")}
+LONE = {"P1": ("L", "H-pile driving"), "P2": ("L", "Grid line B footing"), "P3": ("H", "Handover pile")}
+LONE |= {"P4": ("B", "Slab"), "P5": ("B", "Béton e aço")}
+ALL_LONE = set(LONE)
+
+
+@pytest.mark.parametrize(
+    ("sentence", "tasks", "named"),
+    [
+        ("wbs B", {"P4", "P5"}, ()),
+        ("WBS b", {"P4", "P5"}, ()),
+        ("B", {"P4", "P5"}, ()),
+        ("sans wbs B", {"P1", "P2", "P3"}, ()),
+        ("wbs Z", ALL_LONE, ("z",)),
+        ("Z", ALL_LONE, ("z",)),
+        ("a", ALL_LONE, ()),
+        ("sans B", ALL_LONE, ("b",)),
+        ("grid line B", {"P2"}, ("b",)),
+        ("grid line B or slab", {"P2", "P4"}, ("b",)),
+        ("H-pile", {"P1", "P3"}, ()),
+        ("h pile", {"P1", "P3"}, ("h",)),
+        ("béton e aço", {"P5"}, ("e",)),
+        ("what's in wbs B", {"P4", "P5"}, ()),
+        ("allons-y", ALL_LONE, ("allons",)),
+    ],
+)
+def test_a_letter_alone_is_a_wbs_code_only_after_wbs_or_as_the_whole_sentence(sentence, tasks, named):
+    """P4 and P5 are the branch coded B. "béton" and "aço" are both words of P5; a letter filters nothing elsewhere."""
+    nodes = [*ROOT_WBS, *(_node(code, code, f"Yard {code}") for code in ("H", "L", "B", "E"))]
+    update = snap([todo(code, wbs_id=wbs_id, task_name=name) for code, (wbs_id, name) in LONE.items()], wbs=nodes)
+    assert kept(sentence, update) == tasks
+    assert read(sentence, query.vocabulary(update, tree(update)), tree(update)).unread == named
+
+
+GLUED = {"A": ("泵P101 check", "80"), "B": ("泵P101 test", "8"), "C": ("Tank", "80")}
+CRITICAL = {"A", "C"}
 
 
 @pytest.mark.parametrize(
     ("sentence", "tasks"),
-    [("H-pile", {"P1"}), ("grid line B", {"P3"}), ("Grid line B footing", {"P3"}), ("the H-pile", {"P1"})],
+    [
+        ("duration>5天", {"A", "C"}),
+        ("duration > 5дн", {"A", "C"}),
+        ("critical任务", CRITICAL),
+        ("critical的任务", CRITICAL),
+        ("P101のcritical", {"A"}),
+    ],
 )
-def test_a_letter_of_a_name_as_the_task_names_write_it_is_no_wbs_code(sentence, tasks):
-    nodes = [*ROOT_WBS, _node("H", "H", "Handover"), _node("L", "L", "Lower"), _node("B", "B", "Basement")]
-    update = snap([todo(code, wbs_id=wbs_id, task_name=name) for code, (wbs_id, name) in LETTERED.items()], wbs=nodes)
+def test_a_word_of_the_grammar_glued_to_another_alphabet_still_filters(sentence, tasks):
+    """Chinese and Japanese are written without spaces, a Russian unit against its number: A and B hold P101, A and C
+    last more than five days and are the critical ones."""
+    update = snap([todo(code, task_name=name, target_drtn_hr_cnt=hours) for code, (name, hours) in GLUED.items()])
+    rows = update.activities.assign(
+        category=["Critical" if code in CRITICAL else "Normal" for code in update.activities["task_code"]]
+    )
+    assert set(funnel(sentence, update, tasks=rows).rows["task_code"]) == tasks
+
+
+def test_a_mixed_word_that_only_a_wbs_name_writes_is_read_whole():
+    """A guard: "3号楼" is in no activity name, and the branch is still found by it."""
+    update = snap([todo("A", wbs_id="P"), todo("B")], wbs=[*ROOT_WBS, _node("P", "PR", "3号楼")])
+    assert kept("3号楼", update) == {"A"}
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "les tâches qui y sont",
+        "montre-les-y",
+        "allons-y",
+        "on y va",
+        "les travaux y relatifs",
+        "il y reste",
+        "qu'il y ait",
+        "tâches y afférentes",
+        "les jalons y compris la réception",
+        "y'a quoi",
+        "Y a-t-il",
+        "Y'a quoi",
+    ],
+)
+def test_a_french_y_is_the_pronoun_not_the_branch_coded_y(sentence):
+    """A lower case "y" is the pronoun, as is "Y" before the verb of "there is": the branch Y is not filtered."""
+    update = snap([todo("A", wbs_id="Y"), todo("B")], wbs=[*ROOT_WBS, _node("Y", "Y", "Yard")])
+    reading = read(sentence, query.vocabulary(update, tree(update)), tree(update))
+    assert not any("Yard" in label for label in reading.labels)
+    assert "y" not in reading.unread
+
+
+@pytest.mark.parametrize("sentence", ["Y", "y", "wbs y", "WBS Y"])
+def test_a_branch_coded_y_is_found_alone_or_after_wbs(sentence):
+    update = snap([todo("A", wbs_id="Y"), todo("B")], wbs=[*ROOT_WBS, _node("Y", "Y", "Yard")])
+    rows = update.activities.assign(category="Critical")
+    assert set(funnel(sentence, update, tasks=rows).rows["task_code"]) == {"A"}
+
+
+@pytest.mark.parametrize("sentence", ["Φ2", "wbs Φ2", "Σκυρόδεμα Φ2"])
+def test_a_greek_code_of_phi_and_one_digit_is_no_diameter(sentence):
+    """Φ2 is "phase 2": a diameter written after Φ has two digits or more."""
+    nodes = [*ROOT_WBS, _node("2", "Φ2", "Δεύτερη φάση"), _node("3", "Φ3", "Τρίτη φάση")]
+    update = snap(
+        [todo("A", wbs_id="2", task_name="Σκυρόδεμα"), todo("B", wbs_id="3", task_name="Σκυρόδεμα")], wbs=nodes
+    )
+    assert kept(sentence, update) == {"A"}
+
+
+STEEL = {
+    "A1": "Soldadura de acero en béton",
+    "A2": "Encofrado y acero de béton",
+    "B1": "Soldagem de aço nas formas",
+    "B2": "Corte e aço nas formas",
+}
+
+
+@pytest.mark.parametrize(
+    ("sentence", "tasks"),
+    [("béton y acero", {"A1", "A2"}), ("formas e aço", {"B1", "B2"}), ("zone e piling", {"Z"}), ("grid line E", {"E"})],
+)
+def test_a_conjunction_of_one_letter_is_no_letter_of_a_name(sentence, tasks):
+    """A "y", an "e" between words say "and"; inside a whole phrase of a name, or last, it is the name's."""
+    names = {**STEEL, "Z": "Zone E piling", "E": "Grid line E"}
+    update = snap([todo(code, task_name=name) for code, name in names.items()])
+    labels = read(sentence, query.vocabulary(update, tree(update)), tree(update)).labels
+    assert not any(label.startswith(('Name contains "y ', 'Name contains "e ')) for label in labels), labels
     assert kept(sentence, update) == tasks
+
+
+@pytest.mark.parametrize("sentence", ["formas e aço", "aço e formas"])
+def test_a_conjunction_between_two_words_is_no_branch_of_its_letter(sentence):
+    """The branch coded E is not asked: "e" says "and", and is named as left out."""
+    update = snap(
+        [todo(code, task_name=name, wbs_id="E" if code == "B1" else "10") for code, name in STEEL.items()],
+        wbs=[*ROOT_WBS, _node("E", "E", "Est")],
+    )
+    assert kept(sentence, update) == {"B1", "B2"}
+    assert read(sentence, query.vocabulary(update, tree(update)), tree(update)).unread == ("e",)
+
+
+def test_a_unit_after_a_comparison_sign_is_read_even_when_a_name_writes_it():
+    update = snap(
+        [
+            todo("A", task_name="养护 5天", target_drtn_hr_cnt="80"),
+            todo("B", task_name="验收 5天", target_drtn_hr_cnt="8"),
+        ]
+    )
+    assert kept("duration>5天", update) == {"A"}

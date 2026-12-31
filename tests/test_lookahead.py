@@ -100,16 +100,35 @@ def test_the_plan_of_an_earlier_update_for_the_week_is_its_commitments_due_by_w(
     assert sorted(planned_for_week(store, 3, 2, True)["task_code"]) == ["A", "B", "D", "G"]
 
 
-def test_a_start_on_the_data_date_before_the_week_is_overdue_not_in_the_week():
-    """The week is (W-1's data date 02-23 08:00, W's data date 03-02 08:00]. H, planned to start at
-    02-23 08:00 in every update, is not after the week's opening: without overdue dates it is out
-    of the plan, with them it is in. A, planned 02-24, is in the week either way."""
-    h, a = planned("H", MONDAYS[2]), planned("A", "2026-02-24 08:00")
-    updates = [snap([a, h], data_date=monday) for monday in MONDAYS[:3]]
-    updates.append(snap([started("A", "2026-02-24 08:00"), h], data_date=MONDAYS[3]))
+def test_a_start_on_the_data_date_that_opens_the_week_is_in_it():
+    """The week runs from W-1's data date 02-23 08:00 to W's 03-02 08:00: a start at 02-23 08:00 is in it (H), a
+    start at 03-02 08:00 is the next week's (I). With or without the overdue dates."""
+    h, a, i = planned("H", MONDAYS[2]), planned("A", "2026-02-24 08:00"), planned("I", MONDAYS[3])
+    updates = [snap([a, h, i], data_date=monday) for monday in MONDAYS[:3]]
+    updates.append(snap([started("A", "2026-02-24 08:00"), h, i], data_date=MONDAYS[3]))
     store = SnapshotStore(updates)
-    assert planned_for_week(store, 3, 2, include_overdue=False)["task_code"].tolist() == ["A"]
-    assert sorted(planned_for_week(store, 3, 2, include_overdue=True)["task_code"]) == ["A", "H"]
+    for include_overdue in (False, True):
+        assert sorted(planned_for_week(store, 3, 2, include_overdue)["task_code"]) == ["A", "H"]
+
+
+def test_from_an_earlier_plan_only_the_week_and_the_work_late_at_w_1_are_read():
+    """X is put off a week at each update: dated 02-10, 02-17, then 02-24 by W-1, started that day: never dated
+    in the week before W-1, not late at W-1. Y, dated 02-17 by U0, was started that day, before the week. Z,
+    dated 02-18, has not started: late at W-1 (02-23). Weekly work plan: X and Z. The earlier plans are read
+    for Z alone at one and two updates: TA 1/2, TMR 0/1."""
+    z = planned("Z", "2026-02-18 08:00")
+    done = started("Y", "2026-02-17 08:00")
+    u0 = snap([planned("X", "2026-02-10 08:00"), planned("Y", "2026-02-17 08:00"), z], data_date=MONDAYS[0])
+    u1 = snap([planned("X", "2026-02-17 08:00"), done, z], data_date=MONDAYS[1])
+    u2 = snap([planned("X", "2026-02-24 08:00"), done, z], data_date=MONDAYS[2])
+    u3 = snap([started("X", "2026-02-24 08:00"), done, z], data_date=MONDAYS[3])
+    store = SnapshotStore([u0, u1, u2, u3])
+    for horizon in (1, 2):
+        assert planned_for_week(store, 3, horizon, True)["task_code"].tolist() == ["Z"]
+        assert planned_for_week(store, 3, horizon, False).empty
+    rows = lookahead_of_week(lookahead_series(store), 3)
+    assert rows["wwp"].tolist() == [2, 2] and rows["ta_pct"].tolist() == [50.0, 50.0]
+    assert rows["lookahead"].tolist() == [1, 1] and rows["tmr_pct"].tolist() == [0.0, 0.0]
 
 
 # --- the long horizons, ten weekly updates U0 (02-09) to U9 (04-13) ------------------------------

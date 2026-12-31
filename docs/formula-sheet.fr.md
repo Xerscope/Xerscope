@@ -1382,7 +1382,7 @@ l'analyse des retards.
   début, une fin ou la fin prévisionnelle correspond aux jours ouvrés gagnés (+) ou perdus (−). Tout
   autre `delta` vaut après moins avant.
 - **Entonnoir** : activités de la mise à jour antérieure (30) et de la mise à jour postérieure (30)
-  → dans les deux (30), ajoutées (0), supprimées (0) → lignes (60), dont 4 lignes Project (projet).
+  → dans les deux (30), ajoutées (0), supprimées (0) → lignes (61), dont 4 lignes Project (projet).
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour.
 - **Source** : xerscope.
@@ -1402,7 +1402,7 @@ Tableau 15. Lignes du journal des modifications
 | Tasks (tâches) | renamed, moved to another WBS, type changed, calendar changed (renommée, déplacée vers un autre WBS, type modifié, calendrier modifié) | `task_name`, `wbs_code`, `type` ou le calendrier diffère (calendriers rapprochés par leur nom quand un seul calendrier de chaque fichier le porte, sinon par `clndr_id`) | aucun |
 | Durations (durées) | original duration changed (durée initiale modifiée) | `target_drtn_hr_cnt` diffère, heures comparées | `original_d` après − anciennes heures / `hours_per_day` après (wd du calendrier de l'activité dans la mise à jour postérieure) |
 | Durations | remaining duration increased (durée restante augmentée) | `remain_drtn_hr_cnt` plus élevé, et non terminée dans la mise à jour postérieure | la même chose sur la durée restante (wd) |
-| Durations | remaining duration cut (durée restante réduite) | `remain_drtn_hr_cnt` plus faible, et non commencée dans la mise à jour postérieure | la même chose sur la durée restante (wd) |
+| Durations | remaining duration cut (durée restante réduite) | `remain_drtn_hr_cnt` plus faible, et non commencée dans la mise à jour postérieure, ou non terminée avec un Physical % complete inchangé (Level of Effort et WBS summaries à part) | la même chose sur la durée restante (wd) |
 | Progress (avancement) | started, finished, status reverted (commencée, terminée, statut revenu en arrière) | `status` diffère ; revenu en arrière quand il recule dans l'ordre non commencée, en cours, terminée | aucun |
 | Progress | actual start or finish changed (retroactive), removed (début réel ou fin réelle modifié rétroactivement, ou retiré) | les deux dates présentes et différentes ; présente avant et vide après | aucun |
 | Progress | % complete (% d'avancement) | `pct_complete` après − avant, arrondi à 0,01, n'est pas 0 | cette différence (points) |
@@ -1439,8 +1439,8 @@ Tableau 15. Lignes du journal des modifications
   **Retroactive actuals** les dates réelles modifiées ou retirées. **Forecast finish** affiche la
   fin prévisionnelle de la mise à jour postérieure et le `delta` de sa ligne Project, en wd du
   calendrier du projet.
-- **Entonnoir** : lignes (60) → hors catégorie Project (56) → population (56) → comptées par
-  catégorie : Progress (6), Dates (36), Float (14). Les cartes affichent 0 / 0, 0, 0, 1 et 0 dans la
+- **Entonnoir** : lignes (61) → hors catégorie Project (57) → population (57) → comptées par
+  catégorie : Durations (1), Progress (6), Dates (36), Float (14). Les cartes affichent 0 / 0, 0, 1, 1 et 0 dans la
   démonstration, et la fin prévisionnelle 2027-03-23 avec −2.0 wd.
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour.
@@ -1474,9 +1474,9 @@ démonstration, avec la fin recalculée après chaque étape et son déplacement
 ```mermaid
 flowchart LR
   earlier["mise à jour antérieure, recalculée : 2027-03-21"]
-  progress["progress : 2027-03-23, déplacement -2.0 wd"]
+  progress["progress : 2027-03-28, déplacement -7.0 wd"]
   scope["scope : déplacement 0.0 wd"]
-  durations["durations : déplacement 0.0 wd"]
+  durations["durations : 2027-03-23, déplacement +5.0 wd"]
   logic["logic : déplacement 0.0 wd"]
   constraints["constraints : déplacement 0.0 wd"]
   options["calendars and options : déplacement 0.0 wd"]
@@ -1497,7 +1497,7 @@ Tableau 16. Étapes de la lecture par demi-pas
 
 | Étape | Reporté depuis la mise à jour postérieure | Lignes du journal des modifications comptées |
 |---|---|---|
-| progress (avancement) | la Data Date ; le statut, les dates réelles, les dates de suspension et de reprise, `phys_complete_pct`, les bornes de dates externes ; la durée restante des activités commencées dans la mise à jour postérieure dont la durée restante a diminué, avec leurs affectations de ressources et les calendriers qu'elles nomment et que la mise à jour antérieure n'a pas | Progress |
+| progress (avancement) | la Data Date ; le statut, les dates réelles, les dates de suspension et de reprise, `phys_complete_pct`, les bornes de dates externes ; la durée restante des activités commencées dans la mise à jour postérieure dont la durée restante a diminué (sauf quand leur Physical % complete n'a pas bougé), avec leurs affectations de ressources et les calendriers qu'elles nomment et que la mise à jour antérieure n'a pas | Progress |
 | scope (périmètre) | les activités ajoutées, avec les relations et les affectations qui les atteignent ; les activités supprimées, retirées avec les leurs ; les types d'activité ; les calendriers que les lignes ajoutées nomment et que la mise à jour antérieure n'a pas | Scope ; Tasks, type changed |
 | durations (durées) | `target_drtn_hr_cnt`, `expect_end_date`, toute autre durée restante qui a changé, les affectations de ressources des autres activités, et les calendriers de leurs ressources que le planning n'a pas | Durations, Resources |
 | logic (logique) | toutes les relations de la mise à jour postérieure | Relationships |
@@ -1519,9 +1519,10 @@ Tableau 16. Étapes de la lecture par demi-pas
   étapes. La fin avant replanification est la fin recalculée après l'étape progress.
 - **Entonnoir** : activités de la mise à jour antérieure (30) et de la mise à jour postérieure (30)
   → rapprochées par Activity ID (30), ajoutées (0), supprimées (0) ; lignes du journal des
-  modifications (60) → reportées par une étape : progress (6), toutes les autres étapes (0). La fin
-  recalculée passe de 2027-03-21 à 2027-03-23. La démonstration donne un glissement de −2.0 wd et
-  une replanification de 0.0 wd.
+  modifications (61) → reportées par une étape : progress (6), durations (1), toutes les autres étapes (0). La fin
+  recalculée passe de 2027-03-21 à 2027-03-23. La démonstration donne un glissement de −7.0 wd et
+  une replanification de +5.0 wd : P2030, en cours à 0 % de Physical % complete, a perdu de la durée
+  restante.
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour que le moteur peut calculer ; une semaine qu'il ne peut pas
   calculer garde sa ligne dans la série avec `not read:` suivi de la raison.
@@ -1617,9 +1618,8 @@ Tableau 16. Étapes de la lecture par demi-pas
   (`Settings.lookahead_weeks`), au-delà sinon. `beyond_pct` = 100 × au-delà / (dans le lookahead +
   au-delà). Le Start est celui de la mise à jour postérieure, et celui de la mise à jour antérieure
   pour une activité supprimée depuis.
-- **Entonnoir** : lignes du journal des modifications (60) → reportées par une étape après progress
-  (0) → nommant une activité avec un Start (0) → comptées : au-delà du lookahead (0). La semaine de
-  démonstration n'a aucune révision.
+- **Entonnoir** : lignes du journal des modifications (61) → reportées par une étape après progress
+  (1) → nommant une activité avec un Start (1) → comptées : au-delà du lookahead (0), en deçà (1).
 - **Cible et statut** : aucune ; `beyond_pct` est vide quand rien n'a été révisé.
 - **Prérequis** : deux mises à jour.
 - **Source** : xerscope ; le lookahead, vu comme l'horizon où le travail est rendu prêt à être
@@ -1675,9 +1675,9 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Formule** : `ppc_path` = 100 × tenus / pris sur les engagements de la semaine dont l'activité
   est sur le Longest Path de la mise à jour antérieure. `ppc_week` est la même chose sur tous les
   engagements, comme sur la page **PPC & progress** (PPC et avancement).
-- **Entonnoir** : engagements de la semaine (4) → encore dans la mise à jour postérieure (4) →
+- **Entonnoir** : engagements de la semaine (3) → encore dans la mise à jour postérieure (3) →
   activité sur le Longest Path de la mise à jour antérieure (0) → population (0) → comptés : tenus
-  (0). La démonstration affiche `ppc_week` 50.0 et un `ppc_path` vide.
+  (0). La démonstration affiche `ppc_week` 66.7 et un `ppc_path` vide.
 - **Cible et statut** : aucune ; vide quand rien n'a été engagé sur le chemin.
 - **Prérequis** : deux mises à jour.
 - **Source** : xerscope ; le PPC lui-même suit le Last Planner System.
@@ -2045,6 +2045,9 @@ flowchart TD
   faites : 100 / 420 = 23 %.
 - **Cible et statut** : aucune dans un standard ; 90 % est de xerscope. C'est une part d'heures, pas une probabilité.
 - **Prérequis** : une Baseline, ou une mise à jour datée de 28 jours avant.
+- **Base de l'Earned Value** : les heures budgétées sur toutes les bases. Sur « At Completion values », la
+  confiance et la fourchette se lisent sur les budgets, le SPI affiché sur les heures à l'achèvement, et la phrase
+  le dit.
 - **Source** : xerscope, sur les heures budgétées et le Performance % de P6.
 - **Code** : `analysis/against_baseline/confidence.py` ; `analysis/against_baseline/week_by_week.py`, `tasks_of_the_weeks`.
 - **Pour approfondir** : Formules 3.
@@ -2087,8 +2090,12 @@ flowchart TD
   La démonstration donne 2027-06-06 et 2027-05-02.
 - **Cible et statut** : aucune ; `n/a` sans ES, une fois ES = PD, ou sans rythme supérieur à 0.
 - **Prérequis** : un fichier de Baseline, une Data Date et la série.
+- **Face à P6** : le texte de la section donne la date au rythme tenu et au rythme du plan (PF(t) = 1),
+  compare la première à la dernière fin P6 des
+  activités mesurées, et nomme la fin plus tardive de la mise à jour quand d'autres travaux finissent
+  après elles.
 - **Source** : Lipke, IEAC(t) = AT + (PD − ES) / PF(t).
-- **Code** : `analysis/against_baseline/evm.py`, `EarnedSchedule.finish_at`.
+- **Code** : `analysis/against_baseline/evm.py`, `EarnedSchedule.finish_at`, `EarnedSchedule.measured_finish`.
 - **Pour approfondir** : Formules 3.
 
 ### Earned Schedule min et max
@@ -2198,11 +2205,11 @@ flowchart TD
   open["non terminées dans W-1 (20)"]
   waiting["non commencées dans W-1 (17)"]
   finishes["Finish antérieur ou égal à la Data Date de W : engagements de fin (2)"]
-  starts["Start antérieur ou égal à la Data Date de W : engagements de début (2)"]
-  committed["encore dans W : pris (4)"]
+  starts["Start antérieur à la Data Date de W : engagements de début (1)"]
+  committed["encore dans W : pris (3)"]
   kept["statut atteint dans W avec sa date réelle antérieure ou égale à la Data Date de W : tenus (2)"]
-  missed["manqués (2)"]
-  ppc["PPC de la semaine = tenus / pris = 2 / 4 = 50 %"]
+  missed["manqués (1)"]
+  ppc["PPC de la semaine = tenus / pris = 2 / 3 = 67 %"]
   previous --> work
   work --> open
   work --> waiting
@@ -2224,12 +2231,14 @@ flowchart TD
 - **Formule** : un engagement de fin est une activité non terminée dans W−1 dont le Finish dans W−1
   est antérieur ou égal à la Data Date de W. Il est tenu quand l'activité est terminée dans W avec
   une fin réelle antérieure ou égale à cette Data Date. Un engagement de début est la même chose
-  avec non commencée, Start et début réel. Une activité qui doit commencer et finir dans la semaine
+  avec non commencée, Start et début réel, et un Start antérieur à la Data Date de W : un début à la
+  Data Date ouvre la semaine suivante. Une activité qui doit commencer et finir dans la semaine
   compte pour deux engagements. Quand **Include commitments late at W−1** (Inclure les engagements
-  en retard à W−1) est décoché, seules les dates postérieures à la Data Date de W−1 engagent.
+  en retard à W−1) est décoché, seules les dates postérieures à la Data Date de W−1 engagent, et un
+  début à cette Data Date.
 - **Entonnoir** : activités de W−1 (30) → hors jalons, hors Level of Effort (25) → non terminées
-  (20) : engagements de fin (2) ; non commencées (17) : engagements de début (2) → encore dans W (4)
-  → population (4) → comptés : tenus (2). Les cartes affichent 1 / 2 et 1 / 2.
+  (20) : engagements de fin (2) ; non commencées (17) : engagements de début (1) → encore dans W (3)
+  → population (3) → comptés : tenus (2). Les cartes affichent 1 / 1 et 1 / 2.
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour consécutives ; sans Data Date dans W rien n'engage.
 - **Source** : Last Planner System pour les engagements de fin ; xerscope pour les engagements de
@@ -2249,8 +2258,8 @@ flowchart TD
 - **Formule** : PPC Start = 100 × débuts tenus / débuts pris. PPC Finish = 100 × fins tenues / fins
   prises. PPC W/W−1 = 100 × tenus / pris sur les deux types. Chacun est sans valeur, et non 0, quand
   son dénominateur vaut 0. Une activité supprimée dans W sort des deux termes.
-- **Entonnoir** : engagements de la semaine (4) → encore dans W (4) → population (4) → comptés :
-  tenus (2) ; résultat de démonstration 50.0 % pour les trois.
+- **Entonnoir** : engagements de la semaine (3) → encore dans W (3) → population (3) → comptés :
+  tenus (2) ; résultat de démonstration 100.0 %, 50.0 % et 66.7 %.
 - **Cible et statut** : aucune ; **PPC target (%)** (Cible de PPC), 80 par défaut, trace une ligne
   sur le graphique et ne juge rien.
 - **Prérequis** : deux mises à jour consécutives. La note signale quand les deux sont séparées de
@@ -2289,12 +2298,15 @@ flowchart TD
   lookahead), et volet dépliable **Every week: counts behind TA and TMR** (Chaque semaine :
   décomptes derrière TA et TMR).
 - **Formule** : pour la semaine de W−1 à W et un horizon de n mises à jour, le plan antérieur est
-  l'ensemble des engagements que la mise à jour W−1−n portait pour des dates antérieures ou égales à
-  la Data Date de W, avec leur résultat dans W. TA = 100 × engagements de la semaine que le plan
+  l'ensemble des engagements que la mise à jour W−1−n portait pour des dates de la semaine (fins
+  postérieures à la Data Date de W−1 et antérieures ou égales à celle de W, débuts à partir de la
+  première et avant la seconde), plus, avec **Include commitments late at W−1**,
+  ceux qu'elle portait pour des dates plus anciennes et que W−1 porte en retard, avec leur résultat
+  dans W. TA = 100 × engagements de la semaine que le plan
   antérieur portait / engagements de la semaine. TMR = 100 × engagements du plan antérieur tenus
   dans W / engagements du plan antérieur. Les horizons sont de 1, 2, 4 et 8 mises à jour.
-- **Entonnoir** : horizon 1 dans la démonstration : engagements de la semaine (4) → portés par le
-  plan du 2026-10-05 (4), TA 100 % ; engagements de ce plan (7) → tenus dans W (4), TMR 57.1 %.
+- **Entonnoir** : horizon 1 dans la démonstration : engagements de la semaine (3) → portés par le
+  plan du 2026-10-05 (1), TA 33.3 % ; engagements de ce plan (3) → tenus dans W (0), TMR 0 %.
 - **Cible et statut** : aucune ; un horizon que la série n'atteint pas n'a pas de ligne.
 - **Prérequis** : n + 2 mises à jour pour l'horizon n.
 - **Source** : Hamzeh, Ballard et Tommelein (2012), Tasks Anticipated et Tasks Made Ready ; xerscope

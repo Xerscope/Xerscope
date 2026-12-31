@@ -49,6 +49,11 @@ def forecast(start: str, end: str) -> dict[str, str]:
     return dict(early_start_date=first, early_end_date=last, restart_date=first, reend_date=last)
 
 
+# the start of E at the close of Friday 6: before the status date of Monday 9 at 08:00, so committed for that week
+# (a start at the status date itself is the next week's); no working time lies between the two instants
+START_ON_FRIDAY_EVENING = dict.fromkeys(["early_start_date", "restart_date"], "2026-03-06 17:00")
+
+
 def report_files(first_status: str = "2026-03-02 08:00", **work: str) -> dict[str, bytes]:
     """Two updates a week apart: M (5 d, then E 5 d) has 4 d left where 0 were planned.
 
@@ -57,7 +62,7 @@ def report_files(first_status: str = "2026-03-02 08:00", **work: str) -> dict[st
     raft, cables = dict(task_name="Pour <b>raft</b>", **work), dict(task_name="Pull cables", **work)
     plan = [
         todo("M", **hours(40), **forecast("02", "06"), **raft),
-        todo("E", **hours(40), **forecast("09", "13"), **cables),
+        todo("E", **hours(40), **forecast("09", "13") | START_ON_FRIDAY_EVENING, **cables),
     ]
     half_done = dict(act_start_date="2026-03-02 08:00", target_drtn_hr_cnt="40", remain_drtn_hr_cnt="32")
     late = [

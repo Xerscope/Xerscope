@@ -270,13 +270,31 @@ def _duration_changes(previous: pd.DataFrame, current: pd.DataFrame) -> list:
         changes.append(
             _change("Durations", "remaining duration increased", code, "remaining duration", before, after, delta, "wd")
         )
-    # work under way loses remaining duration as it progresses; on work not started a cut is a plan change
-    cut = (current["remain_drtn_hr_cnt"] < previous["remain_drtn_hr_cnt"] - 1e-9) & ~current["is_started"]
+    # work under way loses remaining duration as it progresses; a cut with no progress to it is a plan change
+    no_progress = ~current["is_started"] | is_without_physical_progress(previous, current)
+    cut = (current["remain_drtn_hr_cnt"] < previous["remain_drtn_hr_cnt"] - 1e-9) & no_progress
     for code, before, after, delta in _rows_where(cut, *remaining, remaining_delta_d):
         changes.append(
             _change("Durations", "remaining duration cut", code, "remaining duration", before, after, delta, "wd")
         )
     return changes
+
+
+def is_without_physical_progress(previous: pd.DataFrame, current: pd.DataFrame) -> pd.Series:
+    """Tell which activities, not complete, report the same Physical % complete in both updates.
+
+    Both tables hold the same activities in the same order. A % complete that is not of the Duration or Units
+    type is read as Physical (``xer.model.percent_complete``). Level of effort and WBS summaries are left
+    out: P6 computes their durations. AACE RP 29R-03 3.4.K.4: a remaining duration "changed without a
+    change in percent complete" is a non-progress revision.
+    """
+    entered = ~current["complete_pct_type"].isin(["CP_Drtn", "CP_Units"])
+    for computed in ("is_complete", "is_loe", "is_wbs_summary"):
+        entered &= ~current[computed].astype(bool)
+    before, after = (
+        pd.to_numeric(rows["phys_complete_pct"], errors="coerce").fillna(0.0) for rows in (previous, current)
+    )
+    return entered & ((after - before).abs() < 1e-9)
 
 
 def _progress_changes(previous: pd.DataFrame, current: pd.DataFrame) -> list:

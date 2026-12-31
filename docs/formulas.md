@@ -418,7 +418,7 @@ one of them works); a plan day = the hours per day of the update's project calen
 | `weekly_gains` | per update after the first, both ends read on the baseline of the opening update (the plan in force during the week) and on its tasks that both updates hold and the task code keeps in both (a task deleted or recoded in the week is in neither end; whether deleted scope keeps its planned value stays open), the time gains from date to date on its plan time: `ev_gain_hr`, `pv_gain_hr`, `es_gain_min`, `at_gain_min` (the time elapsed between the two instants AT is read at: none for a week opened after completion, negative when a finish dated before the week opened is reported, and then no pace); `baseline_changed` when the closing update names another plan |
 | `moving_window`, `gain_ratio` | the weeks from the last update dated at least 28 calendar days before the data date (days compared, not hours), summed; pace = Σ ES gained / Σ AT gained; `gains_since_first` the same over every week with all four gains (pace, all updates) |
 | `weeks_on_their_schedule` (`analysis/against_baseline/week_by_week.py`), SPI (4 weeks) | no baseline: per task both updates hold, asked = budgeted hours × (1 − Performance %) of the opening update × the share, in working time, of its remaining start (`restart_date`, else `start`; not before the status date) to its `finish` elapsed at the closing status date (all of it when the finish has gone by); earned = budgeted hours × the rise of Performance %. SPI (4 weeks) = Σ earned / Σ asked over the weeks since the last update dated at least 28 calendar days before (days compared, not hours; `weeks_in_window`, `spi_by_window`, `spi_4w`). P6 has no such figure: it is xerscope's sum of P6 fields. Pinned by `tests/test_week_by_week.py` |
-| `confidence_pct`, `spi_range` (`analysis/against_baseline/confidence.py`) | how far an SPI is to be trusted when tasks changed between the two schedules; the SPI itself stays P6's (budget of the plan compared against, a task added earns nothing, one deleted is left out). Each task weighs the largest of its hours planned and earned, at either budget; confidence = weight of the tasks held by both with the same budget / total weight: a share of hours, not a probability. The range is the lowest and highest SPI over the ways of counting: a changed budget at the old hours, at the new ones or left out; a task added left out or its hours earned; a task deleted left out or planned and not done. xerscope's, no standard gives it. Pinned by `tests/test_confidence.py` |
+| `confidence_pct`, `spi_range` (`analysis/against_baseline/confidence.py`) | how far an SPI is to be trusted when tasks changed between the two schedules; the SPI itself stays P6's (budget of the plan compared against, a task added earns nothing, one deleted is left out). Each task weighs the largest of its hours planned and earned, at either budget; confidence = weight of the tasks held by both with the same budget / total weight: a share of hours, not a probability. The range is the lowest and highest SPI over the ways of counting: a changed budget at the old hours, at the new ones or left out; a task added left out or its hours earned; a task deleted left out or planned and not done. xerscope's, no standard gives it. Hours are budgeted units on every EV basis: on "At Completion values" the comparison is on budgets, not on the at completion hours of the SPI shown, and the sentence says so. Pinned by `tests/test_confidence.py` |
 | `baseline_changes` | per update whose baseline is another plan than the last one read (other tasks, dates, hours or costs, `is_same_plan`; updates without a baseline or on planned dates are passed over; under a task code, a change of its tasks): `gap_calendar_d` on the old and the new plan, `absorbed_d` = new − old, BAC of each, activities added and removed |
 | `gains_since_baseline` (`analysis/against_baseline/ev_since_baseline.py`) | EV, PV, ES and AT of the update less their values at the status date of the baseline's own project, measured on itself (its % complete is the progress it was copied with), on the tasks the update holds at both ends. SPI since the baseline = `(EV − EV₀) / (PV − PV₀)` (DCMA PAM 200.1 §3.1.2.1, written for an over target baseline; applied here to any baseline made under way); SPI(t) since the baseline = `(ES − ES₀) / (AT − AT₀)` (xerscope: the same differences in plan time; Lipke restarts AT and PD at a re-plan). None with planned dates, with a baseline dated on or after the update, or when nothing was planned nor earned at that date. The cumulative SPI and SPI(t) are unchanged |
 | `copied_lag` | in-progress activities that the baseline's own project had already started, with an EV finish before the baseline's status date, and their PV − EV (a baseline copied from a project under way) |
@@ -428,7 +428,12 @@ one of them works); a plan day = the hours per day of the update's project calen
 The Earned value page shows SPI (4 weeks); plan reached, time gap and SPI(t); pace (4 weeks) and pace (all
 updates); planned finish, P6's forecast finish, the forecast finishes (pace so far, 4 weeks, all updates, and the
 plan's pace, PF(t) = 1) and TSPI; and, for a baseline made under way, the SPI and SPI(t) since it was made. The pace
-so far (`pace_held`) is SPI(t), or SPI(t) since the baseline when there is one: it reads one update. Each row of
+so far (`pace_held`) is SPI(t), or SPI(t) since the baseline when there is one: it reads one update. The paragraph
+gives two dates, at that pace and at the plan's (PF(t) = 1), since no study settles which forecasts better, and
+sets the date at that pace, and the planned finish of the TSPI, against the latest Finish, in the update, of the tasks
+the Earned Schedule measures (`EarnedSchedule.measured_finish`), not against P6's forecast finish of the card, which
+counts every task; when the latter is later (work without baseline hours, or not in the baseline), it is named as not
+measured. Each row of
 `baseline_changes` is marked on the index chart and told under it. Pinned by `tests/test_earned_schedule.py`,
 `tests/test_ev_since_baseline.py` and `tests/test_baseline_moves.py`.
 
@@ -531,13 +536,14 @@ that are neither milestones nor LOE:
 | Commitment | Committed in W-1 | Kept in W |
 |---|---|---|
 | Finish | not complete, `finish <= data date of W` | complete, with `act_end_date <= data date of W` |
-| Start | not started, `start <= data date of W` | started, with `act_start_date <= data date of W` |
+| Start | not started, `start < data date of W` | started, with `act_start_date <= data date of W` |
 
 `start` / `finish` are W-1's Start / Finish columns (actual, forecast, then planned). An actual
 after W's data date (invalid progress for P6), or a status without its actual date, is a miss; an
 actual entered late (before W-1's data date) still keeps it. An activity due to start and finish
-within the week is two commitments. `include_overdue = False` keeps only the dates after W-1's
-data date. Three series, each none (not 0) when its denominator is 0: `ppc_finish = 100 ×
+within the week is two commitments. A finish at a data date closes the week that ends there; a
+start there has had no working time in that week and is committed for the next one.
+`include_overdue = False` keeps the finishes after W-1's data date and the starts on or after it. Three series, each none (not 0) when its denominator is 0: `ppc_finish = 100 ×
 finishes kept / finishes committed` (Last Planner's PPC: complete / planned), `ppc_start = 100 ×
 starts kept / starts committed`, `ppc_week = 100 × kept / committed` over both kinds (PPC W/W-1).
 Milestones are left out: a milestone repeats its predecessor's date, so counting it adds a
@@ -557,9 +563,12 @@ test_ppc_notes_a_point_that_spans_a_missing_update, test_ppc_regular_weekly_seri
 test_ppc_week_at_another_hour_has_no_note; `tests/test_time_semantics.py`, `tests/test_ppc_code_filter.py`.
 
 **Lookahead reliability** (`planned_for_week`, `lookahead_series`): for the week W-1 → W and a
-horizon of n updates, the plan of W-1-n for the week is its commitments due by W's data date,
-read as `committed` reads W-1's (with `include_overdue` false, only the dates after W-1's data
-date), their outcome read in W; at n = 0 it is the weekly work plan, `committed(W-1, W)`.
+horizon of n updates, the plan of W-1-n for the week is its commitments dated in the week (finishes
+after W-1's data date and up to W's, starts from W-1's and before W's), read as `committed` reads W-1's; with `include_overdue`, also those it dated
+earlier that W-1 itself holds late (same Activity ID and Start or Finish, closed by W-1's data
+date). Work the earlier plan dated before the week and that is not late at W-1 (done, or re-dated)
+is not of the week. Their outcome is read in W; at n = 0 it is the weekly work plan,
+`committed(W-1, W)`.
 `ta_pct = 100 × commitments of the weekly work plan held by the plan of W-1-n for the same week
 / commitments of the weekly work plan` (Tasks Anticipated) and `tmr_pct = 100 × commitments of
 the plan of W-1-n for the week kept in W / commitments of that plan` (Tasks Made Ready,
@@ -668,7 +677,7 @@ goes later is negative, as the finish variances; every other row is after minus 
 | Tasks | renamed, moved to another WBS, type changed, calendar changed | `task_name`, `wbs_code`, `type`, `clndr_id` differ (NaN = NaN); calendars are matched first (below) and shown by name | — |
 | Durations | original duration changed | `target_drtn_hr_cnt` differs (hours, as P6 stores them: Oracle P6 EPPM 23 Application Administration Guide, "Using Calendars to Define Hours Per Time Period Settings"; a calendar change alone is not a duration change) | `original_d(new)` − the old hours / `hours_per_day` of the new calendar (wd) |
 | Durations | remaining duration increased | `remain_drtn_hr_cnt(new) > remain_drtn_hr_cnt(old) + 1e-9` and not complete in new | same, on remaining (wd) |
-| Durations | remaining duration cut | `remain_drtn_hr_cnt(new) < remain_drtn_hr_cnt(old) - 1e-9` and not started in new (work under way loses remaining duration as it progresses; on work not started a cut is a plan change) | same, on remaining (wd) |
+| Durations | remaining duration cut | `remain_drtn_hr_cnt(new) < remain_drtn_hr_cnt(old) - 1e-9` and not started in new, or not complete with an unchanged Physical % complete (work under way loses remaining duration as it progresses; a cut without progress is a plan change) | same, on remaining (wd) |
 | Progress | started / finished / status reverted | `status` differs; reverted when the order Not started < In progress < Complete goes down | — |
 | Progress | actual start / finish changed (retroactive) | both present and different | — |
 | Progress | actual start / finish removed | present in old, blank in new | — |
@@ -720,9 +729,9 @@ snapshot each), so the replanning is read by kind. The baseline is not read.
 
 | Step | Carries from the later update (activities in both updates unless stated) | Changelog categories counted |
 |---|---|---|
-| progress | status date; `status_code`, actual dates, suspend / resume, `phys_complete_pct`, the external early start / late finish bounds; the calendars its assignments name and the earlier update lacks; `remain_drtn_hr_cnt` of the activities started in the later update whose remaining duration decreased (3.4.K.4.b: actual start, actual finish, increased percent complete, decreased remaining duration), with the resource assignments of those activities | Progress |
+| progress | status date; `status_code`, actual dates, suspend / resume, `phys_complete_pct`, the external early start / late finish bounds; the calendars its assignments name and the earlier update lacks; `remain_drtn_hr_cnt` of the activities started in the later update whose remaining duration decreased, a Physical % complete that did not move excluded (3.4.K.4.b: actual start, actual finish, increased percent complete, decreased remaining duration), with the resource assignments of those activities | Progress |
 | scope | activities added (their TASK rows, the links and assignments that reach them), deleted (taken out with theirs), `task_type`, and the calendars the added rows name that the earlier update lacks | Scope, Tasks: type changed |
-| durations | `target_drtn_hr_cnt`, `expect_end_date`, every other `remain_drtn_hr_cnt` that changed (an increase, or a change on work not started: non-progress revisions, 3.4.K.4), the resource assignments of every activity but those whose decreased remaining duration went with progress, and the calendars of their resources that the plan lacks | Durations, Resources |
+| durations | `target_drtn_hr_cnt`, `expect_end_date`, every other `remain_drtn_hr_cnt` that changed (an increase, a change on work not started, or a decrease with an unchanged Physical % complete: non-progress revisions, 3.4.K.4), the resource assignments of every activity but those whose decreased remaining duration went with progress, and the calendars of their resources that the plan lacks | Durations, Resources |
 | logic | every relationship of the later update (the scope step brought those that reach an added activity; the rest are the links between activities of both updates and the links to other projects) | Relationships |
 | constraints | `cstr_type`, `cstr_date`, `cstr_type2`, `cstr_date2`, the project's Must Finish By | Constraints |
 | calendars and options | `clndr_id`, the definitions of the calendars both updates hold, the project's default calendar, the scheduling options, the planned start | Calendars, Options, Tasks: calendar changed |
@@ -757,7 +766,10 @@ xerscope's reading and no source sets a threshold on the share.
 What is progress and what is a revision follows 3.4.K.4 (the list of non-progress revisions:
 activities added or deleted, logic links and lags, constraints, original durations, a remaining
 duration increased or changed without a change in percent complete, calendar and holiday
-assignments). Conventions no source settles (stated on the page): the order in which the kinds of
+assignments). A remaining duration decreased while the Physical % complete did not move is read as such a
+revision: on an activity whose % complete is Physical (blank and unknown types included), not complete,
+level of effort and WBS summaries aside (P6 computes their durations); with the Duration and Units types
+the % complete follows the work and the decrease stays progress. Conventions no source settles (stated on the page): the order in which the kinds of
 revision are applied, and the scheduling options, which the RP does not list, read with the
 calendars. The split between the kinds of revision depends on that order; the slip does not, nor
 the total of the revisions when the residual is 0.
@@ -772,8 +784,8 @@ Pinned by tests/test_forensics.py: a week without change moves nothing (property
 absorbed by a 2 wd cut reads −2 at progress and +2 at durations with the finish unmoved; one hand
 case per step; every kind of change at once sums to the recalculated move with residual 0
 (property); the four finish cases; the float under a Must Finish By (P6); the demo series has no
-residual (characterization); a remaining duration increased on started work is a revision, not
-progress (3.4.K.4); resource-dependent work on plan, late, increased or at another rate reads at the
+residual (characterization); a remaining duration increased on started work, or decreased with an
+unchanged Physical % complete, is a revision, not progress (3.4.K.4); resource-dependent work on plan, late, increased or at another rate reads at the
 step its remaining duration does, as its Task Dependent twin; the period bound of 3.4.K.4.g; a step counts only the changes it carries; the
 revisions of a week split at a 6-week lookahead (durations 2 / 2, logic 0 / 1, all 60 % beyond).
 

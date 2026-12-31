@@ -352,7 +352,9 @@ include_overdue = overdue_column.checkbox(
     value=True,
     **ui.kept("ppc_overdue"),
     help="Checked: a start or finish forecast before W−1's status date and still not done is committed "
-    "for the week. Unchecked: only those forecast after W−1's status date commit.",
+    "for the week (a finish on that date too). Unchecked: only the starts forecast from that date on and the "
+    "finishes after it commit. TA and TMR read the dates of the "
+    "week from an earlier update and, when checked, what it dated before them that W−1 holds late.",
 )
 week_labels = store.labels[1:]
 if st.session_state.get("ppc_week") not in week_labels:
@@ -361,8 +363,8 @@ week = week_column.selectbox(
     "Week ending",
     week_labels,
     **ui.kept("ppc_week"),
-    help="The update W whose commitments are read: what W−1 forecast to start or finish by W's status date, "
-    "against what W reports done. Pick a week; the first update has no W−1.",
+    help="The update W whose commitments are read: what W−1 forecast to start before W's status date or to finish "
+    "by it, against what W reports done. Pick a week; the first update has no W−1.",
 )
 week_index = store.labels.index(week)
 previous, current = store[week_index - 1], store[week_index]
@@ -371,7 +373,7 @@ with top:
         "PPC & weekly progress",
         store,
         current,
-        lead="PPC Start = of the starts update W−1 planned on or before W's status date, the share W shows "
+        lead="PPC Start = of the starts update W−1 planned before W's status date, the share W shows "
         "actually started by then; PPC Finish the same for finishes (Last Planner: complete / planned); "
         "PPC W/W−1 = both together. Milestones and LOE left out of the counts; milestones and unplanned work "
         "listed apart. Weekly progress = actual in W minus actual in W−1.",

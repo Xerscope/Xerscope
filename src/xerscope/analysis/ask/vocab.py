@@ -8,10 +8,9 @@ from dataclasses import dataclass, field
 import pandas as pd
 
 from ...xer import Snapshot
-from ..schedule.task_filters import fold
 from ..schedule.wbs import ROOT
 from .lexicon import Lexicon
-from .text import parts_of, tokens, words_of
+from .text import is_word, parts_of, tokens, words_of
 
 # the source columns of the file's labels (XER table.field): a variant group never crosses one
 WBS_COLUMNS = ("PROJWBS.wbs_short_name", "PROJWBS.wbs_name")
@@ -30,7 +29,6 @@ class Vocabulary:
     codes: Mapping[str, tuple[str, str, str]] = field(default_factory=dict)  # code_id -> (type, value, name)
     resources: Mapping[str, tuple[str, str]] = field(default_factory=dict)  # rsrc_id -> (short name, name)
     words: frozenset[str] = frozenset()  # every folded word of the Activity IDs and names, and its parts
-    task_names: str = ""  # the folded activity names, one per line
     lexicon: Lexicon = field(default_factory=dict)  # trade words read as one (load_lexicon)
     # the Activity IDs holding a digit, as the sentence's tokens spell them -> the ID: an ID said
     # is that activity exactly ("C3020", never "C30201")
@@ -40,6 +38,8 @@ class Vocabulary:
     # word of a column is read as the other words of its group in that column only
     variants: Mapping[str, Lexicon] = field(default_factory=dict)
     wbs_codes: Mapping[str, str] = field(default_factory=dict)  # wbs_id -> the node's own code ("ELE")
+    # every folded word of the file's labels, whole: a sentence's word across two alphabets is cut unless here
+    whole_words: frozenset[str] = frozenset()
 
 
 def vocabulary(
@@ -52,24 +52,41 @@ def vocabulary(
     ``snapshot.wbs`` when not given. The project node and the synthetic root are left out.
     ``lexicon``: the company's trade words (``load_lexicon``), none by default. ``variants``: the
     groups of each source column (``generated.lexicons``)."""
+    wbs = wbs_labels(snapshot.wbs if nodes is None else nodes)
+    codes = code_values(snapshot)
+    resources = resource_names(snapshot)
+    words = name_words(snapshot.activities)
+    written = words | label_words(wbs, codes, resources)
     return Vocabulary(
-        wbs=wbs_labels(snapshot.wbs if nodes is None else nodes),
-        codes=code_values(snapshot),
-        resources=resource_names(snapshot),
-        words=name_words(snapshot.activities),
-        task_names=fold("\n".join(snapshot.activities["task_name"].astype(str))),
+        wbs=wbs,
+        codes=codes,
+        resources=resources,
+        words=words,
         lexicon=lexicon or {},
-        ids=activity_ids(snapshot.activities),
+        ids=activity_ids(snapshot.activities, written),
         data_date=snapshot.data_date,
         variants=dict(variants or {}),
         wbs_codes=own_wbs_codes(snapshot.wbs),
+        whole_words=written,
     )
 
 
-def activity_ids(activities: pd.DataFrame) -> dict[tuple[str, ...], str]:
+def label_words(
+    wbs: Mapping[str, str],
+    codes: Mapping[str, tuple[str, str, str]],
+    resources: Mapping[str, tuple[str, str]],
+) -> frozenset[str]:
+    """Return every folded word of the WBS labels, code values and resources."""
+    labels = [*wbs.values()]
+    labels += [part for named in (*codes.values(), *resources.values()) for part in named]
+    return frozenset(words_of("\n".join(labels)))
+
+
+def activity_ids(activities: pd.DataFrame, written: frozenset[str]) -> dict[tuple[str, ...], str]:
     """The Activity IDs that hold a digit, keyed by their tokens ("EL-100" -> ("el", "100"))."""
     codes = activities["task_code"].dropna().astype(str)
-    return {tuple(tokens(code)): code for code in codes if any(c.isdigit() for c in code) and tokens(code)}
+    keys = ((tuple(tokens(code, written)), code) for code in codes if any(c.isdigit() for c in code))
+    return {key: code for key, code in keys if key}
 
 
 def wbs_labels(frame: pd.DataFrame) -> dict[str, str]:
@@ -115,11 +132,8 @@ def resource_names(snapshot: Snapshot) -> dict[str, tuple[str, str]]:
 
 
 def name_words(activities: pd.DataFrame) -> frozenset[str]:
-    """Every folded word of the Activity IDs and names, and its parts of one alphabet ("泵P101": also "泵", "p101").
-
-    A word is 2+ characters, or one Chinese character ("泵", pump).
-    """
+    """Every folded word of the Activity IDs and names, and its parts of one alphabet ("泵P101": also "泵", "p101")."""
     text = " ".join(activities["task_code"].astype(str)) + " " + " ".join(activities["task_name"].astype(str))
     words = set(words_of(text))
     words |= {part for word in words for part in parts_of(word)}
-    return frozenset(w for w in words if len(w) > 1 or "\u3400" <= w <= "\u9fff")
+    return frozenset(filter(is_word, words))

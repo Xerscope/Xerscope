@@ -11,6 +11,7 @@ from dataclasses import replace
 import pandas as pd
 import pytest
 from pmxmlkit import activity, baseline, pmxml_bytes
+from streamlit.testing.v1 import AppTest
 from test_baseline_choice import _done, _read, _started
 from test_evm_weekly import FRIDAYS, PLAN_1, PLAN_2, PROGRESS, plan, series, tasks_at, two_plans
 from xerkit import FM, SM, snap, todo, xer_text
@@ -219,6 +220,12 @@ def test_a_pace_of_less_than_four_weeks_is_not_set_against_p6s_date(days, is_sho
     assert ("read it again after four weeks" in text) is is_short
 
 
+def test_the_plans_pace_is_given_beside_a_pace_too_short_to_compare():
+    finishes = pd.Timestamp("2027-03-23"), pd.Timestamp("2027-08-20")
+    text = p6_finish_reading(*finishes, 0.5, 21, at_plan_pace=pd.Timestamp("2027-04-09"))
+    assert "read it again after four weeks. At the plan's pace it ends on 09 Apr 2027." in text
+
+
 def test_the_pace_held_says_what_it_covers():
     """U5, Friday 27 March, on plan 1 from Monday 23 February: 32 days, 17.5 plan days in 25, 0.70. Since a
     baseline of 6 March, 21 days before: 7.5 plan days gained in 15, 0.50."""
@@ -283,15 +290,78 @@ def test_a_copy_of_the_baseline_is_no_change(tmp_path, monkeypatch):
 
 def test_earned_value_sets_p6s_finish_beside_the_pace_so_far(tmp_path, monkeypatch):
     """Friday 27 March, on plan 1 (20 days, over since the 20th): 140 h earned, 17.5 days of plan in 25: SPI(t)
-    0.70. The 2.5 days left take 3.57 at that pace: Thursday 2 April. P6's finish is the plan's, 20 March: the
-    updates carry no forecast of their own."""
+    0.70. The 2.5 days left take 3.57 at that pace: Thursday 2 April. At the plan's pace they take 2.5 days from
+    Friday 17:00: Wednesday 1 April. P6's finish is the plan's, 20 March: the updates carry no forecast of their
+    own."""
     at = _app(tmp_path, monkeypatch, {"370": PLAN_1}, ["370"] * 6)
     cards = {metric.label: metric.value for metric in at.metric}
     assert (cards["SPI(t)"], cards["Forecast finish (P6)"]) == ("0.700", "20 Mar 2026")
     assert cards["Forecast finish (pace so far)"] == "02 Apr 2026"
+    assert cards["Forecast finish (plan's pace)"] == "01 Apr 2026"
     told = [said.value for said in at.info if "13 calendar days later than P6's forecast" in said.value]
     assert len(told) == 1
-    assert told[0].count("the plan ends") == 1 and "The plan ends" not in told[0]  # one finish at a pace in the text
+    assert "At the plan's pace it ends on 01 Apr 2026." in told[0]
+    assert told[0].count("ends on") == 2 and "The plan ends" not in told[0]  # two finishes at a pace in the text
+
+
+def _two_tasks(folder, monkeypatch, b_hours: int, b_in_baseline: bool) -> AppTest:
+    """A (320 h, 2 Feb to 27 Mar) then B (30 Mar to 8 May), read on 16 March: A on plan at 75 %."""
+    dates = {"A": ("2026-02-02 08:00", "2026-03-27 17:00"), "B": ("2026-03-30 08:00", "2026-05-08 17:00")}
+    hours = {"A": 320, "B": b_hours}
+    held = [
+        activity(code, f"9{code}", *(date.replace(" ", "T") + ":00" for date in dates[code]), hours[code])
+        for code in ("AB" if b_in_baseline else "A")
+    ]
+    monkeypatch.setattr("pmxmlkit.EXCEPTIONS", [])
+    export = pmxml_bytes([baseline("370", "BL", held, "2026-02-02T08:00:00")], current_baseline="370")
+    (folder / "export.xml").write_bytes(export)
+    tasks = [
+        todo(
+            code,
+            target_work_qty=str(hours[code]),
+            target_start_date=dates[code][0],
+            target_end_date=dates[code][1],
+            early_end_date=dates[code][1],
+        )
+        for code in "AB"
+    ]
+    tasks[0] |= {
+        "status_code": "TK_Active",
+        "act_start_date": dates["A"][0],
+        "phys_complete_pct": "75",
+        "complete_pct_type": "CP_Phys",
+    }
+    update = xer_text(tasks, data_date="2026-03-16 08:00", project={"sum_base_proj_id": "370"})
+    (folder / "w0.xer").write_text(update, encoding="utf-8")
+    at = _read(_started(folder, monkeypatch), 1)
+    box = next(box for box in at.selectbox if (box.key or "").startswith("baseline:bl_choice"))
+    box.set_value(BL_EACH).run()
+    at = _done(at).switch_page("views/earned_value.py").run()
+    assert not at.exception, [error.value for error in at.exception]
+    return at
+
+
+@pytest.mark.parametrize(
+    ("b_hours", "b_in_baseline", "same_tasks_end", "other_work_ends"),
+    [
+        (0, True, "27 Mar 2026", "08 May 2026"),  # work without hours
+        (40, False, "27 Mar 2026", "08 May 2026"),  # work added since the baseline
+        (40, True, "08 May 2026", ""),
+    ],
+)
+def test_p6s_finish_is_read_on_the_tasks_the_pace_measures(
+    tmp_path, monkeypatch, b_hours, b_in_baseline, same_tasks_end, other_work_ends
+):
+    """A is 30 of its 40 working days through at 75 %: SPI(t) 1.00, on plan, so the tasks measured end at the
+    pace held where P6 ends them, whatever B, which no pace measures, ends after them."""
+    at = _two_tasks(tmp_path, monkeypatch, b_hours, b_in_baseline)
+    told = next(said.value for said in at.info if "P6 forecasts" in said.value)
+    assert f"P6 forecasts the finish of the tasks with baseline hours on {same_tasks_end}." in told
+    assert f"the plan ends on {same_tasks_end}, the date P6 forecasts." in told
+    assert "calendar days after it" not in told  # the TSPI's comparison with P6: the same tasks too
+    other = "not measured by these paces (no baseline hours, or not in the baseline) runs to"
+    assert (f"{other} {other_work_ends} in P6." in told) is bool(other_work_ends)
+    assert (other in told) is bool(other_work_ends)
 
 
 def test_the_milestone_page_has_no_plan_before_with_planned_dates(tmp_path, monkeypatch):

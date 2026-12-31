@@ -12,8 +12,7 @@ A word merely close to one of the file has readings, but none is picked for the 
 from __future__ import annotations
 
 import itertools
-import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 
 import pandas as pd
@@ -27,7 +26,7 @@ from .labels import say_label
 from .lexer import Item, clause_items
 from .names import Names, Reading
 from .parser import MAX_CHARS, parsed
-from .text import MAX_FUZZY, STOP, closest, is_written, tokens
+from .text import MAX_FUZZY, STOP, closest, is_cut_off, is_lone_letter, is_written, tokens
 from .vocab import Vocabulary
 
 LIKELY = 4  # readings of one word tried when looking for the choices that give a task together
@@ -98,24 +97,35 @@ class Population:
     vocab: Vocabulary
     # the tasks of each part of a sentence already read on these rows: the lists of one page run share them
     flags: dict[Expr, pd.Series] = field(default_factory=dict, compare=False, repr=False)
+    cut_words: dict = field(default_factory=dict, compare=False, repr=False)  # Context.cut, for these tasks
 
 
 def propose(text: str, vocab: Vocabulary, nodes: pd.DataFrame) -> Asked:
     """Return what each word of ``text`` may mean in the schedule of ``vocab``."""
-    said = tokens(text[:MAX_CHARS])
+    text = text[:MAX_CHARS]
+    said = tokens(text, vocab.whole_words)
     items, used = clause_items(said, vocab)
     dates = _dates_offered(said, items)
     slots = {at: _grammar_slot(at, value, dates, vocab) for at, kind, value in items if kind == "x"}
     operators = [item for item in items if item[1] != "x"]
     if any(is_period(slot) for slot in slots.values()):  # "the starts of ... in May": said by the dates' list
         used = used | {at for at, word in enumerate(said) if _names_a_date(word)}
-    named, unread = _names_read(said, text[:MAX_CHARS].casefold(), used, operators, Names(vocab, nodes))
+    named, unread = _names_read(said, text.casefold(), used, operators, Names(vocab, nodes))
     slots |= {slot.at: slot for slot in named}
-    places: list[Item] = [(at, "x", at) for at in slots] + [(slot.at, "u", slot.word) for slot in unread]
-    joined = tuple(sorted(operators + places, key=lambda item: item[0]))
+    joined = _sentence_items(operators, slots, unread)
     for at, is_with_others in _negated(joined).items():
         slots[at] = replace(slots[at], is_negated=True, is_negated_with_others=is_with_others)
     return Asked(tuple(slots[at] for at in sorted(slots)), tuple(slot.word for slot in unread), joined)
+
+
+def _sentence_items(operators: list[Item], slots: Iterable[int], unread: list[Slot]) -> tuple[Item, ...]:
+    """Return the operators, the places of the slots and the unread words, in the order of the sentence.
+
+    A letter alone joins nothing, named or not: "grid line B or slab" keeps its "or".
+    """
+    left_out = [(slot.at, "u", slot.word) for slot in unread if not is_lone_letter(slot.word)]
+    places: list[Item] = [(at, "x", at) for at in slots]
+    return tuple(sorted(operators + places + left_out, key=lambda item: item[0]))
 
 
 def said_in_list(slot: Slot, label: str, vocab: Vocabulary) -> str:
@@ -170,7 +180,7 @@ def counts(asked: Asked, slot: Slot, picks: Picks, population: Population) -> di
 
 def names_level_of_effort(text: str, vocab: Vocabulary) -> bool:
     """Return whether ``text`` asks for level-of-effort tasks, which a page may hide by default."""
-    items, _ = clause_items(tokens(text[:MAX_CHARS]), vocab)
+    items, _ = clause_items(tokens(text[:MAX_CHARS], vocab.whole_words), vocab)
     return any(isinstance(value, Atom) and value.kind == "loe" for _, _, value in items)
 
 
@@ -272,13 +282,29 @@ def _name_slots(said: list[str], typed: str, used: set[int], names: Names) -> li
     while at < len(said):
         size = 1 if at in used else _longest_name(said, typed, at, used, names)
         name = " ".join(said[at : at + size])
-        if at not in used and not _says_nothing(name, names) and not _is_cut_off(name, typed):
-            slots.append(Slot(at, name, _readings(said[at : at + size], typed, names)))
+        if at not in used and is_lone_letter(name):
+            slots += _letter_slot(said, at, typed, names)
+        elif at not in used and not _says_nothing(name, names):
+            slots.append(Slot(at, name, _readings(said[at : at + size], names)))
         at += size
     return slots
 
 
-def _readings(words: list[str], typed: str, names: Names) -> tuple[Reading, ...]:
+def _letter_slot(said: list[str], at: int, typed: str, names: Names) -> list[Slot]:
+    """Return the slot of a letter alone, or none when it says nothing.
+
+    It is looked up as a WBS code right after "wbs", or when it is the whole sentence. Anywhere else it filters
+    nothing, and is named as left out unless it is a small word or a piece of one.
+    """
+    letter = said[at]
+    is_code_asked = len(said) == 1 or (at > 0 and said[at - 1] == "wbs")
+    readings = names.code_readings(letter) if is_code_asked else []
+    if not readings and (letter in STOP or is_cut_off(letter, typed)):
+        return []
+    return [Slot(at, letter, tuple(readings))]
+
+
+def _readings(words: list[str], names: Names) -> tuple[Reading, ...]:
     """Return what ``words`` may mean; after a small word, also what the words mean without it ("the design").
 
     Not after "phase", "lot" or "partie": the number alone is another thing ("lot 12" is not the valve 12).
@@ -291,8 +317,6 @@ def _readings(words: list[str], typed: str, names: Names) -> tuple[Reading, ...]
     if is_prefixed and not _says_nothing(rest, names) and not _is_lone_digit(rest):
         known = {reading.label for reading in found}
         found += [reading for reading in names.readings(rest) if reading.label not in known]
-    if not found and (written := names.lettered_name(words, typed)):
-        found = [Reading(f'Name contains "{written}"', Atom("word", written))]
     return tuple(found)
 
 
@@ -328,7 +352,7 @@ def _is_one_name(words: list[str], typed: str, names: Names) -> bool:
         return True
     if names.holds_an_activity_id(words):
         return False
-    return bool(names.readings(" ".join(words))) or names.lettered_name(words, typed) is not None
+    return bool(names.readings(" ".join(words)))
 
 
 def _is_one_name_after_a_small_word(words: list[str], typed: str, names: Names) -> bool:
@@ -349,29 +373,17 @@ def _is_one_name_after_a_small_word(words: list[str], typed: str, names: Names) 
 
 
 def _says_nothing(word: str, names: Names) -> bool:
-    """Return whether ``word`` is no name to look up: a small word, a filler or a sign.
+    """Return whether ``word`` is no name to look up: a letter alone, a small word, a filler or a sign.
 
     An auxiliary verb is looked up when the file holds a WBS node, a code value or a resource of that spelling ("DO").
     """
     if word in AUXILIARIES and names.has_whole_name(word):
         return False
-    return word in STOP or word in FILLER or not any(sign.isalnum() for sign in word)
+    return is_lone_letter(word) or word in STOP or word in FILLER or not any(sign.isalnum() for sign in word)
 
 
 def _is_lone_digit(name: str) -> bool:
     return len(name) == 1 and name.isdigit()
-
-
-def _is_cut_off(name: str, typed: str) -> bool:
-    """Return whether ``name`` is a letter cut from a word.
-
-    The "s" of "what's", the "n" of "n'a", the "t" French puts between a verb and its pronoun ("a-t-il").
-    """
-    if len(name) != 1 or not name.isalpha() or name == "y":  # the French "y" is no token (text.tokens)
-        return False
-    if name == "t" and re.search(r"\w-t-(?:il|elle|on)s?\b", typed):
-        return True
-    return re.search(rf"(?<!\w){name}['’]\w|\w['’]{name}(?!\w)", typed) is not None
 
 
 # --- the filters picked --------------------------------------------------------------------------
@@ -382,7 +394,7 @@ class _Masks:
 
     def __init__(self, population: Population):
         self.population = population
-        self.context = Context(population.snapshot, population.nodes, population.baseline)
+        self.context = Context(population.snapshot, population.nodes, population.baseline, population.cut_words)
 
     def of(self, expr: Expr) -> pd.Series:
         """Return the rows in the set ``expr`` names: NOT the complement, OR the union, AND the intersection."""

@@ -688,18 +688,16 @@ def _kept(c: pd.DataFrame) -> dict[tuple[str, str], bool]:
     return {(code, kind): bool(kept) for code, kind, kept in rows}
 
 
-def test_ppc_start_on_the_status_date_is_committed_and_an_actual_a_minute_after_is_missed():
-    """xerscope definition (docs/formulas.md section 4): "committed_starts = activities whose start
-    update W-1 planned on or before the status date (data date) of W and not started in W-1;
-    kept = actually started at W's data date." W-1 (Mon 2 Mar 08:00) plans AT and MIN to start
-    Mon 9 Mar 08:00, W's data date: both committed. W: AT actual start 08:00, on the data date:
-    kept; MIN actual start 08:01, a minute after: missed. Their finishes (Fri 13) are after W:
-    not committed. PPC Start 1 / 2 = 50 %; PPC Finish n/a (none committed); PPC W/W-1
-    (1 + 0) / (2 + 0) = 50 %."""
-    plan = dict(early_start_date="2026-03-09 08:00", early_end_date="2026-03-13 17:00")
-    w1 = snap([todo("AT", **plan), todo("MIN", **plan)])
+def test_ppc_start_actual_on_the_status_date_is_kept_and_a_minute_after_is_missed():
+    """docs/formulas.md section 4. W-1 (Mon 2 Mar 08:00) plans AT and MIN to start Fri 6 Mar and ON to start
+    Mon 9 Mar 08:00, W's data date: ON had no working time in the week, so AT and MIN alone are committed. W:
+    AT actual start 09 Mar 08:00, on the data date: kept; MIN 08:01, a minute after: missed. Finishes (Fri 13)
+    are after W. PPC Start 1 / 2 = 50 %; PPC Finish n/a; PPC W/W-1 (1 + 0) / (2 + 0) = 50 %."""
+    plan = dict(early_start_date="2026-03-06 08:00", early_end_date="2026-03-13 17:00")
+    on = todo("ON", early_start_date="2026-03-09 08:00", early_end_date="2026-03-13 17:00")
+    w1 = snap([todo("AT", **plan), todo("MIN", **plan), on])
     w2 = snap(
-        [active("AT", act_start_date="2026-03-09 08:00"), active("MIN", act_start_date="2026-03-09 08:01")],
+        [active("AT", act_start_date="2026-03-09 08:00"), active("MIN", act_start_date="2026-03-09 08:01"), on],
         data_date="2026-03-09 08:00",
     )
     assert _kept(committed(w1, w2)) == {("AT", "Start"): True, ("MIN", "Start"): False}
@@ -1583,11 +1581,12 @@ def test_weekly_change_matrix_counts_per_category_kind_and_week(store):
 
     matrix = weekly_change_matrix(weekly_change_counts(store))
     assert list(matrix.columns) == ["category", "change", *(f"{s.data_date:%Y-%m-%d}" for s in list(store)[1:])]
-    assert matrix.shape == (14, 9)
+    # 15th row: P2030 under way at Physical 0 %, its remaining duration cut in the weeks to 10-12 and 10-19
+    assert matrix.shape == (15, 9)
     assert matrix.iloc[0][["category", "change"]].astype(str).tolist() == ["Scope", "added"]
     assert matrix.iloc[0, 2:].tolist() == [0, 0, 0, 1, 0, 0, 0]
     assert (matrix.dtypes.iloc[2:] == "int64").all()
-    assert int(matrix.iloc[:, 2:].to_numpy().sum()) == 366  # one row for P2030's remaining units, 480 to 560, on 10-05
+    assert int(matrix.iloc[:, 2:].to_numpy().sum()) == 368  # one row for P2030's remaining units, 480 to 560, on 10-05
 
 
 def test_forecast_finish_shift_since_first_update_in_working_days(store):

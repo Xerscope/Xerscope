@@ -1287,7 +1287,7 @@ delay analysis.
   finish or the forecast finish is working days gained (+) or lost (−). Every other `delta` is
   after minus before.
 - **Funnel**: activities of the earlier update (30) and of the later update (30) → in both (30),
-  added (0), deleted (0) → rows (60), of which 4 Project rows.
+  added (0), deleted (0) → rows (61), of which 4 Project rows.
 - **Target and status**: none.
 - **Needs**: two updates.
 - **Source**: xerscope.
@@ -1307,7 +1307,7 @@ Table 15. Rows of the changelog
 | Tasks | renamed, moved to another WBS, type changed, calendar changed | `task_name`, `wbs_code`, `type` or the calendar differs (calendars matched by name when one calendar of each file holds it, else by `clndr_id`) | none |
 | Durations | original duration changed | `target_drtn_hr_cnt` differs, hours compared | `original_d` after − old hours / `hours_per_day` after (wd of the activity's calendar in the later update) |
 | Durations | remaining duration increased | `remain_drtn_hr_cnt` higher, and not complete in the later update | the same on the remaining duration (wd) |
-| Durations | remaining duration cut | `remain_drtn_hr_cnt` lower, and not started in the later update | the same on the remaining duration (wd) |
+| Durations | remaining duration cut | `remain_drtn_hr_cnt` lower, and not started in the later update, or not complete with an unchanged Physical % complete (level of effort and WBS summaries aside) | the same on the remaining duration (wd) |
 | Progress | started, finished, status reverted | `status` differs; reverted when it goes back in the order not started, in progress, complete | none |
 | Progress | actual start or finish changed (retroactive), removed | both dates present and different; present before and blank after | none |
 | Progress | % complete | `pct_complete` after − before, rounded to 0.01, is not 0 | that difference (points) |
@@ -1341,9 +1341,9 @@ Table 15. Rows of the changelog
   category Relationships, **Durations changed** those of Durations, **Retroactive actuals** the
   actual dates changed or removed. **Forecast finish** prints the forecast finish of the later
   update and the `delta` of its Project row, in wd of the project calendar.
-- **Funnel**: rows (60) → not of the category Project (56) → population (56) → counted per
-  category: Progress (6), Dates (36), Float (14). The cards read 0 / 0, 0, 0, 1 and 0 in the demo,
-  and the forecast finish 2027-03-23 with −2.0 wd.
+- **Funnel**: rows (61) → not of the category Project (57) → population (57) → counted per
+  category: Durations (1), Progress (6), Dates (36), Float (14). The cards read 0 / 0, 0, 1, 1 and 0
+  in the demo, and the forecast finish 2027-03-23 with −2.0 wd.
 - **Target and status**: none.
 - **Needs**: two updates.
 - **Source**: xerscope.
@@ -1375,9 +1375,9 @@ step and its shift.
 ```mermaid
 flowchart LR
   earlier["earlier update, recalculated: 2027-03-21"]
-  progress["progress: 2027-03-23, shift -2.0 wd"]
+  progress["progress: 2027-03-28, shift -7.0 wd"]
   scope["scope: shift 0.0 wd"]
-  durations["durations: shift 0.0 wd"]
+  durations["durations: 2027-03-23, shift +5.0 wd"]
   logic["logic: shift 0.0 wd"]
   constraints["constraints: shift 0.0 wd"]
   options["calendars and options: shift 0.0 wd"]
@@ -1398,7 +1398,7 @@ Table 16. Steps of the half-step reading
 
 | Step | Carried from the later update | Changelog rows counted |
 |---|---|---|
-| progress | the data date; status, actual dates, suspend and resume dates, `phys_complete_pct`, the external date bounds; the remaining duration of the activities started in the later update whose remaining duration decreased, with their resource assignments and the calendars those name that the earlier update lacks | Progress |
+| progress | the data date; status, actual dates, suspend and resume dates, `phys_complete_pct`, the external date bounds; the remaining duration of the activities started in the later update whose remaining duration decreased (not when their Physical % complete did not move), with their resource assignments and the calendars those name that the earlier update lacks | Progress |
 | scope | the activities added, with the relationships and assignments that reach them; the activities deleted, taken out with theirs; the activity types; the calendars the added rows name that the earlier update lacks | Scope; Tasks, type changed |
 | durations | `target_drtn_hr_cnt`, `expect_end_date`, every other remaining duration that changed, the resource assignments of the other activities, and the calendars of their resources that the plan lacks | Durations, Resources |
 | logic | every relationship of the later update | Relationships |
@@ -1416,9 +1416,9 @@ Table 16. Steps of the half-step reading
   progress step. `replanning_wd` is the sum of the shifts of the five other steps. The finish
   before replanning is the recalculated finish after the progress step.
 - **Funnel**: activities of the earlier update (30) and of the later update (30) → matched by
-  Activity ID (30), added (0), deleted (0); changelog rows (60) → carried by a step: progress
-  (6), every other step (0). The recalculated finish goes from 2027-03-21 to 2027-03-23. The demo
-  reads a slip of −2.0 wd and a replanning of 0.0 wd.
+  Activity ID (30), added (0), deleted (0); changelog rows (61) → carried by a step: progress
+  (6), durations (1), every other step (0). The recalculated finish goes from 2027-03-21 to 2027-03-23. The demo
+  reads a slip of −7.0 wd and a replanning of +5.0 wd: P2030, under way at Physical 0 %, lost remaining duration.
 - **Target and status**: none.
 - **Needs**: two updates the engine can schedule; a week it cannot keeps its row in the series
   with `not read:` and the reason.
@@ -1511,8 +1511,8 @@ Table 16. Steps of the half-step reading
   before the later data date plus 6 weeks (`Settings.lookahead_weeks`), beyond it otherwise.
   `beyond_pct` = 100 × beyond / (within + beyond). The Start is the later update's, and the earlier
   update's for an activity deleted since.
-- **Funnel**: changelog rows (60) → carried by a step after progress (0) → naming an activity
-  with a Start (0) → counted: beyond the lookahead (0). The demo week has no revision.
+- **Funnel**: changelog rows (61) → carried by a step after progress (1) → naming an activity
+  with a Start (1) → counted: beyond the lookahead (0), within it (1).
 - **Target and status**: none; `beyond_pct` is blank when nothing was revised.
 - **Needs**: two updates.
 - **Source**: xerscope; the lookahead as the place where work is made ready follows the Last
@@ -1563,9 +1563,9 @@ Table 16. Steps of the half-step reading
 - **Formula**: `ppc_path` = 100 × kept / committed over the commitments of the week whose activity
   is on the longest path of the earlier update. `ppc_week` is the same over every commitment, as
   on the **PPC & progress** page.
-- **Funnel**: commitments of the week (4) → still in the later update (4) → activity on the
+- **Funnel**: commitments of the week (3) → still in the later update (3) → activity on the
   longest path of the earlier update (0) → population (0) → counted: kept (0). The demo prints
-  `ppc_week` 50.0 and a blank `ppc_path`.
+  `ppc_week` 66.7 and a blank `ppc_path`.
 - **Target and status**: none; blank when nothing was committed on the path.
 - **Needs**: two updates.
 - **Source**: xerscope; PPC itself follows the Last Planner System.
@@ -1902,6 +1902,8 @@ flowchart TD
   100 / 420 = 23 %.
 - **Target and status**: none in a standard; 90 % is xerscope's. It is a share of hours, not a probability.
 - **Needs**: a baseline, or an update dated 28 days before.
+- **EV basis**: budgeted units on every basis. On "At Completion values" the confidence and the range are read on
+  budgets, the SPI shown on at completion hours, and the sentence says so.
 - **Source**: xerscope, on P6's budgeted labor units and Performance %.
 - **Code**: `analysis/against_baseline/confidence.py`; `analysis/against_baseline/week_by_week.py`, `tasks_of_the_weeks`.
 - **Deeper reading**: Formulas 3.
@@ -1941,8 +1943,11 @@ flowchart TD
   demo reads 2027-06-06 and 2027-05-02.
 - **Target and status**: none; `n/a` without an ES, once ES = PD, or without a pace above 0.
 - **Needs**: a baseline file, a data date and the series.
+- **Against P6**: the text of the section gives the date at the pace held and the date at the plan's pace
+  (PF(t) = 1), compares the first with P6's latest Finish
+  of the measured activities, and names the update's later finish when other work ends after it.
 - **Source**: Lipke, IEAC(t) = AT + (PD − ES) / PF(t).
-- **Code**: `analysis/against_baseline/evm.py`, `EarnedSchedule.finish_at`.
+- **Code**: `analysis/against_baseline/evm.py`, `EarnedSchedule.finish_at`, `EarnedSchedule.measured_finish`.
 - **Deeper reading**: Formulas 3.
 
 ### Earned Schedule min and max
@@ -2045,11 +2050,11 @@ flowchart TD
   open["not complete in W-1 (20)"]
   waiting["not started in W-1 (17)"]
   finishes["Finish on or before the data date of W: finish commitments (2)"]
-  starts["Start on or before the data date of W: start commitments (2)"]
-  committed["still in W: committed (4)"]
+  starts["Start before the data date of W: start commitments (1)"]
+  committed["still in W: committed (3)"]
   kept["status reached in W with its actual date on or before the data date of W: kept (2)"]
-  missed["missed (2)"]
-  ppc["PPC of the week = kept / committed = 2 / 4 = 50%"]
+  missed["missed (1)"]
+  ppc["PPC of the week = kept / committed = 2 / 3 = 67%"]
   previous --> work
   work --> open
   work --> waiting
@@ -2071,11 +2076,11 @@ flowchart TD
 - **Formula**: a finish commitment is an activity not complete in W−1 whose Finish in W−1 is on
   or before the data date of W. It is kept when the activity is complete in W with an actual
   finish on or before that data date. A start commitment is the same on not started, Start, and
-  actual start. An activity due to start and to finish in the week is two commitments. With
-  **Include commitments late at W−1** cleared, only the dates after the data date of W−1 commit.
+  actual start, with a Start before the data date of W: a start at the data date opens the next week. An activity due to start and to finish in the week is two commitments. With
+  **Include commitments late at W−1** cleared, only the dates after the data date of W−1 commit, and a start at the data date of W−1.
 - **Funnel**: activities of W−1 (30) → not milestone, not level of effort (25) → not complete
-  (20): finish commitments (2); not started (17): start commitments (2) → still in W (4) →
-  population (4) → counted: kept (2). The cards read 1 / 2 and 1 / 2.
+  (20): finish commitments (2); not started (17): start commitments (1) → still in W (3) →
+  population (3) → counted: kept (2). The cards read 1 / 1 and 1 / 2.
 - **Target and status**: none.
 - **Needs**: two consecutive updates; without a data date in W nothing commits.
 - **Source**: Last Planner System for the finish commitments; xerscope for the start commitments.
@@ -2092,8 +2097,8 @@ flowchart TD
 - **Formula**: PPC Start = 100 × starts kept / starts committed. PPC Finish = 100 × finishes kept
   / finishes committed. PPC W/W−1 = 100 × kept / committed over both kinds. Each is none, not 0,
   when its denominator is 0. An activity deleted in W leaves both terms.
-- **Funnel**: commitments of the week (4) → still in W (4) → population (4) → counted: kept (2);
-  demo result 50.0% for the three.
+- **Funnel**: commitments of the week (3) → still in W (3) → population (3) → counted: kept (2);
+  demo result 100.0%, 50.0% and 66.7%.
 - **Target and status**: none; **PPC target (%)**, 80 by default, draws a line on the chart and
   judges nothing.
 - **Needs**: two consecutive updates. The note says when the two are more than 7 calendar days
@@ -2128,12 +2133,13 @@ flowchart TD
 - **Shown**: **PPC & progress** page, section **Lookahead reliability**, and expander **Every
   week: counts behind TA and TMR**.
 - **Formula**: for the week W−1 to W and a horizon of n updates, the earlier plan is the
-  commitments the update W−1−n held for dates on or before the data date of W, with their outcome
-  in W. TA = 100 × commitments of the week that the earlier plan held / commitments of the week.
+  commitments the update W−1−n held for dates of the week (finishes after the data date of W−1 and on
+  or before that of W, starts from the former and before the latter), plus, with **Include commitments late at W−1**, those it held for earlier dates that W−1 holds
+  late, with their outcome in W. TA = 100 × commitments of the week that the earlier plan held / commitments of the week.
   TMR = 100 × commitments of the earlier plan kept in W / commitments of the earlier plan. The
   horizons are 1, 2, 4 and 8 updates.
-- **Funnel**: horizon 1 in the demo: commitments of the week (4) → held by the plan of
-  2026-10-05 (4), TA 100%; commitments of that plan (7) → kept in W (4), TMR 57.1%.
+- **Funnel**: horizon 1 in the demo: commitments of the week (3) → held by the plan of
+  2026-10-05 (1), TA 33.3%; commitments of that plan (3) → kept in W (0), TMR 0%.
 - **Target and status**: none; a horizon the series does not reach has no row.
 - **Needs**: n + 2 updates for the horizon n.
 - **Source**: Hamzeh, Ballard and Tommelein (2012), Tasks Anticipated and Tasks Made Ready;

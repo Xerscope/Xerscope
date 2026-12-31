@@ -223,8 +223,8 @@ expected at the end (EAC) and the number of finished tasks against the number th
 
 *Example.* On 19 October, the plan of 31 August asked for 2,480 hours and the work done is worth 1,688: SPI is
 0.68. The plan had asked for that much on 8 October, so the project is 11 calendar days behind. Over the last
-four weeks, SPI is 0.70. On the PPC & progress page, 2 commitments out of 4 were kept in the last week: PPC is
-50%.
+four weeks, SPI is 0.70. On the PPC & progress page, 2 commitments out of 3 were kept in the last week: PPC is
+67%.
 
 ### Changes and delay analysis
 
@@ -249,7 +249,8 @@ plan. The Delay analysis page separates them, week by week.
 
 *Example.* On the Delay analysis page, choose the update of 5 October: the week lost 10 working days, all by
 replanning, because the remaining duration of one task went from 60 to 70 days. The week to 19 October lost 2
-working days, all by progress.
+working days: 7 by progress, and 5 given back by replanning, because a task under way with no Physical %
+complete lost remaining duration.
 
 ### The Gantt chart and Ask
 
@@ -295,8 +296,8 @@ same 14.
   real export yet.
 
 *Example.* Run `uv run xerscope report data/sample --layout monthly --month 2026-10 --out october.html`. The
-report says that the finish moved by 13 working days: 3 by progress and 10 by replanning. It also says that 5
-commitments out of 9 were kept.
+report says that the finish moved by 13 working days: 12 by progress and 1 by replanning. It also says that 5
+commitments out of 8 were kept.
 
 ### On the command line
 

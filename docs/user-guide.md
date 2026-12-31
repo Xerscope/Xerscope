@@ -259,8 +259,8 @@ The earned value figures are in labour hours:
   complete (ETC) is the remaining hours, and the estimate at completion (EAC) is AC plus ETC.
   Cost figures stay hidden until you select **Costs**.
 
-PPC reads two consecutive updates, W−1 and W. A *commitment* is a start or a finish that W−1
-plans on or before W's data date, for an activity not yet started (or not yet finished) in
+PPC reads two consecutive updates, W−1 and W. A *commitment* is a start that W−1 plans before
+W's data date, or a finish it plans on or before it (a start at the data date belongs to the next week), for an activity not yet started (or not yet finished) in
 W−1. It is kept when W holds the actual date on or before that data date. PPC Start and PPC
 Finish are the commitments kept over the commitments made, for each kind; PPC W/W−1 covers
 both. Work already late at W−1 is committed too, by default. Milestones and level of effort
@@ -646,7 +646,10 @@ this guide. Follow these steps on the **Earned value** page:
    **Does it end on the planned finish** sections, read the Earned Schedule figures. **Forecast finish
    (P6)** is the date of the schedule; **Forecast finish (pace so far)** is the date the plan ends if the
    rest goes at the pace held up to now. On the demo, 23 Mar 2027 and 02 May 2027: the schedule counts on
-   a pace the project has not held yet.
+   a pace the project has not held yet. The paragraph under the cards gives two dates for the plan, at the
+   pace held and at the pace of the plan (19 Mar 2027 on the demo), and compares the first with P6's finish
+   of the tasks the pace measures, those with baseline hours; when other work of the update ends later (no
+   baseline hours, or added since the baseline), it names that date beside it.
 3. In the **Earned Schedule min-max** section, read **Forecast finish (ESmin)** and **Forecast finish
    (ESmax)**: the finish given by the most delayed path and by the most advanced one, if what is
    left goes as planned. Under the cards:
@@ -832,7 +835,8 @@ after `not`, when excluding them would leave no task.
 
 The field reads English and French. It combines words with `and`, `or`, `not` and parentheses,
 compares measures (`float < 10 d`) and reads dates (`starting next week`, `from 3 to 12 March`). The words that name
-a WBS node, a code or a resource must be the file's own. The field uses a keyword grammar; no
+a WBS node, a code or a resource must be the file's own. A WBS code of one letter is read only as
+`wbs B`, or typed by itself. The field uses a keyword grammar; no
 model is involved.
 
 ### Tasks in a period
@@ -1652,7 +1656,7 @@ The following list gives the terms of this guide. P6 terms keep P6's spelling.
 - **BEI**: Baseline Execution Index; activities completed over activities due by the data date.
   The P6 standard divides by every baseline activity.
 - **Check**: one test of a standard, with a population, a target and a status.
-- **Commitment**: a start or a finish that update W−1 plans on or before W's data date.
+- **Commitment**: a start that update W−1 plans before W's data date, or a finish on or before it.
 - **Criterion**: one or several checks that share an item and count once in the score.
 - **Data date**: the date up to which the schedule is statused; **status date** in the app.
 - **DCMA**: Defense Contract Management Agency, author of the 14-Point Assessment and of DECM.

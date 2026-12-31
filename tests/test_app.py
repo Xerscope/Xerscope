@@ -3562,7 +3562,7 @@ def test_overview_says_the_finish_then_what_is_under_a_threshold(app):
 
     performance = [
         ("**Finish**", "The finish went later in this update: 2 working days lost."),
-        ("**Commitments**", "PPC is 50 %, under the 80 % target; 3 of the 6 periods read are below it."),
+        ("**Commitments**", "PPC is 67 %, under the 80 % target; 3 of the 6 periods read are below it."),
         ("**Earned value**", "SPI is 0.68: less work earned than planned to date."),
     ]
     assert to_look_at() == performance

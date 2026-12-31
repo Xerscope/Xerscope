@@ -36,7 +36,10 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Earned value: who carries the variance. The SV shared out by WBS level 1 or by the values of a task code, the
   furthest behind first, with the lowest float of its late tasks and the one that misses the most hours.
 - Earned value: P6's forecast finish beside the date the plan ends at the pace held so far, SPI(t), or SPI(t) since
-  the baseline when it was made with work under way. It needs one update and its baseline.
+  the baseline when it was made with work under way. The date at the plan's pace (PF(t) = 1) is given beside it.
+  It needs one update and its baseline. The comparison, and the
+  one beside the TSPI, read P6's finish of the tasks the pace measures (those with baseline hours); later work without
+  them, or not in the baseline, is named apart.
 - Earned value: a new baseline is marked on the index chart and told: hours, tasks added and removed, and the
   time gap of the update on the old plan and on the new one.
 - Remote stack: the logs go to a second machine over TLS, kept 90 days, and repeated failed sign-ins send a mail
@@ -155,6 +158,21 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- Delay analysis and Changelog: a remaining duration decreased while the Physical % complete did not move is a
+  revision of the durations, no longer progress, and has its "remaining duration cut" row. A cut with no progress
+  reported was credited to progress. Level of effort and the Duration and Units % complete types are unchanged. On the
+  demo's last week, progress reads -7 wd and replanning +5 wd, where -2 and 0 were shown.
+- PPC & progress: a start forecast at a status date is committed for the week that begins there, not for the one
+  that ends there, where it had no working time and read as missed. A start at W−1's status date is therefore the
+  week's, with "Include commitments late at W−1" cleared too. Finishes are unchanged. On the demo's last week, PPC reads
+  67 % instead of 50 %: one start falls on the status date.
+- PPC & progress: TA and TMR take from an earlier plan the dates of the week, plus, with "Include commitments late
+  at W−1", what it dated before that W−1 holds late. They counted everything it dated up to the week's end: work
+  done weeks before raised TMR, and a task put off each week was "anticipated" every time. On the demo's last week, one
+  update ahead, TA and TMR read 33 % and 0 % instead of 100 % and 57 % (with the change above).
+- Earned value: on the "At Completion values" basis the confidence in the SPI and its range compare budgeted hours.
+  They scaled at completion hours by the ratio of the budgets, giving hours no schedule holds; the sentence says which
+  hours are read.
 - The choices made on a page (updates compared, week, PPC target, filters, **Ask the schedule** sentence, toggles,
   column filters) are kept while other pages are read, until the files change; leaving a page by the menu dropped them.
   A change of files now also puts the **Update** list back on the latest update.
@@ -471,7 +489,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Ask the schedule: "sans aucun successeur", "hasn't started", "not yet started", "pas encore commencé" and "all but
   milestones" kept the opposite tasks.
 - Ask the schedule: names written in Cyrillic, Greek, Chinese or another alphabet are read, and a single character
-  left out is named ("level 3" says that 3 is ignored).
+  left out is named ("level 3" says that 3 is ignored), except the small words a, c, d, l and y ("critical C"). A
+  WBS code of one letter is read as "wbs B", or typed by itself.
 - Ask the schedule: a date range is read whole, however it is written ("du 3 au 12 mars", "from 3 to 12 March", the
   label the page writes), and "depuis le", "no earlier than", "after the" are read as bounds. One day alone was kept.
 

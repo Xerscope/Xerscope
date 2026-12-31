@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import operator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import pandas as pd
 
@@ -11,17 +11,21 @@ from ...xer import Snapshot
 from ..schedule.baseline import Baseline
 from ..schedule.populations import Funnel
 from .grammar import Atom
-from .text import is_same_word, parts_of, words_of
+from .text import number_forms, parts_of, words_of
 
 
 @dataclass(frozen=True)
 class Context:
     """What an atom may read besides the rows: the file (codes, assignments, links, calendars),
-    the WBS tree and the page's baseline (for late)."""
+    the WBS tree and the page's baseline (for late).
+
+    ``cut``: the words of the rows' IDs and names, filled by the first word read; it serves these rows only.
+    """
 
     snapshot: Snapshot
     nodes: pd.DataFrame | None = None
     baseline: Baseline | None = None
+    cut: dict[str, list[tuple[list[str], list[str]]]] = field(default_factory=dict, compare=False, repr=False)
 
 
 def funnel_line(funnel: Funnel) -> str:
@@ -36,21 +40,36 @@ def mask(atom: Atom, rows: pd.DataFrame, context: Context) -> pd.Series:
     return ATOMS[atom.kind](rows, atom.value, context).fillna(False).astype(bool)
 
 
-def whole_words(rows: pd.DataFrame, phrase: str) -> pd.Series:
+def whole_words(rows: pd.DataFrame, phrase: str, context: Context) -> pd.Series:
     """Rows whose Activity ID or name writes ``phrase`` in whole words, in a row, each singular or plural
-    (``text.is_same_word``); a word alone may also be the part of one alphabet of a mixed one ("泵P101")."""
-    wanted = words_of(phrase)
-    held = [rows[column].map(lambda written: _is_written_in(written, wanted)) for column in ("task_code", "task_name")]
-    return held[0] | held[1]
+    (``text.number_forms``); a word alone may also be the part of one alphabet of a mixed one ("泵P101")."""
+    wanted = [frozenset(number_forms(word)) for word in words_of(phrase)]
+    return _column_holds(rows, "task_code", wanted, context) | _column_holds(rows, "task_name", wanted, context)
 
 
-def _is_written_in(written: str, wanted: list[str]) -> bool:
-    """Return whether the text ``written`` holds the words ``wanted``."""
+def _column_holds(rows: pd.DataFrame, column: str, wanted: list[frozenset[str]], context: Context) -> pd.Series:
+    held = [_is_written_in(words, parts, wanted) for words, parts in _cut_words(rows, column, context)]
+    return pd.Series(held, index=rows.index, dtype=bool)
+
+
+def _cut_words(rows: pd.DataFrame, column: str, context: Context) -> list[tuple[list[str], list[str]]]:
+    """Return, for each row, the words of ``column`` and their parts of one alphabet, cut once into ``context``."""
+    if column not in context.cut:
+        context.cut[column] = [_words_and_parts(written) for written in rows[column]]
+    return context.cut[column]
+
+
+def _words_and_parts(written: str) -> tuple[list[str], list[str]]:
     words = words_of(written)
+    return words, [part for word in words for part in parts_of(word)]
+
+
+def _is_written_in(words: list[str], parts: list[str], wanted: list[frozenset[str]]) -> bool:
+    """Return whether a text of ``words`` holds the words ``wanted``, each given in the forms it may take."""
     if len(wanted) == 1:
-        words += [part for word in words for part in parts_of(word)]
+        return not (wanted[0].isdisjoint(words) and wanted[0].isdisjoint(parts))
     starts = range(len(words) - len(wanted) + 1)
-    return any(all(map(is_same_word, wanted, words[start : start + len(wanted)])) for start in starts)
+    return any(all(map(operator.contains, wanted, words[start : start + len(wanted)])) for start in starts)
 
 
 def _wbs(rows: pd.DataFrame, value, context: Context) -> pd.Series:
@@ -152,7 +171,7 @@ ATOMS = {  # atom kind -> the rows it names
     "resource": _resource,
     "milestone": lambda rows, value, context: rows["is_milestone"],
     "loe": lambda rows, value, context: rows["is_loe"],
-    "word": lambda rows, value, context: whole_words(rows, value),
+    "word": whole_words,
     "late": _late,  # finish later than the baseline finish (P6-12); "negative float" is a tf comparison
     "id": lambda rows, value, context: rows["task_code"] == value,
     "cmp": _compare,

@@ -153,6 +153,46 @@ def test_a_remaining_duration_increased_on_started_work_is_a_revision_not_progre
 
 
 @pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    ("kind", "percent_now", "progress_wd", "durations_wd", "cuts"),
+    [
+        pytest.param("CP_Phys", 20, -5.0, 10.0, 1, id="physical-unchanged"),
+        pytest.param("cp_phys", 20, -5.0, 10.0, 1, id="physical-any-case"),
+        pytest.param("CP_Phys", 30, 5.0, 0.0, 0, id="physical-increased"),
+        pytest.param("CP_Drtn", 20, 5.0, 0.0, 0, id="duration-type"),
+        pytest.param("CP_Units", 20, 5.0, 0.0, 0, id="units-type"),
+    ],
+)
+def test_a_remaining_duration_cut_without_physical_progress_is_a_revision(
+    kind, percent_now, progress_wd, durations_wd, cuts
+):
+    """3.4.K.4: a remaining duration "changed without a change in percent complete" is a non-progress revision.
+
+    A started Mon 23 February, 120 h left on Mon 2 March (finish Fri 20), 40 h a week later. Cut with the Physical
+    % complete still 20: progress alone runs the 120 h from Mon 9 to Fri 27 (5 wd lost), the durations bring 40 h,
+    Fri 13 (10 wd gained), and the changelog lists the cut. Otherwise the 40 h are progress: Fri 13, 5 wd gained.
+    """
+    shared = dict(act_start_date="2026-02-23 08:00", target_drtn_hr_cnt="160", complete_pct_type=kind)
+    earlier = snap([active("A", remain_drtn_hr_cnt="120", phys_complete_pct="20", **shared)])
+    later = snap(
+        [active("A", remain_drtn_hr_cnt="40", phys_complete_pct=str(percent_now), **shared)], data_date=WEEK_LATER
+    )
+    read = half_step(earlier, later)
+    assert (shifts(read)["progress"], shifts(read)["durations"]) == (progress_wd, durations_wd)
+    assert (changelog(earlier, later)["change"] == "remaining duration cut").sum() == cuts
+    assert read.residual_wd == 0.0
+
+
+@pytest.mark.oracle("property")
+def test_the_remaining_duration_of_started_level_of_effort_falls_without_being_a_revision():
+    """P6 computes the duration of level of effort from its relationships: nobody revises it, and no % is entered."""
+    shared = dict(task_type="TT_LOE", act_start_date="2026-02-23 08:00", complete_pct_type="CP_Phys")
+    earlier = snap([active("L", remain_drtn_hr_cnt="120", **shared)])
+    later = snap([active("L", remain_drtn_hr_cnt="80", **shared)], data_date=WEEK_LATER)
+    assert "remaining duration cut" not in set(changelog(earlier, later)["change"])
+
+
+@pytest.mark.oracle("standard")
 def test_a_remaining_duration_with_a_fraction_of_an_hour_is_carried_onto_whole_hours():
     """A file whose durations are all whole hours reads them as integers; the next update holds 19.2 h.
     The value must be carried as it is, not refused nor rounded.

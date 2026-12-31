@@ -8,6 +8,7 @@ touches, and how far the SPI would move if the changed tasks were counted anothe
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from itertools import product
 
 import numpy as np
@@ -57,11 +58,13 @@ def compared_tasks(before: Snapshot, now: Snapshot, planned_and_earned: pd.DataF
 def tasks_since_baseline(snapshot: Snapshot, baseline: Baseline, code_filter: CodeFilter | None = None) -> pd.DataFrame:
     """Return ``compared_tasks`` of an update against its baseline, planned and earned up to the status date.
 
-    At the budget of the update, the planned hours of a task grow with it: more hours for the same work are no
-    progress. A task added has no baseline date: nothing planned, its hours done counted as earned.
+    Budgeted hours on every basis: under "At Completion values" the hours at completion are another unit than the
+    budgets that tell a change. At the budget of the update, the planned hours of a task grow with it: more hours for
+    the same work are no progress. A task added has no baseline date: nothing planned, its hours done counted as earned.
     ``code_filter``: the tasks it holds in the update, and those deleted since that it holds in the baseline.
     """
-    earned_values = earned(snapshot, baseline)
+    budgets = replace(baseline, frame=baseline.frame.assign(ev_labor_hr=baseline.frame["bl_labor_hr"]))
+    earned_values = earned(snapshot, budgets)
     tasks = compared_tasks(baseline.snapshot, snapshot, earned_values)
     growth = tasks["budget_now_hr"] / tasks["budget_before_hr"].where(tasks["budget_before_hr"] > 0)
     rebudgeted, added = tasks["change"] == REBUDGETED, tasks["change"] == ADDED
@@ -125,8 +128,19 @@ def changed_tasks(tasks: pd.DataFrame) -> pd.DataFrame:
     )
 
 
-def confidence_reading(tasks: pd.DataFrame, index: str = "SPI") -> str:
-    """Say the confidence in ``index``, its range and what changed, in one or two sentences; empty without hours."""
+def confidence_reading(tasks: pd.DataFrame, index: str = "SPI", ev_basis: str = "") -> str:
+    """Say the confidence in ``index``, its range and what changed, in one or two sentences; empty without hours.
+
+    On the ``ev_basis`` at completion, ``index`` is in other hours than these: said.
+    """
+    said = _confidence_sentences(tasks, index)
+    if said and ev_basis == "at_completion_current":
+        said += f" The confidence is read on budgeted hours, the {index} on At Completion hours."
+    return said
+
+
+def _confidence_sentences(tasks: pd.DataFrame, index: str) -> str:
+    """Return the confidence, what changed and the range; empty without hours."""
     share = confidence_pct(tasks)
     if share is None:
         return ""

@@ -74,8 +74,8 @@ SPI_WINDOW_READING = (
 KPI_FORMULAS: dict[str, dict[str, str]] = {
     "Finish before replanning": {
         AACE: "Finish of the half-step schedule: the previous update with this update's progress data "
-        "(actual start, actual finish, percent complete, decreased remaining duration), recalculated at this "
-        "update's status date (3.4.K.4.b, c); its shift is the slip due to progress (3.4.K.4.d)"
+        "(actual start, actual finish, percent complete, remaining duration decreased with progress), recalculated "
+        "at this update's status date (3.4.K.4.b, c); its shift is the slip due to progress (3.4.K.4.d)"
     },
     "Finish shown": {
         AACE: "Recalculated finish of this update; its shift from the half-step schedule is the slip or gain due "
@@ -180,7 +180,7 @@ KPI_FORMULAS: dict[str, dict[str, str]] = {
         XS: "counted on the project calendar",
     },
     "PPC Start": {
-        XS: "Starts kept / starts committed: not started at W−1 with a W−1 start on or before W's status date; "
+        XS: "Starts kept / starts committed: not started at W−1 with a W−1 start before W's status date; "
         "kept = actual start in W on or before that date (milestones and LOE left out)"
     },
     "PPC Finish": {
@@ -241,10 +241,10 @@ KPI_HELP: dict[str, str] = {
         "The same over every week read since the first update loaded: steadier, slower to show a change. A week "
         "that opens without a baseline, or before the plan starts, is not read: the count is under the cards."
     ),
-    "Planned finish": "The last planned finish of the baseline.",
+    "Planned finish": "The last planned finish of the baseline tasks with hours.",
     "Forecast finish (P6)": (
-        "The latest finish of the update, as P6 scheduled what is left: the durations entered, not the "
-        "pace held. Compare it with the next one."
+        "The latest finish of the update, as P6 scheduled what is left: the durations entered, not the pace held. "
+        "It counts every task; the paces measure the tasks with baseline hours, compared in the text below."
     ),
     "Forecast finish (pace so far)": (
         "When the plan ends if what is left of it is done at the SPI(t) of this update; since the "
@@ -293,7 +293,7 @@ KPI_HELP: dict[str, str] = {
         "Finishes kept / finishes committed (Last Planner: complete / planned); n/a when nothing was due to finish"
     ),
     "PPC W/W−1": "(Starts + finishes kept) / (starts + finishes committed); n/a when nothing was due",
-    "Starts kept": "Not started at W−1, start at W−1 on or before this status date; actual start on or before it now",
+    "Starts kept": "Not started at W−1, start at W−1 before this status date; actual start on or before it now",
     "Finishes kept": (
         "Not complete at W−1, finish at W−1 on or before this status date; actual finish on or before it now"
     ),
@@ -395,7 +395,8 @@ SECTION_CAPTIONS: dict[str, str] = {
     # ppc
     "Lookahead reliability": (
         "How well the plans of the earlier updates saw this week coming (Hamzeh, Ballard & Tommelein "
-        "2012). TA: share of this week's commitments the plan of n updates before already held for it. "
+        "2012). TA: share of this week's commitments the plan of n updates before already held for it. An earlier "
+        "plan holds what it dated in the week, and what W−1 holds late. "
         "TMR: share of what that earlier plan held for this week that was done. The sources measure one "
         "and two weeks ahead; four and eight are this project's reading."
     ),
@@ -628,7 +629,7 @@ READINGS: dict[str, Reading] = {
             "IDs changed); a gap = a week with nothing committed."
         ),
         meaning=(
-            "the share of what W−1 promised to start or finish by W's status date that W reports done "
+            "the share of what W−1 promised to start before W's status date, or to finish by it, that W reports done "
             "(docs/formulas.md §4, PPC); milestones and LOE are left out."
         ),
         conclude=(
@@ -1284,9 +1285,11 @@ def schedule_reading(
 
     Where the project stands, at what pace, whether it ends on the planned finish. Dates come formatted; a
     figure missing leaves its sentence out. ``against_p6`` (``p6_finish_reading``) takes the place of the
-    finishes at the recent and overall paces: one finish at a pace in the text, the others on their cards.
-    ``p6_days_after_plan``: calendar days from the planned finish to P6's, said beside the TSPI when above 0: the
-    TSPI counts hours and can suffice while P6 ends later. The only judgement is Lipke's TSPI band.
+    finishes at the recent and overall paces: in the text, the finishes at the pace held and at the plan's pace,
+    the others on their cards.
+    ``p6_days_after_plan``: calendar days from the planned finish to P6's of the tasks measured, said beside the
+    TSPI when above 0: the TSPI counts hours and can suffice while P6 ends later. The only judgement is Lipke's TSPI
+    band.
     """
     sentences = [
         _standing(gap_d, plan_reached),
@@ -1304,9 +1307,13 @@ def p6_finish_reading(
     pace: float | None,
     days: int,
     baseline_date: pd.Timestamp | None = None,
+    update_finish: pd.Timestamp | None = None,
+    at_plan_pace: pd.Timestamp | None = None,
 ) -> str:
     """P6's forecast finish set against the date the plan ends at the pace held so far; empty without either.
 
+    ``p6_finish``: of the tasks the pace measures; ``update_finish``, of the whole update, is named when later.
+    ``at_plan_pace``: the date the plan ends if what is left goes as planned, given beside the other.
     ``days``: the calendar days that pace covers, from ``baseline_date`` when it does not start with the plan. Under
     four weeks, the window of the other paces, the two dates are given and not compared.
     """
@@ -1314,8 +1321,24 @@ def p6_finish_reading(
         return ""
     held = "so far" if baseline_date is None else f"since the baseline of {baseline_date:%d %b %Y}"
     return (
-        f"P6 forecasts the finish on {p6_finish:%d %b %Y}. At the pace held {held} ({pace:.2f} over {days} days) the "
-        f"plan ends on {at_pace:%d %b %Y}{_against_p6(p6_finish, at_pace, days)}."
+        f"P6 forecasts the finish of the tasks with baseline hours on {p6_finish:%d %b %Y}. At the pace held {held} "
+        f"({pace:.2f} over {days} days) the plan ends on {at_pace:%d %b %Y}{_against_p6(p6_finish, at_pace, days)}."
+        f"{_at_plan_pace(at_plan_pace)}{_other_work(p6_finish, update_finish)}"
+    )
+
+
+def _at_plan_pace(finish: pd.Timestamp | None) -> str:
+    """Say the second date of the plan, what is left of it done as planned (PF(t) = 1); empty without it."""
+    return "" if finish is None else f" At the plan's pace it ends on {finish:%d %b %Y}."
+
+
+def _other_work(measured_finish: pd.Timestamp, update_finish: pd.Timestamp | None) -> str:
+    """Name the later finish of the work no pace measures; empty when the update ends no later than the rest."""
+    if update_finish is None or pd.isna(update_finish) or update_finish.normalize() <= measured_finish.normalize():
+        return ""
+    return (
+        " Work not measured by these paces (no baseline hours, or not in the baseline) runs to "
+        f"{update_finish:%d %b %Y} in P6."
     )
 
 
@@ -1449,4 +1472,4 @@ def _p6_past_plan(days: int | None) -> str:
     if days is None or days <= 0:
         return ""
     unit = "calendar day" if days == 1 else "calendar days"
-    return f"P6's own schedule ends {days} {unit} after it."
+    return f"P6 ends the tasks with baseline hours {days} {unit} after it."

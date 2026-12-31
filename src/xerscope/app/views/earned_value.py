@@ -203,13 +203,13 @@ def show_last_four_weeks(weeks: pd.DataFrame, tasks: pd.DataFrame) -> None:
     show_confidence(tasks, "ev_weeks_changed", "SPI (4 weeks)")
 
 
-def show_confidence(tasks: pd.DataFrame, key: str, index: str) -> None:
+def show_confidence(tasks: pd.DataFrame, key: str, index: str, ev_basis: str = "") -> None:
     """Show how far ``index`` can be trusted given the tasks that changed (``confidence``), then these tasks."""
     share = confidence_pct(tasks)
     if share is None:
         return
     show = st.warning if share < CONFIDENCE_LOW_BELOW else st.caption
-    show(confidence_reading(tasks, index))
+    show(confidence_reading(tasks, index, ev_basis))
     changed = changed_tasks(tasks)
     if changed.empty:
         return
@@ -322,8 +322,9 @@ def show_earned_schedule(
 
     Three groups of figures, one per question, then the figures put in words (``schedule_reading``) and the
     weeks the 4 weeks' figures add up (``window_weeks``). ``lag``: ``copied_lag`` of the update, warned
-    about under the figures. ``p6_finish``: the finish P6 forecasts, set against the pace held so far: SPI(t),
-    or SPI(t) ``since_baseline`` was made (``gains_since_baseline``) when work was under way then.
+    about under the figures. ``p6_finish``: the latest finish of the update, on its card. The text sets P6's
+    finish of the tasks measured against the pace held so far: SPI(t), or SPI(t) ``since_baseline`` was made
+    (``gains_since_baseline``) when work was under way then.
     """
     ui.section("Earned Schedule")
     if schedule.es_date is None:
@@ -368,7 +369,15 @@ def show_earned_schedule(
         ],
         formulas=KPI_FORMULAS,
     )
-    against_p6 = p6_finish_reading(p6_finish, finish_so_far, held.ratio, held.days, held.baseline_date)
+    against_p6 = p6_finish_reading(
+        schedule.measured_finish,
+        finish_so_far,
+        held.ratio,
+        held.days,
+        held.baseline_date,
+        update_finish=p6_finish,
+        at_plan_pace=finish_planned,
+    )
     reading = schedule_reading(
         gap,
         ui.fmt_date(schedule.es_date),
@@ -379,7 +388,7 @@ def show_earned_schedule(
         ui.fmt_date(schedule.plan_finish),
         schedule.tspi,
         against_p6,
-        calendar_days_after(p6_finish, schedule.plan_finish),
+        calendar_days_after(schedule.measured_finish, schedule.plan_finish),
     )
     st.info(reading, icon=":material/schedule:")
     lag_notice = copied_lag_notice(*lag)
@@ -855,7 +864,7 @@ costs = costs_shown()
 show_kpis(row, previous, costs)
 if not baseline.is_planned:  # planned dates are the update's own: nothing to compare it with
     compared = memo(cache_key + ("confidence", *update_key), tasks_since_baseline, snapshot, baseline, code_filter)
-    show_confidence(compared, "ev_changed", "SPI")
+    show_confidence(compared, "ev_changed", "SPI", baseline.ev_basis)
 if not costs:
     show_costs_ignored(snapshot)
 show_calculation(row, baseline, snapshot, point, costs)

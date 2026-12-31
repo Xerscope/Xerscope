@@ -61,14 +61,16 @@ def reading_of_the_planned_finish(tspi: float | None, p6_finish: str | None) -> 
 def test_a_pace_that_suffices_in_hours_is_told_with_the_later_finish_of_p6():
     """14 Aug to 11 Sep 2026: 17 days left in August + 11 = 28."""
     text = reading_of_the_planned_finish(0.92, "2026-09-11 17:00")
-    assert text.endswith("needs a pace of 0.92: achievable (Lipke). P6's own schedule ends 28 calendar days after it.")
+    assert text.endswith(
+        "needs a pace of 0.92: achievable (Lipke). P6 ends the tasks with baseline hours 28 calendar days after it."
+    )
     assert "the date holds" not in text
 
 
 @pytest.mark.parametrize(
     ("p6_finish", "ending"),
     [
-        ("2026-08-15 08:00", "P6's own schedule ends 1 calendar day after it."),
+        ("2026-08-15 08:00", "P6 ends the tasks with baseline hours 1 calendar day after it."),
         ("2026-08-14 23:00", "achievable (Lipke)."),
         ("2026-08-13 17:00", "achievable (Lipke)."),
         (None, "achievable (Lipke)."),

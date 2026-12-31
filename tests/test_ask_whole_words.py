@@ -1,10 +1,13 @@
 """Ask reads a word of the names as a whole word, its singular and its plural alike."""
 
+from collections import Counter
+
 import pytest
 from askkit import kept, read
 from xerkit import snap, todo
 
 from xerscope.analysis import query
+from xerscope.analysis.ask import funnel as ask_funnel
 from xerscope.analysis.schedule import wbs
 
 # Activity ID -> name
@@ -86,3 +89,26 @@ def test_two_letters_are_not_the_singular_of_three(word, other):
     nodes = wbs.tree(file)
     vocab = query.vocabulary(file, nodes, {})
     assert kept(word, file, tasks=file.activities, nodes=nodes, vocab=vocab) == {"T1"}
+
+
+@pytest.mark.oracle("property")
+def test_the_names_are_cut_into_words_once_for_a_sentence_of_several_words(file, monkeypatch):
+    """The page reads the sentence at every interaction: its cost must not grow as words x names."""
+    nodes = wbs.tree(file)
+    vocab = query.vocabulary(file, nodes, {})
+    population = query.Population(file.activities, file, nodes, None, vocab)
+    cut: Counter[str] = Counter()
+    words_of = ask_funnel.words_of
+
+    def counted_words_of(text):
+        cut[text] += 1
+        return words_of(text)
+
+    monkeypatch.setattr(ask_funnel, "words_of", counted_words_of)
+    asked = query.propose("slab or box or test or riser", vocab, nodes)
+    picks = query.likeliest(asked, population)
+    query.funnel_of(asked, picks, population)
+    for slot in asked.slots:
+        query.counts(asked, slot, picks, population)
+    assert len(asked.slots) == 4
+    assert {name: cut[name] for name in NAMES.values()} == dict.fromkeys(NAMES.values(), 1)

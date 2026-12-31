@@ -265,9 +265,3 @@ def test_the_abbreviations_of_a_name_are_the_words_that_end_at_a_dot():
     found: generated.Terms = {}
     generated.add_terms(found, snap([todo(f"A{i}", task_name=name) for i, name in enumerate(names)]))
     assert found["TASK.task_name"][1] == {"elec", "install", "test", "arm", "mec"}
-
-
-def test_a_sentence_of_lone_letters_is_read_in_bounded_time_on_30000_activity_names():
-    """Each run of words around a lone letter is looked for in the activity names: a megabyte of them here."""
-    vocabulary = query.Vocabulary(wbs={}, task_names="h pile driving works on grid line\n" * 30_000)
-    assert seconds(read, "y " * 150, vocabulary) < 3.0

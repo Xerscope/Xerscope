@@ -238,8 +238,8 @@ la Baseline prévoyait (BEI).
 
 *Exemple.* Au 19 octobre, le plan du 31 août demandait 2 480 heures et le travail fait en vaut 1 688 : le SPI
 est de 0,68. Le plan demandait cette quantité le 8 octobre : le projet a donc 11 jours calendaires de retard.
-Sur les quatre dernières semaines, le SPI est de 0,70. Sur la page PPC & progress, 2 engagements sur 4 ont été
-tenus la dernière semaine : le PPC est de 50 %.
+Sur les quatre dernières semaines, le SPI est de 0,70. Sur la page PPC & progress, 2 engagements sur 3 ont été
+tenus la dernière semaine : le PPC est de 67 %.
 
 ### Changements et analyse des retards
 
@@ -265,7 +265,8 @@ changé le plan. La page Delay analysis les sépare, semaine par semaine.
 
 *Exemple.* Sur la page Delay analysis, choisissez la mise à jour du 5 octobre : la semaine a perdu 10 jours
 ouvrés, tous par replanification, car la durée restante d'une activité est passée de 60 à 70 jours. La semaine
-qui finit le 19 octobre a perdu 2 jours ouvrés, tous par l'avancement.
+qui finit le 19 octobre a perdu 2 jours ouvrés : 7 par l'avancement, et 5 regagnés par replanification,
+car une tâche en cours sans Physical % complete a perdu de la durée restante.
 
 ### Le Gantt et Ask
 
@@ -313,8 +314,8 @@ les mêmes 14.
   ([#404](https://github.com/Xerscope/Xerscope/pull/404)). Elle n'a pas encore été essayée sur un vrai export.
 
 *Exemple.* Lancez `uv run xerscope report data/sample --layout monthly --month 2026-10 --out october.html`. Le
-rapport dit que la fin a reculé de 13 jours ouvrés : 3 par l'avancement et 10 par replanification. Il dit
-aussi que 5 engagements sur 9 ont été tenus.
+rapport dit que la fin a reculé de 13 jours ouvrés : 12 par l'avancement et 1 par replanification. Il dit
+aussi que 5 engagements sur 8 ont été tenus.
 
 ### En ligne de commande
 

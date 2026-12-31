@@ -411,8 +411,8 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "Commitment",
         "text",
         (
-            "Start or Finish: what W−1 forecast on or before W's status date (Last Planner System (PPC); "
-            "docs/formulas.md)."
+            "Start or Finish: what W−1 forecast to start before W's status date or to finish by it "
+            "(Last Planner System (PPC); docs/formulas.md)."
         ),
     ),
     "kept": ("Kept", "bool", "The commitment was met in W: started / complete on or before the status date."),

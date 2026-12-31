@@ -306,8 +306,9 @@ Les chiffres de valeur acquise sont en heures de main-d'œuvre :
   restantes, et l'Estimate at Completion (EAC, estimation à l'achèvement) à AC plus ETC. Les
   chiffres de coût restent masqués tant que vous n'avez pas coché **Costs** (Coûts).
 
-Le PPC lit deux mises à jour consécutives, W−1 et W. Un *engagement* est un début ou une fin que W−1
-planifie au plus tard à la Data Date de W, pour une activité pas encore commencée (ou pas encore
+Le PPC lit deux mises à jour consécutives, W−1 et W. Un *engagement* est un début que W−1 planifie
+avant la Data Date de W, ou une fin au plus tard à cette date (un début à la Data Date revient à la
+semaine suivante), pour une activité pas encore commencée (ou pas encore
 terminée) dans W−1. Il est tenu quand W contient la date réelle, au plus tard à cette Data Date. PPC
 Start et PPC Finish sont les engagements tenus rapportés aux engagements pris, pour chaque type. PPC
 W/W−1 couvre les deux. Le travail déjà en retard à W−1 est lui aussi engagé, par défaut. Les jalons
@@ -746,7 +747,11 @@ de ce guide. Procédez comme suit sur la page **Earned value** :
    chiffres d'Earned Schedule (méthode du délai acquis). **Forecast finish (P6)** (Fin prévue par P6) est
    la date du planning ; **Forecast finish (pace so far)** (Fin prévue au rythme tenu) est la date de fin
    du plan si le reste avance au rythme tenu jusqu'ici. Sur la démo, 23 mars 2027 et 2 mai 2027 : le
-   planning compte sur un rythme que le projet n'a pas encore tenu.
+   planning compte sur un rythme que le projet n'a pas encore tenu. Le paragraphe sous les cartes donne deux
+   dates de fin du plan, au rythme tenu et au rythme du plan (19 mars 2027 sur la démo), et compare la
+   première à la fin P6 des seules tâches que le rythme mesure, celles qui ont des heures de Baseline ; quand
+   d'autres travaux de la mise à jour finissent plus tard (sans heures de Baseline, ou ajoutés depuis la
+   Baseline), il donne aussi leur date.
 3. Dans la section **Earned Schedule min-max**, lisez **Forecast finish (ESmin)** (Fin prévisionnelle
    selon ESmin) et **Forecast finish (ESmax)** (Fin prévisionnelle selon ESmax) : la fin donnée par
    le chemin le plus en retard et par le plus en avance, si le reste se déroule comme prévu. Sous les
@@ -965,7 +970,8 @@ liste le dit. Cela vaut aussi pour des dates après `not`, quand les exclure ne 
 
 Le champ lit l'anglais et le français. Il combine les mots avec `and`, `or`, `not` et des
 parenthèses, compare des mesures (`float < 10 d`) et lit des dates (`starting next week`, `du 3 au 12 mars`). Les mots
-qui nomment un nœud WBS, un code ou une ressource doivent être ceux du fichier. Le champ utilise une
+qui nomment un nœud WBS, un code ou une ressource doivent être ceux du fichier. Un code WBS d'une seule
+lettre n'est lu que sous la forme `wbs B`, ou tapé seul. Le champ utilise une
 grammaire de mots-clés. Aucun modèle n'intervient.
 
 ### Tâches dans une période
@@ -1837,8 +1843,8 @@ La liste suivante donne les termes de ce guide. Les termes de P6 conservent l'or
   rapportées aux activités dues à la Data Date. Le standard P6 divise par toutes les activités de la
   Baseline.
 - **Check** (contrôle) : un test d'un standard, avec une population, une cible et un statut.
-- **Commitment** (engagement) : un début ou une fin que la mise à jour W−1 planifie au plus tard à
-  la Data Date de W.
+- **Commitment** (engagement) : un début que la mise à jour W−1 planifie avant la Data Date de W, ou une
+  fin au plus tard à cette date.
 - **Criterion** (critère) : un ou plusieurs contrôles qui partagent un item et comptent une seule
   fois dans le score.
 - **Data Date** (date des données) : la date jusqu'à laquelle l'avancement du planning est saisi ;

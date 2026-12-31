@@ -6,6 +6,7 @@ in the first. Between them B, C and M1 finish later, X is deleted, and the link 
 
 from __future__ import annotations
 
+import gc
 from pathlib import Path
 
 import pandas as pd
@@ -15,6 +16,7 @@ from streamlit.testing.v1 import AppTest
 from xerkit import FM, todo, xer_text
 
 import xerscope
+from xerscope.analysis import query
 from xerscope.analysis.schedule.task_filters import rows_of_tasks
 from xerscope.analysis.updates.progress import codes_to_follow
 
@@ -70,6 +72,21 @@ def test_a_row_is_about_a_task_by_its_own_id_or_either_end_of_a_relationship():
     tasks = pd.DataFrame({"task_code": ["A", None, "B"]})
     assert rows_of_tasks(tasks, {"B"}).index.tolist() == [2]
     assert rows_of_tasks(tasks, None) is tasks and rows_of_tasks(tasks, set()).empty
+
+
+def _populations() -> list[query.Population]:
+    gc.collect()
+    return [kept for kept in gc.get_objects() if type(kept) is query.Population]
+
+
+def test_the_session_keeps_no_population_once_the_page_has_run(app):
+    """A population holds the tasks and the words of every name: its life is the page run."""
+    before = _populations()
+    app.switch_page("views/tasks.py").run()
+    app.text_input(key="tasks_ask").set_value("rebar").run()
+    assert not app.exception, [error.value for error in app.exception]
+    assert app.selectbox(key="tasks_ask_slot:0").value  # the list was drawn from a population
+    assert [kept for kept in _populations() if all(kept is not old for old in before)] == []
 
 
 def test_the_changelog_lists_the_changes_of_the_tasks_asked_for(app):

@@ -17,7 +17,8 @@ finish, an increased percent complete and a decreased remaining duration (3.4.K.
 revisions are activities added or deleted, logic links and lags, constraints, original durations,
 a remaining duration increased or changed without a change in percent complete, calendar and
 holiday assignments. Hence the remaining duration of an activity started in the later update
-belongs to progress when it decreased, and to the durations step otherwise. Its resource assignments
+belongs to progress when it decreased, and to the durations step otherwise, as does a decrease with
+an unchanged Physical % complete. Its resource assignments
 go with it: on Resource Dependent work the remaining duration is their remaining work.
 
 Conventions no source settles, set here and stated on the page: the order in which the kinds of
@@ -55,7 +56,7 @@ from ...xer import Snapshot
 from ...xer.calendar import WorkCalendar
 from ..schedule.cpm import START_LIKE, Schedule, ScheduleError, has_same_inputs, schedule
 from ..schedule.populations import has_successor_in_project, without
-from .changelog import changelog, with_earlier_calendar_ids
+from .changelog import changelog, is_without_physical_progress, with_earlier_calendar_ids
 
 PROGRESS_COLUMNS = [
     "status_code",
@@ -139,16 +140,17 @@ def _with_columns_of_new(tasks: pd.DataFrame, derivation: _Derivation, codes, co
 
 
 def _remaining_decreased_on_started(derivation: _Derivation) -> pd.Index:
-    """Codes of both updates started in the later one whose remaining duration decreased.
+    """Codes of both updates started in the later one whose remaining duration decreased with their progress.
 
     Progress data under 3.4.K.4.b (iv); any other change of a remaining duration is a revision
-    (3.4.K.4).
+    (3.4.K.4), a decrease with an unchanged Physical % complete included (``is_without_physical_progress``).
     """
     old, new = derivation.old.by_code, derivation.new.by_code
     common = new.index.intersection(old.index)
     started = new.loc[common, "is_started"].astype(bool)
     decreased = new.loc[common, "remain_drtn_hr_cnt"] < old.loc[common, "remain_drtn_hr_cnt"] - 1e-9
-    return common[started & decreased]
+    reported = ~is_without_physical_progress(old.loc[common], new.loc[common])
+    return common[started & decreased & reported]
 
 
 def _with_assignments_of_new(before: Snapshot, derivation: _Derivation, codes) -> pd.DataFrame:
@@ -168,10 +170,10 @@ def _with_assignments_of_new(before: Snapshot, derivation: _Derivation, codes) -
 def _apply_progress(derivation: _Derivation, before: Snapshot) -> Snapshot:
     """Carry the progress data of the later update onto the earlier plan, at the later status date.
 
-    3.4.K.4.b: actual start, actual finish, percent complete, decreased remaining duration. The
-    assignments of the activities whose remaining duration decreased come with it: "The activity's
-    duration is determined by the availability of resources to work on the activity" (Oracle P6
-    Professional 24 help, Resource dependent activity).
+    3.4.K.4.b: actual start, actual finish, percent complete, remaining duration decreased with
+    progress (``_remaining_decreased_on_started``). The assignments of those activities come with
+    it: "The activity's duration is determined by the availability of resources to work on the
+    activity" (Oracle P6 Professional 24 help, Resource dependent activity).
     """
     tasks = _with_columns_of_new(before.tasks, derivation, derivation.common, PROGRESS_COLUMNS)
     progressed = _remaining_decreased_on_started(derivation)
@@ -212,8 +214,9 @@ def _apply_durations(derivation: _Derivation, before: Snapshot) -> Snapshot:
     """Carry the replanned effort.
 
     Original durations, expected finishes, every remaining duration the progress step left (an
-    increase, or a change on work not started: revisions under 3.4.K.4), and the resource
-    assignments of the same activities (their remaining units drive resource-dependent work).
+    increase, a change on work not started, or a decrease with an unchanged Physical % complete:
+    revisions under 3.4.K.4), and the resource assignments of the same activities (their
+    remaining units drive resource-dependent work).
     """
     tasks = _with_columns_of_new(before.tasks, derivation, derivation.common, DURATION_COLUMNS)
     revised = pd.Index(derivation.common).difference(_remaining_decreased_on_started(derivation))

@@ -20,7 +20,7 @@ MAX_FUZZY = 5
 # words that carry no filter, dropped before the leftover becomes a text search. "tâche",
 # "task", "activité" do not filter the activity type: milestones stay in "tâches critiques".
 _STOP_WORDS = """
-    a au aux avec ce ces cette d de des du en l la le les pour qui que quoi sur un une tout toute
+    y a au aux avec ce ces cette d de des du en l la le les pour qui que quoi sur un une tout toute
     tous toutes dans lot phase partie est sont ont c qu celles ceux montre montrer affiche afficher voir
     filtre filtrer activite activites tache taches noeud branche moi
     the an of in on for with all every any at to from by is are that which ones show list display
@@ -38,17 +38,15 @@ _WORD = rf"[^\W_](?:[^\W_]|[{_MARKS}])*"
 _LATIN = r"[0-9a-z\u00df-\u00f6\u00f8-\u024f\u0250-\u02af\u1e00-\u1eff]"  # with "ł", "đ", which fold keeps
 _OTHER = rf"(?:(?!{_LATIN})[^\W_])"
 _PART = rf"{_LATIN}+|{_OTHER}(?:{_OTHER}|[{_MARKS}])*"
+_PIECE = re.compile(rf"(?:{_PART})(?:[.,]\d+)?")  # a part, with its decimals
 
-# "Ø200", "200Ø", "ø 110", "4xØ16": the diameter sign, not the Norwegian letter, which stands beside letters ("Rør",
-# "SØ1"); "Φ200", the Greek letter written for it before a size
+# "Ø200", "PVCØ100", "200Ø", "ø 110", "4xØ8": the diameter sign, written Ø or "Φ". Two digits or more after it make
+# it the sign wherever it stands. Before one digit only Ø is, at the start of a word or after "4x": elsewhere it is a
+# letter of a code ("SØ1", "Φ2", phase 2), as beside letters ("Rør").
 _DIAMETER = re.compile(
-    r"(?:(?<![^\W\d_])|(?<=\dx)|(?<=\dX))[øØΦφ](?=\d)|(?<![^\W\d_])[øØ](?=\s+\d)|(?<=\d)[øØ](?![^\W\d_])"
-)
-
-# the "y" of French "there is" ("il y a", "y a-t-il", "y en a") and of "qu'y", "n'y": a pronoun, no branch coded Y
-_FRENCH_THERE = re.compile(
-    r"(?<=\w['’])y(?![^\W_])|(?<![^\W_])y(?=[ -](?:en[ -])?(?:a|avait|aura|aurait|avoir)(?![^\W_]))",
-    re.IGNORECASE,
+    r"[øØΦφ](?=\d{2})"
+    r"|(?:(?<![^\W\d_])|(?<=\dx)|(?<=\dX))[øØ](?=\d)"
+    r"|(?<![^\W\d_])[øØ](?=\s+\d)|(?<=\d)[øØ](?![^\W\d_])"
 )
 
 _LEXEME = re.compile(
@@ -69,6 +67,24 @@ def plain(text: str) -> str:
 def words_of(text: str) -> list[str]:
     """The folded words (letters and digits) of a text."""
     return re.findall(_WORD, _folded(text))
+
+
+def is_word(word: str) -> bool:
+    """Return whether ``word`` is a word by itself: two characters or more, or one Chinese character ("泵", pump)."""
+    return len(word) > 1 or "\u3400" <= word <= "\u9fff"
+
+
+def is_lone_letter(word: str) -> bool:
+    """Return whether ``word`` is one letter; a Chinese character is a word."""
+    return word.isalpha() and not is_word(word)
+
+
+def is_cut_off(letter: str, typed: str) -> bool:
+    """Return whether ``letter`` touches an apostrophe or a hyphen in ``typed``: it is then a piece of a word.
+
+    "what's", "n'a", "a-t-il", "allons-y", "H-pile".
+    """
+    return re.search(rf"(?<!\w){letter}['’-]\w|\w['’-]{letter}(?!\w)", typed) is not None
 
 
 def is_written(name: str, typed: str) -> bool:
@@ -128,6 +144,9 @@ def _folded(text: str) -> str:
 _WITH_UNIT = re.compile(r"(\d+(?:[.,]\d+)?)(d|j|h|hr|hrs|jo|wd)")
 
 
+_SIGNS = frozenset(("<", ">", "<=", ">=", "="))
+
+
 _SHORT_NOT = re.compile(r"(?<=[a-z])n['’]t\b")  # "isn't", "haven’t": the verb, then "not"
 
 
@@ -135,17 +154,38 @@ _SHORT_NOT = re.compile(r"(?<=[a-z])n['’]t\b")  # "isn't", "haven’t": the ve
 _DATE_DASH = re.compile(r"(\d{1,2}/\d{1,2}(?:/\d{2,4})?) ?[-–—] ?(?=\d{1,2}/\d{1,2})")
 
 
-def tokens(text: str) -> list[str]:
+def _words_read(word: str, written: frozenset[str]) -> list[str]:
+    """Return ``word``, cut where the alphabet changes unless it is in ``written``.
+
+    Chinese and Japanese put no space around a word of the grammar ("critical任务"), Russian none before a unit.
+    """
+    if word in written or not (re.search(_LATIN, word) and re.search(_OTHER, word)):
+        return [word]
+    return _PIECE.findall(word)
+
+
+def tokens(text: str, written: frozenset[str] = frozenset()) -> list[str]:
     """The folded sentence as tokens: words, numbers, dates, comparison signs, parentheses; a
-    number glued to its unit ("10d", "8h") is two tokens."""
-    found = []
+    number glued to its unit ("10d", "8h") is two tokens. ``written``: the words of the file's
+    labels, which stay whole across two alphabets ("КЖ1"), but after a comparison sign, where a
+    number and its unit stand ("> 5天")."""
     signs = str.maketrans({"≤": "<=", "≥": ">=", "\u2212": "-"})  # U+2212: the typographic minus
-    folded = _folded(_FRENCH_THERE.sub(" ", text))
+    folded = _folded(text)
     said = _DATE_DASH.sub(r"\1 to ", _SHORT_NOT.sub(" not", folded.translate(signs)))
-    for token in _LEXEME.findall(said):
-        glued = _WITH_UNIT.fullmatch(token)
-        found += list(glued.groups()) if glued else [token]
+    found: list[str] = []
+    for lexeme in _LEXEME.findall(said):
+        is_compared = bool(found) and found[-1] in _SIGNS
+        found += _pieces(lexeme, frozenset() if is_compared else written)
     return found
+
+
+def _pieces(lexeme: str, written: frozenset[str]) -> list[str]:
+    """Return the tokens of one lexeme: its words as read, a number apart from the unit glued to it."""
+    pieces = []
+    for word in _words_read(lexeme, written):
+        glued = _WITH_UNIT.fullmatch(word)
+        pieces += glued.groups() if glued else [word]
+    return pieces
 
 
 # common words a typo pass never reads as a label ("long" is not "Long-lead", "next" not "nest")
