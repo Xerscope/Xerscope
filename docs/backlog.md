@@ -14,6 +14,9 @@ is done, add one when a check or a recalculation disagrees with P6.
       shows it yet: LOE in P6-01, an in-progress activity whose remaining early start is
       before the data date (P6-10a), the hours per day behind `x` on a calendar other than
       8 h, FF / SF links in P6-15, the constraint options of P6-16 / P6-17.
+- [ ] **P6 Check Schedule report of Hotel Project.xer** (pinned third-party file, 4,217
+      activities): P6 Professional 26.8, not rescheduled, default options, x = 352 h, found and
+      total of each check. `tests/test_scale_hotel.py` skips its comparison until then.
 - [ ] **DECM**: a DECM output on one real file, for `decm.toml`. The v8.0 sheets are read
       (docs/standards.md, Sources); what they leave open or contradict is under
       "DECM conformance" below.
@@ -227,7 +230,7 @@ identical (0 differ). P6 26.8 is not measured on it.
 ## Deployment and CI
 
 - [ ] Verify on the new host, at the first start: `TS_AUTH_ONCE` across a restart; the Docker
-      Hub login step now conditioned on a job-level secret; the tailscale state in its
+      Hub login step conditioned on whether the token is set; the tailscale state in its
       named volume (`tailscale-state`) kept when the stack is recreated; the hardened sidecars
       (`cap_drop`, Caddy read-only) still start.
 - [ ] Verify on the new host: the `xerscope-caddy` image starts with the capabilities of
@@ -254,7 +257,10 @@ identical (0 differ). P6 26.8 is not measured on it.
 - [ ] Pocket ID v3 (3.3.0 of 2026-12-20 locks axios 1.22.0): the admin's API moves under `/api/admin/`, settings
       are renamed, a cache folder is needed, and the way back to v2 is a restored backup. The routes that
       `deploy/Caddyfile.auth` closes and redacts are to be read again first. Best done before the new host's
-      first start, which then has nothing to migrate.
+      first start, which then has nothing to migrate. Our patch refusing PKCE `plain` and unbounded
+      refresh tokens (`deploy/pocket-id/Dockerfile`, ADR-0031; declined upstream,
+      pocket-id/pocket-id#1886) is read again at each release, v3 included: its discovery document
+      still announces both.
 - [ ] Verify on the new host: the readers' accounts and passkeys work on `xerscope-pocket-id` (the same v2.19.3).
 - [ ] Caddy image: `deploy/caddy/Dockerfile` upgrades busybox, ssl_client, libcrypto3 and libssl3 over the
       caddy:2.11.9 base (CVE-2026-140044, CVE-2026-38754, CVE-2026-124747, CVE-2026-107494,
@@ -273,15 +279,6 @@ identical (0 differ). P6 26.8 is not measured on it.
 - [ ] Verify on the new host: tailscaled on a read-only root (the CI job `deploy` checks it on
       GitHub's Docker only) and the memory caps applied (no
       `does not support memory limit` from `docker compose up`).
-- [x] Password hash in bcrypt cost 10 and one login shared by every visitor: closed by
-      ADR-0031 (one passkey account per reader, no password left).
-- [x] Pocket ID accepted PKCE `plain` and slid its refresh tokens without an absolute end: our
-      build refuses both (`deploy/pocket-id/Dockerfile`, ADR-0031). Upstream declined the option
-      (pocket-id/pocket-id#1886, closed as not planned), so the patch is ours to read again at each
-      release, v3 included (its discovery document still announces both).
-- [x] A full sign-in with a virtual authenticator in CI: `.github/workflows/signed-in.yml`
-      (`scripts/signed_in.py`), with the enrolment by login code, a reader who is not listed, the
-      WebSocket's origin, the cookies, Sign out and the logs. Still not run: the 8 h end of the cookie.
 - [ ] A copy of the session cookie of a session nobody signs out reads the app until it is idle 30 minutes, or 8 h (no
       idle limit for a copy the app never saw); after a sign-out typed as an address, a page a copy had already open
       lives by the same limits. Signing out ends every other use of the copy (ADR-0031, 7.4.1).
@@ -303,7 +300,6 @@ identical (0 differ). P6 26.8 is not measured on it.
 - [ ] A compromised tailscaled gives Caddy the visitor's address it wants (the PROXY header): the rate limits and the
       addresses of the logs then say what it says (ADR-0046).
 - [ ] No limit on simultaneous connections per address, on either public name: the limits count requests (ADR-0046).
-- [ ] The 8 h end of the session cookie is not run in CI (`signed-in.yml` cannot wait that long).
 - [ ] The published image carries an SBOM and provenance (`image.yml`, docs/deploy.md §7) but
       no signature: a keyless cosign step.
 

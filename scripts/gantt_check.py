@@ -1792,6 +1792,8 @@ def main(argv=None) -> int:
                 print(f"-- {alone.__name__}", flush=True)
                 alone(browser, check)
         browser.close()
+    if not results:  # --only named no group, or one that the size left out
+        check("no group of checks ran", False)
     check(f"no console error ({len(errors)}){': ' + errors[0] if errors else ''}", not errors)
     return 0 if all(results) else 1
 

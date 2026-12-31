@@ -155,3 +155,20 @@ def test_each_adr_cited_exists(page):
     numbers = set(re.findall(r"ADR-(\d{4})", page))
     missing = [number for number in sorted(numbers) if not list((ROOT / "docs" / "adr").glob(f"{number}-*.md"))]
     assert numbers and not missing, missing
+
+
+@pytest.mark.oracle("standard")
+def test_the_documents_asvs_asks_for_are_linked_and_hold_their_section(page):
+    """ADP-18, the documentation requirements of ASVS 5.0.0: each written one is linked from the row, and
+    the page it names still has the passage."""
+    row = next(line for line in page.splitlines() if line.startswith("| ADP-18 |"))
+    sections = {
+        "security.md": ["## Who may do what", "## What the data is", "## What is logged", "## Keys and secrets"],
+        "../SECURITY.md": ["Time to fix, counted from"],
+        "rewrite-study.md": ["**RTO and RPO are open"],
+    }
+    for target, openings in sections.items():
+        assert f"]({target})" in row, target
+        text = (PAGE.parent / target).read_text(encoding="utf-8")
+        for opening in openings:
+            assert re.search(rf"^.*{re.escape(opening)}", text, re.M), f"{target}: {opening}"

@@ -59,6 +59,7 @@ internal error of pytest), survived (0), no tests (5, 33) and unchecked (no exit
   `killed × baseline mutants` against `baseline killed × mutants`, so a changed mutant count
   does not mislead);
 - a module of the baseline was not measured;
+- a module of the baseline has no mutant left;
 - a mutant was left unchecked (an interrupted run).
 
 A higher score, and a module absent from the baseline, are listed, not failed, so the baseline

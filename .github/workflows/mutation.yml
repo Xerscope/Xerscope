@@ -22,6 +22,9 @@ permissions:
 jobs:
   mutation:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    cache-mode: write
     timeout-minutes: 300  # 2,143 of 2,983 mutants took 150 minutes on 24 December 2026: about 210 for them all
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

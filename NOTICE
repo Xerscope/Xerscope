@@ -5,5 +5,6 @@ All rights reserved; see LICENSE.
 
 Bundled fonts (src/xerscope/app/static/), each under the SIL Open Font License 1.1, licence
 text next to the files:
-- Onest, Copyright 2021 The Onest Project Authors (@fontsource-variable/onest 5.3.1)
-- JetBrains Mono, Copyright 2020 The JetBrains Mono Project Authors
+- Hanken Grotesk, Copyright 2021 The Hanken Grotesk Project Authors
+- IBM Plex Mono, Copyright 2017 IBM Corp.
+- IBM Plex Sans, Copyright 2019 IBM Corp.

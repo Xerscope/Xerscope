@@ -81,8 +81,8 @@ Reading:
 1. **A function does one thing, and its name says which.** `_code_column` gives the new
    code of each row; it does not also empty the other columns.
 2. **One level of nesting, two at most.** A loop holding an `if` holding another `if` is
-   split: each case becomes a function with a name. The fitness check counts it
-   (cognitive complexity above 15 is a debt, and may not grow).
+   split: each case becomes a function with a name. `tests/test_readable_code.py` counts the
+   functions nested deeper; the fitness check caps cognitive complexity at 15.
 3. **A docstring says what comes out, and why when it is not obvious.** It names the
    source for a rule (Oracle page, PAM section). It does not repeat the code.
 4. **A comment explains a reason, never a line.** "the codes first: the labels are built
@@ -190,15 +190,21 @@ rewrites the file and fails by design; review the diff, then rerun without the v
 a standard TOML (prose fields aside) gives one line per value in its description,
 `ID: old -> new — source`; the `values` workflow (`scripts/check_value_justification.py`)
 prints the lines to complete, and fails on a missing one, on a line whose `<source>` is left in
-place, or on a lowered `FLOORS` value. A share of `tests/mutation_baseline.json` that falls, or a
+place, on a lowered `FLOORS` value, or on `FLOORS` bound or changed a second time. A share of `tests/mutation_baseline.json` that falls, or a
 module removed from it, needs its line too (`mutation/<module>: "old" -> "new" — why`). The
 ceilings of the tests take no line: a rise of `CEILINGS`, `MAX_NESTING`, `MAX_UNMARKED`,
 `MAX_DEBT`, `MAX_LINES` or `FOLDER_LIMIT`, a ceiling removed or a docstring added to `LONG` fails.
 
 **Oracle marker.** `@pytest.mark.oracle(kind)` names where a test's expected values come
-from: `p6`, `mpxj`, `standard` (the text of a standard), `property` (holds on any input)
-or `characterization` (xerscope's own frozen output). Another kind stops the collection.
+from: `p6`, `mpxj`, `standard` (the text of a standard), `hand` (the calculation is written in
+the test), `property` (holds on any input), `differential` (two paths of xerscope, or two forms
+of one input, must agree; no evidence for a value) or `characterization` (xerscope's own frozen
+output). Another kind, or two on one test function, stops the collection.
 `uv run python scripts/oracle_report.py` counts the tests by kind.
+
+**A test that fixes a value** is written from the source, the contract and the public API,
+without reading the code it tests. A new or rewritten test is seen failing on a planted
+defect, and the pull request names the defect (ADR-0013).
 
 **Docstrings.** Form: PEP 257 (a one-line summary written as a command and ending in a
 period, a blank line before any detail), checked by ruff in the job `lint`. Public modules,
@@ -224,15 +230,18 @@ in plain text with the library and its version ("MPXJ 16.10, TableProjectReader"
 the same test caps the `src/` entries at `MAX_DEBT` (file, rule) pairs.
 
 **Moved code.** `uv run python scripts/same_code.py origin/main` compares every top-level
-definition of `src/xerscope` with `main`, wherever it now lives, and fails on one that
-differs: the proof that a pull request only moves code. With `--ignore-docstrings`, the proof
+definition of `src/xerscope` with `main`, wherever it now lives, and its other files by their
+content, and fails on one that differs, on two files that exchange a definition and on
+statements that run in another order: the proof that a pull request only moves code. With
+`--ignore-docstrings`, the proof
 that it only rewrites docstrings. It reads the code as text, runs nothing and reads no
 schedule; what it leaves out is listed at the top of the script. A pull request that claims to
 only move code carries the label `move-only`: the job `moved-code` of the `tests` workflow then
-runs the script against the base of the pull request and fails on a definition that differs. The
+runs the script against the base of the pull request and fails on a difference. The
 job runs on no other pull request (an ordinary change differs by design) and never with
 `--ignore-docstrings`. The label is read when a run starts: set it when opening the pull
-request, or push again (or re-run the workflow) after adding it.
+request, or push again (or re-run the workflow) after adding it. In CI this job and `values` run the base branch's copy of their
+script: a change to `same_code.py` or `check_value_justification.py` judges pull requests once merged.
 
 **Code fitness.** `uv run python scripts/fitness.py --check tests/fitness_baseline.json`
 measures each module (maintainability index, cyclomatic and cognitive complexity,
@@ -240,7 +249,8 @@ structural clones) and the whole (mypy errors, deptry violations, the import con
 generated from `LAYERS` in `tests/test_architecture.py`), and fails if a measure is worse
 than the baseline. When a change improves one, `--out tests/fitness_baseline.json`
 rewrites the baseline so the gain is kept; review the diff. A measure the new baseline lets get
-worse needs its line in the pull request description, like a moved value (`values` workflow):
+worse, or loses while its module is still there, needs its line in the pull request
+description, like a moved value (`values` workflow):
 `fitness/<module>.<measure>: old -> new — why, and the pull request that brings it back`. The
 job summary lists what remains (mypy errors, functions over 15, clones, modules below rank A)
 on every run: a green check means "no worse than the baseline", not "nothing left".

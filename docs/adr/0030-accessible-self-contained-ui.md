@@ -49,6 +49,10 @@ tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` (`TAGS`) on:
   (1440 × 900) and a phone (390 × 844) width (`WIDTHS`);
 - all of it in the light and the dark theme (`THEMES`): 2 × (4 + 15 × 2) = 68 states.
 
+`PAGES` is written by hand, and `tests/test_accessibility.py` compares it with the pages the app
+declares. One is left out: My sessions (`app/sign_in.py`), shown to a signed-in reader only, which
+the run is not.
+
 A finding is a rule and the element it names; `KNOWN` lists, by rule and the `data-testid` of the
 element or an ancestor, the findings that are Streamlit's own markup (none today). The run fails on any finding `KNOWN` does not cover, on a `KNOWN` entry no
 state shows any more (the list must not outlive its reason), and when axe-core does not report a
@@ -109,7 +113,7 @@ Negative:
   in `KNOWN`.
 - A new colour must hold 3:1 on four backgrounds; the categorical palette stops at six series.
 - The latin subset leaves other scripts to the fallback family.
-- `PAGES` is a list kept by hand and no test compares it with the navigation.
+- My sessions is opened by no accessibility run.
 
 ## Verification
 
@@ -118,6 +122,7 @@ Negative:
   `::test_a_known_rule_elsewhere_is_a_new_finding`,
   `::test_another_rule_in_a_known_place_is_a_new_finding`,
   `::test_a_known_entry_no_page_shows_is_reported`,
+  `::test_the_accessibility_run_opens_every_page_the_app_declares`,
   `::test_summary_counts_the_known_findings_and_lists_the_others`, `::test_exit_code`,
   `::test_the_accessibility_job_runs_weekly_or_by_hand_with_its_own_dependencies`.
 - `tests/test_analysis_and_viz.py::test_marks_reach_3_to_1_on_both_themes`,

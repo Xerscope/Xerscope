@@ -1,3 +1,5 @@
 # Run by sh in a container or on the host: a carriage return at the end of a line breaks them.
 *.sh text eol=lf
 Dockerfile text eol=lf
+# run by its shebang on the host (docs/deploy.md §12)
+deploy/logs/certificates.py text eol=lf

@@ -753,14 +753,15 @@ The workflow [`image.yml`](../.github/workflows/image.yml) publishes five images
 `xerscope-caddy`, `xerscope-tailscale`, `xerscope-oauth2-proxy` and `xerscope-pocket-id`. It runs only as the last job
 (`publish`) of the `tests` workflow, on a push to `main` or of a `v*` tag. It runs only when eight
 jobs succeeded: `lint`, `oracle-report`, `test`, `fitness`, `audit`, `crosscheck`, `container` and
-`deploy`. Table 20 lists the tag rules.
+`deploy`. The job names the GitHub environment `publish`: a required reviewer set on it, a setting that the files
+do not show, makes each publication wait for an approval. Table 20 lists the tag rules.
 
 **Table 20.** Tag rules of the published images
 
 | Tag | Rule | Notes |
 |---|---|---|
 | `latest` | `type=raw,value=latest,enable={{is_default_branch}}` | Moves with `main`, and to a release tag `vX.Y.Z` (the action's `latest=auto`: no `flavor` is set), not to a pre-release such as `vX.Y.Z-rc.1`. A release cut from an older commit takes it back until the next push to `main` |
-| `X.Y.Z` | `type=semver,pattern={{version}}` on a git tag `vX.Y.Z` | No such tag exists: no release has been cut. Nothing checks that the tag is on `main` |
+| `X.Y.Z` | `type=semver,pattern={{version}}` on a git tag `vX.Y.Z` | No such tag exists: no release has been cut. The job stops on a tag whose commit is not on `main` |
 | `sha-<short>` | `type=sha` | Every build |
 
 The supplier keeps the five packages private: a host pulls them after `docker login ghcr.io` with a token

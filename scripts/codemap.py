@@ -17,6 +17,7 @@ import ast
 import difflib
 import re
 import sys
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -175,8 +176,16 @@ def tables(found: list[Module], tests: Path = TESTS) -> list[str]:
 
 
 def hand_written_blocks(text: str) -> dict[str, str]:
-    """The body of each hand-written block of a code map, by name, exactly as written."""
-    return {match["name"]: match["body"] for match in BLOCK.finditer(text)}
+    """The body of each hand-written block of a code map, by name, exactly as written.
+
+    A marker line that no block accounts for is refused: rewriting the map would drop the text under it.
+    """
+    blocks = {match["name"]: match["body"] for match in BLOCK.finditer(text)}
+    markers = Counter(line for line in text.splitlines() if line.startswith("<!-- hand-written:"))
+    markers -= Counter(f"<!-- hand-written:{end} {name} -->" for name in blocks for end in ("start", "end"))
+    if markers:
+        raise ValueError(f"docs/codemap.md: a marker closes no block, correct it: {', '.join(sorted(markers))}")
+    return blocks
 
 
 def _block(name: str, blocks: dict[str, str]) -> str:

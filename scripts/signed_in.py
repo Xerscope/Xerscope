@@ -22,7 +22,9 @@ readers, one in the readers file (by its ``sub``) and one not, then checks that:
 - with the session store stopped, a reader's cookies open nothing;
 - a login code of 10 minutes has 12 characters, as one of 20 does;
 - no container's log holds a prefix, a login code, the client's secret or a session cookie;
-- with oauth2-proxy stopped, the app answers nobody.
+- with oauth2-proxy stopped, the app answers nobody;
+- a session in use ends when its cookie does: the two services restarted with a cookie of one minute, in a copy
+  of compose.yaml, the reader is sent to sign in after it.
 
 Run from deploy/, the stack up with ci/compose.edge.yaml (.github/workflows/signed-in.yml): each public name's
 TLS ends in its Caddy, the certificate Pebble's:
@@ -489,6 +491,37 @@ def sign_in_stopped(stack: Stack, cookies: str, check) -> None:
         check(f"oauth2-proxy stopped, /{path}: {status}, 502 expected", status == 502)
 
 
+def shortened(compose: str) -> str:
+    """Return compose.yaml with a session cookie of one minute in place of its 8 hours."""
+    if compose.count("--cookie-expire=8h ") != 1:
+        raise ValueError("compose.yaml: one --cookie-expire=8h expected")
+    return compose.replace("--cookie-expire=8h ", "--cookie-expire=1m ")
+
+
+def session_expires(page, stack: Stack, check) -> None:
+    """Check that use does not extend a session past its cookie (ASVS 5.0.0 7.3.2), one minute standing for 8 h."""
+    short = Path("compose.expiry.yaml")
+    short.write_text(shortened(Path("compose.yaml").read_text(encoding="utf-8")), encoding="utf-8")
+    up = ["docker", "compose", "up", "-d", "--wait", "--wait-timeout", "180", "sessions", "oauth2-proxy"]
+    environment = os.environ | {"COMPOSE_FILE": f"{short}:ci/compose.edge.yaml"}
+    try:
+        subprocess.run(up, env=environment, check=True, capture_output=True)
+    finally:
+        short.unlink()  # read by now; left in deploy/, it could be committed
+    deadline = time.monotonic() + 60
+    while status_of(ask(stack, "", {})) != 302 and time.monotonic() < deadline:  # until oauth2-proxy listens
+        time.sleep(2)
+    page.context.clear_cookies()
+    signs_in_again(page, stack, check, "with a cookie of one minute")
+    signed = time.monotonic()
+    _, cookies = cookies_of(page, stack)
+    files_of(stack, cookies, 200, check, "within the cookie's minute")
+    while time.monotonic() - signed < 70:  # asked all along: what ends the session is not idleness
+        ask(stack, "", {"Cookie": cookies})
+        time.sleep(10)
+    files_of(stack, cookies, 302, check, "after the cookie's minute, in use all along")
+
+
 def run(browser, stack: Stack, client_secret: str, readers: Path, check) -> None:
     """Play the whole visit, in order."""
     without_a_session(stack, check)
@@ -518,6 +551,7 @@ def run(browser, stack: Stack, client_secret: str, readers: Path, check) -> None
     held = leaks(stack)
     check(f"no log holds a prefix, a code, a secret or a session cookie: {sorted(set(held))}", not held)
     sign_in_stopped(stack, cookies, check)
+    session_expires(people[READER], stack, check)  # last: it restarts the two services it needs
 
 
 def main() -> int:

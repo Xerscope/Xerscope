@@ -12,12 +12,14 @@ on:
     - cron: "41 6 * * 1"                           # Mondays 06:41 UTC
   workflow_dispatch:
 
-permissions: read-all
+permissions:
+  contents: read
 
 jobs:
   analysis:
     if: github.repository == 'Xerscope/xerscope'   # no run on a fork
     runs-on: ubuntu-latest
+    cache-mode: none
     permissions:
       contents: read
       security-events: write                       # upload the SARIF results

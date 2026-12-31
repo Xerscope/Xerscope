@@ -17,6 +17,9 @@ permissions:
 jobs:
   value-justification:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    cache-mode: none
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,5 +28,9 @@ jobs:
       - name: Moved values against the base of the pull request
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
-        # HEAD is the pull request merged into its base; HEAD^1 is the base it was merged into.
-        run: python3 scripts/check_value_justification.py HEAD^1   # standard library only
+        # HEAD is the pull request merged into its base; HEAD^1 is the base it was merged into. The base's
+        # checker judges it, so a pull request cannot loosen its own gate by editing the script (it can still
+        # edit this file); -I keeps scripts/ off the import path. Standard library only.
+        run: |
+          git checkout HEAD^1 -- scripts/check_value_justification.py
+          python3 -I scripts/check_value_justification.py HEAD^1

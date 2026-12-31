@@ -3,6 +3,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
 
 from duplication import clones, functions, near_clones  # noqa: E402
@@ -112,3 +114,47 @@ def test_small_functions_are_left_out():
 def test_methods_and_nested_functions_are_named_by_their_scope():
     source = "class Axis:\n    def snap(self):\n        def inner():\n            pass\n"
     assert [f.name for f in functions(source)] == ["Axis.snap", "Axis.snap.inner"]
+
+
+# 30 normalised nodes and more without its annotations: a try, a handler that names the error, a nested function
+HANDLED = '''
+def read(rows, limit):
+    def keep(row):
+        """One row."""
+        return row.finish > limit
+
+    try:
+        return [row.task_code for row in rows if keep(row)]
+    except ValueError as error:
+        raise TypeError(f"{limit}: {error}") from error
+'''
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [("error", "problem"), ("keep(", "wanted("), ('        """One row."""\n', "")],
+    ids=["the name of a handled exception", "the name of a nested function", "the docstring of a nested function"],
+)
+def test_a_copy_with_other_inner_names_is_a_clone(old, new):
+    """Type 2 (Roy, Cordy and Koschke 2009): identical but for identifiers, literals, types, layout, comments."""
+    assert len(clones(scan(HANDLED, HANDLED.replace(old, new)))[0]) == 2
+
+
+@pytest.mark.oracle("property")
+def test_a_copy_with_other_annotations_is_a_clone():
+    annotated = ORIGINAL.replace("frame, limit", "frame: pd.DataFrame, limit: int").replace(":\n", " -> tuple:\n", 1)
+    retyped = annotated.replace("int", "float | None").replace("-> tuple", "-> list[str]")
+    assert len(clones(scan(annotated, retyped))[0]) == 2
+    assert len(clones(scan(ORIGINAL, annotated))[0]) == 2
+
+
+@pytest.mark.oracle("property")
+def test_annotations_count_towards_the_size_that_makes_a_function_comparable():
+    """Dropped from what is compared, they must not take a function out of the check."""
+    short = (
+        "def a(x: dict[str, list[tuple[int, str]]]) -> dict[str, int]:\n    return {k: len(v) for k, v in x.items()}\n"
+    )
+    [first] = functions(short)
+    assert len(first.tokens) < 30 <= first.size
+    assert len(clones(scan(short, short.replace("def a", "def b")))) == 1

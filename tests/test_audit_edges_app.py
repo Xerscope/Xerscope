@@ -6,12 +6,14 @@ correct. Every schedule is built with xerkit."""
 
 from __future__ import annotations
 
+import ast
 import io
 import re
 import time
 import types
 import zipfile
 from dataclasses import replace
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -330,13 +332,9 @@ def test_a_file_over_the_bound_drops_the_least_recently_read_one_only(session, m
 
 
 def test_no_process_wide_cache_in_state_module():
-    """Two sessions never share: no st.cache_data / cache_resource, no module-level dict that grows."""
-    import inspect
-
+    """Two sessions never share: no module-level dict that grows."""
     from xerscope.app.page import state
 
-    source = inspect.getsource(state)
-    assert "cache_data" not in source and "cache_resource" not in source
     growing = [
         name
         for name, value in vars(state).items()
@@ -347,15 +345,11 @@ def test_no_process_wide_cache_in_state_module():
 
 def test_no_process_wide_cache_in_the_split_modules():
     """The same, in the modules the baseline domain and the caches were split into: two sessions never share."""
-    import inspect
-
     from xerscope.app.base import session
     from xerscope.app.baseline import baseline_export, baseline_file, baseline_warnings, baseline_window, baselines
     from xerscope.app.page import cache
 
     for module in (baselines, baseline_file, baseline_export, baseline_window, baseline_warnings, cache, session):
-        source = inspect.getsource(module)
-        assert "cache_data" not in source and "cache_resource" not in source, module.__name__
         growing = [
             name
             for name, value in vars(module).items()
@@ -779,3 +773,74 @@ def test_check_exit_codes(tmp_path, capsys, monkeypatch):
     captured = capsys.readouterr()
     assert "tskey-auth-SENTINEL123" not in captured.out
     assert "tskey-auth-SENTINEL123" not in captured.err
+
+
+def process_wide_caches(source: str) -> list[int]:
+    """The lines of ``source`` that keep results for the whole process by their arguments: st.cache_data or
+    st.cache_resource anywhere, functools.cache or lru_cache on a function with parameters, or called
+    outside a function. A cache made inside a function lives no longer than what holds it."""
+    tree = ast.parse(source)
+
+    def is_cache(node) -> bool:
+        return ast.unparse(node).removeprefix("functools.") in {"cache", "lru_cache"}
+
+    def outside_functions(node):
+        for child in ast.iter_child_nodes(node):
+            if not isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
+                yield child
+                yield from outside_functions(child)
+
+    found = {
+        node.lineno
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Attribute) and ast.unparse(node) in {"st.cache_data", "st.cache_resource"}
+    }
+    found |= {node.lineno for node in outside_functions(tree) if isinstance(node, ast.Call) and is_cache(node.func)}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        signature = node.args
+        takes = signature.args or signature.posonlyargs or signature.kwonlyargs
+        takes = takes or signature.vararg or signature.kwarg
+        decorators = [d.func if isinstance(d, ast.Call) else d for d in node.decorator_list]
+        if takes and any(map(is_cache, decorators)):
+            found.add(node.lineno)
+    return sorted(found)
+
+
+@pytest.mark.oracle("property")
+def test_no_function_that_takes_an_argument_is_cached_for_the_whole_process():
+    """Every session runs in one process: what such a cache keeps of one reader's file, all of them share."""
+    source = Path(__file__).parents[1] / "src" / "xerscope"
+    found = [
+        f"{path.relative_to(source)}:{line}"
+        for path in sorted(source.rglob("*.py"))
+        for line in process_wide_caches(path.read_text(encoding="utf-8"))
+    ]
+    assert found == []
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "planted",
+    [
+        "@functools.cache\ndef read(data): ...",
+        "@lru_cache(maxsize=8)\ndef read(*, data): ...",
+        "read = functools.cache(parse)",
+        "read = lru_cache(8)(parse)",
+        "@st.cache_data\ndef table(): ...",
+        "def page():\n    st.cache_resource(connect)()",
+    ],
+)
+def test_each_form_of_a_process_wide_cache_is_seen(planted):
+    assert process_wide_caches(planted)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "kept",
+    ["@functools.cache\ndef lexicon(): ...", "def reader(store):\n    return cache(lambda i: store[i])"],
+    ids=["no argument", "a cache made by the call that uses it"],
+)
+def test_a_cache_that_shares_no_file_between_sessions_passes(kept):
+    assert process_wide_caches(kept) == []

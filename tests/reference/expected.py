@@ -98,3 +98,8 @@ DCMA = {
     # is reported for review, not judged (docs/standards.md, DCMA-13).
     "DCMA-13": {"status": "info", "value": 1.0},
 }
+
+# --- P6 Check Schedule report of p6viewer/Hotel Project.xer --------------------------
+# Check id -> (found, total) as P6 shows them; a check left out is not compared. Empty until the report
+# is read in P6: tests/test_scale_hotel.py says how.
+HOTEL_CHECK_SCHEDULE: dict[str, tuple[int, int]] = {}

@@ -56,7 +56,12 @@ ref chosen by another run. The job runs only when `github.repository` is the pro
 repository and the event is a push: nothing is published from a fork. A matrix builds five images,
 `xerscope` (`Dockerfile`, context `.`), `xerscope-caddy` (`deploy/caddy/Dockerfile`, context
 `deploy/caddy`), and in the same way `xerscope-tailscale`, `xerscope-oauth2-proxy` and
-`xerscope-pocket-id`, `fail-fast: false`.
+`xerscope-pocket-id`, `fail-fast: false`. The two images whose Dockerfile runs
+`apk upgrade` (Caddy, Tailscale) are built without the build cache: a `RUN` layer does not expire by itself
+([Docker, Build cache invalidation](https://docs.docker.com/build/cache/invalidation/)), so a cached one would
+publish the packages of the day it was first built, while the deploy job builds and scans afresh. The two
+builds are still separate: an Alpine fix released between them reaches the published image only. On a
+version tag no image imports the cache.
 
 **Tags.** `docker/metadata-action` (the owner lowercased, as ghcr.io requires) gives
 `latest` on the default branch (`type=raw,value=latest,enable={{is_default_branch}}`), the
@@ -76,16 +81,33 @@ the same digest, so one attestation covers both. A puller checks it with
 `gh attestation verify oci://ghcr.io/<owner>/xerscope@sha256:<digest> --owner <owner>` and reads
 the provenance and SBOM with `docker buildx imagetools inspect` (docs/deploy.md §7).
 
-**Never cut.** `tests.yml`'s concurrency group is `tests-<workflow>-<ref>` with
-`cancel-in-progress: ${{ github.event_name == 'pull_request' }}`: a new push cancels a pull
-request's previous run only; every commit on `main` and every tag is tested to the end, and a
-publish under way is not cut between registries. No other workflow cancels a run in progress.
+**Never cut.** `tests.yml` runs with `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`, and
+only a pull request shares its concurrency group with other runs (`github.ref`); every other run has a
+group of its own (`github.run_id`). A group keeps one pending run and cancels it when a newer one arrives,
+whatever `cancel-in-progress` says ([GitHub Docs, Control workflow concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)):
+with one group for `main`, a third push cancelled the second before any of its tests started. The `publish`
+job has the group `publish` with `queue: max` (up to 100 waiting), so two publishes never overlap. Its order
+is the order in which the tests ended, not the order of the commits: an older commit whose tests end after a
+newer one's moves `latest` back until the next publish. No other workflow cancels a run in progress.
 
 **Releases.** A release is a git tag `vX.Y.Z` on `main`, cut by the maintainer once
 `CHANGELOG.md` (Keep a Changelog, Semantic Versioning; `[Unreleased]` until then) has the version
 and the date. The tag push runs `tests`; its `publish` job publishes `:X.Y.Z` next to `latest`.
 Nothing but a tag on `main` publishes a version; publishing again is re-running the `tests` run of
-that commit.
+that commit. On a tag, the publish job first asks git whether the tagged commit is an ancestor of
+`origin/main` (`git merge-base --is-ancestor`) and stops otherwise. This guards against a tag put on the
+wrong commit, not against someone who can push one: a tag runs the workflows of the tagged commit, which
+can drop the check. Who may create a `v*` tag is a setting of the repository.
+
+**Approval.** The job of `image.yml` names the environment `publish`, so that each publication waits for a
+reviewer once the maintainer sets one on GitHub (docs/deploy.md §7); the calling job cannot take the
+keyword ([GitHub Docs, Reuse workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)).
+The repository holds no setting: `tests/test_docker.py::test_each_publication_waits_for_an_approval` holds the
+name and the guide, not the protection.
+
+**Cache access.** Every job of every workflow declares `cache-mode` and `permissions`. `publish` asks for
+`write` in `tests.yml` and in `image.yml`: a called workflow that asks for more than its caller's job grants
+does not start ([GitHub Docs, Dependency caching reference](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)).
 
 **What does not gate.** `mutation.yml` (about three hours and a half) and `accessibility.yml`
 (a browser) are separate workflows, weekly and by hand, and `windows.yml` (a browser, on a pull request
@@ -125,11 +147,15 @@ Negative:
   digest, the job's and the caller's exact permissions, the workflow default read-only, the
   `latest`, semver and sha tag rules).
 - `tests/test_docker.py::test_runs_on_main_are_never_cancelled_by_the_next_push` (only
-  `tests.yml` sets `cancel-in-progress`, for pull requests).
+  `tests.yml` sets `cancel-in-progress`, for pull requests),
+  `::test_a_push_to_main_is_never_cancelled_while_it_waits` (a group per run outside pull requests, the
+  publish job's queue).
 - `tests/test_accessibility.py::test_the_accessibility_job_runs_weekly_or_by_hand_with_its_own_dependencies`
   (no accessibility job in `tests.yml`).
 - `tests/test_docker.py::test_deployment_documents_immutable_image_refs_and_the_key_check`
   (the documented pin is a release and its digest).
+- `tests/test_docker.py::test_a_version_tag_outside_main_publishes_nothing` (the command of the step, run
+  in a repository with a commit beside `main`).
 
 ## References
 

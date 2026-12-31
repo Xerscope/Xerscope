@@ -121,8 +121,8 @@ security updates").
 announced it: the exact version in its release notes, changelog or blog, read before the bump
 and named in the pull request. Without an announcement the seven days apply.
 
-**Workflows: least privilege by default.** Every workflow but `scorecard.yml` sets
-`permissions: contents: read` at the top (Scorecard's is `read-all`); a job that writes asks for
+**Workflows: least privilege by default.** Every workflow sets `permissions: contents: read` at
+the top, and every job declares its permissions and its `cache-mode`; a job that writes asks for
 exactly what it writes (the publish job: `packages`, `id-token`, `attestations`; CodeQL and
 Scorecard: `security-events`; the `published` scan: `packages: read`). Every `actions/checkout`
 step (18 across the workflows) sets `persist-credentials: false`, so no later step finds the

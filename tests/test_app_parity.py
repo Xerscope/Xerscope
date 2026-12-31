@@ -62,6 +62,7 @@ def _baseline(store, choice: str, snapshot):
     return Baseline.from_snapshot(store.by_label(choice))
 
 
+@pytest.mark.oracle("differential")
 @pytest.mark.parametrize("bl_choice", ["first update", BL_PLANNED, BL_NONE])
 @pytest.mark.parametrize("standard_id", sorted(STANDARDS))
 def test_health_table_equals_run_standard(app, store, standard_id, bl_choice):
@@ -92,6 +93,7 @@ def test_health_table_equals_run_standard(app, store, standard_id, bl_choice):
         assert list(shown["id"]) == list(expected["id"])
 
 
+@pytest.mark.oracle("differential")
 def test_earned_value_kpis_equal_evm_series(app, store):
     """EV %, PV %, SPI, SV, BEI and EAC of every update, each on its own planned dates; BEI is the value of the
     Health checks P6-13 / DCMA-14."""
@@ -125,6 +127,7 @@ def test_earned_value_kpis_equal_evm_series(app, store):
         assert shown["EAC"] == f"{row['eac_hr']:,.0f} h", snapshot.label
 
 
+@pytest.mark.oracle("differential")
 def test_ppc_kpis_equal_ppc_series(app, store):
     """Finishes kept, starts kept and the three PPC of every week: the KPI row and the chart's series agree."""
     app.switch_page("views/ppc.py")
@@ -141,6 +144,7 @@ def test_ppc_kpis_equal_ppc_series(app, store):
             assert shown[tile] == (ui.MISSING if pd.isna(row[column]) else f"{row[column]:.0f} %"), (label, tile)
 
 
+@pytest.mark.oracle("hand")
 def test_ppc_leaves_a_deleted_commitment_out(tmp_path, monkeypatch):
     """W-1 commits A, B, C to start and finish before W's data date. W: A complete, B not
     started, C deleted. A deleted activity is a scope change, not a miss: finishes 1 / 2 (A),
@@ -160,6 +164,7 @@ def test_ppc_leaves_a_deleted_commitment_out(tmp_path, monkeypatch):
     assert (shown["PPC Start"], shown["PPC W/W−1"]) == ("50 %", "50 %")
 
 
+@pytest.mark.oracle("hand")
 def test_ppc_page_late_commitments_option_renumbering_and_unplanned_work(tmp_path, monkeypatch):
     """W-1 (DD 03-09): A 03-10 -> 03-13, B start 03-04 (late at W-1), T 03-10 -> 03-13, none
     started. W (DD 03-16): A renumbered A-NEW (same task_id) and complete, B not started, T
@@ -200,6 +205,7 @@ def test_ppc_page_late_commitments_option_renumbering_and_unplanned_work(tmp_pat
     assert (shown["Starts kept"], shown["Finishes kept"]) == ("1 / 1", "1 / 1")
 
 
+@pytest.mark.oracle("differential")
 def test_overview_kpis_equal_store_summary(app, store):
     app.switch_page("views/overview.py")
     _run(app)
@@ -211,6 +217,7 @@ def test_overview_kpis_equal_store_summary(app, store):
     assert critical.delta == f"{int(last['critical'] - before['critical']):+d} this week"
 
 
+@pytest.mark.oracle("differential")
 def test_debug_page_shows_the_options_comparisons_and_targets_as_computed(app, store):
     """Block 1 = ``Options.from_snapshot``, block 3 = the rows of ``compare_with_stored`` that
     disagree, block 4 = the targets of standards/p6.toml, on the latest update."""
@@ -299,6 +306,7 @@ def _shown_sets(app) -> dict[str, int]:
     return {tab.label.rsplit(" (", 1)[0]: int(tab.label.rsplit("(", 1)[1].rstrip(")")) for tab in app.tabs}
 
 
+@pytest.mark.oracle("differential")
 @pytest.mark.parametrize("standard_id", sorted(STANDARDS))
 def test_audit_page_equals_run_metric_for_every_check(app, store, standard_id):
     """Every check of every standard on the latest update, first update as baseline: the value, the
@@ -330,6 +338,7 @@ def test_audit_page_equals_run_metric_for_every_check(app, store, standard_id):
             assert tabs["Excluded"] == len(sets.excluded), metric.id
 
 
+@pytest.mark.oracle("differential")
 def test_audit_settings_rerun_the_check_and_leave_schedule_health_alone(app, store):
     """x = 100 h on P6-06: the Audit column is run_metric with that parameter; Schedule health and the
     standard keep x = 352 h; Reset brings the standard back."""
@@ -370,6 +379,7 @@ def test_audit_settings_rerun_the_check_and_leave_schedule_health_alone(app, sto
     assert "Audit" not in _metrics(app)
 
 
+@pytest.mark.oracle("differential")
 def test_audit_page_shows_the_calculation_sheet_of_a_p6_check(app):
     """The sheet shown is the file's text (the P6-04 sheet names its field and x)."""
     from xerscope.analysis.quality.audit import sheet
@@ -380,6 +390,7 @@ def test_audit_page_shows_the_calculation_sheet_of_a_p6_check(app):
     assert shown == [expected.strip()]
 
 
+@pytest.mark.oracle("differential")
 @pytest.mark.parametrize("metric_id", [m.id for m in STANDARDS["P6"].metrics])
 def test_audit_funnel_equals_the_rule_steps(app, store, metric_id):
     """The step table of the Audit page is the rule's funnel: start, removed and left per step, counted."""
@@ -400,6 +411,7 @@ def test_audit_funnel_equals_the_rule_steps(app, store, metric_id):
     assert got == expected
 
 
+@pytest.mark.oracle("differential")
 def test_audit_lists_the_rows_a_step_removed(app, store):
     """P6-04, step 'not milestone': the table shown is the milestones the rule removed there."""
     _open_audit(app, "P6", "P6-04")
@@ -412,6 +424,7 @@ def test_audit_lists_the_rows_a_step_removed(app, store):
     assert any(sorted(frame["task_code"]) == sorted(removed["task_code"]) for frame in shown)
 
 
+@pytest.mark.oracle("differential")
 def test_baseline_in_each_file_equals_check_baseline_in_file(tmp_path, monkeypatch, capsys):
     """The app's "Baseline in each file" on a file holding its P6 Project Baseline: P6-12 and P6-13 on the Health page,
     and the label of the baseline the app builds, equal ``xerscope check --baseline-in-file`` on that file.
@@ -449,6 +462,7 @@ def test_baseline_in_each_file_equals_check_baseline_in_file(tmp_path, monkeypat
     assert f"baseline {built.label}" in printed
 
 
+@pytest.mark.oracle("hand")
 def test_earned_value_table_csv_and_chart_total_the_kpi_population(tmp_path, monkeypatch):
     """a (03-02): A and D, 40 h each over 03-02 → 03-06; b (03-04): A and N (D deleted, N new).
     Against a, at b by hand: BAC = 40 h (A only), PV = 16 h, EV = 0. The CSV of "Earned hours by
@@ -504,6 +518,7 @@ def test_earned_value_table_csv_and_chart_total_the_kpi_population(tmp_path, mon
     assert sorted(labels) == ["BAC 40", "baseline tasks of this update"]
 
 
+@pytest.mark.oracle("hand")
 def test_earned_value_captions_list_what_ev_point_reports(tmp_path, monkeypatch):
     """a: A and M (WBS on EV technique "WBS milestones"), D; b: A, M and N (D deleted, N new). The page's
     "not modelled" and "not in the baseline" captions name ev_point's lists for b: M, and N."""

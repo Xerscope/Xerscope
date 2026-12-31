@@ -39,7 +39,8 @@ Risks to decide with the maintainer, same form:
 - TOOLS-05 (anonymiser never searches numeric Activity IDs). Partly: a cell of a Debug table that is exactly a code
   without a letter is refused (`Anonymizer.zip_frames`), and a planner's typed text is searched for numeric Activity
   IDs (`Anonymizer.names_in`). Open inside a longer text and in the tables of the other pages.
-- TOOLS-11 (a `v*` tag publishes without the pull-request gates). Open.
+- TOOLS-11 (a `v*` tag publishes without the pull-request gates). The publish job refuses a tag whose commit
+  is not on `main` (`.github/workflows/image.yml`); the pull-request-only checks still do not run on a tag.
 - TOOLS-12 (`main()` files every `ValueError` as bad input). Open: `cli.main` still turns any
   `ValueError` or `OSError` into an input message.
 - FEAT-07 (Debug and PPC read the window's baseline while Health reads the file's). Open:
@@ -132,9 +133,10 @@ and lists every module.
 Practice counts to ratchet in `scripts/fitness.py` (TOOLS-08: lines per file, longest function):
 56 functions nested deeper than 2, 70 nested comprehensions, 254 single-letter names, 79
 abbreviations, 13 `df`, 39 bool functions without `is_`/`has_`, 67 of 95 files on the docstring
-exemption list. Each move rewrites nothing; the rename-on-touch rule applies. Open: `fitness.py`
-ratchets the maintainability rank, complexity, exact clones, mypy errors, deptry violations and
-broken import-linter contracts, not these counts.
+exemption list (counts at the audit). Each move rewrites nothing; the rename-on-touch rule
+applies. `tests/test_readable_code.py` holds ceilings on the nesting, nested comprehensions,
+one-letter names, `df` and bool names, by its own definitions, and `tests/test_docstrings.py` on the
+docstring debt. Open: the lines of a file, the longest function and the abbreviations.
 
 ## Q4 — Messages (P18, `docs/refactor-front-plan.md` P18 and appendix H)
 

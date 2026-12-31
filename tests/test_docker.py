@@ -3,7 +3,9 @@
 import ast
 import base64
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -178,7 +180,7 @@ def test_a_pull_request_labelled_move_only_is_checked_against_its_base():
     assert f"\n    if: {condition}\n" in job
     assert "fetch-depth: 2" in job and "persist-credentials: false" in job  # HEAD^1 exists, no token kept
     runs = re.findall(r"^\s+(?:- )?run: (.*)$", job, re.M)
-    assert [run.split("#")[0].strip() for run in runs] == ["python3 scripts/same_code.py HEAD^1"]
+    assert [run.split("#")[0].strip() for run in runs] == ["|"]  # the script's text, in the next test
     assert "continue-on-error" not in job and "|| true" not in job
     assert not any("${{" in run for run in runs)
 
@@ -190,6 +192,19 @@ def test_runs_on_main_are_never_cancelled_by_the_next_push():
     cancels = {p.name: re.findall(r"cancel-in-progress: (\$\{\{[^}]*\}\}|\S+)", p.read_text()) for p in workflows}
     assert cancels["tests.yml"] == ["${{ github.event_name == 'pull_request' }}"]
     assert not any(c for name, c in cancels.items() if name != "tests.yml"), cancels  # publish runs in tests'
+
+
+@pytest.mark.oracle("standard")
+def test_a_push_to_main_is_never_cancelled_while_it_waits():
+    """GitHub keeps one pending run per concurrency group and cancels it when a newer one arrives, whatever
+    cancel-in-progress says (GitHub Docs, Control workflow concurrency): only a pull request shares its group
+    with other runs. The publishes, which no longer follow one another by themselves, wait in one queue."""
+    tests = _workflow("tests.yml")
+    own = "${{ github.event_name == 'pull_request' && github.ref || github.run_id }}"
+    group = "group: tests-${{ github.workflow }}-" + own
+    assert f"\nconcurrency:\n  {group}\n" in tests
+    publish = tests[tests.index("\n  publish:") :]
+    assert "\n    concurrency:\n      group: publish\n      queue: max\n" in publish
 
 
 @pytest.mark.oracle("property")
@@ -952,6 +967,10 @@ def test_schedules_stay_out_of_git():
     assert "git ls-files | grep -iE" in (ROOT / ".github" / "workflows" / "tests.yml").read_text()
 
 
+def _workflow(name: str) -> str:
+    return (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+
+
 def _uses(workflow: str) -> list[str]:
     return [line for line in workflow.splitlines() if "uses:" in line]
 
@@ -1281,24 +1300,32 @@ def test_the_public_identity_node_shares_no_network_with_the_app():
     own node; on another network, neither can call app:8501 with forged headers (ASVS 9.1.1, 6.8.2)."""
     compose = (ROOT / "deploy" / "compose.yaml").read_text()
 
-    def networks(service: str) -> set[str]:
+    def networks(service: str) -> set[str] | str:
+        """The networks of ``service``, listed inline or as a block; its network_mode when it has one."""
         block = _service(compose, service)
-        listed = block[block.index("    networks:") :].split("\n")[1:]
-        names = set()
-        for line in listed:
-            if not line.startswith("      ") or line.startswith("       "):
-                if line.startswith("    ") and not line.startswith("      "):
-                    break
-                continue
-            names.add(line.strip().split(":")[0])
-        return names
+        if mode := re.search(r"^    network_mode: (\S+)", block, re.M):
+            return mode[1]
+        inline = re.search(r"^    networks: \[([^\]]*)\]", block, re.M)
+        if inline:
+            return {name.strip() for name in inline[1].split(",")}
+        listed = re.search(r"^    networks:[^\n]*\n((?:      [^\n]*\n|\s*#[^\n]*\n)+)", block, re.M)
+        return set(re.findall(r"^      ([\w-]+):", listed[1], re.M))
 
-    assert networks("xerscope") == {"internal"}
-    assert networks("tailscale") == {"egress", "internal"}
-    assert networks("oauth2-proxy") == {"internal", "identity", "sessions"}  # it alone reaches Pocket ID and the store
-    assert networks("sessions") == {"sessions"}
-    assert networks("pocket-id") == {"identity"}
-    assert networks("tailscale-auth") == {"egress", "identity"}
+    expected = {
+        "xerscope": {"internal"},
+        "tailscale": {"egress", "internal"},
+        "caddy": "service:tailscale",
+        "oauth2-proxy": {"internal", "identity", "sessions"},  # it alone reaches Pocket ID and the store
+        "sessions": {"sessions"},
+        "pocket-id": {"identity"},
+        "issuer-keys": {"identity"},
+        "tailscale-auth": {"egress", "identity"},
+        "caddy-auth": "service:tailscale-auth",
+        "lexicon-init": "none",
+    }
+    services = compose.split("\nservices:\n", 1)[1].split("\nvolumes:\n", 1)[0]
+    assert set(re.findall(r"^  ([\w-]+):", services, re.M)) == set(expected)  # a new service is placed here
+    assert {service: networks(service) for service in expected} == expected
     assert re.search(r"^  identity:[^\n]*\n\s+internal: true", compose, re.M)  # no gateway either
 
 
@@ -2251,3 +2278,268 @@ def test_a_new_prefix_also_changes_the_callback_url():
     """compose.yaml builds oauth2-proxy's redirect URL from XERSCOPE_PATH; Pocket ID refuses any other callback."""
     assert "/${XERSCOPE_PATH}/oauth2/callback" in (ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8")
     assert "callback URL" in _row("deploy.md", "| new prefix |")
+
+
+@pytest.mark.oracle("standard")
+def test_an_image_that_upgrades_its_packages_is_published_without_the_build_cache():
+    """A cached ``RUN apk upgrade`` keeps the packages of the day it was first run (Docker, Build cache
+    invalidation: the cache of a RUN is not invalidated by itself), while the image tests.yml scans is built
+    with an empty cache."""
+    image = _workflow("image.yml")
+    matrix = re.findall(r"- \{ image: ([\w-]+), context: \S+, file: (\S+) \}", image)
+    assert len(matrix) == 5
+    upgrading = {name for name, file in matrix if "apk upgrade" in (ROOT / file).read_text(encoding="utf-8")}
+    fresh = re.search(r"^          no-cache: \$\{\{ (.+) \}\}$", image, re.M).group(1)
+    assert set(fresh.split(" || ")) == {f"matrix.image == '{name}'" for name in upgrading}
+
+
+def _run_blocks(workflow: str) -> list[list[str]]:
+    """Return the lines of each `run: |` block of a workflow, stripped."""
+    blocks = re.findall(r"^( +)(?:- )?run: \|[^\n]*\n((?:\1 .*\n|\n)+)", workflow, re.M)
+    return [[line.strip() for line in body.splitlines()] for _, body in blocks]
+
+
+@pytest.mark.oracle("standard")
+def test_no_check_of_a_workflow_step_is_ignored_by_bash():
+    """GitHub runs a step with `bash -e`, which does not stop on a command inverted with "!" (ShellCheck SC2251)
+    nor on the first of `a && b`: such a check passes unless it is the last line. A wait loop may end its
+    `&&` chain with `break`."""
+    ignored = []
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        for line in (line for block in _run_blocks(path.read_text(encoding="utf-8")) for line in block):
+            is_unstopped_pair = re.search(r"\bgrep [^|]*&& *grep ", line) and not line.endswith("&& break")
+            if line.startswith("! ") or is_unstopped_pair:
+                ignored.append(f"{path.name}: {line}")
+    assert not ignored
+
+
+@pytest.mark.oracle("standard")
+def test_every_script_run_by_its_shebang_is_checked_out_with_lf():
+    """A carriage return ends up in the interpreter's name (`env: 'python3\\r'`); git converts a file whose
+    attributes set no end of line when the host's core.autocrlf says so (git documentation, gitattributes)."""
+    listed = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    scripts = [name for name in listed.splitlines() if (ROOT / name).read_bytes().startswith(b"#!")]
+    assert "deploy/logs/certificates.py" in scripts
+    attributes = subprocess.run(
+        ["git", "check-attr", "eol", "--", *scripts], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
+    assert [line for line in attributes.splitlines() if not line.endswith(": eol: lf")] == []
+
+
+@pytest.mark.oracle("property")
+def test_the_keys_of_an_interrupted_script_stay_out_of_git():
+    """pki.sh and certs.sh write in `<folder>.new` and rename at the end: a run that fails leaves private keys
+    there."""
+    keys = ["deploy/pki.new/ca.key", "deploy/pki.new/app.key", "deploy/logs/log-pki.new/app/tls.key"]
+    ignored = subprocess.run(
+        ["git", "check-ignore", "--no-index", *keys], check=False, cwd=ROOT, capture_output=True, text=True
+    )
+    assert ignored.stdout.split() == keys
+
+
+@pytest.mark.oracle("property")
+def test_notice_names_the_fonts_the_app_ships():
+    """NOTICE gives one line per family served from app/static/, opening with the copyright of the licence
+    file beside it."""
+    static = ROOT / "src" / "xerscope" / "app" / "static"
+    licences = sorted(static.glob("OFL-*.txt"))
+    assert {font.name.split("-")[0] for font in static.glob("*.woff2")} == {path.stem[4:] for path in licences}
+    holder = re.compile(r"Copyright \d+ (The .+? Authors|IBM Corp\.)")
+    holders = [holder.match(path.read_text(encoding="utf-8")).group() for path in licences]
+    bundled = (ROOT / "NOTICE").read_text(encoding="utf-8").split("Bundled fonts")[1]
+    lines = [line for line in bundled.splitlines() if line.startswith("- ")]
+    assert len(lines) == len(holders)
+    for expected, line in zip(holders, lines, strict=True):
+        assert line.endswith(expected), expected
+
+
+def _step(workflow: str, name: str) -> str:
+    """Return the step of a workflow that opens with this name, up to the next one."""
+    step = workflow[workflow.index(f"      - name: {name}") :]
+    end = step.find("\n      - ", 1)
+    return step if end < 0 else step[:end]
+
+
+@pytest.mark.oracle("property")
+def test_a_version_tag_outside_main_publishes_nothing(tmp_path):
+    """docs/deploy.md §7: only a tag on main publishes a version. The publish job asks git before it logs in
+    anywhere; the command of the step is run here in a repository with a commit beside main."""
+    image = _workflow("image.yml")
+    step = _step(image, "A version tag is on main")
+    assert "\n        if: github.ref_type == 'tag'\n" in step
+    assert "fetch-depth: 0" in image and image.index(step) < image.index("docker/login-action@")
+    command = re.search(r"^        run: (.+)$", step, re.M).group(1)
+    git = ["git", "-C", str(tmp_path), "-c", "user.name=ci", "-c", "user.email=ci@example.com"]
+    subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "on main"], check=True)
+    subprocess.run([*git, "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+    assert subprocess.run([_bash(), "-ec", command], check=False, cwd=tmp_path).returncode == 0
+    subprocess.run([*git, "checkout", "-q", "-b", "beside"], check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "not on main"], check=True)
+    assert subprocess.run([_bash(), "-ec", command], check=False, cwd=tmp_path).returncode != 0
+
+
+@pytest.mark.oracle("standard")
+def test_no_secret_is_given_to_a_whole_job():
+    """A job's or a workflow's `env` reaches every step and every action of it (engineering standards, PRIV-06).
+    The Docker Hub login is conditioned on the yes or no of one step, which never holds the token itself."""
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        text = path.read_text(encoding="utf-8")
+        for indent in ("", "    "):
+            for block in re.findall(rf"^{indent}env:\n((?:{indent}  .*\n)+)", text, re.M):
+                assert "secrets." not in block, path.name
+    image = _workflow("image.yml")
+    assert re.findall(r"secrets\.DOCKERHUB_TOKEN(?! != '')", image) == ["secrets.DOCKERHUB_TOKEN"]  # the login's
+    assert "\n          WANTED: ${{ secrets.DOCKERHUB_TOKEN != '' }}\n" in image
+    assert "\n      - if: steps.dockerhub.outputs.wanted == 'true'\n" in image
+
+
+@pytest.mark.oracle("standard")
+def test_each_publication_waits_for_an_approval():
+    """The publish job names the environment `publish`, whose required reviewer the maintainer sets on GitHub
+    (docs/deploy.md §7). The keyword goes in the called workflow: the job that calls it cannot take it
+    (GitHub Docs, "Reuse workflows")."""
+    image = _workflow("image.yml")
+    job = image[image.index("\n  publish:") : image.index("\n    steps:")]
+    assert job.endswith("\n    environment: publish")
+    caller = _workflow("tests.yml")
+    assert "environment:" not in caller[caller.index("\n  publish:") :]
+    guide = (ROOT / "docs" / "deploy.md").read_text(encoding="utf-8")
+    assert "Settings → Environments → `publish`" in guide and "Required reviewers" in guide
+
+
+def _jobs(workflow: str) -> dict[str, str]:
+    """Return the text of each job of a workflow, by its name."""
+    parts = re.split(r"^  ([\w-]+):\n", workflow[workflow.index("\njobs:\n") :], flags=re.M)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+@pytest.mark.oracle("standard")
+def test_every_job_declares_its_permissions_and_its_cache_access():
+    """Engineering standards PRIV-06. A called workflow that asks for more cache access than its caller's job
+    grants does not start (GitHub Docs, Dependency caching reference): the two say the same."""
+    modes = {}
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(r"^permissions: (read|write)-all", text, re.M), path.name
+        for name, job in _jobs(text).items():
+            assert "\n    permissions:\n" in f"\n{job}", (path.name, name)
+            mode = re.search(r"^    cache-mode: (none|read|write)\b", job, re.M)
+            assert mode, (path.name, name)
+            modes[path.name, name] = mode.group(1)
+            # a job that restores or saves a cache says so
+            if re.search(r"cache-to:|actions/cache@|astral-sh/setup-uv@|codeql-action/init@", job):
+                assert mode.group(1) == "write", (path.name, name)
+            elif "cache-from:" in job:
+                assert mode.group(1) == "read", (path.name, name)
+            elif "uses: ./" not in job:
+                assert mode.group(1) == "none", (path.name, name)
+    assert modes["tests.yml", "publish"] == modes["image.yml", "publish"]
+
+
+@pytest.mark.oracle("standard")
+def test_a_release_image_is_built_from_no_imported_cache():
+    """A cache is what an earlier run left (GitHub Docs, Dependency caching reference, cache poisoning): the
+    image a version tag names takes no layer from one."""
+    imported = "cache-from: ${{ github.ref_type != 'tag' && format('type=gha,scope={0}', matrix.image) || '' }}"
+    assert f"\n          {imported}\n" in _workflow("image.yml")
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "workflow, step, checker",
+    [
+        ("values.yml", "Moved values against the base of the pull request", "check_value_justification.py"),
+        ("tests.yml", "Every definition is the one the base has, wherever it now lives", "same_code.py"),
+    ],
+)
+def test_a_gate_runs_the_checker_of_the_base_branch(tmp_path, workflow, step, checker):
+    """Engineering standards ADP-17. The commands of the step run here on a pull request that empties the
+    checker and adds a module named after a standard one beside it: the base's checker still refuses."""
+    run_key = _step(_workflow(workflow), step).split("\n        run: ", 1)[1]
+    lines = run_key.split("\n")
+    commands = [line.strip() for line in lines[1:]] if lines[0] == "|" else lines[:1]
+    git = ["git", "-C", str(tmp_path), "-c", "user.name=ci", "-c", "user.email=ci@example.com"]
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / checker).write_text("import tomllib\nraise SystemExit('refused')\n", encoding="utf-8")
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "add", "."], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "base"], check=True)
+    (scripts / checker).write_text("", encoding="utf-8")
+    (scripts / "tomllib.py").write_text("raise SystemExit(0)\n", encoding="utf-8")
+    subprocess.run([*git, "add", "."], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "pull request"], check=True)
+    script = "\n".join(commands).replace("python3", f'"{Path(sys.executable).as_posix()}"')
+    run = subprocess.run([_bash(), "-ec", script], check=False, cwd=tmp_path, capture_output=True, text=True)
+    assert run.returncode == 1 and "refused" in run.stderr, run.stderr
+
+
+@pytest.mark.oracle("standard")
+def test_ci_sees_a_session_end_with_its_cookie(monkeypatch):
+    """ASVS 7.3.2: the signed-in run shortens the cookie in a copy of compose.yaml, never in the file, and
+    nothing else of it."""
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    from signed_in import shortened
+
+    compose = (ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8")
+    short = shortened(compose)
+    changed = [pair for pair in zip(compose.splitlines(), short.splitlines(), strict=True) if pair[0] != pair[1]]
+    assert [after.split("#")[0].strip() for _, after in changed] == ["- --cookie-expire=1m"]
+    with pytest.raises(ValueError):
+        shortened(short)  # no 8 h left to shorten: the run must not pass without its short cookie
+    script = (ROOT / "scripts" / "signed_in.py").read_text(encoding="utf-8")
+    assert "\n    session_expires(people[READER], stack, check)  # last" in script
+
+
+@pytest.mark.oracle("property")
+def test_the_copy_of_compose_yaml_with_a_short_cookie_is_removed(monkeypatch, tmp_path):
+    """The run also starts from deploy/ outside CI: a copy left there could be committed."""
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import signed_in
+
+    shutil.copy(ROOT / "deploy" / "compose.yaml", tmp_path)
+    monkeypatch.chdir(tmp_path)
+
+    def docker_fails(command, **options):
+        assert (tmp_path / "compose.expiry.yaml").exists()
+        raise subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr(signed_in.subprocess, "run", docker_fails)
+    with pytest.raises(subprocess.CalledProcessError):
+        signed_in.session_expires(None, None, None)
+    assert [path.name for path in tmp_path.iterdir()] == ["compose.yaml"]
+
+
+@pytest.mark.oracle("property")
+def test_the_mpxj_scheduler_used_is_the_pinned_one_and_no_other(tmp_path):
+    """tests/conftest.py, with another commit's jar beside the pinned one, sorting after it or alone."""
+    from reference.mpxj_cpm import JAR
+
+    shutil.copytree(ROOT / "tests" / "reference", tmp_path / "reference", ignore=shutil.ignore_patterns("data"))
+    shutil.copy(ROOT / "tests" / "conftest.py", tmp_path)
+    data = tmp_path / "reference" / "data"
+    data.mkdir()
+    (data / "mpxj-cpm-fffffff.jar").touch()
+    code = "import os, conftest; print(os.environ.get('XERSCOPE_MPXJ_CPM_JAR', 'none'))"
+    env = {name: value for name, value in os.environ.items() if name != "XERSCOPE_MPXJ_CPM_JAR"}
+    env["PYTHONPATH"] = os.pathsep.join([str(tmp_path), str(ROOT / "src")])
+
+    def chosen():
+        done = subprocess.run(
+            [sys.executable, "-c", code], cwd=tmp_path, env=env, capture_output=True, text=True, check=False
+        )
+        assert done.returncode == 0, done.stderr
+        return done.stdout.strip()
+
+    assert chosen() == "none"
+    (data / JAR.name).touch()
+    assert chosen() == str(data / JAR.name)
+
+
+@pytest.mark.oracle("property")
+def test_the_cache_of_the_crosscheck_job_is_keyed_on_the_scheduler_pin():
+    workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    job = workflow.split("\n  crosscheck:", 1)[1]
+    key = next(line for line in job.splitlines() if "key: reference-" in line)
+    assert "'tests/reference/mpxj_cpm.py'" in key

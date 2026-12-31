@@ -52,16 +52,21 @@ files (ADR-0011).
 **Oracle marker.** A test declares where its expected values come from with
 `@pytest.mark.oracle(kind)` (marker declared in `pyproject.toml`), `kind` one of `ORACLE_KINDS` in
 `tests/conftest.py`: `p6`, `mpxj`, `standard` (the text of a standard), `property` (holds on any
-input) or `characterization` (xerscope's own frozen output). Any other kind, or a marker with
+input), `hand` (the calculation is written in the test), `differential` (two paths of xerscope, or
+two forms of one input, must agree; no evidence for a value, xerscope's own output not being one;
+a comparison with MPXJ stays `mpxj`) or `characterization` (xerscope's own frozen output). Any
+other kind, two kinds on one test function, or a marker with
 keyword arguments, stops the collection (`pytest_collection_modifyitems` raises
 `pytest.UsageError`). `scripts/oracle_report.py` counts the collected tests by kind and those
 without a marker (row `(none)`); it is a witness, not a gate (it exits 0 once collection succeeds).
-The marker is not yet on every test; the report shows how many remain unmarked.
+The marker is not yet on every test; `tests/test_oracle_marker_ceiling.py` holds the count of
+unmarked test functions, which only goes down.
 
 **Missing evidence fails in CI.** A test whose evidence is absent calls `missing(what, hint)`
 (`tests/conftest.py`): it skips locally and says which command fetches the evidence, and fails
 when `XERSCOPE_REQUIRE` names `what` (`reference`, `p6-corpus`, `mpxj`, `witness`, `root`; no CI job
-requires `witness`, the local P6 report of `tests/test_p6_witness.py`, so that test skips in CI).
+requires `witness`, the P6 reports of `tests/test_p6_witness.py` (local) and of Hotel in
+`tests/test_scale_hotel.py` (not read yet), so those tests skip in CI).
 `.github/workflows/tests.yml` sets `XERSCOPE_REQUIRE: reference,p6-corpus` in job `test` and
 `reference,p6-corpus,mpxj` in job `crosscheck`; one step of job `test` runs the two tests of
 `tests/test_docker.py` that need root (`deploy/pki.sh`, `deploy/sessions.sh`) with `sudo` and
@@ -73,7 +78,8 @@ of `FLOORS` (`tests/test_p6_heldout.py`) or of a standard TOML (prose fields `na
 `ID: old -> new — source`. `scripts/check_value_justification.py` (standard library only, run by
 `.github/workflows/values.yml` on `opened`, `synchronize`, `reopened` and `edited`) compares the
 pull request with its base, prints the lines to complete, and fails on a missing line and on any
-`FLOORS` value lowered or removed, even when justified. The same line is asked for a measure of
+`FLOORS` value lowered or removed, even when justified, and on `FLOORS` bound or changed in more
+than one place. The same line is asked for a measure of
 `tests/fitness_baseline.json` that gets worse (ADR-0012), and for a share of
 `tests/mutation_baseline.json` that falls or a module removed from it (ADR-0013). No line lifts a
 raised ceiling of the tests (`CEILINGS`, `MAX_NESTING`, `MAX_UNMARKED`, `MAX_DEBT`, `MAX_LINES`,
@@ -98,7 +104,7 @@ Negative:
 
 - The corpus and the reference files must be fetched (pinned commit and checksums, cached in CI);
   the MPXJ job needs Java and runs on Windows only.
-- Many tests do not yet carry the marker; the report counts them, nothing enforces it.
+- Many tests do not yet carry the marker; their count only goes down.
 - What no P6 output settles stays open (`UNRESOLVED`, `docs/backlog.md`), however well MPXJ and
   xerscope agree.
 

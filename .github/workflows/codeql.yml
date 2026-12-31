@@ -21,6 +21,7 @@ concurrency:
 jobs:
   analyze:
     runs-on: ubuntu-latest
+    cache-mode: write
     permissions:
       contents: read
       security-events: write                       # upload the SARIF results

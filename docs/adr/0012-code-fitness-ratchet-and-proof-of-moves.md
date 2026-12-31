@@ -33,9 +33,10 @@ is the one `main` has".
 
 **Fitness ratchet.** `scripts/fitness.py` measures `src/xerscope` and writes `fitness.json`:
 
-- per module: maintainability index and its rank (radon MI; A >= 20, B 10-19, C < 10),
+- per module: maintainability index and its rank (radon MI; A above 19, B above 9 up to 19, C 9 or below),
   highest cyclomatic complexity and functions above 15 (radon), highest cognitive complexity
-  and functions above 15 (complexipy; `LIMIT = 15`, complexipy's default ceiling), functions
+  and functions above 15 (complexipy; `LIMIT = 15`, complexipy's default ceiling; a comment asking
+  complexipy to skip a function is not obeyed), functions
   with a type 1/2 structural clone anywhere in `src`, and type 3 near clones
   (`scripts/duplication.py`);
 - global: mypy errors (`[tool.mypy]`, Python 3.11, missing imports ignored), deptry violations
@@ -45,17 +46,21 @@ is the one `main` has".
   `tests/test_architecture.py`).
 
 `--check tests/fitness_baseline.json` fails when a measure is worse than the baseline: a lower
-MI rank, any count or maximum that went up, broken contracts that went up, or a new module
+MI rank, any count or maximum that went up, broken contracts that went up, a checked measure the
+baseline does not hold (in a row it has, or global), or a new module
 that is not rank A, has a function above 15 or a clone. The MI value, the near clones and the
-contract total are reported, not checked (`UNCHECKED`). An improvement is listed; `--out
+contract total are reported, not checked (`UNCHECKED`). A module the baseline does not list, and
+one it lists that is gone, are named without failing. An improvement is listed; `--out
 tests/fitness_baseline.json` rewrites the baseline so the gain is kept. `--markdown` appends a
 summary whose first table, "What remains" (mypy errors, functions over 15 cyclomatic and
 cognitive, cloned functions, modules below rank A), is written whatever the baseline allows.
 
-A measure the new baseline lets get worse needs one line in the pull request description,
+A measure the new baseline lets get worse, or loses while its module is still in `src/xerscope`,
+needs one line in the pull request description,
 `fitness/<module>.<measure>: old -> new — why, and the pull request that brings it back`;
 `scripts/check_value_justification.py` (workflow `values`) reads the baseline at the base
-commit and fails on a missing line (ADR-0008). `tests/fitness_baseline.json` is listed in
+commit and fails on a missing line (ADR-0008). A module new to the baseline needs a line only
+where it breaks the rule of a new module. `tests/fitness_baseline.json` is listed in
 `.github/CODEOWNERS`.
 
 **Pinned tools.** The dev group of `pyproject.toml` pins the measuring tools exactly,
@@ -65,10 +70,11 @@ differently: `complexipy==9.0.0`, `deptry==0.25.1`, `import-linter==2.18`, `mypy
 `xer/parser.py` on 3.11).
 
 **Structural clones.** `scripts/duplication.py` normalises each function's syntax tree
-(name, decorators and docstring dropped, every name replaced by `_`, every literal by `...`,
-attribute names and operators kept). Equal trees are type 1/2 clones; trees whose node
+(name, decorators, docstring and annotations dropped, every name replaced by `_`, handled
+exceptions and nested functions included, every literal by `...`, attribute names, keyword
+argument names and operators kept). Equal trees are type 1/2 clones; trees whose node
 sequences match at `THRESHOLD = 0.9` or above (difflib ratio) are type 3 near clones.
-Functions under `MIN_NODES = 30` normalised nodes are left out. Standard library only.
+Functions under `MIN_NODES = 30` normalised nodes, annotations counted, are left out. Standard library only.
 
 **Docstrings.** ruff selects the pydocstyle rules (`D`) with the `pep257` convention on
 `src/xerscope` (`tests/**` and `scripts/**` ignore `D`). The files not yet at the standard are
@@ -84,9 +90,12 @@ every cited repository path exists.
 revisions (or one and the working tree) as text, runs nothing and reads no schedule, and
 compares the syntax tree of every top-level definition wherever it lives: comments, layout
 and the file a definition is in do not count; module-level imports and module docstrings are
-left out; an import inside a function counts by the names it brings in. `--ignore-docstrings`
+left out; an import inside a function counts by the names it brings in, aliases included. Two
+files that exchange the definitions of a name, and a file whose statements run in another order
+(plain functions aside), are reported. The other files of `src/xerscope` are compared by their
+content wherever they live; files changed outside it are listed. `--ignore-docstrings`
 also leaves out function and class docstrings. Exit status 1 on any definition changed,
-removed or added, printed with its file on each side and the lines that differ; a definition
+removed or added, or any other file of `src/xerscope` that differs, printed with its file on each side and the lines that differ; a definition
 that only changed its name is reported as renamed. It is a command for the author and the
 reviewer (`uv run python scripts/same_code.py origin/main`). It cannot gate every pull request:
 an ordinary change differs by design. A pull request that claims to only move code carries the
@@ -94,7 +103,9 @@ label `move-only`, and the job `moved-code` of `.github/workflows/tests.yml` the
 `python3 scripts/same_code.py HEAD^1` on the merge commit GitHub builds (`HEAD^1` is the base
 it was merged into) and fails on any difference. The job runs on a labelled pull request only,
 so it is not in the `needs` of job `publish`. The label is read when a run starts: added after
-opening, it takes effect at the next push or re-run. Until 2026-12-21 no workflow ran the script.
+opening, it takes effect at the next push or re-run. Until 2026-12-21 no workflow ran the script. In CI the job `moved-code`, like `values`,
+checks the script out of the base (`git checkout HEAD^1 -- scripts/<script>`) and runs it with `python3 -I`, so a
+pull request cannot pass by editing it or by adding a module beside it; it can still edit the workflow file.
 
 **Readable-code rules.** One role per function, one level of nesting (two at most), whole-word
 names, units in names, nothing clever where plain works (CONTRIBUTING.md, "Readable code").
@@ -120,8 +131,9 @@ Negative:
   import-linter means a new baseline.
 - The baseline accepts the existing debt (91 mypy errors in the committed baseline, functions
   over 15, modules below rank A); "What remains" shows it on every run, nothing forces it down.
-- `same_code.py` does not see import order or what a name now resolves to; the tests and the
-  golden files cover those.
+- `same_code.py` does not see import order, what a name now resolves to, the order of
+  statements in a file that changed its path, or two files exchanging statements that bind no
+  name; the tests and the golden files cover those.
 - The `move-only` label is a claim the author or the reviewer makes: a pull request that moves
   code without the label is not checked by CI, and a docstring-only rewrite
   (`--ignore-docstrings`) stays a command run by hand.
@@ -138,7 +150,10 @@ constant output)".
   `::test_improvements_are_listed_and_pass`,
   `::test_new_module_must_be_rank_a_without_complex_function_or_clone`,
   `::test_removed_module_is_not_a_regression`,
-  `::test_the_summary_gives_what_remains_whatever_the_baseline_allows`.
+  `::test_the_summary_gives_what_remains_whatever_the_baseline_allows`,
+  `::test_a_module_beside_the_baseline_is_named_and_fails_nothing`,
+  `::test_a_checked_measure_the_baseline_does_not_hold_is_a_regression`,
+  `::test_a_function_that_asks_complexipy_to_skip_it_is_still_scored`.
 - `tests/test_duplication.py` (type 1, type 2, type 3 above the threshold only, small functions
   left out, scoped names).
 - `tests/test_same_code.py::test_a_move_with_its_imports_rewritten_is_the_same_code`,

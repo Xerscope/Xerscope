@@ -122,6 +122,7 @@ def test_assignment_dates_reproduce_p6(name):
 # --- relationships and lags -------------------------------------------------------------------
 
 
+@pytest.mark.oracle("hand")
 def test_fs_chain_starts_next_morning():
     s = snap([todo("A", **hours(16)), todo("B", **hours(8))], [("A", "B", "FS", 0)])
     assert dates(s, "A")[:2] == (T("2026-03-02 08:00"), T("2026-03-03 17:00"))
@@ -136,6 +137,7 @@ def test_fs_chain_starts_next_morning():
     assert dates(s, "A")[2:4] == (T("2026-03-02 08:00"), T("2026-03-03 17:00"))  # LF = previous evening
 
 
+@pytest.mark.oracle("hand")
 @pytest.mark.parametrize(
     "option,start",
     [
@@ -158,6 +160,7 @@ def test_lag_counted_on_the_calendar_the_project_names(option, start):
     assert dates(s, "B")[0] == T(start)
 
 
+@pytest.mark.oracle("hand")
 def test_ss_ff_sf():
     s = snap(
         [todo("A", **hours(40)), todo("B", **hours(16)), todo("C", **hours(8)), todo("D", **hours(8))],
@@ -168,11 +171,13 @@ def test_ss_ff_sf():
     assert dates(s, "D")[:2] == (T("2026-03-03 08:00"), T("2026-03-03 17:00"))  # finish >= A start + 16 h
 
 
+@pytest.mark.oracle("hand")
 def test_holiday_is_skipped():
     s = snap([todo("A", cstr_type="CS_MSOA", cstr_date="2026-04-02 08:00", **hours(16))])
     assert dates(s, "A")[:2] == (T("2026-04-02 08:00"), T("2026-04-06 17:00"))  # Thu, (Good Fri), Mon
 
 
+@pytest.mark.oracle("hand")
 def test_milestone_conventions():
     s = snap([todo("A", **hours(8)), todo("FM", **FM), todo("SM", **SM)], [("A", "FM", "FS", 0), ("A", "SM", "FS", 0)])
     assert dates(s, "FM")[:2] == (T("2026-03-02 17:00"),) * 2  # finish milestone: the same evening
@@ -208,11 +213,13 @@ def test_zero_duration_task_assignment_late_dates_follow_the_task():
 # --- constraints ----------------------------------------------------------------------------
 
 
+@pytest.mark.oracle("hand")
 def test_start_no_earlier_than():
     s = snap([todo("A", cstr_type="CS_MSOA", cstr_date="2026-03-04 08:00", **hours(8))])
     assert dates(s, "A")[:2] == (T("2026-03-04 08:00"), T("2026-03-04 17:00"))
 
 
+@pytest.mark.oracle("hand")
 def test_start_no_later_than_gives_negative_float_to_the_path():
     s = snap(
         [todo("P", **hours(16)), todo("A", cstr_type="CS_MSOB", cstr_date="2026-03-02 08:00", **hours(8))],
@@ -223,6 +230,7 @@ def test_start_no_later_than_gives_negative_float_to_the_path():
     assert dates(s, "P")[3:5] == (T("2026-02-27 17:00"), -16)  # the Friday before the data date
 
 
+@pytest.mark.oracle("hand")
 def test_finish_no_later_than():
     s = snap(
         [todo("A", **hours(16)), todo("Z", cstr_type="CS_MEOB", cstr_date="2026-03-02 17:00", **FM)],
@@ -231,12 +239,14 @@ def test_finish_no_later_than():
     assert dates(s, "Z")[4] == -8 and dates(s, "A")[4] == -8
 
 
+@pytest.mark.oracle("hand")
 def test_start_on_is_both_bounds():
     s = snap([todo("A", cstr_type="CS_MSO", cstr_date="2026-03-05 08:00", **hours(8)), todo("B", **hours(40))])
     a = dates(s, "A")
     assert a[0] == T("2026-03-05 08:00") and a[2] == T("2026-03-05 08:00") and a[4] == 0
 
 
+@pytest.mark.oracle("hand")
 def test_mandatory_dates_override_logic():
     s = snap(
         [
@@ -288,6 +298,7 @@ def test_external_early_start_binds_work_under_way_under_progress_override():
     assert dates(ignored, "A")[0] == T("2026-03-02 08:00")
 
 
+@pytest.mark.oracle("hand")
 def test_external_late_finish_bounds_the_late_dates():
     s = snap([todo("A", external_late_end_date="2026-03-02 17:00", **hours(8)), todo("B", **hours(40))])
     assert dates(s, "A")[3:5] == (T("2026-03-02 17:00"), 0)  # not the project finish (Fri 17:00)
@@ -337,6 +348,7 @@ def test_the_warning_on_constrained_work_under_way_says_what_is_applied(constrai
     assert "mandatory constraints" not in warning
 
 
+@pytest.mark.oracle("hand")
 def test_secondary_constraint_counts():
     s = snap([todo("A", **SECONDARY_CONSTRAINTS)])
     # finishes Tue 17:00 but must finish by Tue 12:00: 13:00-17:00 = 4 working hours late
@@ -362,6 +374,7 @@ def test_alap_uses_its_free_float():
     )
 
 
+@pytest.mark.oracle("hand")
 def test_must_finish_by_sets_the_late_dates():
     s = snap([todo("A", **hours(16))], project={"plan_end_date": "2026-03-06 00:00"})
     a = dates(s, "A")

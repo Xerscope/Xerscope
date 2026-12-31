@@ -815,8 +815,8 @@ in [deploy.md](deploy.md) §10.
 ## 9. Tests (`tests/`)
 
 A test can carry `@pytest.mark.oracle(kind)`, where its expected values come from: `p6`, `mpxj`,
-`standard`, `property` or `characterization` (marker declared in `pyproject.toml`; `tests/conftest.py`
-stops the run on any other kind; `scripts/oracle_report.py` counts them, a test without the marker
+`standard`, `hand`, `property`, `differential` or `characterization` (marker declared in
+`pyproject.toml`; `tests/conftest.py` stops the run on any other kind, or two on one function; `scripts/oracle_report.py` counts them, a test without the marker
 under `(none)`). `conftest.py` also sets
 `XERSCOPE_SYNC_LOAD=1` and `XERSCOPE_STRICT_READINGS=1`, provides the demo series (`sample_dir`,
 `store`: `generate(..., weeks=8)`), and skips a test whose evidence is missing (reference files,

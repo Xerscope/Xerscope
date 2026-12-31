@@ -16,8 +16,11 @@ exports/
 *.xer
 *.XER
 # The Funnel stack's private files (deploy/compose.yaml): keys, secrets, readers, accounts
+# pki.sh and certs.sh write in <folder>.new before they rename it: a failed run leaves keys there
 deploy/pki/
+deploy/pki.new/
 deploy/logs/log-pki/
+deploy/logs/log-pki.new/
 deploy/secrets/
 deploy/lexicon/
 deploy/readers/

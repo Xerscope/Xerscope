@@ -213,7 +213,10 @@ Open question for the maintainer: Pocket ID's admin pages behind the entry and t
   (nobody gets in); checks that Pocket ID keeps no session cookie and that its account page asks to sign in,
   signs in a second time after Sign out, and reads the refused reader's page: no policy error, no version
   (`--footer=-`, 13.4.6; the hash of its one script is in the policy and checked by oauth2-proxy's build).
-- Not run by CI: the 8 h end of the cookie, the removed reader at oauth2-proxy, tailscaled signed in.
+- `signed_in.py` last restarts `sessions` and `oauth2-proxy` with `--cookie-expire=1m` in a copy of
+  `compose.yaml` and checks that a session asked every 10 s is sent to sign in after it; the figure 8 h itself
+  is held by `tests/test_docker.py`.
+- Not run by CI: the removed reader at oauth2-proxy, tailscaled signed in.
   Those rest on the source lines below and on the app's own tests.
 
 ## Evidence for the behaviours this record relies on

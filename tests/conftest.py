@@ -3,15 +3,16 @@ from pathlib import Path
 
 import pytest
 from hypothesis import HealthCheck, settings
+from reference.mpxj_cpm import JAR as MPXJ_CPM_JAR
 
 from xerscope.sample import generate
 from xerscope.store import SnapshotStore
 
 # MPXJ's scheduler built from its pinned commit (tests/reference/mpxj_cpm.py), first on the
 # classpath of whichever test starts the JVM.
-_MPXJ_CPM = sorted((Path(__file__).parent / "reference" / "data").glob("mpxj-cpm-*.jar"))
-if _MPXJ_CPM:
-    os.environ.setdefault("XERSCOPE_MPXJ_CPM_JAR", str(_MPXJ_CPM[-1]))
+# The jar of the pinned commit and no other: an older one may stay beside it.
+if MPXJ_CPM_JAR.exists():
+    os.environ.setdefault("XERSCOPE_MPXJ_CPM_JAR", str(MPXJ_CPM_JAR))
 
 
 # AppTest returns when the script run ends: the app reads every file and computes the Overview
@@ -32,15 +33,21 @@ settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "default"))
 
 
 # What a test's expected values come from (marker declared in pyproject.toml; counted by
-# scripts/oracle_report.py): P6's own output, MPXJ, the text of a standard, a property that
-# holds on any input, or the frozen output of xerscope itself (golden file).
-ORACLE_KINDS = ("p6", "mpxj", "standard", "property", "characterization")
+# scripts/oracle_report.py): P6's own output, MPXJ, the text of a standard, a calculation written
+# in the test ("hand"), a property that holds on any input, two paths of xerscope or two forms of
+# one input that must agree ("differential", no evidence for a value), or the frozen output of
+# xerscope itself (golden file).
+ORACLE_KINDS = ("p6", "mpxj", "standard", "hand", "property", "differential", "characterization")
 
 
 def pytest_collection_modifyitems(config, items):
-    """An ``oracle`` marker with a kind outside ORACLE_KINDS stops the run before any test."""
+    """An ``oracle`` marker with a kind outside ORACLE_KINDS, or two kinds on one function (a module's
+    kind is overridden by a function's), stops the run before any test."""
     bad = []
     for item in items:
+        own_kinds = {mark.args for mark in item.own_markers if mark.name == "oracle"}
+        if len(own_kinds) > 1:
+            bad.append(f"{item.nodeid}: two kinds, {sorted(own_kinds)}")
         for mark in item.iter_markers("oracle"):
             if mark.args not in [(kind,) for kind in ORACLE_KINDS] or mark.kwargs:
                 bad.append(f"{item.nodeid}: oracle{mark.args}")

@@ -1,13 +1,16 @@
 """scripts/same_code.py: a move leaves no difference, any change to a definition is one."""
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
+ROOT = Path(__file__).parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
 
-from same_code import compare, differences, report  # noqa: E402
+from same_code import compare, differences, file_differences, report  # noqa: E402
 
 BASE = {
     "pkg/model.py": '''"""The model."""
@@ -200,3 +203,106 @@ def test_a_line_separator_inside_a_string_does_not_shift_the_lines():
         "    before, line 9:  return 2",
         "    after,  line 9:  return 3",
     ]
+
+
+def two_files(a: str, b: str) -> dict[str, str]:
+    return {"pkg/a.py": a, "pkg/b.py": b}
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("X = 1\nX = 2\n", "X = 2\nX = 1\n"),
+        ("page = build()\npage.run()\n", "page.run()\npage = build()\n"),
+        (
+            "@rule\ndef first():\n    pass\n\n\n@rule\ndef second():\n    pass\n",
+            "@rule\ndef second():\n    pass\n\n\n@rule\ndef first():\n    pass\n",
+        ),
+    ],
+    ids=["two assignments", "a statement before its name", "decorated functions"],
+)
+def test_statements_reordered_in_a_file_are_reported(before, after):
+    """A module runs from top to bottom: what runs at import changes with the order of its statements."""
+    assert compare({"pkg/a.py": before}, {"pkg/a.py": after}) == ["reordered: pkg/a.py"]
+
+
+@pytest.mark.oracle("property")
+def test_plain_functions_reordered_and_statements_moved_away_are_the_same_code():
+    one, two = "def one():\n    return 1\n", "def two():\n    return 2\n"
+    assert compare({"pkg/a.py": one + two}, {"pkg/a.py": two + one}) == []
+    head = two_files("A = 1\nC = 3\n", "B = 2\n")
+    assert compare({"pkg/a.py": "A = 1\nB = 2\nC = 3\n"}, head) == []
+
+
+@pytest.mark.oracle("property")
+def test_two_files_that_exchange_a_definition_are_reported():
+    base = two_files("DAYS = 14\n", "DAYS = 31\n")
+    head = two_files("DAYS = 31\n", "DAYS = 14\n")
+    assert compare(base, head) == ["exchanged: DAYS ="]
+    assert report(differences(base, head)).splitlines()[2:] == ["EXCHANGED  DAYS =  (in pkg/a.py, pkg/b.py)"]
+
+
+@pytest.mark.oracle("property")
+def test_one_of_two_definitions_of_a_name_moved_to_a_third_file_is_the_same_code():
+    base = two_files("DAYS = 14\n", "DAYS = 31\n")
+    head = {"pkg/c.py": "DAYS = 14\n", "pkg/b.py": "DAYS = 31\n"}
+    assert compare(base, head) == []
+
+
+@pytest.mark.oracle("property")
+def test_another_name_imported_under_the_same_alias_is_a_change():
+    base = {"pkg/a.py": "def f(x):\n    from math import floor as snap\n\n    return snap(x)\n"}
+    head = {"pkg/a.py": base["pkg/a.py"].replace("floor", "ceil")}
+    assert compare(base, head) == ["changed: def f"]
+    assert "before, line 2:  from math import floor as snap" in report(differences(base, head))
+
+
+@pytest.mark.oracle("property")
+def test_a_file_that_is_not_python_is_compared_by_its_content_wherever_it_lives():
+    base = {"src/xerscope/viz/gantt.js": b"a()", "src/xerscope/x.toml": b"t = 1", "src/xerscope/old.css": b"c"}
+    moved_js = {"src/xerscope/viz/js/gantt.js": b"a()", "src/xerscope/x.toml": b"t = 1", "src/xerscope/old.css": b"c"}
+    assert file_differences(base, moved_js) == []
+    head = {"src/xerscope/viz/gantt.js": b"b()", "src/xerscope/x.toml": b"t = 1", "src/xerscope/new.woff2": b"\xff"}
+    assert file_differences(base, head) == [
+        "added: src/xerscope/new.woff2",
+        "removed: src/xerscope/old.css",
+        "changed: src/xerscope/viz/gantt.js",
+    ]
+
+
+@pytest.mark.oracle("property")
+def test_both_revisions_are_read_as_utf_8_whatever_the_locale(tmp_path):
+    """Python's default text encoding is the locale's (io, "Text Encoding"): cp1252 on Windows before 3.15."""
+    env = os.environ | {"PYTHONUTF8": "0", "LC_ALL": "POSIX", "PYTHONCOERCECLOCALE": "0", "PYTHONIOENCODING": "utf-8"}
+    code = (
+        "import sys; sys.path.insert(0, 'scripts'); import same_code; "
+        "assert same_code.read_version('HEAD') and same_code.read_other_files('HEAD')"
+    )
+    done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, check=False)
+    assert done.returncode == 0, done.stderr.decode()
+
+
+@pytest.mark.oracle("property")
+def test_the_command_fails_on_another_file_of_src_and_lists_what_it_does_not_compare(tmp_path, monkeypatch, capsys):
+    """In a throwaway repository: the code is the same, a script of a page and a workflow are not."""
+    import same_code
+
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=tmp_path, check=True)
+
+    page = tmp_path / "src" / "xerscope" / "page.js"
+    page.parent.mkdir(parents=True)
+    page.write_text("a()", encoding="utf-8")
+    (tmp_path / "ci.yml").write_text("a: 1", encoding="utf-8")
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-qm", "base")
+    monkeypatch.setattr(same_code, "ROOT", tmp_path)
+    assert same_code.main(["HEAD"]) == 0
+    (tmp_path / "ci.yml").write_text("a: 2", encoding="utf-8")
+    assert same_code.main(["HEAD"]) == 0
+    assert "  ci.yml" in capsys.readouterr().out.splitlines()
+    page.write_text("b()", encoding="utf-8")
+    assert same_code.main(["HEAD"]) == 1
+    assert "changed: src/xerscope/page.js" in capsys.readouterr().out

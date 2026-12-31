@@ -299,7 +299,6 @@ def test_an_activity_id_of_digits_only_is_that_activity_exactly():
     assert kept("1000 or 1010", file) == {"1000", "1010"}
 
 
-@pytest.mark.oracle("standard")
 @pytest.mark.parametrize(
     "text",
     [
@@ -310,7 +309,7 @@ def test_an_activity_id_of_digits_only_is_that_activity_exactly():
         "float between -12 and -2 d",
     ],
 )
-@pytest.mark.oracle("property")
+@pytest.mark.oracle("hand")
 def test_a_negative_threshold_keeps_its_sign(text):
     """Total float at 8 h a day: A1 -80 h = -10 wd, A2 24 h = 3 wd, A3 0, A4 200 h = 25 wd: only A1 is below -5."""
     floats = {"A1": "-80", "A2": "24", "A3": "0", "A4": "200"}

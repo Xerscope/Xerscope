@@ -58,6 +58,8 @@ def compare(current, baseline):
             continue
         if now["unchecked"]:
             worse.append(f"{name}: {now['unchecked']} mutants left unchecked")
+        if before["mutants"] and not now["mutants"]:
+            worse.append(f"{name}: no mutant left ({before['killed']}/{before['mutants']} before)")
         # killed / mutants compared without a division: the mutant count moves with the code
         gap = now["killed"] * before["mutants"] - before["killed"] * now["mutants"]
         if gap:

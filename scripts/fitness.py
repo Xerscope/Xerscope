@@ -1,9 +1,10 @@
 """Code fitness measures of src/xerscope, written as JSON, checked against a committed baseline.
 
-Per module: maintainability index (radon MI and its rank: A >= 20, B 10-19, C < 10),
-cyclomatic complexity (radon: highest, and functions above 15), cognitive complexity
-(complexipy: highest, and functions above 15), structural clones (scripts/duplication.py:
-functions of the module with a type 1/2 copy anywhere in src, and type 3 near clones).
+Per module: maintainability index (radon MI and its rank, as radon ranks it: A above 19,
+B above 9 up to 19, C 9 or below), cyclomatic complexity (radon: highest, and functions above
+15), cognitive complexity (complexipy: highest, and functions above 15), structural clones
+(scripts/duplication.py: functions of the module with a type 1/2 copy anywhere in src, and
+type 3 near clones).
 Global: mypy errors, deptry violations, broken import-linter contracts. The contracts are
 generated from LAYERS in tests/test_architecture.py, one per layer: the layer may import
 nothing of the other layers but what LAYERS lists.
@@ -12,8 +13,9 @@ nothing of the other layers but what LAYERS lists.
     uv run python scripts/fitness.py --check tests/fitness_baseline.json
 
 --check fails when a measure is worse than in the baseline: a lower MI rank, any count or
-maximum that went up, or a new module that is not rank A with no function above 15 and no
-clone. Near clones are reported, not checked (a ratio crosses the threshold too easily).
+maximum that went up, a checked measure the baseline does not hold, or a new module that is
+not rank A with no function above 15 and no clone. Near clones are reported, not checked (a
+ratio crosses the threshold too easily).
 An improvement is listed so the baseline can be regenerated and the gain kept.
 """
 
@@ -48,6 +50,11 @@ def _cyclomatic(blocks):  # functions, methods and nested functions; a class is 
             yield from _cyclomatic(block.closures)
 
 
+def cognitive_scores(path) -> list[int]:
+    """The cognitive complexity of each function of ``path``; a comment asking to skip one is not obeyed."""
+    return [f.complexity for f in complexipy.file_complexity(str(path), no_ignore=True).functions]
+
+
 def modules():
     measures = {}
     funcs = duplication.scan(SRC)
@@ -58,7 +65,7 @@ def modules():
         code = path.read_text(encoding="utf-8")
         mi = mi_visit(code, multi=True)
         cc = list(_cyclomatic(cc_visit(code)))
-        cognitive = [f.complexity for f in complexipy.file_complexity(str(path)).functions]
+        cognitive = cognitive_scores(path)
         measures[name] = {
             "mi": round(mi, 1),
             "mi_rank": mi_rank(mi),
@@ -155,7 +162,10 @@ def compare(current, baseline):
 
     def numbers(where, now, before):
         for key, value in now.items():
-            if key in UNCHECKED or key not in before:
+            if key in UNCHECKED:
+                continue
+            if key not in before:
+                worse.append(f"{where} {key}: not in the baseline")
                 continue
             if key == "mi_rank":
                 old, new = RANKS.index(before[key]), RANKS.index(value)
@@ -175,6 +185,13 @@ def compare(current, baseline):
         worse += [f"{name} (new) {key}: {now[key]}" for key, failed in bad.items() if failed]
     numbers("global", current["global"], baseline["global"])
     return worse, better
+
+
+def unmatched_modules(current, baseline) -> list[str]:
+    """The modules on one side only, one line each: the baseline is out of date for them. Nothing fails."""
+    now, before = set(current["modules"]), set(baseline["modules"])
+    lines = [f"not in the baseline: {name}" for name in sorted(now - before)]
+    return lines + [f"gone: {name}" for name in sorted(before - now)]
 
 
 COLUMNS = ["mi", "mi_rank", "cc_max", "cc_over_15", "cognitive_max", "cognitive_over_15", "clones", "near_clones"]
@@ -217,7 +234,10 @@ def main(argv=None):
     args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     worse, better = [], []
     if args.check:
-        worse, better = compare(result, json.loads(args.check.read_text(encoding="utf-8")))
+        baseline = json.loads(args.check.read_text(encoding="utf-8"))
+        worse, better = compare(result, baseline)
+        for line in unmatched_modules(result, baseline):
+            print(line)
         for line in better:
             print("better:", line)
         for line in worse:

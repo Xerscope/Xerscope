@@ -20,7 +20,8 @@ import time
 from pathlib import Path
 
 import pytest
-from conftest import baseline_box, read_folder
+from conftest import baseline_box, missing, read_folder
+from reference.expected import HOTEL_CHECK_SCHEDULE
 from streamlit.testing.v1 import AppTest
 
 import xerscope
@@ -37,8 +38,6 @@ TEMPLATE = Path(xerscope.__file__).parent / "standards" / "custom-template.toml"
 PAGES = ["overview", "gantt", "tasks", "health", "audit", "changelog", "forensics", "earned_value",
          "milestones", "ppc", "export", "debug"]  # fmt: skip
 PLANNED = "Planned dates in each file (target_*)"
-# The P6 Check Schedule summary of Hotel, typed by the maintainer from P6 (not in the repository yet).
-P6_SUMMARY = Path(__file__).parent / "reference" / "p6-check-schedule" / "Hotel Project.csv"
 
 STANDARD_SECONDS = 12.0  # slowest measured 2.2 s
 PAGE_SECONDS = 25.0  # slowest measured 4.9 s (Debug)
@@ -59,7 +58,7 @@ def hotel(require_reference):
 @pytest.fixture(scope="module")
 def require_reference():
     """Module-scoped twin of conftest's fixture: the path of a pinned file, or a skip."""
-    from conftest import REFERENCE_HINT, missing
+    from conftest import REFERENCE_HINT
 
     def get(name: str) -> Path:
         path = Path(__file__).parent / "reference" / "data" / name
@@ -155,18 +154,20 @@ def test_audit_opens_every_check_on_hotel(app, standard_id):
 
 
 @pytest.mark.oracle("p6")
-def test_p6_check_schedule_summary_of_hotel(require_reference):
+def test_p6_check_schedule_summary_of_hotel(require_reference, tmp_path):
     """The counts P6 reports for Hotel, the only exact oracle for this file.
 
     To make the reading: import Hotel Project.xer into P6 Professional (26.8 preferred, else 24),
     keep its data date, do not reschedule, open Tools > Check Schedule with the dialog's default
-    options and x = 352 h (the values of standards/p6.toml), run it, and type the summary into
-    tests/reference/p6-check-schedule/Hotel Project.csv with the columns ``id,found,total``, one line
-    per check P6-01 to P6-17 (P6-10a and P6-10b on lines of their own; a line left empty is not
-    compared), and name the P6 version in the commit that adds it. xerscope reads the file with the
-    Project Baseline it holds, as Check Schedule does (``--baseline-in-file``).
+    options and x = 352 h (the values of standards/p6.toml), run it, and type each line into
+    ``HOTEL_CHECK_SCHEDULE`` of tests/reference/expected.py, P6-01 to P6-17 (P6-10a and P6-10b on
+    lines of their own), naming the P6 version. xerscope reads the file with the Project Baseline it
+    holds, as Check Schedule does (``--baseline-in-file``).
     """
-    if not P6_SUMMARY.exists():
-        pytest.skip(f"P6 reading not made yet: {P6_SUMMARY.relative_to(Path(__file__).parent)}")
+    if not HOTEL_CHECK_SCHEDULE:
+        missing("witness", "Hotel's P6 Check Schedule report is not read yet (tests/reference/expected.py)")
+    summary = tmp_path / "hotel.csv"
+    lines = [f"{check},{found},{total}" for check, (found, total) in HOTEL_CHECK_SCHEDULE.items()]
+    summary.write_text("\n".join(["id,found,total", *lines]), encoding="utf-8")
     hotel = str(require_reference(HOTEL))
-    assert main(["check", hotel, "--standard", "P6", "--baseline-in-file", "--expect", str(P6_SUMMARY)]) == 0
+    assert main(["check", hotel, "--standard", "P6", "--baseline-in-file", "--expect", str(summary)]) == 0

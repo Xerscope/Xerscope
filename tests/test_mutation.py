@@ -5,6 +5,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -114,3 +116,19 @@ def test_the_mutation_job_runs_weekly_or_by_hand_and_caps_the_memory_of_a_mutant
     assert "--check tests/mutation_baseline.json" in steps
     # every job of tests.yml gates the publish (tests/test_docker.py): the mutation job is not one of them
     assert "mutmut" not in (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("before", "now", "expected"),
+    [(row(1055, 856), row(0, 0), ["src/a.py: no mutant left (856/1055 before)"]), (row(0, 0), row(0, 0), [])],
+    ids=["all the mutants gone", "none before either"],
+)
+def test_a_module_left_without_a_mutant_is_a_regression(before, now, expected):
+    """ADR-0013: the score never drops; a module with no mutant has no score left to compare."""
+    assert compare({"src/a.py": now}, {"src/a.py": before})[0] == expected
+
+
+@pytest.mark.oracle("property")
+def test_one_mutant_left_and_killed_is_no_regression():
+    assert compare({"src/a.py": row(1, 1)}, {"src/a.py": row(1055, 856)})[0] == []

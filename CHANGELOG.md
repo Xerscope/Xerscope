@@ -192,6 +192,16 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   line naming it, with exit code 2.
 - `crosscheck --p6` counts a case that cannot be scheduled as values that differ (it left them out of the share
   and could exit 0), and stops with exit code 2 on a case of `p6-results.csv` whose file is missing (it skipped it).
+- A push to `main` waiting for its turn was cancelled when a third one arrived, and its commit never tested:
+  each run outside pull requests now has a concurrency group of its own, and publications wait in a queue.
+- The published Caddy and Tailscale images reused a cached `apk upgrade` that the scanned images ran afresh: they
+  are now built without the cache.
+- Three checks of the CI job `deploy` could not fail.
+- `deploy/logs/certificates.py` is checked out with LF endings, so it starts on the host after a Windows checkout.
+- `NOTICE` names the fonts the app ships: Hanken Grotesk, IBM Plex Mono and IBM Plex Sans.
+- Checks of the repository that let a change through: the `move-only` job (order of statements, exchanged
+  definitions, aliases, files that are not Python), the fitness and `FLOORS` ratchets (a measure taken out of the
+  baseline, a second binding of `FLOORS`), the clone, mutation, Gantt browser and code map scripts.
 - The packaged standards are read once per process, not on every rerun of every page.
 - DECM 06A506a: the note counts a flagged task with no actual start, outside the base; alone it read "nothing to
   check". Counts unchanged.
@@ -723,6 +733,12 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - With `XERSCOPE_FOLDER_ROOT=/`, the folders under it are read.
 - The upload field no longer says that nothing is written to disk: a file over 1 MB passes through a temporary
   file while it arrives.
+- Publishing: the job names the environment `publish`, so that a reviewer set on it on GitHub approves each
+  publication (docs/deploy.md §7); a version tag whose commit is not on `main` publishes nothing; a release image
+  imports no build cache; the Docker Hub token reaches its login step alone.
+- CI: every job declares its permissions and its cache access; the `values` and `moved-code` checks run the base
+  branch's script.
+- `.gitignore` covers the folders where an interrupted `pki.sh` or `certs.sh` leaves private keys.
 - On a server with sign-in, the files and results of a closed tab are removed from memory 15 to 20 seconds after it
   closes, without waiting for another reader.
 - A WBS name, a Task ID, a calendar name or a file name is shown as written on the Gantt, Changelog and Delay analysis

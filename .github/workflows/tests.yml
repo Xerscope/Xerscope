@@ -14,8 +14,10 @@ on:
   schedule:
     - cron: "17 5 * * 1"  # every Monday: catches newly published CVEs without a push
 
+# Only a pull request shares its group with its own next run. A group keeps one run waiting and cancels it
+# when a newer one arrives (GitHub Docs, "Control workflow concurrency"), so each other run has its own.
 concurrency:
-  group: tests-${{ github.workflow }}-${{ github.ref }}
+  group: tests-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Least privilege: the jobs only read the repo.
@@ -33,6 +35,9 @@ permissions:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    cache-mode: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,6 +56,9 @@ jobs:
     # Witness, never a gate: how many tests compare with P6, MPXJ, a standard's text, a
     # property or the golden file (marker `oracle`, tests/conftest.py), and how many say nothing.
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    cache-mode: write
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,6 +78,9 @@ jobs:
         os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["windows-latest", "ubuntu-latest"]' || '["ubuntu-latest"]') }}
         python: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["3.11", "3.13", "3.14"]' || '["3.11", "3.14"]') }}
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    cache-mode: write
     timeout-minutes: 45  # the longest run took 22 minutes; without a limit a stuck run holds its runner for 6 hours
     env:
       XERSCOPE_REQUIRE: reference,p6-corpus
@@ -121,6 +132,9 @@ jobs:
     # than the baseline. The job summary gives what remains on every run, green or not. The baseline
     # itself only moves the wrong way with a justified line (values.yml).
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    cache-mode: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -139,18 +153,27 @@ jobs:
     # of the workflow): adding it later takes effect at the next of those.
     if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'move-only')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    cache-mode: none
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2  # the merge commit GitHub builds for the pull request, and its base parent
           persist-credentials: false
       - name: Every definition is the one the base has, wherever it now lives
-        # HEAD is the pull request merged into its base; HEAD^1 is the base it was merged into.
-        run: python3 scripts/same_code.py HEAD^1   # standard library only
+        # HEAD is the pull request merged into its base; HEAD^1 is the base it was merged into. The base's
+        # script judges it, as in values.yml. Standard library only.
+        run: |
+          git checkout HEAD^1 -- scripts/same_code.py
+          python3 -I scripts/same_code.py HEAD^1
 
   audit:
     # Known vulnerabilities in every locked dependency, extras and dev tools included.
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    cache-mode: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -171,6 +194,9 @@ jobs:
       matrix:
         java: ["21", "25"]  # both current LTS releases
     runs-on: windows-latest
+    permissions:
+      contents: read
+    cache-mode: write
     env:
       XERSCOPE_REQUIRE: reference,p6-corpus,mpxj
     steps:
@@ -190,7 +216,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: tests/reference/data
-          key: reference-${{ hashFiles('tests/reference/sources.py', 'tests/reference/fetch.py', 'tests/reference/fetch_p6_heldout.py') }}
+          key: reference-${{ hashFiles('tests/reference/sources.py', 'tests/reference/fetch.py', 'tests/reference/fetch_p6_heldout.py', 'tests/reference/mpxj_cpm.py') }}
       - run: uv run python tests/reference/fetch.py
       - run: uv run python tests/reference/fetch_p6_heldout.py
       - run: uv run xerscope sample --out data/sample
@@ -205,6 +231,9 @@ jobs:
     # The checkout of a pull request is its merge commit; its first parent is the base branch tip.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    cache-mode: none
     outputs:
       image: ${{ steps.diff.outputs.image }}
     steps:
@@ -227,6 +256,9 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.image == 'true') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    cache-mode: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -295,6 +327,9 @@ jobs:
     # oauth2-proxy and Pocket ID run on deploy/<name>/Dockerfile, built from this commit: the images
     # image.yml publishes once merged.
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    cache-mode: write
     env:
       XERSCOPE_PATH: ci0prefix0for0the0log0check
       XERSCOPE_AUTH_PATH: ci0auth0entry0for0the0log0check
@@ -372,7 +407,7 @@ jobs:
             cat status.txt
             grep -q -i -E "logged out|log in at|needslogin" status.txt
             docker compose logs "$node" > tailscale.log
-            ! grep -i "read-only file system" tailscale.log
+            if grep -i "read-only file system" tailscale.log; then echo "$node: a write to its root"; exit 1; fi
           done
       - name: The stack behind a TCP relay in tailscaled's place, each certificate from Pebble, through the relay
         run: |
@@ -630,7 +665,8 @@ jobs:
           for node in "$XERSCOPE_HOST 8443" "$XERSCOPE_AUTH_HOST 9443"; do
             read -r name port <<< "$node"
             greet "$name" "$port" -tls1_3 > tls13.txt
-            grep -q "New, TLSv1.3, " tls13.txt && grep -q "Verify return code: 0 (ok)" tls13.txt
+            grep -q "New, TLSv1.3, " tls13.txt
+            grep -q "Verify return code: 0 (ok)" tls13.txt
             grep -q "Server public key is 384 bit" tls13.txt
             if grep -q "New Session Ticket" tls13.txt; then echo "$name gives a session ticket"; exit 1; fi
             greet "$name" "$port" -tls1_2 > tls12.txt
@@ -649,7 +685,8 @@ jobs:
           grep -q "HTTP/1.1 429" codes.txt   # over it: refused before anything else
           flood "$XERSCOPE_AUTH_HOST" 9443 api/oidc/par > auth-codes.txt || true
           sort auth-codes.txt | uniq -c
-          grep -q "HTTP/1.1 404" auth-codes.txt && grep -q "HTTP/1.1 429" auth-codes.txt
+          grep -q "HTTP/1.1 404" auth-codes.txt
+          grep -q "HTTP/1.1 429" auth-codes.txt
           docker compose logs --no-color caddy > caddy.log
           grep '"status": 429,' caddy.log | tail -n 1 | grep -q '"Retry-After"'
           docker compose logs --no-color caddy-auth > caddy-auth.log
@@ -700,6 +737,7 @@ jobs:
   publish:
     # the images of this commit (image.yml), on a push of main or of a v* tag only, once every
     # job above passed: a red job, a skipped one or a pull request publishes nothing
+    cache-mode: write                             # image.yml asks for it: a narrower caller would stop the run
     needs: [lint, oracle-report, test, fitness, audit, crosscheck, container, deploy]
     # Each result is asked for by name: `changes` is skipped on a push, container needs it, and a
     # skipped job skips every job after it in the chain unless the condition calls a status
@@ -720,6 +758,10 @@ jobs:
       packages: write                             # push the images and the attestation to ghcr.io
       id-token: write                             # OIDC token behind the provenance attestation (Sigstore)
       attestations: write                         # store it with the repository's attestations
+    # one publish at a time, the others waiting their turn in the order their tests ended
+    concurrency:
+      group: publish
+      queue: max
     uses: ./.github/workflows/image.yml
     secrets:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}

@@ -76,3 +76,20 @@ def test_hand_written_blocks_are_kept_as_written():
     blocks = {"flows": "a | b\n\n`x`\n", "fixes": "anything\n"}
     text = codemap.codemap([], blocks, tests=ROOT / "tests")
     assert codemap.hand_written_blocks(text) == {**blocks, "hot-spots": codemap.EMPTY_BLOCK}
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<!-- hand-written:start flows -->\nkept\n<!-- hand-written:end flow -->\n",
+        "<!-- hand-written:start flows-->\nkept\n<!-- hand-written:end flows -->\n",
+        "<!-- hand-written:start flows -->\nkept\n",
+        "<!-- hand-written:start a -->\none\n<!-- hand-written:end a -->\n" * 2,
+    ],
+    ids=["another name at the end", "a mistyped start", "no end", "the same name twice"],
+)
+def test_a_marker_that_closes_no_block_stops_the_script(text):
+    """Rewriting would put "To write." in the place of the text under it."""
+    with pytest.raises(ValueError, match="hand-written:"):
+        codemap.hand_written_blocks(text)

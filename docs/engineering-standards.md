@@ -34,8 +34,8 @@ Security rows state the rule, never a gap in it. Gaps are reported privately (SE
 | EVD-01 | Every expected value names its origin with an oracle marker of a known kind. | ADR-0008; CONTRIBUTING.md | `tests/` | `tests/conftest.py` (unknown kind stops the run); `tests.yml:oracle-report` reports, gates nothing |
 | EVD-02 | Order of trust: P6 first (held-out corpus, P6 exports, P6 reports), then the official text of the standard, then MPXJ, then a hand calculation; xerscope's own output is never evidence. | ADR-0008 | every expected value | `tests/test_p6_heldout.py::test_share_of_values_identical_to_p6_never_drops`; Review |
 | EVD-03 | A computed value moves only with a test that fails before, passes after, and its evidence. | CONTRIBUTING.md rule 3; ADR-0008 | `src/` | `values.yml:value-justification`; `tests/test_check_value_justification.py` |
-| EVD-04 | A golden value that moves has its line in the pull request description. | ADR-0011 | `tests/golden/` | `tests/test_check_value_justification.py::test_a_moved_golden_value_needs_its_line`; `tests/test_characterization.py` |
-| EVD-05 | Ratchets only move up: `FLOORS`, mutation score, fitness, docstring debt. | ADR-0008, ADR-0012, ADR-0013 | `tests/`, `scripts/` | `tests/test_check_value_justification.py::test_a_floor_lowered_or_removed_fails_even_when_justified`; `tests/test_check_value_justification.py::test_a_test_ceiling_loosened_fails_even_when_justified`; `tests/test_mutation.py::test_lower_score_fails_even_with_more_mutants_killed`; `tests/test_fitness.py`; `tests/test_docstrings.py::test_docstring_debt_only_shrinks` |
+| EVD-04 | A golden value that moves has its line in the pull request description; a change of `tests/golden/pages.json` is reviewed from its diff. | ADR-0011 | `tests/golden/standards.json` | `tests/test_check_value_justification.py::test_a_moved_golden_value_needs_its_line`; `tests/test_characterization.py` |
+| EVD-05 | Ratchets only move up: `FLOORS`, mutation score, fitness, docstring debt. | ADR-0008, ADR-0012, ADR-0013 | `tests/`, `scripts/` | `tests/test_check_value_justification.py::test_a_floor_lowered_or_removed_fails_even_when_justified`; `tests/test_check_value_justification.py::test_a_test_ceiling_loosened_fails_even_when_justified`; `tests/test_mutation.py::test_lower_score_fails_even_with_more_mutants_killed`; `tests/test_fitness.py`; `tests/test_docstrings.py::test_docstring_debt_only_shrinks`; `tests/test_readable_code.py` |
 | EVD-06 | A behaviour no source settles is written down as an open question, not guessed. | CONTRIBUTING.md rule 2 | checks, CPM | `src/xerscope/crosscheck.py` (`UNRESOLVED`); Review |
 | EVD-07 | A technical change is presented as Problem / Options / Choice / Verification before it is coded; the decision becomes an ADR. | CONTRIBUTING.md; `docs/adr/README.md` | library, algorithm, CI, security, deployment | Review |
 
@@ -86,7 +86,7 @@ differ, what 26.8 computes is the reference (section 10, D1).
 | COD-02 | Cognitive and cyclomatic complexity at most 15, maintainability rank A; the debt never grows. | CONTRIBUTING.md, Reading 2; ADR-0012 | `src/` | `tests.yml:fitness`; `scripts/fitness.py`; `tests/test_fitness.py` |
 | COD-03 | A docstring says what comes out, 12 lines at most, and names only files and names that exist. | CONTRIBUTING.md, Reading 3 | `src/` | `tests/test_docstrings.py::test_no_new_docstring_over_the_limit`; `tests/test_docstrings.py::test_docstrings_cite_names_and_files_that_exist` |
 | COD-04 | No dead code. | CONTRIBUTING.md, Verification | `src/` | `tests.yml:lint` (vulture) |
-| COD-05 | One function does one thing; one or two levels of nesting; nothing clever where plain works; whole-word names with their unit. | CONTRIBUTING.md, Readable code and Names | every line written or touched | Review |
+| COD-05 | One function does one thing; one or two levels of nesting; nothing clever where plain works; whole-word names with their unit. | CONTRIBUTING.md, Readable code and Names | every line written or touched | `tests/test_readable_code.py` (nesting, nested comprehensions and conditionals, one-letter names, `df`, hidden built-ins, yes/no names; debts that only go down); Review |
 | COD-06 | A rewrite for readability changes no result and states the proof. | CONTRIBUTING.md, Reading 6 | `src/` | `tests/test_characterization.py`; `scripts/same_code.py`; Review |
 | COD-07 | Read what exists before writing: reuse the named helpers (populations, `flagged_activities`, `ui.table`, `csv_download`, chart helpers). | CONTRIBUTING.md rule 5 | `src/` | `scripts/duplication.py`; Review |
 | COD-08 | No new dependency without a reason stated in the pull request. | CONTRIBUTING.md rule 4 | `pyproject.toml`, `uv.lock` | Review |
@@ -102,6 +102,7 @@ differ, what 26.8 computes is the reference (section 10, D1).
 | TST-05 | Mutation score per module never drops. | ADR-0013 | modules in `tests/mutation_baseline.json` | `mutation.yml:mutation`; `scripts/mutation.py`; `tests/test_mutation.py`; a lowered baseline: `values.yml:value-justification` |
 | TST-06 | No real schedule in a test: files are built in code or downloaded, checksum-pinned and never vendored. | ADR-0014 | `tests/` | `tests.yml:lint` (no tracked `.xer`, `.parquet`, `.csv`, `.xls(x)`); `tests/reference/sources.py` |
 | TST-07 | A bug fix starts with the test that reproduces it, red before the fix. | CONTRIBUTING.md | `tests/` | `values.yml:value-justification` for moved values; Review |
+| TST-08 | A test that fixes a value is written blind (source, contract and public API only), and a new or rewritten test is proven by a planted defect, named in the pull request. | CONTRIBUTING.md, Verification; ADR-0013 | `tests/` | `.github/pull_request_template.md` (checklist); Review |
 
 ## 7. Security
 
@@ -120,6 +121,7 @@ differ, what 26.8 computes is the reference (section 10, D1).
 | SEC-09 | Static and dependency scanning on every pull request: CodeQL, Bandit (medium and high), pip-audit. | ADR-0028 | `src/`, `uv.lock` | `codeql.yml:analyze`; `tests.yml:audit` |
 | SEC-10 | Zero known HIGH or CRITICAL finding with a fix, and no scan exception kept. | ADR-0028 | images | `tests/test_docker.py::test_no_scan_exception_is_kept_and_the_derived_images_carry_their_fixes`; `scanner.yml:trivy`; `scanner.yml:published` |
 | SEC-11 | The memory of the time axes is bounded: a file beyond the limit is refused at load or by the recalculation. | ADR-0002 (CWE-770) | `xer/calendar.py`, `xer/validate.py` | `tests/test_audit_edges_xer.py::test_a_file_whose_axes_would_fill_the_memory_is_refused_at_load` |
+| SEC-12 | The app runs in CI behind the whole stack, with a passkey sign-in; the run is apart from `tests.yml` and gates no publish. | ASVS 5.0.0 V6, V7; ADR-0031 | `deploy/` | `signed-in.yml:signed-in`; `scripts/signed_in.py` |
 
 ### 7.2 Supply chain
 
@@ -146,6 +148,7 @@ surface not yet guarded are in section 11.
 | PRIV-03 | Containers: the public identity node shares no network with the app. | ADR-0031 | `deploy/compose.yaml` | `tests/test_docker.py::test_the_public_identity_node_shares_no_network_with_the_app` |
 | PRIV-04 | Identity: Pocket ID answers only through its secret entry or the reader's pass. | ADR-0031 | `deploy/` | `tests/test_docker.py::test_pocket_id_answers_only_through_its_secret_entry_or_its_pass` |
 | PRIV-05 | App: files are read only under the allowed root (SEC-05). | ADR-0029 | Files window | `tests/test_folder_root.py` |
+| PRIV-06 | CI: every job declares its permissions and its cache access; no secret is in a job's or a workflow's environment. | section 7.3 | `.github/workflows/` | `tests/test_docker.py::test_every_job_declares_its_permissions_and_its_cache_access`; `tests/test_docker.py::test_no_secret_is_given_to_a_whole_job` |
 
 ### 7.4 Accessibility
 
@@ -178,7 +181,7 @@ read.
 | DEL-02 | Author and committer are the contributor's own; no tool attribution in commits, title or description. | CONTRIBUTING.md | commits, pull requests | `attribution.yml:attribution` |
 | DEL-03 | A pull request description follows the template: problem, change, verification, moved values. | CONTRIBUTING.md | pull requests | `values.yml:value-justification`; `.github/pull_request_template.md` |
 | DEL-04 | The whole suite, lint, format, Bandit and vulture pass before a pull request; what was run is reported. | CONTRIBUTING.md, Verification | pull requests | `tests.yml:test`; `tests.yml:lint`; `tests.yml:audit` |
-| DEL-05 | GitHub Actions in `tests.yml` are pinned by full commit SHA, tag in the comment. | SECURITY.md; ADR-0026 | `tests.yml` | `tests/test_docker.py::test_ci_cannot_pass_by_skipping_its_evidence` |
+| DEL-05 | Every action of every workflow is pinned by full commit SHA, tag in the comment. | SECURITY.md; ADR-0026 | `.github/workflows/` | `tests/test_docker.py::test_every_workflow_action_is_pinned_by_commit_sha` |
 | DEL-06 | A pull request is reviewable: one subject, about 400 lines. | CONTRIBUTING.md | pull requests | Review |
 
 ## 9. Data privacy
@@ -198,7 +201,7 @@ breaks; a rule held by Review only is listed last.
 | Guard | Rules |
 |---|---|
 | `tests.yml:lint` | COD-01, COD-04, TST-06, PRV-01 |
-| `tests.yml:test` (whole suite) | EVD-02, EVD-04, DOM-01, DOM-02, DOM-04, DOM-05, DOM-06, DOM-07, DOM-08, ARC-01, ARC-02, ARC-03, ARC-04, ARC-05, ARC-06, COD-02, COD-03, COD-06, TST-02, TST-03, TST-04, TST-05, SEC-02, SEC-03, SEC-04, SEC-05, SEC-06, SEC-07, SEC-08, SEC-10, SEC-11, SUP-01, SUP-02, SUP-03, SUP-04, SUP-05, PRIV-01, PRIV-02, PRIV-03, PRIV-04, PRIV-05, ACC-01, DEL-05, EVD-05 |
+| `tests.yml:test` (whole suite) | EVD-02, EVD-04, DOM-01, DOM-02, DOM-04, DOM-05, DOM-06, DOM-07, DOM-08, ARC-01, ARC-02, ARC-03, ARC-04, ARC-05, ARC-06, COD-02, COD-03, COD-06, TST-02, TST-03, TST-04, TST-05, SEC-02, SEC-03, SEC-04, SEC-05, SEC-06, SEC-07, SEC-08, SEC-10, SEC-11, COD-05, SUP-01, SUP-02, SUP-03, SUP-04, SUP-05, PRIV-01, PRIV-02, PRIV-03, PRIV-04, PRIV-05, ACC-01, DEL-05, EVD-05, PRIV-06 |
 | `tests.yml:fitness` | COD-02 |
 | `tests.yml:audit` | SEC-09, DEL-04 |
 | `tests.yml:crosscheck` | DOM-07 |
@@ -209,7 +212,8 @@ breaks; a rule held by Review only is listed last.
 | `scanner.yml:trivy`, `scanner.yml:published` | SEC-10 |
 | `mutation.yml:mutation` (weekly) | TST-05 |
 | `accessibility.yml:accessibility` (weekly) | ACC-01 |
-| Review only | EVD-06, EVD-07, DOM-03, ARC-07, COD-05, COD-07, COD-08, TST-01, SEC-01, DEL-01, DEL-06, PRV-02 |
+| `signed-in.yml:signed-in` | SEC-12 |
+| Review only | EVD-06, EVD-07, DOM-03, ARC-07, COD-07, COD-08, TST-01, TST-08, SEC-01, DEL-01, DEL-06, PRV-02 |
 
 ### 10.2 Where sources differ (settled 2026-12-14)
 
@@ -221,10 +225,10 @@ working rules; an ADR wins over both for what it decided.
 |---|---|---|
 | D1 | P6 reference: CONTRIBUTING.md rule 2 names P6 Professional 24; the working rules name 24 and 26.8 with 26.8 as reference; the held-out corpus is P6 23.12.1 (ADR-0008); P6-01, P6-10a/b are held to a 26.8 report. | Maintainer decision: where 24 and 26.8 differ, what 26.8 computes is the reference (DOM-01); 26.8 reports are P6 evidence under EVD-02. |
 | D2 | Order of trust: ADR-0008 puts P6 first; the working rules put "a P6 reading by the maintainer" first and the official text before Oracle help; the draft put the maintainer's decision first. | ADR-0008 (EVD-02). A maintainer's P6 reading is P6 evidence; a maintainer's decision settles an open question (EVD-06), it is not evidence of a value. |
-| D3 | Oracle kinds: `tests/conftest.py` accepts five (`p6`, `mpxj`, `standard`, `property`, `characterization`); the stabilisation plan adds `hand` and `differential`. | Five kinds stand (EVD-01); the two new kinds are ADP-07. |
+| D3 | Oracle kinds: the stabilisation plan adds `hand` and `differential` to `p6`, `mpxj`, `standard`, `property` and `characterization`. | `tests/conftest.py` accepts the seven (EVD-01); `differential` is no evidence for a value (EVD-02). |
 | D4 | Bandit: the working rules run it unpinned; CONTRIBUTING.md and `tests.yml:audit` pin 1.9.4. | Pinned (SUP-03). |
 | D5 | vulture: the draft listed it as "adopted, when the app is rewritten"; `tests.yml:lint` runs it. | Enforced (COD-04). |
-| D6 | SHA pinning: SECURITY.md says all Actions are pinned by SHA; the guard reads `tests.yml` only, and `codeql.yml` and `scorecard.yml` through their own test. | DEL-05 covers what is guarded; the other workflows are ADP-10. |
+| D6 | SHA pinning: SECURITY.md says all Actions are pinned by SHA; the guard once read `tests.yml` only. | DEL-05 covers every workflow (settled). |
 
 ## 11. Adopted, not enforced
 
@@ -233,23 +237,19 @@ The planned guard names the item of the remediation queue that brings it.
 
 | ID | Rule | Source | Applies to | Planned guard |
 |---|---|---|---|---|
-| ADP-01 | Data of a closed or idle session is kept no longer than needed; caches are bounded and hold nothing of a file process-wide. | ASVS 5.0.0 7.3.1, 7.3.2, 14.2.2, 14.2.7, 15.4.1; CWE-226, CWE-400, CWE-524, CWE-770 | app | ADR-0051 (closed tabs); ADR-0031 (a refused session, `tests/test_sign_in.py`); a test that no process-wide cache takes an argument |
+| ADP-01 | Data of a closed or idle session is kept no longer than needed; caches are bounded and hold nothing of a file process-wide. | ASVS 5.0.0 7.3.1, 7.3.2, 14.2.2, 14.2.7, 15.4.1; CWE-226, CWE-400, CWE-524, CWE-770 | app | ADR-0051 (closed tabs); ADR-0031 (a refused session, `tests/test_sign_in.py`); `tests/test_audit_edges_app.py::test_no_function_that_takes_an_argument_is_cached_for_the_whole_process` holds the process-wide caches |
 | ADP-02 | Session management and authorization meet ASVS 5.0.0 V7 and V8 at level 2, each requirement with its test. | ASVS 5.0.0 V7, V8; ADR-0031 | app, `deploy/` | one test per requirement, listed against its ASVS id |
 | ADP-03 | The web framework's security settings are set explicitly, not left to its defaults. | ASVS 5.0.0 V3, V13 | app configuration | a test that pins each setting |
-| ADP-04 | File and request text is escaped in one place before it reaches Markdown or chart HTML. | ASVS 5.0.0 V1, V3; CWE-79 | `app/base/ui.py`, `viz/` | one escaping helper and a test over every sink |
+| ADP-04 | File and request text is escaped in one place before it reaches Markdown or chart HTML. | ASVS 5.0.0 V1, V3; CWE-79 | `app/base/ui.py`, `viz/` | one escaping helper and a test over every sink; `tests/test_untrusted_text.py::test_no_page_draws_a_link_from_the_text_of_a_file` holds the pages as the demo series opens them |
 | ADP-05 | Secret scanning of the whole history (gitleaks), workflow lint (zizmor), Dockerfile lint (hadolint), passive dynamic scan of the served stack (OWASP ZAP baseline). | ADR-0028 (extension); stabilisation plan 2026-12-09 | repository, `deploy/` | one CI step each |
-| ADP-06 | The app runs in CI behind the whole stack, with a passkey sign-in. | ASVS 5.0.0 V6, V7 | `tests.yml:deploy` | a CI step that signs in |
-| ADP-07 | Oracle kinds `hand` and `differential`; every test carries a marker; the count of unmarked tests only goes down. | ADR-0008; stabilisation plan 2026-12-09 | `tests/` | `tests/conftest.py` and a ratchet in `scripts/oracle_report.py` |
-| ADP-08 | A test that fixes a value is written blind (source, contract and public API only), and a new or rewritten test is proven by a planted mutant. | CONTRIBUTING.md; ADR-0013 | `tests/` | per-test mutation in the review checklist |
+| ADP-07 | Every test carries an oracle marker. | ADR-0008; stabilisation plan 2026-12-09 | `tests/` | `tests/test_oracle_marker_ceiling.py` already holds the count of unmarked tests, which only goes down; the row moves when it reaches zero |
 | ADP-09 | No self-satisfied test: no expected value computed by the code under test, no `any`/`all` over a list that may be empty, no swallowed exception, no "does not crash" alone, no golden regenerated by the test, no threshold so wide that anything passes. | ADR-0008; test audit 2026-12-09 | `tests/` | a syntax check of `tests/` for these forms |
-| ADP-10 | Every action of every workflow is pinned by full commit SHA. | SECURITY.md; ADR-0026 | `.github/workflows/` | extend DEL-05's test to all workflows |
-| ADP-11 | Least privilege, CI: every job declares `permissions:` and its cache mode; a write scope, an OIDC token or a secret sits with the step that uses it. | section 7.3 | `.github/workflows/` | tests on each job's permissions, cache and secret scope |
 | ADP-12 | Least privilege, GitHub settings: publishing needs the protected environment and a tag only the admin role creates; squash only; unused features off. | section 7.3 | repository settings | a weekly read-only settings job; yearly Review of collaborators and apps |
 | ADP-13 | Least privilege, containers: each service has its own uid, joins only the networks it dials and listens only where its client dials; bounded memory and PIDs. | section 7.3 | `deploy/compose.yaml` | an exact-membership network test; the reachability step of `tests.yml:deploy` |
 | ADP-14 | Least privilege, identity: only the routes a browser flow uses are published; administration answers only the admin; no long-lived admin credential; every key has an end date. | section 7.3; ADR-0031 | `deploy/` | route tests in `tests/test_docker.py`; the tailnet policy's own tests; yearly Review |
 | ADP-15 | Least privilege, app: a per-reader feature names its readers and fails closed; outputs are created 0600 in 0700 folders; off the loopback the app starts locked. | section 7.3 | app, CLI | tests in `tests/test_sign_in.py` and `tests/test_cli.py` |
 | ADP-16 | Least privilege, host: root jobs are scheduled tasks and SSH stays off; data drops use a non-admin account; each secret is readable by its one reader; secrets renewed yearly. | section 7.3 | `docs/deploy.md`, host | tests on the deployment guide; yearly Review on the host |
 | ADP-17 | Least privilege, tooling: tests and scripts start from a stripped environment; every build input is pinned by digest or hash; a gate runs the base branch's copy of its checker. | section 7.3 | `tests/`, `scripts/`, `Dockerfile*` | an isolation test with CI canaries; pin tests for each build input |
-| ADP-18 | Documents ASVS level 2 asks for: authorization rules, data classification, log inventory, key and cryptographic inventory, remediation time frames, recovery objectives (RTO, RPO). | ASVS 5.0.0 V1–V16 documentation requirements; Regulation 2024/2690 annex 4, 12 | `docs/` | a link test from this page to each document |
+| ADP-18 | Documents ASVS level 2 asks for: authorization rules, data classification, log inventory, key and cryptographic inventory (all four in [security.md](security.md)), remediation time frames ([SECURITY.md](../SECURITY.md)), recovery objectives (RTO, RPO: not written, [open](rewrite-study.md)). | ASVS 5.0.0 V1–V16 documentation requirements; Regulation 2024/2690 annex 4, 12 | `docs/` | `tests/test_engineering_standards.py::test_the_documents_asvs_asks_for_are_linked_and_hold_their_section` holds the links; the recovery objectives remain |
 | ADP-19 | Work and memory per session are bounded (checks per standard). | ASVS 5.0.0 V2, V5; CWE-400 | app, `xer/calendar.py` | limit tests at the boundary (limit, limit + 1) |
 | ADP-20 | Uploads stay in the session's memory; xerscope's own code writes none to disk. | SECURITY.md; ADR-0017 | app | a test that uploads a file and finds nothing new on disk |

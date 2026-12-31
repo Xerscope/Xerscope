@@ -3,16 +3,19 @@
 The browser run itself is the workflow accessibility.yml; nothing here opens a browser.
 """
 
+import ast
 import hashlib
 import re
 import sys
 import tomllib
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from accessibility import judge, main, markdown  # noqa: E402
+from accessibility import PAGES, judge, main, markdown  # noqa: E402
 
 KNOWN_FOR_TESTS = {("list", "stSidebarNavItems"): "the menu's markup", ("target-size", "stMultiSelect"): "a button"}
 
@@ -126,3 +129,19 @@ def test_the_windows_job_runs_on_pull_requests_that_touch_the_app_and_gates_noth
              "scripts/windows_check.py"]  # fmt: skip
     assert [steps.index(step) for step in order] == sorted(steps.index(step) for step in order)
     assert "windows.yml" not in (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+
+
+@pytest.mark.oracle("property")
+def test_the_accessibility_run_opens_every_page_the_app_declares():
+    """ACC-01, every page. PAGES is written by hand: it is compared with the app's st.Page calls. One page
+    is left out, My sessions (app/access/sign_in.py): it is shown to a signed-in reader only, and the run has none."""
+    declared = {}
+    for path in sorted((ROOT / "src" / "xerscope" / "app").rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call) and ast.unparse(node.func) == "st.Page":
+                name = Path(node.args[0].right.value).stem
+                is_default = any(keyword.arg == "default" for keyword in node.keywords)
+                declared[name] = "" if is_default else name
+    assert declared, "no st.Page call was read"
+    del declared["sessions"]
+    assert set(declared.values()) == set(PAGES)

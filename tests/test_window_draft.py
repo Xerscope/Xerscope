@@ -260,7 +260,7 @@ def _draft(files):
     return WindowDraft(has_series=True, files=files)
 
 
-@pytest.mark.oracle("standard")
+@pytest.mark.oracle("characterization")
 @pytest.mark.parametrize(
     ("files", "store", "expected"),
     [

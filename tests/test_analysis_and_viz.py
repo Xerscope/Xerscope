@@ -1,7 +1,8 @@
 """Standards on the demo series: each deliberate finding of the generator must be found.
 
-sample.py documents what it plants; these tests check the analysis finds exactly that,
-independently of how the rules are written.
+sample.py documents what it plants; these tests check the analysis finds that,
+independently of how the rules are written. The exact counts of the high duration, negative
+float, missing logic and baseline execution checks are in tests/test_demo_counts_blind.py.
 """
 
 import re
@@ -39,7 +40,6 @@ from xerscope.viz.gantt import ACTIVITIES_COLUMNS
 
 def test_planted_lead_open_end_and_missing_resources(store):
     assert run_on_store(store, 0, "DCMA-02").numerator == 1  # E1040 -> E1050 is FS -3 d
-    assert "K5040" in codes(run_on_store(store, 0, "DCMA-01"))  # no successor
     assert codes(run_on_store(store, 0, "P6-11")) == ["E1050", "K5040"]
 
 
@@ -51,33 +51,20 @@ def test_planted_constraints(store):
     assert codes(run_on_store(store, 0, "P6-03")) == ["P2040", "X4050"]
 
 
-def test_planted_high_duration(store):
-    assert "P2030" in codes(run_on_store(store, 0, "DCMA-08"))  # 60 days
-
-
-def test_negative_float_appears_after_vendor_delay(store):
-    before = run_on_store(store, 4, "DCMA-07")
-    after = run_on_store(store, 5, "DCMA-07")
-    assert before.numerator == 0 and after.numerator > 0 and after.status == "fail"
-
-
 def test_invalid_actual_date_from_week_6(store):
     assert codes(run_on_store(store, 5, "P6-10b")) == []
     assert codes(run_on_store(store, 6, "P6-10b")) == ["C3010"]
 
 
-def test_baseline_execution(store):
-    first = run_on_store(store, 0, "DCMA-14")
-    assert first.status == "n/a"  # nothing due at the baseline date
-    late = run_on_store(store, len(store) - 1, "DCMA-14")
-    assert 0 < late.value < 1  # the slow activities finish after their baseline
+def test_baseline_execution_is_not_applicable_at_the_baseline_date(store):
+    assert run_on_store(store, 0, "DCMA-14").status == "n/a"  # nothing due at the baseline date
 
 
 def test_health_history_is_long_format(store):
     h = health_history(store, STANDARDS["DCMA"], Baseline.from_snapshot(store.first))
     assert len(h) == 14 * len(store)  # DCMA 14-Point
     neg = h[h["id"] == "DCMA-07"].set_index("snapshot_idx")["found"]
-    assert neg[4] == 0 and neg[5] > 0
+    assert neg[4] == 0 and neg[5] == 5  # the five of test_demo_counts_blind.py
 
 
 def test_gantt_rows_on_the_demo_series(store):
@@ -119,6 +106,8 @@ def test_gantt_compare_with_no_common_tasks(store):
     other = store.first.activities.assign(task_code=lambda f: "ZZ-" + f["task_code"].astype(str))
     tasks = s.activities.assign(category=categorise(s.activities))
     rows = gantt_rows(tasks, rollup(s), compare=other, snapshot=s)
+    drawn = [r["code"] for r in rows if r["kind"] == "task"]
+    assert sorted(drawn) == sorted(s.activities["task_code"])  # the next line holds on no row at all
     assert all(r["cmp_finish"] is None and r["shift_wd"] is None for r in rows if r["kind"] == "task")
 
 

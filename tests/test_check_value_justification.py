@@ -223,7 +223,7 @@ def test_measures_fitness_reports_without_checking_are_free():
     assert cvj.check({FITNESS: (baseline(), json.dumps(head))}, "") == ([], [])
 
 
-def test_a_new_module_counts_from_zero_and_rank_a_and_a_removed_one_is_free():
+def test_a_new_module_is_held_to_the_new_module_rule_and_a_removed_one_is_free():
     new = json.loads(baseline())
     new["modules"]["viz/new.py"] = {"mi": 9.0, "mi_rank": "C", "cc_max": 20, "cc_over_15": 1, "clones": 0}
     assert cvj.check({FITNESS: (baseline(), json.dumps(new))}, "") == (
@@ -246,6 +246,30 @@ def test_the_baseline_is_watched_owned_and_blocking():
     job = workflow[workflow.index("\n  fitness:") :]
     job = job[: job.index("\n  audit:")]
     assert "continue-on-error" not in job and "--check tests/fitness_baseline.json" in job
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(("maximum", "needs_a_line"), [(15, False), (16, True)])
+def test_a_new_module_has_free_functions_up_to_15(maximum, needs_a_line):
+    """ADR-0012, the rule scripts/fitness.py applies to a new module: rank A, no function above 15, no clone."""
+    head = json.loads(baseline())
+    head["modules"]["viz/new.py"] = {"mi_rank": "A", "cc_max": maximum, "cognitive_max": 1, "cc_over_15": 0}
+    missing = cvj.check({FITNESS: (baseline(), json.dumps(head))}, "")[1]
+    assert missing == ([f"fitness/viz/new.py.cc_max: absent -> {maximum} — <source>"] if needs_a_line else [])
+
+
+@pytest.mark.oracle("property")
+def test_the_row_of_a_module_that_is_still_in_src_needs_its_lines_to_go():
+    """Without its row, a module is only held to the rule of a new one: what it carried is no longer held."""
+    without = json.loads(baseline())
+    del without["modules"]["analysis/schedule/cpm.py"]
+    files = {FITNESS: (baseline(), json.dumps(without))}
+    assert cvj.check(files, "", modules={"analysis/schedule/cpm.py"})[1] == [
+        f"fitness/analysis/schedule/cpm.py.{measure}: {old} -> absent — <source>"
+        for measure, old in (("cc_max", 12), ("cc_over_15", 0), ("clones", 0), ("mi_rank", '"A"'))
+    ]
+    assert cvj.check(files, "", modules=set())[1] == []
+    assert "analysis/schedule/cpm.py" in cvj.source_modules()
 
 
 MUTATION = "tests/mutation_baseline.json"
@@ -290,6 +314,37 @@ def test_a_module_that_leaves_the_mutation_baseline_needs_its_line_and_a_new_one
 
 def marker_ceiling(value):
     return f"MAX_UNMARKED = {value}\n"
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "later",
+    [
+        'FLOORS = {"H1": 0.5}',
+        'FLOORS["H1"] = 0.5',
+        "FLOORS.update(H1=0.5)",
+        'FLOORS.pop("H1")',
+        'FLOORS |= {"H1": 0.5}',
+        'del FLOORS["H1"]',
+    ],
+)
+def test_a_floor_changed_after_its_dict_fails(later):
+    """The value the test reads is the last one, not the dict literal this script reads."""
+    files = {FLOORS: (floors_file(H1=0.99), floors_file(H1=0.99) + later + "\n")}
+    assert cvj.check(files, "") == (["FLOORS: bound or changed in more than one place"], [])
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("later", ["for name, floor in FLOORS.items():\n    pass", 'FLOORS.get("H1")'])
+def test_a_floor_only_read_passes(later):
+    files = {FLOORS: (floors_file(H1=0.99), floors_file(H1=0.99) + later + "\n")}
+    assert cvj.check(files, "") == ([], [])
+
+
+@pytest.mark.oracle("property")
+def test_the_floors_of_the_repository_are_bound_once():
+    head = (ROOT / FLOORS).read_text(encoding="utf-8")
+    assert cvj.check({FLOORS: (head, head)}, "") == ([], [])
 
 
 @pytest.mark.oracle("property")

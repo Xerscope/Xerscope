@@ -796,15 +796,16 @@ Le workflow [`image.yml`](../.github/workflows/image.yml) publie cinq images sou
 `xerscope-caddy`, `xerscope-tailscale`, `xerscope-oauth2-proxy` et `xerscope-pocket-id`. Il ne s'exécute que comme dernière
 tâche (`publish`) du workflow `tests`, lors d'une poussée sur `main` ou de la poussée d'une
 étiquette git `v*`. Il ne s'exécute que lorsque huit tâches ont réussi : `lint`, `oracle-report`,
-`test`, `fitness`, `audit`, `crosscheck`, `container` et `deploy`. Le tableau 20 liste les règles
-d'étiquetage.
+`test`, `fitness`, `audit`, `crosscheck`, `container` et `deploy`. La tâche nomme l'environnement GitHub `publish` : un relecteur obligatoire défini sur
+celui-ci, réglage que les fichiers ne montrent pas, fait attendre une approbation à chaque publication. Le tableau 20
+liste les règles d'étiquetage.
 
 **Tableau 20.** Règles d'étiquetage des images publiées
 
 | Étiquette | Règle | Remarques |
 |---|---|---|
 | `latest` | `type=raw,value=latest,enable={{is_default_branch}}` | Évolue avec `main`, et passe à une étiquette de version `vX.Y.Z` (`latest=auto` de l'action : aucun `flavor` n'est défini), pas à une préversion comme `vX.Y.Z-rc.1`. Une version coupée sur un commit plus ancien la ramène en arrière jusqu'à la poussée suivante sur `main` |
-| `X.Y.Z` | `type=semver,pattern={{version}}` sur une étiquette git `vX.Y.Z` | Aucune étiquette de ce type n'existe : aucune version publiée n'existe. Rien ne vérifie que l'étiquette se trouve sur `main` |
+| `X.Y.Z` | `type=semver,pattern={{version}}` sur une étiquette git `vX.Y.Z` | Aucune étiquette de ce type n'existe : aucune version publiée n'existe. La tâche s'arrête sur une étiquette dont le commit n'est pas sur `main` |
 | `sha-<short>` | `type=sha` | Chaque construction |
 
 Un paquet sur ghcr.io est privé lors de sa première publication, et l'analyse quotidienne du dépôt

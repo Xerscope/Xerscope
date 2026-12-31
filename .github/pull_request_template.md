@@ -31,6 +31,7 @@ uvx bandit@1.9.4 -r src -ll
 
 - [ ] No real schedule, activity name, project code, company name or file path in the diff, the tests or this description
 - [ ] A moved number comes with a test that fails before and passes after, and its evidence (P6 export, held-out corpus, MPXJ, hand calculation)
+- [ ] Each new or rewritten test: its expected value written from the source without reading the code, and the test seen failing on a planted defect, named under Verification
 - [ ] `tests/golden/standards.json` unchanged, or its diff reviewed and each moved value justified above (`ID: old -> new — source`); `tests/golden/pages.json` unchanged, or its diff reviewed
 - [ ] No `FLOORS` value lowered in `tests/test_p6_heldout.py`; a raised one justified above
 - [ ] Each function written or modified reads without help: one role, a name that says it, two levels of nesting at most, whole-word names (CONTRIBUTING.md, Readable code)

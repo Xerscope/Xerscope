@@ -13,7 +13,9 @@ description, copied from what this script prints and completed with its evidence
 ``old`` and ``new`` are written as JSON (``absent`` for a value added or removed). Prose fields
 of a standard (name, description, source) are not values. In tests/fitness_baseline.json only a
 measure that gets worse needs a line (a count or a maximum that goes up, a maintainability rank
-that drops, as scripts/fitness.py reads them): an improvement is free. In tests/mutation_baseline.json
+that drops, as scripts/fitness.py reads them): an improvement is free. A new module needs one only
+where it breaks fitness.py's rule for a new module, and a measure that leaves the baseline needs one
+while its module is still in src/xerscope. FLOORS is bound once. In tests/mutation_baseline.json
 only a share of killed mutants that falls, or a module removed, needs a line, as scripts/mutation.py
 compares them. CEILINGS, MAX_NESTING, MAX_UNMARKED, MAX_DEBT, MAX_LINES, FOLDER_LIMIT and LONG of the
 tests take no line: a rise, a removed ceiling or an added docstring fails. The tables of allowances
@@ -50,6 +52,11 @@ CEILING_NAMES = {
 # as scripts/fitness.py: measures it reports without checking, and the order of the ranks
 FITNESS_UNCHECKED = frozenset({"mi", "near_clones", "import_contracts"})
 RANKS = "ABC"
+LIMIT = 15
+MAXIMA = frozenset({"cc_max", "cognitive_max"})
+SOURCE_DIR = "src/xerscope"
+# the dict methods that change it
+DICT_MUTATORS = frozenset({"update", "pop", "popitem", "setdefault", "clear", "__setitem__", "__delitem__", "__ior__"})
 
 
 def _show(value) -> str:
@@ -143,13 +150,23 @@ def fitness_values(text: str | None) -> dict[str, str]:
     }
 
 
-def _worse(key: str, old: str, new: str) -> bool:
-    """A fitness measure went the wrong way; one that is new counts from 0, or from rank A."""
+def _is_over_new_module_limit(measure: str, value) -> bool:
+    """What a measure without a former value may hold: rank A, maxima up to 15, every count 0."""
+    if measure == "mi_rank":
+        return value != "A"
+    return value > (LIMIT if measure in MAXIMA else 0)
+
+
+def _worse(key: str, old: str, new: str, modules: frozenset[str] | set[str]) -> bool:
+    """A fitness measure went the wrong way, or left the baseline while its module is still there."""
+    name, measure = key.removeprefix("fitness/").rsplit(".", 1)
     if new == ABSENT:
-        return False  # a module removed
-    if key.endswith(".mi_rank"):
-        return RANKS.index(json.loads(new)) > (0 if old == ABSENT else RANKS.index(json.loads(old)))
-    return json.loads(new) > (0 if old == ABSENT else json.loads(old))
+        return name in modules
+    if old == ABSENT:
+        return _is_over_new_module_limit(measure, json.loads(new))
+    if measure == "mi_rank":
+        return RANKS.index(json.loads(new)) > RANKS.index(json.loads(old))
+    return json.loads(new) > json.loads(old)
 
 
 def _lower_share(old: str, new: str) -> bool:
@@ -188,6 +205,21 @@ def justified(body: str) -> set[str]:
         if match and is_source(match.group(2)):
             out.add(match.group(1))
     return out
+
+
+def floor_bindings(text: str | None) -> int:
+    """How many places of the Python source bind FLOORS, write into it or take a method that changes it."""
+
+    def is_floors(node) -> bool:
+        return isinstance(node, ast.Name) and node.id == "FLOORS"
+
+    count = 0
+    for node in ast.walk(ast.parse(text or "")):
+        if is_floors(node) or (isinstance(node, ast.Subscript) and is_floors(node.value)):
+            count += not isinstance(node.ctx, ast.Load)
+        elif isinstance(node, ast.Attribute) and is_floors(node.value):
+            count += node.attr in DICT_MUTATORS
+    return count
 
 
 def lowered_floors(old_text: str | None, new_text: str | None) -> list[str]:
@@ -237,19 +269,24 @@ def values(path: str, text: str | None) -> dict[str, str]:
     return standard_values(path.removeprefix(STANDARDS_DIR).removesuffix(".toml"), text)
 
 
-def is_free(path: str, key: str, old: str, new: str) -> bool:
+def is_free(path: str, key: str, old: str, new: str, modules: frozenset[str] | set[str]) -> bool:
     """A baseline moved the right way needs no line; every other moved value needs one."""
     if path == FITNESS:
-        return not _worse(key, old, new)
+        return not _worse(key, old, new, modules)
     if path == MUTATION:
         return not _lower_share(old, new)
     return False
 
 
-def check(files: dict[str, tuple[str | None, str | None]], body: str) -> tuple[list[str], list[str]]:
+def check(
+    files: dict[str, tuple[str | None, str | None]], body: str, modules: frozenset[str] | set[str] = frozenset()
+) -> tuple[list[str], list[str]]:
     """(loosened ratchets, missing justification lines) for ``{path: (base text, head text)}``,
-    None standing for a file absent on that side. No line lifts a loosened ratchet."""
+    None standing for a file absent on that side. ``modules`` are those of src/xerscope at the head.
+    No line lifts a loosened ratchet."""
     loosened = lowered_floors(*files.get(FLOORS_FILE, (None, None)))
+    if floor_bindings(files.get(FLOORS_FILE, (None, None))[1]) > 1:
+        loosened.append("FLOORS: bound or changed in more than one place")
     loosened += added_long_docstrings(*files.get(DOCSTRINGS, (None, None)))
     done = justified(body)
     missing = []
@@ -258,7 +295,7 @@ def check(files: dict[str, tuple[str | None, str | None]], body: str) -> tuple[l
             loosened += raised_ceilings(path, old_text, new_text)
             continue
         for key, old, new in moved(values(path, old_text), values(path, new_text)):
-            if not is_free(path, key, old, new) and f"{key}: {old} -> {new}" not in done:
+            if not is_free(path, key, old, new, modules) and f"{key}: {old} -> {new}" not in done:
                 missing.append(f"{key}: {old} -> {new} — {PLACEHOLDER}")
     return loosened, missing
 
@@ -276,6 +313,16 @@ def _read(path: str) -> str | None:
         return None
 
 
+def source_modules() -> set[str]:
+    """The modules of src/xerscope in the working tree, as the fitness baseline names them."""
+    found = set()
+    for folder, _, names in os.walk(SOURCE_DIR):
+        for name in names:
+            if name.endswith(".py"):
+                found.add(os.path.relpath(os.path.join(folder, name), SOURCE_DIR).replace(os.sep, "/"))
+    return found
+
+
 def watched(base: str) -> dict[str, tuple[str | None, str | None]]:
     """Base and head text of every watched file present on either side."""
     paths = {GOLDEN, FLOORS_FILE, FITNESS, MUTATION, *CEILING_NAMES}
@@ -291,7 +338,7 @@ def main(argv: list[str]) -> int:
     if _git("cat-file", "-e", f"{argv[1]}^{{commit}}") is None:
         print(f"base commit {argv[1]} not found (fetch it first)")
         return 2
-    loosened, missing = check(watched(argv[1]), os.environ.get("PR_BODY") or "")
+    loosened, missing = check(watched(argv[1]), os.environ.get("PR_BODY") or "", source_modules())
     if loosened:
         print("Ratchets are never loosened (FLOORS only go up, the ceilings of the tests only down):")
         print("\n".join(loosened) + "\n")

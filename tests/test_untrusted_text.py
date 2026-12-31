@@ -35,6 +35,7 @@ from xerscope.analysis.schedule.cpm import ScheduleError
 from xerscope.app.access import sign_in
 from xerscope.app.files import loading
 from xerscope.app.page import ask_field
+from xerscope.sample import generate
 from xerscope.viz.charts import build_activity_float, build_finish_trend
 
 SOURCE = Path(xerscope.__file__).parent
@@ -354,3 +355,54 @@ def test_a_refused_reading_by_task_code_is_shown_as_written(tmp_path, monkeypatc
     at.selectbox(key="forensics_code_type").select("Trade").run()
     assert any("by task code" in text for text in _page_texts(at))
     assert not _drawn_as_links(at)
+
+
+# the columns of an export whose text a page may show
+FILE_TEXT_COLUMNS = {
+    "TASK": ("task_code", "task_name"),
+    "PROJWBS": ("wbs_short_name", "wbs_name"),
+    "CALENDAR": ("clndr_name",),
+    "RSRC": ("rsrc_short_name", "rsrc_name"),
+    "ACTVTYPE": ("actv_code_type",),
+    "ACTVCODE": ("short_name", "actv_code_name"),
+}
+# The pages on which the demo series, as opened, puts text of a file into Markdown beyond the lines every
+# page carries. On the others the test reads only those lines.
+PAGES_SHOWING_FILE_TEXT = {"earned_value", "gantt", "health", "milestones", "ppc"}
+
+
+def _trapped(export: str) -> str:
+    """The XER text ``export`` with ``TRAP`` after every value of ``FILE_TEXT_COLUMNS``."""
+    lines, columns, header = [], (), []
+    for line in export.split("\r\n"):
+        kind, *cells = line.split("\t")
+        if kind == "%T":
+            columns = FILE_TEXT_COLUMNS.get(cells[0], ())
+        elif kind == "%F":
+            header = cells
+        elif kind == "%R":
+            cells = [f"{v} {TRAP}" if v and name in columns else v for name, v in zip(header, cells, strict=False)]
+        lines.append("\t".join([kind, *cells]))
+    return "\r\n".join(lines)
+
+
+@pytest.mark.oracle("standard")
+def test_no_page_draws_a_link_from_the_text_of_a_file(tmp_path, monkeypatch):
+    """OWASP ASVS 1.3.5, on every page of views/: the demo series, its names, codes and file names holding a
+    link and an image. My sessions is left out: it shows nothing of a file."""
+    for number, path in enumerate(generate(tmp_path / "demo")):
+        export = _trapped(path.read_bytes().decode("cp1252"))
+        (tmp_path / f"[w](x) {number}.xer").write_bytes(export.encode("cp1252"))
+    at = _hostile_app(tmp_path, monkeypatch)
+    of_file = {}
+    for view in sorted((SOURCE / "app" / "views").glob("*.py")):
+        if view.stem == "sessions":
+            continue
+        at.switch_page(f"views/{view.name}").run()
+        assert not at.exception, view.stem
+        texts = _page_texts(at) + [button.label for button in at.button]
+        texts += [option for radio in at.radio for option in radio.options]
+        assert not [text for text in texts if "](" in text and ("example.invalid" in text or "[w]" in text)], view.stem
+        of_file[view.stem] = {text for text in texts if "example" in text or "[w]" in text.replace("\\", "")}
+    on_every_page = set.intersection(*of_file.values())
+    assert {page for page, texts in of_file.items() if texts - on_every_page} == PAGES_SHOWING_FILE_TEXT

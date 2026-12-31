@@ -18,6 +18,7 @@ _spec.loader.exec_module(report)
 class Item:
     def __init__(self, nodeid, *marks):
         self.nodeid, self.marks = nodeid, [m.mark for m in marks]
+        self.own_markers = self.marks
 
     def iter_markers(self, name):
         return (m for m in self.marks if m.name == name)
@@ -35,6 +36,20 @@ def test_known_kinds_and_unmarked_tests_pass_collection():
 def test_an_unknown_or_malformed_kind_stops_collection(mark):
     with pytest.raises(pytest.UsageError, match="tests/x.py::t"):
         conftest.pytest_collection_modifyitems(None, [Item("tests/x.py::t", mark)])
+
+
+@pytest.mark.oracle("property")
+def test_two_kinds_on_one_test_stop_collection():
+    """The report counts one kind per test: the other would be said and never counted."""
+    marks = (pytest.mark.oracle("standard"), pytest.mark.oracle("property"))
+    with pytest.raises(pytest.UsageError, match="tests/x.py::t"):
+        conftest.pytest_collection_modifyitems(None, [Item("tests/x.py::t", *marks)])
+
+
+@pytest.mark.oracle("property")
+def test_hand_and_differential_are_kinds():
+    items = [Item(kind, pytest.mark.oracle(kind)) for kind in ("hand", "differential")]
+    conftest.pytest_collection_modifyitems(None, items)
 
 
 def test_tally_counts_unmarked_tests_apart():

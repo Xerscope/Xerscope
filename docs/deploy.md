@@ -496,6 +496,18 @@ every other passed, calls `image.yml`, which publishes
 the Docker Hub copies). A final release `vX.Y.Z` also moves `latest`; a candidate such as `v1.0.0-rc.1` does not. A
 release cut from an older commit takes `latest` back until the next push to `main`. Nothing but a tag on `main` publishes a version.
 
+**Each publication is approved by hand.** The `publish` job names the environment `publish`; the repository's
+administrator protects it once, on GitHub, under Settings → Environments → `publish` (**New environment** while
+no run has created it):
+
+- **Required reviewers**: who approves. Leave **Prevent self-review** off if that person also merges.
+- **Deployment branches and tags** → **Selected branches and tags**: the branch `main` and the tags `v*`.
+
+Until then the environment is empty and a push to `main` publishes without waiting. Afterwards each run stops
+before `publish` until it is approved (Actions → the run → **Review deployments**). Publications go one at a
+time: answer the oldest first. The two Docker Hub secrets (§8) may be moved from the repository to this
+environment; `tests.yml` passes them by name either way.
+
 To bump: read the new release's digest as above, replace the `XERSCOPE_IMAGE`,
 `XERSCOPE_CADDY_IMAGE`, `XERSCOPE_TAILSCALE_IMAGE`, `XERSCOPE_OAUTH2_PROXY_IMAGE` and
 `XERSCOPE_POCKET_ID_IMAGE` lines in `.env` (they move together: a bump of a

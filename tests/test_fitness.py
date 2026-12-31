@@ -1,7 +1,10 @@
 """scripts/fitness.py --check: a measure worse than the baseline fails, a better one is listed."""
 
+import json
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
 
@@ -38,7 +41,7 @@ def test_same_measures_pass():
 
 def test_module_leaving_rank_a_fails_while_mi_inside_the_rank_is_free():
     assert compare(result({"a.py": module(mi=21.0), "big.py": BASELINE["modules"]["big.py"]}), BASELINE) == ([], [])
-    worse, _ = compare(result({"a.py": module(mi=19.9, mi_rank="B")}), BASELINE)
+    worse, _ = compare(result({"a.py": module(mi=19.0, mi_rank="B")}), BASELINE)
     assert worse == ["a.py mi_rank: A -> B"]
 
 
@@ -130,3 +133,38 @@ def test_the_summary_lists_the_regressions_and_improvements_against_the_baseline
     assert "- better: b.py clones: 3 -> 1" in summary
     assert summary.index("### By module") < summary.index("### Against the baseline")
     assert "### Against the baseline" not in markdown(measured)
+
+
+@pytest.mark.oracle("property")
+def test_a_module_beside_the_baseline_is_named_and_fails_nothing(tmp_path, monkeypatch, capsys):
+    """A module the baseline does not list is only held to the rule of a new one (ADR-0012), and one it lists
+    that no longer exists is compared with nothing: --check names both and keeps its verdict."""
+    import fitness
+
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text(json.dumps(result({"a.py": module(), "gone.py": module()})), encoding="utf-8")
+    monkeypatch.setattr(fitness, "measure", lambda: result({"a.py": module(), "new.py": module()}))
+    assert fitness.main(["--out", str(tmp_path / "out.json"), "--check", str(baseline)]) == 0
+    assert capsys.readouterr().out.splitlines() == ["not in the baseline: new.py", "gone: gone.py"]
+
+
+@pytest.mark.oracle("property")
+def test_a_checked_measure_the_baseline_does_not_hold_is_a_regression():
+    """EVD-05, ratchets only move up: a measure deleted from the baseline, of a module or global, is one the
+    ratchet no longer holds. near_clones is reported only (ADR-0012), so it is free."""
+    row = {key: value for key, value in module(cognitive_max=28).items() if key not in ("cognitive_max", "near_clones")}
+    baseline = {"modules": {"a.py": row}, "global": {k: v for k, v in GLOBAL.items() if k != "mypy_errors"}}
+    worse, _ = compare(result({"a.py": module(cognitive_max=28)}), baseline)
+    assert worse == ["a.py cognitive_max: not in the baseline", "global mypy_errors: not in the baseline"]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("comment", ["", "  # complexipy: ignore", "  # noqa: complexipy"])
+def test_a_function_that_asks_complexipy_to_skip_it_is_still_scored(tmp_path, comment):
+    """Seven nested loops score 1 + 2 + ... + 7 = 28 in cognitive complexity, whatever the comment says."""
+    from fitness import cognitive_scores
+
+    loops = "".join(f"{'    ' * depth}for i{depth} in x:\n" for depth in range(1, 8))
+    path = tmp_path / "deep.py"
+    path.write_text(f"def deep(x):{comment}\n{loops}{'    ' * 8}pass\n", encoding="utf-8")
+    assert cognitive_scores(path) == [28]
