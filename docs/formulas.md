@@ -658,7 +658,7 @@ goes later is negative, as the finish variances; every other row is after minus 
 | Project | forecast finish | always | `−working_days(old finish_date, new finish_date)`, same calendar (wd) |
 | Project | activities, relationships | always | new count − old count |
 | Scope | added / deleted | code only in new / only in old | — |
-| Tasks | renamed, moved to another WBS, type changed, calendar changed | `task_name`, `wbs_code`, `type`, `clndr_id` differ (NaN = NaN); calendars shown by name | — |
+| Tasks | renamed, moved to another WBS, type changed, calendar changed | `task_name`, `wbs_code`, `type`, `clndr_id` differ (NaN = NaN); calendars are matched first (below) and shown by name | — |
 | Durations | original duration changed | `target_drtn_hr_cnt` differs (hours, as P6 stores them: Oracle P6 EPPM 23 Application Administration Guide, "Using Calendars to Define Hours Per Time Period Settings"; a calendar change alone is not a duration change) | `original_d(new)` − the old hours / `hours_per_day` of the new calendar (wd) |
 | Durations | remaining duration increased | `remain_drtn_hr_cnt(new) > remain_drtn_hr_cnt(old) + 1e-9` and not complete in new | same, on remaining (wd) |
 | Durations | remaining duration cut | `remain_drtn_hr_cnt(new) < remain_drtn_hr_cnt(old) - 1e-9` and not started in new (work under way loses remaining duration as it progresses; on work not started a cut is a plan change) | same, on remaining (wd) |
@@ -674,8 +674,22 @@ goes later is negative, as the finish variances; every other row is after minus 
 | Resources | resource assigned / removed / budgeted units changed | per (activity in both updates, resource label): `TASKRSRC.target_qty` summed per resource appears / disappears / `round(new − old, 2) != 0` | units difference (units) |
 | Relationships | added / deleted | (pred, succ) pair only in new / only in old | — |
 | Relationships | type changed / lag changed | pair in both with a different set of (type, `lag_hr`): type changed when the set of types differs, else lag changed | — |
-| Calendars | working time changed | a calendar id in both updates whose hours per day, week or dated exceptions differ (`_calendar_definition`); `field` = the calendar's name | — |
+| Calendars | working time changed | a calendar matched in both updates (below) whose hours per day, week or dated exceptions differ (`_calendar_definition`); `field` = the calendar's name | — |
+| Durations | expected finish changed | `expect_end_date` differs (blank to a date included) and not complete in new | — |
+| Progress | suspend date changed / resume date changed | `suspend_date` / `resume_date` differ | — |
+| Progress | external early start changed / external late finish changed | `external_early_start_date` / `external_late_end_date` differ and not complete in new | — |
+| Resources | remaining units per hour / assignment lag / assignment drives dates changed | per (activity in both updates and not complete in new, resource label) on both sides: the sorted values of `remain_qty_per_hr`, `relag_drtn_hr_cnt` (blank is 0) or `rollup_dates_flag` differ | — |
+| Resources | resource calendar changed | the same pairs on `TT_Rsrc` work: the resource's calendar, matched and shown by name, differs | — |
+| Resources | remaining units changed | the same pairs: `d = round(sum(remain_qty new) − sum(old), 2) != 0`, not `d < 0` on work started in new (progress), and `d` is not the change of the budgeted units, which has its row | `d` (units) |
+| Calendars | project calendar changed | `PROJECT.clndr_id` differs once calendars are matched | — |
+| Options | project planned start changed | `plan_start_date` differs and is after the status date in either update (else the recalculation does not read it) | — |
 | Options | scheduling option changed | one of `xer.model.SCHEDULE_OPTIONS` differs (blank and absent are equal). `field`, `before` and `after` carry the names of P6's Schedule Options dialog (Oracle P6 Professional 24 help, General tab): When scheduling progressed activities use (Retained Logic / Progress Override / Actual Dates), Calendar for scheduling Relationship Lag, Compute Total Float as, Make open-ended activities critical, Calculate start-to-start lag from (Early Start / Actual Start), Use Expected Finish Dates, Relationships to and from other projects, Define critical activities as (Total Float less than or equal to / Longest Path) and its hours, Must Finish By; a code the help does not name is shown as written | — |
+
+**Calendars of two updates** (`changelog.with_earlier_calendar_ids`, ADR-0003). `clndr_id` is P6's internal key: it
+holds within one database. A calendar is matched by its name when one calendar of each file holds it, else by its id
+among the calendars the names did not match; the later update is read on the earlier one's ids. Limits: a calendar
+renamed the week another takes its old name reads as the calendar of that name; a calendar renamed in an export of
+another database is not matched.
 
 `summary(log)` counts rows per (category, change), Project rows excluded; `category_totals` and
 `headline_counts` read it; `weekly_change_counts` / `weekly_change_matrix` give it for every
@@ -699,12 +713,12 @@ snapshot each), so the replanning is read by kind. The baseline is not read.
 
 | Step | Carries from the later update (activities in both updates unless stated) | Changelog categories counted |
 |---|---|---|
-| progress | status date; `status_code`, actual dates, suspend / resume, `phys_complete_pct`, the external early start / late finish bounds; `remain_drtn_hr_cnt` of the activities started in the later update whose remaining duration decreased (3.4.K.4.b: actual start, actual finish, increased percent complete, decreased remaining duration), with the resource assignments of those activities | Progress |
-| scope | activities added (their TASK rows, the links and assignments that reach them), deleted (taken out with theirs), `task_type` | Scope, Tasks: type changed |
-| durations | `target_drtn_hr_cnt`, `expect_end_date`, every other `remain_drtn_hr_cnt` that changed (an increase, or a change on work not started: non-progress revisions, 3.4.K.4), the resource assignments of every activity but those whose decreased remaining duration went with progress | Durations, Resources |
+| progress | status date; `status_code`, actual dates, suspend / resume, `phys_complete_pct`, the external early start / late finish bounds; the calendars its assignments name and the earlier update lacks; `remain_drtn_hr_cnt` of the activities started in the later update whose remaining duration decreased (3.4.K.4.b: actual start, actual finish, increased percent complete, decreased remaining duration), with the resource assignments of those activities | Progress |
+| scope | activities added (their TASK rows, the links and assignments that reach them), deleted (taken out with theirs), `task_type`, and the calendars the added rows name that the earlier update lacks | Scope, Tasks: type changed |
+| durations | `target_drtn_hr_cnt`, `expect_end_date`, every other `remain_drtn_hr_cnt` that changed (an increase, or a change on work not started: non-progress revisions, 3.4.K.4), the resource assignments of every activity but those whose decreased remaining duration went with progress, and the calendars of their resources that the plan lacks | Durations, Resources |
 | logic | every relationship of the later update (the scope step brought those that reach an added activity; the rest are the links between activities of both updates and the links to other projects) | Relationships |
 | constraints | `cstr_type`, `cstr_date`, `cstr_type2`, `cstr_date2`, the project's Must Finish By | Constraints |
-| calendars and options | `clndr_id`, the calendar definitions, the scheduling options, the planned start | Calendars, Options, Tasks: calendar changed |
+| calendars and options | `clndr_id`, the definitions of the calendars both updates hold, the project's default calendar, the scheduling options, the planned start | Calendars, Options, Tasks: calendar changed |
 
 | Quantity | Definition |
 |---|---|
@@ -712,10 +726,10 @@ snapshot each), so the replanning is read by kind. The baseline is not read.
 | finish before replanning | the finish after the progress step: where the earlier plan lands with the later update's status, nothing replanned |
 | `slip_wd` | the progress step's shift: the delay of the week |
 | `replanning_wd` | the shifts of the other steps, summed: what the replanning absorbed (positive) or added (negative) |
-| `residual_wd` | the later update's recalculated finish against the last step's: 0 when the steps account for every change the engine reads; otherwise a change the changelog does not list |
+| `residual_wd` | the later update's recalculated finish against the last step's: 0 when the steps account for every change the engine reads; otherwise an input of the recalculation that no step carries moved the finish, whether the changelog lists it or not |
 | `period_wd` | `project_working_days(status date of the earlier update, status date of the later one)` on the later update's project calendar; `is_slip_beyond_period` when `slip_wd < −period_wd − 0.005`: 3.4.K.4.g, a revision in the half-step or work pushed into a non-working stretch |
 | `engine_gap_wd` | `0.0 − project_working_days(Snapshot.finish_date, recalculated finish)` of an update, rounded to 0.01: the recalculated finish against the latest activity finish P6 stored in the file, 0 when reproduced to the minute. `is_finish_reproduced` when it is 0 for both updates of the week; otherwise the page warns that the shifts may be the recalculation's |
-| `finish_case` | the project's finish is its latest early finish (Oracle P6 help, Activity Dates). `mandatory finish` when an open end point (no successor, not LOE, not complete) carries `CS_MANDFIN` and its early finish is the project's: the constraint sets the early and late finish to its date regardless of logic (Oracle P6 help, Mandatory finish constraint), so it is read first; else `must finish by` when `PROJECT.plan_end_date` is set (the project's late finish, P6 Web Services reference: the early finish still moves, float turns negative past it); else `last task`. A completed activity holds nothing: its finish is its actual finish (Oracle P6 help, Activity dates) |
+| `finish_case` | the project's finish is its latest early finish (Oracle P6 help, Activity Dates). `mandatory finish` when an open end point (no successor, not LOE, not complete) carries `CS_MANDFIN` and its early finish is the project's: the constraint sets the early and late finish to its date regardless of logic (Oracle P6 help, Mandatory finish constraint), so it is read first; else `constraint of the last task` when such an end point, not started, carries in its primary or secondary slot Finish On or After, Finish On, Start On or After or Start On and no working time of its calendar lies between that date and its early finish (early start for the two start types): the finish cannot come before it (Oracle P6 help, Finish on or after and Finish on constraints); it is held by the latest such date; else `must finish by` when `PROJECT.plan_end_date` is set (the project's late finish, P6 Web Services reference: the early finish still moves, float turns negative past it); else `last task`. A completed activity holds nothing: its finish is its actual finish (Oracle P6 help, Activity dates) |
 | `longest_path_float_d` | lowest `tf_hr` of the recalculated longest path / hours per day of the project calendar: under a Must Finish By or a Mandatory Finish, where the delay the finish cannot show goes |
 | `half_step_series` row | per update after the first: `finish_case`, `held_by`, `finish`, `finish_before_replanning`, `slip_wd`, `replanning_wd`, `residual_wd`, `period_wd`, `engine_gap_wd` (of the later update), `longest_path_float_d`, `tasks_matched`, `tasks_added`, `tasks_deleted`; a week that cannot be scheduled keeps its row with the reason in `note` and no figure |
 
@@ -750,7 +764,7 @@ row of that change is still counted at the durations step.
 Pinned by tests/test_forensics.py: a week without change moves nothing (property); a 2 wd delay
 absorbed by a 2 wd cut reads −2 at progress and +2 at durations with the finish unmoved; one hand
 case per step; every kind of change at once sums to the recalculated move with residual 0
-(property); the three finish cases; the float under a Must Finish By (P6); the demo series has no
+(property); the four finish cases; the float under a Must Finish By (P6); the demo series has no
 residual (characterization); a remaining duration increased on started work is a revision, not
 progress (3.4.K.4); resource-dependent work on plan, late, increased or at another rate reads at the
 step its remaining duration does, as its Task Dependent twin; the period bound of 3.4.K.4.g; a step counts only the changes it carries; the
@@ -817,7 +831,7 @@ reading: AACE RP 29R-03 gives the half-step (MIP 3.4), not this split, and its s
 | own start delay | hours, on the activity's calendar, from the start its predecessors allowed to its start in the half-step; an early start counts only when an FS or SS link held it, else it is read with the duration |
 | own duration delay | hours from the finish the plan gives, once its start is in place, to its finish in the half-step; a gain is at most the remaining duration |
 | how they are found (`own_delays`) | the earlier plan is compared with the half-step; a gap no other gap precedes is the activity's own; it is put back in the plan, which is rescheduled, and the remaining gaps are read in turn. Complete work and levels of effort are left out |
-| how they are put back | late start: a wait inserted before the activity, which takes over its FS and SS links, start constraints and external early start; early start: a lead on its FS and SS links; duration: `cpm.schedule(extra_hours)` |
+| how they are put back | late start: a wait inserted before the activity, which takes over its FS and SS links, start constraints and external early start; early start: a lead on its FS and SS links; duration: `cpm.schedule(extra_hours)`. On work an FF or SF link holds, the finish those links ask for also moves by the start and duration delays together: later, a second wait on the activity's calendar takes over these links and the activity finishes no earlier than it (FF); sooner, a lead on them. Under Retained Logic neither applies to work complete in the half-step behind an open predecessor, directly or through other complete work: it passes on what that predecessor imposes, lag included (`_held_finishes`) |
 | `alone_wd` of a value | shift of the earlier update's finish with the own delays of that value's activities only; project calendar, days lost negative |
 | `together_wd` | the same with every own delay |
 | `overlap_wd` | `together_wd − Σ alone_wd`. Positive: parallel delays, each counted alone. Negative: delays that move the finish only once added up |
@@ -836,11 +850,12 @@ Limits:
   goes back) can leave a part not attributed; the page warns.
 - On a project complete before the status date, the recalculated finish of the half-step is the status
   date, so the days between the last actual finish and it are not attributed.
+- A lead is counted on the calendar of the link's lag: with two calendars a gain can be off by their difference.
 - The engine's own limits (5.1, `engine_gap_wd`) apply. No P6 output exists for this reading.
 
 Pinned by tests/test_delay_by_code.py: hand cases (parallel, chain, start-to-start late and early,
-start constraint, milestone, several values, not attributed) and 60 seeded random networks whose injected delays
-must be found again, the expected values coming from a forward pass written in the test.
+start constraint, milestone, several values, not attributed, finish-to-finish) and seeded random networks, 60 of FS
+and SS links and 40 of the four types, whose injected delays must be found again, the expected values coming from a forward pass written in the test.
 
 ## 6. CPM output compared with P6 (analysis/schedule/cpm.py `compare_with_stored`, `compare_assignments`)
 

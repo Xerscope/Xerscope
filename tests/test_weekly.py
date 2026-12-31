@@ -1583,11 +1583,11 @@ def test_weekly_change_matrix_counts_per_category_kind_and_week(store):
 
     matrix = weekly_change_matrix(weekly_change_counts(store))
     assert list(matrix.columns) == ["category", "change", *(f"{s.data_date:%Y-%m-%d}" for s in list(store)[1:])]
-    assert matrix.shape == (13, 9)
+    assert matrix.shape == (14, 9)
     assert matrix.iloc[0][["category", "change"]].astype(str).tolist() == ["Scope", "added"]
     assert matrix.iloc[0, 2:].tolist() == [0, 0, 0, 1, 0, 0, 0]
     assert (matrix.dtypes.iloc[2:] == "int64").all()
-    assert int(matrix.iloc[:, 2:].to_numpy().sum()) == 365
+    assert int(matrix.iloc[:, 2:].to_numpy().sum()) == 366  # one row for P2030's remaining units, 480 to 560, on 10-05
 
 
 def test_forecast_finish_shift_since_first_update_in_working_days(store):

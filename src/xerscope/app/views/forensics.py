@@ -5,10 +5,12 @@ from functools import partial
 import streamlit as st
 
 from xerscope.analysis.readings import KPI_FORMULAS
+from xerscope.analysis.schedule.baseline import renumbered
 from xerscope.analysis.schedule.cpm import ScheduleError
 from xerscope.analysis.updates.delay_by_code import delay_by_code
 from xerscope.analysis.updates.forensics import (
     LAST_ACTIVITY,
+    LAST_TASK_CONSTRAINT,
     MANDATORY_FINISH,
     MUST_FINISH_BY,
     HalfStep,
@@ -29,6 +31,7 @@ from xerscope.analysis.updates.longest_path import (
 )
 from xerscope.analysis.updates.progress import kept_count
 from xerscope.app.base import ui
+from xerscope.app.base.session import counted
 from xerscope.app.page.cache import (
     memo,
 )
@@ -48,6 +51,8 @@ from xerscope.viz.charts import build_half_step, build_slip_trend
 
 CASE_TEXT = {
     LAST_ACTIVITY: "the finish is the latest early finish of the project and moves freely",
+    LAST_TASK_CONSTRAINT: "a constraint of the last task keeps the finish from coming before this date: a delay "
+    "of the work before it first uses that work's float, and moves the finish only past the date",
     MUST_FINISH_BY: "a Must Finish By bounds the late dates only: the finish still moves, and the float of "
     "the longest path turns negative past the date",
     MANDATORY_FINISH: "a Mandatory Finish holds the last task's date: the delay shows in the float of "
@@ -59,6 +64,19 @@ def show_case(new) -> None:
     """Say how the finish of the update is held, and what it means for the reading."""
     case, held_by = finish_case(new)
     st.caption(f"Finish held by: **{case}** ({ui.fmt_date(held_by)}). In this case {CASE_TEXT[case]}.")
+
+
+def show_renumbered(old, new) -> None:
+    """Say which tasks changed Task ID: the steps below read them as deleted and added."""
+    pairs = memo(("renumbered", old.label, new.label), renumbered, old, new, baseline=False)
+    if pairs.empty:
+        return
+    sentence = f"{counted(len(pairs), 'Task ID')} changed since the update compared with: read as deleted and added."
+    why = (
+        "Same GUID or P6 task_id under a new Task ID. Its work leaves the plan at the progress step and comes back "
+        f"at the scope step: read the two together. {ui.renumbering_listed(pairs)}"
+    )
+    ui.notices([ui.Notice(sentence, why)])
 
 
 def show_engine_gap(read, old, new) -> None:
@@ -118,7 +136,8 @@ def show_steps(read, old, new) -> None:
         ui.notices([ui.Notice(sentence, why)])
     if abs(read.residual_wd) > 0.005:
         sentence = f"{read.residual_wd:+.1f} wd of the shift are explained by no step."
-        ui.notices([ui.Notice(sentence, "A change the changelog does not list moved the finish.")])
+        why = "An input of the recalculation that no step carries moved the finish, listed in the changelog or not."
+        ui.notices([ui.Notice(sentence, why)])
     csv_download(
         read.steps,
         f"half_step_{ui.stamp(old.data_date)}_{ui.stamp(new.data_date)}.csv",
@@ -316,6 +335,7 @@ except ScheduleError as error:
     ui.notices([ui.Notice("These two updates cannot be compared.", ui.without_addresses(str(error)), "error")])
     st.stop()
 show_case(new)
+show_renumbered(old, new)
 show_engine_gap(read, old, new)
 show_kpis(read, new)
 show_steps(read, old, new)

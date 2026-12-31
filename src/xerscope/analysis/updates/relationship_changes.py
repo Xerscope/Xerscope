@@ -56,6 +56,7 @@ def relationships_awaited() -> RelationshipChanges:
         "driving_before",
         "driving",
         "driving_on_p6_dates",
+        "by_type",
         "on_path",
     ]
     return RelationshipChanges(pd.DataFrame(columns=columns), {})

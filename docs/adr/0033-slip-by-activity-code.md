@@ -32,8 +32,10 @@ by discipline or contractor. Three traps:
   activity, what it lost beyond what its predecessors allowed.
 - Each value is replayed alone on the earlier plan, then every delay together. The page shows both, the
   overlap and the part not attributed. Nothing is shared out.
-- The CPM engine is not changed: a wait is an inserted activity, a lead a shorter lag, a duration
-  `extra_hours`.
+- The CPM engine is not changed: a wait is an inserted activity, before the start or before a finish that an FF or
+  SF link holds, a lead a shorter lag, a duration `extra_hours`.
+- Under Retained Logic, the finish of work complete in the half-step behind an open predecessor is not moved: it
+  passes that predecessor's lag on to what follows.
 - The code type is picked on the page, and nothing is computed before.
 - Kept out of xerscope: events, evidence, contracts and notices. They are entered and confidential records,
   and xerscope reads files and stores nothing.
@@ -42,7 +44,10 @@ by discipline or contractor. Three traps:
 
 - The result does not depend on the order of the values.
 - A value names who carries an activity, not who answers for the delay. The page says so.
-- The cost grows with the longest chain of delays in the period and with the number of values.
+- A replay computes early dates only (`cpm.early_dates`); the passes behind them run when an activity is As Late
+  As Possible.
+- The cost grows with the longest chain of delays in the period, about one recalculation per own delay along it,
+  and with the number of values.
 - To change the reading: what counts as an own delay is in `_OwnDelayReading`, how it is replayed in `_with_waits`
   and `_with_leads`; the two are independent.
 

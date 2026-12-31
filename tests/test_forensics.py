@@ -12,8 +12,9 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+import xerkit
 from conftest import P6_CORPUS_HINT, missing
-from xerkit import FM, MON_FRI_8H, active, clndr_data, done, labour_assignment, snap, todo
+from xerkit import FM, MON_FRI_8H, active, clndr_data, done, labour_assignment, snap, todo, xer_text
 
 from xerscope.analysis.schedule.cpm import LINK_COLUMNS, NOT_READ, CycleError, has_same_inputs, schedule
 from xerscope.analysis.updates import forensics
@@ -950,3 +951,165 @@ def test_the_split_between_kinds_of_revision_depends_on_their_order(monkeypatch)
     assert (shifts(permuted)["logic"], shifts(permuted)["durations"]) == (10.0, 0.0)
     for read in (shipped, permuted):
         assert (read.slip_wd, read.replanning_wd, read.residual_wd) == (0.0, 10.0, 0.0)
+
+
+# --- work added on a calendar the earlier update does not hold ---------------------------------------
+#
+# docs/formulas.md 5.1: the scope step carries the activities added, and the calendar definitions of the
+# activities in both updates stay with the last step. A (40 h, Mon-Fri 8h) ends Fri 6 March 17:00; B (80 h on
+# Site, every day 8 h) after it runs Sat 7 to Mon 16 March 17:00: 6 working days of the project calendar.
+
+SITE_WEEK = clndr_data(range(1, 8), [("08:00", "12:00"), ("13:00", "17:00")])
+
+
+def site(clndr_id: str = "9", data: str = SITE_WEEK) -> dict:
+    return {"clndr_id": clndr_id, "clndr_name": "Site", "day_hr_cnt": "8", "week_hr_cnt": "56", "clndr_data": data}
+
+
+def added_on_site(calendar: dict):
+    tasks = [todo("A", **week()), todo("B", clndr_id=calendar["clndr_id"], **week(80))]
+    return snap(tasks, chain("A", "B"), calendars=[calendar])
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "before, after",
+    [([], "9"), ([site()], "9"), ([site()], "19")],
+    ids=["created with the work", "already there", "another database"],
+)
+def test_work_added_on_a_calendar_is_scheduled_on_it_from_the_scope_step(before, after):
+    read = half_step(snap([todo("A", **week())], calendars=before), added_on_site(site(after)))
+    assert shifts(read)["scope"] == -6.0 and shifts(read)["calendars and options"] == 0.0
+    assert read.residual_wd == 0.0
+
+
+@pytest.mark.oracle("property")
+def test_work_added_on_a_new_calendar_that_takes_the_project_calendars_id(monkeypatch):
+    """The later file numbers Mon-Fri 8h 9 and gives id 8, the earlier one's Mon-Fri 8h, to Site."""
+    earlier = snap([todo("A", **week())])
+    with monkeypatch.context() as patch:
+        patch.setitem(xerkit.CALENDAR_IDS, "C8", "9")
+        later = added_on_site(site("8"))
+    read = half_step(earlier, later)
+    assert shifts(read)["scope"] == -6.0 and shifts(read)["calendars and options"] == 0.0
+    assert read.residual_wd == 0.0
+
+
+@pytest.mark.oracle("property")
+def test_a_new_calendar_of_a_resource_comes_with_the_assignment_at_the_durations_step():
+    """D, resource dependent, 80 units, moves to a new resource on Site: Mon 2 to Wed 11 March in place of
+    Fri 13, 2 working days gained."""
+    night = {"rsrc_id": "R2", "rsrc_short_name": "NIGHT", "rsrc_type": "RT_Labor", "clndr_id": "9"}
+    task = todo("D", task_type="TT_Rsrc", **week(80))
+    old = snap([task], resources=CREW, assign=[labour_assignment("D", "R1", 80)])
+    new = snap([task], resources=[*CREW, night], assign=[labour_assignment("D", "R2", 80)], calendars=[site()])
+    read = half_step(old, new)
+    assert shifts(read)["durations"] == 2.0 and shifts(read)["calendars and options"] == 0.0
+    assert read.residual_wd == 0.0
+
+
+@pytest.mark.oracle("property")
+def test_a_calendar_both_updates_hold_is_changed_at_the_last_step():
+    """A holiday on Tue 3 March (serial 46084): 80 h on Site end Thu 12 March in place of Wed 11."""
+    holiday = clndr_data(range(1, 8), [("08:00", "12:00"), ("13:00", "17:00")], (46084,))
+    tasks = [todo("A", clndr_id="9", **week(80))]
+    read = half_step(snap(tasks, calendars=[site()]), snap(tasks, calendars=[site(data=holiday)]))
+    assert shifts(read)["scope"] == 0.0 and shifts(read)["calendars and options"] == -1.0
+    assert read.residual_wd == 0.0
+
+
+@pytest.mark.oracle("property")
+def test_a_new_calendar_of_a_resource_comes_with_the_progress_that_names_it():
+    """D, resource dependent, started with 48 h left for a new resource on Site: Mon 9 to Sat 14 17:00, no
+    working day of the project calendar lost from Fri 13 17:00."""
+    night = {"rsrc_id": "R2", "rsrc_short_name": "NIGHT", "rsrc_type": "RT_Labor", "clndr_id": "9"}
+    planned = todo("D", task_type="TT_Rsrc", **week(80))
+    old = snap([planned], resources=CREW, assign=[labour_assignment("D", "R1", 80)])
+    units = labour_assignment("D", "R2", 80) | {"remain_qty": "48", "act_reg_qty": "32"}
+    later = dict(data_date=WEEK_LATER, resources=[*CREW, night], assign=[units], calendars=[site()])
+    read = half_step(old, snap([started_monday("D", 48)], **later))
+    assert shifts(read)["progress"] == 0.0 and shifts(read)["calendars and options"] == 0.0
+    assert read.residual_wd == 0.0
+
+
+# --- a constraint of the last task holding the finish -------------------------------------------------
+#
+# Oracle P6 Professional 24 help: Finish on or after, "ensuring that the finish of an activity is not scheduled
+# before the specified date"; Finish on, "can delay an early finish or accelerate a late finish to satisfy the
+# imposed date". A (40 h) then the finish milestone M: A ends Fri 6 March 17:00, 10 working days before Fri 20.
+
+FRI_6 = pd.Timestamp("2026-03-06 17:00")
+FRI_20 = pd.Timestamp("2026-03-20 17:00")
+
+
+def ending_on(last: dict, before_hr: int = 40):
+    return snap([todo("A", **week(before_hr)), todo("M", **last)], chain("A", "M"))
+
+
+def finish_constraint(kind: str, date: str = "2026-03-20 17:00", **milestone) -> dict:
+    return FM | {"cstr_type": kind, "cstr_date": date} | milestone
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "last, before_hr, case, held_by",
+    [
+        (finish_constraint("CS_MEOA"), 40, "constraint of the last task", FRI_20),
+        (finish_constraint("CS_MEO"), 40, "constraint of the last task", FRI_20),
+        (FM | {"cstr_type2": "CS_MEOA", "cstr_date2": "2026-03-20 17:00"}, 40, "constraint of the last task", FRI_20),
+        (finish_constraint("CS_MEOB"), 40, LAST_ACTIVITY, FRI_6),
+        (finish_constraint("CS_MEOA"), 160, LAST_ACTIVITY, pd.Timestamp("2026-03-27 17:00")),
+        (finish_constraint("CS_MEOA", "2026-03-06 17:00"), 40, "constraint of the last task", FRI_6),
+        (finish_constraint("CS_MEOA", "2026-03-06 16:59"), 40, LAST_ACTIVITY, FRI_6),
+        (finish_constraint("CS_MEOA", "2026-03-21 12:00"), 40, "constraint of the last task", "2026-03-21 12:00"),
+    ],
+    ids=["on or after", "on", "secondary", "on or before", "logic later", "equal", "a minute before", "a Saturday"],
+)
+def test_finish_case_of_a_constraint_of_the_last_task(last, before_hr, case, held_by):
+    assert finish_case(ending_on(last, before_hr)) == (case, pd.Timestamp(held_by))
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "before_hr, case, held_by",
+    [(40, "constraint of the last task", "2026-03-20 08:00"), (120, LAST_ACTIVITY, "2026-03-23 17:00")],
+)
+def test_finish_case_of_a_start_constraint_of_the_last_task(before_hr, case, held_by):
+    """B, 8 h, Start On or After Fri 20 08:00: it holds B unless A, 120 h, ends that Friday."""
+    last = week(8) | {"cstr_type": "CS_MSOA", "cstr_date": "2026-03-20 08:00"}
+    assert finish_case(ending_on(last, before_hr)) == (case, pd.Timestamp(held_by))
+
+
+@pytest.mark.oracle("property")
+def test_a_constraint_before_the_project_finish_holds_nothing():
+    constrained = todo("M", **finish_constraint("CS_MEOA", "2026-03-06 17:00"))
+    longer = snap([constrained, todo("X", **week(80))])
+    assert finish_case(longer) == (LAST_ACTIVITY, pd.Timestamp("2026-03-13 17:00"))
+
+
+@pytest.mark.oracle("property")
+def test_finish_case_reads_mandatory_then_constraint_then_must_finish_by():
+    constrained = todo("M", **finish_constraint("CS_MEOA"))
+    mandatory = todo("N", **finish_constraint("CS_MANDFIN"))
+    assert finish_case(snap([constrained, mandatory])) == (MANDATORY_FINISH, FRI_20)
+    bounded = snap([constrained], project={"plan_end_date": "2026-03-27 17:00"})
+    assert finish_case(bounded) == ("constraint of the last task", FRI_20)
+
+
+@pytest.mark.oracle("property")
+def test_the_page_says_that_a_constraint_of_the_last_task_holds_the_finish(tmp_path, monkeypatch):
+    from conftest import read_folder
+    from streamlit.testing.v1 import AppTest
+
+    import xerscope
+
+    tasks = [todo("A", **week()), todo("M", **finish_constraint("CS_MEOA"))]
+    for name, day in (("a.xer", "2026-03-02 08:00"), ("b.xer", WEEK_LATER)):
+        (tmp_path / name).write_text(xer_text(tasks, chain("A", "M"), data_date=day))
+    monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
+    monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
+    app = AppTest.from_file(str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py"), default_timeout=120)
+    at = read_folder(app.run()).switch_page("views/forensics.py").run()
+    assert not at.exception
+    (said,) = [caption.value for caption in at.caption if caption.value.startswith("Finish held by")]
+    assert "constraint of the last task" in said and "moves freely" not in said

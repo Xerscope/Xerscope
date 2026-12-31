@@ -1390,7 +1390,7 @@ Tableau 15. Lignes du journal des modifications
 | Project | forecast finish (fin prévisionnelle) | toujours | −(jours ouvrés de l'ancienne à la nouvelle fin prévisionnelle), même calendrier (wd) |
 | Project | activities, relationships (activités, relations) | toujours | nouveau décompte − ancien décompte |
 | Scope (périmètre) | added, deleted (ajoutée, supprimée) | Activity ID présent seulement dans la mise à jour postérieure, seulement dans la mise à jour antérieure | aucun |
-| Tasks (tâches) | renamed, moved to another WBS, type changed, calendar changed (renommée, déplacée vers un autre WBS, type modifié, calendrier modifié) | `task_name`, `wbs_code`, `type` ou `clndr_id` diffère | aucun |
+| Tasks (tâches) | renamed, moved to another WBS, type changed, calendar changed (renommée, déplacée vers un autre WBS, type modifié, calendrier modifié) | `task_name`, `wbs_code`, `type` ou le calendrier diffère (calendriers rapprochés par leur nom quand un seul calendrier de chaque fichier le porte, sinon par `clndr_id`) | aucun |
 | Durations (durées) | original duration changed (durée initiale modifiée) | `target_drtn_hr_cnt` diffère, heures comparées | `original_d` après − anciennes heures / `hours_per_day` après (wd du calendrier de l'activité dans la mise à jour postérieure) |
 | Durations | remaining duration increased (durée restante augmentée) | `remain_drtn_hr_cnt` plus élevé, et non terminée dans la mise à jour postérieure | la même chose sur la durée restante (wd) |
 | Durations | remaining duration cut (durée restante réduite) | `remain_drtn_hr_cnt` plus faible, et non commencée dans la mise à jour postérieure | la même chose sur la durée restante (wd) |
@@ -1405,7 +1405,15 @@ Tableau 15. Lignes du journal des modifications
 | Resources | resource assigned, resource removed, budgeted units changed (ressource affectée, ressource retirée, unités budgétées modifiées) | par activité des deux mises à jour et par ressource : la somme des `TASKRSRC.target_qty` apparaît, disparaît, ou diffère une fois la différence arrondie à 0,01 | la différence d'unités, pour la dernière |
 | Relationships (relations) | added, deleted | la paire formée du prédécesseur et du successeur n'est présente que dans la mise à jour postérieure, que dans la mise à jour antérieure | aucun |
 | Relationships | type changed, lag changed (type modifié, Lag modifié) | la paire est dans les deux avec un autre ensemble de types ; avec les mêmes types et un autre Lag en heures | aucun |
-| Calendars (calendriers) | working time changed (temps de travail modifié) | un calendrier des deux mises à jour dont les heures par jour, par semaine ou les exceptions datées diffèrent | aucun |
+| Calendars (calendriers) | working time changed (temps de travail modifié) | un calendrier rapproché entre les deux mises à jour dont les heures par jour, par semaine ou les exceptions datées diffèrent | aucun |
+| Durations | expected finish changed (fin attendue modifiée) | `expect_end_date` diffère, activité non terminée dans la mise à jour postérieure | aucun |
+| Progress | suspend date, resume date changed (date de suspension, de reprise modifiée) | `suspend_date`, `resume_date` diffèrent | aucun |
+| Progress | external early start, external late finish changed (début au plus tôt, fin au plus tard externe modifiés) | la date externe diffère, activité non terminée dans la mise à jour postérieure | aucun |
+| Resources | remaining units per hour, assignment lag, assignment drives dates changed (unités restantes par heure, décalage de l'affectation, pilotage des dates modifiés) | par activité des deux mises à jour, non terminée dans la postérieure, et ressource : `remain_qty_per_hr`, `relag_drtn_hr_cnt` ou `rollup_dates_flag` diffèrent | aucun |
+| Resources | resource calendar changed (calendrier de la ressource modifié) | de même, sur les activités Resource Dependent : le calendrier de la ressource diffère, par son nom | aucun |
+| Resources | remaining units changed (unités restantes modifiées) | de même : la somme des `TASKRSRC.remain_qty` diffère, d'un autre montant que les unités budgétées ; une baisse sur une activité commencée dans la mise à jour postérieure est de l'avancement et n'est pas listée | la différence d'unités |
+| Calendars | project calendar changed (calendrier du projet modifié) | le calendrier par défaut du projet diffère, calendriers rapprochés par leur nom | aucun |
+| Options | project planned start changed (début planifié du projet modifié) | le début planifié diffère et il est postérieur à la Data Date dans l'une des mises à jour | aucun |
 | Options | scheduling option changed (option de calcul modifiée) | une option de calcul ou le Must Finish By diffère ; vide et absent sont égaux | aucun |
 
 ### Décomptes des modifications
@@ -1480,12 +1488,12 @@ Tableau 16. Étapes de la lecture par demi-pas
 
 | Étape | Reporté depuis la mise à jour postérieure | Lignes du journal des modifications comptées |
 |---|---|---|
-| progress (avancement) | la Data Date ; le statut, les dates réelles, les dates de suspension et de reprise, `phys_complete_pct`, les bornes de dates externes ; la durée restante des activités commencées dans la mise à jour postérieure dont la durée restante a diminué, avec leurs affectations de ressources | Progress |
-| scope (périmètre) | les activités ajoutées, avec les relations et les affectations qui les atteignent ; les activités supprimées, retirées avec les leurs ; les types d'activité | Scope ; Tasks, type changed |
-| durations (durées) | `target_drtn_hr_cnt`, `expect_end_date`, toute autre durée restante qui a changé, les affectations de ressources des autres activités | Durations, Resources |
+| progress (avancement) | la Data Date ; le statut, les dates réelles, les dates de suspension et de reprise, `phys_complete_pct`, les bornes de dates externes ; la durée restante des activités commencées dans la mise à jour postérieure dont la durée restante a diminué, avec leurs affectations de ressources et les calendriers qu'elles nomment et que la mise à jour antérieure n'a pas | Progress |
+| scope (périmètre) | les activités ajoutées, avec les relations et les affectations qui les atteignent ; les activités supprimées, retirées avec les leurs ; les types d'activité ; les calendriers que les lignes ajoutées nomment et que la mise à jour antérieure n'a pas | Scope ; Tasks, type changed |
+| durations (durées) | `target_drtn_hr_cnt`, `expect_end_date`, toute autre durée restante qui a changé, les affectations de ressources des autres activités, et les calendriers de leurs ressources que le planning n'a pas | Durations, Resources |
 | logic (logique) | toutes les relations de la mise à jour postérieure | Relationships |
 | constraints (contraintes) | les types et les dates de contrainte, et le Must Finish By du projet | Constraints |
-| calendars and options (calendriers et options) | `clndr_id`, les définitions des calendriers, les options de calcul, le début planifié | Calendars, Options ; Tasks, calendar changed |
+| calendars and options (calendriers et options) | `clndr_id`, les définitions des calendriers que les deux mises à jour portent, le calendrier par défaut du projet, les options de calcul, le début planifié | Calendars, Options ; Tasks, calendar changed |
 
 ### Déplacement de chaque étape, glissement et replanification
 
@@ -1522,7 +1530,8 @@ Tableau 16. Étapes de la lecture par demi-pas
   **Every update**.
 - **Formule** : `residual_wd` = −(jours ouvrés de la fin après la dernière étape à la fin recalculée
   de la mise à jour postérieure). `period_wd` = jours ouvrés de la Data Date antérieure à la Data
-  Date postérieure. Les deux sont sur le calendrier du projet de la mise à jour postérieure. Le
+  Date postérieure. Les deux sont sur le calendrier du projet de la mise à jour postérieure. Un résidu est le
+  déplacement dû à une donnée du recalcul qu'aucune étape ne reporte, que le journal la liste ou non. Le
   glissement dépasse la période quand `slip_wd` est inférieur à −`period_wd` − 0,005.
 - **Entonnoir** : les deux mises à jour de la semaine ; aucune population n'est découpée. La
   démonstration donne un résidu de 0.0 wd et une période de 7.0 wd.
@@ -1556,15 +1565,18 @@ Tableau 16. Étapes de la lecture par demi-pas
 - **Affichage** : page **Delay analysis**, légende **Finish held by** (Fin tenue par), et tableau de
   **Every update**.
 - **Formule** : `mandatory finish` quand un point de fin porte un Mandatory Finish comme contrainte
-  primaire et que sa fin au plus tôt recalculée est celle du projet ; sinon `must finish by` quand
-  le projet en a un ; sinon `last task` (dernière tâche). `held_by` est la date de contrainte, le
-  Must Finish By, ou la fin recalculée.
+  primaire et que sa fin au plus tôt recalculée est celle du projet ; sinon `constraint of the last
+  task` (contrainte de la dernière tâche) quand un tel point, non commencé, est sur la date d'un
+  Finish On or After, Finish On, Start On or After ou Start On qu'il porte (primaire ou
+  secondaire ; aucun temps ouvré de son calendrier entre la date et sa fin au plus tôt, ou son
+  début au plus tôt) ; sinon `must finish by` quand le projet en a un ; sinon `last task`
+  (dernière tâche). `held_by` est la date de contrainte, le Must Finish By, ou la fin recalculée.
 - **Entonnoir** : activités (30) → hors Level of Effort, non terminées (22) → sans successeur dans
   le projet → avec un Mandatory Finish → fin au plus tôt égale à la fin du projet (0). La
   démonstration donne `last task`.
 - **Cible et statut** : aucune.
 - **Prérequis** : une mise à jour.
-- **Source** : aide d'Oracle P6 pour les trois cas ; xerscope pour l'ordre dans lequel ils sont lus.
+- **Source** : aide d'Oracle P6 pour les quatre cas ; xerscope pour l'ordre dans lequel ils sont lus.
 - **Code** : `analysis/updates/forensics.py`, `finish_case`.
 - **Pour approfondir** : Formules 5.1.
 

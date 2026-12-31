@@ -10,7 +10,9 @@ code value: what the finish would have done had only the activities of that valu
    - duration: once started, it took longer (or less) than planned.
 2. ``_replayed``: the earlier plan rescheduled with some of these delays put back in. A late start is
    a wait, an activity inserted before the late one; an early start is a lead on the links that
-   hold the start; a duration is ``cpm.schedule``'s ``extra_hours``.
+   hold the start; a duration is ``cpm.schedule``'s ``extra_hours``. Where an FF or SF link holds
+   the finish, the finish it asks for also moves, by the start and duration delays together; not for
+   complete work an open predecessor still holds (``_held_finishes``).
 3. ``delay_by_code``: the replay of each value alone, then of every delay together.
 
 The values do not add up to the slip: two delays on parallel paths each move the finish alone, and
@@ -24,19 +26,21 @@ Shifts of the finish are working days of the later update's project calendar, da
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field, replace
 
 import pandas as pd
 
 from ...xer import Snapshot
-from ..schedule.cpm import Schedule, schedule
+from ..schedule.cpm import Schedule, early_dates, schedule
 from .forensics import finish_move_wd, progressed
 
 NO_VALUE = "(no value)"
 WAIT_SUFFIX = "~wait"  # Activity ID of the wait inserted before a late starter
+FINISH_WAIT_SUFFIX = "~finish-wait"  # Activity ID of the wait inserted before a finish a link holds
 MINUTE_HR = 1 / 60  # P6 schedules to the minute: a smaller gap is rounding
 START_LINKS = ("FS", "SS")  # the links that hold a successor's start
+FINISH_LINKS = {"FF": "FS", "SF": "SS"}  # the links that hold a successor's finish, and how each holds a wait
 START_HOLDING_CONSTRAINTS = ("CS_MSO", "CS_MSOA", "CS_MANDSTART")  # they hold an early start (cpm.START_LIKE)
 CONSTRAINT_SLOTS = (("cstr_type", "cstr_date"), ("cstr_type2", "cstr_date2"))
 
@@ -47,6 +51,7 @@ class OwnDelays:
 
     start_hr: dict[str, float] = field(default_factory=dict)
     duration_hr: dict[str, float] = field(default_factory=dict)
+    held_finish: frozenset[str] = frozenset()  # complete work an open predecessor still holds: see _held_finishes
 
     @property
     def task_codes(self) -> list[str]:
@@ -55,30 +60,31 @@ class OwnDelays:
 
     def of(self, task_codes: Collection[str]) -> OwnDelays:
         """Keep the delays of ``task_codes``."""
-        return OwnDelays(
-            {code: hours for code, hours in self.start_hr.items() if code in task_codes},
-            {code: hours for code, hours in self.duration_hr.items() if code in task_codes},
+        return replace(
+            self,
+            start_hr={code: hours for code, hours in self.start_hr.items() if code in task_codes},
+            duration_hr={code: hours for code, hours in self.duration_hr.items() if code in task_codes},
         )
 
 
 # --- the earlier plan with some delays put back in --------------------------------------------------
 
 
-def _with_leads(plan: Snapshot, leads_hr: dict[str, float]) -> Snapshot:
-    """Shorten the links that hold the start of each early starter by the hours it gained."""
+def _with_leads(plan: Snapshot, leads_hr: dict[str, float], kinds=START_LINKS) -> Snapshot:
+    """Shorten the links of ``kinds`` into each activity of ``leads_hr`` by the hours it gained."""
     links = plan.relationships.copy()
-    lead_hr = links["succ_code"].map(leads_hr).where(links["type"].isin(START_LINKS)).fillna(0.0)
+    lead_hr = links["succ_code"].map(leads_hr).where(links["type"].isin(kinds)).fillna(0.0)
     links["lag_hr"] = links["lag_hr"].astype(float) - lead_hr
     return replace(plan, relationships=links)
 
 
-def _wait_rows(late_starters: pd.DataFrame, waits_hr: dict[str, float]) -> pd.DataFrame:
+def _wait_rows(late_starters: pd.DataFrame, waits_hr: dict[str, float], suffix: str = WAIT_SUFFIX) -> pd.DataFrame:
     """One activity per late starter, on its calendar, as long as its wait, holding its start constraints."""
     waits = late_starters.copy()
     hours = waits["task_code"].map(waits_hr)
     waits = waits.assign(
-        task_id=waits["task_id"].astype(str) + WAIT_SUFFIX,
-        task_code=waits["task_code"] + WAIT_SUFFIX,
+        task_id=waits["task_id"].astype(str) + suffix,
+        task_code=waits["task_code"] + suffix,
         task_type="TT_Task",
         is_milestone=False,
         is_start_milestone=False,
@@ -119,51 +125,126 @@ def _with_waits(plan: Snapshot, waits_hr: dict[str, float]) -> Snapshot:
     )
 
 
-def _replayed(plan: Snapshot, delays: OwnDelays) -> Schedule:
-    """Schedule ``plan`` with ``delays`` put back in."""
-    leads_hr = {code: -hours for code, hours in delays.start_hr.items() if hours < 0}
-    waits_hr = {code: hours for code, hours in delays.start_hr.items() if hours > 0}
+def _finish_delays_hr(plan: Snapshot, delays: OwnDelays) -> dict[str, float]:
+    """Hours the finish of each activity held by a finish link moves by itself: start and duration together."""
+    links = plan.relationships
+    held = set(links.loc[links["type"].isin(list(FINISH_LINKS)), "succ_code"]) - delays.held_finish
+    moves = {
+        code: delays.start_hr.get(code, 0.0) + delays.duration_hr.get(code, 0.0)
+        for code in held.intersection(delays.task_codes)
+    }
+    return {code: hours for code, hours in moves.items() if abs(hours) > MINUTE_HR}
+
+
+def _with_finish_waits(plan: Snapshot, waits_hr: dict[str, float]) -> Snapshot:
+    """Carry later the finish the links ask of each late finisher.
+
+    The finish links into it hold a wait of its own instead, on its calendar and free of any date, and the
+    activity finishes no earlier than the wait (FF).
+    """
+    waits = _wait_rows(plan.tasks[plan.tasks["task_code"].isin(waits_hr)], waits_hr, FINISH_WAIT_SUFFIX)
+    waits = waits.assign(status_code="TK_NotStart", is_started=False, act_start_date=pd.NaT)
+    waits = waits.assign(external_early_start_date=pd.NaT, suspend_date=pd.NaT, resume_date=pd.NaT)
+    for kind, date in CONSTRAINT_SLOTS:
+        _clear_constraint(waits, waits.index, kind, date)
+    links = plan.relationships.copy()
+    held = links["succ_code"].isin(waits_hr) & links["type"].isin(list(FINISH_LINKS))
+    links.loc[held, "succ_code"] += FINISH_WAIT_SUFFIX
+    links.loc[held, "type"] = links.loc[held, "type"].map(FINISH_LINKS)
+    late_codes = list(waits_hr)
+    to_late = pd.DataFrame({"pred_code": [code + FINISH_WAIT_SUFFIX for code in late_codes], "succ_code": late_codes})
+    return replace(
+        plan,
+        tasks=pd.concat([plan.tasks, waits], ignore_index=True),
+        relationships=pd.concat([links, to_late.assign(type="FF", lag_hr=0.0)], ignore_index=True),
+    )
+
+
+def _with_moves(
+    plan: Snapshot,
+    moves_hr: dict[str, float],
+    with_waits: Callable[[Snapshot, dict[str, float]], Snapshot],
+    kinds: tuple[str, ...],
+) -> Snapshot:
+    """``plan`` with the moves of ``moves_hr`` put back: the hours lost as waits, the hours gained as leads.
+
+    ``with_waits`` inserts the waits and ``kinds`` are the links that take the leads: those of the start, or
+    those of the finish.
+    """
+    leads_hr = {code: -hours for code, hours in moves_hr.items() if hours < 0}
+    waits_hr = {code: hours for code, hours in moves_hr.items() if hours > 0}
     if leads_hr:
-        plan = _with_leads(plan, leads_hr)
+        plan = _with_leads(plan, leads_hr, kinds)
     if waits_hr:
-        plan = _with_waits(plan, waits_hr)
-    return schedule(plan, delays.duration_hr, base=schedule(plan))
+        plan = with_waits(plan, waits_hr)
+    return plan
+
+
+def _replayed(plan: Snapshot, delays: OwnDelays) -> Schedule:
+    """Early dates and finish of ``plan`` with ``delays`` put back in (``cpm.early_dates``)."""
+    plan = _with_moves(plan, delays.start_hr, _with_waits, START_LINKS)
+    finish_hr = _finish_delays_hr(plan, delays)  # read on the plan that holds the start moves
+    plan = _with_moves(plan, finish_hr, _with_finish_waits, tuple(FINISH_LINKS))
+    base = early_dates(plan)
+    return early_dates(plan, delays.duration_hr, base=base) if delays.duration_hr else base
 
 
 # --- what each activity lost by itself --------------------------------------------------------------
+
+
+def _held_finishes(half: Snapshot) -> frozenset[str]:
+    """Activities complete in the half-step that an open predecessor still holds.
+
+    Under Retained Logic such work passes on what that predecessor imposes, lag included, to the
+    complete work after it too (``cpm.Recalculation.retained_bound``): putting its own gain back on
+    a link would remove it.
+    """
+    if half.options.get("progressed", "retained_logic") != "retained_logic":
+        return frozenset()
+    is_complete = half.by_code["is_complete"].astype(bool)
+    links = half.relationships
+    into_complete = links[links["succ_code"].isin(is_complete.index[is_complete])]
+    holding = set(is_complete.index[~is_complete])
+    held: set[str] = set()
+    while holding:
+        holding = set(into_complete.loc[into_complete["pred_code"].isin(holding), "succ_code"]) - held
+        held |= holding
+    return frozenset(held)
 
 
 class _OwnDelayReading:
     """The search of ``own_delays``: the delays found so far, and the activities still to read."""
 
     def __init__(self, old: Snapshot, half: Snapshot):
-        self.old, self.tasks = old, old.by_code
-        self.actual = schedule(half).frame
-        actual_start = half.by_code["act_start_date"].reindex(self.actual.index)
-        self.actual_start = actual_start.fillna(self.actual["es"])
+        self.old = old
+        tasks, actual = old.by_code, schedule(half).frame
+        self.actual_finish = actual["ef"].to_dict()
+        actual_start = half.by_code["act_start_date"].reindex(actual.index)
+        self.actual_start = actual_start.fillna(actual["es"]).to_dict()
+        self.calendars = {code: old.calendar(clndr_id) for code, clndr_id in tasks["clndr_id"].items()}
         links = old.relationships
         self.predecessors = links.groupby("succ_code")["pred_code"].agg(set).to_dict()
         self.held_by_links = set(links.loc[links["type"].isin(START_LINKS), "succ_code"])
         planned_hr = schedule(old).frame["rem_override_hr"]  # what an expected finish set, if any
-        self.remaining_hr = planned_hr.fillna(self.tasks["remain_drtn_hr_cnt"]).astype(float)
-        is_open = ~self.tasks["is_complete"].astype(bool) & ~self.tasks["is_loe"].astype(bool)
-        self.unread_duration = set(self.tasks.index[is_open])
-        self.unread_start = set(self.tasks.index[is_open & ~self.tasks["is_started"].astype(bool)])
-        self.delays = OwnDelays()
+        self.remaining_hr = planned_hr.fillna(tasks["remain_drtn_hr_cnt"]).astype(float).to_dict()
+        is_open = ~tasks["is_complete"].astype(bool) & ~tasks["is_loe"].astype(bool)
+        self.unread_duration = set(tasks.index[is_open])
+        self.unread_start = set(tasks.index[is_open & ~tasks["is_started"].astype(bool)])
+        self.delays = OwnDelays(held_finish=_held_finishes(half))
 
     def _hours(self, code: str, planned: pd.Timestamp, actual: pd.Timestamp) -> float:
         """Working hours from ``planned`` to ``actual`` on the activity's calendar, 0 below a minute."""
-        hours = self.old.calendar(self.tasks.at[code, "clndr_id"]).work_hours(planned, actual)
+        hours = self.calendars[code].work_hours(planned, actual)
         return hours if abs(hours) > MINUTE_HR else 0.0
 
-    def _start_gaps_hr(self, planned: pd.DataFrame) -> dict[str, float]:
+    def _start_gaps_hr(self, planned_start: dict) -> dict[str, float]:
         """Start gaps not read yet; an early start no link held is read with the duration."""
-        gaps = {code: self._hours(code, planned.at[code, "es"], self.actual_start[code]) for code in self.unread_start}
+        gaps = {code: self._hours(code, planned_start[code], self.actual_start[code]) for code in self.unread_start}
         return {code: gap for code, gap in gaps.items() if gap > 0 or (gap < 0 and code in self.held_by_links)}
 
-    def _finish_gaps_hr(self, planned: pd.DataFrame) -> dict[str, float]:
-        actual = self.actual["ef"]
-        gaps = {code: self._hours(code, planned.at[code, "ef"], actual[code]) for code in self.unread_duration}
+    def _finish_gaps_hr(self, planned_finish: dict) -> dict[str, float]:
+        actual = self.actual_finish
+        gaps = {code: self._hours(code, planned_finish[code], actual[code]) for code in self.unread_duration}
         return {code: gap for code, gap in gaps.items() if gap}
 
     def _read(self, code: str, start_gaps: dict[str, float], finish_gaps: dict[str, float]) -> None:
@@ -178,7 +259,8 @@ class _OwnDelayReading:
     def has_read_first_gaps(self) -> bool:
         """Read the gaps no other gap precedes; False when none is left."""
         planned = _replayed(self.old, self.delays).frame
-        start_gaps, finish_gaps = self._start_gaps_hr(planned), self._finish_gaps_hr(planned)
+        start_gaps = self._start_gaps_hr(planned["es"].to_dict())
+        finish_gaps = self._finish_gaps_hr(planned["ef"].to_dict())
         behind = set(start_gaps) | set(finish_gaps)
         first = [code for code in behind if not self.predecessors.get(code, set()) & behind]
         for code in first:

@@ -55,18 +55,37 @@ def links_with_driving(old: Snapshot, new: Snapshot) -> pd.DataFrame:
 
     ``driving`` and ``driving_before`` are recalculated (P6 does not export its flag); ``driving_on_p6_dates``
     is the same rule on the dates P6 stored in ``new``. None where the update has no such link, cannot be
-    scheduled, or holds no such date.
+    scheduled, or holds no such date. These three are true when any link of the pair drives: two activities may be
+    tied twice. ``by_type`` gives each relationship its own, type -> (before, now, on P6's dates).
     """
     links = links_compared(old, new)
     pairs = list(zip(links["pred_code"], links["succ_code"], strict=True))
-    for column, by_link in (
-        ("driving_before", driving_flags(old)),
-        ("driving", driving_flags(new)),
-        ("driving_on_p6_dates", driving_flags_on_p6_dates(new)),
-    ):
+    flags_by_link = driving_flags(old), driving_flags(new), driving_flags_on_p6_dates(new)
+    for column, by_link in zip(("driving_before", "driving", "driving_on_p6_dates"), flags_by_link, strict=True):
         flags = _driving_by_pair(by_link)
         links[column] = pd.Series([flags.get(pair) for pair in pairs], index=links.index, dtype=object)
+    types_by_pair = _types_by_pair(old.relationships, new.relationships)
+    by_type = [_flags_by_type(pair, types_by_pair[pair], flags_by_link) for pair in pairs]
+    links["by_type"] = pd.Series(by_type, index=links.index, dtype=object)
     return links
+
+
+def _types_by_pair(*relationship_tables: pd.DataFrame) -> dict[tuple[str, str], set[str]]:
+    """Return the relationship types of each (predecessor, successor) pair over the tables."""
+    types: dict[tuple[str, str], set[str]] = {}
+    for table in relationship_tables:
+        for predecessor, successor, link_type in zip(
+            table["pred_code"], table["succ_code"], table["type"], strict=True
+        ):
+            types.setdefault((predecessor, successor), set()).add(link_type)
+    return types
+
+
+def _flags_by_type(pair: tuple[str, str], types: set[str], flags_by_link: tuple[dict, ...]) -> dict[str, tuple]:
+    """Return type -> its flag in each of ``flags_by_link``, None where that reading has none."""
+    before, now, on_p6_dates = flags_by_link
+    links = {link_type: (*pair, link_type) for link_type in types}
+    return {link_type: (before.get(link), now.get(link), on_p6_dates.get(link)) for link_type, link in links.items()}
 
 
 def _driving_by_pair(by_link: dict[tuple[str, str, str], bool]) -> dict[tuple[str, str], bool]:

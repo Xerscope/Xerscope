@@ -208,3 +208,65 @@ def test_linking_renames_the_tasks_of_the_baseline_file_too_so_the_checks_counti
     assert (p6_13.numerator, p6_13.denominator) == (2, 2) and "no longer" not in p6_13.note
     bei = RULES["bei"].fn(AnalysisContext(update, None, linked), due_from="baseline")
     assert (bei.numerator, bei.denominator) == (2, 2)
+
+
+# --- Changelog and Delay analysis pages: the join stays the Activity ID, and the page says what it reads -----
+
+PAGES = ["views/changelog.py", "views/forensics.py"]
+
+
+def _series_app(tmp_path, monkeypatch, before: list[dict], after: list[dict]):
+    """The app on two updates a week apart."""
+    from pathlib import Path
+
+    from conftest import read_folder
+    from streamlit.testing.v1 import AppTest
+    from xerkit import xer_text
+
+    import xerscope
+
+    for name, day, tasks in (("a.xer", "2026-03-02 08:00", before), ("b.xer", "2026-03-09 08:00", after)):
+        (tmp_path / name).write_text(xer_text(tasks, data_date=day))
+    monkeypatch.setenv("XERSCOPE_DATA", str(tmp_path))
+    monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
+    at = AppTest.from_file(str(Path(xerscope.__file__).parent / "app" / "streamlit_app.py"), default_timeout=120)
+    return read_folder(at.run())
+
+
+def _renumbering_notices(at) -> list[str]:
+    return [said for said in notices(at.main, "warning") if "Task ID" in said]
+
+
+@pytest.mark.oracle("property")
+def test_the_changelog_and_the_delay_analysis_name_a_renumbered_task(tmp_path, monkeypatch):
+    """A100*[1] becomes X100 with its GUID: both pages say so and name the pair, shown literally."""
+    at = _series_app(tmp_path, monkeypatch, [todo("A100*[1]", guid="g1")], [todo("X100", guid="g1")])
+    for page in PAGES:
+        at.switch_page(page).run()
+        assert not at.exception
+        (said,) = _renumbering_notices(at)
+        assert said.startswith("1 Task ID changed since the update compared with: read as deleted and added.")
+        assert "A100*[1] → X100" in said
+
+
+@pytest.mark.oracle("property")
+def test_what_one_page_reads_as_renumbered_does_not_depend_on_the_page_opened_before(tmp_path, monkeypatch):
+    """A100 becomes X100 without a GUID, under P6's same task_id: the PPC follows the task_id too, the changelog
+    the GUID alone. Each says the same whichever page the reader comes from."""
+    at = _series_app(tmp_path, monkeypatch, [todo("A100", guid="", task_id="7")], [todo("X100", guid="", task_id="7")])
+    said = {"views/ppc.py": [], "views/changelog.py": []}
+    for page in ("views/changelog.py", "views/ppc.py", "views/changelog.py"):
+        at.switch_page(page).run()
+        assert not at.exception
+        said[page].append(len(_renumbering_notices(at)))
+    assert said == {"views/ppc.py": [1], "views/changelog.py": [0, 0]}
+
+
+@pytest.mark.oracle("property")
+def test_a_task_deleted_and_an_unrelated_one_added_are_no_renumbering(tmp_path, monkeypatch):
+    """Neither the GUID nor the P6 task_id links them."""
+    before, after = [todo("A100", guid="g1", task_id="1")], [todo("X100", guid="g2", task_id="2")]
+    at = _series_app(tmp_path, monkeypatch, before, after)
+    for page in PAGES:
+        at.switch_page(page).run()
+        assert not at.exception and not _renumbering_notices(at)

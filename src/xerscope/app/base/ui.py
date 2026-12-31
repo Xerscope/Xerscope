@@ -946,6 +946,11 @@ def notices(messages: list[Notice], target=st) -> None:
             st.markdown(f"**{message.sentence}**  \n{message.why}")
 
 
+def renumbering_listed(pairs: pd.DataFrame) -> str:
+    """Return the pairs of ``analysis.schedule.baseline.renumbered`` as "A100 → X100, ...", shown literally."""
+    return ", ".join(f"{md_text(old)} → {md_text(new)}" for old, new in pairs.itertuples(index=False))
+
+
 def block(title: str, caption: str = "") -> None:
     """A titled part of a section: one question of a form among several."""
     st.markdown(f"##### {title}")
@@ -1168,10 +1173,11 @@ def table(
     kwargs.setdefault("height", table_height(len(frame), max_height))
     kwargs.setdefault("width", "stretch")
     kwargs.setdefault("placeholder", MISSING)  # st.dataframe writes "None" for a missing number or date
-    linked = open_task is not None and "task_code" in frame.columns and not frame.empty
+    has_tasks = "task_code" in frame.columns and not frame.empty  # rows a selection can name by Task ID
+    linked = open_task is not None and has_tasks
     if linked:
         kwargs.update(on_select="rerun", selection_mode="single-row")
-    elif pick_task is not None and "task_code" in frame.columns and not frame.empty:
+    elif pick_task is not None and has_tasks:
         picked = _picked_row(frame, _grid_key(key, frame), pick_task)
         kwargs.update(on_select=picked, selection_mode="single-row")
     data = status_style(frame, status) if status else frame

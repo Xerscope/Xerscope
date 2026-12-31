@@ -666,8 +666,8 @@ READINGS: dict[str, Reading] = {
         ),
         conclude=(
             "a progress bar deeper than the period (warning `HalfStep.is_slip_beyond_period`) points to a revision "
-            "hidden in the half-step or to a non-working stretch; a residual (`HalfStep.residual_wd`) means a change "
-            "the changelog does not list moved the finish."
+            "hidden in the half-step or to a non-working stretch; a residual (`HalfStep.residual_wd`) means an input "
+            "of the recalculation that no step carries moved the finish, whether the changelog lists it or not."
         ),
         source="AACE RP 29R-03 MIP 3.4 (observational, dynamic, contemporaneous, half-step; docs/formulas.md §5.1).",
     ),
@@ -948,7 +948,8 @@ READINGS: dict[str, Reading] = {
     ),
     "forensics_series": Reading(
         how=(
-            "One row per update: finish held by (last activity, Must Finish By, Mandatory Finish), finish shown, "
+            "One row per update: finish held by (last activity, constraint of the last task, Must Finish By, "
+            "Mandatory Finish), finish shown, "
             "finish before replanning, slip, replanning, residual, period (wd), recalculated vs file (wd), longest "
             "path float (d), matched / added / deleted, note."
         ),
