@@ -159,6 +159,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- Late dates passed: an update without a data date gives no row instead of an error.
 - Missed commitments: a series of one update gives no row instead of an error.
 - Delay analysis and Gantt: the own delays, the longest path moves and the link types of a tied pair come in the same order from one run to the next.
 - Critical path test (DCMA-12, 06A401a): fails when an expected finish on the longest path absorbs the delay and only a weekend makes up for it in calendar days.

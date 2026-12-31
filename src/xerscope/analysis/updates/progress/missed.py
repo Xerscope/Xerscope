@@ -72,7 +72,8 @@ def _passed_late_dates(work: pd.DataFrame, new: Snapshot, end: End) -> pd.DataFr
     """Return the rows of ``past_late_dates`` for one ``end`` of the tasks ``work`` of the older update."""
     now = new.by_code.loc[work["task_code"]]
     is_open = ~work[end.done].astype(bool).to_numpy() & ~now[end.done].astype(bool).to_numpy()
-    is_passed = is_open & (work[end.late_date] <= new.data_date).to_numpy()
+    status_date = pd.NaT if new.data_date is None else new.data_date  # nothing has passed without one
+    is_passed = is_open & (work[end.late_date] <= status_date).to_numpy()
     passed = work[is_passed & _has_end(work, end).astype(bool).to_numpy()]
     forecast = values_of(new.by_code[end.date], passed["task_code"])
     rows = passed[["task_code", "task_name"]]

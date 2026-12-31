@@ -303,6 +303,17 @@ def test_the_path_and_the_next_lowest_float_share_no_task(sample_dir):
     assert open_left["total_float_d"].min() >= following["total_float_d"].max()
 
 
+@pytest.mark.oracle("property")
+def test_no_late_date_has_passed_when_the_newer_update_has_no_data_date():
+    """A late date passes by a status date: without one in the newer update, none has."""
+    plan = [todo("B", **hours(8), late_start_date="2026-03-06 08:00", late_end_date="2026-03-06 17:00")]
+    newer = snap([todo("B", **hours(8))], project={"last_recalc_date": "", "plan_start_date": ""})
+    assert newer.data_date is None
+    found = past_late_dates(snap(plan), newer)
+    assert found.empty
+    assert list(found.columns) == ["task_code", "task_name", "due", "late_date", "forecast_now"]
+
+
 # --- the reasons ----------------------------------------------------------------------------------------
 
 
