@@ -177,7 +177,6 @@ convention = "pep257"
 "src/xerscope/analysis/quality/integrity.py" = ["D205", "D400", "D401"]
 "src/xerscope/analysis/quality/p6/check_schedule.py" = ["D205", "D209", "D401"]
 "src/xerscope/analysis/query.py" = ["D205", "D209", "D401"]
-"src/xerscope/analysis/quality/rules.py" = ["D101", "D102", "D103", "D205", "D209", "D400", "D401"]
 "src/xerscope/analysis/quality/standards.py" = ["D101", "D102", "D103", "D105", "D205", "D209", "D401"]
 "src/xerscope/anonymize.py" = ["D102", "D103", "D205", "D209", "D401"]
 "src/xerscope/app/__init__.py" = ["D104"]

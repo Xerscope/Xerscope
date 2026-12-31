@@ -5,7 +5,7 @@ metrics, 21 Aug 2025), **DCMA 14-Point** (legacy, still the common screen),
 **Integrity** (does the file match a P6-exact recalculation) and **your own standard**.
 All are TOML files (`src/xerscope/standards/`). The four built-in ones name one explicit
 function per check (`analysis/quality/p6/`, `dcma/`, `decm/`, `integrity.py`) and the TOML gives each
-its target and the parameters its function reads ([ADR-0009](adr/0009-standards-as-toml-one-function-per-check.md)); your own standard picks parameterised rules from `analysis/quality/rules.py` and sets
+its target and the parameters its function reads ([ADR-0009](adr/0009-standards-as-toml-one-function-per-check.md)); your own standard picks parameterised rules from `analysis/quality/rules/` and sets
 their parameters, population and target.
 
 GAO-16-89G and NDIA PASEG v6.1 are out of scope for now (notes at the end).

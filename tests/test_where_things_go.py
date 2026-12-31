@@ -99,7 +99,7 @@ def branches_on_a_standard():
 def test_no_code_branches_on_the_identity_of_a_standard():
     found = branches_on_a_standard()
     assert not found, (
-        f"a rule for one standard is a parameterised @rule in analysis/quality/rules.py, not a branch: {found}"
+        f"a rule for one standard is a parameterised @rule in analysis/quality/rules/, not a branch: {found}"
     )
 
 

@@ -356,7 +356,7 @@ Tableau 9. Documents associés
 | Formules 2.2 | [Formules, DCMA DECM v8.0](formulas.md#22-dcma-decm-v80-guideline-6-standardsdecmtoml-standard-id-decm) |
 | Formules 2.3 | [Formules, DCMA 14-Point](formulas.md#23-dcma-14-point-standardsdcmatoml-standard-id-dcma) |
 | Formules 2.4 | [Formules, Integrity](formulas.md#24-integrity-standardsintegritytoml-standard-id-integrity) |
-| Formules 2.5 | [Formules, règles pour un standard d'entreprise](formulas.md#25-rules-for-a-company-standard-only-analysisqualityrulespy-listed-by-xerscope-standards---rules) |
+| Formules 2.5 | [Formules, règles pour un standard d'entreprise](formulas.md#25-rules-for-a-company-standard-only-analysisqualityrules-listed-by-xerscope-standards---rules) |
 | Formules 2.6 | [Formules, règles du chemin critique](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmcritical_path_testpy) |
 | Formules 3 | [Formules, valeur acquise](formulas.md#3-earned-value-analysisschedulebaseline-analysisagainst_baselineevm) |
 | Formules 4 | [Formules, avancement](formulas.md#4-progress-analysisupdatesprogress-storepy) |

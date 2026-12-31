@@ -1,7 +1,7 @@
 """Standards as data.
 
 A standard is a TOML file: a header plus a list of metrics, each one a rule from
-``rules.py`` with its parameters and a target. The built-in ones (P6 Check Schedule,
+``rules/`` with its parameters and a target. The built-in ones (P6 Check Schedule,
 DCMA 14-Point, DECM, Integrity) live in ``xerscope/standards/`` and name one explicit check
 each; yours can live anywhere and use the same format (see ``custom-template.toml``)::
 

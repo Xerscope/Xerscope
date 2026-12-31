@@ -152,7 +152,8 @@ def test_every_exemption_has_a_mask():
     """An EXEMPT key without its mask in _exempt_masks would only fail when a standard uses it."""
     from xerkit import snap, todo
 
-    from xerscope.analysis.quality.rules import EXEMPT, _exempt_masks
+    from xerscope.analysis.quality.rules import EXEMPT
+    from xerscope.analysis.quality.rules.logic import _exempt_masks
 
     pop = snap([todo("A")]).activities
     assert set(_exempt_masks(pop, set(), set())) == set(EXEMPT)

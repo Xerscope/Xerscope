@@ -1,6 +1,6 @@
 """A custom standard of generic rules, set like each P6 Check Schedule check, against that check.
 
-What this file proves, check by check: the generic rule of ``analysis/quality/rules.py`` with the parameters
+What this file proves, check by check: the generic rule of ``analysis/quality/rules/`` with the parameters
 ``CUSTOM`` gives (read off the code of ``analysis/quality/p6/check_schedule.py``) returns what the P6 check
 returns, on the same snapshot: status, numerator, denominator, value, the flagged tasks (or links) and
 the rows of the population behind the denominator. The expected values are the P6 check's own output,

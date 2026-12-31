@@ -154,9 +154,9 @@ Week-over-week analysis becomes a groupby; Plotly and Power BI read the same fra
 |---|---|---|
 | `quality/p6/check_schedule.py`, `quality/dcma/fourteen_point.py`, `quality/decm/schedule_metrics.py`, `quality/integrity.py` | context → `RuleOutput(flagged, numerator, denominator, value)` | the built-in standards: one explicit function per check (`p6_01_logic`, `dcma_06_high_float`, `decm_06a211a_high_float`, `int_01_recalculated`…), its docstring quoting the source |
 | `schedule/populations/` | snapshot → named, sourced population steps (`EXCLUSIONS`, `Funnel`) and the other building blocks (with a predecessor, into open work…) | the one vocabulary of exclusions (complete, LOE, milestones…) that every standard's checks and the parameterised rules use |
-| `quality/rules.py` | the `@rule` registry (`RULES`); `AnalysisContext` + parameters → `RuleOutput` | parameterised rules (`exclude`, `links`, `op`, `value`, `unit`…) for your own standard, and helpers shared with the explicit checks |
+| `quality/rules/` | the `@rule` registry (`RULES`); `AnalysisContext` + parameters → `RuleOutput` | parameterised rules (`exclude`, `links`, `op`, `value`, `unit`…) for your own standard, and helpers shared with the explicit checks |
 | `quality/standards.py` | TOML → `Standard(metrics)` (`load_standard`, `builtin_standards`, `discover_standards`, `template_text`) | validated on load (rule, parameter names, population keywords, target syntax) |
-| `quality/checks.py` | standard + `AnalysisContext` (defined in `rules.py`) → `CheckResult` per metric (`run_metric`, `run_standard`); `standard_score`; `health_history` over the series; `compare_counts` against a P6 summary | a failing rule returns status "error", never crashes the page |
+| `quality/checks.py` | standard + `AnalysisContext` (defined in `rules/registry.py`) → `CheckResult` per metric (`run_metric`, `run_standard`); `standard_score`; `health_history` over the series; `compare_counts` against a P6 summary | a failing rule returns status "error", never crashes the page |
 | `quality/audit.py` | `CheckResult` → the three sets behind its count (`split`, `sets_long`); a metric → the same metric with other settings (`with_settings`) and its `[[metric]]` table (`toml_block`) | cuts what the rule returned, recomputes nothing; read by the Audit and Schedule health pages |
 | `schedule/baseline/` | BL snapshot (or planned dates) → frame `bl_start, bl_finish, bl_labor_hr…` | shared by BEI, missed, late, PV |
 | `against_baseline/ev_since_baseline.py` | an update + its baseline → the hours and plan time gained since the baseline was made; an update + several baselines → what each gives | SPI and SPI(t) since the baseline, the comparison of an undecided update's candidates |
@@ -282,7 +282,7 @@ Why explicit functions plus TOML: P6's "Large Float" (`p6_06_large_float`) and D
 look alike but differ in unit and population. Each built-in check is one function that
 reads like its source text, so a reviewer can hold it against the Oracle page or the DCMA
 sheet; the TOML holds only the target and the source. Your own standard picks the
-parameterised rules of `rules.py` (`float` among them; `xerscope standards --rules` lists them) and
+parameterised rules of `rules/` (`float` among them; `xerscope standards --rules` lists them) and
 sets units, exclusions and targets as data.
 
 Layer rules (imports, as the code has them; `tests/test_architecture.py` holds the same list in `LAYERS`

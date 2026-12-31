@@ -310,7 +310,7 @@ identical (0 differ). P6 26.8 is not measured on it.
       serve; three changelog row builders (`Change`, `_assignment_change` in `changelog/resources.py`,
       `link_rows` in `changelog/links.py`).
 - [ ] Hours turned into working days by hand where `xer/calendar.hours_to_days` exists: `changelog/`
-      (`work.py`, `dates.total_float_change_wd`), `rules.py` (the finish variance), `delay_by_code.py`,
+      (`work.py`, `dates.total_float_change_wd`), `rules/against_baseline.py` (the finish variance), `delay_by_code.py`,
       `forensics/finish_holder.py` (`longest_path_float_d`), `dcma/fourteen_point.py` (CPLI), `evm/plan_reached.py`, and the messages of
       `cpm/critical_path_test.py`. The shared function rounds to 6 decimals and these round to 2 or not at all: one call may move
       a value, so each is switched with its golden values compared.

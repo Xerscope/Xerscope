@@ -600,7 +600,7 @@ def test_dcma_08_with_no_open_task_has_nothing_to_check():
 
 @pytest.mark.oracle("characterization")
 def test_generic_duration_rule_on_the_baseline_duration_converts_hours_to_days():
-    """The generic ``duration`` rule with field="baseline" (rules.py docstring): in days the baseline hours are
+    """The generic ``duration`` rule with field="baseline" (``duration`` docstring): in days the baseline hours are
     divided by the task's hours per day (8 h). Baseline BL8: A 800 h = 100 d, B 360 h = 45 d, C 352 h = 44 d.
     Above 44 d flags A and B, not C (44 is not above); above 352 h flags A and B, not C. NEWD is not in the
     baseline: never flagged, but it stays in the denominator."""
