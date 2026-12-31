@@ -84,7 +84,7 @@ def test_overdue_dates_join_the_weekly_work_plan_and_the_lookahead_when_asked():
 
 def test_a_horizon_the_series_does_not_reach_has_no_row():
     """Four updates: the week to U1 has no earlier plan, the week to U2 has one (U0), the week to U3
-    two. Horizons 4 and 8 are never reached."""
+    two. Horizons 4 and 8 are not reached."""
     table = lookahead_series(series())
     assert list(zip(table["snapshot_idx"], table["horizon"], strict=True)) == [(2, 1), (3, 1), (3, 2)]
     assert lookahead_of_week(table, 1).empty
@@ -110,3 +110,33 @@ def test_a_start_on_the_data_date_before_the_week_is_overdue_not_in_the_week():
     store = SnapshotStore(updates)
     assert planned_for_week(store, 3, 2, include_overdue=False)["task_code"].tolist() == ["A"]
     assert sorted(planned_for_week(store, 3, 2, include_overdue=True)["task_code"]) == ["A", "H"]
+
+
+# --- the long horizons, ten weekly updates U0 (02-09) to U9 (04-13) ------------------------------
+TEN_MONDAYS = [f"{monday:%Y-%m-%d} 08:00" for monday in pd.date_range("2026-02-09", periods=10, freq="7D")]
+
+
+def ten_weeks(count: int = 10) -> SnapshotStore:
+    """The week read is the one to U9, 04-06 to 04-13; finishes are later. A is planned on 04-07 in every
+    update and started that day; B is planned on 04-08 from U4 on, after the week before that, and not
+    started."""
+    updates = []
+    for index, data_date in enumerate(TEN_MONDAYS[:count]):
+        a = planned("A", "2026-04-07 08:00") if index < 9 else started("A", "2026-04-07 08:00")
+        b = planned("B", "2026-04-08 08:00" if index >= 4 else "2026-05-04 08:00")
+        updates.append(snap([{**a, "early_end_date": "2026-06-19 17:00"}, {**b, "early_end_date": "2026-06-19 17:00"}],
+                            data_date=data_date))  # fmt: skip
+    return SnapshotStore(updates)
+
+
+def test_tasks_anticipated_and_made_ready_four_and_eight_updates_before():
+    """Weekly work plan (U8): A and B. Four updates before (U4) it held both: TA 100 %; A kept of 2: TMR 50 %.
+    Eight before (U0) it held A alone: TA 50 %, TMR 1 of 1."""
+    rows = lookahead_of_week(lookahead_series(ten_weeks(), include_overdue=False), 9).set_index("horizon")
+    assert rows.loc[[4, 8], "ta_pct"].tolist() == [100.0, 50.0]
+    assert rows.loc[[4, 8], "tmr_pct"].tolist() == [50.0, 100.0]
+
+
+def test_nine_updates_reach_four_updates_back_and_not_eight():
+    rows = lookahead_of_week(lookahead_series(ten_weeks(9)), 8)
+    assert 4 in rows["horizon"].tolist() and 8 not in rows["horizon"].tolist()

@@ -1701,7 +1701,7 @@ les travaux ouverts dans [docs/backlog.md](backlog.md) (en anglais).
 ### Ce que xerscope ne modélise pas
 
 Le recalcul ne modélise ni le nivellement des ressources, ni les Multiple Float Paths (chemins de
-Float multiples ; les dates et le Float ne sont pas affectés, mais les numéros de Float Path ne sont
+Float multiples ; les dates et le Float sont calculés, mais les numéros de Float Path ne sont
 pas calculés), ni les relations vers des projets qui ne sont pas dans le fichier. Un fichier qui les
 utilise peut présenter des différences qui ne sont pas des erreurs du fichier. `recalc` et la page
 **Debug** avertissent quand un fichier semble nivelé. Une période de travail qui franchit minuit ne
@@ -1709,7 +1709,7 @@ compte aucun travail, avec une note.
 
 Que le résultat soit égal à celui de P6, le code ne le prouve pas. Cette égalité est mesurée par
 rapport à des plannings calculés par P6 Professional 23.12.1, avec un plancher par jeu de référence
-que les tests imposent. Le plancher le plus bas est de 99,0 % des valeurs enregistrées reproduites.
+que les tests imposent. Le plancher le plus bas est de 99,9 % des valeurs enregistrées reproduites.
 Pour les conventions qu'aucun fichier de référence ne tranche, consultez
 [docs/cpm.md](cpm.md#conventions-no-reference-file-settles) (en anglais).
 

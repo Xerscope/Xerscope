@@ -7,6 +7,8 @@ schedules frozen before P6 saw them (tests/reference/fetch_p6_heldout.py).
 The engine does not yet reproduce P6 on every shape the corpus draws. FLOORS records the
 share of values identical at the last measurement, per set: a change that lowers one
 fails here, and a change that raises one should raise the floor. The aim is 1.0 everywhere.
+KNOWN_DIFFERENCES names the values that differ: a share does not see one value repaired while another
+of the same set breaks.
 """
 
 from __future__ import annotations
@@ -28,35 +30,54 @@ FLOORS = {
     "H2": 1.000,
     "H3": 1.000,
     "H4": 1.000,
-    "H5": 0.996,
-    "H6": 0.998,
+    "H5": 1.000,
+    "H6": 0.999,
     "H7": 1.000,
-    "H8": 0.999,
+    "H8": 1.000,
     "H9": 1.000,
-    "H10": 0.998,
+    "H10": 1.000,
     "H11": 1.000,
     "H12": 1.000,
     "H13": 1.000,
-    "H14": 0.996,
-    "H15": 0.998,
+    "H14": 1.000,
+    "H15": 1.000,
     "H16": 1.000,
-    "H17": 0.997,
-    "H18": 0.998,
-    "H19": 0.999,
-    "H20": 0.997,
+    "H17": 1.000,
+    "H18": 1.000,
+    "H19": 1.000,
+    "H20": 1.000,
     "H21": 1.000,
-    "H22": 0.999,
-    "H23": 0.997,
-    "H24": 0.990,
-    "H25": 0.999,
-    "H26": 0.998,
+    "H22": 1.000,
+    "H23": 1.000,
+    "H24": 1.000,
+    "H25": 1.000,
+    "H26": 1.000,
     "H27": 0.999,
-    "H28": 0.997,
-    "H29": 0.998,
-    "H30": 0.997,
+    "H28": 0.999,
+    "H29": 0.999,
+    "H30": 0.999,
 }
 
 DATES = ["early_start", "early_finish", "late_start", "late_finish"]
+
+# Every value of the 30 sets that differs from P6's: set, case, activity code, field. Names only, one line per
+# activity. The list only shrinks: an addition needs the evidence CONTRIBUTING.md asks of a moved value.
+KNOWN_DIFFERENCES = frozenset(
+    (set_name, case, task_code, field)
+    for set_name, case, task_code, fields in [
+        ("H6", "H6-07", "A1010", "early_start"),
+        ("H27", "H27-04", "A1220", "total_float_hr"),
+        ("H28", "H28-12", "A1230", "early_finish late_start total_float_hr"),
+        ("H29", "H29-03", "A1470", "total_float_hr"),
+        ("H29", "H29-04", "A1440", "total_float_hr"),
+        ("H29", "H29-05", "A1560", "total_float_hr"),
+        ("H29", "H29-12", "A1150", "early_start"),
+        ("H30", "H30-05", "A1550", "total_float_hr"),
+        ("H30", "H30-06", "A1450", "total_float_hr"),
+        ("H30", "H30-07", "A1580", "total_float_hr"),
+    ]
+    for field in fields.split()
+)
 
 
 @pytest.fixture(scope="module")
@@ -83,6 +104,40 @@ def test_share_of_values_identical_to_p6_never_drops(name):
     assert not without_value.any(), list(without_value[without_value].index)
     rate = d["agree"].mean()
     assert rate >= FLOORS[name] - 1e-9, f"{name}: {rate:.4f} < floor {FLOORS[name]}"
+
+
+def _differences(name: str) -> set[tuple[str, str, str, str]]:
+    """The (set, case, activity code, field) of a set whose value differs from P6's."""
+    score = _score(name)
+    differing = score[~score["agree"].astype(bool)]
+    return {(name, row.case, row.task_code, row.field) for row in differing.itertuples()}
+
+
+def _unlisted_and_agreeing_again(found: set, listed: set) -> tuple[list, list]:
+    """What differs without being listed, and what is listed and agrees."""
+    return sorted(found - listed), sorted(listed - found)
+
+
+@pytest.mark.usefixtures("corpus")
+@pytest.mark.parametrize("name", list(FLOORS))
+def test_the_values_that_differ_from_p6_are_the_named_ones(name):
+    listed = {key for key in KNOWN_DIFFERENCES if key[0] == name}
+    unlisted, agreeing = _unlisted_and_agreeing_again(_differences(name), listed)
+    assert not unlisted, f"now differs from P6: {unlisted}"
+    assert not agreeing, f"agrees with P6 again, remove it: {agreeing}"
+
+
+def test_a_value_repaired_while_another_breaks_is_seen():
+    """The same count of differences, one key exchanged: both sides are reported."""
+    listed = {("H1", "H1-01", "A1000", "early_start")}
+    found = {("H1", "H1-01", "A1000", "early_finish")}
+    assert _unlisted_and_agreeing_again(found, listed) == (sorted(found), sorted(listed))
+
+
+def test_every_listed_difference_names_a_scored_set_and_field():
+    fields = {*DATES, "total_float_hr", "free_float_hr"}
+    assert {key[0] for key in KNOWN_DIFFERENCES} <= set(FLOORS)
+    assert {key[3] for key in KNOWN_DIFFERENCES} <= fields
 
 
 @pytest.mark.parametrize(
@@ -135,9 +190,9 @@ def test_a_value_moved_apart_is_scored_as_disagreeing(tmp_path):
 
 
 @pytest.mark.usefixtures("corpus")
-@pytest.mark.parametrize("name", ["H10", "H24"])
+@pytest.mark.parametrize("name", ["H28"])
 def test_the_agreement_with_p6_is_false_wherever_the_values_are_apart(name):
-    """The same rule of the score on real rows. Each of these sets holds rows that differ, so the check is not
+    """The same rule of the score on real rows. This set holds rows that differ, so the check is not
     vacuous.
     """
     d = _score(name)
@@ -212,7 +267,7 @@ def test_float_type_codes_read_as_p6_does(corpus):
 def test_total_float_agrees_wherever_the_four_dates_do():
     """An activity whose early and late dates are P6's has P6's total float too, under
     FT_FF and FT_SS (the codes P6 itself writes). The float-type reading is then the only
-    thing between the dates and the float, and it must be right. (FT_Min, FT_Start and
+    thing between the dates and the float, and it must be right. (FT_Start and
     FT_Total on resource-dependent work still differ in a few cases: open, docs/backlog.md.)"""
     d = pd.concat([_score(f"H{i}") for i in range(1, 31)], ignore_index=True)
     d = d[d["field"] != "error"]
@@ -366,12 +421,57 @@ PINNED = {
         ("H13", "H13-10", "A1200", "late_start"),
         ("H13", "H13-10", "A1200", "late_finish"),
     ],
+    "an SF ignores the start-to-start lag option, and a later bound off the calendar beats the expected finish": [
+        ("H24", "H24-01", "A1170", "early_start"),
+        ("H24", "H24-01", "A1170", "early_finish"),
+        ("H24", "H24-01", "A1170", "late_finish"),
+        ("H24", "H24-01", "A1110", "total_float_hr"),
+    ],
+    "lag from Actual Start, an SS link between two finished activities carries no date": [
+        ("H17", "H17-05", "A1210", "early_start"),
+        ("H6", "H6-07", "A1030", "free_float_hr"),
+    ],
+    "as late as possible: an SS bound is carried the span of the early placement": [
+        ("H28", "H28-06", "A1230", "early_start"),
+        ("H30", "H30-02", "A1520", "early_start"),
+    ],
+    "multiple float paths: as late as possible work off the paths has no free float": [
+        ("H28", "H28-10", "A1140", "free_float_hr"),
+        ("H29", "H29-02", "A1180", "free_float_hr"),
+        ("H30", "H30-03", "A1360", "free_float_hr"),
+        ("H30", "H30-04", "A1570", "free_float_hr"),
+    ],
+    "open ends critical, retained logic: finished work without successor is an open end": [
+        ("H26", "H26-09", "A1200", "late_finish"),
+        ("H26", "H26-09", "A1200", "total_float_hr"),
+    ],
+    "LOE, an FS successor under way counts from its actual start": [
+        ("H23", "H23-04", "A1350", "late_finish"),
+        ("H23", "H23-04", "A1350", "early_finish"),
+        ("H14", "H14-01", "A1310", "late_finish"),
+    ],
+    "LOE under progress override, a predecessor under way gives no late start": [
+        ("H15", "H15-02", "A1370", "late_start"),
+        ("H14", "H14-09", "A1320", "late_start"),
+    ],
+    "LOE behind a finished start milestone, retained logic: the late date it passes back": [
+        ("H10", "H10-09", "A1150", "late_start"),
+        ("H8", "H8-02", "A1250", "late_start"),
+    ],
+    "LOE under way, smallest float under progress override: the finish float": [
+        ("H22", "H22-10", "A1180", "total_float_hr"),
+        ("H29", "H29-02", "A1370", "total_float_hr"),
+    ],
+    "a lead out of work under way lays nothing": [
+        ("H5", "H5-07", "A1140", "early_start"),
+        ("H24", "H24-05", "A1150", "early_start"),
+        ("H24", "H24-05", "A1440", "early_start"),
+    ],
     "LOE late dates from its links' late dates": [
         ("H8", "H8-01", "A1160", "late_finish"),
         ("H8", "H8-01", "A1160", "total_float_hr"),
         ("H10", "H10-11", "A1210", "late_start"),
     ],
-    "progress override: an SF from a started predecessor binds nothing": [("H10", "H10-02", "A1250", "early_finish")],
     "SS lag from Actual Start: a finished predecessor's actual start, not its carry": [
         ("H6", "H6-07", "A1190", "early_start")
     ],
@@ -488,3 +588,50 @@ def test_rule_reproduces_p6_on_its_corpus_witness(rule):
         assert len(row) == 1, (case, code, field)
         r = row.iloc[0]
         assert r["agree"], f"{rule}: {case} {code} {field}: P6 {r['p6']}, xerscope {r['xerscope']}"
+
+
+@pytest.mark.parametrize(
+    "set_name, case, p6_finish",
+    [("H28", "H28-03", "2027-01-18 14:30"), ("H10", "H10-10", "2026-07-21 15:30"),
+     ("H16", "H16-10", "2026-09-07 15:30"), ("H24", "H24-12", "2026-08-29 12:00"),
+     ("H25", "H25-06", "2026-07-22 17:00")],
+)  # fmt: skip
+def test_the_recalculated_finish_is_p6s_last_early_finish(corpus, set_name, case, p6_finish):
+    """Corpus witness: As Late As Possible or resource-dependent work ends after the finish the backward pass
+    runs from. P6's import laid over the case."""
+    from xerscope.analysis.schedule.cpm import schedule
+    from xerscope.verify.p6_corpus import _apply_p6_import
+    from xerscope.xer import build_snapshot, read_xer
+
+    set_dir = corpus / set_name
+    results = _p6_results(set_dir)
+    assert results[results["case"] == case]["early_finish"].max() == pd.Timestamp(p6_finish)
+    raw = read_xer(set_dir / "cases" / f"{case}.xer")
+    _apply_p6_import(raw, set_dir / "p6-imported" / f"{case}.json")
+    assert schedule(build_snapshot(raw)).finish == pd.Timestamp(p6_finish)
+
+
+@pytest.mark.parametrize(
+    "set_name, case, last_activity, p6_finish",
+    [("H27", "H27-05", "A1360", "2027-03-12 17:00"), ("H28", "H28-02", "A1180", "2026-10-02 17:00")],
+)
+def test_critical_path_test_starts_from_the_last_early_finish_of_p6(corpus, set_name, case, last_activity, p6_finish):
+    """Corpus witness: the finish the critical path test reads before its delay is P6's last early finish.
+
+    In both cases P6 finishes last on an activity whose only successor is a WBS summary (A1360 FS A1320, A1180
+    FS A1160). Expected values: p6-results.csv, checked here; the note of the test gives the day. P6's import is
+    laid over the case because P6 sized the resource-dependent work. P6 has no critical path test: its dates say
+    where the schedule finishes, nothing about the verdict."""
+    from xerscope.analysis.schedule.cpm import critical_path_test
+    from xerscope.verify.p6_corpus import _apply_p6_import
+    from xerscope.xer import build_snapshot, read_xer
+
+    set_dir = corpus / set_name
+    results = _p6_results(set_dir)
+    p6_early_finish = results[results["case"] == case].set_index("task_code")["early_finish"]
+    assert p6_early_finish[last_activity] == p6_early_finish.max() == pd.Timestamp(p6_finish)
+
+    raw = read_xer(set_dir / "cases" / f"{case}.xer")
+    _apply_p6_import(raw, set_dir / "p6-imported" / f"{case}.json")
+    note = critical_path_test(build_snapshot(raw), 600).note
+    assert f"{p6_finish[:10]} -> " in note, note

@@ -18,11 +18,12 @@ Two kinds of value are written to the file:
   generator's records (tests/test_scale_random_network.py, one function per check). They are not
   a recalculation: INT-01 would flag them, and P6 replaces them at the first F9.
 
-The network avoids the P6_SETTLED link shapes and the UNRESOLVED ones but two (``supported_link``).
+The network avoids the P6_SETTLED link shapes and the UNRESOLVED ones but one (``supported_link``).
 It carries the constraint and period-edge rules P6 settled against MPXJ
-(``crosscheck.settled_activities``, ``edges_written_apart``) and the open questions
-``edge_on_another_calendar`` and ``ss_lead_from_held_start``, each on ten activities at least; the
-activities of the two open questions are listed for a P6 reading in tests/test_scale_random_network.py.
+(``crosscheck.settled_activities``, ``edges_written_apart``) and the open question
+``edge_on_another_calendar``, each on ten activities at least, as are the SS leads out of work held
+past the data date (P6 and MPXJ start the successor at the remaining start); the activities of the
+open question are listed for a P6 reading in tests/test_scale_random_network.py.
 
     PYTHONPATH=src:tests python tests/scale_network.py OUT.xer [SEED]           # the network
     PYTHONPATH=src:tests python tests/scale_network.py OUT.xer [SEED] --loops   # with loops (INT-04)
@@ -528,8 +529,7 @@ def supported_link(link: Link, activities: dict[str, Activity]) -> Link:
     - no FF, SS or SF link from a completed activity into a started one (``finished_into_started``);
     - no FF / SF lag from a completed activity (``ff_sf_lag_from_finished``);
     - no lead from completed work, nor on an FS or FF link from started work (``lead_from_progressed``);
-      an SS lead from started work stays: where the remaining start is held past the data date it is
-      the open question ``ss_lead_from_held_start``, listed for a P6 reading.
+      an SS lead from started work stays: P6 and MPXJ start the successor at the remaining start.
     """
     pred, succ = activities[link.pred], activities[link.succ]
     link_type, lag_hr = link.type, link.lag_hr
@@ -795,9 +795,9 @@ class ShapeUnits:
         self.link(mandatory.code, "Z9999")
 
     def ss_lead_from_held_start(self, lead_hr: float) -> None:
-        """UNRESOLVED ss_lead_from_held_start: work started out of sequence behind an unstarted FS
-        predecessor, so its remaining start is that predecessor's finish, after the data date; an SS
-        lead from it into unstarted work."""
+        """An SS lead out of work started out of sequence behind an unstarted FS predecessor, into
+        unstarted work: the remaining start is that predecessor's finish, after the data date, and P6
+        and MPXJ start the successor there."""
         holder = self.carrier("12", 5, "holds a started successor")
         held = self.carrier("12", 10, "out of sequence", "TK_Active")
         lead_successor = self.carrier("12", 2, "SS lead from a held start")

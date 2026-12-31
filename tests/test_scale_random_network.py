@@ -30,8 +30,8 @@ the same file. A difference is accepted only where ``excused_row`` names it, or 
 through the links (successors for early dates, predecessors for late dates) from an activity that
 carries a named shape: MPXJ's dates contradicting its logic (``mpxj_inconsistent``), a constraint
 rule P6 settled against MPXJ (``settled_activities``: second_constraint, constraint_under_way,
-mandatory_before_data_date), or one of the open questions ``edge_on_another_calendar`` and
-``ss_lead_from_held_start`` (UNRESOLVED), whose activities are pinned below for a P6 reading. Each
+mandatory_before_data_date), or the open question ``edge_on_another_calendar``
+(UNRESOLVED), whose activities are pinned below for a P6 reading. Each
 shape, and P6_SETTLED period_edge, is carried by ten activities at least. No other UNRESOLVED shape is
 in the network. Needs Java and the built scheduler, skipped otherwise as tests/test_crosscheck_mpxj.py.
 
@@ -40,13 +40,12 @@ in the network. Needs Java and the built scheduler, skipped otherwise as tests/t
 (File > Import > XER, new project), schedule (F9) with the file's options, export it again and
 compare with ``xerscope crosscheck --cpm scale.xer``: the stored dates are then P6's (column ``xs_p6``).
 
-Measured 2026-11-30 on a 4-CPU container: generation 0.3 s, reading 0.5 s, the four standards
+Measured 2026-12-26 on a 4-CPU container: generation 0.3 s, reading 0.5 s, the four standards
 0.6 to 1.3 s each (Integrity the slowest), the CPM 0.4 s, the MPXJ comparison 4 s: 11,500 values,
-97.2 % identical, 311 differ outside ``excused_row``, each following from 22 MPXJ inconsistencies
-(76 values), 16 second constraints (159), 11 constraints under way (47), 10 mandatory dates before the
-data date (44), the 13 activities of edge_on_another_calendar (96) and the 11 of
-ss_lead_from_held_start (47); a value can follow from several. 22 activities have a date written on
-the other period edge.
+97.5 % identical, 267 differ outside ``excused_row``, each following from 5 MPXJ inconsistencies
+(31 values), 16 second constraints (145), 11 constraints under way (36), 10 mandatory dates before the
+data date (33) and the 13 activities of edge_on_another_calendar (85); a value can follow from
+several. 22 activities have a date written on the other period edge.
 
 """
 
@@ -748,21 +747,16 @@ def mpxj_comparison(xc, network, tmp_path_factory):
         "mpxj_inconsistent": xc.mpxj_inconsistent(snapshot, comparison),
         **xc.settled_activities(snapshot),
         "edge_on_another_calendar": xc.edge_on_another_calendar(snapshot, comparison),
-        "ss_lead_from_held_start": xc.ss_lead_from_held_start(snapshot),
     }
     return snapshot, compared, differences, origins
 
 
-# The activities of the two UNRESOLVED shapes on this network, for a P6 reading: import the file
-# (tests/scale_network.py), schedule (F9), and read their dates. edge_on_another_calendar: the late
-# dates of each (B0363 the late finish, C0482 the early dates: it follows an early finish written on an
-# edge). ss_lead_from_held_start: the early start of each, against its SS predecessor's remaining start.
+# The activities of the UNRESOLVED shape on this network, for a P6 reading: import the file
+# (tests/scale_network.py), schedule (F9), and read the late dates of each (B0363 the late finish,
+# C0482 the early dates: it follows an early finish written on an edge).
 EDGE_ON_ANOTHER_CALENDAR = {
     "B0363", "C0482", "H0417",
     "K0051", "K0054", "K0057", "K0060", "K0063", "K0066", "K0069", "K0072", "K0075", "K0078",
-}  # fmt: skip
-SS_LEAD_FROM_HELD_START = {
-    "C0459", "K0023", "K0026", "K0029", "K0032", "K0035", "K0038", "K0041", "K0044", "K0047", "K0050",
 }  # fmt: skip
 # Each shape the comparison may excuse is met at least this often, so a rule wrong on one of its
 # variants shows (tests/scale_network.py, ``ShapeUnits``).
@@ -771,7 +765,6 @@ CARRIERS_AT_LEAST = 10
 PLANTED_CARRIERS = {
     "constraint_under_way": "constraint under way",
     "mandatory_before_data_date": "mandatory before the data date",
-    "ss_lead_from_held_start": "SS lead from a held start",
     "edge_on_another_calendar": "edge on another calendar",
 }
 
@@ -796,14 +789,13 @@ def test_cpm_agrees_with_mpxj_activity_by_activity(xc, network, mpxj_comparison)
 def test_each_named_shape_is_carried_by_ten_activities_at_least(xc, mpxj_comparison):
     """Every shape the comparison may excuse is carried often enough to be exercised: the four constraint
     and edge rules P6 settled (period_edge: the activities with a date written on the other edge) and the
-    two open questions, each pinned to the activities listed for the P6 reading."""
+    open question, pinned to the activities listed for the P6 reading."""
     _, compared, _, origins = mpxj_comparison
     carriers = {**origins, "period_edge": set(xc.edges_written_apart(compared)["task_code"])}
     for shape in ("period_edge", "second_constraint", "constraint_under_way", "mandatory_before_data_date",
-                  "edge_on_another_calendar", "ss_lead_from_held_start"):  # fmt: skip
+                  "edge_on_another_calendar"):  # fmt: skip
         assert len(carriers[shape]) >= CARRIERS_AT_LEAST, (shape, sorted(carriers[shape]))
     assert origins["edge_on_another_calendar"] == EDGE_ON_ANOTHER_CALENDAR
-    assert origins["ss_lead_from_held_start"] == SS_LEAD_FROM_HELD_START
 
 
 @pytest.mark.oracle("mpxj")
@@ -814,6 +806,13 @@ def test_each_unit_the_generator_added_carries_its_shape(network, mpxj_compariso
         planted = {code for code, activity in network.activities.items() if tag in activity.planted}
         assert len(planted) == 10, shape
         assert sorted(planted - origins[shape]) == [], shape
+
+
+@pytest.mark.oracle("property")
+def test_the_network_still_carries_the_leads_out_of_held_work(network):
+    """Ten SS leads out of work held past the data date. MPXJ and the engine agree on them, so no detector of an
+    excused shape counts them: the comparison activity by activity reads them as any other."""
+    assert sum("SS lead from a held start" in activity.planted for activity in network.activities.values()) == 10
 
 
 @pytest.mark.oracle("mpxj")
