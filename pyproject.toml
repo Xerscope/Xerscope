@@ -100,7 +100,7 @@ filterwarnings = [
 # and docs/ because a test reads docs/standards.md.
 source_paths = [
     "src/xerscope/analysis/updates/progress.py",
-    "src/xerscope/xer/calendar.py",
+    "src/xerscope/xer/calendar/",
     "src/xerscope/analysis/quality/standards.py",
 ]
 also_copy = ["src", "docs"]
@@ -216,7 +216,6 @@ convention = "pep257"
 "src/xerscope/viz/charts.py" = ["D103", "D205", "D209", "D401"]
 "src/xerscope/viz/gantt.py" = ["D103", "D205", "D209", "D401"]
 "src/xerscope/xer/__init__.py" = ["D104", "D205", "D209", "D401"]
-"src/xerscope/xer/calendar.py" = ["D101", "D102", "D107", "D205", "D209", "D401"]
 "src/xerscope/xer/model.py" = ["D102", "D103", "D205", "D209", "D401"]
 "src/xerscope/xer/parser.py" = ["D101", "D103", "D205", "D209", "D401"]
 "src/xerscope/xer/pmxml.py" = ["D205", "D209", "D401"]

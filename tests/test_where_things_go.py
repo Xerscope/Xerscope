@@ -2,7 +2,7 @@
 
 Five rows of that table can be checked without running anything: no branch on a standard's
 identity, no join of two files on ``task_id``, no hours-to-days division outside
-xer/calendar.py, no calculation and no chart built in a page, no fixed card help or section
+xer/calendar/, no calculation and no chart built in a page, no fixed card help or section
 caption written in the app.
 """
 
@@ -24,7 +24,7 @@ JOIN_KEYS = {"on", "left_on", "right_on"}
 TWO_FILE_JOINS_ON_TASK_ID = {
     ("analysis/updates/progress.py", "_renumbered_by_task_id"),  # lists the task_id that changed code between two files
 }
-# Divisions by ``hours_per_day`` outside xer/calendar.py on main at 43d5c06. A count only goes
+# Divisions by ``hours_per_day`` outside xer/calendar/ on main at 43d5c06. A count only goes
 # down: the division moves to ``calendar.hours_to_days``, which rounds the same way everywhere.
 MAX_BARE_DIVISIONS = {
     "analysis/schedule/cpm/critical_path_test.py": 1,
@@ -148,11 +148,11 @@ def is_division_by_hours_per_day(node):
 
 
 def bare_divisions():
-    """file -> number of divisions by ``hours_per_day``, xer/calendar.py left out."""
+    """file -> number of divisions by ``hours_per_day``, xer/calendar/ left out."""
     counts = Counter()
     for name, tree in modules():
-        counts[name] = sum(is_division_by_hours_per_day(node) for node in ast.walk(tree))
-    del counts["xer/calendar.py"]
+        if not name.startswith("xer/calendar/"):
+            counts[name] = sum(is_division_by_hours_per_day(node) for node in ast.walk(tree))
     return {name: count for name, count in counts.items() if count}
 
 
@@ -160,7 +160,7 @@ def bare_divisions():
 def test_hours_become_days_through_the_calendar():
     counts = bare_divisions()
     over = {name: count for name, count in counts.items() if count > MAX_BARE_DIVISIONS.get(name, 0)}
-    assert not over, f"use calendar.hours_to_days (xer/calendar.py), not `/ hours_per_day`: {over}"
+    assert not over, f"use calendar.hours_to_days (xer/calendar/), not `/ hours_per_day`: {over}"
     under = {name: ceiling for name, ceiling in MAX_BARE_DIVISIONS.items() if counts.get(name, 0) < ceiling}
     assert not under, f"fewer divisions than recorded, lower MAX_BARE_DIVISIONS: {under}"
 

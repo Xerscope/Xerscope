@@ -148,7 +148,7 @@ status, type, constraints, expected finish, predecessor and successor link kinds
 progressed-activities option): one shape with every value wrong is one rule to fix, with
 the stored dates as the answer.
 
-## Time: `TimeAxis` (`xer/calendar.py`)
+## Time: `TimeAxis` (`xer/calendar/`)
 
 A calendar with a base calendar (`CALENDAR.base_clndr_id`) also takes the base's holidays and
 exceptions on the dates its own data does not carry; its work week stays its own (see Conventions

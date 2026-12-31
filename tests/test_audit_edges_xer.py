@@ -11,6 +11,7 @@ import gc
 import sys
 import tracemalloc
 from datetime import date
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -745,13 +746,13 @@ def test_the_periods_of_a_window_are_counted_without_laying_them_out(first, last
 def test_an_axis_past_the_limit_is_refused_and_so_is_the_sum_of_two(monkeypatch):
     cal = calendar(clndr_data(range(2, 7), TWO_PERIODS))
     fortnight = date(2026, 3, 2), date(2026, 3, 15)  # 20 periods
-    monkeypatch.setattr(calendar_module, "MAX_AXIS_PERIODS", 39)
+    monkeypatch.setattr(calendar_module.time_axis, "MAX_AXIS_PERIODS", 39)
     held = {}
     TimeAxis(cal, *fortnight, held)
     TimeAxis(cal, *fortnight)  # alone: its own count only
     with pytest.raises(ValueError, match="date out of range.*40 working periods, more than 39"):
         TimeAxis(cal, *fortnight, held)
-    monkeypatch.setattr(calendar_module, "MAX_AXIS_PERIODS", 19)
+    monkeypatch.setattr(calendar_module.time_axis, "MAX_AXIS_PERIODS", 19)
     with pytest.raises(ValueError, match="date out of range: calendar 'X'"):
         TimeAxis(cal, *fortnight)
 
@@ -793,7 +794,7 @@ def test_a_file_whose_axes_would_fill_the_memory_is_refused_at_load(calendars, y
 @pytest.mark.oracle("property")
 def test_a_recalculation_past_the_limit_is_a_schedule_error(monkeypatch):
     s = snap([todo("A")])
-    monkeypatch.setattr(calendar_module, "MAX_AXIS_PERIODS", 100)
+    monkeypatch.setattr(calendar_module.time_axis, "MAX_AXIS_PERIODS", 100)
     with pytest.raises(ScheduleError, match="working periods"):
         schedule(s)
 
@@ -915,12 +916,12 @@ WEEK_OF_2_MARCH = (T("2026-03-02 08:00"), T("2026-03-06 17:00"))  # 5 days x 8 h
 
 
 def _at_each_line_of(grow, look) -> list:
-    """What ``look`` returns at every line of xer/calendar.py that ``grow`` runs, as another thread
+    """What ``look`` returns at every line of xer/calendar/ that ``grow`` runs, as another thread
     could see it there. Python does not trace what the trace function itself calls."""
     seen = []
 
     def trace(frame, event, argument):
-        if frame.f_code.co_filename != calendar_module.__file__:
+        if Path(frame.f_code.co_filename).parent != Path(calendar_module.__file__).parent:
             return None
         if event == "line":
             seen.append(look())

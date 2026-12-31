@@ -110,7 +110,7 @@ the scheduling options of `SCHEDOPTIONS` and `PROJECT.critical_path_type`) is re
 its case reads as that code, a value that is none keeps its reading; both are said with their rows, except an
 unknown `sched_outer_depend_type`, which ignores the external relationships without a warning.
 
-## 3. `xer/calendar.py`: working time
+## 3. `xer/calendar/`: working time
 
 - **`WorkCalendar`:** working periods per weekday plus dated exceptions, parsed from the
   `clndr_data` tree `(0||name(attrs)(children))` (`parse_clndr_data`).
@@ -317,7 +317,7 @@ and checks the code against it, both ways, so a change here must be made there t
 Outside `analysis/`:
 
 - `config.py`: `Settings` (`DEFAULT_SETTINGS`), the few tunable defaults no standard owns:
-  `default_hours_per_day` (8, when a calendar is missing; read by `xer/calendar.py` and `xer/model.py`),
+  `default_hours_per_day` (8, when a calendar is missing; read by `xer/calendar/` and `xer/model.py`),
   `critical_float_days` (0, the critical threshold when the file sets none; `xer/model.py`),
   `near_critical_float_days` (10, near critical for colours, Gantt filter and Ask field; `viz/gantt.py`), `table_filter_min_rows` (10, app
   tables with more rows get column filters; `app/base/ui.py`) and `lookahead_weeks` (6, the Delay analysis

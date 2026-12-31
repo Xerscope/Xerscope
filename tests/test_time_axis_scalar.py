@@ -1,9 +1,9 @@
 """``TimeAxis.work`` on one timestamp gives what the array search gives, minute by minute.
 
 ``work`` searches the working periods of the axis for one minute offset with ``bisect`` on Python lists
-(``_raw_one``), because a numpy call per value cost more than the search; ``work_many`` and the axis
-origin keep the numpy search (``_raw``). The two must agree on every minute: inside a period, on its
-bounds, between periods, before the first and after the last, and once the axis has grown.
+(``Window.worked_before``), because a numpy call per value cost more than the search; ``work_many`` and the axis
+origin keep the numpy search (``Window.worked_before_each``). The two must agree on every minute: inside a period,
+on its bounds, between periods, before the first and after the last, and once the axis has grown.
 """
 
 from datetime import date
@@ -29,8 +29,8 @@ CALENDAR = WorkCalendar("X", "shifts, a holiday, a worked Saturday", 8.0, WEEK, 
 def _scalar_and_array(axis: TimeAxis) -> tuple[list[int], list[int]]:
     """Every minute offset from one day before the axis to one day after it, by both searches."""
     window = axis._window
-    minutes = np.arange(-1440, window.span_min + 1440, dtype=np.int64)
-    return [window.raw_one(int(m)) for m in minutes], window.raw(minutes).tolist()
+    minutes = np.arange(-1440, window.length_minutes + 1440, dtype=np.int64)
+    return [window.worked_before(int(m)) for m in minutes], window.worked_before_each(minutes).tolist()
 
 
 def test_every_minute_of_the_axis_reads_the_same_by_both_searches():

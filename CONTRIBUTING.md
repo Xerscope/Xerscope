@@ -23,7 +23,7 @@ instead (`missing` in `tests/conftest.py`). `root` is set on the one step of the
 P6 witness reports (Verification), which CI never has.
 
 Read [docs/architecture.md](docs/architecture.md) first. Read [docs/cpm.md](docs/cpm.md)
-before touching `analysis/schedule/cpm/` or `xer/calendar.py`, and
+before touching `analysis/schedule/cpm/` or `xer/calendar/`, and
 [docs/standards.md](docs/standards.md) before touching a check or a standard.
 
 ## Rules
@@ -120,7 +120,7 @@ deep became four, each one case to read (`table`, `_code_column`, `_label_column
 | Change | Goes in | Never in |
 |---|---|---|
 | What a P6 column means (units, identity, best dates, % complete type) | `xer/model.py` | analyses, pages |
-| Working time, calendars | `xer/calendar.py` (`WorkCalendar`, `TimeAxis`) | ad hoc date arithmetic |
+| Working time, calendars | `xer/calendar/` (`WorkCalendar`, `TimeAxis`) | ad hoc date arithmetic |
 | A check on a file's values (unique keys, finite and bounded numbers, known codes) | one function in `xer/validate.py`, one warning line | the parser, an analysis |
 | A built-in check | one function in `analysis/quality/p6/`, `dcma/`, `decm/` or `integrity.py` + its metric in `standards/*.toml` (+ its sheet in `sheets/P6/` for a P6 metric) | a page |
 | A rule for your own standard | a parameterised `@rule` in `analysis/quality/rules.py` | an `if standard == ...` branch |

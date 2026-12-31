@@ -236,7 +236,7 @@ Tableau 5. Mots de statut
 
 ### Grandeurs lues dans le fichier
 
-Le tableau 6 définit les grandeurs que lit chaque formule (`xer/model.py`, `xer/calendar.py`).
+Le tableau 6 définit les grandeurs que lit chaque formule (`xer/model.py`, `xer/calendar/`).
 
 Tableau 6. Grandeurs lues dans le fichier
 

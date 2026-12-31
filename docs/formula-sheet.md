@@ -226,7 +226,7 @@ Table 5. Status words
 
 ### Quantities read from the file
 
-Table 6 defines the quantities every formula reads (`xer/model.py`, `xer/calendar.py`).
+Table 6 defines the quantities every formula reads (`xer/model.py`, `xer/calendar/`).
 
 Table 6. Quantities read from the file
 

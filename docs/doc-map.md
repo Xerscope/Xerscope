@@ -451,7 +451,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 |---|---|---|---|---|---|
 | `docs/cpm.md` | (introduction) | developer | explanation | `docs/explanation/cpm-engine.md` | move |
 | `docs/cpm.md` | Validation | developer | explanation | `docs/explanation/cpm-engine.md` | move |
-| `docs/cpm.md` | Time: `TimeAxis` (`xer/calendar.py`) | developer | explanation | `docs/explanation/cpm-engine.md` | move |
+| `docs/cpm.md` | Time: `TimeAxis` (`xer/calendar/`) | developer | explanation | `docs/explanation/cpm-engine.md` | move |
 | `docs/cpm.md` | Options read from the file (P6 Professional 24, Schedule Options › General) | developer | explanation | `docs/explanation/cpm-engine.md` | move |
 | `docs/cpm.md` | Algorithm | developer | explanation | `docs/explanation/cpm-engine.md` | move |
 | `docs/cpm.md` | Snapping: how a computed instant is written | developer | explanation | `docs/explanation/cpm-engine.md` | move |
@@ -472,7 +472,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/architecture.md` | 2. `xer/model.py`: what P6 means | developer | explanation | see the rows below | split |
 | `docs/architecture.md` | ↳ the reasons and contracts | developer | explanation | `docs/explanation/architecture.md` | move |
 | `docs/architecture.md` | ↳ the module, function and test lists | developer | reference | `docs/reference/modules.md` | move |
-| `docs/architecture.md` | 3. `xer/calendar.py`: working time | developer | explanation | see the rows below | split |
+| `docs/architecture.md` | 3. `xer/calendar/`: working time | developer | explanation | see the rows below | split |
 | `docs/architecture.md` | ↳ the reasons and contracts | developer | explanation | `docs/explanation/architecture.md` | move |
 | `docs/architecture.md` | ↳ the module, function and test lists | developer | reference | `docs/reference/modules.md` | move |
 | `docs/architecture.md` | 4. `store.py`: the weekly series | developer | explanation | see the rows below | split |

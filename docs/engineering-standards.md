@@ -49,7 +49,7 @@ Security rows state the rule, never a gap in it. Gaps are reported privately (SE
 | DOM-04 | Durations and floats are stored in hours; `_d` columns are working days of the activity's own calendar. | ADR-0004 | model, analyses | `tests/test_calendar_and_standards.py`; `tests/test_model.py` |
 | DOM-05 | A difference between standards is a TOML parameter, never an `if standard == ...` branch. | ADR-0009; CONTRIBUTING.md | `analysis/quality/rules.py`, `standards/` | `tests/test_custom_standard_equals_p6.py`; Review |
 | DOM-06 | Every number is traced: named population, formula, explanation. | ADR-0010 | analyses, pages | `tests/test_explain.py` |
-| DOM-07 | The CPM engine is the project's own and is held to P6 on the held-out corpus and crosschecked with MPXJ. | ADR-0007 | `analysis/schedule/cpm/`, `xer/calendar.py` | `tests/test_p6_heldout.py`; `tests/test_crosscheck_mpxj.py`; `tests.yml:crosscheck` |
+| DOM-07 | The CPM engine is the project's own and is held to P6 on the held-out corpus and crosschecked with MPXJ. | ADR-0007 | `analysis/schedule/cpm/`, `xer/calendar/` | `tests/test_p6_heldout.py`; `tests/test_crosscheck_mpxj.py`; `tests.yml:crosscheck` |
 | DOM-08 | Earned value follows EIA-748 terms; Earned Schedule (Lipke) is an extension, not an EVMS metric. | `docs/formulas.md` | `analysis/against_baseline/evm.py` | `tests/test_earned_schedule.py`; `tests/test_evm_weekly.py` |
 
 Open questions (2026-12-14), each to be settled by the reading named:
@@ -120,7 +120,7 @@ differ, what 26.8 computes is the reference (section 10, D1).
 | SEC-08 | Logs keep no token, no OAuth code or state, no secret prefix and no project code. | ADR-0025, ADR-0031 | `deploy/` | `tests/test_docker.py::test_caddy_logs_keep_no_token_and_no_project_code`; `tests/test_docker.py::test_the_logs_keep_no_oauth_code_or_state`; `tests/test_docker.py::test_ci_fails_when_the_secret_prefix_reaches_the_log` |
 | SEC-09 | Static and dependency scanning on every pull request: CodeQL, Bandit (medium and high), pip-audit. | ADR-0028 | `src/`, `uv.lock` | `codeql.yml:analyze`; `tests.yml:audit` |
 | SEC-10 | Zero known HIGH or CRITICAL finding with a fix, and no scan exception kept. | ADR-0028 | images | `tests/test_docker.py::test_no_scan_exception_is_kept_and_the_derived_images_carry_their_fixes`; `scanner.yml:trivy`; `scanner.yml:published` |
-| SEC-11 | The memory of the time axes is bounded: a file beyond the limit is refused at load or by the recalculation. | ADR-0002 (CWE-770) | `xer/calendar.py`, `xer/validate.py` | `tests/test_audit_edges_xer.py::test_a_file_whose_axes_would_fill_the_memory_is_refused_at_load` |
+| SEC-11 | The memory of the time axes is bounded: a file beyond the limit is refused at load or by the recalculation. | ADR-0002 (CWE-770) | `xer/calendar/`, `xer/validate.py` | `tests/test_audit_edges_xer.py::test_a_file_whose_axes_would_fill_the_memory_is_refused_at_load` |
 | SEC-12 | The app runs in CI behind the whole stack, with a passkey sign-in; the run is apart from `tests.yml` and gates no publish. | ASVS 5.0.0 V6, V7; ADR-0031 | `deploy/` | `signed-in.yml:signed-in`; `scripts/signed_in.py` |
 
 ### 7.2 Supply chain
@@ -251,5 +251,5 @@ The planned guard names the item of the remediation queue that brings it.
 | ADP-16 | Least privilege, host: root jobs are scheduled tasks and SSH stays off; data drops use a non-admin account; each secret is readable by its one reader; secrets renewed yearly. | section 7.3 | `docs/deploy.md`, host | tests on the deployment guide; yearly Review on the host |
 | ADP-17 | Least privilege, tooling: tests and scripts start from a stripped environment; every build input is pinned by digest or hash; a gate runs the base branch's copy of its checker. | section 7.3 | `tests/`, `scripts/`, `Dockerfile*` | an isolation test with CI canaries; pin tests for each build input |
 | ADP-18 | Documents ASVS level 2 asks for: authorization rules, data classification, log inventory, key and cryptographic inventory (all four in [security.md](security.md)), remediation time frames ([SECURITY.md](../SECURITY.md)), recovery objectives (RTO, RPO: not written, [open](rewrite-study.md)). | ASVS 5.0.0 V1–V16 documentation requirements; Regulation 2024/2690 annex 4, 12 | `docs/` | `tests/test_engineering_standards.py::test_the_documents_asvs_asks_for_are_linked_and_hold_their_section` holds the links; the recovery objectives remain |
-| ADP-19 | Work and memory per session are bounded (checks per standard). | ASVS 5.0.0 V2, V5; CWE-400 | app, `xer/calendar.py` | limit tests at the boundary (limit, limit + 1) |
+| ADP-19 | Work and memory per session are bounded (checks per standard). | ASVS 5.0.0 V2, V5; CWE-400 | app, `xer/calendar/` | limit tests at the boundary (limit, limit + 1) |
 | ADP-20 | Uploads stay in the session's memory; xerscope's own code writes none to disk. | SECURITY.md; ADR-0017 | app | a test that uploads a file and finds nothing new on disk |

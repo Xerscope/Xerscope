@@ -59,12 +59,22 @@ back to `phys_complete_pct`, then to 100 if complete else 0. Clipped to [0, 100]
 rounded (EV and 06A505b read it; pages round for display). Pinned by `test_reference.py::test_percent_complete_matches_p6_export`,
 `test_percent_complete_rules`.
 
-### 1.4 Working time (xer/calendar.py)
+### 1.4 Working time (xer/calendar/)
 
 - Working periods per weekday and per exception date are parsed from
   `CALENDAR.clndr_data`, to the minute; overlapping periods are merged. A calendar
   without a usable blob gets `round(week_hr_cnt / day_hr_cnt)` working days (1–7, default
-  5) of `day_hr_cnt` hours from 08:00; a missing calendar is Monday–Friday 8 h from 08:00.
+  5) of `day_hr_cnt` hours from 08:00; a missing calendar is Monday–Friday 8 h from 08:00. The exceptions of such a
+  blob are kept (MPXJ, `ProjectCalendarHelper.ensureWorkingTime`, also fills in a default week and keeps them).
+- A working period that ends at `00:00` runs to midnight, and only that one: MPXJ 16.10 reads it so
+  (`LocalTimeHelper.getMillisecondsInRange`: an end at MIDNIGHT runs to the end of the day, any other end gives
+  end − start). A period ending at its start is empty. One ending before its start (22:00–06:00) crosses midnight:
+  P6's dialog enters a night shift day by day (22:00–24:00, then 00:00–06:00 the next day) and no reference file
+  holds one, so its meaning is unknown. It counts no work, as MPXJ reads it (0 h), and is named in a load warning.
+- A `clndr_data` tree is 5 levels deep; one nested past 32 levels is refused as malformed.
+- The time axes of one recalculation hold 6,000,000 working periods at most together (`MAX_AXIS_PERIODS`). A period
+  takes about 170 bytes and a day may hold 720 of them, so 6 million are about 1 GB, half the app's memory.
+  Monday–Friday with two periods a day over 1677–2262 holds 305,000.
 - `work_hours(a, b)` = working minutes between `a` and `b` / 60, negative when `b < a`.
   A timestamp in non-working time counts as the start of the next working period.
 - `working_days(a, b)` = `work_hours(a, b) / hours_per_day` where `hours_per_day` is
