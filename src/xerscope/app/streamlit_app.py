@@ -49,7 +49,7 @@ def main() -> None:
         "Progress": [
             st.Page(VIEWS / "earned_value.py", title="Earned value"),
             st.Page(VIEWS / "ppc.py", title="PPC & progress"),
-            st.Page(VIEWS / "progress" / "pace.py", title="Finishes to come"),
+            st.Page(VIEWS / "progress" / "pace.py", title="Completion rate"),
             st.Page(VIEWS / "site_items.py", title="Site items"),
         ],
         "Quality": [

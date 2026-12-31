@@ -3412,7 +3412,7 @@ def test_every_page_is_a_tab_of_one_of_the_six_entries_of_the_menu(app):
         "Overview": [],
         "Schedule": ["Gantt & WBS", "Tasks", "Milestone trend"],
         "Changes": ["Changelog", "Delay analysis"],
-        "Progress": ["Earned value", "PPC & progress", "Finishes to come", "Site items"],
+        "Progress": ["Earned value", "PPC & progress", "Completion rate", "Site items"],
         "Quality": ["Schedule health", "Audit", "Messages"],
         "Reports": ["Export for Power BI", "Debug"],
     }

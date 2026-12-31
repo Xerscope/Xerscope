@@ -1,8 +1,10 @@
-"""What each past update asked of its next weeks, over what the site then finished.
+"""What each past update forecast to finish in its next weeks, beside what the site then finished.
 
 NDIA PASEG v6.1, 10.4.8, draws the "Forecast Finish (Cumulative)" of the update shown: "Cumulative actual finishes plus
 the total number of tasks with Forecast Finish on or prior to the end of each status period." Keeping the forecasts of
-the past updates beside it, the share kept and the number of promises drawn are xerscope's (docs/formulas.md 4).
+the past updates beside it, the share actual / forecast and the number drawn are xerscope's (docs/formulas.md 4). That
+share is not the Current Execution Index of PASEG 10.4.5, "the number of those tasks that actually did finish": it
+counts every finish, forecast or not.
 """
 
 from __future__ import annotations
@@ -24,21 +26,21 @@ PROMISES_DRAWN = 8  # more lines than that cannot be told apart; the table holds
 # The lines of the chart, as viz/charts.py names them too.
 FINISHED = "Finished"
 BASELINE = "Baseline"
-ASKED_NOW = "Asked by this update"
-PROMISED = "Promised by a past update"
+FORECAST_NOW = "Forecast by this update"
+FORECAST_BEFORE = "Forecast by a past update"
 
-PROMISE_COLUMNS = ["data_date", "until", "finished_then", "asked", "done", "kept_pct"]
+PROMISE_COLUMNS = ["data_date", "until", "finished_then", "forecast_finishes", "actual_finishes", "actual_forecast_pct"]
 CURVE_COLUMNS = ["line", "update", "date", "finishes"]
 
 
 def past_promises(store: SnapshotStore, snapshot: Snapshot, weeks: int, part: WorkPart | None = None) -> pd.DataFrame:
-    """Return one row per update dated before ``snapshot``, the oldest first: what it asked of its next ``weeks``.
+    """Return one row per update dated before ``snapshot``, the oldest first: its forecast for its next ``weeks``.
 
     Milestones and level of effort are out of every count. ``finished_then``: the finishes made, as the update said.
-    ``done``: those ``snapshot`` dates after the update and on or before ``until``, promised or not; blank, with
-    ``kept_pct``, while ``until`` is after its status date. A task counts in the ``part`` the update gives it for
-    ``asked``, in the one ``snapshot`` gives it for ``done``. An update without the code of ``part`` cannot say what it
-    asked: blank.
+    ``actual_finishes``: those ``snapshot`` dates after the update and on or before ``until``, forecast or not; blank,
+    with ``actual_forecast_pct``, while ``until`` is after its status date. A task counts in the ``part`` the update
+    gives it for ``forecast_finishes``, in the one ``snapshot`` gives it for ``actual_finishes``. An update without the
+    code of ``part`` cannot say what it forecast: blank.
     """
     made = _finishes_of_part(snapshot, part)
     rows = [_promise(update, snapshot, made, weeks, part) for update in _past_updates(store, snapshot)]
@@ -53,19 +55,19 @@ def _past_updates(store: SnapshotStore, snapshot: Snapshot) -> list[Snapshot]:
 def _promise(update: Snapshot, snapshot: Snapshot, made: pd.Series, weeks: int, part: WorkPart | None) -> dict:
     """Return the row of ``update``; ``made``: the finishes of the part in ``snapshot``."""
     until = update.data_date + pd.Timedelta(weeks=weeks)
-    finished_then = asked = done = math.nan
+    finished_then = forecast = actual = math.nan
     if _has_part_code(update, part):
         finished_then = len(_finishes_of_part(update, part))
-        asked = len(finishes_asked_funnel(update, weeks, part).rows)
+        forecast = len(finishes_asked_funnel(update, weeks, part).rows)
     if until <= snapshot.data_date:
-        done = int(((made > update.data_date) & (made <= until)).sum())
+        actual = int(((made > update.data_date) & (made <= until)).sum())
     return {
         "data_date": update.data_date,
         "until": until,
         "finished_then": finished_then,
-        "asked": asked,
-        "done": done,
-        "kept_pct": 100 * done / asked if asked > 0 else math.nan,
+        "forecast_finishes": forecast,
+        "actual_finishes": actual,
+        "actual_forecast_pct": 100 * actual / forecast if forecast > 0 else math.nan,
     }
 
 
@@ -82,7 +84,7 @@ def _finishes_of_part(snapshot: Snapshot, part: WorkPart | None) -> pd.Series:
 def promise_curves(
     store: SnapshotStore, snapshot: Snapshot, baseline: Baseline | None, weeks: int, part: WorkPart | None = None
 ) -> pd.DataFrame:
-    """Return the points of the cumulative finishes: those made, the baseline's, and those asked by each update drawn.
+    """Return the points of the cumulative finishes: those made, the baseline's, and those each update drawn forecast.
 
     One point per day with a finish, at the last of them; a value holds until the next point. The finishes made go on to
     the status date, the baseline up to the end of the weeks to come. At most ``PROMISES_DRAWN`` past updates are drawn,
@@ -91,8 +93,8 @@ def promise_curves(
     past = [update for update in _past_updates(store, snapshot) if _has_part_code(update, part)]
     lines = [
         _line(FINISHED, snapshot, _made_curve(snapshot, part)),
-        *(_line(PROMISED, update, _asked_curve(update, weeks, part)) for update in _evenly_spaced(past)),
-        _line(ASKED_NOW, snapshot, _asked_curve(snapshot, weeks, part)),
+        *(_line(FORECAST_BEFORE, update, _asked_curve(update, weeks, part)) for update in _evenly_spaced(past)),
+        _line(FORECAST_NOW, snapshot, _asked_curve(snapshot, weeks, part)),
     ]
     if baseline is not None and not baseline.is_planned:
         until = snapshot.data_date + pd.Timedelta(weeks=weeks)
@@ -119,17 +121,17 @@ def _made_curve(snapshot: Snapshot, part: WorkPart | None) -> pd.DataFrame:
 
 
 def _asked_curve(update: Snapshot, weeks: int, part: WorkPart | None) -> pd.DataFrame:
-    """Return the promise of ``update``, from the finishes made then to the end of its weeks.
+    """Return the forecast of ``update``, from the finishes made then to the end of its weeks.
 
     The finishes already due stand at the status date: they cannot come before it any more.
     """
-    asked = finishes_asked_funnel(update, weeks, part).rows
+    forecast = finishes_asked_funnel(update, weeks, part).rows
     finished_then = len(_finishes_of_part(update, part))
-    due = finished_then + int(asked["due_before"].sum())
+    due = finished_then + int(forecast["due_before"].sum())
     until = update.data_date + pd.Timedelta(weeks=weeks)
-    ahead = _cumulative(asked.loc[~asked["due_before"], "finish"], from_count=due)
+    ahead = _cumulative(forecast.loc[~forecast["due_before"], "finish"], from_count=due)
     start = _points((update.data_date, finished_then), (update.data_date, due))
-    return pd.concat([start, ahead, _points((until, finished_then + len(asked)))]).drop_duplicates()
+    return pd.concat([start, ahead, _points((until, finished_then + len(forecast)))]).drop_duplicates()
 
 
 def _planned_of_part(snapshot: Snapshot, baseline: Baseline, part: WorkPart | None) -> pd.Series:
@@ -151,18 +153,24 @@ def _points(*points: tuple[pd.Timestamp, int]) -> pd.DataFrame:
     return pd.DataFrame(points, columns=["date", "finishes"])
 
 
-def promises_sentence(promises: pd.DataFrame) -> str:
-    """Say in plain text what came of the last of ``promises`` (``past_promises``, at least one row) that is over."""
-    known = promises[promises["asked"].notna()]
-    if known.empty:
-        return "No past update holds the code of this part: what each asked of it is not known."
-    over = known[known["done"].notna()]
+def last_forecast_over(promises: pd.DataFrame) -> str:
+    """Say what the last of ``promises`` (``past_promises``) that is over forecast, and what came of it; "" for none."""
+    over = promises[promises["forecast_finishes"].notna() & promises["actual_finishes"].notna()]
     if over.empty:
-        return f"No past promise is over yet: the first one ends on {known['until'].iloc[0]:%Y-%m-%d}."
+        return ""
     last = over.iloc[-1]
-    weeks = (last["until"] - last["data_date"]).days // 7
-    share = "" if pd.isna(last["kept_pct"]) else f", {last['kept_pct']:.0f} %"
+    forecast = counted(int(last["forecast_finishes"]), "finish", "finishes")
+    share = "" if pd.isna(last["actual_forecast_pct"]) else f" ({last['actual_forecast_pct']:.0f} %)"
     return (
-        f"The last {weeks}-week promise that is over, made on {last['data_date']:%Y-%m-%d}, asked for "
-        f"{counted(int(last['asked']), 'finish', 'finishes')}; the site made {last['done']:.0f}{share}."
+        f"The update of {last['data_date']:%d %b %Y} forecast {forecast} by {last['until']:%d %b %Y}; "
+        f"the site finished {last['actual_finishes']:.0f}{share}."
     )
+
+
+def promises_sentence(promises: pd.DataFrame) -> str:
+    """Say what came of the last of ``promises`` (at least one row) that is over, or why there is none."""
+    known = promises[promises["forecast_finishes"].notna()]
+    if known.empty:
+        return "No past update holds the code of this part: what each forecast for it is not known."
+    first_end = known["until"].iloc[0]
+    return last_forecast_over(known) or f"No past forecast is over yet: the first one ends on {first_end:%d %b %Y}."

@@ -15,6 +15,7 @@ import os
 import re
 import zlib
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 from itertools import takewhile
 from pathlib import Path
@@ -637,6 +638,7 @@ def table(
     status: str | None = None,
     raw_labels: bool = False,
     open_task: Callable[[str], None] | None = None,
+    button_above: bool = False,
     pick_task: Callable[[str], None] | None = None,
     reading: str | None = None,
     empty: str | None = None,
@@ -648,7 +650,8 @@ def table(
     column names as headers (see ``column_config``). A table longer than
     ``Settings.table_filter_min_rows`` gets column filters, kept under ``key``, the table's own name on its page.
     ``open_task`` (state.open_in_gantt) makes the rows selectable: a selected row's Task ID gets a
-    button that opens the Gantt on it. ``pick_task`` makes them selectable too: selecting a row hands its
+    button that opens the Gantt on it, under the table, or above it (``button_above``: a long table hides what is
+    under it). ``pick_task`` makes them selectable too: selecting a row hands its
     Task ID to ``pick_task`` at once, with no button (a page's own pick). When the rows change (a filter,
     another update), the selection goes. ``reading``, a READINGS key, puts a "How to read" popover above the table.
     ``empty``, the page's sentence on what was looked for and why nothing came out, is shown in place of the grid
@@ -666,16 +669,19 @@ def table(
     kwargs.setdefault("height", table_height(len(frame), max_height))
     kwargs.setdefault("width", "stretch")
     kwargs.setdefault("placeholder", MISSING)  # st.dataframe writes "None" for a missing number or date
-    linked = open_task is not None and "task_code" in frame.columns and not frame.empty
+    has_tasks = "task_code" in frame.columns and not frame.empty
+    linked = has_tasks and open_task is not None
     if linked:
         kwargs.update(on_select="rerun", selection_mode="single-row")
-    elif pick_task is not None and "task_code" in frame.columns and not frame.empty:
+    elif has_tasks and pick_task is not None:
         picked = _picked_row(frame, _grid_key(key, frame), pick_task)
         kwargs.update(on_select=picked, selection_mode="single-row")
     data = status_style(frame, status) if status else frame
+    button_place = _button_place(button_above)
     event = _drawn_grid(data, frame, key, column_config=config, **kwargs)
     if linked:
-        _open_in_gantt_button(event, frame, key, open_task)
+        with button_place:
+            _open_in_gantt_button(event, frame, key, open_task)
     return _rows_selected(event, frame)
 
 
@@ -739,8 +745,13 @@ def _picked_row(frame: pd.DataFrame, grid_key: str, pick_task: Callable[[str], N
     return picked
 
 
+def _button_place(above: bool):
+    """Where the button of a table goes: a place kept ``above`` a grid not drawn yet, or the flow under it."""
+    return st.container() if above else nullcontext()
+
+
 def _open_in_gantt_button(event, frame: pd.DataFrame, table_key: str, open_task: Callable[[str], None]) -> None:
-    """Under a table with selectable rows: a button opening the Gantt on the row selected, or the
+    """Beside a table with selectable rows: a button opening the Gantt on the row selected, or the
     invitation to select one."""
     selected = _rows_selected(event, frame)
     if selected.empty:

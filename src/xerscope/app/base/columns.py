@@ -535,59 +535,88 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
     "within the lookahead": ("Within the lookahead", "int", ""),
     "beyond the lookahead": ("Beyond the lookahead", "int", ""),
     "beyond_pct": ("Share beyond", "pct", ""),
-    # the finishes the next weeks ask for (analysis/against_baseline/completion_rate/pace.py)
+    # the finishes forecast in the next weeks (analysis/against_baseline/completion_rate/pace.py)
     "weeks": ("Weeks", "int", "Calendar weeks from the status date."),
-    "until": (
-        "Until",
-        "date",
-        "End of the window: the status date plus its weeks, at the same hour, that instant in it.",
+    "until": ("Until", "date", "The status date plus these weeks, at the same hour, that instant included."),
+    "weeks_wd": ("Working days (wd)", "d1", "Working days of the project calendar in these weeks."),
+    "forecast_finishes": (
+        "Forecast finishes",
+        "int",
+        "Open tasks the update forecasts to finish by the end of these weeks, those already due included.",
     ),
-    "window_wd": ("Working days (wd)", "d1", "Working days of the project calendar in the window."),
-    "asked": ("Asked", "int", "Open tasks this update forecasts to finish in the window, those already due included."),
-    "already_due": ("Already due", "int", "Of the finishes asked, those dated on or before the status date."),
-    "asked_not_in_baseline": (
+    "no_float_left": (
+        "Total float ≤ 0",
+        "int",
+        "Of the forecast finishes, those of tasks whose total float in the file is 0 or less: a delay on one may move "
+        "the project's finish.",
+    ),
+    "lowest_total_float_d": (
+        "Lowest total float (wd)",
+        "d1",
+        "The lowest total float of the forecast finishes, in working days of each task's own calendar.",
+    ),
+    "forecast_not_in_baseline": (
         "Not in the baseline",
         "int",
-        "Of the finishes asked, those of tasks the baseline does not hold: added, split or renumbered since.",
+        "Of the forecast finishes, those of tasks the baseline does not hold: added, split or renumbered since.",
     ),
-    "last_window": ("Last window", "int", "Finishes made in as much working time, up to the status date."),
-    "average": (
-        "Average",
-        "d1",
-        "Finishes made x working time of the window / working time since the first actual start. Blank with less "
-        "history than twice the window.",
-    ),
-    "best": ("Best so far", "int", "The most finishes made in any past window of as much working time."),
-    "baseline_most": (
-        "Baseline's most",
+    "actual_last_weeks": (
+        "Actual finishes, last N weeks",
         "int",
-        "The most finishes the baseline plans in any window of as much working time, over the whole plan.",
+        "Finishes made up to the status date in as much working time as the weeks to come have. N is the number of "
+        "weeks of the row.",
     ),
-    "asked_ratio": (
-        "Asked / average",
-        "d2",
-        "2.00: twice the average so far (GAO-16-89G p. 144). No threshold is set.",
+    # the same count in the table by part, whose rows are all over the weeks picked: the header can name them
+    **{
+        f"actual_last_{weeks}_weeks": (
+            f"Actual finishes, last {weeks} weeks",
+            "int",
+            f"Finishes made up to the status date in as much working time as the next {weeks} weeks have.",
+        )
+        for weeks in (4, 8, 13)
+    },
+    "average_actual_rate": (
+        "Average actual rate",
+        "d1",
+        "Finishes made x working time of these weeks / working time since the first actual start. Blank when the "
+        "history is under twice these weeks.",
+    ),
+    "highest_actual_rate": (
+        "Highest actual rate",
+        "int",
+        "The most finishes made in any past period of as much working time.",
+    ),
+    "highest_baseline_rate": (
+        "Highest baseline rate",
+        "int",
+        "The most finishes the baseline plans in any period of as much working time, over the whole plan.",
     ),
     "pace_reading": (
-        "Reading",
+        "Compared with the past",
         "text",
-        "What is asked against the best so far, then against the baseline's most. The words are xerscope's.",
+        "The forecast finishes against the highest actual rate, then against the highest baseline rate. The words are "
+        "xerscope's.",
     ),
     "finished": ("Finished", "int", "Tasks complete with an actual finish on or before the status date."),
     "open_tasks": ("Open tasks", "int", "Tasks not complete, whatever their forecast finish."),
     "history_wd": ("History (wd)", "d1", "Working days of the project calendar since the first actual start."),
     "due_before": ("Already due", "bool", "The finish is dated on or before the status date, and the task is open."),
-    # what each past update asked for, and what came of it (analysis/against_baseline/completion_rate/past_promises.py)
-    "finished_then": ("Finished then", "int", "Tasks finished on or before that update's status date, as it said."),
-    "done": (
-        "Done since",
+    # what each past update forecast, and what was finished (analysis/against_baseline/completion_rate/past_promises.py)
+    "finished_then": (
+        "Total finished at that date",
         "int",
-        "Tasks the update shown says finished after that status date and by the end of the window, asked for or not. "
-        "Blank while the window is not over.",
+        "Tasks finished on or before that update's status date, as it said.",
     ),
-    "kept_pct": (
-        "Done / asked",
+    "actual_finishes": (
+        "Actual finishes",
+        "int",
+        "Tasks the update shown says finished after that status date and by the end of its weeks, forecast or not. "
+        "Blank while these weeks are not over.",
+    ),
+    "actual_forecast_pct": (
+        "Actual / forecast",
         "pct",
-        "100 x done since / asked. Over 100 % when tasks nobody had asked for were finished too.",
+        "100 x actual finishes / forecast finishes. Over 100 % when tasks nobody had forecast were finished too. Not "
+        "the CEI, which counts only the tasks forecast.",
     ),
 }

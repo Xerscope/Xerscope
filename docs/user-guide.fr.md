@@ -567,7 +567,7 @@ l'application, procédez comme suit sur la page **Schedule health** :
 2. Dans la section **Detail by check**, cliquez sur un contrôle. Son panneau donne ce que mesure le
    contrôle, son calcul, sa population, sa source et les éléments qu'il a trouvés.
    **Show the N tasks in the Gantt** (Afficher les N tâches dans le Gantt) ouvre ces activités dans
-   le planning. Dans Audit, PPC & progress et Finishes to come, choisissez une étape de
+   le planning. Dans Audit, PPC & progress et Completion rate, choisissez une étape de
    **Population, step by step** pour ouvrir les tâches qu'elle a gardées. Dans le Gantt, **Add their sequence** surligne
    les tâches qui leur sont liées, et **Back to …** ramène à la page quittée. Pour lire les éléments
    d'un métier ou d'une zone, tapez-le dans **Ask the schedule** au-dessus des contrôles : les listes suivent, les
@@ -820,42 +820,50 @@ page **PPC & progress** (PPC et avancement) :
    prochaines semaines), lisez les débuts et les fins que le plan attend et que le planning donne déjà en retard.
    Commencez par la tâche nommée : c'est la fin en retard qui a le moins de marge. Il faut une baseline.
 
-### Lire les fins à venir
+### Lire le rythme d'achèvement
 
-Utilisez ce guide le jour où une mise à jour arrive, pour voir si ses prochaines semaines demandent plus de fins
-d'activités que le chantier n'en a jamais fait. Procédez comme suit sur la page **Finishes to come** (Fins à venir) :
+Utilisez ce guide le jour où une mise à jour arrive, pour comparer les fins qu'elle prévoit dans les prochaines semaines
+au rythme réel et au rythme de la Baseline. Procédez comme suit sur la page **Completion rate** (Rythme d'achèvement) :
 
 1. Dans **Update**, choisissez la mise à jour. Une seule suffit ; il faut une Baseline pour dire si un pic était prévu.
-2. Lisez la phrase : les fins demandées sur les 4 prochaines semaines, le plus que le chantier a fini en autant de temps
-   ouvré, et sa moyenne.
-3. Dans **The whole project** (Le projet entier), lisez les fenêtres de 4, 8 et 13 semaines. **Best so far** (Le mieux
-   jusqu'ici) est la fenêtre passée la plus remplie avec autant de jours ouvrés, **Baseline's most** (Le plus de la
-   Baseline) la fenêtre la plus chargée de toute la Baseline. Les jalons et les activités Level of Effort sont exclus.
-4. Lisez **Reading** (Lecture). *Held before* (déjà tenu) : le chantier en a déjà fini autant. *Planned, never held*
-   (prévu, jamais tenu) : plus que jamais, mais pas plus que la Baseline n'en prévoyait, souvent une montée en charge
-   normale. *Never held, nor planned* (ni tenu, ni prévu) : plus que les deux ; lisez d'abord **Not in the baseline**
-   (Absentes de la Baseline), car du travail ajouté en explique une partie. *Too early* ou *Too few to compare* (trop
-   tôt, trop peu pour comparer) : moins de deux fenêtres d'historique, ou moins de dix fins.
-5. Dans **Read by** (Lire par), choisissez le WBS de niveau 1 ou le code d'activité qui dit qui fait le travail ; dans
-   **Window** (Fenêtre), 4, 8 ou 13 semaines. Dans **By part of the work** (Par partie des travaux), lisez les premières
-   lignes : les parties à qui l'on demande plus que jamais. *Never held, nor planned* : lisez **Not in the baseline**
-   avant d'appeler le corps de métier, car du travail ajouté peut expliquer l'écart. *Planned, never held* est une montée
-   en charge que le plan a toujours demandée, pas une vague de retard : demandez si les équipes sont prêtes.
-6. Dans **Part of the work** (Partie des travaux), gardez le projet entier ou choisissez la partie à discuter. Les deux
-   sections qui viennent après la suivent.
-7. Dans **What past updates promised** (Ce que les mises à jour passées ont promis), voyez si les mises à jour
-   précédentes ont tenu ce qu'elles demandaient. Chaque ligne fine est l'une d'elles, sur la ligne épaisse des fins
-   faites : une promesse qui quitte la ligne des fins avec la même pente chaque mois n'a jamais été tenue. Le tableau
-   donne les chiffres de chaque mise à jour ; **Done / asked** (Fait / demandé) peut dépasser 100 %, et une fin déclarée
-   en retard le fait baisser. Il faut au moins deux mises à jour.
-8. Dans **The tasks asked for** (Les tâches demandées), lisez les tâches de la partie, celles déjà dues en premier. Pour
-   les voir dans le Gantt, ouvrez **Population, step by step** (Population, étape par étape) et sélectionnez la dernière
-   étape ; **Back to Finishes to come** ramène à la même partie.
-9. Avant d'accepter une fenêtre jamais tenue, demandez ce qui va changer : une deuxième équipe, un autre enchaînement,
-   une date plus tardive.
+   Dans **Weeks ahead** (Semaines à venir), choisissez 4, 8 ou 13 semaines.
+2. Lisez la phrase, pour ces semaines : les fins prévues, le rythme réel le plus haut et le rythme réel moyen en autant de
+   temps ouvré, le rythme Baseline le plus haut, puis ce qu'a donné la dernière prévision arrivée à son terme. Ce que les
+   fichiers ne peuvent pas dire est omis.
+3. Dans **The whole project** (Le projet entier), comparez 4, 8 et 13 semaines. **Forecast finishes** : fins prévues
+   (Forecast). **Highest actual rate** (Rythme réel le plus haut) : le plus que le chantier a fini dans une période passée
+   d'autant de jours ouvrés. **Average actual rate** (Rythme réel moyen) : sa moyenne depuis le premier début réel.
+   **Highest baseline rate** (Rythme Baseline le plus haut) : la période la plus chargée de toute la Baseline. **Actual
+   finishes, last N weeks** : fins réelles, N dernières semaines. Les jalons et les activités Level of Effort sont exclus.
+4. Lisez **Compared with the past** (Par rapport au passé). *Within the highest actual rate* (dans le rythme déjà
+   atteint) : le chantier en a déjà fini autant. *Above the highest actual rate* (au-dessus du rythme déjà atteint) : plus
+   que jamais, mais pas plus que la Baseline n'en prévoyait, souvent une montée en charge normale. *Above the highest
+   actual and baseline rates* (au-dessus des rythmes réel et Baseline) : plus que les deux ; lisez d'abord **Not in the
+   baseline** (Absentes de la Baseline), car du travail ajouté en explique une partie. *Not enough history* (historique
+   trop court) : le chantier a commencé il y a moins de deux fois ces semaines. *Fewer than 10 finishes* (moins de 10
+   fins) : trop peu pour comparer.
+5. Dans **Group by** (Regrouper par), choisissez le WBS de niveau 1 ou le code d'activité qui dit où est le travail, ou qui
+   le fait. Dans **By part of the work** (Par partie des travaux), commencez par les premières lignes : les parties qui ont
+   le plus de tâches à **Total float ≤ 0** (Marge totale ≤ 0), puis la **Lowest total float (wd)** (Marge totale la plus
+   basse (jo)), sont celles où une fin en retard peut déplacer celle du projet. L'ordre ne dit pas qui sera en retard.
+6. Dans **Part of the work** (Partie des travaux), gardez le projet entier ou choisissez une partie. Les deux sections qui
+   viennent après la suivent.
+7. Dans **Forecast against actual finishes** (Fins prévues et fins réelles), voyez ce que chaque mise à jour précédente
+   prévoyait et ce que le chantier a fini ensuite. **Actual / forecast** (Réel / prévu) peut dépasser 100 %, car toute fin
+   compte, prévue ou non ; une fin déclarée en retard le fait baisser. Ce n'est pas le CEI, qui ne compte que les tâches
+   prévues. Avec une partie choisie, un graphique trace les prévisions précédentes, une ligne fine chacune, sur la ligne
+   épaisse des fins faites. Il faut au moins deux mises à jour.
+8. Dans **Tasks forecast to finish** (Tâches dont la fin est prévue), lisez les tâches, celles déjà dues en premier, avec
+   leur % complete et leur marge totale. Sélectionnez une ligne : le bouton au-dessus du tableau l'ouvre dans le Gantt.
+   Pour les y voir toutes, ouvrez **Population, step by step** (Population, étape par étape) et sélectionnez la dernière
+   étape ; **Back to Completion rate** ramène à la même partie.
+9. Avant d'accepter une prévision au-dessus du rythme déjà atteint, demandez ce qui va changer : une deuxième équipe, un
+   autre enchaînement, une date plus tardive.
 
-« Held before » ne veut pas dire « faisable » : la meilleure fenêtre a pu être un autre travail ou une autre équipe.
-**What this page does not say** (Ce que cette page ne dit pas) liste les limites.
+**PPC & progress** donne d'autres comptes pour les quatre prochaines semaines : cette page compte les fins que la Baseline
+y date, alors que **Completion rate** compte toute tâche ouverte que la mise à jour prévoit de finir d'ici là. « Within the
+highest actual rate » ne veut pas dire « faisable » : les semaines passées les plus chargées ont pu être un autre travail
+ou une autre équipe. **What this page does not say** (Ce que cette page ne dit pas) liste les limites.
 
 ### Construire un rapport hebdomadaire ou mensuel
 
@@ -1377,7 +1385,7 @@ autres pages qui en ont une. Elle démarre sur la dernière mise à jour.
 | Changes | **Delay analysis** | Partagée | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched** ; les durées restantes raccourcies avant le début et la fin avec les premières durées ; **Step by step** ; les révisions à l'intérieur et au-delà d'un horizon à court terme (lookahead) de 6 semaines ; **Longest path**, avec le **Critical path drag** de ses tâches calculé à la demande ; **Slip by task code** (Glissement par code de tâche) ; **Every update**, calculée à la demande. La Baseline n'est pas lue. |
 | Progress | **Earned value** | Partagée | Les cartes ; la **confiance dans le SPI** (la part des heures portées par des tâches inchangées, et la fourchette du SPI sinon) ; **The last 4 weeks** (Les 4 dernières semaines : chaque semaine lue sur son propre planning, sans Baseline) ; les chiffres d'Earned Schedule ; **Earned Schedule min-max** avec **Include level of effort** (désactivé) ; **S-curve** avec **Show as % of BAC** (désactivé) ; **Performance indices by update** (Indices de performance par mise à jour) ; **How it is calculated** (Mode de calcul) ; **The weeks of the pace (4 weeks)** (Les semaines du rythme sur 4 semaines) ; **Earned hours by task**. |
 | Progress | **PPC & progress** (titre : **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (cochée) ; **Ask the schedule** ; **Percent plan complete by week** (PPC par semaine) ; **Lookahead reliability** (Fiabilité du lookahead) ; **What the baseline asks for in the next four weeks** (Ce que la baseline demande sur les quatre prochaines semaines) ; **Commitments** ; **Progress by WBS** (Avancement par WBS) ; **Milestones committed** ; **Unplanned work** ; **Progress by task** (Avancement par tâche) ; **Start and finish variance**. |
-| Progress | **Finishes to come** (Fins à venir) | Partagée | Une phrase sur les 4 prochaines semaines ; **The whole project** (Le projet entier) : les fins demandées sur les 4, 8 et 13 prochaines semaines, la dernière fenêtre, la moyenne et le mieux jusqu'ici en autant de temps ouvré, la fenêtre la plus chargée de la Baseline, et **Reading** (Lecture) ; **By part of the work** (Par partie des travaux) : la même lecture sur une fenêtre, par WBS de niveau 1 ou par code d'activité (**Read by**, **Window**), les parties à qui l'on demande plus que jamais en premier ; **What past updates promised** (Ce que les mises à jour passées ont promis) : pour le projet ou une partie (**Part of the work**), ce que chaque mise à jour précédente demandait pour ses prochaines semaines, sur ce que le chantier a fini ensuite, en graphique et en tableau ; **The tasks asked for** (Les tâches demandées) : les tâches de la même partie, étape par étape ; **What this page does not say** (Ce que cette page ne dit pas). |
+| Progress | **Completion rate** (Rythme d'achèvement) | Partagée | Une phrase sur les semaines choisies (**Weeks ahead**, Semaines à venir : 4, 8 ou 13) ; **The whole project** (Le projet entier) : les fins prévues des 4, 8 et 13 prochaines semaines, le rythme réel le plus haut et le rythme réel moyen en autant de temps ouvré, le rythme Baseline le plus haut, les fins réelles des dernières semaines, et **Compared with the past** (Par rapport au passé) ; **By part of the work** (Par partie des travaux) : la même lecture pour les semaines choisies, par WBS de niveau 1 ou par code d'activité (**Group by**, Regrouper par), avec **Total float ≤ 0** (Marge totale ≤ 0) et **Lowest total float (wd)** (Marge totale la plus basse, jo), les parties qui ont le plus de tâches sans marge en premier ; **Forecast against actual finishes** (Fins prévues et fins réelles) : pour le projet ou une partie (**Part of the work**), ce que chaque mise à jour précédente prévoyait pour ses prochaines semaines et ce que le chantier a fini ensuite, en tableau, et en graphique pour une partie ; **Tasks forecast to finish** (Tâches dont la fin est prévue) : les tâches de la même partie, avec leur % complete et leur marge totale, étape par étape ; **What this page does not say** (Ce que cette page ne dit pas). |
 | Progress | **Site items** (Points de chantier) | La dernière | Un export de liste Dalux (XLSX) et son fichier de colonnes, chargés : points ouverts sur des tâches terminées, points ouverts depuis plus de 14 jours (réglable) sur le Longest Path. Les tâches sont trouvées par leurs codes d'activité de local et de lot, jamais par ressemblance. |
 | Quality | **Schedule health** | Partagée | **Standard** (démarre sur P6 Check Schedule), **Failed checks only** (Contrôles en échec uniquement) ; cartes de score et de décompte ; **Results** ; **Show the sets of** (Afficher les ensembles de) ; **Detail by check** avec **Ask the schedule** et **Expand all** ; **Trend across updates** ; **Compare with a P6 Check Schedule report** ; **Use your own standard**. |
 | Quality | **Audit** | Partagée | **Standard**, **Check** ; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**) ; **Calculation** (Calcul) ; **Sets** ; **Calculation sheet: population, fields, sources, worked example** (standard P6 uniquement) ; **Settings: how to change this check for good**. |
@@ -1453,10 +1461,10 @@ Quand **Anonymous exports** est activé, un téléchargement vient après
 | **PPC & progress** | **Download CSV** | `progress_<date>.csv` |
 | **PPC & progress** | **Download what the baseline asks for (CSV)** (Télécharger ce que la baseline demande) | `asked_by_baseline_<date>.csv` |
 | **PPC & progress** | **Download variances (CSV)** (Télécharger les écarts) | `variances_<date>.csv` |
-| **Finishes to come** | **Download CSV** | `finishes_to_come_<date>.csv` |
-| **Finishes to come** | **Download the parts (CSV)** (Télécharger les parties) | `finishes_to_come_by_part_<date>.csv` |
-| **Finishes to come** | **Download the promises (CSV)** (Télécharger les promesses) | `finishes_to_come_promises_<date>.csv` |
-| **Finishes to come** | **Download the tasks (CSV)** (Télécharger les tâches) | `finishes_to_come_tasks_<date>.csv` |
+| **Completion rate** | **Download CSV** | `completion_rate_<date>.csv` |
+| **Completion rate** | **Download the parts (CSV)** (Télécharger les parties) | `completion_rate_by_part_<date>.csv` |
+| **Completion rate** | **Download the past forecasts (CSV)** (Télécharger les prévisions passées) | `completion_rate_past_forecasts_<date>.csv` |
+| **Completion rate** | **Download the tasks (CSV)** (Télécharger les tâches) | `completion_rate_tasks_<date>.csv` |
 | **Site items** | **Download every item (CSV)** (Télécharger chaque point) | `site_items_<date>.csv` |
 | **Site items** | **Column file to edit** (Fichier de colonnes à modifier) | `dalux.toml`, jamais anonymisé |
 | **Report** | **Download the report (HTML)** (Télécharger le rapport) | `schedule_report_<week\|month>_<date>.html` |
@@ -1657,8 +1665,8 @@ Le tableau suivant liste des valeurs fixées dans le code. Aucune option, aucune
 | Nombre de lignes à partir duquel un tableau reçoit des filtres de colonnes | Plus de 10 | Tous les tableaux de l'application |
 | Lookahead | 6 semaines | Page **Delay analysis** |
 | Cible de PPC | 80 % | Page **PPC & progress**, où elle peut être modifiée |
-| Fenêtres à venir | 4, 8 et 13 semaines | Page **Finishes to come** |
-| Historique et fins nécessaires pour comparer | Deux fois la fenêtre ; 10 fins demandées et 10 faites | Page **Finishes to come** |
+| Semaines à venir | 4, 8 et 13 semaines | Page **Completion rate** |
+| Historique et fins nécessaires pour comparer | Deux fois les semaines à venir ; 10 fins prévues et 10 faites | Page **Completion rate** |
 | Taille d'un fichier téléversé | 200 Mo au plus ; 1 Mo sur le serveur que décrit `deploy/compose.yaml` | Les champs de téléversement |
 | Processus qui lisent des fichiers | 2 au plus, ou le nombre donné dans `XERSCOPE_LOAD_WORKERS` | L'application |
 | Longueur d'une phrase | 300 caractères au plus | Champ **Ask the schedule** |

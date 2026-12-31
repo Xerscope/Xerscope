@@ -75,7 +75,7 @@ Table 1. What each family of numbers reads
 | Delay analysis | two updates, their changelog and their recalculation; the series for the table of every update | Delay analysis |
 | Earned value and Earned Schedule | one update and its baseline; the series for the weekly gains | Earned value and Earned Schedule |
 | Milestone trend | the series | Milestone trend |
-| PPC and progress | two consecutive updates; earlier updates for the lookahead; the baseline for the earned hours; one update and its baseline for the finishes to come | PPC and progress |
+| PPC and progress | two consecutive updates; earlier updates for the lookahead; the baseline for the earned hours; one update and its baseline for the completion rate | PPC and progress |
 | Overview figures | the series | Overview and Gantt figures |
 | Gantt figures and Ask | one update, its baseline, and a comparison update | Overview and Gantt figures, Ask |
 
@@ -2229,34 +2229,43 @@ flowchart TD
 - **Code**: `analysis/updates/progress.py`, `date_variances`, `moved_variances`.
 - **Deeper reading**: Formulas 1.1 to 1.4; Formulas 4.
 
-### Finishes to come
+### Completion rate
 
-- **Identifier**: `pace_of_project`: `asked`, `already_due`, `asked_not_in_baseline`, `last_window`,
-  `average`, `best`, `baseline_most`, `asked_ratio`, `pace_reading`.
-- **Shown**: **Finishes to come** page, the sentence and section **The whole project**; section **By
-  part of the work** for the same columns by WBS level 1 or by task code; downloads **Download CSV**
-  and **Download the parts (CSV)**. Section **What past updates promised** gives, per earlier update,
-  `finished_then`, `asked`, `done` and `kept_pct`, with **Download the promises (CSV)**. Section **The
-  tasks asked for** lists the tasks `asked` counts, with its steps and **Download the tasks (CSV)**.
-- **Formula**: for each window of 4, 8 and 13 calendar weeks after the data date, `asked` is the
-  number of open activities with Finish on or before its end. `best` is the most actual finishes
-  in any past window with the same working time on the project calendar, `baseline_most` the most
-  baseline finishes in any such window of the whole baseline. `average` is finished × working time
-  of the window / working time since the first actual start, and `asked_ratio` is `asked` /
-  `average`. For an earlier update, `done` is the number of actual finishes this update dates in that
-  update's window, and `kept_pct` = 100 × `done` / `asked`: two counts, not a PPC.
+- **Identifier**: `pace_of_project`: `forecast_finishes`, `already_due`, `forecast_not_in_baseline`,
+  `actual_last_weeks`, `average_actual_rate`, `highest_actual_rate`, `highest_baseline_rate`,
+  `forecast_ratio`, `pace_reading`; `pace_by_part` adds `no_float_left` and `lowest_total_float_d`.
+- **Shown**: **Completion rate** page, the sentence and section **The whole project**; section **By
+  part of the work** for the same columns by WBS level 1 or by task code, with **Total float ≤ 0** and
+  **Lowest total float (wd)**, which order the parts; downloads **Download CSV** and **Download the
+  parts (CSV)**, which alone hold `already_due` and `forecast_ratio`. Section **Forecast against actual
+  finishes** gives, per earlier update, `finished_then`, `forecast_finishes`, `actual_finishes` and
+  `actual_forecast_pct`, with **Download the past forecasts (CSV)**. Section **Tasks forecast to
+  finish** lists the tasks `forecast_finishes` counts, with its steps and **Download the tasks (CSV)**.
+- **Formula**: for the 4, 8 and 13 calendar weeks after the data date, `forecast_finishes` is the
+  number of open activities with Finish on or before their end. `highest_actual_rate` is the most
+  actual finishes in any past period with the same working time on the project calendar,
+  `highest_baseline_rate` the most baseline finishes in any such period of the whole baseline.
+  `average_actual_rate` is finished × working time of these weeks / working time since the first
+  actual start, and `forecast_ratio` is `forecast_finishes` / `average_actual_rate`. For an earlier
+  update, `actual_finishes` is the number of actual finishes this update dates in that update's
+  weeks, and `actual_forecast_pct` = 100 × `actual_finishes` / `forecast_finishes`: two counts,
+  neither a CEI nor a PPC. `no_float_left` counts the forecast finishes whose total float in the file
+  is 0 or less.
 - **Funnel**: activities of the update (30) → not milestones, not level of effort (25) → open (19)
   → counted: Finish within 4 weeks (5). Of the 25, 5 are finished on or before the data date and 1
   has a later actual finish, which the page counts apart.
-- **Target and status**: none; `pace_reading` is a word, not a status. `Held before` when `asked`
-  is at most `best`, `Planned, never held` when it is at most `baseline_most`, `Never held, nor
-  planned` above both. The demo gives 5 asked, 4 at best and 7 in the baseline, and reads `Too early
-  to compare`: 49 wd of history, and twice the window is 56.
-- **Needs**: one update with a data date; a baseline for `baseline_most` and
-  `asked_not_in_baseline`, blank without one. Without a baseline, more than `best` reads `Never
-  held`. A comparison needs a history of twice the window, and ten finishes asked and ten made.
-- **Source**: GAO-16-89G, page 144, and NDIA PASEG v6.1, 10.4.8, for the comparison with the
-  average; xerscope for the best window, the baseline's most, the words and their limits.
+- **Target and status**: none; `pace_reading` is a word, not a status. `Within the highest actual
+  rate` when the forecast is at most `highest_actual_rate`, `Above the highest actual rate` when it is
+  at most `highest_baseline_rate`, `Above the highest actual and baseline rates` above both. The demo
+  gives 5 forecast, 4 at most and 7 in the baseline, and reads `Not enough history`: 49 wd of history,
+  and twice the four weeks is 56.
+- **Needs**: one update with a data date; a baseline for `highest_baseline_rate` and
+  `forecast_not_in_baseline`, blank without one. Without a baseline, more than `highest_actual_rate`
+  reads `Above the highest actual rate; no baseline`. A comparison needs a history of twice the weeks
+  to come, and ten finishes forecast and ten made.
+- **Source**: GAO-16-89G, page 144, and NDIA PASEG v6.1, 10.4.8, for the terms and the comparison
+  with the past rate; xerscope for the highest rates, the order of the parts, the words and their
+  limits.
 - **Code**: `analysis/against_baseline/completion_rate/pace.py`, `pace_of_project`, `pace_by_part`, `pace_reading`;
   `analysis/against_baseline/completion_rate/asked_finishes.py`, `finishes_asked_funnel`;
   `analysis/against_baseline/completion_rate/past_promises.py`, `past_promises`, `promise_curves`;

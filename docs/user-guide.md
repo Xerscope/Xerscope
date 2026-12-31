@@ -492,8 +492,8 @@ the activities that each check found. To read the checks in the app, follow thes
    has one row per check.
 2. In the **Detail by check** section, click a check. Its panel gives what the check measures,
    its calculation, its population, its source and the items it found.
-   **Show the N tasks in the Gantt** opens those activities in the schedule. On Audit, PPC & progress and Finishes to
-   come, pick a step of **Population, step by step** to open the tasks it left. In the Gantt, **Add their sequence**
+   **Show the N tasks in the Gantt** opens those activities in the schedule. On Audit, PPC & progress and Completion
+   rate, pick a step of **Population, step by step** to open the tasks it left. In the Gantt, **Add their sequence**
    highlights the tasks linked to them, and **Back to …** returns to the page you left. To read the items of one trade
    or one area, type it in **Ask the schedule** above the checks: the lists follow, the results and the downloads
    stay those of the whole schedule.
@@ -709,36 +709,40 @@ progress** page:
    counts on and the schedule already gives late. Begin with the task named: it is the late finish
    with the least float. A baseline is needed.
 
-### Read the finishes to come
+### Read the completion rate
 
-Use this guide the day an update arrives, to see whether its next weeks ask for more finishes than the site ever made.
-Follow these steps on the **Finishes to come** page:
+Use this guide the day an update arrives, to compare the finishes it forecasts in the next weeks with the actual and the
+baseline rates. Follow these steps on the **Completion rate** page:
 
-1. In **Update**, choose the update. One update is enough; a baseline is needed to say whether a peak was planned.
-2. Read the sentence: the finishes asked in the next 4 weeks, the most the site finished in as much working time, and
-   its average.
-3. In **The whole project**, read the windows of 4, 8 and 13 weeks. **Best so far** is the fullest past window with as
-   many working days, **Baseline's most** the busiest window of the whole baseline. Milestones and level of effort
-   activities are left out.
-4. Read **Reading**. *Held before*: the site already finished as many. *Planned, never held*: more than ever, but no
-   more than the baseline planned, often a normal ramp. *Never held, nor planned*: more than both; read **Not in the
-   baseline** first, since work added explains part of it. *Too early* or *Too few to compare*: under two windows of
-   history, or under ten finishes.
-5. In **Read by**, choose WBS level 1 or the task code that says who does the work; in **Window**, 4, 8 or 13 weeks. In
-   **By part of the work**, read the first rows: the parts asked for more than they ever did. *Never held, nor planned*:
-   read **Not in the baseline** before you call the trade, since work added may explain the gap. *Planned, never held* is
-   a ramp the plan always asked for, not a wave: ask whether the crews are ready.
-6. In **Part of the work**, keep the whole project or choose the part to discuss. The two sections below follow it.
-7. In **What past updates promised**, see whether the earlier updates kept what they asked for. Each thin line is one of
-   them, over the thick line of the finishes made: a promise that leaves the line of the finishes with the same slope each
-   month was never kept. The table gives the figures of every update; **Done / asked** can pass 100 %, and a finish
-   reported late lowers it. It takes at least two updates.
-8. In **The tasks asked for**, read the tasks of the part, those already due first. To see them in the Gantt, open
-   **Population, step by step** and select the last step; **Back to Finishes to come** returns to the same part.
-9. Before you accept a window never held, ask what will be different: a second crew, a new sequence, a later date.
+1. In **Update**, choose the update. One update is enough; a baseline is needed to say whether a peak was planned. In
+   **Weeks ahead**, choose 4, 8 or 13 weeks.
+2. Read the sentence, for these weeks: the forecast finishes, the highest and the average actual rate over as much
+   working time, the highest baseline rate, then what the last forecast that is over gave. What the files cannot say is
+   left out.
+3. In **The whole project**, compare 4, 8 and 13 weeks. **Highest actual rate** is the most the site finished in any past
+   period with as many working days, **Average actual rate** its average since the first actual start, **Highest baseline
+   rate** the busiest such period of the whole baseline. Milestones and level of effort activities are left out.
+4. Read **Compared with the past**. *Within the highest actual rate*: the site already finished as many. *Above the
+   highest actual rate*: more than ever, but no more than the baseline planned, often a normal ramp-up. *Above the highest
+   actual and baseline rates*: more than both; read **Not in the baseline** first, since work added explains part of it.
+   *Not enough history*: the site started less than twice these weeks ago. *Fewer than 10 finishes*: too few to compare.
+5. In **Group by**, choose WBS level 1 or the task code that says where the work is, or who does it. In **By part of the
+   work**, start with the first rows: the parts with the most tasks at **Total float ≤ 0**, then those with the **Lowest
+   total float (wd)**, are where a late finish may move the project's. The order does not say who will be late.
+6. In **Part of the work**, keep the whole project or choose one part. The two sections below follow it.
+7. In **Forecast against actual finishes**, see what each earlier update forecast and what the site then finished.
+   **Actual / forecast** can pass 100 %, since every finish counts, forecast or not; a finish reported late lowers it. It
+   is not the CEI, which counts only the tasks forecast. With a part chosen, a chart draws the earlier forecasts, one thin
+   line each, over the thick line of the finishes made. It takes at least two updates.
+8. In **Tasks forecast to finish**, read the tasks, those already due first, with their % complete and their total float.
+   Select a row: the button above the table opens it in the Gantt. To see them all there, open **Population, step by
+   step** and select the last step; **Back to Completion rate** returns to the same part.
+9. Before you accept a forecast above the highest actual rate, ask what will be different: a second crew, a new sequence,
+   a later date.
 
-"Held before" is not "feasible": the best window may have been other work or another crew. **What this page does not say**
-lists the limits.
+**PPC & progress** shows other counts for the next four weeks: it counts the finishes the baseline dates in them, while
+this page counts every open task the update forecasts by then. "Within the highest actual rate" is not "feasible": the
+busiest past weeks may have been other work or another crew. **What this page does not say** lists the limits.
 
 ### Build a weekly or monthly report
 
@@ -1222,7 +1226,7 @@ that have one; it starts on the latest update.
 | Changes | **Delay analysis** | Shared | **Finish before replanning**, **Finish shown**, **Longest path float**, **Tasks matched**; the remaining durations shortened before the start and the finish with the first ones; **Step by step**; the revisions within and beyond a lookahead of 6 weeks; **Longest path**, with the **Critical path drag** of its tasks computed on request; **Slip by task code**; **Every update**, computed on request. The baseline is not read. |
 | Progress | **Earned value** | Shared | The cards; the **confidence in the SPI** (the share of the hours on tasks that did not change, and the range of the SPI otherwise); **The last 4 weeks** (each week on its own schedule, no baseline); the Earned Schedule figures; **Earned Schedule min-max** with **Include level of effort** (off); **S-curve** with **Show as % of BAC** (off); **Performance indices by update**; **How it is calculated**; **The weeks of the pace (4 weeks)**; **Earned hours by task**. |
 | Progress | **PPC & progress** (heading: **PPC & weekly progress**) | **Week ending** | **PPC target (%)** (80), **Include commitments late at W−1** (selected); **Ask the schedule**; **Percent plan complete by week**; **Lookahead reliability**; **What the baseline asks for in the next four weeks**; **Commitments**; **Progress by WBS**; **Milestones committed**; **Unplanned work**; **Progress by task**; **Start and finish variance**. |
-| Progress | **Finishes to come** | Shared | A sentence on the next 4 weeks; **The whole project**: the finishes asked in the next 4, 8 and 13 weeks, the last window, the average and the best so far in as much working time, the busiest window of the baseline, and **Reading**; **By part of the work**: the same over one window, by WBS level 1 or by a task code (**Read by**, **Window**), the parts asked for more than they ever did first; **What past updates promised**: for the project or one part (**Part of the work**), what each earlier update asked for in its next weeks, over what the site then finished, in a chart and a table; **The tasks asked for**: the tasks of the same part, step by step; **What this page does not say**. |
+| Progress | **Completion rate** | Shared | A sentence on the weeks picked (**Weeks ahead**: 4, 8 or 13); **The whole project**: the forecast finishes of the next 4, 8 and 13 weeks, the highest and the average actual rate over as much working time, the highest baseline rate, the actual finishes of the last weeks, and **Compared with the past**; **By part of the work**: the same for the weeks picked, by WBS level 1 or by a task code (**Group by**), with **Total float ≤ 0** and **Lowest total float (wd)**, the parts with the most tasks without float first; **Forecast against actual finishes**: for the project or one part (**Part of the work**), what each earlier update forecast for its next weeks and what the site then finished, in a table, and in a chart for one part; **Tasks forecast to finish**: the tasks of the same part, with their % complete and total float, step by step; **What this page does not say**. |
 | Progress | **Site items** | Latest | A Dalux list export (XLSX) and its column file, uploaded: open items on finished tasks, items open for more than 14 days (adjustable) on the longest path. Tasks are found by their room and lot activity codes, never by likeness. |
 | Quality | **Schedule health** | Shared | **Standard** (starts on P6 Check Schedule), **Failed checks only**; score and count cards; **Results**; **Show the sets of**; **Detail by check** with **Ask the schedule** and **Expand all**; **Trend across updates**; **Compare with a P6 Check Schedule report**; **Use your own standard**. |
 | Quality | **Audit** | Shared | **Standard**, **Check**; **Settings for this audit** (**Rule parameters**, **Target**, **Reset**); **Calculation**; **Sets**; **Calculation sheet: population, fields, sources, worked example** (P6 standard only); **Settings: how to change this check for good**. |
@@ -1291,10 +1295,10 @@ ends with " · anonymized".
 | **PPC & progress** | **Download CSV** | `progress_<date>.csv` |
 | **PPC & progress** | **Download what the baseline asks for (CSV)** | `asked_by_baseline_<date>.csv` |
 | **PPC & progress** | **Download variances (CSV)** | `variances_<date>.csv` |
-| **Finishes to come** | **Download CSV** | `finishes_to_come_<date>.csv` |
-| **Finishes to come** | **Download the parts (CSV)** | `finishes_to_come_by_part_<date>.csv` |
-| **Finishes to come** | **Download the promises (CSV)** | `finishes_to_come_promises_<date>.csv` |
-| **Finishes to come** | **Download the tasks (CSV)** | `finishes_to_come_tasks_<date>.csv` |
+| **Completion rate** | **Download CSV** | `completion_rate_<date>.csv` |
+| **Completion rate** | **Download the parts (CSV)** | `completion_rate_by_part_<date>.csv` |
+| **Completion rate** | **Download the past forecasts (CSV)** | `completion_rate_past_forecasts_<date>.csv` |
+| **Completion rate** | **Download the tasks (CSV)** | `completion_rate_tasks_<date>.csv` |
 | **Site items** | **Download every item (CSV)** | `site_items_<date>.csv` |
 | **Site items** | **Column file to edit** | `dalux.toml`, never anonymised |
 | **Report** | **Download the report (HTML)** | `schedule_report_<week\|month>_<date>.html` |
@@ -1490,8 +1494,8 @@ changes them, except where the table says so.
 | Rows from which a table gets column filters | More than 10 | Every table of the app |
 | Lookahead | 6 weeks | **Delay analysis** page |
 | PPC target | 80% | **PPC & progress** page, where it can be changed |
-| Windows to come | 4, 8 and 13 weeks | **Finishes to come** page |
-| History and finishes needed to compare | Twice the window; 10 finishes asked and 10 made | **Finishes to come** page |
+| Weeks to come | 4, 8 and 13 weeks | **Completion rate** page |
+| History and finishes needed to compare | Twice the weeks to come; 10 finishes forecast and 10 made | **Completion rate** page |
 | Size of an uploaded file | 200 MB at most; 1 MB on the server stack of `deploy/compose.yaml` | The upload fields |
 | Processes that read files | 2 at most, or the number set in `XERSCOPE_LOAD_WORKERS` | The app |
 | Length of a sentence | 300 characters at most | **Ask the schedule** field |

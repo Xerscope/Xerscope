@@ -1,12 +1,12 @@
-"""Finishes to come: the finishes the plan asks for in the next weeks, beside the most the site ever finished in as
-much working time.
+"""Completion rate: the finishes forecast in the next weeks, beside the highest actual and baseline rates over as much
+working time.
 
 Sources. GAO-16-89G, Schedule Assessment Guide, p. 144: "if on average 15 detail activities have been accomplished
 per 2-week period yet forecasts imply that 30 detail activities need to be completed every 2 weeks to finish on time,
 the schedule is most likely unrealistic." NDIA, Planning & Scheduling Excellence Guide v6.1, section 10.4.8: compare
 "historical monthly completion rates to forecasted monthly completion rates", "Avoid including LOE, Summary tasks",
 "Every task in the schedule has to be baselined for the chart to be useful." Gabai et al. (2026), IGLC 34, doi
-10.24928/2026/0149: 116 / 35 = 331 %. The best window so far, the busiest window of the baseline, the two guards (two
+10.24928/2026/0149: 116 / 35 = 331 %. The fullest past window, the busiest window of the baseline, the two guards (two
 windows of history, ten finishes) and the words are definitions of the project: their expected values are counted by
 hand below.
 
@@ -39,10 +39,15 @@ from xerscope.app.base.session import BL_NONE
 STATUS_DATE = "2026-06-29 08:00"
 FOUR_WEEKS_MIN = 20 * 8 * 60  # 20 working days of 8 hours
 STEADY_DAYS = range(-60, 0)  # one finish on each of the last 60 working days
-COLUMNS = ["weeks", "until", "window_wd", "asked", "already_due", "asked_not_in_baseline", "last_window", "average",
-           "best", "baseline_most", "asked_ratio", "pace_reading", "finished", "open_tasks", "history_wd"]  # fmt: skip
-COUNTS = ["asked", "already_due", "asked_not_in_baseline", "last_window", "average", "best", "baseline_most",
-          "finished", "open_tasks"]  # fmt: skip
+COLUMNS = [
+    "weeks", "until", "weeks_wd", "forecast_finishes", "already_due", "forecast_not_in_baseline", "actual_last_weeks",
+    "average_actual_rate", "highest_actual_rate", "highest_baseline_rate", "forecast_ratio", "pace_reading", "finished",
+    "open_tasks", "history_wd",
+]  # fmt: skip
+COUNTS = [
+    "forecast_finishes", "already_due", "forecast_not_in_baseline", "actual_last_weeks", "average_actual_rate",
+    "highest_actual_rate", "highest_baseline_rate", "finished", "open_tasks",
+]  # fmt: skip
 
 
 def working_day(number: int) -> str:
@@ -87,7 +92,8 @@ def next_four_weeks(tasks: list[dict], baseline: Baseline | None = None, **field
 
 
 def sentence_of(tasks: list[dict], baseline: Baseline | None = None, **fields) -> str:
-    return pace.pace_sentence(pace.pace_of_project(update_of(tasks, **fields), baseline))
+    """The sentence on the next 4 weeks, without what came of the past forecasts."""
+    return pace.rates_sentence(pace.pace_of_project(update_of(tasks, **fields), baseline).iloc[0])
 
 
 # --- Published ratios ------------------------------------------------------------------------------------------------
@@ -101,9 +107,14 @@ def test_thirty_asked_where_fifteen_were_done_every_two_weeks_is_twice_the_avera
     rows = pace.pace_of_project(update_of(finished_on(days) + asked_tasks(30)), None, windows=(2,))
     assert rows["weeks"].tolist() == [2]
     row = rows.iloc[0]
-    assert (row["asked"], row["average"], row["best"], row["last_window"]) == (30, pytest.approx(15), 15, 15)
-    assert row["asked_ratio"] == pytest.approx(2.0)
-    assert row["pace_reading"] == "Never held"
+    assert (
+        row["forecast_finishes"],
+        row["average_actual_rate"],
+        row["highest_actual_rate"],
+        row["actual_last_weeks"],
+    ) == (30, pytest.approx(15), 15, 15)
+    assert row["forecast_ratio"] == pytest.approx(2.0)
+    assert row["pace_reading"] == "Above the highest actual rate; no baseline"
 
 
 @pytest.mark.oracle("standard")
@@ -112,8 +123,12 @@ def test_a_peak_of_116_against_35_a_month_is_331_per_cent():
     the first five days of a block: 105 finishes in 60 days. Average 105 x 20 / 60 = 35; ratio 116 / 35 = 3.314."""
     days = [day + offset for day in range(-60, 0, 20) for offset in range(5) for _ in range(7)]
     row = next_four_weeks(finished_on(days) + asked_tasks(116))
-    assert (row["asked"], row["average"], row["best"]) == (116, pytest.approx(35), 35)
-    assert row["asked_ratio"] == pytest.approx(3.314, abs=0.0005)
+    assert (row["forecast_finishes"], row["average_actual_rate"], row["highest_actual_rate"]) == (
+        116,
+        pytest.approx(35),
+        35,
+    )
+    assert row["forecast_ratio"] == pytest.approx(3.314, abs=0.0005)
 
 
 # --- The window to come ----------------------------------------------------------------------------------------------
@@ -129,38 +144,40 @@ def test_one_row_per_window_with_its_end_and_its_working_days():
     assert [str(until) for until in rows["until"]] == [
         "2026-07-27 08:00:00", "2026-08-24 08:00:00", "2026-09-28 08:00:00",
     ]  # fmt: skip
-    assert rows["window_wd"].tolist() == pytest.approx([20, 40, 65])
+    assert rows["weeks_wd"].tolist() == pytest.approx([20, 40, 65])
 
 
 @pytest.mark.oracle("standard")
 @pytest.mark.parametrize(
     ("finish", "asked", "reading"),
-    [("2026-07-27 08:00", 1, "Held before"), ("2026-07-27 08:01", 0, "Nothing asked")],
+    [("2026-07-27 08:00", 1, "Within the highest actual rate"), ("2026-07-27 08:01", 0, "No finish forecast")],
 )
 def test_the_end_of_the_window_is_in_it(finish, asked, reading):
     """Boundary, by hand: 29 June 08:00 plus 28 days is 27 July 08:00. That minute is asked, the next one is not. One
     asked against a best of 20 was held before."""
     row = next_four_weeks(finished_on(STEADY_DAYS) + open_until(finish))
-    assert (row["asked"], row["pace_reading"]) == (asked, reading)
+    assert (row["forecast_finishes"], row["pace_reading"]) == (asked, reading)
 
 
 @pytest.mark.oracle("standard")
 def test_nothing_is_asked_of_a_site_with_nothing_open():
     """Equivalence class, by hand: the 60 tasks are complete, so no window asks for one."""
     rows = pace.pace_of_project(update_of(finished_on(STEADY_DAYS)), None)
-    assert rows["asked"].tolist() == [0, 0, 0]
-    assert rows["pace_reading"].tolist() == ["Nothing asked"] * 3
+    assert rows["forecast_finishes"].tolist() == [0, 0, 0]
+    assert rows["pace_reading"].tolist() == ["No finish forecast"] * 3
 
 
 # --- The best window so far ------------------------------------------------------------------------------------------
 
 
 @pytest.mark.oracle("standard")
-@pytest.mark.parametrize(("asked", "reading"), [(20, "Held before"), (21, "Never held")])
+@pytest.mark.parametrize(
+    ("asked", "reading"), [(20, "Within the highest actual rate"), (21, "Above the highest actual rate; no baseline")]
+)
 def test_asking_for_the_best_so_far_was_held_and_one_more_never(asked, reading):
     """Boundary, by hand: one finish a day, so 20 working days hold 20."""
     row = next_four_weeks(finished_on(STEADY_DAYS) + asked_tasks(asked))
-    assert (row["asked"], row["best"], row["pace_reading"]) == (asked, 20, reading)
+    assert (row["forecast_finishes"], row["highest_actual_rate"], row["pace_reading"]) == (asked, 20, reading)
 
 
 @pytest.mark.oracle("standard")
@@ -169,7 +186,7 @@ def test_a_past_window_holds_twenty_working_days_its_start_left_out(first_day, b
     """Boundary, by hand: 5 finishes on ``first_day`` and 5 on day -1. Days -21 to -1 are 21 days: 5 at most. Days -20
     to -1 are 20: all 10."""
     row = next_four_weeks(finished_on([first_day] * 5 + [-1] * 5))
-    assert row["best"] == best
+    assert row["highest_actual_rate"] == best
 
 
 @pytest.mark.oracle("standard")
@@ -177,14 +194,14 @@ def test_the_best_window_may_start_on_any_day():
     """Equivalence class, by hand: 6 finishes on day -21 and 6 on day -20 are 12 in two days; blocks of 20 days counted
     back from the status date would see 6 and 6. The last window, days -20 to -1, holds the second 6."""
     row = next_four_weeks(finished_on([-60] + [-21] * 6 + [-20] * 6))
-    assert (row["best"], row["last_window"]) == (12, 6)
+    assert (row["highest_actual_rate"], row["actual_last_weeks"]) == (12, 6)
 
 
 @pytest.mark.oracle("standard")
 def test_sixty_finishes_typed_on_one_date_read_as_held():
     """Equivalence class, by hand: the stated limit of a count of dates. All 60 on Friday 26 June: best 60, 21 asked."""
     row = next_four_weeks(finished_on([-1] * 60) + asked_tasks(21))
-    assert (row["best"], row["pace_reading"]) == (60, "Held before")
+    assert (row["highest_actual_rate"], row["pace_reading"]) == (60, "Within the highest actual rate")
 
 
 @pytest.mark.oracle("standard")
@@ -197,17 +214,25 @@ def test_a_shutdown_to_come_shortens_the_past_windows_too():
                 "clndr_data": shutdown}  # fmt: skip
     tasks = finished_on(STEADY_DAYS) + asked_tasks(15)
     row = next_four_weeks(tasks, calendars=[calendar], project={"clndr_id": "9"})
-    assert row["window_wd"] == pytest.approx(10)
-    assert (row["best"], row["last_window"], row["average"]) == (10, 10, pytest.approx(10))
-    assert row["asked_ratio"] == pytest.approx(1.5)
-    assert row["pace_reading"] == "Never held"
+    assert row["weeks_wd"] == pytest.approx(10)
+    assert (row["highest_actual_rate"], row["actual_last_weeks"], row["average_actual_rate"]) == (
+        10,
+        10,
+        pytest.approx(10),
+    )
+    assert row["forecast_ratio"] == pytest.approx(1.5)
+    assert row["pace_reading"] == "Above the highest actual rate; no baseline"
 
 
 @pytest.mark.oracle("standard")
 def test_the_same_weeks_without_the_shutdown_were_held_before():
     """Equivalence class, by hand: the pair of the test above. 20 working days, best 20, 15 asked."""
     row = next_four_weeks(finished_on(STEADY_DAYS) + asked_tasks(15))
-    assert (row["window_wd"], row["best"], row["pace_reading"]) == (pytest.approx(20), 20, "Held before")
+    assert (row["weeks_wd"], row["highest_actual_rate"], row["pace_reading"]) == (
+        pytest.approx(20),
+        20,
+        "Within the highest actual rate",
+    )
 
 
 # --- The tasks counted -----------------------------------------------------------------------------------------------
@@ -229,8 +254,8 @@ def test_milestones_level_of_effort_and_summaries_are_out_of_both_sides():
     and one since 26 June; 60 finished. The open and the finished milestone, the LOE, the WBS summary, the finish
     dated the day after the status date and the complete task without a finish are in neither count."""
     row = next_four_weeks(finished_on(STEADY_DAYS) + TWO_OPEN + NOT_COUNTED)
-    assert (row["asked"], row["already_due"], row["open_tasks"]) == (2, 1, 2)
-    assert (row["finished"], row["best"], row["last_window"]) == (60, 20, 20)
+    assert (row["forecast_finishes"], row["already_due"], row["open_tasks"]) == (2, 1, 2)
+    assert (row["finished"], row["highest_actual_rate"], row["actual_last_weeks"]) == (60, 20, 20)
 
 
 @pytest.mark.oracle("standard")
@@ -246,7 +271,7 @@ def test_an_open_task_without_a_finish_is_not_asked_and_the_note_counts_it():
     """Equivalence class, by hand: three open tasks without a date, nothing else open."""
     undated = [todo(code, early_start_date="", early_end_date="") for code in ("O1", "O2", "O3")]
     update = update_of(finished_on(STEADY_DAYS) + undated)
-    assert pace.pace_of_project(update, None)["asked"].tolist() == [0, 0, 0]
+    assert pace.pace_of_project(update, None)["forecast_finishes"].tolist() == [0, 0, 0]
     assert pace.left_out_note(update) == "Left out of the counts: 3 open tasks without a finish."
 
 
@@ -265,8 +290,8 @@ def test_two_windows_of_history_are_enough_to_compare():
     ratio 11 / 5 = 2.2; 11 asked against a best of 10."""
     row = next_four_weeks(finished_on([-40] * 10) + asked_tasks(11))
     assert row["history_wd"] == pytest.approx(40)
-    assert (row["average"], row["asked_ratio"]) == (pytest.approx(5), pytest.approx(2.2))
-    assert row["pace_reading"] == "Never held"
+    assert (row["average_actual_rate"], row["forecast_ratio"]) == (pytest.approx(5), pytest.approx(2.2))
+    assert row["pace_reading"] == "Above the highest actual rate; no baseline"
 
 
 @pytest.mark.oracle("standard")
@@ -274,28 +299,37 @@ def test_one_day_less_of_history_is_too_early_to_compare():
     """Boundary, by hand: the same 10 finishes on day -39: 39 working days of history for the 40 needed."""
     row = next_four_weeks(finished_on([-39] * 10) + asked_tasks(11))
     assert row["history_wd"] == pytest.approx(39)
-    assert pd.isna(row["average"])
-    assert pd.isna(row["asked_ratio"])
-    assert row["pace_reading"] == "Too early to compare"
+    assert pd.isna(row["average_actual_rate"])
+    assert pd.isna(row["forecast_ratio"])
+    assert row["pace_reading"] == "Not enough history"
 
 
 @pytest.mark.oracle("standard")
 @pytest.mark.parametrize(
     ("finished", "asked", "best", "reading"),
-    [(10, 11, 9, "Never held"), (9, 11, 8, "Too few to compare"), (10, 10, 9, "Never held")],
+    [
+        (10, 11, 9, "Above the highest actual rate; no baseline"),
+        (9, 11, 8, "Fewer than 10 finishes"),
+        (10, 10, 9, "Above the highest actual rate; no baseline"),
+    ],
 )
 def test_ten_finishes_are_needed_on_each_side(finished, asked, best, reading):
     """Boundary, by hand: one finish on day -60 and the others on day -1, so the best window holds all but one."""
     row = next_four_weeks(finished_on([-60] + [-1] * (finished - 1)) + asked_tasks(asked))
-    assert (row["finished"], row["asked"], row["best"], row["pace_reading"]) == (finished, asked, best, reading)
+    assert (row["finished"], row["forecast_finishes"], row["highest_actual_rate"], row["pace_reading"]) == (
+        finished,
+        asked,
+        best,
+        reading,
+    )
 
 
 @pytest.mark.oracle("standard")
 def test_nine_finishes_asked_are_too_few_even_when_ten_were_made():
     """Boundary, by hand: 5 finishes on day -60 and 5 on day -1 are 10 made and 5 at best; 9 are asked, one short."""
     row = next_four_weeks(finished_on([-60] * 5 + [-1] * 5) + asked_tasks(9))
-    assert (row["finished"], row["asked"], row["best"]) == (10, 9, 5)
-    assert row["pace_reading"] == "Too few to compare"
+    assert (row["finished"], row["forecast_finishes"], row["highest_actual_rate"]) == (10, 9, 5)
+    assert row["pace_reading"] == "Fewer than 10 finishes"
 
 
 @pytest.mark.oracle("standard")
@@ -305,17 +339,17 @@ def test_a_site_that_finished_nothing_has_no_ratio():
     under_way = todo("U", status_code="TK_Active", act_start_date=f"{working_day(-60)} 08:00",
                      early_end_date="2026-12-18 17:00")  # fmt: skip
     row = next_four_weeks([under_way, *asked_tasks(11)])
-    assert (row["average"], row["best"], row["finished"]) == (pytest.approx(0), 0, 0)
-    assert pd.isna(row["asked_ratio"])
-    assert row["pace_reading"] == "Too few to compare"
+    assert (row["average_actual_rate"], row["highest_actual_rate"], row["finished"]) == (pytest.approx(0), 0, 0)
+    assert pd.isna(row["forecast_ratio"])
+    assert row["pace_reading"] == "Fewer than 10 finishes"
 
 
 @pytest.mark.oracle("standard")
 def test_a_site_that_started_nothing_has_no_history():
     """Equivalence class, by hand: 11 open tasks, none started."""
     row = next_four_weeks(asked_tasks(11))
-    assert (row["history_wd"], row["pace_reading"]) == (0, "Too early to compare")
-    assert pd.isna(row["average"])
+    assert (row["history_wd"], row["pace_reading"]) == (0, "Not enough history")
+    assert pd.isna(row["average_actual_rate"])
 
 
 @pytest.mark.oracle("standard")
@@ -324,20 +358,22 @@ def test_a_first_start_dated_after_the_status_date_is_no_history():
     ahead = todo("U", status_code="TK_Active", act_start_date="2026-06-30 08:00", early_end_date="2026-12-18 17:00")
     tasks = [ahead, *asked_tasks(11)]
     row = next_four_weeks(tasks)
-    assert (row["history_wd"], row["pace_reading"]) == (0, "Too early to compare")
-    assert sentence_of(tasks).endswith("Too early to compare: 0 working days of history, 40 are needed.")
+    assert (row["history_wd"], row["pace_reading"]) == (0, "Not enough history")
+    assert sentence_of(tasks) == "By 27 Jul 2026 (4 weeks), this update forecasts 11 finishes."
 
 
 # --- The baseline beside it ------------------------------------------------------------------------------------------
 
 
 @pytest.mark.oracle("standard")
-@pytest.mark.parametrize(("planned", "reading"), [(21, "Planned, never held"), (20, "Never held, nor planned")])
+@pytest.mark.parametrize(
+    ("planned", "reading"), [(21, "Above the highest actual rate"), (20, "Above the highest actual and baseline rates")]
+)
 def test_the_busiest_window_of_the_baseline_tells_a_planned_ramp_from_a_wave(planned, reading):
     """Decision table, by hand: 21 asked against a best of 20. The baseline holds ``planned`` finishes on one day."""
     row = next_four_weeks(finished_on(STEADY_DAYS) + asked_tasks(21), baseline_of(asked_tasks(planned)))
-    assert (row["asked"], row["best"], row["baseline_most"]) == (21, 20, planned)
-    assert row["asked_not_in_baseline"] == 21 - planned  # O21 is not in the baseline of 20
+    assert (row["forecast_finishes"], row["highest_actual_rate"], row["highest_baseline_rate"]) == (21, 20, planned)
+    assert row["forecast_not_in_baseline"] == 21 - planned  # O21 is not in the baseline of 20
     assert row["pace_reading"] == reading
 
 
@@ -348,9 +384,9 @@ def test_without_a_baseline_the_word_stops_at_never_held(has_planned_dates):
     update = update_of(finished_on(STEADY_DAYS) + asked_tasks(21))
     baseline = Baseline.planned(update) if has_planned_dates else None
     row = pace.pace_of_project(update, baseline).set_index("weeks").loc[4]
-    assert pd.isna(row["baseline_most"])
-    assert pd.isna(row["asked_not_in_baseline"])
-    assert row["pace_reading"] == "Never held"
+    assert pd.isna(row["highest_baseline_rate"])
+    assert pd.isna(row["forecast_not_in_baseline"])
+    assert row["pace_reading"] == "Above the highest actual rate; no baseline"
 
 
 @pytest.mark.oracle("standard")
@@ -359,30 +395,18 @@ def test_milestones_and_level_of_effort_are_out_of_the_baseline_too():
     day = f"{working_day(5)} 17:00"
     others = open_until(day, prefix="M", **SM) + open_until(day, prefix="L", task_type="TT_LOE")
     row = next_four_weeks(finished_on(STEADY_DAYS) + asked_tasks(21), baseline_of(asked_tasks(20) + others))
-    assert row["baseline_most"] == 20
+    assert row["highest_baseline_rate"] == 20
 
 
 @pytest.mark.oracle("standard")
-def test_the_finishes_asked_that_the_baseline_lacks_are_counted_and_said():
+def test_the_finishes_asked_that_the_baseline_lacks_are_counted():
     """Equivalence class, PASEG 10.4.8 ("Every task in the schedule has to be baselined"), by hand: the baseline holds
     16 of the 21 tasks asked and 4 deleted since, 20 finishes on one day. 21 - 16 = 5 are not in it."""
     deleted = open_until(f"{working_day(5)} 17:00", 4, prefix="DELETED")
     baseline = baseline_of(asked_tasks(16) + deleted)
-    tasks = finished_on(STEADY_DAYS) + asked_tasks(21)
-    row = next_four_weeks(tasks, baseline)
-    assert (row["baseline_most"], row["asked_not_in_baseline"]) == (20, 5)
-    assert row["pace_reading"] == "Never held, nor planned"
-    assert sentence_of(tasks, baseline) == (
-        "The next 4 weeks ask for 21 finishes. The most the site finished in as much working time is 20, its average "
-        "20. The baseline never asked for more than 20. 5 of the finishes asked are of tasks it does not hold."
-    )
-
-
-@pytest.mark.oracle("standard")
-def test_one_finish_asked_that_the_baseline_lacks_is_said_in_the_singular():
-    """Boundary, by hand: 21 asked, the baseline holds O1 to O20: 1 is not in it."""
-    said = sentence_of(finished_on(STEADY_DAYS) + asked_tasks(21), baseline_of(asked_tasks(20)))
-    assert said.endswith("more than 20. 1 of the finishes asked is of a task it does not hold.")
+    row = next_four_weeks(finished_on(STEADY_DAYS) + asked_tasks(21), baseline)
+    assert (row["highest_baseline_rate"], row["forecast_not_in_baseline"]) == (20, 5)
+    assert row["pace_reading"] == "Above the highest actual and baseline rates"
 
 
 # --- The words -------------------------------------------------------------------------------------------------------
@@ -394,14 +418,14 @@ TWO_WINDOWS_MIN = 2 * FOUR_WEEKS_MIN
 @pytest.mark.parametrize(
     ("asked", "best", "finished", "history", "length", "baseline_most", "reading"),
     [
-        (0, 20, 60, TWO_WINDOWS_MIN, FOUR_WEEKS_MIN, 21, "Nothing asked"),
+        (0, 20, 60, TWO_WINDOWS_MIN, FOUR_WEEKS_MIN, 21, "No finish forecast"),
         (21, 0, 60, TWO_WINDOWS_MIN, 0, 21, "No working day"),
-        (20, 20, 60, TWO_WINDOWS_MIN, FOUR_WEEKS_MIN, 21, "Held before"),
-        (21, 20, 60, TWO_WINDOWS_MIN - 1, FOUR_WEEKS_MIN, 21, "Too early to compare"),
-        (21, 8, 9, TWO_WINDOWS_MIN, FOUR_WEEKS_MIN, 21, "Too few to compare"),
-        (21, 20, 60, TWO_WINDOWS_MIN, FOUR_WEEKS_MIN, None, "Never held"),
-        (21, 20, 60, TWO_WINDOWS_MIN, FOUR_WEEKS_MIN, 21, "Planned, never held"),
-        (21, 20, 60, TWO_WINDOWS_MIN, FOUR_WEEKS_MIN, 20, "Never held, nor planned"),
+        (20, 20, 60, TWO_WINDOWS_MIN, FOUR_WEEKS_MIN, 21, "Within the highest actual rate"),
+        (21, 20, 60, TWO_WINDOWS_MIN - 1, FOUR_WEEKS_MIN, 21, "Not enough history"),
+        (21, 8, 9, TWO_WINDOWS_MIN, FOUR_WEEKS_MIN, 21, "Fewer than 10 finishes"),
+        (21, 20, 60, TWO_WINDOWS_MIN, FOUR_WEEKS_MIN, None, "Above the highest actual rate; no baseline"),
+        (21, 20, 60, TWO_WINDOWS_MIN, FOUR_WEEKS_MIN, 21, "Above the highest actual rate"),
+        (21, 20, 60, TWO_WINDOWS_MIN, FOUR_WEEKS_MIN, 20, "Above the highest actual and baseline rates"),
     ],
 )
 def test_each_line_of_the_reading_table_gives_its_word(asked, best, finished, history, length, baseline_most, reading):
@@ -413,87 +437,44 @@ def test_each_line_of_the_reading_table_gives_its_word(asked, best, finished, hi
 @pytest.mark.parametrize(
     ("asked", "best", "finished", "history", "length", "baseline_most", "reading"),
     [
-        (0, 0, 0, 0, 0, None, "Nothing asked"),
+        (0, 0, 0, 0, 0, None, "No finish forecast"),
         (5, 5, 5, 0, 0, None, "No working day"),
-        (5, 5, 5, 0, FOUR_WEEKS_MIN, None, "Held before"),
-        (5, 4, 5, 0, FOUR_WEEKS_MIN, None, "Too early to compare"),
-        (5, 4, 5, TWO_WINDOWS_MIN, FOUR_WEEKS_MIN, None, "Too few to compare"),
+        (5, 5, 5, 0, FOUR_WEEKS_MIN, None, "Within the highest actual rate"),
+        (5, 4, 5, 0, FOUR_WEEKS_MIN, None, "Not enough history"),
+        (5, 4, 5, TWO_WINDOWS_MIN, FOUR_WEEKS_MIN, None, "Fewer than 10 finishes"),
     ],
 )
 def test_the_first_line_that_applies_wins(asked, best, finished, history, length, baseline_most, reading):
-    """Decision table, the order of the lines: every later line of the table applies too, down to "Never held"."""
+    """Decision table, the order of the lines: every later line of the table applies too, down to the one without a
+    baseline."""
     assert pace.pace_reading(asked, best, finished, history, length, baseline_most) == reading
 
 
-STEADY_SENTENCE = (
-    "The next 4 weeks ask for 21 finishes. The most the site finished in as much working time is 20, its average 20. "
-)
-
-
 @pytest.mark.oracle("standard")
-def test_the_sentence_says_what_was_held_before():
-    """Equivalence class, by hand: 20 asked, best 20, average 60 x 20 / 60 = 20."""
-    assert sentence_of(finished_on(STEADY_DAYS) + asked_tasks(20)) == (
-        "The next 4 weeks ask for 20 finishes. The most the site finished in as much working time is 20, its average "
-        "20. Held before."
+def test_the_sentence_gives_the_forecast_and_the_three_rates():
+    """Equivalence class, by hand: 21 forecast; 20 in 20 days at most; average 60 x 20 / 60 = 20; 22 in the baseline."""
+    assert sentence_of(finished_on(STEADY_DAYS) + asked_tasks(21), baseline_of(asked_tasks(22))) == (
+        "By 27 Jul 2026 (4 weeks), this update forecasts 21 finishes. In as much working time, the highest actual rate "
+        "is 20, the average actual rate is 20, the highest baseline rate is 22."
     )
 
 
 @pytest.mark.oracle("standard")
-def test_the_sentence_says_what_the_baseline_planned():
-    """Equivalence class, by hand: 21 on one day in the baseline."""
-    said = sentence_of(finished_on(STEADY_DAYS) + asked_tasks(21), baseline_of(asked_tasks(21)))
-    assert said == STEADY_SENTENCE + "The baseline asked for up to 21: planned, but not held yet."
+def test_the_sentence_leaves_out_every_rate_it_has_no_data_for():
+    """Equivalence class: one task forecast, nothing started and no baseline."""
+    assert sentence_of(asked_tasks(1)) == "By 27 Jul 2026 (4 weeks), this update forecasts 1 finish."
 
 
 @pytest.mark.oracle("standard")
-def test_the_sentence_names_no_missing_task_when_the_baseline_holds_them_all():
-    """Equivalence class, by hand: the baseline holds the 21 tasks, 20 on one day and O21 on Friday 27 November, far
-    from them: 20 at most, and none of the 21 is missing from it."""
-    baseline = baseline_of(asked_tasks(20) + [todo("O21", early_end_date="2026-11-27 17:00")])
-    said = sentence_of(finished_on(STEADY_DAYS) + asked_tasks(21), baseline)
-    assert said == STEADY_SENTENCE + "The baseline never asked for more than 20."
-
-
-@pytest.mark.oracle("standard")
-def test_the_sentence_says_that_there_is_no_baseline():
-    said = sentence_of(finished_on(STEADY_DAYS) + asked_tasks(21))
-    assert said == STEADY_SENTENCE + "No baseline to say whether it was planned."
-
-
-@pytest.mark.oracle("standard")
-def test_the_sentence_says_how_much_history_is_missing_and_no_average():
-    """Boundary, by hand: 10 finishes on day -39; twice 20 working days are needed. The average is blank: not said."""
-    said = sentence_of(finished_on([-39] * 10) + asked_tasks(11))
-    assert said.startswith(
-        "The next 4 weeks ask for 11 finishes. The most the site finished in as much working time is 10"
-    )
-    assert said.endswith("Too early to compare: 39 working days of history, 40 are needed.")
-    assert "average" not in said
-
-
-@pytest.mark.oracle("standard")
-def test_the_sentence_never_rounds_the_history_up_to_what_is_needed():
+def test_half_a_day_short_of_the_history_needed_is_too_early():
     """Boundary, by hand: 10 finishes at 17:00 of day -40, the first start at 13:00 of that day: 39 days and a half of
-    history, said as 39 for the 40 needed."""
+    history for the 40 needed. The average is blank, and the sentence does not give it."""
     afternoon = [task | {"act_start_date": f"{working_day(-40)} 13:00"} for task in finished_on([-40] * 10)]
     tasks = afternoon + asked_tasks(11)
-    assert next_four_weeks(tasks)["history_wd"] == pytest.approx(39.5)
-    assert sentence_of(tasks).endswith("Too early to compare: 39 working days of history, 40 are needed.")
-
-
-@pytest.mark.oracle("standard")
-def test_the_sentence_says_how_many_finishes_are_needed():
-    """Boundary, by hand: 9 finishes, 8 of them on one day; average 9 x 20 / 60 = 3."""
-    assert sentence_of(finished_on([-60] + [-1] * 8) + asked_tasks(11)) == (
-        "The next 4 weeks ask for 11 finishes. The most the site finished in as much working time is 8, its average 3. "
-        "Too few to compare: ten finishes are needed on each side."
-    )
-
-
-@pytest.mark.oracle("standard")
-def test_the_sentence_says_when_nothing_is_asked():
-    assert sentence_of(finished_on(STEADY_DAYS)) == "The next 4 weeks ask for no finish."
+    row = next_four_weeks(tasks)
+    assert (row["history_wd"], row["pace_reading"]) == (pytest.approx(39.5), "Not enough history")
+    assert pd.isna(row["average_actual_rate"])
+    assert "average" not in sentence_of(tasks)
 
 
 CLOSED_FOR_FOUR_WEEKS = {  # 29 June to 24 July off on the project calendar: P6 day numbers 46202 to 46227
@@ -516,18 +497,25 @@ def test_four_weeks_without_a_working_day_have_no_pace():
     working minute. One finish is asked, no past window can hold as little time, and there is no ratio."""
     tasks = finished_on(STEADY_DAYS) + asked_tasks(1)
     row = next_four_weeks(tasks, **CLOSED_FOR_FOUR_WEEKS)
-    assert (row["asked"], row["window_wd"], row["best"], row["pace_reading"]) == (1, 0, 0, "No working day")
-    assert pd.isna(row["asked_ratio"])
-    said = sentence_of(tasks, **CLOSED_FOR_FOUR_WEEKS)
-    assert said == "The project calendar has no working day in the next 4 weeks."
+    assert (row["forecast_finishes"], row["weeks_wd"], row["highest_actual_rate"], row["pace_reading"]) == (
+        1,
+        0,
+        0,
+        "No working day",
+    )
+    assert pd.isna(row["forecast_ratio"])
+    assert sentence_of(tasks, **CLOSED_FOR_FOUR_WEEKS) == (
+        "By 27 Jul 2026 (4 weeks), this update forecasts 1 finish. The project calendar has no working day in these "
+        "weeks."
+    )
 
 
 @pytest.mark.oracle("standard")
 def test_a_site_not_started_with_four_weeks_closed_has_no_average():
     """Boundary, by hand: no actual start and no working minute to come: 0 finishes x 0 / 0 is no average."""
     row = next_four_weeks(asked_tasks(1), **CLOSED_FOR_FOUR_WEEKS)
-    assert (row["history_wd"], row["window_wd"], row["pace_reading"]) == (0, 0, "No working day")
-    assert pd.isna(row["average"])
+    assert (row["history_wd"], row["weeks_wd"], row["pace_reading"]) == (0, 0, "No working day")
+    assert pd.isna(row["average_actual_rate"])
 
 
 # --- Relations that hold on any schedule -----------------------------------------------------------------------------
@@ -545,9 +533,9 @@ def test_every_task_twice_doubles_the_counts_and_keeps_the_ratio_and_the_word(pl
     once = next_four_weeks(tasks, baseline_of(plan))
     twice = next_four_weeks(_twice(tasks), baseline_of(_twice(plan)))
     assert twice[COUNTS].tolist() == pytest.approx([2 * count for count in once[COUNTS]])
-    assert twice["asked_ratio"] == pytest.approx(once["asked_ratio"])
+    assert twice["forecast_ratio"] == pytest.approx(once["forecast_ratio"])
     assert twice["pace_reading"] == once["pace_reading"]
-    assert (twice["window_wd"], twice["history_wd"]) == (once["window_wd"], once["history_wd"])
+    assert (twice["weeks_wd"], twice["history_wd"]) == (once["weeks_wd"], once["history_wd"])
 
 
 def _a_week_later(tasks: list[dict]) -> list[dict]:
@@ -594,9 +582,9 @@ def test_a_plan_kept_to_the_day_never_asks_for_more_than_was_planned(seed, days_
             tasks.append(todo(f"T{i}", early_start_date=start, early_end_date=finish))
     update = snap(tasks, data_date=f"{status_date} 08:00")
     rows = pace.pace_of_project(update, Baseline.from_snapshot(update))
-    assert (rows["asked"] <= rows["baseline_most"]).all()
-    assert "Never held, nor planned" not in rows["pace_reading"].tolist()
-    assert rows["pace_reading"].tolist()[0] == "Planned, never held"
+    assert (rows["forecast_finishes"] <= rows["highest_baseline_rate"]).all()
+    assert "Above the highest actual and baseline rates" not in rows["pace_reading"].tolist()
+    assert rows["pace_reading"].tolist()[0] == "Above the highest actual rate"
 
 
 @pytest.mark.oracle("standard")
@@ -610,8 +598,13 @@ def test_a_finish_on_the_day_off_that_follows_the_status_date_is_asked_but_in_no
     last_day = open_until(f"{working_day(20)} 17:00", 10, prefix="LAST")
     update = snap(finished_on(range(-60, -50)) + saturday + one_a_day + last_day, data_date="2026-06-26 17:00")
     row = pace.pace_of_project(update, Baseline.from_snapshot(update)).set_index("weeks").loc[4]
-    assert (row["asked"], row["best"], row["baseline_most"], row["asked_not_in_baseline"]) == (32, 10, 29, 0)
-    assert row["pace_reading"] == "Never held, nor planned"
+    assert (
+        row["forecast_finishes"],
+        row["highest_actual_rate"],
+        row["highest_baseline_rate"],
+        row["forecast_not_in_baseline"],
+    ) == (32, 10, 29, 0)
+    assert row["pace_reading"] == "Above the highest actual and baseline rates"
     assert any("in the time off right after the status date" in limit for limit in PACE_LIMITS)
 
 
@@ -661,7 +654,7 @@ def test_discrete_tasks_leave_out_milestones_and_level_of_effort():
 
 
 def _page(sample_dir, monkeypatch, has_baseline: bool) -> AppTest:
-    """Finishes to come on the latest update of the demo, against its first update or no baseline."""
+    """Completion rate on the latest update of the demo, against its first update or no baseline."""
     monkeypatch.setenv("XERSCOPE_DATA", str(sample_dir))
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
     at = read_folder(AppTest.from_file(APP, default_timeout=120).run())
@@ -684,13 +677,11 @@ def test_the_page_reads_the_three_windows_of_the_demo(sample_dir, monkeypatch, h
     (a sixth is dated the 21st, after the status date); 28 days in a row hold 4 of the 5, as 15 September and 14
     October are 29 days apart. First start on 31 August: 49 days, and 2 x 28 = 56 are needed."""
     at = _page(sample_dir, monkeypatch, has_baseline)
-    assert [title.value for title in at.title] == ["Finishes to come"]
+    assert [title.value for title in at.title] == ["Completion rate"]
     table = _table(at)
     assert table["weeks"].tolist() == [4, 8, 13]
     row = table.set_index("weeks").loc[4]
-    assert (row["asked"], row["best"], row["pace_reading"]) == (5, 4, "Too early to compare")
-    said = [info.value.replace("\\", "") for info in at.info]
-    assert any("Too early to compare: 49 working days of history, 56 are needed." in text for text in said), said
+    assert (row["forecast_finishes"], row["highest_actual_rate"], row["pace_reading"]) == (5, 4, "Not enough history")
 
 
 @pytest.mark.oracle("standard")
@@ -706,8 +697,8 @@ def test_the_page_follows_the_update_chosen(sample_dir, monkeypatch):
     assert [str(until) for until in table["until"]] == [
         "2026-11-02 08:00:00", "2026-11-30 08:00:00", "2027-01-04 08:00:00",
     ]  # fmt: skip
-    assert table["asked"].tolist() == [6, 10, 14]
-    assert table["best"].tolist() == [4, 4, 4]
+    assert table["forecast_finishes"].tolist() == [6, 10, 14]
+    assert table["highest_actual_rate"].tolist() == [4, 4, 4]
     assert table["history_wd"].tolist() == pytest.approx([35, 35, 35])
 
 
@@ -715,7 +706,14 @@ def test_the_page_follows_the_update_chosen(sample_dir, monkeypatch):
 def test_the_page_gives_the_counts_before_the_word(sample_dir, monkeypatch):
     """The decision of ADR-0052: the three counts compared stand together, the word that sums them up after them."""
     shown = _table(_page(sample_dir, monkeypatch, has_baseline=True)).columns.tolist()
-    assert shown[:6] == ["weeks", "until", "asked", "best", "baseline_most", "pace_reading"]
+    assert shown[:6] == [
+        "weeks",
+        "until",
+        "forecast_finishes",
+        "highest_actual_rate",
+        "highest_baseline_rate",
+        "pace_reading",
+    ]
 
 
 @pytest.mark.oracle("standard")
@@ -723,5 +721,5 @@ def test_the_page_says_how_to_give_a_baseline_when_there_is_none(sample_dir, mon
     """Equivalence class: without a baseline its busiest window is blank, and the page says where one is chosen."""
     at = _page(sample_dir, monkeypatch, has_baseline=False)
     table = _table(at)
-    assert table["baseline_most"].isna().all()
+    assert table["highest_baseline_rate"].isna().all()
     assert any("Choose a baseline from the sidebar's Baseline line" in info.value for info in at.info)

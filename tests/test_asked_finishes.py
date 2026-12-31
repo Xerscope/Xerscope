@@ -1,4 +1,4 @@
-"""Finishes to come, the tasks asked for: which tasks make the number asked, and what each step left out.
+"""Completion rate, the tasks forecast to finish: which tasks make the number, and what each step left out.
 
 Sources. NDIA, Planning & Scheduling Excellence Guide v6.1, section 10.4.8, for the population: "Avoid including LOE,
 Summary tasks", "If Milestones are included, understand the impact they may have on the results." ADR-0047 for the set
@@ -28,7 +28,7 @@ from xerscope.analysis.against_baseline.variance_by_group import WBS_LEVEL_1
 from xerscope.anonymize import Anonymizer
 from xerscope.app.base import ui
 
-COLUMNS = ["task_code", "task_name", "start", "finish", "due_before", "total_float_d", "wbs_code"]
+COLUMNS = ["task_code", "task_name", "start", "finish", "due_before", "pct_complete", "total_float_d", "wbs_code"]
 WHOLE_PROJECT = "The whole project"
 UNDATED = {"early_start_date": "", "early_end_date": ""}  # xerkit leaves the other dates of an open task empty
 
@@ -95,8 +95,8 @@ def test_a_part_of_the_work_is_a_first_step():
 
 
 @pytest.mark.oracle("standard")
-def test_the_tasks_come_with_their_dates_and_their_float():
-    """Contract, by hand: one task from 1 to 3 July; 40 hours of float on a day of 8 hours are 5 days."""
+def test_the_tasks_come_with_their_dates_their_progress_and_their_float():
+    """Contract, by hand: one task from 1 to 3 July, not started; 40 hours of float on a day of 8 hours are 5 days."""
     task = todo(
         "O1", task_name="Pull cables", early_start_date="2026-07-01 08:00", early_end_date="2026-07-03 17:00",
         total_float_hr_cnt="40",
@@ -104,7 +104,7 @@ def test_the_tasks_come_with_their_dates_and_their_float():
     rows = asked_finishes.finishes_asked_funnel(update_of([task]), 4).rows
     assert rows.columns.tolist() == COLUMNS
     assert rows.iloc[0][COLUMNS[:-1]].tolist() == [
-        "O1", "Pull cables", pd.Timestamp("2026-07-01 08:00"), pd.Timestamp("2026-07-03 17:00"), False, 5.0,
+        "O1", "Pull cables", pd.Timestamp("2026-07-01 08:00"), pd.Timestamp("2026-07-03 17:00"), False, 0, 5.0,
     ]  # fmt: skip
 
 
@@ -206,7 +206,7 @@ def test_the_tasks_are_as_many_as_the_project_is_asked(weeks, asked):
     site = mixed_site()
     whole = pace.pace_of_project(site, None, windows=(weeks,)).iloc[0]
     rows = asked_finishes.finishes_asked_funnel(site, weeks).rows
-    assert (len(rows), whole["asked"]) == (asked, asked)
+    assert (len(rows), whole["forecast_finishes"]) == (asked, asked)
     assert rows["due_before"].sum() == whole["already_due"] == 1
 
 
@@ -222,7 +222,7 @@ def test_the_tasks_of_a_part_are_as_many_as_its_row_says(grouping, part_count, w
         part: asked_finishes.finishes_asked_funnel(site, weeks, asked_finishes.WorkPart(grouping, part)).rows
         for part in parts.index
     }
-    assert {part: len(rows) for part, rows in listed.items()} == parts["asked"].to_dict()
+    assert {part: len(rows) for part, rows in listed.items()} == parts["forecast_finishes"].to_dict()
     assert {part: rows["due_before"].sum() for part, rows in listed.items()} == parts["already_due"].to_dict()
 
 
@@ -251,7 +251,7 @@ def test_an_anonymised_export_names_no_task_and_keeps_the_dates():
 
 
 def _page(folder, monkeypatch) -> AppTest:
-    """Finishes to come on the latest file of ``folder``, against its first one."""
+    """Completion rate on the latest file of ``folder``, against its first one."""
     monkeypatch.setenv("XERSCOPE_DATA", str(folder))
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
     at = read_folder(AppTest.from_file(APP, default_timeout=120).run())
@@ -323,7 +323,7 @@ def test_the_page_lists_the_tasks_asked_of_the_whole_project(sample_dir, monkeyp
     and level of effort apart, open and due by 16 November 08:00: E1030 on 21 October, E1050 on the 26th, C3020 on the
     30th, C3040 on 3 November, C3045 on the 13th; the next, C3030, is due on the 19th."""
     at = _page(sample_dir, monkeypatch)
-    assert "The tasks asked for" in [heading.value for heading in at.subheader]
+    assert "Tasks forecast to finish" in [heading.value for heading in at.subheader]
     picker = at.selectbox(key="pace_part")
     assert (picker.label, picker.value) == ("Part of the work", WHOLE_PROJECT)
     assert _asked(at) == ["E1030", "E1050", "C3020", "C3040", "C3045"]
@@ -446,10 +446,10 @@ def test_the_last_step_opens_its_tasks_in_the_gantt_which_leads_back_to_the_same
     drawn = json.loads(at.get("bidi_component")[0].proto.json)["rows"]
     assert {row["id"] for row in drawn if row["kind"] == "task"} == {"a:C3020", "a:C3040", "a:C3045"}
     said = next(text.value for text in at.markdown if text.value.startswith("Showing the "))
-    assert said.startswith(f"Showing the **3** tasks of **Finishes asked, {ui.md_text(part)} · due by ")
+    assert said.startswith(f"Showing the **3** tasks of **Forecast finishes, {ui.md_text(part)} · due by ")
     back = at.button(key="gantt_back")
-    assert back.label == "Back to Finishes to come"
+    assert back.label == "Back to Completion rate"
     back.click().run()
-    assert at.title[0].value == "Finishes to come"
+    assert at.title[0].value == "Completion rate"
     assert at.selectbox(key="pace_part").value == part
     assert _asked(at) == ["C3020", "C3040", "C3045"]

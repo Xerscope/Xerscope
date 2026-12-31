@@ -1,4 +1,4 @@
-"""Finishes to come: what the plan asks of the next weeks, beside the most the site ever finished in as much time."""
+"""Completion rate: the finishes forecast in the next weeks, beside the actual and the baseline rates."""
 
 from functools import partial
 
@@ -10,15 +10,16 @@ from xerscope.analysis.against_baseline.completion_rate.pace import (
     left_out_note,
     pace_by_part,
     pace_of_project,
-    pace_sentence,
+    rates_sentence,
 )
 from xerscope.analysis.against_baseline.completion_rate.past_promises import (
+    last_forecast_over,
     past_promises,
     promise_curves,
     promises_sentence,
 )
 from xerscope.analysis.against_baseline.variance_by_group import WBS_LEVEL_1
-from xerscope.analysis.readings import PACE_LIMITS
+from xerscope.analysis.readings import PACE_LIMITS, PACE_LIMITS_IN_VIEW
 from xerscope.app.base import ui
 from xerscope.app.baselines import baseline_for, what_gives_a_baseline
 from xerscope.app.cache import memo
@@ -27,11 +28,14 @@ from xerscope.app.sets import show_steps
 from xerscope.app.state import keep_picks, open_in_gantt, page_header, require_store, show_in_gantt, snapshot_picker
 from xerscope.viz.charts import build_finishes_promised
 
-# The three counts first, then the word that compares them, in view on a narrow screen. The CSV keeps the frame's order.
-SHOWN = ["weeks", "until", "asked", "best", "baseline_most", "pace_reading", "average", "asked_ratio", "last_window",
-         "asked_not_in_baseline", "already_due", "window_wd", "finished", "open_tasks", "history_wd"]  # fmt: skip
+# The counts compared stand before the word that compares them (docs/adr/0052). The CSV keeps the frame's order, with
+# the finishes already due and the ratio to the average, which the tables leave out.
+RATES = ["highest_actual_rate", "highest_baseline_rate", "pace_reading", "average_actual_rate", "actual_last_weeks",
+         "forecast_not_in_baseline"]  # fmt: skip
+SHOWN = ["weeks", "until", "forecast_finishes", *RATES, "weeks_wd", "finished", "open_tasks", "history_wd"]
+SHOWN_BY_PART = ["work_part", "forecast_finishes", "no_float_left", "lowest_total_float_d", *RATES, "finished",
+                 "open_tasks", "history_wd"]  # fmt: skip
 WHOLE_PROJECT = "The whole project"
-SHOWN_BY_PART = ["work_part", *(column for column in SHOWN if column not in ("weeks", "until", "window_wd"))]
 
 
 def show_missing_baseline(store, snapshot, baseline) -> None:
@@ -44,10 +48,21 @@ def show_missing_baseline(store, snapshot, baseline) -> None:
     )
 
 
-def show_whole_project(snapshot, baseline) -> None:
-    """Show the sentence on the next four weeks, then the table of the three windows, its note and its CSV."""
-    rows = memo(("pace_windows", snapshot.source), pace_of_project, snapshot, baseline)
-    st.info(ui.md_text(pace_sentence(rows)), icon=":material/speed:")
+def promises_of(store, snapshot, weeks: int, part: WorkPart | None):
+    """Return ``past_promises``, kept for the session."""
+    key = ("pace_promises", snapshot.source, weeks, part)
+    return memo(key, past_promises, store, snapshot, weeks, part, baseline=False)
+
+
+def show_sentence(rows, store, snapshot, weeks: int) -> None:
+    """Say what the ``weeks`` picked forecast, the rates beside it, and what came of the last forecast that is over."""
+    row = rows.set_index("weeks", drop=False).loc[weeks]
+    said = [rates_sentence(row), last_forecast_over(promises_of(store, snapshot, weeks, None))]
+    st.info(ui.md_text(" ".join(filter(None, said))), icon=":material/speed:")
+
+
+def show_whole_project(rows, snapshot, baseline) -> None:
+    """Show the table of the 4, 8 and 13 weeks to come (``pace_of_project``), its note, its CSV and the page beside."""
     ui.section(WHOLE_PROJECT)
     ui.table(rows, key="pace_windows", columns=SHOWN, reading="pace_windows")
     note = left_out_note(snapshot)
@@ -55,51 +70,58 @@ def show_whole_project(snapshot, baseline) -> None:
         st.caption(note)
     csv_download(
         rows,
-        f"finishes_to_come_{ui.stamp(snapshot.data_date)}.csv",
+        f"completion_rate_{ui.stamp(snapshot.data_date)}.csv",
         key="pace_windows_csv",
         sources=sources_of(snapshot, baseline=baseline),
+    )
+    st.page_link(
+        "views/ppc.py",
+        label="See PPC & progress",
+        help="It counts the finishes the baseline dates in the next four weeks, so its numbers differ from these. Use "
+        "it to see which of them the update gives late.",
     )
 
 
 def grouping_picker(snapshot) -> str:
     """Return what the table by part is split by: WBS level 1, until one of the update's task codes is picked."""
     return st.selectbox(
-        "Read by",
+        "Group by",
         [WBS_LEVEL_1, *dict.fromkeys(snapshot.code_values["code_type"])],
         key="pace_grouping",
         help="What the second table is split by: WBS level 1, or a task code of the update (ACTVTYPE in the file). "
-        "Pick the one that says who does the work: the first row is then the trade to call.",
+        "Pick the one that says where the work is, or who does it.",
     )
 
 
-def window_picker() -> int:
-    """Return the weeks of the table by part: the first window until another is picked, and when none is."""
+def weeks_picker() -> int:
+    """Return the weeks to come the page reads: 4 until others are picked, and when none are."""
     # set before the widget, not as its default: the way back from the Gantt sets the same key
     st.session_state.setdefault("pace_weeks", WINDOWS_WEEKS[0])
     weeks = st.segmented_control(
-        "Window",
+        "Weeks ahead",
         WINDOWS_WEEKS,
-        format_func=lambda window_weeks: f"{window_weeks} weeks",
+        format_func=lambda choice: f"{choice} weeks",
         key="pace_weeks",
-        help="The weeks to come the second table reads, from the status date: 4, 8 or 13. Pick a longer one to see a "
-        "ramp further ahead; 4 weeks when none is picked.",
+        help="The weeks to come, from the status date, that the sentence, the parts, the past forecasts and the tasks "
+        "below read: 4, 8 or 13. Pick more to see a ramp further ahead; 4 weeks when none are picked.",
     )
     return weeks or WINDOWS_WEEKS[0]
 
 
 def show_by_part(rows, snapshot, baseline, grouping: str, weeks: int) -> None:
-    """Show the same comparison for each part of the work (``pace_by_part``), the parts to call first, and its CSV."""
+    """Show the same comparison for each part of the work (``pace_by_part``), the least float first, and its CSV."""
     ui.section("By part of the work")
+    last_weeks = {"actual_last_weeks": f"actual_last_{weeks}_weeks"}  # the header names the weeks picked
     ui.table(
-        rows,
+        rows.rename(columns=last_weeks),
         key="pace_parts",
-        columns=SHOWN_BY_PART,
+        columns=[last_weeks.get(column, column) for column in SHOWN_BY_PART],
         reading="pace_parts",
         empty="No part to show: the update holds no task but milestones and level of effort.",
     )
     csv_download(
         rows.assign(split_by=grouping, weeks=weeks),
-        f"finishes_to_come_by_part_{ui.stamp(snapshot.data_date)}.csv",
+        f"completion_rate_by_part_{ui.stamp(snapshot.data_date)}.csv",
         "Download the parts (CSV)",
         key="pace_parts_csv",
         sources=sources_of(snapshot, baseline=baseline),
@@ -107,7 +129,7 @@ def show_by_part(rows, snapshot, baseline, grouping: str, weeks: int) -> None:
 
 
 def part_picker(parts: list[str], grouping: str) -> WorkPart | None:
-    """Return the part of the work the promises and the tasks below are read for, None for the whole project.
+    """Return the part of the work the past forecasts and the tasks below are read for, None for the whole project.
 
     Streamlit puts the first option, the whole project, in place of a part that another grouping or update lacks.
     """
@@ -115,38 +137,38 @@ def part_picker(parts: list[str], grouping: str) -> WorkPart | None:
         "Part of the work",
         [WHOLE_PROJECT, *parts],
         key="pace_part",
-        help="Whose past promises and tasks the two sections below hold: the whole project, or one row of By part of "
-        "the work. Pick the part to discuss with its trade.",
+        help="Whose past forecasts and tasks the two sections below show: the whole project, or one row of By part of "
+        "the work. Pick a part to draw its past forecasts too.",
     )
     return None if value == WHOLE_PROJECT else WorkPart(grouping, value)
 
 
 def show_past_promises(store, snapshot, baseline, weeks: int, part: WorkPart | None) -> None:
-    """Show what the earlier updates asked of their next weeks, over what was then finished, and its CSV."""
-    ui.section("What past updates promised")
-    promises = memo(
-        ("pace_promises", snapshot.source, weeks, part), past_promises, store, snapshot, weeks, part, baseline=False
-    )
+    """Show what the earlier updates forecast for their next weeks, beside what was then finished, and its CSV."""
+    ui.section("Forecast against actual finishes")
+    promises = promises_of(store, snapshot, weeks, part)
     if promises.empty:
-        ui.need("Load an earlier update to see what it promised.")
+        ui.need("Load an earlier update to see what it forecast.")
         return
     st.markdown(ui.md_text(promises_sentence(promises)))
-    key = ("pace_promise_curves", snapshot.source, weeks, part)
-    curves = memo(key, promise_curves, store, snapshot, baseline, weeks, part)
-    ui.chart(build_finishes_promised(curves, snapshot.data_date), key="pace_promise_curves")
+    if part is not None:  # on the whole project the lines lie too close to one another to be read
+        key = ("pace_promise_curves", snapshot.source, weeks, part)
+        curves = memo(key, promise_curves, store, snapshot, baseline, weeks, part)
+        ui.chart(build_finishes_promised(curves, snapshot.data_date), key="pace_promise_curves")
     ui.table(promises, key="pace_promises", reading="pace_promises_table")
     earlier = [update for update in store if update.data_date in set(promises["data_date"])]
     csv_download(
         promises,
-        f"finishes_to_come_promises_{ui.stamp(snapshot.data_date)}.csv",
-        "Download the promises (CSV)",
+        f"completion_rate_past_forecasts_{ui.stamp(snapshot.data_date)}.csv",
+        "Download the past forecasts (CSV)",
         key="pace_promises_csv",
         sources=sources_of(*earlier, snapshot),
     )
 
 
-def show_tasks_asked(snapshot, weeks: int, part: WorkPart | None) -> None:
-    """Show the tasks behind the number asked, how they were counted, the way to the Gantt, and their CSV."""
+def show_tasks_forecast(snapshot, weeks: int, part: WorkPart | None) -> None:
+    """Show the tasks behind the number forecast, the way to the Gantt, how they were counted, and their CSV."""
+    ui.section("Tasks forecast to finish")
     whose = WHOLE_PROJECT if part is None else part.value
     key = ("pace_asked", snapshot.source, weeks, part)
     funnel = memo(key, finishes_asked_funnel, snapshot, weeks, part, baseline=False)
@@ -155,6 +177,7 @@ def show_tasks_asked(snapshot, weeks: int, part: WorkPart | None) -> None:
         key="pace_asked",
         max_height=ui.TABLE_LONG,
         open_task=partial(open_in_gantt, snapshot=snapshot),
+        button_above=True,
         reading="pace_asked",
         empty=f"{ui.md_text(whose)}: no open task is forecast to finish in the next {weeks} weeks, milestones and "
         "level of effort left out.",
@@ -164,31 +187,44 @@ def show_tasks_asked(snapshot, weeks: int, part: WorkPart | None) -> None:
             funnel,
             # a part adds a first step: under one key, the row selected for the project would name another step
             key="pace_asked_funnel" if part is None else "pace_asked_part_funnel",
-            label=f"Finishes asked, {WHOLE_PROJECT.lower() if part is None else part.value}",
+            label=f"Forecast finishes, {WHOLE_PROJECT.lower() if part is None else part.value}",
             open_tasks=partial(show_in_gantt, snapshot=snapshot),
         )
     csv_download(
         funnel.rows,
-        f"finishes_to_come_tasks_{ui.stamp(snapshot.data_date)}.csv",
+        f"completion_rate_tasks_{ui.stamp(snapshot.data_date)}.csv",
         "Download the tasks (CSV)",
         key="pace_asked_csv",
         sources=sources_of(snapshot),
     )
 
 
+def show_limits() -> None:
+    """Show the three limits that matter first, the others folded."""
+    ui.section("What this page does not say")
+    st.markdown(as_list(PACE_LIMITS_IN_VIEW))
+    with st.expander("Other limits"):
+        st.markdown(as_list(PACE_LIMITS))
+
+
+def as_list(lines: tuple[str, ...]) -> str:
+    """Return ``lines`` as a Markdown list."""
+    return "\n".join(f"- {line}" for line in lines)
+
+
 store = require_store()
 top = st.container()
-update_column, grouping_column, window_column = st.columns([5, 4, 6])  # the three windows whole at 1000 px
+update_column, grouping_column, weeks_column = st.columns([5, 4, 6])  # the three choices of weeks whole at 1000 px
 with update_column:
     snapshot = snapshot_picker(store, "Update", key="pace_snap")
 baseline = baseline_for(snapshot)
 with top:
     page_header(
-        "Finishes to come",
+        "Completion rate",
         store,
         snapshot,
-        lead="Do the next weeks ask for more finishes than the site ever made? A plan that keeps its finish by moving "
-        "late work into the coming weeks shows it here, the day the update arrives.",
+        lead="How many tasks this update forecasts to finish in the next weeks, beside what the site has finished so "
+        "far. It does not say that the project will be late.",
         baseline=baseline,
     )
 if snapshot.data_date is None:
@@ -197,16 +233,16 @@ if snapshot.data_date is None:
 
 with grouping_column:
     grouping = grouping_picker(snapshot)
-with window_column:
-    weeks = window_picker()
+with weeks_column:
+    weeks = weeks_picker()
 keep_picks("pace_grouping", "pace_weeks", "pace_part")
 show_missing_baseline(store, snapshot, baseline)
-show_whole_project(snapshot, baseline)
+rows = memo(("pace_windows", snapshot.source), pace_of_project, snapshot, baseline)
+show_sentence(rows, store, snapshot, weeks)
+show_whole_project(rows, snapshot, baseline)
 parts = memo(("pace_parts", snapshot.source, grouping, weeks), pace_by_part, snapshot, baseline, grouping, weeks)
 show_by_part(parts, snapshot, baseline, grouping, weeks)
 part = part_picker(parts["work_part"].tolist(), grouping)
 show_past_promises(store, snapshot, baseline, weeks, part)
-ui.section("The tasks asked for")
-show_tasks_asked(snapshot, weeks, part)
-with st.expander("What this page does not say"):
-    st.markdown("\n".join(f"- {limit}" for limit in PACE_LIMITS))
+show_tasks_forecast(snapshot, weeks, part)
+show_limits()

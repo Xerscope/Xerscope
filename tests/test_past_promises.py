@@ -1,4 +1,4 @@
-"""Finishes to come, the past promises: what each past update asked of its next weeks, over what the site then finished.
+"""Completion rate, the past forecasts: what each past update forecast to finish, beside what the site then finished.
 
 Sources. NDIA, Planning & Scheduling Excellence Guide v6.1, section 10.4.8: "Forecast Finish (Cumulative) - Cumulative
 actual finishes plus the total number of tasks with Forecast Finish on or prior to the end of each status period.";
@@ -34,13 +34,13 @@ from xerscope.app.base import ui
 from xerscope.store import SnapshotStore
 from xerscope.viz import charts
 
-COLUMNS = ["data_date", "until", "finished_then", "asked", "done", "kept_pct"]
+COLUMNS = ["data_date", "until", "finished_then", "forecast_finishes", "actual_finishes", "actual_forecast_pct"]
 CURVE_COLUMNS = ["line", "update", "date", "finishes"]
-FINISHED, BASELINE, ASKED_NOW, PROMISED = (
-    "Finished", "Baseline", "Asked by this update", "Promised by a past update",
+FINISHED, BASELINE, FORECAST_NOW, FORECAST_BEFORE = (
+    "Finished", "Baseline", "Forecast by this update", "Forecast by a past update",
 )  # fmt: skip
 NO_CODE = "(no value)"
-SECTION = "What past updates promised"
+SECTION = "Forecast against actual finishes"
 
 
 def monday(week: int) -> str:
@@ -125,9 +125,9 @@ def test_a_site_that_finishes_what_is_asked_keeps_every_promise():
     8 June: 12, 19 and 26 June, 3 July, 40 done. The windows of 15, 22 and 29 June end after 6 July: not over."""
     rows = promises_of(kept_site())
     assert rows["finished_then"].tolist() == [0, 10, 20, 30, 40]
-    assert rows["asked"].tolist() == [40] * 5
-    assert with_blanks(rows["done"]) == [40, 40, None, None, None]
-    assert with_blanks(rows["kept_pct"]) == [100, 100, None, None, None]
+    assert rows["forecast_finishes"].tolist() == [40] * 5
+    assert with_blanks(rows["actual_finishes"]) == [40, 40, None, None, None]
+    assert with_blanks(rows["actual_forecast_pct"]) == [100, 100, None, None, None]
 
 
 @pytest.mark.oracle("standard")
@@ -137,9 +137,9 @@ def test_a_site_that_finishes_half_of_what_is_asked_keeps_half():
     store = SnapshotStore([update_of(week, site_tasks(week, made_each_week=5)) for week in range(6)])
     rows = promises_of(store)
     assert rows["finished_then"].tolist() == [0, 5, 10, 15, 20]
-    assert rows["asked"].tolist() == [40] * 5
-    assert with_blanks(rows["done"]) == [20, 20, None, None, None]
-    assert with_blanks(rows["kept_pct"]) == [50, 50, None, None, None]
+    assert rows["forecast_finishes"].tolist() == [40] * 5
+    assert with_blanks(rows["actual_finishes"]) == [20, 20, None, None, None]
+    assert with_blanks(rows["actual_forecast_pct"]) == [50, 50, None, None, None]
 
 
 @pytest.mark.oracle("standard")
@@ -147,8 +147,8 @@ def test_the_window_is_the_one_asked_for():
     """Equivalence class, by hand: 2 weeks hold two Fridays, 20 tasks. The window of 22 June ends on 6 July 08:00, the
     status date: over. That of 29 June ends on 13 July: not over."""
     rows = promises_of(kept_site(), weeks=2)
-    assert rows["asked"].tolist() == [20] * 5
-    assert with_blanks(rows["done"]) == [20, 20, 20, 20, None]
+    assert rows["forecast_finishes"].tolist() == [20] * 5
+    assert with_blanks(rows["actual_finishes"]) == [20, 20, 20, 20, None]
 
 
 @pytest.mark.oracle("standard")
@@ -158,7 +158,7 @@ def test_a_promise_is_over_when_its_window_ends_at_the_status_date(status_date, 
     of the minute before cannot."""
     before = [update_of(week, site_tasks(week)) for week in range(5)]
     rows = promises_of(SnapshotStore([*before, snap(site_tasks(5), data_date=status_date)]))
-    assert with_blanks(rows["done"].iloc[:2]) == [40, done_since]
+    assert with_blanks(rows["actual_finishes"].iloc[:2]) == [40, done_since]
 
 
 @pytest.mark.oracle("standard")
@@ -168,7 +168,7 @@ def test_only_the_updates_before_the_one_shown_are_read():
     store = kept_site()
     rows = past_promises.past_promises(store, store[1], 4)
     assert [str(date) for date in rows["data_date"]] == ["2026-06-01 08:00:00"]
-    assert rows["asked"].tolist() == [40] and with_blanks(rows["done"]) == [None]
+    assert rows["forecast_finishes"].tolist() == [40] and with_blanks(rows["actual_finishes"]) == [None]
 
 
 @pytest.mark.oracle("standard")
@@ -194,9 +194,9 @@ def test_a_finish_nobody_promised_is_done_and_not_asked():
     """Equivalence class, by hand: one task more, that no update held before, finished on Thursday 18 June, inside the
     windows of 1 and 8 June: 41 done for 40 asked, 41 / 40 = 102.5 %."""
     rows = promises_of(kept_site_shown_with(finished_at("ADDED", "2026-06-18 17:00")))
-    assert rows["asked"].tolist() == [40] * 5
-    assert with_blanks(rows["done"]) == [41, 41, None, None, None]
-    assert rows["kept_pct"].iloc[:2].tolist() == pytest.approx([102.5, 102.5])
+    assert rows["forecast_finishes"].tolist() == [40] * 5
+    assert with_blanks(rows["actual_finishes"]) == [41, 41, None, None, None]
+    assert rows["actual_forecast_pct"].iloc[:2].tolist() == pytest.approx([102.5, 102.5])
 
 
 @pytest.mark.oracle("standard")
@@ -205,7 +205,7 @@ def test_a_finish_at_the_status_date_of_the_promise_is_not_done_since(finish, do
     """Boundary, by hand: the window of 8 June opens after 08:00. A finish at that minute was made before the promise;
     one minute later it is one more than the 40."""
     rows = promises_of(kept_site_shown_with(finished_at("EXTRA", finish)))
-    assert rows["done"].iloc[1] == done_since
+    assert rows["actual_finishes"].iloc[1] == done_since
 
 
 @pytest.mark.oracle("standard")
@@ -213,7 +213,7 @@ def test_a_finish_at_the_status_date_of_the_promise_is_not_done_since(finish, do
 def test_a_finish_at_the_end_of_the_window_is_in_it(finish, done_since):
     """Boundary, by hand: the window of 1 June ends on 29 June 08:00, that minute included."""
     rows = promises_of(kept_site_shown_with(finished_at("EXTRA", finish)))
-    assert rows["done"].iloc[0] == done_since
+    assert rows["actual_finishes"].iloc[0] == done_since
 
 
 @pytest.mark.oracle("standard")
@@ -226,9 +226,9 @@ def test_a_finish_reported_late_is_asked_and_not_done():
     updates[1] = update_of(1, late)
     rows = promises_of(SnapshotStore(updates))
     assert rows["finished_then"].iloc[1] == 9
-    assert rows["asked"].iloc[:2].tolist() == [40, 41]
-    assert rows["done"].iloc[:2].tolist() == [40, 40]
-    assert rows["kept_pct"].iloc[:2].tolist() == pytest.approx([100, 97.56], abs=0.005)
+    assert rows["forecast_finishes"].iloc[:2].tolist() == [40, 41]
+    assert rows["actual_finishes"].iloc[:2].tolist() == [40, 40]
+    assert rows["actual_forecast_pct"].iloc[:2].tolist() == pytest.approx([100, 97.56], abs=0.005)
 
 
 @pytest.mark.oracle("standard")
@@ -241,8 +241,8 @@ def test_a_finish_dated_after_the_status_date_is_not_finished_then():
     updates[1] = update_of(1, [*site_tasks(1), ahead])
     store = SnapshotStore(updates)
     row = promises_of(store).iloc[1]
-    assert (row["finished_then"], row["asked"], row["done"]) == (10, 40, 41)
-    assert ends_of(curve_of(curves_of(store), PROMISED, store[1]))[0] == ("2026-06-08 08:00:00", 10)
+    assert (row["finished_then"], row["forecast_finishes"], row["actual_finishes"]) == (10, 40, 41)
+    assert ends_of(curve_of(curves_of(store), FORECAST_BEFORE, store[1]))[0] == ("2026-06-08 08:00:00", 10)
 
 
 @pytest.mark.oracle("standard")
@@ -256,8 +256,8 @@ def test_milestones_and_level_of_effort_are_out_of_the_three_counts():
     updates = [update_of(0, first), *(update_of(week, site_tasks(week) + later) for week in range(1, 6))]
     rows = promises_of(SnapshotStore(updates))
     assert rows["finished_then"].tolist() == [0, 10, 20, 30, 40]
-    assert rows["asked"].tolist() == [40] * 5
-    assert with_blanks(rows["done"]) == [40, 40, None, None, None]
+    assert rows["forecast_finishes"].tolist() == [40] * 5
+    assert with_blanks(rows["actual_finishes"]) == [40, 40, None, None, None]
 
 
 @pytest.mark.oracle("standard")
@@ -269,8 +269,8 @@ def test_no_share_is_kept_of_nothing_asked():
         update_of(5, [finished_at("ONE", "2026-06-05 17:00")]),
     ]
     row = promises_of(SnapshotStore(updates)).iloc[0]
-    assert (row["asked"], row["done"]) == (0, 1)
-    assert pd.isna(row["kept_pct"])
+    assert (row["forecast_finishes"], row["actual_finishes"]) == (0, 1)
+    assert pd.isna(row["actual_forecast_pct"])
 
 
 @pytest.mark.oracle("property")
@@ -282,7 +282,9 @@ def test_the_number_asked_is_the_one_the_past_update_showed_itself():
         update_of(1, overdue_tasks()),
     ]
     rows = promises_of(SnapshotStore([*past, update_of(2, overdue_tasks())]))
-    assert rows["asked"].tolist() == [len(finishes_asked_funnel(update, 4).rows) for update in past] == [9, 7]
+    assert (
+        rows["forecast_finishes"].tolist() == [len(finishes_asked_funnel(update, 4).rows) for update in past] == [9, 7]
+    )
 
 
 # --- A part of the work ----------------------------------------------------------------------------------------------
@@ -295,11 +297,11 @@ def test_the_parts_add_up_to_the_whole_project():
     trades = dict.fromkeys((1, 2, 3), "CIV") | dict.fromkeys((4, 5, 6, 7), "ELE")
     store = kept_site(codes=by_trade(site_tasks(0), trades))
     parts = {trade: promises_of(store, part=WorkPart("Trade", trade)) for trade in ("CIV", "ELE", NO_CODE)}
-    assert {trade: rows["asked"].tolist() for trade, rows in parts.items()} == {
+    assert {trade: rows["forecast_finishes"].tolist() for trade, rows in parts.items()} == {
         "CIV": [12] * 5, "ELE": [16] * 5, NO_CODE: [12] * 5,
     }  # fmt: skip
     whole = promises_of(store)
-    for count in ("asked", "done"):
+    for count in ("forecast_finishes", "actual_finishes"):
         added_up = sum(rows[count] for rows in parts.values())
         assert with_blanks(added_up) == with_blanks(whole[count])
 
@@ -314,8 +316,12 @@ def test_a_task_that_changes_trade_is_asked_of_the_old_one_and_done_by_the_new_o
     codes = [before] * 5 + [by_trade(site_tasks(0), civ)]
     store = SnapshotStore([update_of(week, site_tasks(week), codes=codes[week]) for week in range(6)])
     to_civ, to_ele = (promises_of(store, part=WorkPart("Trade", trade)).iloc[0] for trade in ("CIV", "ELE"))
-    assert (to_civ["asked"], to_civ["done"], to_civ["kept_pct"]) == (28, 40, pytest.approx(142.86, abs=0.005))
-    assert (to_ele["asked"], to_ele["done"], to_ele["kept_pct"]) == (12, 0, 0)
+    assert (to_civ["forecast_finishes"], to_civ["actual_finishes"], to_civ["actual_forecast_pct"]) == (
+        28,
+        40,
+        pytest.approx(142.86, abs=0.005),
+    )
+    assert (to_ele["forecast_finishes"], to_ele["actual_finishes"], to_ele["actual_forecast_pct"]) == (12, 0, 0)
 
 
 @pytest.mark.oracle("standard")
@@ -327,8 +333,8 @@ def test_an_older_update_without_the_code_says_nothing_of_a_part(trade, asked):
     codes = by_trade(site_tasks(0), dict.fromkeys(range(1, 8), "CIV"))
     updates = [update_of(week, site_tasks(week), codes=codes if week else ()) for week in range(6)]
     rows = promises_of(SnapshotStore(updates), part=WorkPart("Trade", trade))
-    assert with_blanks(rows["asked"]) == [None, asked, asked, asked, asked]
-    assert with_blanks(rows["kept_pct"]) == [None, 100, None, None, None]
+    assert with_blanks(rows["forecast_finishes"]) == [None, asked, asked, asked, asked]
+    assert with_blanks(rows["actual_forecast_pct"]) == [None, 100, None, None, None]
 
 
 def renamed_trade_tasks(week: int) -> str:
@@ -348,12 +354,10 @@ def test_a_part_renamed_since_reads_as_asked_of_nothing(tmp_path, monkeypatch):
     at.selectbox(key="pace_grouping").set_value("Trade").run()
     at.selectbox(key="pace_part").set_value("CIVIL").run()
     (shown,) = _promises(at)
-    assert shown["asked"].tolist() == [0] * 5
-    assert with_blanks(shown["done"]) == [40, 40, None, None, None]
-    assert shown["kept_pct"].isna().all()
-    assert _says(
-        at, "The last 4-week promise that is over, made on 2026-06-08, asked for 0 finishes; the site made 40."
-    )
+    assert shown["forecast_finishes"].tolist() == [0] * 5
+    assert with_blanks(shown["actual_finishes"]) == [40, 40, None, None, None]
+    assert shown["actual_forecast_pct"].isna().all()
+    assert _says(at, "The update of 08 Jun 2026 forecast 0 finishes by 06 Jul 2026; the site finished 40.")
     assert _says(at, "A WBS or a code value renamed since that update is another part")
 
 
@@ -418,11 +422,20 @@ def test_each_promise_leaves_the_finishes_at_its_status_date():
     8 June: 10 to 50 on 6 July; the last, 29 June: 40 to 80 on 27 July. The five are drawn."""
     store = kept_site()
     curves = curves_of(store)
-    assert curve_of(curves, PROMISED)["update"].unique().tolist() == store.labels[:5]
-    assert ends_of(curve_of(curves, PROMISED, store[0])) == [("2026-06-01 08:00:00", 0), ("2026-06-29 08:00:00", 40)]
-    assert ends_of(curve_of(curves, PROMISED, store[1])) == [("2026-06-08 08:00:00", 10), ("2026-07-06 08:00:00", 50)]
-    assert ends_of(curve_of(curves, PROMISED, store[4])) == [("2026-06-29 08:00:00", 40), ("2026-07-27 08:00:00", 80)]
-    reached = on_each_day(curve_of(curves, PROMISED, store[0]))
+    assert curve_of(curves, FORECAST_BEFORE)["update"].unique().tolist() == store.labels[:5]
+    assert ends_of(curve_of(curves, FORECAST_BEFORE, store[0])) == [
+        ("2026-06-01 08:00:00", 0),
+        ("2026-06-29 08:00:00", 40),
+    ]
+    assert ends_of(curve_of(curves, FORECAST_BEFORE, store[1])) == [
+        ("2026-06-08 08:00:00", 10),
+        ("2026-07-06 08:00:00", 50),
+    ]
+    assert ends_of(curve_of(curves, FORECAST_BEFORE, store[4])) == [
+        ("2026-06-29 08:00:00", 40),
+        ("2026-07-27 08:00:00", 80),
+    ]
+    reached = on_each_day(curve_of(curves, FORECAST_BEFORE, store[0]))
     assert [reached[friday(week)] for week in range(4)] == [10, 20, 30, 40]
 
 
@@ -430,7 +443,7 @@ def test_each_promise_leaves_the_finishes_at_its_status_date():
 def test_the_update_shown_asks_from_what_is_finished_now():
     """Known answer, by hand: 50 finished on 6 July; the 30 tasks left are due on 10, 17 and 24 July: 60, 70, 80."""
     store = kept_site()
-    asked = curve_of(curves_of(store), ASKED_NOW, store.latest)
+    asked = curve_of(curves_of(store), FORECAST_NOW, store.latest)
     assert ends_of(asked)[0] == ("2026-07-06 08:00:00", 50)
     reached = on_each_day(asked)
     assert [reached[friday(week)] for week in (5, 6, 7)] == [60, 70, 80]
@@ -442,7 +455,7 @@ def test_the_finishes_already_due_stand_at_the_status_date():
     """Equivalence class, by hand, update of 8 June: 2 finished, then the 3 tasks due since 5 June: the promise starts
     at 2 and reaches 5 that same day, not before it; then 4 on 12 June, 9."""
     store = SnapshotStore([update_of(1, overdue_tasks()), update_of(2, overdue_tasks())])
-    promise = curve_of(curves_of(store), PROMISED, store[0])
+    promise = curve_of(curves_of(store), FORECAST_BEFORE, store[0])
     assert ends_of(promise) == [("2026-06-08 08:00:00", 2), ("2026-07-06 08:00:00", 9)]
     reached = on_each_day(promise)
     assert (reached["2026-06-08"], reached["2026-06-12"]) == (5, 9)
@@ -455,7 +468,7 @@ def test_the_curves_of_a_part_hold_its_tasks_alone():
     store = kept_site(codes=by_trade(site_tasks(0), dict.fromkeys((1, 2, 3), "CIV")))
     curves = curves_of(store, part=WorkPart("Trade", "CIV"))
     assert curve_of(curves, FINISHED)["finishes"].max() == 15
-    assert [finishes for _, finishes in ends_of(curve_of(curves, PROMISED, store[1]))] == [3, 15]
+    assert [finishes for _, finishes in ends_of(curve_of(curves, FORECAST_BEFORE, store[1]))] == [3, 15]
 
 
 @pytest.mark.oracle("standard")
@@ -483,7 +496,7 @@ def test_no_baseline_is_drawn_without_one(has_planned_dates):
     planned_dates = Baseline.planned(store.latest)
     assert len(planned_finishes(planned_dates).dropna()) == 80
     baseline = planned_dates if has_planned_dates else None
-    assert set(curves_of(store, baseline)["line"]) == {FINISHED, ASKED_NOW, PROMISED}
+    assert set(curves_of(store, baseline)["line"]) == {FINISHED, FORECAST_NOW, FORECAST_BEFORE}
 
 
 @pytest.mark.oracle("standard")
@@ -500,7 +513,7 @@ def test_at_most_eight_promises_are_drawn_the_first_and_the_latest_among_them(pa
     ]
     store = SnapshotStore(updates)
     assert past_promises.PROMISES_DRAWN == 8
-    assert curve_of(curves_of(store), PROMISED)["update"].unique().tolist() == [store.labels[i] for i in drawn]
+    assert curve_of(curves_of(store), FORECAST_BEFORE)["update"].unique().tolist() == [store.labels[i] for i in drawn]
     assert len(promises_of(store)) == past_updates  # the table keeps them all
 
 
@@ -525,7 +538,7 @@ def test_an_update_without_the_code_of_the_part_is_not_drawn():
     """Equivalence class: what the file of 1 June asked of CIV is not known, the four others are drawn."""
     store = site_without_the_code_before(1)
     curves = curves_of(store, part=WorkPart("Trade", "CIV"))
-    assert curve_of(curves, PROMISED)["update"].unique().tolist() == store.labels[1:5]
+    assert curve_of(curves, FORECAST_BEFORE)["update"].unique().tolist() == store.labels[1:5]
 
 
 # --- The sentence ----------------------------------------------------------------------------------------------------
@@ -538,9 +551,9 @@ def three_promises(**changed) -> pd.DataFrame:
         "data_date": dates,
         "until": dates + pd.Timedelta(days=28),
         "finished_then": [300, 700, 900],
-        "asked": [113, 377, 371],
-        "done": [84, 325, float("nan")],
-        "kept_pct": [100 * 84 / 113, 100 * 325 / 377, float("nan")],
+        "forecast_finishes": [113, 377, 371],
+        "actual_finishes": [84, 325, float("nan")],
+        "actual_forecast_pct": [100 * 84 / 113, 100 * 325 / 377, float("nan")],
     }
     return pd.DataFrame(columns | changed)
 
@@ -549,24 +562,28 @@ def three_promises(**changed) -> pd.DataFrame:
 def test_the_sentence_says_what_came_of_the_last_promise_that_is_over():
     """Equivalence class, by hand: the update of 4 January is not over, that of 14 December is: 325 / 377 = 86.2 %."""
     assert past_promises.promises_sentence(three_promises()) == (
-        "The last 4-week promise that is over, made on 2026-12-14, asked for 377 finishes; the site made 325, 86 %."
+        "The update of 14 Dec 2026 forecast 377 finishes by 11 Jan 2027; the site finished 325 (86 %)."
     )
 
 
 @pytest.mark.oracle("standard")
 def test_the_sentence_says_when_the_first_promise_ends_while_none_is_over():
-    """Equivalence class, by hand: 21 September and 28 days, 19 October."""
+    """Equivalence class, by hand: 21 September and 28 days, 19 October. The sentence at the top then leaves it out."""
     blank = [float("nan")] * 3
-    assert past_promises.promises_sentence(three_promises(done=blank, kept_pct=blank)) == (
-        "No past promise is over yet: the first one ends on 2026-10-19."
+    none_over = three_promises(actual_finishes=blank, actual_forecast_pct=blank)
+    assert past_promises.promises_sentence(none_over) == (
+        "No past forecast is over yet: the first one ends on 19 Oct 2026."
     )
+    assert past_promises.last_forecast_over(none_over) == ""
 
 
 @pytest.mark.oracle("standard")
 def test_the_sentence_writes_no_blank_share():
     """Equivalence class: nothing asked by the last promise that is over, so no share to write."""
     share = [100 * 84 / 113, float("nan"), float("nan")]
-    sentence = past_promises.promises_sentence(three_promises(asked=[113, 0, 371], kept_pct=share))
+    sentence = past_promises.promises_sentence(
+        three_promises(forecast_finishes=[113, 0, 371], actual_forecast_pct=share)
+    )
     assert "nan" not in sentence.lower()
 
 
@@ -575,7 +592,7 @@ def test_the_sentence_says_when_no_past_update_holds_the_code():
     """Equivalence class: the code comes with the update shown; two windows are over, and what they asked is unknown."""
     rows = promises_of(site_without_the_code_before(5), part=WorkPart("Trade", "CIV"))
     assert past_promises.promises_sentence(rows) == (
-        "No past update holds the code of this part: what each asked of it is not known."
+        "No past update holds the code of this part: what each forecast for it is not known."
     )
 
 
@@ -588,9 +605,9 @@ def drawn():
     ends = {
         (FINISHED, "2026-06-15 · c.xer"): [("2026-06-05", 10), ("2026-06-12", 15)],
         (BASELINE, "2026-06-01 · a.xer"): [("2026-06-05", 10), ("2026-07-10", 60)],
-        (PROMISED, "2026-06-01 · a.xer"): [("2026-06-01", 0), ("2026-06-29", 40)],
-        (PROMISED, "2026-06-08 · b.xer"): [("2026-06-08", 10), ("2026-07-06", 50)],
-        (ASKED_NOW, "2026-06-15 · c.xer"): [("2026-06-15", 15), ("2026-07-13", 55)],
+        (FORECAST_BEFORE, "2026-06-01 · a.xer"): [("2026-06-01", 0), ("2026-06-29", 40)],
+        (FORECAST_BEFORE, "2026-06-08 · b.xer"): [("2026-06-08", 10), ("2026-07-06", 50)],
+        (FORECAST_NOW, "2026-06-15 · c.xer"): [("2026-06-15", 15), ("2026-07-13", 55)],
     }
     points = [
         (line, update, pd.Timestamp(date), finishes) for (line, update), both in ends.items() for date, finishes in both
@@ -640,7 +657,7 @@ def test_the_chart_names_its_axis_its_status_date_and_its_reading(drawn):
 
 
 def _page(folder, monkeypatch) -> AppTest:
-    """Finishes to come on the latest file of ``folder``, against its first one."""
+    """Completion rate on the latest file of ``folder``, against its first one."""
     monkeypatch.setenv("XERSCOPE_DATA", str(folder))
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
     at = read_folder(AppTest.from_file(APP, default_timeout=120).run())
@@ -652,7 +669,7 @@ def _page(folder, monkeypatch) -> AppTest:
 def _promises(at: AppTest) -> list[pd.DataFrame]:
     """The table of the past promises: one, or none when it is not drawn."""
     assert not at.exception, [error.value for error in at.exception]
-    return [frame.value for frame in at.dataframe if "kept_pct" in frame.value]
+    return [frame.value for frame in at.dataframe if "actual_forecast_pct" in frame.value]
 
 
 def _numbers(values: list | dict) -> list[float]:
@@ -665,9 +682,15 @@ def _numbers(values: list | dict) -> list[float]:
 def _promises_drawn(at: AppTest) -> list[tuple[str, float]]:
     """The day each past promise of the chart ends, and the finishes it adds up from its start, the oldest first."""
     (chart,) = at.get("plotly_chart")
-    lines = [trace for trace in json.loads(chart.proto.spec)["data"] if trace["name"] == PROMISED]
+    lines = [trace for trace in json.loads(chart.proto.spec)["data"] if trace["name"] == FORECAST_BEFORE]
     counts = [_numbers(line["y"]) for line in lines]
     return [(line["x"][-1][:10], count[-1] - count[0]) for line, count in zip(lines, counts, strict=True)]
+
+
+def _pick_civil_works(at: AppTest) -> None:
+    """Pick the part CIV of the demo: the chart is drawn for one part."""
+    picker = at.selectbox(key="pace_part")
+    picker.set_value(next(option for option in picker.options if option.startswith("CIV"))).run()
 
 
 def _says(at: AppTest, text: str) -> bool:
@@ -685,22 +708,21 @@ def test_the_page_shows_what_the_seven_past_updates_of_the_demo_promised(sample_
     21st, whose 28 days end on 19 October 08:00. The three others are not over. 2 / 4, 3 / 3, 4 / 6 and 4 / 6."""
     at = _page(sample_dir, monkeypatch)
     (shown,) = _promises(at)
-    assert with_blanks(shown["asked"]) == [4, 3, 6, 6, 6, 6, 5]
-    assert with_blanks(shown["done"]) == [2, 3, 4, 4, None, None, None]
-    assert shown["kept_pct"].iloc[:4].tolist() == pytest.approx([50, 100, 66.7, 66.7], abs=0.05)
-    assert shown["kept_pct"].iloc[4:].isna().all()
+    assert with_blanks(shown["forecast_finishes"]) == [4, 3, 6, 6, 6, 6, 5]
+    assert with_blanks(shown["actual_finishes"]) == [2, 3, 4, 4, None, None, None]
+    assert shown["actual_forecast_pct"].iloc[:4].tolist() == pytest.approx([50, 100, 66.7, 66.7], abs=0.05)
+    assert shown["actual_forecast_pct"].iloc[4:].isna().all()
 
 
 @pytest.mark.oracle("standard")
 def test_the_section_stands_between_the_parts_and_the_tasks(sample_dir, monkeypatch):
-    """Contract: with its sentence, 4 of 6 being 66.7 %, and its chart."""
+    """Contract: with its sentence, 4 of 6 being 66.7 %, and, for one part, its chart."""
     at = _page(sample_dir, monkeypatch)
     headings = [heading.value for heading in at.subheader]
     place = headings.index(SECTION)
-    assert (headings[place - 1], headings[place + 1]) == ("By part of the work", "The tasks asked for")
-    assert _says(
-        at, "The last 4-week promise that is over, made on 2026-09-21, asked for 6 finishes; the site made 4, 67 %."
-    )
+    assert (headings[place - 1], headings[place + 1]) == ("By part of the work", "Tasks forecast to finish")
+    assert _says(at, "The update of 21 Sep 2026 forecast 6 finishes by 19 Oct 2026; the site finished 4 (67 %).")
+    _pick_civil_works(at)
     readings = [json.loads(chart.proto.spec)["layout"]["meta"]["reading"] for chart in at.get("plotly_chart")]
     assert readings == ["pace_promises"]
 
@@ -712,13 +734,13 @@ def test_the_promises_are_those_of_the_part_picked(sample_dir, monkeypatch):
     28 days on 28 September, C3040 on 5 October; nothing in between, and no finish. The lines of the chart rise by what
     the table says was asked."""
     at = _page(sample_dir, monkeypatch)
-    assert [rise for _, rise in _promises_drawn(at)] == [4, 3, 6, 6, 6, 6, 5]
-    picker = at.selectbox(key="pace_part")
-    picker.set_value(next(option for option in picker.options if option.startswith("CIV"))).run()
+    (whole,) = _promises(at)
+    assert whole["forecast_finishes"].tolist() == [4, 3, 6, 6, 6, 6, 5]
+    _pick_civil_works(at)
     (shown,) = _promises(at)
-    assert with_blanks(shown["asked"]) == [1, 0, 0, 0, 1, 2, 2]
-    assert with_blanks(shown["done"]) == [0, 0, 0, 0, None, None, None]
-    assert with_blanks(shown["kept_pct"]) == [0, None, None, None, None, None, None]
+    assert with_blanks(shown["forecast_finishes"]) == [1, 0, 0, 0, 1, 2, 2]
+    assert with_blanks(shown["actual_finishes"]) == [0, 0, 0, 0, None, None, None]
+    assert with_blanks(shown["actual_forecast_pct"]) == [0, None, None, None, None, None, None]
     assert [rise for _, rise in _promises_drawn(at)] == [1, 0, 0, 0, 1, 2, 2]
 
 
@@ -727,13 +749,14 @@ def test_the_promises_are_those_of_the_window_picked(sample_dir, monkeypatch):
     """State transition, 4 weeks then 8, by hand: 31 August and 56 days are 26 October, after the last status date: no
     promise is over. The lines of the chart end 28 days, then 56, after each Monday from 31 August to 12 October."""
     at = _page(sample_dir, monkeypatch)
+    _pick_civil_works(at)
     assert [end for end, _ in _promises_drawn(at)] == [
         "2026-09-28", "2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26", "2026-11-02", "2026-11-09",
     ]  # fmt: skip
     at.segmented_control(key="pace_weeks").set_value(8).run()
     (shown,) = _promises(at)
-    assert len(shown) == 7 and shown["done"].isna().all()
-    assert _says(at, "No past promise is over yet: the first one ends on 2026-10-26.")
+    assert len(shown) == 7 and shown["actual_finishes"].isna().all()
+    assert _says(at, "No past forecast is over yet: the first one ends on 26 Oct 2026.")
     assert [end for end, _ in _promises_drawn(at)] == [
         "2026-10-26", "2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30", "2026-12-07",
     ]  # fmt: skip
@@ -745,7 +768,7 @@ def test_a_single_update_says_what_is_missing(tmp_path, monkeypatch):
     (tmp_path / "w0.xer").write_text(xer_text(site_tasks(0), data_date=monday(0)), encoding="utf-8")
     at = _page(tmp_path, monkeypatch)
     assert SECTION in [heading.value for heading in at.subheader]
-    assert _says(at, "Load an earlier update to see what it promised.")
+    assert _says(at, "Load an earlier update to see what it forecast.")
     assert _promises(at) == [] and not at.get("plotly_chart")
 
 
@@ -759,6 +782,6 @@ def test_the_csv_names_every_update_it_was_read_from(sample_dir, monkeypatch):
         lambda frame, *args, **options: handed_over.append((frame, options.get("sources"))),
     )
     _page(sample_dir, monkeypatch)
-    ((promises, sources),) = [given for given in handed_over if "kept_pct" in given[0]]
+    ((promises, sources),) = [given for given in handed_over if "actual_forecast_pct" in given[0]]
     assert len(promises) == 7
     assert set(sources) == {path.name for path in sample_dir.glob("*.xer")}

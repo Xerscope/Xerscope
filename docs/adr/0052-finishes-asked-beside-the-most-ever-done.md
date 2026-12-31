@@ -7,6 +7,16 @@
 | Scope | `src/xerscope/analysis/against_baseline/completion_rate/pace.py`, `src/xerscope/analysis/schedule/finish_windows.py`, `src/xerscope/app/views/progress/pace.py` |
 | Sources | GAO-16-89G, Schedule Assessment Guide (2015), p. 144; NDIA, Planning & Scheduling Excellence Guide (PASEG) v6.1 (2026), 10.4.8; Gabai, Haronian, Sacks, Miera and Cloyd, IGLC 34 (2026), doi:10.24928/2026/0149; the maintainer's decision of 2026-12-26 (a measure of xerscope's own may enter as a description of the file's past) |
 
+**Amended 2026-12-31.** A usefulness test on the page changed how it is read; no count changed. The page is named
+Completion rate and uses the terms of PASEG v6.1, 10.4.8: forecast finishes, highest and average actual rate, highest
+baseline rate. In the code `asked` is now `forecast_finishes`, `best` `highest_actual_rate` and `baseline_most`
+`highest_baseline_rate`; "Held before" reads "Within the highest actual rate", "Planned, never held" "Above the highest
+actual rate", "Never held, nor planned" "Above the highest actual and baseline rates". The parts are ordered by total
+float, those with the most forecast finishes at 0 or less first, then by the lowest float: the former order, by word
+then by the finishes above the best so far, put first parts whose delay does not move the finish. One sentence gives the
+rates of the weeks picked and what came of the last forecast that is over. The ratio to the average and the finishes
+already due are in the CSV only. The rest of this record keeps the words of its date.
+
 ## Context
 
 A recovery update keeps the finish by moving late work into the next weeks. Every bar looks possible alone, and no page
@@ -94,5 +104,5 @@ counts that add up to the project's, the page. No P6 report computes these figur
 - NDIA Integrated Program Management Division (2026). Planning & Scheduling Excellence Guide, version 6.1, 10.4.8.
 - Gabai, Haronian, Sacks, Miera, Cloyd (2026). Proc. 34th Annual Conference of the International Group for Lean
   Construction. doi:10.24928/2026/0149.
-- docs/formulas.md 4, "Finishes to come".
+- docs/formulas.md 4, "Completion rate".
 - Related: ADR-0041 (an indicator from one published source), ADR-0049 (the folders of `analysis/` and `app/views/`).

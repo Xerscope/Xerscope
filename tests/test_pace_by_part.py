@@ -1,4 +1,4 @@
-"""Finishes to come, by part of the work: which part the plan asks to go faster than it ever went.
+"""Completion rate, by part of the work: each part beside its own past and its own share of the baseline.
 
 Sources. Gabai et al. (2026), IGLC 34, doi 10.24928/2026/0149: "The demonstrated capability of each phase was
 estimated from the average production rates observed in the portfolio over the analysed period": a pace is read part by
@@ -33,12 +33,19 @@ from xerscope.analysis.against_baseline.variance_by_group import WBS_LEVEL_1
 from xerscope.analysis.readings import PACE_LIMITS
 from xerscope.anonymize import Anonymizer
 from xerscope.app.base.session import GANTT_ORIGIN, PAGE_SHOWN
+from xerscope.own_words import PACE_READINGS
 
 NO_CODE = "(no value)"
 PLAN_DATE = "2026-03-30 08:00"
-COLUMNS = ["work_part", "asked", "already_due", "asked_not_in_baseline", "last_window", "average", "best",
-           "baseline_most", "asked_ratio", "pace_reading", "finished", "open_tasks", "history_wd"]  # fmt: skip
-SUMMED = ["asked", "already_due", "asked_not_in_baseline", "last_window", "finished", "open_tasks"]
+COLUMNS = [
+    "work_part", "forecast_finishes", "no_float_left", "lowest_total_float_d", "already_due",
+    "forecast_not_in_baseline", "actual_last_weeks", "average_actual_rate", "highest_actual_rate",
+    "highest_baseline_rate", "forecast_ratio", "pace_reading", "finished", "open_tasks", "history_wd",
+]  # fmt: skip
+SUMMED = [
+    "forecast_finishes", "already_due", "forecast_not_in_baseline", "actual_last_weeks", "finished", "open_tasks",
+]  # fmt: skip
+
 
 Trades = dict[str, list[dict]]  # the tasks of each value of the task code "Trade"; NO_CODE: tasks without one
 
@@ -99,14 +106,14 @@ def test_each_trade_is_compared_with_its_own_past():
     30 x 20 / 60 = 10, 8 asked, ratio 0.8. CIV finished 25, on days -30 to -6: 15 of them since day -20, 20 at best,
     30 days of history for the 40 needed: no average. No trade: 5, on days -5 to -1."""
     rows = by_trade(three_parts()).set_index("work_part")
-    counts = ["finished", "asked", "open_tasks", "last_window", "best"]
+    counts = ["finished", "forecast_finishes", "open_tasks", "actual_last_weeks", "highest_actual_rate"]
     assert rows.loc["ELE", counts].tolist() == [30, 8, 8, 0, 20]
     assert rows.loc["CIV", counts].tolist() == [25, 2, 2, 15, 20]
     assert rows.loc[NO_CODE, counts].tolist() == [5, 2, 2, 5, 5]
     assert rows.loc[["ELE", "CIV", NO_CODE], "history_wd"].tolist() == pytest.approx([60, 30, 5])
-    assert rows.loc["ELE", ["average", "asked_ratio"]].tolist() == pytest.approx([10, 0.8])
-    assert rows.loc[["CIV", NO_CODE], ["average", "asked_ratio"]].isna().all(axis=None)
-    assert rows["pace_reading"].tolist() == ["Held before"] * 3
+    assert rows.loc["ELE", ["average_actual_rate", "forecast_ratio"]].tolist() == pytest.approx([10, 0.8])
+    assert rows.loc[["CIV", NO_CODE], ["average_actual_rate", "forecast_ratio"]].isna().all(axis=None)
+    assert rows["pace_reading"].tolist() == ["Within the highest actual rate"] * 3
 
 
 @pytest.mark.oracle("standard")
@@ -128,7 +135,7 @@ def test_the_parts_may_be_the_wbs_level_1():
                "10": finished_on([-3], "P")}  # fmt: skip
     tasks = [task | {"wbs_id": wbs_id} for wbs_id, held in held_by.items() for task in held]
     rows = pace.pace_by_part(update_of(tasks, wbs=wbs), None, WBS_LEVEL_1, 4).set_index("work_part")
-    assert rows[["finished", "asked"]].T.to_dict("list") == {
+    assert rows[["finished", "forecast_finishes"]].T.to_dict("list") == {
         "CIV · Civil works": [2, 1], "ELE · Electrical": [0, 1], "(project level)": [1, 0],
     }  # fmt: skip
 
@@ -138,7 +145,7 @@ def test_a_task_with_two_trades_is_counted_once_under_both_names():
     """Equivalence class, by hand: O1 to O3 are asked. O1 has the values CIV and ELE, O2 CIV alone, O3 ELE alone."""
     codes = [("O1", "Trade", "ELE"), ("O1", "Trade", "CIV"), ("O2", "Trade", "CIV"), ("O3", "Trade", "ELE")]
     rows = pace.pace_by_part(update_of(asked_tasks(3), codes=codes), None, "Trade", 4)
-    assert dict(zip(rows["work_part"], rows["asked"], strict=True)) == {"CIV": 1, "CIV + ELE": 1, "ELE": 1}
+    assert dict(zip(rows["work_part"], rows["forecast_finishes"], strict=True)) == {"CIV": 1, "CIV + ELE": 1, "ELE": 1}
 
 
 @pytest.mark.oracle("standard")
@@ -174,13 +181,13 @@ def test_a_baseline_task_counts_in_its_part_of_today(trade_now, trade_planned, c
     if trade_now is not None:
         tasks[trade_now] = tasks[trade_now] + moved
     rows = by_trade(tasks, {trade_planned: moved}).set_index("work_part")
-    assert rows["baseline_most"].to_dict() == {"CIV": 0, "ELE": 0, NO_CODE: 0} | {counted_in: 4}
+    assert rows["highest_baseline_rate"].to_dict() == {"CIV": 0, "ELE": 0, NO_CODE: 0} | {counted_in: 4}
 
 
 @pytest.mark.oracle("standard")
 @pytest.mark.parametrize(
     ("name_planned", "baseline_most", "word"),
-    [("Civil", 21, "Planned, never held"), ("Civil works", 0, "Never held, nor planned")],
+    [("Civil", 21, "Above the highest actual rate"), ("Civil works", 0, "Above the highest actual and baseline rates")],
 )
 def test_the_deleted_tasks_of_a_renamed_wbs_count_in_no_part_shown(name_planned, baseline_most, word):
     """Equivalence class, by hand: the stated limit of the rule above. The WBS "Civil" is asked 21 finishes for 20 at
@@ -195,7 +202,9 @@ def test_the_deleted_tasks_of_a_renamed_wbs_count_in_no_part_shown(name_planned,
     planned = snap(**civil(due_together(21, "DELETED"), name_planned), data_date=PLAN_DATE)
     rows = pace.pace_by_part(update, Baseline.from_snapshot(planned), WBS_LEVEL_1, 4)
     assert rows["work_part"].tolist() == ["CIV · Civil"]
-    assert rows.loc[0, ["asked", "best", "baseline_most", "pace_reading"]].tolist() == [21, 20, baseline_most, word]
+    assert rows.loc[
+        0, ["forecast_finishes", "highest_actual_rate", "highest_baseline_rate", "pace_reading"]
+    ].tolist() == [21, 20, baseline_most, word]
     assert any("renamed since the baseline" in limit for limit in PACE_LIMITS)
 
 
@@ -205,8 +214,8 @@ def test_a_trade_the_baseline_does_not_hold_was_never_planned():
     tasks asked are not in the baseline, which holds one task of CIV: 0 at most, 12 missing."""
     tasks = {"ELE": finished_on([-60] + [-1] * 9, "E") + due_together(12, "EO"), "CIV": due_together(1, "CO")}
     row = by_trade(tasks, {"CIV": tasks["CIV"]}).set_index("work_part").loc["ELE"]
-    assert (row["best"], row["baseline_most"], row["asked_not_in_baseline"]) == (9, 0, 12)
-    assert row["pace_reading"] == "Never held, nor planned"
+    assert (row["highest_actual_rate"], row["highest_baseline_rate"], row["forecast_not_in_baseline"]) == (9, 0, 12)
+    assert row["pace_reading"] == "Above the highest actual and baseline rates"
 
 
 @pytest.mark.oracle("standard")
@@ -216,27 +225,14 @@ def test_without_a_baseline_no_part_says_what_was_planned(has_planned_dates):
     update = update_by_trade({"ELE": finished_on(STEADY_DAYS, "E") + due_together(21, "EO")})
     baseline = Baseline.planned(update) if has_planned_dates else None
     row = pace.pace_by_part(update, baseline, "Trade", 4).iloc[0]
-    assert pd.isna(row["baseline_most"]) and pd.isna(row["asked_not_in_baseline"])
-    assert (row["work_part"], row["pace_reading"]) == ("ELE", "Never held")
+    assert pd.isna(row["highest_baseline_rate"]) and pd.isna(row["forecast_not_in_baseline"])
+    assert (row["work_part"], row["pace_reading"]) == ("ELE", "Above the highest actual rate; no baseline")
 
 
-# --- The order -------------------------------------------------------------------------------------------------------
+# --- One word per part -----------------------------------------------------------------------------------------------
+# The order of the parts, by total float, is held by tests/test_completion_rate.py. A task has none left here: 0 h.
 
-
-@pytest.mark.oracle("standard")
-def test_a_wave_comes_before_a_planned_ramp_and_both_before_what_was_held():
-    """Decision table, by hand: each trade finished one task a day for 60 days, 20 at best. A and B are asked 21; the
-    baseline holds 21 of A on one day and 20 of B. C is asked 20."""
-    asked = {"A": 21, "B": 21, "C": 20}
-    planned = {"A": 21, "B": 20, "C": 20}
-    tasks = {trade: finished_on(STEADY_DAYS, f"{trade}F") + due_together(asked[trade], trade) for trade in asked}
-    rows = by_trade(tasks, {trade: due_together(count, trade) for trade, count in planned.items()})
-    assert list(zip(rows["work_part"], rows["pace_reading"], strict=True)) == [
-        ("B", "Never held, nor planned"), ("A", "Planned, never held"), ("C", "Held before"),
-    ]  # fmt: skip
-
-
-# One trade per word, the names in the reverse of the order expected: the days finished on, asked, in the baseline.
+# One trade per word: the days finished on, asked, in the baseline.
 ONE_WORD_EACH = {
     "F": (STEADY_DAYS, 21, 20),  # best 20: neither held nor planned
     "E": (STEADY_DAYS, 21, 21),  # planned, not held
@@ -259,44 +255,41 @@ def one_word_each(name_of: dict[str, str]) -> tuple[Trades, Trades]:
 SAME_NAMES = {trade: trade for trade in ONE_WORD_EACH}
 
 
+def word_of_each(rows: pd.DataFrame) -> dict[str, str]:
+    return rows.set_index("work_part")["pace_reading"].to_dict()
+
+
 @pytest.mark.oracle("standard")
-def test_the_parts_come_by_word_with_a_baseline():
+def test_each_part_has_its_word_with_a_baseline():
     """Decision table, the words a baseline allows, by hand in ``ONE_WORD_EACH``."""
-    rows = by_trade(*one_word_each(SAME_NAMES))
-    assert list(zip(rows["work_part"], rows["pace_reading"], strict=True)) == [
-        ("F", "Never held, nor planned"),
-        ("E", "Planned, never held"),
-        ("D", "Too few to compare"),
-        ("C", "Too early to compare"),
-        ("B", "Held before"),
-        ("A", "Nothing asked"),
-    ]
+    assert word_of_each(by_trade(*one_word_each(SAME_NAMES))) == {
+        "F": "Above the highest actual and baseline rates",
+        "E": "Above the highest actual rate",
+        "D": "Fewer than 10 finishes",
+        "C": "Not enough history",
+        "B": "Within the highest actual rate",
+        "A": "No finish forecast",
+    }
 
 
 @pytest.mark.oracle("standard")
-def test_never_held_comes_first_without_a_baseline_and_equal_parts_by_name():
-    """Decision table, by hand: E and F are both asked 21 for a best of 20, so their names order them."""
+def test_each_part_has_its_word_without_a_baseline():
+    """Decision table, by hand: E and F are both asked 21 for a best of 20, and nothing says what was planned."""
     tasks, _ = one_word_each(SAME_NAMES)
-    rows = by_trade(tasks)
-    assert rows["work_part"].tolist() == ["E", "F", "D", "C", "B", "A"]
-    assert rows["pace_reading"].tolist()[:3] == ["Never held", "Never held", "Too few to compare"]
+    words = word_of_each(by_trade(tasks))
+    assert (words["E"], words["F"], words["D"]) == (
+        "Above the highest actual rate; no baseline",
+        "Above the highest actual rate; no baseline",
+        "Fewer than 10 finishes",
+    )
 
 
 @pytest.mark.oracle("standard")
-def test_no_working_day_comes_before_nothing_asked():
-    """Decision table, by hand: the project calendar is closed for the 4 weeks, so no past window holds a finish and
-    asked - best is what is asked: 21, 21, 11, 11, 1; equal parts by name."""
+def test_no_part_is_compared_over_weeks_without_a_working_day():
+    """Decision table, by hand: the project calendar is closed for the 4 weeks; A is asked nothing all the same."""
     tasks, _ = one_word_each(SAME_NAMES)
-    rows = by_trade(tasks, **CLOSED_FOR_FOUR_WEEKS)
-    assert rows["work_part"].tolist() == ["E", "F", "C", "D", "B", "A"]
-    assert rows["pace_reading"].tolist() == ["No working day"] * 5 + ["Nothing asked"]
-
-
-@pytest.mark.oracle("standard")
-def test_under_one_word_the_part_furthest_above_its_best_comes_first():
-    """Decision table, by hand: all held before. Asked - best: no trade 2 - 5 = -3, ELE 8 - 20 = -12, CIV
-    2 - 20 = -18."""
-    assert by_trade(three_parts())["work_part"].tolist() == [NO_CODE, "ELE", "CIV"]
+    words = word_of_each(by_trade(tasks, **CLOSED_FOR_FOUR_WEEKS))
+    assert words == dict.fromkeys("BCDEF", "No working day") | {"A": "No finish forecast"}
 
 
 # --- Relations that hold on any schedule -----------------------------------------------------------------------------
@@ -314,23 +307,23 @@ def test_the_parts_add_up_to_the_project(weeks):
     rows = by_trade(tasks, planned, weeks)
     whole = pace.pace_of_project(update_by_trade(tasks), baseline_by_trade(planned), windows=(weeks,)).iloc[0]
     assert rows[SUMMED].sum().tolist() == whole[SUMMED].tolist()
-    assert (whole["asked"], whole["already_due"], whole["asked_not_in_baseline"]) == (
+    assert (whole["forecast_finishes"], whole["already_due"], whole["forecast_not_in_baseline"]) == (
         13,
         1,
         4,
     )  # LATE, CO10, NO11, NO12
-    assert whole["best"] <= rows["best"].sum()
-    assert whole["baseline_most"] <= rows["baseline_most"].sum()
+    assert whole["highest_actual_rate"] <= rows["highest_actual_rate"].sum()
+    assert whole["highest_baseline_rate"] <= rows["highest_baseline_rate"].sum()
 
 
 @pytest.mark.oracle("property")
 def test_other_names_change_no_number_and_no_word():
-    """Metamorphic relation: every value of the code renamed, in the update and in the baseline; the names sort the
-    other way round."""
+    """Metamorphic relation: every value of the code renamed, in the update and in the baseline. The names alone order
+    equal parts, and the new ones sort the other way round: the rows are compared by name."""
     other_names = dict(zip(ONE_WORD_EACH, ["CIV", "ELE", "HVAC", "MEC", "PIPE", "ROOF"], strict=True))
     rows = by_trade(*one_word_each(SAME_NAMES)).set_index("work_part").rename(index=other_names)
     renamed = by_trade(*one_word_each(other_names)).set_index("work_part")
-    pd.testing.assert_frame_equal(renamed, rows)
+    pd.testing.assert_frame_equal(renamed.sort_index(), rows.sort_index())
 
 
 @pytest.mark.oracle("property")
@@ -358,7 +351,7 @@ def test_an_anonymised_export_keeps_every_word_of_the_comparison():
     tasks, planned = one_word_each(SAME_NAMES)
     tables = [by_trade(tasks, planned), by_trade(tasks), by_trade(tasks, **CLOSED_FOR_FOUR_WEEKS)]
     words = pd.concat(tables, ignore_index=True)["pace_reading"]
-    assert set(words) == set(pace.PARTS_ORDER)
+    assert set(words) == set(PACE_READINGS)
     assert Anonymizer().frame(words.to_frame())["pace_reading"].tolist() == words.tolist()
 
 
@@ -366,7 +359,7 @@ def test_an_anonymised_export_keeps_every_word_of_the_comparison():
 
 
 def _page(folder, monkeypatch) -> AppTest:
-    """Finishes to come on the latest file of ``folder``, against its first one."""
+    """Completion rate on the latest file of ``folder``, against its first one."""
     monkeypatch.setenv("XERSCOPE_DATA", str(folder))
     monkeypatch.delenv("XERSCOPE_BASELINE", raising=False)
     at = read_folder(AppTest.from_file(APP, default_timeout=120).run())
@@ -405,48 +398,55 @@ def test_the_page_reads_the_demo_by_wbs_level_1(sample_dir, monkeypatch):
     """Equivalence class, a file without a task code. Counted in the text of the demo's last file (status date Monday
     2026-10-19 08:00, 7-day week, first start 31 August: 49 days of history for the 56 needed), milestones and LOE
     apart. Due by 16 November: 3 tasks of CIV, 2 of ENG. Finished: none of CIV; ENG on 15 and 28 September and 14
-    October, 2 at best in 28 days; PRC on 25 September and 6 October. Under "Nothing asked", asked - best is 0 for COM
-    and MEC, -2 for PRC."""
+    October, 2 at best in 28 days; PRC on 25 September and 6 October. Total float, 8 hours a day: -72 h for the 2 of
+    ENG, so 2 at 0 or less and -9 days; -24, 544 and 544 h for CIV, so 1 and -3 days; the others have no task asked."""
     at = _page(sample_dir, monkeypatch)
     assert "By part of the work" in [heading.value for heading in at.subheader]
-    assert at.selectbox(key="pace_grouping").label == "Read by"
+    assert at.selectbox(key="pace_grouping").label == "Group by"
     assert at.selectbox(key="pace_grouping").options == ["WBS level 1"]
     assert at.segmented_control(key="pace_weeks").options == ["4 weeks", "8 weeks", "13 weeks"]
     rows = _parts(at)
-    assert [part.split(" · ")[0] for part in rows["work_part"]] == ["CIV", "ENG", "COM", "MEC", "PRC"]
-    assert rows["asked"].tolist() == [3, 2, 0, 0, 0]
-    assert rows["best"].tolist() == [0, 2, 0, 0, 2]
-    assert rows["pace_reading"].tolist() == ["Too early to compare", "Held before"] + ["Nothing asked"] * 3
+    assert [part.split(" · ")[0] for part in rows["work_part"]] == ["ENG", "CIV", "COM", "MEC", "PRC"]
+    assert rows["forecast_finishes"].tolist() == [2, 3, 0, 0, 0]
+    assert rows["no_float_left"].tolist() == [2, 1, 0, 0, 0]
+    assert rows["lowest_total_float_d"].tolist()[:2] == [-9, -3] and rows["lowest_total_float_d"][2:].isna().all()
+    assert rows["highest_actual_rate"].tolist() == [2, 0, 0, 0, 2]
+    assert (
+        rows["pace_reading"].tolist()
+        == ["Within the highest actual rate", "Not enough history"] + ["No finish forecast"] * 3
+    )
 
 
 @pytest.mark.oracle("standard")
 def test_the_page_follows_the_window_picked(sample_dir, monkeypatch):
     """State transition: 4 weeks, 8 weeks, then none picked, which is 4 again. Counted in the same file, by 14
-    December: 5 tasks of CIV, 2 of ENG, 1 of PRC. In 56 days, ENG finished 3 and PRC 2: asked - best is -1 for both."""
+    December: 5 tasks of CIV, 2 of ENG, 1 of PRC. In 56 days, ENG finished 3 and PRC 2. At a total float of 0 or less: 2
+    of ENG, at -72 h; 2 of CIV, at -24 h; the one of PRC, at -72 h."""
     at = _page(sample_dir, monkeypatch)
     _pick_eight_weeks(at)
     rows = _parts(at)
-    assert [part.split(" · ")[0] for part in rows["work_part"]] == ["CIV", "ENG", "PRC", "COM", "MEC"]
-    assert rows["asked"].tolist() == [5, 2, 1, 0, 0]
-    assert rows["best"].tolist() == [0, 3, 2, 0, 0]
+    assert [part.split(" · ")[0] for part in rows["work_part"]] == ["ENG", "CIV", "PRC", "COM", "MEC"]
+    assert rows["forecast_finishes"].tolist() == [2, 5, 1, 0, 0]
+    assert rows["highest_actual_rate"].tolist() == [3, 0, 2, 0, 0]
     at.segmented_control(key="pace_weeks").set_value(None).run()
-    assert _parts(at)["asked"].tolist() == [3, 2, 0, 0, 0]
+    assert _parts(at)["forecast_finishes"].tolist() == [2, 3, 0, 0, 0]
 
 
 @pytest.mark.oracle("standard")
 def test_the_page_reads_by_the_task_code_picked(site_by_trade, monkeypatch):
     """State transition, WBS level 1 then the trade: the values of the first test of this file. By hand, the baseline is
     the first file: it holds the 12 open tasks, due on the working days 1 to 12, inside one window of 20 days, 2 without
-    a trade, 8 of ELE and 2 of CIV. None of those asked is missing from it."""
+    a trade, 8 of ELE and 2 of CIV. None of those asked is missing from it. All have a total float of 0: 8 of ELE come
+    before 2 and 2, which come by name."""
     at = _page(site_by_trade, monkeypatch)
     assert at.selectbox(key="pace_grouping").options == ["WBS level 1", "Trade"]
     assert _parts(at)["work_part"].tolist() == ["(project level)"]
     at.selectbox(key="pace_grouping").set_value("Trade").run()
     rows = _parts(at)
-    assert rows["work_part"].tolist() == [NO_CODE, "ELE", "CIV"]
-    assert rows["last_window"].tolist() == [5, 0, 15]
-    assert rows["baseline_most"].tolist() == [2, 8, 2]
-    assert rows["asked_not_in_baseline"].tolist() == [0, 0, 0]
+    assert rows["work_part"].tolist() == ["ELE", NO_CODE, "CIV"]
+    assert rows["actual_last_4_weeks"].tolist() == [0, 5, 15]
+    assert rows["highest_baseline_rate"].tolist() == [8, 2, 2]
+    assert rows["forecast_not_in_baseline"].tolist() == [0, 0, 0]
 
 
 @pytest.mark.oracle("standard")
@@ -458,7 +458,7 @@ def test_the_page_follows_the_update_picked(site_by_trade, monkeypatch):
     at.selectbox(key="pace_snap").select_index(0).run()
     rows = _parts(at).set_index("work_part")
     assert rows["open_tasks"].to_dict() == {"ELE": 8, "CIV": 2, NO_CODE: 2}
-    assert rows["finished"].tolist() == rows["asked"].tolist() == [0, 0, 0]
+    assert rows["finished"].tolist() == rows["forecast_finishes"].tolist() == [0, 0, 0]
 
 
 @pytest.mark.oracle("standard")
@@ -501,7 +501,7 @@ def test_the_csv_says_what_the_parts_are(site_by_trade, monkeypatch):
     at.selectbox(key="pace_grouping").set_value("Trade").run()
     by_part = [frame for frame in handed_over if "work_part" in frame]
     assert [set(frame["split_by"]) for frame in by_part] == [{"Trade"}]
-    assert by_part[0]["work_part"].tolist() == [NO_CODE, "ELE", "CIV"]
+    assert by_part[0]["work_part"].tolist() == ["ELE", NO_CODE, "CIV"]
 
 
 @pytest.mark.oracle("standard")
@@ -516,7 +516,7 @@ def test_the_picks_are_back_after_a_visit_to_the_gantt(site_by_trade, monkeypatc
     at.session_state[GANTT_ORIGIN] = {"page": left["page"], "title": left["title"], "picks": picks}
     at.switch_page("views/gantt.py").run()
     at.button(key="gantt_back").click().run()
-    assert at.title[0].value == "Finishes to come"
+    assert at.title[0].value == "Completion rate"
     assert at.selectbox(key="pace_grouping").value == "Trade"
     rows = _parts(at).set_index("work_part")
-    assert rows["last_window"].to_dict() == {"ELE": 10, "CIV": 25, NO_CODE: 5}
+    assert rows["actual_last_8_weeks"].to_dict() == {"ELE": 10, "CIV": 25, NO_CODE: 5}

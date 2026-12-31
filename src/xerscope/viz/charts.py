@@ -883,24 +883,24 @@ def build_slip_trend(series: pd.DataFrame) -> go.Figure:
     return figure
 
 
-# --- finishes to come -----------------------------------------------------------------------------
+# --- completion rate ------------------------------------------------------------------------------
 
 # The lines of analysis/against_baseline/completion_rate/past_promises.py, in the order drawn: the finishes made come
 # last, on top.
-# Each differs from the others by its dash or its width, not by its colour alone (WCAG 2.2, 1.4.1). The past promises
+# Each differs from the others by its dash or its width, not by its colour alone (WCAG 2.2, 1.4.1). The past forecasts
 # are faint on purpose, under 3:1: the table below the chart holds their figures (WCAG 2.2, Understanding 1.4.11).
 PROMISE_LINES = {
     "Baseline": dict(line=dict(color=NEUTRAL, width=LINE, dash="dot")),
-    "Promised by a past update": dict(line=dict(color=SERIES[1], width=LINE), opacity=0.6),
-    "Asked by this update": dict(line=dict(color=SERIES[0], width=3, dash="dash")),
+    "Forecast by a past update": dict(line=dict(color=SERIES[1], width=LINE), opacity=0.6),
+    "Forecast by this update": dict(line=dict(color=SERIES[0], width=3, dash="dash")),
     "Finished": dict(line=dict(color=SERIES[0], width=3)),
 }
 
 
 def build_finishes_promised(curves: pd.DataFrame, data_date) -> go.Figure:
-    """Cumulative finishes made, and those each update asked of its next weeks (``past_promises.promise_curves``).
+    """Cumulative finishes made, and those each update forecast in its next weeks (``past_promises.promise_curves``).
 
-    Drawn in steps: a count holds until the next finish, so that a promise leaves the line of the finishes on it.
+    Drawn in steps: a count holds until the next finish, so that a forecast leaves the line of the finishes on it.
     """
     figure = go.Figure()
     for line, look in PROMISE_LINES.items():
@@ -909,7 +909,7 @@ def build_finishes_promised(curves: pd.DataFrame, data_date) -> go.Figure:
             figure.add_trace(_promise_trace(line, update, points, look, showlegend=i == 0))
     _mark_data_date(figure, data_date)
     figure = _with_house_style(figure, "pace_promises", 420, "Finishes, cumulative", x_title="Date")
-    # one line at a time: the past promises have their points on other days
+    # one line at a time: the past forecasts have their points on other days
     figure.update_layout(hovermode="closest", legend_traceorder="reversed")
     figure.update_yaxes(rangemode="tozero")
     return figure

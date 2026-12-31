@@ -398,20 +398,20 @@ SECTION_CAPTIONS: dict[str, str] = {
     ),
     # progress/pace
     "The whole project": (
-        "The finishes this update asks for in the next 4, 8 and 13 weeks, beside what the site finished in as much "
-        "working time and the busiest window of the baseline. Milestones and LOE left out."
+        "The finishes this update forecasts in the next 4, 8 and 13 weeks, beside the actual and the baseline rates "
+        "over as much working time. Milestones and LOE left out."
     ),
     "By part of the work": (
-        "The same comparison for each WBS level 1, or each value of the task code picked in Read by, over the window "
-        "picked. The parts asked for more than they ever did come first."
+        "The same comparison for each WBS level 1, or each value of the task code picked in Group by, over the weeks "
+        "picked. The parts with the most tasks without float come first, then those with the lowest float."
     ),
-    "What past updates promised": (
-        "What each earlier update asked of its next weeks, over what the site then finished, for the window and the "
-        "part picked. A finish reported late was asked and is not counted as done since: it lowers the share."
+    "Forecast against actual finishes": (
+        "What each earlier update forecast for its next weeks, beside what the site then finished, for the weeks and "
+        "the part picked. A finish reported late was forecast and is not counted as made since: it lowers the share."
     ),
-    "The tasks asked for": (
-        "The tasks behind the number asked in the window picked, for the whole project or one part of the table above, "
-        "by finish: those already due come first."
+    "Tasks forecast to finish": (
+        "The tasks behind the number of forecast finishes, for the weeks picked and the whole project or one part of "
+        "the table above, by finish: those already due come first."
     ),
     # report
     "1. Start from a layout": "Your comments are kept when you change layout.",
@@ -453,28 +453,34 @@ OWN_BASELINE = (
     "updates on two baselines are not one trend, and an update without a baseline at hand is left blank."
 )
 
-# What the page Finishes to come does not say, one limit per line of its list.
+# What the page Completion rate does not say, one limit per line: the three to know first, then the others, folded.
+PACE_LIMITS_IN_VIEW = (
+    "A short task counts as much as a long one.",
+    "Above the highest actual rate is often a normal ramp-up.",
+    "The page does not know crews, materials or access.",
+)
 PACE_LIMITS = (
-    '"Held before" is not "feasible": the best window may be other work (design, procurement), a crew that has left, '
-    "or many old finishes typed on one date.",
-    '"Never held" is not "impossible": a second crew holds what one crew could not. The page says what to prove, not '
-    "what will happen.",
-    '"Planned, never held" is often a normal ramp: a site that grows also passes its best so far.',
-    '"Never held, nor planned" by one finish is one finish: the two numbers stand side by side, no margin is applied.',
+    '"Within the highest actual rate" is not "feasible": the busiest past weeks may be other work (design, '
+    "procurement), a crew that has left, or many old finishes typed on one date.",
+    '"Above the highest actual rate" is not "impossible": a second crew can finish what one crew could not. The page '
+    "says what to prove, not what will happen.",
+    '"Above the highest actual and baseline rates" by one finish is one finish: the two numbers stand side by side, no '
+    "margin is applied.",
     "Work added, split finer or renumbered since the baseline adds finishes the baseline does not hold: the column Not "
     "in the baseline counts them.",
-    'A baseline made again recently already holds the wave: it then reads "Planned, never held".',
+    "A baseline made again recently already plans the late work in the weeks to come: they then read as a planned "
+    'ramp, "Above the highest actual rate".',
     "A WBS or a code value renamed since the baseline is another part: the baseline's tasks deleted since stay under "
-    'the old name and count in no part shown. The part can then read "Never held, nor planned" though the baseline had '
-    "planned it: read the whole project too.",
+    'the old name and count in no part shown. The part can then read "Above the highest actual and baseline rates" '
+    "though the baseline had planned it: read the whole project too.",
     "The average runs from the first actual start: one task started long before the others lowers it.",
-    "Finishes are not equal: a trade that closes many short tasks counts more than one that closes a few long ones.",
     "The past is read from the actual dates of the update shown: a date rewritten or a task deleted changes it.",
-    "A window is measured on the project calendar; the dates are P6's, each on its task's own calendar. A finish dated "
-    "in the time off right after the status date (a Saturday, after a Friday evening) is asked, but no window of equal "
-    "working time that starts there holds it: with such finishes, even a plan kept to the day can read "
-    '"Never held, nor planned".',
-    "The limits of ten finishes and two windows of history, and the words, are xerscope's: no source gives them.",
+    "The weeks are measured on the project calendar; the dates are P6's, each on its task's own calendar. A finish "
+    "dated in the time off right after the status date (a Saturday, after a Friday evening) is a forecast finish, but "
+    "no period of equal working time that starts there includes it: with such finishes, even a plan kept to the day "
+    'can read "Above the highest actual and baseline rates".',
+    "The limits of ten finishes and of a history twice the weeks to come, and the words, are xerscope's: no source "
+    "gives them.",
     "Nothing published shows that using this reading shortens a project.",
 )
 
@@ -1193,58 +1199,63 @@ READINGS: dict[str, Reading] = {
     ),
     "pace_windows": Reading(
         how=(
-            "One row per window to come. Asked: the open tasks this update forecasts to finish in it. Last window, "
-            "Average, Best so far: the finishes made in windows of as much working time of the project calendar, so a "
-            "shutdown to come shortens the past windows too. Baseline's most: the busiest window of the whole "
-            "baseline. Asked / average is blank with less history than twice the window."
+            "One row per number of weeks to come. Forecast finishes: every open task this update forecasts to finish "
+            "by then, whatever its baseline date. The actual rates are the finishes made in as much working time of "
+            "the project calendar, so a shutdown to come shortens the past periods too. Highest baseline rate: the "
+            "busiest period of the whole baseline. PPC & progress gives other counts for the next four weeks: it "
+            "counts the finishes the baseline dates in them."
         ),
         meaning=(
-            "Held before: the site already finished as many. Planned, never held: more than it ever did, no more than "
-            "the baseline planned at its busiest, often a normal ramp. Never held, nor planned: more than both. "
-            "Never held: no baseline to tell a ramp from a wave. The two Too ... to compare: the site has less history "
-            "than twice the window, or fewer than ten finishes were asked or made."
+            "Within the highest actual rate: the site already finished as many. Above the highest actual rate: more "
+            "than it ever did, no more than the baseline planned at its busiest, often a normal ramp-up. Above the "
+            "highest actual and baseline rates: more than both. Not enough history: the site started less than twice "
+            "these weeks ago. Fewer than 10 finishes were forecast or made: too few to compare. PASEG v6.1, 10.4.8, "
+            'compares these rates to find a "bow wave", tasks that "continually slip into the future". The page shows '
+            "what to compare; it does not declare one."
         ),
         conclude=(
-            "for a window never held, ask what will be different: a second crew, another sequence, a later date. When "
-            "it was not planned either, look first at the finishes that are not in the baseline."
+            'when the forecast is much higher than the actual rates, "a closer look should be taken at the type of '
+            'tasks that are scheduled" (NASA Schedule Management Handbook, 7.3.3.1.2). Then ask what will be '
+            "different: a second crew, another sequence, a later date. Above the baseline rate too, look first at the "
+            "finishes that are not in the baseline."
         ),
         source=(
-            "GAO-16-89G p. 144 and NDIA PASEG v6.1 10.4.8 for the comparison with the average; the best window, the "
-            "baseline's most, the limits of ten finishes and two windows and the words are xerscope's "
-            "(docs/formulas.md §4)."
+            "GAO-16-89G p. 144, NDIA PASEG v6.1 10.4.8 and the NASA Schedule Management Handbook 7.3.3.1.2 for the "
+            "comparison with the past rate; the highest rates, the limits of ten finishes and of twice the weeks, and "
+            "the words are xerscope's (docs/formulas.md §4)."
         ),
     ),
     "pace_parts": Reading(
         how=(
             "One row per part of the work, each compared with its own past and its own share of the baseline, over the "
-            "window picked. A task of the baseline counts in the part it has in this update, or in the baseline's file "
-            "when it was deleted since. By word: never held first, nothing asked last; under one word, the part "
-            "furthest above its best comes first."
+            "weeks picked. A task of the baseline counts in the part it has in this update, or in the baseline's file "
+            "when it was deleted since. The parts with the most tasks at a total float of 0 or less come first, then "
+            "those with the lowest total float, blank last."
         ),
         meaning=(
-            "The total hides the trade to call: a part that ends makes up for one that must double. The words are "
-            "those of the table above. The best windows of the parts need not be the same weeks, so they do not add "
-            "up to the project's."
+            "The first rows are where a late finish may move the project's; the order does not say who will be late. "
+            "The words are those of the table above. The highest rates of the parts need not be in the same weeks, so "
+            "they do not add up to the project's."
         ),
         conclude=(
-            "for the first rows, read Not in the baseline before you call the trade: work added since may explain the "
-            "gap. Planned, never held is a ramp the plan always asked for: ask whether the crews are ready."
+            "pick one of the first rows in Part of the work and read its tasks by total float. Where it is above its "
+            "highest actual rate, read Not in the baseline too: work added since may explain the gap."
         ),
         source=(
-            "Gabai et al. 2026 (IGLC 34) for a pace read phase by phase; the parts, their order and the words are "
-            "xerscope's (docs/formulas.md §4)."
+            "Gabai et al. 2026 (IGLC 34) for a rate read phase by phase; the total float is P6's; the parts, their "
+            "order and the words are xerscope's (docs/formulas.md §4)."
         ),
     ),
     "pace_promises": Reading(
         how=(
-            "The thick line adds up the finishes made. Each thin line is what one earlier update asked for, from its "
-            "status date to the end of its window: it starts on the finishes made then, and those already due stand at "
-            "that date. Dashed: what this update asks for. Dotted: the baseline. At most eight earlier updates are "
-            "drawn, the first and the latest among them; the table under the chart holds them all."
+            "The thick line adds up the finishes made. Each thin line is what one earlier update forecast, from its "
+            "status date to the end of its weeks: it starts on the finishes made then, and those already due stand at "
+            "that date. Dashed: what this update forecasts. Dotted: the baseline. At most eight earlier updates are "
+            "drawn, the first and the latest among them; the table under the chart has them all."
         ),
         meaning=(
-            "A thin line above the thick one asked for more than the site then finished. A promise that leaves the "
-            "line of the finishes with the same slope each month was never kept."
+            "A thin line above the thick one forecast more than the site then finished. When the thin lines leave the "
+            "line of the finishes with the same slope each month, no forecast was met."
         ),
         conclude="when the dashed line climbs as the thin ones did, ask what is different before you accept it.",
         source=(
@@ -1254,24 +1265,26 @@ READINGS: dict[str, Reading] = {
     ),
     "pace_promises_table": Reading(
         how=(
-            "One row per earlier update, oldest first. Asked: the open tasks it forecast to finish by the end of its "
-            "window. Done since: the tasks this update says finished in that window, blank while it is not over. "
-            "Asked is blank when that update did not hold the code of the part picked. A WBS or a code value renamed "
-            "since that update is another part: the update then reads 0 asked under the new name, whatever it asked "
-            "under the old one."
+            "One row per earlier update, oldest first. Forecast finishes: the open tasks it forecast to finish by the "
+            "end of its weeks. Actual finishes: the tasks this update says finished in those weeks, blank while they "
+            "are not over. The forecast is blank when that update did not have the code of the part picked. A WBS or "
+            "a code value renamed since that update is another part: the update then reads 0 forecast under the new "
+            "name, whatever it forecast under the old one."
         ),
         meaning=(
-            "Done / asked compares two counts. It is not a PPC, which follows the tasks promised one by one: a finish "
-            "nobody had asked for counts too, so it can pass 100 %."
+            "Actual / forecast compares two counts, so it can pass 100 %: every finish counts, forecast or not. The "
+            "Current Execution Index (CEI) of PASEG v6.1, 10.4.5, is another figure: it counts only the tasks "
+            'forecast, "the number of those tasks that actually did finish". It is no PPC either, which follows the '
+            "commitments one by one."
         ),
-        conclude="when a share is low, look first for finishes reported late, then ask what held the others back.",
-        source="xerscope (docs/formulas.md §4).",
+        conclude="when a share is low, look first for finishes reported late, then ask what delayed the others.",
+        source="xerscope (docs/formulas.md §4); NDIA PASEG v6.1 10.4.5 for the CEI, which this is not.",
     ),
     "pace_asked": Reading(
         how=(
-            "One row per open task this update forecasts to finish by the end of the window, milestones and LOE left "
-            "out: as many rows as Asked in the tables above. Already due: the finish is on or before the status date. "
-            "Population, step by step says what was left out, and opens the tasks in the Gantt."
+            "One row per open task this update forecasts to finish by the end of the weeks picked, milestones and LOE "
+            "left out: as many rows as Forecast finishes in the tables above. Already due: the finish is on or before "
+            "the status date. Population, step by step says what was left out, and opens the tasks in the Gantt."
         ),
         conclude=(
             "go through the list with the trade, the tasks already due first: they are open and need a new date. Then "

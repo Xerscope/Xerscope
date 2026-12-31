@@ -75,7 +75,7 @@ Tableau 1. Ce que lit chaque famille de chiffres
 | Analyse des retards | deux mises à jour, leur journal des modifications et leur recalcul ; la série pour le tableau de toutes les mises à jour | Analyse des retards |
 | Valeur acquise et Earned Schedule (méthode du délai acquis) | une mise à jour et sa Baseline ; la série pour les gains hebdomadaires | Valeur acquise et Earned Schedule |
 | Tendance des jalons | la série | Tendance des jalons |
-| PPC (Percent Plan Complete, pourcentage du plan réalisé) et avancement | deux mises à jour consécutives ; des mises à jour antérieures pour le lookahead (horizon à court terme) ; la Baseline pour les heures acquises ; une mise à jour et sa Baseline pour les fins à venir | PPC et avancement |
+| PPC (Percent Plan Complete, pourcentage du plan réalisé) et avancement | deux mises à jour consécutives ; des mises à jour antérieures pour le lookahead (horizon à court terme) ; la Baseline pour les heures acquises ; une mise à jour et sa Baseline pour le rythme d'achèvement | PPC et avancement |
 | Chiffres de la page Overview | la série | Chiffres des pages Overview et Gantt |
 | Chiffres du Gantt et champ Ask (Interroger) | une mise à jour, sa Baseline et une mise à jour de comparaison | Chiffres des pages Overview et Gantt, Ask |
 
@@ -2396,40 +2396,49 @@ flowchart TD
 - **Code** : `analysis/updates/progress.py`, `date_variances`, `moved_variances`.
 - **Pour approfondir** : Formules 1.1 à 1.4 ; Formules 4.
 
-### Fins à venir
+### Rythme d'achèvement
 
-- **Identifiant** : `pace_of_project` : `asked`, `already_due`, `asked_not_in_baseline`,
-  `last_window`, `average`, `best`, `baseline_most`, `asked_ratio`, `pace_reading`.
-- **Affichage** : page **Finishes to come** (Fins à venir), la phrase et la section **The whole
+- **Identifiant** : `pace_of_project` : `forecast_finishes`, `already_due`, `forecast_not_in_baseline`,
+  `actual_last_weeks`, `average_actual_rate`, `highest_actual_rate`, `highest_baseline_rate`,
+  `forecast_ratio`, `pace_reading` ; `pace_by_part` ajoute `no_float_left` et `lowest_total_float_d`.
+- **Affichage** : page **Completion rate** (Rythme d'achèvement), la phrase et la section **The whole
   project** (Le projet entier) ; section **By part of the work** (Par partie des travaux) pour les
-  mêmes colonnes par WBS de niveau 1 ou par code d'activité ; téléchargements **Download CSV**
-  (Télécharger le CSV) et **Download the parts (CSV)** (Télécharger les parties). La section **What past
-  updates promised** (Ce que les mises à jour passées ont promis) donne, par mise à jour précédente,
-  `finished_then`, `asked`, `done` et `kept_pct`, avec **Download the promises (CSV)** (Télécharger les
-  promesses). La section **The tasks asked for** (Les tâches demandées) liste les activités que `asked`
-  compte, avec ses étapes et **Download the tasks (CSV)** (Télécharger les tâches).
-- **Formule** : pour chaque fenêtre de 4, 8 et 13 semaines calendaires après la Data Date, `asked`
-  est le nombre d'activités non terminées dont le Finish tombe au plus tard à sa fin. `best` est le
-  plus grand nombre de fins réelles dans une fenêtre passée de même temps ouvré sur le calendrier du
-  projet, `baseline_most` le plus grand nombre de fins de la Baseline dans une telle fenêtre, sur
-  toute la Baseline. `average` est terminées × temps ouvré de la fenêtre / temps ouvré depuis le
-  premier début réel, et `asked_ratio` est `asked` / `average`. Pour une mise à jour précédente, `done`
-  est le nombre de fins réelles que cette mise à jour date dans la fenêtre de l'autre, et `kept_pct` =
-  100 × `done` / `asked` : deux comptes, pas un PPC.
+  mêmes colonnes par WBS de niveau 1 ou par code d'activité, avec **Total float ≤ 0** (Marge totale
+  ≤ 0) et **Lowest total float (wd)** (Marge totale la plus basse, jo), qui classent les parties ;
+  téléchargements **Download CSV** (Télécharger le CSV) et **Download the parts (CSV)** (Télécharger les
+  parties), qui seuls contiennent `already_due` et `forecast_ratio`. La section **Forecast against
+  actual finishes** (Fins prévues et fins réelles) donne, par mise à jour précédente, `finished_then`,
+  `forecast_finishes`, `actual_finishes` et `actual_forecast_pct`, avec **Download the past forecasts
+  (CSV)** (Télécharger les prévisions passées). La section **Tasks forecast to finish** (Tâches dont la
+  fin est prévue) liste les activités que `forecast_finishes` compte, avec ses étapes et **Download the
+  tasks (CSV)** (Télécharger les tâches).
+- **Formule** : pour les 4, 8 et 13 semaines calendaires après la Data Date, `forecast_finishes` est le
+  nombre d'activités non terminées dont le Finish tombe au plus tard à leur fin. `highest_actual_rate`
+  est le plus grand nombre de fins réelles dans une période passée de même temps ouvré sur le calendrier
+  du projet, `highest_baseline_rate` le plus grand nombre de fins de la Baseline dans une telle période,
+  sur toute la Baseline. `average_actual_rate` est terminées × temps ouvré de ces semaines / temps ouvré
+  depuis le premier début réel, et `forecast_ratio` est `forecast_finishes` / `average_actual_rate`.
+  Pour une mise à jour précédente, `actual_finishes` est le nombre de fins réelles que cette mise à jour
+  date dans les semaines de l'autre, et `actual_forecast_pct` = 100 × `actual_finishes` /
+  `forecast_finishes` : deux comptes, ni un CEI ni un PPC. `no_float_left` compte les fins prévues dont
+  la marge totale dans le fichier est de 0 ou moins.
 - **Entonnoir** : activités de la mise à jour (30) → hors jalons et Level of Effort (25) → non
   terminées (19) → comptées : Finish dans les 4 semaines (5). Sur les 25, 5 sont finies au plus tard
   à la Data Date et 1 a une fin réelle plus tardive, que la page compte à part.
-- **Cible et statut** : aucune ; `pace_reading` est un mot, pas un statut. `Held before` (déjà tenu)
-  quand `asked` ne dépasse pas `best`, `Planned, never held` (prévu, jamais tenu) quand il ne
-  dépasse pas `baseline_most`, `Never held, nor planned` (ni tenu, ni prévu) au-dessus des deux. La
-  démonstration donne 5 demandées, 4 au mieux et 7 dans la Baseline, et affiche `Too early to
-  compare` (trop tôt pour comparer) : 49 wd d'historique, et deux fois la fenêtre font 56.
-- **Prérequis** : une mise à jour avec une Data Date ; une Baseline pour `baseline_most` et
-  `asked_not_in_baseline`, vides sans elle. Sans Baseline, plus que `best` donne `Never held`
-  (jamais tenu). Une comparaison demande un historique de deux fois la fenêtre, et dix fins
-  demandées et dix faites.
-- **Source** : GAO-16-89G, page 144, et NDIA PASEG v6.1, 10.4.8, pour la comparaison avec la
-  moyenne ; xerscope pour la meilleure fenêtre, le plus de la Baseline, les mots et leurs limites.
+- **Cible et statut** : aucune ; `pace_reading` est un mot, pas un statut. `Within the highest actual
+  rate` (dans le rythme déjà atteint) quand la prévision ne dépasse pas `highest_actual_rate`, `Above the
+  highest actual rate` (au-dessus du rythme déjà atteint) quand elle ne dépasse pas
+  `highest_baseline_rate`, `Above the highest actual and baseline rates` (au-dessus des rythmes réel et
+  Baseline) au-dessus des deux. La démonstration donne 5 prévues, 4 au plus et 7 dans la Baseline, et
+  affiche `Not enough history` (historique trop court) : 49 wd d'historique, et deux fois les quatre
+  semaines font 56.
+- **Prérequis** : une mise à jour avec une Data Date ; une Baseline pour `highest_baseline_rate` et
+  `forecast_not_in_baseline`, vides sans elle. Sans Baseline, plus que `highest_actual_rate` donne
+  `Above the highest actual rate; no baseline` (au-dessus du rythme déjà atteint ; pas de Baseline). Une
+  comparaison demande un historique de deux fois les semaines à venir, et dix fins prévues et dix faites.
+- **Source** : GAO-16-89G, page 144, et NDIA PASEG v6.1, 10.4.8, pour les termes et la comparaison avec
+  le rythme passé ; xerscope pour les rythmes les plus hauts, l'ordre des parties, les mots et leurs
+  limites.
 - **Code** : `analysis/against_baseline/completion_rate/pace.py`, `pace_of_project`, `pace_by_part`,
   `pace_reading` ; `analysis/against_baseline/completion_rate/asked_finishes.py`, `finishes_asked_funnel` ;
   `analysis/against_baseline/completion_rate/past_promises.py`, `past_promises`, `promise_curves` ;

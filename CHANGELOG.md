@@ -141,6 +141,13 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   running it twice. No figure changes.
 - Debug no longer compares the assignment dates again after the Integrity checks did (INT-03): the table is kept with
   the update. No figure changes.
+- Finishes to come is now **Completion rate**, in the terms of NDIA PASEG v6.1, 10.4.8: forecast finishes, highest and
+  average actual rate, highest baseline rate, actual / forecast (which is not the CEI: it counts every finish). No count
+  changes; the page keeps its address, and the CSV files take the new names. The parts of the work come by the number
+  of forecast finishes with a total float of 0 or less, then by the lowest total float, two new columns. One sentence
+  follows the weeks picked and says what came of the last forecast that is over. The tasks show their % complete, with
+  the button to the Gantt above the table; the chart of the past forecasts is drawn for one part only; three limits
+  stay in view, the others are folded. The ratio to the average and the finishes already due are in the CSV only.
 
 ### Fixed
 
