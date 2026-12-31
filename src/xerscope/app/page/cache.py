@@ -48,6 +48,14 @@ def memo(key: tuple, function, *arguments, keep: bool = True, baseline: bool = T
     return value
 
 
+def drop_memo(name: str) -> None:
+    """Drop every value cached for the analysis ``name``, the first part of its key, whatever it was computed on."""
+    cache = st.session_state.get("_memo", {})
+    start = len(data_identity(False))
+    for full_key in [full_key for full_key in cache if full_key[start : start + 1] == (name,)]:
+        del cache[full_key]
+
+
 def project_point(snapshot: Snapshot) -> EvPoint | None:
     """Return the earned value of the whole project as Earned value reads it, None without baseline hours."""
     own = baseline_for(snapshot)

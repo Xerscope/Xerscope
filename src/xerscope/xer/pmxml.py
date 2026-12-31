@@ -23,7 +23,7 @@ the file is then read from the disk piece by piece.
 from __future__ import annotations
 
 import re
-import xml.etree.ElementTree as ET  # nosec B405 - parses an export the user chose, no entity expansion in 3.x defaults
+import xml.etree.ElementTree as ET  # nosec B405 - index_pmxml refuses a DOCTYPE: no entity is declared
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -220,6 +220,10 @@ class _IndexPass:
         if self.depth < 3 or self.closing_spans or self.depth == self.calendar_depth:
             self._close(self.local_name(name), self.parser.CurrentByteIndex)
 
+    def refuse_doctype(self, *_declaration: object) -> None:
+        """P6 writes no DOCTYPE: without one the file declares no entity, whatever Expat would expand."""
+        raise XerError(f"{self.source}: not a P6 XML export (it declares a DOCTYPE)")
+
     def _open(self, tag: str, position: int) -> None:
         """A tag opens at ``position``, ``self.depth`` elements around it."""
         self._end_closing_spans(position)
@@ -362,10 +366,13 @@ def _index_by_parsing(data: bytes | DiskFile, source: str) -> PmxmlIndex:
     index_pass = _IndexPass(parser, source)
     parser.StartElementHandler = index_pass.start_element
     parser.EndElementHandler = index_pass.end_element
+    parser.StartDoctypeDeclHandler = index_pass.refuse_doctype
     try:
         for first_byte in range(0, len(data), PARSE_CHUNK_BYTES):
             parser.Parse(data[first_byte : first_byte + PARSE_CHUNK_BYTES], False)
         parser.Parse(b"", True)
+    except XerError:  # a refusal of the handlers, a ValueError itself: kept as it reads
+        raise
     except (expat.ExpatError, LookupError, ValueError) as exc:  # the last two: an encoding Python cannot read
         raise XerError(f"{source}: not a readable P6 XML file ({exc})") from exc
     except OSError as exc:
@@ -600,7 +607,8 @@ def _task_row(activity: ET.Element, namespace: str, proj_id: str, project_node_i
         "task_name": text_of("Name"),
         "task_type": ACTIVITY_TYPE.get(text_of("Type"), text_of("Type")),
         "status_code": ACTIVITY_STATUS.get(text_of("Status"), text_of("Status")),
-        "complete_pct_type": PERCENT_COMPLETE_TYPE.get(text_of("PercentCompleteType"), ""),
+        # a name with no XER code is passed on, for the model to say it
+        "complete_pct_type": PERCENT_COMPLETE_TYPE.get(text_of("PercentCompleteType"), text_of("PercentCompleteType")),
         "phys_complete_pct": _percent(text_of("PhysicalPercentComplete")),
         "target_drtn_hr_cnt": text_of("PlannedDuration"),
         "remain_drtn_hr_cnt": text_of("RemainingDuration"),
@@ -761,4 +769,4 @@ def read_pmxml_baseline(
         "RSRC": resources,
     }
     frames = {name: pd.DataFrame(rows).astype(str) for name, rows in tables.items() if rows}
-    return RawXer(tables=frames, source=source, warnings=notes)
+    return RawXer(tables=frames, source=source, warnings=notes, from_xml=True)

@@ -659,3 +659,30 @@ def test_a_valid_export_is_parsed_once(monkeypatch):
     monkeypatch.setattr(pmxml.ET, "XMLParser", lambda: parsers.append(1) or xml_parser())
     raw = read_pmxml_baseline(data, "export.xml", "500", index)
     assert len(parsers) == 1 and not [note for note in raw.warnings if REPLACED in note]
+
+
+@pytest.mark.oracle("standard")
+def test_a_percent_complete_type_without_an_xer_code_is_named():
+    """P6 EPPM web services, Activity, PercentCompleteType: 'Physical', 'Duration', 'Units' or
+    'Scope'; Scope has no XER code here, so it reads as the physical % and says so."""
+    scoped = activity("A1", "11", "2026-03-02T08:00:00", "2026-03-06T17:00:00", 40, PercentCompleteType="Scope")
+    snapshot = build_snapshot(read_pmxml_baseline(pmxml_bytes([baseline("101", "B1", [scoped])]), "b.xml"))
+    assert any("'Scope' is not a P6 code" in warning for warning in snapshot.warnings), snapshot.warnings
+    assert not any("SCHEDOPTIONS" in warning for warning in snapshot.warnings)  # an XML export has none
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "doctype",
+    [
+        "<!DOCTYPE APIBusinessObjects>",
+        '<!DOCTYPE APIBusinessObjects [<!ENTITY a "ha"><!ENTITY b "&a;&a;">]>',
+        '<!DOCTYPE APIBusinessObjects SYSTEM "file:///nowhere.dtd">',
+    ],
+    ids=["bare", "entities", "external"],
+)
+def test_a_doctype_is_refused(doctype):
+    """P6 writes no DOCTYPE: refusing one leaves no entity to expand, whatever the Expat version."""
+    data = pmxml_bytes([baseline("101", "B1", [])]).replace(b"?>", b"?>" + doctype.encode(), 1)
+    with pytest.raises(XerError, match=r"^b\.xml: not a P6 XML export \(it declares a DOCTYPE\)$"):
+        index_pmxml(data, "b.xml")

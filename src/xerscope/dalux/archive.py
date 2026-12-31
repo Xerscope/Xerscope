@@ -7,11 +7,13 @@ So the XML parts are read here first, as a stream, and only the parts counted ar
 
 from __future__ import annotations
 
+import itertools
 import lzma
 import re
 import zipfile
 import zlib
 from collections import Counter
+from collections.abc import Iterator
 from io import BytesIO
 from pathlib import Path
 from xml.parsers import expat  # nosec B407 - a DOCTYPE is refused (_refuse_doctype): no entity to expand
@@ -31,6 +33,9 @@ UNREADABLE = (
 )
 MAX_UNPACKED_BYTES = 500_000_000  # an XLSX is a zip: what it unpacks to is bounded before it is read
 MAX_CELLS = 5_000_000  # every sheet together: 100,000 items of 50 columns
+# Every XML element of every part together: each costs a call while it is counted. An ordinary cell is three or
+# four (c, is, t; c, v and its shared si, t), so this leaves the cell bound the one that is met.
+MAX_ELEMENTS = 4 * MAX_CELLS
 # Characters of text in the parts, and shown by the cells through shared texts. A character costs up to 8 bytes
 # while the file is read (measured), so 50 million are about 0.5 GB of the app's 2 GB. The digits of numbers
 # count; the blanks that indent the XML, outside every value, do not.
@@ -48,7 +53,8 @@ class _Part:
     ``cells`` is never below what the reader fills.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, elements: Iterator[int]) -> None:
+        self.elements = elements  # the elements opened before, in this part and the parts before it
         self.last_row = self.unnumbered_rows = 0
         self.last_column = self.unnumbered_cells = self.widest_unnumbered = 0
         self.characters = 0  # every character of text in the part, indentation apart
@@ -64,7 +70,8 @@ class _Part:
         return (self.last_row + self.unnumbered_rows) * (self.last_column + self.widest_unnumbered)
 
     def start(self, tag: str, attributes: dict[str, str]) -> None:
-        """Count a row, a cell or a shared text that opens."""
+        """Count an element, and a row, a cell or a shared text that opens."""
+        self._count_element()
         name = tag.rpartition(":")[2]
         self.open_values += name in _VALUE_TAGS  # True counts as one
         if name == "row":
@@ -76,6 +83,11 @@ class _Part:
             self.text_lengths.append(0)
         elif name == "v" and self.is_shared_text:
             self.value = []
+
+    def _count_element(self) -> None:
+        """Refuse the element past ``MAX_ELEMENTS``."""
+        if next(self.elements) >= MAX_ELEMENTS:
+            raise DaluxError(f"the file has more than {MAX_ELEMENTS:,} XML elements")
 
     def _row(self, number: str | None) -> None:
         self.unnumbered_cells = 0
@@ -131,9 +143,9 @@ def _refuse_doctype(*_declaration: object) -> None:
     raise DaluxError("not a readable XLSX file (it declares a DOCTYPE)")
 
 
-def _counted(archive: zipfile.ZipFile, entry: zipfile.ZipInfo) -> _Part | None:
+def _counted(archive: zipfile.ZipFile, entry: zipfile.ZipInfo, elements: Iterator[int]) -> _Part | None:
     """Return the counts of one entry, None when it is no well-formed XML (a picture)."""
-    part = _Part()
+    part = _Part(elements)
     parser = expat.ParserCreate()
     parser.StartElementHandler, parser.EndElementHandler = part.start, part.end
     parser.CharacterDataHandler = part.text
@@ -176,7 +188,8 @@ def _check_entries(archive: zipfile.ZipFile) -> None:
 
 def _checked_copy(archive: zipfile.ZipFile) -> BytesIO:
     """Return a workbook that holds the XML parts of ``archive``, each counted, and nothing else."""
-    counted = [(entry, _counted(archive, entry)) for entry in archive.infolist()]
+    elements = itertools.count()
+    counted = [(entry, _counted(archive, entry, elements)) for entry in archive.infolist()]
     _check_size([part for _, part in counted if part is not None])
     copy = BytesIO()
     with zipfile.ZipFile(copy, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as checked:

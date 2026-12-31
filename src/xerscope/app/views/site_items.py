@@ -15,14 +15,16 @@ from xerscope.analysis.site.site_alerts import (
 from xerscope.analysis.site.site_links import LINKED, NOT_LINKED, TO_CONFIRM
 from xerscope.app.base import ui
 from xerscope.app.base.session import content_sha256
-from xerscope.app.page.cache import memo
-from xerscope.app.page.downloads import csv_download, download_text
+from xerscope.app.page.cache import drop_memo, memo
+from xerscope.app.page.downloads import anonymous_exports, built_download, download_text
 from xerscope.app.page.state import open_in_gantt, page_header, require_store
 from xerscope.config import DEFAULT_SETTINGS
 from xerscope.dalux import DaluxExport, load_columns, read_dalux_export, template_text
+from xerscope.export import csv_bytes
 
 EXPORT, COLUMN_FILE = "site_export", "site_columns"  # uploads kept while other pages are visited: (name, bytes)
 MAX_DAYS = "site_max_open_days"
+BUILT_CSV = "site_items_built"  # the CSV of every item, once built
 ALERT_COLUMNS = [
     "alert",
     "note",
@@ -49,10 +51,19 @@ def _keep(name: str) -> None:
     """Keep the file just uploaded, or forget it when it was removed: a widget's value goes with its page."""
     upload = st.session_state[f"{name}_upload"]
     st.session_state[name] = (upload.name, upload.getvalue()) if upload is not None else None
+    _drop_read(name)
 
 
 def _forget(name: str) -> None:
     st.session_state[name] = None
+    _drop_read(name)
+
+
+def _drop_read(name: str) -> None:
+    """Drop what was made from the export once it is removed or replaced: its items name rooms and people's words."""
+    if name == EXPORT:
+        drop_memo("site_items")
+        st.session_state.pop(BUILT_CSV, None)
 
 
 def _uploader(name: str, label: str, suffix: str, help_text: str) -> tuple[str, bytes] | None:
@@ -112,8 +123,11 @@ def _shown(rows, items):
     return by_activity(rows, latest).merge(items[["row", "subject"]], on="row")
 
 
-def show_alerts(found: SiteAlerts, items) -> None:
-    """Show the alerts, then the CSV of every item, which holds no subject."""
+def show_alerts(found: SiteAlerts, items, built_for: tuple) -> None:
+    """Show the alerts, then the button that builds the CSV of every item, which holds no subject.
+
+    Built on request: an item has one row per candidate task, so the table can be items times tasks.
+    """
     ui.section("Alerts")
     ui.table(
         _shown(found.rows[found.rows["alert"] != ""], items),
@@ -124,12 +138,20 @@ def show_alerts(found: SiteAlerts, items) -> None:
         open_task=partial(open_in_gantt, snapshot=latest),
         empty="No alert among the items that could be judged; the count Not judged says how many could not.",
     )
-    csv_download(
-        by_activity(found.rows, latest),
-        f"site_items_{ui.stamp(latest.data_date)}.csv",
+    built_download(
+        BUILT_CSV,
+        built_for,
+        "Build the CSV of every item",
         "Download every item (CSV)",
+        f"site_items_{ui.stamp(latest.data_date)}.csv",
+        "text/csv",
+        lambda: csv_bytes(by_activity(found.rows, latest)),
+        lambda anonymous: anonymous.csv(by_activity(found.rows, latest)),
+        [latest.source],
         key="site_items_csv",
-        sources=[latest.source],
+        build_key="site_csv_build",
+        icon=":material/table:",
+        help_text="One row per item and candidate task, without the subject of the item.",
     )
 
 
@@ -208,15 +230,16 @@ if export_file is None:
     st.info("Upload a Dalux export to compare it with the latest update.")
     st.stop()
 
+read_key = (
+    "site_items",
+    export_file[0],
+    content_sha256(export_file[1]),
+    column_file and content_sha256(column_file[1]),
+    max_open_days,
+)
 try:
     export, found = memo(
-        (
-            "site_items",
-            export_file[0],
-            content_sha256(export_file[1]),
-            column_file and content_sha256(column_file[1]),
-            max_open_days,
-        ),
+        read_key,
         _read,
         export_file,
         column_file,
@@ -232,5 +255,5 @@ except ValueError as error:
 for warning in export.warnings + found.warnings:
     st.warning(ui.md_text(warning), icon=":material/warning:")
 show_counts(export, found, max_open_days)
-show_alerts(found, export.items)
+show_alerts(found, export.items, (read_key, latest.project_id, anonymous_exports()))
 show_rest(found, export.items)

@@ -124,13 +124,18 @@ def _date_formats(dates: dict, name: str) -> tuple[str, ...]:
 
 
 def _check_date_format(date_format: str, name: str) -> None:
-    """Refuse a format that reads no date, not even the one it writes: a code twice, a stray %."""
+    """Refuse a format that reads no date, not even the one it writes (a code twice, a stray %), or not a full one.
+
+    ``strptime`` fills what a format lacks with 1900-01-01: "%d/%m" would date every item 1900.
+    """
     if len(date_format) > MAX_DATE_FORMAT_CHARS:
         raise DaluxError(f"{name}: a date format has more than {MAX_DATE_FORMAT_CHARS} characters")
     try:
-        dt.datetime.strptime(A_DATE.strftime(date_format), date_format)
+        read_back = dt.datetime.strptime(A_DATE.strftime(date_format), date_format)
     except (ValueError, re.error) as error:
         raise DaluxError(f"{name}: date format {date_format!r} cannot be read: {error}") from None
+    if read_back.date() != A_DATE.date():
+        raise DaluxError(f"{name}: date format {date_format!r} gives no full date (day, month and year)")
 
 
 def _check_keys(data: dict, name: str) -> None:

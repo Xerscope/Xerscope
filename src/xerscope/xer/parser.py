@@ -21,6 +21,7 @@ of the file size (tests/test_audit_edges_xer.py measures it).
 
 from __future__ import annotations
 
+import codecs
 from collections import Counter
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
@@ -44,6 +45,12 @@ MAX_PADDED_CELLS = 20_000_000
 INTERNED_PER_TABLE = 1 << 16  # distinct cell values shared per table before interning stops adding
 
 
+# what each lossy encoding of ``decode_xer`` says of the file
+LOSSY = {
+    "utf-8 (lossy)": "not valid UTF-8 after its byte order mark",
+    "cp1252 (lossy)": "neither UTF-8 nor Windows-1252",
+}
+
 Columns = Collection[str] | None  # columns to keep from a table, None for all
 
 
@@ -61,6 +68,7 @@ class RawXer:
     warnings: list[str] = field(default_factory=list)
     header: list[str] = field(default_factory=list)  # ERMHDR fields after the tag
     ended: bool = True  # the %E line was read; False for a file cut short (build_snapshot refuses it)
+    from_xml: bool = False  # tables read from a P6 XML export, which has no SCHEDOPTIONS
 
     def table(self, name: str) -> pd.DataFrame:
         """Return a table, or an empty frame if the export does not contain it."""
@@ -71,7 +79,8 @@ def decode_xer(data: bytes) -> tuple[str, str]:
     """The text of an XER file and the encoding that read it.
 
     A UTF-16 or UTF-32 byte order mark is honoured (``XerError`` names the encoding when the
-    bytes do not decode as it); otherwise UTF-8, then cp1252, which decodes any byte sequence.
+    bytes do not decode as it); a UTF-8 one too, the bytes that do not decode replaced. Without a
+    mark: UTF-8, then cp1252, which decodes any byte sequence.
     """
     for bom, encoding in WIDE_BOMS:
         if data.startswith(bom):
@@ -81,12 +90,22 @@ def decode_xer(data: bytes) -> tuple[str, str]:
                 raise XerError(
                     f"file starts with a {encoding.upper()} byte order mark but does not decode as it"
                 ) from exc
+    if data.startswith(codecs.BOM_UTF8):
+        return _decode_marked_utf8(data)
     for encoding in ENCODINGS:
         try:
             return data.decode(encoding), encoding
         except UnicodeDecodeError:
             continue
     return data.decode("cp1252", errors="replace"), "cp1252 (lossy)"
+
+
+def _decode_marked_utf8(data: bytes) -> tuple[str, str]:
+    """The text of a file that starts with a UTF-8 byte order mark, which says what it is."""
+    try:
+        return data.decode("utf-8-sig"), "utf-8-sig"
+    except UnicodeDecodeError:  # cp1252 would garble every accent and hide the ERMHDR tag
+        return data.decode("utf-8-sig", errors="replace"), "utf-8 (lossy)"
 
 
 class _Rows:
@@ -134,6 +153,7 @@ class _Table:
         self.seen: dict[str, str] = {}  # one object per distinct cell value
         self.notes: list[str] = []
         self.long_rows = 0  # rows with non-blank fields beyond the %F width
+        self.first_long_row = 0  # the position of the first one among the table's rows, from 1
         self.unlabelled = 0  # rows read before the table's %F line
         self.passed_over = 0  # lines of the block that start with no tag
         self.ignoring = False  # rows under a %F line that contradicts the table's columns
@@ -205,8 +225,14 @@ class _Table:
         if len(values) <= width:
             return values
         if any(value.strip() for value in values[width:]):
-            self.long_rows += 1
+            self._count_long_row()
         return values[:width]
+
+    def _count_long_row(self) -> None:
+        """Count the %R line being read as too long, and note where the first one is."""
+        if not self.long_rows:
+            self.first_long_row = sum(len(frame) for frame in self.frames) + self.rows.count + 1
+        self.long_rows += 1
 
     def _line_warnings(self) -> list[str]:
         """What was done to lines of the table that are no whole row, one note per kind."""
@@ -218,7 +244,8 @@ class _Table:
             # Extra non-empty fields mean a broken row (a tab inside a value): keep the
             # declared columns, but say so.
             notes.append(
-                f"table {self.name}: {self.long_rows} row(s) with more fields than its %F line; extra fields dropped"
+                f"table {self.name}: {self.long_rows} row(s) with more fields than its %F line, the first being "
+                f"row {self.first_long_row}; extra fields dropped, and the values of such a row may be one column late"
             )
         if self.passed_over:
             notes.append(
@@ -355,8 +382,8 @@ class _Reader:
         if self.header is None and not self.tables:
             raise XerError(f"{source or 'input'}: not an XER file (no ERMHDR header, no tables)")
         warnings = self._outside_table_warnings()
-        if "lossy" in encoding:
-            warnings.append("neither UTF-8 nor Windows-1252: undecodable bytes replaced, names may be garbled")
+        if encoding in LOSSY:
+            warnings.append(f"{LOSSY[encoding]}: undecodable bytes replaced, names may be garbled")
         tables: dict[str, pd.DataFrame] = {}
         for name, table in self.tables.items():
             frame = table.finish(warnings)

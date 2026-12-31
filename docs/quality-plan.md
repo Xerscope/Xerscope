@@ -36,8 +36,9 @@ Risks to decide with the maintainer, same form:
   Done in 4bed62e (#350): `xer/parser.py`, `tests/test_trailing_tabs.py`.
 - ANALYSIS-10 (06A506a flags rows outside its checked population). Not a defect: the DECM v8.0 sheet takes X over
   either actual date and Y over actual starts; the result's note counts the flagged tasks outside Y.
-- TOOLS-05 (anonymiser never searches numeric Activity IDs). Open for the tables; a planner's typed text is searched
-  for them (`Anonymizer.names_in`).
+- TOOLS-05 (anonymiser never searches numeric Activity IDs). Partly: a cell of a Debug table that is exactly a code
+  without a letter is refused (`Anonymizer.zip_frames`), and a planner's typed text is searched for numeric Activity
+  IDs (`Anonymizer.names_in`). Open inside a longer text and in the tables of the other pages.
 - TOOLS-11 (a `v*` tag publishes without the pull-request gates). Open.
 - TOOLS-12 (`main()` files every `ValueError` as bad input). Open: `cli.main` still turns any
   `ValueError` or `OSError` into an input message.

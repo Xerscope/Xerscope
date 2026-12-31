@@ -744,10 +744,15 @@ def show_read_errors(target) -> None:
         target.error(md_text(error))  # the file's text: a table or column name
 
 
+# A colon that opens a Streamlit shortcode: ":name:" an emoji, ":material/name:" an icon, ":red" a colour.
+_SHORTCODE_COLON = re.compile(r":(?=[A-Za-z]|[\w+-]+:)")
+
+
 def md_text(value: object) -> str:
-    """Text from a schedule file, shown literally inside Markdown: no link, image, emphasis
-    or LaTeX ($...$) can come from an activity name or code, an address in it included."""
+    """Text from a schedule file, shown literally inside Markdown: no link, image, emphasis,
+    LaTeX ($...$) or shortcode can come from an activity name or code, an address in it included."""
     unlinked = _LINKED_BY_ITSELF.sub(lambda found: found.group() + NO_LINK, str(value))
+    unlinked = _SHORTCODE_COLON.sub(":" + NO_LINK, unlinked)
     return unlinked.translate(_MD_SPECIAL)
 
 

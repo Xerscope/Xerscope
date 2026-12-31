@@ -259,3 +259,34 @@ def test_what_was_repaired_in_the_latest_update_is_said(files, capsys):
     )
     main([*command, str(folder)])
     assert "warning: a.xer: " in capsys.readouterr().err
+
+
+LOOP = [("PATH1", "OFF", "FS", 0), ("OFF", "PATH1", "FS", 0)]
+LOOPED = [("PATH1", "Room", "path"), ("OFF", "Room", "path"), ("DONE1", "Room", "half")]
+LOOPED += [("OFF", "Room", "half")]
+
+
+@pytest.mark.parametrize(
+    "room, created, expected",
+    [
+        ("path", OLD, ("", "no longest path")),
+        ("path", None, ("", "no longest path")),
+        ("path", RECENT, ("", "")),  # 3 days: no path would raise DX-02
+        ("half", OLD, ("", SOME)),
+    ],
+)
+def test_without_a_longest_path_an_item_it_could_raise_is_not_judged(room, created, expected):
+    """ADR-0037 and ``SiteAlerts``: an empty note means judged without alert."""
+    tasks = [todo("PATH1"), todo("OFF"), done("DONE1")]
+    snapshot = snap(tasks, LOOP, codes=LOOPED, data_date=DATA_DATE)
+    assert judged(room, created, snapshot=snapshot) == expected
+
+
+@pytest.mark.parametrize(
+    "room, expected", [("path", ("", "no status date")), ("off", ("", "")), ("half path", ("", "no status date"))]
+)
+def test_without_a_status_date_an_item_on_the_path_is_not_judged(room, expected):
+    codes = [("PATH1", "Room", "path"), ("OFF", "Room", "off"), ("PATH1", "Room", "half path")]
+    codes += [("OFF", "Room", "half path")]
+    snapshot = snap([todo("PATH1", **ON_PATH), todo("OFF")], codes=codes, data_date="")
+    assert judged(room, OLD, snapshot=snapshot) == expected

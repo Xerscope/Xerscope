@@ -710,9 +710,12 @@ def test_invalid_standard_file_is_a_clean_cli_error(tmp_path, capsys):
     assert err == "xerscope: bad.toml: no [[metric]] defined\n"
 
 
+SCHEDULE_OPTIONS = {"sched_float_type": "FT_Total"}  # a file without the row is warned of on stderr
+
+
 def test_missing_baseline_file_is_a_clean_cli_error(tmp_path, capsys):
     """AUDIT-APP-10: a missing --baseline file is a message, not a FileNotFoundError traceback."""
-    (tmp_path / "a.xer").write_text(xer_text([todo("A1")]))
+    (tmp_path / "a.xer").write_text(xer_text([todo("A1")], sched=SCHEDULE_OPTIONS))
     err = clean_exit(capsys, ["check", str(tmp_path / "a.xer"), "--baseline", str(tmp_path / "nope.xer")])
     assert "nope.xer" in err
 
@@ -725,7 +728,7 @@ def test_a_broken_xer_is_a_clean_cli_error(tmp_path, capsys):
 
 def test_expect_with_malformed_csv_is_a_clean_cli_error(tmp_path, capsys):
     """AUDIT-APP-11: --expect with a malformed CSV names the file, no pandas ParserError traceback."""
-    (tmp_path / "a.xer").write_text(xer_text([todo("A1")]))
+    (tmp_path / "a.xer").write_text(xer_text([todo("A1")], sched=SCHEDULE_OPTIONS))
     bad = tmp_path / "bad.csv"
     bad.write_text('id,found,total\n"P6-01,1,2\nx,y\n')
     err = clean_exit(capsys, ["check", str(tmp_path / "a.xer"), "--expect", str(bad)])
@@ -734,7 +737,7 @@ def test_expect_with_malformed_csv_is_a_clean_cli_error(tmp_path, capsys):
 
 def test_expect_with_non_numeric_count_is_a_clean_cli_error(tmp_path, capsys):
     """AUDIT-APP-11: --expect with a non-numeric count names the file, no ArrowInvalid traceback."""
-    (tmp_path / "a.xer").write_text(xer_text([todo("A1")]))
+    (tmp_path / "a.xer").write_text(xer_text([todo("A1")], sched=SCHEDULE_OPTIONS))
     bad = tmp_path / "bad.csv"
     bad.write_text("id,found,total\nP6-01,abc,2\n")
     err = clean_exit(capsys, ["check", str(tmp_path / "a.xer"), "--expect", str(bad)])
@@ -742,7 +745,7 @@ def test_expect_with_non_numeric_count_is_a_clean_cli_error(tmp_path, capsys):
 
 
 def test_expect_without_the_columns_exits_two(tmp_path, capsys):
-    (tmp_path / "a.xer").write_text(xer_text([todo("A1")]))
+    (tmp_path / "a.xer").write_text(xer_text([todo("A1")], sched=SCHEDULE_OPTIONS))
     (tmp_path / "bad.csv").write_text("id,n\nP6-01,1\n")
     err = clean_exit(capsys, ["check", str(tmp_path / "a.xer"), "--expect", str(tmp_path / "bad.csv")])
     assert err == f"xerscope: {tmp_path / 'bad.csv'}: columns found, total missing\n"

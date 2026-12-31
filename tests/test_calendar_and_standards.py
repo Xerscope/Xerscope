@@ -475,3 +475,50 @@ def test_the_packaged_standards_are_parsed_once_per_process(monkeypatch):
 
     monkeypatch.setattr(standards, "parse_standard", refuse)
     assert set(builtin_standards()) == {"DCMA", "DECM", "INTEGRITY", "P6"}
+
+
+def calendar_row(**kw) -> pd.Series:
+    return pd.Series({"clndr_id": "1", "clndr_name": "c", "day_hr_cnt": "8", "week_hr_cnt": "40", **kw})
+
+
+@pytest.mark.oracle("mpxj")
+def test_a_period_ending_at_24_00_runs_to_the_end_of_the_day():
+    """MPXJ 16.10 reads 22:00-24:00 as 22:00-00:00, the end of the day: two hours."""
+    week, _ = parse_clndr_data(clndr_data(range(2, 7), [("22:00", "24:00")]))
+    assert week[0] == ((22 * 60, 24 * 60),)
+
+
+@pytest.mark.oracle("characterization")
+def test_the_last_exception_date_allowed_is_read_and_the_next_is_refused():
+    """2259-04-08 is serial 131221 of the 1899-12-30 epoch, the last xerscope reads."""
+    _, exceptions = parse_clndr_data(clndr_data(range(2, 7), [("08:00", "16:00")], (131221,)))
+    assert list(exceptions) == [date(2259, 4, 8)]
+    with pytest.raises(ValueError, match="out of range"):
+        parse_clndr_data(clndr_data(range(2, 7), [("08:00", "16:00")], (131222,)))
+
+
+@pytest.mark.oracle("characterization")
+def test_a_day_of_one_minute_is_kept_and_a_shorter_one_is_the_default():
+    assert WorkCalendar.from_row(calendar_row(day_hr_cnt=str(1 / 60))).hours_per_day == 1 / 60
+    assert WorkCalendar.from_row(calendar_row(day_hr_cnt="0.0166")).hours_per_day == 8.0
+
+
+@pytest.mark.oracle("characterization")
+def test_a_week_of_one_day_of_hours_is_one_working_day():
+    """week_hr_cnt 8 over day_hr_cnt 8: Monday alone."""
+    calendar = WorkCalendar.from_row(calendar_row(week_hr_cnt="8"))
+    assert [bool(periods) for periods in calendar.week] == [True] + [False] * 6
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("day_hr_cnt", "week_hr_cnt"),
+    [("8", "inf"), ("8", "1e309"), ("0.02", "1e308"), ("inf", "40"), ("1e309", "40")],
+)
+def test_an_infinite_hour_count_reads_as_the_default_and_is_noted(day_hr_cnt, week_hr_cnt):
+    """A count that is no number of hours takes the default (8 h a day, five days a week), as a
+    missing one does: never an OverflowError."""
+    calendar = WorkCalendar.from_row(calendar_row(day_hr_cnt=day_hr_cnt, week_hr_cnt=week_hr_cnt))
+    assert sum(bool(periods) for periods in calendar.week) == 5
+    assert calendar.hours_per_day == (0.02 if day_hr_cnt == "0.02" else 8.0)
+    assert any("not a finite number" in note for note in calendar.notes), calendar.notes

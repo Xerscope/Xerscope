@@ -23,10 +23,13 @@ from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_
 from xerscope.analysis.against_baseline.evm import evm_series
 from xerscope.analysis.against_baseline.variance_by_group import PROJECT_LEVEL
 from xerscope.analysis.schedule.cpm import compare_with_stored
+from xerscope.analysis.schedule.ev_techniques import EV_TECHNIQUES
 from xerscope.analysis.updates.delay_by_code import NO_VALUE
 from xerscope.analysis.updates.progress import ppc_series
 from xerscope.anonymize import Anonymizer, LeakError
+from xerscope.app.debug import diagnostic
 from xerscope.export import zip_tables
+from xerscope.own_words import EV_COMPUTE_TYPES
 from xerscope.store import SnapshotStore
 from xerscope.xer import build_snapshot, load_snapshot
 from xerscope.xer.parser import parse_bytes, parse_text, read_xer
@@ -1000,3 +1003,70 @@ def test_a_p6_code_in_another_case_is_copied_and_the_copy_computes_the_same():
     original = build_snapshot(raw).activities
     assert copy.activities["task_type"].tolist() == original["task_type"].tolist()
     assert copy.activities["cstr_type"].tolist() == ["CS_MSO", ""]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "code, origin, extra",
+    [
+        ("710120", "TASK.task_code", {}),
+        ("4100", "PROJWBS.wbs_short_name", {}),
+        ("900", "RSRC.rsrc_short_name", {"rsrc_id": "R1", "rsrc_name": "Crane"}),
+    ],
+)
+def test_a_code_without_a_letter_in_an_unlisted_column_is_refused(code, origin, extra):
+    """ADR-0015: every output is searched for every original code; here a cell that is exactly one."""
+    task = todo(code if origin == "TASK.task_code" else "A1")
+    wbs = [*ROOT_WBS, {"wbs_id": "2", "parent_wbs_id": "10", "wbs_short_name": "4100", "wbs_name": "Area"}]
+    resources = [{**extra, "rsrc_short_name": "900"}] if extra else []
+    raw = parse_text(_file([task], wbs=wbs, resources=resources), source="x.xer")
+    anonymizer = Anonymizer.from_raws([raw])
+    with pytest.raises(LeakError, match=origin):
+        anonymizer.zip_frames({"t": pd.DataFrame({"unlisted": [code]})})
+
+
+@pytest.mark.oracle("property")
+def test_a_number_that_is_no_code_cell_refuses_no_table():
+    """A database key, a count held as a number and a code inside a text are not taken for the Activity ID."""
+    anonymizer = Anonymizer.from_raws([parse_text(_file([todo("710120"), todo("12")]), source="x.xer")])
+    table = pd.DataFrame({"clndr_id": ["710120"], "rows": [710120], "note": ["12"], "hours": ["7101200"]})
+    assert anonymizer.zip_frames({"t": table})
+    assert not anonymizer.frame(pd.DataFrame({"count": ["710120"]})).empty
+
+
+@pytest.mark.oracle("property")
+def test_a_numeric_code_equal_to_an_option_or_a_quantity_refuses_no_table():
+    """A setting or a quantity written as text holds no code, though it reads as one."""
+    wbs = [*ROOT_WBS, {"wbs_id": "2", "parent_wbs_id": "10", "wbs_short_name": "100", "wbs_name": "Area"}]
+    raw = parse_text(_file([todo("A1", wbs_id="2")], wbs=wbs, project={"critical_drtn_hr_cnt": "100"}), source="x.xer")
+    anonymizer = Anonymizer.from_raws([raw])
+    options = diagnostic.options_table(build_snapshot(raw))
+    assert "100" in options["raw"].tolist()
+    quantities = pd.DataFrame({"ev_etc_user_value": ["100"], "day_lengths_from_periods": ["100"]})
+    assert anonymizer.zip_frames({"01_options": options, "t": quantities})
+
+
+@pytest.mark.oracle("property")
+def test_the_power_bi_columns_keep_what_tells_rows_apart():
+    """ADR-0015: P6 enumerations kept, resource and WBS level 1 renamed as in the XER copy."""
+    wbs = [*ROOT_WBS, {"wbs_id": "11", "parent_wbs_id": "10", "wbs_short_name": "STR", "wbs_name": "Structure"}]
+    resources = [{"rsrc_id": "R1", "rsrc_short_name": "CRANE", "rsrc_name": "Tower crane"}]
+    raw = parse_text(_file([todo("A1", wbs_id="11")], wbs=wbs, resources=resources), source="x.xer")
+    anonymizer = Anonymizer.from_raws([raw])
+    table = pd.DataFrame(
+        {
+            "wbs_l1": ["STR · Structure", ""],
+            "wbs_code": ["STR", ""],
+            "rsrc_short_name": ["CRANE", ""],
+            "ev_compute_type": ["EC_Cmp_pct", "Crane hire"],
+        }
+    )
+    out = anonymizer.frame(table)
+    assert out["wbs_l1"].tolist() == [out["wbs_code"].iloc[0], ""] and out["wbs_l1"].iloc[0].startswith("XW")
+    assert out["rsrc_short_name"].iloc[0] == anonymizer.code("R", "CRANE")
+    assert out["ev_compute_type"].tolist() == ["EC_Cmp_pct", ""]
+
+
+@pytest.mark.oracle("property")
+def test_the_ev_codes_an_anonymised_table_keeps_are_those_read():
+    assert set(EV_COMPUTE_TYPES) == set(EV_TECHNIQUES)

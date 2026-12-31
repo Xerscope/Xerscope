@@ -262,6 +262,9 @@ class WorkCalendar:
     def from_row(cls, row: pd.Series, default_hpd: float = DEFAULT_SETTINGS.default_hours_per_day) -> WorkCalendar:
         notes: list[str] = []
         hpd = pd.to_numeric(row.get("day_hr_cnt"), errors="coerce")
+        if hpd in (np.inf, -np.inf):
+            notes.append(f"day_hr_cnt is not a finite number; {default_hpd} h/day used")
+            hpd = None
         if pd.notna(hpd) and 0 < hpd < MIN_HOURS_PER_DAY:
             notes.append(f"day_hr_cnt {hpd} is under one minute; {default_hpd} h/day used")
         hpd = float(hpd) if pd.notna(hpd) and hpd >= MIN_HOURS_PER_DAY else default_hpd
@@ -279,9 +282,7 @@ class WorkCalendar:
         # .ensureWorkingTime, also fills in a default week and keeps them).
         missing = "no work periods" if parsed is None else "no working weekday"
         notes.append(f"{missing} in clndr_data; workweek inferred from the hour counts")
-        whc = pd.to_numeric(row.get("week_hr_cnt"), errors="coerce")
-        n = int(round(whc / hpd)) if pd.notna(whc) and whc > 0 else DEFAULT_WORKING_DAYS
-        n = min(max(n, 1), 7)
+        n = _inferred_working_days(row.get("week_hr_cnt"), hpd, notes)
         day = _default_day(hpd)
         return cls(
             str(row["clndr_id"]),
@@ -336,6 +337,18 @@ class WorkCalendar:
         """Working time from ``a`` to ``b`` in days of this calendar; NaN when a date is missing."""
         h = self.work_hours(a, b)
         return float("nan") if pd.isna(h) else float(hours_to_days(h, self.hours_per_day))
+
+
+def _inferred_working_days(week_hr_cnt: object, hpd: float, notes: list[str]) -> int:
+    """How many days a week of ``week_hr_cnt`` hours holds at ``hpd`` a day, 1 to 7; five without a count."""
+    whc = pd.to_numeric(week_hr_cnt, errors="coerce")
+    if pd.isna(whc) or whc <= 0:
+        return DEFAULT_WORKING_DAYS
+    days = float(whc) / hpd
+    if np.isinf(days):
+        notes.append(f"week_hr_cnt is not a finite number of working days; {DEFAULT_WORKING_DAYS} days used")
+        return DEFAULT_WORKING_DAYS
+    return int(min(max(round(days), 1), 7))
 
 
 def periods_between(calendar: WorkCalendar, first: date, last: date) -> int:

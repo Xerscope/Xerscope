@@ -2985,6 +2985,18 @@ def test_md_text_leaves_a_plain_name_as_it_was():
     assert ui.NO_LINK not in ui.md_text("http is a protocol; www without a dot; 5 @ 3 bars")
 
 
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "name", ["Block :a: level :100:", "Icon :material/bug: end", "Zone :red wall", "Zone:red", "Score :+1:"]
+)
+def test_md_text_breaks_every_shortcode(name):
+    """Streamlit draws ":name:" as an emoji, ":material/name:" as an icon and ":red" as a colour
+    (st.markdown): a text of a file keeps its characters."""
+    for shown in (ui.md_text(name), ui.label_text(name)):
+        assert not re.search(r":(?=[A-Za-z]|[\w+-]+:)", shown), shown
+        assert shown.replace("\\", "").replace(ui.NO_LINK, "") == name
+
+
 WEB_ADDRESS = re.compile(r"https?://|www\.")
 
 
@@ -3986,7 +3998,8 @@ def test_overview_counts_a_period_across_midnight_as_a_limit_listed_on_messages(
     periods = "(0||0(s|22:00|f|06:00)())(0||1(s|08:00|f|12:00)())"
     night = f"(0||CalendarData()((0||DaysOfWeek()((0||2()({periods}))))))"
     calendar = {"clndr_id": "40", "clndr_name": "", "day_hr_cnt": "4", "clndr_data": night}
-    (tmp_path / "w1.xer").write_text(xer_text([todo("A")], calendars=[calendar]))
+    options = {"sched_float_type": "FT_Total"}  # a file without the row is warned of
+    (tmp_path / "w1.xer").write_text(xer_text([todo("A")], calendars=[calendar], sched=options))
     at = _run(tmp_path, monkeypatch)
     at.switch_page("views/overview.py").run()
     _ok(at)

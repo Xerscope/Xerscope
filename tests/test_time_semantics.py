@@ -572,15 +572,13 @@ def test_export_unreadable_is_a_clean_value_error(content):
         read_p6_export("export.csv", content)
 
 
-def test_export_in_utf16_is_read_or_refused():
+def test_export_in_utf16_is_read():
     """Excel's "Unicode Text" (UTF-16 with BOM, tab-separated): it decoded as cp1252 with NUL bytes and
     gave a frame of garbled headers. Now read by its BOM."""
     content = "\n".join("\t".join(r) for r in [EXPORT_HEADERS, ["A1", "8", "0", "50", "", ""]]).encode("utf-16")
-    try:
-        raw = read_p6_export("export.csv", content)
-    except ValueError:
-        return  # refused cleanly: acceptable
+    raw = read_p6_export("export.csv", content)
     assert p6_export_columns(raw)["task_code"] == "Activity ID"
+    assert raw.iloc[0, 0] == "A1"
 
 
 @pytest.mark.parametrize("body", [["A1;1;2;3;4;5;6;7"], ["A1;1;2;3;4;5;6;7", "B1;1"]], ids=["long", "long+short"])

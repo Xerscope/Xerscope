@@ -1302,7 +1302,7 @@ ends with " · anonymized".
 | **PPC & progress** | **Download CSV** | `progress_<date>.csv` |
 | **PPC & progress** | **Download what the baseline asks for (CSV)** | `asked_by_baseline_<date>.csv` |
 | **PPC & progress** | **Download variances (CSV)** | `variances_<date>.csv` |
-| **Site items** | **Download every item (CSV)** | `site_items_<date>.csv` |
+| **Site items** | **Build the CSV of every item**, then **Download every item (CSV)** | `site_items_<date>.csv` |
 | **Site items** | **Column file to edit** | `dalux.toml`, never anonymised |
 | **Report** | **Download the report (HTML)** | `schedule_report_<week\|month>_<date>.html` |
 | **Report** | **Save my draft (.toml)**, **Save the layout (.toml)** | The sections with your texts, or the sections alone |
@@ -1316,8 +1316,8 @@ The three CSV files of **Earned value**, and **Download what the baseline asks f
 say in a `note` column which baseline they were read on, how it was found and the earned value basis; so do the CSV files of a check that reads a baseline (its list, its sets, all
 flagged items). In an anonymised download the names in that column are replaced.
 
-In an anonymised download, Task IDs, WBS codes and project ids are renamed, and names are
-rebuilt from the new codes. A value of a task code gets a code too (`XV…`), the same in the CSV files
+In an anonymised download, Task IDs, WBS codes, resource short names and project ids are renamed, and names are
+rebuilt from the new codes; the WBS level 1 column holds the new code alone. A value of a task code gets a code too (`XV…`), the same in the CSV files
 and in the report; `(no value)` and `(project level)` stay. The words xerscope and P6 write (a kind of change, a step, a status, a
 constraint type) are kept, and any other text of the file is emptied. In the changelog file, a row that
 compares names says which kind of change it is, and leaves `before` and `after` empty; `field` does not

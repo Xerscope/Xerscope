@@ -41,8 +41,9 @@ without a word, so a duration `8,5` took a task out of the checks.
 `RawXer(tables, source, version, export_date, encoding, warnings, header, ended)`:
 
 - encoding: a UTF-16 or UTF-32 byte order mark is honoured (`XerError` when the bytes do not
-  decode as it); otherwise UTF-8 with or without BOM (`utf-8-sig`), then cp1252; bytes neither
-  reads are replaced, with a warning;
+  decode as it); a UTF-8 one too, the bytes that do not decode replaced (cp1252 would garble every
+  accent and hide the `ERMHDR` tag); otherwise UTF-8 (`utf-8-sig`), then cp1252; bytes neither reads
+  are replaced, with a warning;
 - lines are read in one pass and split on `\n` only (calendar blobs can contain `\r`, task names
   characters `splitlines()` would break on);
 - a short row is padded, a long one cut, to the `%F` width as it is appended; `%R` rows outside a
@@ -83,6 +84,9 @@ whatever the file holds:
 | no `PROJECT` or no `TASK` table (or an empty one) | `XerError` "PROJECT or TASK table missing" (`_project_table`, also in `read_header`) |
 | used calendars of more than 6,000,000 working periods over the file's dates | `XerError` naming them (`bounded_time_axes`, CWE-770) |
 | a repeated `TASK.task_id`, `PROJWBS.wbs_id` or `CALENDAR.clndr_id` | `XerError` "has duplicate ..." (`_unique`) |
+| a repeated `ROLES.role_id` | first row kept, with a warning (`unique_rows`) |
+| a WBS deeper than 500 levels (P6 allows 50) | `XerError` "PROJWBS: more than 500 levels" |
+| a calendar with no working time for more than 7300 days on end, base exceptions included | `XerError` naming it (the time axis gives up after 20 years) |
 | an identity column missing (`TASK.task_id`, `task_code`, `CALENDAR.clndr_id`, ...) | `XerError` "has no column ..." (`_require`) |
 | a date outside 1900-2199, or an infinite number | read as blank, like an unparseable value |
 | a filled cell typing reads as blank (TASK and TASKRSRC dates and numbers, PROJCOST costs) | blank, with a warning naming the table, column and Activity IDs (`unreadable_cells`) |

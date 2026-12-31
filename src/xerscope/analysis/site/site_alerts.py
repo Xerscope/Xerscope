@@ -64,7 +64,7 @@ def site_alerts(
         raise ValueError(f"the days an item may stay open cannot be negative, got {max_open_days}")
     links = site_links(snapshot, items, names)
     path, path_source = longest_path(snapshot)
-    judge = _Judge(snapshot, set(path), max_open_days)
+    judge = _Judge(snapshot, set(path), path_source == UNKNOWN, max_open_days)
     rows = links.rows.assign(is_open=items["is_open"].to_numpy(), created=items["created"].to_numpy())
     found = [judge.judged(item) for item in rows.itertuples(index=False)]
     for position, column in enumerate(("alert", "note")):
@@ -109,11 +109,12 @@ def _limits(snapshot: Snapshot, path_source: str, export_date: pd.Timestamp | No
 class _Judge:
     """Reads one item against its candidate activities."""
 
-    def __init__(self, snapshot: Snapshot, path: set[str], max_open_days: int):
+    def __init__(self, snapshot: Snapshot, path: set[str], is_path_unknown: bool, max_open_days: int):
         tasks = snapshot.by_code
         complete = tasks[tasks["is_complete"].astype(bool)]
         self.finishes = complete["act_end_date"].to_dict()
         self.path = path
+        self.is_path_unknown = is_path_unknown
         self.data_date = snapshot.data_date
         self.max_open_days = max_open_days
 
@@ -143,7 +144,19 @@ class _Judge:
             return OPEN_ON_PATH, f"open for {age_d} days on the longest path"
         if any(finished) or (is_old and any(on_path)):
             return "", "an alert for some of its activities only: choose the activity"
-        return "", ""
+        return "", self._unread_path(on_path, age_d)
+
+    def _unread_path(self, on_path: list[bool], age_d: int | None) -> str:
+        """Return why the path alert cannot be read for an item it could be raised on; "" for any other.
+
+        No path raises it on an item created within the limit.
+        """
+        is_recent = age_d is not None and age_d <= self.max_open_days
+        if self.is_path_unknown and not is_recent:
+            return "no longest path"
+        if self.data_date is None and any(on_path):
+            return "no status date"
+        return ""
 
     def _age_d(self, created: pd.Timestamp) -> int | None:
         """Return the calendar days from the creation to the data date; None when either is missing."""

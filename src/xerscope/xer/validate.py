@@ -1,16 +1,18 @@
 """Value checks on the tables of one file, before the model types them or right after.
 
 One function per rule. Each repairs the frame the way the rule says (a duplicate key keeps
-its first row, an unusable number reads as 0, an unknown link type is dropped...) and adds
-one ``LoadWarning`` to the snapshot's warnings, so a file that P6 would never write still loads, and
-says what was done to it. The CPM engine, the checks and the pages then receive values that
-are unique, finite and bounded. Nothing here reads P6 semantics: the model does.
+its first row, an unusable number reads as 0...) and adds one ``LoadWarning`` to the snapshot's
+warnings, so a file that P6 would never write still loads, and says what was done to it. Infinite
+numbers read as blank (a lag as 0); the remaining duration and the relationship lag alone are held within
+``MAX_HOURS``, other numbers are kept as written. Nothing here reads P6 semantics: the model does,
+and keeps a link of an unknown type with its code.
 """
 
 from __future__ import annotations
 
 import re
-from datetime import date
+from bisect import bisect_right
+from datetime import date, timedelta
 
 import numpy as np
 import pandas as pd
@@ -23,6 +25,8 @@ from .parser import XerError
 MAX_HOURS = 1e6  # a duration or lag above this (114 years of 24 h days) is not a schedule value
 MAX_SEQUENCE = 10**6 - 1  # PROJWBS.seq_num is formatted on six digits in the WBS sort key
 LISTED = 5  # how many offending ids a warning names
+# A closure this long stops TimeAxis, which gives up after 20 years without working time.
+MAX_CLOSED_DAYS = 20 * 365
 # "Z" or an ISO 8601 offset of any length at the end of a date cell, after a time of day (the "-02" of
 # "2026-03-02" is no offset): P6 writes naive local times only, and pandas refuses to compare or mix a
 # time-zoned one with them. Two patterns, each read once over the cell: one for both would be quadratic.
@@ -47,6 +51,38 @@ def unique_rows(frame: pd.DataFrame, key: str, table: str, source: str, warnings
         )
     )
     return frame.drop_duplicates(key, keep="first")
+
+
+def refuse_closed_calendars(work_calendars: dict[str, WorkCalendar], source: str) -> None:
+    """Raise XerError for a calendar with no working time for years: no date can be counted on it."""
+    for work_calendar in work_calendars.values():
+        if _is_closed_for_years(work_calendar):
+            raise XerError(
+                f"{source}: CALENDAR {work_calendar.clndr_id} {work_calendar.name!r}: no working time for "
+                f"more than {MAX_CLOSED_DAYS} days on end; P6 does not write this"
+            )
+
+
+def _is_closed_for_years(work_calendar: WorkCalendar) -> bool:
+    """Whether the exceptions leave no working time for more than ``MAX_CLOSED_DAYS`` days on end."""
+    days_off = sorted(day for day, periods in work_calendar.exceptions.items() if not periods)
+    starts = _closure_starts(work_calendar, days_off)
+    return any((day - starts[bisect_right(starts, day) - 1]).days >= MAX_CLOSED_DAYS for day in days_off)
+
+
+def _closure_starts(work_calendar: WorkCalendar, days_off: list[date]) -> list[date]:
+    """The days of ``days_off``, sorted, that do not follow the one before without work in between."""
+    return [
+        day
+        for previous, day in zip([None, *days_off], days_off, strict=False)
+        if previous is None or _has_work_between(work_calendar, previous, day)
+    ]
+
+
+def _has_work_between(work_calendar: WorkCalendar, after: date, before: date) -> bool:
+    """Whether work lies between two days off with no other between them: the first week tells."""
+    offsets = range(1, min((before - after).days, 8))
+    return any(work_calendar.periods(after + timedelta(days=offset)) for offset in offsets)
 
 
 def timezone_cells(values: pd.Series) -> pd.Series:
@@ -199,6 +235,20 @@ def nonnegative_remaining(values: pd.Series, source: str, warnings: list[LoadWar
         LoadWarning(VALUES, f"{int(negative.sum())} activities with a negative remaining duration, read as 0", source)
     )
     return values.mask(negative, 0.0)
+
+
+def unflagged_longest_path(tasks: pd.DataFrame, source: str, warnings: list[LoadWarning]) -> None:
+    """Warn when critical means Longest Path, work is open and no activity of the project is flagged."""
+    flagged = (tasks["driving_path_flag"] == "Y").any()
+    if not flagged and (tasks["status_code"] != "TK_Complete").any():
+        warnings.append(
+            LoadWarning(
+                VALUES,
+                "critical is defined as the longest path, but no activity carries P6's Longest Path flag: "
+                "none counts as critical",
+                source,
+            )
+        )
 
 
 def placeholder_clashes(

@@ -122,6 +122,16 @@ NOT_PLAIN = {
     "a project inside a project": export(project("1", project("2"))),
     "a calendar inside a calendar": export(calendar().replace("</Calendar>", "<Calendar/></Calendar>")),
     "an end tag written with a blank": export(project("1", PLANNED.replace("</Activity>", "</Activity >"))),
+    "the first of three activities closed with a blank": one_baseline(
+        PLANNED.replace("</Activity>", "</Activity >") + PLANNED + PLANNED
+    ),
+    "a WBS closed with a blank before an activity and another WBS": export(
+        project("1", "<WBS><ObjectId>5</ObjectId></WBS\n>", PLANNED, "<WBS><ObjectId>6</ObjectId></WBS>")
+    ),
+    "a resource closed with a blank before a baseline and another resource": export(
+        "<Resource><ObjectId>5</ObjectId></Resource >" + baseline("101", "B1", [PLANNED])
+        + "<Resource><ObjectId>6</ObjectId></Resource>"
+    ),
     "a start tag that is not one": export(project("1") + "< Project/>"),
     "text after the root element": export(project("1"), tail="exported"),
     "another root element": b"<Projects><Project><ObjectId>1</ObjectId></Project></Projects>",

@@ -11,11 +11,12 @@ project or a baseline, its own children. It gives up (``NotPlain``) on anything 
 that holds what looks like a calendar, or lies between two elements, makes it give up too.
 
 A wrong end is always met again: the tag that really ends the element comes later, where the search
-expects a child or the end of the parent, and it gives up there. What the search does not do is check
-what it does not read: the elements it skips, the XML declaration, the attributes of the root element
-other than its namespace. A file damaged there is indexed all the same. Every element a table is read
-from is parsed in full, after the head of the file, when it is read (``pmxml._document_of``), and
-refused there, or cleaned of the characters XML does not allow.
+expects a child or the end of the parent, and it gives up there. An end tag written with a blank, which
+the search would pass over without meeting it again, makes it give up at once (``_end_tag``). What the
+search does not do is check what it does not read: the elements it skips, the XML declaration, the
+attributes of the root element other than its namespace. A file damaged there is indexed all the same.
+Every element a table is read from is parsed in full, after the head of the file, when it is read
+(``pmxml._document_of``), and refused there, or cleaned of the characters XML does not allow.
 """
 
 from __future__ import annotations
@@ -130,6 +131,10 @@ class _FileBytes:
         found = self.buffer.find(pattern, position - self.first, end - self.first)
         return self.first + found if found >= 0 else -1
 
+    def has_match(self, pattern: bytes, position: int, end: int) -> bool:
+        """Tell whether ``pattern`` is met between two positions already read."""
+        return re.compile(pattern).search(self.buffer, position - self.first, end - self.first) is not None
+
     def last_before(self, pattern: bytes, first: int, position: int) -> int:
         """Return the last ``pattern`` between two positions already read; -1 when there is none."""
         found = self.buffer.rfind(pattern, first - self.first, position - self.first)
@@ -192,7 +197,8 @@ def _after_section(source: _FileBytes, section: int) -> int:
 def _end_tag(source: _FileBytes, name: bytes, content: int) -> int:
     """Find the end tag of ``name`` from ``content``, outside the CDATA sections on the way; -1 without one.
 
-    A section may hold that end tag as text: the search goes on after the section.
+    A section may hold that end tag as text: the search goes on after the section. XML allows a blank
+    before the ">": an end tag of ``name`` written so would be passed over, so it stops the search.
     """
     end_tag = b"</" + name + b">"
     close = source.find(end_tag, content)
@@ -204,6 +210,8 @@ def _end_tag(source: _FileBytes, name: bytes, content: int) -> int:
         position = _after_section(source, section)
         if position > close:  # the end tag found lay inside the section
             close = source.find(end_tag, position)
+    if close >= 0 and source.has_match(re.escape(end_tag[:-1]) + rb"[ \t\r\n]", content, close):
+        raise NotPlain
     return close
 
 

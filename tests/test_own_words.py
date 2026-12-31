@@ -332,10 +332,9 @@ def test_the_rows_of_what_the_recalculation_reads_keep_their_words_and_no_calend
 # the site items (tests/test_site_alerts.py). The Debug zip empties no column (``Anonymizer.zip_frames``).
 # What an anonymised download of the demo loses, page by page: names of the schedule and ids of its database.
 EMPTIED = {
-    "export": {"source", "project", "wbs_l1", "wbs_sort", "clndr_id", "taskrsrc_id", "rsrc_id", "rsrc_short_name",
+    "export": {"source", "project", "wbs_sort", "clndr_id", "taskrsrc_id", "rsrc_id",
                "rsrc_name"},
     "earned_value": {"task_name", "split_by"},  # the task named is in ``furthest_behind``, under its new code
-    "ppc": {"wbs_l1"},
     "health": {"baseline", "taskrsrc_id", "resource"},
 }  # fmt: skip
 DOWNLOADS = {

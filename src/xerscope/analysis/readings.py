@@ -304,7 +304,7 @@ KPI_HELP: dict[str, str] = {
     # site_items
     "Not judged": (
         "Items without alert because something is missing: status not in the column file, no task found, "
-        "no creation date, or several tasks of which only some would raise the alert"
+        "no creation date, no longest path, no status date, or several tasks of which only some would raise the alert"
     ),
     "Linked to one task": "One task has the item's room and lot",
     "To confirm": "Several tasks have the item's room and lot",

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import pandas as pd
 import pytest
-from xerkit import active, done, hours, todo, xer_text
+from xerkit import active, clndr_data, done, hours, todo, xer_text
 
 from xerscope.xer import XerError, build_snapshot, parse_text, read_header
 
@@ -278,12 +278,49 @@ def test_any_damage_gives_a_snapshot_or_a_xer_error():
 @pytest.mark.oracle("property")
 @pytest.mark.parametrize("suffix", ["Z", "+02:00", "+05"])
 @pytest.mark.parametrize("column", ["last_recalc_date", "plan_start_date", "plan_end_date", "scd_end_date"])
-def test_a_time_zoned_project_date_loads_with_a_warning_or_is_refused(column, suffix):
-    """A file is loaded or refused with XerError, nothing else (ADR-0002): never a TypeError of pandas."""
+def test_a_time_zoned_project_date_loads_with_a_warning(column, suffix):
+    """P6 writes local times only: a time-zoned PROJECT date reads as blank and is named, the file loads."""
     raw = parse_text(xer_text([todo("A")], project={column: "2026-03-02 08:00" + suffix}), source="tz.xer")
-    try:
-        read_header(raw)
-        snapshot = build_snapshot(raw)
-    except XerError:
-        return
+    read_header(raw)
+    snapshot = build_snapshot(raw)
     assert any("time zone" in warning for warning in snapshot.warnings), snapshot.warnings
+
+
+@pytest.mark.oracle("property")
+def test_a_repeated_role_id_keeps_the_first_row_and_says_so():
+    """A key P6 writes once: the first ROLES row names the role (ADR-0002), never a pandas error."""
+    text = full_file().replace("\n%E\n", "\n%T\tROLES\n%F\trole_id\trole_name\n%R\t5\tWelder\n%R\t5\tOther\n%E\n")
+    snapshot = build(text)
+    assert any("ROLES row(s) repeat a role_id" in warning for warning in snapshot.warnings)
+
+
+@pytest.mark.oracle("property")
+def test_a_wbs_deeper_than_the_limit_is_refused():
+    """P6 allows 50 WBS levels (P6 Professional help, Data Limits: 1-50); the reader takes 500."""
+
+    def chain(depth: int) -> str:
+        rows = [
+            {"wbs_id": str(1000 + i), "proj_id": "1", "wbs_short_name": "n", "wbs_name": "n", "proj_node_flag": "N",
+             "parent_wbs_id": str(999 + i) if i else ""}
+            for i in range(depth)
+        ]  # fmt: skip
+        return xer_text([todo("A", wbs_id=rows[-1]["wbs_id"])], wbs=rows)
+
+    assert build(chain(500)).tasks["wbs_code"].iloc[0].count(".") == 499
+    with pytest.raises(XerError, match="PROJWBS: more than 500 levels"):
+        build(chain(501))
+
+
+def closed_for(days: int) -> str:
+    """A file whose calendar 9 (Monday to Friday) is closed by ``days`` day exceptions on end."""
+    calendar = {"clndr_id": "9", "clndr_name": "closed", "day_hr_cnt": "8", "week_hr_cnt": "40"}
+    calendar["clndr_data"] = clndr_data(range(2, 7), [("08:00", "16:00")], tuple(range(46000, 46000 + days)))
+    return xer_text([todo("A", clndr_id="9")], calendars=[calendar])
+
+
+@pytest.mark.oracle("property")
+def test_a_calendar_closed_for_twenty_years_is_refused_by_name():
+    """The time axis gives up after 20 years without working time: the file is refused at load."""
+    build(closed_for(20 * 365))
+    with pytest.raises(XerError, match="CALENDAR 9 'closed': no working time"):
+        build(closed_for(20 * 365 + 1))

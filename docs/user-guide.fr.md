@@ -1466,7 +1466,7 @@ Quand **Anonymous exports** est activé, un téléchargement vient après
 | **PPC & progress** | **Download CSV** | `progress_<date>.csv` |
 | **PPC & progress** | **Download what the baseline asks for (CSV)** (Télécharger ce que la baseline demande) | `asked_by_baseline_<date>.csv` |
 | **PPC & progress** | **Download variances (CSV)** (Télécharger les écarts) | `variances_<date>.csv` |
-| **Site items** | **Download every item (CSV)** (Télécharger chaque point) | `site_items_<date>.csv` |
+| **Site items** | **Build the CSV of every item** (Construire le CSV), puis **Download every item (CSV)** (Télécharger chaque point) | `site_items_<date>.csv` |
 | **Site items** | **Column file to edit** (Fichier de colonnes à modifier) | `dalux.toml`, jamais anonymisé |
 | **Report** | **Download the report (HTML)** (Télécharger le rapport) | `schedule_report_<week\|month>_<date>.html` |
 | **Report** | **Save my draft (.toml)**, **Save the layout (.toml)** | Les sections avec vos textes, ou les sections seules |
@@ -1482,8 +1482,9 @@ comment elle a été trouvée et la base de la valeur acquise ; de même les fic
 Baseline (sa liste, ses ensembles, tous les éléments signalés). Dans un téléchargement anonymisé, les noms de
 cette colonne sont remplacés.
 
-Dans un téléchargement anonymisé, les Task ID, les codes WBS et les identifiants de projet sont
-renommés, et les noms sont reconstruits à partir des nouveaux codes. Une valeur de code d'activité reçoit
+Dans un téléchargement anonymisé, les Task ID, les codes WBS, les noms courts des ressources et les
+identifiants de projet sont renommés, et les noms sont reconstruits à partir des nouveaux codes ; la colonne du
+niveau 1 de la WBS porte le nouveau code seul. Une valeur de code d'activité reçoit
 elle aussi un code (`XV…`), le même dans les fichiers CSV et dans le rapport ; `(no value)` et
 `(project level)` restent. Les mots qu'écrivent xerscope et P6
 (un type de modification, une étape, un statut, un type de contrainte) sont conservés, et tout autre texte

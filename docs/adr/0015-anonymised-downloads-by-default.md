@@ -83,7 +83,7 @@ always anonymised. The pages always show the files' own data.
   user, his full name and the database name.
 
 In the tables the app shows (`Anonymizer.frame`), code columns (`task_code`, `pred_code`,
-`succ_code`), WBS paths, Activity ID lists written by rules (`drives`, `lagged_from`,
+`succ_code`), WBS paths, WBS level 1 (`wbs_l1`, its new code alone), resource short names, Activity ID lists written by rules (`drives`, `lagged_from`,
 `ahead_of`) and project ids are renamed, name columns rebuilt from the new codes, the `note`
 column renamed (Activity IDs, file names, `proj_id N`) with any other original value replaced
 by `[hidden]`.
@@ -93,7 +93,7 @@ P6 say of a row. It stays, from a closed list, and only where the whole cell is 
 
 - `OWN_COLUMNS`: the words each of the columns xerscope writes may hold (the changelog's category, change and unit, the
   Gantt's category, the step, the finish case and the path source of Delay analysis, the EV technique, P6's codes of
-  constraint, activity, % complete and resource types).
+  constraint, activity, % complete, resource and earned value technique types).
 - `CHANGELOG`: `field`, `before` and `after` mix words, dates, numbers and names in one column. The category and the
   field of the row say which: `before` and `after` keep a date, a number or a word where xerscope compares one (a
   start, a duration, a status, a constraint and its date, a link type and its lag, a P6 scheduling option), and nothing
@@ -123,6 +123,12 @@ what the anonymiser or P6 writes: the header fields it replaces, the prefix of a
 "Act" refuses nothing by these; anywhere else the same text is still searched. A column of
 xerscope's own tables (`own_words.OWN_HEADERS`) is not taken for a file named after it ("new.xer"), unless the files
 also hold its name as a value.
+
+A code without a letter, or of fewer than three characters, is not searched for inside a text: it can be a date, a
+count or a database key. In the Debug tables (`zip_frames`), a cell that is exactly a code of three characters or more
+without a letter is refused too, in any column but the `*_id` ones and those of settings and quantities
+(`anonymize.VALUE_COLUMNS`). Neither the XER copy nor the tables of the other pages are searched that way: their kept
+columns hold keys and quantities that can equal a code.
 
 **Key and mappings.** One key per session, `secrets.token_bytes(32)` (`_anon_key` in the
 session); an anonymiser is built on request for the files a download reads (`sources_of`:

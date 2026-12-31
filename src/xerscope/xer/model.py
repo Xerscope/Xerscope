@@ -19,8 +19,8 @@ Key decisions
 - The forecast finish is the latest activity finish. ``PROJECT.scd_end_date`` is kept as
   ``scheduled_finish`` only: real P6 exports can carry a stale value there.
 - Values P6 would never write (a repeated key, a time-zoned date, an infinite or negative
-  remaining duration, an unknown link type) are repaired by ``validate.py``, one rule and one
-  warning line each, so the file still loads and says what was done to it.
+  remaining duration) are repaired by ``validate.py``, one rule and one warning line each, so the
+  file still loads and says what was done to it.
 """
 
 from __future__ import annotations
@@ -259,17 +259,20 @@ def remaining_starts(tasks: pd.DataFrame) -> pd.Series:
 EARLIEST_DATE, LATEST_DATE = pd.Timestamp("1900-01-01"), pd.Timestamp("2200-01-01")
 
 
+YEAR_MONTH_DAY = r"\s*\d{4}(?:-\d{2}-\d{2}|\d{4})"
+
+
 def to_datetime(values: pd.Series) -> pd.Series:
-    # XER dates are "YYYY-MM-DD HH:MM"; ISO8601 also tolerates exporters adding seconds.
+    # XER dates are "YYYY-MM-DD HH:MM"; ISO8601 also tolerates exporters adding seconds. It reads "2080"
+    # (a number shifted into a date column) or "2026-03" as a date too: a date names its year, month and day.
+    values = values.where(values.astype(str).str.match(YEAR_MONTH_DAY), None)
     try:
-        dates = pd.to_datetime(_blank_to_na(values), format="ISO8601", errors="coerce")
+        dates = pd.to_datetime(values, format="ISO8601", errors="coerce")
     except ValueError:
         # one cell with a time-zone offset among naive ones: pandas refuses the column even with
         # errors="coerce" ("Mixed timezones"); such a cell reads as NaT (validate.blank_timezones
         # does the same on the model's tables, with a warning)
-        dates = pd.to_datetime(
-            _blank_to_na(values.mask(validate.timezone_cells(values))), format="ISO8601", errors="coerce"
-        )
+        dates = pd.to_datetime(values.mask(validate.timezone_cells(values)), format="ISO8601", errors="coerce")
     return dates.where((dates >= EARLIEST_DATE) & (dates < LATEST_DATE))
 
 
@@ -553,9 +556,15 @@ ASSIGNMENT_COLS_MODEL = [
 ]
 
 
-def _filled_cells(table: pd.DataFrame) -> dict[str, int]:
+def filled_cells(table: pd.DataFrame) -> dict[str, int]:
     """Per column of a table as read (strings), the rows whose cell is not blank."""
-    return {column: int((table[column].astype("string").str.strip().fillna("") != "").sum()) for column in table}
+    # a loop over the values: several pandas operations a column cost more than the cells of a small file
+    return {column: _filled_count(table[column].tolist()) for column in table}
+
+
+def _filled_count(cells: list) -> int:
+    """How many ``cells`` hold a text that is not blank."""
+    return sum(1 for cell in cells if isinstance(cell, str) and cell.strip())
 
 
 def _check_snapshot_columns(snap: Snapshot) -> None:
@@ -951,12 +960,17 @@ WBS_COLUMNS_OF_A_FILE_WITHOUT_WBS = [
 ]
 
 
+# P6 allows 50 WBS levels (P6 Professional help, Data Limits: 1-50); the margin is for other tools. A
+# deeper tree costs the square of its depth, a level of each path at a time.
+MAX_WBS_DEPTH = 500
+
+
 def _wbs_lineage(wbs_id: str, parent: dict, is_project_node: dict) -> tuple[list[str], list[str]]:
     """The nodes from the top level down to ``wbs_id``, the project node left out; and, when the
     way up comes back on a node already passed, the nodes of that loop."""
     chain: list[str] = []
     seen: set[str] = set()
-    while wbs_id in parent and wbs_id not in seen:
+    while wbs_id in parent and wbs_id not in seen and len(chain) <= MAX_WBS_DEPTH:
         seen.add(wbs_id)
         if is_project_node[wbs_id]:
             break
@@ -1004,6 +1018,8 @@ def _wbs_frame(raw: RawXer, project_id: str, warnings: list[LoadWarning]) -> tup
     codes, top_levels, sort_keys = [], [], []
     for wbs_id in wbs["wbs_id"]:
         chain, looping = _wbs_lineage(wbs_id, parent, is_project_node)
+        if len(chain) > MAX_WBS_DEPTH:
+            raise XerError(f"{raw.source}: PROJWBS: more than {MAX_WBS_DEPTH} levels; P6 allows 50")
         in_loop.update(looping)
         codes.append(".".join(short_name[element] for element in chain))
         # P6 orders WBS siblings by seq_num, not alphabetically. The key sorts as text, which holds
@@ -1094,6 +1110,7 @@ def _assignments(inputs: _BuildInputs, tasks: pd.DataFrame) -> pd.DataFrame:
     assignments["rsrc_short_name"] = assignments["rsrc_id"].map(resources["rsrc_short_name"]).astype(object)
     roles = inputs.raw.table("ROLES")
     if not roles.empty and {"role_id", "role_name"} <= set(roles.columns):
+        roles = validate.unique_rows(roles, "role_id", "ROLES", inputs.source, inputs.warnings)
         role_names = roles.set_index("role_id")["role_name"]
         assignments.loc[role_only, "rsrc_name"] = assignments.loc[role_only, "role_id"].map(role_names)
     resource_calendar = assignments["rsrc_id"].map(resources["clndr_id"]).astype(object)
@@ -1291,6 +1308,7 @@ def _calendars(
         {clndr_id: calendar.hours_per_day for clndr_id, calendar in work_calendars.items()}, dtype=float
     )
     work_calendars = _inherit_base_exceptions(calendars, work_calendars, raw.source, warnings)
+    validate.refuse_closed_calendars(work_calendars, raw.source)  # after the bases: one of them can close it
     return calendars.drop(columns=["clndr_data"]), hours_per_day, work_calendars  # parsed above; the blob is large
 
 
@@ -1404,21 +1422,19 @@ def _project_schedule_options(inputs: _BuildInputs) -> tuple[str, float | None, 
 def _scheduling_options(inputs: _BuildInputs) -> dict:
     """P6 scheduling options that change how stored numbers must be read."""
     schedule_options = inputs.raw.table("SCHEDOPTIONS")
-    schedule_row: dict[str, str] = {}
-    if not schedule_options.empty:
-        rows = schedule_options
-        if "proj_id" in schedule_options.columns:
-            rows = schedule_options[schedule_options["proj_id"] == inputs.project_id]
-        schedule_row = rows.iloc[0].to_dict() if not rows.empty else {}
-        if rows.empty:
-            inputs.warnings.append(
-                LoadWarning(
-                    STRUCTURE,
-                    f"SCHEDOPTIONS has no row for project {inputs.project_row['proj_short_name']}: "
-                    "P6's default scheduling options used",
-                    inputs.source,
-                )
+    rows = schedule_options
+    if "proj_id" in schedule_options.columns:
+        rows = schedule_options[schedule_options["proj_id"] == inputs.project_id]
+    schedule_row: dict[str, str] = rows.iloc[0].to_dict() if not rows.empty else {}
+    if rows.empty and not inputs.raw.from_xml:  # a P6 XML export never holds the table
+        inputs.warnings.append(
+            LoadWarning(
+                STRUCTURE,
+                f"SCHEDOPTIONS has no row for project {inputs.project_row['proj_short_name']}: "
+                "P6's default scheduling options used",
+                inputs.source,
             )
+        )
     _write_as_p6(schedule_row, inputs)
     # Oracle (P6 Professional 24, Schedule Options > General): "If you do not select a
     # calendar, Successor Activity Calendar is used to calculate lag."
@@ -1546,6 +1562,7 @@ def _task_frame(inputs: _BuildInputs, wbs: pd.DataFrame, options: dict) -> pd.Da
     tasks["on_longest_path"] = tasks["driving_path_flag"] == "Y"
     # Critical as P6 defines it for this project: longest path, or total float <= threshold.
     if options["critical_path_type"] == "CT_DrivPath":
+        validate.unflagged_longest_path(tasks, source, inputs.warnings)
         meets_definition = tasks["on_longest_path"]
     elif options["critical_float_hr"] is not None:
         meets_definition = tasks["total_float_hr_cnt"] <= options["critical_float_hr"]
@@ -2043,7 +2060,7 @@ def build_snapshot(
         udf_fields=_udf_fields(raw, tasks, inputs.project_id),
         file_projects=_file_projects(projects, all_tasks),
         xer_tables={name: (len(table), len(table.columns)) for name, table in raw.tables.items()},
-        xer_columns={name: _filled_cells(table) for name, table in raw.tables.items()},
+        xer_columns={name: filled_cells(table) for name, table in raw.tables.items()},
     )
     _check_snapshot_columns(snapshot)
     _bounded_time_axes(snapshot)

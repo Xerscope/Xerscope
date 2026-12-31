@@ -22,7 +22,9 @@ from .archive import check_read, checked_workbook
 from .columns import OPTIONAL, REQUIRED, DaluxColumns, DaluxError, matching_text
 
 HEADER_SEARCH_ROWS = 20  # a title block may stand above the header
-LISTED = 5  # how many rows or statuses a warning names
+LISTED = 5  # how many rows a warning names
+LISTED_STATUSES = 30  # the column file is filled from this warning: an export has a handful of statuses
+STATUS_CHARS = 100  # of one status in a warning: a cell of an untrusted file can hold thousands
 ITEM_COLUMNS = ["row", "number", "subject", "room", "lot", "status", "is_open", "created"]
 _ISO_DATE = re.compile(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)")
 
@@ -58,6 +60,7 @@ def read_dalux_export(source: str | Path | bytes, columns: DaluxColumns, name: s
         rows, header_row, positions = _list_found(sheets, columns)
     except DaluxError as error:
         raise DaluxError(f"{name}: {error}") from None
+    _say_second_list(sheets, columns, name, warnings)
     for field_name, title in columns.titles.items():
         if field_name not in positions:
             warnings.append(f"{name}: no column {title!r}; {field_name} is empty")
@@ -70,8 +73,8 @@ def read_dalux_export(source: str | Path | bytes, columns: DaluxColumns, name: s
     return DaluxExport(items, name, export_date, warnings)
 
 
-def _sheet_rows(file: Path | BytesIO) -> Iterator[list[list]]:
-    """Yield the cells of each sheet of a workbook checked for its size (``checked_workbook``)."""
+def _sheet_rows(file: Path | BytesIO) -> Iterator[tuple[str, list[list]]]:
+    """Yield the name and the cells of each sheet of a workbook checked for its size (``checked_workbook``)."""
     checked = checked_workbook(file)
     try:
         with CalamineWorkbook.from_object(checked) as workbook:
@@ -80,8 +83,8 @@ def _sheet_rows(file: Path | BytesIO) -> Iterator[list[list]]:
         raise DaluxError(f"not a readable XLSX file ({error})") from None
 
 
-def _bounded_sheets(workbook: CalamineWorkbook) -> Iterator[list[list]]:
-    """Yield each sheet, from the first row and column of the spreadsheet.
+def _bounded_sheets(workbook: CalamineWorkbook) -> Iterator[tuple[str, list[list]]]:
+    """Yield each sheet and its name, from the first row and column of the spreadsheet.
 
     One at a time, under running bounds: several names of the workbook may point to one part, which is
     counted once before it is opened and converted once per name.
@@ -92,13 +95,15 @@ def _bounded_sheets(workbook: CalamineWorkbook) -> Iterator[list[list]]:
         cells += sum(map(len, rows))
         characters += sum(len(value) for row in rows for value in row if isinstance(value, str))
         check_read(cells, characters)
-        yield rows
+        yield name, rows
 
 
-def _list_found(sheets: Iterator[list[list]], columns: DaluxColumns) -> tuple[list[list], int, dict[str, int]]:
+def _list_found(
+    sheets: Iterator[tuple[str, list[list]]], columns: DaluxColumns
+) -> tuple[list[list], int, dict[str, int]]:
     """Return the first sheet that holds the list, the index of its header row and each field's position."""
     closest: dict[str, int] = {}
-    candidates = ((rows, index) for rows in sheets for index in range(min(len(rows), HEADER_SEARCH_ROWS)))
+    candidates = ((rows, index) for _, rows in sheets for index in range(min(len(rows), HEADER_SEARCH_ROWS)))
     for rows, index in candidates:
         positions = _positions(rows[index], columns)
         if all(name in positions for name in REQUIRED):
@@ -106,6 +111,32 @@ def _list_found(sheets: Iterator[list[list]], columns: DaluxColumns) -> tuple[li
         closest = max(closest, positions, key=len)
     missing = [columns.titles[name] for name in REQUIRED if name not in closest]
     raise DaluxError(f"no row has the column titles {missing}; show them in the Dalux list, or correct the column file")
+
+
+def _say_second_list(
+    sheets: Iterator[tuple[str, list[list]]], columns: DaluxColumns, source: str, warnings: list[str]
+) -> None:
+    """Warn of a sheet after the list that holds the required titles too: its items are not read.
+
+    The list is found, so what follows it never refuses the file: a search cut by the bounds is said.
+    """
+    try:
+        second = next((sheet for sheet, rows in sheets if _has_list(rows, columns)), None)
+    except DaluxError as error:
+        warnings.append(f"{source}: a second list was not searched for in every sheet ({error})")
+        return
+    if second is not None:
+        warnings.append(f"{source}: sheet {second!r} holds a list too and is not read")
+
+
+def _has_list(rows: list[list], columns: DaluxColumns) -> bool:
+    """Tell whether a first row of a sheet holds every required title; a title there twice refuses nothing."""
+    wanted = {matching_text(columns.titles[name]) for name in REQUIRED}
+    return any(wanted <= _titles_of(row) for row in rows[:HEADER_SEARCH_ROWS])
+
+
+def _titles_of(row: list) -> set[str]:
+    return {matching_text(_text(value)) for value in row}
 
 
 def _positions(row: list, columns: DaluxColumns) -> dict[str, int]:
@@ -160,9 +191,16 @@ def _is_open(statuses: pd.Series, columns: DaluxColumns, source: str, warnings: 
     is_open[matched.isin(columns.closed_statuses)] = False
     unknown = statuses[is_open.isna()]
     if not unknown.empty:
-        listed = list(unknown.unique()[:LISTED])
-        warnings.append(f"{source}: {len(unknown)} row(s) with a status neither open nor closed: {listed}")
+        warnings.append(f"{source}: {len(unknown)} row(s) with a status neither open nor closed: {_named(unknown)}")
     return is_open
+
+
+def _named(statuses: pd.Series) -> str:
+    """Return the distinct statuses as a warning lists them, ``LISTED_STATUSES`` at most, the others counted."""
+    distinct = statuses.unique()
+    listed = str([status[:STATUS_CHARS] for status in distinct[:LISTED_STATUSES]])
+    others = len(distinct) - LISTED_STATUSES
+    return f"{listed} and {others} more" if others > 0 else listed
 
 
 def _creation_dates(values: pd.Series, columns: DaluxColumns, source: str, warnings: list[str]) -> pd.Series:

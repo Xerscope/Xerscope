@@ -235,6 +235,35 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - Delay analysis and reports: a longest path that is unknown (no flag in the file, and it cannot be scheduled) is no
   longer compared as an empty one. No activity reads as left or entered and the stability is blank; both reports say
   the path is unknown.
+- Site items and `xerscope dalux`: an export with more than 20,000,000 XML elements is refused as soon as the bound
+  is passed; a list on a second sheet is said; up to 30 unknown statuses are named, then their number; a date format
+  without a day, a month and a year is refused (every item was dated 1900); the column file no longer says that
+  accents matter.
+- Site items: an item the longest path alert could not be read on (no longest path, no status date) is counted as
+  not judged; it was counted as judged without alert.
+- Site items: "Forget", removing or replacing the export drops what was read from it; the CSV of every item is
+  built on request.
+- Anonymised Debug downloads: a cell that is exactly an Activity ID, WBS, project, resource, role or OBS code made
+  without a letter refuses the file (database keys, settings and quantities aside); only codes holding a letter were
+  searched for.
+- Anonymised Power BI tables and other tables: the resource short name and WBS level 1 get their new codes and the
+  earned value technique code is kept; the three columns were emptied.
+- Reading a file: an infinite calendar `week_hr_cnt` stopped the load on a traceback and an infinite `day_hr_cnt` made
+  every float 0 days; both now take the default, with a note. A calendar with no working time for more than 7300 days
+  on end, and a WBS deeper than 500 levels, are refused by name (the pages showed an exception; the load time grew with
+  the square of the depth).
+- Reading a file: a file that starts with a UTF-8 byte order mark and holds a bad byte is read as UTF-8, with a
+  warning, its accents and P6 version kept (the version decides an expected finish rule of the recalculation).
+- Reading a file: a date cell that names no day ("2080", "2026-03") reads as blank and is named. A repeated role is
+  reported and its first row kept, where the load stopped on a library error. The warning on a row too long says which
+  row, and that its values may be one column late.
+- Reading a file: warnings for a `.xer` without any `SCHEDOPTIONS` table, and for a project whose critical activities
+  are the Longest Path when no activity carries the flag.
+- P6 XML baselines: a `DOCTYPE` is refused; an end tag written with a blank no longer hides activities or baselines
+  from the list; a `PercentCompleteType` with no XER code ("Scope") is named.
+- App: a colon in a name of the file no longer turns into an emoji, an icon or a colour. Debug page: a very long date
+  cell of a P6 CSV export no longer stalls the comparison.
+
 - Delay analysis and Changelog: a remaining duration decreased while the Physical % complete did not move is a
   revision of the durations, no longer progress, and has its "remaining duration cut" row. A cut with no progress
   reported was credited to progress. Level of effort and the Duration and Units % complete types are unchanged. On the

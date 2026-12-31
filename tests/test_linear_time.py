@@ -21,6 +21,7 @@ from xerscope.analysis.ask import generated
 from xerscope.analysis.quality.standards import loads_standard, parse_target
 from xerscope.analysis.schedule.wbs import tree
 from xerscope.app.base import file_headers, table_filters, ui
+from xerscope.app.debug.diagnostic import p6_export_frame, read_p6_export
 from xerscope.xer import XerError, parse_text
 from xerscope.xer.parser import _Reader
 
@@ -265,3 +266,20 @@ def test_the_abbreviations_of_a_name_are_the_words_that_end_at_a_dot():
     found: generated.Terms = {}
     generated.add_terms(found, snap([todo(f"A{i}", task_name=name) for i, name in enumerate(names)]))
     assert found["TASK.task_name"][1] == {"elec", "install", "test", "arm", "mec"}
+
+
+def test_a_long_date_cell_of_a_p6_export_loses_its_flag_at_once():
+    content = (
+        "Activity ID,PV,EV,Sched,Start\nA1,1,1,1,x" + " " * 100_000 + "y\nA2,1,1,1,01-Jan-26 A\nA3,1,1,1,01-Jan-26*\n"
+    )
+    raw = read_p6_export("export.csv", content.encode())
+
+    def read_frame() -> None:
+        assert p6_export_frame(
+            raw, {"task_code": "Activity ID", "pv_hr": "PV", "ev_hr": "EV", "schedule_pct": "Sched", "start": "Start"}
+        )[0]["start"].iloc[1:].tolist() == [
+            "01-Jan-26",
+            "01-Jan-26",
+        ]
+
+    assert seconds(read_frame) < 1

@@ -115,3 +115,48 @@ def test_an_alert_found_by_the_room_alone_is_said_to_be(page):
     app = upload(page, export=xlsx_bytes(lots), columns=columns)
     assert any("room alone" in warning.value for warning in app.main.warning)
     assert app.main.dataframe[0].value["reason"].tolist() == ["by the room alone"]
+
+
+def kept_entries(app):
+    """The names of the analyses whose results the session keeps."""
+    return [key[3] for key in app.session_state["_memo"]]
+
+
+def test_forget_drops_what_was_read_from_the_export(page):
+    app = upload(page)
+    app.main.number_input[0].set_value(18).run()
+    assert kept_entries(app).count("site_items") == 2
+    app.switch_page("views/overview.py").run()
+    checked(app.switch_page("views/site_items.py").run())
+    checked(app.button(key="site_csv_build").click().run())
+    checked(app.button(key="site_export_forget").click().run())
+    assert "site_items" not in kept_entries(app) and "site_items_built" not in app.session_state
+
+
+@pytest.mark.parametrize("new", [None, ("2026-03-02.xlsx", xlsx_bytes([HEADER]), XLSX)], ids=["removed", "replaced"])
+def test_a_removed_or_replaced_export_is_dropped(new, page):
+    app = upload(page)
+    first = [key for key in app.session_state["_memo"] if key[3] == "site_items"]
+    checked(app.file_uploader(key="site_export_upload").set_value(new).run())
+    assert not set(first) & set(app.session_state["_memo"])
+
+
+def test_the_csv_of_every_item_is_built_on_request(page, monkeypatch):
+    """by_activity on every row runs for the build alone: a plain rerun makes the tables shown only."""
+    from xerscope.analysis.site import site_alerts
+
+    sizes, by_activity = [], site_alerts.by_activity
+
+    def counted(rows, snapshot):
+        sizes.append(len(rows))
+        return by_activity(rows, snapshot)
+
+    monkeypatch.setattr(site_alerts, "by_activity", counted)
+    app = upload(page)
+    assert max(sizes) == 2 and not app.get("download_button")[1:]  # the column file to edit is the only one
+    checked(app.button(key="site_csv_build").click().run())
+    assert 4 in sizes
+    labels = [button.proto.label for button in app.get("download_button")]
+    assert "Download every item (CSV) · anonymized" in labels
+    checked(app.sidebar.toggle(key="anon_exports").set_value(False).run())
+    assert "Download every item (CSV) · anonymized" not in [b.proto.label for b in app.get("download_button")]

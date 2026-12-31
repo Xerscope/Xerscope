@@ -1,4 +1,3 @@
-import contextlib
 from pathlib import Path
 
 import pandas as pd
@@ -8,7 +7,7 @@ from xerkit import active, done, hours, snap, todo, xer_text
 
 from xerscope.analysis.schedule.cpm import FLOAT_TYPE, Options, schedule
 from xerscope.xer import HEADER_TABLES, Snapshot, XerError, build_snapshot, parse_text, read_header, read_xer, xer_files
-from xerscope.xer.model import CONSTRAINT, FLOAT_TYPES
+from xerscope.xer.model import CONSTRAINT, FLOAT_TYPES, filled_cells
 
 
 def test_snapshot_identity(store):
@@ -344,33 +343,37 @@ def test_task_without_task_code_raises_xer_error():
 
 
 @pytest.mark.parametrize(
-    ("table", "column"),
+    ("table", "column", "loads"),
     [
-        ("TASK", "task_id"),
-        ("TASK", "task_code"),
-        ("TASK", "proj_id"),
-        ("TASK", "status_code"),
-        ("TASKPRED", "task_id"),
-        ("TASKPRED", "pred_task_id"),
-        ("TASKPRED", "proj_id"),
-        ("TASKPRED", "pred_proj_id"),
-        ("PROJECT", "proj_id"),
-        ("PROJECT", "proj_short_name"),
-        ("CALENDAR", "clndr_id"),
-        ("PROJWBS", "proj_id"),
-        ("PROJWBS", "wbs_id"),
-        ("TASKRSRC", "task_id"),
+        ("TASK", "task_id", False),
+        ("TASK", "task_code", False),
+        ("TASK", "proj_id", True),
+        ("TASK", "status_code", True),
+        ("TASKPRED", "task_id", False),
+        ("TASKPRED", "pred_task_id", False),
+        ("TASKPRED", "proj_id", True),
+        ("TASKPRED", "pred_proj_id", True),
+        ("PROJECT", "proj_id", False),
+        ("PROJECT", "proj_short_name", True),
+        ("CALENDAR", "clndr_id", False),
+        ("PROJWBS", "proj_id", False),
+        ("PROJWBS", "wbs_id", False),
+        ("TASKRSRC", "task_id", False),
     ],
 )
-def test_missing_column_never_leaks_a_key_error(table, column):
+def test_a_missing_column_loads_or_is_refused_by_its_name(table, column, loads):
     text = xer_text(
         [active("A"), active("B")],
         [("A", "B", "FS", 0)],
         rsrc=["A"],
         wbs=[{"wbs_id": "10", "proj_id": "1", "wbs_short_name": "W", "wbs_name": "W", "proj_node_flag": "Y"}],
     )
-    with contextlib.suppress(XerError):  # a clear XerError is fine, a KeyError is not
-        build_snapshot(parse_text(drop_column(text, table, column), source="t.xer"))
+    raw = parse_text(drop_column(text, table, column), source="t.xer")
+    if loads:
+        assert len(build_snapshot(raw).tasks) == 2
+        return
+    with pytest.raises(XerError, match=f"table {table} has no column {column}"):
+        build_snapshot(raw)
 
 
 def test_parser_keeps_only_the_tables_asked_for():
@@ -958,3 +961,61 @@ def test_an_unreadable_expense_cost_is_warned_of_by_activity_id():
     s = snap([todo("A")], costs=[{"task_code": "A", "target_cost": "abc"}])
     messages = [warning for warning in s.warnings if "PROJCOST.target_cost" in warning]
     assert messages == ["test.xer: PROJCOST.target_cost: 1 value(s) unreadable or out of range, read as blank ['A']"]
+
+
+@pytest.mark.oracle("property")
+def test_a_file_without_a_schedoptions_table_says_that_p6_defaults_are_used():
+    """docs/cpm.md, "Options read from the file": a file without a SCHEDOPTIONS row for the project
+    is scheduled with P6's defaults, with a warning."""
+    message = "SCHEDOPTIONS has no row for project T: P6's default scheduling options used"
+    assert f"test.xer: {message}" in snap([todo("A")]).warnings
+    assert f"test.xer: {message}" not in snap([todo("A")], sched={"sched_float_type": "FT_Total"}).warnings
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("tasks", "critical_path_type", "warned"),
+    [
+        ([todo("A", driving_path_flag="")], "CT_DrivPath", True),
+        ([todo("A", driving_path_flag="N")], "CT_DrivPath", True),
+        ([todo("A", driving_path_flag="Y"), todo("B")], "CT_DrivPath", False),
+        ([todo("A", driving_path_flag="")], "CT_TotFloat", False),
+        ([done("A", driving_path_flag="")], "CT_DrivPath", False),
+    ],
+    ids=["blank", "all N", "one Y", "total float", "all complete"],
+)
+def test_longest_path_as_critical_without_any_flag_is_said(tasks, critical_path_type, warned):
+    snapshot = snap(tasks, project={"critical_path_type": critical_path_type})
+    assert any("Longest Path flag" in warning for warning in snapshot.warnings) == warned, snapshot.warnings
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("cell", ["2080", "2026-03", "202603"])
+def test_a_cell_that_is_not_a_year_month_day_date_reads_as_blank_and_is_named(cell):
+    """XER dates are "YYYY-MM-DD HH:MM": a shorter ISO 8601 text, a number shifted into a date
+    column for one, names no day and is no date."""
+    snapshot = snap([todo("A", act_start_date=cell)])
+    assert pd.isna(snapshot.tasks["act_start_date"].iloc[0])
+    assert any("TASK.act_start_date: 1 value(s) unreadable" in warning for warning in snapshot.warnings)
+
+
+@pytest.mark.oracle("property")
+def test_filled_cells_are_the_cells_that_are_not_blank():
+    table = pd.DataFrame({"a": ["x", "", "  ", "\t", "\xa0", " y "], "b": [None, "0", "", "", "", ""]}, dtype=object)
+    assert filled_cells(table) == {"a": 2, "b": 1}
+
+
+@pytest.mark.oracle("property")
+def test_filled_cells_runs_no_pandas_operation_per_column(monkeypatch):
+    """Several of them a column cost more than the cells of a small file."""
+
+    def conversions(columns: int) -> int:
+        table = pd.DataFrame({f"c{number}": ["x"] for number in range(columns)}, dtype=object)
+        calls = []
+        original = pd.Series.astype
+        with monkeypatch.context() as patch:
+            patch.setattr(pd.Series, "astype", lambda *args, **kwargs: calls.append(1) or original(*args, **kwargs))
+            filled_cells(table)
+        return len(calls)
+
+    assert conversions(1) == conversions(20)

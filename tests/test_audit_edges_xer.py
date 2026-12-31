@@ -129,7 +129,10 @@ def test_second_field_line_inside_one_table_ignores_the_rows_under_it():
 def test_row_longer_than_its_fields_is_truncated_and_reported_only_when_non_blank():
     raw = parse_text(HEAD + "%T\tA\n%F\tx\ty\n%R\t1\t2\t3\n%R\t1\t2\t\n%E\n")
     assert raw.table("A").to_dict("records") == [{"x": "1", "y": "2"}, {"x": "1", "y": "2"}]
-    assert raw.warnings == ["table A: 1 row(s) with more fields than its %F line; extra fields dropped"]
+    assert raw.warnings == [
+        "table A: 1 row(s) with more fields than its %F line, the first being row 1; extra fields dropped, "
+        "and the values of such a row may be one column late"
+    ]
 
 
 @pytest.mark.oracle("characterization")
@@ -447,7 +450,7 @@ def test_a_short_time_zoned_date_cell_reads_as_blank_alone_or_beside_a_naive_one
 
 
 @pytest.mark.oracle("property")
-@pytest.mark.parametrize("cell", ["2026-03-02", "2026-03", "2026-03-02 08:00", "20260302", " 2026-03-02"])
+@pytest.mark.parametrize("cell", ["2026-03-02", "2026-03-02 08:00", "20260302", " 2026-03-02"])
 def test_a_date_that_only_looks_like_it_ends_in_an_offset_is_kept(cell):
     """The "-02" of a day is no offset: only what follows a time of day is one."""
     s = snap([todo("A", early_start_date=cell)])
@@ -959,3 +962,20 @@ def test_a_growth_started_inside_another_loses_no_value():
     earlier = (T("2015-03-02 08:00"), T("2015-03-06 17:00"))
     _at_each_line_of(lambda: axis.work(earlier[0]), lambda: cal.work_hours(*later))
     assert [cal.work_hours(*week) for week in (WEEK_OF_2_MARCH, earlier, later)] == [40.0, 40.0, 40.0]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("bom", [b"", b"\xef\xbb\xbf"], ids=["no BOM", "BOM"])
+def test_a_utf8_bom_keeps_the_file_utf8_when_a_byte_is_not(bom):
+    """A byte order mark says the file is UTF-8 (MPXJ honours it): a bad byte is replaced and said,
+    the accents and the ERMHDR line kept. Without one the file reads as cp1252."""
+    data = bom + HEAD.encode() + "%T\tA\n%F\tx\ty\n%R\tbéton\t".encode() + b"\xe9\n%E\n"
+    raw = parse_bytes(data)
+    assert raw.version == "23.12"
+    if not bom:
+        assert (raw.encoding, raw.table("A")["y"].tolist()) == ("cp1252", ["é"])
+        return
+    assert (raw.encoding, raw.table("A").iloc[0].tolist()) == ("utf-8 (lossy)", ["béton", "\ufffd"])
+    assert raw.warnings == [
+        "not valid UTF-8 after its byte order mark: undecodable bytes replaced, names may be garbled"
+    ]

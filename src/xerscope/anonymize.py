@@ -54,6 +54,7 @@ import io
 import re
 import secrets
 import zipfile
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Set
 from dataclasses import dataclass, field
 from itertools import chain
@@ -190,6 +191,8 @@ TEXT_COLUMNS = {
 PROJECT_ID_COLUMN = re.compile(r"(?:\w+_)?proj_id\d*")
 PROJECT_ID_LIST_COLUMNS = frozenset({"baselines_to_export"})
 NOT_AN_ID = frozenset({"absent"})  # app/debug/diagnostic.ABSENT: the file has no such column
+# Debug columns of settings and quantities written as text: a "100" there is a threshold or a duration, not a code
+VALUE_COLUMNS = frozenset({"raw", "applied", "ev_etc_user_value", "day_lengths_from_periods"})
 # New project ids: 9 digits, an integer key as P6's own (int32 holds it)
 PROJECT_ID_LOW, PROJECT_ID_SPAN = 100_000_000, 900_000_000
 # Hex digits of each kind of new code. Birthday bound: n values among 16^w codes clash with
@@ -751,13 +754,18 @@ class Anonymizer:
         return ", ".join(items)
 
     def _renamed(self, column: str, values: pd.Series) -> list | None:
-        """The notes, the project ids or the code values of ``frame`` renamed; None for any other column."""
+        """The notes, project ids, code values, resource and WBS level 1 columns of ``frame`` renamed; None for any
+        other column."""
         if column == "note":
             return self._notes(values)
         if column in CODE_VALUE_COLUMNS:
             return [self._value_codes(value) for value in values]
         if is_project_id_column(column):
             return [self._project_ids(value) for value in values]
+        if column == "rsrc_short_name":
+            return [self._new_code("R", value) for value in values]
+        if column == "wbs_l1":  # "CODE · Name" (model): the new code alone, the first part of the new WBS path
+            return [self._new_code("W", str(value).split(" · ")[0]) for value in values]
         return None
 
     def frame(self, frame: pd.DataFrame) -> pd.DataFrame:
@@ -919,12 +927,41 @@ class Anonymizer:
             out = self._diagnostic_table(frame)
             try:
                 self._refuse_frame_leaks(out, f"table {name}", (own_text or {}).get(name, frozenset()))
+                self._refuse_numeric_codes(out, f"table {name}")
             except LeakError as error:
                 refused.append(str(error))
             outputs[name] = out
         if refused:
             raise LeakError("; ".join(refused))
         return zip_frames(outputs, "csv")
+
+    def _refuse_numeric_codes(self, out: pd.DataFrame, where: str) -> None:
+        """Refuse a cell that is an original code without a letter, which ``leaks`` does not look for.
+
+        The whole cell only: a number inside a longer text is taken for no code, nor is a number held as one (a
+        count, an amount), a database key (``*_id``) or the ``VALUE_COLUMNS``. Not for the XER copy nor for ``frame``,
+        whose kept columns hold P6 keys and quantities that can equal a code.
+        """
+        origins = self._codes_without_a_letter()
+        cells = (
+            value
+            for column in out.columns
+            if not str(column).endswith("_id") and not is_project_id_column(column) and column not in VALUE_COLUMNS
+            for value in out[column]
+        )
+        found = Counter(origins[value] for value in cells if isinstance(value, str) and value in origins)
+        if found:
+            held = ", ".join(f"{origin} ({count})" for origin, count in sorted(found.items()))
+            raise LeakError(f"{where} not written: it still holds values of {held}")
+
+    def _codes_without_a_letter(self) -> dict[str, str]:
+        """Return the original codes of three characters or more that ``_is_text`` passes over -> "TABLE.column"."""
+        return {
+            code: f"{table}.{column}"
+            for (table, column), kind in CODES.items()
+            for code in self.codes.get(kind, {})
+            if len(code) >= 3 and not _is_text(code)
+        }
 
     def _diagnostic_table(self, frame: pd.DataFrame) -> pd.DataFrame:
         """One table of the Debug page with its codes, WBS codes and project ids renamed and its cost

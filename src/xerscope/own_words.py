@@ -114,6 +114,7 @@ STEPS = (
 )  # fmt: skip
 FINISH_CASES = ("last task", "constraint of the last task", "must finish by", "mandatory finish")
 EV_TECHNIQUES = ("activity", "0/100", "50/50", "custom", "wbs_milestones", "unknown")
+EV_COMPUTE_TYPES = ("EC_Cmp_pct", "EC_0_100", "EC_50_50", "EC_User_pct", "EC_WBS_pct")  # PROJWBS.ev_compute_type
 CHECK_STATUSES = ("pass", "fail", "info", "n/a", "error")
 
 # Columns of the other tables that hold nothing but these words.
@@ -131,6 +132,7 @@ OWN_COLUMNS = {
     "task_type": _one_of(*TASK_TYPE),
     "complete_pct_type": _one_of(*PCT_COMPLETE_TYPE),
     "rsrc_type": _one_of(*RSRC_TYPE),
+    "ev_compute_type": _one_of(*EV_COMPUTE_TYPES),
 }
 # The column names of one word that xerscope gives its tables: a header is the same whatever the files are called, so
 # the leak check does not take one for a file named after it ("new.xer"). Cells and any other header are searched.

@@ -22,8 +22,9 @@ The XER format is tab-separated:
 `parse_bytes` behaviour (`decode_xer`, then `parse_text`; `read_xer` for a path):
 
 - **Encoding:** a UTF-16 or UTF-32 byte order mark is honoured (`XerError` when the bytes do not
-  decode as it); otherwise UTF-8 (with or without BOM), then cp1252, which is what P6 writes on
-  Windows. Bytes neither reads are replaced, with a warning.
+  decode as it); a file that starts with a UTF-8 one is read as UTF-8, the bytes that do not decode
+  replaced, with a warning; otherwise UTF-8, then cp1252, which is what P6 writes on Windows. Bytes
+  neither reads are replaced, with a warning.
 - **Lines:** read in one pass, split on `\n` only, because calendar blobs can contain `\r` and task
   names characters `splitlines()` would break on.
 - **Rows:** padded or cut to the field count of the `%F` line as they are appended; `%R` rows outside
@@ -45,7 +46,8 @@ the header of a file being copied) and `build_snapshot` refuses it.
 **Load contract.** `build_snapshot` returns a `Snapshot` or raises `XerError`, nothing else,
 whatever the file holds: cut short, keys repeated (`task_id`, `wbs_id`, `clndr_id`), identity
 columns missing, values unreadable, dates outside 1900-2199 or numbers infinite (both read as
-blank). `tests/test_load_contract.py` documents each case and checks the contract over every
+blank), a WBS deeper than 500 levels or a calendar closed for more than 7300 days on end (both
+refused). `tests/test_load_contract.py` documents each case and checks the contract over every
 table and column of a file built in code.
 `keep=` keeps only the named tables, each with the listed columns (the rows of the others
 are not split).
@@ -91,9 +93,11 @@ The frames may carry more (raw XER columns); the lists are a floor, not a filter
 **Value checks.** `xer/validate.py` holds one function per rule on a file's values (`unique_rows`,
 `unreadable_cells`, `unreadable_project_value`, `blank_activity_ids`, `bounded_sequence`, `usable_hours`, `nonnegative_remaining`, `placeholder_clashes`…):
 each repairs the frame the way the rule says (a duplicate key keeps its first row, an unusable number
-reads as 0, an unknown link type is dropped) and adds one line to the snapshot's warnings, so the CPM,
-the checks and the pages receive values that are unique, finite and bounded. Nothing there reads P6
-semantics.
+reads as 0) and adds one line to the snapshot's warnings. Keys are then unique and unreadable or
+infinite numbers blank (a lag reads as 0); only the remaining duration and the relationship lag are held within 1e6 h
+(0 beyond, and for a negative remaining duration) and `seq_num` is clipped; other numbers are kept as
+written. An unknown link type is no value check: the model keeps the link with its code, with a warning.
+Nothing there reads P6 semantics.
 
 **Load warnings.** Each line is a `LoadWarning` (`xer/load_warnings.py`): a category of the fixed list
 `CATEGORIES` (calendars, codes, dates, values, structure, limits), the message without the file name,

@@ -146,7 +146,8 @@ def weekly_series(folder=None) -> list:
     for week in range(FILES):
         data_date = (pd.Timestamp("2026-03-02 08:00") + pd.Timedelta(weeks=week)).strftime("%Y-%m-%d %H:%M")
         tasks = [todo(f"A{row}", task_type="TT_TASK", clndr_id="31") for row in range(week + 1)]
-        texts[f"week{week + 1}.xer"] = xer_text(tasks, data_date=data_date, calendars=[BASE, DERIVED])
+        options = {"sched_float_type": "FT_Total"}  # a file without the row is warned of
+        texts[f"week{week + 1}.xer"] = xer_text(tasks, data_date=data_date, calendars=[BASE, DERIVED], sched=options)
     if folder is not None:
         for name, text in texts.items():
             (folder / name).write_text(text, encoding="utf-8")

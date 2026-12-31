@@ -22,7 +22,8 @@ earlier update is not in it, so setting today's items against an old update woul
   not finished and on the longest path (`analysis/longest_path.py`: P6's, else recalculated).
 - **Several candidates**: an alert only when each of them would raise it; else the item says the activity is
   to choose. An item of unknown status, not linked, or without the creation date it needs is counted as not
-  judged, never as clean.
+  judged, never as clean. So is one DX-02 could not be read on: without a longest path, unless it was created
+  within the limit; without a status date, when an activity of it is on the path.
 - These alerts enter no P6, DCMA or DECM score.
 
 ## Options considered

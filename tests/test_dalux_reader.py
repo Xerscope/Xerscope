@@ -8,6 +8,7 @@ import datetime as dt
 import io
 import unicodedata
 import zipfile
+from xml.etree import ElementTree
 
 import pandas as pd
 import pytest
@@ -453,3 +454,84 @@ def test_the_command_refuses_an_unusable_file_with_exit_2(tmp_path, capsys):
     with pytest.raises(SystemExit) as stop:
         main(["dalux", str(path)])
     assert stop.value.code == 2 and "2026-10-19.xlsx" in capsys.readouterr().err
+
+
+def elements_of(contents: bytes) -> int:
+    """The XML elements of every part of a workbook."""
+    source = zipfile.ZipFile(io.BytesIO(contents))
+    return sum(len(list(ElementTree.fromstring(source.read(name)).iter())) for name in source.namelist())
+
+
+def test_the_elements_of_every_part_count_against_one_bound(columns, monkeypatch):
+    """CWE-770: each element costs a call, so the parts are counted together: at the bound read, one past refused."""
+    contents = xlsx_bytes([HEADER, LEAK])
+    monkeypatch.setattr(archive, "MAX_ELEMENTS", elements_of(contents))
+    assert len(read_dalux_export(contents, columns, "2026-10-19.xlsx").items) == 1
+    monkeypatch.setattr(archive, "MAX_ELEMENTS", elements_of(contents) - 1)
+    monkeypatch.setattr(reader, "CalamineWorkbook", None)
+    with pytest.raises(DaluxError, match="XML elements"):
+        read_dalux_export(contents, columns, "2026-10-19.xlsx")
+
+
+def test_the_elements_are_refused_before_the_part_is_read_to_its_end(columns, monkeypatch):
+    """The part is not well formed past the bound: read to its end it would be passed over as a picture."""
+    monkeypatch.setattr(archive, "MAX_ELEMENTS", 1_000)
+    with pytest.raises(DaluxError, match="XML elements"):
+        read_dalux_export(hostile_workbook("<x/>" * 1_000 + "<broken"), columns, "2026-10-19.xlsx")
+
+
+@pytest.mark.parametrize(
+    "second", [[HEADER, CRACK], [["Sujet", "Sujet", "Statut", "Pièces"]]], ids=["list", "title-twice"]
+)
+def test_a_list_on_a_second_sheet_is_said_and_not_read(second, read):
+    """ADR-0035, nothing left out in silence; a title there twice on that sheet refuses nothing."""
+    export = read([HEADER, LEAK], [["Résumé"]], second)
+    assert export.items["number"].tolist() == ["T1"]
+    assert export.warnings == ["2026-10-19.xlsx: sheet 'Sheet3' holds a list too and is not read"]
+
+
+def test_a_sheet_without_the_titles_after_the_list_is_passed_in_silence(read):
+    assert read([HEADER, LEAK], [["Résumé"], ["Pièces", "Total"]]).warnings == []
+
+
+def test_a_search_for_a_second_list_past_the_bounds_is_said_and_refuses_nothing(columns, monkeypatch):
+    monkeypatch.setattr(archive, "MAX_CELLS", 14)
+    export = read_dalux_export(named_twice(xlsx_bytes([HEADER, LEAK])), columns, "2026-10-19.xlsx")
+    assert len(export.items) == 1
+    assert "a second list was not searched for" in " ".join(export.warnings)
+
+
+@pytest.mark.parametrize("unknown, more", [(5, ""), (30, ""), (31, " and 1 more")])
+def test_the_unknown_statuses_are_listed_to_be_copied_into_the_column_file(unknown, more, read):
+    """columns.toml asks for every status of the export: up to 30 are named, past that their number is said."""
+    statuses = [f"S{number:02}" for number in range(unknown)]
+    rows = [[f"T{status}", "x", None, "R1", "", status, None] for status in statuses]
+    (warning,) = [text for text in read([HEADER, *rows]).warnings if "neither open" in text]
+    assert warning.endswith(f"{statuses[:30]}{more}")
+
+
+def test_a_long_status_is_cut_in_the_warning(read):
+    row = ["T1", "x", None, "R1", "", "s" * 5_000, None]
+    (warning,) = [text for text in read([HEADER, row]).warnings if "neither open" in text]
+    assert "s" * 100 in warning and "s" * 101 not in warning
+
+
+@pytest.mark.parametrize("date_format", ["%d/%m", "%H:%M", "%Y", "%m/%Y"])
+def test_a_date_format_without_a_full_date_is_refused(date_format):
+    """strptime fills what a format lacks with 1900-01-01: the date would be a guess (ADR-0035)."""
+    text = COLUMNS.replace('"%d/%m/%Y %H:%M", "%d/%m/%Y"', f'"{date_format}"')
+    with pytest.raises(DaluxError, match="no full date"):
+        loads_columns(text)
+
+
+@pytest.mark.parametrize("date_format", ["%d/%m/%y", "%Y-%m-%d %H:%M", "%d %b %Y", "%j/%Y"])
+def test_a_date_format_with_a_full_date_is_taken(date_format):
+    text = COLUMNS.replace('"%d/%m/%Y %H:%M", "%d/%m/%Y"', f'"{date_format}"')
+    assert loads_columns(text).date_formats == (date_format,)
+
+
+def test_a_title_is_matched_without_its_accents(read):
+    """ADR-0035: titles are compared without case, accents or extra spaces; the column file says the same."""
+    titles = ["Numero", "Sujet", "Description", "Pieces", "Flux de travail", "Statut", "Cree le"]
+    pd.testing.assert_frame_equal(read([titles, LEAK]).items, read([HEADER, LEAK]).items)
+    assert "accents and extra spaces do not matter." in template_text()

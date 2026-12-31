@@ -19,19 +19,22 @@ def test_sorted_by_data_date(store):
     assert store.warnings == []  # one project, one status per day: nothing to warn about
 
 
+SCHEDULE_OPTIONS = {"sched_float_type": "FT_Total"}  # a file without the row is warned of
+
+
 @pytest.mark.oracle("property")
 def test_two_project_codes_warn_with_both_codes_sorted():
     """store.py: more than one project code across the snapshots is a warning listing the sorted codes."""
-    old = snap([todo("A")], data_date="2026-03-02 08:00", project={"proj_short_name": "OLD"})
-    new = snap([todo("A")], data_date="2026-03-09 08:00", project={"proj_short_name": "NEW"})
+    old = snap([todo("A")], data_date="2026-03-02 08:00", project={"proj_short_name": "OLD"}, sched=SCHEDULE_OPTIONS)
+    new = snap([todo("A")], data_date="2026-03-09 08:00", project={"proj_short_name": "NEW"}, sched=SCHEDULE_OPTIONS)
     warnings = SnapshotStore([old, new]).warnings
     assert warnings == ["project code differs across snapshots (renamed or other project): ['NEW', 'OLD']"]
 
 
 @pytest.mark.oracle("property")
 def test_two_updates_on_one_day_warn_once_naming_the_day():
-    morning = snap([todo("A")], data_date="2026-03-02 08:00")
-    evening = snap([todo("A")], data_date="2026-03-02 17:00")
+    morning = snap([todo("A")], data_date="2026-03-02 08:00", sched=SCHEDULE_OPTIONS)
+    evening = snap([todo("A")], data_date="2026-03-02 17:00", sched=SCHEDULE_OPTIONS)
     warnings = SnapshotStore([evening, morning]).warnings
     assert warnings == ["several updates on 2026-03-02 at other hours: test.xer, test.xer"]
 

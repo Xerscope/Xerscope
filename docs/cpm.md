@@ -179,7 +179,8 @@ working weekday, the work week is inferred from `day_hr_cnt` and `week_hr_cnt` (
 ## Options read from the file (P6 Professional 24, Schedule Options › General)
 
 `Options.from_snapshot` reads them from `SCHEDOPTIONS` and `PROJECT`; a file without a
-SCHEDOPTIONS row for the project is scheduled with P6's defaults, with a warning. A code in
+SCHEDOPTIONS row for the project is scheduled with P6's defaults, with a warning for a `.xer` (a P6 XML
+export never holds the table). A code in
 another case reads as P6's, an unknown one falls back to the reading the warning names; both are said.
 One unknown code is not: any `sched_outer_depend_type` but `SD_Both` ignores the external relationships, without
 a warning.

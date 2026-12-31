@@ -9,6 +9,7 @@ import pandas as pd
 
 from xerscope.app.base.table_filters import as_dates
 from xerscope.xer import RawXer, Snapshot, XerError, is_pmxml, parse_bytes
+from xerscope.xer.model import filled_cells
 
 # TASK columns holding a date, and the users who added and last changed the activity, with their labels in
 # the XER Import/Export Data Map Guide (Project) v26, G57491-01, October 2026, table TASK. The guide lists no
@@ -103,15 +104,15 @@ def file_fields_table(raw: RawXer) -> pd.DataFrame:
     """
     rows = []
     for table, frame in raw.tables.items():
+        filled = filled_cells(frame)
         for position, column in enumerate(frame.columns, start=1):
-            filled = (frame[column].astype("string").str.strip().fillna("") != "").sum()
             rows.append(
                 {
                     "table": table,
                     "position": position,
                     "column": column,
                     "rows": len(frame),
-                    "rows_with_value": int(filled),
+                    "rows_with_value": filled[column],
                 }
             )
     return pd.DataFrame(rows, columns=FIELD_COLUMNS)

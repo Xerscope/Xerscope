@@ -2,7 +2,7 @@
 #
 # Dalux exports the columns shown in the list, under the titles of the user's language: show the
 # columns below in Dalux before exporting, and write here the titles as the file has them.
-# Upper and lower case and extra spaces do not matter; accents do.
+# Upper and lower case, accents and extra spaces do not matter.
 #
 # "Pièces", "Sujet" and "Flux de travail" are Dalux's titles. The three others are
 # PROVISIONAL: not yet read on a real export (docs/backlog.md).

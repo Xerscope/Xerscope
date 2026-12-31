@@ -874,7 +874,8 @@ assert set(PV_P6_OPTIONAL) | {"task_code", *PV_P6_REQUIRED} == set(P6_EXPORT_FIE
 P6_NUMBER_FIELDS = ["pv_hr", "ev_hr", "schedule_pct", "bl_hr"]
 P6_EXPORT_SUFFIXES = ["csv"]
 _THOUSANDS_COMMA = re.compile(r"-?\d{1,3}(,\d{3})+")
-_P6_DATE_FLAG = re.compile(r"\s*[A*]$")  # P6 marks actual dates "A" and constraint dates "*"
+# P6 marks actual dates "A" and constraint dates "*". The look-behind tries each run of blanks once.
+_P6_DATE_FLAG = re.compile(r"(?<!\s)\s*[A*]$")
 
 
 def _header(name: object) -> str:
