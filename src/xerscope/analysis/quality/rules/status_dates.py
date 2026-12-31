@@ -53,7 +53,11 @@ def invalid_dates(
     actual = actual_after(population, data_date)
     if denominator == "started":  # the forecasts counted are among the tasks of the base
         forecast &= population["act_start_date"].notna()
-    is_invalid = {"forecast": forecast, "actual": actual, "both": forecast | actual}[kind]
+    if kind == "forecast":  # a side the check does not count is no reason it gives
+        actual &= False
+    if kind == "actual":
+        forecast &= False
+    is_invalid = forecast | actual
     flagged = population[is_invalid]
     checked = population[population["act_start_date"].notna()] if denominator == "started" else population
     reasons = invalid_date_reason(forecast, actual)[is_invalid]

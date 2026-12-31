@@ -158,6 +158,26 @@ def test_invalid_dates_started_counts_forecasts_of_started_tasks_only(kind, deno
     assert codes(result) == flagged
 
 
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "kind, reason",
+    [
+        ("actual", "actual after status date"),
+        ("forecast", "forecast before status date"),
+        ("both", "forecast before and actual after status date"),
+    ],
+)
+def test_invalid_dates_give_as_reason_only_what_the_rule_counts(kind, reason):
+    """Status date Mon 2 March. A started on 4 March (actual after it) and its remaining finish is 26 February
+    (forecast before it): wrong on both sides. A check of one side names that side."""
+    task = active(
+        "A", act_start_date="2026-03-04 08:00", restart_date="2026-02-26 08:00", reend_date="2026-02-26 17:00"
+    )
+    result = rules.invalid_dates(AnalysisContext(snap([task])), kind=kind)
+
+    assert result.flagged["reason"].tolist() == [reason]
+
+
 @pytest.mark.oracle("standard")
 def test_invalid_dates_without_a_status_date_gives_no_funnel_and_says_so():
     """Without a status date, "before the status date" has no meaning: no funnel, and the note says why

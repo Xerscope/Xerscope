@@ -159,6 +159,7 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- Invalid dates: a check of actual dates only, or of forecasts only, no longer names the other side in its reason.
 - A lag too long for the calendar is refused as a schedule that cannot be read, also on P6's stored dates.
 - Late dates passed: an update without a data date gives no row instead of an error.
 - Missed commitments: a series of one update gives no row instead of an error.
