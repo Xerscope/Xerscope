@@ -61,7 +61,8 @@ def _pick() -> list[str]:
             key="mta_finish",
             on_click=_set_picks,
             args=(_finish_milestones(False),),
-            help="Picks every finish milestone of the latest update. Use it as the usual MTA set.",
+            help=f"Picks the finish milestones of the latest update, up to {cap}: the critical ones first, "
+            "then the latest forecast finishes. Use it as the usual MTA set.",
         )
         st.button(
             "Critical milestones",
@@ -97,8 +98,14 @@ else:
         f"{len(picked)} of the {len(asked.rows):,} {noun} asked for {verb} followed: the milestones first, then the "
         f"latest finishes, up to {cap}. Show all brings the picker back."
     )
+
+nothing_picked = "Pick at least one milestone or task."
+if asked is not None:
+    nothing_picked = "No task meets the filters of Ask. Show all brings the picker back."
+elif not _finish_milestones(critical_only=True):
+    nothing_picked += " No finish milestone of the latest update is critical."
 if not picked:
-    st.info("Pick at least one milestone or task.")
+    st.info(nothing_picked)
     st.stop()
 if len(store) < 2:
     st.info("The trend needs at least two updates.")
@@ -107,7 +114,13 @@ if len(store) < 2:
 trend = memo(("mta", tuple(picked)), milestone_trend, store, picked, baseline=False)
 plotted = plotted_trend(trend)
 if hidden := sorted(set(picked) - set(plotted.loc[plotted["forecast"].notna(), "task_code"])):
-    st.caption(f"Complete before every status date, nothing to plot: {ui.md_text(', '.join(hidden))}")
+    dated = set(trend.loc[trend["forecast"].notna(), "task_code"])  # before the complete ones are blanked
+    complete = ", ".join(code for code in hidden if code in dated)
+    undated = ", ".join(code for code in hidden if code not in dated)
+    if complete:
+        st.caption(f"Complete before every status date, nothing to plot: {ui.md_text(complete)}")
+    if undated:
+        st.caption(f"No forecast date in any update, nothing to plot: {ui.md_text(undated)}")
 slips = milestone_slips(trend, store)
 if plotted["forecast"].notna().any():
     figure = build_mta(

@@ -55,7 +55,7 @@ from xerscope.app.files import loading
 from xerscope.app.page.downloads import anonymizers_built
 from xerscope.csv_safe import csv_safe
 from xerscope.store import SnapshotStore
-from xerscope.viz.gantt import CHROME_PX, ROW_PX
+from xerscope.viz.gantt import ROW_PX
 from xerscope.xer import build_snapshot
 from xerscope.xer.parser import parse_text
 
@@ -282,12 +282,12 @@ def _toggle(at, label: str, value: bool) -> None:
 
 @pytest.mark.oracle("characterization")
 def test_gantt_payload_carries_the_row_size_the_height_cap_and_an_epoch_that_follows_the_filters(app):
-    """The browser sizes the chart from the payload: the row height and the chrome from viz.gantt, the
+    """The browser sizes the chart from the payload: the row height from viz.gantt, the
     cap from the page. The epoch tells it to drop the branches it kept: it moves when a word is typed
     in Ask or erased, and holds when a run changes no filter."""
     app.switch_page("views/gantt.py").run()
     data = _gantt_data(app)
-    assert (data["rowPx"], data["chromePx"], data["maxHeight"]) == (ROW_PX, CHROME_PX, 760)
+    assert (data["rowPx"], data["maxHeight"]) == (ROW_PX, 760)
     assert data["height"] <= data["maxHeight"]
     start = data["openEpoch"]
     _toggle(app, "Logic links", False)
@@ -2431,9 +2431,34 @@ def test_debug_ask_variants_block_shows_counts_only(app):
     for anonymous in (True, False):
         app.sidebar.toggle(key="anon_exports").set_value(anonymous).run()
         app.switch_page("views/debug.py").run()
+        app.session_state["debug_ask_variants"] = True  # the block computes once opened
+        app.run()
         _ok(app)
         block = next(e for e in app.main.expander if e.key == "debug_ask_variants")
-        assert not block.get("download_button") and not [c for c in block.caption if "download" in c.value]
+        assert (
+            block.dataframe
+            and not block.get("download_button")
+            and not [c for c in block.caption if "download" in c.value]
+        )
+
+
+@pytest.mark.oracle("property")
+def test_debug_generates_the_ask_variants_once_block_14_is_opened(app, monkeypatch):
+    """Streamlit computes what a closed expander holds unless the block asks for a rerun on opening
+    (st.expander, ``on_change="rerun"`` and ``.open``)."""
+    from xerscope.analysis import query
+
+    calls = []
+    generate = query.variants
+    monkeypatch.setattr(query, "variants", lambda *args, **kw: calls.append(1) or generate(*args, **kw))
+    app.switch_page("views/debug.py").run()
+    _ok(app)
+    assert not calls
+    app.session_state["debug_ask_variants"] = True
+    app.run()
+    _ok(app)
+    block = next(e for e in app.main.expander if e.key == "debug_ask_variants")
+    assert calls == [1] and len(block.dataframe) == 1
 
 
 def _session_anonymizer(at):
@@ -3906,7 +3931,12 @@ def test_the_audit_form_asks_for_the_end_of_a_band_only_under_a_band(float_audit
     assert [n.label for n in at.number_input] == ["value"]
     at.selectbox(key=f"{FLOAT}:op").set_value("between").run()
     assert [n.label for n in at.number_input] == ["value", "value_max"]
-    assert "needs value_max (0) >= value (30.0)" in _shown(at.error[0].value)  # the rule's own refusal, as before
+    # the band opens on a valid end, the value itself: no refusal before anything is typed
+    assert not at.error and at.number_input(key=f"{FLOAT}:value_max").value == 30.0
+    assert "== n" in next(c.value for c in at.caption if c.value.startswith("The result that passes."))
+    at.number_input(key=f"{FLOAT}:value").set_value(40.0).run()
+    assert "needs value_max (30.0) >= value (40.0)" in _shown(at.error[0].value)  # once drawn, the end is kept
+    at.number_input(key=f"{FLOAT}:value").set_value(30.0).run()
     at.number_input(key=f"{FLOAT}:value_max").set_value(60.0).run()
     _ok(at)
     assert not at.error and "Flagged when total float is from 30 to 60 days (both included)." in _settings_in_words(at)

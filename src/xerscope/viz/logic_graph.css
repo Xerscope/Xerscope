@@ -73,8 +73,8 @@ marker .changed { fill: var(--changed); }
   background: var(--background); border: 1px solid var(--axis); border-radius: 6px; overflow: hidden;
   transition: border-color var(--motion);
 }
-.card:hover:enabled { border-color: var(--secondary); }
-.card:disabled { cursor: inherit; color: inherit; }
+.card:hover:not([aria-disabled]) { border-color: var(--secondary); }
+.card[aria-disabled] { cursor: inherit; }
 .card.center { border: 2px solid var(--accent); padding: 8px 12px; }
 .card.on-path::after { content: ""; position: absolute; left: 13px; right: 13px; bottom: 3px; height: 2px; background: var(--path); } /* the Gantt's line */
 .card.added { border-color: var(--added); }

@@ -90,7 +90,7 @@ def _with_house_style(
         legend=dict(orientation="h", yref="container", y=0.995, yanchor="top", x=0, font=FONT),
         hovermode="x unified",
         font=dict(family=FONT_FAMILY, **FONT),
-        hoverlabel=dict(font=FONT, align="left"),
+        hoverlabel=dict(font=FONT, align="left", namelength=-1),  # -1: a trace's name is never cut
     )
     figure.update_xaxes(
         showspikes=True,
@@ -554,9 +554,11 @@ def build_activity_float(logic: pd.DataFrame, shown: Sequence[str] = ()) -> go.F
     task = logic[logic["role"] == "task"].sort_values("data_date")
     figure.add_trace(_logic_line(task, "task", SERIES[0], _neighbour_summaries(logic, task["data_date"])))
     neighbours = logic[(logic["role"] != "task") & logic["task_code"].isin(shown)]
-    for number, (role, code) in enumerate(neighbours[["role", "task_code"]].drop_duplicates().itertuples(index=False)):
+    picked = list(neighbours["task_code"].drop_duplicates())
+    for role, code in neighbours[["role", "task_code"]].drop_duplicates().itertuples(index=False):
         rows = neighbours[(neighbours["role"] == role) & (neighbours["task_code"] == code)].sort_values("data_date")
-        figure.add_trace(_logic_line(rows, role, SERIES[(number + 1) % len(SERIES)]))
+        # one colour per activity, whatever its role: the dash tells predecessor from successor
+        figure.add_trace(_logic_line(rows, role, SERIES[(picked.index(code) + 1) % len(SERIES)]))
     figure.add_hline(
         y=0,
         line=dict(color=STATUS["critical"], width=1, dash="dot"),
@@ -581,8 +583,8 @@ def build_activity_history(history: pd.DataFrame, logic: pd.DataFrame, shown: Se
     for trace in dates.data:
         figure.add_trace(trace.update(yaxis="y"))
     # the float lines take the colours after the dates' two, so no colour means two things in the hover
-    for number, trace in enumerate(floats.data):
-        colour = SERIES[(number + len(dates.data)) % len(SERIES)]
+    for trace in floats.data:
+        colour = SERIES[(SERIES.index(trace.line.color) + len(dates.data)) % len(SERIES)]
         figure.add_trace(trace.update(yaxis="y2", line_color=colour, marker_color=colour))
     figure = _with_house_style(figure, "activity_history", 640, legend=True)
     figure.update_layout(
@@ -743,7 +745,10 @@ def _ppc_text(percents, kept, committed) -> list[str]:
 
 def _with_note(texts: list[str], notes: pd.Series) -> list[str]:
     """Each text followed, on a new line, by the note of its week when it has one."""
-    return [text if not isinstance(note, str) else f"{text}<br>{note}" for text, note in zip(texts, notes, strict=True)]
+    return [
+        text if not isinstance(note, str) else f"{text}<br>{_plotly_text(note)}"
+        for text, note in zip(texts, notes, strict=True)
+    ]
 
 
 def build_ppc(ppc: pd.DataFrame, target: float = PPC_TARGET, labels: list[str] | None = None) -> go.Figure:
@@ -868,17 +873,17 @@ def build_slip_trend(series: pd.DataFrame) -> go.Figure:
 
     Two lines, as ``build_activity_dates`` draws an activity's: the recalculated finish of each update,
     and where the previous update's plan lands with that update's progress alone. The gap of a week is what
-    that week's replanning did: the second line later, a delay absorbed; earlier, a delay added.
+    that week's replanning did: the second line later, a delay absorbed; earlier, a delay added. An update
+    that could not be read has no finish: the lines break there.
     """
-    rows = series.dropna(subset=["finish"])
     figure = go.Figure(
         [
-            _line(rows, "finish_before_replanning", "Finish before replanning", SERIES[1]),
-            _line(rows, "finish", "Finish shown", SERIES[0]),
+            _line(series, "finish_before_replanning", "Finish before replanning", SERIES[1], connectgaps=False),
+            _line(series, "finish", "Finish shown", SERIES[0], connectgaps=False),
         ]
     )
     figure = _with_house_style(figure, "slip_trend", 380, "Finish")
     figure.update_yaxes(**DATE_AXIS)
-    finishes = rows[["finish", "finish_before_replanning"]]
+    finishes = series[["finish", "finish_before_replanning"]]
     _widen_dates(figure.update_yaxes, finishes.min().min(), finishes.max().max())
     return figure

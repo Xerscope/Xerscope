@@ -77,6 +77,9 @@ button:focus-visible, .find:focus-visible, select:focus-visible, .scroll:focus-v
   font-weight: 600; white-space: nowrap; color: var(--background); background: var(--ink); z-index: 1;
 }
 
+/* framed in its line's colour, the longest path's too: the word tells them apart. The text is the page's ink:
+   on the amber of the light theme the background's colour reads under 4.5:1 */
+.now.finish { color: var(--ink); background: var(--background); box-shadow: 0 0 0 1.5px var(--path); }
 .body { display: flex; position: relative; }
 .gcol { width: var(--grid-w); flex: none; position: sticky; left: 0; z-index: 2; background: var(--background); border-right: 1px solid var(--axis); }
 .layer { position: absolute; left: 0; top: 0; right: 0; }

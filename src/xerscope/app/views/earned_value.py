@@ -111,7 +111,7 @@ EV_BASIS_COLUMNS = {"bl_labor_hr": "ev_labor_hr", "bl_start": "ev_start", "bl_fi
 
 
 def format_points(change: float) -> str:
-    return f"{change:+.1f} pts this week"
+    return f"{change:+.1f} pts since the previous update"
 
 
 def format_index_change(change: float) -> str:
@@ -121,6 +121,12 @@ def format_index_change(change: float) -> str:
 def percent_text(value: float) -> str:
     """A share of the BAC in %; a dash without one (no baselined task in the update)."""
     return ui.fmt_number(value, "{:.1f} %")
+
+
+def counted_names(codes: list[str]) -> str:
+    """Return how many tasks ``codes`` names and the first twenty, "…" after them when there are more."""
+    named = ui.md_text(", ".join(codes[:20])) + ("…" if len(codes) > 20 else "")
+    return f"{counted(len(codes), 'task')}: {named}"
 
 
 def formatted_change(row: pd.Series, previous: pd.Series | None, column: str, formatter) -> str | None:
@@ -410,6 +416,8 @@ def show_variance_by_group(snapshot, baseline, earned_values: pd.DataFrame) -> N
         **ui.kept("ev_variance_group"),
     )
     groups = variance_by_group(earned_values, group_of_tasks(snapshot, group), snapshot.by_code["total_float_d"])
+    if groups.empty:  # no baseline task of this update: nothing was compared, nothing to conclude
+        return
     st.info(ui.md_text(variance_reading(groups)), icon=":material/groups:")
     ui.table(
         groups,
@@ -558,13 +566,8 @@ def show_calculation(row: pd.Series, baseline, snapshot, point, costs: bool) -> 
             )
         curves = point.not_modelled_cost if costs else []
         if curves:
-            st.caption(
-                "PV cost: resource curves not modelled (linear spread used) for " + ui.md_text(", ".join(curves[:20]))
-            )
-        st.caption(
-            "BEI is a count, not hours: completed tasks / tasks due by the status date "
-            "(see Schedule health for the list)."
-        )
+            st.caption(f"PV cost: resource curves not modelled (linear spread used) for {counted_names(curves)}")
+        st.caption("BEI is a count, not hours (see Schedule health for the list).")
 
 
 def uncertain_updates() -> int:
@@ -660,9 +663,7 @@ def show_activity_detail(snapshot, baseline, point, earned_values: pd.DataFrame)
         )
         fallback = point.not_modelled
         if fallback:
-            st.caption(
-                f"EV technique not modelled (task % complete used instead): {ui.md_text(', '.join(fallback[:20]))}"
-            )
+            st.caption(f"EV technique not modelled (task % complete used instead) for {counted_names(fallback)}")
         missing = point.unbaselined
         if missing:
             st.caption(

@@ -143,63 +143,79 @@ with st.expander("1 · Scheduling options (SCHEDOPTIONS, PROJECT)", expanded=Tru
     )
     table(frames["01b_projects"], key="debug_01b_projects")
 
+
+def show_unscheduled() -> None:
+    """Say, in place of blocks 2 and 3, why the file could not be recalculated."""
+    error = unscheduled["error"].iloc[0]
+    ui.notices([ui.Notice("This file cannot be scheduled.", ui.md_text(error), "error")])
+
+
+unscheduled = frames.get(diagnostic.NOT_RECALCULATED)
+expected_title, differences_title = "2 · Expected finish", "3 · INT-01 / INT-03 differences"
+if unscheduled is None:
+    expected_title += f" ({counted(len(frames['02_expected_finish']), 'task')})"
+    differences_title += (
+        f" ({counted(len(frames['03_int01_recalculation']), 'task')}, "
+        f"{counted(len(frames['03_int03_assignments']), 'assignment')})"
+    )
 # keyed blocks: a label holds a count that changes with the update, and Streamlit keys an
 # unkeyed expander on its label, so it would redraw closed
-with st.expander(
-    f"2 · Expected finish ({counted(len(frames['02_expected_finish']), 'task')})", key="debug_expected_finish"
-):
-    st.caption(
-        "ef_recalc is the expected finish, or the early start when the expected finish falls before it "
-        "(remaining_set_to_0). An FF / SF bound later than that wins instead (rem_override_hr blank). Work "
-        "with a resource assignment ignores one that leaves no working time (rem_override_hr blank)."
-    )
-    table(
-        frames["02_expected_finish"],
-        key="debug_02_expected_finish",
-        reason="No task has an expected finish (TASK.expect_end_date): the table lists the tasks that carry one, "
-        "beside the dates P6 stored and the ones recalculated.",
-    )
-    st.caption(
-        "Counts only (no Task ID, no date): the unfinished tasks above by status, type, constraints, "
-        "expected finish after the primary constraint date, expected finish off the working time of the "
-        "task's calendar, and an FF / SF predecessor. stored_identical: every date and float P6 stored "
-        "is the recalculated one; stored_different: at least one is not."
-    )
-    table(
-        frames["02b_expected_finish_forms"],
-        key="debug_02b_expected_finish_forms",
-        reason="Nothing to count: the table counts the unfinished tasks of the table above, and none is listed there.",
-    )
-
-int01, int03 = frames["03_int01_recalculation"], frames["03_int03_assignments"]
-with st.expander(
-    f"3 · INT-01 / INT-03 differences ({counted(len(int01), 'task')}, {counted(len(int03), 'assignment')})",
-    key="debug_differences",
-):
-    st.caption("Stored vs recalculated, and the inputs the recalculation read. Facts only.")
-    if int01.empty:
-        st.caption("INT-01: every stored date and total float is reproduced.")
+with st.expander(expected_title, key="debug_expected_finish"):
+    if unscheduled is not None:
+        show_unscheduled()
     else:
-        table(int01, max_height=ui.TABLE_SHORT, key="debug_03_int01_recalculation")
-    if int03.empty:
-        st.caption("INT-03: every stored assignment date is reproduced.")
+        st.caption(
+            "ef_recalc is the expected finish, or the early start when the expected finish falls before it "
+            "(remaining_set_to_0). An FF / SF bound later than that wins instead (rem_override_hr blank). Work "
+            "with a resource assignment ignores one that leaves no working time (rem_override_hr blank)."
+        )
+        table(
+            frames["02_expected_finish"],
+            key="debug_02_expected_finish",
+            reason="No task has an expected finish (TASK.expect_end_date): the table lists the tasks that carry one, "
+            "beside the dates P6 stored and the ones recalculated.",
+        )
+        st.caption(
+            "Counts only (no Task ID, no date): the unfinished tasks above by status, type, constraints, "
+            "expected finish after the primary constraint date, expected finish off the working time of the "
+            "task's calendar, and an FF / SF predecessor. stored_identical: every date and float P6 stored "
+            "is the recalculated one; stored_different: at least one is not."
+        )
+        table(
+            frames["02b_expected_finish_forms"],
+            key="debug_02b_expected_finish_forms",
+            reason="Nothing to count: the table counts the unfinished tasks of the table above, "
+            "and none is listed there.",
+        )
+with st.expander(differences_title, key="debug_differences"):
+    if unscheduled is not None:
+        show_unscheduled()
     else:
-        table(int03, max_height=ui.TABLE_SHORT, key="debug_03_int03_assignments")
-    gap_wd = engine_gap_wd(snapshot)
-    st.caption(
-        "Delay analysis reads the recalculated finish. Recalculated finish against the latest finish stored "
-        f"in the file: {'not known' if pd.isna(gap_wd) else f'{gap_wd:+.1f} wd'} (0 = reproduced, negative = "
-        "recalculated later). Below, the unfinished tasks where the recalculated early dates first differ from "
-        "the stored ones (none of their predecessors differs: what differs downstream follows from them): "
-        "the steps that lead to them and what each removed, the tasks, then the same tasks counted by form, "
-        "with no Task ID and no date."
-    )
-    table(frames["03a_departure_steps"], key="debug_03a_departure_steps")
-    if frames["03b_departures"].empty:
-        st.caption("Every stored early date is reproduced.")
-    else:
-        table(frames["03b_departures"], max_height=ui.TABLE_SHORT, key="debug_03b_departures")
-        table(frames["03c_departure_forms"], key="debug_03c_departure_forms")
+        int01, int03 = frames["03_int01_recalculation"], frames["03_int03_assignments"]
+        st.caption("Stored vs recalculated, and the inputs the recalculation read. Facts only.")
+        if int01.empty:
+            st.caption("INT-01: every stored date and total float is reproduced.")
+        else:
+            table(int01, max_height=ui.TABLE_SHORT, key="debug_03_int01_recalculation")
+        if int03.empty:
+            st.caption("INT-03: every stored assignment date is reproduced.")
+        else:
+            table(int03, max_height=ui.TABLE_SHORT, key="debug_03_int03_assignments")
+        gap_wd = engine_gap_wd(snapshot)
+        st.caption(
+            "Delay analysis reads the recalculated finish. Recalculated finish against the latest finish stored "
+            f"in the file: {'not known' if pd.isna(gap_wd) else f'{gap_wd:+.1f} wd'} (0 = reproduced, negative = "
+            "recalculated later). Below, the unfinished tasks where the recalculated early dates first differ from "
+            "the stored ones (none of their predecessors differs: what differs downstream follows from them): "
+            "the steps that lead to them and what each removed, the tasks, then the same tasks counted by form, "
+            "with no Task ID and no date."
+        )
+        table(frames["03a_departure_steps"], key="debug_03a_departure_steps")
+        if frames["03b_departures"].empty:
+            st.caption("Every stored early date is reproduced.")
+        else:
+            table(frames["03b_departures"], max_height=ui.TABLE_SHORT, key="debug_03b_departures")
+            table(frames["03c_departure_forms"], key="debug_03c_departure_forms")
 
 with st.expander("4 · Check Schedule parameters applied (P6 standard)", key="debug_parameters"):
     st.caption("Targets, x and dialog options of standards/p6.toml, on the tab of the P6 dialog each check sits on.")
@@ -617,13 +633,10 @@ def _where(error: str) -> str:
     return f"{name}: {where.group(0) if where else 'unreadable'}"
 
 
-with st.expander("14 · Ask vocabulary (variants generated per source column)", key="debug_ask_variants"):
-    # counts only: the groups hold the files' words, written by `xerscope lexicon build` only
+def ask_variants_table() -> None:
+    """Block 14's count of generated groups per column: counts only, the groups hold the files' words, written
+    by `xerscope lexicon build` only."""
     generated = memo(("ask_variants",), query.variants, list(store), baseline=False)
-    st.caption(
-        "Words of one XER column read as one by the Gantt Ask field (plural, an abbreviation with its dot), "
-        "generated in memory from every loaded file; `xerscope lexicon build` writes them as a file."
-    )
     variant_counts = pd.DataFrame(list(query.variant_counts(generated).items()), columns=["column", "groups"])
     table(
         variant_counts,
@@ -631,6 +644,18 @@ with st.expander("14 · Ask vocabulary (variants generated per source column)", 
         reason="No word of the loaded files has a variant (a plural, an abbreviation with its dot): the Ask field "
         "reads the words as written.",
     )
+
+
+# rerun on opening: a closed block would be computed all the same
+with st.expander(
+    "14 · Ask vocabulary (variants generated per source column)", key="debug_ask_variants", on_change="rerun"
+) as ask_vocabulary:
+    st.caption(
+        "Words of one XER column read as one by the Gantt Ask field (plural, an abbreviation with its dot), "
+        "generated in memory from every loaded file; `xerscope lexicon build` writes them as a file."
+    )
+    if ask_vocabulary.open:
+        ask_variants_table()
     for error in lexicon_and_errors()[1]:  # curated/ files skipped, refusals that cannot apply
         st.warning(ui.md_text(_where(error)))
 
@@ -683,6 +708,7 @@ built_download(
     key="debug_download",
     build_key="debug_build",
     icon=":material/folder_zip:",
-    help_text="Builds blocks 1 to 9, 11 and 13 as CSV, block 10 without its activity list, as one zip. "
-    "Use it to send what xerscope read and decided for this update, without the XER file.",
+    help_text="Builds blocks 1 to 9, 11 and 13 as CSV, block 10 without its activity list, as one zip; the "
+    "text above names the tables shown on the page only. Use it to send what xerscope read and decided for this "
+    "update, without the XER file.",
 )

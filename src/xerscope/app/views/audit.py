@@ -100,7 +100,10 @@ def draw_row(metric, prefix: str, row: tuple[str, ...], values: dict, saved: dic
     columns = iter(st.columns(len(row)))
     for name in (name for name in row if is_read(name, values)):  # read one at a time: the operator decides
         key = f"{prefix}:{name}"
-        current = saved.get(key, metric.params.get(name, RULES[metric.rule].params[name]))
+        default = RULES[metric.rule].params[name]
+        if name == "value_max":  # the rule's 0 is under most values: a band opens on a valid end, the value
+            default = max(values["value"], 0)
+        current = saved.get(key, metric.params.get(name, default))
         with next(columns):
             values[name] = saved[key] = parameter_widget(metric.rule, name, current, ui.fresh_key(prefix, name))
 
@@ -174,6 +177,8 @@ def show_results(standard_result, audit_result) -> None:
             "Standard",
             standard_row["result"],
             standard_row["count"] or None,
+            None,
+            "off",  # a count, not a change
         ),
         (
             "Standard status",
@@ -184,7 +189,7 @@ def show_results(standard_result, audit_result) -> None:
     ]
     if changed:
         items += [
-            ("Audit", audit_row["result"], audit_row["count"] or None),
+            ("Audit", audit_row["result"], audit_row["count"] or None, None, "off"),
             (
                 "Audit status",
                 ui.status_label(audit_result.status),

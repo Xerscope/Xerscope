@@ -19,7 +19,7 @@ from xerscope.app.base.session import counted
 from xerscope.app.baseline.baselines import baseline_for_checks
 from xerscope.app.page.ask_field import asked_of_update
 from xerscope.app.page.cache import memo
-from xerscope.app.page.downloads import csv_download, sources_of
+from xerscope.app.page.downloads import ANONYMOUS_HELP, csv_download, sources_of
 from xerscope.app.page.state import open_in_gantt, page_header, require_store
 
 SEARCH_COLUMNS = ["task_code", "task_name", "wbs_code", "field"]
@@ -130,6 +130,7 @@ def show_all_changes(log: pd.DataFrame, counts: pd.DataFrame, old, new) -> None:
         f"changelog_{ui.stamp(old.data_date)}_{ui.stamp(new.data_date)}.csv",
         "Download changelog (CSV)",
         sources=sources_of(old, new),
+        help_text=f"Downloads every change between the two updates, the filters above left aside; {ANONYMOUS_HELP}",
     )
 
 

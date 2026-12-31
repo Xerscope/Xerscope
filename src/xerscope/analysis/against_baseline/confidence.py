@@ -152,7 +152,9 @@ def _confidence_sentences(tasks: pd.DataFrame, index: str) -> str:
     if not changes:
         return f"{head} Same tasks and budgets in both schedules."
     reach = spi_range(tasks)
-    if reach is None:
+    # P6 reads the tasks not deleted, at the old budget: without planned hours there the index has no value to bound
+    p6_planned_hr = tasks.loc[tasks["change"].isin([SAME, REBUDGETED]), "pv_hr"].sum()
+    if reach is None or round(p6_planned_hr, 2) <= 0:
         return f"{head} Tasks: {changes}."
     low, high = (f"{value:.2f}" for value in reach)
     if low == high:

@@ -13,14 +13,18 @@ function updateCells(node, updates) {
   return cells;
 }
 
+// a deleted task and one of another project are not tasks of the update shown
+const canBeTraced = (node) => node.state !== "external" && node.state !== "deleted";
+
 function taskCard(node, payload, onClick) {
   const [width, height] = payload.card;
   const isExternal = node.state === "external";
   const classes = ["card", node.state, node.level === 0 ? "center" : "", node.isOnPath ? "on-path" : ""];
-  const card = actionButton(null, onClick, classes.filter(Boolean).join(" "));
+  const card = actionButton(null, canBeTraced(node) ? onClick : () => {}, classes.filter(Boolean).join(" "));
   card.dataset.card = node.code;
   card.dataset.focus = "card:" + node.code;
-  card.disabled = isExternal || node.state === "deleted"; // neither is a task of the update shown
+  // not `disabled`: the card keeps the focus, which shows its tooltip (WCAG 2.2 SC 2.1.1)
+  if (!canBeTraced(node)) card.setAttribute("aria-disabled", "true");
   placeAt(card, { left: node.x, top: node.y, width, height });
   const foot = element("div", "foot");
   foot.append(element("span", "code", node.code));
@@ -128,7 +132,7 @@ function cardTip(node, payload) {
   if (payload.since) parts.push(element("div", "quiet", "Since " + payload.since + ":" + (node.changes.length ? "" : " no change")));
   if (node.changes.length) parts.push(tipTable(node.changes.map((change) => [change.text, change.detail, change.tone])));
   parts.push(tipTable(linkLines(node.code, payload.links)));
-  if (node.level !== 0) parts.push(element("div", "quiet", TRACE_HELP.card));
+  if (node.level !== 0 && canBeTraced(node)) parts.push(element("div", "quiet", TRACE_HELP.card));
   return parts;
 }
 

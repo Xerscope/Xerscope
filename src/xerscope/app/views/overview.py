@@ -63,9 +63,9 @@ def lead() -> str:
     return read if before is None else f"This update: {in_words(last['finish_shift_wd'])}. {read}"
 
 
-def change_this_week(column: str) -> str | None:
+def change_since_previous(column: str) -> str | None:
     """The count of ``column`` against the previous update's, None with one update."""
-    return None if before is None else f"{int(last[column] - before[column]):+d} this week"
+    return None if before is None else f"{int(last[column] - before[column]):+d} since the previous update"
 
 
 def show_figures() -> None:
@@ -81,11 +81,15 @@ def show_figures() -> None:
                 "off",
             ),
             ("SPI (labor units)", ui.fmt_number(spi, "{:.2f}")),
-            ("Tasks complete", f"{int(last['complete'])} / {int(last['activities'])}", change_this_week("complete")),
+            (
+                "Tasks complete",
+                f"{int(last['complete'])} / {int(last['activities'])}",
+                change_since_previous("complete"),
+            ),
             (
                 "Critical tasks",
                 int(last["critical"]),
-                change_this_week("critical"),
+                change_since_previous("critical"),
                 critical_definition(latest, DEFAULT_SETTINGS.critical_float_days),
                 "inverse",
             ),

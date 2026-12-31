@@ -448,6 +448,8 @@ def pick_week(store: SnapshotStore) -> Span | None:
     """Pick the update of the report, read against the one before it; None, and why, for the first."""
     index = store.labels.index(snapshot_picker(store, "Update", key="report_snap").label)
     if index == 0:
+        with top:
+            page_header("Report", store, store.first)
         st.info("Pick an update after the first: the report needs the one before it.")
         return None
     return Span(pd.NaT, index - 1, index)

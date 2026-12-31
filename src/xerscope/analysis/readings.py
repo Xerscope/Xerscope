@@ -332,7 +332,10 @@ SECTION_CAPTIONS: dict[str, str] = {
     # debug
     "Diagnostic": (
         "Blocks 1 to 9, 11 and 13 as CSV, and block 10 without its activity list when an export is "
-        "loaded. With anonymous exports on, Task IDs, resource codes, WBS codes and project ids are "
+        "loaded. Not in the zip, on the page only: the options against the baseline (block 1); in block 5, "
+        "the tables of the baseline of each update, of the P6 XML file and of the renumbered tasks; the "
+        "Earned Schedule tables (block 9); the meaning of the settings (block 11). With anonymous "
+        "exports on, Task IDs, resource codes, WBS codes and project ids are "
         "renamed as in the anonymized XER extract; the tables hold no name or project name. Dates are "
         "left as they are."
     ),
@@ -690,7 +693,7 @@ READINGS: dict[str, Reading] = {
         ),
         meaning=(
             "the gap of a week is what that week's replanning did: before replanning later than shown, a delay "
-            "absorbed; earlier, a delay the replanning added."
+            "absorbed; earlier, a delay the replanning added. A break in the lines is an update that could not be read."
         ),
         conclude=(
             'a "Finish shown" that holds while "Finish before replanning" stays later than it, week after week, is '
@@ -709,7 +712,8 @@ READINGS: dict[str, Reading] = {
             "chain that drives it and the chain it drives. Diamonds = milestones; a thin bar = WBS summary, the "
             "amber line under it where the longest path runs; a thin grey line under a bar = the same task in the "
             "comparison update or baseline; the figure after a bar = its finish variance against that update, in "
-            "wd, negative when later; a dashed vertical line = status date. Relationships: the selector draws none, "
+            "wd, negative when later; a dashed vertical line = status date; an amber vertical line, labelled Finish = "
+            "the forecast finish of the project, or of the WBS branch shown. Relationships: the selector draws none, "
             "the longest path, the driving ones or the changed ones (those of the task picked are always drawn); "
             "solid = driving, dashed grey = not driving (recalculated by the CPM, the XER does not export it), amber "
             "= longest path; green = added, violet = type or lag changed, pink dashed with a cross = deleted, since "

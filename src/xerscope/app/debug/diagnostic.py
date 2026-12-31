@@ -36,6 +36,7 @@ from xerscope.analysis.schedule.cpm import (
     ASSIGNMENT_FIELDS,
     FIELDS,
     Options,
+    ScheduleError,
     compare_assignments,
     compare_with_stored,
     schedule,
@@ -709,8 +710,14 @@ def assignment_dates_table(snapshot: Snapshot) -> pd.DataFrame:
 
     original_lag_hr = _column_or(assignments, "target_lag_drtn_hr_cnt", to_number, 0.0)
     remaining_lag_hr = _column_or(assignments, "relag_drtn_hr_cnt", to_number, 0.0)
-    task_start = assignments["task_code"].map(_column_or(activities, "target_start_date", as_dates, pd.NaT))
-    task_finish = assignments["task_code"].map(_column_or(activities, "target_end_date", as_dates, pd.NaT))
+
+    def of_own_activity(values: pd.Series) -> pd.Series:
+        """``values``, one per activity, repeated on its assignments. Not ``map``: pandas cannot map onto the
+        columns of an update without a single activity."""
+        return values.reindex(assignments["task_code"]).set_axis(assignments.index)
+
+    task_start = of_own_activity(_column_or(activities, "target_start_date", as_dates, pd.NaT))
+    task_finish = of_own_activity(_column_or(activities, "target_end_date", as_dates, pd.NaT))
     own_start = _column_or(assignments, "target_start_date", as_dates, pd.NaT)
     own_finish = _column_or(assignments, "target_end_date", as_dates, pd.NaT)
     task_type = (
@@ -718,7 +725,7 @@ def assignment_dates_table(snapshot: Snapshot) -> pd.DataFrame:
         if "task_type" in activities
         else pd.Series("", index=assignments.index)
     )
-    task_calendar = assignments["task_code"].map(activities["clndr_id"]).fillna("").astype(str)
+    task_calendar = of_own_activity(activities["clndr_id"]).fillna("").astype(str)
     resource_calendar = (
         assignments["rsrc_clndr_id"].fillna("").astype(str)
         if "rsrc_clndr_id" in assignments
@@ -810,6 +817,36 @@ def project_settings_meaning_table() -> pd.DataFrame:
     return pd.DataFrame(SETTINGS_MEANING, columns=["field", "xer_label", "p6_setting", "source", "reading"])
 
 
+NOT_RECALCULATED = "02_03_not_recalculated"  # in place of blocks 2 and 3, when the file cannot be scheduled
+
+
+def _recalculation_frames(snapshot: Snapshot) -> dict[str, pd.DataFrame]:
+    """Blocks 2 and 3: the tables that need the scheduling pass."""
+    return {
+        "02_expected_finish": expected_finish_table(snapshot),
+        "02b_expected_finish_forms": expected_finish_forms(snapshot),
+        "03_int01_recalculation": recalculation_table(snapshot),
+        "03a_departure_steps": pd.DataFrame(step_rows(departure_funnel(snapshot))).astype(
+            {"removed": "Int64", "left": "Int64"}  # counts: whole numbers, blank on the start row
+        ),
+        "03b_departures": departures(snapshot),
+        "03c_departure_forms": departure_forms(snapshot),
+        "03_int03_assignments": assignments_table(snapshot),
+    }
+
+
+def _recalculation_or_why_not(snapshot: Snapshot, anonymous: bool) -> dict[str, pd.DataFrame]:
+    """Blocks 2 and 3; for a file that cannot be scheduled (a logic loop), one line that says so.
+
+    ``anonymous``: the line leaves out the error, which names tasks.
+    """
+    try:
+        return _recalculation_frames(snapshot)
+    except ScheduleError as error:
+        reason = "This file cannot be scheduled: blocks 2 and 3 have no file."
+        return {NOT_RECALCULATED: pd.DataFrame([{"reason": reason, "error": "" if anonymous else str(error)}])}
+
+
 def diagnostic_frames(
     snapshot: Snapshot,
     baseline: Baseline | None,
@@ -826,15 +863,7 @@ def diagnostic_frames(
     return {
         "01_options": options_table(snapshot),
         "01b_projects": projects_table(snapshot),
-        "02_expected_finish": expected_finish_table(snapshot),
-        "02b_expected_finish_forms": expected_finish_forms(snapshot),
-        "03_int01_recalculation": recalculation_table(snapshot),
-        "03a_departure_steps": pd.DataFrame(step_rows(departure_funnel(snapshot))).astype(
-            {"removed": "Int64", "left": "Int64"}  # counts: whole numbers, blank on the start row
-        ),
-        "03b_departures": departures(snapshot),
-        "03c_departure_forms": departure_forms(snapshot),
-        "03_int03_assignments": assignments_table(snapshot),
+        **_recalculation_or_why_not(snapshot, anonymous),
         "04_check_parameters": check_parameters(standard),
         "05_baseline": baseline_table(snapshot, baseline, anonymous, updates, guid_link),
         "05_calendars": calendars_table(snapshot),

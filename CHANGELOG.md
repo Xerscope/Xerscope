@@ -708,6 +708,50 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - File text is shown as written: signs such as `->` and `--`, HTML entities, a file name uploaded twice, a
   baseline id and the names the anonymised extract leaves out.
 - The tooltip of the Constraint columns gives P6 Check Schedule's hard and soft constraints.
+- Compare with a P6 Check Schedule report: a line of the CSV whose id is no check of the standard is named as not
+  compared, where it was left out without a word; ids are read in any letter case.
+- Schedule health: a second click on the selected standard keeps it; it showed DCMA 14-Point with no option selected.
+- Debug: the Diagnostic section names the tables of its blocks that are not in the zip.
+- Debug: a file that cannot be scheduled (a logic loop) shows its blocks and builds the diagnostic zip; only
+  blocks 2 and 3 are replaced by the error. The page showed none.
+- Debug: an update holding only WBS summary rows no longer stops the page on a TypeError.
+- Milestone trend: the help of Finish milestones says it picks six at most; no critical milestone, and an Ask
+  filter that keeps no task, are said; a milestone without any forecast date is no longer called complete.
+- Tasks: under an Ask filter that keeps no task, the page no longer says that the update holds none.
+- The help of Download changelog, of a check's Download list and of the two PPC downloads no longer says "as it is
+  shown": the first two files hold the whole list, the PPC ones the tasks the filters keep, those that did not move
+  included.
+- Delay analysis and Report keep their title and context banner when the first update is picked.
+- Earned value: the note under the Calculation no longer gives DCMA's BEI formula under a card that shows P6's BEI
+  too; both formulas are in the card's help.
+- Earned value: the lists of tasks whose EV technique or resource curve is not modelled give their count and end
+  with "…" past twenty; they named the first twenty as if they were all.
+- Delay analysis and the monthly report: the finish chart of the updates breaks at an update that could not be
+  read, instead of joining its neighbours.
+- Delay analysis: a finish that cannot be computed is a dash, without a change beside it, where "+nan wd" showed.
+- Earned value: with no baseline task in the update, "No group is behind plan." is no longer written, and the
+  confidence line gives no SPI value or range where P6's own count has no planned hours.
+- Overview and Earned value: the change on a card reads "since the previous update", not "this week": the two updates
+  can be a month apart.
+- Trace Logic: the card of a deleted task or of another project takes the keyboard's focus, which shows its
+  tooltip, and no longer says "Click: trace this task".
+- PPC & progress: an Activity ID that holds HTML markup, named in the note of a week, shows as written in the chart's
+  hover.
+- Delay analysis: the hover of the finish chart writes "Finish before replanning" whole.
+- Task history: a neighbour keeps one colour as predecessor and successor, and at most three are picked, so no
+  line takes the colour of the task's start, finish or float.
+- Gantt: the amber vertical line at the forecast finish is labelled Finish, with its date on hover, and the
+  reading names it.
+- Gantt: the Project scale frames the lines of the update compared with too; one ending after the project's finish
+  or starting before its start was cut off.
+- Gantt: on a narrow timeline the header keeps every year, short ("'27") where the year is narrow, and labels
+  months at an even step from January; a year was dropped and the label before it covered two.
+- Gantt and Trace Logic: five fields no script read are no longer sent to the browser.
+- Debug: block 14 counts the Ask variants once it is opened, not while it is closed.
+- Audit: choosing "between" no longer errors before anything is typed, the end of the band opening on the value;
+  the target's help names the "== n" form it accepts.
+- Gantt, Trace Logic and a task's history: % complete has one decimal, as every other percentage; 99.6 % complete no
+  longer reads 100 %.
 
 ### Security
 

@@ -2,6 +2,7 @@
 
 from functools import partial
 
+import pandas as pd
 import streamlit as st
 
 from xerscope.analysis.readings import KPI_FORMULAS
@@ -85,7 +86,7 @@ def show_engine_gap(read, old, new) -> None:
         return
     gaps = [
         f"{ui.fmt_date(snapshot.data_date)}: recalculated {ui.fmt_date(finish)}, in the file "
-        f"{ui.fmt_date(snapshot.finish_date)} ({gap_wd:+.1f} wd)"
+        f"{ui.fmt_date(snapshot.finish_date)} ({ui.fmt_number(gap_wd, ui.SHIFT_WD_FORMAT)})"
         for snapshot, finish, gap_wd in (
             (old, read.old_finish, read.old_engine_gap_wd),
             (new, read.new_finish, read.new_engine_gap_wd),
@@ -103,20 +104,25 @@ def show_engine_gap(read, old, new) -> None:
 def show_kpis(read, new) -> None:
     """Readout of the week; the formulas are those of analysis/quality/explain.py."""
     float_d = longest_path_float_d(new)
+    # without a finish there is no shift: no change is drawn, rather than "+nan wd"
+    slip = None if pd.isna(read.slip_wd) else ui.SHIFT_WD_FORMAT.format(read.slip_wd)
+    replanned = (
+        None if pd.isna(read.replanning_wd) else f"{ui.SHIFT_WD_FORMAT.format(read.replanning_wd)} by replanning"
+    )
     ui.kpis(
         [
             (
                 "Finish before replanning",
                 ui.fmt_date(read.finish_before_replanning),
-                ui.SHIFT_WD_FORMAT.format(read.slip_wd),
+                slip,
             ),
             (
                 "Finish shown",
                 ui.fmt_date(read.new_finish),
-                f"{ui.SHIFT_WD_FORMAT.format(read.replanning_wd)} by replanning",
+                replanned,
             ),
             ("Longest path float", ui.fmt_number(float_d, "{:.1f} wd")),
-            ("Tasks matched", f"{read.matched}", f"{read.added} added, {read.deleted} deleted"),
+            ("Tasks matched", f"{read.matched}", f"{read.added} added, {read.deleted} deleted", None, "off"),
         ],
         formulas=KPI_FORMULAS,
     )
@@ -180,9 +186,9 @@ def show_code_values(old, new, code_type: str) -> None:
         return
     ui.kpis(
         [
-            ("Slip due to progress", ui.SHIFT_WD_FORMAT.format(by_code.slip_wd)),
-            ("Overlap between values", ui.SHIFT_WD_FORMAT.format(by_code.overlap_wd)),
-            ("Not attributed", ui.SHIFT_WD_FORMAT.format(by_code.unattributed_wd)),
+            ("Slip due to progress", ui.fmt_number(by_code.slip_wd, ui.SHIFT_WD_FORMAT)),
+            ("Overlap between values", ui.fmt_number(by_code.overlap_wd, ui.SHIFT_WD_FORMAT)),
+            ("Not attributed", ui.fmt_number(by_code.unattributed_wd, ui.SHIFT_WD_FORMAT)),
         ],
         formulas=KPI_FORMULAS,
     )
@@ -319,6 +325,8 @@ if len(store) < 2:
 new = snapshot_picker(store, "Update", key="forensics_snap")
 new_index = store.labels.index(new.label)
 if new_index == 0:
+    with top:
+        page_header("Delay analysis", store, new)
     ui.notices([ui.Notice("Pick an update after the first.", "It is compared with the one before it.", "info")])
     st.stop()
 old = store[new_index - 1]

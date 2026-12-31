@@ -38,7 +38,7 @@ from xerscope.app.base.session import counted
 from xerscope.app.baseline.baselines import baseline_for, baseline_for_checks, baseline_note, what_gives_a_baseline
 from xerscope.app.page.ask_field import ask_sentence, asked_funnel
 from xerscope.app.page.cache import memo, ppc_by_week
-from xerscope.app.page.downloads import csv_download, sources_of
+from xerscope.app.page.downloads import ANONYMOUS_HELP, csv_download, sources_of
 from xerscope.app.page.sets import show_steps
 from xerscope.app.page.state import open_in_gantt, page_header, require_store, show_in_gantt
 from xerscope.store import update_labels
@@ -304,7 +304,13 @@ def show_progress_by_activity(progress: pd.DataFrame, previous, current) -> None
         reading="ppc_progress",
         empty="No task moved this week: none has a % complete, earned hours or actual hours different from W−1's.",
     )
-    csv_download(progress, f"progress_{ui.stamp(current.data_date)}.csv", sources=sources_of(previous, current))
+    csv_download(
+        progress,
+        f"progress_{ui.stamp(current.data_date)}.csv",
+        sources=sources_of(previous, current),
+        help_text="Downloads the progress of the tasks the filters above keep, those that did not move included; "
+        f"{ANONYMOUS_HELP}",
+    )
 
 
 def show_variances(variances: pd.DataFrame, sources: list[str], current) -> None:
@@ -324,6 +330,8 @@ def show_variances(variances: pd.DataFrame, sources: list[str], current) -> None
         "Download variances (CSV)",
         key="variances_csv",
         sources=sources,
+        help_text="Downloads the variances of the tasks the filters above keep, level of effort aside, those that did "
+        f"not move included; {ANONYMOUS_HELP}",
     )
 
 

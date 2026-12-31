@@ -78,7 +78,8 @@ Risks to decide with the maintainer, same form:
    Open: with background jobs on, the score job starts after the load; the "Compute scores"
    button serves only when they are off (`XERSCOPE_SYNC_LOAD`).
 7. **PERF-11** Debug block 14 folds 1.9 M cells inside a closed expander: compute when opened. S.
-   Open.
+   Done: the variants are generated once the block is opened
+   (`tests/test_app.py::test_debug_generates_the_ask_variants_once_block_14_is_opened`).
 8. **PERF-14 / APP-08** memory: raw file bytes kept for the session's life (about 1 GB for twenty
    exports) and schedule frames held per page; drop the bytes once parsed, bound the memo. M.
    Open (docs/backlog.md, App).

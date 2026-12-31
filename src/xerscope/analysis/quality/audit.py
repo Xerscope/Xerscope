@@ -218,7 +218,7 @@ def has_same_settings(audited: Metric, metric: Metric) -> bool:
     )
 
 
-TARGET_FORMS = "< x%, <= x%, > x%, >= x% (unit %), <= n (count), >= r (ratio), pass, info"
+TARGET_FORMS = "< x%, <= x%, > x%, >= x% (unit %), <= n (count), >= r (ratio), == n, pass, info"
 
 
 def settings_table(metric: Metric, standard_metric: Metric) -> pd.DataFrame:

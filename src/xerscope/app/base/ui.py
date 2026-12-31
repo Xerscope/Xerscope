@@ -787,7 +787,7 @@ _ZERO = re.compile(r"^[+\-\u2212]?0(\.0+)?(?![\d.])")
 
 
 def delta_colour(delta, colour: str) -> str:
-    """st.metric's delta_color, with a change of zero ("+0 this week", "+0.0 wd") drawn neutral:
+    """st.metric's delta_color, with a change of zero ("+0 since the previous update", "+0.0 wd") drawn neutral:
     st.metric colours it by its sign, red or green, as if something had moved."""
     return "off" if delta is not None and _ZERO.match(str(delta).strip()) else colour
 

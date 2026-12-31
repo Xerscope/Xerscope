@@ -213,7 +213,7 @@ identical (0 differ). P6 26.8 is not measured on it.
       session; costly on ~40 MB files. It also needs the raw bytes kept in session state, which the
       item above would drop.
 - [ ] Display rounding: Python rounds half to even, Streamlit tables half away from zero
-      (2.5 h: 2 on a card, 3 in a table); the Gantt % has no decimals (99.6 % shows 100 %).
+      (2.5 h: 2 on a card, 3 in a table).
 - [ ] Gantt "Ask", a model: none deployed (docs/deploy.md §10 holds the measurements:
       55 % understanding, a third of grounded summaries misusing a value, on a 4-core x86). What would change the measurement, in order: a per-request literal grammar
       (IDs, dates, floats as the only alternatives in a fixed sentence frame) with a role

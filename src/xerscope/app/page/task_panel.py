@@ -25,7 +25,7 @@ from xerscope.analysis.updates.activity_trail import (
 from xerscope.analysis.updates.progress import activity_finish_shift
 from xerscope.app.base import ui
 from xerscope.store import update_labels
-from xerscope.viz.charts import build_activity_history, link_text
+from xerscope.viz.charts import SERIES, build_activity_history, link_text
 
 ROW_PREFIX = "a:"  # Gantt row id of an activity (viz/gantt.py); "w:" is a WBS row
 MAX_ID = 200  # characters: longer than any Activity ID P6 stores, shorter than a forged payload
@@ -145,8 +145,10 @@ def pick_neighbours(logic: pd.DataFrame, task_code: str) -> list[str]:
         format_func=lambda code: f"{code} · {labels[code]}",
         **ui.kept(f"task_float_shown:{task_code}"),
         placeholder="Predecessors and successors to draw",
+        max_selections=len(SERIES) - 3,  # a colour each: the dates take two, the task one
         help="Hover a point of the task for that update's predecessors and successors; pick one here to draw "
-        "its total float too (dotted: predecessor, dashed: successor; drawn open where the link does not drive).",
+        "its total float too, three at most, one colour each (dotted: predecessor, dashed: successor; drawn open where "
+        "the link does not drive).",
     )
 
 
@@ -186,7 +188,7 @@ def show_history(store, task_code: str, logic: pd.DataFrame) -> None:
                 f"Forecast finish against the first forecast of this task, on its own calendar. {ui.SHIFT_WD_SENTENCE}",
             ),
             ("Total float", ui.fmt_number(last["total_float_d"], "{:.1f} wd")),
-            ("% complete", ui.fmt_number(last["pct_complete"], "{:.0f} %")),
+            ("% complete", ui.fmt_number(last["pct_complete"], "{:.1f} %")),
         ]
     )
     ui.section("Forecast dates and total float")

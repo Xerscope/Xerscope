@@ -2,14 +2,15 @@
 timeline on the right, one row each, WBS rows folding open and closed in the browser.
 
 Python builds the rows (``gantt_rows``) and the data (``gantt_data``); ``gantt.js``, its helpers
-(GANTT_SCRIPTS) and ``gantt.css`` draw them as a Streamlit component (app/base/ui.py: GANTT). Encoding:
-- Bar colour = float category (critical / near critical / normal / complete), legend shown.
-- Hollow outline behind a bar = the same activity in the comparison snapshot (previous
-  update or baseline), so slippage reads as the bar leaving its outline.
-- Full part of a bar = work done, from the actual start to the data date, as P6's actual bar; hatched =
-  complete; thick frame = negative total float.
-- Diamonds = milestones. Thin bar = WBS summary. Amber line under a bar = the longest path runs there.
-- Dashed vertical line = data date. Links: viz/gantt_logic.py.
+(GANTT_SCRIPTS) and ``gantt.css`` draw them as a Streamlit component (app/base/ui.py: GANTT). Encoding, as the
+page's reading says it (analysis/readings.py):
+- Full part of a bar = the % complete, the lighter part what is left; hatched = complete; red frame =
+  negative total float. No colour says the float: open work is one grey, completed work a lighter one.
+- Amber line under a bar = the longest path runs there; blue = the task picked with its driving chain.
+- Thin grey line under a bar = the same activity in the comparison update or baseline.
+- Diamonds = milestones. Thin bar = WBS summary.
+- Dashed vertical line = data date; amber vertical line = forecast finish of the project or branch drawn.
+  Links: viz/gantt_logic.py.
 
 Schedule text (activity and WBS names come from the XER file) reaches the browser only as
 the component's data, never in its markup, and the script writes it with the DOM property textContent.
@@ -37,7 +38,7 @@ PALETTE = {"Critical": "#8a877e", "Near critical": "#8a877e", "Normal": "#8a877e
 DARK_PALETTE = {"Critical": "#6e7986", "Near critical": "#6e7986", "Normal": "#6e7986", "Complete": "#454d57"}
 CATEGORY_ORDER = ["Critical", "Near critical", "Normal", "Complete"]
 ROW_PX = 26  # px per row; sent to the browser as rowPx, which gantt.js writes to --row for gantt.css
-CHROME_PX = 144  # px of the toolbar, the header (70) and the legend around the rows; sent as chromePx
+CHROME_PX = 144  # px of the toolbar, the header (70) and the legend around the rows
 MIN_ROWS = 4  # rows the component is sized for at least: the "no activity" notice needs the room
 # The scales the page offers, in the order of its control; gantt_time.js (SCALES) holds what each one is: its density
 # in px per day and the units of its header. "project" fits the whole project in the width, the others scroll.
@@ -98,9 +99,9 @@ def _iso_text(value) -> str | None:
     return None if value is None or pd.isna(value) else pd.Timestamp(value).strftime(ISO_MINUTE)
 
 
-def _rounded_number(value, digits: int = 1) -> float | None:
-    """One number rounded to ``digits`` decimals, None when it is missing or not finite."""
-    return None if value is None or pd.isna(value) or not math.isfinite(float(value)) else round(float(value), digits)
+def _rounded_number(value) -> float | None:
+    """One number rounded to one decimal, None when it is missing or not finite."""
+    return None if value is None or pd.isna(value) or not math.isfinite(float(value)) else round(float(value), 1)
 
 
 # The column forms below are not ``_iso_text`` and ``_rounded_number`` mapped over a column:
@@ -114,9 +115,9 @@ def _iso_text_column(dates: pd.Series) -> list[str | None]:
     return [value if isinstance(value, str) else None for value in text]  # NaT is not a string
 
 
-def _rounded_number_column(values: pd.Series, digits: int = 1) -> list[float | None]:
-    """A column of numbers rounded to ``digits`` decimals, None where one is missing or not finite."""
-    rounded = pd.to_numeric(values, errors="coerce").astype(float).round(digits).tolist()
+def _rounded_number_column(values: pd.Series) -> list[float | None]:
+    """A column of numbers rounded to one decimal, None where one is missing or not finite."""
+    rounded = pd.to_numeric(values, errors="coerce").astype(float).round(1).tolist()
     return [value if math.isfinite(value) else None for value in rounded]  # NaN and inf are not JSON
 
 
@@ -149,7 +150,7 @@ def _wbs_row(node, top: str, top_depth: int, shown: set[str]) -> dict:
         "name": str(node.label if node.wbs_id == ROOT else node.wbs_name),
         "start": _iso_text(node.start),
         "finish": _iso_text(node.finish),
-        "pct": _rounded_number(node.pct_complete, 0),
+        "pct": _rounded_number(node.pct_complete),
         "float_d": _rounded_number(node.min_float_d),
         "shift_wd": _rounded_number(node.finish_variance_wd),
         "activities": int(node.activities),
@@ -175,7 +176,7 @@ def _task_rows(activities: pd.DataFrame) -> list[dict]:
         "category": activities["category"].tolist(),
         "milestone": milestone,
         "status": activities["status"].astype(str).tolist(),
-        "pct": _rounded_number_column(activities["pct_complete"], 0),
+        "pct": _rounded_number_column(activities["pct_complete"]),
         "float_d": _rounded_number_column(activities["total_float_d"]),
         "original_d": _rounded_number_column(activities["original_d"]),
         "remaining_d": _rounded_number_column(activities["remaining_d"]),
@@ -230,15 +231,20 @@ def gantt_rows(
     return rows
 
 
+def _row_dates(rows: list[dict], keys: tuple[str, ...]) -> list[str]:
+    """The dates ``rows`` hold under ``keys``, blank ones left out."""
+    values = []
+    for row in rows:
+        values += [row.get(key) for key in keys]
+    return [value for value in values if value]
+
+
 def _window(rows: list[dict], span) -> tuple[pd.Timestamp, pd.Timestamp]:
     """The project's window, ``SPAN_PAD`` before and after: ``span`` (start, finish) when it has a start, else
-    the earliest start and the latest finish of ``rows``."""
-    if span is not None and not pd.isna(span[0]):
-        return span[0] - SPAN_PAD, span[1] + SPAN_PAD
-    edges = []
-    for row in rows:
-        edges += [row["start"], row["finish"]]
-    dates = pd.to_datetime([edge for edge in edges if edge])
+    the earliest start and the latest finish of ``rows``; widened to the comparison dates of the rows."""
+    has_span = span is not None and not pd.isna(span[0])
+    edges = list(span) if has_span else _row_dates(rows, ("start", "finish"))
+    dates = pd.to_datetime(edges + _row_dates(rows, ("cmp_start", "cmp_finish")))
     return (dates.min() - SPAN_PAD, dates.max() + SPAN_PAD) if len(dates) else (pd.Timestamp.now(),) * 2
 
 
@@ -303,8 +309,8 @@ def gantt_data(
     ``sequence``: the row ids highlighted until a task is picked.
     ``height``: the most the component takes; the browser then fits the rows it draws. ``open_ids``: the rows
     drawn open (default: the top one); ``open_epoch`` changes when the page computes them again, and the
-    browser drops the ones it kept. ``span`` (start, finish) gives ``projectWindow``, the window of every
-    ``timescale`` (``TIMESCALES``, drawn at the browser's density); another raises ``ValueError``.
+    browser drops the ones it kept. ``span`` (start, finish) and the comparison dates of ``rows`` give
+    ``projectWindow``, the window of every ``timescale`` (``TIMESCALES``); another raises ``ValueError``.
     ``columns``: the grid's, after the name (default ``GRID_COLUMNS``).
     ``timeline`` False draws the grid alone; ``level_bands`` shades each WBS row by its level, as P6.
     """
@@ -328,7 +334,6 @@ def gantt_data(
         "timescale": _known_timescale(timescale),
         "palette": PALETTE,
         "darkPalette": DARK_PALETTE,
-        "categories": CATEGORY_ORDER,
         "open": sorted(open_rows),
         "selected": selected,
         "sequence": list(sequence),
@@ -336,7 +341,6 @@ def gantt_data(
         "height": fitted_height(rows, set(open_rows), height),
         "maxHeight": height,
         "rowPx": ROW_PX,
-        "chromePx": CHROME_PX,
         "openEpoch": open_epoch,
         "columns": [{"key": key, "label": label, "kind": kind} for key, label, kind in columns or GRID_COLUMNS],
         "timeline": timeline,

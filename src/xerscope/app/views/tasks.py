@@ -151,9 +151,12 @@ else:
     rows = tree_rows(asked.rows, nodes, is_filtering)
     st.caption(f"{len(asked.rows)} of {len(snapshot.activities)} tasks shown: the filters of Ask hide the others.")
 task_codes = [row["code"] for row in rows if row["kind"] == "task"]  # the tree's activities, in its order
-nothing_picked = (
-    "Select a task in the tree for its details." if task_codes else f"{ui.md_text(snapshot.label)} holds no task."
-)
+if task_codes:
+    nothing_picked = "Select a task in the tree for its details."
+elif is_filtering and not snapshot.activities.empty:
+    nothing_picked = "No task meets the filters of Ask."
+else:
+    nothing_picked = f"{ui.md_text(snapshot.label)} holds no task."
 page_run = uuid4().hex  # the drawing: the rows change with a run of the whole page only
 ui.reading_popover("tasks_table")
 tree_and_details()

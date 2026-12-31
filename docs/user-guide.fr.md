@@ -791,8 +791,8 @@ jour à l'autre. La tendance a besoin d'au moins deux mises à jour. Procédez c
 **Milestone trend** (Tendance des jalons) :
 
 1. Dans **Milestones and key tasks (up to 6)** (Jalons et tâches clés, 6 au plus), choisissez les
-   jalons ou les activités. La page démarre sur les jalons de fin de la dernière mise à jour, les
-   critiques en premier. Les boutons **Finish milestones** (Jalons de fin), **Critical milestones**
+   jalons ou les activités. La page démarre sur les jalons de fin de la dernière mise à jour, six au
+   plus, les critiques en premier. Les boutons **Finish milestones** (Jalons de fin), **Critical milestones**
    (Jalons critiques) et **Clear** (Effacer) règlent la liste en un clic. Ou tapez les jalons dans **Ask the
    schedule**, par exemple « jalons de commissioning en mai » : la page en suit six au plus.
 2. Lisez le graphique, une ligne par jalon. Le dernier point est rouge quand le jalon est plus
@@ -893,7 +893,9 @@ filtrer par une phrase. Pour explorer une mise à jour, procédez comme suit sur
    **Hide LOE** activé.
 3. Lisez les barres : la partie pleine est le travail réalisé ; un filet ambre sous une barre marque
    le Longest Path ; une barre hachurée est terminée ; un cadre rouge signale un Total Float
-   négatif. Le chiffre après une barre est l'écart de fin par rapport à la mise à jour comparée, en
+   négatif. Le trait vertical en tirets est la
+   date d'état ; le trait ambre, étiqueté **Finish** (Fin), la fin prévue du projet ou de la
+   branche WBS affichée. Le chiffre après une barre est l'écart de fin par rapport à la mise à jour comparée, en
    jours ouvrés, négatif quand la fin recule. Trois listes au-dessus du graphique règlent la vue.
    **Rows** (Lignes) : les lignes dessinées, **WBS**, **Longest path + changes** (Longest Path et
    modifications) ou, une fois une activité choisie, **Driving path of** (Chemin directeur de) cette
@@ -1119,7 +1121,8 @@ Dans l'application, la même comparaison se trouve sur la page **Schedule health
 **Compare with a P6 Check Schedule report** (Comparer avec un rapport P6 Check Schedule). Saisissez
 les décomptes dans **Found (report)** (Trouvés, rapport) et **Total (report)**, ou ajoutez le CSV
 dans **Report counts (.csv)** (Décomptes du rapport). Les lignes laissées vides ne sont pas
-comparées.
+comparées. Une ligne du CSV dont l'identifiant n'est celui d'aucun contrôle du standard est nommée
+au-dessus du tableau comme non comparée.
 
 Pour comparer la valeur planifiée et la valeur acquise activité par activité, procédez comme suit :
 

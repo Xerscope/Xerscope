@@ -392,7 +392,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   density of each, in px per day, and the units of its header are one table of `gantt_time.js`
   (`SCALES`). The timeline scrolls sideways with its header, under the grid, which stays; the date
   under its middle is kept across a change of scale. At 640 px and below the Gantt's columns stand under each name, and
-  the grid alone scrolls sideways beside its names (`gantt.css`; WCAG 2.2 SC 1.4.10). Project fits the window in the width, and
+  the grid alone scrolls sideways beside its names (`gantt.css`; WCAG 2.2 SC 1.4.10). Project fits its window in the
+  width: the project's dates and those of the update it is compared with, 7 days added on each side.
   "Whole project" is that scale with every branch open. Schedule text reaches the browser only as the
   component's data and is never parsed as HTML (`textContent` only; the scripts hold no
   network call, checked by a test). Page colours and font come from the theme's `--st-*`
@@ -679,7 +680,8 @@ or from the `verify/` modules themselves (`shapes`, `p6_corpus`, `mpxj_reader`).
   projects of the file (`Snapshot.file_projects`: TASK rows, `sum_base_proj_id`, `orig_proj_id`,
   `last_baseline_update_date`, `add_date`, `use_project_baseline_flag`, and which one is the analysed
   project or its P6 Project Baseline), the activities with an expected finish and the remaining
-  duration it set (`rem_override_hr`), the INT-01 / INT-03 differences with the inputs the CPM read,
+  duration it set (`rem_override_hr`), the INT-01 / INT-03 differences with the inputs the CPM read (on a
+  file that cannot be scheduled these two blocks give the error and the others stay),
   the P6 Check Schedule targets on the tabs of the P6 dialog, the baseline and the calendars, the
   Project Baseline every update of the series names (`diagnostic.baseline_pointers`, page only, not in
   the zip), the tasks renumbered since the baseline or the previous update by GUID

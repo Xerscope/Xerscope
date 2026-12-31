@@ -269,3 +269,39 @@ def test_the_tooltip_says_which_relationship_of_a_pair_drives():
     ).stdout
     said = json.loads(printed)
     assert [line.split(":")[0] for line in said[1:]] == ["Finish to Finish", "Driving", "Start to Start", "Not driving"]
+
+
+FAKE_PAGE = """
+const node = () => ({
+  dataset: {}, style: {}, attributes: {}, listeners: {}, children: [],
+  append(...parts) { this.children.push(...parts); },
+  setAttribute(name, value) { this.attributes[name] = value; },
+  addEventListener(name, listener) { this.listeners[name] = listener; },
+});
+globalThis.document = { createElement: node, createElementNS: node };
+const words = (part) => [part.textContent || "", ...part.children.map(words)].join(" ");
+"""
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_a_card_that_cannot_be_traced_takes_the_focus_and_does_not_say_click():
+    """WCAG 2.2 SC 2.1.1: the card of a deleted or external task holds facts its tooltip shows under the
+    keyboard's focus, so it is not ``disabled``; ARIA aria-disabled says it does nothing."""
+    script = logic_graph_assets()["js"].split("export default", 1)[0]
+    case = """
+    const payload = { card: [240, 88], updates: [], links: [], since: "" };
+    const read = ["unchanged", "deleted", "external"].map((state) => {
+      const task = { code: state, name: "", state, level: 1, x: 0, y: 0, strip: [], changes: [] };
+      let clicks = 0;
+      const card = taskCard(task, payload, () => { clicks += 1; });
+      card.listeners.click();
+      const help = cardTip(task, payload).map(words).join(" ");
+      return [Boolean(card.disabled), card.attributes["aria-disabled"] || "", clicks, help.includes(TRACE_HELP.card)];
+    });
+    console.log(JSON.stringify(read));
+    """
+    printed = subprocess.run(
+        ["node", "-"], input=FAKE_PAGE + script + case, capture_output=True, encoding="utf-8", check=True
+    ).stdout
+    assert json.loads(printed) == [[False, "", 1, True], [False, "true", 0, False], [False, "true", 0, False]]

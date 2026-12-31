@@ -47,6 +47,7 @@ from xerscope.app.page.cache import (
     standard_results,
 )
 from xerscope.app.page.downloads import (
+    ANONYMOUS_HELP,
     anonymous_exports,
     build_and_hold,
     csv_download,
@@ -273,6 +274,7 @@ def show_flagged(result, flagged: pd.DataFrame, explanation, snapshot, sources: 
         "Download list (CSV)",
         key=f"dl_{metric.id}",
         sources=sources,
+        help_text=f"Downloads the whole list of this check, whatever Ask keeps; {ANONYMOUS_HELP}",
     )
 
 
@@ -362,6 +364,22 @@ def show_trend(store, standard) -> None:
         )
 
 
+def _with_ids_of(counts: pd.DataFrame, ids: pd.Series) -> pd.DataFrame:
+    """Return ``counts`` with each id written as in ``ids``, whatever its case; another id stays as typed."""
+    known = {check_id.casefold(): check_id for check_id in ids}
+    return counts.assign(id=[known.get(check_id.casefold(), check_id) for check_id in counts["id"]])
+
+
+def _show_lines_not_compared(counts: pd.DataFrame, ids: pd.Series) -> None:
+    """Name the lines of the report that hold a count and are not of a check in ``ids``."""
+    holds_a_count = counts["found"].notna() | counts["total"].notna()
+    unknown = counts.loc[holds_a_count & ~counts["id"].isin(ids), "id"].tolist()
+    if unknown:
+        named = ui.md_text(", ".join(unknown[:10])) + ("…" if len(unknown) > 10 else "")
+        lines = counted(len(unknown), "line")
+        st.warning(f"{lines} of the file not compared (id of no check of this standard): {named}")
+
+
 def _uploaded_counts(upload, got: pd.DataFrame) -> pd.DataFrame | None:
     """Return the counts of the uploaded ``id,found,total`` CSV set against this page's results.
 
@@ -377,10 +395,13 @@ def _uploaded_counts(upload, got: pd.DataFrame) -> pd.DataFrame | None:
         st.error(f"Columns missing: {ui.md_text(', '.join(sorted(missing)))}")
         return None
     try:
-        return report_counts(got, checked_counts(typed))
+        counts = checked_counts(typed)
     except ValueError as exc:
         st.error(ui.md_text(exc))
         return None
+    counts = _with_ids_of(counts, got["id"])
+    _show_lines_not_compared(counts, got["id"])
+    return report_counts(got, counts)
 
 
 def show_report_comparison(results, standard) -> None:
@@ -511,12 +532,13 @@ top = st.container()  # title and context, filled once the update is picked
 
 # the standards on a row of their own: beside the update picker their names did not fit
 # set before the widget, not as its default: the way back from the Gantt sets the same key
-st.session_state.setdefault("health_std", "P6" if "P6" in available else None)
+st.session_state.setdefault("health_std", "P6")
 standard_id = st.segmented_control(
     "Standard",
     list(available),
     format_func=standard_name,
     **ui.kept("health_std"),
+    required=True,  # a second click on the selected standard keeps it
     help="The checklist run on the update: P6 Check Schedule (the P6 Professional dialog's checks), DCMA "
     "14-Point, DCMA DECM v8.0, Integrity (the Schedule Project Log checks), or an uploaded one. Pick the one "
     "your report follows; P6 is the default.",
@@ -531,7 +553,7 @@ with failed_column:
         **ui.kept("health_failed"),
         help="Hides the checks in pass, info or n/a in the detail below. Use it to read what needs attention first.",
     )
-standard = available[standard_id or next(iter(available))]
+standard = available[standard_id or "P6"]
 baseline = baseline_for_checks(snapshot)
 
 with top:

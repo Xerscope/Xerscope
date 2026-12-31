@@ -405,7 +405,7 @@ export default function (component) {
     const choices = Object.keys(SCALES).map((name) => [name, name[0].toUpperCase() + name.slice(1)]);
     choices.push(["whole", "Whole project, names only"]);
     if (selectedTask) choices.push(["sequence", "Sequence of " + byId.get(selectedTask).code]);
-    const help = "Project fits the whole project in the width; Quarter, Month and Week zoom in and scroll sideways. "
+    const help = "Project fits the whole project, with the lines of the update compared with, in the width; Quarter, Month and Week zoom in and scroll sideways. "
       + "Whole project opens every branch and keeps the names alone. Sequence frames the task picked with what drives it and what it drives.";
     redrawList(scaleBar, picker("Scale", help, choices, scaleShown(), pickScale));
   };
@@ -774,14 +774,23 @@ export default function (component) {
     if (payload.timeline) showScalePicker();
     const lineAt = (timeMs, kind = "") => placeAt(element("div", "vline " + kind), { left: pixelX(timeMs), height });
     const lines = marks.bottom.map((tick) => lineAt(tick.timeMs));
+    const footLabels = []; // the status date's and the finish's, each with the px of its line
     if (payload.dataDate) {
       const nowMs = timestampMs(payload.dataDate), nowPx = pixelX(nowMs);
       lines.push(placeAt(element("div", "past"), { width: Math.max(0, nowPx), height }), lineAt(nowMs, "dd"));
       const label = element("div", "now", "Status date");
       label.title = dayText(payload.dataDate) + ": the date the update is statused at (P6 data date). Work before it is actual, work after it is forecast.";
-      scale.append(placeAt(label, { left: Math.max(36, Math.min(timelinePx - 36, nowPx)) }));
+      footLabels.push({ label, linePx: nowPx });
     }
-    if (finishMs !== null) lines.push(lineAt(finishMs, "finish")); // the forecast finish of what is drawn
+    if (finishMs !== null) {
+      lines.push(lineAt(finishMs, "finish"));
+      const label = element("div", "now finish", "Finish");
+      const day = new Date(finishMs).toISOString().slice(0, 10);
+      label.title = day + ": the forecast finish of the project, or of the WBS branch shown, the latest finish of its activities.";
+      footLabels.push({ label, linePx: pixelX(finishMs) });
+    }
+    const lefts = footLefts(footLabels.map((foot) => foot.linePx), timelinePx);
+    scale.append(...footLabels.map((foot, i) => placeAt(foot.label, { left: lefts[i] })));
     gridLines.replaceChildren(...lines);
     empty.style.display = shown.length ? "none" : "block";
     drawWindow(true);

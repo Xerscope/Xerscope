@@ -684,7 +684,7 @@ Use this guide to watch the forecast dates of milestones move from update to upd
 needs at least two updates. Follow these steps on the **Milestone trend** page:
 
 1. In **Milestones and key tasks (up to 6)**, choose the milestones or activities. The page
-   starts on the finish milestones of the latest update, critical first; the **Finish
+   starts on the finish milestones of the latest update, six at most, critical first; the **Finish
    milestones**, **Critical milestones** and **Clear** buttons set the list in one click. Or type the milestones
    in **Ask the schedule**, for example "commissioning milestones in May": the page follows six of them at most.
 2. Read the chart, one line per milestone. The last point is red when the milestone is later than at
@@ -773,7 +773,9 @@ sentence. To explore an update, follow these steps on the **Gantt & WBS** page:
    and **Hide LOE** to show level of effort activities. Level of effort activities that another page
    sent to the Gantt are drawn even with **Hide LOE** on.
 3. Read the bars: the full part is the work done; an amber line under a bar marks the longest path;
-   a hatched bar is complete; a red frame is a negative total float. The figure after a bar is its
+   a hatched bar is complete; a red frame is a negative total float. The dashed vertical line is the
+   status date; the amber one, labelled **Finish**, the forecast finish of the project or of the WBS
+   branch shown. The figure after a bar is its
    finish variance against the update compared with, in working days, negative when later. Three
    lists above the chart set the view. **Rows**: which rows are drawn, **WBS**, **Longest path +
    changes** or, once a task is picked, **Driving path of** that task. With **WBS**, the buttons
@@ -970,7 +972,8 @@ xerscope's, follow these steps:
 In the app, the same comparison is on the **Schedule health** page, in
 **Compare with a P6 Check Schedule report**. Enter the counts in **Found (report)** and
 **Total (report)**, or add the CSV in **Report counts (.csv)**. Lines left empty are not
-compared.
+compared. A line of the CSV whose ID is no check of the standard is named above the table as
+not compared.
 
 To compare planned and earned value activity by activity, follow these steps:
 

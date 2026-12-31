@@ -17,7 +17,7 @@ from dataclasses import dataclass
 import pandas as pd
 
 from .dates import day_text, span_text
-from .gantt import DARK_PALETTE, PALETTE, categorise, component_assets
+from .gantt import categorise, component_assets
 from .gantt_logic import LINK_COLOURS
 
 CARD_PX = (240, 88)  # width, height of an activity's card
@@ -27,7 +27,6 @@ COLUMN_CARDS = 12  # the cards of one column, at least, before a level is folded
 PAGE_SHAPE = 1.6  # width over height of the page a folded level is meant to fill
 HEAD_PX = 44  # the column headings
 MAX_LAYERS = 6  # links followed from the task on each side, at most
-CARD_LINES = 2  # changes written on a card; the others are in its tooltip
 # what a card says first: the changelog's categories, in this order; a start mostly repeats its finish, so it
 # comes after them all
 CATEGORY_RANK = {name: rank for rank, name in enumerate(["Scope", "Dates", "Float", "Constraints", "Durations"])}
@@ -73,8 +72,6 @@ def logic_graph_data(
         ],
         "size": layout.size,
         "card": list(CARD_PX),
-        "palette": PALETTE,
-        "darkPalette": DARK_PALETTE,
         "linkColours": LINK_COLOURS,
         "since": since,
         "updates": [day_text(date) for date in by_update["updates"]],
@@ -234,7 +231,7 @@ def _card(node: pd.Series, changes: pd.DataFrame) -> dict:
     total_float_d = node.get("total_float_d")
     rest = [
         _number(node.get("remaining_d"), "{:.0f} wd rem"),
-        _number(node.get("pct_complete"), "{:.0f} %"),
+        _number(node.get("pct_complete"), "{:.1f} %"),
         _text(node.get("wbs_l1")),
     ]
     return {
@@ -251,7 +248,6 @@ def _card(node: pd.Series, changes: pd.DataFrame) -> dict:
         "dates": span_text(node.get("start"), node.get("finish")),
         "rest": " · ".join(text for text in rest if text and text != "–"),
         "changes": [{"text": line["text"], "detail": line["detail"], "tone": line["tone"]} for line in lines],
-        "lines": CARD_LINES,
     }
 
 

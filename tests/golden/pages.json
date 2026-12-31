@@ -21,8 +21,8 @@
   "caption: This update: 2 working days lost. 8 updates read, 31 Aug 2026 → 19 Oct 2026.",
   "metric: Percent complete = 21.0 % (30.8 % planned)",
   "metric: SPI (labor units) = 0.68",
-  "metric: Tasks complete = 7 / 30 (+1 this week)",
-  "metric: Critical tasks = 18 (-1 this week)",
+  "metric: Tasks complete = 7 / 30 (+1 since the previous update)",
+  "metric: Critical tasks = 18 (-1 since the previous update)",
   "popover",
   "markdown: **Forecast finish**\n- *P6 Professional* · Latest Finish of the project's activities (actual, else remaining, else early finish)",
   "markdown: **Shift since first update**\n- *xerscope* · working_days(forecast finish in the first update, forecast finish now), project calendar",
@@ -637,7 +637,7 @@
   "text_input: Formula = ",
   "text_input: 2026-10-19 = ",
   "dataframe: 11 rows | measure, P6 column, formula, this update",
-  "caption: BEI is a count, not hours: completed tasks / tasks due by the status date (see Schedule health for the list).",
+  "caption: BEI is a count, not hours (see Schedule health for the list).",
   "subheader: Who carries the variance",
   "caption: The SV above, shared out: which part of the WBS, discipline or contractor is behind plan, and by how much.",
   "selectbox: Share the variance by = WBS level 1",
@@ -1275,9 +1275,6 @@
   "button: Build calendar detail",
   "expander: 14 · Ask vocabulary (variants generated per source column)",
   "caption: Words of one XER column read as one by the Gantt Ask field (plural, an abbreviation with its dot), generated in memory from every loaded file; `xerscope lexicon build` writes them as a file.",
-  "popover: How to read",
-  "dataframe: 0 rows | column, groups",
-  "caption: No word of the loaded files has a variant (a plural, an abbreviation with its dot): the Ask field reads the words as written.",
   "expander: 15 · Fields of a source file (every %T table and %F field, as written)",
   "caption: Every field of every table of the file picked, in the order of its %F lines, read by the parser alone: whatever the data map says and whatever xerscope reads. rows_with_value: the rows whose cell is not blank. Field names and counts only.",
   "selectbox: File = PRJ-ALPHA_2026-08-31.xer",
@@ -1291,7 +1288,7 @@
   "dataframe: 97 rows | table, position, column, rows, rows_with_value",
   "download_button: Download CSV",
   "subheader: Diagnostic",
-  "caption: Blocks 1 to 9, 11 and 13 as CSV, and block 10 without its activity list when an export is loaded. With anonymous exports on, Task IDs, resource codes, WBS codes and project ids are renamed as in the anonymized XER extract; the tables hold no name or project name. Dates are left as they are.",
+  "caption: Blocks 1 to 9, 11 and 13 as CSV, and block 10 without its activity list when an export is loaded. Not in the zip, on the page only: the options against the baseline (block 1); in block 5, the tables of the baseline of each update, of the P6 XML file and of the renumbered tasks; the Earned Schedule tables (block 9); the meaning of the settings (block 11). With anonymous exports on, Task IDs, resource codes, WBS codes and project ids are renamed as in the anonymized XER extract; the tables hold no name or project name. Dates are left as they are.",
   "button: Build diagnostic"
  ]
 }

@@ -78,6 +78,9 @@ def pages(sample_dir):
         visited = {}
         for page in PAGES:
             app.switch_page(f"views/{page}.py").run()
+            if page == "debug":
+                app.session_state["debug_ask_variants"] = True  # block 14 draws its table once opened
+                app.run()
             assert not app.exception, (page, [error.value for error in app.exception])
             visited[page] = app.main
         yield visited, app

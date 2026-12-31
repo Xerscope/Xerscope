@@ -3,13 +3,16 @@
 import itertools
 import json
 import re
+import shutil
+import subprocess
 import time
 from pathlib import Path
 
 import pandas as pd
 import pytest
-from xerkit import snap, todo
+from xerkit import active, snap, todo
 
+from xerscope.analysis.readings import READINGS
 from xerscope.analysis.schedule.wbs import rollup
 from xerscope.analysis.updates.relationship_changes import relationship_changes
 from xerscope.viz import build_finish_trend, categorise, gantt_assets, gantt_data, gantt_rows
@@ -19,10 +22,12 @@ from xerscope.viz.charts import (
     SERIES,
     STATUS,
     build_activity_dates,
+    build_activity_history,
     build_index_trend,
     build_mta,
     build_ppc,
     build_scurve,
+    build_slip_trend,
 )
 
 
@@ -989,3 +994,126 @@ def test_ppc_chart_keeps_two_weeks_of_one_day_apart():
     labels = ["2026-03-09", "2026-03-16 08:00", "2026-03-16 17:00"]
     assert list(build_ppc(frame, 80, labels=labels).data[0].x) == labels
     assert list(build_ppc(frame, 80).data[0].x) == ["2026-03-09", "2026-03-16", "2026-03-16"]
+
+
+@pytest.mark.oracle("property")
+def test_the_note_of_a_week_reaches_the_ppc_hover_as_written():
+    """The note names Activity IDs of the files: Plotly reads a hover as HTML."""
+    weeks = _ppc_frame([100.0, 50], [1, 1], [1, 2]).assign(note=["<b>B1</b> is now B2", None])
+    hover = build_ppc(weeks, 80).data[2].customdata
+    assert hover[0].endswith("<br>&lt;b&gt;B1&lt;/b&gt; is now B2")
+
+
+@pytest.mark.oracle("property")
+def test_the_hover_of_the_finish_trend_of_delay_analysis_writes_its_names_whole():
+    """Plotly cuts a name over ``hoverlabel.namelength`` characters (15 by default) in the hover of a trace
+    without a template; -1 cuts none."""
+    series = pd.DataFrame({"data_date": [pd.Timestamp("2026-03-02")], "finish": [pd.Timestamp("2026-06-01")]}).assign(
+        finish_before_replanning=pd.Timestamp("2026-06-05")
+    )
+    assert build_slip_trend(series).layout.hoverlabel.namelength == -1
+
+
+def _neighbours() -> pd.DataFrame:
+    """A task and four neighbours in two updates; N1 is a predecessor, then a successor."""
+    roles = [("task", "T", 0), ("predecessor", "N1", 0), ("predecessor", "N2", 0), ("predecessor", "N3", 0)]
+    later = [("task", "T", 1), ("successor", "N1", 1), ("predecessor", "N2", 1), ("predecessor", "N3", 1)]
+    rows = [
+        {
+            "role": role, "task_code": code, "level": 1,
+            "data_date": pd.Timestamp("2026-03-02") + pd.Timedelta(7 * week, "D"),
+            "total_float_d": 1.0, "primary": None, "secondary": None, "link_type": "FS", "driving_link": True,
+        }
+        for role, code, week in roles + later
+    ]  # fmt: skip
+    return pd.DataFrame(rows)
+
+
+@pytest.mark.oracle("property")
+def test_no_colour_of_the_task_history_means_two_activities():
+    """Six colours: the two dates, the task, and three neighbours, each one whatever its role."""
+    history = pd.DataFrame({"data_date": [pd.Timestamp("2026-03-02")], "start": pd.Timestamp("2026-03-02")}).assign(
+        finish=pd.Timestamp("2026-03-06")
+    )
+    figure = build_activity_history(history, _neighbours(), shown=["N1", "N2", "N3"])
+    colours: dict[str, set[str]] = {}
+    for trace in figure.data:
+        colours.setdefault(trace.name.split(" · ")[0], set()).add(trace.line.color)
+    assert all(len(used) == 1 for used in colours.values()), colours
+    assert len(set().union(*colours.values())) == len(colours), colours
+
+
+@pytest.mark.oracle("property")
+def test_the_project_window_holds_the_lines_of_the_update_compared_with():
+    """A comparison that starts before the project and ends after it: 7 days each side of its dates. Hand
+    calculation: 3 November 2025 - 7 days = 27 October, 31 December 2026 + 7 days = 7 January 2027."""
+    rows = _rows(_wbs_snapshot())
+    rows[-1] |= {"cmp_start": "2025-11-03T00:00", "cmp_finish": "2026-12-31T00:00"}
+    span = (pd.Timestamp("2026-03-02"), pd.Timestamp("2026-03-31"))
+    for window_span in (span, None):
+        data = gantt_data(rows, span=window_span)
+        assert data["projectWindow"] == ["2025-10-27T00:00", "2027-01-07T00:00"], window_span
+
+
+@pytest.mark.oracle("property")
+def test_the_gantt_names_its_forecast_finish_line():
+    """An amber line of the colour of the longest path, with no label, was in no reading."""
+    assert 'element("div", "now finish", "Finish")' in gantt_assets()["js"]
+    assert "forecast finish" in READINGS["gantt"].how
+
+
+TICKS = """
+const DAY = 864e5;
+const read = SPANS.map(([years, widthPx]) => {
+  // 7 days before the first year, as the window opens before the project
+  const start = Date.UTC(2025, 11, 25), end = Date.UTC(2026 + years, 0, 1) - DAY;
+  const pixelX = (timeMs) => ((timeMs - start) / (end - start)) * widthPx;
+  const { top, bottom } = ticksOf("project", start, end, pixelX);
+  const months = bottom.filter((tick) => tick.label).map((tick) => new Date(tick.timeMs).getUTCMonth()
+    + 12 * new Date(tick.timeMs).getUTCFullYear());
+  return {
+    ticks: top.length, years: top.map((tick) => tick.label).filter(Boolean),
+    steps: [...new Set(months.slice(1).map((month, i) => month - months[i]))],
+    lines: bottom.length,
+  };
+});
+console.log(JSON.stringify(read));
+"""
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_header_of_a_narrow_timeline_drops_no_year_and_steps_its_months_evenly():
+    """4 years on 250 px (62 px a year), 4 on 150 px (37 px), 25 on 300 px (12 px: one label in 3, "'27"
+    being 26 px wide). Every year keeps its tick, every month its line; the months labelled are one in 6
+    from January at 62 px a year, and January alone at 37 px."""
+    script = Path(gantt_module.__file__).with_name("gantt_time.js").read_text(encoding="utf-8")
+    printed = subprocess.run(
+        ["node", "-"], input="const SPANS = [[4, 250], [4, 150], [25, 300]];" + script + TICKS,
+        capture_output=True, encoding="utf-8", check=True,
+    ).stdout  # fmt: skip
+    wide, narrow, long = json.loads(printed)
+    assert wide == {"ticks": 4, "years": ["2026", "2027", "2028", "2029"], "steps": [6], "lines": 48}
+    assert narrow == {"ticks": 4, "years": ["'26", "'27", "'28", "'29"], "steps": [12], "lines": 48}
+    assert long["ticks"] == 25 and long["lines"] == 300
+    assert long["years"] == [f"'{year % 100:02d}" for year in range(2026, 2051) if year % 3 == 0]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_status_date_and_finish_labels_keep_the_order_of_their_lines():
+    """On 1000 px, a label 36 px inside each edge and 66 px between two. Lines at 980 and 990 px: the finish at
+    964, the status date at 898. Finish before the status date, at 500 and 510 px: finish 500, status date 566.
+    Far apart, and a finish alone: each on its line."""
+    script = Path(gantt_module.__file__).with_name("gantt_time.js").read_text(encoding="utf-8")
+    cases = "console.log(JSON.stringify([[980, 990], [510, 500], [200, 700], [990]].map((p) => footLefts(p, 1000))));"
+    printed = subprocess.run(["node", "-"], input=script + cases, capture_output=True, encoding="utf-8", check=True)
+    assert json.loads(printed.stdout) == [[898, 964], [566, 500], [200, 700], [964]]
+
+
+@pytest.mark.oracle("property")
+def test_the_gantt_writes_percent_complete_with_one_decimal():
+    """As every percentage of the app (ui.NUMBER_FORMATS): 99.6 % physical complete does not read 100 %."""
+    begun = active("A", complete_pct_type="CP_Phys", phys_complete_pct="99.6")
+    rows = _rows(snap([begun]))
+    assert [row["pct"] for row in rows] == [99.6, 99.6]  # the project's WBS row, then the activity

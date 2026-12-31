@@ -21,10 +21,10 @@ from xerscope.xer.parser import parse_bytes
 from xerscope.xer.pmxml import DiskFile, index_pmxml, read_pmxml_baseline
 
 # The tooltip of a download button that gives no text of its own (docs/architecture.md, anonymous exports).
-DOWNLOAD_HELP = (
-    "Downloads this table as it is shown; with Anonymous exports on (sidebar), Task IDs and names are "
-    "replaced as in every other download of the session."
+ANONYMOUS_HELP = (
+    "with Anonymous exports on (sidebar), Task IDs and names are replaced as in every other download of the session."
 )
+DOWNLOAD_HELP = f"Downloads this table as it is shown; {ANONYMOUS_HELP}"
 
 
 def source_raws(name: str, data: bytes | DiskFile | RawXer) -> list[RawXer]:

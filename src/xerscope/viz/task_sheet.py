@@ -29,7 +29,7 @@ def task_sheet(task: pd.Series, links: pd.DataFrame, updates: int) -> dict:
 
 
 def _done_text(pct_complete: float) -> str:
-    return "progress not known" if pd.isna(pct_complete) else f"{pct_complete:.0f} % done"
+    return "progress not known" if pd.isna(pct_complete) else f"{pct_complete:.1f} % done"
 
 
 def _neighbours(links: pd.DataFrame, side: str) -> list[dict]:

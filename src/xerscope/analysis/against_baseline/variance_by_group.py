@@ -66,7 +66,12 @@ def _tasks_behind(behind: pd.DataFrame) -> pd.DataFrame:
 
 
 def variance_reading(groups: pd.DataFrame) -> str:
-    """Who carries the hours behind plan, and what the total SV hides (``variance_by_group``, most behind first)."""
+    """Who carries the hours behind plan, and what the total SV hides (``variance_by_group``, most behind first).
+
+    Empty without a group: nothing was compared.
+    """
+    if groups.empty:
+        return ""
     behind = groups[groups["sv_hr"].round() < 0]
     if behind.empty:
         return "No group is behind plan."
