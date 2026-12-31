@@ -124,6 +124,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- App: a page run no longer adds an entry to Python's import path. The list grew at each interaction, for every
+  session, until the app was restarted, and slowed the imports that followed.
 - Report: the texts typed for one project are not shown in the report of another loaded in the same session, where
   they printed, names included, even with Anonymous exports on.
 - PPC: a committed milestone deleted since is no longer counted as missed under "Milestones committed"; the count
@@ -320,7 +322,8 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - A lead (negative SS or SF lag) out of work under way no longer starts its successor before the remaining work,
   where the lag is counted from the Early Start (SS), and for an SF link: P6 Professional 23.12.1 and MPXJ start it
   at the predecessor's remaining start. An SS lag from the Actual Start and Actual Dates are unchanged. In Delay by
-  code, an early start behind such an SS link can now be read under another value (docs/formulas.md 5.4).
+  code, an early start behind such an SS link, or an early finish behind such an SF link, can now be read under
+  another value (docs/formulas.md 5.4).
 - An SF link out of work under way no longer follows the option "Calculate start-to-start lag from", and on
   resource-dependent work a link that holds the finish past the expected finish wins even when only non-working
   time separates them, as in P6 Professional 23.12.1.

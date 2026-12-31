@@ -16,11 +16,20 @@ from pathlib import Path
 VIEWS = Path(__file__).parent / "views"
 
 
+def make_package_importable() -> None:
+    """Allow `streamlit run src/xerscope/app/streamlit_app.py` without installing the package.
+
+    The folder is added once: this runs at each interaction, in one process for every session.
+    """
+    source_folder = str(Path(__file__).resolve().parents[2])
+    if source_folder not in sys.path:
+        sys.path.insert(0, source_folder)
+
+
 def main() -> None:
     import streamlit as st
 
-    # Allow `streamlit run src/xerscope/app/streamlit_app.py` without installing the package.
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    make_package_importable()
 
     from xerscope.app.access import sign_in
     from xerscope.app.base import ui

@@ -851,10 +851,10 @@ Limits:
 - On a project complete before the status date, the recalculated finish of the half-step is the status
   date, so the days between the last actual finish and it are not attributed.
 - A lead is counted on the calendar of the link's lag: with two calendars a gain can be off by their difference.
-- An early start behind an SS link out of work under way, its lag counted from the Early Start, cannot always be
-  put back: a lead lays at most the lag not yet elapsed (docs/cpm.md). What is left is read as a shorter duration
-  of the same activity, and what follows its start can be read as early by itself, so the gain of its value is
-  understated or goes to the value of the follower.
+- An early start behind an SS link out of work under way, its lag counted from the Early Start, or an early finish
+  behind an SF link out of work under way, cannot always be put back: a lead lays at most the lag not yet elapsed
+  (docs/cpm.md). What is left is read as a shorter duration of the same activity, and what follows can be read as
+  early by itself, so the gain of its value is understated or goes to the value of the follower.
 - The engine's own limits (5.1, `engine_gap_wd`) apply. No P6 output exists for this reading.
 
 Pinned by tests/test_delay_by_code.py: hand cases (parallel, chain, start-to-start late and early,
