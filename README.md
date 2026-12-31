@@ -155,7 +155,7 @@ src/xerscope/
 ├── store.py        snapshots → weekly history frames
 ├── analysis/       schedule/ (one update alone: populations/, baseline/, baseline_resolution.py,
 │                   cpm/ + resource_placement.py, wbs.py, task_filters.py), updates/ (an update
-│                   with another: changelog.py, forensics/, longest_path.py, progress/…),
+│                   with another: changelog/, forensics/, longest_path.py, progress/…),
 │                   quality/ (an update with a standard: p6/ dcma/ decm/ integrity.py, one function
 │                   per check; rules.py, the registry and the rules for your own standard;
 │                   standards.py, checks.py, explain.py, audit.py), against_baseline/ (an update

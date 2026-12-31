@@ -1,4 +1,4 @@
-"""Calendars of two updates matched by name (analysis/updates/changelog.py), read through the changelog.
+"""Calendars of two updates matched by name (analysis/updates/changelog/), read through the changelog.
 
 ``clndr_id`` is P6's internal key: it holds within one database. Updates join on what the planner reads
 (docs/adr/0003), here the calendar's name. Expected rows are hand counts of the differences planted.

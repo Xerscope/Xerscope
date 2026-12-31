@@ -264,8 +264,9 @@ def test_every_word_written_out_in_the_changelog_is_in_the_list():
     """Read in its source: a kind of change the two updates above do not hold would otherwise go unseen."""
     calls = [
         node
-        for node in ast.walk(ast.parse(Path(changelog_module.__file__).read_text(encoding="utf-8")))
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_change"
+        for path in sorted(Path(changelog_module.__file__).parent.glob("*.py"))
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "Change"
     ]
     assert len(calls) > 15
     known = {0: set(own_words.CHANGELOG), 1: set(own_words.CHANGES)}

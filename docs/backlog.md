@@ -307,10 +307,10 @@ identical (0 differ). P6 26.8 is not measured on it.
 - [ ] Complexity hotspot still above 10 (`ruff check src --select C901`): `apply_baseline_choice` 11
       (`app/baseline/baseline_warnings.py`).
 - [ ] Duplications: `set_index("task_code")` in 18 places where `Snapshot.by_code` could
-      serve; three changelog row builders (`_change`, `assignment_change` inside
-      `_assignment_changes`, `_relationship_change`).
-- [ ] Hours turned into working days by hand where `xer/calendar.hours_to_days` exists: `changelog.py`
-      (`_duration_changes`, `total_float_change_wd`), `rules.py` (the finish variance), `delay_by_code.py`,
+      serve; three changelog row builders (`Change`, `_assignment_change` in `changelog/resources.py`,
+      `link_rows` in `changelog/links.py`).
+- [ ] Hours turned into working days by hand where `xer/calendar.hours_to_days` exists: `changelog/`
+      (`work.py`, `dates.total_float_change_wd`), `rules.py` (the finish variance), `delay_by_code.py`,
       `forensics/finish_holder.py` (`longest_path_float_d`), `dcma/fourteen_point.py` (CPLI), `evm/plan_reached.py`, and the messages of
       `cpm/critical_path_test.py`. The shared function rounds to 6 decimals and these round to 2 or not at all: one call may move
       a value, so each is switched with its golden values compared.

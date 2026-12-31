@@ -3,6 +3,9 @@
 Nothing is measured here: the changes are the changelog's (``changelog.links_compared``), the driving
 flags the CPM's (``logic_graph.links_with_driving``), the longest path the one P6 stored in the file, else
 the recalculated one (``longest_path.longest_path``).
+
+Example. In W-1 the longest path is A, B, D, and C, longer than B, precedes D too. In W the relationship A to C is
+added and the path is A, C, D: that pair is "added" and on the path, A and D "stayed", C "entered" and B "left".
 """
 
 from __future__ import annotations
@@ -33,15 +36,28 @@ class RelationshipChanges:
 
 def relationship_changes(old: Snapshot, new: Snapshot) -> RelationshipChanges:
     """Return the relationships of ``new``, and what changed in them since ``old`` (nothing when it is ``new``)."""
-    before, after = set(longest_path(old)[0]), set(longest_path(new)[0])
+    path_before, path_after = set(longest_path(old)[0]), set(longest_path(new)[0])
     links = links_with_driving(old, new)
-    both_ends = links["pred_code"].isin(after) & links["succ_code"].isin(after)
     links["kind"] = links["change"].map(_change_kind)
-    links["on_path"] = both_ends & links["driving"].eq(True) & links["after"].ne("")
+    links["on_path"] = _is_on_path(links, path_after)
     if unknown_path_words(old, new):
         return RelationshipChanges(links, {})
-    path = dict.fromkeys(before & after, "stayed") | dict.fromkeys(after - before, "entered")
-    return RelationshipChanges(links, path | dict.fromkeys(before - after, "left"))
+    return RelationshipChanges(links, _path_moves(path_before, path_after))
+
+
+def _is_on_path(links: pd.DataFrame, path: set[str]) -> pd.Series:
+    """Tell which links of the newer update drive between two activities of its longest path."""
+    both_ends = links["pred_code"].isin(path) & links["succ_code"].isin(path)
+    is_still_there = links["after"].ne("")  # a deleted pair is in the table too
+    return both_ends & links["driving"].eq(True) & is_still_there
+
+
+def _path_moves(before: set[str], after: set[str]) -> dict[str, str]:
+    """Return, per activity of either longest path, whether it stayed on it, entered it or left it."""
+    stayed = dict.fromkeys(before & after, "stayed")
+    entered = dict.fromkeys(after - before, "entered")
+    left = dict.fromkeys(before - after, "left")
+    return stayed | entered | left
 
 
 def relationships_awaited() -> RelationshipChanges:

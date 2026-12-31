@@ -170,7 +170,6 @@ convention = "pep257"
 "src/xerscope/analysis/ask/text.py" = ["D102", "D103", "D107", "D205", "D209", "D401"]
 "src/xerscope/analysis/ask/vocab.py" = ["D205", "D209", "D401", "D403"]
 "src/xerscope/analysis/quality/audit.py" = ["D101", "D103", "D205", "D209", "D401"]
-"src/xerscope/analysis/updates/changelog.py" = ["D103", "D205", "D209", "D401"]
 "src/xerscope/analysis/quality/checks.py" = ["D101", "D102", "D103", "D205", "D209", "D401", "D403"]
 "src/xerscope/analysis/quality/dcma/fourteen_point.py" = ["D205", "D209", "D401"]
 "src/xerscope/analysis/quality/decm/schedule_metrics.py" = ["D205", "D400", "D401"]

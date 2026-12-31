@@ -1,4 +1,4 @@
-"""Changelog rows for what the recalculation reads (analysis/updates/changelog.py).
+"""Changelog rows for what the recalculation reads (analysis/updates/changelog/).
 
 One field changed between two updates, one row: an input of the recalculation that moves the finish must
 not leave the delay analysis with a step that counts no change (docs/formulas.md 5).

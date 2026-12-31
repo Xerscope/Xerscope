@@ -293,7 +293,7 @@ def test_changelog_ignores_a_calendar_change_at_constant_hours(before, after):
 @pytest.mark.oracle("property")
 def test_changelog_names_a_calendar_as_the_old_update_does_and_falls_back_to_the_new_one():
     """The change shows calendar names, not ids; when both updates define an id the old update's
-    name wins (changelog.py). A moves from Z (named 'Old Z' in W-1, 'New Z' in W) to Y, an id only W
+    name wins (changelog/tasks.py). A moves from Z (named 'Old Z' in W-1, 'New Z' in W) to Y, an id only W
     defines ('Only new'): before 'Old Z', after 'Only new'."""
 
     def calendar(calendar_id: str, name: str) -> dict:

@@ -934,7 +934,7 @@ def test_remaining_hours_left_on_a_completed_activity_are_not_a_replan():
 
 @pytest.mark.oracle("standard")
 def test_a_blank_scheduling_option_and_an_absent_one_read_equal():
-    """changelog._option_value: "None when absent or blank, so a blank and an absent option read equal".
+    """changelog/project.py, _option_value: "None when absent or blank, so a blank and an absent option read equal".
     A file holding the option empty against one without it is no change, in either direction; a blank
     against a real code is one."""
     blank = snap([todo("A", **week())], sched={"sched_retained_logic": "Y", "sched_outer_depend_type": ""})

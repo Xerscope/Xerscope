@@ -1293,7 +1293,7 @@ def test_changelog_lists_assignment_changes():
 @pytest.mark.oracle("characterization")
 def test_changelog_labels_a_role_assignment_with_the_word_role():
     # A role assigned without a resource (rsrc_id empty, role_id set) is named after its role id here, and the
-    # label carries the "role " prefix so a role and a resource of the same name stay apart (changelog.py, units()).
+    # label carries the "role " prefix so a role and a resource of the same name stay apart (changelog/resources.py).
     w1 = snap([todo("A")], assign=[{"task_code": "A", "rsrc_id": "", "role_id": "RL1", "target_qty": "8"}])
     w2 = snap([todo("A")], assign=[])
     log = changelog(w1, w2)

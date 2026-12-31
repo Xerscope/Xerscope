@@ -725,7 +725,7 @@ since the baseline does not count, `outside_bl` counts them); `budget_hr`, `actu
 `remaining_hr` sums. Pinned by
 test_wbs_rollup_hours_weighting_and_tree.
 
-## 5. Changelog (analysis/updates/changelog.py)
+## 5. Changelog (analysis/updates/changelog/)
 
 Two updates of one project, activities matched by `task_code` (first row per code).
 `before` / `after` are display strings; `delta` is numeric with `unit`. Sign of `delta`: a start, a
@@ -755,7 +755,7 @@ goes later is negative, as the finish variances; every other row is after minus 
 | Resources | resource assigned / removed / budgeted units changed | per (activity in both updates, resource label): `TASKRSRC.target_qty` summed per resource appears / disappears / `round(new − old, 2) != 0` | units difference (units) |
 | Relationships | added / deleted | (pred, succ) pair only in new / only in old | — |
 | Relationships | type changed / lag changed | pair in both with a different set of (type, `lag_hr`): type changed when the set of types differs, else lag changed | — |
-| Calendars | working time changed | a calendar matched in both updates (below) whose hours per day, week or dated exceptions differ (`_calendar_definition`); `field` = the calendar's name | — |
+| Calendars | working time changed | a calendar matched in both updates (below) whose hours per day, week or dated exceptions differ (`project._working_time`); `field` = the calendar's name | — |
 | Durations | expected finish changed | `expect_end_date` differs (blank to a date included) and not complete in new | — |
 | Progress | suspend date changed / resume date changed | `suspend_date` / `resume_date` differ | — |
 | Progress | external early start changed / external late finish changed | `external_early_start_date` / `external_late_end_date` differ and not complete in new | — |

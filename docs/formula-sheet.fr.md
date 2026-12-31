@@ -360,7 +360,7 @@ Tableau 9. Documents associés
 | Formules 2.6 | [Formules, règles du chemin critique](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmcritical_path_testpy) |
 | Formules 3 | [Formules, valeur acquise](formulas.md#3-earned-value-analysisschedulebaseline-analysisagainst_baselineevm) |
 | Formules 4 | [Formules, avancement](formulas.md#4-progress-analysisupdatesprogress-storepy) |
-| Formules 5 | [Formules, journal des modifications](formulas.md#5-changelog-analysisupdateschangelogpy) |
+| Formules 5 | [Formules, journal des modifications](formulas.md#5-changelog-analysisupdateschangelog) |
 | Formules 5.1 | [Formules, lecture d'une semaine par demi-pas (half-step)](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensics) |
 | Formules 5.2 | [Formules, Longest Path de chaque mise à jour](formulas.md#52-longest-path-of-each-update-analysisupdateslongest_pathpy) |
 | Formules 5.3 | [Formules, là où le recalcul s'écarte du fichier](formulas.md#53-where-the-recalculation-departs-from-the-file-appdebugrecalculation_departurespy-debug-block-3) |
@@ -1385,7 +1385,7 @@ l'analyse des retards.
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour.
 - **Source** : xerscope.
-- **Code** : `analysis/updates/changelog.py`, `changelog`.
+- **Code** : `analysis/updates/changelog/`, `changelog`.
 - **Pour approfondir** : Formules 5.
 
 Le tableau 15 donne la condition de chaque ligne ainsi que l'unité et le calendrier de son `delta`.
@@ -1445,7 +1445,7 @@ Tableau 15. Lignes du journal des modifications
 - **Cible et statut** : aucune.
 - **Prérequis** : deux mises à jour.
 - **Source** : xerscope.
-- **Code** : `analysis/updates/changelog.py`, `summary`, `category_totals`, `headline_counts`,
+- **Code** : `analysis/updates/changelog/`, `summary`, `category_totals`, `headline_counts`,
   `forecast_finish`.
 - **Pour approfondir** : Formules 5.
 
@@ -1461,7 +1461,7 @@ Tableau 15. Lignes du journal des modifications
 - **Cible et statut** : aucune.
 - **Prérequis** : au moins deux mises à jour.
 - **Source** : xerscope.
-- **Code** : `analysis/updates/changelog.py`, `weekly_change_counts`, `weekly_change_matrix`.
+- **Code** : `analysis/updates/changelog/`, `weekly_change_counts`, `weekly_change_matrix`.
 - **Pour approfondir** : Formules 5.
 
 ## Analyse des retards

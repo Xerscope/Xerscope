@@ -344,7 +344,7 @@ Table 9. Related documents
 | Formulas 2.6 | [Formulas, critical path rules](formulas.md#26-critical-path-rules-dcmafourteen_pointpy-dcma_13_cpli-dcma_12_critical_path_test-cpmcritical_path_testpy) |
 | Formulas 3 | [Formulas, earned value](formulas.md#3-earned-value-analysisschedulebaseline-analysisagainst_baselineevm) |
 | Formulas 4 | [Formulas, progress](formulas.md#4-progress-analysisupdatesprogress-storepy) |
-| Formulas 5 | [Formulas, changelog](formulas.md#5-changelog-analysisupdateschangelogpy) |
+| Formulas 5 | [Formulas, changelog](formulas.md#5-changelog-analysisupdateschangelog) |
 | Formulas 5.1 | [Formulas, half-step reading of a week](formulas.md#51-half-step-reading-of-a-week-analysisupdatesforensics) |
 | Formulas 5.2 | [Formulas, longest path of each update](formulas.md#52-longest-path-of-each-update-analysisupdateslongest_pathpy) |
 | Formulas 5.3 | [Formulas, where the recalculation departs from the file](formulas.md#53-where-the-recalculation-departs-from-the-file-appdebugrecalculation_departurespy-debug-block-3) |
@@ -1290,7 +1290,7 @@ delay analysis.
 - **Target and status**: none.
 - **Needs**: two updates.
 - **Source**: xerscope.
-- **Code**: `analysis/updates/changelog.py`, `changelog`.
+- **Code**: `analysis/updates/changelog/`, `changelog`.
 - **Deeper reading**: Formulas 5.
 
 Table 15 gives the condition of each row and the unit and calendar of its `delta`.
@@ -1347,7 +1347,7 @@ Table 15. Rows of the changelog
 - **Target and status**: none.
 - **Needs**: two updates.
 - **Source**: xerscope.
-- **Code**: `analysis/updates/changelog.py`, `summary`, `category_totals`, `headline_counts`,
+- **Code**: `analysis/updates/changelog/`, `summary`, `category_totals`, `headline_counts`,
   `forecast_finish`.
 - **Deeper reading**: Formulas 5.
 
@@ -1362,7 +1362,7 @@ Table 15. Rows of the changelog
 - **Target and status**: none.
 - **Needs**: at least two updates.
 - **Source**: xerscope.
-- **Code**: `analysis/updates/changelog.py`, `weekly_change_counts`, `weekly_change_matrix`.
+- **Code**: `analysis/updates/changelog/`, `weekly_change_counts`, `weekly_change_matrix`.
 - **Deeper reading**: Formulas 5.
 
 ## Delay analysis
