@@ -686,3 +686,15 @@ def test_a_doctype_is_refused(doctype):
     data = pmxml_bytes([baseline("101", "B1", [])]).replace(b"?>", b"?>" + doctype.encode(), 1)
     with pytest.raises(XerError, match=r"^b\.xml: not a P6 XML export \(it declares a DOCTYPE\)$"):
         index_pmxml(data, "b.xml")
+
+
+@pytest.mark.oracle("property")
+def test_of_a_bad_date_and_a_bad_time_in_one_exception_the_date_is_refused():
+    """The holiday's date gets a 13th month and a period whose last working minute is 99:99: the error names
+    the date, the first of the two read."""
+    holiday = b"<Date>2026-04-03T00:00:00</Date>"
+    bad_time = b"<WorkTime><Start>08:00:00</Start><Finish>99:99:00</Finish></WorkTime>"
+    bad_both = pmxml_bytes([baseline("370", "BL-1", [A1])])
+    bad_both = bad_both.replace(holiday, b"<Date>2026-13-03T00:00:00</Date>" + bad_time)
+    with pytest.raises(XerError, match="unreadable value in P6 XML.*month must be in 1..12"):
+        load_snapshot(bad_both, name="export.xml")
