@@ -512,7 +512,7 @@ Each rule below is pinned by a real file (files `forward.py`, `backward.py`, `ex
   A1230, H12-12 A1330, H26-11 A1220, H8-02 A1240 (observed, no Oracle page states it).
 - **An activity whose `clndr_id` is not in the file's CALENDAR table:** read on the
   project's calendar, then the file's first calendar, then the standard one
-  (`Snapshot.calendar`, `_BuildInputs.fallback_hours_per_day`), and the file is flagged in
+  (`Snapshot.calendar`, `BuildInputs.fallback_hours_per_day`), and the file is flagged in
   `warnings`. No Oracle page states this case, and no reference file contains it (0 of 394,
   every one of which carries a CALENDAR row for each calendar its activities name), so a
   real P6 export is not expected to produce it. MPXJ resolves it the same way:

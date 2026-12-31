@@ -16,7 +16,7 @@ from xerscope.analysis import AnalysisContext, builtin_standards, run_metric
 from xerscope.analysis.quality.audit import sheet
 
 PACKAGE = Path(xerscope.__file__).parent
-MODEL = "\n".join(path.read_text(encoding="utf-8") for path in sorted((PACKAGE / "xer").glob("*.py")))
+MODEL = "\n".join(path.read_text(encoding="utf-8") for path in sorted((PACKAGE / "xer").rglob("*.py")))
 TESTS = "\n".join(path.read_text(encoding="utf-8") for path in Path(__file__).parent.rglob("test_*.py"))
 WITH_SHEETS = ["P6"]
 SOURCES = {"docs.oracle.com", "tensix.com"}

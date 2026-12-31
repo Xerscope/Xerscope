@@ -691,7 +691,7 @@ def udf_fields_table(snapshot: Snapshot, anonymous: bool = False) -> pd.DataFram
     return snapshot.udf_fields.drop(columns="label") if anonymous else snapshot.udf_fields
 
 
-LABOR_KINDS = ("RT_Labor", "role", "")  # as xer.model._labor_hours
+LABOR_KINDS = ("RT_Labor", "role", "")  # as xer.model.content.amounts.add_labor_units
 
 
 def assignment_dates_table(snapshot: Snapshot) -> pd.DataFrame:
@@ -804,7 +804,7 @@ SETTINGS_MEANING = [
     ("PROJECT.next_data_date", NO_LABEL, "", "", "meaning unverified"),
     ("PROJECT.last_recalc_date", "Last Recalc Date", "", DATA_MAP,
      "xerscope's status date (else plan_start_date)"),
-    ("TASK.complete_pct_type", "% Complete Type", "Activity % Complete Type", "xer/model.py PCT_COMPLETE_TYPE",
+    ("TASK.complete_pct_type", "% Complete Type", "Activity % Complete Type", "xer/model/codes.py PCT_COMPLETE_TYPE",
      "tasks_* counts of the project"),
     ("PROJWBS: Use resource curves \\ future period buckets", "no column in data map v23 nor in the reference files",
      "Earned Value tab of the WBS: curves used for EV with Activity Percent Complete",

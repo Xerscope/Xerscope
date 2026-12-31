@@ -135,7 +135,7 @@ def test_same_name_types_distinct_for_every_scope_pair(scopes):
 @pytest.mark.oracle("characterization")
 def test_same_name_same_scope_types_are_told_apart_by_their_id():
     """Two types named "Phase" in the same scope get the id after the scope, "Phase (project, 701)"
-    (docstring of model._code_type_labels): their values and filters stay apart."""
+    (docstring of activity_codes._code_type_labels): their values and filters stay apart."""
     s = _code_snapshot(("AS_Project", "AS_Project"))
     assert _label(s, GLOBAL_P1) == "Phase (project, 701)"
     assert _label(s, GLOBAL_P2) == "Phase (project, 701)"
@@ -163,7 +163,7 @@ def test_code_paths_lists_only_the_values_of_one_type():
 @pytest.mark.oracle("characterization")
 def test_code_paths_stops_at_a_parent_loop_of_a_broken_file():
     """X names Y as its parent and Y names X; Z names itself. The walk up the hierarchy stops when
-    it meets a value it already holds (model._chain): X reads "Y / X", Y reads "X / Y", Z reads "Z"."""
+    it meets a value it already holds (snapshot._chain): X reads "Y / X", Y reads "X / Y", Z reads "Z"."""
     types = [
         {"actv_code_type_id": "701", "seq_num": "1", "actv_code_type": "Phase", "actv_code_type_scope": "AS_Global"}
     ]

@@ -7,7 +7,7 @@ funnel and diagrams, is the [formula sheet](formula-sheet.md).
 
 ## 1. Conventions
 
-### 1.1 Inputs (xer/model.py `build_snapshot`)
+### 1.1 Inputs (xer/model/ `build_snapshot`)
 
 | Quantity | Source | Notes |
 |---|---|---|
@@ -23,9 +23,11 @@ funnel and diagrams, is the [formula sheet](formula-sheet.md).
 | Original duration (days) `original_d` | `target_drtn_hr_cnt / hours_per_day` | |
 | Lag (hours) `lag_hr` | `TASKPRED.lag_hr_cnt`, blank = 0; unreadable: the same, with a warning | |
 | Lag (days) `lag_d` | `lag_hr / hours_per_day` of the **predecessor's** calendar | Display only; rules use hours unless `unit = "days"` |
-| Labour hours `labor_budget_hr / labor_actual_hr / labor_remaining_hr` | per activity and per column, `TASK.target_work_qty / act_work_qty / remain_work_qty`; a blank value takes the sum of `TASKRSRC.target_qty / (act_reg_qty + act_ot_qty) / remain_qty` over its assignments with `rsrc_type` in {RT_Labor, role, blank}; else 0 (`_labor_hours`; nonlabour quantities likewise from `*_equip_qty` and RT_Equip assignments) | `Snapshot.options["labor_source"]` = TASK, TASKRSRC, TASK+TASKRSRC or none |
+| Labour hours `labor_budget_hr / labor_actual_hr / labor_remaining_hr` | per activity and per column, `TASK.target_work_qty / act_work_qty / remain_work_qty`; a blank value takes the sum of `TASKRSRC.target_qty / (act_reg_qty + act_ot_qty) / remain_qty` over its assignments with `rsrc_type` in {RT_Labor, role, blank}; else 0 (`add_labor_units`; nonlabour quantities likewise from `*_equip_qty` and RT_Equip assignments) | `Snapshot.options["labor_source"]` = TASK, TASKRSRC, TASK+TASKRSRC or none |
 | Has resource | activity has at least one `TASKRSRC` row (any type, roles included) | |
 | Has expense | activity has at least one `PROJCOST` row | |
+| Activity codes `code_values`, `task_codes` | `ACTVTYPE` (Activity Codes: `actv_code_type` the code's name), `ACTVCODE` (Activity Code Values: `short_name` the value, `actv_code_name` its description, `parent_actv_code_id` its parent value, `seq_num` the sort order), `TASKACTV` (Activity Code Assignments: `task_id`, `actv_code_id`); Oracle, "P6 EPPM XER Import/Export Data Map Guide (Project)", v23 | `xer/model/content/activity_codes.py` |
+| User defined fields `udf_fields` | `UDFTYPE` (`udf_type_label` the Title, `table_name` the table of the objects carrying the field, `logical_data_type`) and `UDFVALUE` (`udf_type_id`, `fk_id` the object, `proj_id`, the value in one of `udf_text`, `udf_number`, `udf_date`, `udf_code_id`); same guide, p. 47 | `xer/model/content/user_fields.py` |
 
 ### 1.2 Status words (boolean columns on `activities`)
 
@@ -49,7 +51,7 @@ links whose predecessor and successor are both complete; `succ_incomplete` = dro
 successor is complete; then one step per `exclude` key applied to the successor, and `exclude_loe`
 drops links with a level of effort at either end. Links whose successor is a WBS summary are always dropped.
 
-### 1.3 Percent complete (xer/model.py `percent_complete`)
+### 1.3 Percent complete (xer/model/activity_readings.py `percent_complete`)
 
 By `TASK.complete_pct_type`: `CP_Drtn`: `(target_drtn_hr_cnt − remain_drtn_hr_cnt) / target_drtn_hr_cnt × 100`,
 floored at 0, 100 once complete, undefined when original duration is 0;
@@ -58,6 +60,10 @@ undefined when the total is 0; any other type: `phys_complete_pct`. Undefined va
 back to `phys_complete_pct`, then to 100 if complete else 0. Clipped to [0, 100], not
 rounded (EV and 06A505b read it; pages round for display). Pinned by `test_reference.py::test_percent_complete_matches_p6_export`,
 `test_percent_complete_rules`.
+
+Sources: checked against MPXJ's P6 8.4 test export and xerlock's rules (`tests/test_reference.py`). Not rounded
+because Oracle's formulas (Percent Complete and Earned Value Columns of the Activity Table) carry no
+rounding; P6 shows two decimals.
 
 ### 1.4 Working time (xer/calendar/)
 

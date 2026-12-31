@@ -345,7 +345,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "date",
         (
             "The project's status date (PROJECT.last_recalc_date; the model falls back to plan_start_date, "
-            '`xer/model.py`). Every "before / after the status date" check counts from it.'
+            '`xer/model/`). Every "before / after the status date" check counts from it.'
         ),
     ),  # the PPC tables label it "Week ending" on purpose: one row per week
     "source": ("File", "text", "The XER file the update was read from."),
@@ -402,7 +402,7 @@ COLUMNS: dict[str, tuple[str, str, str]] = {
         "signed",
         (
             "After − before; for a start or finish, working days gained (+) or lost (−) on the task's calendar, a"
-            " later date reads negative (`changelog.py`)."
+            " later date reads negative (`changelog/`)."
         ),
     ),
     "pct_prev": ("% previous", "pct", HELP_PCT_PREV),

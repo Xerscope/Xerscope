@@ -244,7 +244,7 @@ def test_table_with_zero_rows_keeps_its_columns():
 
 def test_keep_projection_tolerates_a_wanted_column_the_file_lacks():
     raw = parse_text(HEAD + "%T\tTASK\n%F\ttask_id\n%R\t1\n%E\n", keep={"TASK": ("task_id", "task_code")})
-    assert list(raw.table("TASK").columns) == ["task_id"]  # the model's _require then names the missing one
+    assert list(raw.table("TASK").columns) == ["task_id"]  # the model's require_columns then names the missing one
     raw = parse_text(HEAD + "%T\tTASK\n%F\ta\n%R\t1\n%E\n", keep=HEADER_TABLES)
     assert "TASK" not in raw.tables and any("no %F" in w for w in raw.warnings)
 

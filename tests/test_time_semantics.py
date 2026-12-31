@@ -290,7 +290,7 @@ def test_xer_dates_are_naive():
 
 
 def test_day_columns_divide_by_the_activity_calendar_not_the_project_one():
-    """SKILL / model.py: `_d` columns are working days of the activity's own calendar (day_hr_cnt). The
+    """SKILL / xer/model/: `_d` columns are working days of the activity's own calendar (day_hr_cnt). The
     project calendar is C8 (8 h): 50 h on C10 is 5 days, 40 h on 4 x 10 is 4, 48 h on 24 h is 2."""
     s = snap(
         [

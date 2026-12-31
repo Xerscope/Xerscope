@@ -8,7 +8,7 @@ XER layout (P6 export, tab separated, usually CRLF):
     %R      v1    v2    ...                  one row
     %E                                       end of file
 
-Everything stays a string here. Typing and business rules live in model.py,
+Everything stays a string here. Typing and business rules live in model/,
 so this layer never has to change when the analysis does.
 
 The text is read line by line, in one pass, as a state machine on the line tag: the file is

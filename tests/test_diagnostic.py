@@ -85,7 +85,7 @@ def test_leveling_table_lists_the_activities_the_warning_counts():
 )
 def test_scd_end_date_is_warned_about_only_beyond_one_day_from_the_latest_task_finish(scd_end_date, warned):
     """The latest activity finish is 2026-03-13 17:00. PROJECT.scd_end_date is reported (and the tasks
-    used) when it is more than one day away, on either side (xer.model._project_finish)."""
+    used) when it is more than one day away, on either side (xer.model.build._scheduled_finish)."""
     s = snap([todo("A", early_end_date="2026-03-13 17:00")], project={"scd_end_date": scd_end_date})
     assert any("PROJECT.scd_end_date" in w for w in s.warnings) is warned
     assert s.finish_date == pd.Timestamp("2026-03-13 17:00")

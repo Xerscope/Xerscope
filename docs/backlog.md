@@ -68,7 +68,7 @@ identical (0 differ). P6 26.8 is not measured on it.
       (`cpm/network/recalculation.py _read_assignment`), the suspension still counts as elapsed. P6 26.8 is measured on no
       shape of this rule. A P6 schedule of each, with the early dates that follow the lag, would
       settle them.
-- [ ] **Holiday of a base calendar set back to a working day** (`xer/model.py _inherit_base_exceptions`):
+- [ ] **Holiday of a base calendar set back to a working day** (`xer/model/content/calendars.py _inherit_base_exceptions`):
       does P6 write the base's exceptions into the derived calendar? Reading: global calendar G with Friday
       3 April 2026 off; project calendar K inherits G; in K, set that Friday back with Standard; a 5-day
       activity on K from Monday 30 March, F9, export. Its finish is Friday 3 April 17:00 if the day is worked
@@ -177,7 +177,7 @@ identical (0 differ). P6 26.8 is not measured on it.
 ## Delay analysis
 
 - [ ] **Slip by activity code** (`analysis/updates/delay_by_code.py`): codes only; a discipline kept in a user
-      defined field needs the UDF value read per activity (`xer/model.py` counts them, no more).
+      defined field needs the UDF value read per activity (`xer/model/content/user_fields.py` counts them, no more).
 - [ ] **Project complete before the status date**: the recalculated finish is the status date, not the last
       actual finish, so the half-step's slip holds the days between the two
       (`tests/test_delay_by_code.py`). What P6 shows is to be read before changing it.

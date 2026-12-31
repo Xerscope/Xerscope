@@ -393,7 +393,7 @@ def explain(result: CheckResult) -> Explanation:
 
 
 def critical_definition(snapshot: Snapshot, default_days: float) -> str:
-    """What ``is_critical`` counts in this update (xer/model.py): the project's critical path
+    """What ``is_critical`` counts in this update (xer/model/content/activities.py): the project's critical path
     type (PROJECT.critical_path_type), longest path or total float <= threshold
     (PROJECT.critical_drtn_hr_cnt, else ``default_days``, the Settings the file was read with)."""
     options = snapshot.options

@@ -148,7 +148,7 @@ Source layout:
 ```
 src/xerscope/
 ├── xer/            parser.py (bytes → tables of strings), validate.py (value checks, one per rule),
-│                   model.py (P6 meaning, units, labour hours), calendar/ (working time, exact to
+│                   model/ (P6 meaning, units, labour hours), calendar/ (working time, exact to
 │                   the minute), pmxml.py + pmxml_scan.py (baselines from a P6 XML export)
 ├── dalux/          a Dalux list export (XLSX) → one row per item; columns.toml, the titles it reads
 ├── report/         the report of an update: layout file, sections, one HTML file

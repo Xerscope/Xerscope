@@ -55,7 +55,7 @@ before touching `analysis/schedule/cpm/` or `xer/calendar/`, and
    `has_…` helpers), so its steps and what each removed can be shown and debugged; a table
    of activities takes `flagged_activities` and its standard columns; a column is labelled
    and formatted once in `app/base/ui.py` (`COLUMNS`), never renamed in a page; a funnel is shown
-   with `app/page/sets.py`; a P6 name comes from `xer/model.py`. On a page: the update is picked
+   with `app/page/sets.py`; a P6 name comes from `xer/model/`. On a page: the update is picked
    with `state.snapshot_picker` (one choice for the session), figures go through `ui.kpis`
    with their formulas and their fixed help in `analysis/readings.py` (`KPI_FORMULAS`, `KPI_HELP`), a section
    heading through `ui.section` with its caption there (`SECTION_CAPTIONS`), tables through `ui.table`,
@@ -119,7 +119,7 @@ deep became four, each one case to read (`table`, `_code_column`, `_label_column
 
 | Change | Goes in | Never in |
 |---|---|---|
-| What a P6 column means (units, identity, best dates, % complete type) | `xer/model.py` | analyses, pages |
+| What a P6 column means (units, identity, best dates, % complete type) | `xer/model/` | analyses, pages |
 | Working time, calendars | `xer/calendar/` (`WorkCalendar`, `TimeAxis`) | ad hoc date arithmetic |
 | A check on a file's values (unique keys, finite and bounded numbers, known codes) | one function in `xer/validate.py`, one warning line | the parser, an analysis |
 | A built-in check | one function in `analysis/quality/p6/`, `dcma/`, `decm/` or `integrity.py` + its metric in `standards/*.toml` (+ its sheet in `sheets/P6/` for a P6 metric) | a page |

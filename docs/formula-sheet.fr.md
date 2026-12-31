@@ -236,19 +236,19 @@ Tableau 5. Mots de statut
 
 ### Grandeurs lues dans le fichier
 
-Le tableau 6 définit les grandeurs que lit chaque formule (`xer/model.py`, `xer/calendar/`).
+Le tableau 6 définit les grandeurs que lit chaque formule (`xer/model/`, `xer/calendar/`).
 
 Tableau 6. Grandeurs lues dans le fichier
 
 | Grandeur | Définition | Code |
 |---|---|---|
-| Data Date | `PROJECT.last_recalc_date`, sinon `PROJECT.plan_start_date`, sinon aucune ; les notes et les libellés d'étape de l'application l'appellent « status date » | `_data_date` |
+| Data Date | `PROJECT.last_recalc_date`, sinon `PROJECT.plan_start_date`, sinon aucune ; les notes et les libellés d'étape de l'application l'appellent « status date » | `data_date` |
 | Activité | une ligne `TASK` du projet qui n'est pas une synthèse WBS, identifiée par son Activity ID (identifiant d'activité, `task_code`) ; un Activity ID répété garde sa première ligne | `Snapshot.activities`, `by_code` |
-| Relation | une ligne `TASKPRED` dont le prédécesseur et le successeur ont une ligne `TASK` dans le fichier ; `type` FS, SS, FF ou SF ; un prédécesseur situé dans un autre projet du fichier est nommé `[ext]` suivi de son `task_id` | `_relationships` |
-| Start (début) et Finish (fin) (`start`, `finish`) | la date réelle, sinon la date au plus tôt restante (`restart_date`, `reend_date`), sinon la date au plus tôt, sinon la date planifiée (`target_start_date`, `target_end_date`) | `_task_frame` |
+| Relation | une ligne `TASKPRED` dont le prédécesseur et le successeur ont une ligne `TASK` dans le fichier ; `type` FS, SS, FF ou SF ; un prédécesseur situé dans un autre projet du fichier est nommé `[ext]` suivi de son `task_id` | `project_logic` |
+| Start (début) et Finish (fin) (`start`, `finish`) | la date réelle, sinon la date au plus tôt restante (`restart_date`, `reend_date`), sinon la date au plus tôt, sinon la date planifiée (`target_start_date`, `target_end_date`) | `activity_table` |
 | Début et fin prévisionnels | `restart_date`, sinon `early_start_date` ; `reend_date`, sinon `early_end_date` | `forecast_dates` |
-| Fin prévisionnelle du projet (`finish_date`) | le Finish le plus tardif des activités | `_project_finish` |
-| Heures de main-d'œuvre | par activité, `TASK.target_work_qty`, `act_work_qty` et `remain_work_qty` ; une valeur vide prend la somme de `TASKRSRC.target_qty`, de `act_reg_qty + act_ot_qty` ou de `remain_qty` sur ses affectations de main-d'œuvre et de rôle ; sinon 0 | `_labor_hours` |
+| Fin prévisionnelle du projet (`finish_date`) | le Finish le plus tardif des activités | `_latest_finish` |
+| Heures de main-d'œuvre | par activité, `TASK.target_work_qty`, `act_work_qty` et `remain_work_qty` ; une valeur vide prend la somme de `TASKRSRC.target_qty`, de `act_reg_qty + act_ot_qty` ou de `remain_qty` sur ses affectations de main-d'œuvre et de rôle ; sinon 0 | `add_labor_units` |
 | Pourcentage d'avancement (`pct_complete`) | selon `TASK.complete_pct_type`. `CP_Drtn` : 100 × (durée initiale − durée restante) / durée initiale, pas en dessous de 0, 100 une fois l'activité terminée. `CP_Units` : 100 × unités réelles / (unités réelles + unités restantes), main-d'œuvre et hors main-d'œuvre. Tout autre type : `phys_complete_pct`. Une valeur qui ne peut pas être calculée prend `phys_complete_pct`, puis 100 quand l'activité est terminée, sinon 0. Maintenu dans l'intervalle 0 à 100, non arrondi | `percent_complete` |
 | Heures ouvrées de `a` à `b` | minutes ouvrées du calendrier entre les deux horodatages / 60 ; négatif quand `b` est antérieur ; vide quand une date manque | `WorkCalendar.work_hours`, `TimeAxis.between` |
 | Jours ouvrés de `a` à `b` | heures ouvrées / `hours_per_day` du calendrier | `WorkCalendar.working_days` |
@@ -2485,7 +2485,7 @@ mise à jour de comparaison.
   jour.
 - **Source** : P6, le Finish le plus tardif des activités ; xerscope pour les déplacements et leur
   calendrier.
-- **Code** : `xer/model.py`, `_project_finish` ; `store.py`, `SnapshotStore.summary` ;
+- **Code** : `xer/model/build.py`, `_latest_finish`, `_scheduled_finish` ; `store.py`, `SnapshotStore.summary` ;
   `analysis/updates/progress/`, `finish_shift_since_first`.
 - **Pour approfondir** : Formules 4.
 
@@ -2518,7 +2518,7 @@ mise à jour de comparaison.
 - **Prérequis** : une mise à jour.
 - **Source** : P6, la définition des activités critiques du projet (`PROJECT.critical_path_type`,
   `critical_drtn_hr_cnt`).
-- **Code** : `xer/model.py`, `_task_frame` ; `analysis/quality/explain.py`, `critical_definition`.
+- **Code** : `xer/model/content/activities.py`, `activity_table` ; `analysis/quality/explain.py`, `critical_definition`.
 - **Pour approfondir** : Formules 1.1 à 1.4.
 
 ### Consolidation par WBS

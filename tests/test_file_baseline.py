@@ -783,8 +783,10 @@ def test_the_baseline_a_file_names_is_resolved_once_per_snapshot(monkeypatch):
     from xerscope.xer import model
 
     resolutions = []
-    resolve = model.file_baseline
-    monkeypatch.setattr(model, "file_baseline", lambda *arguments: resolutions.append(1) or resolve(*arguments))
+    resolve = model.snapshot.file_baseline
+    monkeypatch.setattr(
+        model.snapshot, "file_baseline", lambda *arguments: resolutions.append(1) or resolve(*arguments)
+    )
     analysed = _snapshot()
     first, second = analysed.file_baseline, analysed.file_baseline
     assert (first.proj_id, first.usable) == ("2", True)  # the pointer of two_projects(), as the tests above

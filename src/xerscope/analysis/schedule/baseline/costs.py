@@ -20,7 +20,7 @@ def assignment_cost_rows(snapshot: Snapshot, rows: pd.DataFrame, ev_basis: str) 
     """Return the assignments of the activities of ``rows``, with their cost, dates and calendar.
 
     ``curve``: the assignment names a resource curve (``curv_id``), which is not modelled. ``labor``:
-    it is labour (labour resource or role, as ``xer.model._labor_hours``); ``labor_hr``: its
+    it is labour (labour resource or role, as ``add_labor_units``); ``labor_hr``: its
     ``target_qty``. A blank date takes the activity's ``ev_start`` / ``ev_finish``; the calendar is
     the resource's, else the activity's.
     """

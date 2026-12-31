@@ -226,19 +226,19 @@ Table 5. Status words
 
 ### Quantities read from the file
 
-Table 6 defines the quantities every formula reads (`xer/model.py`, `xer/calendar/`).
+Table 6 defines the quantities every formula reads (`xer/model/`, `xer/calendar/`).
 
 Table 6. Quantities read from the file
 
 | Quantity | Definition | Code |
 |---|---|---|
-| Data date | `PROJECT.last_recalc_date`, else `PROJECT.plan_start_date`, else none; the notes and the step labels of the app call it the status date | `_data_date` |
+| Data date | `PROJECT.last_recalc_date`, else `PROJECT.plan_start_date`, else none; the notes and the step labels of the app call it the status date | `data_date` |
 | Activity | a `TASK` row of the project that is not a WBS summary, known by its Activity ID (`task_code`); a repeated Activity ID keeps its first row | `Snapshot.activities`, `by_code` |
-| Relationship | a `TASKPRED` row whose predecessor and successor have a `TASK` row in the file; `type` FS, SS, FF or SF; a predecessor in another project of the file is named `[ext]` and its `task_id` | `_relationships` |
-| Start and Finish (`start`, `finish`) | the actual date, else the remaining early date (`restart_date`, `reend_date`), else the early date, else the planned date (`target_start_date`, `target_end_date`) | `_task_frame` |
+| Relationship | a `TASKPRED` row whose predecessor and successor have a `TASK` row in the file; `type` FS, SS, FF or SF; a predecessor in another project of the file is named `[ext]` and its `task_id` | `project_logic` |
+| Start and Finish (`start`, `finish`) | the actual date, else the remaining early date (`restart_date`, `reend_date`), else the early date, else the planned date (`target_start_date`, `target_end_date`) | `activity_table` |
 | Forecast start and finish | `restart_date`, else `early_start_date`; `reend_date`, else `early_end_date` | `forecast_dates` |
-| Forecast finish of the project (`finish_date`) | the latest Finish of the activities | `_project_finish` |
-| Labour hours | per activity, `TASK.target_work_qty`, `act_work_qty` and `remain_work_qty`; a blank value takes the sum of `TASKRSRC.target_qty`, `act_reg_qty + act_ot_qty` or `remain_qty` over its labour and role assignments; else 0 | `_labor_hours` |
+| Forecast finish of the project (`finish_date`) | the latest Finish of the activities | `_latest_finish` |
+| Labour hours | per activity, `TASK.target_work_qty`, `act_work_qty` and `remain_work_qty`; a blank value takes the sum of `TASKRSRC.target_qty`, `act_reg_qty + act_ot_qty` or `remain_qty` over its labour and role assignments; else 0 | `add_labor_units` |
 | Percent complete (`pct_complete`) | by `TASK.complete_pct_type`. `CP_Drtn`: 100 × (original − remaining duration) / original duration, not below 0, 100 once complete. `CP_Units`: 100 × actual units / (actual + remaining units), labour and nonlabour. Any other type: `phys_complete_pct`. A value that cannot be computed takes `phys_complete_pct`, then 100 when complete, else 0. Kept in the range 0 to 100, not rounded | `percent_complete` |
 | Working hours from `a` to `b` | working minutes of the calendar between the two timestamps / 60; negative when `b` is earlier; blank when a date is missing | `WorkCalendar.work_hours`, `TimeAxis.between` |
 | Working days from `a` to `b` | working hours / the calendar's `hours_per_day` | `WorkCalendar.working_days` |
@@ -2303,7 +2303,7 @@ a comparison update.
 - **Target and status**: none.
 - **Needs**: an earlier update for the shifts; blank for the first update.
 - **Source**: P6, the latest Finish of the activities; xerscope for the shifts and their calendar.
-- **Code**: `xer/model.py`, `_project_finish`; `store.py`, `SnapshotStore.summary`;
+- **Code**: `xer/model/build.py`, `_latest_finish`, `_scheduled_finish`; `store.py`, `SnapshotStore.summary`;
   `analysis/updates/progress/`, `finish_shift_since_first`.
 - **Deeper reading**: Formulas 4.
 
@@ -2335,7 +2335,7 @@ a comparison update.
 - **Needs**: one update.
 - **Source**: P6, the project's definition of critical activities (`PROJECT.critical_path_type`,
   `critical_drtn_hr_cnt`).
-- **Code**: `xer/model.py`, `_task_frame`; `analysis/quality/explain.py`, `critical_definition`.
+- **Code**: `xer/model/content/activities.py`, `activity_table`; `analysis/quality/explain.py`, `critical_definition`.
 - **Deeper reading**: Formulas 1.1 to 1.4.
 
 ### WBS roll-up

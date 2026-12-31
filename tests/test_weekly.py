@@ -1488,7 +1488,7 @@ def test_current_dates_basis_takes_actual_start_before_remaining_start_and_remai
 
 @pytest.mark.oracle("characterization")
 def test_a_blank_resource_type_counts_as_labour_and_a_material_does_not():
-    """baseline/costs.py assignment_cost_rows: "labour resource or role, as xer.model._labor_hours";
+    """baseline/costs.py assignment_cost_rows: "labour resource or role, as add_labor_units";
     a blank rsrc_type is a role assignment (xer.model RSRC_TYPE: "role" and "" are "Role").
     By hand: blank -> labour, RT_Mat -> not."""
     s = snap(

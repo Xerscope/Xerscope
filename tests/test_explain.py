@@ -168,7 +168,7 @@ def test_every_exemption_has_a_mask():
     ],
 )
 def test_critical_definition_says_the_critical_path_type_the_counts_use(project, text):
-    """The Overview's "Critical tasks" help: the rule model.py applies to is_critical."""
+    """The Overview's "Critical tasks" help: the rule xer/model/ applies to is_critical."""
     from xerkit import snap, todo
 
     from xerscope.analysis.quality.explain import critical_definition

@@ -509,7 +509,7 @@ def test_relationship_checks_say_which_activities_have_a_successor_in_another_pr
 @pytest.mark.oracle("characterization")
 @pytest.mark.parametrize(
     ("pred_type", "expected_type"),
-    [("PR_FS", "FS"), ("PR_SS", "SS"), ("PR_FF", "FF"), ("PR_SF", "SF")],  # REL_TYPE (xer/model.py)
+    [("PR_FS", "FS"), ("PR_SS", "SS"), ("PR_FF", "FF"), ("PR_SF", "SF")],  # REL_TYPE (xer/model/codes.py)
 )
 def test_an_outbound_external_link_keeps_its_relationship_type_as_fs_ss_ff_sf(pred_type, expected_type):
     """A link from A of project T into X9 of project 2 (X9 in the file): REL_TYPE turns the XER code

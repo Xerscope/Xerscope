@@ -73,7 +73,7 @@ differ, what 26.8 computes is the reference (section 10, D1).
 | ARC-01 | Layers import one way: `xer` → `analysis` → `viz` → `app`. | ADR-0001; `docs/architecture.md` | `src/` | `tests/test_architecture.py::test_layer_imports_match_the_architecture_doc` |
 | ARC-02 | App modules import one way, and a page reads each name from its module. | ADR-0016; `docs/architecture.md` | `src/xerscope/app/` | `tests/test_architecture.py::test_the_app_modules_import_one_way_and_the_pages_read_each_name_from_its_module` |
 | ARC-03 | The parser keeps strings; the model types them; loading raises `XerError` and nothing else. | ADR-0002 | `xer/` | `tests/test_parser.py`; `tests/test_fuzz_parser.py` |
-| ARC-04 | A change goes where the table "Where a change goes" puts it (P6 meaning in `xer/model.py`, a chart in `viz/`, a page composes and computes nothing). | CONTRIBUTING.md | `src/` | `tests/test_architecture.py`; Review |
+| ARC-04 | A change goes where the table "Where a change goes" puts it (P6 meaning in `xer/model/`, a chart in `viz/`, a page composes and computes nothing). | CONTRIBUTING.md | `src/` | `tests/test_architecture.py`; Review |
 | ARC-05 | A refactor only moves code; a change of behaviour is another pull request. | ADR-0012 | `src/` | `scripts/same_code.py`; `tests/test_same_code.py` |
 | ARC-06 | No structural clone. | ADR-0012 | `src/` | `scripts/duplication.py`; `tests/test_duplication.py` |
 | ARC-07 | Refused designs: plugins, dependency injection, an ORM, async, a generic metric engine. | CONTRIBUTING.md rule 4 | `src/` | Review |

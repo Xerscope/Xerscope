@@ -124,7 +124,7 @@ def test_unknown_task_calendar_falls_back_to_the_project_calendar():
 
 @pytest.mark.oracle("characterization")
 def test_unknown_task_and_project_calendars_fall_back_to_the_files_first_calendar():
-    """model.py fallback_hours_per_day: project calendar, then the file's first calendar, then the
+    """xer/model/inputs.py fallback_hours_per_day: project calendar, then the file's first calendar, then the
     standard 8 h. Here the project's calendar (777) is not in the file either, and the 8 h calendar is
     removed so that the first one left is the 10 h calendar."""
     text = xer_text([{"task_code": "A", "clndr_id": "999"}], project={"clndr_id": "777"})

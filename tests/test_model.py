@@ -697,7 +697,7 @@ def test_a_missing_predecessor_without_pred_proj_id_is_a_corrupt_link_not_an_ext
 
 @pytest.mark.oracle("standard")
 def test_a_secondary_hard_constraint_sets_the_hard_constraint_flag():
-    """HARD_CONSTRAINTS (model.py: MSO, MFO, SNLT, FNLT, mandatory start and finish) read on the primary
+    """HARD_CONSTRAINTS (xer/model/codes.py: MSO, MFO, SNLT, FNLT, mandatory start and finish) read on the primary
     or the secondary constraint: Start on or after (soft) + Finish on or before (hard) is hard."""
     tasks = [
         todo("A", cstr_type="CS_MSOA", cstr_type2="CS_MEOB"),  # soft primary, hard secondary

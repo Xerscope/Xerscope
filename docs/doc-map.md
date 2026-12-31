@@ -469,7 +469,7 @@ section numbers of `docs/deploy.md` and `docs/formulas.md`.
 | `docs/architecture.md` | 1. `xer/parser.py`: the file format | developer | explanation | see the rows below | split |
 | `docs/architecture.md` | ↳ the reasons and contracts | developer | explanation | `docs/explanation/architecture.md` | move |
 | `docs/architecture.md` | ↳ the module, function and test lists | developer | reference | `docs/reference/modules.md` | move |
-| `docs/architecture.md` | 2. `xer/model.py`: what P6 means | developer | explanation | see the rows below | split |
+| `docs/architecture.md` | 2. `xer/model/`: what P6 means | developer | explanation | see the rows below | split |
 | `docs/architecture.md` | ↳ the reasons and contracts | developer | explanation | `docs/explanation/architecture.md` | move |
 | `docs/architecture.md` | ↳ the module, function and test lists | developer | reference | `docs/reference/modules.md` | move |
 | `docs/architecture.md` | 3. `xer/calendar/`: working time | developer | explanation | see the rows below | split |

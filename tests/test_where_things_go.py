@@ -19,7 +19,7 @@ STANDARD_NAMES = {"standard", "standard_id"}
 JOIN_METHODS = {"merge", "join"}
 JOIN_KEYS = {"on", "left_on", "right_on"}
 # Joins on ``task_id`` across two files. ``task_id`` is renumbered when a project is copied or
-# re-imported, so two files are matched on ``task_code`` (xer/model.py). An entry is a join whose
+# re-imported, so two files are matched on ``task_code`` (xer/model/). An entry is a join whose
 # purpose is that very renumbering; none is added for a join that could use ``task_code``.
 TWO_FILE_JOINS_ON_TASK_ID = {
     (
@@ -138,7 +138,7 @@ def joins_on_task_id():
 def test_two_files_are_joined_on_task_id_only_where_listed():
     found = joins_on_task_id()
     new = found - TWO_FILE_JOINS_ON_TASK_ID
-    assert not new, f"task_id changes between two files, join on task_code (xer/model.py): {sorted(new)}"
+    assert not new, f"task_id changes between two files, join on task_code (xer/model/): {sorted(new)}"
     gone = TWO_FILE_JOINS_ON_TASK_ID - found
     assert not gone, f"no longer joins on task_id, remove from TWO_FILE_JOINS_ON_TASK_ID: {sorted(gone)}"
 

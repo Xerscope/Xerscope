@@ -52,11 +52,11 @@ table and column of a file built in code.
 `keep=` keeps only the named tables, each with the listed columns (the rows of the others
 are not split).
 
-## 2. `xer/model.py`: what P6 means
+## 2. `xer/model/`: what P6 means
 
 `build_snapshot(raw)` picks one project (`project_id` or `project_code` when given) and builds
 a typed `Snapshot`; `project_task_counts` and `selected_by` record that choice. By default
-(`_default_project`) the baseline copies are set aside (a project another one names as its
+(`projects/selection.py`) the baseline copies are set aside (a project another one names as its
 Project Baseline, `sum_base_proj_id`, or copied from a project of the file, `orig_proj_id`),
 then the most `TASK` rows win, then the latest data date, then the first in the file; when
 every project is a baseline copy, the most `TASK` rows, then the first in the file. `read_header(raw)` applies the same project and data-date rules to
@@ -84,7 +84,16 @@ reference files. Each P6 rule lives in one place:
 
 `Snapshot.activities` excludes WBS summary rows: every count and chart uses it.
 
-**Snapshot contract.** `model.py` declares the minimum columns of each frame: `TASK_COLS` plus
+**Base calendars.** A calendar takes the holidays and exceptions of its base (`CALENDAR.base_clndr_id`),
+and of the base's base; on a date both carry, its own exception wins, and the work week stays its own.
+Oracle, "Assigning a Base Calendar to a Project Calendar": "Assign a base calendar to determine holidays
+and exceptions for the selected project calendar." MPXJ reads a XER the same way (16.10):
+TableContextReader.processCalendars sets the base as parent, and ProjectCalendar.getException looks in the
+parent when the calendar has no exception of its own on the date. Whether P6 already copies the base's
+exceptions into the derived blob is not documented; the reference files that have a base (Hotel, Terminal)
+carry them, and then nothing is added. Each calendar that does gain exceptions is named in a warning.
+
+**Snapshot contract.** `model/` declares the minimum columns of each frame: `TASK_COLS` plus
 `LABOR_COLS` for `tasks`, `REL_COLS_MODEL` for `relationships`, `ASSIGNMENT_COLS_MODEL` for
 `assignments`. `build_snapshot` raises `XerError` if one is missing, and the store's
 `HISTORY_COLS`, `REL_COLS` and `ASSIGNMENT_COLS` must be subsets (checked in `tests/test_store.py`).
@@ -106,7 +115,7 @@ the build ran; `Snapshot.warnings` writes them as text ("file: message (N rows)"
 groups the series' lines by category and message (`store.Message`: the files, the rows summed, each
 file's line). A coded column (`TASK.status_code`, `task_type`, `complete_pct_type`, `cstr_type`,
 `cstr_type2`, `driving_path_flag`, `TASKPRED.pred_type`, the `rsrc_type` of an assignment or its resource,
-the scheduling options of `SCHEDOPTIONS` and `PROJECT.critical_path_type`) is read through `model._p6_codes` before any flag is derived from it: a value that is a P6 code but for
+the scheduling options of `SCHEDOPTIONS` and `PROJECT.critical_path_type`) is read through `codes_as_p6_writes` (`xer/model/codes.py`) before any flag is derived from it: a value that is a P6 code but for
 its case reads as that code, a value that is none keeps its reading; both are said with their rows, except an
 unknown `sched_outer_depend_type`, which ignores the external relationships without a warning.
 
@@ -317,8 +326,8 @@ and checks the code against it, both ways, so a change here must be made there t
 Outside `analysis/`:
 
 - `config.py`: `Settings` (`DEFAULT_SETTINGS`), the few tunable defaults no standard owns:
-  `default_hours_per_day` (8, when a calendar is missing; read by `xer/calendar/` and `xer/model.py`),
-  `critical_float_days` (0, the critical threshold when the file sets none; `xer/model.py`),
+  `default_hours_per_day` (8, when a calendar is missing; read by `xer/calendar/` and `xer/model/`),
+  `critical_float_days` (0, the critical threshold when the file sets none; `xer/model/`),
   `near_critical_float_days` (10, near critical for colours, Gantt filter and Ask field; `viz/gantt.py`), `table_filter_min_rows` (10, app
   tables with more rows get column filters; `app/base/ui.py`) and `lookahead_weeks` (6, the Delay analysis
   page). Also `DATE_FMT` and `DATETIME_FMT`. The analyses read the derived columns.
