@@ -471,7 +471,8 @@ def _with_external_ss(in_file: bool):
 
 
 def test_relationship_checks_say_which_external_links_they_hold():
-    """UNRESOLVED (docs/standards.md): how P6 counts a link from another project is not documented. Pinned:
+    """UNRESOLVED (docs/standards.md): EPPM 46287 says a subset of the external links of the open
+    projects is checked, P6 Professional does not say which. Pinned:
     the link is counted when its project is in the file, dropped when not, and the note says which.
     P6-07: FS share 1 / 1 without X9, 1 / 2 with it; P6-08: 0 / 1 and 0 / 2."""
     out, inside = _with_external_ss(False), _with_external_ss(True)
@@ -484,6 +485,25 @@ def test_relationship_checks_say_which_external_links_they_hold():
     for metric_id in ("P6-05", "P6-09"):
         assert "not counted" in run(P6, metric_id, out).note
     assert not run(P6, "P6-08", snap([todo("A"), todo("B")], [("A", "B", "FS", 0)])).note
+
+
+@pytest.mark.oracle("characterization")
+@pytest.mark.parametrize("in_file", [True, False])
+def test_relationship_checks_say_which_activities_have_a_successor_in_another_project(in_file):
+    """A -> B inside project T and a link from A to a task of project 2, that project in the file or not (the
+    usual one-project export). The link is not counted (UNRESOLVED, docs/standards.md): the note says so."""
+    main = xer_text([todo("A"), todo("B")], [("A", "B", "FS", 0)])
+    lines = (with_second_project(main, "P2", ["Y9"], DD) if in_file else main).splitlines()
+    at = lines.index("%T\tTASKPRED")
+    header = lines[at + 1].split("\t")[1:]
+    row = dict.fromkeys(header, "")
+    row.update(task_pred_id="9", task_id="100", pred_task_id="1", proj_id="2", pred_proj_id="1", pred_type="PR_SS")
+    lines.insert(at + 2, "%R\t" + "\t".join(row[column] for column in header))
+    snapshot = build_snapshot(parse_text("\n".join(lines) + "\n", source="t.xer"), "T")
+    for metric_id in ("P6-05", "P6-07", "P6-08", "P6-09"):
+        result = run(P6, metric_id, snapshot)
+        assert result.denominator == 1, metric_id
+        assert "1 activity(ies) with a successor in another project: that link is not read" in result.note, metric_id
 
 
 @pytest.mark.oracle("characterization")
@@ -582,8 +602,9 @@ def _with_link_to_second_project(text: str, pred_task_id: str, succ_task_id: str
 
 def test_p6_16_and_17_do_not_read_links_to_other_projects():
     """UNRESOLVED (docs/standards.md): the Dangling help (113174) does not say how P6 treats a link to an
-    activity of another project. Pinned reading: P6-16 / P6-17 see only the links inside the project,
-    where P6-01 lets an external link pass (46291)."""
+    activity of another project. Pinned reading: P6-16 and P6-17 read the relationships of the project, a
+    predecessor in another project of the file included, not one from a project not in the file nor a successor
+    in another project, where P6-01 lets an external link pass (46291)."""
     # B: FF from A and FS from X9 of project 2 (not in the file). Only the FF is read: B is listed.
     s = snap([todo("A"), todo("B"), todo("C")], [("A", "B", "FF", 0), ("X9", "B", "FS", 0, "2"), ("B", "C", "FS", 0)])
     r = run(P6, "P6-16", s)
@@ -598,6 +619,16 @@ def test_p6_16_and_17_do_not_read_links_to_other_projects():
     assert s.activities.set_index("task_code").loc["A", "has_external_succ"]
     r = run(P6, "P6-17", s)
     assert (counts(r), codes(r)) == ((1, 2), ["A"])
+    # A: its only predecessor is an FF from Z of project 2, in the file: read, so A is listed.
+    text = with_second_project(xer_text([todo("A"), todo("B")], [("A", "B", "FS", 0)]), "P2", ["Z"], DD)
+    lines = text.splitlines()
+    at = lines.index("%T\tTASKPRED")
+    header = lines[at + 1].split("\t")[1:]
+    row = dict.fromkeys(header, "")
+    row.update(task_pred_id="9", task_id="1", pred_task_id="100", proj_id="1", pred_proj_id="2", pred_type="PR_FF")
+    lines.insert(at + 2, "%R\t" + "\t".join(row[column] for column in header))
+    s = build_snapshot(parse_text("\n".join(lines) + "\n", source="t.xer"), "T")
+    assert codes(run(P6, "P6-16", s)) == ["A"]
 
 
 def test_p6_12_and_13_with_the_planned_dates_baseline_reproduce_p6():

@@ -3,7 +3,8 @@
 Each docstring quotes the specification sheet. Threshold and pass/fail come from
 ``standards/decm.toml``; the function only decides what is flagged.
 
-DECM vocabulary -> P6: status date = status date; incomplete = no actual finish; summary task
+DECM vocabulary -> P6: status date = data date; incomplete = no actual finish and un-started = no actual
+start, both read from the status (which agrees with the actual dates in P6's own exports); summary task
 = WBS summary task. Each sheet's comparator is applied to the status date as written: "on or before"
 (06A506b) counts a forecast on the status date itself, which P6's own check does not (P6-10a).
 """
@@ -28,6 +29,8 @@ from ...schedule.populations import (
     has_driving_predecessor,
     has_driving_successor,
     joined_sorted,
+    no_float_note,
+    successors_elsewhere_note,
     with_baseline,
 )
 from ..rules import RuleOutput, critical_path_output, rule
@@ -42,13 +45,35 @@ RIDING_REMAINING_TOLERANCE_WD = 2  # 06A506c: a remaining duration that moved by
 
 
 def _update_a_period_ago(context, status_period_days: float):
-    """The latest update at least one status period older than the snapshot, or None."""
+    """The latest update whose status date is at least one status period before the snapshot's, or None; in
+    calendar days, the clock time of the two dates left aside.
+    """
     store, snapshot = context.store, context.snapshot
     if store is None or snapshot.data_date is None:
         return None
-    cutoff = snapshot.data_date - pd.Timedelta(days=status_period_days)
-    earlier = [update for update in store if update.data_date is not None and update.data_date <= cutoff]
+    cutoff = snapshot.data_date.normalize() - pd.Timedelta(days=status_period_days)
+    earlier = [update for update in store if update.data_date is not None and update.data_date.normalize() <= cutoff]
     return earlier[-1] if earlier else None
+
+
+def _dropped_links_note(snapshot) -> str:
+    """Links from a project not in the file, which the model drops; no sheet says how they count."""
+    dropped = snapshot.external_links_dropped
+    return f"{dropped} link(s) from a project not in the file: not counted" if dropped else ""
+
+
+def _no_working_time_note(snapshot, links: pd.DataFrame) -> str:
+    """Out-of-sequence links whose two compared dates hold no working time on the predecessor's calendar: the
+    sheet's formula reads the clock and names no calendar, so they are counted.
+    """
+    tasks = snapshot.by_code
+    successor_start, successor_finish = links["succ_code"].map(tasks["start"]), links["succ_code"].map(tasks["finish"])
+    predecessor_start, predecessor_finish = (links["pred_code"].map(tasks[column]) for column in ("start", "finish"))
+    successor_date = successor_start.where(links["type"].isin(("FS", "SS")), successor_finish)
+    predecessor_date = predecessor_finish.where(links["type"].isin(("FS", "FF")), predecessor_start)
+    calendars = links["pred_code"].map(tasks["clndr_id"])
+    count = int((snapshot.work_hours(calendars, successor_date, predecessor_date) == 0).sum())
+    return f"{count} of them with no working time between the two dates on the predecessor's calendar" if count else ""
 
 
 # --- logic ---------------------------------------------------------------------------------
@@ -136,6 +161,7 @@ def decm_06a205a_lags(context) -> RuleOutput:
         flagged_activities(flagged, lagged_from=flagged["task_code"].map(lagged_from)),
         len(flagged),
         len(tasks),
+        note=_dropped_links_note(context.snapshot),
         checked=tasks,
         funnel=funnel,
     )
@@ -204,6 +230,7 @@ def decm_06a210a_loe_successors(context) -> RuleOutput:
         flagged_activities(flagged, drives=flagged["task_code"].map(drives)),
         len(flagged),
         len(open_loe),
+        note=successors_elsewhere_note(open_loe, "incomplete LOE"),
         checked=open_loe,
         funnel=funnel,
     )
@@ -221,7 +248,14 @@ def decm_06a211a_high_float(context, limit_days: float = HIGH_FLOAT_DAYS) -> Rul
     funnel = activity_funnel(context.snapshot).exclude("complete", "DECM 8.0").exclude("loe", "DECM 8.0")
     tasks = funnel.rows
     high_float = tasks[tasks["total_float_d"] > limit_days]
-    return RuleOutput(flagged_activities(high_float), len(high_float), len(tasks), checked=tasks, funnel=funnel)
+    return RuleOutput(
+        flagged_activities(high_float),
+        len(high_float),
+        len(tasks),
+        note=no_float_note(tasks),
+        checked=tasks,
+        funnel=funnel,
+    )
 
 
 @rule("decm_06a212a_out_of_sequence", "count", links=True)
@@ -243,13 +277,19 @@ def decm_06a212a_out_of_sequence(context) -> RuleOutput:
     P.FS
     """
     tasks = context.snapshot.by_code
-    open_codes = activity_funnel(context.snapshot).exclude("complete", "DECM 8.0").rows["task_code"]
+    open_tasks = activity_funnel(context.snapshot).exclude("complete", "DECM 8.0").rows
     funnel = Funnel(context.snapshot.relationships)
     funnel.keep("into a task", "model", lambda rows: rows["succ_code"].isin(tasks.index))
-    funnel.keep("predecessor not complete", "DECM 8.0", lambda rows: rows["pred_code"].isin(open_codes))
+    funnel.keep("predecessor in the project", "model", lambda rows: ~rows["is_external"].astype(bool))
+    left_out = len(funnel.steps[-1].removed) + context.snapshot.external_links_dropped
+    funnel.keep("predecessor not complete", "DECM 8.0", lambda rows: rows["pred_code"].isin(open_tasks["task_code"]))
     links = funnel.rows
+    remarks = [successors_elsewhere_note(open_tasks, "incomplete task(s)")]
+    if left_out:
+        remarks.insert(0, f"{left_out} link(s) from a predecessor in another project: not counted")
+    note = "; ".join(remark for remark in remarks if remark)
     if links.empty:
-        return RuleOutput(flagged_relationships(links), 0, 0, checked=links, funnel=funnel)
+        return RuleOutput(flagged_relationships(links), 0, 0, note=note, checked=links, funnel=funnel)
     pred_start, pred_finish = links["pred_code"].map(tasks["start"]), links["pred_code"].map(tasks["finish"])
     succ_start, succ_finish = links["succ_code"].map(tasks["start"]), links["succ_code"].map(tasks["finish"])
     kind = links["type"]
@@ -260,6 +300,8 @@ def decm_06a212a_out_of_sequence(context) -> RuleOutput:
         | ((kind == "SF") & (succ_finish < pred_start))
     )
     flagged = links[out_of_sequence]
+    remarks.insert(0, _no_working_time_note(context.snapshot, flagged))
+    note = "; ".join(remark for remark in remarks if remark)
     names = tasks["task_name"]
     shown = flagged_relationships(
         flagged.assign(pred_name=flagged["pred_code"].map(names), succ_name=flagged["succ_code"].map(names))
@@ -270,7 +312,7 @@ def decm_06a212a_out_of_sequence(context) -> RuleOutput:
         succ_start=succ_start[flagged.index],
         succ_finish=succ_finish[flagged.index],
     )
-    return RuleOutput(shown, len(flagged), len(links), checked=links, funnel=funnel)
+    return RuleOutput(shown, len(flagged), len(links), note=note, checked=links, funnel=funnel)
 
 
 # --- critical path -------------------------------------------------------------------------
@@ -409,7 +451,9 @@ def decm_06a506a_actual_dates_after_status_date(context) -> RuleOutput:
     """Progress dates on the wrong side of the status date.
     Counts: with invalid dates / with an actual start
 
-    06A506a: X/Y <= 5%, Y = tasks with an actual start (an actual start or finish after the status date)
+    06A506a: X/Y <= 5%, Y = tasks with an actual start (an actual start or finish after the status date).
+    X is read on every task, as the sheet words it: a flagged task with no actual start is in X and not
+    in Y, and the note says how many.
     """
     data_date = context.snapshot.data_date
     if data_date is None:
@@ -420,10 +464,13 @@ def decm_06a506a_actual_dates_after_status_date(context) -> RuleOutput:
         "with an actual start", "DECM 8.0", lambda rows: rows["act_start_date"].notna()
     )
     started = funnel.rows
+    outside = int(flagged["act_start_date"].isna().sum())
+    note = f"{outside} flagged task(s) without an actual start: in the count, not in the base" if outside else ""
     return RuleOutput(
         flagged_activities(flagged, reason="actual after status date"),
         len(flagged),
         len(started),
+        note=note,
         checked=started,
         funnel=funnel,
     )
@@ -462,10 +509,11 @@ def decm_06a506b_forecast_dates_before_status_date(context) -> RuleOutput:
 
 
 def _start_near_data_date(snapshot, activities: pd.DataFrame, riding_window_wd: float) -> pd.Series:
-    """True where the forecast start is within the riding window after the status date."""
+    """True where the forecast start is on or after the status date and within the riding window of it."""
     data_dates = pd.Series(snapshot.data_date, index=activities.index)
     hours = snapshot.work_hours(activities["clndr_id"], data_dates, activities["start"])
-    return (hours >= 0) & (hours_to_days(hours, activities["hours_per_day"]) <= riding_window_wd)
+    near = (hours >= 0) & (hours_to_days(hours, activities["hours_per_day"]) <= riding_window_wd)
+    return near & as_flag(activities["start"] >= snapshot.data_date)  # no working time can separate an invalid start
 
 
 @rule("decm_06a506c_riding_status_date", "%")
@@ -482,8 +530,8 @@ def decm_06a506c_riding_status_date(
     06A506c: X/Y <= 1%; start within the riding window of the status date in both updates, or remaining
     duration within the tolerance. Compared with the latest update at least one status period older: a
     not-started task rides when its forecast start is within the riding window of the status date in
-    both; a started one when its remaining duration moved by no more than the tolerance (its finish
-    slides with the status date)
+    both; a started one when its actual start is on or before the earlier status date and its remaining
+    duration moved by no more than the tolerance. A forecast before its status date is not counted (9.4)
 
     v8.0 block 10, step 3: forecast starts "within 3 working days" "(5 calendar days) of the status
     date", the calendar days restating the working days, not a second criterion; step 4: started work
@@ -505,7 +553,11 @@ def decm_06a506c_riding_status_date(
     start_rode = _start_near_data_date(previous, before, riding_window_wd) & ~before["is_started"]
     remaining_change = (tasks["remaining_d"] - before["remaining_d"]).abs()
     both_started = tasks["is_started"] & before["is_started"]
-    finish_rides = both_started & (remaining_change <= remaining_tolerance_wd)
+    started_by_then = as_flag(tasks["act_start_date"] <= previous.data_date)
+    has_invalid_finish = as_flag(tasks["finish"] < context.snapshot.data_date) | as_flag(
+        before["finish"] < previous.data_date
+    )
+    finish_rides = both_started & started_by_then & ~has_invalid_finish & (remaining_change <= remaining_tolerance_wd)
     riding = as_flag((start_rides & start_rode) | finish_rides)
 
     reason = pd.Series(f"start within {riding_window_wd:g} wd of the status date in both updates", index=tasks.index)

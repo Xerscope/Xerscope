@@ -159,16 +159,20 @@ class StandardScore:
 def standard_score(results: list[CheckResult]) -> StandardScore:
     """The score of one standard from its results (xerscope convention, docs/formulas.md §1.6)."""
     criteria = _results_by_criterion(results)
-    failed = tuple(_failed_label(label, members) for label, members in criteria.items() if _has_status(members, "fail"))
+    failed = tuple(
+        _failed_label(label, members) for (_, label), members in criteria.items() if _has_status(members, "fail")
+    )
     passed = sum(not _has_status(members, "fail") and _has_status(members, "pass") for members in criteria.values())
     return StandardScore(passed, passed + len(failed), failed)
 
 
-def _results_by_criterion(results: list[CheckResult]) -> dict[str, list[CheckResult]]:
-    """The results grouped by criterion, in the order met: the metric's ``item``, else its id."""
-    criteria: dict[str, list[CheckResult]] = {}
+def _results_by_criterion(results: list[CheckResult]) -> dict[tuple[bool, str], list[CheckResult]]:
+    """The results grouped by criterion, in the order met: the metric's ``item``, else its id. The key tells
+    the two apart: an item named like another metric's id is not that metric's criterion."""
+    criteria: dict[tuple[bool, str], list[CheckResult]] = {}
     for result in results:
-        criteria.setdefault(result.metric.item or result.metric.id, []).append(result)
+        item = result.metric.item
+        criteria.setdefault((bool(item), item or result.metric.id), []).append(result)
     return criteria
 
 
@@ -417,9 +421,11 @@ def health_wide(history: pd.DataFrame, standard: Standard) -> pd.DataFrame:
     ``history`` is the long frame from :func:`health_history`; rows follow the standard's order.
     """
     ids = [metric.id for metric in standard.metrics]
-    wide = history.pivot_table(index="id", columns="data_date", values="actual", aggfunc="first").reindex(ids)
-    # labels from every update of the history, not only those with a value
-    dates = sorted(set(history["data_date"]))
+    # every dated update of the history: pivot_table drops one on which no check has a value. A file with no
+    # status date has no column; a missing date among the others would leave them unsorted
+    dates = sorted(set(history["data_date"].dropna()))
+    wide = history.pivot_table(index="id", columns="data_date", values="actual", aggfunc="first")
+    wide = wide.reindex(index=ids, columns=dates)
     label_of = dict(zip(dates, update_labels(dates), strict=True))
     wide.columns = [label_of[column] for column in wide.columns]
     wide.insert(0, "check", [standard[metric_id].name for metric_id in wide.index])

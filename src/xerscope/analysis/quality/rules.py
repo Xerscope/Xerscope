@@ -1,7 +1,8 @@
 """Rule registry, and the generic parameterised rules for your own standard.
 
 The built-in standards (P6, DCMA, DECM, INTEGRITY) are one explicit function per check
-(``p6/``, ``dcma/``, ``decm/``, ``integrity.py``); the TOML only gives each its target.
+(``p6/``, ``dcma/``, ``decm/``, ``integrity.py``); the TOML gives each its target and the
+parameters its function reads (docs/adr/0009).
 The rules below take parameters instead, so a company standard
 (``standards/custom-template.toml``) can pick a rule, set its parameters and a target:
 ``Rule.params`` / ``Rule.validate``, ``EXEMPT`` and ``ALLOWED`` exist for them alone.
@@ -41,7 +42,7 @@ import pandas as pd
 from ...store import SnapshotStore
 from ...xer import Snapshot
 from ...xer.calendar import hours_to_days
-from ...xer.model import CONSTRAINT, forecast_dates
+from ...xer.model import CONSTRAINT, REL_TYPE, forecast_dates
 from ..schedule.baseline import EV_COLS, Baseline
 from ..schedule.cpm import critical_path_test
 from ..schedule.populations import (  # noqa: F401 - ACTIVITY_COLS, LINK_COLS re-exported
@@ -57,10 +58,12 @@ from ..schedule.populations import (  # noqa: F401 - ACTIVITY_COLS, LINK_COLS re
     finish_driver,
     flagged_activities,
     flagged_relationships,
+    forecast_blank,
     has_driving_predecessor,
     has_driving_successor,
     invalid_date_reason,
     lag_flagged,
+    not_judged_note,
     open_end_reason,
     with_baseline,
     without,
@@ -195,12 +198,20 @@ def _check_value(where: str, hint, value) -> None:
         if not isinstance(value, bool):
             raise ValueError(f"{where}: expected true or false, got {value!r}")
     elif hint in (float, int):
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ValueError(f"{where}: expected a number, got {value!r}")
-        if not math.isfinite(value):  # TOML nan / inf: every comparison with it is False, a silent pass
-            raise ValueError(f"{where}: expected a finite number, got {value!r}")
+        _check_number(where, value)
     elif hint == Names and not _is_list_of_names(value):
         raise ValueError(f"{where}: expected a list of names, got {value!r}")
+
+
+def _check_number(where: str, value) -> None:
+    """A finite number: nan or inf would make every comparison False, a silent pass."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{where}: expected a number, got {value!r}")
+    # TOML 1.0.0 asks for 64-bit integers; beyond the float range math.isfinite raises OverflowError
+    if isinstance(value, int) and not -(2**63) <= value < 2**63:
+        raise ValueError(f"{where}: expected a number that fits in 64 bits")
+    if not math.isfinite(value):
+        raise ValueError(f"{where}: expected a finite number, got {value!r}")
 
 
 def _is_list_of_names(value) -> bool:
@@ -542,7 +553,10 @@ def total_float(
     population = funnel.rows
     column = {"hours": "total_float_hr_cnt", "days": "total_float_d"}[unit]
     flagged = population[as_flag(_within(population[column], op, value, value_max))]
-    return RuleOutput(flagged_activities(flagged), len(flagged), len(population), checked=population, funnel=funnel)
+    note = not_judged_note(population[column].isna(), "total float")
+    return RuleOutput(
+        flagged_activities(flagged), len(flagged), len(population), note=note, checked=population, funnel=funnel
+    )
 
 
 def _within(measured: pd.Series, op: str, value: float, value_max: float) -> pd.Series:
@@ -567,9 +581,9 @@ def duration(
     Tasks whose ``original``, ``remaining`` or ``baseline`` duration compares to ``value``.
 
     ``baseline`` (DCMA-EA PAM 200.1 4.8) is the baseline's planned duration, matched by Task ID. In
-    days it is divided by the task's current hours per day (the baseline calendar is not used). An
-    task absent from the baseline has no baseline duration, so it is never flagged but stays in the
-    denominator. Without a baseline the rule has no value (n/a).
+    days it is divided by the hours per day of the task's calendar in the baseline. A task absent
+    from the baseline has no baseline duration, so it is never flagged but stays in the denominator.
+    Without a baseline the rule has no value (n/a).
     """
     funnel = activities_funnel(context, exclude)
     population = funnel.rows
@@ -577,7 +591,8 @@ def duration(
         if context.baseline is None:
             return RuleOutput(note="needs a baseline")
         hours = population["task_code"].map(context.baseline.frame["bl_duration_hr"])
-        measured = hours if unit == "hours" else hours_to_days(hours, population["hours_per_day"])
+        hours_per_day = population["task_code"].map(context.baseline.frame["bl_hours_per_day"])
+        measured = hours if unit == "hours" else hours_to_days(hours, hours_per_day)
     else:
         column = {
             ("original", "hours"): "target_drtn_hr_cnt",
@@ -635,10 +650,15 @@ def invalid_dates(
     flagged = population[hit]
     checked = population[population["act_start_date"].notna()] if denominator == "started" else population
     reasons = invalid_date_reason(forecast, actual)[hit]
+    note = ""
+    if kind != "actual":
+        blank = forecast_blank(checked, start_only=in_progress == "start")
+        note = not_judged_note(blank & ~hit[checked.index], "a forecast date")
     return RuleOutput(
         flagged_activities(flagged, reason=reasons),
         len(flagged),
         len(checked),
+        note=note,
         checked=checked,
         funnel=funnel if denominator == "population" else None,  # "started" cuts the denominator outside the funnel
     )
@@ -771,7 +791,11 @@ def share_of_type(
     if zero_lag:
         of_type &= relationships["lag_hr"].fillna(0) == 0
     share = 100.0 * of_type.sum() / len(relationships) if len(relationships) else None
-    mix = ", ".join(f"{kind} {count}" for kind, count in relationships["type"].value_counts().items())
+    # tied counts in the order FS, SS, FF, SF, not in the order of the file's rows
+    types = list(REL_TYPE.values())
+    counts = relationships["type"].value_counts()
+    ordered = sorted(counts.index, key=lambda kind: (-counts[kind], types.index(kind) if kind in types else len(types)))
+    mix = ", ".join(f"{kind} {counts[kind]}" for kind in ordered)
     shown = flagged_relationships(relationships[of_type if listed == "of_type" else ~of_type])
     return RuleOutput(
         shown,
@@ -796,8 +820,7 @@ def late_output(context: AnalysisContext, population: pd.DataFrame, tolerance_ho
     extra = {"bl_finish": flagged["bl_finish"], "finish_variance_wd": variance_days}
     # A task with no finish date (a file never scheduled, or a blank early_end_date) has no variance: it
     # cannot be judged late, yet stays in the denominator. Said in the note, so the reader sees the count.
-    without_finish = int(population["finish"].isna().sum())
-    note = f"{without_finish} task(s) without a finish date: not judged, still counted" if without_finish else ""
+    note = not_judged_note(population["finish"].isna(), "a finish date")
     return RuleOutput(
         flagged_activities(flagged, **extra), len(flagged), len(population), note=note, checked=population
     )

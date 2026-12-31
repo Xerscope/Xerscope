@@ -538,7 +538,7 @@ Guideline 6, one function each in `analysis/quality/decm/schedule_metrics.py`. T
 The source of each check is its specification sheet of the DCMA EVMS Compliance Metrics v8.0,
 cited as "sheet" and the metric id. The status date of the sheets is the data date. The day limits
 (`limit_days`, `riding_window_wd`, `remaining_tolerance_wd`) are working days of the activity's own
-calendar; `status_period_days` is 28 calendar days. Formulas 2.2 holds the long form and the
+calendar; `status_period_days` is 28 calendar days, counted between the two data dates whatever their clock time. Formulas 2.2 holds the long form and the
 pinning tests.
 
 ### Checks of DCMA DECM v8.0
@@ -562,9 +562,9 @@ Table 11. Checks of DCMA DECM v8.0
 | 06A504b | Actual finishes changed | the same on the actual finish | `%` | `<= 10%` | an update at least 28 days older; without one: `n/a`, note `needs an update 28 days older` | sheet 06A504b | `decm_06a504b_actual_finishes_changed` | Formulas 2.2 |
 | 06A505a | In progress, wrong actual dates | % complete above 0 and below 100, with no `act_start_date` or with an `act_end_date` | `%` | `<= 5%` | none | sheet 06A505a | `decm_06a505a_in_progress_without_actual_start` | Formulas 2.2 |
 | 06A505b | Complete without actual finish | no `act_end_date` | `%` | `<= 5%` | none | sheet 06A505b | `decm_06a505b_complete_without_actual_finish` | Formulas 2.2 |
-| 06A506a | Actual dates after the status date | `act_start_date` or `act_end_date` after the data date, read on every activity (the population is the denominator only) | `%` | `<= 5%` | data date; without one: `n/a`, note `no status date` | sheet 06A506a | `decm_06a506a_actual_dates_after_status_date` | Formulas 2.2 |
-| 06A506b | Forecast dates before the status date | not started with a forecast start on or before the data date, or a forecast finish on or before it | `count` | `<= 0` | data date; without one: `n/a`, note `no status date` | sheet 06A506b | `decm_06a506b_forecast_dates_before_status_date` | Formulas 2.2 |
-| 06A506c | Riding the status date | not started in both updates with a Start 0 wd to 3 wd after the data date in both (`riding_window_wd`, each update on its own data date and calendar); or started in both with remaining durations within 2 wd of each other (`remaining_tolerance_wd`) | `%` | `<= 1%` | an update at least 28 days older; without one: `n/a`, note `needs an update 28 days older` | sheet 06A506c | `decm_06a506c_riding_status_date` | Formulas 2.2 |
+| 06A506a | Actual dates after the status date | `act_start_date` or `act_end_date` after the data date, read on every activity (the population is the denominator only); the note counts a flagged task with no actual start | `%` | `<= 5%` | data date; without one: `n/a`, note `no status date` | sheet 06A506a | `decm_06a506a_actual_dates_after_status_date` | Formulas 2.2 |
+| 06A506b | Forecast dates on or before the status date | not started with a forecast start on or before the data date, or a forecast finish on or before it | `count` | `<= 0` | data date; without one: `n/a`, note `no status date` | sheet 06A506b | `decm_06a506b_forecast_dates_before_status_date` | Formulas 2.2 |
+| 06A506c | Riding the status date | not started in both updates with a Start 0 wd to 3 wd after the data date in both (`riding_window_wd`, each update on its own data date and calendar); or started in both, with an actual start on or before the earlier data date and remaining durations within 2 wd of each other (`remaining_tolerance_wd`); a Start or Finish before its own data date does not ride | `%` | `<= 1%` | an update at least 28 days older; without one: `n/a`, note `needs an update 28 days older` | sheet 06A506c | `decm_06a506c_riding_status_date` | Formulas 2.2 |
 
 ### Funnel tree of DCMA DECM v8.0
 
@@ -714,7 +714,7 @@ Table 12. Checks of DCMA 14-Point
 | DCMA-05 | Hard constraints | primary or secondary constraint among Start on, Start on or before, Finish on, Finish on or before, Mandatory start, Mandatory finish; no exemption once started | `%` | `<= 5%` | none | PAM 200.1 §4.5, §4.0 | `dcma_05_hard_constraints` | Formulas 2.3 |
 | DCMA-06 | High float | `total_float_d > limit_days` (44 wd of the activity's calendar) | `%` | `<= 5%` | none | PAM 200.1 §4.6, §4.0 | `dcma_06_high_float` | Formulas 2.3 |
 | DCMA-07 | Negative float | `total_float_d < 0` | `count` | `<= 0` | none | PAM 200.1 §4.7, §4.0 | `dcma_07_negative_float` | Formulas 2.3 |
-| DCMA-08 | High duration | baseline duration above `limit_days` (44 wd of the activity's current calendar): `bl_duration_hr` / the activity's current `hours_per_day`; an activity the baseline does not hold is not counted | `%` | `<= 5%` | baseline read; without one: `n/a`, note `needs a baseline` | PAM 200.1 §4.8, §4.0 | `dcma_08_high_duration` | Formulas 2.3 |
+| DCMA-08 | High duration | baseline duration above `limit_days` (44 wd of the activity's calendar in the baseline): `bl_duration_hr` / `bl_hours_per_day`; an activity the baseline does not hold is not flagged, the note counts them | `%` | `<= 5%` | baseline read; without one: `n/a`, note `needs a baseline`; no open activity with a baseline duration: `n/a`, note `no open task has a baseline duration` | PAM 200.1 §4.8, §4.0 | `dcma_08_high_duration` | Formulas 2.3 |
 | DCMA-09 | Invalid dates | not started with a forecast start before the data date, or a forecast finish before it, or an actual start or finish after it; calendar days compared (`date_grain = "day"`) | `count` | `<= 0` | data date; without one: `n/a`, note `no status date` | PAM 200.1 §4.9, §4.0 | `dcma_09_invalid_dates` | Formulas 2.3 |
 | DCMA-10 | Resources | no units or cost other than 0 on an assignment or an expense, and no units on the task beside such a row (the row alone does not count); `n/a` when the project has no assignment and no activity with `labor_budget_hr > 0` | `%` | `<= 0%` | none | PAM 200.1 §4.10, §4.0 | `dcma_10_resources` | Formulas 2.3 |
 | DCMA-11 | Missed tasks | Finish (actual, else forecast) on a later calendar day than `bl_finish`, or later by any working time on the activity's calendar | `%` | `<= 5%` | baseline; without one: `n/a`, note `needs a baseline`; without a data date: `n/a`, note `no status date` | PAM 200.1 §4.11, §4.0 | `dcma_11_missed_tasks` | Formulas 2.3 |
@@ -889,9 +889,8 @@ The following readings are marked as unresolved in the code or in the related do
   reading of section 4.0, which names tasks and not relationships (rule docstrings).
 - DCMA-05: a hard secondary constraint counts, and an activity with two hard constraints is
   counted once (rule docstring).
-- DCMA-08: the weekly files carry no detail planning period, so every baseline start qualifies, and
-  the baseline hours are divided by the activity's current hours per day (rule docstring; Backlog,
-  DECM).
+- DCMA-08: the weekly files carry no detail planning period, so every baseline start qualifies (rule
+  docstring; Backlog, DECM).
 - DCMA-09: the intent of "actual start/finish" in section 4.9 for completed tasks; a completed
   activity with an actual finish after the data date is left out, not counted (rule docstring).
 - DCMA-12: how much of the slip must arrive when the delayed activity has float on its own finish;

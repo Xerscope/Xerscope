@@ -24,10 +24,13 @@ from ...schedule.populations import (
     flagged_activities,
     flagged_relationships,
     forecast_before,
+    forecast_blank,
     has_predecessor_in_project,
     has_successor_in_project,
     invalid_date_reason,
     lag_flagged,
+    no_float_note,
+    not_judged_note,
     open_end_reason,
     with_baseline,
 )
@@ -73,7 +76,8 @@ def dcma_01_logic(context) -> RuleOutput:
 
     DCMA-EA PAM 200.1 §4.1: any incomplete task missing a predecessor and/or a successor; no project
     start/finish exemption and no dangling case; §4.0: milestones excluded; a link to another project
-    counts as logic (rule default)
+    counts as logic (rule default). UNRESOLVED: §4.1 does not say whether a link to or from a level of
+    effort is logic; it counts, on both sides
     """
     funnel = _open_tasks(context)
     tasks = funnel.rows
@@ -175,13 +179,6 @@ def dcma_05_hard_constraints(context) -> RuleOutput:
     )
 
 
-def _no_float_note(tasks: pd.DataFrame) -> str:
-    """PAM 200.1 is silent on a task without a float: it stays in "# of incomplete tasks" and cannot be
-    flagged, so the reader is told how many."""
-    missing = int(tasks["total_float_d"].isna().sum())
-    return f"{missing} without total float (kept in the checked population, cannot be flagged)" if missing else ""
-
-
 @rule("dcma_06_high_float", "%")
 def dcma_06_high_float(context, limit_days: float = DCMA_HIGH_DAYS) -> RuleOutput:
     """Tasks outside the float limit.
@@ -198,7 +195,7 @@ def dcma_06_high_float(context, limit_days: float = DCMA_HIGH_DAYS) -> RuleOutpu
         flagged_activities(high_float),
         len(high_float),
         len(tasks),
-        note=_no_float_note(tasks),
+        note=no_float_note(tasks),
         checked=tasks,
         funnel=funnel,
     )
@@ -221,7 +218,7 @@ def dcma_07_negative_float(context) -> RuleOutput:
         flagged_activities(negative_float),
         len(negative_float),
         len(tasks),
-        note=_no_float_note(tasks),
+        note=no_float_note(tasks),
         checked=tasks,
         funnel=funnel,
     )
@@ -236,17 +233,30 @@ def dcma_08_high_duration(context, limit_days: float = DCMA_HIGH_DAYS) -> RuleOu
     DCMA-EA PAM 200.1 §4.8: an incomplete task with a baseline duration greater than 44 working days (2
     months) and a baseline start within the detail planning period or rolling wave; §4.0: LOE and
     milestones excluded. UNRESOLVED: inputs are weekly XERs with no detail planning window, so every
-    baseline start qualifies. UNRESOLVED: baseline hours are divided by the task's current hours per
-    day, not the baseline calendar. A task absent from the baseline is not flagged; without a
-    baseline the check is n/a
+    baseline start qualifies. The pamphlet names no calendar: the hours are divided by the hours per
+    day of the task's calendar in the baseline, the duration being the baseline's. A task absent from
+    the baseline is not flagged and the note counts them; n/a without a baseline, or when the baseline
+    holds a duration for none of the tasks
     """
     if context.baseline is None:
         return RuleOutput(note="needs a baseline")
     funnel = _open_tasks(context)
     tasks = funnel.rows
     baseline_hours = tasks["task_code"].map(context.baseline.frame["bl_duration_hr"])
-    long_tasks = tasks[hours_to_days(baseline_hours, tasks["hours_per_day"]) > limit_days]
-    return RuleOutput(flagged_activities(long_tasks), len(long_tasks), len(tasks), checked=tasks, funnel=funnel)
+    baseline_hours_per_day = tasks["task_code"].map(context.baseline.frame["bl_hours_per_day"])
+    long_tasks = tasks[hours_to_days(baseline_hours, baseline_hours_per_day) > limit_days]
+    missing = int(baseline_hours.isna().sum())
+    if missing and missing == len(tasks):
+        return RuleOutput(note="no open task has a baseline duration", checked=tasks, funnel=funnel)
+    note = f"{missing} without a baseline duration (kept in the checked population, cannot be flagged)"
+    return RuleOutput(
+        flagged_activities(long_tasks),
+        len(long_tasks),
+        len(tasks),
+        note=note if missing else "",
+        checked=tasks,
+        funnel=funnel,
+    )
 
 
 @rule("dcma_09_invalid_dates", "%")
@@ -274,11 +284,14 @@ def dcma_09_invalid_dates(context, date_grain: Literal["timestamp", "day"] = "ti
     actual = actual_after(tasks, data_date, date_grain)
     invalid = forecast | actual
     reasons = invalid_date_reason(forecast, actual)[invalid]
+    note = f"dates compared by {date_grain}"
+    if unjudged := not_judged_note(forecast_blank(tasks) & ~invalid, "a forecast date"):
+        note += f"; {unjudged}"
     return RuleOutput(
         flagged_activities(tasks[invalid], reason=reasons),
         int(invalid.sum()),
         len(tasks),
-        note=f"dates compared by {date_grain}",
+        note=note,
         checked=tasks,
         funnel=funnel,
     )
@@ -367,6 +380,8 @@ def dcma_11_missed_tasks(context, date_grain: Literal["timestamp", "day"] = "tim
     note = f"due by {date_grain}"
     if unmatched:
         note += f"; {unmatched} without baseline dates left out of {len(tasks)} tasks"
+    if unjudged := not_judged_note(due["finish"].isna(), "a finish date"):
+        note += f"; {unjudged}"
     return RuleOutput(
         flagged_activities(missed, bl_finish=missed["bl_finish"], reason=reason),
         len(missed),
@@ -481,8 +496,8 @@ def dcma_13_cpli(context) -> RuleOutput:
     P6 writes that late finish against the Must Finish By date. Without one, the open finish milestone ending
     last is the measured milestone (of several, the least margin, then the lowest Activity ID; all named): CPL
     runs to its forecast finish and TF is its margin to its baseline finish (PAM: CPL "until the next program
-    milestone that is being measured", TF "relative to the baselined finish date, when constrained") (project
-    calendar; negative when late). Both branches
+    milestone that is being measured"; the CPLI measures the path "relative to the baselined finish date,
+    when constrained") (project calendar; negative when late). Both branches
     read the stored finish, the date P6 shows (a stored finish that the CPM would move is INT-01's
     finding); n/a without a baseline or without a baseline finish for it. With the planned
     dates baseline the value is reported for review, not judged: the planned finish of a not-started

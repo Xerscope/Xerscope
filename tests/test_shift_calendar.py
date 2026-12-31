@@ -6,6 +6,8 @@ shows in the number. The interval Mon 2026-03-02 08:00 -> Tue 2026-03-03 12:00 i
 12 working hours on C8 (1.5 d) and 14 on C10 (1.4 d).
 """
 
+import dataclasses
+
 import pandas as pd
 import pytest
 from rulekit import STANDARDS, codes, run
@@ -170,6 +172,23 @@ def test_dcma_08_limit_is_in_days_of_the_activity_calendar(project):
     assert codes(r) == ["A8"]
 
 
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(("planned", "current", "flagged"), [("C8", "C10", ["A"]), ("C10", "C8", [])])
+def test_dcma_08_converts_baseline_hours_on_the_baseline_calendar(planned, current, flagged):
+    """PAM 200.1 §4.8 counts a *baseline* duration above 44 working days and names no calendar; the duration is
+    the baseline's, so its calendar gives the days. 400 h are 50 d on C8 and 40 d on C10, whatever calendar the
+    activity has moved to since. The generic ``duration`` rule on the baseline duration reads it the same way,
+    and in hours (above 352 h) flags the 400 h either way."""
+    baseline = Baseline.from_snapshot(snap([todo("A", clndr_id=planned, **hours(400))]))
+    now = snap([todo("A", clndr_id=current, **hours(400))])
+    assert codes(run(DCMA, "DCMA-08", now, baseline)) == flagged
+    params = {"field": "baseline", "unit": "days", "op": ">", "value": 44}
+    in_days = dataclasses.replace(DCMA["DCMA-08"], rule="duration", params=params)
+    assert codes(run_metric(in_days, AnalysisContext(now, baseline=baseline))) == flagged
+    in_hours = dataclasses.replace(in_days, params={**params, "unit": "hours", "value": 352})
+    assert codes(run_metric(in_hours, AnalysisContext(now, baseline=baseline))) == ["A"]
+
+
 @pytest.mark.parametrize("project", ["C8", "C10"])
 def test_06a506c_windows_are_in_days_of_the_activity_calendar(project):
     """Not started: a start 3 wd after the data date rides (Thu 08:00 = 24 h on C8, 30 h on C10),
@@ -182,7 +201,10 @@ def test_06a506c_windows_are_in_days_of_the_activity_calendar(project):
             for kind, start in (("near", near), ("far", far))
             for calendar in ("C8", "C10")
         ]
-        tasks += [active(f"S{calendar}", clndr_id=calendar, remain_drtn_hr_cnt=remaining) for calendar in ("C8", "C10")]
+        tasks += [
+            active(f"S{calendar}", clndr_id=calendar, remain_drtn_hr_cnt=remaining, early_end_date="2026-04-30 17:00")
+            for calendar in ("C8", "C10")
+        ]
         return snap(tasks, data_date=data_date, project={"clndr_id": project})
 
     old = week("2026-03-02 08:00", "2026-03-05 08:00", "2026-03-05 12:00", "80")
@@ -239,7 +261,7 @@ def test_06a506c_boundaries_hold_on_any_calendar():
     def update(data_date: str, start: str, remaining: str):
         tasks = [
             todo("near", clndr_id="76", early_start_date=start, **hours(8)),
-            active("S", clndr_id="74", remain_drtn_hr_cnt=remaining),
+            active("S", clndr_id="74", remain_drtn_hr_cnt=remaining, early_end_date="2026-04-30 17:00"),
         ]
         return snap(tasks, data_date=data_date, calendars=[H76, H74])
 

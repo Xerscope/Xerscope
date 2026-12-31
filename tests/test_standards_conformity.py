@@ -11,7 +11,7 @@ from xerscope.analysis.quality.rules import RULES
 from xerscope.analysis.schedule.populations import EXCLUSIONS
 
 DOCS = Path(__file__).parents[1] / "docs" / "standards.md"
-NO_POPULATION = {"DCMA-12", "DCMA-13", "INT-03"}  # pass/fail, ratio and assignment checks: no activity funnel
+NO_POPULATION = {"DCMA-12", "DCMA-13", "INT-03", "06A401a"}  # pass/fail, ratio, assignment: no activity funnel
 # Exclusions a docstring states that the rule applies inside its predicate (or the CPM does), not as a funnel step
 NARRATIVE = {
     "INT-04": {"tasks downstream of a loop", "level of effort (its links are not part of the network)"},
@@ -33,7 +33,7 @@ def _results(store):
     baseline = Baseline.from_snapshot(store.first)
     context = AnalysisContext(store[-1], store, baseline=baseline)
     standards = builtin_standards()
-    return [result for sid in ("P6", "DCMA", "INTEGRITY") for result in run_standard(standards[sid], context)]
+    return [result for sid in ("P6", "DCMA", "DECM", "INTEGRITY") for result in run_standard(standards[sid], context)]
 
 
 def _docs_row(docs: str, metric_id: str) -> str:

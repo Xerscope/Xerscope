@@ -22,10 +22,12 @@ typo fails loudly instead of silently changing a result.
 
 from __future__ import annotations
 
+import functools
 import operator
 import re
 import tomllib
 from dataclasses import dataclass, field
+from decimal import Decimal
 from importlib import resources
 from pathlib import Path
 from typing import Literal
@@ -37,6 +39,12 @@ _TARGET = re.compile(r"(<=|>=|==|<|>)\s*(-?\d+(?:\.\d+)?)\s*(%?)")
 # A metric id names memo keys, CSV columns and the `--flagged` files (<file>_<id>.csv): no separator
 _ID = re.compile(r"^[A-Za-z0-9._-]+$")
 UNITS = {"%", "ratio", "count", "days", "pass/fail"}
+
+
+def number_text(value: float) -> str:
+    """A number of a standard as it is written: every digit, no exponent (the form ``parse_target``
+    reads), and a whole number without a decimal point."""
+    return format(Decimal(str(value)), "f").removesuffix(".0")
 
 
 @dataclass(frozen=True)
@@ -64,7 +72,7 @@ class Metric:
             return "pass"
         if self.comparator is None or self.threshold is None:
             return "info"
-        return f"{self.comparator} {self.threshold:g}{'%' if self.unit == '%' else ''}"
+        return f"{self.comparator} {number_text(self.threshold)}{'%' if self.unit == '%' else ''}"
 
     def evaluate(self, value: float | None) -> Literal["pass", "fail", "info", "n/a"]:
         if value is None:
@@ -241,18 +249,20 @@ def decode(data: bytes) -> str:
 
 def load_standard(path: str | Path) -> Standard:
     file = Path(path)
-    return loads_standard(decode(file.read_bytes()), file.name)
+    return loads_standard(file.read_bytes(), file.name)
 
 
 def loads_standard(text: str | bytes, name: str = "uploaded.toml") -> Standard:
-    if isinstance(text, bytes):
-        text = decode(text)
     try:
+        if isinstance(text, bytes):
+            text = decode(text)
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
         raise ValueError(f"{name}: invalid TOML: {exc}") from None
     except RecursionError:  # thousands of nested inline tables: tomllib recurses once per level
         raise ValueError(f"{name}: TOML too deeply nested") from None
+    except ValueError as exc:  # bytes that are not UTF-8 nor UTF-16, an integer of more than 4300 digits
+        raise ValueError(f"{name}: {exc}") from None
     return parse_standard(data, name)
 
 
@@ -260,6 +270,13 @@ BUILTIN_DIR = resources.files("xerscope") / "standards"
 
 
 def builtin_standards() -> dict[str, Standard]:
+    """The standards xerscope ships, by id: a new dict each call, its Standard objects shared."""
+    return dict(_packaged_standards())
+
+
+@functools.cache
+def _packaged_standards() -> dict[str, Standard]:
+    """The packaged files, parsed once per process: they do not change while it runs."""
     standards = {}
     for entry in sorted(BUILTIN_DIR.iterdir(), key=operator.attrgetter("name")):
         if entry.name.endswith(".toml") and not entry.name.startswith("custom-template"):

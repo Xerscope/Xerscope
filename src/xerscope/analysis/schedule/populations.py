@@ -257,6 +257,36 @@ def forecast_before(
     return as_flag(~tasks["is_complete"] & (not_started_and_late | before(early_finish, data_date)))
 
 
+def forecast_blank(tasks: pd.DataFrame, start_only: bool = False) -> pd.Series:
+    """Incomplete tasks without a forecast date ``forecast_before`` reads: the start of a task not started, or
+    the finish. ``start_only``: the start of every incomplete task, the date a check of starts alone reads."""
+    early_start, early_finish = forecast_dates(tasks)
+    if start_only:
+        return ~tasks["is_complete"] & early_start.isna()
+    return ~tasks["is_complete"] & ((~tasks["is_started"] & early_start.isna()) | early_finish.isna())
+
+
+def not_judged_note(blank: pd.Series, missing: str) -> str:
+    """How many tasks a date check cannot judge for want of ``missing``: they pass and stay in the
+    denominator. Empty when there is none."""
+    count = int(blank.sum())
+    return f"{count} task(s) without {missing}: not judged, still counted" if count else ""
+
+
+def no_float_note(tasks: pd.DataFrame) -> str:
+    """A task without a float stays in the base of a high or negative float check and cannot be flagged, so
+    the reader is told how many."""
+    missing = int(tasks["total_float_d"].isna().sum())
+    return f"{missing} without total float (kept in the checked population, cannot be flagged)" if missing else ""
+
+
+def successors_elsewhere_note(tasks: pd.DataFrame, what: str) -> str:
+    """The tasks of ``tasks`` driving work of another project, in the file or not: that link is not among the
+    relationships, so a link check says it."""
+    count = int(tasks["has_external_succ"].sum())
+    return f"{count} {what} with a successor in another project: that link is not read" if count else ""
+
+
 def actual_after(tasks: pd.DataFrame, data_date, grain: str = "timestamp") -> pd.Series:
     """Tasks with an actual start or finish after the status date."""
     data_date = at_grain(data_date, grain)

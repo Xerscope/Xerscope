@@ -571,6 +571,34 @@ def test_dcma_08_uses_the_baseline_duration_not_the_re_estimated_one():
 
 
 @pytest.mark.oracle("characterization")
+@pytest.mark.parametrize(
+    ("in_baseline", "expected", "note"),
+    [
+        ([], ("n/a", None, None), "no open task has a baseline duration"),
+        (["A"], ("pass", 0, 2), "1 without a baseline duration (kept in the checked population, cannot be flagged)"),
+        (["A", "B"], ("pass", 0, 2), ""),
+    ],
+)
+def test_dcma_08_says_which_open_tasks_have_no_baseline_duration(in_baseline, expected, note):
+    """PAM 200.1 §4.8 counts baseline durations above 44 days and is silent on a task without one. None for any
+    open task is no baseline for this metric (n/a, as without a baseline file); where some have one, the others
+    stay in the base and the note counts them. A and B last 8 h in the baseline that holds them."""
+    held = [todo(code, **hours(8)) for code in in_baseline]
+    baseline = Baseline.from_snapshot(snap([*held, todo("OTHER", **hours(8))]))
+    r = run(DCMA, "DCMA-08", snap([todo("A", **hours(800)), todo("B", **hours(800))]), baseline)
+    assert (r.status, r.numerator, r.denominator) == expected
+    assert r.note == note
+
+
+@pytest.mark.oracle("characterization")
+def test_dcma_08_with_no_open_task_has_nothing_to_check():
+    """A population left empty by §4.0 is not a missing baseline."""
+    s = snap([done("A")])
+    r = run(DCMA, "DCMA-08", s, Baseline.from_snapshot(s))
+    assert (r.status, r.denominator, r.note) == ("n/a", 0, "nothing to check")
+
+
+@pytest.mark.oracle("characterization")
 def test_generic_duration_rule_on_the_baseline_duration_converts_hours_to_days():
     """The generic ``duration`` rule with field="baseline" (rules.py docstring): in days the baseline hours are
     divided by the task's hours per day (8 h). Baseline BL8: A 800 h = 100 d, B 360 h = 45 d, C 352 h = 44 d.
@@ -640,6 +668,55 @@ def test_dcma_09_names_why_a_progress_date_is_invalid():
         "FUT": "actual after status date",
         "BOTH": "forecast before and actual after status date",
     }
+
+
+@pytest.mark.oracle("characterization")
+def test_dcma_01_counts_a_link_to_a_level_of_effort_as_logic():
+    """UNRESOLVED (PAM 200.1 §4.1 says "a predecessor and/or a successor"): P has only a level of effort as
+    predecessor and S only one as successor, and neither is open; the two other ends, with no link, are."""
+    s = snap([todo("L", task_type="TT_LOE"), todo("P"), todo("S")], [("L", "P", "SS", 0), ("S", "L", "FF", 0)])
+    r = run(DCMA, "DCMA-01", s)
+    assert dict(zip(r.flagged["task_code"], r.flagged["reason"], strict=True)) == {
+        "P": "no successor",
+        "S": "no predecessor",
+    }
+
+
+def _blank_forecasts():
+    """Data date Mon 2026-03-02 08:00. NOFINISH has no forecast finish, NOSTART (not started) no forecast start
+    but a finish; RUN is started, so its start is not a forecast; LATE is flagged and has no finish either."""
+    blank_start = dict(early_start_date="", restart_date="", target_start_date="")
+    blank_finish = dict(early_end_date="", reend_date="", target_end_date="")
+    return [
+        todo("NOFINISH", **blank_finish),
+        todo("NOSTART", **blank_start),
+        active("RUN", **blank_start),
+        todo("LATE", early_start_date="2026-02-27 08:00", **blank_finish),
+        todo("OK"),
+    ]
+
+
+@pytest.mark.oracle("characterization")
+@pytest.mark.parametrize(("standard", "metric_id"), [(DCMA, "DCMA-09"), (P6, "P6-10a")])
+def test_invalid_dates_say_how_many_tasks_have_no_forecast_date(standard, metric_id):
+    """A blank forecast date is neither before the status date nor after it: the task is not judged on it and
+    the note says how many such tasks pass, NOFINISH and NOSTART here (LATE is flagged already)."""
+    r = run(standard, metric_id, snap(_blank_forecasts()))
+    assert (codes(r), r.denominator) == (["LATE"], 5)
+    assert "2 task(s) without a forecast date: not judged, still counted" in r.note
+    complete = run(standard, metric_id, snap([todo("OK")]))
+    assert "without a forecast date" not in complete.note
+
+
+@pytest.mark.oracle("characterization")
+def test_dcma_11_says_how_many_due_tasks_have_no_finish_date():
+    """Both are due by the status date; NOFINISH has no forecast finish, so it cannot be judged late."""
+    due = dict(early_start_date="2026-02-16 08:00", early_end_date="2026-02-20 17:00")
+    baseline = Baseline.from_snapshot(snap([todo("NOFINISH", **due), todo("OK", **due)]))
+    blank = dict(early_end_date="", reend_date="", target_end_date="")
+    r = run(DCMA, "DCMA-11", snap([todo("NOFINISH", **blank), todo("OK", **due)]), baseline)
+    assert (codes(r), r.denominator) == ([], 2)
+    assert r.note.endswith("1 task(s) without a finish date: not judged, still counted")
 
 
 def test_dcma_09_follows_pam_200_1():
@@ -2018,6 +2095,153 @@ def test_decm_06a506c_does_not_count_a_forecast_before_the_status_date():
     assert run_metric(DECM["06A506c"], AnalysisContext(store[1], store)).numerator == 0
 
 
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("hours_of_the_two", [("17:00", "08:00"), ("08:00", "17:00")])
+@pytest.mark.parametrize(("earlier_day", "is_a_period_older"), [("2026-03-03", False), ("2026-03-02", True),
+                                                                ("2026-03-01", True)])  # fmt: skip
+def test_decm_compares_the_update_a_status_period_older_by_calendar_day(
+    hours_of_the_two, earlier_day, is_a_period_older
+):
+    """06A504a / 06A506c compare the month's IMS with the previous one; the period is 28 calendar days, whatever
+    the clock time of the two status dates. The later one is Mon 30 March 2026: 3, 2 and 1 March are 27, 28 and
+    29 days before."""
+    from xerscope.store import SnapshotStore
+
+    earlier_hour, later_hour = hours_of_the_two
+    updates = [
+        snap([active("A")], data_date=f"{earlier_day} {earlier_hour}"),
+        snap([active("A")], data_date=f"2026-03-30 {later_hour}"),
+    ]
+    store = SnapshotStore(updates)
+    for metric_id in ("06A504a", "06A506c"):
+        r = run_metric(DECM[metric_id], AnalysisContext(store[1], store))
+        assert (r.status != "n/a") == is_a_period_older, metric_id
+
+
+def _linked_to_other_projects():
+    """T: A -> B and a level of effort L -> A, with four links to other projects: from X (project P2, in the
+    file) into B, from a project not in the file into A, and from A and from L into Y (project P2)."""
+    main = xer_text(
+        [todo("A"), todo("B"), todo("L", task_type="TT_LOE")],
+        [("A", "B", "FS", 0), ("L", "A", "SS", 0), ("100", "B", "FS", 8, "2"), ("900", "A", "FS", 8, "9")],
+    )
+    lines = with_second_project(main, "P2", ["X", "Y"], "2026-03-02 08:00").splitlines()
+    at = lines.index("%T\tTASKPRED")
+    header = lines[at + 1].split("\t")[1:]
+    for link, predecessor in (("8", "1"), ("9", "3")):  # A and L, into Y (task 101 of project 2)
+        row = dict(task_pred_id=link, task_id="101", pred_task_id=predecessor, proj_id="2", pred_proj_id="1")
+        row |= dict(pred_type="PR_FS", lag_hr_cnt="8")
+        lines.insert(at + 2, "%R\t" + "\t".join(row.get(column, "") for column in header))
+    return build_snapshot(parse_text("\n".join(lines) + "\n", source="t.xer"), "T")
+
+
+@pytest.mark.oracle("characterization")
+def test_decm_link_checks_say_which_links_to_other_projects_they_leave_out():
+    """How DCMA counts a link to another project no sheet says; the counts are unchanged and the note gives what
+    they leave out. 06A212a shows the in-file predecessor as its own step, not as one that is not complete."""
+    s = _linked_to_other_projects()
+    lags = run(DECM, "06A205a", s)
+    assert (codes(lags), lags.note) == (["B"], "1 link(s) from a project not in the file: not counted")
+    level = run(DECM, "06A210a", s)
+    assert level.note == "1 incomplete LOE with a successor in another project: that link is not read"
+    order = run(DECM, "06A212a", s)
+    removed = {step.label: len(step.removed) for step in order.funnel.steps}
+    assert removed["predecessor in the project"] == 1 and removed["predecessor not complete"] == 0
+    assert "2 link(s) from a predecessor in another project: not counted" in order.note
+    assert "2 incomplete task(s) with a successor in another project: that link is not read" in order.note
+    alone = snap([todo("A"), todo("B")], [("A", "B", "FS", 0)])
+    assert [run(DECM, metric_id, alone).note for metric_id in ("06A205a", "06A210a", "06A212a")] == [
+        "",
+        "nothing to check",
+        "",
+    ]
+
+
+@pytest.mark.oracle("characterization")
+def test_decm_06a212a_says_how_many_flagged_links_hold_no_working_time():
+    """The sheet's [(S.AS|S.FS) < P.FS] reads the clock and names no calendar, so S, starting at 07:00 when its
+    predecessor P starts at 08:00 the same Monday, is out of sequence; the note says no working time of P's
+    calendar separates the two. T starts a working day before its predecessor."""
+    s = snap(
+        [
+            todo("P"),
+            todo("S", early_start_date="2026-03-02 07:00"),
+            todo("Q", early_start_date="2026-03-03 08:00"),
+            todo("T"),
+        ],
+        [("P", "S", "SS", 0), ("Q", "T", "SS", 0)],
+    )
+    r = run(DECM, "06A212a", s)
+    assert links(r) == [("P", "S"), ("Q", "T")]
+    assert r.note == "1 of them with no working time between the two dates on the predecessor's calendar"
+
+
+@pytest.mark.oracle("characterization")
+def test_decm_06a211a_says_how_many_tasks_have_no_total_float():
+    """A task without a total float cannot be above the limit: it stays in the base and the note says so, as
+    for DCMA-06."""
+    r = run(DECM, "06A211a", snap([todo("A", total_float_hr_cnt=""), todo("B")]))
+    assert (counts(r), r.note) == ((0, 2), "1 without total float (kept in the checked population, cannot be flagged)")
+    assert run(DECM, "06A211a", snap([todo("B")])).note == ""
+
+
+@pytest.mark.oracle("characterization")
+def test_decm_reads_completeness_from_the_status():
+    """The sheets say "no actual finish date"; xerscope reads the status, which agrees with the dates in P6's own
+    exports. STATUS is complete without an actual finish: out of the incomplete tasks (06A505b lists it). DATE has
+    an actual finish and an active status: still among them."""
+    hard = dict(cstr_type="CS_MANDFIN", cstr_date="2026-03-13 17:00")
+    s = snap(
+        [
+            todo("STATUS", status_code="TK_Complete", **hard),
+            active("DATE", act_end_date="2026-02-27 17:00", **hard),
+        ]
+    )
+    assert (codes(run(DECM, "06A209a", s)), counts(run(DECM, "06A209a", s))) == (["DATE"], (1, 1))
+    assert codes(run(DECM, "06A505b", s)) == ["STATUS"]
+
+
+FORECAST_AHEAD = dict(early_end_date="2026-05-29 17:00")  # a finish after both status dates (06A506c, block 9.4)
+
+
+@pytest.mark.oracle("standard")
+def test_decm_06a506c_boundaries_of_the_dates_the_sheet_reads():
+    """Block 9.4: a forecast before the status date is invalid and not counted, start or finish, in either
+    update (10.4.b does not itself ask it of the earlier finish; 9.4 does). Block 10.4.a.ii: started work
+    rides only with an actual start "on or prior to the previous IMS status date". Status dates: Mon 2 and
+    Mon 30 March 2026, 08:00; a start or finish on the status date itself is valid, one minute before is not."""
+    from xerscope.store import SnapshotStore
+
+    then, now = "2026-03-02 08:00", "2026-03-30 08:00"
+    later = "2026-04-03 17:00"
+
+    def update(data_date, **changed):
+        not_started = dict.fromkeys(("START_AT", "START_BEFORE", "START_BEFORE_EARLIER"), data_date)
+        finishes = dict.fromkeys(("RUN", "NEW_START", "FINISH_AT", "FINISH_BEFORE", "FINISH_EARLIER"), later)
+        actual_starts = dict.fromkeys(finishes, then)
+        for table, values in ((not_started, "start"), (finishes, "finish"), (actual_starts, "actual")):
+            table.update(changed.get(values, {}))
+        tasks = [todo(code, early_start_date=start, **hours(8)) for code, start in not_started.items()]
+        tasks += [
+            active(code, act_start_date=actual_starts[code], early_end_date=finish) for code, finish in finishes.items()
+        ]
+        return snap(tasks, data_date=data_date)
+
+    earlier = update(
+        then, start={"START_BEFORE_EARLIER": "2026-03-02 07:59"}, finish={"FINISH_EARLIER": "2026-03-02 07:59"}
+    )
+    latest = update(
+        now,
+        start={"START_BEFORE": "2026-03-30 07:59"},
+        finish={"FINISH_AT": now, "FINISH_BEFORE": "2026-03-30 07:59"},
+        actual={"NEW_START": "2026-03-02 08:01"},
+    )
+    store = SnapshotStore([earlier, latest])
+    r = run_metric(DECM["06A506c"], AnalysisContext(store[1], store))
+    assert codes(r) == ["FINISH_AT", "RUN", "START_AT"]
+    assert r.denominator == 8
+
+
 @pytest.mark.oracle("characterization")
 def test_decm_06a505b_takes_the_complete_status_below_100_percent():
     """xerscope's convention: the sheet defines complete by the percentage alone (block 9.1), the rule also takes
@@ -2369,7 +2593,7 @@ def test_decm_06a506c_counts_every_incomplete_activity():
     cannot ride; DONE, a finished level of effort, is out. 1 / 3."""
     from xerscope.store import SnapshotStore
 
-    level = dict(task_type="TT_LOE")
+    level = dict(task_type="TT_LOE", **FORECAST_AHEAD)
     m1 = snap([active("L", remain_drtn_hr_cnt="80", **level), active("T", remain_drtn_hr_cnt="80")])
     m2 = snap(
         [active("L", remain_drtn_hr_cnt="80", **level), active("T"), todo("NEW"), done("DONE", **level)],
@@ -2416,14 +2640,14 @@ def test_decm_riding_the_status_date_started_work():
     # moved a month: its finish slid with the status date. M went from 40 h to 16 h: progress.
     m1 = snap(
         [
-            active("S", act_start_date="2026-02-23 08:00", remain_drtn_hr_cnt="40"),
-            active("M", act_start_date="2026-02-23 08:00", remain_drtn_hr_cnt="40"),
+            active("S", act_start_date="2026-02-23 08:00", remain_drtn_hr_cnt="40", **FORECAST_AHEAD),
+            active("M", act_start_date="2026-02-23 08:00", remain_drtn_hr_cnt="40", **FORECAST_AHEAD),
         ]
     )
     m2 = snap(
         [
-            active("S", act_start_date="2026-02-23 08:00", remain_drtn_hr_cnt="40"),
-            active("M", act_start_date="2026-02-23 08:00", remain_drtn_hr_cnt="16"),
+            active("S", act_start_date="2026-02-23 08:00", remain_drtn_hr_cnt="40", **FORECAST_AHEAD),
+            active("M", act_start_date="2026-02-23 08:00", remain_drtn_hr_cnt="16", **FORECAST_AHEAD),
         ],
         data_date="2026-04-06 08:00",
     )
@@ -3189,3 +3413,37 @@ def test_custom_duration_rule_on_baseline_durations_names_the_baseline_it_reads(
     assert with_baseline.baseline.startswith("BL ")
     assert with_baseline.against != ""
     assert "baseline: BL " in with_baseline.note_with_baseline
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize("blank", [0, 1, 2])
+def test_the_float_rule_says_how_many_tasks_have_no_total_float(blank):
+    """docs/standards.md: "A missing total float (DCMA-06, 07, 13, DECM 06A211a) is never read as 0: the task
+    stays in the population with a note". Three open tasks, ``blank`` of them without a float, the others at
+    0 h: none is over 44 days, and the three stay counted."""
+    from xerscope.analysis.quality.rules import RULES
+
+    floats = [""] * blank + ["0"] * (3 - blank)
+    tasks = [todo(f"T{i}", total_float_hr_cnt=value) for i, value in enumerate(floats)]
+    out = RULES["float"].fn(AnalysisContext(snap(tasks)))
+    assert counts(out) == (0, 3)
+    assert out.note == ("" if not blank else f"{blank} task(s) without total float: not judged, still counted")
+
+
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(("started", "expected"), [(0, (1, 0)), (1, (1, 1))])
+def test_06a506a_says_when_a_flagged_task_has_no_actual_start(started, expected):
+    """DECM v8.0, sheet 06A506a: X = "actual start or actual finish after status date", Y = "with an actual
+    start". F has an actual finish after the status date and no actual start: in X, not in Y, and said so.
+    With no other started task the result is n/a and the note stands where "nothing to check" would."""
+    finished = todo("F", status_code="TK_Complete", act_end_date="2026-03-05 17:00")
+    tasks = [finished] + [active(f"S{i}", act_start_date="2026-02-20 08:00") for i in range(started)]
+    result = run(STANDARDS["DECM"], "06A506a", snap(tasks, data_date="2026-03-02 08:00"))
+    assert (result.numerator, result.denominator) == expected
+    assert result.note == "1 flagged task(s) without an actual start: in the count, not in the base"
+
+
+@pytest.mark.oracle("standard")
+def test_06a506a_has_no_note_when_every_flagged_task_has_started():
+    tasks = [active("S", act_start_date="2026-03-05 08:00")]
+    assert run(STANDARDS["DECM"], "06A506a", snap(tasks, data_date="2026-03-02 08:00")).note == ""

@@ -34,7 +34,8 @@ Risks to decide with the maintainer, same form:
   Done in a122f44 (#349): `validate.unreadable_cells` and `validate.unreadable_status_date`.
 - XER-05/06 (`%E` followed by a tab, two trailing tabs on `%F` refuse a valid file).
   Done in 4bed62e (#350): `xer/parser.py`, `tests/test_trailing_tabs.py`.
-- ANALYSIS-10 (06A506a flags rows outside its checked population). Open.
+- ANALYSIS-10 (06A506a flags rows outside its checked population). Not a defect: the DECM v8.0 sheet takes X over
+  either actual date and Y over actual starts; the result's note counts the flagged tasks outside Y.
 - TOOLS-05 (anonymiser never searches numeric Activity IDs). Open for the tables; a planner's typed text is searched
   for them (`Anonymizer.names_in`).
 - TOOLS-11 (a `v*` tag publishes without the pull-request gates). Open.

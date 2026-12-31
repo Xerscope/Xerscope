@@ -157,13 +157,40 @@ def test_empty_and_header_only_files_fail_loudly():
 
 
 def test_non_utf8_bytes_are_a_value_error_and_discover_reports_them(tmp_path):
-    """UnicodeDecodeError is a ValueError: the loaders catch it; the message does not name the file
-    when given bytes (Info)."""
+    """docs/standards.md, "Your own standard": every load error is a ValueError naming the file,
+    for a file of the folder and for uploaded bytes."""
     (tmp_path / "latin.toml").write_bytes(HEAD.encode() + b'[[metric]]\nid="M"\nname="caf\xe9"\nrule="lag"\n')
-    with pytest.raises(ValueError):
-        loads_standard((tmp_path / "latin.toml").read_bytes())
+    with pytest.raises(ValueError, match="own.toml: .*can't decode byte"):
+        loads_standard((tmp_path / "latin.toml").read_bytes(), "own.toml")
+    with pytest.raises(ValueError, match="latin.toml: .*can't decode byte"):
+        load_standard(tmp_path / "latin.toml")
     found, errors = discover_standards(tmp_path)
-    assert len(errors) == 1 and "P6" in found
+    assert len(errors) == 1 and errors[0].startswith("latin.toml: ") and "P6" in found
+
+
+@pytest.mark.oracle("standard")
+def test_an_integer_too_long_to_read_is_a_load_error_naming_the_file(tmp_path):
+    """docs/standards.md, "Your own standard": every load error names the file. Python refuses to read an
+    integer of more than 4300 digits with a plain ValueError."""
+    body = '[[metric]]\nid = "M"\nname = "m"\nrule = "float"\nparams = { value = ' + "9" * 5000 + " }\n"
+    (tmp_path / "digits.toml").write_text(HEAD + body, encoding="utf-8")
+    with pytest.raises(ValueError, match="^digits.toml: "):
+        load_standard(tmp_path / "digits.toml")
+
+
+@pytest.mark.oracle("standard")
+def test_an_integer_beyond_64_bits_is_refused_as_a_load_error(tmp_path):
+    """docs/standards.md, "Your own standard": a wrong value is refused on load with a ValueError naming the
+    file. TOML 1.0.0 asks for signed 64-bit integers: 2**63 - 1 is the last one read, 2**63 and an integer
+    beyond the float range are refused."""
+    metric = '[[metric]]\nid = "M"\nname = "m"\nrule = "float"\nparams = {{ value = {} }}\n'
+    assert std(metric.format(2**63 - 1)).metrics[0].params["value"] == 2**63 - 1
+    for too_large in (2**63, -(2**63) - 1, 10**400):
+        with pytest.raises(ValueError, match="value: expected a number that fits in 64 bits"):
+            std(metric.format(too_large))
+    (tmp_path / "huge.toml").write_text(HEAD + metric.format(10**400), encoding="utf-8")
+    found, errors = discover_standards(tmp_path)
+    assert len(errors) == 1 and errors[0].startswith("huge.toml: ") and "P6" in found
 
 
 def test_ten_megabyte_toml_loads_in_bounded_time():

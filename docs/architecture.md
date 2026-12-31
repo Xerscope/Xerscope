@@ -314,7 +314,7 @@ Outside `analysis/`:
 - `config.py`: `Settings` (`DEFAULT_SETTINGS`), the few tunable defaults no standard owns:
   `default_hours_per_day` (8, when a calendar is missing; read by `xer/calendar.py` and `xer/model.py`),
   `critical_float_days` (0, the critical threshold when the file sets none; `xer/model.py`),
-  `near_critical_float_days` (10, Gantt colours only; `viz/gantt.py`), `table_filter_min_rows` (10, app
+  `near_critical_float_days` (10, near critical for colours, Gantt filter and Ask field; `viz/gantt.py`), `table_filter_min_rows` (10, app
   tables with more rows get column filters; `app/base/ui.py`) and `lookahead_weeks` (6, the Delay analysis
   page). Also `DATE_FMT` and `DATETIME_FMT`. The analyses read the derived columns.
 - `export.py`: the Power BI star schema (`export_tables`: `dim_snapshot`, `fact_activity`,

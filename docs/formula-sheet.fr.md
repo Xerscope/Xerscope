@@ -567,8 +567,8 @@ L'application les affiche sur les pages **Schedule health** et **Audit**. La com
 La source de chaque contrôle est sa fiche de spécification des DCMA EVMS Compliance Metrics v8.0,
 citée sous la forme « fiche » suivie de l'identifiant de la métrique. La « status date » des fiches
 est la Data Date. Les limites en jours (`limit_days`, `riding_window_wd`, `remaining_tolerance_wd`)
-sont des jours ouvrés du calendrier propre à l'activité. `status_period_days` vaut 28 jours
-calendaires. Formules 2.2 contient la forme longue et les tests qui la figent.
+sont des jours ouvrés du calendrier propre à l'activité. `status_period_days` vaut 28 jours
+calendaires, comptés entre les deux Data Dates sans tenir compte de l'heure. Formules 2.2 contient la forme longue et les tests qui la figent.
 
 ### Contrôles de DCMA DECM v8.0
 
@@ -591,9 +591,9 @@ Tableau 11. Contrôles de DCMA DECM v8.0
 | 06A504b | Actual finishes changed (fins réelles modifiées) | la même chose sur la fin réelle | `%` | `<= 10%` | une mise à jour antérieure d'au moins 28 jours ; sans elle : `n/a`, note `needs an update 28 days older` | fiche 06A504b | `decm_06a504b_actual_finishes_changed` | Formules 2.2 |
 | 06A505a | In progress, wrong actual dates (en cours, dates réelles fausses) | pourcentage d'avancement supérieur à 0 et inférieur à 100, sans `act_start_date` ou avec une `act_end_date` | `%` | `<= 5%` | aucun | fiche 06A505a | `decm_06a505a_in_progress_without_actual_start` | Formules 2.2 |
 | 06A505b | Complete without actual finish (terminée sans fin réelle) | pas de `act_end_date` | `%` | `<= 5%` | aucun | fiche 06A505b | `decm_06a505b_complete_without_actual_finish` | Formules 2.2 |
-| 06A506a | Actual dates after the status date (dates réelles après la date de statut) | `act_start_date` ou `act_end_date` postérieur à la Data Date, lu sur toutes les activités (la population n'est que le dénominateur) | `%` | `<= 5%` | Data Date ; sans Data Date : `n/a`, note `no status date` | fiche 06A506a | `decm_06a506a_actual_dates_after_status_date` | Formules 2.2 |
-| 06A506b | Forecast dates before the status date (dates prévisionnelles avant la date de statut) | non commencée avec un début prévisionnel antérieur ou égal à la Data Date, ou une fin prévisionnelle antérieure ou égale à celle-ci | `count` | `<= 0` | Data Date ; sans Data Date : `n/a`, note `no status date` | fiche 06A506b | `decm_06a506b_forecast_dates_before_status_date` | Formules 2.2 |
-| 06A506c | Riding the status date (dates qui avancent avec la date de statut) | non commencée dans les deux mises à jour avec un Start de 0 wd à 3 wd après la Data Date dans les deux (`riding_window_wd`, chaque mise à jour sur sa propre Data Date et son propre calendrier) ; ou commencée dans les deux avec des durées restantes à 2 wd au plus l'une de l'autre (`remaining_tolerance_wd`) | `%` | `<= 1%` | une mise à jour antérieure d'au moins 28 jours ; sans elle : `n/a`, note `needs an update 28 days older` | fiche 06A506c | `decm_06a506c_riding_status_date` | Formules 2.2 |
+| 06A506a | Actual dates after the status date (dates réelles après la date de statut) | `act_start_date` ou `act_end_date` postérieur à la Data Date, lu sur toutes les activités (la population n'est que le dénominateur) ; la note compte une activité signalée sans début réel | `%` | `<= 5%` | Data Date ; sans Data Date : `n/a`, note `no status date` | fiche 06A506a | `decm_06a506a_actual_dates_after_status_date` | Formules 2.2 |
+| 06A506b | Forecast dates on or before the status date (dates prévisionnelles à la date de statut ou avant) | non commencée avec un début prévisionnel antérieur ou égal à la Data Date, ou une fin prévisionnelle antérieure ou égale à celle-ci | `count` | `<= 0` | Data Date ; sans Data Date : `n/a`, note `no status date` | fiche 06A506b | `decm_06a506b_forecast_dates_before_status_date` | Formules 2.2 |
+| 06A506c | Riding the status date (dates qui avancent avec la date de statut) | non commencée dans les deux mises à jour avec un Start de 0 wd à 3 wd après la Data Date dans les deux (`riding_window_wd`, chaque mise à jour sur sa propre Data Date et son propre calendrier) ; ou commencée dans les deux, avec un début réel au plus tard à la Data Date antérieure et des durées restantes à 2 wd au plus l'une de l'autre (`remaining_tolerance_wd`) ; un Start ou un Finish antérieur à sa propre Data Date n'avance pas avec elle | `%` | `<= 1%` | une mise à jour antérieure d'au moins 28 jours ; sans elle : `n/a`, note `needs an update 28 days older` | fiche 06A506c | `decm_06a506c_riding_status_date` | Formules 2.2 |
 
 ### Arbre des entonnoirs de DCMA DECM v8.0
 
@@ -761,7 +761,7 @@ Tableau 12. Contrôles de DCMA 14-Point
 | DCMA-05 | Hard constraints | contrainte primaire ou secondaire parmi Start on, Start on or before, Finish on, Finish on or before, Mandatory start, Mandatory finish ; pas d'exemption une fois l'activité commencée | `%` | `<= 5%` | aucun | PAM 200.1 §4.5, §4.0 | `dcma_05_hard_constraints` | Formules 2.3 |
 | DCMA-06 | High float (marge élevée) | `total_float_d > limit_days` (44 wd du calendrier de l'activité) | `%` | `<= 5%` | aucun | PAM 200.1 §4.6, §4.0 | `dcma_06_high_float` | Formules 2.3 |
 | DCMA-07 | Negative float | `total_float_d < 0` | `count` | `<= 0` | aucun | PAM 200.1 §4.7, §4.0 | `dcma_07_negative_float` | Formules 2.3 |
-| DCMA-08 | High duration (durée élevée) | durée de Baseline supérieure à `limit_days` (44 wd du calendrier actuel de l'activité) : `bl_duration_hr` / le `hours_per_day` actuel de l'activité ; une activité que la Baseline ne contient pas n'est pas comptée | `%` | `<= 5%` | Baseline lue ; sans Baseline : `n/a`, note `needs a baseline` | PAM 200.1 §4.8, §4.0 | `dcma_08_high_duration` | Formules 2.3 |
+| DCMA-08 | High duration (durée élevée) | durée de Baseline supérieure à `limit_days` (44 wd du calendrier de l'activité dans la Baseline) : `bl_duration_hr` / `bl_hours_per_day` ; une activité que la Baseline ne contient pas n'est pas signalée, la note les compte | `%` | `<= 5%` | Baseline lue ; sans Baseline : `n/a`, note `needs a baseline` ; aucune activité ouverte avec une durée de Baseline : `n/a`, note `no open task has a baseline duration` | PAM 200.1 §4.8, §4.0 | `dcma_08_high_duration` | Formules 2.3 |
 | DCMA-09 | Invalid dates (dates invalides) | non commencée avec un début prévisionnel antérieur à la Data Date, ou une fin prévisionnelle antérieure à celle-ci, ou un début réel ou une fin réelle postérieurs à celle-ci ; jours calendaires comparés (`date_grain = "day"`) | `count` | `<= 0` | Data Date ; sans Data Date : `n/a`, note `no status date` | PAM 200.1 §4.9, §4.0 | `dcma_09_invalid_dates` | Formules 2.3 |
 | DCMA-10 | Resources (ressources) | aucune unité ni aucun coût différent de 0 sur une affectation ou une dépense, et aucune unité sur la tâche à côté d'une telle ligne (la ligne seule ne compte pas) ; `n/a` quand le projet n'a aucune affectation et aucune activité avec `labor_budget_hr > 0` | `%` | `<= 0%` | aucun | PAM 200.1 §4.10, §4.0 | `dcma_10_resources` | Formules 2.3 |
 | DCMA-11 | Missed tasks (tâches manquées) | Finish (réel, sinon prévisionnel) à un jour calendaire postérieur à `bl_finish`, ou postérieur d'un temps de travail quelconque sur le calendrier de l'activité | `%` | `<= 5%` | Baseline ; sans Baseline : `n/a`, note `needs a baseline` ; sans Data Date : `n/a`, note `no status date` | PAM 200.1 §4.11, §4.0 | `dcma_11_missed_tasks` | Formules 2.3 |
@@ -956,8 +956,7 @@ associés.
 - DCMA-05 : une contrainte secondaire dure compte, et une activité ayant deux contraintes dures est
   comptée une fois (docstring de la règle).
 - DCMA-08 : les fichiers hebdomadaires ne portent pas de période de planification détaillée. Tout
-  début de Baseline est donc retenu, et les heures de Baseline sont divisées par les heures par jour
-  actuelles de l'activité (docstring de la règle ; Backlog, DECM).
+  début de Baseline est donc retenu (docstring de la règle ; Backlog, DECM).
 - DCMA-09 : l'intention de « actual start/finish » dans la section 4.9 pour les tâches terminées.
   Une activité terminée dont la fin réelle est postérieure à la Data Date est écartée, et non
   comptée (docstring de la règle).

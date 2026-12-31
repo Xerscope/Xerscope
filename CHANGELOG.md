@@ -158,6 +158,54 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 
 ### Fixed
 
+- The packaged standards are read once per process, not on every rerun of every page.
+- DECM 06A506a: the note counts a flagged task with no actual start, outside the base; alone it read "nothing to
+  check". Counts unchanged.
+- The custom standard template says dangling logic is the test of P6-16 / P6-17 on your own population, not a
+  check P6 Professional lacks, and that built-in checks take parameters.
+- Score of your own standard: an `item` named like another check's id no longer merges the two criteria.
+- All checks, all updates: an update on which every check is n/a keeps its column, empty.
+- The title above a check's list names what it lists: assignments (INT-03), pairs (P6-15) and, for a relationship
+  type rule of your own, the links it lists.
+- The float rule of your own standard says how many tasks have no total float, as P6-06 and P6-14 do; counts
+  unchanged.
+- The sentences under a check of your own standard say every setting that changes what is counted: tolerance,
+  expenses, external links, dangling ends, started constraints, the dates read and, for P6-16 and P6-17, the
+  dialog's Ignore options.
+- A standard's target or parameter is written with all its digits, in the label, the settings sentences and the
+  [[metric]] block of the Audit page: 1,000,000 read "<= 1e+06", which does not load, and long decimals were cut.
+  The block escapes U+007F.
+- A standard file that cannot be read is refused with its name: not UTF-8, or an integer of thousands of
+  digits. An integer beyond 64 bits is refused on load; it used to stop the pages that list the standards.
+- DCMA-04 and P6-07: tied relationship types are listed in the order FS, SS, FF, SF in the note, not in the
+  file's row order.
+- Audit: a line above the calculation sheet gives the settings in use, the sheet being written for those shipped;
+  the descriptions of P6-04, P6-05 and P6-06 read "greater than x hours (limit_hours)" instead of 352 hours.
+- The method texts and sheets quote P6's report and log lines in P6's words (Activities, Data Date), where
+  "tasks" and "status date" stood inside the quotation marks.
+- P6-16: the shown method no longer says a predecessor in another project is not read; one whose project is in
+  the file is. The result was already so.
+- P6-05, P6-07, P6-08 and P6-09: the note counts the activities with a successor in another project, a link
+  left out without a word, and the sources no longer say Oracle's help is silent on external links: P6 EPPM says
+  that a subset of them is checked. No count moves.
+- DECM 06A506b is named "Forecast dates on or before the status date", the comparison it makes, and 06A504a/b
+  describe the update one status period earlier, not the previous one.
+- DECM 06A211a: the note counts the tasks without a total float, as DCMA-06 does.
+- DECM 06A212a: the note counts the flagged links with no working time between the two compared dates, which
+  the sheet's clock comparison flags. No count moves.
+- DECM 06A205a, 06A210a and 06A212a: the note gives the links to and from other projects they leave out, and
+  06A212a's funnel shows a predecessor in another project as such, not as one not complete. No count moves.
+- DECM 06A504a, 06A504b and 06A506c: the update a status period older is chosen by calendar day. Status dates at
+  17:00 and 08:00 four weeks apart were compared with the update before, or with none.
+- DECM 06A506c: a forecast start or finish before its status date is no longer counted as riding it (sheet block
+  9.4), and started work rides only with an actual start on or before the earlier status date (10.4.a).
+- DCMA-09, DCMA-11, P6-10a and the `invalid_dates` rule: the note counts the tasks left unjudged for want of a
+  forecast date. They passed without a word; no count moves.
+- DCMA-08: with a baseline that holds none of the open tasks the check is n/a instead of passing at 0 %, and the
+  note counts the tasks without a baseline duration otherwise.
+- DCMA-08 and the `duration` rule on the baseline duration: the baseline hours are converted to days with the
+  activity's calendar in the baseline, not its current one. A 50-day baseline task no longer passes the 44-day limit
+  after a move to a calendar with longer days.
 - Delay analysis and Changelog: a remaining duration decreased while the Physical % complete did not move is a
   revision of the durations, no longer progress, and has its "remaining duration cut" row. A cut with no progress
   reported was credited to progress. Level of effort and the Duration and Units % complete types are unchanged. On the

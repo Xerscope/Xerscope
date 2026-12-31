@@ -294,6 +294,8 @@ show_results(standard_result, audit_result)
 written = sheet(standard.id, metric)
 if written is not None:
     with st.expander("Calculation sheet: population, fields, sources, worked example"):
+        in_use = " ".join(ui.md_text(line) for line in settings_lines(audited))
+        st.caption(f"The sheet is written for the settings as shipped. In use here: {in_use}")
         st.markdown(written)
 ui.section("Calculation")
 metric_panel(audit_result, explain(audit_result))

@@ -5,7 +5,8 @@ not change the plan. The stored dates and floats are the engine's own, as a file
 calculation; some schedules carry a Must Finish By date. The baseline is the planned dates.
 
 - rows in another order (tasks and relationships, so the task ids of the file change too):
-  every metric gives the same verdict, counts, value and list
+  every metric gives the same verdict, counts, value and list, and the type mix in the note of
+  DCMA-04 and P6-07 reads the same
 - tasks renamed, the order of the Activity IDs kept: the same, under the new names. The order is
   kept because the critical path test delays, among the open tasks of the longest path that start
   first, the one with the lowest Activity ID (``cpm.critical_path_test``)
@@ -22,7 +23,7 @@ import pandas as pd
 import pytest
 from rulekit import STANDARDS
 from test_cpm_properties import random_network
-from xerkit import CONSTRAINT_TYPES, snap
+from xerkit import CONSTRAINT_TYPES, snap, todo
 
 from xerscope.analysis import AnalysisContext, Baseline, run_metric
 from xerscope.analysis.schedule.cpm import schedule
@@ -102,6 +103,7 @@ def _results(plan: dict) -> dict:
                 "value": result.value,
                 "unit": metric.unit,
                 "listed": rows,
+                "note": result.note,
             }
     return found
 
@@ -132,7 +134,9 @@ def test_the_order_of_the_rows_changes_no_result(seed):
     tasks, links = list(plan["tasks"]), list(plan["preds"])
     rnd.shuffle(tasks)
     rnd.shuffle(links)
-    assert not _differences(before, _results({**plan, "tasks": tasks, "preds": links}))
+    after = _results({**plan, "tasks": tasks, "preds": links})
+    assert not _differences(before, after)
+    assert [before[mix]["note"] for mix in ("DCMA-04", "P6-07")] == [after[mix]["note"] for mix in ("DCMA-04", "P6-07")]
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -165,3 +169,12 @@ def test_two_copies_side_by_side_double_the_counts_and_keep_the_shares(seed):
             else 2 * listed,
         }
     assert not _differences(expected, _results(twice))
+
+
+@pytest.mark.parametrize("metric_id", ["DCMA-04", "P6-07"])
+@pytest.mark.parametrize("types", [("SS", "FF"), ("FF", "SS")])
+def test_the_type_mix_lists_tied_types_in_one_order_whatever_the_rows(metric_id, types):
+    """One SS and one FF link: listed by count, then FS, SS, FF, SF, not by the row that comes first."""
+    links = [(pred, "C", kind, 0) for pred, kind in zip("AB", types, strict=True)]
+    context = AnalysisContext(snap([todo("A"), todo("B"), todo("C")], links))
+    assert run_metric(STANDARDS[metric_id.split("-")[0]][metric_id], context).note.startswith("SS 1, FF 1")

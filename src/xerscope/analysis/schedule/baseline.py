@@ -97,6 +97,7 @@ def _frame(activities: pd.DataFrame, start: pd.Series, finish: pd.Series, ev_bas
             "bl_labor_hr": activities["labor_budget_hr"].values,
             "bl_duration_hr": activities["target_drtn_hr_cnt"].values,
             "bl_clndr_id": activities["clndr_id"].values,
+            "bl_hours_per_day": activities["hours_per_day"].values,  # of that calendar, in the baseline file
             "bl_name": activities["task_name"].values,
             "ev_start": ev_start.values,
             "ev_finish": ev_finish.values,

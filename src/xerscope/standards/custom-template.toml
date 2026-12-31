@@ -19,8 +19,9 @@
 # item (optional): the criterion of your source this metric belongs to. Two metrics with the same
 #   item are one criterion of the score (it fails when one of them fails): a requirement written as
 #   two bounds (CUS-15 / CUS-16) or two counts stays one line of the checklist.
-# The built-in P6 / DCMA / DECM / INTEGRITY files give each check its own function (no params);
-# the rules here are the parameterised ones for your own standard (see every rule below).
+# The built-in P6 / DCMA / DECM / INTEGRITY files give each check its own function: each gets its
+# target and the parameters its function reads (docs/adr/0009). The rules here are the
+# parameterised ones for your own standard (see every rule below).
 
 [standard]
 id = "CUSTOM"
@@ -162,6 +163,6 @@ target = "pass"
 # id = "CUS-14"
 # group = "Logic"
 # name = "Dangling finish"
-# rule = "dangling"                 # EPPM check, not in P6 Professional
+# rule = "dangling"                 # the test of P6-16 / P6-17 on your own population: the counts differ
 # target = "<= 5%"
 # params = { end = "finish", exclude = ["complete"] }

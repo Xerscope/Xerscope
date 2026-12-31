@@ -4,8 +4,8 @@ Built in: **P6 Check Schedule** (P6 Professional 24), **DCMA DECM v8.0** (its sc
 metrics, 21 Aug 2025), **DCMA 14-Point** (legacy, still the common screen),
 **Integrity** (does the file match a P6-exact recalculation) and **your own standard**.
 All are TOML files (`src/xerscope/standards/`). The four built-in ones name one explicit
-function per check (`analysis/quality/p6/`, `dcma/`, `decm/`, `integrity.py`) and the TOML only gives
-each its target; your own standard picks parameterised rules from `analysis/quality/rules.py` and sets
+function per check (`analysis/quality/p6/`, `dcma/`, `decm/`, `integrity.py`) and the TOML gives each
+its target and the parameters its function reads ([ADR-0009](adr/0009-standards-as-toml-one-function-per-check.md)); your own standard picks parameterised rules from `analysis/quality/rules.py` and sets
 their parameters, population and target.
 
 GAO-16-89G and NDIA PASEG v6.1 are out of scope for now (notes at the end).
@@ -100,11 +100,14 @@ The relationship checks (P6-05, P6-07, P6-08, P6-09) count the links into the pr
 A link from an activity of another project is counted when that project's activities are in the
 file (the predecessor reads `[ext]<task_id>`), and dropped when they are not
 (`Snapshot.external_links_dropped`): the same project gives two denominators depending on what the
-export holds. Oracle's relationship sections (113174, 46287–46290) say nothing about external links,
-and the report lists "Projects Checked Have Links to the Following Closed Projects" without saying
-whether those links are counted. Until a P6 report settles it, each check's note gives both numbers
-(`test_relationship_checks_say_which_external_links_they_hold`). A link to a successor in another
-project belongs to that project's relationships, never to this one's.
+export holds. The P6 EPPM help of the four report sections
+(46287–46290) says "Only a subset of all the internal and external links in the open projects are checked";
+the P6 Professional help (101248, 113174) does not say, and its report lists "Projects Checked Have Links to the
+Following Closed Projects" without saying whether those links are counted. A link to a successor in another
+project is not read here. `UNRESOLVED` for P6 Professional: which direction of link is counted, and links
+with a closed project. Until a P6 report settles it, each check's note gives the links counted and left out
+(`test_relationship_checks_say_which_external_links_they_hold`,
+`test_relationship_checks_say_which_activities_have_a_successor_in_another_project`).
 The subset column is the dialog help (101248) or, where that is silent, the EPPM help of
 the report section (pages 46277–46291). Every percentage = items found / items in the
 checked subset.
@@ -141,8 +144,9 @@ for P6-15 and `<= 0%` for P6-16 and P6-17. Edit
 `p6.toml` (or a copy) to match your dialog, so pass/fail lines up with P6.
 
 **Dangling options.** The Relationships and Assignments tab of the dialog
-([113174](https://docs.oracle.com/cd/G48902_01/client_help/en_US/113174.htm), P6 Professional 26)
-has three options, read from `p6.toml` as rule parameters:
+([113174](https://docs.oracle.com/en/industries/construction-engineering/primavera-p6-professional/26/pro-help/p6-professional-help.pdf), P6 Professional 26
+help PDF, "Relationships and Assignments tab - Check Schedule dialog box") has three options, read from
+`p6.toml` as rule parameters:
 
 > **Ignore in-progress activities for dangling start activities**: Mark to disregard activities that
 > are in progress when checking for activities with start dates not driven by their predecessors.
@@ -164,7 +168,7 @@ has three options, read from `p6.toml` as rule parameters:
 
 These constraint sets are the options' own, not those of P6-02 / P6-03: Start On and Finish On
 are soft here and hard on the Constraints tab
-([113176](https://docs.oracle.com/cd/G48902_01/client_help/en_US/113176.htm)). Oracle documents no
+([113176](https://docs.oracle.com/en/industries/construction-engineering/primavera-p6-professional/26/pro-help/p6-professional-help.pdf)). Oracle documents no
 default for the three options, nor whether "disregard" also removes the task from the
 denominator: xerscope keeps it in the denominator and out of the numerator, as for every other
 task P6-16 / P6-17 do not count. A constraint counts whether it is primary or secondary, as in
@@ -207,8 +211,9 @@ on the same folder and baseline file.
 
 ## DCMA DECM v8.0, Guideline 6 (schedule)
 
-EVMS Test Metric Specification v8.0 (21 Aug 2025). Only the automated tests an XER can
-answer; DECM's status date is P6's data date.
+EVMS Test Metric Specification v8.0 (21 Aug 2025). Only the tests an XER can
+answer, 06A401a and 06A211a being "Manual" on their sheets; DECM's status date is P6's data date. Complete
+and started are read from the status, not from the presence of the actual dates.
 
 | ID | Test | X / Y | Target |
 |---|---|---|---|
@@ -218,15 +223,16 @@ answer; DECM's status date is P6's data date.
 | 06A209a | Hard constraints | Mandatory Start / Finish / incomplete | 0 % |
 | 06A210a | LOE with discrete successors | incomplete LOE driving non-LOE work / incomplete LOE | 0 % |
 | 06A211a | High total float | > 44 wd / incomplete non-LOE (DECM samples these for rationale) | info |
-| 06A212a | Out of sequence | FS (S.AS\|S.FS) < P.FF, SS (S.AS\|S.FS) < P.FS, FF (S.AF\|S.FF) < P.FF, SF (S.AF\|S.FF) < P.FS | X = 0 |
+| 06A212a | Out of sequence | FS (S.AS\|S.FS) < P.FF, SS (S.AS\|S.FS) < P.FS, FF (S.AF\|S.FF) < P.FF, SF (S.AF\|S.FF) < P.FS; dates compared on the clock, links with no working time between them counted in the note | X = 0 |
 | 06A401a | Critical path test | longest path, +600 wd moves the finish | pass |
 | 06A501a | Missing baseline dates | without baseline start or finish / all (summaries excluded) | ≤ 5 % |
-| 06A504a / b | Actual start / finish changed | differs, by calendar day, from the latest update at least 28 days older (`status_period_days`) / with that actual in that earlier update | ≤ 10 % |
+| 06A504a | Actual start changed | differs, by calendar day, from the latest update at least 28 days older (`status_period_days`) / with an actual start in that earlier update | ≤ 10 % |
+| 06A504b | Actual finish changed | the same on the actual finish / with an actual finish in that earlier update | ≤ 10 % |
 | 06A505a | In progress, wrong actual dates | without an actual start, or with an actual finish / % complete above 0 and below 100 | ≤ 5 % |
 | 06A505b | Complete without actual finish | 100 % or status complete, no actual finish / with that completion | ≤ 5 % |
 | 06A506a | Actual dates after the status date | actual start or finish after the data date / with an actual start | ≤ 5 % |
 | 06A506b | Forecast on or before the status date | incomplete with a forecast start (not started) or finish on or before the data date | X = 0 |
-| 06A506c | Riding the status date | not started: forecast start within 3 wd of the data date in both this update and the latest one at least 28 days older; started in both: remaining duration within ± 2 wd / incomplete tasks and milestones of this update | ≤ 1 % |
+| 06A506c | Riding the status date | not started: forecast start within 3 wd of the data date in both this update and the latest one at least 28 days older; started in both, actual start on or before the earlier data date: remaining duration within ± 2 wd; a forecast before its data date is not counted / incomplete tasks and milestones of this update | ≤ 1 % |
 
 Not included: 06A301a (vertical traceability), 06I101b (schedule margin), 06I201a
 (schedule visibility tasks): they need a summary schedule or your coding convention.
@@ -249,7 +255,7 @@ a DCMA text (the DECM v8.0 workbook or the 08/21/2025 change note) would settle 
 
 ## DCMA 14-Point (legacy)
 
-Authority: DCMA-EA PAM 200.1, *DCMA Earned Value Management System Program Analyst
+Authority: DCMA-EA PAM 200.1, *DCMA Earned Value Management System Program Analysis
 Pamphlet* (Oct 2012), section 4 (points 1-14, populations in 4.0), CPLI in 3.1.2.3 and BEI in
 3.1.2.4. Copy read: [DCMA-PAM-200-1.pdf](https://mail.mosaicprojects.com.au/PDF-Gen/DCMA-PAM-200-1.pdf).
 Each metric's `source` in `dcma.toml` cites its section. Sources in order of authority: PAM 200.1
@@ -268,19 +274,26 @@ no detail planning period (DCMA-08: every baseline start qualifies).
 | 5 | Hard constraints | MSO, MFO, SNLT, FNLT, mandatory | ≤ 5 % |
 | 6 | High float | > 44 wd; a task without a float stays in the base, counted in the note | ≤ 5 % |
 | 7 | Negative float | < 0; a task without a float stays in the base, counted in the note | 0 |
-| 8 | High duration | baseline duration > 44 wd (n/a without a baseline) | ≤ 5 % |
-| 9 | Invalid dates | incomplete tasks (§4.0, §4.9): forecast before / actual after the data date, by calendar day (`date_grain = "day"`; P6 compares timestamps) | 0 |
+| 8 | High duration | baseline duration > 44 wd; a task without one stays in the base, counted in the note; n/a without a baseline or when no open task has one | ≤ 5 % |
+| 9 | Invalid dates | incomplete tasks (§4.0, §4.9): forecast before / actual after the data date, by calendar day (`date_grain = "day"`; P6 compares timestamps); a blank forecast date is not judged, counted in the note | 0 |
 | 10 | Resources | duration but no hours, units or cost; n/a when the project has no assignment and no budgeted labour hours | 0 % |
-| 11 | Missed tasks | due by the data date (baseline finish, by calendar day); missed when finished, or forecast to finish, on a later calendar date or with a Finish Variance > 0 in working time (PAM's two criteria, "or") | ≤ 5 % |
+| 11 | Missed tasks | due by the data date (baseline finish, by calendar day); missed when finished, or forecast to finish, on a later calendar date or with a Finish Variance > 0 in working time (PAM's two criteria, "or"); a due task without a finish date is not judged, counted in the note | ≤ 5 % |
 | 12 | Critical path test | +600 wd on the first open activity of the longest path moves the finish as much | pass |
 | 13 | CPLI | (CPL + TF) / CPL, in working days of the project calendar; with a Must Finish By, CPL to the last open task and TF its late finish minus its finish; without one, CPL and TF both on the open finish milestone ending last, TF being its margin to its baseline finish, its constraints named in the note and not read (with a Must Finish By, n/a when the driver has no float; without one, n/a without a baseline, an open finish milestone or its baseline finish) | ≥ 0.95 |
 | 14 | BEI | completed (actual finish ≤ data date) / due (baseline finish ≤ data date), both by calendar day (PAM steps 2 and 5 use the same bound); tasks with no original duration out (PAM step 1) | ≥ 0.95 |
+
+**Logic and level of effort.** UNRESOLVED: §4.1 does not say whether a link to or from a level of effort is
+the logic of a task. DCMA-01 counts it, as predecessor and as successor.
+
+**Hit Task Percentage.** §3.1.2.4 compares the BEI with the Hit Task Percentage (tasks finished on or before
+their baseline date). xerscope does not compute it: it is not one of the 14 points of section 4, and DCMA-11
+(missed tasks) is the nearest figure.
 
 **Dates.** The pamphlet reasons in dates ("on or before 8/1/09, not after 8/1/09", §4.9): DCMA-09 and
 DCMA-11 compare the status date by calendar day, and DCMA-14 reads both its due and its completed
 tasks so (`date_grain = "day"` in `dcma.toml`). P6 keeps the timestamp (an actual at 12:00 is after a
 data date at 08:00), which is the rule default and what
-`p6.toml` uses. A missing total float (DCMA-06, 07, 13) is never read as 0: the task stays in the
+`p6.toml` uses. A missing total float (DCMA-06, 07, 13, DECM 06A211a) is never read as 0: the task stays in the
 population with a note, and the CPLI is n/a.
 
 **DCMA-10.** PAM §4.10 applies "If the contractor does resource load their schedule": a project with no
@@ -295,7 +308,7 @@ An anonymised copy has its costs set to 0, so a task loaded by cost alone reads 
 
 **DCMA-12.** n/a, as 06A401a, when the only open activities are milestones and level of effort: PAM
 §4.12 fails a slip that was introduced and did not arrive, and none can be introduced. Method: the first open activity of the longest path is lengthened by 600 wd, and the
-finish must move by as much (PAM §4.12 names "a task of the critical path"; the first open task and the lengthening are xerscope's choice). The
+finish must move by as much (PAM §4.12 names no task, its slip is "introduced into the schedule"; the first open task and the lengthening are xerscope's choice). The
 delayed activity ignores its expected finish, which would otherwise fix its early finish and absorb the
 slip. The move is read in working days of the delayed activity's calendar and, because the downstream path
 may run on calendars with other non-working days, also in calendar days against the delayed activity's own

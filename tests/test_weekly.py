@@ -1618,3 +1618,33 @@ def test_a_negative_budget_counts_in_the_curve_as_in_the_kpi():
     update = snap([todo("A"), todo("B")], data_date="2026-03-04 08:00")
     curve = pv_curve(baseline, update).set_index("date")["pv_cum_hr"]
     assert ev_point(update, baseline).pv_hr == pytest.approx(12.8) == curve[update.data_date]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("values", [{"2026-01-01": 1.0, "2026-01-08": None}, {"2026-01-01": None, "2026-01-08": None}])
+def test_health_wide_keeps_the_column_of_an_update_without_any_value(values):
+    """health_wide: one column per update. An update on which every check is n/a shows empty cells."""
+    from xerscope.analysis import builtin_standards
+    from xerscope.analysis.quality.checks import health_wide
+
+    standard = builtin_standards()["INTEGRITY"]
+    history = pd.DataFrame(
+        {"id": standard.metrics[0].id, "data_date": [pd.Timestamp(day) for day in values], "actual": values.values()}
+    )
+    table = health_wide(history, standard)
+    assert list(table.columns[2:]) == list(values)
+    assert (table.dtypes[2:] == "float64").all()
+
+
+@pytest.mark.oracle("property")
+def test_health_wide_orders_the_update_columns_by_status_date_beside_an_undated_file():
+    """health_wide: one column per dated update, oldest first. A file with no status date has no column and
+    does not move the others."""
+    from xerscope.analysis import builtin_standards
+    from xerscope.analysis.quality.checks import health_wide
+
+    standard = builtin_standards()["INTEGRITY"]
+    days = [pd.Timestamp("2026-01-05"), pd.Timestamp("2026-05-11"), pd.Timestamp("2027-02-01"), None]
+    history = pd.DataFrame({"id": standard.metrics[0].id, "data_date": days, "actual": 1.0})
+    table = health_wide(history, standard)
+    assert list(table.columns[2:]) == ["2026-01-05", "2026-05-11", "2027-02-01"]

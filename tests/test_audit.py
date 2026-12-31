@@ -129,6 +129,39 @@ def test_the_toml_block_is_written_as_the_standard_files_are():
     assert "§4.2" in block and "\\u" not in block
 
 
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("target", "limit_hours", "label"),
+    [
+        ("<= 1000000", 352, "<= 1000000%"),
+        ("<= 12.345678%", 352, "<= 12.345678%"),
+        ("<= 0.00001%", 1234567.5, "<= 0.00001%"),
+        ("< 5%", 1e20, "< 5%"),
+    ],
+)
+def test_the_toml_block_writes_a_number_in_full(target, limit_hours, label):
+    """A number of a standard loads back as itself: a target is written without an exponent (the form
+    parse_target reads), a number with every digit, and U+007F escaped (TOML 1.0.0, String: not allowed raw).
+    The sentences of the settings write the same numbers."""
+    import tomllib
+
+    from xerscope.analysis.quality.audit import toml_block
+    from xerscope.analysis.quality.explain import settings_lines
+    from xerscope.analysis.quality.standards import loads_standard
+
+    text = (
+        '[standard]\nid = "T"\nname = "t"\n[[metric]]\nid = "M"\nname = "m"\nrule = "p6_04_large_durations"\n'
+        f'description = "a\\u007Fb"\ntarget = "{target}"\nparams = {{ limit_hours = {limit_hours!r} }}\n'
+    )
+    metric = loads_standard(text).metrics[0]
+    assert metric.threshold_label == label
+    block = toml_block(metric)
+    assert "\x7f" not in block and tomllib.loads(block)
+    again = loads_standard('[standard]\nid = "T"\nname = "t"\n' + block).metrics[0]
+    assert again == metric and again.params == metric.params
+    assert "e+06" not in " ".join(settings_lines(metric))
+
+
 @pytest.mark.parametrize(
     ("target", "params", "message"),
     [

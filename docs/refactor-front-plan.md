@@ -22,7 +22,7 @@ executor).
 | P6c baseline domain by responsibility | Partial | `app/baseline_file.py`, `baseline_export.py`, `baselines.py`, `baseline_window.py`, `baseline_warnings.py`, `cache.py` exist. Differs from the specification: `_parse` and `_pmxml_index` stayed in `session.py`, `data_identity` is in `baselines.py`, `EV_BASIS_LABEL` in `session.py`, `_baseline_picker`, `_baseline_line`, `_renumbered_notice`, `_renumbered_counts` in `baseline_warnings.py` (not `state.py`), `_baselines_without_guid` no longer exists; the edges are `cache -> baselines` and `baseline_warnings -> cache, baseline_window` (`APP_EDGES`, `tests/test_architecture.py`) |
 | P6d pages import from the defining module | Done | `tests/test_architecture.py` `test_the_app_modules_import_one_way_and_the_pages_read_each_name_from_its_module` (only `streamlit_app` and the pages import `state`; no cycle) and `test_every_form_of_an_import_of_an_app_module_is_read` |
 | P7 no baseline rebuilt on rerun | Done | `tests/test_app_cache.py` `test_a_rerun_with_nothing_changed_builds_no_baseline_and_lists_the_folder_once`, `test_the_digest_of_the_uploaded_baseline_is_computed_once_when_it_is_held`, `test_a_series_change_reads_only_the_files_the_session_has_not_parsed` |
-| P7b cache policy | Partial | `session._parse` drops the least recently used file past 64, one at a time (`PARSED_KEPT`); no shared LRU helper; `builtin_standards` not cached |
+| P7b cache policy | Partial | `session._parse` drops the least recently used file past 64, one at a time (`PARSED_KEPT`); no shared LRU helper; the packaged standards are parsed once per process (`standards._packaged_standards`), the `XERSCOPE_STANDARDS` folder on each rerun |
 | P8 downloads and column builders | Done | `downloads.built_download`, `downloads.download_text`, `ui.count_columns`, `ui.number_columns`; one `st.download_button` in `app/` (`downloads.py`) |
 | P9a visual consistency | Done | `views/activity.py` removed (the task panel is `app/task_panel.py`, opened from the Gantt); `ui.need`, `ui.caveat`, `ui.SHIFT_WD_FORMAT`, `ui.SHIFT_WD_SENTENCE`; `first_forecast` and `slip_wd` in `ui.COLUMNS` |
 | P9b Audit default standard, one key | Done (option 2) | `views/audit.py` opens on P6; the keys `audit_std` and `health_std` stay separate, so a standard picked on one page does not move the other |
@@ -746,7 +746,7 @@ Gantt, Overview. `pages.json` and `standards.json` identical.
 **Problem.** Three per-session caching policies: `_parse` (`state.py:72-83`, dict cleared past 64:
 a 65-file series re-parses the whole series on the next rerun, `79-80`), `memo` (`1717-1741`, LRU
 of 128 keyed on `data_identity`), `hold`/`held` (`2015-2021`, one slot). `standards()` re-reads the
-TOML per rerun (LD-04). A superseded `ScoreJob` thread is never joined (LD-09).
+TOML of `XERSCOPE_STANDARDS` per rerun (LD-04). A superseded `ScoreJob` thread is never joined (LD-09).
 
 **Options.**
 1. `_lru(name, size)` under `_parse` (key `("parse", name, digest, project_id)`, no identity

@@ -123,7 +123,7 @@ def int_04_relationship_loops(context) -> RuleOutput:
     Counts: in a loop / tasks
     Excludes: tasks downstream of a loop, level of effort (its links are not part of the network).
 
-    Mirrors the P6 log error 'Tasks that have invalid relationship loops'. The loops are read from
+    Mirrors the P6 log error 'Activities that have invalid relationship loops'. The loops are read from
     the links alone (analysis/schedule/cpm.py: loop_members), on the network the CPM schedules: a file the
     engine refuses for another reason (no date, a lag out of range) has its loops counted all the same.
     """
@@ -139,7 +139,7 @@ def int_05_without_predecessors_or_successors(context) -> RuleOutput:
     """Tasks without a predecessor or a successor.
     Counts: without logic / tasks
 
-    Mirrors the P6 log warnings 'Tasks without predecessors' and 'Tasks without successors': the
+    Mirrors the P6 log warnings 'Activities without predecessors' and 'Activities without successors': the
     raw list, every task (completed, started, milestones, level of effort) with no relationship in
     that direction; a relationship to another project counts. P6-01 applies the Check Schedule exclusions.
     """
@@ -159,8 +159,8 @@ def int_06_actual_date_after_data_date(context) -> RuleOutput:
     """Tasks with an actual date after the status date.
     Counts: with an actual date after the status date / tasks
 
-    Mirrors the P6 log warning 'Tasks with actual date later than status date': any actual start or actual
-    finish later than the status date, every task (level of effort and milestones included). P6-10b
+    Mirrors the P6 log warning 'Activities with actual date later than data date' (EPPM help): any actual start
+    or actual finish later than the status date, every task (level of effort and milestones included). P6-10b
     reads the same dates with the Check Schedule exclusions (06A506a for DECM).
     """
     data_date = context.snapshot.data_date
@@ -197,7 +197,7 @@ def int_07_unsatisfied_constraints(context) -> RuleOutput:
     Counts: unsatisfied / constrained
     Excludes: completed tasks, level of effort, start constraints of started tasks.
 
-    xerscope's reading of the P6 log exception 'Tasks with unsatisfied constraints', not confirmed
+    xerscope's reading of the P6 log exception 'Activities with unsatisfied constraints', not confirmed
     against a P6 log: the recalculated early start (or finish) must be on the required side of the
     constraint date (Start on or before: not later; Start on or after: not earlier; Start on, Finish on,
     Mandatory start and finish: equal). Primary and secondary constraints are both read. Compared in
@@ -248,7 +248,7 @@ def int_08_unsatisfied_relationships(context) -> RuleOutput:
     Excludes: level of effort, relationships to other projects, relationships with a lead (negative lag),
         relationships whose successor end is an actual date.
 
-    xerscope's reading of the P6 log exception 'Tasks with unsatisfied relationships'. The
+    xerscope's reading of the P6 log exception 'Activities with unsatisfied relationships'. The
     successor end the relationship bounds (start for FS / SS, finish for FF / SF) must be a recalculated
     date: an actual date there is out-of-sequence progress, which the log lists under its own warning
     and not here (P6 Professional 26.8 log, tests/test_p6_checksched.py). The predecessor is read at its

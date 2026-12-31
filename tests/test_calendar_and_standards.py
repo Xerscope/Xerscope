@@ -460,3 +460,18 @@ def test_a_standard_with_an_upper_bound_no_rule_reads_is_refused():
 def test_a_malformed_blob_of_exceptions_alone_is_refused_as_beside_a_week():
     with pytest.raises(XerError, match="CALENDAR K .*malformed exception date"):
         _from_row(clndr_data=_blob("(0||Exceptions()((0||0(d|abc)())))"))
+
+
+@pytest.mark.oracle("property")
+def test_the_packaged_standards_are_parsed_once_per_process(monkeypatch):
+    """They do not change while the process runs (docs/refactor-front-plan.md, P7b): a later call parses
+    nothing, and what a caller adds to or drops from its dict stays its own."""
+    from xerscope.analysis.quality import standards
+
+    builtin_standards().pop("P6")
+
+    def refuse(*args):
+        raise AssertionError("parsed again")
+
+    monkeypatch.setattr(standards, "parse_standard", refuse)
+    assert set(builtin_standards()) == {"DCMA", "DECM", "INTEGRITY", "P6"}

@@ -17,14 +17,17 @@ from ...schedule.populations import (
     constrained_by,
     flagged_activities,
     flagged_relationships,
+    forecast_blank,
     has_driving_predecessor,
     has_driving_successor,
     has_predecessor_in_project,
     has_successor_in_project,
     lag_flagged,
     links_between,
+    not_judged_note,
     open_end_reason,
     predecessors_ahead,
+    successors_elsewhere_note,
     with_baseline,
     without,
 )
@@ -63,8 +66,7 @@ def _open_not_loe(context) -> Funnel:
 def _without_float_note(activities) -> str:
     """A task with no total float (never scheduled, or blank in the export) is neither above nor below a
     limit: it is not judged, and stays in the denominator. Said, so the reader sees the count."""
-    missing = int(activities["total_float_hr_cnt"].isna().sum())
-    return f"{missing} task(s) without total float: not judged, still counted" if missing else ""
+    return not_judged_note(activities["total_float_hr_cnt"].isna(), "total float")
 
 
 def _links(context) -> Funnel:
@@ -72,11 +74,12 @@ def _links(context) -> Funnel:
 
 
 def _external_links_note(context, relationships) -> str:
-    """Which links from other projects the relationship checks hold. A link from another project of the
+    """Which links with other projects the relationship checks hold. A link from another project of the
     file is in ``relationships`` (its predecessor named ``[ext]<task_id>``) and is counted; one from a
-    project not in the file is dropped by the model. The same project can thus give two denominators
-    depending on the export; how P6 counts external links is not documented (UNRESOLVED,
-    docs/standards.md)."""
+    project not in the file is dropped by the model; one to a successor in another project is not read.
+    P6 EPPM 46287-46290: "Only a subset of all the internal and external links in the open projects are
+    checked"; the Professional help does not say. UNRESOLVED: the direction and closed projects in P6
+    Professional (docs/standards.md)."""
     counted = int(relationships["is_external"].astype(bool).sum())
     dropped = context.snapshot.external_links_dropped
     parts = []
@@ -84,6 +87,8 @@ def _external_links_note(context, relationships) -> str:
         parts.append(f"{counted} link(s) from another project of the file: counted")
     if dropped:
         parts.append(f"{dropped} link(s) from a project not in the file: not counted")
+    if outbound := successors_elsewhere_note(context.snapshot.activities, "activity(ies)"):
+        parts.append(outbound)
     return "; ".join(parts)
 
 
@@ -301,7 +306,7 @@ def p6_10a_invalid_progress_before(context) -> RuleOutput:
 
     101248: not started, start before the status date; in progress, remaining early start before it.
     P6 Professional 26.8 reports this half of Invalid Progress Dates on its own line, "Invalid Progress
-    Before Status Date", with its own target (tests/test_p6_checksched.py)"""
+    Before Data Date", with its own target (tests/test_p6_checksched.py)"""
     data_date = context.snapshot.data_date
     if data_date is None:
         return RuleOutput(note="no status date")
@@ -316,11 +321,10 @@ def p6_10a_invalid_progress_before(context) -> RuleOutput:
     # the early start, which a non-P6 export may leave at the actual start: said, not changed.
     in_progress = activities["is_started"] & ~activities["is_complete"]
     without_restart = int((in_progress & activities["restart_date"].isna()).sum())
-    note = (
-        f"{without_restart} in-progress task(s) without a remaining early start: early start read"
-        if without_restart
-        else ""
-    )
+    note = not_judged_note(forecast_blank(activities, start_only=True), "a forecast date")
+    if without_restart:
+        fallback = f"{without_restart} in-progress task(s) without a remaining early start: early start read"
+        note = "; ".join(filter(None, [note, fallback]))
     return RuleOutput(
         flagged_activities(flagged, reason="forecast before status date"),
         len(flagged),
@@ -339,7 +343,7 @@ def p6_10b_invalid_progress_after(context) -> RuleOutput:
 
     101248: in progress, actual start after the status date; completed, actual finish after it. P6
     Professional 26.8 reports this half of Invalid Progress Dates on its own line, "Invalid Progress
-    After Status Date", with its own target (tests/test_p6_checksched.py)"""
+    After Data Date", with its own target (tests/test_p6_checksched.py)"""
     data_date = context.snapshot.data_date
     if data_date is None:
         return RuleOutput(note="no status date")
@@ -433,7 +437,7 @@ def p6_15_out_of_sequence(context) -> RuleOutput:
     Counts: out of sequence / tasks
     One row per task and predecessor, as P6 lists them; the count is of tasks.
 
-    P6 Professional report: 'Tasks which are completed or in-progress before their predecessors'.
+    P6 Professional report: 'Activities which are completed or in-progress before their predecessors'.
     Report R1 lists pairs and counts tasks once: each started task has an FS
     predecessor not completed at the status date; started tasks whose predecessor finished late but
     before the status date are not listed. SS: predecessor not started. UNRESOLVED: FF and SF"""
@@ -459,14 +463,15 @@ def p6_16_dangling_start(context, ignore_in_progress: bool = True) -> RuleOutput
         'Ignore in-progress activities' is off; the others stay in the denominator.
     A task with no predecessor at all is the Logic check's, not this one's.
 
-    P6 Professional report: 'Tasks with start dates that are not driven by predecessors', against the
+    P6 Professional report: 'Activities with start dates that are not driven by predecessors', against the
     total of tasks; the report lists a task without any predecessor under Logic only. Read as:
     predecessors exist, none of them FS or SS. ``ignore_in_progress``: 113174 'Ignore in-progress
     activities for dangling start activities', checked in R1; Oracle documents no default. Read as: the
     task leaves the numerator, not the denominator. Milestones are out: the report shows 0 for milestones
     with FF / SS logic only. UNRESOLVED: completed tasks are never counted, a reading no Oracle text
-    states. UNRESOLVED: a predecessor in another project is not read here (P6-01 lets it pass, 46291);
-    Oracle (113174, 101496) does not say how Dangling Start treats it"""
+    states. UNRESOLVED: a predecessor in another project of the file is read by its type, one from a project
+    not in the file is not read (P6-01 lets it pass, 46291); Oracle (113174, 101496) does not say how
+    Dangling Start treats them"""
     funnel = _activities(context)
     activities = funnel.rows
     relationships = context.snapshot.relationships
@@ -489,7 +494,7 @@ def p6_17_dangling_finish(
         dialog options leave out; the others stay in the denominator.
     A task with no successor at all is the Logic check's, not this one's.
 
-    P6 Professional report: 'Tasks with finish dates that do not drive successors', against the total
+    P6 Professional report: 'Activities with finish dates that do not drive successors', against the total
     of tasks; a task without any successor is listed under Logic only. Read as: successors
     exist, none of them FS or FF. ``ignore_soft_constraints`` / ``ignore_hard_constraints``: 113174
     'Ignore activities with soft constraints' (Start On, Start On or After, Start On or Before, Finish On,

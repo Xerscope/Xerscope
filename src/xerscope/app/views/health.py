@@ -254,7 +254,7 @@ def show_flagged(result, flagged: pd.DataFrame, explanation, snapshot, sources: 
         return
     count = len(result.flagged)
     shown = "" if len(flagged) == count else f"{len(flagged)} asked for, of "
-    st.markdown(f"**{explanation.flagged_label}** · {shown}{count} {noun(explanation.subject, count)}")
+    st.markdown(f"**{explanation.flagged_label}** · {shown}{count} {noun(explanation.listed, count)}")
     if flagged.empty:
         return
     ui.table(

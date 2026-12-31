@@ -22,7 +22,7 @@ import pandas as pd
 from ..schedule.populations import ACTIVITY_COLS, LINK_COLS, Funnel, Step, flagged_activities, flagged_relationships
 from .checks import CheckResult
 from .rules import ALLOWED, RULES, Names
-from .standards import Metric, parse_target
+from .standards import Metric, number_text, parse_target
 
 LINK_KEY = ["pred_code", "succ_code", "type"]
 
@@ -296,10 +296,12 @@ def _toml_value(value) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, (int, float)):
-        return f"{value:g}"
+        # past 64 bits a whole number is refused on load: kept a float, with its exponent
+        return repr(float(value)) if abs(value) >= 2**63 else number_text(value)
     if isinstance(value, (list, tuple)):
         return "[" + ", ".join(_toml_value(item) for item in value) + "]"
-    return json.dumps(str(value), ensure_ascii=False)  # a JSON string is a TOML basic string; the file is UTF-8
+    # a JSON string is a TOML basic string (the file is UTF-8), but for U+007F, which TOML wants escaped
+    return json.dumps(str(value), ensure_ascii=False).replace("\x7f", "\\u007F")
 
 
 def toml_block(metric: Metric) -> str:

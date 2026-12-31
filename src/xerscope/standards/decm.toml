@@ -1,8 +1,8 @@
 # DCMA EVMS Compliance Metrics (DECM) — Guideline 6 (schedule), EVMS Test Metric
 # Specification v8.0 (21 Aug 2025).
 #
-# Only the automated tests an XER can answer. Not here: 06A301a (vertical traceability:
-# needs the parent/child baseline of a summary schedule), 06I101b and 06I201a (schedule
+# Only the tests an XER can answer; 06A401a and 06A211a are "Manual" on their sheets. Not here:
+# 06A301a (vertical traceability: needs the parent/child baseline of a summary schedule), 06I101b and 06I201a (schedule
 # margin and schedule visibility tasks: need your coding convention for them).
 # 06A211a samples high-float activities for a documented rationale: xerscope lists them
 # (target "info"); the rationale review is yours.
@@ -10,7 +10,8 @@
 # DECM vocabulary -> P6: status date = data date (IPMR DID DI-MGMT-81861 §3.7.1.3.5.13: "The
 # progress line is the date on which the schedule is statused, also known as "time-now," "data
 # date," or "status date.""; 06A506c assumption 2 uses the IMS status date, not the period end);
-# incomplete = no actual finish; summary task = WBS summary activity; hard constraints
+# incomplete = no actual finish, read from the status (complete or not), and un-started likewise;
+# summary task = WBS summary activity; hard constraints
 # (Primavera) = Mandatory Start / Mandatory Finish. Each sheet's comparator is applied to the data
 # date as written: 06A506a "after" is > data date, 06A506b "on or before" is <= data date.
 # Each metric's source cites the specification sheet.
@@ -85,7 +86,7 @@ description = "Relationships whose successor started or finishes before the logi
 rule = "decm_06a212a_out_of_sequence"
 unit = "count"
 target = "<= 0"
-source = "06A212a v8.0 (8/21/2025): block 6 \"X = Count of out of sequence conditions\", block 7 \"X = 0\" (a count, not the X/Y <= 1% of the SSI index page); LOE predecessors kept, the sheet does not set them apart (UNRESOLVED, also counted by 06A210a); FS (S.AS|S.FS) < P.FF, SS (S.AS|S.FS) < P.FS, FF (S.AF|S.FF) < P.FF, SF (S.AF|S.FF) < P.FS"
+source = "06A212a v8.0 (8/21/2025): block 6 \"X = Count of out of sequence conditions\", block 7 \"X = 0\" (a count, not the X/Y <= 1% of the SSI index page); LOE predecessors kept, the sheet does not set them apart (UNRESOLVED, also counted by 06A210a); FS (S.AS|S.FS) < P.FF, SS (S.AS|S.FS) < P.FS, FF (S.AF|S.FF) < P.FF, SF (S.AF|S.FF) < P.FS; dates compared on the clock, the sheet naming no calendar, and the note counts the links flagged with no working time between the two dates on the predecessor's calendar"
 
 [[metric]]
 id = "06A401a"
@@ -110,7 +111,7 @@ source = "06A501a: X/Y <= 5%, summaries excluded"
 id = "06A504a"
 group = "Baseline, forecast and actual dates"
 name = "Actual starts changed"
-description = "Actual start different from the previous update's"
+description = "Actual start different from the one of the update a status period (28 days) earlier"
 rule = "decm_06a504a_actual_starts_changed"
 params = { status_period_days = 28 }  # calendar days between the two updates compared
 target = "<= 10%"
@@ -120,7 +121,7 @@ source = "06A504a: X/Y <= 10%, Y = tasks with an actual start in the previous up
 id = "06A504b"
 group = "Baseline, forecast and actual dates"
 name = "Actual finishes changed"
-description = "Actual finish different from the previous update's"
+description = "Actual finish different from the one of the update a status period (28 days) earlier"
 rule = "decm_06a504b_actual_finishes_changed"
 params = { status_period_days = 28 }  # calendar days between the two updates compared
 target = "<= 10%"
@@ -156,8 +157,8 @@ source = "06A506a: X/Y <= 5%, Y = tasks with an actual start"
 [[metric]]
 id = "06A506b"
 group = "Baseline, forecast and actual dates"
-name = "Forecast dates before the status date"
-description = "Incomplete tasks with a forecast start or finish before the status date"
+name = "Forecast dates on or before the status date"
+description = "Incomplete tasks with a forecast start or finish on or before the status date"
 rule = "decm_06a506b_forecast_dates_before_status_date"
 unit = "count"
 target = "<= 0"
@@ -171,4 +172,4 @@ description = "Forecasts that moved with the status date over two monthly update
 rule = "decm_06a506c_riding_status_date"
 params = { status_period_days = 28, riding_window_wd = 3, remaining_tolerance_wd = 2 }  # calendar days; working days; working days
 target = "<= 1%"
-source = "06A506c v8.0: X/Y <= 1%; start within 3 wd of the status date in both updates (the sheet's \"(5 calendar days)\" restates the 3 working days), or remaining duration within +/- 2 wd (block 10, step 4); Y = every incomplete task and milestone, LOE and those absent from the earlier update included (blocks 6 and 10.1)"
+source = "06A506c v8.0: X/Y <= 1%; start within 3 wd of the status date in both updates (the sheet's \"(5 calendar days)\" restates the 3 working days), or, for work with an actual start on or before the earlier status date, remaining duration within +/- 2 wd (block 10, step 4); a forecast start or finish before its status date is not counted (9.4); Y = every incomplete task and milestone, LOE and those absent from the earlier update included (blocks 6 and 10.1)"

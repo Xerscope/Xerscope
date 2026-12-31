@@ -331,3 +331,20 @@ def test_no_packaged_check_prints_a_number_its_status_contradicts():
         != metric.evaluate(scale[metric.unit] * k / n)
     ]
     assert contradicted == []
+
+
+@pytest.mark.oracle("property")
+def test_an_item_named_like_another_metric_id_is_a_criterion_of_its_own():
+    """docs/formulas.md 1.6: a criterion is one metric, or the metrics that share an ``item``. X-1 (item "X-2",
+    fails) and X-2 (no item, passes) share no item: 1 passed of 2."""
+    body = "".join(
+        f'[[metric]]\nid = "{name}"\nname = "m"\nrule = "constraints"\nparams = {{ types = ["CS_MANDSTART"] }}\n'
+        f"{extra}\n"
+        for name, extra in (("X-1", 'item = "X-2"'), ("X-2", ""))
+    )
+    standard = loads_standard('[standard]\nid = "T"\nname = "t"\n' + body)
+    fails, passes = (
+        CheckResult(metric, status) for metric, status in zip(standard.metrics, ("fail", "pass"), strict=True)
+    )
+    score = standard_score([fails, passes])
+    assert (score.passed, score.evaluated, score.failed_ids) == (1, 2, ("X-2 (X-1)",))

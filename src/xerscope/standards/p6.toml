@@ -59,7 +59,7 @@ source = "101248 and 113176 (P6 Professional help, Soft Constraints): Start on o
 id = "P6-04"
 group = "Inflexibility and Inefficiency"
 name = "Large Durations"
-description = "Activities that have a remaining duration greater than 352 hours"
+description = "Activities that have a remaining duration greater than x hours (limit_hours)"
 rule = "p6_04_large_durations"
 params = { limit_hours = 352 }  # the dialog's "x", in hours
 target = "< 5%"
@@ -69,7 +69,7 @@ source = "101248: completed, WBS summary and LOE not included; milestones also o
 id = "P6-05"
 group = "Inflexibility and Inefficiency"
 name = "Long Lags"
-description = "Relationships with a lag duration greater than 352 hours"
+description = "Relationships with a lag duration greater than x hours (limit_hours)"
 rule = "p6_05_long_lags"
 params = { limit_hours = 352 }  # the dialog's "x", in hours
 target = "< 5%"
@@ -79,7 +79,7 @@ source = "101248 (P6 Professional help, Long Lags) and 46288: links between two 
 id = "P6-06"
 group = "Inflexibility and Inefficiency"
 name = "Large Float"
-description = "Activities with total float greater than 352 hours"
+description = "Activities with total float greater than x hours (limit_hours)"
 rule = "p6_06_large_float"
 params = { limit_hours = 352 }  # the dialog's "x", in hours
 target = "< 1%"
@@ -161,7 +161,7 @@ name = "BEI"
 description = "Baseline Execution Index"
 rule = "p6_13_bei"
 target = "> 0.95"
-source = "101248 reads 'baseline activities calculated to finish before the data date', but a P6 Professional Check Schedule report (R1) divides by every baseline activity, whatever its finish date (target shown as > 0.95). The report wins. Milestones, WBS summary and LOE not included on either side. A P6 Professional 26.8 report on a shareable synthetic project (tests/test_p6_checksched.py) shows the same: BEI 1 / 12, every non-milestone activity, where 3 were due by the data date"
+source = "101248 reads \"baseline activities calculated to finish before the open project's data date\", but a P6 Professional Check Schedule report (R1) divides by every baseline activity, whatever its finish date (target shown as > 0.95). The report wins. Milestones, WBS summary and LOE not included on either side. A P6 Professional 26.8 report on a shareable synthetic project (tests/test_p6_checksched.py) shows the same: BEI 1 / 12, every non-milestone activity, where 3 were due by the data date"
 
 [[metric]]
 id = "P6-14"

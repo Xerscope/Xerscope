@@ -3739,6 +3739,25 @@ def test_the_audit_settings_are_read_as_text_not_as_dates(app):
     assert kinds == {"setting": "text", "now": "text", "default": "text", "accepts": "text"}
 
 
+@pytest.mark.oracle("characterization")
+def test_the_audit_says_the_settings_in_use_above_the_calculation_sheet(app):
+    """The sheet of a built-in check is written for P6's shipped settings (x = 352 h); the line above it gives
+    those the page audits, here another x."""
+    app.switch_page("views/audit.py").run()
+    app.selectbox(key="audit_check:P6").set_value("P6-04").run()
+    _ok(app)
+
+    def line() -> str:
+        said = [_shown(c.value) for c in app.caption if "settings as shipped" in c.value]
+        assert len(said) == 1
+        return said[0]
+
+    assert "remaining duration > 352 hours" in line() and "< 5 %" in line()
+    next(number for number in app.number_input if number.label == "limit_hours").set_value(100.0).run()
+    _ok(app)
+    assert "remaining duration > 100 hours" in line()
+
+
 @pytest.fixture
 def float_audit(sample_dir, tmp_path, monkeypatch):
     """The Audit page on CUS-06 of the template standard: rule "float", op ">", 30 days, target <= 10%."""

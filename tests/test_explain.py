@@ -1,13 +1,15 @@
 """The calculation shown next to each check must restate the result, never contradict it."""
 
+import typing
 from dataclasses import replace
 
+import pandas as pd
 import pytest
 
 from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_metric, run_standard
-from xerscope.analysis.quality.explain import explain, fmt_value
-from xerscope.analysis.quality.rules import RULES
-from xerscope.analysis.quality.standards import loads_standard, template_text
+from xerscope.analysis.quality.explain import explain, fmt_value, noun, settings_lines
+from xerscope.analysis.quality.rules import RULES, is_read
+from xerscope.analysis.quality.standards import Metric, loads_standard, template_text
 
 
 @pytest.fixture(scope="module")
@@ -191,3 +193,83 @@ def test_the_recency_example_of_the_spi_window_help_is_right():
     assert "gives 0.76 here and 0.77 with the weights" in SPI_WINDOW_READING
     assert f"{abs(figures[2] - figures[0]):.2f}" == "0.03" and f"{abs(figures[3] - figures[1]):.2f}" == "0.12"
     assert "moves by 0.03 here, by 0.12 with the weights" in SPI_WINDOW_READING
+
+
+def _other_values(rule_name: str, name: str, default) -> list:
+    """Every other value of a flag or an option, and another number: what a standard may set."""
+    hint = typing.get_type_hints(RULES[rule_name].fn).get(name)
+    if typing.get_origin(hint) is typing.Literal:
+        return [choice for choice in typing.get_args(hint) if choice != default]
+    if hint is bool:
+        return [not default]
+    return [default + 7] if hint in (float, int) else []
+
+
+@pytest.mark.oracle("property")
+def test_every_flag_option_and_number_of_a_rule_changes_its_sentences():
+    """A setting that can change a count is said before the reader compares it (engineering-standards: every
+    number traced to a named population): for each rule of the registry, another value of a flag, an option
+    or a number gives other sentences. ``value_max`` is read with "between" only (rules.is_read)."""
+    silent = []
+    for name, rule in RULES.items():
+        for parameter, default in rule.params.items():
+            said = settings_lines(Metric("M", "m", "s", name))
+            for value in _other_values(name, parameter, default):
+                changed = Metric("M", "m", "s", name, params={parameter: value})
+                if is_read(parameter, {**rule.params, **changed.params}) and settings_lines(changed) == said:
+                    silent.append((name, parameter, value))
+    assert silent == [], silent
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("columns", "listed"),
+    [
+        (["task_code", "task_name"], "activities"),
+        (["pred_code", "succ_code"], "relationships"),
+        (["taskrsrc_id", "task_code", "resource"], "assignments"),  # INT-03: two assignments may be of one task
+        (["task_code", "predecessor", "type"], "pairs"),  # P6-15: one row per task and predecessor
+    ],
+)
+def test_the_list_is_named_after_its_rows(results, columns, listed):
+    """The title above the flagged list counts its rows, so it names what one row is."""
+    result = replace(results[0], flagged=pd.DataFrame(columns=columns))
+    assert explain(result).listed == listed
+    assert noun(listed, 1) == listed.replace("ies", "y").removesuffix("s")
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("settings", "label"),
+    [
+        ({"type": "SF"}, "Relationships not of type SF"),
+        ({"type": "SF", "listed": "of_type"}, "Relationships of type SF"),
+        ({"zero_lag": True}, "Relationships not of type FS with a zero lag"),
+    ],
+)
+def test_a_relationship_type_list_is_labelled_as_it_is_listed(store, settings, label):
+    """``listed = "of_type"`` lists the links of the type: the label does not say "another type"."""
+    metric = Metric("M", "m", "s", "relationship_type", params=settings)
+    assert explain(run_metric(metric, AnalysisContext(store.latest))).flagged_label == label
+
+
+@pytest.mark.oracle("standard")
+def test_the_06a506c_setting_sentence_says_both_conditions_of_the_sheet():
+    """06A506c v8.0: block 10 step 4 reads the remaining duration of work started by the earlier status date;
+    block 9.4 does not count a forecast before its status date."""
+    said = settings_lines(builtin_standards()["DECM"]["06A506c"])
+    assert (
+        "Rides when the start is within 3 working days of the status date in both updates, or, for work started "
+        "on or before the earlier status date, the remaining duration moved by at most 2 working days; a "
+        "forecast before its status date is not counted."
+    ) in said
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("forecast_setting", [{"include_data_date": True}, {"in_progress": "start"}])
+def test_a_rule_reading_actual_dates_only_says_nothing_of_forecasts(forecast_setting):
+    """invalid_dates with kind = "actual" counts no forecast, whatever the forecast settings say."""
+    metric = Metric("M", "m", "s", "invalid_dates", params={"kind": "actual", **forecast_setting})
+    said = settings_lines(metric)
+    assert "Only actual dates are read." in said
+    assert not any("forecast" in line or "early start" in line for line in said)

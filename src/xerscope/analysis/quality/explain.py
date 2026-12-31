@@ -18,11 +18,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+import pandas as pd
+
 from ...xer import Snapshot
 from ...xer.model import CONSTRAINT
 from ..schedule.populations import EXCLUSIONS
 from .checks import CheckResult, fmt_value
 from .rules import EXEMPT, RULES, Rule
+from .standards import number_text
 
 LINKS_TEXT = {
     "all": "all relationships",
@@ -43,13 +46,22 @@ class Explanation:
     population: list[str] = field(default_factory=list)
     parameters: list[tuple[str, str, str]] = field(default_factory=list)  # (name, value, origin)
     flagged_label: str = "Flagged items"
-    subject: str = "activities"
+    subject: str = "activities"  # what the check counts
+    listed: str = "activities"  # what one row of the flagged list is
     baseline: str = ""  # the baseline the result was computed on, when the check depends on one
 
 
+_SINGULAR = {
+    "activities": "activity",
+    "relationships": "relationship",
+    "assignments": "assignment",
+    "pairs": "pair",
+}
+
+
 def noun(subject: str, n: int) -> str:
-    """'activities' / 'relationships', singular when n == 1."""
-    return subject if n != 1 else {"activities": "activity", "relationships": "relationship"}.get(subject, subject)
+    """'activities' / 'relationships' / 'assignments' / 'pairs', singular when n == 1."""
+    return subject if n != 1 else _SINGULAR.get(subject, subject)
 
 
 def _target(metric) -> str:
@@ -57,7 +69,7 @@ def _target(metric) -> str:
         return ""
     if metric.unit == "pass/fail":
         return "pass"
-    return f"{OP_TEXT[metric.comparator]} {metric.threshold:g}{' %' if metric.unit == '%' else ''}"
+    return f"{OP_TEXT[metric.comparator]} {number_text(metric.threshold)}{' %' if metric.unit == '%' else ''}"
 
 
 def _show(value) -> str:
@@ -99,18 +111,54 @@ def _flag_line(rule: Rule, params: dict) -> list[str]:
     what = MEASURE_TEXT.get(rule.name, "value").format(**params)
     unit = params.get("unit", "")
     if params["op"] == "between":
-        band = f"Flagged when {what} is from {params['value']:g} to {params['value_max']:g} {unit}".rstrip()
+        low, high = number_text(params["value"]), number_text(params["value_max"])
+        band = f"Flagged when {what} is from {low} to {high} {unit}".rstrip()
         return [band + " (both included)."]
     comparison = OP_TEXT.get(params["op"], params["op"])
     if unit == "project_pct":
-        return [f"Flagged when {what} {comparison} {params['value']:g} % of the project's working hours."]
-    return [f"Flagged when {what} {comparison} {params['value']:g} {unit}".rstrip() + "."]
+        return [f"Flagged when {what} {comparison} {number_text(params['value'])} % of the project's working hours."]
+    return [f"Flagged when {what} {comparison} {number_text(params['value'])} {unit}".rstrip() + "."]
 
 
 def _no_resource_notes(params: dict) -> list[str]:
+    notes = []
     if params.get("kind") == "labour_units":
-        return ["Loaded means budgeted labour units above zero, not any assignment."]
-    return []
+        notes.append("Loaded means budgeted labour units above zero, not any assignment.")
+    if not params.get("expenses_count", True):
+        notes.append("An expense does not count as a resource.")
+    return notes
+
+
+def _missing_logic_notes(params: dict) -> list[str]:
+    notes = []
+    if not params.get("external_passes", True):
+        notes.append("A link to another project does not count as a predecessor or a successor.")
+    if params.get("dangling"):
+        notes.append(
+            "A start no FS or SS predecessor drives, and a finish that drives no FS or FF successor, count too."
+        )
+    return notes
+
+
+def _dangling_notes(params: dict) -> list[str]:
+    if params.get("end") == "start":
+        return ["Dangling start: predecessors, none of them FS or SS. Started tasks are left out."]
+    return ["Dangling finish: successors, none of them FS or FF."]
+
+
+def _constraints_notes(params: dict) -> list[str]:
+    if params.get("ignore_start_when_started", True):
+        return []
+    return ["A start constraint counts on a started task too."]
+
+
+def _dangling_start_notes(params: dict) -> list[str]:
+    return [] if params.get("ignore_in_progress", True) else ["'Ignore in-progress activities' is off."]
+
+
+def _dangling_finish_notes(params: dict) -> list[str]:
+    options = {"ignore_soft_constraints": "soft", "ignore_hard_constraints": "hard"}
+    return [f"'Ignore activities with {kind} constraints' is on." for key, kind in options.items() if params.get(key)]
 
 
 def _relationship_type_notes(params: dict) -> list[str]:
@@ -122,13 +170,30 @@ def _relationship_type_notes(params: dict) -> list[str]:
 
 
 def _invalid_dates_notes(params: dict) -> list[str]:
+    notes = []
+    if params.get("kind", "both") != "both":
+        notes.append(f"Only {params['kind']} dates are read.")
+    if params.get("denominator") == "started":
+        notes.append("Checked = the tasks of the population with an actual start.")
+    if params.get("kind") != "actual":
+        notes += _forecast_date_notes(params)
+    return notes
+
+
+def _forecast_date_notes(params: dict) -> list[str]:
+    notes = []
+    if params.get("include_data_date"):
+        notes.append("A forecast date on the status date is flagged too.")
     if params.get("in_progress") == "start":
-        return ["An in-progress task is flagged when its remaining early start is before the status date."]
-    return []
+        notes.append("An in-progress task is flagged when its remaining early start is before the status date.")
+    return notes
 
 
 def _late_vs_baseline_notes(params: dict) -> list[str]:
     notes = ["Variance is working time on the task's calendar, as P6's Finish Variance: negative = late."]
+    if params.get("tolerance_hours"):
+        allowed = number_text(params["tolerance_hours"])
+        notes.append(f"A finish late by {allowed} working hours or less is not counted.")
     if params.get("no_baseline") == "planned":
         notes.append("A task with no baseline finish is late when its finish is later than its planned finish.")
     return notes
@@ -148,15 +213,15 @@ def _bei_notes(params: dict) -> list[str]:
 
 def _limit_note(measure: str, key: str, unit: str) -> Callable[[dict], list[str]]:
     """'Flagged when <measure> > <limit> <unit>.' for the built-in checks with an x threshold."""
-    return lambda params: [f"Flagged when {measure} > {params[key]:g} {unit}."]
+    return lambda params: [f"Flagged when {measure} > {number_text(params[key])} {unit}."]
 
 
 def _slip_notes(params: dict) -> list[str]:
-    return [f"The first open critical task is delayed by {params['slip_days']:g} working days."]
+    return [f"The first open critical task is delayed by {number_text(params['slip_days'])} working days."]
 
 
 def _status_period_notes(params: dict) -> list[str]:
-    return [f"Compared with the latest update at least {params['status_period_days']:g} days older."]
+    return [f"Compared with the latest update at least {number_text(params['status_period_days'])} days older."]
 
 
 def _changed_date_notes(reported: str) -> Callable[[dict], list[str]]:
@@ -171,9 +236,10 @@ def _changed_date_notes(reported: str) -> Callable[[dict], list[str]]:
 def _riding_notes(params: dict) -> list[str]:
     return [
         *_status_period_notes(params),
-        f"Rides when the start is within {params['riding_window_wd']:g} working days of the status date"
-        f" in both updates, or the remaining duration moved by at most"
-        f" {params['remaining_tolerance_wd']:g} working days.",
+        f"Rides when the start is within {number_text(params['riding_window_wd'])} working days of the status date"
+        " in both updates, or, for work started on or before the earlier status date, the remaining duration moved"
+        f" by at most {number_text(params['remaining_tolerance_wd'])} working days; a forecast before its status"
+        " date is not counted.",
     ]
 
 
@@ -203,6 +269,11 @@ NOTES: dict[str, Callable[[dict], list[str]]] = {
     "decm_06a504b_actual_finishes_changed": _changed_date_notes("finished"),
     "decm_06a506c_riding_status_date": _riding_notes,
     "relationship_type": _relationship_type_notes,
+    "missing_logic": _missing_logic_notes,
+    "dangling": _dangling_notes,
+    "constraints": _constraints_notes,
+    "p6_16_dangling_start": _dangling_start_notes,
+    "p6_17_dangling_finish": _dangling_finish_notes,
     "no_resource": _no_resource_notes,
     "on_data_date": _date_grain_notes,
     "invalid_dates": _invalid_dates_notes,
@@ -279,6 +350,23 @@ def _verdict(result: CheckResult) -> str:
     return "The rule raised an error: " + result.note
 
 
+def _listed_noun(columns: pd.Index) -> str:
+    """What one row of a flagged list is, read on its columns: an assignment (INT-03), a relationship, a
+    task and predecessor pair (P6-15), else an activity."""
+    for column, rows in (("taskrsrc_id", "assignments"), ("pred_code", "relationships"), ("predecessor", "pairs")):
+        if column in columns:
+            return rows
+    return "activities"
+
+
+def _flagged_label(rule: Rule, params: dict) -> str:
+    """The rule's label; for a relationship type, written from the settings: they choose which links are listed."""
+    if rule.name != "relationship_type":
+        return rule.title or "Flagged items"
+    wanted = f"of type {params['type']}" + (" with a zero lag" if params["zero_lag"] else "")
+    return f"Relationships {wanted}" if params["listed"] == "of_type" else f"Relationships not {wanted}"
+
+
 def explain(result: CheckResult) -> Explanation:
     metric = result.metric
     rule = RULES[metric.rule]
@@ -297,8 +385,9 @@ def explain(result: CheckResult) -> Explanation:
         method=rule.doc,
         population=_population(rule, effective),
         parameters=parameters,
-        flagged_label=rule.title or "Flagged items",
+        flagged_label=_flagged_label(rule, effective),
         subject=subject,
+        listed=_listed_noun(result.flagged.columns),
         baseline=result.baseline,
     )
 

@@ -9,9 +9,10 @@ import re
 from pathlib import Path
 
 import pytest
+from xerkit import done, snap, todo
 
 import xerscope
-from xerscope.analysis import builtin_standards
+from xerscope.analysis import AnalysisContext, builtin_standards, run_metric
 from xerscope.analysis.quality.audit import sheet
 
 PACKAGE = Path(xerscope.__file__).parent
@@ -161,3 +162,24 @@ def test_funnel_ends_on_the_denominator_and_removes_the_excluded(store, standard
             assert sets is not None and sets.excluded is not None, metric_id  # every P6 funnel has its list
             if metric_id != "P6-13":
                 assert sum(len(step.removed) for step in funnel.steps) == len(sets.excluded), metric_id
+
+
+@pytest.mark.oracle("property")
+def test_the_example_of_sheet_p6_09_can_exist_and_counts_what_it_prints():
+    """The example table is read back as a schedule: each activity has one status across the rows, and P6-09
+    on it gives the counts the sheet prints under it."""
+    example = _section(sheet("P6", builtin_standards()["P6"]["P6-09"]), "Example")
+    rows = re.findall(r"^\| (A\d+) \| (A\d+) \| (.+?) → (.+?) \| (-?\d+) \|", example, re.MULTILINE)
+    statuses: dict[str, set[str]] = {}
+    for predecessor, successor, predecessor_status, successor_status, _lag in rows:
+        statuses.setdefault(predecessor, set()).add(predecessor_status)
+        statuses.setdefault(successor, set()).add(successor_status)
+    assert {code: found for code, found in statuses.items() if len(found) > 1} == {}
+    build = {"Complete": done, "Not started": todo}
+    schedule = snap(
+        [build[status](code) for code, (status,) in statuses.items()],
+        [(predecessor, successor, "FS", int(lag)) for predecessor, successor, _was, _is, lag in rows],
+    )
+    result = run_metric(builtin_standards()["P6"]["P6-09"], AnalysisContext(schedule))
+    printed = re.search(r"(\d+) counted / (\d+) checked", example)
+    assert (result.numerator, result.denominator) == (int(printed[1]), int(printed[2]))
