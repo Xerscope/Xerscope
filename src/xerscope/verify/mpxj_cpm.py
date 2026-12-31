@@ -43,6 +43,9 @@ UNRESOLVED = {
     # Driving relationships (tests/test_driving.py). P6 does not export its Driving flag and the
     # corpus files leave TASKPRED.aref blank: P6 Professional's Relationships tab settles it, the
     # Driving column of the predecessors of corpus H1-01 A1130.
+    "expected_finish_on_remaining_start": "work with an assignment, an expected finish on the opening its "
+    "remaining work starts at: MPXJ applies it; xerscope ignores it, on a written account of P6 23.12.1 "
+    "measurements whose rows are not published (docs/cpm.md)",
     "driving_held_by_data_date": "a successor whose date no link reaches (the data date or its progress "
     "sets it): MPXJ marks its latest predecessor driving, xerscope none",
     # Seen on the 3,978-activity network of tests/scale_network.py (2026-11-27). P6 settles how the
@@ -66,8 +69,9 @@ P6_SETTLED = {
     "relationship date (TASKPRED.aref) reaches the successor's early start on all 7 such links of Hotel, as "
     "xerscope reads it (tests/test_driving.py)",
     "expected_finish_edge": "an expected finish before the early start or on work with an FF / SF predecessor: "
-    "MPXJ ignores it; P6 sets the remaining duration to zero, or lets a later FF / SF bound win "
-    "(corpus H1-02 A1170, H4-10 A1040)",
+    "MPXJ ignores it; P6 sets the remaining duration to zero on work without assignment, or lets a later "
+    "FF / SF bound win (corpus H1-02 A1170, H4-10 A1040). On assigned work a date before the remaining "
+    "start is ignored by both (docs/cpm.md)",
     # The four below were seen on the network of tests/scale_network.py; each rule is P6's, from
     # docs/cpm.md (Snapping, forward and backward pass tables, rules taken from the corpus).
     "period_edge": "a date on a period edge: a late start from a start bound in non-working time is written at "
@@ -187,6 +191,38 @@ def _own_calendar(snapshot, task_code: str):
     return snapshot.calendar(snapshot.by_code.at[task_code, "clndr_id"])
 
 
+def expected_finish_on_remaining_start(snapshot) -> set[str]:
+    """Return the activities UNRESOLVED expected_finish_on_remaining_start names.
+
+    Open work with an assignment that xerscope schedules as task dependent (a resource-dependent type
+    without a driving assignment included), not As Late As Possible by its primary constraint (both
+    engines then ignore the date), the option "Use Expected Finish Dates" on, and an expected finish at
+    or after the recalculated remaining start with no working time between them.
+    """
+    from ..analysis.schedule.cpm import schedule
+
+    uses_expected_end = (snapshot.options.get("sched") or {}).get("sched_use_expect_end_flag", "Y") != "N"
+    tasks = snapshot.by_code
+    if not uses_expected_end or "expect_end_date" not in tasks or snapshot.assignments.empty:
+        return set()
+    is_assigned = tasks.index.isin(snapshot.assignments["task_code"])
+    is_open_task = tasks["task_type"].isin(["TT_Task", "TT_Rsrc"]) & (tasks["status_code"] != "TK_Complete")
+    candidates = tasks[is_assigned & is_open_task & tasks["expect_end_date"].notna()]
+    candidates = candidates[candidates["cstr_type"] != "CS_ALAP"]
+    if candidates.empty:
+        return set()
+    recalculated = schedule(snapshot).frame
+    found = set()
+    for code, expected_end in candidates["expect_end_date"].items():
+        calendar = snapshot.calendar(candidates.at[code, "clndr_id"])
+        start = recalculated.at[code, "remaining_start"]
+        if recalculated.at[code, "resource_dependent"]:
+            continue
+        if expected_end >= start and calendar.work_hours(start, expected_end) == 0:
+            found.add(code)
+    return found
+
+
 def _bound_by(links: pd.DataFrame, code: str, field: str) -> set[str]:
     """Return what ``code``'s date ``field`` bounds: predecessors for a late date, successors for an early one."""
     if field in LATE_BOUND_TYPES:
@@ -229,6 +265,8 @@ def unresolved_patterns(snapshot) -> set[str]:
             patterns.add("rsrc_calendar")
         if (resource_dependent["relag_drtn_hr_cnt"].fillna(0) != 0).any():
             patterns.add("assignment_lag")
+    if expected_finish_on_remaining_start(snapshot):
+        patterns.add("expected_finish_on_remaining_start")
     return patterns
 
 

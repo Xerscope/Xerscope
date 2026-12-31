@@ -70,7 +70,7 @@ names the corpus activity each rule of the engine was taken from (78 rules, 172
 witnesses), so a regression on one rule is named rather than averaged away. Rules taken
 from the corpus include: float-type codes; an SF link from a started predecessor applies;
 the expected finish stands in for start + remaining (remaining 0 when it falls before the
-start, a later FF / SF bound wins); mandatory dates never put early dates before the data
+start, on work without assignment; a later FF / SF bound wins); mandatory dates never put early dates before the data
 date; a mandatory date in the second slot pins nothing; the project's late finish caps a
 pinned date; work under way under a mandatory date takes the late dates of the network;
 the late start an SS / SF bound gives is written at the bound's instant; lags into a
@@ -114,8 +114,8 @@ matches P6 on more than 99.9 % of the values, and xerscope on every value it mis
 random networks of every kind the two engines agree to the working minute outside the
 cases named in `crosscheck.UNRESOLVED` (no P6 output settles them yet) and
 `crosscheck.P6_SETTLED` (the corpus settled them against MPXJ: an SF from a started
-predecessor, lag into a finished successor, an expected finish before the early start or
-under an FF / SF predecessor; per activity, `settled_activities`: a second constraint, a
+predecessor, lag into a finished successor, an expected finish before the early start (work
+without assignment) or under an FF / SF predecessor; per activity, `settled_activities`: a second constraint, a
 constraint on work under way, a mandatory date before the data date; and a date written on the
 other period edge, `edges_written_apart`). Where MPXJ contradicts itself (`mpxj_inconsistent`) the
 difference is not counted against either engine. MPXJ models a subset of P6's options;
@@ -195,7 +195,7 @@ a warning.
 | Ignore relationships to and from other projects (`honor_external`) | `sched_outer_depend_type`: `SD_Both` honours the stored external dates, any other value ignores them | honoured |
 | Calculate multiple float paths | `enable_multiple_longest_path_calc`, `key_activity_for_multiple_longest_paths` | the free float of As Late As Possible work; the path numbers are not (see Not modelled) |
 | Must finish by (`must_finish_by`) | `PROJECT.plan_end_date` | none |
-| (export version, `collapse_early_expected_finish`) | ERMHDR major version: below 26 or absent, an expected finish earlier than the early start brings the remaining to 0; 26 and above, it is ignored (Snapping) | below 26 |
+| (export version, `collapse_early_expected_finish`) | ERMHDR major version: below 26 or absent, an expected finish earlier than the early start brings the remaining to 0; 26 and above, it is ignored; work with an assignment ignores it in every version (Snapping) | below 26 |
 
 Lag entered in days is converted to hours on the **predecessor's** calendar (Oracle),
 whatever calendar the lag is then scheduled on: `relationships.lag_d` uses it.
@@ -274,7 +274,13 @@ work before either.
   task-dependent work, not As Late As Possible, the expected finish stands in for start +
   remaining duration: the early finish is the expected finish, or the early start when it
   falls before it (remaining 0), and the remaining duration is recomputed from it, for the
-  backward pass too (`rem_override_hr`). An FF / SF bound later than it wins, with the
+  backward pass too (`rem_override_hr`). Work with a resource assignment (any TASKRSRC row,
+  whatever its units or resource type) ignores an expected finish that leaves no working time
+  after its remaining start, in every export version: it keeps its remaining duration, and its
+  Finish On, Finish On or After and Mandatory Finish constraints apply. One working hour is enough for the date to
+  apply. Source: the changelog of the corpus author's engine (cpp-cpm-engine, v2.9.53, commit
+  3646369), a written account of P6 23.12.1 measurements whose rows are not published; it is
+  not a P6 reading of this project. An FF / SF bound later than it wins, with the
   file's remaining duration (H24-07 A1210). "Later" is counted in working time; on resource-dependent
   work without a driving assignment a link bound later on the clock than the expected finish as entered
   wins too (one witness, H24-01 A1170; task-dependent work has no P6 value). An unstarted milestone sits at the later of
@@ -433,7 +439,8 @@ Each rule below is pinned by a real file (`_early`, `_late`, `expected_finish`):
 | finish milestone, early | kept as is if working time or a period edge, else next working time | Hotel: 16:00 right after its predecessor |
 | finish milestone, late | a period end | Hotel |
 | task with no remaining duration (not a milestone) | early dates at a period start, late dates at a period end: the evening before an FS successor's 08:00 late start | P6 Professional 24 export (three open activities, FS successors); SS / FF / SF bounds unverified |
-| expected finish earlier than the early start (task-dependent, no FF / SF predecessor, no ALAP) | ERMHDR major version < 26 (or absent): remaining brought to 0, EF = ES; ≥ 26: expected finish ignored, EF = ES + the stored remaining (`Options.collapse_early_expected_finish`, `KEEP_EARLY_EXPECTED_FINISH_FROM`) | < 26: P6 23.12 corpus, H1-02 A1170 (94 of 94 cases). ≥ 26: 26.x project exports (26.5 / 26.8, Project Management Cloud), 112 cases over 14 updates, all FS lag 0, no ALAP; source level observed. 24 / 25 unverified. Below 26 on work with assignments: not settled (Conventions no reference file settles) |
+| expected finish earlier than the early start (task-dependent without resource assignment, no FF / SF predecessor, no ALAP) | ERMHDR major version < 26 (or absent): remaining brought to 0, EF = ES; ≥ 26: expected finish ignored, EF = ES + the stored remaining (`Options.collapse_early_expected_finish`, `KEEP_EARLY_EXPECTED_FINISH_FROM`) | < 26: P6 23.12 corpus, H1-02 A1170 (94 of 94 cases). ≥ 26: 26.x project exports (26.5 / 26.8, Project Management Cloud), 112 cases over 14 updates, all FS lag 0, no ALAP; source level observed. 24 / 25 unverified |
+| expected finish leaving no working time after the remaining start, on work with a resource assignment | every version: ignored, the remaining duration is kept (`set_aside_ignored_expected_finish`) | a written account of P6 23.12.1 measurements, rows not published (cpp-cpm-engine changelog v2.9.53, commit 3646369); 24, 25 and 26 are not covered by it |
 | expected finish off the activity's calendar (a holiday, a weekend, after hours) or on a period start | the expected finish ends the previous working period before the remaining is derived from it (08:00 -> 17:00 the day before); an FF bound is compared with it in working time (except on resource-dependent work, above) | 26.x project exports: 4 activities on 2 calendars (finish 31 Dec in a Christmas break stored 24 Dec 17:00; 17:48 stored 17:00); source level observed |
 
 ## Conventions no reference file settles
@@ -446,9 +453,15 @@ Each rule below is pinned by a real file (`_early`, `_late`, `expected_finish`):
   rules are observed on P6 23.12.1 and applied to every version; 26.8 is not measured. For the
   pin, the probe ZZ-CPP-QE4 after F9 in 26.8 would settle it: R's late finish is 14:00 with the
   rule, 15:00 if the constraint only bounded the late start.
-- **Expected finish that leaves no working time, on task-dependent work with assignments:** for a
-  file exported before P6 26 the remaining duration goes to 0, with assignments or without.
-  MPXJ keeps it, and no held-out or probe row tells the two apart (docs/backlog.md).
+- **Expected finish that leaves no working time, on task-dependent work with assignments:** it
+  is ignored (Snapping). The evidence is a written account of P6 23.12.1 measurements whose rows
+  are not published; no held-out or probe row tells the two readings apart. The 26.5 / 26.8
+  project exports ignore an expected finish earlier than the early start, without telling assigned
+  work apart. MPXJ applies a date on the opening the remaining work starts at
+  (`expected_finish_on_remaining_start`). The free float of such work is
+  not given: it has none, as under an applied expected finish. The smallest P6 reading that
+  would confirm the rule: one assigned and one unassigned activity, each with an expected finish
+  before the data date, scheduled by P6 23.12 with the option on.
 - **Start float vs finish float:** equal on task-dependent work (in P6 too); they differ
   on resource-dependent work only, where the float-type option decides.
 - **LOE dates:** Oracle's and Boyle's descriptions, confirmed by the P6 20.12 export for

@@ -207,9 +207,14 @@ what it computed with what the file stores. The engine applies the following:
   hour;
 - As Late As Possible, level of effort, open ends, Must Finish By and the longest path.
 
-One rule follows the P6 version that exported the file. An expected finish earlier than the
-early start brings the remaining duration to 0 for an export of a version below 26. From
-version 26, the stored remaining duration is kept.
+One rule follows the P6 version that exported the file. On an activity without resource
+assignment, an expected finish earlier than the early start brings the remaining duration to 0
+for an export of a version below 26. From version 26, the stored remaining duration is kept. On
+an activity with a resource assignment, an expected finish that leaves no working time after the
+remaining start is ignored in every version and the remaining duration is kept. This last rule rests on a
+published written account of P6 23.12.1 measurements whose data is not published, not on a P6
+reading made for xerscope. To confirm it, schedule in P6 one activity with an assignment and
+one without, each with an expected finish before the data date.
 
 The comparison covers every activity that is not completed and not a level of effort. For each
 one it reads the stored early and late dates, total float and free float, and the remaining

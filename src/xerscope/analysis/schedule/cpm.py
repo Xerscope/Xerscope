@@ -28,6 +28,7 @@ Forward pass (early dates), in topological order, for each open activity:
   predecessors still bound its finish
 - expected finish (option on): the early finish, or the early start when it falls before
   it (remaining 0); an FF / SF bound later than that wins; ALAP ignores it (``expected_finish``);
+  work with an assignment ignores one that leaves no working time (``set_aside_ignored_expected_finish``);
   an unstarted milestone sits at the later of its logic and it, its remaining staying 0
   (``milestone_expected_finish``)
 - finished, under Retained Logic: logic passes through it (out-of-sequence progress, see
@@ -260,7 +261,8 @@ class Options:
     # early start / late finish P6 stored for lost links to other projects bound the dates
     honor_external: bool = True
     # An expected finish earlier than the early start brings the remaining duration to 0
-    # (False: the stored remaining is kept and the expected finish is ignored for that activity)
+    # (False: the stored remaining is kept and the expected finish is ignored for that activity);
+    # work with an assignment ignores it either way (set_aside_ignored_expected_finish)
     collapse_early_expected_finish: bool = True
 
     def __post_init__(self):
@@ -577,6 +579,7 @@ class Recalculation:
         # Retained Logic: finished activities pass logic through (see pred_bounds)
         self.retain = options.progressed == "retained_logic"
         self.duration_override: dict[str, float] = {}  # remaining minutes set by an expected finish
+        self.ignored_expected_finish: set[str] = set()  # see set_aside_ignored_expected_finish
         self.carry: dict[str, pd.Timestamp] = {}  # finished activity -> early date it passes on
         self.lcarry: dict[str, pd.Timestamp] = {}  # finished activity -> late date it passes back
         self.external: set[str] = set()  # activities bounded by an external date
@@ -714,6 +717,8 @@ class Recalculation:
         assignments, each on its resource's calendar; the others use the activity calendar."""
         self.assignments_by_task: dict[str, list[Assignment]] = defaultdict(list)
         assignment_table = self.snapshot.assignments
+        # any row counts here, whatever its units or resource type (set_aside_ignored_expected_finish)
+        self.assigned_tasks = set(assignment_table.get("task_code", []))
         unbounded: list[str] = []
         for row in assignment_table.itertuples(index=False) if not assignment_table.empty else []:
             code = row.task_code
@@ -1065,6 +1070,9 @@ class Recalculation:
         if pinned and pinned[0] == "start":
             start_bounds, finish_bounds = [max(pinned[1], self.data_date)], []
         start_bounds += constraint_start_bounds
+        constraint_finish_bounds = self.set_aside_ignored_expected_finish(
+            code, axis, activity_kind, started, start_bounds, constraint_finish_bounds
+        )
         constraint_finish_bounds, floors = self.finish_floors_apart(
             code, started, activity_kind, constraint_finish_bounds
         )
@@ -1163,14 +1171,33 @@ class Recalculation:
 
     def has_expected_finish(self, code) -> bool:
         """True when the activity has an expected finish the option applies to: it is on, the activity
-        is not delayed and not as late as possible."""
-        if not self.options.use_expected_finish or self.delayed(code):
+        is not delayed and not as late as possible, and the date is not ignored."""
+        if not self.options.use_expected_finish or self.delayed(code) or code in self.ignored_expected_finish:
             return False
         return pd.notna(self.inputs[code].get("expect_end_date", pd.NaT)) and not self.is_as_late_as_possible(code)
 
     def has_task_expected_finish(self, code, activity_kind: str) -> bool:
         """True when an expected finish sets the remaining duration of task-dependent work."""
         return activity_kind == "task" and self.has_expected_finish(code) and code not in self.rsrc_dep
+
+    def set_aside_ignored_expected_finish(
+        self, code, axis: TimeAxis, activity_kind: str, started: bool, start_bounds: list, finish_bounds: list
+    ) -> list:
+        """The constraints' finish bounds, after recording an expected finish that is ignored: work with
+        an assignment row, no working time between its remaining start and that date (every version).
+
+        Source: changelog v2.9.53 of cpp-cpm-engine, commit 3646369, a written account of P6 23.12.1
+        measurements whose rows are not published. It gives no free float, which keeps reading the
+        date as in force (``floats``); elsewhere the date no longer counts, so a Finish On applies.
+        """
+        if code not in self.assigned_tasks or not self.has_task_expected_finish(code, activity_kind):
+            return finish_bounds
+        expected_date = pd.Timestamp(self.inputs[code]["expect_end_date"])
+        if axis.between(axis.snap_start(max(start_bounds)), expected_date) > 0:
+            return finish_bounds
+        self.ignored_expected_finish.add(code)
+        # work under way takes no constraint here, and is reported once
+        return finish_bounds if started else self.forward_constraints(code, started)[2]
 
     def milestone_expected_finish(self, code) -> pd.Timestamp | None:
         """The expected finish an unstarted milestone is placed at, or None.
@@ -1752,7 +1779,8 @@ class Recalculation:
             # successors; not on the paths of "Calculate multiple float paths" (probes ZZ-CPP-AFF, -HSM,
             # -KEA, -KF2, -KF3; corpus H23-02 A1220, H28-10 A1140). P6 23.12.1, 26.8 not measured.
             return 0.0
-        if self.has_expected_finish(code) or self.is_unstarted_under_mandatory(code):
+        in_force = self.has_expected_finish(code) or code in self.ignored_expected_finish
+        if in_force or self.is_unstarted_under_mandatory(code):
             # P6 23.12.1 gives no free float to an activity with an expected finish in force,
             # whether or not it sets the duration (held-out corpus: 707 of 707; H1-08 A1090,
             # H5-01 A1120), nor to unstarted work under a primary Mandatory Start / Finish
@@ -2643,8 +2671,8 @@ class _DelayOutcome:
         proportion "assuming zero float", and the delayed activity may have float on its own finish
         (it can be on the longest path by its start alone), or the path may cross calendars. A
         delay that stops on the way is: the end points that finish the plain schedule do not move,
-        or an expected finish downstream gives up remaining duration (to 0 once pushed past that
-        date: the shortening is the absorption).
+        or an expected finish downstream gives up remaining duration: the shortening is the
+        absorption (to 0, or to the stored remaining, once pushed past that date).
         """
         return self.is_whole or (self.is_reached and self.shortened_hr.empty)
 
@@ -2694,7 +2722,7 @@ def _delay_outcome(
         snapshot.calendar(target["clndr_id"]), base_finish.date(), (delayed_finish + pd.Timedelta(days=1)).date()
     )
     ends = base.frame.loc[end_points, "ef"]
-    shortened = (base.frame["rem_override_hr"] - late.frame["rem_override_hr"].reindex(base.frame.index)).fillna(0)
+    shortened = _given_up_hr(snapshot, base, late)
     return _DelayOutcome(
         code=code,
         delay_days=delay_days,
@@ -2707,6 +2735,17 @@ def _delay_outcome(
         is_reached=late.frame.loc[ends.index[ends == base_finish], "ef"].max() > base_finish,
         shortened_hr=shortened[(shortened > 1e-6) & (shortened.index != code)],
     )
+
+
+def _given_up_hr(snapshot: Snapshot, base: Schedule, late: Schedule) -> pd.Series:
+    """Remaining hours each activity works in ``base`` and no longer in ``late``, where an expected finish
+    set them in ``base``. Without an override in ``late`` (date ignored, or a later FF / SF bound wins)
+    the stored remaining is worked, except on resource-dependent work, sized by its assignments."""
+    stored_hr = snapshot.by_code["remain_drtn_hr_cnt"].astype(float).fillna(0).clip(lower=0)
+    late_hr = late.frame["rem_override_hr"].reindex(base.frame.index)
+    is_resource_dependent = base.frame["resource_dependent"].astype(bool)
+    late_hr = late_hr.fillna(stored_hr.reindex(base.frame.index).where(~is_resource_dependent))
+    return (base.frame["rem_override_hr"] - late_hr).fillna(0)
 
 
 def _move_note(outcome: _DelayOutcome) -> str:
@@ -2816,8 +2855,8 @@ def _critical_path_result(snapshot: Snapshot, delay_days: float) -> CptResult:
     on the delayed activity's own finish (it may be on the longest path by its start alone) or
     calendars on the way; the note gives the amount. Fail = those end points do not move (nothing
     follows the delayed finish, or a mandatory date or a link that binds nothing stops the delay),
-    or an expected finish absorbs part of it (its activity loses its remaining duration when the
-    delay pushes it past that date); the note names what it can.
+    or an expected finish absorbs part of it (once pushed past its date, its activity works its
+    stored remaining, or 0 without assignment before P6 26); the note names what it can.
     """
     try:
         base = schedule(snapshot)

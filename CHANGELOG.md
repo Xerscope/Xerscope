@@ -207,6 +207,14 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   fell back to the page (WCAG 2.2 SC 3.2.2).
 - Trace Logic: a relationship whose driving flag is not known (an update that cannot be scheduled, a level of effort's
   relationship) says so. It was written "not driving: another relationship sets the dates".
+- An expected finish that leaves no working time after the remaining start no longer empties an
+  activity that has a resource assignment: its remaining duration is kept. Source: a published
+  written account of P6 23.12.1 measurements (cpp-cpm-engine changelog v2.9.53), rows not
+  published; not a P6 reading of this project.
+- DCMA-12 critical path test: an expected finish downstream that the delayed schedule no longer
+  applies counts as absorbing the slip it had given, in place of passing unseen: pushed past it (on
+  assigned work or in an export of P6 26 and later), or overtaken by a later FF / SF bound (with or
+  without assignment, every version). Resource-dependent work is not concerned.
 - User guides (English and French): corrected against the app. **Files** and **Baseline** are two windows, the command
   line has 13 commands, and the tables of options, downloads, Debug blocks and shortcuts are complete. A separate baseline
   file serves the latest update only.

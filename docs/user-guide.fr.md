@@ -245,9 +245,15 @@ les éléments suivants :
 - As Late As Possible (au plus tard), Level of Effort (niveau d'effort), les extrémités ouvertes,
   Must Finish By et le Longest Path (chemin le plus long).
 
-Une règle dépend de la version de P6 qui a exporté le fichier. Une date Expected Finish antérieure
-au début au plus tôt ramène la durée restante à 0 pour un export d'une version inférieure à 26. À
-partir de la version 26, la durée restante enregistrée est conservée.
+Une règle dépend de la version de P6 qui a exporté le fichier. Sur une activité sans affectation de
+ressource, une date Expected Finish antérieure au début au plus tôt ramène la durée restante à 0
+pour un export d'une version inférieure à 26. À partir de la version 26, la durée restante
+enregistrée est conservée. Sur une activité avec une affectation de ressource, une date Expected
+Finish qui ne laisse aucun temps ouvré après le début restant est ignorée dans toutes les versions
+et la durée restante est conservée. Cette dernière règle repose sur un compte rendu écrit et publié de mesures sur P6 23.12.1
+dont les données ne sont pas publiées, et non sur un relevé P6 fait pour xerscope. Pour la
+confirmer, calculer dans P6 une activité avec affectation et une sans, chacune avec une date
+Expected Finish antérieure à la Data Date.
 
 La comparaison porte sur chaque activité qui n'est ni terminée ni de type Level of Effort. Pour
 chacune, elle lit les dates au plus tôt et au plus tard enregistrées, le Total Float (marge totale)
