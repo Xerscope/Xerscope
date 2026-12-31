@@ -1300,9 +1300,10 @@ prédécesseur dans le même cas).
   pour les conventions qu'aucune référence ne tranche.
 - **Code** : `analysis/schedule/cpm.py`, `schedule`.
 - **Pour approfondir** : CPM.
-- **Point ouvert** : le nivellement des ressources, les Multiple Float Paths (chemins de Float
-  multiples) et les relations vers des projets absents du fichier ne sont pas modélisés (CPM,
-  section « Not modelled » ; CPM, conventions).
+- **Point ouvert** : le nivellement des ressources et les Multiple Float Paths (chemins de Float
+  multiples) ne sont pas modélisés ; une relation vers un projet absent du fichier n'est respectée
+  que par l'external early start et l'external late finish enregistrés (CPM, section
+  « Not modelled » ; CPM, conventions).
 
 ### Valeurs enregistrées comparées au recalcul
 

@@ -561,6 +561,11 @@ PROGRESS_OPTIONS = {
 }
 
 
+def _file_warnings(sch) -> list[str]:
+    """The warnings about the file: the one on the Actual Dates option itself left out."""
+    return [warning for warning in sch.warnings if "with Actual Dates" not in warning]
+
+
 @pytest.mark.parametrize("progress", PROGRESS_OPTIONS)
 @pytest.mark.parametrize(
     "link_type, lag_hr, start_of_b",
@@ -576,7 +581,7 @@ def test_a_lag_from_a_finished_activity_without_actual_start_runs_from_the_data_
     the case and was not measured."""
     tasks = [done("A", act_start_date=""), todo("B", **hours(8))]
     sch = schedule(snap(tasks, [("A", "B", link_type, lag_hr)], sched=PROGRESS_OPTIONS[progress]))
-    assert sch.warnings == ["A: complete without actual dates"]
+    assert _file_warnings(sch) == ["A: complete without actual dates"]
     assert sch.frame.at["B", "es"] == T(start_of_b)
 
 
@@ -588,7 +593,7 @@ def test_actual_dates_reads_a_finished_successor_without_actual_finish_at_the_da
     links = [("B", "A", "FF", 0)]
     without = schedule(snap([todo("B", **hours(8)), done("A", act_end_date="")], links, sched=actual_dates))
     with_finish = schedule(snap([todo("B", **hours(8)), done("A")], links, sched=actual_dates))
-    assert without.warnings == ["A: complete without actual dates"]
+    assert _file_warnings(without) == ["A: complete without actual dates"]
     assert without.frame.at["B", "lf"] == T("2026-01-30 17:00")
     assert with_finish.frame.at["B", "lf"] == T("2026-02-13 17:00")
 
@@ -617,11 +622,11 @@ def test_a_level_of_effort_without_its_actual_dates_is_warned_and_dated(progress
     work = [todo("A", **hours(8)), todo("B", **hours(8))]
     under_way = active("L", task_type="TT_LOE", act_start_date="")
     sch = schedule(snap([*work, under_way], links, sched=PROGRESS_OPTIONS[progress]))
-    assert sch.warnings == ["L: in progress without an actual start"]
+    assert _file_warnings(sch) == ["L: in progress without an actual start"]
     assert sch.frame.at["L", "es"] == DD and sch.frame.at["L", "ef"] == T("2026-03-02 17:00")
     finished = done("L", task_type="TT_LOE", act_start_date="", act_end_date="")
     sch = schedule(snap([*work, finished], links, sched=PROGRESS_OPTIONS[progress]))
-    assert sch.warnings == ["L: complete without actual dates"]
+    assert _file_warnings(sch) == ["L: complete without actual dates"]
     assert sch.frame.at["L", "es"] == DD == sch.frame.at["L", "ef"]
 
 

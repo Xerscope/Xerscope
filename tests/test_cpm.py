@@ -314,6 +314,29 @@ def test_constraint_on_an_in_progress_activity_is_reported():
     assert any("in-progress tasks carry a constraint" in w for w in schedule(s).warnings)
 
 
+@pytest.mark.oracle("p6")
+@pytest.mark.parametrize(
+    "constraints, late_finish",
+    [
+        # no mandatory date bounds work under way (corpus H3-02 A1050): the project end, Fri 13 17:00
+        ({"cstr_type": "CS_MANDFIN", "cstr_date": "2026-03-03 17:00"}, "2026-03-13 17:00"),
+        ({"cstr_type": "CS_MEOB", "cstr_date": "2026-03-03 17:00"}, "2026-03-03 17:00"),
+        # a Start On or Before beside it drops both (probes h1-situations P7, K10)
+        (
+            {"cstr_type": "CS_MEOB", "cstr_date": "2026-03-03 17:00",
+             "cstr_type2": "CS_MSOB", "cstr_date2": "2026-03-10 08:00"},
+            "2026-03-13 17:00",
+        ),
+    ],
+)  # fmt: skip
+def test_the_warning_on_constrained_work_under_way_says_what_is_applied(constraints, late_finish):
+    s = snap([active("A", remain_drtn_hr_cnt="8", **constraints), todo("L", **hours(80))])
+    assert dates(s, "A")[3] == T(late_finish)
+    warning = next(w for w in schedule(s).warnings if "carry a constraint" in w)
+    assert "only Finish On and Finish On or Before hold" in warning
+    assert "mandatory constraints" not in warning
+
+
 def test_secondary_constraint_counts():
     s = snap([todo("A", **SECONDARY_CONSTRAINTS)])
     # finishes Tue 17:00 but must finish by Tue 12:00: 13:00-17:00 = 4 working hours late
@@ -464,6 +487,42 @@ def test_expected_finish_equal_in_working_time_to_an_ff_bound_wins():
         active("A", remain_drtn_hr_cnt="40", expect_end_date="2026-03-04 08:00"),
     ]
     assert dates(snap(t, [("M", "A", "FF", 0)]), "A")[1] == T("2026-03-03 17:00")
+
+
+# The rule of an expected finish behind FF / SF logic, changelog v2.9.52 of cpp-cpm-engine (P6 23.12.1
+# as its author reports it; the rows are not published, so no P6 value here): the remaining duration stays
+# without an FS / SS predecessor, or when the start placed back from the bound already passes the early
+# start; otherwise the work is sized from the expected finish and the bound then moves it. Data date Mon
+# 2 Mar 08:00, C8 (8 h days). Q (40 h) ends Fri 6 17:00 and A follows it FF.
+@pytest.mark.oracle("standard")
+@pytest.mark.parametrize(
+    "tasks, links, restart, finish",
+    [
+        # no FS / SS predecessor, expected finish before the data date: A keeps its 8 h
+        (
+            [done("F"), todo("A", **hours(8), expect_end_date="2026-02-27 17:00")],
+            [("F", "A", "FF", 0)],
+            "2026-03-02 08:00",
+            "2026-03-02 17:00",
+        ),
+        # P (8 h) FS: A starts Tue 3, 40 h - 16 h would not pass it, so 24 h (Tue to Thu 5) then moved to Fri 6
+        (
+            [todo("P", **hours(8)), todo("Q", **hours(40)), todo("A", **hours(40), expect_end_date="2026-03-05 17:00")],
+            [("P", "A", "FS", 0), ("Q", "A", "FF", 0)],
+            "2026-03-04 08:00",
+            "2026-03-06 17:00",
+        ),
+        # 16 h placed back from Fri 6 17:00 start Thu 5, past the early start Tue 3: 16 h kept
+        (
+            [todo("P", **hours(8)), todo("Q", **hours(40)), todo("A", **hours(16), expect_end_date="2026-03-03 17:00")],
+            [("P", "A", "FS", 0), ("Q", "A", "FF", 0)],
+            "2026-03-05 08:00",
+            "2026-03-06 17:00",
+        ),
+    ],
+)
+def test_expected_finish_behind_an_ff_bound(tasks, links, restart, finish):
+    assert dates(snap(tasks, links), "A")[:2] == (T(restart), T(finish))
 
 
 def _early_expected_finish(header):
@@ -717,6 +776,24 @@ def test_actual_dates_option_gives_negative_float_to_the_predecessor():
     assert a[3] == T("2026-02-20 17:00") and a[4] == -56  # LF = Fri before B's actual start
     assert dates(actual, "B")[0] == T("2026-03-04 08:00")  # forward pass as retained logic
     assert dates(snap(tasks, links, sched=flags["retained"]), "A")[4] == 56  # to B late start Fri 13
+
+
+@pytest.mark.parametrize(
+    "retained, override, tasks, is_warned",
+    [
+        ("N", "N", [todo("A", **hours(8)), active("B")], True),
+        ("N", "N", [todo("A", **hours(8)), done("B")], True),
+        ("N", "N", [todo("A", **hours(8)), todo("B")], False),  # no started work: the option changes nothing
+        ("Y", "N", [todo("A", **hours(8)), active("B")], False),
+        ("N", "Y", [todo("A", **hours(8)), active("B")], False),
+    ],
+)
+@pytest.mark.oracle("property")
+def test_actual_dates_on_started_work_is_reported_as_not_compared_with_p6(retained, override, tasks, is_warned):
+    """No P6 output of the held-out corpus or its public probes uses Actual Dates (docs/cpm.md,
+    Conventions no reference file settles): the user is told when the option is in force."""
+    s = snap(tasks, sched={"sched_retained_logic": retained, "sched_progress_override": override})
+    assert any("Actual Dates" in warning for warning in schedule(s).warnings) is is_warned
 
 
 # --- resource-dependent activities -------------------------------------------------------------------
@@ -992,3 +1069,65 @@ def test_the_lag_calendar_is_applied_whatever_its_case(lag_calendar, start_of_b)
     frame = schedule(snap(tasks, [("A", "B", "FS", 16)], sched=sched)).frame
     assert frame.loc["A", "ef"] == pd.Timestamp("2026-03-13 17:00")
     assert frame.loc["B", "es"] == pd.Timestamp(start_of_b)
+
+
+# X (16 h) leads Y, SS -4 h; Y must finish by Tue 24 Mar 12:00, so that link lets X start Tue 12:00 at
+# the latest, and end Thu 26 12:00 from there. A late finish of that same Thursday 12:00 gives the start
+# Tue 13:00, the same working time. Probes h3-situations of cpp-cpm-engine, P6 23.12.1 (26.8 not
+# measured): T1-T20 and TF for a successor, TC C1 for the activity's own constraint, TP for the project
+# finish; a successor bound at the next opening keeps the close (their README, 4899 P21170).
+@pytest.mark.oracle("p6")
+@pytest.mark.parametrize(
+    "successor, own, project, late_start",
+    [
+        ({"cstr_date": "2026-03-26 12:00"}, {}, {}, "2026-03-24 13:00"),  # FF Z ends at that instant
+        # Z on C7D (08-16, no lunch break) ends Thu 13:00: the same working time for X, a later instant
+        ({"cstr_date": "2026-03-26 13:00", "clndr_id": "C7D"}, {}, {}, "2026-03-24 12:00"),
+        (None, {"cstr_type": "CS_MEOB", "cstr_date": "2026-03-26 12:00"}, {}, "2026-03-24 12:00"),
+        (None, {}, {"plan_end_date": "2026-03-26 12:00"}, "2026-03-24 12:00"),
+    ],
+)
+def test_late_start_of_a_lead_tied_with_the_late_finish(successor, own, project, late_start):
+    tasks = [todo("X", **hours(16), **own), todo("Y", **hours(4), cstr_type="CS_MEOB", cstr_date="2026-03-24 12:00")]
+    links = [("X", "Y", "SS", -4)]
+    if successor:
+        tasks.append(todo("Z", **hours(4), cstr_type="CS_MEOB", **successor))
+        tasks.append(todo("D", **hours(200)))  # the project ends far later
+        links.append(("X", "Z", "FF", 0))
+    elif not project:
+        tasks.append(todo("D", **hours(200)))
+    ls, lf = dates(snap(tasks, links, project=project), "X")[2:4]
+    assert (ls, lf) == (T(late_start), T("2026-03-26 12:00"))
+
+
+# As Late As Possible moves A onto the bound its SF successor S gives; a task starts on an opening, not on
+# the close the late placement writes. P6 23.12.1: H6-07 A1010 of the held-out corpus (pinned in
+# tests/test_p6_heldout.py) and public probes of cpp-cpm-engine (h4-situations, h6-situations); the dates
+# below are hand calculations. 26.8 not measured.
+@pytest.mark.oracle("p6")
+@pytest.mark.parametrize(
+    "duration_of_a, duration_of_s, start, finish",
+    [
+        (4, 20, "2026-03-04 13:00", "2026-03-04 17:00"),  # S ends Wed 12:00: lunch
+        (4, 24, "2026-03-05 08:00", "2026-03-05 12:00"),  # S ends Wed 17:00: end of the day
+    ],
+)
+def test_as_late_as_possible_task_starts_on_an_opening(duration_of_a, duration_of_s, start, finish):
+    tasks = [
+        todo("A", cstr_type="CS_ALAP", **hours(duration_of_a)),
+        todo("S", **hours(duration_of_s)),
+        todo("L", **hours(120)),
+    ]
+    assert dates(snap(tasks, [("A", "S", "SF", 0)]), "A")[:2] == (T(start), T(finish))
+
+
+@pytest.mark.oracle("property")
+def test_as_late_as_possible_task_with_no_work_left_does_not_pass_the_project_end():
+    """A (no duration, As Late As Possible) and P (40 h) both precede the finish milestone M. P ends Friday 6
+    March 17:00, and so does the project: A slides to that close and stays there. An early date on Monday
+    would be after A's own late finish and after the start of its successor."""
+    milestone = {"task_code": "M", "task_type": "TT_FinMile", "target_drtn_hr_cnt": "0", "remain_drtn_hr_cnt": "0"}
+    tasks = [todo("P", **hours(40)), todo("A", cstr_type="CS_ALAP", **hours(0)), milestone]
+    result = schedule(snap(tasks, [("A", "M", "FS", 0), ("P", "M", "FS", 0)]))
+    close = T("2026-03-06 17:00")
+    assert (result.frame.at["A", "es"], result.frame.at["A", "ef"], result.finish) == (close, close, close)

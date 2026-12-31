@@ -500,9 +500,22 @@ def test_a_network_with_no_started_work_and_no_assignment_has_no_pattern(seed):
         ([done("A"), active("B")], [("A", "B", "SS", 0)], {"finished_into_started"}, set()),
         ([active("A"), todo("B")], [("A", "B", "SF", 0)], set(), {"sf_from_started"}),
         ([todo("A"), done("B")], [("A", "B", "FS", 8)], set(), {"lag_to_finished_successor"}),
+        # A finished Fri 13 Feb 17:00, data date Mon 2 Mar 08:00: 80 working hours gone
+        ([done("A"), done("B")], [("A", "B", "FS", 100)], {"lag_between_finished"}, set()),
+        ([done("A"), done("B")], [("A", "B", "FS", 80)], set(), set()),
         ([todo("A"), todo("B")], [("A", "B", "FS", 0)], set(), set()),
     ],
-    ids=["ff lag", "sf progressed", "lead", "finished into started", "sf from started", "lag to finished", "none"],
+    ids=[
+        "ff lag",
+        "sf progressed",
+        "lead",
+        "finished into started",
+        "sf from started",
+        "lag to finished",
+        "lag running between finished",
+        "lag expired between finished",
+        "none",
+    ],
 )
 def test_each_pattern_is_found_on_the_two_task_network_that_shows_it(tasks, links, unresolved, settled):
     assert _patterns(tasks, links) == (unresolved, settled)

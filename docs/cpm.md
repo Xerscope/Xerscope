@@ -49,24 +49,25 @@ synthetic schedules (H1–H30), frozen before P6 saw them, imported into P6, sch
 F9, early / late dates and floats read back from P6's database (359 cases carry P6's
 results): progressed (in and out of sequence, suspended), constrained (every type,
 mandatory dates, expected finishes), multi-calendar, level-of-effort and
-resource-dependent work, under every scheduling option.
+resource-dependent work. Its progressed cases use Retained Logic or Progress Override; none uses
+Actual Dates.
 
 | Scope | Values | Identical to P6 |
 |---|---|---|
-| H1–H7: task-dependent work, every option, no LOE | 9,444 | 99.9 % |
-| task-dependent work, all 30 sets | 41,868 | 99.9 % |
-| resource-dependent work (P6's import sizing laid over the case) | 12,858 | 99.9 % |
-| all | 54,726 | 99.9 % |
+| H1–H7: task-dependent work, every option, no LOE | 9,444 | 100 % |
+| task-dependent work, all 30 sets | 41,868 | 100 % |
+| resource-dependent work (P6's import sizing laid over the case) | 12,858 | 100 % |
+| all | 54,726 | 100 % |
 
 P6's results for WBS summary activities (200 activities, 1,200 values, sets H8–H30) are not
 scored: xerscope schedules no WBS summary. Any other activity P6 scheduled and xerscope did not
 counts as six values that differ.
 
 Dates agree on the same clock time, floats within 0.01 h. `FLOORS` in the test holds each
-set's share (every set at 0.999 or more, H29 the lowest) and fails on any drop;
-`KNOWN_DIFFERENCES` names the 12 values that differ, so that one repaired value does not hide
-another that broke; `PINNED`
-names the corpus activity each rule of the engine was taken from (78 rules, 172
+set's share (1.0 on every set) and fails on any drop;
+`KNOWN_DIFFERENCES` would name a value that differs (none today), so that one repaired value does not
+hide another that broke; `PINNED`
+names the corpus activity each rule of the engine was taken from (85 rules, 188
 witnesses), so a regression on one rule is named rather than averaged away. Rules taken
 from the corpus include: float-type codes; an SF link from a started predecessor applies;
 the expected finish stands in for start + remaining (remaining 0 when it falls before the
@@ -130,6 +131,7 @@ ignored, a non-driving assignment on resource-dependent work.
 | `sf_progressed`: SF into progressed work, or from a finished activity | one rule (below) | a per-status case table |
 | `lead_from_progressed`: a lead from finished work, or an FS / FF lead from started work | backward pass drops it | differs by status (SS / SF leads from started work, lag from the Early Start, agree: a lead lays nothing) |
 | `finished_into_started`: FF / SS / SF from a finished activity into started work | carried date + unexpired lag | differs |
+| `lag_between_finished`: a lag still running on a link between two finished activities, Retained Logic | none of it passes back to the late dates. P6 output rules out the full lag only (H1-08 A1050): of the 453 positive lags between two finished activities in the corpus and its public probes, 451 have run out and taking the other two back changes no date. The corpus author's changelog (v2.10.21, rows not published) gives the late date of completed work as its successors' less the lag remaining, without saying whether one of those successors was finished | takes the unexpired lag back |
 | `rsrc_calendar`: resource-dependent activity, resources on other calendars | bound on the activity calendar, each assignment from there on its resource calendar (corpus H8-03 A1240) | starts on the activity calendar |
 | `assignment_lag`: assignment lag on a resource-dependent activity | in the activity dates | left out |
 | `free_float_lead`: free float with a lead to a successor | to the successor bound | differs |
@@ -144,6 +146,10 @@ progressed-activities option): one shape with every value wrong is one rule to f
 the stored dates as the answer.
 
 ## Time: `TimeAxis` (`xer/calendar.py`)
+
+A calendar with a base calendar (`CALENDAR.base_clndr_id`) also takes the base's holidays and
+exceptions on the dates its own data does not carry; its work week stays its own (see Conventions
+no reference file settles).
 
 A calendar is turned into a sorted array of working periods in absolute minutes, with the
 cumulative working minutes at each period start. The axes of one recalculation hold 6,000,000
@@ -190,7 +196,7 @@ a warning.
 | When scheduling progressed activities use (`progressed`) | `sched_retained_logic`, `sched_progress_override` (both `N` = Actual Dates) | Retained Logic |
 | Calculate start-to-start lag from (`lag_from_early_start`) | `sched_lag_early_start_flag` | Early Start |
 | Calendar for scheduling relationship lag (`lag_calendar`) | `sched_calendar_on_relationship_lag`: `rcal_Successor`, `rcal_Predecessor`, `rcal_24Hour`, `rcal_ProjDefault` | **Successor** activity calendar |
-| Compute total float as (`float_type`, `FLOAT_TYPE`) | `sched_float_type`: `FT_FF` finish float, `FT_SS` start float, `FT_Min` the smaller; `FT_Start`/`FT_Total` (imported codes) are reported as the finish float, as P6 23.12 does | Finish float |
+| Compute total float as (`float_type`, `FLOAT_TYPE`) | `sched_float_type`: `FT_FF` finish float, `FT_SS` start float, `FT_Min` the smaller; `FT_Start`/`FT_Total` (imported codes) are the start float run to the late finish less the span, as P6 23.12.1 does: the finish float, except on As Late As Possible resource work stretched to its start bound, where it runs from that bound (26.8 not measured) | Finish float |
 | Make open-ended activities critical (`open_critical`) | `sched_open_critical_flag` | no |
 | Use expected finish dates (`use_expected_finish`) | `sched_use_expect_end_flag` | yes |
 | Ignore relationships to and from other projects (`honor_external`) | `sched_outer_depend_type`: `SD_Both` honours the stored external dates, any other value ignores them | honoured |
@@ -281,8 +287,13 @@ work before either.
   Finish On, Finish On or After and Mandatory Finish constraints apply. One working hour is enough for the date to
   apply. Source: the changelog of the corpus author's engine (cpp-cpm-engine, v2.9.53, commit
   3646369), a written account of P6 23.12.1 measurements whose rows are not published; it is
-  not a P6 reading of this project. An FF / SF bound later than it wins, with the
-  file's remaining duration (H24-07 A1210). "Later" is counted in working time; on resource-dependent
+  not a P6 reading of this project. Behind an FF / SF predecessor, when the finish falls before
+  its bound or before the early start, the file's remaining duration stays if no FS / SS
+  predecessor is in force (work under way under Progress Override has none), or if the start
+  placed back from the bound already passes the early start; otherwise the work is sized from the
+  expected finish and the bound then moves it (same changelog, v2.9.52; H28-12 A1230). Without an
+  FF / SF predecessor, a finish bound later than it wins with the file's remaining duration
+  (H24-07 A1210). "Later" is counted in working time; on resource-dependent
   work without a driving assignment a link bound later on the clock than the expected finish as entered
   wins too (one witness, H24-01 A1170; task-dependent work has no P6 value). An unstarted milestone sits at the later of
   its logic and its expected finish.
@@ -324,9 +335,9 @@ work before either.
 | FF | finish ≤ succ late finish − lag |
 | SF | start ≤ succ late finish − lag |
 | no open successor | finish ≤ project "must finish by" if set, else the latest early finish before the As Late As Possible slides and the second placements (H16-10); with "make open-ended activities critical", an activity without any successor row ends at its own early finish, never past the Must Finish By (H25-05 A1380); one whose successors bind nothing (finished, WBS summary) is not open-ended (H27-04 A1390). Under Retained Logic, finished work without any successor row is an open end too: it passes back the date it carries (probe E1 of oc-edges-xc; H26-09 A1200; Actual Dates not measured) |
-| any activity | finish ≤ the same project end: an activity whose successors only bound its start (SS, SF) would otherwise float past the end (MPXJ caps the same way; no P6 file has the case) |
+| any activity | finish ≤ the same project end: an activity whose successors only bound its start (SS, SF) would otherwise float past the end (corpus H1-08 A1170, capped at the latest early finish; H3-08 A1290 and H4-04 A1260, capped at the Must Finish By; P6 23.12.1, 26.8 not measured) |
 | external late finish (link to a project not in the file) | finish ≤ date, unless relationships to other projects are ignored |
-| finished successor (Retained Logic) | its carried late date: FS / FF pass the lag back in full (H1-08 A1020), SS / SF the part not yet expired (H6-07 A1030), nothing between two finished activities (H1-08 A1050) |
+| finished successor (Retained Logic) | its carried late date: FS / FF pass the lag back in full (H1-08 A1020), SS / SF the part not yet expired (H6-07 A1030), nothing between two finished activities (H1-08 A1050 rules out the full lag; a lag still running is open, `lag_between_finished` below) |
 | Progress Override, started successor | FS / SS links to it bind nothing (its start is an actual, H5-06 A1030); FF / SF still do (H3-03 A1030) |
 | Start on / Start on or before | start ≤ date |
 | Finish on / Finish on or before | finish ≤ date |
@@ -361,7 +372,10 @@ late finish stays capped by the Mandatory Finish under an expected finish (H25-0
   float, against its successors' already moved dates; the remaining work of a started
   ALAP activity moves the same way (H27-05 A1170). Against an SS / SF successor,
   resource-dependent work is carried the working time its early placement takes, not its stored
-  duration (probe ZZ-CPP-QC6; H28-06 A1230). Free float is measured after that, as
+  duration (probe ZZ-CPP-QC6; H28-06 A1230). The slide is applied when it moves the finish later,
+  or, on resource-dependent work, keeps it and starts later: a resource with time to spare before the finish
+  starts later though the finish stays (H29-12 A1150, one activity of P6 23.12.1). A task with work left, slid onto a start
+  bound, starts on the next opening, not on the close (H6-07 A1010). Free float is measured after that, as
   P6 shows it: Hotel's chained ALAP activities pin this.
 
 **Longest path** (Oracle: "activities that have an early finish equal to the latest
@@ -435,6 +449,7 @@ Each rule below is pinned by a real file (`_early`, `_late`, `expected_finish`):
 | early finish pushed by FF/SF/finish constraint into non-working time | the next working time | Hotel HCSWB3Z2190: 30 Oct 08:00 after the Eid holidays, not 24 Oct 16:00 |
 | late finish | a period end (a successor starting 08:00 → previous evening) | all files |
 | late start from a start bound (SS / SF successor, start constraint) | the bound's own instant, the previous period end when it falls in non-working time (Fri 17:00, not Mon 07:00) | P6 23.12 corpus, H3-02 A1240, under every lag calendar |
+| that start bound tied in working time with the late finish (task-dependent work) | the next opening, counted back from the late finish, when an FS / FF successor sets that finish at the very instant the start bound would end the activity, or a Mandatory Finish does; the bound's own instant when the project finish or a finish constraint sets it, or the successor's bound is a later instant of the same working time | P6 23.12.1, public probes `h3-situations-2026-10-14` of the corpus repository (ZZ-CPP-H3S-T, -TF, -TP, -TC) and its changelog (4899 P21170, rows not published); 26.8 not measured |
 | start milestone, early | like a task start | xerlock MS-020: 08:00 the next morning |
 | start milestone, late | kept as is if working time or a period edge, else the previous working time | Hotel HCMEB4000 16:00; xerlock MS-020 08:00 |
 | finish milestone, early | kept as is if working time or a period edge, else next working time | Hotel: 16:00 right after its predecessor |
@@ -446,10 +461,19 @@ Each rule below is pinned by a real file (`_early`, `_late`, `expected_finish`):
 
 ## Conventions no reference file settles
 
+- **Holidays of a base calendar:** a date the base calendar carries and the calendar's own data
+  does not is applied to the calendar, as MPXJ does. Whether P6 writes the base's exceptions into
+  the derived calendar is not documented; the reference files with a base carry every one of them.
+  If P6 always writes them, a date missing there is one the planner set back to a working day, and
+  xerscope makes it a holiday again (docs/backlog.md holds the reading).
+- **Actual Dates** (progressed activities): the reading follows Oracle's description and Ten Six's
+  illustration of the option; no P6 output of the corpus or its public probes uses it, and MPXJ does
+  not model it. A recalculation that meets it on started work says so in `warnings`.
+
 - **Resource-dependent activity:** bounds are taken on the activity's calendar, the
   float is measured on it; each assignment is placed on its resource calendar from the
-  activity's start. The corpus agrees with 99.9 % of the values; this is the engine's
-  largest open area (docs/backlog.md).
+  activity's start. The corpus agrees on every value; shapes it does not draw are the
+  engine's largest open area (docs/backlog.md).
 - **Suspended SS / SF lag and the start pin on resource-dependent work under P6 26.8:** both
   rules are observed on P6 23.12.1 and applied to every version; 26.8 is not measured. For the
   pin, the probe ZZ-CPP-QE4 after F9 in 26.8 would settle it: R's late finish is 14:00 with the
@@ -554,8 +578,9 @@ These are reported in `warnings`, not computed:
   reads the end the file names; P6 does not carry it over when it imports a file (probe
   ZZ-CPP-HSK, whose two free floats differ for that reason).
 
-Also warned: constraints on work under way (the forward pass keeps the actual start; no
-reference file covers the case), work under way without an actual start, finished work
+Also warned: constraints on work under way (the start is kept and none moves the early dates; on
+the late dates only Finish On and Finish On or Before hold, unless the other constraint is a Start
+On or Before or a mandatory date), work under way without an actual start, finished work
 without actual dates, links between two LOEs, links of an unknown type.
 
 Relationships to projects that are not in the file are honoured through the external

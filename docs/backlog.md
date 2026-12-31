@@ -40,16 +40,11 @@ in, as coded (the `source` strings in `decm.toml` still call it unsaid).
 
 ## CPM: where the engine still differs from P6 23.12
 
-Measured by `tests/test_p6_heldout.py` (`xerscope crosscheck --p6`): 54,726 values, 99.9 %
-identical (12 differ).
+Measured by `tests/test_p6_heldout.py` (`xerscope crosscheck --p6`): 54,726 values, all
+identical (0 differ). P6 26.8 is not measured on it.
 
 - [ ] **Inferred day of 17 to 23 h**: a calendar without a work week gets one period from 08:00 of `day_hr_cnt`
       hours, cut at midnight, so 17 to 23 h/day give 16 h. No source says how P6 lays such a day out.
-- [ ] **The 12 values that differ** are named in `KNOWN_DIFFERENCES` of `tests/test_p6_heldout.py`. 8 are on
-      resource-dependent work (`cpm.py rsrc_early`, `place_late`, `analysis/schedule/resource_placement.py`; H27, H29
-      and H30: 7 total floats, 1 early start). 4 are on two activities of task-dependent work: H6-07 A1010
-      (early start) and H28-12 A1230 (work waiting for its resume date, with an expected finish: one witness).
-      The deciding factor is not found.
 - [ ] **Expected finish that leaves no working time** (`cpm.py
       set_aside_ignored_expected_finish`): work with a resource assignment ignores it, on the
       written account of the corpus author (cpp-cpm-engine changelog v2.9.53, commit 3646369:
@@ -71,6 +66,15 @@ identical (12 differ).
       (`cpm.py assignment_of`), the suspension still counts as elapsed. P6 26.8 is measured on no
       shape of this rule. A P6 schedule of each, with the early dates that follow the lag, would
       settle them.
+- [ ] **Holiday of a base calendar set back to a working day** (`xer/model.py _inherit_base_exceptions`):
+      does P6 write the base's exceptions into the derived calendar? Reading: global calendar G with Friday
+      3 April 2026 off; project calendar K inherits G; in K, set that Friday back with Standard; a 5-day
+      activity on K from Monday 30 March, F9, export. Its finish is Friday 3 April 17:00 if the day is worked
+      (the export must then say so), Monday 6 April 17:00 if not. Then add a holiday to G after K is linked
+      and export without opening K: whether K's data holds it tells a copy from a live link.
+- [ ] **Actual Dates on progressed work** (`cpm.py reads_actual_dates`): no P6 output holds it. Smallest
+      reading: A (not started) FS B (started out of sequence), scheduled with F9 under Actual Dates; the late
+      finish and total float of A, and the early start of B.
 - [ ] **SS lead out of held work under Actual Start or Actual Dates** (`cpm.py start_link`): xerscope takes the
       lead from the actual start, so the successor can start before the predecessor's remaining work. Corpus
       H7-03 A1070 agrees for a successor already started, under Actual Start. No P6 row holds one not started,
@@ -88,15 +92,9 @@ identical (12 differ).
 - [ ] **Longest path when As Late As Possible work ends last** (`cpm.py longest_path`): it starts from the finish
       before the slides, and on corpus H10-10 it is empty. A P6 schedule of such a project, its Longest Path
       filter read, would settle it.
-- [ ] **Total float under FT_Start, FT_Total and FT_Min**: 7 activities have P6's four dates
-      and another total float. All 7 are resource-dependent, under FT_Start (H27-04 A1220, H29-03
-      A1470, H29-04 A1440, H29-05 A1560, H30-05 A1550) and FT_Total (H30-06 A1450, H30-07
-      A1580). `tests/test_p6_heldout.py`
-      requires the agreement under FT_FF and FT_SS only.
 - [ ] **Rules observed, not explained** (`cpm.py expected_finish`, `successor_limits`,
       `late_bounds`, `floats`): each agrees with the corpus and no Oracle page states it.
-      Started work under Progress Override with an FF/SF predecessor keeps its remaining
-      duration when the expected finish is earlier; the free float of started work under
+      The free float of started work under
       Progress Override runs past its start-type links and finished successors (H2-05 A1030;
       the former counter-examples H4-08 A1010, H12-07 A1120, H17-04 A1040 now agree); no free
       float on unstarted work under a primary Mandatory Start or Finish (508 of 508) nor where

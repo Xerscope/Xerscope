@@ -275,6 +275,26 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
   when nothing was committed; the S-curve keeps its height, so its end labels no longer overprint.
 - Earned Schedule: two paces written alike are "the same"; a pace needed is never written on the other side of the
   bound its words follow. Several "How to read" texts describe what is shown.
+- The comparison of assignment dates with those P6 stored is computed once per file and faster; Health and Debug
+  each computed it. No value changes.
+- CPM: a schedule with many As Late As Possible resource-dependent activities is recalculated faster; the time grew
+  with activities x assignments. No value changes.
+- CPM: the warning on constrained work under way said the late dates apply mandatory constraints and that no
+  reference file covers the case; it now says what is applied.
+- CPM: a recalculation under Actual Dates with started work warns that no P6 output covers that option.
+- `crosscheck --cpm` names a lag still running between two finished activities as an open case: MPXJ takes it back
+  from the late dates, xerscope does not, and no P6 output settles it.
+- CPM: an As Late As Possible task with work left, moved onto a start-to-finish bound, starts on the next opening (13:00, Monday
+  08:00), as in P6, not on the close.
+- CPM: As Late As Possible resource work whose slide keeps the same finish now takes the later start, as P6 does.
+- CPM: under the float types FT_Start and FT_Total (imported files only), As Late As Possible resource work
+  stretched to its start bound shows the start float run from that bound, as P6 does, not the finish float.
+- CPM: when an SS / SF successor's bound gives the same working time as the late finish an FS or FF successor sets,
+  the late start of task-dependent work is the next opening (13:00, Monday 08:00), as in P6, not the close. A float
+  moves where a predecessor works through the break.
+- CPM: task-dependent work with an expected finish behind an FF / SF link is sized from the expected finish before the
+  link moves it, where it has an FS / SS predecessor and the link does not already hold its start; without one it
+  keeps its remaining duration when the expected finish falls before the early start.
 - Delay analysis and Changelog: a remaining duration decreased while the Physical % complete did not move is a
   revision of the durations, no longer progress, and has its "remaining duration cut" row. A cut with no progress
   reported was credited to progress. Level of effort and the Duration and Units % complete types are unchanged. On the

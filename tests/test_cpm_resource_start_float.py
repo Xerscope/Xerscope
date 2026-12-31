@@ -3,9 +3,10 @@
 Source of the rule: P6 Professional 23.12.1 on the public probes ZZ-CPP-RDTF T1-T11, -RDTR, -FA2 and
 the held-out corpus (H9-01 A1280, H11-10 A1220, H20-05 A1040). The project's reference, 26.8, is not
 measured.
-Rule: on resource-dependent work under FT_Start, and on such work under way under Progress Override,
-P6 runs start float to the late finish less the remaining span on the activity calendar, not to the
-late start its assignments set: it equals finish float. Not under FT_SS, the code P6's dialog writes
+Rule: on resource-dependent work under FT_Start or FT_Total, and on such work under way under Progress
+Override, P6 runs start float to the late finish less the remaining span on the activity calendar, not to
+the late start its assignments set: it equals finish float, except on As Late As Possible work stretched
+to its start bound, where it runs from that bound (last test). Not under FT_SS, the code P6's dialog writes
 for "Start Float"; under Retained Logic, work under way keeps its own late start.
 The expected values below are hand calculations from that rule, not P6 readings.
 
@@ -18,7 +19,7 @@ float to the assignments' late start: Mon 08:00 -> Thu 10:00 = 10 + 20 + 2 = 32 
 """
 
 import pytest
-from xerkit import active, hours, labour_assignment, snap, todo
+from xerkit import FM, active, hours, labour_assignment, snap, todo
 
 from xerscope.analysis.schedule.cpm import schedule
 
@@ -67,3 +68,48 @@ def test_work_not_started_under_progress_override_keeps_its_own_late_start():
     snapshot = snap([task, todo("Z", clndr_id="C10", **hours(50))], sched=sched, resources=RESOURCES,
                     assign=[labour_assignment("T", "R1", 8)], calendars=[SHORT_FRIDAY])  # fmt: skip
     assert schedule(snapshot).frame.at["T", "tf_hr"] == 32
+
+
+def _week(clndr_id: str, hours_of_day: tuple[str, str], days: range) -> dict:
+    """A calendar working ``hours_of_day`` on ``days`` (P6 numbers them from 1, Sunday)."""
+    start, finish = hours_of_day
+    period = f"(0||0(s|{start}|f|{finish})())"
+    week = "".join(f"(0||{day}()({period if day in days else ''}))" for day in range(1, 8))
+    return {
+        "clndr_id": clndr_id, "clndr_name": clndr_id, "day_hr_cnt": "8", "clndr_type": "CA_Base",
+        "clndr_data": f"(0||CalendarData()((0||DaysOfWeek()({week}))(0||Exceptions()())))",
+    }  # fmt: skip
+
+
+def stretched_total_float_of_f(float_type: str) -> float:
+    """The probe ZZ-CPP-FA4 rebuilt: F, As Late As Possible resource work (15 h left, 16 units on a
+    Mon-Thu 08-16 resource) on a Mon-Fri 07-17 calendar, stretched to the start S gives it (SS)."""
+    calendars = [
+        _week("W10", ("07:00", "17:00"), range(2, 7)),
+        _week("E12", ("06:00", "18:00"), range(1, 8)),
+        _week("MT8", ("08:00", "16:00"), range(2, 6)),
+    ]
+    resources = [{"rsrc_id": "R8", "rsrc_short_name": "CREW", "rsrc_type": "RT_Labor", "clndr_id": "MT8"}]
+    tasks = [
+        todo("L", clndr_id="W10", **hours(200)),
+        todo("F", clndr_id="W10", task_type="TT_Rsrc", cstr_type="CS_ALAP", **hours(15)),
+        todo("S", clndr_id="E12", cstr_type="CS_MSOA", cstr_date="2027-03-08 06:00", **hours(4)),
+        todo("FIN", clndr_id="W10", **FM),
+    ]
+    links = [("F", "S", "SS", 0), ("F", "FIN", "FS", 0), ("S", "FIN", "FS", 0), ("L", "FIN", "FS", 0)]
+    snapshot = snap(tasks, links, data_date="2027-03-01 08:00", sched={"sched_float_type": float_type},
+                    resources=resources, assign=[labour_assignment("F", "R8", 16, 1.23076923076923)],
+                    calendars=calendars)  # fmt: skip
+    return schedule(snapshot).frame.at["F", "tf_hr"]
+
+
+@pytest.mark.parametrize(
+    "float_type, total_float",
+    [("FT_Start", 124), ("FT_Total", 124), ("FT_SS", 112), ("FT_FF", 112), ("FT_Min", 112)],
+)
+def test_work_stretched_to_its_start_bound_under_each_float_type(float_type, total_float):
+    """Public probes round21-2026-10-21 of cpp-cpm-engine, P6 23.12.1 (26.8 not measured): FA4 gives 124 h
+    under FT_Total, as under FT_Start (round 21 README), and FA5, FA6 and RG4 give 112 h under the other
+    codes. By hand: the start bound Mon 8 Mar 07:00, the late finish Thu 25 Mar 16:00 less 15 h = Wed 24
+    Mar 11:00, 12 days x 10 h + 4 h = 124 h."""
+    assert stretched_total_float_of_f(float_type) == total_float

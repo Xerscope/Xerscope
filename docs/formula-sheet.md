@@ -1209,8 +1209,9 @@ flowchart TD
   no reference settles.
 - **Code**: `analysis/schedule/cpm.py`, `schedule`.
 - **Deeper reading**: CPM.
-- **Open point**: resource leveling, multiple float paths and relationships to projects that are
-  not in the file are not modelled (CPM, section "Not modelled"; CPM, conventions).
+- **Open point**: resource leveling and multiple float paths are not modelled; a relationship to a
+  project that is not in the file is honoured only through the stored external early start and late
+  finish (CPM, section "Not modelled"; CPM, conventions).
 
 ### Stored values compared with the recalculation
 

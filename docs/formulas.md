@@ -952,7 +952,6 @@ on a shareable synthetic project (`tests/test_p6_checksched.py`).
 - `pv_curve` and `forecast_curve` hold the value at their instant: a row dated a midnight holds
   the cumulative at the end of the day before.
 - WBS roll-up % complete mixes percent-complete types and is not a P6 field (wbs.py).
-- CPM not modelled: resource leveling, multiple float paths, relationships to projects
-  not in the file (cpm.py); resource-dependent work, some Progress Override and mandatory-date
-  rules still differ from P6 23.12 on part of the held-out corpus (docs/backlog.md, "CPM: where the
-  engine still differs from P6 23.12").
+- CPM not modelled: resource leveling, multiple float paths (cpm.py). A relationship to a
+  project that is not in the file is honoured only through the stored external early start and late
+  finish.

@@ -91,9 +91,10 @@ per-activity Python, 26 s of 31), PERF-04 (`_comparison` reads 900 000 scalars w
 recomputes `earned` 40 times), ANALYSIS-11 (hidden import of `evm.performance_pct` in
 `progress.py`). PERF-04 is done: `_comparison` reads whole columns (30 000 synthetic activities:
 6.4 s → 0.4 s, same table). ANALYSIS-11 is done: `performance_pct` is in `analysis/schedule/ev_techniques.py`,
-which `progress.py` and `evm.py` both import at the top. PERF-12 is done for the repeat within an update:
-`weekly_gains` computes `earned` once per end of a week (`tests/test_evm_weekly.py`). Open, the two others:
-`compare_assignments` is called uncached by `integrity.py` and `app/debug/diagnostic.py`.
+which `progress.py` and `evm.py` both import at the top. PERF-05 is done: `compare_assignments` reads whole
+columns and keeps the table of the plain recalculation on the snapshot. PERF-12 is done for the repeat within
+an update: `weekly_gains` computes `earned` once per end of a week (`tests/test_evm_weekly.py`). Open, the two
+others: PERF-03 and APP-07.
 
 A test bounds each fixed page (TST-15): call counts of `cpm.schedule`, `committed`, `to_datetime`
 on the demo in `tests/test_app_cache.py`, failing before each fix. Open: no such count in

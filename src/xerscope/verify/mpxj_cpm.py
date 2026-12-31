@@ -35,6 +35,9 @@ UNRESOLVED = {
     "lead_from_progressed": "a lead (negative lag) from finished work, or an FS / FF lead from started work "
     "(SS / SF leads from started work agree while its remaining start is at the data date)",
     "finished_into_started": "an FF / SS / SF link from a finished activity into started work",
+    "lag_between_finished": "a lag still running on a link between two finished activities under Retained Logic: "
+    "xerscope passes none of it back to the late dates; MPXJ takes it back. P6 output rules out the full lag only "
+    "(docs/cpm.md)",
     "rsrc_calendar": "resource-dependent activity whose resources work another calendar: MPXJ starts it "
     "on the activity calendar, xerscope on each resource's",
     "assignment_lag": "assignment lag on a resource-dependent activity: MPXJ leaves it out of the activity dates",
@@ -63,8 +66,8 @@ P6_SETTLED = {
     "sf_from_started": "SF from a started predecessor into unstarted work: MPXJ binds nothing past the data "
     "date; P6 applies the link from the predecessor's remaining early start (corpus H1-08 A1240)",
     "lag_to_finished_successor": "lag on a link into a finished successor under Retained Logic: MPXJ drops an FS lag "
-    "in the backward pass; P6 passes the full FS / FF lag back, the unexpired SS / SF lag, and nothing between "
-    "two finished activities (corpus H1-08 A1020, A1050)",
+    "in the backward pass; P6 passes the full FS / FF lag back, the unexpired SS / SF lag, and between two "
+    "finished activities not the full lag (corpus H1-08 A1020, A1050; a lag still running there is UNRESOLVED)",
     "driving_alap": "a link into an As Late As Possible activity: MPXJ never marks it driving; P6's own "
     "relationship date (TASKPRED.aref) reaches the successor's early start on all 7 such links of Hotel, as "
     "xerscope reads it (tests/test_driving.py)",
@@ -265,9 +268,32 @@ def unresolved_patterns(snapshot) -> set[str]:
             patterns.add("rsrc_calendar")
         if (resource_dependent["relag_drtn_hr_cnt"].fillna(0) != 0).any():
             patterns.add("assignment_lag")
+    if _has_lag_running_between_finished(snapshot):
+        patterns.add("lag_between_finished")
     if expected_finish_on_remaining_start(snapshot):
         patterns.add("expected_finish_on_remaining_start")
     return patterns
+
+
+def _has_lag_running_between_finished(snapshot) -> bool:
+    """Whether a lag between two finished activities still runs at the data date, under Retained Logic.
+
+    This is UNRESOLVED lag_between_finished.
+    """
+    from ..analysis.schedule.cpm import Options, Recalculation
+
+    links = snapshot.relationships
+    finished = set(snapshot.by_code.index[snapshot.by_code["status_code"] == "TK_Complete"])
+    is_candidate = links["pred_code"].isin(finished) & links["succ_code"].isin(finished) & (links["lag_hr"] > 0)
+    if snapshot.options.get("progressed", "retained_logic") != "retained_logic" or not is_candidate.any():
+        return False
+    cpm_run = Recalculation(snapshot, {}, Options.from_snapshot(snapshot))
+    return any(
+        cpm_run.lag_to_take_back(predecessor, link_type, lag_minutes, cpm_run.lag_axis(predecessor, successor)) > 0
+        for successor in links.loc[is_candidate, "succ_code"].unique()
+        for predecessor, link_type, lag_minutes in cpm_run.preds[successor]
+        if predecessor in finished
+    )
 
 
 def excused_row(snapshot, task_code: str, field: str) -> str | None:

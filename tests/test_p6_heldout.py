@@ -4,10 +4,8 @@ The strongest evidence this project has on progressed, constrained and resource-
 work: P6's own early/late dates and floats, read back from its database after F9, on
 schedules frozen before P6 saw them (tests/reference/fetch_p6_heldout.py).
 
-The engine does not yet reproduce P6 on every shape the corpus draws. FLOORS records the
-share of values identical at the last measurement, per set: a change that lowers one
-fails here, and a change that raises one should raise the floor. The aim is 1.0 everywhere.
-KNOWN_DIFFERENCES names the values that differ: a share does not see one value repaired while another
+FLOORS records the share of values identical at the last measurement, per set: a change that lowers
+one fails here. KNOWN_DIFFERENCES names the values that differ: a share does not see one value repaired while another
 of the same set breaks.
 """
 
@@ -31,7 +29,7 @@ FLOORS = {
     "H3": 1.000,
     "H4": 1.000,
     "H5": 1.000,
-    "H6": 0.999,
+    "H6": 1.000,
     "H7": 1.000,
     "H8": 1.000,
     "H9": 1.000,
@@ -52,32 +50,17 @@ FLOORS = {
     "H24": 1.000,
     "H25": 1.000,
     "H26": 1.000,
-    "H27": 0.999,
-    "H28": 0.999,
-    "H29": 0.999,
-    "H30": 0.999,
+    "H27": 1.000,
+    "H28": 1.000,
+    "H29": 1.000,
+    "H30": 1.000,
 }
 
 DATES = ["early_start", "early_finish", "late_start", "late_finish"]
 
-# Every value of the 30 sets that differs from P6's: set, case, activity code, field. Names only, one line per
-# activity. The list only shrinks: an addition needs the evidence CONTRIBUTING.md asks of a moved value.
-KNOWN_DIFFERENCES = frozenset(
-    (set_name, case, task_code, field)
-    for set_name, case, task_code, fields in [
-        ("H6", "H6-07", "A1010", "early_start"),
-        ("H27", "H27-04", "A1220", "total_float_hr"),
-        ("H28", "H28-12", "A1230", "early_finish late_start total_float_hr"),
-        ("H29", "H29-03", "A1470", "total_float_hr"),
-        ("H29", "H29-04", "A1440", "total_float_hr"),
-        ("H29", "H29-05", "A1560", "total_float_hr"),
-        ("H29", "H29-12", "A1150", "early_start"),
-        ("H30", "H30-05", "A1550", "total_float_hr"),
-        ("H30", "H30-06", "A1450", "total_float_hr"),
-        ("H30", "H30-07", "A1580", "total_float_hr"),
-    ]
-    for field in fields.split()
-)
+# Every value of the 30 sets that differs from P6's, as (set, case, activity code, field): none. An
+# addition needs the evidence CONTRIBUTING.md asks of a moved value.
+KNOWN_DIFFERENCES: frozenset[tuple[str, str, str, str]] = frozenset()
 
 
 @pytest.fixture(scope="module")
@@ -189,23 +172,6 @@ def test_a_value_moved_apart_is_scored_as_disagreeing(tmp_path):
     assert (dates["agree"] == ~differ).all(), dates[dates["agree"] == differ][["case", "p6", "xerscope"]]
 
 
-@pytest.mark.usefixtures("corpus")
-@pytest.mark.parametrize("name", ["H28"])
-def test_the_agreement_with_p6_is_false_wherever_the_values_are_apart(name):
-    """The same rule of the score on real rows. This set holds rows that differ, so the check is not
-    vacuous.
-    """
-    d = _score(name)
-    floats = d[d["field"] == "total_float_hr"].dropna(subset=["p6", "xerscope"])
-    apart = (floats["p6"].astype(float) - floats["xerscope"].astype(float)).abs() >= 0.01
-    assert apart.any()
-    assert (floats["agree"] == ~apart).all(), floats[floats["agree"] == apart][["case", "p6", "xerscope"]]
-    dates = d[d["field"].isin(["late_start", "late_finish"])].dropna(subset=["p6", "xerscope"])
-    differ = pd.to_datetime(dates["p6"]) != pd.to_datetime(dates["xerscope"])
-    assert differ.any()
-    assert (dates["agree"] == ~differ).all(), dates[dates["agree"] == differ][["case", "p6", "xerscope"]]
-
-
 def _p6_results(set_dir: Path) -> pd.DataFrame:
     res = pd.read_csv(set_dir / "p6-results.csv")
     for c in DATES:
@@ -228,8 +194,11 @@ def test_float_type_codes_read_as_p6_does(corpus):
     dates (nothing of xerscope's CPM is involved), on the resource-dependent work of
     H8-H30, the only place start float and finish float differ. ``FT_FF`` is the finish
     float, ``FT_SS`` (the code the Schedule Options dialog writes for "Start Float") the
-    start float, ``FT_Min`` the smaller; ``FT_Start``, an imported code P6 keeps, comes out
-    as the finish float most of the time. The engine's FLOAT_TYPE table must say the same."""
+    start float, ``FT_Min`` the smaller; the engine's FLOAT_TYPE table must say the same.
+    ``FT_Start``, an imported code P6 keeps, comes out as the finish float most of the time
+    but not always: the engine reads it, and ``FT_Total``, as a start float run to the late
+    finish less the span, which leaves the finish float except on work stretched to its
+    start bound (tests/test_cpm_resource_start_float.py)."""
     from xerscope.analysis.schedule.cpm import FLOAT_TYPE, CalendarAxes, axis_date_range
     from xerscope.xer import load_snapshot
 
@@ -259,22 +228,20 @@ def test_float_type_codes_read_as_p6_does(corpus):
     assert share["FT_SS"]["start"] == 1.0, share["FT_SS"]
     assert share["FT_Min"]["min"] >= 0.966 and share["FT_Min"]["min"] == max(share["FT_Min"].values()), share["FT_Min"]
     assert share["FT_Start"]["finish"] == max(share["FT_Start"].values()), share["FT_Start"]
-    for code, best in {"FT_FF": "finish", "FT_SS": "start", "FT_Min": "min", "FT_Start": "finish"}.items():
-        assert FLOAT_TYPE[code] == best
+    table = {"FT_FF": "finish", "FT_SS": "start", "FT_Min": "min", "FT_Start": "start", "FT_Total": "start"}
+    assert table == FLOAT_TYPE
 
 
 @pytest.mark.usefixtures("corpus")
 def test_total_float_agrees_wherever_the_four_dates_do():
-    """An activity whose early and late dates are P6's has P6's total float too, under
-    FT_FF and FT_SS (the codes P6 itself writes). The float-type reading is then the only
-    thing between the dates and the float, and it must be right. (FT_Start and
-    FT_Total on resource-dependent work still differ in a few cases: open, docs/backlog.md.)"""
+    """An activity whose early and late dates are P6's has P6's total float too, under every
+    float-type code. The float-type reading is then the only thing between the dates and the
+    float, and it must be right."""
     d = pd.concat([_score(f"H{i}") for i in range(1, 31)], ignore_index=True)
     d = d[d["field"] != "error"]
     w = d.pivot_table(index=["set", "case", "task_code", "options"], columns="field", values="agree", aggfunc="first")
     w = w.reset_index()
-    code = w["options"].str.split().str[1]
-    w = w[code.isin(["FT_FF", "FT_SS"]) & w[DATES].all(axis=1)]
+    w = w[w[DATES].all(axis=1)]
     assert len(w) > 2000
     bad = w[~w["total_float_hr"].astype(bool)]
     assert bad.empty, bad[["set", "case", "task_code", "options"]].to_string(index=False)
@@ -284,6 +251,12 @@ def test_total_float_agrees_wherever_the_four_dates_do():
 # reading: the value named must be P6's. The ratchet above
 # would absorb a regression on one activity; this names it.
 PINNED = {
+    # H1-08 A1170: the project end is the latest early finish; H3-08 A1290, H4-04 A1260: the Must Finish By
+    "an activity with SS or SF successors only ends by the project end (Must Finish By, else latest early finish)": [
+        ("H1", "H1-08", "A1170", "late_start"),
+        ("H3", "H3-08", "A1290", "late_start"),
+        ("H4", "H4-04", "A1260", "late_start"),
+    ],
     "resource-dependent work: a finish floor moves it by its start": [
         ("H29", "H29-04", "A1570", "early_start"),
         ("H28", "H28-09", "A1220", "early_start"),
@@ -311,6 +284,9 @@ PINNED = {
         ("H24", "H24-10", "A1130", "total_float_hr"),
         ("H10", "H10-07", "A1290", "late_start"),
     ],
+    "As Late As Possible task slid to a start bound: it starts on an opening": [
+        ("H6", "H6-07", "A1010", "early_start")
+    ],
     "As Late As Possible resource-dependent work: slid back, off-hours start moved on": [
         ("H23", "H23-05", "A1060", "early_start"),
         ("H28", "H28-12", "A1080", "early_start"),
@@ -319,6 +295,22 @@ PINNED = {
         ("H28", "H28-09", "A1580", "early_start"),
         ("H27", "H27-04", "A1220", "early_start"),
         ("H28", "H28-03", "A1450", "early_start"),
+    ],
+    "As Late As Possible resource work stretched to its start bound: start float from the bound under FT_Start": [
+        ("H27", "H27-04", "A1220", "total_float_hr"),
+        ("H29", "H29-03", "A1470", "total_float_hr"),
+        ("H29", "H29-04", "A1440", "total_float_hr"),
+        ("H29", "H29-05", "A1560", "total_float_hr"),
+    ],
+    "that start float takes back the span the work had before the slide, not its stored duration": [
+        ("H30", "H30-05", "A1550", "total_float_hr")
+    ],
+    "the same under FT_Total": [
+        ("H30", "H30-06", "A1450", "total_float_hr"),
+        ("H30", "H30-07", "A1580", "total_float_hr"),
+    ],
+    "As Late As Possible resource-dependent work: a slide that keeps the finish still starts it later": [
+        ("H29", "H29-12", "A1150", "early_start")
     ],
     "As Late As Possible resource-dependent work: no slide without working time before the bound": [
         ("H18", "H18-08", "A1120", "early_start")
@@ -346,6 +338,13 @@ PINNED = {
     "expected finish before the early start: remaining 0": [("H1", "H1-02", "A1170", "early_finish")],
     "expected finish with an FF predecessor, later than its bound": [("H4", "H4-10", "A1040", "early_finish")],
     "FF bound later than the expected finish wins, remaining kept": [("H24", "H24-07", "A1210", "early_start")],
+    "expected finish behind an FF or SF bound: sized from it before the bound moves the work": [
+        ("H28", "H28-12", "A1230", "early_finish"),
+        ("H28", "H28-12", "A1230", "late_start"),
+        ("H28", "H28-12", "A1230", "total_float_hr"),
+        # under way under Progress Override no FS predecessor is in force: the remaining duration stays
+        ("H18", "H18-11", "A1130", "early_finish"),
+    ],
     "Mandatory Finish before the data date: early dates at the data date, late pinned": [
         ("H3", "H3-04", "A1100", "early_start"),
         ("H3", "H3-04", "A1100", "late_finish"),
@@ -392,7 +391,7 @@ PINNED = {
     ],
     "FS lag to a finished successor passes back in full": [("H1", "H1-08", "A1020", "late_finish")],
     "SS lag to a finished successor passes back unexpired only": [("H6", "H6-07", "A1030", "late_start")],
-    "lag between two finished activities does not pass back": [("H1", "H1-08", "A1050", "late_finish")],
+    "lag between two finished activities does not pass back in full": [("H1", "H1-08", "A1050", "late_finish")],
     "progress override: FS into a started successor binds no late date": [("H5", "H5-06", "A1030", "late_finish")],
     "progress override: FF into a started successor still binds": [("H3", "H3-03", "A1030", "late_finish")],
     "progress override: free float of started work runs past finished successors": [

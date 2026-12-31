@@ -17,7 +17,6 @@ MAX_LINES = 12
 # (a worked example moves to docs/, next to the test that proves its values); none is added.
 LONG = {
     "analysis/schedule/cpm.py:Recalculation.backward",
-    "analysis/schedule/cpm.py:Recalculation.expected_finish",
     "analysis/schedule/cpm.py:Recalculation.floats",
     "analysis/schedule/cpm.py:Recalculation.forward",
     "analysis/schedule/cpm.py:Recalculation.level_of_effort",
