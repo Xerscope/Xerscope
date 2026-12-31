@@ -104,7 +104,7 @@ def propose(text: str, vocab: Vocabulary, nodes: pd.DataFrame) -> Asked:
     """Return what each word of ``text`` may mean in the schedule of ``vocab``."""
     text = text[:MAX_CHARS]
     said = tokens(text, vocab.whole_words)
-    items, used = clause_items(said, vocab)
+    items, used = clause_items(said, text, vocab)
     dates = _dates_offered(said, items)
     slots = {at: _grammar_slot(at, value, dates, vocab) for at, kind, value in items if kind == "x"}
     operators = [item for item in items if item[1] != "x"]
@@ -180,7 +180,8 @@ def counts(asked: Asked, slot: Slot, picks: Picks, population: Population) -> di
 
 def names_level_of_effort(text: str, vocab: Vocabulary) -> bool:
     """Return whether ``text`` asks for level-of-effort tasks, which a page may hide by default."""
-    items, _ = clause_items(tokens(text[:MAX_CHARS], vocab.whole_words), vocab)
+    text = text[:MAX_CHARS]
+    items, _ = clause_items(tokens(text, vocab.whole_words), text, vocab)
     return any(isinstance(value, Atom) and value.kind == "loe" for _, _, value in items)
 
 
@@ -504,8 +505,8 @@ def _added_when_apart(filters: list[Expr], masks: _Masks) -> list[Expr]:
 def _field(expr: Expr, vocab: Vocabulary) -> object:
     """Return the field an atom, or an OR of atoms, filters (WBS, status, one activity code); None for several."""
     atoms = expr.items if isinstance(expr, Or) else (expr,)
-    fields = {
-        (atom.kind, vocab.codes[atom.value][0] if atom.kind == "code" else "")  # type: ignore[index]
+    fields = {  # milestone and LOE are one field, the activity type (grammar.FACETS)
+        ("milestone" if atom.kind == "loe" else atom.kind, vocab.codes[atom.value][0] if atom.kind == "code" else "")  # type: ignore[index]
         if isinstance(atom, Atom) and atom.kind in FACETS
         else None
         for atom in atoms

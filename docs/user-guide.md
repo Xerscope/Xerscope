@@ -836,7 +836,10 @@ sentence, they are left out, as few as can be, and a sentence under their list s
 after `not`, when excluding them would leave no task.
 
 The field reads English and French. It combines words with `and`, `or`, `not` and parentheses,
-compares measures (`float < 10 d`) and reads dates (`starting next week`, `from 3 to 12 March`). The words that name
+compares measures (`float < 10 d`) and reads dates (`starting next week`, `from 3 to 12 March`). Thousands may be set
+apart by a space (`1 000 h`); a comma is a decimal one, so `1,000 h` is one hour. A date of December 9999 is not
+read, nor `29 February` without its year when neither the year of the data date nor the one before or after has it: the month is then read alone, and the day and the preposition are named as left out.
+The words that name
 a WBS node, a code or a resource must be the file's own. A WBS code of one letter is read only as
 `wbs B`, or typed by itself. The field uses a keyword grammar; no
 model is involved.
@@ -1185,7 +1188,7 @@ counted from 0, the first file.
 | Week | Event | What it shows |
 |---|---|---|
 | 0 | No progress; P2030 is a 60-day activity | The baseline; a high duration |
-| From 2 | E1030 and P2030 progress slowly | Slippage, float erosion |
+| From 3 | E1030 progresses slowly; P2030 too from 6 | Slippage, float erosion |
 | 4 | Activity C3045 is added; E1040 loses 3 days | A scope change; PPC below 100% |
 | 5 | The remaining duration of P2030 grows by 10 days | Negative float through the hard constraint of X4050 |
 | 6 | The SS+10 link from C3050 to X4030 becomes FS; C3010 has an actual finish after the data date; E1020 loses 7 days | A logic change; an invalid date; PPC below 100% |

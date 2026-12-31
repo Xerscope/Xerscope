@@ -1418,7 +1418,6 @@ These statements are listed, not corrected. Read in full or nearly: README.md, C
 | Document | It says | Code | The code does |
 |---|---|---|---|
 | `docs/report.md:40` | `READINGS` is in `analysis/quality/explain.py` | `src/xerscope/analysis/readings.py:467` | `READINGS` is in `analysis/readings.py` |
-| `docs/architecture.md:740` | `tests/ask/` holds `dev.toml`, `heldout.toml` and `cases.toml` | `tests/golden/ask.json:1` | No `tests/ask/` folder; the Ask sentences are in `tests/golden/ask.json` |
 | `docs/deploy.md:247` | A standard of your own "is read at each start" | `src/xerscope/app/page/state.py:212` | The folder is read again each time a page asks for the standards (the user guide says so) |
 | `docs/deploy.md:385`, `README.md:105` | Nothing but a tag on `main` publishes a version; a release is a git tag on `main` | `.github/workflows/tests.yml:11`, `.github/workflows/tests.yml:577` | A `v*` tag on any commit publishes the version once the jobs pass; nothing checks that the tag is on `main` |
 | `docs/deploy.md:24` | Seven containers, then "A fourth, `lexicon-init`" | `deploy/compose.yaml:109`, `deploy/compose.yaml:132` | Nine services: seven that run, plus `issuer-keys` (once at each start, not named here) and `lexicon-init` (on demand) |

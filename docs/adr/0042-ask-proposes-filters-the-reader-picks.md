@@ -7,8 +7,8 @@
 | Scope | `src/xerscope/analysis/ask/` (`proposals.py`, `names.py`, `labels.py`), `analysis/query.py`, `app/ask_field.py`, `app/views/gantt.py`, `cli.py` (`ask-bench` removed), `deploy/compose.yaml` (the lexicon mount of the app is read-only) |
 | Sources | The maintainer's decisions of 2026-12-23: propose combinations of filters rather than force a result, no local model, remove the word teaching and the replaced engine |
 
-Supersedes in part ADR-0020 (the answer sentence, the confidence, the measurement command) and ADR-0021
-(`suggested/` and the words taught in the app).
+Supersedes in part ADR-0020 (all but the deterministic grammar over the file's own lexicon and the absence of a
+model) and ADR-0021 (`suggested/` and the words taught in the app).
 
 ## Context
 

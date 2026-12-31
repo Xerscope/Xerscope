@@ -1,7 +1,9 @@
 """The calculation shown next to each check must restate the result, never contradict it."""
 
+import re
 import typing
 from dataclasses import replace
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -10,6 +12,7 @@ from xerscope.analysis import AnalysisContext, Baseline, builtin_standards, run_
 from xerscope.analysis.quality.explain import explain, fmt_value, noun, settings_lines
 from xerscope.analysis.quality.rules import RULES, is_read
 from xerscope.analysis.quality.standards import Metric, loads_standard, template_text
+from xerscope.analysis.readings import READINGS
 
 
 @pytest.fixture(scope="module")
@@ -273,3 +276,26 @@ def test_a_rule_reading_actual_dates_only_says_nothing_of_forecasts(forecast_set
     said = settings_lines(metric)
     assert "Only actual dates are read." in said
     assert not any("forecast" in line or "early start" in line for line in said)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("key", "section", "held"),
+    [
+        ("report_milestones", "4", "MTA"),
+        ("report_month_milestones", "4", "MTA"),
+        ("report_progress", "3", "Earned value"),
+    ],
+)
+def test_a_reading_cites_the_section_of_formulas_that_holds_its_figure(key, section, held):
+    assert f"docs/formulas.md §{section}" in READINGS[key].source
+    formulas = (Path(__file__).parent.parent / "docs" / "formulas.md").read_text(encoding="utf-8")
+    text = re.split(r"(?m)^## ", formulas)[int(section)]
+    assert text.startswith(f"{section}. ") and held.lower() in text.lower()
+
+
+@pytest.mark.oracle("property")
+def test_the_milestones_table_has_a_reading_of_its_own():
+    assert "shown but" not in READINGS["ppc_milestones"].how
+    assert "shown but" not in READINGS["ppc_commitments"].how
+    assert "right margin" not in READINGS["ppc"].how

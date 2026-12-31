@@ -40,6 +40,7 @@ from xerscope.report.month_sections import MONTH_CONTENTS
 from xerscope.report.periods import PERIODS
 from xerscope.report.sections import CONTENTS, Table, summary_sentences
 from xerscope.store import SnapshotStore
+from xerscope.viz.charts import SCURVE_PX
 from xerscope.xer.parser import parse_bytes
 
 CODES = [("M", "Discipline", "CIVIL WORKS"), ("E", "Discipline", "ELECTRICAL")]
@@ -579,3 +580,14 @@ def test_both_reports_say_an_unknown_longest_path_instead_of_its_changes():
     monthly = MONTH_CONTENTS["path"](month)
     assert [table.key for table in monthly.tables] == ["report_path_open", "report_next_float"]
     assert "later update is unknown" in monthly.paragraphs[0]
+
+
+def test_the_s_curve_keeps_the_height_its_end_labels_are_stacked_for(sample_dir):
+    """viz.charts places the labels for a chart of SCURVE_PX: squeezed, "BAC" and "EAC" overprint."""
+    store = SnapshotStore.from_folder(sample_dir)
+    baseline = Baseline.from_snapshot(store.first)
+    demo = gather_month(store, check_results(store, baseline), lambda update: baseline, None, months(store)[-1])
+    page = render(builtin_layout("monthly"), demo)
+    scurve = page[page.index('id="chart-progress"') :]
+    assert re.search(r'"height":(\d+)', scurve).group(1) == str(SCURVE_PX)
+    assert f'"height":{SCURVE_PX}' not in page[: page.index('id="chart-progress"')]

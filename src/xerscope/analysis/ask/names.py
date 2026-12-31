@@ -167,11 +167,19 @@ class Names:
                 yield Reading(f"WBS: {label}", Atom("wbs", wbs_id))
 
     def _wbs(self, spelling: str) -> Iterator[Reading]:
-        """Return the nodes of that name or code; none: the nodes whose name holds it."""
+        """Return the nodes of that name or code, else those whose name holds it.
+
+        By name or code: one reading per name, the name the word says first.
+        """
         wanted = _stem(spelling)
         named = self.nodes_called.get(wanted, [])
         if named:
-            yield Reading(f"WBS: {self.branches[named[0]][1]}{_how_many(named)}", _any("wbs", named))
+            by_name: dict[str, list[str]] = {}
+            for wbs_id in named:
+                by_name.setdefault(_stem(self.branches[wbs_id][1]), []).append(wbs_id)
+            for name in sorted(by_name, key=lambda name: name != wanted):
+                nodes = by_name[name]
+                yield Reading(f"WBS: {self.branches[nodes[0]][1]}{_how_many(nodes)}", _any("wbs", nodes))
             return
         near = self.nodes_holding.get(wanted.split(" ")[0], []) if len(wanted) > 2 else []
         holding = [i for i in near if _is_held(wanted, self.branches[i][1])]
@@ -189,11 +197,16 @@ class Names:
             yield Reading(f"WBS: {label}", Atom("wbs", wbs_id))
 
     def _codes(self, spelling: str) -> Iterator[Reading]:
-        """Return the values of that name, one reading per activity code: each code says something else."""
-        values: dict[str, list[str]] = {}
-        for code_id in self.codes_called.get(_stem(spelling), ()):
-            values.setdefault(self.vocab.codes[code_id][0], []).append(code_id)
-        for code_type, code_ids in values.items():
+        """Return the values of that name, one reading per activity code: each code says something else.
+
+        The values whose short code is the word are read apart from those only described by it.
+        """
+        wanted = _stem(spelling)
+        values: dict[tuple[str, bool], list[str]] = {}
+        for code_id in self.codes_called.get(wanted, ()):
+            code_type, value = self.vocab.codes[code_id][:2]
+            values.setdefault((code_type, _stem(value) == wanted), []).append(code_id)
+        for (code_type, _), code_ids in sorted(values.items(), key=lambda item: not item[0][1]):
             yield Reading(f"{code_type}: {self.vocab.codes[code_ids[0]][1]}", _any("code", code_ids))
 
     def _resources(self, spelling: str) -> Iterator[Reading]:

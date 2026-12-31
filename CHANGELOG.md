@@ -264,6 +264,17 @@ below are filled in: `.github/workflows/image.yml` then publishes `ghcr.io/xersc
 - App: a colon in a name of the file no longer turns into an emoji, an icon or a colour. Debug page: a very long date
   cell of a P6 CSV export no longer stalls the comparison.
 
+- Ask: thousands set apart by a space are one number ("1 000 h" was read as 1 day). "milestones and LOE" lists
+  both. A word that is the code of one branch or value and the name of another offers two readings. 29 February
+  without a year is read; a date of December 9999 or with a number of many digits is left unread instead of stopping
+  the page; past 30 nested parentheses the page says the sentence cannot be read.
+- `xerscope lexicon` names a table or a key it does not know, a column that gives no words and a refusal that cannot apply,
+  counts the groups read within one column, and names a file nested too deeply instead of failing.
+- Reports: a move or a float over 0.005 and under 0.05 working day is written with two decimals, not as "no move" or
+  "0" beside its alert; "a date set is missed" is printed only under a negative float; no "Every commitment was kept"
+  when nothing was committed; the S-curve keeps its height, so its end labels no longer overprint.
+- Earned Schedule: two paces written alike are "the same"; a pace needed is never written on the other side of the
+  bound its words follow. Several "How to read" texts describe what is shown.
 - Delay analysis and Changelog: a remaining duration decreased while the Physical % complete did not move is a
   revision of the durations, no longer progress, and has its "remaining duration cut" row. A cut with no progress
   reported was credited to progress. Level of effort and the Duration and Units % complete types are unchanged. On the

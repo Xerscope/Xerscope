@@ -472,7 +472,7 @@ FUNNEL_READING = Reading(
 PPC_COMMITMENTS_READING = Reading(
     how=(
         "Per commitment: kind, kept, forecast at W−1, actual, forecast now, status now, in update. Milestones are "
-        "shown but out of the PPC counts."
+        "left out: they have their own table."
     ),
     source="Last Planner System (PPC); docs/formulas.md §4",
 )
@@ -633,9 +633,9 @@ READINGS: dict[str, Reading] = {
     "ppc": Reading(
         how=(
             "x = week ending (status date, categorical), y = % 0–105; three lines: PPC Finish (Last Planner's PPC), "
-            "PPC Start, PPC W/W−1 (both kinds together); a red dotted line at the target with its label in the "
-            "right margin; an open marker = a week with a note (more than a week since the previous update, or Task "
-            "IDs changed); a gap = a week with nothing committed."
+            "PPC Start, PPC W/W−1 (both kinds together); a red dotted line at the target with its label at the "
+            "top right of the plot; an open marker = a week with a note (more than a week since the previous update, "
+            "or Task IDs changed); a gap = a week with nothing committed."
         ),
         meaning=(
             "the share of what W−1 planned to start before W's status date, or to finish by it, that W reports done "
@@ -821,8 +821,9 @@ READINGS: dict[str, Reading] = {
     ),
     "report_attention": Reading(
         how=(
-            "One row per figure that crossed a threshold: PPC under its target, SPI under 0.95, a check that begins to "
-            "fail, negative float, actual dates rewritten. No row: nothing crossed one."
+            "One row per alert: a threshold crossed (PPC under its target, SPI under 0.95, a check that begins to "
+            "fail), a finish moved or replanned, a date set missed, actual dates rewritten, and whatever else makes "
+            "the reading doubtful. No row: none of these."
         ),
         source="xerscope thresholds",
     ),
@@ -864,7 +865,7 @@ READINGS: dict[str, Reading] = {
             "Milestones still open, by date: where they stand, how far they moved in this period and since the first "
             "update, in working days, days lost negative."
         ),
-        source="docs/formulas.md §5",
+        source="docs/formulas.md §4 (MTA)",
     ),
     "report_quality": Reading(
         how=("One row per standard: criteria passed out of those evaluated, now and before, and what changed between."),
@@ -890,14 +891,14 @@ READINGS: dict[str, Reading] = {
             "Milestones still open, by date: in the baseline, at the start of the month and now, with the days "
             "gained or lost in the month and against the baseline."
         ),
-        source="docs/formulas.md §5",
+        source="docs/formulas.md §4 (MTA)",
     ),
     "report_progress": Reading(
         how=(
             "Per update: hours planned to date (PV), hours earned (EV), and their ratio (SPI). Under 1: late. Past "
             "the planned finish SPI climbs back to 1.00 as the work ends, late or not."
         ),
-        source="EIA-748 terms; docs/formulas.md §2",
+        source="EIA-748 terms; docs/formulas.md §3 Earned value",
     ),
     "report_month_ppc": Reading(
         how=("Commitments kept out of those made, week by week; the month counts them all."),
@@ -1141,7 +1142,13 @@ READINGS: dict[str, Reading] = {
         source="Last Planner System (PPC); docs/formulas.md §4",
     ),
     "ppc_commitments": PPC_COMMITMENTS_READING,
-    "ppc_milestones": PPC_COMMITMENTS_READING,
+    "ppc_milestones": Reading(
+        how=(
+            "Per milestone promised: kind, kept, forecast at W−1, actual, forecast now, status now, in update. "
+            "Listed here only, out of the PPC counts."
+        ),
+        source="Last Planner System (PPC); docs/formulas.md §4",
+    ),
     "ppc_wbs": Reading(
         how="Per WBS level 1: progress points, earned and actual hours this week, budget, tasks progressed.",
         source="docs/formulas.md §4 Roll-up",
@@ -1407,7 +1414,8 @@ def _pace(pace_4w: float | None, pace_all: float | None) -> str:
     """Compare the pace of the last four weeks with the pace since the first update; empty without both."""
     if pace_4w is None or pace_all is None:
         return ""
-    trend = "slower than" if pace_4w < pace_all else "faster than" if pace_4w > pace_all else "the same as"
+    recent, overall = round(pace_4w, 2), round(pace_all, 2)  # as written: two figures alike are the same
+    trend = "slower than" if recent < overall else "faster than" if recent > overall else "the same as"
     return f"Pace over the last 4 weeks {pace_4w:.2f}, {trend} since the first update ({pace_all:.2f})."
 
 
@@ -1425,13 +1433,19 @@ def _tspi(tspi: float | None, plan_finish: str) -> str:
     """Read the pace the planned finish needs on Lipke's band; empty once the planned finish is passed."""
     if tspi is None:
         return ""
+    verdict, decimals = _tspi_band(tspi), 2
+    while decimals < 6 and _tspi_band(float(f"{tspi:.{decimals}f}")) != verdict:  # 1.004 is not "1.00"
+        decimals += 1
+    return f"Ending on the planned finish ({plan_finish}) needs a pace of {tspi:.{decimals}f}: {verdict}."
+
+
+def _tspi_band(tspi: float) -> str:
+    """Return Lipke's words for the pace needed."""
     if tspi <= TSPI_ACHIEVABLE:
-        verdict = "achievable (Lipke)"
-    elif tspi <= TSPI_CATCH_UP:
-        verdict = "recovery may be possible (Lipke)"
-    else:
-        verdict = "it is rarely caught up (Lipke)"
-    return f"Ending on the planned finish ({plan_finish}) needs a pace of {tspi:.2f}: {verdict}."
+        return "achievable (Lipke)"
+    if tspi <= TSPI_CATCH_UP:
+        return "recovery may be possible (Lipke)"
+    return "it is rarely caught up (Lipke)"
 
 
 NO_ES_MIN = "No ESmin: no task below 100 % holds a baseline total float."

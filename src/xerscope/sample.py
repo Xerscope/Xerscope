@@ -5,7 +5,8 @@ dates, float and logic are internally consistent. Deliberate events give the ana
 step something to find:
 
 - week 0: baseline (no progress). P2030 is a 60-day activity (DCMA high duration).
-- week 2+: E1030 and P2030 progress slowly -> slippage, float erosion.
+- week 2+: E1030 progresses slowly (from week 3, when it starts); P2030 too from week 6
+          -> slippage, float erosion.
 - week 4: activity C3045 is added (scope change).
 - week 5: P2030 remaining duration +10 d (vendor delay) -> X4050's hard constraint
           (finish on or before) produces negative float.

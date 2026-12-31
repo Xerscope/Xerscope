@@ -6,6 +6,7 @@ from .grammar import UNKNOWN, And, Atom, Expr, Not, Or
 from .lexer import Item
 
 MAX_CHARS = 300  # a sentence is read up to here
+MAX_DEPTH = 30  # parentheses one inside another: past it a RecursionError, whatever the interpreter's own limit
 
 
 def parsed(found: list[Item]) -> list[Expr]:
@@ -20,6 +21,7 @@ class _Parser:
     def __init__(self, found: list[Item]):
         self.items = found
         self.at = 0
+        self.depth = 0
 
     def peek(self) -> str | None:
         return self.items[self.at][1] if self.at < len(self.items) else None
@@ -74,6 +76,10 @@ class _Parser:
             return position, payload
         if kind == "u":
             return position, Atom(UNKNOWN, (payload,))
+        self.depth += 1
+        if self.depth > MAX_DEPTH:
+            raise RecursionError
         inside = self.conj()
+        self.depth -= 1
         self.at += self.peek() == "rp"
         return (inside[0][0], And(tuple(e for _, e in inside))) if inside else None

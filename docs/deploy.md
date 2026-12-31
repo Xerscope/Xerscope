@@ -601,7 +601,7 @@ section of `report.txt` after a run and copy each true typo into a `curated/` fi
 After a change in `curated/`, run `docker compose restart xerscope`: the app reads it once per process, like
 `generated/`. `xerscope lexicon /lexicon/curated` checks the curated files (a bad
 file is named and the exit code is 1, never fatal to the app; Debug block 14, wherever the Debug page is on, lists the load errors,
-each as its file and where it fails: line and column, byte (a file not saved as UTF-8), group or refusal number; never the words it holds).
+each as its file and where it fails: line and column, byte (a file not saved as UTF-8), group or refusal number, a column that gives no words included; never the words it holds).
 
 `lexicon-init` (`deploy/compose.yaml`) runs `xerscope lexicon build /data --out /lexicon`
 with the app's image and account, no network (`network_mode: none`), a read-only root

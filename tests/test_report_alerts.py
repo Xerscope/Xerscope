@@ -16,6 +16,7 @@ import pytest
 from test_report import figures, folder  # noqa: F401  (the hand case of the week, as fixtures)
 from test_report_month import month_files, read
 
+from xerscope.report import html, month_sections, sections
 from xerscope.report.month_sections import MONTH_CONTENTS
 from xerscope.report.sections import CONTENTS
 from xerscope.store import SnapshotStore
@@ -307,3 +308,60 @@ def test_a_date_missed_off_the_longest_path_is_one_float_alert_of_both_reports(w
         after = alerts(contents, replace(report, dates_missed=missed))
         assert [alert for alert in after if alert not in before] == [("Float", words)]
         assert len(after) == len(before) + 1
+
+
+def last_float(month, float_d: float) -> dict:
+    weeks = len(month.weeks)
+    return weeks_with(month, "longest_path_float_d", *[0.0] * (weeks - 1), float_d)
+
+
+@pytest.mark.parametrize(
+    ("float_d", "value", "caption"),
+    [
+        (-0.1, "-0.1 wd", "negative: a date set is missed"),
+        (-0.03, "-0.03 wd", "negative: a date set is missed"),
+        (0.0, "0.0 wd", ""),
+        (0.1, "0.1 wd", ""),
+    ],
+)
+def test_a_date_is_said_missed_only_under_a_negative_float(week, month, float_d, value, caption):
+    """docs/report.md: the alert's condition, a longest path with negative float, is the card's too."""
+    weekly = sections.headline(replace(week, path_float_d=float_d))[1]
+    monthly = month_sections.headline(replace(month, **last_float(month, float_d)))[1]
+    assert weekly == monthly == ("Longest path float", value, caption)
+
+
+def test_no_word_of_a_missed_date_without_a_float(week, month):
+    none = last_float(month, float("nan"))
+    assert sections.headline(replace(week, path_float_d=None))[1][2] == ""
+    assert month_sections.headline(replace(month, **none))[1][2] == ""
+
+
+@pytest.mark.parametrize(
+    ("move", "words", "figure"),
+    [
+        (-0.005, "no move", "0 wd"),
+        (-0.006, "0.01 working days lost", "-0.01 wd"),
+        (0.049, "0.05 working days gained", "+0.05 wd"),
+        (-0.05, "0.1 working days lost", "-0.1 wd"),
+        (1.0, "1 working day gained", "+1.0 wd"),
+    ],
+)
+def test_a_move_that_raises_an_alert_is_never_written_as_none(move, words, figure):
+    """A move over 0.005 wd raises its alert (docs/report.md): its words take the decimals that show it."""
+    assert (sections.in_words(move), sections.format_wd(move)) == (words, figure)
+
+
+def test_a_table_cell_writes_a_move_that_counts():
+    """The same 0.005 wd (docs/report.md): -0.04 is 0.04 working days lost, -0.005 is none."""
+    cells = [html._cell(move, "shift_wd") for move in (-0.04, -0.005, 2.0)]
+    assert cells == [f'<td class="figure">{figure}</td>' for figure in ("-0.04", "0", "+2.0")]
+
+
+def test_nothing_is_said_kept_when_nothing_was_committed(week, month):
+    """Ballard 2000, ch. 3: PPC divides by the commitments made; with none there is nothing kept or missed."""
+    empty_week = replace(week, ppc=week.ppc.assign(committed=0, kept=0, ppc_week=None), missed=week.missed.iloc[:0])
+    assert sections.CONTENTS["commitments"](empty_week).tables == ()
+    empty_month = replace(month, ppc=month.ppc.assign(committed=0, kept=0), missed=month.missed.iloc[:0])
+    keys = [table.key for table in MONTH_CONTENTS["commitments"](empty_month).tables]
+    assert keys == ["report_month_ppc"]

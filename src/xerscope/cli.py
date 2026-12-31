@@ -878,6 +878,14 @@ def _args_lexicon(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _print_column_groups(folders: list[str]) -> None:
+    """Say how many groups of the folder are read within one column; nothing when none is."""
+    from .analysis import query
+
+    if found := sum(query.variant_counts(query.load_variants(*folders)).values()):
+        print(f"{found} group(s) read within one column")
+
+
 def _cmd_lexicon(args: argparse.Namespace) -> int:
     """The trade words the Ask field reads as one: a folder's groups (XERSCOPE_LEXICON's curated/;
     none ships with the package); a bad file is named (exit 1). ``lexicon build FOLDER --out
@@ -889,7 +897,9 @@ def _cmd_lexicon(args: argparse.Namespace) -> int:
         return _build_lexicon(args.source, args.out)
     if args.folder and not Path(args.folder).expanduser().is_dir():
         fail(f"{args.folder}: no such folder")
-    lexicon, errors = query.load_lexicon(*([args.folder] if args.folder else []))
+    folders = [args.folder] if args.folder else []
+    lexicon, errors = query.load_lexicon(*folders)
+    errors += query.load_refusals(*folders)[1]
     for error in errors:
         print(f"error: {error}")
     if args.word:
@@ -899,6 +909,7 @@ def _cmd_lexicon(args: argparse.Namespace) -> int:
         for group in sorted(groups):
             print(", ".join(group))
         print(f"{len(groups)} group(s), {len(lexicon)} word(s)" + (f" in {args.folder}" if args.folder else ""))
+        _print_column_groups(folders)
     return 1 if errors else 0
 
 

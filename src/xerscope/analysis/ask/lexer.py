@@ -6,6 +6,7 @@ longest first: the names of the file are read by ``names``.
 
 from __future__ import annotations
 
+from ..schedule.task_filters import fold
 from .clauses import Composer, raw
 from .grammar import LONGEST, TABLE
 from .vocab import Vocabulary
@@ -28,9 +29,12 @@ def _grammar_items(tokens: list[str]) -> tuple[list[tuple[int, int, str, object]
     return found, used
 
 
-def clause_items(tokens: list[str], vocab: Vocabulary) -> tuple[list[Item], set[int]]:
-    """The grammar's phrases, with the clause parts (measures, comparisons, dates) composed."""
+def clause_items(tokens: list[str], sentence: str, vocab: Vocabulary) -> tuple[list[Item], set[int]]:
+    """The grammar's phrases, with the clause parts (measures, comparisons, dates) composed.
+
+    ``sentence``: the text ``tokens`` were cut from.
+    """
     found, used = _grammar_items(tokens)
     numbers = [(i, 1, *r) for i, token in enumerate(tokens) if i not in used and (r := raw(token))]
-    composed, taken, freed = Composer(tokens, sorted(found + numbers), vocab.data_date).run()
+    composed, taken, freed = Composer(tokens, sorted(found + numbers), vocab.data_date, fold(sentence)).run()
     return composed, (used | taken) - freed

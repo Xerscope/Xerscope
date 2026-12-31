@@ -108,6 +108,9 @@ xerscope report FOLDER --layout monthly --month 2026-10 --out october.html
 | Schedule quality | a criterion fails that did not on the previous update |
 | Reading | the recalculated finish differs from P6's, or part of the move is not explained |
 
+A move of 0.005 working day or less is a rounding: it raises no alert and is written as none. Above it, a move or a
+float is written with two decimals where one would read as none.
+
 A month applies the same thresholds and adds:
 
 | Alert | Condition |

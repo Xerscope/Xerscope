@@ -8,11 +8,12 @@ from importlib import resources
 import pandas as pd
 
 from ..analysis.schedule.baseline import KIND_NONE, KIND_TEXT
+from ..viz.charts import SCURVE_PX
 from .figures import Figures
 from .layout import Layout, Section
 from .month import MonthFigures
 from .periods import PERIODS, Period
-from .sections import Table, format_date
+from .sections import SMALLEST_WD, Table, format_date, written_wd
 
 AnyFigures = Figures | MonthFigures
 ROW_LIMIT = 40  # rows printed per table: past it a report is no longer read
@@ -101,7 +102,9 @@ def _number(value: float, column: str) -> str:
     """Write a number in the format of its column; a move, which has none, is signed."""
     if column in NUMBER_FORMATS:
         return NUMBER_FORMATS[column].format(value)
-    return "0" if abs(value) < 0.05 else f"{value:+.1f}"
+    if abs(value) <= SMALLEST_WD:
+        return "0"
+    return f"{'+' if value > 0 else ''}{written_wd(value)}"
 
 
 def with_reasons(table: Table, layout: Layout) -> pd.DataFrame:
@@ -143,7 +146,9 @@ def _table(table: Table, layout: Layout) -> str:
 
 
 def _chart(figure, name: str) -> str:
-    figure.update_layout(height=300, template="plotly_white")
+    # the S-curve's end labels are placed for its own height: squeezed, they overprint
+    height = SCURVE_PX if figure.layout.height == SCURVE_PX else 300
+    figure.update_layout(height=height, template="plotly_white")
     options = {"displayModeBar": False, "responsive": True}
     return figure.to_html(full_html=False, include_plotlyjs=False, config=options, div_id=f"chart-{name}")
 

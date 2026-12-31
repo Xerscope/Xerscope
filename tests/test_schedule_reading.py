@@ -91,3 +91,23 @@ def test_the_tspi_help_gives_the_sample_lipke_tested_1_10_on():
     told = KPI_HELP["TSPI (planned finish)"]
     assert "tested 1.10 on 25 projects from 20 % complete on" in told
     assert "without reserve, only three projects could be checked, none late" in told
+
+
+@pytest.mark.parametrize(("recent", "overall"), [(0.832, 0.834), (0.834, 0.832), (0.826, 0.834)])
+def test_two_paces_written_alike_are_the_same(recent, overall):
+    assert "0.83, the same as since the first update (0.83)." in schedule_reading(
+        None, "", recent, overall, "", "", "", None
+    )
+
+
+@pytest.mark.parametrize(
+    ("tspi", "said"),
+    [
+        (1.004, "a pace of 1.004: recovery may be possible"),
+        (1.006, "a pace of 1.01: recovery may be possible"),
+        (1.104, "a pace of 1.104: it is rarely caught up"),
+        (1.10, "a pace of 1.10: recovery may be possible"),
+    ],
+)
+def test_the_pace_needed_is_never_written_on_the_other_side_of_its_bound(tspi, said):
+    assert said in schedule_reading(None, "", None, None, "", "", "30 Jun 2027", tspi)

@@ -44,23 +44,33 @@ def words_of(table: object) -> list | None:
     return words if isinstance(words, list) else None
 
 
+def _read_tables(file: Path) -> tuple[dict, str]:
+    """Return the tables of a lexicon file (none when it cannot be read) and what is wrong with it."""
+    try:
+        data = tomllib.loads(file.read_text(encoding="utf-8"))
+    except UnicodeDecodeError as exc:  # its message quotes the byte
+        return {}, f"not UTF-8 at byte {exc.start}"
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        return {}, str(exc)
+    except RecursionError:
+        return {}, "TOML too deeply nested"
+    unknown = data.keys() - {"group", "refuse"}  # named, and the rest is read
+    return data, "a key other than [[group]] and [[refuse]]" if unknown else ""
+
+
 def load_lexicon(*dirs: str | Path) -> tuple[Lexicon, list[str]]:
     """Every ``*.toml`` of ``dirs`` (the folder XERSCOPE_LEXICON names). Returns the lexicon and
-    the load errors (a bad file is skipped whole and named with where it fails, never fatal):
-    not UTF-8 (its byte), not TOML (tomllib's line and column), a group that is not a table with
-    a list of words (its number)."""
+    the load errors (never fatal). A file is skipped whole and named with where it fails when it is
+    not UTF-8 (its byte), not TOML (tomllib's line and column), nested too deeply, or holds a group
+    that is not a table with a list of words (its number). A key other than ``[[group]]`` and
+    ``[[refuse]]`` is reported (never named: a key can be a word) and the rest is read."""
     groups: list[list[str]] = []
     errors: list[str] = []
     files = [f for d in dirs if Path(d).expanduser().is_dir() for f in sorted(Path(d).expanduser().glob("*.toml"))]
     for file in files:
-        try:
-            data = tomllib.loads(file.read_text(encoding="utf-8"))
-        except UnicodeDecodeError as exc:  # its message quotes the byte
-            errors.append(f"{file.name}: not UTF-8 at byte {exc.start}")
-            continue
-        except (OSError, tomllib.TOMLDecodeError) as exc:
-            errors.append(f"{file.name}: {exc}")
-            continue
+        data, error = _read_tables(file)
+        if error:
+            errors.append(f"{file.name}: {error}")
         found = tables(data, "group")
         bad = [number for number, table in enumerate(found, start=1) if words_of(table) is None]
         if bad:

@@ -727,7 +727,7 @@ sentence ─▶ keyword grammar + the file's labels ─▶ a list per word ─�
 
 - **The lexicon is the file's own** (`analysis/ask/vocab.py: Vocabulary`, built once per update from
   the snapshot's frames: WBS nodes with their full code, their own code and their name, activity-code values, resources, the
-  Activity IDs, the words of the activity names, whether the file has milestones and LOE, the data
+  Activity IDs, the words of the activity names, the data
   date). Every layer matches the sentence against these labels and nothing else; an id outside them
   is dropped. A word of the names keeps the tasks whose ID or name writes it whole, singular or plural
   (`ask/funnel.py: whole_words`); the page's Search field keeps any part of a word.
@@ -747,7 +747,8 @@ sentence ─▶ keyword grammar + the file's labels ─▶ a list per word ─�
   AND, NOT is the complement in the page's population, parentheses group; comparisons ("float < 10 d",
   "durée supérieure à 20 jours") and dates counted from the data date ("finissent avant fin
   décembre", "starting next week", "du 3 au 12 mars") are clauses (`ask/clauses.py`). A sentence is read up to
-  `MAX_CHARS` (300) characters, the rest named as left out.
+  `MAX_CHARS` (300) characters, nothing past them read or named, and to 30 parentheses one inside another
+  (`MAX_DEPTH`).
 - **Filters are proposed, never forced** ([ADR-0042](adr/0042-ask-proposes-filters-the-reader-picks.md)). A
   word the file holds in several places ("commissioning": a WBS branch, an activity code, task names) is one
   list (`Slot`) of readings (`Reading`), whole names before parts of names. Values of one name under two
@@ -827,7 +828,6 @@ P6 corpus, MPXJ) unless `XERSCOPE_REQUIRE` names it.
 | `pmxmlkit.py` | builds tiny P6 XML exports (a project, its `BaselineProject` elements, a calendar), as `xerkit` builds XER files |
 | `file_projects.py` | XER text with two projects in one file, for the tests of the P6 Project Baseline pointer |
 | `asklex.py` | a small lexicon of generic trade words for the Ask tests, built in the test (no lexicon ships with the package) |
-| `ask/` | the Ask field's sentences with known filters: `dev.toml` (tuned on), `heldout.toml` (written blind), `cases.toml` |
 | `test_characterization.py` + `golden/standards.json` | characterization (golden) test: status, numerator, denominator, value and flagged identifiers (Activity IDs or `pred->succ`, never names; a note only for an error) of every metric of every built-in standard, in four sections: `demo` (the demo series, no baseline), `demo-planned` (planned-dates baseline), `demo-first-as-baseline` (first update as baseline) and `reference` (the pinned third-party XERs, the large Hotel file excluded). A refactor must change no number. After an intended change, run with `XERSCOPE_UPDATE_GOLDEN=1`: that run rewrites the section and always fails by design, so a rewrite is never green; review the diff of `golden/standards.json`, then rerun without the variable |
 | `test_page_golden.py` + `golden/pages.json` | characterization of what every page shows on the demo series, page by page in menu order (texts, metrics, widgets, table shapes, chart trace types); regenerated the same way with `XERSCOPE_UPDATE_GOLDEN=1` |
 | `test_p6_check_schedule.py` | the P6 Check Schedule rules written from Oracle's help (P6 Professional 24 101248; EPPM 25 91574 for the default targets): one quoted sentence of the help per test (target strictness, the `x` boundary, exclusions, the started exemption, the soft constraint set), with the DCMA reading as contrast where they differ |

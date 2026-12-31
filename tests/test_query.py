@@ -10,7 +10,7 @@ from asklex import LEXICON
 from xerkit import SM, active, done, snap, todo
 
 from xerscope.analysis import query
-from xerscope.analysis.ask.grammar import CATEGORY_PHRASES, TABLE, Atom
+from xerscope.analysis.ask.grammar import CATEGORY_PHRASES, TABLE, Atom, Or
 from xerscope.analysis.query import Vocabulary
 from xerscope.analysis.schedule import wbs
 from xerscope.viz import categorise
@@ -627,3 +627,145 @@ def test_a_word_of_four_letters_is_no_typo_of_a_longer_word_of_the_file():
         assert (got.clauses, got.guessed, got.unread) == ((), (), (text,)), text
     # 6 letters for 7: 2 x 6 / (6 + 7) = 0.923, offered as the word
     assert read("pumpin", vocab).guessed == ("pumpin",)
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    ("grouped", "plain"),
+    [
+        ("duration > 1 000 h", "duration > 1000 h"),
+        ("duration > 1\u00a0000 h", "duration > 1000 h"),
+        ("duration > 1\u202f000 h", "duration > 1000 h"),
+        ("duration > 12 000,5 h", "duration > 12000,5 h"),
+        ("duration between 1 000 h and 2 000 h", "duration between 1000 h and 2000 h"),
+    ],
+)
+def test_thousands_set_apart_by_a_space_are_one_number(grouped, plain):
+    """SI Brochure 9th edition, 5.4.4: the digits of a number may be divided into groups of three by a space."""
+    assert read(grouped, Vocabulary(wbs={})) == read(plain, Vocabulary(wbs={}))
+    assert read(grouped, Vocabulary(wbs={})).unread == ()
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("between", [" - ", "-", "; ", " / ", ". ", " + ", " : ", "\n"])
+def test_two_numbers_that_no_space_alone_separates_are_not_one(between):
+    """SI Brochure 9th edition, 5.4.4: a space divides the groups. By hand: 5 is compared, 100 is left out."""
+    got = read(f"duration > 5{between}100", Vocabulary(wbs={}))
+    assert (got.clauses[0][1], got.unread) == (Atom("cmp", ("od", ">", 5.0, "d")), ("100",))
+
+
+@pytest.mark.oracle("property")
+def test_a_key_the_folder_does_not_know_is_named_and_the_groups_of_its_file_are_read(tmp_path):
+    (tmp_path / "a.toml").write_text('version = 1\n[[group]]\nwords = ["slab", "dalle"]\n', encoding="utf-8")
+    lexicon, errors = query.load_lexicon(tmp_path)
+    assert lexicon == {"slab": ("dalle",), "dalle": ("slab",)}
+    assert errors == ["a.toml: a key other than [[group]] and [[refuse]]"]
+
+
+@pytest.mark.oracle("property")
+def test_milestones_and_loe_are_two_values_of_the_activity_type():
+    """grammar.FACETS: milestone and LOE are one facet. By hand: M is the milestone, L the level of effort."""
+    tasks = [todo("M", task_type="TT_FinMile"), todo("L", task_type="TT_LOE"), todo("T")]
+    assert kept("milestones and LOE", snap(tasks)) == {"M", "L"}
+    assert kept("milestones and not LOE", snap(tasks)) == {"M"}
+
+
+@pytest.mark.oracle("property")
+def test_a_word_that_is_the_code_of_a_branch_and_the_name_of_another_is_two_readings():
+    """ADR-0042: one reading per meaning. By hand: "eng" names the branch Eng and is the code of Engineering."""
+    vocab = Vocabulary(wbs={"1": "ENG · Engineering", "2": "PRO · Eng"})
+    nodes = pd.DataFrame({"wbs_id": ["1", "2"], "parent": [None, None]})
+    slot = query.propose("eng", vocab, nodes).slots[0]
+    assert [reading.label for reading in slot.readings] == ["WBS: Eng", "WBS: Engineering"]
+
+
+@pytest.mark.oracle("property")
+def test_a_value_named_by_the_word_and_one_described_by_it_are_two_readings():
+    """The same for the values of one activity code: ENG, and PRO described "Eng"."""
+    codes = {"1": ("Discipline", "ENG", "Engineering"), "2": ("Discipline", "PRO", "Eng")}
+    slot = query.propose("eng", Vocabulary(wbs={}, codes=codes), pd.DataFrame(columns=["wbs_id", "parent"])).slots[0]
+    assert [reading.label for reading in slot.readings] == ["Discipline: ENG", "Discipline: PRO"]
+
+
+@pytest.mark.oracle("property")
+def test_one_description_under_two_short_codes_is_one_reading_of_both():
+    """By hand: MEC and MECH are both described "Mechanical": the word names one thing, the tasks of either."""
+    codes = {"1": ("Discipline", "MEC", "Mechanical"), "2": ("Discipline", "MECH", "Mechanical")}
+    nodes = pd.DataFrame(columns=["wbs_id", "parent"])
+    slot = query.propose("mechanical", Vocabulary(wbs={}, codes=codes), nodes).slots[0]
+    assert [reading.expr for reading in slot.readings] == [Or((Atom("code", "1"), Atom("code", "2")))]
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize(
+    "text",
+    [
+        "99999999999999 december",
+        "december 99999999999999",
+        "float < 0 99999999999999 may",
+        "finishing before december 9999",
+        "finishing in december 9999",
+        "finishing by 31/12/9999",
+        "finishing after 31/12/9999",
+    ],
+)
+def test_a_date_the_calendar_cannot_hold_is_left_unread(text):
+    snapshot = snap([todo("A")])
+    assert "Finish" not in " ".join(step.label for step in funnel(text, snapshot).steps)
+
+
+@pytest.mark.oracle("property")
+def test_the_last_date_read_is_the_end_of_november_9999():
+    assert kept("finishing before 30/11/9999", snap([todo("A", early_end_date="2026-03-02 16:00")])) == {"A"}
+
+
+@pytest.mark.oracle("property")
+@pytest.mark.parametrize("data_date", ["2028-02-14", "2027-12-20"])
+def test_29_february_without_a_year_is_the_one_near_the_data_date(data_date):
+    """By hand: 2028 is a leap year, so the 29 February nearest either date is 29/02/2028."""
+    vocab = Vocabulary(wbs={}, data_date=pd.Timestamp(data_date))
+    for said in ("finishing before 29/02", "finishing after 29 february", "between 15/02 and 29/02"):
+        assert read(said, vocab) == read(
+            said.replace("29/02", "29/02/2028").replace("february", "february 2028"), vocab
+        )
+    assert read("finishing before 31/02", vocab).labels == ()
+
+
+@pytest.mark.oracle("property")
+def test_a_range_never_closes_on_a_29_february_before_its_start():
+    """From January 2029 the nearest 29 February is 2028, before 15/02/2029: no range, the words named."""
+    given = read("between 15/02 and 29/02", Vocabulary(wbs={}, data_date=pd.Timestamp("2029-01-10")))
+    assert given.labels == () and given.unread
+
+
+@pytest.mark.oracle("property")
+def test_parentheses_nested_past_thirty_are_refused():
+    assert read("(" * 30 + "critical", Vocabulary(wbs={})).unread == ()
+    with pytest.raises(RecursionError):
+        read("(" * 31 + "critical", Vocabulary(wbs={}))
+
+
+@pytest.mark.oracle("property")
+def test_a_table_or_a_column_the_folder_does_not_know_is_named_without_its_words(tmp_path):
+    (tmp_path / "column.toml").write_text(
+        '[[group]]\ncolumn = "PROJWBS.wbsname"\nwords = ["secret", "secrets"]\n'
+        '[[refuse]]\ncolumn = "TASK.name"\nwords = ["secret", "secrets"]\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "table.toml").write_text('[[groups]]\nwords = ["secret", "secrets"]\n', encoding="utf-8")
+    assert query.load_lexicon(tmp_path) == ({}, ["table.toml: a key other than [[group]] and [[refuse]]"])
+    assert query.load_refusals(tmp_path) == (
+        [],
+        [
+            "column.toml: group #1 names a column that gives no words",
+            "column.toml: refuse #1 needs a column and two words or more",
+        ],
+    )
+
+
+@pytest.mark.oracle("property")
+def test_a_file_nested_too_deeply_is_named_and_never_fatal(tmp_path):
+    (tmp_path / "deep.toml").write_text(f"x = {'[' * 5000}{']' * 5000}\n", encoding="utf-8")
+    assert query.load_lexicon(tmp_path) == ({}, ["deep.toml: TOML too deeply nested"])
+    assert query.load_variants(tmp_path) == {}
+    assert query.load_refusals(tmp_path) == ([], [])

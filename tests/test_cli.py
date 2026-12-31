@@ -304,6 +304,19 @@ def test_paths_with_nothing_to_read_stop_with_a_message(capsys, tmp_path):
     assert "no such file" in capsys.readouterr().err
 
 
+@pytest.mark.oracle("property")
+def test_lexicon_names_a_column_that_gives_no_words_and_counts_the_column_groups(capsys, tmp_path):
+    (tmp_path / "v.toml").write_text(
+        '[[group]]\ncolumn = "PROJWBS.wbs_name"\nwords = ["slab", "slabs"]\n'
+        '[[group]]\ncolumn = "PROJWBS.wbsname"\nwords = ["slab", "slabs"]\n',
+        encoding="utf-8",
+    )
+    assert cli.main(["lexicon", str(tmp_path)]) == 1
+    out = capsys.readouterr().out
+    assert "error: v.toml: group #2 names a column that gives no words" in out
+    assert "1 group(s) read within one column" in out
+
+
 @pytest.mark.parametrize(
     ("damage", "message"),
     [

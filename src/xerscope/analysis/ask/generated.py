@@ -185,10 +185,10 @@ def load_variants(*dirs: str | Path) -> dict[str, list[list[str]]]:
     for file in [f for d in dirs if Path(d).expanduser().is_dir() for f in sorted(Path(d).expanduser().glob("*.toml"))]:
         try:
             data = tomllib.loads(file.read_text(encoding="utf-8"))
-        except (OSError, ValueError):  # TOMLDecodeError, UnicodeDecodeError
+        except (OSError, ValueError, RecursionError):  # TOMLDecodeError, UnicodeDecodeError
             continue
         for table in tables(data, "group"):
-            if (words := words_of(table)) is not None and isinstance(table.get("column"), str):
+            if (words := words_of(table)) is not None and table.get("column") in GROUPED:
                 found.setdefault(table["column"], []).append([w for w in words if isinstance(w, str)])
     return found
 
@@ -196,21 +196,32 @@ def load_variants(*dirs: str | Path) -> dict[str, list[list[str]]]:
 def load_refusals(*dirs: str | Path) -> tuple[list[tuple[str, frozenset[str]]], list[str]]:
     """The ``[[refuse]] column = ..., words = [...]`` tables of the ``*.toml`` of ``dirs`` (the
     hand-edited curated/ folder): words of one column never to read as one. Returns the refusals
-    (folded words) and the tables that cannot apply (no column, fewer than two words), named."""
+    (folded words) and the tables that cannot apply, named: a group whose column gives no words
+    (not one of ``GROUPED``), a refusal of no such column or of fewer than two words."""
     refusals: list[tuple[str, frozenset[str]]] = []
     errors: list[str] = []
     for file in [f for d in dirs if Path(d).expanduser().is_dir() for f in sorted(Path(d).expanduser().glob("*.toml"))]:
         try:
             data = tomllib.loads(file.read_text(encoding="utf-8"))
-        except (OSError, ValueError):  # TOMLDecodeError, UnicodeDecodeError: load_lexicon names it
+        except (OSError, ValueError, RecursionError):  # load_lexicon names it
             continue
+        errors += _groups_of_no_column(file.name, data)
         for number, table in enumerate(tables(data, "refuse"), start=1):
             words = frozenset(fold(w) for w in words_of(table) or [] if isinstance(w, str) and fold(w))
-            if len(words) < 2 or not isinstance(table.get("column"), str):
+            if len(words) < 2 or table.get("column") not in GROUPED:
                 errors.append(f"{file.name}: refuse #{number} needs a column and two words or more")
                 continue
             refusals.append((table["column"], words))
     return refusals, errors
+
+
+def _groups_of_no_column(name: str, data: dict) -> list[str]:
+    """Return one error per group whose column no word is read from."""
+    return [
+        f"{name}: group #{number} names a column that gives no words"
+        for number, table in enumerate(tables(data, "group"), start=1)
+        if words_of(table) is not None and "column" in table and table["column"] not in GROUPED
+    ]
 
 
 def refuse(

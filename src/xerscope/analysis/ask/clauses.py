@@ -15,11 +15,17 @@ A range is "between A and B", or A "to" B ("au", "à", "until", "jusqu'au"), wit
 the beginning of a month, or a period ("this week"); a number alone as A ("3 au 12 mars") takes
 the month and the year of B, then a day, and only first in the sentence or after "du", "from",
 an article or the verb ("lot 3 au 12 mars" is no range). A range that is none, an end being no date (31/02) or B
-before A ("du 28 au 3 mars"), filters no date: the words of both ends are named as left out."""
+before A ("du 28 au 3 mars"), filters no date: the words of both ends are named as left out.
+
+A number may set its thousands apart by spaces, and by nothing else ("1 000 h", SI Brochure
+5.4.4); a comma is a decimal one, so "1,000 h" is one hour. A date of December 9999 is not read
+(its period would end past the calendar), nor 29 February without a year when no year next to the
+data date has it: its month is then read alone, the day and the preposition left out."""
 
 from __future__ import annotations
 
 import re
+from contextlib import suppress
 from dataclasses import dataclass, field
 
 import pandas as pd
@@ -65,6 +71,7 @@ class Composer:
     tokens: list[str]
     parts: list[tuple[int, int, str, object]]  # (index, size, kind, value), sorted
     data_date: pd.Timestamp | None
+    sentence: str  # folded: the tokens drop what stands between two numbers
     at: int = 0
     out: list[Item] = field(default_factory=list)
     used: set[int] = field(default_factory=set)  # raw tokens a clause took
@@ -146,12 +153,30 @@ class Composer:
 
     def _quantity(self, measure: str) -> tuple[float, str | None] | None:
         """A number and its unit (None: the measure's own); None for a unit the measure refuses."""
-        number = self._next("num")
+        number = self._number()
         if number is None:
             return None
         unit = self._next("unit")
         allowed = ("%",) if measure == "pct" else ("d", "h")
         return None if unit is not None and unit not in allowed else (number, unit)
+
+    def _number(self) -> float | None:
+        """Return the number said here, its groups of three digits set apart by spaces read as one."""
+        number = self._next("num")
+        if not isinstance(number, float):
+            return None
+        last = self.parts[self.at - 1][0]
+        digits = self.tokens[last]
+        if not re.fullmatch(r"-?[1-9]\d{0,2}", digits):
+            return number
+        while not re.search(r"[.,]", digits) and last + 1 < len(self.tokens):  # decimals end the number
+            group = self.tokens[last + 1]
+            is_spaced = re.search(rf"(?<![\d.,]){self.tokens[last]} {group}(?!\d)", self.sentence)
+            if not re.fullmatch(r"\d{3}([.,]\d+)?", group) or not is_spaced or self._next("num") is None:
+                break
+            last += 1
+            digits += group
+        return float(digits.replace(",", "."))
 
     # --- dates ---------------------------------------------------------------------------------
 
@@ -368,15 +393,20 @@ class Composer:
         or the one of ``assumed_year`` when a range's end is read again."""
         self.has_year = year is not None
         year = self.assumed_year if year is None else year
-        try:
-            if year is not None:
-                return pd.Timestamp(year=year, month=month, day=day)
-            if self.data_date is None:
-                return None
-            near = [pd.Timestamp(year=self.data_date.year + k, month=month, day=day) for k in (-1, 0, 1)]
-        except ValueError:  # 31/02, month 13
+        if year is not None:
+            years = [year]
+        elif self.data_date is not None:
+            years = [self.data_date.year + k for k in (-1, 0, 1)]
+        else:
             return None
-        return min(near, key=lambda d: abs(d - self.data_date))
+        dates = []
+        for each in years:
+            with suppress(ValueError, OverflowError):  # 31/02, month 13, 29/02 of a common year, ten digits
+                dates.append(pd.Timestamp(year=each, month=month, day=day))
+        dates = [date for date in dates if (date.year, date.month) != (9999, 12)]
+        if year is not None:
+            return dates[0] if dates else None
+        return min(dates, key=lambda date: abs(date - self.data_date), default=None)
 
 
 DATE_START = {"anchor", "period", "prep", "between", "month", "edge", "day", "num"}

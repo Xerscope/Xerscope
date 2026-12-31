@@ -57,16 +57,23 @@ def format_wd(value: float | None) -> str:
     """Return a move in working days, signed; days lost are negative."""
     if value is None or pd.isna(value):
         return "–"
-    return "0 wd" if abs(value) < 0.05 else f"{value:+.1f} wd"
+    if abs(value) <= SMALLEST_WD:
+        return "0 wd"
+    return f"{'+' if value > 0 else ''}{written_wd(value)} wd"
+
+
+def written_wd(value: float) -> str:
+    """Return working days with one decimal, or two so that a move that counts is not written as none."""
+    return text_on_the_side_of(value, 1, lambda move: abs(move) <= SMALLEST_WD)
 
 
 def in_words(value: float | None) -> str:
     """Return a move of the finish as a planner says it: "2 working days lost"."""
     if value is None or pd.isna(value):
         return "move not known"
-    if abs(value) < 0.05:
+    if abs(value) <= SMALLEST_WD:
         return "no move"
-    days = f"{round(abs(value), 1):g}"
+    days = f"{float(written_wd(abs(value))):g}"
     return f"{days} working day{'' if days == '1' else 's'} {'lost' if value < 0 else 'gained'}"
 
 
@@ -121,13 +128,21 @@ def summary_sentences(figures: Figures) -> list[str]:
     return [*sentences, _ppc_words(figures)]
 
 
+def float_card(float_d: float | None) -> tuple[str, str, str]:
+    """Return the card of the longest path's float; a date is said missed only under a negative float."""
+    if float_d is None or pd.isna(float_d):
+        return "Longest path float", "–", ""
+    missed = "negative: a date set is missed" if float_d < -SMALLEST_WD else ""
+    return "Longest path float", f"{written_wd(float_d)} wd", missed
+
+
 def headline(figures: Figures) -> list[tuple[str, str, str]]:
     """Return the four figures under the summary: label, value, and what it was."""
     last, ppc = figures.updates.iloc[-1], figures.ppc["ppc_week"]
     float_d = figures.path_float_d
     return [
         ("Forecast finish", format_date(last["forecast_finish"]), format_wd(last["finish_shift_wd"]) + " this period"),
-        ("Longest path float", "–" if float_d is None else f"{float_d:.1f} wd", "negative: a date set is missed"),
+        float_card(float_d),
         ("PPC", format_percent(ppc.iloc[-1]), f"{format_percent(ppc.iloc[-2]) if len(ppc) > 1 else '–'} before"),
         (
             "SPI (labor units)",
@@ -175,7 +190,7 @@ def _record_alerts(figures: Figures) -> list[tuple[str, str]]:
         found.append(
             (
                 "Float",
-                f"The longest path has {figures.path_float_d:.1f} working days of float: a date set in the "
+                f"The longest path has {written_wd(figures.path_float_d)} working days of float: a date set in the "
                 "schedule is missed by that much.",
             )
         )
@@ -274,10 +289,11 @@ def _path(figures: Figures) -> Content:
 
 def _commitments(figures: Figures) -> Content:
     missed = figures.missed[["task_code", "task_name", "commitment", "planned_date"]]
+    table = Table("report_missed", missed, "Every commitment was kept.", "Not kept")
     return Content(
         (_ppc_words(figures),),
         build_ppc(figures.ppc, labels=update_labels(figures.ppc["data_date"])),
-        (Table("report_missed", missed, "Every commitment was kept.", "Not kept"),),
+        (table,) if figures.ppc.iloc[-1]["committed"] else (),
         "Last Planner System, percent plan complete",
     )
 

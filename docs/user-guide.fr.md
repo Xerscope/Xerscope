@@ -972,7 +972,11 @@ autres mots et dates de la phrase, elles sont ignorées, en aussi petit nombre q
 liste le dit. Cela vaut aussi pour des dates après `not`, quand les exclure ne laisserait aucune tâche.
 
 Le champ lit l'anglais et le français. Il combine les mots avec `and`, `or`, `not` et des
-parenthèses, compare des mesures (`float < 10 d`) et lit des dates (`starting next week`, `du 3 au 12 mars`). Les mots
+parenthèses, compare des mesures (`float < 10 d`) et lit des dates (`starting next week`, `du 3 au 12 mars`). Les
+milliers peuvent être séparés par une espace (`1 000 h`) ; la virgule est décimale, donc `1,000 h` vaut une heure.
+Une date de décembre 9999 n'est pas lue, ni un `29 février` sans son année quand ni l'année de la date d'avancement,
+ni la précédente, ni la suivante ne l'ont : le mois est alors lu seul, et le jour et la préposition sont signalés comme
+écartés. Les mots
 qui nomment un nœud WBS, un code ou une ressource doivent être ceux du fichier. Un code WBS d'une seule
 lettre n'est lu que sous la forme `wbs B`, ou tapé seul. Le champ utilise une
 grammaire de mots-clés. Aucun modèle n'intervient.
@@ -1341,7 +1345,7 @@ sont comptées à partir de 0, le premier fichier.
 | Semaine | Événement | Ce que cela montre |
 |---|---|---|
 | 0 | Aucun avancement ; P2030 est une activité de 60 jours | La Baseline ; une durée élevée |
-| À partir de 2 | E1030 et P2030 avancent lentement | Glissement, érosion du Float |
+| À partir de 3 | E1030 avance lentement ; P2030 aussi à partir de 6 | Glissement, érosion du Float |
 | 4 | L'activité C3045 est ajoutée ; E1040 perd 3 jours | Un changement de périmètre ; un PPC inférieur à 100 % |
 | 5 | La durée restante de P2030 augmente de 10 jours | Un Float négatif à travers la contrainte dure de X4050 |
 | 6 | Le lien SS+10 de C3050 vers X4030 devient FS ; C3010 a une fin réelle postérieure à la Data Date ; E1020 perd 7 jours | Une modification de logique ; une date invalide ; un PPC inférieur à 100 % |

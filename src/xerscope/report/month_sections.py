@@ -15,6 +15,7 @@ from .sections import (
     SMALLEST_WD,
     Content,
     Table,
+    float_card,
     format_date,
     format_index,
     format_index_beside_threshold,
@@ -24,6 +25,7 @@ from .sections import (
     in_words,
     missed_date_alerts,
     why_no_spi,
+    written_wd,
 )
 
 LARGE_RAISE_D = 5  # a remaining duration raised by this many days in a week is an alert: a working week
@@ -73,7 +75,7 @@ def headline(figures: MonthFigures) -> list[tuple[str, str, str]]:
     before, now = figures.spi
     return [
         ("Forecast finish", format_date(figures.finish), format_wd(figures.finish_shift_wd) + " this month"),
-        ("Longest path float", "–" if pd.isna(float_d) else f"{float_d:.1f} wd", "negative: a date set is missed"),
+        float_card(float_d),
         ("PPC of the month", format_percent(_month_ppc(figures)), f"{kept} of {committed} commitments"),
         (
             "SPI (labor units)",
@@ -115,7 +117,7 @@ def _reading_alerts(figures: MonthFigures) -> list[tuple[str, str]]:
     if weeks["residual_wd"].abs().sum() > SMALLEST_WD:
         found.append(f"{format_wd(weeks['residual_wd'].sum())} of the move are explained by no listed change.")
     if figures.unattributed_wd > SMALLEST_WD:
-        found.append(f"{figures.unattributed_wd:.1f} wd of the slip come from no task.")
+        found.append(f"{written_wd(figures.unattributed_wd)} wd of the slip come from no task.")
     return [("Reading", words) for words in found]
 
 
@@ -145,7 +147,9 @@ def _record_alerts(figures: MonthFigures) -> list[tuple[str, str]]:
     found = []
     float_d = figures.weeks["longest_path_float_d"].iloc[-1]
     if pd.notna(float_d) and float_d < -SMALLEST_WD:
-        message = f"The longest path has {float_d:.1f} working days of float: a date set in the schedule is missed."
+        message = (
+            f"The longest path has {written_wd(float_d)} working days of float: a date set in the schedule is missed."
+        )
         found.append(("Float", message))
     found += missed_date_alerts(figures.dates_missed)
     if len(figures.rewritten):
@@ -252,12 +256,11 @@ def _commitments(figures: MonthFigures) -> Content:
     month = {"kept_of": f"{kept} of {committed}", "ppc_week": _month_ppc(figures)}
     rows = _with_month(weeks[["ppc_week"]].assign(kept_of=counts), weeks["data_date"], month)
     rows["ppc_week"] = rows["ppc_week"].astype(float)
+    by_week = Table("report_month_ppc", rows[["week_to", "kept_of", "ppc_week"]], "No week was read.")
+    missed = Table("report_month_missed", figures.missed, "Every commitment was kept.", "Not kept")
     return Content(
         (_ppc_words(figures),),
-        tables=(
-            Table("report_month_ppc", rows[["week_to", "kept_of", "ppc_week"]], "No week was read."),
-            Table("report_month_missed", figures.missed, "Every commitment was kept.", "Not kept"),
-        ),
+        tables=(by_week, missed) if committed else (by_week,),
         source="Last Planner System, percent plan complete; the month counts every weekly commitment",
     )
 
